@@ -137,7 +137,7 @@
           <RadioButton Style="{StaticResource Segmento}" Content="Inmuebles" GroupName="Clase" IsChecked="{Binding Clase, Converter={StaticResource Igual}, ConverterParameter=Inmuebles}" ToolTip="Viviendas, locales, parkings y pisos turísticos" />
           <RadioButton Style="{StaticResource Segmento}" Content="Vehículos" GroupName="Clase" IsChecked="{Binding Clase, Converter={StaticResource Igual}, ConverterParameter=Vehículos}" ToolTip="Coches, motos y demás vehículos" />
           <RadioButton Style="{StaticResource Segmento}" Content="Financieros" GroupName="Clase" IsChecked="{Binding Clase, Converter={StaticResource Igual}, ConverterParameter=Financieros}" ToolTip="ETFs, fondos y acciones, con sus participaciones, su valor y su plusvalía" />
-          <RadioButton Style="{StaticResource Segmento}" Content="Otros" GroupName="Clase" IsChecked="{Binding Clase, Converter={StaticResource Igual}, ConverterParameter=Otros}" ToolTip="Instalaciones técnicas y aplicaciones informáticas" />
+          <RadioButton Style="{StaticResource Segmento}" Content="Otros" GroupName="Clase" IsChecked="{Binding Clase, Converter={StaticResource Igual}, ConverterParameter=Otros}" ToolTip="Instalaciones técnicas, aplicaciones informáticas y cuentas corrientes" />
         </StackPanel>
       </Border>
       <Border Style="{StaticResource Segmentado}" Margin="0,0,12,4" VerticalAlignment="Center" ToolTip="Activos, inactivos (con fecha de baja: vendidos o retirados, con su información) o todos">

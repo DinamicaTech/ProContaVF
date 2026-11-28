@@ -18,6 +18,7 @@ public sealed record OpcionTipoAlta(TipoActivo Tipo)
         TiposActivoPgc.Instalacion => "212 · 2812 · 681",
         TiposActivoPgc.Aplicacion => "206 · 2806 · 680",
         TiposActivoPgc.Inversion => "Por ISIN · sin amortización",
+        TiposActivoPgc.CuentaCorriente => "572 · 626 · 769 · sin amortización",
         _ => "221 · 282 · 682",
     };
 }
@@ -55,7 +56,7 @@ public sealed class AltaActivoVM : ModeloVista
         BuscarIsinCommand = new ComandoDelegado(() => _ = BuscarIsinAsync(), () => !_buscando && !_ocupado && ctx.Cotizaciones is not null);
         AbrirYahooCommand = new ComandoDelegado(() => _dialogos.AbrirEnNavegador(UrlsCotizaciones.BusquedaYahoo(Isin.Normalizar(_isin))), () => Isin.EsValido(_isin));
         SiguienteCommand = new ComandoDelegado(() => _ = SiguienteAsync(), () => !_ocupado);
-        AtrasCommand = new ComandoDelegado(() => Paso--, () => _paso > 1 && !_ocupado);
+        AtrasCommand = new ComandoDelegado(() => Paso -= _paso == 4 && SaltaAmortizacion ? 2 : 1, () => _paso > 1 && !_ocupado);
         ElegirCentroCommand = new ComandoDelegado(() => ElegirCentro(nuevo: false));
         ElegirPadreCommand = new ComandoDelegado(() => ElegirCentro(nuevo: true));
     }
@@ -134,17 +135,29 @@ public sealed class AltaActivoVM : ModeloVista
                 _pctAnual = (value.Tipo.PorcentajeHabitual * 100m).ToString("0.##", Es);
                 _seAmortiza = value.Tipo.AmortizablePredeterminado || value.Tipo.PorcentajeHabitual > 0m;
             }
-            Avisar(nameof(EsInmueble), nameof(EsInversion), nameof(NoEsInversion), nameof(PropioNoInversion), nameof(PorcentajeAnual), nameof(SeAmortiza), nameof(TextoHabitual), nameof(TextoBase));
+            Avisar(nameof(EsInmueble), nameof(EsInversion), nameof(NoEsInversion), nameof(PropioNoInversion), nameof(PorcentajeAnual), nameof(SeAmortiza), nameof(TextoHabitual), nameof(TextoBase),
+                nameof(EsCuentaCorriente), nameof(PideCoste), nameof(TextoFecha), nameof(AyudaFecha));
             ProponerPadre();
             ProponerBase();
         }
     }
-    public bool EsAjeno { get => _esAjeno; set { if (Fijar(ref _esAjeno, value)) Avisar(nameof(Propio), nameof(PropioNoInversion)); } }
+    public bool EsAjeno { get => _esAjeno; set { if (Fijar(ref _esAjeno, value)) Avisar(nameof(Propio), nameof(PropioNoInversion), nameof(PideCoste)); } }
     public bool Propio => !_esAjeno;
     public bool EsInmueble => _tipo?.Tipo.EsInmueble == true;
     public bool EsInversion => _tipo?.Tipo.EsInversion == true;
     public bool NoEsInversion => !EsInversion;
     public bool PropioNoInversion => Propio && !EsInversion;
+
+    /// <summary>
+    /// Cuenta corriente (activos 2026-11-28 20:07): pide la fecha de apertura en vez de la de compra, no pide coste y se salta el paso de la amortización.
+    /// </summary>
+    public bool EsCuentaCorriente => _tipo?.Tipo.EsCuentaCorriente == true;
+    public bool PideCoste => PropioNoInversion && !EsCuentaCorriente;
+    public string TextoFecha => EsCuentaCorriente ? "Fecha de apertura" : "Fecha de compra";
+    public string AyudaFecha => EsCuentaCorriente ? "dd/mm/aaaa. Hoy por defecto. Día en que se abrió la cuenta en el banco" : "dd/mm/aaaa. Hoy por defecto. Desde este día empieza a amortizarse";
+
+    /// <summary>Una cuenta corriente no tiene nada que rellenar en la amortización: se pasa del paso 2 al 4 (y Atrás, del 4 al 2).</summary>
+    private bool SaltaAmortizacion => EsCuentaCorriente;
 
     // ---------- paso 2 de un activo financiero: ISIN y compra ----------
     private string _isin = "", _tickerYahoo = "", _aviso = "";
@@ -359,10 +372,11 @@ public sealed class AltaActivoVM : ModeloVista
                 }
                 r.Add(d.SeAmortiza ? $"Dejar preparado su plan de amortización: {(d.PorcentajeAnual * 100m).ToString("0.##", Es)} % anual sobre {Formatos.Importe(d.BaseAmortizable)} desde el {Formatos.Fecha(d.InicioAmortizacion ?? DateTime.Today)}."
                     : "No se amortiza: no se le prepara plan de amortización.");
-                r.Add(_lineasPlantilla > 0 ? $"Después, proponerte sus {_lineasPlantilla} subcuentas según la plantilla de su tipo: las verás antes de confirmarlas."
+                r.Add(_lineasPlantilla > 0 ? $"Después, proponerte sus {_lineasPlantilla} subcuentas según la plantilla de su tipo: en cada una podrás crear una nueva, usar una que ya tengas o no crearla."
                     : "Su tipo no tiene plantilla de subcuentas: no se le creará ninguna (puedes añadirla en Parámetros y tablas › Plantillas de subcuentas).");
             }
             r.Add(EsInversion ? "No se graba ningún asiento: el de la compra (572 contra la cuenta de la inversión) sale del movimiento del banco."
+                : EsCuentaCorriente ? "No se graba ningún asiento: el saldo de la cuenta sale de los movimientos del banco."
                 : "No se graba ningún asiento: el alta contable de la compra sigue viniendo de la factura de compra.");
             return r;
         }
@@ -377,7 +391,7 @@ public sealed class AltaActivoVM : ModeloVista
         if (errores.Count > 0) { Errores = string.Join(Environment.NewLine, errores.Select(e => "· " + e)); return; }
         if (_paso == 1 && !_esAjeno && _tipo is not null) _lineasPlantilla = await _ctx.Servicio.LineasPlantillaAsync(_tipo.Tipo.IdTipoActivo);
         if (_paso == 2 && !_baseEscrita) ProponerBase();
-        if (_paso < 4) { Paso++; return; }
+        if (_paso < 4) { Paso += _paso == 2 && SaltaAmortizacion ? 2 : 1; return; }
         await CrearAsync();
     }
 
@@ -416,9 +430,10 @@ public sealed class AltaActivoVM : ModeloVista
                     e.AddRange(ReglasFichaActivo.Validar(Construir() with { IdCentroCoste = -1 }).Where(x => x.Campo is not nameof(DatosActivo.IdCentroCoste)).Select(x => x.Texto));
                 break;
             case 2:
-                if (_fecha.Trim().Length > 0 && FichaActivoVM.Fecha(_fecha) is null) e.Add("Escribe la fecha de compra como dd/mm/aaaa (por ejemplo 13/02/2023).");
-                if (_coste.Trim().Length > 0 && FichaActivoVM.Importe(_coste) is null) e.Add("Escribe el coste como un importe (por ejemplo 125.000,00).");
-                if (!_esAjeno && _coste.Trim().Length == 0) e.Add("Escribe el coste de compra: el precio más los gastos de compra.");
+                if (_fecha.Trim().Length > 0 && FichaActivoVM.Fecha(_fecha) is null)
+                    e.Add($"Escribe la {(EsCuentaCorriente ? "fecha de apertura" : "fecha de compra")} como dd/mm/aaaa (por ejemplo 13/02/2023).");
+                if (PideCoste && _coste.Trim().Length > 0 && FichaActivoVM.Importe(_coste) is null) e.Add("Escribe el coste como un importe (por ejemplo 125.000,00).");
+                if (PideCoste && _coste.Trim().Length == 0) e.Add("Escribe el coste de compra: el precio más los gastos de compra.");
                 foreach (var (t, n) in new[] { (_suelo, "suelo"), (_construccion, "construcción") })
                     if (EsInmueble && t.Trim().Length > 0 && FichaActivoVM.Importe(t) is null) e.Add($"Escribe el valor catastral del {n} como un importe.");
                 if (EsInmueble && _pctConstruccion.Trim().Length > 0 && FichaActivoVM.Porcentaje(_pctConstruccion) is null) e.Add("El % de construcción va de 0 a 100.");
@@ -454,8 +469,8 @@ public sealed class AltaActivoVM : ModeloVista
         {
             Codigo = _codigo.Trim(), Nombre = _nombre.Trim(), NombreCorto = _nombreCorto.Trim().Length > 0 ? _nombreCorto.Trim() : null,
             IdTipoActivo = _tipo?.Tipo.IdTipoActivo ?? 0, CodigoTipo = _tipo?.Tipo.Codigo ?? "", EsAjeno = _esAjeno,
-            FechaCompra = fecha, Coste = EsInversion ? compra?.ImporteTotalEur ?? 0m : FichaActivoVM.Importe(_coste) ?? 0m, IdCentroCoste = _esAjeno || _centroNuevo ? null : _centro?.IdCentroCoste, Inmueble = inmueble,
-            SeAmortiza = _seAmortiza && !_esAjeno && !EsInversion, InicioAmortizacion = fecha, BaseAmortizable = FichaActivoVM.Importe(_base) ?? 0m,
+            FechaCompra = fecha, Coste = EsInversion ? compra?.ImporteTotalEur ?? 0m : EsCuentaCorriente ? 0m : FichaActivoVM.Importe(_coste) ?? 0m, IdCentroCoste = _esAjeno || _centroNuevo ? null : _centro?.IdCentroCoste, Inmueble = inmueble,
+            SeAmortiza = _seAmortiza && !_esAjeno && !EsInversion && !EsCuentaCorriente, InicioAmortizacion = fecha, BaseAmortizable = FichaActivoVM.Importe(_base) ?? 0m,
             ValorResidual = FichaActivoVM.Importe(_residual) ?? 0m, PorcentajeAnual = FichaActivoVM.Porcentaje(_pctAnual) ?? 0m,
         };
     }

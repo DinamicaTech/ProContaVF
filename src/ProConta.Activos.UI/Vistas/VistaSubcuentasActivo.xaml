@@ -1,0 +1,66 @@
+<UserControl x:Class="ProConta.Activos.UI.Vistas.VistaSubcuentasActivo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Formulario de subcuentas de un activo (activos 2026-11-28 20:07): DataContext = SubcuentasActivoVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Cabecera" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Setter Property="Margin" Value="0,0,12,4" />
+    </Style>
+  </UserControl.Resources>
+  <StackPanel Width="1000" Grid.IsSharedSizeScope="True">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Margin="0,0,0,10" />
+    <Grid Visibility="{Binding HayFilas, Converter={StaticResource Visible}}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition SharedSizeGroup="Linea" />
+        <ColumnDefinition SharedSizeGroup="Eleccion" />
+        <ColumnDefinition SharedSizeGroup="Buscar" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="0" Text="Línea de la plantilla" Style="{StaticResource Cabecera}" />
+      <TextBlock Grid.Column="1" Text="Qué hacer" Style="{StaticResource Cabecera}" />
+      <TextBlock Grid.Column="3" Text="Subcuenta que quedará" Style="{StaticResource Cabecera}" />
+    </Grid>
+    <ItemsControl ItemsSource="{Binding Filas}" Focusable="False">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,5">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition SharedSizeGroup="Linea" />
+                  <ColumnDefinition SharedSizeGroup="Eleccion" />
+                  <ColumnDefinition SharedSizeGroup="Buscar" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{Binding Ayuda}">
+                  <Run Text="{Binding Prefijo, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Nombre, Mode=OneWay}" />
+                </TextBlock>
+                <ComboBox Grid.Column="1" Width="190" Margin="0,0,8,0" ItemsSource="{Binding OpcionesEleccion}" SelectedIndex="{Binding IndiceEleccion}"
+                          ToolTip="Crear nueva: con el siguiente código libre tras el prefijo. Usar una que ya existe: elígela con «Buscar…». No crear: la línea se queda sin subcuenta y no cuenta como que falta" />
+                <Button Grid.Column="2" Content="Buscar…" Style="{StaticResource Boton.Pequeno}" Command="{Binding BuscarCommand}" Margin="0,0,12,0" VerticalAlignment="Center"
+                        ToolTip="Busca en el plan de cuentas del ejercicio una subcuenta que ya existe (filtrada por la cuenta de tres cifras del prefijo; quita el filtro en el buscador para ver otras) y la usa para este activo" />
+                <TextBlock Grid.Column="3" Text="{Binding Resultado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Resultado}" />
+              </Grid>
+              <TextBlock Text="{Binding Aviso}" Foreground="{StaticResource Pincel.RojoSaldo}" TextWrapping="Wrap" Margin="0,3,0,0"
+                         Visibility="{Binding HayAviso, Converter={StaticResource Visible}}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Visibility="{Binding HayOtros, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+      <TextBlock Text="Además, en las subcuentas que ya tiene:" Margin="0,0,0,4" />
+      <ItemsControl ItemsSource="{Binding Otros}" Focusable="False" Margin="8,0,0,0">
+        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='· {0}'}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayErrores, Converter={StaticResource Visible}}">
+      <TextBox Text="{Binding Errores, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Height="Auto" Padding="0"
+               ToolTip="Lo que falta antes de aceptar. Puedes seleccionarlo y copiarlo" />
+    </pc:Nota>
+  </StackPanel>
+</UserControl>

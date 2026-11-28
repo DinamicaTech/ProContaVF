@@ -8,6 +8,7 @@ public sealed record TipoActivo(int IdTipoActivo, string Codigo, string Nombre, 
 {
     public bool EsInmueble => TiposActivoPgc.EsInmueble(Codigo);
     public bool EsInversion => TiposActivoPgc.EsInversion(Codigo);
+    public bool EsCuentaCorriente => TiposActivoPgc.EsCuentaCorriente(Codigo);
     public string Clase => ReglasFichaActivo.Clase(Codigo);
 
     /// <summary>% anual habitual del tipo, en tanto por uno, para proponerlo en el alta (tabla de coeficientes simplificada).</summary>
@@ -16,7 +17,7 @@ public sealed record TipoActivo(int IdTipoActivo, string Codigo, string Nombre, 
         TiposActivoPgc.Vehiculo => 0.16m,
         TiposActivoPgc.Instalacion => 0.10m,
         TiposActivoPgc.Aplicacion => 0.33m,
-        _ when EsInversion => 0m,
+        _ when EsInversion || EsCuentaCorriente => 0m,
         _ => 0.03m,
     };
 }
@@ -69,7 +70,7 @@ public sealed record SubcuentaFicha(int IdSubcuentaActivo, string? Codigo, strin
 /// <summary>Las subcuentas del activo y las líneas de su plantilla que le faltan (la propuesta de «Generar las que falten…»).</summary>
 public sealed record SubcuentasDeActivo(IReadOnlyList<SubcuentaFicha> Subcuentas, IReadOnlyList<OperacionSubcuenta> Propuesta)
 {
-    public IReadOnlyList<OperacionSubcuenta> QueFaltan => Propuesta.Where(o => o.Accion != AccionSubcuenta.Renombrar).ToList();
+    public IReadOnlyList<OperacionSubcuenta> QueFaltan => Propuesta.Where(o => o.Accion != AccionSubcuenta.Renombrar && !o.Omitida).ToList();
 }
 
 /// <summary>El apartado Amortización: el plan (null si no tiene) y la tabla por ejercicio.</summary>

@@ -485,7 +485,12 @@ public sealed class ProveedorPlantillasSubcuentasActivo(IBaseDatos bd, Generador
         if (n > 0)
             return Resultado.Fallo(new Error("Plantillas.ConSubcuentas", $"La línea no se borra: ya generó {ProveedoresActivos.Plural(n, "subcuenta", "subcuentas")}.", TituloRegistro(r), null,
                 "Desmárcala como activa: no generará más. Si quieres, borra después las que no tienen apuntes con «Borrar subcuentas sin apuntes»."));
-        await bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM PlantillasSubcuentasActivo WHERE IdPlantillaSubcuentaActivo = ?", id));
+        // Las marcas «no crear» de esta línea (activos 2026-11-28 20:07) se van con ella.
+        await bd.EnTransaccionAsync(async s =>
+        {
+            await s.EjecutarAsync("DELETE FROM SubcuentasActivoOmitidas WHERE IdPlantillaSubcuentaActivo = ?", id);
+            return await s.EjecutarAsync("DELETE FROM PlantillasSubcuentasActivo WHERE IdPlantillaSubcuentaActivo = ?", id);
+        });
         return Resultado.Correcto();
     }
 

@@ -30,6 +30,12 @@ public sealed record ContextoActivos(ServicioActivos Servicio, ContextoSociedadE
     /// <summary>Cotizaciones por ISIN y precio en euros de los activos financieros (activos/activos-financieros); null sin conexión configurada.</summary>
     public Financieros.ICotizaciones? Cotizaciones { get; init; }
 
+    /// <summary>
+    /// Buscador de subcuentas del plan del ejercicio, filtrado por un prefijo (formulario de subcuentas, activos 2026-11-28 20:07): ejercicio, prefijo y
+    /// título; null si se cancela. Sin él, el formulario no ofrece «Buscar…».
+    /// </summary>
+    public Func<ContextoSociedadEjercicio, string, string, SubcuentaElegida?>? ElegirSubcuenta { get; init; }
+
     /// <summary>Cartera financiera con sus cotizaciones al día, para la pantalla de análisis (activos/activos-financieros); null si no está disponible.</summary>
     public ServicioCarteraFinanciera? Cartera { get; init; }
 }
@@ -57,6 +63,9 @@ public interface IDialogosActivos
 
     /// <summary>Muestra el alta paso a paso; true si se ha creado el activo (el VM guarda su Id).</summary>
     bool Alta(AltaActivoVM alta);
+
+    /// <summary>El formulario de subcuentas de un activo (crear, usar una que existe o no crear); true si se acepta.</summary>
+    bool ElegirSubcuentas(SubcuentasActivoVM subcuentas);
 
     /// <summary>Abre un fichero con el programa del sistema.</summary>
     void AbrirFichero(string ruta);
@@ -171,7 +180,8 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         await alta.CargarAsync(financiero);
         if (!dialogos.Alta(alta) || alta.IdCreado is not int id) return;
         contexto.Avisar($"Activo {alta.Codigo} creado.");
-        // Un activo financiero genera sus subcuentas sin preguntar (ergonomía de activos 2026-11-26): su plantilla es fija y no hay nada que revisar.
+        // Un activo financiero genera sus subcuentas sin preguntar (ergonomía de activos 2026-11-26): su plantilla es fija y no hay nada que revisar. Los
+        // demás pasan por el formulario de subcuentas (activos 2026-11-28 20:07): crear, usar una que ya existe o no crear.
         if (!alta.EsAjeno) await GenerarSubcuentasAsync([id], $"Subcuentas de {alta.Codigo}", ofrecerSiNoHay: false, sinPreguntar: alta.EsInversion);
         Cambiado();
         AbrirFicha(id);
@@ -210,13 +220,17 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
 
     /// <summary>
     /// «Generar las que falten…» para unos activos: enseña la propuesta (crear, dar de alta en el ejercicio o renombrar) y, si se confirma, la aplica.
-    /// Devuelve true si ha cambiado algo.
+    /// Con un solo activo y alguna línea sin subcuenta, la propuesta es el formulario de subcuentas (activos 2026-11-28 20:07), que también enseña las
+    /// líneas marcadas «No crear»; con varios, las marcadas «No crear» no se proponen. Devuelve true si ha cambiado algo.
     /// </summary>
     internal async Task<bool> GenerarSubcuentasAsync(IReadOnlyCollection<int> ids, string titulo, bool ofrecerSiNoHay = true, bool sinPreguntar = false)
     {
         IReadOnlyList<OperacionSubcuenta> propuesta;
         try { propuesta = await contexto.Servicio.ProponerSubcuentasAsync(contexto.Trabajo, ids); }
         catch (Exception ex) { dialogos.Error("No he podido preparar la propuesta de subcuentas", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return false; }
+        if (!sinPreguntar && ids.Count == 1 && propuesta.Any(o => o.Accion == AccionSubcuenta.Crear))
+            return await FormularioSubcuentasAsync(ids.First(), titulo, propuesta);
+        propuesta = propuesta.Where(o => !o.Omitida).ToList();
         if (propuesta.Count == 0)
         {
             if (ofrecerSiNoHay)
@@ -235,11 +249,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         {
             var r = await contexto.Servicio.GenerarSubcuentasAsync(contexto.Trabajo, ids);
             if (!r.EsCorrecto) { dialogos.Error("No se han generado las subcuentas", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return false; }
-            var g = r.Valor;
-            contexto.Avisar($"Subcuentas: {g.Creadas} creadas, {g.DadasDeAlta} dadas de alta en el ejercicio y {g.Renombradas} renombradas.");
-            if (g.Errores.Count > 0)
-                dialogos.Error("Algunas subcuentas no se han podido generar", "El resto sí se ha hecho. Corrige lo que se indica y vuelve a pulsar «Generar las que falten…»." +
-                    Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, g.Errores));
+            InformarGeneracion(r.Valor);
             return true;
         }
         catch (Exception ex)
@@ -247,6 +257,38 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
             dialogos.Error("No se han generado las subcuentas", $"{ex.Message} Lo hecho hasta el fallo se conserva; pulsa «Generar las que falten…» otra vez para terminar.");
             return true;
         }
+    }
+
+    /// <summary>El formulario de subcuentas de un activo: si se acepta, aplica lo elegido en cada línea y los demás cambios de la propuesta.</summary>
+    private async Task<bool> FormularioSubcuentasAsync(int idActivo, string titulo, IReadOnlyList<OperacionSubcuenta> propuesta)
+    {
+        var vm = new SubcuentasActivoVM(contexto, idActivo, titulo, propuesta);
+        if (!dialogos.ElegirSubcuentas(vm)) return false;
+        try
+        {
+            var r = await contexto.Servicio.GenerarSubcuentasAsync(contexto.Trabajo, [idActivo], vm.Decisiones());
+            if (!r.EsCorrecto) { dialogos.Error("No se han generado las subcuentas", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return false; }
+            InformarGeneracion(r.Valor);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            dialogos.Error("No se han generado las subcuentas", $"{ex.Message} Lo hecho hasta el fallo se conserva; pulsa «Generar las que falten…» en la ficha para terminar.");
+            return true;
+        }
+    }
+
+    private void InformarGeneracion(ResultadoGeneracionSubcuentas g)
+    {
+        var partes = new List<string> { $"{g.Creadas} creadas" };
+        if (g.Asignadas > 0) partes.Add($"{g.Asignadas} que ya existían enlazadas");
+        if (g.NoCreadas > 0) partes.Add($"{g.NoCreadas} sin crear a propósito");
+        partes.Add($"{g.DadasDeAlta} dadas de alta en el ejercicio");
+        partes.Add($"{g.Renombradas} renombradas");
+        contexto.Avisar($"Subcuentas: {string.Join(", ", partes[..^1])} y {partes[^1]}.");
+        if (g.Errores.Count > 0)
+            dialogos.Error("Algunas subcuentas no se han podido generar", "El resto sí se ha hecho. Corrige lo que se indica y vuelve a pulsar «Generar las que falten…»." +
+                Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, g.Errores));
     }
 
     /// <summary>

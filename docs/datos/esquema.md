@@ -192,3 +192,4 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-11-12 16:50 · Derived from norma43: añadir a LotesImportacionBancaria la reversión auditada (fecha y hora, operador y motivo de la reversión).
 - 2026-11-15 17:31 · 3. Tienes permiso para lo que necesites
 - 2026-11-17 17:59 · Derived from contabilidad/procesos/amortizacion-de-activos: esquema 68 con la columna SociedadesEjercicios.PeriodicidadAmortizacion.
+- 2026-11-28 20:07 · Derived from activos: esquema 87 (migración 20261128_2010_ACTIVOS_CUENTA_CORRIENTE) con el tipo de activo CUENTA_CORRIENTE y su plantilla de subcuentas, la columna SubcuentasActivo.AsignadaAMano y la tabla SubcuentasActivoOmitidas.
