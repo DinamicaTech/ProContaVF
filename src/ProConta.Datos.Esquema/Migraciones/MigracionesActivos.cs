@@ -139,6 +139,104 @@ public static class MigracionesActivos
         new($"Relacionar {tabla} ({nombre})", sql,
             (_, e) => Task.FromResult(MigracionesOrganizacion.TieneRelacion(e, tabla, nombre)),
             (s, _) => s.EjecutarAsync(sql));
+
+    /// <summary>Código del tipo de activo de las cuentas corrientes (activos 2026-11-28 20:07).</summary>
+    public const string TipoCuentaCorriente = "CUENTA_CORRIENTE";
+
+    /// <summary>Categoría de las cuentas corrientes en TiposActivo.</summary>
+    public const string CategoriaTesoreria = "TESORERIA";
+
+    /// <summary>
+    /// Líneas de la plantilla del tipo «Cuenta corriente» (propietario 2026-11-28 20:07, propuesta del mismo día): nombre del tipo de subcuenta, descripción,
+    /// rol y prefijo. Los intereses van a la 769 (otros ingresos financieros del PGC) y no a la 763; la 410 del banco no entra porque es la del tercero.
+    /// </summary>
+    public static IReadOnlyList<(string Nombre, string Descripcion, string Rol, string Prefijo)> PlantillaCuentaCorriente { get; } =
+    [
+        ("BANCO [TOKEN]", "Cuenta corriente en el banco: su saldo es el valor del activo", "ACTIVO", "5720"),
+        ("PENDIENTES APLICACIÓN [TOKEN]", "Movimientos del banco pendientes de aplicar a su cuenta definitiva", "LIBRE", "5550"),
+        ("REMESAS [TOKEN]", "Remesas de recibos pendientes de explotar", "LIBRE", "5550"),
+        ("MOVIMIENTOS DIVIDIDOS [TOKEN]", "Movimientos del banco divididos en varios pendientes de aplicar", "LIBRE", "5550"),
+        ("COMISIONES EMISIÓN RECIBOS [TOKEN]", "Comisiones del banco por emitir recibos", "LIBRE", "6260"),
+        ("COMISIONES DEVOLUCIÓN RECIBOS [TOKEN]", "Comisiones del banco por recibos devueltos", "LIBRE", "6260"),
+        ("COMISIONES TRANSFERENCIAS [TOKEN]", "Comisiones del banco por transferencias", "LIBRE", "6260"),
+        ("OTRAS COMISIONES [TOKEN]", "Otras comisiones y gastos del banco (mantenimiento, tarjetas…)", "LIBRE", "6260"),
+        ("INTERESES [TOKEN]", "Intereses que paga el banco por el saldo de la cuenta", "LIBRE", "7690"),
+        ("RETENCIONES [TOKEN]", "Retenciones que practica el banco sobre los intereses", "LIBRE", "4730"),
+    ];
+
+    /// <summary>
+    /// Cuentas corrientes como activos (activos 2026-11-28 20:07):
+    /// <list type="bullet">
+    /// <item>el tipo de activo CUENTA_CORRIENTE («Cuenta corriente»), no amortizable, de categoría TESORERIA, con su plantilla de subcuentas
+    /// (<see cref="PlantillaCuentaCorriente"/>) si aún no tiene ninguna línea;</item>
+    /// <item>SubcuentasActivo.AsignadaAMano: la subcuenta ya existía y el operador la eligió al dar de alta el activo; «Generar las que falten…» no
+    /// le cambia el nombre;</item>
+    /// <item>SubcuentasActivoOmitidas: las líneas de la plantilla que el operador decidió no crear para un activo; no cuentan como que le faltan.</item>
+    /// </list>
+    /// No cambia datos existentes.
+    /// </summary>
+    public static Migracion CuentaCorriente { get; } = new(
+        "20261128_2010_ACTIVOS_CUENTA_CORRIENTE", 261128201,
+        "Activos: tipo «Cuenta corriente» con su plantilla de subcuentas, subcuentas existentes asignadas a mano y líneas de plantilla que no se crean.",
+        "activos",
+        new PasoPersonalizado(
+            "Dar de alta el tipo de activo «Cuenta corriente» (CUENTA_CORRIENTE), no amortizable",
+            "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) VALUES ('CUENTA_CORRIENTE', 'Cuenta corriente', 'TESORERIA', False, True) si falta",
+            async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposActivo WHERE Codigo = ?", TipoCuentaCorriente),
+                System.Globalization.CultureInfo.InvariantCulture) > 0,
+            async (s, _) => await s.EjecutarAsync(
+                "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) VALUES (?, ?, ?, False, True)",
+                TipoCuentaCorriente, "Cuenta corriente", CategoriaTesoreria)),
+        new PasoPersonalizado(
+            "Plantilla de subcuentas del tipo «Cuenta corriente» si no tiene ninguna línea",
+            "INSERT INTO TiposSubcuentaActivo y PlantillasSubcuentasActivo: " + string.Join("; ", PlantillaCuentaCorriente.Select(l => $"{l.Prefijo} {l.Nombre} ({l.Rol})")),
+            async (s, _) =>
+            {
+                var tipo = await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = ?", TipoCuentaCorriente);
+                if (tipo is null or DBNull) return true;
+                return Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasSubcuentasActivo WHERE IdTipoActivo = ?", tipo),
+                    System.Globalization.CultureInfo.InvariantCulture) > 0;
+            },
+            async (s, _) =>
+            {
+                var tipo = await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = ?", TipoCuentaCorriente);
+                if (tipo is null or DBNull) return;
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasSubcuentasActivo WHERE IdTipoActivo = ?", tipo),
+                        System.Globalization.CultureInfo.InvariantCulture) > 0) return;
+                short orden = 1;
+                foreach (var (nombre, descripcion, rol, prefijo) in PlantillaCuentaCorriente)
+                {
+                    var id = await s.EscalarAsync("SELECT IdTipoSubcuentaActivo FROM TiposSubcuentaActivo WHERE Nombre = ?", nombre);
+                    if (id is null or DBNull)
+                    {
+                        await s.EjecutarAsync("INSERT INTO TiposSubcuentaActivo (Nombre, Descripcion, Rol, EstaActivo) VALUES (?, ?, ?, True)", nombre, descripcion, rol);
+                        id = await s.UltimoIdAsync();
+                    }
+                    await s.EjecutarAsync("INSERT INTO PlantillasSubcuentasActivo (IdTipoActivo, IdTipoSubcuentaActivo, Prefijo, Orden, EstaActiva) VALUES (?, ?, ?, ?, True)",
+                        tipo, id, prefijo, orden++);
+                }
+            }),
+        new AnadirColumnaObligatoria("SubcuentasActivo", "AsignadaAMano", "YESNO", "False"),
+        new CrearTabla("SubcuentasActivoOmitidas",
+            "CREATE TABLE SubcuentasActivoOmitidas (IdSubcuentaActivoOmitida COUNTER CONSTRAINT PK_SubcuentasActivoOmitidas PRIMARY KEY, " +
+            "IdActivo LONG NOT NULL CONSTRAINT FK_SubcuentasActivoOmitidas_Activo REFERENCES Activos (IdActivo), " +
+            "IdPlantillaSubcuentaActivo LONG NOT NULL CONSTRAINT FK_SubcuentasActivoOmitidas_Plantilla REFERENCES PlantillasSubcuentasActivo (IdPlantillaSubcuentaActivo), " +
+            "FechaHoraCreacion DATETIME NOT NULL)"),
+        new CrearIndice("SubcuentasActivoOmitidas", "UX_SubcuentasActivoOmitidas_Linea",
+            "CREATE UNIQUE INDEX UX_SubcuentasActivoOmitidas_Linea ON SubcuentasActivoOmitidas (IdActivo, IdPlantillaSubcuentaActivo)"),
+        new CrearIndice("SubcuentasActivoOmitidas", "IX_SubcuentasActivoOmitidas_Plantilla",
+            "CREATE INDEX IX_SubcuentasActivoOmitidas_Plantilla ON SubcuentasActivoOmitidas (IdPlantillaSubcuentaActivo)"))
+    {
+        Descripciones =
+        [
+            new("SubcuentasActivo", "AsignadaAMano", "La subcuenta ya existía y el operador la eligió para esta línea de la plantilla al dar de alta el activo (o en «Generar las que falten…»): conserva su nombre y no se renombra con el del activo."),
+            new("SubcuentasActivoOmitidas", null, "Líneas de la plantilla de su tipo que el operador decidió no crear para un activo (opción «No crear»): no cuentan como subcuentas que le faltan."),
+            new("SubcuentasActivoOmitidas", "IdSubcuentaActivoOmitida", "Identificador autonumérico de la fila."),
+            new("SubcuentasActivoOmitidas", "IdActivo", "Activo."),
+            new("SubcuentasActivoOmitidas", "IdPlantillaSubcuentaActivo", "Línea de la plantilla que no se crea para ese activo."),
+            new("SubcuentasActivoOmitidas", "FechaHoraCreacion", "Cuándo se decidió no crearla."),
+        ],
+    };
 }
 
 /// <summary>

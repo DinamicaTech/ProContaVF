@@ -132,6 +132,7 @@ public static class CatalogoMigraciones
         MigracionesModelosTributarios.CasillasJustificante,
         MigracionesVentas.FacturaNominalHuesped,
         MigracionesConciliacionN43.CobrosPlataformas,
+        MigracionesActivos.CuentaCorriente,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

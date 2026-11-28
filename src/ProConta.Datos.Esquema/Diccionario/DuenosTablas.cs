@@ -72,7 +72,7 @@ public static class DuenosTablas
         Asignar("implantacion", "implantacion/importador-contasol", "ImportacionesContaSol", "FasesImportacionContaSol",
             "IncidenciasImportacionContaSol", "MapasIdentidadContaSol");
         Asignar("implantacion", "implantacion/migracion-erp", "MigracionesERP", "IncidenciasMigracionERP", "MapasIdentidadERP");
-        Asignar("activos", "activos", "Activos", "TiposActivo", "TiposSubcuentaActivo", "PlantillasSubcuentasActivo", "SubcuentasActivo",
+        Asignar("activos", "activos", "Activos", "TiposActivo", "TiposSubcuentaActivo", "PlantillasSubcuentasActivo", "SubcuentasActivo", "SubcuentasActivoOmitidas",
             "ActivosInmuebles", "PlanesAmortizacionActivo", "LotesAmortizacionActivo", "DetallesLoteAmortizacionActivo",
             "PlantillasCuentasActivo", "CuentasActivo", "Inmuebles");
         Asignar("activos", "activos/activos-financieros", "ActivosInversiones", "CotizacionesInstrumentoFinanciero",

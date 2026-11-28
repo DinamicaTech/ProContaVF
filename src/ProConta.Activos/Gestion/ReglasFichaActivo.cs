@@ -43,8 +43,9 @@ public sealed record ErrorDatoActivo(string Campo, string Texto);
 /// <param name="ApuntesRecientes">Apuntes en el ejercicio de trabajo y los cuatro anteriores.</param>
 /// <param name="ApuntesTotales">Apuntes en cualquier ejercicio.</param>
 /// <param name="ConSaldoInicial">Alguna de sus cuentas tiene saldo inicial.</param>
+/// <param name="AsignadaAMano">Ya existía y el operador la eligió para el activo: al cambiar de tipo se desvincula, nunca se borra.</param>
 public sealed record SubcuentaDelActivo(int IdSubcuentaActivo, int IdIdentidadContable, string? Codigo, string? Nombre, int ApuntesRecientes, int ApuntesTotales,
-    bool ConSaldoInicial, IReadOnlyList<int>? EjerciciosRecientes = null);
+    bool ConSaldoInicial, IReadOnlyList<int>? EjerciciosRecientes = null, bool AsignadaAMano = false);
 
 /// <summary>
 /// Lo que se hace al guardar un cambio de tipo o de la marca de ajeno (activos 2026-11-17 18:50): borrar las subcuentas sin ningún apunte, desvincular
@@ -103,8 +104,9 @@ public static class ReglasFichaActivo
         if (!cambiaTipo && !cambiaAjeno) return null;
         // Con un cambio de tipo, las subcuentas del tipo anterior sobran; al pasar a ajeno, todas. Al volver de ajeno a propio solo se generan.
         var quitar = cambiaTipo || despues.EsAjeno ? subcuentas : [];
-        var borrar = quitar.Where(s => s.ApuntesTotales == 0 && !s.ConSaldoInicial).ToList();
-        var desvincular = quitar.Where(s => s.ApuntesTotales > 0 || s.ConSaldoInicial).ToList();
+        // Una subcuenta asignada a mano era del operador antes que del activo: solo se desvincula.
+        var borrar = quitar.Where(s => s.ApuntesTotales == 0 && !s.ConSaldoInicial && !s.AsignadaAMano).ToList();
+        var desvincular = quitar.Where(s => s.ApuntesTotales > 0 || s.ConSaldoInicial || s.AsignadaAMano).ToList();
         return new CambioTipoActivo(borrar, desvincular, !despues.EsAjeno, despues.EsAjeno && !antes.EsAjeno);
     }
 

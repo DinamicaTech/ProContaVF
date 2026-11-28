@@ -22,7 +22,7 @@ public sealed class ReglasActivosErpTests
         Assert.Equal(5, RolesSubcuentaActivo.Fijos.Count);
         Assert.All(RolesSubcuentaActivo.Fijos.Append(RolesSubcuentaActivo.Libre), r => Assert.False(string.IsNullOrWhiteSpace(RolesSubcuentaActivo.Textos[r])));
         Assert.False(RolesSubcuentaActivo.EsFijo(RolesSubcuentaActivo.Libre));
-        Assert.Equal("Valor del bien (se amortiza)", RolesSubcuentaActivo.Textos[RolesSubcuentaActivo.Activo]);
+        Assert.Equal("Valor del bien", RolesSubcuentaActivo.Textos[RolesSubcuentaActivo.Activo]);
     }
 
     [Theory]

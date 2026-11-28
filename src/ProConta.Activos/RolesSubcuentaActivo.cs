@@ -17,7 +17,7 @@ public static class RolesSubcuentaActivo
     /// <summary>Código → texto que ve el operador.</summary>
     public static IReadOnlyDictionary<string, string> Textos { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [Activo] = "Valor del bien (se amortiza)",
+        [Activo] = "Valor del bien",
         [Terreno] = "Terreno (no se amortiza)",
         [AmortizacionAcumulada] = "Amortización acumulada",
         [GastoAmortizacion] = "Gasto por amortización",

@@ -17,6 +17,11 @@ public static class TiposActivoPgc
     /// <summary>Inversión financiera (ETF, fondo, acciones): se da de alta por ISIN y no se amortiza (activos/activos-financieros).</summary>
     public const string Inversion = "INVERSION";
 
+    /// <summary>Cuenta corriente en un banco (activos 2026-11-28 20:07): su valor es el saldo de su 572; no se amortiza ni tiene coste de compra.</summary>
+    public const string CuentaCorriente = "CUENTA_CORRIENTE";
+
+    public static bool EsCuentaCorriente(string codigo) => string.Equals(codigo?.Trim(), CuentaCorriente, StringComparison.OrdinalIgnoreCase);
+
     public static IReadOnlyList<string> Todos { get; } = [Vivienda, Local, Parking, Turistico, Vehiculo, Instalacion, Aplicacion];
 
     /// <summary>Categoría de los tipos que son inversiones financieras (TiposActivo.Categoria).</summary>

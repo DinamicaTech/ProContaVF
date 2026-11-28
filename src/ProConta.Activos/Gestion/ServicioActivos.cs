@@ -97,7 +97,7 @@ public sealed partial class ServicioActivos
     private sealed record FilaPlan(int IdPlan, int IdActivo, DateTime Inicio, decimal Base, decimal Residual, decimal? Pct, bool Activo);
 
     /// <summary>Una subcuenta del activo: su enlace, la identidad, el rol de su línea y su línea de plantilla.</summary>
-    private sealed record EnlaceSubcuenta(int IdSubcuentaActivo, int IdActivo, int IdIdentidad, string Rol, int IdPlantilla);
+    private sealed record EnlaceSubcuenta(int IdSubcuentaActivo, int IdActivo, int IdIdentidad, string Rol, int IdPlantilla, bool AsignadaAMano = false);
 
     private const string SelectActivos =
         "SELECT a.IdActivo, a.IdTipoActivo, t.Codigo AS CodigoTipo, t.Nombre AS NombreTipo, a.Codigo, a.Nombre, a.AliasActivo, a.Descripcion, a.FechaAdquisicion, " +
@@ -120,11 +120,11 @@ public sealed partial class ServicioActivos
 
     private static async Task<IReadOnlyList<EnlaceSubcuenta>> EnlacesAsync(ISesionDatos s, string idSociedad, int? idActivo = null) =>
         await s.ConsultarAsync(
-            "SELECT sa.IdSubcuentaActivo, sa.IdActivo, sa.IdIdentidadContable, t.Rol, sa.IdPlantillaSubcuentaActivo FROM ((SubcuentasActivo AS sa " +
+            "SELECT sa.IdSubcuentaActivo, sa.IdActivo, sa.IdIdentidadContable, t.Rol, sa.IdPlantillaSubcuentaActivo, sa.AsignadaAMano FROM ((SubcuentasActivo AS sa " +
             "INNER JOIN Activos AS a ON sa.IdActivo = a.IdActivo) INNER JOIN PlantillasSubcuentasActivo AS p ON sa.IdPlantillaSubcuentaActivo = p.IdPlantillaSubcuentaActivo) " +
             "INNER JOIN TiposSubcuentaActivo AS t ON p.IdTipoSubcuentaActivo = t.IdTipoSubcuentaActivo WHERE a.IdSociedad = ?" + (idActivo is null ? "" : " AND sa.IdActivo = ?"),
             f => new EnlaceSubcuenta(f.Entero("IdSubcuentaActivo"), f.Entero("IdActivo"), f.Entero("IdIdentidadContable"), (f.Texto("Rol") ?? "").Trim(),
-                f.Entero("IdPlantillaSubcuentaActivo")),
+                f.Entero("IdPlantillaSubcuentaActivo"), f.Logico("AsignadaAMano")),
             idActivo is null ? [idSociedad] : [idSociedad, idActivo]);
 
     /// <summary>Código y nombre de cada cuenta del ejercicio, y el código de cada identidad.</summary>
@@ -215,7 +215,7 @@ public sealed partial class ServicioActivos
 
     /// <summary>Por activo, cuántas líneas de su plantilla no tienen subcuenta en el ejercicio de trabajo (crear o dar de alta en el ejercicio).</summary>
     private async Task<Dictionary<int, int>> QueFaltanPorActivoAsync(ContextoSociedadEjercicio ctx, IReadOnlyCollection<int> tipos) =>
-        (await Generador.ProponerAsync(ctx, tipos)).Where(o => o.Accion != AccionSubcuenta.Renombrar)
+        (await Generador.ProponerAsync(ctx, tipos)).Where(o => o.Accion != AccionSubcuenta.Renombrar && !o.Omitida)
             .GroupBy(o => o.Activo.IdActivo).ToDictionary(g => g.Key, g => g.Count());
 
     // ---------- ficha ----------
@@ -285,7 +285,8 @@ public sealed partial class ServicioActivos
             }
             var actual = cuentas.FirstOrDefault(c => c.IdEj == ctx.IdSociedadEjercicio);
             var ultima = actual.Codigo is null ? cuentas.FirstOrDefault() : actual;
-            r.Add(new SubcuentaDelActivo(e.IdSubcuentaActivo, e.IdIdentidad, ultima.Codigo, ultima.Nombre, recientes, totales, cuentas.Any(c => c.Inicial != 0m), anos));
+            r.Add(new SubcuentaDelActivo(e.IdSubcuentaActivo, e.IdIdentidad, ultima.Codigo, ultima.Nombre, recientes, totales, cuentas.Any(c => c.Inicial != 0m), anos,
+                e.AsignadaAMano));
         }
         return r.OrderBy(x => x.Codigo, StringComparer.Ordinal).ToList();
     }
@@ -364,6 +365,8 @@ public sealed partial class ServicioActivos
         }
         foreach (var sub in c.Desvincular)
             await _bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM SubcuentasActivo WHERE IdSubcuentaActivo = ?", sub.IdSubcuentaActivo));
+        // Las líneas que no se iban a crear eran de la plantilla del tipo anterior (o ya no aplican a un ajeno).
+        await _bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM SubcuentasActivoOmitidas WHERE IdActivo = ?", d.IdActivo));
         if (c.GenerarNuevas)
         {
             var g = await Generador.GenerarAsync(ctx, [d.IdTipoActivo], [d.IdActivo]);
@@ -520,13 +523,21 @@ public sealed partial class ServicioActivos
         return tipos.Count == 0 ? [] : await Generador.ProponerAsync(ctx, tipos, idsActivo);
     }
 
-    /// <summary>Aplica «Generar las que falten…» a esos activos (vuelve a calcular la propuesta).</summary>
-    public async Task<Resultado<ResultadoGeneracionSubcuentas>> GenerarSubcuentasAsync(ContextoSociedadEjercicio ctx, IReadOnlyCollection<int> idsActivo)
+    /// <summary>
+    /// Aplica «Generar las que falten…» a esos activos (vuelve a calcular la propuesta). Con <paramref name="decisiones"/> (formulario de subcuentas), cada
+    /// línea sin subcuenta se crea, se enlaza a una que ya existe o no se crea, según lo elegido.
+    /// </summary>
+    public async Task<Resultado<ResultadoGeneracionSubcuentas>> GenerarSubcuentasAsync(ContextoSociedadEjercicio ctx, IReadOnlyCollection<int> idsActivo,
+        IReadOnlyCollection<DecisionSubcuenta>? decisiones = null)
     {
         if (!await PuedeAsync()) return Resultado<ResultadoGeneracionSubcuentas>.Fallo(SinPermiso("Subcuentas de activos"));
         var tipos = await TiposDeAsync(idsActivo);
-        return Resultado<ResultadoGeneracionSubcuentas>.Correcto(tipos.Count == 0 ? new ResultadoGeneracionSubcuentas(0, 0, 0, []) : await Generador.GenerarAsync(ctx, tipos, idsActivo));
+        return Resultado<ResultadoGeneracionSubcuentas>.Correcto(tipos.Count == 0 ? new ResultadoGeneracionSubcuentas(0, 0, 0, []) : await Generador.GenerarAsync(ctx, tipos, idsActivo, decisiones));
     }
+
+    /// <summary>Otros activos de la sociedad que ya tienen esa subcuenta (para avisar antes de usarla en este).</summary>
+    public Task<IReadOnlyList<string>> OtrosActivosConSubcuentaAsync(ContextoSociedadEjercicio ctx, int idIdentidadContable, int idActivo) =>
+        Generador.OtrosActivosConSubcuentaAsync(ctx.IdSociedad, idIdentidadContable, idActivo);
 
     private Task<IReadOnlyList<int>> TiposDeAsync(IReadOnlyCollection<int> idsActivo) => _bd.EjecutarAsync<IReadOnlyList<int>>(async s =>
     {
