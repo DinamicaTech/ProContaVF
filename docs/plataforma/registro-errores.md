@@ -22,6 +22,7 @@ Cierres bruscos: un fallo dentro de un componente nativo (el motor de Access) ci
 - 2026-11-18 18:58 · Pantalla de consulta, acordada con el propietario (18:50): Configuración › «Registro de errores», de solo lectura, lee los ficheros de la carpeta (`RegistroErrores.Leer`, de la entrada más reciente a la más antigua; un fichero bloqueado se salta y se avisa). No cambia la BD ni el formato del fichero.
 - 2026-11-18 20:17 · Validado por el propietario («Ok, ya puedes fusionar»): el nodo deja de ser borrador.
 - 2026-11-28 13:55 · Cierres bruscos (propietario 2026-11-28 13:49, «Ok, adelante»): el 28/11 a las 13:27 producción se cerró sin dejar rastro en el registro; el visor de eventos de Windows mostraba una violación de acceso dentro de ACE mientras Inicio leía la estructura de la BD y se abría Activos (y otra igual el 27/11 en un clon). Se corrige la causa en datos/persistencia (todo el trabajo con ACE por turno) y en plataforma/ui-base (tablas agrupadas en blanco), y al arrancar se copian al registro los cierres de este ejecutable anotados por Windows (`CierresWindows` y `ErroresInesperados.RevisarCierresAnteriores` en ProConta.App; `RegistroErrores.RegistrarExterno` con la fecha real). Las excepciones de .NET (código e0434352) no se copian: ya las guarda el programa.
+- 2026-11-28 20:02 · Validado por el propietario («Ok, fusiona y actualiza producción»): turno de ACE, cierres del visor de eventos al registro y tablas agrupadas sin columnas virtualizadas.
 
 ## Requirements
 - 2026-11-18 12:16 · Sí, un registro de errores nos puede resultar necesario. Como nuevo nodo en draft, lo activaré cuando modelos tributarios haya acabado
@@ -30,6 +31,7 @@ Cierres bruscos: un fallo dentro de un componente nativo (el motor de Access) ci
 - 2026-11-28 13:28 · Se acaba de cerrar la aplicación justo al abrir la pantalla de Activos. ¿Puedes investigar?
 - 2026-11-28 13:33 · Como dato, no se cómo, pero se ocultaron las filas de la pantalla de activos. Cerrar y abrir la pestaña no lo solucionaba, por lo que cerré la aplicación y volví a abrir. Al abrir activos, cierre inmediato. Podría tener algo que ver con la configuración.
 - 2026-11-28 13:49 · Ok, adelante. (a: una sola cosa a la vez con la BD y estructura leída una vez; b: copiar al registro los cierres bruscos del visor de eventos y avisar; c: tablas agrupadas que no se quedan en blanco)
+- 2026-11-28 20:02 · Ok, fusiona y actualiza producción
 
 ## Hand-over
 - 2026-11-18 18:48 · Hecho y probado: pruebas automáticas y el conector con `--provocar-error` contra la copia ProConta-errores-01 (el error queda en el fichero y la respuesta da la ruta). La pestaña Configuración › «Registro de errores» se ha revisado fuera de pantalla con dos errores de ejemplo. Falta: validar en pantalla ProContaVF con `--provocar-error` y la pestaña, y, cuando el propietario lo dé por bueno, quitar `status: draft`.
