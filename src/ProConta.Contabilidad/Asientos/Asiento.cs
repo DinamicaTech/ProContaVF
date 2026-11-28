@@ -168,9 +168,24 @@ public static class ReglasAsiento
     }
 
     /// <summary>
+    /// Si se puede pasar un apunte de la subcuenta <paramref name="anterior"/> a <paramref name="nueva"/> en un trimestre cerrado
+    /// (contabilidad/asientos 2026-11-28 20:30): las dos de la misma cuenta de tres cifras (p. ej. 6220000 → 6220003, 430 → 430) y
+    /// ninguna fiscal, porque el importe sigue en la misma cuenta y no cambia ninguna declaración. En las de terceros (grupo 4), además,
+    /// el asiento no puede llevar la 4751 (<paramref name="conRetenciones"/>), porque las retenciones se declaran por perceptor.
+    /// </summary>
+    public static bool EsCambioDeSubcuentaSinEfectoFiscal(string? anterior, string? nueva, bool conRetenciones)
+    {
+        var a = anterior?.Trim() ?? "";
+        var n = nueva?.Trim() ?? "";
+        if (a.Length < 3 || n.Length < 3 || !string.Equals(a[..3], n[..3], StringComparison.Ordinal)) return false;
+        if (EsCuentaFiscalTrimestre(a) || EsCuentaFiscalTrimestre(n)) return false;
+        return a[0] != '4' || !conRetenciones;
+    }
+
+    /// <summary>
     /// Si el cambio de <paramref name="anterior"/> a <paramref name="nuevo"/> no tiene efecto fiscal y se admite en un trimestre cerrado
     /// (contabilidad/asientos 2026-11-14 23:30): misma fecha, mismos apuntes en el mismo orden con los mismos importes y lado, y la misma
-    /// cuenta salvo un cambio de subcuenta del mismo grupo 4XX de terceros si el asiento no lleva la 4751. Pueden cambiar la descripción,
+    /// cuenta salvo un cambio de subcuenta dentro de la misma cuenta de tres cifras (<see cref="EsCambioDeSubcuentaSinEfectoFiscal"/>). Pueden cambiar la descripción,
     /// las notas y el concepto, el documento, el cliente o proveedor, el vencimiento y el centro de coste de los apuntes (el centro solo
     /// cuenta para la prorrata, que se calcula a final de año).
     /// </summary>
@@ -184,7 +199,7 @@ public static class ReglasAsiento
             var cuentaV = v.CodigoCuenta.Trim();
             var cuentaN = n.CodigoCuenta.Trim();
             if (string.Equals(cuentaV, cuentaN, StringComparison.Ordinal)) continue;
-            if (conRetenciones || !EsCambioDeSubcuentaDeTercero(cuentaV, cuentaN)) return false;
+            if (!EsCambioDeSubcuentaSinEfectoFiscal(cuentaV, cuentaN, conRetenciones)) return false;
         }
         return true;
     }

@@ -522,14 +522,13 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                     var asiento = (await CargarAsync(s, fila.IdAsiento))!;
                     anteriores[fila.IdAsiento] = asiento;
                 }
-                // En un trimestre cerrado solo se admite pasar a otra subcuenta del mismo grupo 4XX de terceros si el asiento no lleva
-                // la 4751 (contabilidad/asientos 2026-11-13 10:50).
+                // En un trimestre cerrado se admite pasar a otra subcuenta de la misma cuenta de tres cifras si ninguna es fiscal; en las
+                // de terceros (4XX), solo si el asiento no lleva la 4751 (contabilidad/asientos 2026-11-13 10:50 y 2026-11-28 20:30).
                 // Al pasar los apuntes de un tercero a su nueva subcuenta, la apertura y el cierre llevan la 4751 como saldo, no como
                 // retención practicada: el cambio de subcuenta 4XX en ellos no toca ninguna declaración (terceros/roles/cambio-subcuenta).
                 var saldos = !marcarCorregido && anteriores[fila.IdAsiento].Tipo is TipoAsiento.Apertura or TipoAsiento.Cierre;
-                var deTercero = ReglasAsiento.EsCambioDeSubcuentaDeTercero(fila.Cuenta, cuenta.Valor.Codigo)
-                    && (saldos || !anteriores[fila.IdAsiento].Apuntes.Any(a => a.CodigoCuenta.Trim().StartsWith(ReglasAsiento.PrefijoRetenciones, StringComparison.Ordinal)));
-                if (!deTercero)
+                var conRetenciones = !saldos && anteriores[fila.IdAsiento].Apuntes.Any(a => a.CodigoCuenta.Trim().StartsWith(ReglasAsiento.PrefijoRetenciones, StringComparison.Ordinal));
+                if (!ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal(fila.Cuenta, cuenta.Valor.Codigo, conRetenciones))
                 {
                     var trimestre = await ComprobarTrimestreAbiertoAsync(s, anteriores[fila.IdAsiento], cuenta.Valor.Codigo);
                     if (!trimestre.EsCorrecto) return Resultado<Guid>.Fallo(trimestre.Errores);

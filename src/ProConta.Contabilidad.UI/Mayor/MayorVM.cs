@@ -30,6 +30,9 @@ public interface IDialogosMayor
     /// <summary>Pide el motivo de un cambio; null si se cancela.</summary>
     string? PedirMotivo(string titulo, string explicacion);
 
+    /// <summary>Paso previo de «Cambiar la subcuenta…»: qué lado de las filas cambia (la cuenta del Mayor o la contrapartida). Null si se cancela.</summary>
+    LadoCambioSubcuenta? ElegirLadoSubcuenta(string titulo, IReadOnlyList<OpcionLadoSubcuenta> lados);
+
     /// <summary>Cuadre de una cuenta: casilla «Cuenta cuadrada» y notas. Null si se cancela.</summary>
     (bool Cuadrada, string Notas)? EditarCuadre(string cuenta, bool cuadrada, string? notas, string informacion);
 }
@@ -669,17 +672,20 @@ public sealed class MayorVM : ModeloVista
     }
 
     /// <summary>
-    /// Cambia la subcuenta de los apuntes de las filas, eligiéndola en el selector. En los asientos automáticos el motor no deja cambiar
-    /// los apuntes de la 572 ni, en las facturas, las líneas de IVA, y marca el asiento como modificado a mano.
+    /// «Cambiar la subcuenta…» (contabilidad/mayor 2026-11-28 20:30): primero se elige qué lado de las filas cambia, la cuenta del Mayor o
+    /// la contrapartida (solo las filas con una contrapartida única), y después la subcuenta nueva y el motivo. En los asientos automáticos
+    /// el motor no deja cambiar los apuntes de la 572 ni, en las facturas, las líneas de IVA, y marca el asiento como modificado a mano.
     /// </summary>
-    public Task CambiarCuentaAsync(IReadOnlyList<FilaMayorVM> filas) =>
-        CambiarCuentaDe(filas, f => f.Fila.IdsApunte, "Cambiar la subcuenta del apunte", "la subcuenta");
-
-    /// <summary>Cambia la cuenta de la contrapartida de una fila (sus líneas de esa cuenta), eligiéndola en el selector.</summary>
-    public Task CambiarContrapartidaAsync(FilaMayorVM fila) =>
-        CambiarCuentaDe([fila], f => f.Fila.IdsApunteContrapartida, "Cambiar la contrapartida", "la contrapartida");
-
-    public const string MotivoBancoAutomatico = "Hay apuntes de banco (572) de asientos automáticos: su cuenta y su importe los fija el movimiento del banco y no se cambian a mano.";
+    public async Task CambiarCuentaAsync(IReadOnlyList<FilaMayorVM> filas)
+    {
+        if (!PuedeEscribir || filas.Count == 0) return;
+        var lados = LadosCambioSubcuenta.De(filas.Select(f => f.Fila).ToList());
+        if (_dialogos.ElegirLadoSubcuenta("Cambiar la subcuenta", lados) is not { } lado) return;
+        if (lado == LadoCambioSubcuenta.Mayor)
+            await CambiarCuentaDe(filas, f => f.Fila.IdsApunte, "Cambiar la subcuenta", "la subcuenta");
+        else
+            await CambiarCuentaDe(filas.Where(f => f.Fila.IdsApunteContrapartida.Count > 0).ToList(), f => f.Fila.IdsApunteContrapartida, "Cambiar la contrapartida", "la contrapartida");
+    }
 
     private async Task CambiarCuentaDe(IReadOnlyList<FilaMayorVM> filas, Func<FilaMayorVM, IReadOnlyList<int>> ids, string titulo, string que)
     {

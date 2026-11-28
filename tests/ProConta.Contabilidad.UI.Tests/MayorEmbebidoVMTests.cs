@@ -75,6 +75,7 @@ public class MayorEmbebidoVMTests
         public void Error(string titulo, string mensaje) => throw new InvalidOperationException(mensaje);
         public (string Valor, string Motivo)? PedirTexto(string titulo, string explicacion, string etiqueta, string? inicial, int longitud, bool pideMotivo, bool valorObligatorio) => null;
         public string? PedirMotivo(string titulo, string explicacion) => null;
+        public LadoCambioSubcuenta? ElegirLadoSubcuenta(string titulo, IReadOnlyList<OpcionLadoSubcuenta> lados) => null;
         public (bool Cuadrada, string Notas)? EditarCuadre(string cuenta, bool cuadrada, string? notas, string informacion) => null;
     }
 }
