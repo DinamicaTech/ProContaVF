@@ -142,6 +142,24 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
 
     private sealed record FilaCentro(CentroParaActivo Centro, string Texto);
 
+    /// <summary>
+    /// El formulario de subcuentas de un activo: Cancelar y «Generar las subcuentas». Si se cancela tras el alta, el activo se queda sin ellas y se
+    /// generan después desde su ficha.
+    /// </summary>
+    public bool ElegirSubcuentas(SubcuentasActivoVM subcuentas)
+    {
+        var d = new DialogoProConta { Title = subcuentas.Titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };
+        d.Content = new VistaSubcuentasActivo { DataContext = subcuentas };
+        var aceptar = new Button { Content = "Generar las subcuentas", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            Command = subcuentas.AceptarCommand, ToolTip = "Crea las nuevas, enlaza las que ya existían y apunta las que no se crean" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true,
+            ToolTip = "Cierra sin tocar las subcuentas; puedes generarlas después desde la ficha del activo (Subcuentas › «Generar las que falten…»)" };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        subcuentas.Aceptado += (_, _) => d.DialogResult = true;
+        return d.ShowDialog() == true;
+    }
+
     /// <summary>El alta paso a paso: Cancelar, Atrás y Siguiente (en el último paso, «Crear el activo»).</summary>
     public bool Alta(AltaActivoVM alta)
     {

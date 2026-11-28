@@ -67,4 +67,25 @@ public sealed class ReglasSubcuentasTests
         Assert.True(distinta.Single().MuyDistinto);
         Assert.StartsWith("⚠", distinta.Single().Texto);
     }
+    [Fact]
+    public void Una_subcuenta_asignada_a_mano_conserva_su_nombre()
+    {
+        // La 5720015 de La Caixa ya existía: el activo la usa con su nombre y «Generar las que falten…» no la renombra (activos 2026-11-28 20:07).
+        var actuales = new[] { new SubcuentaActual(1, 100, 500, 900, "5720015", "CAIXA D'ESTALVIS I PENSIONS BCN", AsignadaAMano: true) };
+        Assert.Empty(GeneradorSubcuentasActivo.Planificar([Piso], [Valor], actuales));
+
+        // Sin cuenta en el ejercicio, se da de alta con su propio nombre, no con el de la plantilla.
+        var otroEjercicio = new[] { new SubcuentaActual(1, 100, 500, null, "5720015", "CAIXA D'ESTALVIS I PENSIONS BCN", AsignadaAMano: true) };
+        var alta = GeneradorSubcuentasActivo.Planificar([Piso], [Valor], otroEjercicio).Single();
+        Assert.Equal(AccionSubcuenta.AltaEnEjercicio, alta.Accion);
+        Assert.Equal("CAIXA D'ESTALVIS I PENSIONS BCN", alta.NombreNuevo);
+    }
+
+    [Fact]
+    public void Una_linea_marcada_no_crear_se_propone_como_omitida()
+    {
+        var ops = GeneradorSubcuentasActivo.Planificar([Piso], [Valor, Amort], [], new HashSet<(int, int)> { (1, 101) });
+        Assert.Equal([(100, false), (101, true)], ops.Select(o => (o.Linea.IdPlantilla, o.Omitida)));
+        Assert.All(ops, o => Assert.Equal(AccionSubcuenta.Crear, o.Accion));
+    }
 }

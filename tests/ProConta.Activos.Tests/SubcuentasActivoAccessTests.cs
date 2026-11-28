@@ -188,4 +188,50 @@ public sealed class SubcuentasActivoAccessTests : IDisposable
         Assert.Empty(await Generador.SinApuntesAsync(_ctx, (await Plantillas.ListarAsync(Contexto(_ctx))).Where(DeVivienda).Select(x => Convert.ToInt32(x.Clave, CultureInfo.InvariantCulture)).Single()));
         Assert.Equal("Cuentas.ConApuntes", (await Cuentas.EliminarSinApuntesAsync(_ctx, identidad)).Error!.Codigo);
     }
+    [Fact]
+    public async Task El_formulario_usa_una_subcuenta_que_ya_existe_y_apunta_las_que_no_se_crean()
+    {
+        // Formulario de subcuentas (activos 2026-11-28 20:07): crear, usar una que ya existe o no crear.
+        await EmpresaAsync();
+        await LineaAsync("Construcción [TOKEN]", "2210");
+        await LineaAsync("Amort. acumulada [TOKEN]", "2820");
+        var existente = await Cuentas.AltaAsync(_ctx, new AltaCuenta("2210050", "Edificio de antes"));
+        Assert.True(existente.EsCorrecto, existente.Error?.ToString());
+        var piso = await ContarAsync("SELECT IdActivo FROM Activos WHERE Nombre = 'Piso A'");
+        var lineas = (await Generador.ProponerAsync(_ctx, [_vivienda])).ToDictionary(o => o.NombreNuevo, o => o.Linea.IdPlantilla);
+
+        var r = await Generador.GenerarAsync(_ctx, [_vivienda], [piso],
+        [
+            new DecisionSubcuenta(piso, lineas["Construcción Piso A"], EleccionSubcuenta.Usar, existente.Valor.IdIdentidadContable),
+            new DecisionSubcuenta(piso, lineas["Amort. acumulada Piso A"], EleccionSubcuenta.NoCrear),
+        ]);
+        Assert.Empty(r.Errores);
+        Assert.Equal((0, 1, 1), (r.Creadas, r.Asignadas, r.NoCreadas));
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM SubcuentasActivo WHERE AsignadaAMano = True AND IdIdentidadContable = ?", existente.Valor.IdIdentidadContable));
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM SubcuentasActivoOmitidas WHERE IdActivo = ?", piso));
+        // La elegida conserva su nombre y la omitida no cuenta como que falta: solo queda propuesta como «no crear».
+        Assert.Equal("Edificio de antes", (await Cuentas.ResolverAsync(_ctx, "2210050")).Valor.Nombre);
+        var omitida = Assert.Single(await Generador.ProponerAsync(_ctx, [_vivienda]));
+        Assert.True(omitida.Omitida);
+        Assert.Equal(0, (await Generador.GenerarAsync(_ctx, [_vivienda])).Creadas);
+        // Ya no se borra con «Borrar subcuentas sin apuntes»: era del operador.
+        Assert.Empty(await Generador.SinApuntesAsync(_ctx, lineas["Construcción Piso A"]));
+
+        // Cambiar de idea: se crea y deja de estar apuntada como «no crear».
+        var creada = await Generador.GenerarAsync(_ctx, [_vivienda], [piso], [new DecisionSubcuenta(piso, lineas["Amort. acumulada Piso A"], EleccionSubcuenta.Crear)]);
+        Assert.Equal(1, creada.Creadas);
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM SubcuentasActivoOmitidas"));
+        Assert.Empty(await Generador.ProponerAsync(_ctx, [_vivienda]));
+    }
+
+    [Fact]
+    public async Task La_migracion_trae_el_tipo_cuenta_corriente_con_su_plantilla()
+    {
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM TiposActivo WHERE Codigo = 'CUENTA_CORRIENTE' AND EsAmortizablePredeterminado = False AND EstaActivo = True"));
+        var prefijos = await Bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT p.Prefijo, t.Rol FROM (PlantillasSubcuentasActivo AS p INNER JOIN TiposActivo AS a ON p.IdTipoActivo = a.IdTipoActivo) " +
+            "INNER JOIN TiposSubcuentaActivo AS t ON p.IdTipoSubcuentaActivo = t.IdTipoSubcuentaActivo WHERE a.Codigo = 'CUENTA_CORRIENTE' ORDER BY p.Orden",
+            f => $"{(f.Texto("Prefijo") ?? "").Trim()}:{(f.Texto("Rol") ?? "").Trim()}"));
+        Assert.Equal(["5720:ACTIVO", "5550:LIBRE", "5550:LIBRE", "5550:LIBRE", "6260:LIBRE", "6260:LIBRE", "6260:LIBRE", "6260:LIBRE", "7690:LIBRE", "4730:LIBRE"], prefijos);
+    }
 }

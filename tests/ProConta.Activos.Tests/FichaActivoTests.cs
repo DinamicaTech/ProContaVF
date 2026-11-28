@@ -95,6 +95,16 @@ public sealed class FichaActivoTests
     }
 
     [Fact]
+    public void Una_subcuenta_asignada_a_mano_sin_apuntes_se_desvincula_y_no_se_borra()
+    {
+        // Era del operador antes que del activo (activos 2026-11-28 20:07): al cambiar el tipo se queda en el plan de cuentas.
+        var asignada = Sub(1, "5720015", 0, 0) with { AsignadaAMano = true };
+        var c = ReglasFichaActivo.PlanificarCambio(Vivienda, Vivienda with { IdTipoActivo = 2, CodigoTipo = TiposActivoPgc.Local }, [asignada, Sub(2, "6260009", 0, 0)])!;
+        Assert.Equal([2], c.Borrar.Select(s => s.IdSubcuentaActivo));
+        Assert.Equal([1], c.Desvincular.Select(s => s.IdSubcuentaActivo));
+    }
+
+    [Fact]
     public void Al_marcarlo_como_ajeno_quita_todas_sus_subcuentas_su_centro_y_su_plan()
     {
         var c = ReglasFichaActivo.PlanificarCambio(Vivienda, Vivienda with { EsAjeno = true }, [Sub(1, "6250001", 0, 0)])!;

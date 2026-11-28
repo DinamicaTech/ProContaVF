@@ -100,10 +100,10 @@
           <TextBox Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged}" Width="180" MaxLength="40" ToolTip="Código corto y único en la sociedad; se propone a partir del nombre corto" />
         </StackPanel>
         <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding NoEsInversion, Converter={StaticResource Visible}}">
-          <TextBlock Text="Fecha de compra" Style="{StaticResource Rotulo}" />
-          <TextBox Text="{Binding FechaCompra, UpdateSourceTrigger=PropertyChanged}" Width="110" ToolTip="dd/mm/aaaa. Hoy por defecto. Desde este día empieza a amortizarse" />
+          <TextBlock Text="{Binding TextoFecha}" Style="{StaticResource Rotulo}" />
+          <TextBox Text="{Binding FechaCompra, UpdateSourceTrigger=PropertyChanged}" Width="110" ToolTip="{Binding AyudaFecha}" />
         </StackPanel>
-        <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding PropioNoInversion, Converter={StaticResource Visible}}">
+        <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding PideCoste, Converter={StaticResource Visible}}">
           <TextBlock Text="Coste de compra (€)" Style="{StaticResource Rotulo}" />
           <TextBox Text="{Binding Coste, UpdateSourceTrigger=PropertyChanged}" Width="140" TextAlignment="Right" ToolTip="Precio más gastos de compra (notaría, registro, impuestos)" />
         </StackPanel>

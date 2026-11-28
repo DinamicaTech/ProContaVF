@@ -689,6 +689,10 @@ public partial class VentanaPrincipal : Window
                 AbrirProgramada = id => _facturacion.AbrirProgramada(id),
                 CrearPanelDocumentos = (id, nombre) => _documentos.CrearPanel(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Activo, id, null, nombre)),
                 Cotizaciones = cotizaciones,
+                // Formulario de subcuentas (activos 2026-11-28 20:07): el buscador de cuentas, filtrado por el prefijo de la línea de la plantilla.
+                ElegirSubcuenta = (trabajo, prefijo, titulo) =>
+                    ProConta.Contabilidad.UI.DialogoCuentas.Elegir(this, new ProConta.Contabilidad.UI.BuscadorCuentasVM(cuentas, trabajo, [prefijo]), titulo) is { } c
+                        ? new ProConta.Activos.Subcuentas.SubcuentaElegida(c.IdIdentidadContable, c.Codigo.Trim(), c.Nombre.Trim()) : null,
                 // Análisis de los activos financieros (activos/activos-financieros 2026-11-23): histórico de Yahoo, precio del día de EODHD y cambio del BCE.
                 Cartera = new ProConta.Activos.Gestion.ServicioCarteraFinanciera(bd, servicioActivos, cotizaciones, clienteYahoo, cambiosDivisa),
             },
