@@ -379,7 +379,7 @@ public sealed class MotorAsientosAccessTests : IDisposable
     }
 
     [Fact]
-    public void ElCambioSinEfectoFiscalSoloAdmiteTextosYSubcuentaDelMismoGrupo()
+    public void ElCambioSinEfectoFiscalSoloAdmiteTextosYSubcuentaDeLaMismaCuenta()
     {
         static Asiento A(params Apunte[] apuntes)
         {
@@ -392,7 +392,9 @@ public sealed class MotorAsientosAccessTests : IDisposable
         Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m, "otro concepto"), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300099", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4100001", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
-        Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000002", 100m), Apunte.AlHaber("4770001", 21m))));
+        // Misma cuenta de tres cifras y ninguna fiscal: se admite (contabilidad/asientos 2026-11-28 20:30); otra cuenta, no.
+        Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000002", 100m), Apunte.AlHaber("4770001", 21m))));
+        Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7050001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770002", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 122m), Apunte.AlHaber("7000001", 101m), Apunte.AlHaber("4770001", 21m))));
         var conRetencion = A(Apunte.AlDebe("6230001", 100m), Apunte.AlHaber("4100001", 85m), Apunte.AlHaber("4751001", 15m));
