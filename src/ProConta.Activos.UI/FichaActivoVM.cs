@@ -268,6 +268,12 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         var ej = _modulo.Contexto.Trabajo.Ejercicio;
         var r = await _modulo.Contexto.Servicio.CuentaResultadosAsync(_modulo.Contexto.Trabajo.IdSociedad, IdActivo, ej, false, false);
         var c = r?.Actual;
+        if (TiposActivoPgc.EsCuentaCorriente(f.Datos.CodigoTipo))
+        {
+            Indicadores = IndicadoresCuentaCorriente(await _modulo.Contexto.Servicio.SaldoCuentaCorrienteAsync(_modulo.Contexto.Trabajo, IdActivo), c, ej);
+            Avisar(nameof(Indicadores));
+            return;
+        }
         var pct = f.Amortizable > 0m ? Math.Round(f.Amortizado / f.Amortizable * 100m, 0) : 0m;
         Indicadores =
         [
@@ -282,6 +288,26 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
                 ? $"rentabilidad sobre el coste: {(ren * 100m).ToString("0.0", Es)} %" : "sin ingresos propios", (c?.Resultado ?? 0m) < 0m),
         ];
         Avisar(nameof(Indicadores));
+    }
+
+    /// <summary>Cuenta corriente (activos/cuentas-corrientes 2026-11-28 21:50): saldo, saldo medio, ingresos, gastos y resultado con la rentabilidad sobre el saldo medio.</summary>
+    private static IReadOnlyList<IndicadorFicha> IndicadoresCuentaCorriente(SaldoCuentaCorriente? s, CuentaResultados? c, int ej)
+    {
+        var resultado = c?.Resultado ?? 0m;
+        var ren = s?.Rentabilidad(resultado);
+        return
+        [
+            new("Saldo", s is null ? "—" : Formatos.Importe(s.Saldo), s is null ? $"sin la subcuenta del banco en {ej}"
+                : s.FechaSaldo is DateTime fs ? $"{s.Cuenta} al {Formatos.Fecha(fs)}" : $"{s.Cuenta} sin apuntes en {ej}", (s?.Saldo ?? 0m) < 0m,
+                Ayuda: s is null ? null : "Último saldo disponible: todos los apuntes en firme del ejercicio, la apertura incluida"),
+            new("Saldo medio", s?.SaldoMedio is decimal m ? Formatos.Importe(m) : "—", s is null ? "" : $"del {Formatos.Fecha(s.Desde)} al {Formatos.Fecha(s.Hasta)}",
+                Ayuda: s is null ? null : $"Media del saldo de cada día, {s.Dias} días"),
+            new($"Ingresos de {ej}", Formatos.Importe(c?.Ingresos ?? 0m), "grupo 7 de sus subcuentas y su centro"),
+            new($"Gastos de {ej}", Formatos.Importe(c?.Gastos ?? 0m), "grupo 6 de sus subcuentas y su centro"),
+            new($"Resultado de {ej}", Formatos.Importe(resultado), ren is decimal r
+                ? $"rentabilidad sobre el saldo medio: {(r * 100m).ToString("0.00", Es)} %" + (s!.EjercicioCompleto ? "" : $" ({(s.Proyectada(resultado)!.Value * 100m).ToString("0.00", Es)} % al año)")
+                : "sin saldo medio no hay rentabilidad", resultado < 0m),
+        ];
     }
 
     private async Task CargarApartadoAsync()

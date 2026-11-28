@@ -82,6 +82,9 @@
         <DataTrigger Binding="{Binding TonoRentabilidad}" Value="Malo"><Setter Property="Foreground" Value="{StaticResource Pincel.RojoSaldo}" /></DataTrigger>
       </Style.Triggers>
     </Style>
+    <Style x:Key="Celda.Coste" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+      <Setter Property="ToolTip" Value="{Binding AyudaCoste}" />
+    </Style>
     <Style x:Key="Celda.TonoProyectada" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
       <Setter Property="ToolTip" Value="{Binding AyudaProyectada}" />
       <Style.Triggers>
@@ -165,6 +168,11 @@
             <TextBlock Text="Inmovilizado " Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding TotalInmovilizado}" Style="{StaticResource Texto.Importe}" Margin="0,0,14,0" VerticalAlignment="Center" />
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Visibility="{Binding HayCuentasCorrientes, Converter={StaticResource Visible}}"
+                      ToolTip="Último saldo disponible de las cuentas corrientes que se ven">
+            <TextBlock Text="Bancos " Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TotalBancos}" Style="{StaticResource Texto.Importe}" Margin="0,0,14,0" VerticalAlignment="Center" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Visibility="{Binding HayInversiones, Converter={StaticResource Visible}}"
                       ToolTip="Coste de lo que queda en cartera de las inversiones financieras que se ven (ETFs, fondos y acciones)">
             <TextBlock Text="Inversiones " Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
@@ -238,9 +246,10 @@
             <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" Width="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="centro"
                                 pc:TablaProConta.Ayuda="Centro de coste del activo: de él hereda la actividad de IVA" />
             <DataGridTextColumn Header="Compra" Binding="{Binding Compra}" SortMemberPath="FechaOrden" Width="SizeToCells" MinWidth="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="compra"
-                                pc:TablaProConta.Ayuda="Fecha de compra" />
-            <DataGridTextColumn Header="Coste" Binding="{Binding Coste}" SortMemberPath="CosteOrden" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}"
-                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="coste" pc:TablaProConta.Ayuda="Coste de compra: precio más gastos" />
+                                pc:TablaProConta.Ayuda="Fecha de compra (en las cuentas corrientes, la de apertura)" />
+            <DataGridTextColumn Header="Coste" Binding="{Binding Coste}" SortMemberPath="CosteOrden" Width="120" ElementStyle="{StaticResource Celda.Coste}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="coste"
+                                pc:TablaProConta.Ayuda="Coste de compra: precio más gastos. En las cuentas corrientes, el último saldo disponible del banco" />
             <DataGridTextColumn Header="Amortizado" Binding="{Binding Amortizado}" SortMemberPath="AmortizadoOrden" Width="88" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="amortizado"
                                 pc:TablaProConta.Ayuda="Amortización acumulada en su subcuenta sobre lo amortizable de su plan" />
