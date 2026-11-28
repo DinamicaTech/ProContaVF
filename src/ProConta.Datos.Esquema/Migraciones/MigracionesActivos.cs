@@ -231,6 +231,7 @@ public static class MigracionesActivos
         [
             new("SubcuentasActivo", "AsignadaAMano", "La subcuenta ya existía y el operador la eligió para esta línea de la plantilla al dar de alta el activo (o en «Generar las que falten…»): conserva su nombre y no se renombra con el del activo."),
             new("SubcuentasActivoOmitidas", null, "Líneas de la plantilla de su tipo que el operador decidió no crear para un activo (opción «No crear»): no cuentan como subcuentas que le faltan."),
+            new("SubcuentasActivoOmitidas", "IdSubcuentaActivoOmitida", "Identificador autonumérico de la fila."),
             new("SubcuentasActivoOmitidas", "IdActivo", "Activo."),
             new("SubcuentasActivoOmitidas", "IdPlantillaSubcuentaActivo", "Línea de la plantilla que no se crea para ese activo."),
             new("SubcuentasActivoOmitidas", "FechaHoraCreacion", "Cuándo se decidió no crearla."),
