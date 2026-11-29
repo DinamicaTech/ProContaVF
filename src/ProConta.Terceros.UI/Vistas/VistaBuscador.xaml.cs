@@ -15,6 +15,9 @@ public partial class VistaBuscador : UserControl
     {
         EnfocarBusquedaCommand = new ComandoDelegado(() => { CajaBusqueda.Focus(); CajaBusqueda.SelectAll(); });
         InitializeComponent();
+        // «Abrir lo seleccionado» (Intro por defecto) en la tabla, con la tecla del catálogo de atajos; también sale en la ayuda F1.
+        Tabla.InputBindings.Add(new Atajo(OperativasPlataforma.AbrirSeleccion,
+            new ComandoDelegado(() => Vm?.AbrirCommand.Execute(null), () => Vm?.AbrirCommand.CanExecute(null) == true)) { Motivo = "selecciona una fila" });
         Loaded += (_, _) =>
         {
             if (DataContext is BuscadorTercerosVM { ModoSeleccion: true })
