@@ -11,7 +11,7 @@ namespace ProConta.Compras.Tests;
 /// </summary>
 public sealed class NavegacionMantenimientoTests
 {
-    private sealed class ProveedorFalso(string clave, string categoria) : ProveedorBase
+    private sealed class ProveedorFalso(string clave, string categoria, params string[] campos) : ProveedorBase
     {
         public List<RegistroMantenimiento> Guardados { get; } = [];
         public override string Clave => clave;
@@ -20,7 +20,7 @@ public sealed class NavegacionMantenimientoTests
         public override string Finalidad => "";
         public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Compartido;
         public override string NombreRegistro => clave;
-        public override IReadOnlyList<CampoMantenimiento> Campos => [];
+        public override IReadOnlyList<CampoMantenimiento> Campos => campos.Select(c => new CampoMantenimiento(c, c)).ToList();
         public override IReadOnlyList<ColumnaLista> Columnas => [];
         public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) => Task.FromResult<IReadOnlyList<RegistroMantenimiento>>([]);
         public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto)
@@ -109,5 +109,16 @@ public sealed class NavegacionMantenimientoTests
 
         Assert.Equal("hecho", (await p.EjecutarAsync("probar", g.Valor, Ctx)).Valor.Mensaje);
         Assert.False((await p.EjecutarAsync("otra", g.Valor, Ctx)).EsCorrecto);
+    }
+
+    [Fact]
+    public void El_certificado_va_entre_el_domicilio_y_el_iban_en_su_propia_fila()
+    {
+        var p = new ProveedorConComplemento(new ProveedorFalso("sociedades", "Empresas y ejercicios", "IdSociedad", "Telefono", "IbanDomiciliacion"),
+            new ComplementoCertificadoEmpresa(null!, "ident", "IbanDomiciliacion", certificados: () => []));
+        Assert.Equal(new[] { "IdSociedad", "Telefono", "Huella", "HuellaGuardada", "IbanDomiciliacion" }, p.Campos.Select(c => c.Clave));
+        Assert.True(p.Campos[2].NuevaFila);
+        Assert.Equal("probaraeat", p.Campos[3].AccionJunto);
+        Assert.Contains(p.Acciones, a => a.Clave == "probaraeat");
     }
 }

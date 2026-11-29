@@ -74,6 +74,10 @@ public sealed record ApartadoExplicacion(string Titulo, string Texto);
 public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo Tipo = TipoCampo.Texto)
 {
     public string? Grupo { get; init; }
+    /// <summary>Empieza una fila nueva en la ficha, aunque quepa en la anterior (plataforma/mantenimiento 2026-11-29).</summary>
+    public bool NuevaFila { get; init; }
+    /// <summary>Acción del mantenimiento que se ofrece también como botón junto al campo (p. ej. probar el certificado).</summary>
+    public string? AccionJunto { get; init; }
     public string? Ayuda { get; init; }
     public bool Obligatorio { get; init; }
     public int? Longitud { get; init; }

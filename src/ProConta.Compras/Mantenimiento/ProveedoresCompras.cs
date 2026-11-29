@@ -481,13 +481,14 @@ public sealed record CertificadoEquipo(string Huella, string Titular, string? Ni
 /// la presentación de modelos y, más adelante, VeriFactu. Cada equipo que lo use debe tenerlo instalado; con el mismo
 /// certificado, la huella es la misma.
 /// </summary>
-public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
+public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, string? antes = null, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
     Func<string, string, CancellationToken, Task<Proveedores.ResultadoNifAeat>>? consultar = null) : IComplementoMantenimiento
 {
     private const string Titulo = "Certificado de la empresa";
     private IReadOnlyList<OpcionCampo> _opciones = [new(null, "Sin certificado")];
 
     public IReadOnlyList<string> Sinonimos => ["certificado", "aeat", "firma", "verifactu", "vnif", "huella"];
+    public string? Antes => antes;
     public IReadOnlyList<AccionMantenimiento> Acciones =>
         [new("probaraeat", "Probar el certificado con la AEAT", "Consulta en la AEAT el NIF de esta empresa con su certificado guardado y dice si responde. Guarda antes los cambios.", Modifica: false)];
 
@@ -495,14 +496,14 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, F
     [
         new("Huella", "Certificado digital", TipoCampo.Lista)
         {
-            Grupo = grupo, Opciones = _opciones, Ancho = "l", Sinonimos = Sinonimos,
+            Grupo = grupo, NuevaFila = true, Opciones = _opciones, Ancho = "l", Sinonimos = Sinonimos,
             Ayuda = "Certificado con el que esta empresa consulta la AEAT, presenta los modelos y, más adelante, envía a VeriFactu. Salen los instalados en Windows " +
                 "(del equipo o de tu usuario) con clave privada y sin caducar. Si no sale, instálalo en este equipo (doble clic en el .pfx) y vuelve a abrir esta pantalla. " +
-                "Para comprobarlo, «Probar el certificado con la AEAT» en Acciones.",
+                "Para comprobarlo, guarda y pulsa «Probar el certificado con la AEAT».",
         },
         new("HuellaGuardada", "Huella del certificado", TipoCampo.Codigo)
         {
-            Grupo = grupo, SoloLectura = true, Ancho = "l", Sinonimos = ["huella"],
+            Grupo = grupo, SoloLectura = true, Ancho = "l", Sinonimos = ["huella"], AccionJunto = "probaraeat",
             Ayuda = "Huella del certificado que usa ahora la empresa, para comprobar cuál es. Cambia al guardar otro en «Certificado digital».",
         },
     ];

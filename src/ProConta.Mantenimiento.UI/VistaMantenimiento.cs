@@ -413,12 +413,24 @@ public sealed class VistaMantenimiento : UserControl
         if (parametros.Count > 0)
         {
             if (ambos) panel.Children.Add(Rotulo("Parámetros"));
-            var campos = new WrapPanel { Margin = new Thickness(0, 6, 0, 6) };
-            var etiquetas = new List<TextBlock>();
-            foreach (var c in parametros) campos.Children.Add(Campo(c, etiquetas));
-            // Tras cada colocación (con la letra del tema ya aplicada y al cambiar el ancho, que reparte los campos en otras filas).
-            campos.SizeChanged += (_, e) => { if (e.WidthChanged) IgualarAlturaEtiquetas(campos, etiquetas); };
-            panel.Children.Add(campos);
+            // Un panel por fila pedida (CampoMantenimiento.NuevaFila); dentro, los campos se reparten con el ancho.
+            WrapPanel? campos = null;
+            List<TextBlock> etiquetas = [];
+            foreach (var c in parametros)
+            {
+                if (campos is null || (c.Definicion.NuevaFila && campos.Children.Count > 0))
+                {
+                    var fila = new WrapPanel { Margin = new Thickness(0, campos is null ? 6 : 0, 0, 0) };
+                    var deFila = new List<TextBlock>();
+                    // Tras cada colocación (con la letra del tema ya aplicada y al cambiar el ancho, que reparte los campos en otras filas).
+                    fila.SizeChanged += (_, e) => { if (e.WidthChanged) IgualarAlturaEtiquetas(fila, deFila); };
+                    panel.Children.Add(fila);
+                    campos = fila;
+                    etiquetas = deFila;
+                }
+                campos.Children.Add(Campo(c, etiquetas));
+            }
+            if (campos is not null) campos.Margin = new Thickness(campos.Margin.Left, campos.Margin.Top, 0, 6);
         }
         if (cuentas.Count > 0)
         {
@@ -704,6 +716,19 @@ public sealed class VistaMantenimiento : UserControl
             bloque.Children.Add(control);
         if (c.Bloqueo is string motivo)
             bloque.Children.Add(new TextBlock { Text = motivo, FontSize = (double)FindResource("Letra.Pequena"), Foreground = (Brush)FindResource("Pincel.Apagado"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+        // Acción del mantenimiento junto al campo (p. ej. «Probar el certificado con la AEAT»), además de en «Acciones».
+        if (c.Definicion.AccionJunto is { } clave && _vm.Acciones.FirstOrDefault(x => x.Clave == clave) is { } accion)
+        {
+            var boton = new Button
+            {
+                Content = accion.Texto, ToolTip = accion.Ayuda, Command = _vm.AccionCommand, CommandParameter = accion.Clave, Style = (Style)FindResource("Boton.Pequeno"),
+                VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 10),
+            };
+            var conBoton = new StackPanel { Orientation = Orientation.Horizontal };
+            conBoton.Children.Add(bloque);
+            conBoton.Children.Add(boton);
+            return conBoton;
+        }
         return bloque;
     }
 

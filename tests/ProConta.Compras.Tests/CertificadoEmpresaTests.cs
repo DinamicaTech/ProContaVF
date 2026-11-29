@@ -37,7 +37,7 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
         var instalados = new[] { new CertificadoEquipo("AA11", "EMISOR", "B12345674", new DateTime(2030, 1, 1)) };
         string? consultado = null, sociedad = null;
-        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", () => instalados,
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => instalados, consultar:
             (s, nif, _) => { sociedad = s; consultado = nif; return Task.FromResult(new ResultadoNifAeat(true, true, "SOCIEDAD SINTETICA", null)); });
 
         // La ficha de la empresa T01 (aunque la de trabajo fuera otra) lleva sus campos arriba, en el grupo pedido.
@@ -55,7 +55,7 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         Assert.Equal("AA11", leida["HuellaGuardada"]);
 
         // En otro equipo sin ese certificado, la huella guardada sigue y se avisa.
-        var otro = new ComplementoCertificadoEmpresa(bd, "ident", () => []);
+        var otro = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => []);
         var enOtro = new RegistroMantenimiento("T01");
         await otro.CompletarAsync([enOtro], _c);
         Assert.Equal("AA11", enOtro["Huella"]);
@@ -73,7 +73,7 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
     {
         var bd = _copia.Bd();
         await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
-        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", () => []);
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => []);
         var antes = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"));
         Assert.True((await complemento.GuardarAsync("T01", new RegistroMantenimiento("T01"), _c)).EsCorrecto);
         Assert.Equal(Convert.ToInt32(antes), Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"))));

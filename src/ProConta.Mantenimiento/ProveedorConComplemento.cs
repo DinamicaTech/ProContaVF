@@ -6,7 +6,7 @@ namespace ProConta.Mantenimiento;
 /// <summary>
 /// Datos de otro módulo que se ven y se editan dentro de la ficha de un mantenimiento ajeno (plataforma/mantenimiento
 /// 2026-11-29): por ejemplo, el certificado de cada empresa, que se guarda en VeriFactuConfiguracion pero se elige en la ficha
-/// de Empresas. Sus campos van delante de los del mantenimiento, en el grupo que declaren; el complemento los lee y los guarda
+/// de Empresas. Sus campos van delante de los del mantenimiento (o del campo <see cref="Antes"/>), en el grupo que declaren; el complemento los lee y los guarda
 /// en su propia tabla.
 /// </summary>
 public interface IComplementoMantenimiento
@@ -14,6 +14,8 @@ public interface IComplementoMantenimiento
     IReadOnlyList<CampoMantenimiento> Campos { get; }
     IReadOnlyList<AccionMantenimiento> Acciones { get; }
     IReadOnlyList<string> Sinonimos { get; }
+    /// <summary>Clave del campo del mantenimiento delante del que van sus campos; null o si no existe, al principio.</summary>
+    string? Antes => null;
 
     /// <summary>Añade a cada registro los valores de sus campos (y prepara, si hace falta, las opciones de sus listas).</summary>
     Task CompletarAsync(IReadOnlyList<RegistroMantenimiento> registros, ContextoMantenimiento contexto);
@@ -45,7 +47,16 @@ public sealed class ProveedorConComplemento(IProveedorMantenimiento original, IC
     public string NombreRegistro => original.NombreRegistro;
     public IReadOnlyList<string> Sinonimos => [.. original.Sinonimos, .. complemento.Sinonimos];
     public IReadOnlyList<GrupoCampos> Grupos => original.Grupos;
-    public IReadOnlyList<CampoMantenimiento> Campos => [.. complemento.Campos, .. original.Campos];
+    public IReadOnlyList<CampoMantenimiento> Campos
+    {
+        get
+        {
+            var campos = original.Campos.ToList();
+            var i = complemento.Antes is { } antes ? campos.FindIndex(c => string.Equals(c.Clave, antes, StringComparison.OrdinalIgnoreCase)) : -1;
+            campos.InsertRange(Math.Max(i, 0), complemento.Campos);
+            return campos;
+        }
+    }
     public IReadOnlyList<ColumnaLista> Columnas => original.Columnas;
     public IReadOnlyList<AccionMantenimiento> Acciones => [.. complemento.Acciones, .. original.Acciones];
 

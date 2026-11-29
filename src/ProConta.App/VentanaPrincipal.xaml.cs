@@ -390,7 +390,7 @@ public partial class VentanaPrincipal : Window
         var indiceEmpresas = proveedoresOrganizacion.FindIndex(x => x.Clave == "sociedades");
         if (indiceEmpresas >= 0)
             proveedoresOrganizacion[indiceEmpresas] = new ProveedorConComplemento(proveedoresOrganizacion[indiceEmpresas],
-                new ProConta.Compras.Mantenimiento.ComplementoCertificadoEmpresa(bd, "ident"));
+                new ProConta.Compras.Mantenimiento.ComplementoCertificadoEmpresa(bd, "ident", "IbanDomiciliacion"));
         if (proveedoresOrganizacion.OfType<ProveedorTablaAccess>().FirstOrDefault(p => p.Clave == "ejercicios") is { } ejerciciosMantenimiento)
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
