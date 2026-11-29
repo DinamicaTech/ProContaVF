@@ -43,8 +43,9 @@ public sealed class ProveedorCuentasFiscales(IBaseDatos bd) : ProveedorBase
             Ayuda = "Las subcuentas del plan del ejercicio de trabajo que empiezan por el prefijo: las que quedan bloqueadas en un trimestre cerrado." },
     ];
 
+    /// <summary>La lista es estrecha: el motivo va solo en la ficha, para que el nombre de la cuenta se lea entero.</summary>
     public override IReadOnlyList<ColumnaLista> Columnas =>
-        [new("Prefijo", "Prefijo", 70), new("Cuenta", "Cuenta", 240), new("Modelos", "Modelo", 80), new("Motivo", "Por qué es fiscal")];
+        [new("Prefijo", "Prefijo", 60), new("Cuenta", "Cuenta"), new("Modelos", "Modelo", 75)];
 
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) => bd.EjecutarAsync(async s =>
     {
