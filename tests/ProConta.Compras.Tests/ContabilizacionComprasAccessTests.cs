@@ -127,6 +127,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         var motor = new MotorAsientosAccess(Bd, reloj: _reloj, origenes: [new OrigenAsientoCompras()]);
         var asiento = (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!;
         var gasto = asiento.Apuntes.Where(a => a.CodigoCuenta == "6290000").Select(a => a.IdApunte).ToList();
+        Assert.True(gasto.Count > 1, "La factura lleva dos tipos de IVA: el gasto va en varios apuntes de la misma cuenta.");
 
         // (a) Gasto genérico a la subcuenta del activo: la factura la sigue y el asiento no queda modificado a mano.
         var cambio = await motor.CambiarCuentaApuntesAsync(_ctx, gasto, "6290003", _actor, "Es del activo");
