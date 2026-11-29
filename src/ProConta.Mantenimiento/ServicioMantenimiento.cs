@@ -25,7 +25,7 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
     /// <summary>
     /// Navegación de la pantalla: las categorías en el orden de <see cref="Categorias"/> y, al final, las que no están en la
     /// lista, para que ningún mantenimiento se quede sin entrada (usabilidad 2026-11-29). Dentro de cada categoría, en el orden
-    /// de registro, salvo los que piden salir tras otro (<see cref="IProveedorMantenimiento.SituarTras"/>).
+    /// de registro.
     /// </summary>
     public IReadOnlyList<(string Categoria, IReadOnlyList<IProveedorMantenimiento> Proveedores)> Navegacion()
     {
@@ -35,11 +35,6 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         {
             var deCategoria = Proveedores.Where(p => p.Categoria == categoria).ToList();
             if (deCategoria.Count == 0) continue;
-            foreach (var p in deCategoria.Where(p => p.SituarTras is not null && deCategoria.Any(o => o.Clave == p.SituarTras)).ToList())
-            {
-                deCategoria.Remove(p);
-                deCategoria.Insert(deCategoria.FindIndex(o => o.Clave == p.SituarTras) + 1, p);
-            }
             r.Add((categoria, deCategoria));
         }
         return r;

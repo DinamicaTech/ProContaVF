@@ -79,8 +79,8 @@ public sealed class BloquesFase4VM : ModeloVista
     public EstadoCertificado? Certificado { get => _certificado; private set { if (Fijar(ref _certificado, value)) Avisar(nameof(HayCertificado)); } }
     public bool HayCertificado => Certificado is not null;
 
-    /// <summary>Abre Configuración › Parámetros y tablas › «Certificado de la empresa».</summary>
-    public ICommand AbrirCertificadoCommand => _abrirCertificado ??= new ComandoDelegado(() => _acciones.AbrirParametros?.Invoke("certificadoempresa"), () => _acciones.AbrirParametros is not null);
+    /// <summary>Abre Configuración › Parámetros y tablas › Empresas › «Certificado digital».</summary>
+    public ICommand AbrirCertificadoCommand => _abrirCertificado ??= new ComandoDelegado(() => _acciones.AbrirParametros?.Invoke("sociedades"), () => _acciones.AbrirParametros is not null);
     private ICommand? _abrirCertificado;
 
     // ------------------------------------------------------------ carga
@@ -148,7 +148,7 @@ public sealed class BloquesFase4VM : ModeloVista
         catch (Exception ex) when (mia == _carga)
         {
             Certificado = new EstadoCertificado(SemaforoCertificado.Gris, "Certificado: no se ha podido leer",
-                $"No he podido leer el certificado de la empresa: {ex.Message}. Pulsa «Actualizar» para reintentarlo, o clic para abrir Configuración › Parámetros y tablas › «Certificado de la empresa».", null);
+                $"No he podido leer el certificado de la empresa: {ex.Message}. Pulsa «Actualizar» para reintentarlo, o clic para abrir Configuración › Parámetros y tablas › Empresas › «Certificado digital».", null);
         }
     }
 

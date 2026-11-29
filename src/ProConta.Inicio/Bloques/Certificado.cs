@@ -7,7 +7,7 @@ namespace ProConta.Inicio.Bloques;
 public enum SemaforoCertificado { Verde, Amarillo, Rojo, Gris }
 
 /// <summary>
-/// Lo que se sabe del certificado de la empresa (VeriFactuConfiguracion: el que se elige en Parámetros › «Certificado de la empresa»):
+/// Lo que se sabe del certificado de la empresa (VeriFactuConfiguracion: el que se elige en Parámetros y tablas › Empresas › «Certificado digital»):
 /// si hay uno elegido, si está instalado en este equipo y, si lo está, su nombre (CN), NIF y caducidad.
 /// </summary>
 public sealed record DatosCertificado(bool Elegido, bool Instalado, string? Nombre = null, string? Nif = null, DateTime? Caduca = null)
@@ -26,7 +26,7 @@ public sealed record EstadoCertificado(SemaforoCertificado Semaforo, string Text
 
     private const string ComoRenovar =
         "Para renovarlo, pide el nuevo a tu proveedor (FNMT, Camerfirma…) antes de que caduque, instálalo en Windows (doble clic en el .pfx) " +
-        "y elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa». Clic: abre esa pantalla.";
+        "y elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital». Clic: abre esa pantalla.";
 
     /// <summary>Verde si caduca en más de 60 días, amarillo entre 30 y 60, rojo con menos de 30 o ya caducado (propietario 2026-11-23 13:59).</summary>
     public static SemaforoCertificado Color(int dias) => dias > DiasVerde ? SemaforoCertificado.Verde : dias >= DiasRojo ? SemaforoCertificado.Amarillo : SemaforoCertificado.Rojo;
@@ -36,11 +36,11 @@ public sealed record EstadoCertificado(SemaforoCertificado Semaforo, string Text
         if (!d.Elegido)
             return new(SemaforoCertificado.Gris, "Sin certificado de la empresa",
                 "La sociedad no tiene certificado elegido: sin él no se puede presentar a la AEAT, consultar NIF ni enviar a VeriFactu. " +
-                "Instálalo en Windows (doble clic en el .pfx) y elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa». Clic: abre esa pantalla.", null);
+                "Instálalo en Windows (doble clic en el .pfx) y elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital». Clic: abre esa pantalla.", null);
         if (!d.Instalado || d.Caduca is not DateTime caduca)
             return new(SemaforoCertificado.Rojo, "Certificado no instalado en este equipo",
                 "El certificado elegido para la sociedad no está en el almacén de Windows de este equipo (ni del equipo ni de tu usuario), así que no se puede usar para presentar a la AEAT. " +
-                "Instálalo aquí (doble clic en el .pfx) o elige otro en Configuración › Parámetros y tablas › «Certificado de la empresa». Clic: abre esa pantalla.", null);
+                "Instálalo aquí (doble clic en el .pfx) o elige otro en Configuración › Parámetros y tablas › Empresas › «Certificado digital». Clic: abre esa pantalla.", null);
         var dias = (caduca.Date - hoy.Date).Days;
         var nombre = d.Nombre is { Length: > 0 } n ? n : "Certificado de la empresa";
         var cuando = dias switch
@@ -59,7 +59,7 @@ public sealed record EstadoCertificado(SemaforoCertificado Semaforo, string Text
             _ => $"Faltan menos de {DiasRojo} días: renuévalo cuanto antes.",
         };
         var ayuda = $"Certificado de la empresa: {nombre}{(d.Nif is { Length: > 0 } nif ? $" (NIF {nif})" : "")}, {cuando}. {regla}" +
-                    (semaforo == SemaforoCertificado.Verde ? " Clic: abre Configuración › Parámetros y tablas › «Certificado de la empresa»." : " " + ComoRenovar);
+                    (semaforo == SemaforoCertificado.Verde ? " Clic: abre Configuración › Parámetros y tablas › Empresas › «Certificado digital»." : " " + ComoRenovar);
         return new(semaforo, $"{nombre} · {cuando}", ayuda, dias);
     }
 

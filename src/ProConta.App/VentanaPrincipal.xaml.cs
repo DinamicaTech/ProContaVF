@@ -386,6 +386,11 @@ public partial class VentanaPrincipal : Window
 
         // Parámetros y tablas › Ejercicios lleva también «Crear el ejercicio siguiente…» (contabilidad/procesos/nuevo-ejercicio 2026-11-17 15:38).
         var proveedoresOrganizacion = ProveedoresOrganizacion.Todos(bd).ToList();
+        // El certificado de cada empresa se elige arriba en su ficha de Empresas, aunque se guarda en VeriFactuConfiguracion (plataforma/mantenimiento 2026-11-29).
+        var indiceEmpresas = proveedoresOrganizacion.FindIndex(x => x.Clave == "sociedades");
+        if (indiceEmpresas >= 0)
+            proveedoresOrganizacion[indiceEmpresas] = new ProveedorConComplemento(proveedoresOrganizacion[indiceEmpresas],
+                new ProConta.Compras.Mantenimiento.ComplementoCertificadoEmpresa(bd, "ident"));
         if (proveedoresOrganizacion.OfType<ProveedorTablaAccess>().FirstOrDefault(p => p.Clave == "ejercicios") is { } ejerciciosMantenimiento)
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
