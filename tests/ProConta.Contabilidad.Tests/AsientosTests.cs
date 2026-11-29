@@ -141,6 +141,28 @@ public class CorreccionAutomaticoTests
         Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(antes, despues));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(antes, Venta(baseImponible: 200m)));
     }
+
+    [Fact]
+    public void LaSubcuentaDeLaMismaCuentaDeTresCifrasNoTieneEfectoFiscal()
+    {
+        // Gasto genérico a la subcuenta de un activo: misma cuenta 622, aunque el asiento lleve retenciones.
+        Assert.True(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "6220003", conRetenciones: false));
+        Assert.True(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "6220003", conRetenciones: true));
+        // Terceros: igual que antes, solo si el asiento no lleva la 4751.
+        Assert.True(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("4300001", "4300002", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("4100001", "4100002", conRetenciones: true));
+        // Otra cuenta de tres cifras, o una cuenta fiscal a cualquier lado: bloqueado.
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "6280001", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "2160001", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("4720021", "4720010", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6230001", "6230002", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("62", "6220003", conRetenciones: false));
+
+        var antes = Venta();
+        var despues = Venta();
+        despues.Apuntes[1].CodigoCuenta = despues.Apuntes[1].CodigoCuenta[..3] + "9999";
+        Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(antes, despues));
+    }
 }
 
 [Trait("Categoria", "Access")]
@@ -295,7 +317,7 @@ public sealed class MotorAsientosAccessTests : IDisposable
     public async Task TrimestreCerradoAdmiteCambiarTextosYLaSubcuentaDelTerceroSinEfectoFiscal()
     {
         await PrepararAsync();
-        foreach (var (codigo, nombre) in new[] { ("4770001", "IVA repercutido sintético"), ("4300002", "Otro cliente sintético"), ("4751001", "Retenciones sintéticas"), ("4100001", "Acreedor sintético"), ("4100002", "Otro acreedor sintético") })
+        foreach (var (codigo, nombre) in new[] { ("4770001", "IVA repercutido sintético"), ("4300002", "Otro cliente sintético"), ("4751001", "Retenciones sintéticas"), ("4100001", "Acreedor sintético"), ("4100002", "Otro acreedor sintético"), ("7000002", "Ventas del activo sintéticas"), ("6290002", "Otros servicios del activo") })
             Assert.True((await Cuentas().AltaAsync(_ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
         var motor = Motor();
         // Factura con IVA en marzo (430 al Debe; 700 y 477 al Haber) y otra con retención; luego se cierra el primer trimestre.
@@ -325,6 +347,13 @@ public sealed class MotorAsientosAccessTests : IDisposable
         b.Apuntes[0].CodigoCuenta = "4300001";
         Assert.True((await motor.GuardarManualAsync(b, _actor, "Volver al cliente")).EsCorrecto);
 
+        // (c) La subcuenta de ventas por otra de la misma cuenta 700: se admite aunque el asiento lleve IVA (contabilidad/asientos 2026-11-28 20:30).
+        var v = (await motor.ObtenerAsync(idFactura))!;
+        var ventas = await motor.CambiarCuentaApuntesAsync(_ctx, [v.Apuntes[1].IdApunte], "7000002", _actor, "Ventas del activo");
+        Assert.True(ventas.EsCorrecto, ventas.Error?.ToString());
+        Assert.Equal("7000002", (await motor.ObtenerAsync(idFactura))!.Apuntes[1].CodigoCuenta);
+        Assert.True((await motor.CambiarCuentaApuntesAsync(_ctx, [v.Apuntes[1].IdApunte], "7000001", _actor, "Volver")).EsCorrecto);
+
         // Lo demás sigue bloqueado: importes, otra cuenta que no es del grupo, la cuenta de IVA, la fecha y el borrado.
         var c = (await motor.ObtenerAsync(idFactura))!;
         c.Apuntes[0].Debe = Nucleo.Importes.Importe.Redondear(122m);
@@ -341,12 +370,16 @@ public sealed class MotorAsientosAccessTests : IDisposable
         // Con la 4751 (retenciones) ni siquiera la subcuenta del acreedor; los textos sí.
         var r = (await motor.ObtenerAsync(idRetencion))!;
         Assert.Equal("Asientos.TrimestreCerrado", (await motor.CambiarCuentaApuntesAsync(_ctx, [r.Apuntes[1].IdApunte], "4100002", _actor, "Otro acreedor")).Error!.Codigo);
+        // La subcuenta del gasto sí, aunque lleve la 4751: no es de terceros y sigue en la misma cuenta 629.
+        Assert.True((await motor.CambiarCuentaApuntesAsync(_ctx, [r.Apuntes[0].IdApunte], "6290002", _actor, "Gasto del activo")).EsCorrecto);
+        r = (await motor.ObtenerAsync(idRetencion))!;
+        Assert.Equal("6290002", r.Apuntes[0].CodigoCuenta);
         r.Apuntes[1].Descripcion = "Profesional · marzo";
         Assert.True((await motor.GuardarManualAsync(r, _actor, "Concepto")).EsCorrecto);
     }
 
     [Fact]
-    public void ElCambioSinEfectoFiscalSoloAdmiteTextosYSubcuentaDelMismoGrupo()
+    public void ElCambioSinEfectoFiscalSoloAdmiteTextosYSubcuentaDeLaMismaCuenta()
     {
         static Asiento A(params Apunte[] apuntes)
         {
@@ -359,7 +392,9 @@ public sealed class MotorAsientosAccessTests : IDisposable
         Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m, "otro concepto"), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300099", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4100001", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m))));
-        Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000002", 100m), Apunte.AlHaber("4770001", 21m))));
+        // Misma cuenta de tres cifras y ninguna fiscal: se admite (contabilidad/asientos 2026-11-28 20:30); otra cuenta, no.
+        Assert.True(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000002", 100m), Apunte.AlHaber("4770001", 21m))));
+        Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7050001", 100m), Apunte.AlHaber("4770001", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770002", 21m))));
         Assert.False(ReglasAsiento.EsCambioSinEfectoFiscal(original, A(Apunte.AlDebe("4300001", 122m), Apunte.AlHaber("7000001", 101m), Apunte.AlHaber("4770001", 21m))));
         var conRetencion = A(Apunte.AlDebe("6230001", 100m), Apunte.AlHaber("4100001", 85m), Apunte.AlHaber("4751001", 15m));

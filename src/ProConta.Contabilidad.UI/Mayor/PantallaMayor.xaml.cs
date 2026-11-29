@@ -202,19 +202,15 @@ public partial class PantallaMayor : UserControl
         var automaticos = sel.Any(f => f.Fila.EsAutomatico);
         var cerrados = sel.Any(f => f.Fila.EjercicioCerrado);
         var porQueNoCambiar = !escribe ? soloConsulta : cerrados ? "Hay filas de un ejercicio cerrado: sus apuntes son de solo consulta" : null;
-        // El apunte de banco de un asiento automático no cambia de cuenta; las líneas de IVA de una factura las rechaza el motor con su porqué.
-        var bancoAutomatico = sel.Any(f => f.Fila.EsAutomatico && ProConta.Contabilidad.Asientos.ReglasAsiento.EsCuentaBanco(f.Cuenta)) ? MayorVM.MotivoBancoAutomatico : null;
         menu.Items.Add(Opcion("Cambiar el concepto…", "Icono.edit", () => _ = _vm.CambiarConceptoAsync(sel), null,
             "Cambia el concepto de los apuntes de la selección, también de asientos automáticos (si se regenera su origen, vuelve el original), con su motivo en el historial",
             porQueNoCambiar is null, porQueNoCambiar));
-        menu.Items.Add(Opcion("Cambiar la subcuenta del apunte…", "Icono.swap", () => _ = _vm.CambiarCuentaAsync(sel), null,
-            "Pasa los apuntes de la selección a otra subcuenta, con su motivo en el historial" + (automaticos ? ". Los de asientos automáticos quedan marcados como modificados a mano: regenerar su origen deshace el cambio" : ""),
-            (porQueNoCambiar ?? bancoAutomatico) is null, porQueNoCambiar ?? bancoAutomatico));
-        var contrapartida = una is not null && una.Fila.IdsApunteContrapartida.Count > 0;
-        menu.Items.Add(Opcion(contrapartida ? $"Cambiar la contrapartida {una!.Contrapartida}…" : "Cambiar la contrapartida…", "Icono.swap",
-            () => _ = _vm.CambiarContrapartidaAsync(una!), null, "Pasa la línea de la contrapartida de este asiento a otra subcuenta, con su motivo en el historial",
-            porQueNoCambiar is null && contrapartida,
-            porQueNoCambiar ?? (una is null ? "Elige una sola fila" : "Esta fila no tiene una contrapartida única: ábrela con «Ver asiento»")));
+        // Un solo «Cambiar la subcuenta…» con un paso previo que elige el lado (la cuenta del Mayor o la contrapartida); el banco de
+        // los automáticos y las líneas de IVA de las facturas siguen sin cambiarse (contabilidad/mayor 2026-11-28 20:30).
+        menu.Items.Add(Opcion("Cambiar la subcuenta…", "Icono.swap", () => _ = _vm.CambiarCuentaAsync(sel), null,
+            "Pasa a otra subcuenta los apuntes de la selección: primero eliges si cambias la cuenta del Mayor o la contrapartida; pide el motivo y queda en el historial" +
+            (automaticos ? ". Los de asientos automáticos quedan marcados como modificados a mano: regenerar su origen deshace el cambio" : ""),
+            porQueNoCambiar is null, porQueNoCambiar));
         menu.Items.Add(new Separator());
         var cuentasSel = sel.Select(f => f.Cuenta).Distinct().ToList();
         var importeSel = sel.Sum(f => f.Debe - f.Haber);

@@ -61,6 +61,36 @@ public sealed class MayorTests
     public void LasFacturasConYSinFSonLaMisma(string? documento, string esperado) => Assert.Equal(esperado, Facturas.Normalizar(documento));
 
     [Fact]
+    public async Task CambiarLaSubcuentaOfreceLaDelMayorOLaContrapartidaConLaPrimeraYMas()
+    {
+        var s = await DatosMayorSinteticos.SesionAsync(DatosMayorSinteticos.Fuente());
+        await s.VerCuentasAsync(["5720001"]);
+        // Cobro (contrapartida única 4300001) y remesa (varias cuentas al otro lado).
+        var filas = s.Resultado.Filas.Where(f => f.IdAsiento is 7 or 8).ToList();
+        var lados = LadosCambioSubcuenta.De(filas);
+        var mayor = lados.Single(l => l.Lado == LadoCambioSubcuenta.Mayor);
+        Assert.Equal("5720001 Banco sintético · la del Mayor", mayor.Texto);
+        Assert.True(mayor.Activa);
+        Assert.Equal(filas.SelectMany(f => f.IdsApunte).Order(), mayor.IdsApunte.Order());
+        var contra = lados.Single(l => l.Lado == LadoCambioSubcuenta.Contrapartida);
+        Assert.Equal("4300001 Cliente uno · la contrapartida", contra.Texto);
+        Assert.True(contra.Activa);
+        Assert.Equal(1, contra.FilasQueNoCambian);
+        Assert.Equal(filas.Single(f => f.IdAsiento == 7).IdsApunteContrapartida, contra.IdsApunte);
+        Assert.Contains("1 fila tiene varias cuentas al otro lado", contra.Detalle);
+
+        // Solo la remesa: no hay contrapartida única y ese lado sale desactivado con su porqué.
+        var soloRemesa = LadosCambioSubcuenta.De([filas.Single(f => f.IdAsiento == 8)]);
+        Assert.False(soloRemesa[1].Activa);
+        Assert.Contains("Ver asiento", soloRemesa[1].Detalle);
+
+        // Varias cuentas en el Mayor: la primera y «y N más».
+        await s.VerCuentasAsync(["4300001", "4300002"]);
+        var varias = LadosCambioSubcuenta.De(s.Resultado.Filas.Where(f => !f.EsApertura).ToList());
+        Assert.Equal("4300001 Cliente uno y 1 más · la del Mayor", varias[0].Texto);
+    }
+
+    [Fact]
     public async Task VariosEjerciciosLaAperturaDelSegundoContinuaElSaldoSinSumarYElCierreNoSeVe()
     {
         var s = await DatosMayorSinteticos.SesionAsync(DatosMayorSinteticos.Fuente(), 2024, 2025);

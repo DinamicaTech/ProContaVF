@@ -299,6 +299,35 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         return d.ShowDialog() == true ? motivo.Text.Trim() : null;
     }
 
+    public LadoCambioSubcuenta? ElegirLadoSubcuenta(string titulo, IReadOnlyList<OpcionLadoSubcuenta> lados)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 620, SizeToContent = SizeToContent.Height };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = "¿Qué subcuenta quieres cambiar? Después eliges la subcuenta nueva y escribes el motivo.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        var botones = new List<(RadioButton Boton, LadoCambioSubcuenta Lado)>();
+        var marcada = false;
+        foreach (var lado in lados)
+        {
+            var texto = new StackPanel();
+            texto.Children.Add(new TextBlock { Text = lado.Texto, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            texto.Children.Add(new TextBlock { Text = lado.Detalle, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)d.FindResource("Pincel.Apagado") });
+            var r = new RadioButton { Content = texto, IsEnabled = lado.Activa, IsChecked = lado.Activa && !marcada, GroupName = "lado", Margin = new Thickness(0, 0, 0, 10), ToolTip = lado.Detalle };
+            ToolTipService.SetShowOnDisabled(r, true);
+            marcada |= lado.Activa;
+            panel.Children.Add(r);
+            botones.Add((r, lado.Lado));
+        }
+        d.Content = panel;
+        var seguir = new Button { Content = "Siguiente", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, IsEnabled = marcada, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Abre el selector para elegir la subcuenta nueva del lado marcado" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        seguir.Click += (_, _) => d.DialogResult = true;
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, seguir } };
+        if (d.ShowDialog() != true) return null;
+        return botones.FirstOrDefault(b => b.Boton.IsChecked == true) is { Boton: not null } elegido ? elegido.Lado : null;
+    }
+
     public (bool Cuadrada, string Notas)? EditarCuadre(string cuenta, bool cuadrada, string? notas, string informacion)
     {
         var d = new DialogoProConta { Title = "Cuadre de la cuenta", Owner = propietario(), Width = 820, Height = 600, MinWidth = 520, MinHeight = 380,
