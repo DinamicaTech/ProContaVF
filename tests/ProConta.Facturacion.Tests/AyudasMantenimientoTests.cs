@@ -16,6 +16,7 @@ public class AyudasMantenimientoTests
         new ProveedorConfiguracionGeneral(null!), .. ProveedoresOrganizacion.Todos(null!), .. ProveedoresFacturacion.Todos(null!, null!),
         .. ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(null!), .. ProConta.Correo.Mantenimiento.ProveedoresCorreo.Todos(null!),
         .. ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(null!, null!),
+        new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(null!),
     ];
 
     [Fact]

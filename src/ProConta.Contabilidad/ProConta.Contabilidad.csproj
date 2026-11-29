@@ -11,6 +11,7 @@
     <ProjectReference Include="..\ProConta.Datos.Persistencia\ProConta.Datos.Persistencia.csproj" />
     <ProjectReference Include="..\ProConta.Organizacion\ProConta.Organizacion.csproj" />
     <ProjectReference Include="..\ProConta.Documentos\ProConta.Documentos.csproj" />
+    <ProjectReference Include="..\ProConta.Mantenimiento\ProConta.Mantenimiento.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProConta.Contabilidad.Tests" />
