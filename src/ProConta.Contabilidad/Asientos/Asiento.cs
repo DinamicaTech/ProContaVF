@@ -144,7 +144,23 @@ public static class ReglasAsiento
     /// la 4751. Un asiento con algún apunte en ellas no se crea, cambia ni borra en un trimestre cerrado; el resto (bancos, clientes,
     /// proveedores, amortizaciones…) sí, porque no altera las declaraciones presentadas.
     /// </summary>
-    public static readonly IReadOnlyList<string> CuentasFiscalesTrimestre = ["472", "477", "4700", "4750", "4751", "640"];
+    public static readonly IReadOnlyList<string> CuentasFiscalesTrimestre;
+
+    /// <summary>
+    /// Las mismas cuentas fiscales del trimestre con el modelo que las declara y el motivo (contabilidad/asientos 2026-11-29 10:30): de aquí
+    /// sale <see cref="CuentasFiscalesTrimestre"/> y las enseña, de solo consulta, Parámetros y tablas › Catálogos › Cuentas fiscales del trimestre.
+    /// </summary>
+    public static readonly IReadOnlyList<CuentaFiscalTrimestre> DetalleCuentasFiscalesTrimestre =
+    [
+        new("472", "303", "IVA soportado: lo deducible va a las casillas de IVA deducible del 303."),
+        new("477", "303", "IVA repercutido: va a las casillas de IVA devengado del 303."),
+        new("4700", "303", "Hacienda deudora por IVA: el resultado a compensar o devolver de un 303 ya presentado."),
+        new("4750", "303", "Hacienda acreedora por IVA: el resultado a ingresar de un 303 ya presentado."),
+        new("4751", "111 y 115", "Retenciones practicadas a trabajadores, profesionales y arrendadores: se declaran por perceptor en el 111 y el 115."),
+        new("640", "111", "Sueldos y salarios: la base del 111 son todos los rendimientos del trabajo pagados, aunque no lleven retención."),
+    ];
+
+    static ReglasAsiento() => CuentasFiscalesTrimestre = DetalleCuentasFiscalesTrimestre.Select(c => c.Prefijo).ToList();
 
     /// <summary>Si la cuenta es fiscal del trimestre (<see cref="CuentasFiscalesTrimestre"/>).</summary>
     public static bool EsCuentaFiscalTrimestre(string? codigo) =>
@@ -327,3 +343,6 @@ public static class ReglasAsiento
             registro, $"Hay una diferencia de {diferencia.Absoluto()} €.", "Revisa los importes de los apuntes hasta que Debe y Haber coincidan."));
     }
 }
+
+/// <summary>Cuenta fiscal del trimestre: prefijo de código, modelo que la declara y por qué bloquea el trimestre cerrado.</summary>
+public sealed record CuentaFiscalTrimestre(string Prefijo, string Modelos, string Motivo);
