@@ -7,12 +7,15 @@ public sealed record ColumnaExportable(string Titulo, Func<object, object?> Valo
 
 /// <summary>
 /// «Exportar a Excel» común a todas las tablas: todas las filas de la vista, las mismas columnas visibles en el mismo orden.
-/// Importes como número con formato de euros y fechas como fecha, para que se puedan sumar y filtrar en Excel.
+/// Importes como número con formato de moneda euro y fechas como fecha, para que se puedan sumar y filtrar en Excel; los textos que
+/// llegan ya formateados («1.234,56 €», «21 %», «05/11/2026») se convierten igual (<see cref="ValorDeTexto"/>).
 /// </summary>
 public static class ExportadorExcel
 {
-    public const string FormatoImporte = "#,##0.00 \"€\";-#,##0.00 \"€\"";
+    /// <summary>Formato de moneda euro que Excel reconoce como «Moneda» (usabilidad 2026-11-29): el importe es un número y se puede sumar.</summary>
+    public const string FormatoImporte = "#,##0.00 [$€-C0A];-#,##0.00 [$€-C0A]";
     public const string FormatoFecha = "dd/mm/yyyy";
+    public const string FormatoFechaHora = "dd/mm/yyyy hh:mm";
 
     /// <summary>
     /// Escribe el libro y devuelve el número de filas exportadas. Con <paramref name="totales"/> (un valor por columna, null donde no hay),
@@ -77,9 +80,43 @@ public static class ExportadorExcel
             case long l: celda.Value = l; break;
             case bool b: celda.Value = b ? "Sí" : "No"; break;
             case DateOnly d: celda.Value = d.ToDateTime(TimeOnly.MinValue); celda.Style.NumberFormat.Format = FormatoFecha; break;
-            case DateTime t: celda.Value = t; celda.Style.NumberFormat.Format = t.TimeOfDay == TimeSpan.Zero ? FormatoFecha : "dd/mm/yyyy hh:mm"; break;
+            case DateTime t: celda.Value = t; celda.Style.NumberFormat.Format = t.TimeOfDay == TimeSpan.Zero ? FormatoFecha : FormatoFechaHora; break;
+            case Porcentaje p: celda.Value = p.Fraccion; celda.Style.NumberFormat.Format = p.Fraccion * 100 % 1 == 0 ? "0%" : "0.00%"; break;
+            case string s:
+                var valor = ValorDeTexto(s);
+                if (valor is string) celda.Value = s;
+                else Poner(celda, valor);
+                break;
             default: celda.Value = v.ToString(); break;
         }
+    }
+
+    /// <summary>Porcentaje leído de un texto («21 %»), como fracción (0,21) para el formato de porcentaje de Excel.</summary>
+    internal sealed record Porcentaje(decimal Fraccion);
+
+    private static readonly System.Text.RegularExpressions.Regex PatronFecha =
+        new(@"^\d{2}/\d{2}/\d{4}( \d{2}:\d{2}(:\d{2})?)?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private static readonly System.Text.RegularExpressions.Regex PatronPorcentaje =
+        new(@"^[-−]?\d{1,3}(\.\d{3})*(,\d+)?\s?%$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Red de seguridad para columnas que llegan ya formateadas como texto: «1.234,56 €» pasa a importe, «21 %» a porcentaje y
+    /// «05/11/2026» (o con hora) a fecha. Cualquier otro texto se queda tal cual: un código de cuenta o un NIF con cifras no se convierte.
+    /// </summary>
+    internal static object ValorDeTexto(string texto)
+    {
+        var t = texto.Trim().Replace('\u00A0', ' ').Replace('\u202F', ' ');
+        if (t.Length == 0) return texto;
+        if (t.EndsWith('€') && Formato.Formatos.LeerImporte(t, out var importe)) return importe;
+        if (PatronPorcentaje.IsMatch(t) &&
+            decimal.TryParse(t.TrimEnd('%').Trim().Replace('−', '-'), System.Globalization.NumberStyles.Number, Formato.Formatos.Cultura, out var porcentaje))
+            return new Porcentaje(porcentaje / 100m);
+        if (PatronFecha.IsMatch(t) &&
+            DateTime.TryParseExact(t, new[] { "dd/MM/yyyy", "dd/MM/yyyy HH:mm", "dd/MM/yyyy HH:mm:ss" }, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var fecha))
+            return fecha.TimeOfDay == TimeSpan.Zero ? DateOnly.FromDateTime(fecha) : fecha;
+        return texto;
     }
 
     private static string NombreHoja(string s)

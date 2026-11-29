@@ -60,6 +60,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ErroresInesperados.Instalar(this, e.Args);
+        ProConta.UI.Base.Tablas.ExportacionTablas.Registrar();
         try
         {
             var resuelta = ResolverUbicacion(e.Args);

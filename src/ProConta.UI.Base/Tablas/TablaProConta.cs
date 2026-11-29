@@ -8,7 +8,6 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Preferencias;
 
@@ -22,7 +21,7 @@ namespace ProConta.UI.Base.Tablas;
 /// <item>Mover arrastrando el título o con Alt+← → en una celda de la columna.</item>
 /// <item>Clic derecho en la cabecera: mover u ocultar la columna, columnas visibles, ajustar todas, restablecer y exportar.</item>
 /// <item>Orden, visibles y anchos se guardan por operador y tabla (<see cref="ClavePreferencias"/>).</item>
-/// <item>Exportar a Excel: todas las filas de la vista con las columnas visibles en su orden.</item>
+/// <item>Exportar a Excel (también con F11, <see cref="ExportacionTablas"/>): todas las filas de la vista con las columnas visibles en su orden.</item>
 /// </list>
 /// Ordenar o mover columnas no recalcula datos: un saldo acumulado conserva en cada fila su valor por fecha.
 /// </summary>
@@ -83,7 +82,7 @@ public class TablaProConta : DataGrid
     /// <summary>Preferencias donde se guardan las columnas (por defecto, las del operador activo).</summary>
     public IPreferenciasOperador? Preferencias { get; set; }
 
-    /// <summary>Exporta todas las filas de la vista a Excel (pide dónde guardar).</summary>
+    /// <summary>Exporta todas las filas de la vista a Excel y abre el libro.</summary>
     public ICommand ExportarExcelCommand { get; }
 
     /// <summary>Restablece orden, visibles y anchos de fábrica.</summary>
@@ -554,9 +553,9 @@ public class TablaProConta : DataGrid
         rest.ToolTip = "Vuelve al orden, las columnas visibles y los anchos de fábrica (solo para ti)";
         m.Items.Add(rest);
         m.Items.Add(new Separator());
-        var exp = Opcion("Exportar a Excel", "Icono.xls", () => ExportarAExcel());
+        var exp = Opcion("Exportar a Excel", "Icono.xls", () => ExportarAExcel(), ExportacionTablas.TextoTecla);
         exp.IsEnabled = Items.Count > 0;
-        exp.ToolTip = Items.Count > 0 ? "Exporta todas las filas de la vista con las columnas visibles, en el mismo orden" : "No hay filas que exportar.";
+        exp.ToolTip = Items.Count > 0 ? "Exporta todas las filas de la vista con las columnas visibles, en el mismo orden, y abre el libro en Excel (" + ExportacionTablas.TextoTecla + " desde cualquier tabla)" : "No hay filas que exportar.";
         ToolTipService.SetShowOnDisabled(exp, true);
         m.Items.Add(exp);
         return m;
@@ -574,54 +573,16 @@ public class TablaProConta : DataGrid
     // ---------- exportar a Excel ----------
 
     /// <summary>Columnas visibles en su orden, preparadas para exportar.</summary>
-    public IReadOnlyList<ColumnaExportable> ColumnasExportables() =>
-        Columns.Where(c => c.Visibility == Visibility.Visible && c.Header is not null)
-               .OrderBy(c => c.DisplayIndex)
-               .Select(c => new ColumnaExportable(TituloDe(c), LectorDe(c)))
-               .ToList();
+    public IReadOnlyList<ColumnaExportable> ColumnasExportables() => ExportacionTablas.Columnas(this);
 
-    private static Func<object, object?> LectorDe(DataGridColumn c)
-    {
-        var ruta = GetRutaExportar(c)
-                   ?? ((c as DataGridBoundColumn)?.Binding as Binding)?.Path?.Path
-                   ?? c.SortMemberPath;
-        if (string.IsNullOrEmpty(ruta)) return _ => null;
-        var partes = ruta.Split('.');
-        return fila =>
-        {
-            object? v = fila;
-            foreach (var p in partes)
-            {
-                if (v is null) return null;
-                v = v.GetType().GetProperty(p, BindingFlags.Public | BindingFlags.Instance)?.GetValue(v);
-            }
-            return v;
-        };
-    }
+    /// <summary>
+    /// Exporta todas las filas de la vista (no solo las pintadas) con <see cref="ExportacionTablas"/>, igual que F11. Sin ruta, la guarda
+    /// en Documentos\ProContaVF\Exportaciones y la abre en Excel.
+    /// </summary>
+    public bool ExportarAExcel(string? ruta = null) => ExportacionTablas.Exportar(this, ruta) is not null;
 
-    /// <summary>Exporta todas las filas de la vista (no solo las pintadas). Sin ruta, pregunta dónde guardar.</summary>
-    public bool ExportarAExcel(string? ruta = null)
-    {
-        if (ruta is null)
-        {
-            var nombre = string.Concat((TituloExportacion ?? "ProConta").Select(ch => System.IO.Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
-            var dlg = new SaveFileDialog { Title = "Exportar a Excel", Filter = "Libro de Excel (*.xlsx)|*.xlsx", FileName = nombre + ".xlsx", AddExtension = true };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return false;
-            ruta = dlg.FileName;
-        }
-        try
-        {
-            var filas = Items.Cast<object>().Where(o => o != CollectionView.NewItemPlaceholder);
-            var n = ExportadorExcel.Exportar(ruta, ColumnasExportables(), filas, TituloExportacion ?? "Datos", TituloExportacion);
-            Aviso?.Invoke(this, "Exportadas " + Formato.Formatos.Plural(n, "fila", "filas") + " a " + System.IO.Path.GetFileName(ruta) + ".");
-            return true;
-        }
-        catch (IOException ex)
-        {
-            Aviso?.Invoke(this, "No se ha podido guardar " + System.IO.Path.GetFileName(ruta) + ": " + ex.Message + " Si el libro está abierto en Excel, ciérralo y vuelve a exportar.");
-            return false;
-        }
-    }
+    /// <summary>Lanza un aviso para la barra de estado de la pantalla.</summary>
+    internal void Avisar(string texto) => Aviso?.Invoke(this, texto);
 
     private static T? Ascendiente<T>(DependencyObject? o) where T : DependencyObject
     {
