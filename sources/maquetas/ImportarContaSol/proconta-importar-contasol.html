@@ -1,0 +1,383 @@
+<title>Importar ContaSol</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Configuración › Importar ContaSol (nodo implantacion/importador-contasol). Datos ficticios.
+   Tokens de las maquetas validadas (Parámetros y tablas, Ejercicios, Activos). */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--sel:#E3ECF6;--shadow:rgba(20,33,58,.18);--onnavy:#FFFFFF;--onnavy2:#C9CED8;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--navy);color:var(--onnavy);display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--navy2);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--onnavy2)}
+.top .ver{margin-left:auto;font-size:12.5px;color:var(--onnavy2)}
+.ctabs{background:var(--navy3);display:flex;gap:2px;overflow-x:auto;padding-top:6px}
+.ctab{background:transparent;border:0;color:var(--onnavy2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.ctab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+.demo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:1440px;padding-block:10px 0;font-size:12.5px;color:var(--mut)}
+.demo .seg{display:inline-flex;border:1px solid var(--inb);border-radius:7px;overflow:hidden}
+.demo .seg button{border:0;background:var(--card);padding:4px 10px;cursor:pointer;font-size:12.5px}
+.demo .seg button+button{border-left:1px solid var(--inb)}
+.demo .seg button[aria-pressed=true]{background:var(--navy);color:var(--onnavy)}
+main{max-width:1440px;padding-block:12px 14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.head{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.head h1{font:600 20px var(--f-disp);margin:0}
+.head .sub{color:var(--mut);font-size:13px;max-width:80ch;margin-top:2px}
+.head .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--navy);color:var(--onnavy);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font:600 11.5px var(--f-ui);white-space:nowrap}
+.p-ok{background:var(--greenb);color:var(--green)}.p-def{background:var(--ln2);color:var(--mut)}.p-warn{background:var(--ambb);color:var(--amb)}.p-err{background:var(--redb);color:var(--red)}.p-sc{background:var(--blueb);color:var(--blue)}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* ubicación */
+.loc{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--ln);background:var(--bg2)}
+.loc .dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}
+.loc .dot.bad{background:var(--red)}
+.loc .t{font-size:12.5px;color:var(--mut)}
+.loc .p{font:500 13px var(--f-mono);word-break:break-all}
+.loc .d{color:var(--mut);font-size:12.5px}
+.loc .btn{margin-left:auto}
+.loc details{width:100%;font-size:12.5px;color:var(--mut)}
+.loc details summary{cursor:pointer;width:max-content}
+.loc details ul{margin:6px 0 0;padding-left:18px}
+.loc details li span{font-family:var(--f-mono);color:var(--txt2)}
+
+/* cuerpo */
+.split{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);min-width:0}
+.split>.lst{border-right:1px solid var(--ln);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.split>.det{min-width:0;display:flex;flex-direction:column;gap:12px;padding:12px 16px}
+@media (max-width:900px){.split{grid-template-columns:minmax(0,1fr)}.split>.lst{border-right:0;border-bottom:1px solid var(--ln)}}
+h2.sx{font:600 14px var(--f-ui);margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h2.sx .cnt{font-weight:400;color:var(--mut);font-size:12.5px}
+.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tbar .cnt{color:var(--mut);font-size:12.5px}
+.tbar .r{margin-left:auto}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--txt2)}
+.chk input{accent-color:var(--navy)}
+.tw{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);font-size:12px;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+td.r,th.r{text-align:right}td.c,th.c{text-align:center}
+td.code{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--mut)}
+.rows tr{cursor:default;user-select:none}
+.rows tbody tr:hover td{background:var(--bg2)}
+.rows tr[aria-selected=true] td,.rows tr[aria-selected=true]:hover td{background:var(--sel)}
+.rows tr.off td{color:var(--mut)}
+.emp .nm{font-weight:600}
+.emp .nif{font:400 11.5px var(--f-mono);color:var(--mut)}
+.bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--ln2);min-width:70px}
+.bar i{display:block;height:100%}
+.bar .g{background:var(--green)}.bar .a{background:var(--or)}.bar .e{background:var(--red)}
+.mini{font-size:11.5px;color:var(--mut);white-space:nowrap}
+.dh{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dh h2{font:600 17px var(--f-disp);margin:0}
+.dh .sub{color:var(--mut);font-size:12.5px}
+.dh .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.soc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--ln);border-radius:8px;padding:8px 12px;background:var(--bg2);font-size:13px}
+.soc b{font-weight:600}
+.soc.warn{background:var(--ambb);border-color:transparent;color:var(--amb)}
+.soc.err{background:var(--redb);border-color:transparent;color:var(--red)}
+.soc .btn{margin-left:auto}
+.inc td:first-child{white-space:nowrap}
+.empty{color:var(--mut);font-style:italic;padding:10px 0}
+.foot{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--ln);flex-wrap:wrap;background:var(--bg2);border-radius:0 0 10px 10px}
+.foot .msg{color:var(--mut);font-size:12.5px;flex:1;min-width:200px}
+.prog{flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px}
+.prog .tx{font-size:12.5px;color:var(--txt2)}
+.prog .pb{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}
+.prog .pb i{display:block;height:100%;background:var(--or2);width:0}
+
+/* primera apertura / error */
+.first{padding:28px 16px 32px;display:flex;justify-content:center}
+.first .box{max-width:640px;display:flex;flex-direction:column;gap:12px}
+.first h2{font:600 18px var(--f-disp);margin:0}
+.first p{margin:0;color:var(--txt2)}
+.first .tree{font:500 12.5px/1.7 var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:10px 14px;color:var(--txt2);white-space:pre;overflow-x:auto}
+.first .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.first .in{flex:1;min-width:220px;border:1px solid var(--inb);background:var(--inbg);border-radius:6px;padding:5px 8px;height:34px;font:500 13px var(--f-mono)}
+.alert{border-radius:8px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.alert.err{background:var(--redb);color:var(--red)}
+.alert .acts{display:flex;gap:8px;flex-wrap:wrap}
+.alert .btn{color:var(--ink)}
+
+/* menú contextual, diálogo y aviso */
+.menu{position:fixed;z-index:40;background:var(--card);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px;min-width:250px}
+.menu .hd{font-size:11.5px;color:var(--mut);padding:4px 10px 2px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover:not(:disabled),.menu button:focus-visible{background:var(--bg2)}
+.menu button:disabled{color:var(--mut);opacity:.6;cursor:default}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.dlg{position:fixed;inset:0;background:rgba(10,16,30,.42);display:flex;align-items:center;justify-content:center;z-index:45;padding:16px}
+.dlg .w{background:var(--card);border-radius:10px;max-width:560px;width:100%;box-shadow:0 12px 40px var(--shadow)}
+.dlg .w h3{font:600 16px var(--f-disp);margin:0;padding:14px 16px 0}
+.dlg .w .c{padding:10px 16px;font-size:13.5px;display:flex;flex-direction:column;gap:8px}
+.dlg .w ul{margin:0;padding-left:18px}
+.dlg .w .f{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 10px 10px}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--navy);color:var(--onnavy);padding:8px 14px;border-radius:8px;z-index:50;font-size:13px;max-width:calc(100% - 32px)}
+
+.notes{padding-block:4px 28px;max-width:1440px;font-size:13px;color:var(--txt2)}
+.notes h2{font:600 15px var(--f-disp);margin:14px 0 6px;color:var(--ink)}
+.notes ol,.notes ul{margin:0;padding-left:20px}
+.notes li{margin:3px 0;max-width:110ch}
+</style>
+<header class="top gut">
+  <span class="logo"><i></i>ProContaVF</span>
+  <span class="ctx">Sociedad principal SL · 2026</span>
+  <span class="ver">Maqueta v2 · 29/11/2026 · datos ficticios</span>
+</header>
+<nav class="ctabs gut" aria-label="Pestañas abiertas">
+  <button class="ctab">Inicio</button>
+  <button class="ctab">Parámetros y tablas</button>
+  <button class="ctab" aria-selected="true">Importar ContaSol</button>
+</nav>
+
+<div class="demo gut">
+  <span>Estado de la maqueta:</span>
+  <span class="seg" role="group" aria-label="Estado de la maqueta">
+    <button data-st="first" title="La primera vez que se abre la pantalla: aún no hay ubicación guardada">Primera apertura</button>
+    <button data-st="bad" title="La ubicación guardada ya no tiene los datos de ContaSol">Ubicación no válida</button>
+    <button data-st="ok" aria-pressed="true" title="Ubicación guardada y empresas leídas">Normal</button>
+  </span>
+  <span>Clic derecho sobre los ejercicios para ver el menú contextual. Ctrl+clic y Mayús+clic seleccionan varios.</span>
+</div>
+
+<main class="gut">
+  <section class="card" id="scr"></section>
+</main>
+
+<section class="notes gut">
+  <h2>Cómo funciona</h2>
+  <ol>
+    <li><b>Ubicación de ContaSol.</b> La primera vez la pantalla pide dónde está <span class="mono">contasol.exe</span>. A partir de esa carpeta busca <span class="mono">Datos\Datos generales\General.accdb</span> (empresas, tabla F_EMP) y <span class="mono">Datos\CS</span> (una BD por empresa y ejercicio: código de 3 caracteres + año, p. ej. <span class="mono">0022026.accdb</span>). La ubicación se guarda en la BD de ProContaVF y las siguientes veces la pantalla abre directamente con la lista; «Cambiar ubicación…» permite elegir otra.</li>
+    <li><b>Empresas importables.</b> Las de F_EMP que tienen al menos una BD de ejercicio en <span class="mono">Datos\CS</span>. Las que no tienen ninguna se ocultan (casilla «Mostrar también las que no tienen ejercicios»). Cada empresa dice con qué sociedad de ProContaVF se corresponde (mismo NIF), si se creará al importar o si hay un conflicto.</li>
+    <li><b>Situación de cada ejercicio.</b> «Sin importar», «Importado» (con fecha), «Cambiado en ContaSol» (la BD se ha modificado después de la última importación: conviene reimportar), «Fallida» o «Bloqueado» (con el motivo). Las cifras de asientos comparan ContaSol con lo que hay en ProContaVF.</li>
+    <li><b>Importar.</b> Solo se importan los ejercicios seleccionados: clic derecho sobre ellos y Simular o Importar (también Ver incidencias y Abrir la carpeta). Para importarlos todos, Ctrl+A y clic derecho. Se importan siempre en orden de ejercicio y reimportar no duplica nada (como hoy).</li>
+    <li><b>Avance e incidencias.</b> Durante la importación el pie muestra el avance y el botón Cancelar (lo grabado se conserva). Las incidencias del ejercicio seleccionado se ven debajo de la tabla.</li>
+  </ol>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RUTA='C:\\Program Files (x86)\\Delsol\\CONTASOL\\contasol.exe';
+const DATOS='C:\\Program Files (x86)\\Delsol\\CONTASOL\\Datos';
+/* Empresas de F_EMP (ficticias). soc: sociedad de ProContaVF con el mismo NIF; null = se creará; 'conf' = conflicto */
+const EMP=[
+ {cod:'002',nom:'Sociedad principal SL',nif:'B00000002',soc:'Sociedad principal SL',ej:range(2011,2026)},
+ {cod:'001',nom:'Inversiones Antiguas SL',nif:'B00000001',soc:null,ej:range(2012,2025)},
+ {cod:'003',nom:'Servicios Auxiliares SL',nif:'B00000003',soc:null,ej:range(2012,2025)},
+ {cod:'XD1',nom:'Pruebas de ContaSol',nif:'',soc:null,ej:[2020,2021]},
+ {cod:'999',nom:'Empresa de demostración',nif:'B99999999',soc:'conf',ej:[2021]},
+ {cod:'004',nom:'Proyecto descartado SL',nif:'B00000004',soc:null,ej:[]},
+];
+function range(a,b){const r=[];for(let i=a;i<=b;i++)r.push(i);return r}
+/* Situación de cada ejercicio de la empresa 002 (el resto, sin importar) */
+const SIT002={
+ 2018:['ok','12/11/2026 10:42',1104,1104,'',3],2019:['ok','12/11/2026 10:42',1188,1188,'',0],2020:['ok','12/11/2026 10:43',1251,1251,'',0],
+ 2021:['ok','12/11/2026 10:43',1390,1390,'',12],2022:['ok','12/11/2026 10:44',1486,1486,'',0],2023:['ok','12/11/2026 10:44',1532,1532,'',0],
+ 2024:['ok','12/11/2026 10:45',1661,1661,'',0],2025:['chg','12/11/2026 10:46',1825,1798,'',0],2026:['chg','12/11/2026 10:46',1426,1126,'',31],
+ 2017:['fail','28/11/2026 18:05',902,0,'',1],
+};
+const MOD={2011:'03/2023',2012:'03/2023',2013:'03/2023',2014:'03/2023',2015:'03/2023',2016:'03/2023',2017:'03/2023',2018:'06/2024',2019:'05/2024',2020:'11/2026',2021:'11/2026',2022:'11/2026',2023:'11/2026',2024:'11/2026',2025:'27/11/2026',2026:'28/11/2026'};
+const INC={
+ 2026:[['Advertencia','IVA','F_IVR 412','La fecha de registro no es del ejercicio; he usado la de la factura (03/01/2026).'],['Advertencia','Terceros','4300155','El teléfono «C/ Mayor 3» no es un número; no pasa a los datos de contacto.'],['Informativa','Cuentas','4720001','La subcuenta del IVA al 0 % pasa a 4720000.']],
+ 2021:[['Advertencia','IVA','F_IVS 77','Tipo de operación desconocido (TIP 7); importado como operación interior.']],
+ 2018:[['Advertencia','Conciliación','5720001','F_SAL de ContaSol no cuadra con sus propios apuntes (diferencia 12,40 €); sigo a los apuntes.']],
+ 2017:[['Bloqueante','Asientos','DIA 1:ASI 233','El asiento 233 está descuadrado (debe 1.210,00 €, haber 1.000,00 €). Corrígelo en ContaSol y vuelve a importar el ejercicio.']],
+};
+const st={view:'ok',emp:'002',sel:new Set([2025,2026]),anchor:2026,run:null,showAll:false,focus:2026};
+
+function sit(cod,y){
+  if(cod==='002'&&SIT002[y])return SIT002[y];
+  if(cod==='002'&&y<2017)return['none','',0,0,'',0];
+  if(cod==='999')return['blk','',214,0,'Hay otra sociedad en ProContaVF con el código 999 y otro NIF.',0];
+  return['none','',0,0,'',0];
+}
+function asientosCS(cod,y){const s=sit(cod,y);return s[2]||(380+((y*37+cod.charCodeAt(2)*11)%900))}
+const LBL={ok:['p-ok','Importado'],chg:['p-warn','Cambiado en ContaSol'],none:['p-def','Sin importar'],fail:['p-err','Fallida'],blk:['p-err','Bloqueado'],run:['p-sc','Importando…'],queue:['p-sc','En cola']};
+
+function resumen(e){
+  const c={ok:0,chg:0,none:0,fail:0,blk:0};e.ej.forEach(y=>c[sit(e.cod,y)[0]]++);return c;
+}
+function render(){
+  const s=$('#scr');
+  document.querySelectorAll('.demo .seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===st.view));
+  const head='<div class="head"><div><h1>Importar ContaSol</h1><div class="sub">Trae a ProContaVF la contabilidad de las empresas y ejercicios de ContaSol. Reimportar un ejercicio sustituye lo importado antes, sin duplicar.</div></div>'+
+   (st.view==='ok'?'<div class="acts"><button class="btn" id="bCambiar" title="Elige otra carpeta de ContaSol; la nueva ubicación se guarda para las próximas veces">Cambiar ubicación…</button></div>':'')+'</div>';
+  if(st.view!=='ok'){s.innerHTML=head+primera();bindFirst();return}
+  s.innerHTML=head+ubicacion()+'<div class="split"><div class="lst">'+empresas()+'</div><div class="det">'+detalle()+'</div></div>'+pie();
+  bind();
+}
+function primera(){
+  const bad=st.view==='bad';
+  return '<div class="first"><div class="box">'+
+   (bad?'<div class="alert err"><b>No encuentro los datos de ContaSol en la ubicación guardada.</b><span>En <span class="mono">D:\\ContaSol\\Datos</span> no está <span class="mono">Datos generales\\General.accdb</span>. Puede que ContaSol se haya movido o reinstalado, o que la unidad D: no esté conectada.</span><div class="acts"><button class="btn sm" id="bReint" title="Vuelve a mirar la misma carpeta, por si la unidad estaba desconectada">Reintentar</button><button class="btn sm" id="bAuto2" title="Busca contasol.exe en las carpetas de instalación habituales de Windows">Buscar en las carpetas habituales</button></div></div>':'')+
+   '<h2>'+(bad?'Indica de nuevo dónde está ContaSol':'¿Dónde está ContaSol?')+'</h2>'+
+   '<p>Elige el fichero <span class="mono">contasol.exe</span>. A partir de su carpeta leo las empresas y las BD de cada ejercicio; no escribo nada en ContaSol. La ubicación se guarda para las próximas veces.</p>'+
+   '<div class="tree">'+esc('<carpeta de contasol.exe>\n├─ contasol.exe\n└─ Datos\n   ├─ Datos generales\\General.accdb   (empresas: tabla F_EMP)\n   └─ CS\\0022025.accdb, 0022026.accdb…  (empresa + ejercicio)')+'</div>'+
+   '<div class="row"><input class="in" id="iRuta" value="'+(bad?'D:\\ContaSol\\contasol.exe':'')+'" placeholder="C:\\…\\contasol.exe" aria-label="Ruta de contasol.exe" title="Ruta completa de contasol.exe"><button class="btn" id="bExam" title="Abre el diálogo de Windows para elegir contasol.exe">Examinar…</button></div>'+
+   '<div class="row"><button class="btn pri" id="bUsar" title="Comprueba la carpeta, guarda la ubicación y muestra las empresas">Usar esta ubicación</button>'+(bad?'':'<button class="btn" id="bAuto" title="Busca contasol.exe en las carpetas de instalación habituales de Windows">Buscar en las carpetas habituales</button>')+'</div>'+
+   '</div></div>';
+}
+function ubicacion(){
+  const n=EMP.filter(e=>e.ej.length).length,b=EMP.reduce((a,e)=>a+e.ej.length,0);
+  return '<div class="loc"><span class="dot"></span><div><div class="t">Ubicación de ContaSol</div><div class="p">'+esc(RUTA)+'</div></div><div class="d">'+n+' empresas con ejercicios · '+b+' BD en Datos\\CS · leído hoy a las 12:16</div>'+
+   '<button class="btn sm" id="bReleer" title="Vuelve a leer las empresas y las BD, por si se ha creado un ejercicio en ContaSol">Volver a leer</button>'+
+   '<details><summary>Carpetas que uso</summary><ul><li>Empresas: <span>'+esc(DATOS)+'\\Datos generales\\General.accdb</span> (tabla F_EMP)</li><li>Ejercicios: <span>'+esc(DATOS)+'\\CS</span> (<span>&lt;código&gt;&lt;año&gt;.accdb</span>)</li></ul></details></div>';
+}
+function empresas(){
+  const list=EMP.filter(e=>st.showAll||e.ej.length);
+  const hidden=EMP.length-EMP.filter(e=>e.ej.length).length;
+  return '<h2 class="sx">Empresas de ContaSol <span class="cnt">'+list.length+'</span></h2>'+
+   '<div class="tw"><table class="rows emp" id="tEmp" aria-label="Empresas de ContaSol"><thead><tr><th>Código</th><th>Empresa</th><th>Ejercicios</th><th>Importados</th></tr></thead><tbody>'+
+   list.map(e=>{const c=resumen(e),t=e.ej.length,off=!t;
+     const bar=t?'<div class="bar" title="'+c.ok+' importados, '+c.chg+' cambiados en ContaSol, '+(c.fail+c.blk)+' con error, '+c.none+' sin importar"><i class="g" style="width:'+(c.ok/t*100)+'%"></i><i class="a" style="width:'+(c.chg/t*100)+'%"></i><i class="e" style="width:'+((c.fail+c.blk)/t*100)+'%"></i></div><div class="mini">'+(c.ok+c.chg)+' de '+t+(c.chg?' · '+c.chg+' cambiados':'')+'</div>':'<span class="mini">—</span>';
+     return '<tr data-emp="'+e.cod+'" aria-selected="'+(st.emp===e.cod)+'" class="'+(off?'off':'')+'" title="'+(off?'No tiene ninguna BD de ejercicio en Datos\\CS':'Ver sus ejercicios')+'"><td class="code">'+e.cod+'</td><td><div class="nm">'+esc(e.nom)+'</div><div class="nif">'+(e.nif||'sin NIF')+'</div></td><td class="mini">'+(t?e.ej[0]+'–'+e.ej[t-1]+' ('+t+')':'ninguno')+'</td><td>'+bar+'</td></tr>'}).join('')+
+   '</tbody></table></div>'+
+   (hidden?'<label class="chk" title="Muestra las empresas de F_EMP que no tienen ninguna BD de ejercicio en Datos\\CS"><input type="checkbox" id="cAll"'+(st.showAll?' checked':'')+'> Mostrar también las que no tienen ejercicios ('+hidden+')</label>':'');
+}
+function socBox(e){
+  if(e.soc==='conf')return '<div class="soc err"><span><b>No se puede importar:</b> en ProContaVF la sociedad 999 es «Demo Comercial SL» con NIF B88888888, distinto del de ContaSol (B99999999).</span><button class="btn sm" title="Abre Parámetros y tablas › Empresas para revisar la sociedad">Ver sociedad…</button></div>';
+  if(e.soc)return '<div class="soc"><span class="pill p-ok">Enlazada</span><span>Se importa en la sociedad <b>'+esc(e.soc)+'</b> de ProContaVF (mismo NIF '+e.nif+').</span></div>';
+  if(!e.nif)return '<div class="soc warn"><span><b>Sin NIF en ContaSol.</b> Al importar se creará la sociedad «'+esc(e.nom)+'» sin NIF; podrás ponérselo después en Parámetros y tablas › Empresas.</span></div>';
+  return '<div class="soc"><span class="pill p-def">Nueva</span><span>No hay ninguna sociedad con el NIF '+e.nif+' en ProContaVF: se creará al importar el primer ejercicio.</span></div>';
+}
+function detalle(){
+  const e=EMP.find(x=>x.cod===st.emp);
+  if(!e.ej.length)return '<div class="dh"><div><h2>'+e.cod+' · '+esc(e.nom)+'</h2></div></div><p class="empty">Esta empresa está en F_EMP pero no tiene ninguna BD de ejercicio en Datos\\CS, así que no hay nada que importar.</p>';
+  const c=resumen(e);
+  const yrs=[...e.ej].reverse();
+  const rows=yrs.map(y=>{
+    let s=sit(e.cod,y),k=s[0];
+    if(st.run){if(st.run.cur===y)k='run';else if(st.run.queue.includes(y))k='queue';else if(st.run.done.includes(y)){k='ok';s=['ok','29/11/2026 12:'+(18+st.run.done.indexOf(y)),asientosCS(e.cod,y),asientosCS(e.cod,y),'',s[5]]}}
+    const cs=asientosCS(e.cod,y),pv=k==='ok'||k==='chg'||k==='fail'?s[3]:'';
+    const diff=k==='chg'?' title="ContaSol tiene '+cs+' asientos y en ProContaVF hay '+s[3]+' de la última importación"':'';
+    const inc=s[5]?'<span class="pill '+(k==='fail'?'p-err':'p-warn')+'" title="Ver las incidencias de la última importación">'+s[5]+'</span>':'<span class="mini">—</span>';
+    const tip=k==='chg'?'La BD se ha modificado en ContaSol ('+MOD[y]+') después de la última importación: conviene reimportar':k==='blk'?s[4]:k==='fail'?'La última importación no grabó el ejercicio: mira sus incidencias':'';
+    return '<tr data-y="'+y+'" aria-selected="'+st.sel.has(y)+'"><td class="mono"><b>'+y+'</b></td><td class="code">'+e.cod+y+'.accdb</td><td class="mono mini">'+(MOD[y]||'03/2023')+'</td><td><span class="pill '+LBL[k][0]+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'+LBL[k][1]+'</span></td><td class="mini">'+(s[1]||'—')+'</td><td class="r mono">'+cs.toLocaleString('es-ES')+'</td><td class="r mono"'+diff+'>'+(pv===''?'<span class="mini">—</span>':(k==='chg'?'<span style="color:var(--amb)">'+pv.toLocaleString('es-ES')+'</span>':pv.toLocaleString('es-ES')))+'</td><td class="c">'+inc+'</td></tr>';
+  }).join('');
+  const blocked=e.soc==='conf';
+  return '<div class="dh"><div><h2>'+e.cod+' · '+esc(e.nom)+'</h2><div class="sub">'+e.ej.length+' ejercicios en ContaSol: '+c.ok+' importados, '+c.chg+' cambiados en ContaSol desde la importación, '+(c.fail+c.blk)+' con error, '+c.none+' sin importar.</div></div>'+
+   '</div>'+
+   socBox(e)+
+   '<div class="tbar"><h2 class="sx">Ejercicios</h2><span class="cnt" id="selCnt">'+selTxt()+'</span></div>'+
+   '<div class="tw"><table class="rows" id="tEj" tabindex="0" aria-label="Ejercicios de la empresa '+e.cod+'" aria-multiselectable="true"><thead><tr><th>Ejercicio</th><th>BD de ContaSol</th><th>Modificada</th><th>Situación</th><th>Última importación</th><th class="r">Asientos ContaSol</th><th class="r">En ProContaVF</th><th class="c">Incidencias</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+   incidencias();
+}
+function selTxt(){const n=st.sel.size;return n?n+' seleccionado'+(n>1?'s':'')+' · clic derecho para simular o importar':'Clic derecho para simular o importar · Ctrl+A selecciona todos'}
+function incidencias(){
+  const y=st.focus,l=(st.emp==='002'&&INC[y])||[];
+  return '<h2 class="sx">Incidencias de '+y+' <span class="cnt">'+(l.length?l.length+' de la última importación':'')+'</span></h2>'+
+   (l.length?'<div class="tw"><table class="inc"><thead><tr><th>Gravedad</th><th>Fase</th><th>Clave</th><th>Explicación</th></tr></thead><tbody>'+
+   l.map(i=>'<tr><td><span class="pill '+(i[0]==='Bloqueante'?'p-err':i[0]==='Advertencia'?'p-warn':'p-def')+'">'+i[0]+'</span></td><td>'+i[1]+'</td><td class="code">'+esc(i[2])+'</td><td>'+esc(i[3])+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">Sin incidencias.</p>');
+}
+function pie(){
+  if(st.run){const tot=st.run.total,d=st.run.done.length;
+    return '<div class="foot"><div class="prog"><div class="tx">Importando '+st.emp+' · '+st.run.cur+' ('+(d+1)+' de '+tot+') · fase Asientos, 640 de '+asientosCS(st.emp,st.run.cur)+'</div><div class="pb"><i style="width:'+((d+.45)/tot*100)+'%"></i></div></div><button class="btn" id="bCanc" title="Detiene la importación al acabar el asiento en curso; lo grabado se conserva y la siguiente importación sigue sin duplicar">Cancelar</button></div>';}
+  return '<div class="foot"><span class="msg">Se importa siempre en orden de ejercicio. Importar necesita el permiso de editar Parámetros y tablas.</span></div>';
+}
+
+/* eventos */
+function bindFirst(){
+  const go=()=>{st.view='ok';render();toast('Ubicación guardada. He encontrado 5 empresas con ejercicios.')};
+  $('#bUsar').onclick=go;
+  $('#bExam').onclick=()=>{$('#iRuta').value=RUTA;toast('(Diálogo de Windows «Abrir» filtrado a contasol.exe)')};
+  const a=$('#bAuto')||$('#bAuto2');if(a)a.onclick=()=>{$('#iRuta').value=RUTA;toast('Encontrado en '+RUTA)};
+  const r=$('#bReint');if(r)r.onclick=()=>toast('Sigue sin estar: elige la nueva ubicación.');
+}
+function bind(){
+  $('#bCambiar').onclick=()=>{st.view='first';render()};
+  $('#bReleer').onclick=()=>toast('Leídas de nuevo las empresas y las BD: sin cambios.');
+  const ca=$('#cAll');if(ca)ca.onchange=()=>{st.showAll=ca.checked;render()};
+  document.querySelectorAll('#tEmp tbody tr').forEach(tr=>tr.onclick=()=>{if(st.run)return toast('Espera a que acabe la importación en curso.');st.emp=tr.dataset.emp;const e=EMP.find(x=>x.cod===st.emp);st.sel=new Set();st.focus=e.ej[e.ej.length-1]||2026;st.anchor=st.focus;render()});
+  const tb=$('#tEj');
+  if(tb){
+    tb.querySelectorAll('tbody tr').forEach(tr=>{
+      tr.onclick=ev=>{const y=+tr.dataset.y;selClick(y,ev);};
+      tr.oncontextmenu=ev=>{ev.preventDefault();const y=+tr.dataset.y;if(!st.sel.has(y)){st.sel=new Set([y]);st.anchor=y;st.focus=y;render()}menu(ev.clientX,ev.clientY)};
+    });
+    tb.onkeydown=ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='a'){ev.preventDefault();st.sel=new Set(EMP.find(x=>x.cod===st.emp).ej);render();$('#tEj').focus()}};
+  }
+    const bc=$('#bCanc');if(bc)bc.onclick=()=>{clearInterval(st.run.t);st.run=null;render();toast('Importación cancelada. Lo grabado se conserva.')};
+}
+function selClick(y,ev){
+  const e=EMP.find(x=>x.cod===st.emp),ys=[...e.ej].reverse();
+  if(ev.shiftKey){const a=ys.indexOf(st.anchor),b=ys.indexOf(y);const [i,j]=a<b?[a,b]:[b,a];if(!(ev.ctrlKey||ev.metaKey))st.sel=new Set();ys.slice(i,j+1).forEach(v=>st.sel.add(v));}
+  else if(ev.ctrlKey||ev.metaKey){st.sel.has(y)?st.sel.delete(y):st.sel.add(y);st.anchor=y}
+  else{st.sel=new Set([y]);st.anchor=y}
+  st.focus=y;render();$('#tEj').focus();
+}
+function menu(x,y){
+  closeMenu();const e=EMP.find(v=>v.cod===st.emp),n=st.sel.size,blk=e.soc==='conf'||!!st.run,one=n===1;
+  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  const ys=[...st.sel].sort();
+  m.innerHTML='<div class="hd">'+(one?'Ejercicio '+ys[0]:n+' ejercicios'+(n>4?' ('+ys[0]+'–'+ys[n-1]+')':': '+ys.join(', ')))+'</div>'+
+   '<button data-a="sim" '+(blk?'disabled ':'')+'title="Lee y comprueba los ejercicios seleccionados sin escribir nada en ProContaVF">Simular</button>'+
+   '<button data-a="imp" '+(blk?'disabled ':'')+'title="Graba en ProContaVF los ejercicios seleccionados, en orden; los ya importados se sustituyen sin duplicar">Importar'+(n>1?' ('+n+')':'')+'</button><hr>'+
+   '<button data-a="inc" '+(one?'':'disabled ')+'title="Muestra las incidencias de la última importación de este ejercicio">Ver incidencias</button>'+
+   '<button data-a="dir" '+(one?'':'disabled ')+'title="Abre en el Explorador la carpeta Datos\\CS con la BD seleccionada">Abrir la carpeta de la BD</button>';
+  document.body.appendChild(m);
+  const r=m.getBoundingClientRect();m.style.left=Math.min(x,innerWidth-r.width-8)+'px';m.style.top=Math.min(y,innerHeight-r.height-8)+'px';
+  m.onclick=ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;closeMenu();
+    if(b.dataset.a==='imp')confirmar(ys);
+    else if(b.dataset.a==='sim')toast('Simulación de '+ys.join(', ')+': sin bloqueantes, 4 advertencias. No se ha escrito nada.');
+    else if(b.dataset.a==='inc'){st.focus=ys[0];render()}
+    else toast('(Se abre el Explorador en '+DATOS+'\\CS con '+st.emp+ys[0]+'.accdb seleccionada)');};
+  m.querySelector('button:not(:disabled)')?.focus();
+}
+function closeMenu(){document.querySelectorAll('.menu').forEach(m=>m.remove())}
+document.addEventListener('click',ev=>{if(!ev.target.closest('.menu'))closeMenu()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){closeMenu();document.querySelectorAll('.dlg').forEach(d=>d.remove())}});
+function confirmar(ys){
+  ys=[...ys].sort();if(!ys.length)return;
+  const e=EMP.find(v=>v.cod===st.emp);
+  const re=ys.filter(y=>['ok','chg'].includes(sit(e.cod,y)[0]));
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML='<div class="w" role="dialog" aria-modal="true" aria-labelledby="dT"><h3 id="dT">¿Importar '+ys.length+' ejercicio'+(ys.length>1?'s':'')+' de '+e.cod+' · '+esc(e.nom)+'?</h3><div class="c">'+
+   '<ul><li>Ejercicios, en este orden: <b>'+ys.join(', ')+'</b>.</li>'+
+   (re.length?'<li>'+re.join(', ')+(re.length>1?' ya están importados':' ya está importado')+': se sustituirá lo importado antes; los asientos sin cambios conservan su número.</li>':'')+
+   (e.soc&&e.soc!=='conf'?'<li>Sociedad de destino: '+esc(e.soc)+'.</li>':'<li>Se creará la sociedad «'+esc(e.nom)+'» y sus ejercicios.</li>')+
+   '<li>No se escribe nada en ContaSol. Puedes cancelar en cualquier momento; lo grabado se conserva.</li></ul></div>'+
+   '<div class="f"><button class="btn" data-x="no" title="Vuelve a la pantalla sin escribir nada">No importar</button><button class="btn pri" data-x="si" title="Graba los ejercicios en ProContaVF">Importar</button></div></div>';
+  document.body.appendChild(d);d.querySelector('[data-x=si]').focus();
+  d.onclick=ev=>{const b=ev.target.closest('button');if(ev.target===d||b?.dataset.x==='no')d.remove();else if(b?.dataset.x==='si'){d.remove();arrancar(ys)}};
+}
+function arrancar(ys){
+  st.run={queue:ys.slice(1),cur:ys[0],done:[],total:ys.length};render();
+  st.run.t=setInterval(()=>{const r=st.run;r.done.push(r.cur);if(!r.queue.length){clearInterval(r.t);st.run=null;
+      ys.forEach(y=>{if(st.emp==='002'){const a=asientosCS('002',y);SIT002[y]=['ok','29/11/2026 12:2'+ys.indexOf(y),a,a,'',(SIT002[y]||[])[5]||0]}});
+      render();toast('Importación terminada: '+ys.length+' ejercicio'+(ys.length>1?'s':'')+' sin bloqueantes.');return}
+    r.cur=r.queue.shift();render()},1600);
+}
+let tt;function toast(m){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=m;document.body.appendChild(t);clearTimeout(tt);tt=setTimeout(()=>t.remove(),3200)}
+document.querySelectorAll('.demo .seg button').forEach(b=>b.onclick=()=>{if(st.run){clearInterval(st.run.t);st.run=null}st.view=b.dataset.st;render()});
+render();
+</script>

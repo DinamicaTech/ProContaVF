@@ -404,7 +404,7 @@ public partial class VentanaPrincipal : Window
         // Importar ContaSol (implantacion/importador-contasol): una pestaña, en Configuración.
         var importadorContaSol = new ProConta.Implantacion.ContaSol.ImportadorContaSol(bd, new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
             new RepositorioTercerosAccess(bd), roles);
-        _crearImportacionContaSol = () => new PestanaImportarContaSol(importadorContaSol, new Actor(sesion.NombreOperador),
+        _crearImportacionContaSol = () => new PestanaImportarContaSol(importadorContaSol, new ProConta.Implantacion.ContaSol.ExploradorContaSol(bd), new Actor(sesion.NombreOperador),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar), () => this, Avisar);
 
         Geometry? Icono(string clave) => TryFindResource("Icono." + clave) as Geometry;
