@@ -79,7 +79,7 @@ public sealed class OpcionNavegacion(string titulo, Geometry? icono, bool dispon
 
 /// <summary>
 /// Ventana principal (plataforma/contenedor): cabecera con sociedad, ejercicio y operador, navegación lateral con
-/// separador, área de trabajo con pestañas (cambios pendientes, guardar con Ctrl+G o Ctrl+S, aviso al cerrar o salir) y
+/// separador, área de trabajo con pestañas (cambios pendientes, guardar con la tecla del catálogo de atajos, Ctrl+G, aviso al cerrar o salir) y
 /// barra de estado con la ubicación de datos, la versión del esquema, las pantallas abiertas y los avisos.
 /// </summary>
 public partial class VentanaPrincipal : Window
@@ -160,6 +160,7 @@ public partial class VentanaPrincipal : Window
         Closed += (_, _) => ProConta.UI.Base.Tablas.ExportacionTablas.Aviso -= avisoExportacion;
         _area = new AreaTrabajo(AreaVistas, Avisar);
         _area.PropertyChanged += (_, _) => RefrescarEstado();
+        IniciarAtajos(bd);
         TiraPestanas.ItemsSource = _area.Lista;
         // Inicio (pantalla-de-inicio): indicadores y gráficos del ejercicio de trabajo; cada indicador abre su pantalla si ya existe.
         _area.AbrirFija(ProConta.Inicio.UI.ModuloInicio.Crear(
@@ -389,7 +390,7 @@ public partial class VentanaPrincipal : Window
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd)),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
@@ -900,7 +901,7 @@ public partial class VentanaPrincipal : Window
     public ICommand GuardarActivaCommand { get; }
     public ICommand CerrarActivaCommand { get; }
 
-    /// <summary>Cierra todas las pestañas menos Inicio (Ctrl+Mayús+F4 o el botón al final de la tira de pestañas).</summary>
+    /// <summary>Cierra todas las pestañas menos Inicio (su tecla del catálogo de atajos, Ctrl+Mayús+F4, o el botón al final de la tira de pestañas).</summary>
     public ICommand CerrarTodasCommand { get; }
 
     /// <summary>Abre (o activa) la pestaña Parámetros y tablas.</summary>

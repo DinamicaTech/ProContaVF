@@ -26,11 +26,17 @@ public sealed class TeclaExtension : MarkupExtension
     /// <summary>Texto al que se añade « · tecla» (tooltips). Sin él, solo la tecla.</summary>
     public string? Texto { get; set; }
 
-    public override object ProvideValue(IServiceProvider serviceProvider)
+    public override object ProvideValue(IServiceProvider serviceProvider) => Enlace(Id, Texto).ProvideValue(serviceProvider);
+
+    /// <summary>
+    /// Enlace con la tecla de la operativa, para usarlo desde código:
+    /// <c>boton.SetBinding(ToolTipProperty, TeclaExtension.Enlace("Pantalla.Buscar", "Busca un ajuste"))</c>.
+    /// </summary>
+    public static Binding Enlace(string id, string? texto = null)
     {
-        var b = new Binding(nameof(TeclaObservable.Tecla)) { Source = CatalogoAtajos.Actual.Observable(Id), Mode = BindingMode.OneWay };
-        if (Texto is not null) b.Converter = new ConTeclaConverter(Texto);
-        return b.ProvideValue(serviceProvider);
+        var b = new Binding(nameof(TeclaObservable.Tecla)) { Source = CatalogoAtajos.Actual.Observable(id), Mode = BindingMode.OneWay };
+        if (texto is not null) b.Converter = new ConTeclaConverter(texto);
+        return b;
     }
 
     private sealed class ConTeclaConverter(string texto) : IValueConverter

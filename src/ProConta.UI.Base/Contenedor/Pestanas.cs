@@ -4,7 +4,7 @@ namespace ProConta.UI.Base.Contenedor;
 
 /// <summary>
 /// Pantalla que vive en una pestaña del área de trabajo del contenedor (plataforma/contenedor). El contenedor pinta su
-/// título con el punto de cambios pendientes o el triángulo de guardado fallido, guarda la activa con Ctrl+G o Ctrl+S
+/// título con el punto de cambios pendientes o el triángulo de guardado fallido, guarda la activa con la tecla Guardar del catálogo de atajos (Ctrl+G)
 /// y, al cerrar la pestaña o salir con cambios, ofrece guardar, descartar o seguir editando.
 /// </summary>
 public interface IPestanaTrabajo : INotifyPropertyChanged

@@ -20,6 +20,24 @@ namespace ProConta.UI.Base.Atajos;
 public static class EscuchaAtajos
 {
     /// <summary>
+    /// Marca un elemento que captura teclas (el recuadro de la tecla en la pantalla de atajos, «Pulsar tecla»): mientras tiene el foco, ninguna
+    /// tecla ejecuta su operativa, ni siquiera F11, para que se pueda pulsar cualquier combinación.
+    /// </summary>
+    public static readonly DependencyProperty CapturaProperty =
+        DependencyProperty.RegisterAttached("Captura", typeof(bool), typeof(EscuchaAtajos), new PropertyMetadata(false));
+
+    public static bool GetCaptura(DependencyObject o) => (bool)o.GetValue(CapturaProperty);
+    public static void SetCaptura(DependencyObject o, bool valor) => o.SetValue(CapturaProperty, valor);
+
+    /// <summary>Si el foco está en un elemento que captura teclas.</summary>
+    public static bool Capturando(DependencyObject? foco)
+    {
+        for (var o = foco; o is not null; o = Padre(o))
+            if (GetCaptura(o)) return true;
+        return false;
+    }
+
+    /// <summary>
     /// Escucha los atajos en <paramref name="ventana"/>. <paramref name="raizActiva"/> da el contenido de la pestaña activa (para cuando el foco
     /// está fuera de ella, en el menú o la tira de pestañas); <paramref name="avisar"/>, la barra de estado.
     /// </summary>
@@ -124,6 +142,7 @@ public static class EscuchaAtajos
     internal static bool EsDelControl(DependencyObject? foco, Combinacion c)
     {
         if (foco is null) return false;
+        if (Capturando(foco)) return true;
         var k = c.Tecla;
         var m = c.Modificadores & ~ModifierKeys.Windows;
         if (DentroDe<ComboBox>(foco) is not null || DentroDe<DatePicker>(foco) is not null)
