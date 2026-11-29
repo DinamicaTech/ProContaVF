@@ -1,7 +1,8 @@
 ---
 title: Usabilidad
-depends_on: [plataforma/ui-base, plataforma/atajos-de-teclado, activos, documentos, compras/facturas-recurrentes-pendientes, contabilidad/modelos-tributarios]
+depends_on: [plataforma/ui-base, plataforma/contenedor, plataforma/atajos-de-teclado, activos, documentos, compras/facturas-recurrentes-pendientes, contabilidad/modelos-tributarios]
 threads:
+  - 2026-11-29 14:15 · Avisar cuando se trabaja en otro ejercicio | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GP7B6Sdp7FaKyNmcghuYXV4
   - 2026-11-29 12:25 · Revisar las pantallas de configuración | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GR3L6hzoAysqkMdbqNm9QHJ
   - 2026-11-29 10:20 · Hacer cómoda la selección con casillas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRrXQcHEWL4wCMhhxEaDQxk
   - 2026-11-29 09:52 · Exportar cualquier tabla a Excel con F11 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G8o9PtkJg83TXMnMV2YvTwy
@@ -13,6 +14,8 @@ Lo transversal se resuelve aquí, apoyándose en la base visual (`plataforma/ui-
 Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 exporta a Excel cualquier tabla del programa (la tabla común y los DataGrid simples de procesos y diálogos), lo guarda en Documentos\ProContaVF\Exportaciones y lo abre, con importes, fechas y porcentajes como valores que Excel suma y filtra. Código en `src/ProConta.UI.Base/Tablas` (`ExportacionTablas`, `ExportadorExcel`).
 Segunda mejora, hecha y validada por el propietario (2026-11-29 12:24): los listados de trabajo seleccionan como Windows, sin casillas de marca (clic elige solo esa fila; Ctrl+clic añade o quita; Mayús+clic, un tramo; ↑ ↓ mueven la fila elegida; Ctrl+A, todas); los diálogos de elegir uno o varios elementos conservan su casilla. Código en `src/ProConta.UI.Base/Tablas/SeleccionMarcada.cs`.
 Revisión de las pantallas de configuración. Casi todas son una sola pantalla genérica, Configuración › Parámetros y tablas (plataforma/mantenimiento), con 36 entradas; la maqueta (`sources/maquetas/ParametrosYTablas/`, aceptada por el propietario el 2026-11-29 12:22) propone navegación por áreas y tres patrones (parámetros únicos, tabla editable y lista con ficha). Este nodo solo revisa y maqueta: cada bloque se programa en un hilo propio; pendiente de programar.
+Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejercicio de trabajo no es el actual de la sociedad (el último abierto), la etiqueta del ejercicio de la cabecera se resalta y una franja fija debajo de la cabecera lo dice, con un botón «Volver a <actual>»; amarilla en otro ejercicio abierto, gris en uno cerrado. Lo pinta la ventana principal (plataforma/contenedor); la regla está en `src/ProConta.Organizacion/Sociedades/EjercicioActual.cs`.
+**Aceptación (aviso de ejercicio):** en el último ejercicio abierto la cabecera no cambia; en otro abierto, etiqueta amarilla «Ejercicio <año> · no es el actual» y franja amarilla con «Volver a <actual>»; en uno cerrado, etiqueta y franja grises «solo consulta»; «Volver a» pregunta si hay cambios sin guardar y abre Inicio del ejercicio actual; en el entorno de pruebas se ven las dos franjas, naranja arriba y la del ejercicio bajo la cabecera.
 **Aceptación (selección):** en Activos, Documentos, Facturas recurrentes pendientes y Modelos tributarios no hay columna de casilla; un clic en una fila deja solo esa seleccionada; Ctrl+clic y Mayús+clic seleccionan varias; las flechas mueven la selección; el clic derecho sobre una fila no seleccionada la selecciona a ella sola y el menú actúa sobre lo seleccionado; un enlace que lleva a un periodo (Modelos tributarios) lo deja seleccionado.
 **Aceptación (F11):** F11 exporta desde cualquier tabla de cualquier pantalla; en el Excel los importes se suman con Autosuma y tienen formato de moneda, las fechas se filtran por mes; el menú de la cabecera de la tabla muestra «F11».
 
@@ -45,6 +48,14 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
 - 2026-11-29 12:28 · Validado por el propietario (maqueta de «Parámetros y tablas», PR #196); la programación sigue en hilos aparte que abre el propietario.
 - 2026-11-29 14:15 · Hecho el primer paso pendiente de la revisión de las pantallas de configuración: las cinco entradas ocultas ya salen (grupos «Compras» y «Correo» en Parámetros y tablas) y el certificado se elige arriba en la ficha de cada empresa, sin entrada suelta (plataforma/mantenimiento 2026-11-29 13:50, PR #206, hilo «Mostrar las entradas ocultas de Parámetros y tablas»). Siguen pendientes el motor (navegación y patrones) y las pantallas con diseño propio.
 
+- 2026-11-29 14:15 · Aviso de ejercicio (hilo «Avisar cuando se trabaja en otro ejercicio»; desglose y maqueta v1 aceptados por el propietario 2026-11-29 13:19, «adelante» 14:13). Maqueta v1: https://claude.ai/artifact/B9aEnhiCxTfCqBTxw9NLUv.
+  - El ejercicio actual de una sociedad es el último ejercicio abierto: el de año más alto que no está cerrado. Si todos están cerrados, no hay ejercicio actual.
+  - En el ejercicio actual la cabecera queda como antes. En otro ejercicio abierto, la etiqueta del ejercicio de la cabecera pasa a amarilla con un triángulo de aviso («Ejercicio 2025 · no es el actual») y debajo de la cabecera sale una franja amarilla fija: «Estás trabajando en el ejercicio 2025, no en el actual (2026). Lo que grabes irá a 2025.» con el botón «Volver a 2026». En un ejercicio cerrado, etiqueta gris con candado («Ejercicio 2024 · cerrado») y franja gris «Ejercicio 2024 cerrado: solo consulta. El actual es 2026.», con el mismo botón (sin botón si no hay ejercicio actual). El título de la ventana añade «· no es el ejercicio actual» o «· cerrado».
+  - «Volver a …» hace el cambio de ejercicio sin salir de plataforma/contenedor sin abrir el diálogo: pregunta si hay cambios sin guardar, cierra las pestañas y abre Inicio del ejercicio actual.
+  - No se pide confirmación al grabar en otro ejercicio: la franja siempre visible basta.
+  - La franja del entorno de pruebas (naranja) sigue encima de la cabecera; la del ejercicio va debajo, con otro color, para no confundirlas.
+  - El aviso se calcula al abrir la ventana principal (al entrar y al cambiar de ejercicio); si se crea o se cierra un ejercicio sin cambiar de contexto, se actualiza la próxima vez que se cambie o se entre.
+
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
 - 2026-11-29 09:48 · Ya puedes quitar el 'Draft' del nodo de usabilidad
@@ -67,3 +78,8 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
 - 2026-11-29 12:26 · ...mmm, al menos activos financieros sigue con selección por casillas
 - 2026-11-29 12:27 · answer: ¿quitar la casilla de la cartera y que los gráficos sigan a la selección? → A (gráficos siguen a la selección)
 - 2026-11-29 12:28 · Ok, fusiona y voy abriendo hilos
+- 2026-11-29 12:38 · Si tengo seleccionado otro ejercicio fuera del ejercicio actual, de alguna forma, que se vea claramente para evitar estar modificando datos del ejercicio equivocado
+- 2026-11-29 13:19 · answer: ¿cuál es el «ejercicio actual»? → El último ejercicio abierto
+- 2026-11-29 13:19 · answer: ¿franja gris también en los ejercicios cerrados? → Ok
+- 2026-11-29 13:19 · answer: ¿confirmación al grabar en otro ejercicio? → No hace falta
+- 2026-11-29 14:13 · Adelante

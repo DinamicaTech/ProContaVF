@@ -43,9 +43,14 @@
                 <Path Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.bank}" Stroke="#AEB8CC" VerticalAlignment="Center" />
                 <TextBlock x:Name="TextoSociedad" Foreground="White" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" />
                 <Rectangle Width="1" Fill="#33FFFFFF" Margin="12,2" />
-                <Path Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.cal}" Stroke="#AEB8CC" VerticalAlignment="Center" />
-                <TextBlock x:Name="TextoEjercicio" Foreground="White" Margin="6,0,0,0" VerticalAlignment="Center" />
-                <Path Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.chev}" Stroke="#AEB8CC" Margin="4,0,0,0" VerticalAlignment="Center" />
+                <!-- Etiqueta del ejercicio: amarilla si no es el actual y gris si está cerrado (usabilidad 2026-11-29); el código pone colores e icono. -->
+                <Border x:Name="EtiquetaEjercicio" CornerRadius="4" Padding="0" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <Path x:Name="IconoEjercicio" Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.cal}" Stroke="#AEB8CC" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TextoEjercicio" Foreground="White" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <Path x:Name="FlechaEjercicio" Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.chev}" Stroke="#AEB8CC" Margin="4,0,0,0" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
               </StackPanel>
               <Rectangle Width="1" Fill="#33FFFFFF" Margin="12,2" />
               <!-- Trimestre contable activo (compras/pantallas 2026-11-06 12:10): pulsarlo permite cerrarlo o reactivar el anterior. -->
@@ -62,6 +67,17 @@
         </StackPanel>
         <Border />
       </DockPanel>
+    </Border>
+
+    <!-- Aviso de ejercicio (usabilidad 2026-11-29): fija debajo de la cabecera cuando el ejercicio de trabajo no es el actual
+         (el último abierto de la sociedad): amarilla si es otro abierto, gris si está cerrado. En el actual no sale. -->
+    <Border x:Name="FranjaEjercicio" DockPanel.Dock="Top" Padding="12,6" BorderThickness="0,0,0,1" Visibility="Collapsed">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+        <Path x:Name="IconoFranjaEjercicio" Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.warn}" VerticalAlignment="Center" />
+        <TextBlock x:Name="TextoFranjaEjercicio" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock x:Name="DetalleFranjaEjercicio" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button x:Name="BotonVolverEjercicio" Style="{StaticResource Boton.Pequeno}" Margin="14,0,0,0" VerticalAlignment="Center" Click="AlVolverAlEjercicioActual" />
+      </StackPanel>
     </Border>
 
     <!-- Barra de estado: datos, esquema, pantallas abiertas, avisos y versión (siempre visible) -->
