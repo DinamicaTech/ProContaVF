@@ -14,7 +14,7 @@ namespace ProConta.Compras.Mantenimiento;
 public static class ProveedoresCompras
 {
     public static IReadOnlyList<IProveedorMantenimiento> Todos(IBaseDatos bd) =>
-        [new ProveedorTextosClaveCompra(new CatalogoTextosClaveCompra(bd)), new ProveedorReconocimientoCompra(bd), new ProveedorConexionAws(bd), new ProveedorCertificadoEmpresa(bd),
+        [new ProveedorTextosClaveCompra(new CatalogoTextosClaveCompra(bd)), new ProveedorReconocimientoCompra(bd), new ProveedorConexionAws(bd),
          new ProveedorActividades(bd), new ProveedorCambiosDeduccion(bd), new ProveedorActividadCentros(bd)];
 }
 
@@ -376,7 +376,7 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
 
     public override string Clave => "reconocimientocompra";
     public override string Titulo => "Reconocimiento de facturas de compra";
-    public override string Categoria => "Parámetros";
+    public override string Categoria => "Compras";
     public override string Finalidad => "Cómo se leen los PDF de compra de la empresa: si se reconocen y si se usa el OCR para los escaneados. Las claves de AWS del OCR están en Integraciones › «AWS · Conexión».";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
@@ -475,71 +475,80 @@ public sealed record CertificadoEquipo(string Huella, string Titular, string? Ni
 }
 
 /// <summary>
-/// Certificado de la empresa de trabajo (VeriFactuConfiguracion.CertificateThumbprint, compras/pantallas 2026-11-07): se
-/// elige en un desplegable entre los instalados en Windows con clave privada y sin caducar, y se guarda su huella. Lo usan
-/// la consulta del NIF en la AEAT (alta de proveedores) y, más adelante, VeriFactu. Cada equipo que lo use debe tenerlo
-/// instalado; con el mismo certificado, la huella es la misma.
+/// Certificado de cada empresa (VeriFactuConfiguracion.CertificateThumbprint, compras/pantallas 2026-11-07), arriba en su ficha
+/// de Parámetros y tablas › Empresas (plataforma/mantenimiento 2026-11-29): se elige en un desplegable entre los instalados en
+/// Windows con clave privada y sin caducar, y se guarda su huella. Lo usan la consulta del NIF en la AEAT (alta de proveedores),
+/// la presentación de modelos y, más adelante, VeriFactu. Cada equipo que lo use debe tenerlo instalado; con el mismo
+/// certificado, la huella es la misma.
 /// </summary>
-public sealed class ProveedorCertificadoEmpresa(IBaseDatos bd, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
-    Func<string, string, CancellationToken, Task<Proveedores.ResultadoNifAeat>>? consultar = null) : ProveedorBase
+public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, string? antes = null, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
+    Func<string, string, CancellationToken, Task<Proveedores.ResultadoNifAeat>>? consultar = null) : IComplementoMantenimiento
 {
-    private IReadOnlyList<OpcionCampo> _opciones = [];
+    private const string Titulo = "Certificado de la empresa";
+    private IReadOnlyList<OpcionCampo> _opciones = [new(null, "Sin certificado")];
 
-    public override string Clave => "certificadoempresa";
-    public override string Titulo => "Certificado de la empresa";
-    public override string Categoria => "Parámetros";
-    public override string Finalidad => "Certificado digital con el que la empresa consulta la AEAT (razón social de los NIF de proveedores) y, más adelante, envía a VeriFactu.";
-    public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
-    public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
-    public override bool PermiteAlta => false;
-    public override bool PermiteBaja => false;
-    public override string NombreRegistro => "certificado";
-    public override IReadOnlyList<string> Sinonimos => ["certificado", "aeat", "firma", "verifactu", "vnif", "huella"];
-    public override IReadOnlyList<AccionMantenimiento> Acciones =>
-        [new("probaraeat", "Probar con la AEAT", "Consulta en la AEAT el NIF de la propia empresa con el certificado guardado y dice si responde. Guarda antes los cambios.", Modifica: false)];
+    public IReadOnlyList<string> Sinonimos => ["certificado", "aeat", "firma", "verifactu", "vnif", "huella"];
+    public string? Antes => antes;
+    public IReadOnlyList<AccionMantenimiento> Acciones =>
+        [new("probaraeat", "Probar el certificado con la AEAT", "Consulta en la AEAT el NIF de esta empresa con su certificado guardado y dice si responde. Guarda antes los cambios.", Modifica: false)];
 
-    public override IReadOnlyList<CampoMantenimiento> Campos =>
+    public IReadOnlyList<CampoMantenimiento> Campos =>
     [
-        new("Huella", "Certificado", TipoCampo.Lista) { Opciones = _opciones, Ancho = "f",
-            Ayuda = "Certificados instalados en Windows (del equipo o de tu usuario) con clave privada y sin caducar. Si no sale, instálalo en este equipo (doble clic en el .pfx) y vuelve a abrir esta pantalla." },
-        new("HuellaGuardada", "Huella guardada", TipoCampo.Codigo) { Ayuda = "Huella del certificado que se usa ahora, para comprobar cuál es. Cambia al elegir otro en «Certificado».", SoloLectura = true, Ancho = "l" },
+        new("Huella", "Certificado digital", TipoCampo.Lista)
+        {
+            Grupo = grupo, NuevaFila = true, Opciones = _opciones, Ancho = "l", Sinonimos = Sinonimos,
+            Ayuda = "Certificado con el que esta empresa consulta la AEAT, presenta los modelos y, más adelante, envía a VeriFactu. Salen los instalados en Windows " +
+                "(del equipo o de tu usuario) con clave privada y sin caducar. Si no sale, instálalo en este equipo (doble clic en el .pfx) y vuelve a abrir esta pantalla. " +
+                "Para comprobarlo, guarda y pulsa «Probar el certificado con la AEAT».",
+        },
+        new("HuellaGuardada", "Huella del certificado", TipoCampo.Codigo)
+        {
+            Grupo = grupo, SoloLectura = true, Ancho = "l", Sinonimos = ["huella"], AccionJunto = "probaraeat",
+            Ayuda = "Huella del certificado que usa ahora la empresa, para comprobar cuál es. Cambia al guardar otro en «Certificado digital».",
+        },
     ];
 
-    public override IReadOnlyList<ColumnaLista> Columnas => [new("HuellaGuardada", "Huella")];
-
-    public override string TituloRegistro(RegistroMantenimiento r) => "Certificado de la empresa";
-
-    public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c)
+    public async Task CompletarAsync(IReadOnlyList<RegistroMantenimiento> registros, ContextoMantenimiento contexto)
     {
-        var instalados = (certificados ?? CertificadosEquipo)();
-        var guardada = await HuellaAsync(c.Trabajo.IdSociedad);
+        var instalados = (certificados ?? AlmacenCertificados.CertificadosEquipo)();
+        var guardadas = await HuellasAsync();
         var opciones = new List<OpcionCampo> { new(null, "Sin certificado") };
         opciones.AddRange(instalados.Select(x => new OpcionCampo(x.Huella, x.Texto)));
-        if (guardada.Existe && guardada.Huella is { } h && instalados.All(x => !string.Equals(x.Huella, h, StringComparison.OrdinalIgnoreCase)))
-            opciones.Add(new OpcionCampo(h, $"No instalado en este equipo (huella {h})"));
+        foreach (var h in guardadas.Values.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            if (instalados.All(x => !string.Equals(x.Huella, h, StringComparison.OrdinalIgnoreCase)))
+                opciones.Add(new OpcionCampo(h, $"No instalado en este equipo (huella {h})"));
         _opciones = opciones;
-        var valor = guardada.Huella is { } g ? opciones.FirstOrDefault(o => string.Equals(o.Valor as string, g, StringComparison.OrdinalIgnoreCase))?.Valor : null;
-        return [new RegistroMantenimiento(guardada.Existe ? c.Trabajo.IdSociedad : null, new Dictionary<string, object?> { ["Huella"] = valor, ["HuellaGuardada"] = guardada.Huella })];
+        foreach (var r in registros)
+        {
+            var huella = r.Clave is not null && guardadas.TryGetValue(Convert.ToString(r.Clave, CultureInfo.InvariantCulture)!, out var g) ? g : null;
+            r["Huella"] = huella is null ? null : opciones.FirstOrDefault(o => string.Equals(o.Valor as string, huella, StringComparison.OrdinalIgnoreCase))?.Valor;
+            r["HuellaGuardada"] = huella;
+        }
     }
 
-    private Task<(bool Existe, string? Huella)> HuellaAsync(string idSociedad) =>
+    /// <summary>Huella guardada de cada sociedad que tiene fila en VeriFactuConfiguracion (null si está vacía).</summary>
+    private Task<Dictionary<string, string?>> HuellasAsync() =>
         bd.EjecutarAsync(async s =>
         {
-            var filas = await s.ConsultarAsync("SELECT CertificateThumbprint FROM VeriFactuConfiguracion WHERE IdSociedad = ?", f => f.Texto("CertificateThumbprint")?.Replace(" ", "").Trim(), idSociedad);
-            return filas.Count == 0 ? (false, (string?)null) : (true, string.IsNullOrWhiteSpace(filas[0]) ? null : filas[0]!.ToUpperInvariant());
+            var filas = await s.ConsultarAsync("SELECT IdSociedad, CertificateThumbprint FROM VeriFactuConfiguracion",
+                f => (Id: f.Texto("IdSociedad") ?? "", Huella: f.Texto("CertificateThumbprint")?.Replace(" ", "").Trim()));
+            var r = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, huella) in filas) r[id] = string.IsNullOrWhiteSpace(huella) ? null : huella.ToUpperInvariant();
+            return r;
         });
 
-    public override async Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento r, ContextoMantenimiento c)
+    public async Task<Resultado> GuardarAsync(object clave, RegistroMantenimiento registro, ContextoMantenimiento contexto)
     {
-        var id = c.Trabajo.IdSociedad;
-        var huella = r.Texto("Huella");
+        var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
+        var huella = registro.Texto("Huella");
+        var actual = (await HuellasAsync()).TryGetValue(id, out var h) ? (Existe: true, Huella: h) : (Existe: false, Huella: null);
+        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && (actual.Existe || huella is null)) return Resultado.Correcto();
         try
         {
             await bd.EjecutarAsync(async s =>
             {
-                var existe = Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion WHERE IdSociedad = ?", id), CultureInfo.InvariantCulture) > 0;
                 // El número de serie se quita: manda la huella elegida aquí.
-                if (existe) await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
+                if (actual.Existe) await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
                 else
                 {
                     // La clave de la maestra no siempre es autonumérica: la siguiente libre vale en los dos casos.
@@ -551,22 +560,24 @@ public sealed class ProveedorCertificadoEmpresa(IBaseDatos bd, Func<IReadOnlyLis
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado<RegistroMantenimiento>.Fallo(new Error("Certificado.Guardar", $"No he podido guardar el certificado: {ex.Message}", Titulo));
+            return Resultado.Fallo(new Error("Certificado.Guardar", $"Los datos de la empresa se han guardado, pero el certificado no: {ex.Message}. Vuelve a elegirlo y guarda otra vez.", Titulo));
         }
-        return Resultado<RegistroMantenimiento>.Correcto((await ListarAsync(c))[0]);
+        return Resultado.Correcto();
     }
 
-    public override async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c)
+    public async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c)
     {
-        if (accion != "probaraeat") return await base.EjecutarAsync(accion, registro, c);
-        var nif = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT CIF FROM Sociedades WHERE IdSociedad = ?", c.Trabajo.IdSociedad)) as string;
+        if (registro.Clave is not { } clave)
+            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinGuardar", "Guarda antes la empresa y su certificado.", Titulo));
+        var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
+        var nif = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT CIF FROM Sociedades WHERE IdSociedad = ?", id)) as string;
         if (string.IsNullOrWhiteSpace(nif))
-            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinNif", "La empresa no tiene NIF: no hay nada que consultar.", Titulo));
+            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinNif", "La empresa no tiene NIF: escríbelo en «CIF», guarda y vuelve a probar.", Titulo));
         Proveedores.ResultadoNifAeat r;
         try
         {
-            r = consultar is not null ? await consultar(c.Trabajo.IdSociedad, nif.Trim(), CancellationToken.None)
-                : await new Integraciones.ConsultaNifAeatVNif(bd).ConsultarAsync(c.Trabajo.IdSociedad, nif.Trim(), null);
+            r = consultar is not null ? await consultar(id, nif.Trim(), CancellationToken.None)
+                : await new Integraciones.ConsultaNifAeatVNif(bd).ConsultarAsync(id, nif.Trim(), null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException)
         {
@@ -578,7 +589,11 @@ public sealed class ProveedorCertificadoEmpresa(IBaseDatos bd, Func<IReadOnlyLis
             : Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinAeat", r.Motivo ?? "No he podido consultar la AEAT.", Titulo, null,
                 "Comprueba que el certificado elegido está instalado en este equipo con su clave privada y que no ha caducado."));
     }
+}
 
+/// <summary>Lectura del almacén de certificados de Windows y del sujeto de un certificado.</summary>
+public static class AlmacenCertificados
+{
     /// <summary>Certificados con clave privada y sin caducar del almacén personal del equipo y del usuario.</summary>
     public static IReadOnlyList<CertificadoEquipo> CertificadosEquipo()
     {

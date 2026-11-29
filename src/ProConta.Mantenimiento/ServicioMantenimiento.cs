@@ -14,13 +14,31 @@ public sealed record ResultadoBusqueda(IProveedorMantenimiento Proveedor, CampoM
 /// </summary>
 public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> proveedores, Func<Task<bool>> puedeEditar)
 {
-    public static readonly IReadOnlyList<string> Categorias = ["General", "Empresas y ejercicios", "Facturación", "Activos", "Integraciones", "Catálogos"];
+    public static readonly IReadOnlyList<string> Categorias = ["General", "Empresas y ejercicios", "Facturación", "Activos", "Compras", "Correo", "Integraciones", "Catálogos"];
 
     public IReadOnlyList<IProveedorMantenimiento> Proveedores { get; } = proveedores.ToList();
 
     public Task<bool> PuedeEditarAsync() => puedeEditar();
 
     public IProveedorMantenimiento? Proveedor(string clave) => Proveedores.FirstOrDefault(p => p.Clave == clave);
+
+    /// <summary>
+    /// Navegación de la pantalla: las categorías en el orden de <see cref="Categorias"/> y, al final, las que no están en la
+    /// lista, para que ningún mantenimiento se quede sin entrada (usabilidad 2026-11-29). Dentro de cada categoría, en el orden
+    /// de registro.
+    /// </summary>
+    public IReadOnlyList<(string Categoria, IReadOnlyList<IProveedorMantenimiento> Proveedores)> Navegacion()
+    {
+        var orden = Categorias.Concat(Proveedores.Select(p => p.Categoria).Where(c => !Categorias.Contains(c)).Distinct());
+        var r = new List<(string, IReadOnlyList<IProveedorMantenimiento>)>();
+        foreach (var categoria in orden)
+        {
+            var deCategoria = Proveedores.Where(p => p.Categoria == categoria).ToList();
+            if (deCategoria.Count == 0) continue;
+            r.Add((categoria, deCategoria));
+        }
+        return r;
+    }
 
     /// <summary>Busca por título, finalidad, sinónimos y etiquetas de campo, sin tildes ni mayúsculas.</summary>
     public IReadOnlyList<ResultadoBusqueda> Buscar(string texto, int maximo = 30)

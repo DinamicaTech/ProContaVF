@@ -141,28 +141,28 @@ public static class ProveedoresOrganizacion
         "Sociedades", "IdSociedad", ClaveNueva.Escrita,
         [
             new("IdSociedad", "Código", TipoCampo.Codigo) { Grupo = "ident", Obligatorio = true, SoloAlta = true, Longitud = 3, Ancho = "xs", Ayuda = "Tres caracteres. Se fija al crear la empresa." },
-            new("Nombre", "Nombre") { Ayuda = "Razón social de la empresa: es el nombre del emisor en todas sus facturas.", Grupo = "ident", Obligatorio = true, Longitud = 255, Ancho = "l" },
             new("CIF", "CIF", TipoCampo.Codigo) { Grupo = "ident", Obligatorio = true, Longitud = 10, Ancho = "s", Sinonimos = ["nif"], Ayuda = "NIF de la empresa: es el NIF del emisor en todas sus facturas." },
-            new("DireccionFiscal", "Domicilio fiscal") { Grupo = "ident", Longitud = 255, Ancho = "l", Sinonimos = ["direccion", "domicilio"], Ayuda = "Sale en las facturas como domicilio del emisor y es obligatorio para validarlas. Se congela en cada factura al validarla." },
-            new("CodigoPostalFiscal", "Código postal") { Ayuda = "Código postal del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 20, Ancho = "xs" },
-            new("PoblacionFiscal", "Población") { Ayuda = "Población del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 100 },
-            new("ProvinciaFiscal", "Provincia") { Ayuda = "Provincia del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 100 },
-            new("Telefono", "Teléfono") { Ayuda = "Teléfono de la empresa; sale en sus facturas debajo del domicilio y es el de contacto de los modelos de la AEAT (TGVI Online y el 200). Vacío: no sale en las facturas y no se pueden presentar las informativas.", Grupo = "ident", Longitud = 30, Ancho = "s", Sinonimos = ["telefono", "tel", "contacto", "aeat"] },
+            new("Nombre", "Razón social") { Ayuda = "Razón social de la empresa: es el nombre del emisor en todas sus facturas.", Grupo = "ident", Obligatorio = true, Longitud = 255, Ancho = "l" },
             new("Cnae", "CNAE de la actividad principal", TipoCampo.Codigo)
             {
                 Grupo = "ident", Longitud = 4, Ancho = "xs", Sinonimos = ["cnae", "actividad", "200", "202", "390"],
                 Ayuda = "Código CNAE-2025 de cuatro cifras de la actividad principal (por ejemplo 6820, alquiler de bienes inmobiliarios propios). Lo piden el 200, el 202 y el 390.",
             },
-            new("IbanDomiciliacion", "IBAN de domiciliación", TipoCampo.Codigo)
-            {
-                Grupo = "ident", Longitud = 34, Ancho = "m", Sinonimos = ["iban", "domiciliacion", "cuenta bancaria", "303", "aeat"],
-                Ayuda = "Cuenta en la que se domicilian los modelos de la AEAT que salen a ingresar (el 303 y los demás que se presenten desde el programa), " +
-                    "por ejemplo ES91 2100 0418 4502 0005 1332. Si es de una entidad que no colabora con la AEAT, el cargo puede tener comisiones.",
-            },
             new("ValorNominalParticipacion", "Valor nominal de la participación (€)", TipoCampo.Importe)
             {
                 Grupo = "ident", Ancho = "xs", Sinonimos = ["capital", "participaciones", "nominal", "acta", "socios"],
                 Ayuda = "Valor nominal de cada participación social, por ejemplo 10. Con las participaciones de cada socio (ficha › Roles › Socio) da su capital en el acta del reparto de dividendos.",
+            },
+            new("DireccionFiscal", "Domicilio fiscal") { Grupo = "ident", NuevaFila = true, Longitud = 255, Ancho = "l", Sinonimos = ["direccion", "domicilio"], Ayuda = "Sale en las facturas como domicilio del emisor y es obligatorio para validarlas. Se congela en cada factura al validarla." },
+            new("CodigoPostalFiscal", "Código postal") { Ayuda = "Código postal del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 20, Ancho = "xs" },
+            new("PoblacionFiscal", "Población") { Ayuda = "Población del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 100 },
+            new("ProvinciaFiscal", "Provincia") { Ayuda = "Provincia del domicilio fiscal; sale en las facturas como parte de la dirección del emisor.", Grupo = "ident", Longitud = 100 },
+            new("Telefono", "Teléfono") { Ayuda = "Teléfono de la empresa; sale en sus facturas debajo del domicilio y es el de contacto de los modelos de la AEAT (TGVI Online y el 200). Vacío: no sale en las facturas y no se pueden presentar las informativas.", Grupo = "ident", Longitud = 30, Ancho = "s", Sinonimos = ["telefono", "tel", "contacto", "aeat"] },
+            new("IbanDomiciliacion", "IBAN de domiciliación", TipoCampo.Codigo)
+            {
+                Grupo = "ident", NuevaFila = true, Longitud = 34, Ancho = "m", Sinonimos = ["iban", "domiciliacion", "cuenta bancaria", "303", "aeat"],
+                Ayuda = "Cuenta en la que se domicilian los modelos de la AEAT que salen a ingresar (el 303 y los demás que se presenten desde el programa), " +
+                    "por ejemplo ES91 2100 0418 4502 0005 1332. Si es de una entidad que no colabora con la AEAT, el cargo puede tener comisiones.",
             },
             .. CuentasCorreccion(),
             Ruta("RutaDocumentos", "Carpeta de documentos") with

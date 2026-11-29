@@ -16,8 +16,8 @@ public sealed class SujetoCertificadoTests
     [InlineData("O=Solo Organizacion, C=ES", "Solo Organizacion", null)]
     public void Saca_el_titular_y_el_nif(string sujeto, string titular, string? nif)
     {
-        Assert.Equal(titular, ProveedorCertificadoEmpresa.Titular(sujeto));
-        Assert.Equal(nif, ProveedorCertificadoEmpresa.NifDe(sujeto));
+        Assert.Equal(titular, AlmacenCertificados.Titular(sujeto));
+        Assert.Equal(nif, AlmacenCertificados.NifDe(sujeto));
     }
 }
 
@@ -31,30 +31,51 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
     public void Dispose() => _copia.Dispose();
 
     [Fact]
-    public async Task Se_elige_de_los_instalados_se_guarda_la_huella_y_se_prueba_con_el_nif_de_la_empresa()
+    public async Task Se_elige_en_la_ficha_de_cada_empresa_se_guarda_la_huella_y_se_prueba_con_su_nif()
     {
         var bd = _copia.Bd();
         await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
         var instalados = new[] { new CertificadoEquipo("AA11", "EMISOR", "B12345674", new DateTime(2030, 1, 1)) };
-        string? consultado = null;
-        var p = new ProveedorCertificadoEmpresa(bd, () => instalados, (s, nif, _) => { consultado = nif; return Task.FromResult(new ResultadoNifAeat(true, true, "SOCIEDAD SINTETICA", null)); });
+        string? consultado = null, sociedad = null;
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => instalados, consultar:
+            (s, nif, _) => { sociedad = s; consultado = nif; return Task.FromResult(new ResultadoNifAeat(true, true, "SOCIEDAD SINTETICA", null)); });
 
-        var r = Assert.Single(await p.ListarAsync(_c));
+        // La ficha de la empresa T01 (aunque la de trabajo fuera otra) lleva sus campos arriba, en el grupo pedido.
+        var r = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([r], _c);
         Assert.Null(r["Huella"]);
-        Assert.Equal(2, p.Campos[0].Opciones!.Count);
+        Assert.All(complemento.Campos, c => Assert.Equal("ident", c.Grupo));
+        Assert.Equal(2, complemento.Campos[0].Opciones!.Count);
+
         r["Huella"] = "AA11";
-        var g = await p.GuardarAsync(r, _c);
-        Assert.True(g.EsCorrecto, g.Error?.ToString());
-        Assert.Equal("AA11", g.Valor!["HuellaGuardada"]);
+        Assert.True((await complemento.GuardarAsync("T01", r, _c)).EsCorrecto);
+        var leida = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([leida], _c);
+        Assert.Equal("AA11", leida["Huella"]);
+        Assert.Equal("AA11", leida["HuellaGuardada"]);
 
         // En otro equipo sin ese certificado, la huella guardada sigue y se avisa.
-        var otro = new ProveedorCertificadoEmpresa(bd, () => []);
-        Assert.Equal("AA11", Assert.Single(await otro.ListarAsync(_c))["Huella"]);
+        var otro = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => []);
+        var enOtro = new RegistroMantenimiento("T01");
+        await otro.CompletarAsync([enOtro], _c);
+        Assert.Equal("AA11", enOtro["Huella"]);
         Assert.Contains(otro.Campos[0].Opciones!, o => o.Texto.Contains("No instalado"));
 
-        var prueba = await p.EjecutarAsync("probaraeat", g.Valor, _c);
+        var prueba = await complemento.EjecutarAsync("probaraeat", leida, _c);
         Assert.True(prueba.EsCorrecto);
         Assert.Contains("SOCIEDAD SINTETICA", prueba.Valor!.Mensaje);
         Assert.Equal(Documentos.NifSociedad, consultado);
+        Assert.Equal("T01", sociedad);
+    }
+
+    [Fact]
+    public async Task Una_empresa_sin_certificado_no_crea_fila_al_guardar()
+    {
+        var bd = _copia.Bd();
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => []);
+        var antes = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"));
+        Assert.True((await complemento.GuardarAsync("T01", new RegistroMantenimiento("T01"), _c)).EsCorrecto);
+        Assert.Equal(Convert.ToInt32(antes), Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"))));
     }
 }

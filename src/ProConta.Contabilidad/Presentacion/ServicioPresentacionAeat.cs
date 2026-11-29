@@ -149,7 +149,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         var presentadas = new List<DeclaracionPresentadaAeat>();
         using var cert = await CertificadoAsync(ctx.IdSociedad);
         if (cert is null)
-            bloqueos.Add("La sociedad no tiene certificado en este equipo. Elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa» (el mismo de VeriFactu).");
+            bloqueos.Add("La sociedad no tiene certificado en este equipo. Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital» (el mismo de VeriFactu).");
         else
         {
             titular = TitularCertificado.De(cert);
@@ -201,7 +201,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         if (entorno != b.Entorno)
             return Fallo("El entorno de la base de datos ha cambiado desde que abriste la presentación.", null, "Cierra la ventana y vuelve a empezar.");
         using var cert = await CertificadoAsync(ctx.IdSociedad);
-        if (cert is null) return Fallo("La sociedad no tiene certificado en este equipo.", null, "Elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa».");
+        if (cert is null) return Fallo("La sociedad no tiene certificado en este equipo.", null, "Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital».");
         var titular = TitularCertificado.De(cert);
         RespuestaPresentacionAeat? r = null;
         string? firNif = null, firNombre = null;
@@ -306,7 +306,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         using var cert = await CertificadoAsync(idSociedad);
         if (cert is null)
             return Resultado<(IReadOnlyList<DeclaracionPresentadaAeat>, EntornoAeat)>.Fallo(new Error("Presentacion.SinCertificado", "La sociedad no tiene certificado en este equipo.", registro, null,
-                "Elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa» (el mismo de VeriFactu)."));
+                "Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital» (el mismo de VeriFactu)."));
         try
         {
             var r = await cliente.ConsultarAsync(entorno, cert, nif, nombre, modelo, ejercicio.ToString(CultureInfo.InvariantCulture), null, cancelacion);

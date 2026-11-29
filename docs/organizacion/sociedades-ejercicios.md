@@ -54,6 +54,7 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 
 - 2026-11-28 12:25 · Cambio de ejercicio sin salir (plataforma/contenedor 2026-11-28 12:25): se elige con las mismas listas y reglas que en el acceso (`ServicioAcceso.ListarSociedadesAsync`, `ListarEjerciciosAsync` y `CompletarAsync`); el ejercicio elegido queda como propuesto para el próximo arranque.
 
+- 2026-11-29 14:10 · Ficha de Parámetros y tablas › Empresas, apartado Identificación, en cuatro filas (propietario 2026-11-29 13:56): Código, CIF, Razón social (antes «Nombre»), CNAE y Valor nominal de la participación; Domicilio fiscal, Código postal, Población, Provincia y Teléfono; Certificado digital y Huella del certificado, con el botón «Probar el certificado con la AEAT» al lado (facturacion/verifactu 2026-11-29 13:50); e IBAN de domiciliación.
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 3 RF-ARQ-04: propietario de Sociedades/SociedadesEjercicios
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 5 RF-SEG-03: Sociedad y SociedadEjercicio son entidades distintas
@@ -94,6 +95,11 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 - 2026-11-18 13:45 · Derived from contabilidad/modelos-tributarios: guardar en la empresa y el ejercicio los datos que piden el 200 y el 390 y que hasta ahora se pasaban a mano (teléfono, CNAE, plantilla media, opción del 0,7 %, administradores, titulares reales, secretario y representante legal).
 
 - 2026-11-28 12:25 · Derived from plataforma/contenedor: la lista de sociedades y ejercicios del acceso (con Nombre como etiqueta y los cerrados de solo consulta) sirve también para cambiar de ejercicio o de sociedad sin salir, desde la cabecera de la ventana principal.
+- 2026-11-29 13:56 · Te paso una nueva distribución de campos:
+- 2026-11-29 13:56 · Código /  CIF / Razón Social / CNAE / Participación
+- 2026-11-29 13:56 · Domicilio fiscal
+- 2026-11-29 13:56 · Certificado digital
+- 2026-11-29 13:56 · IBAN
 
 ## Hand-over
 - 2026-10-31 18:55 · Hecho: contrato y servicio sobre Access, migración de EjercicioCerrado y pruebas (contexto válido e inválido, ejercicio cerrado). Pendiente: apertura de ejercicio nuevo y cierre/reapertura (contabilidad/procesos), unicidad (IdSociedad, Ejercicio) y unicidad del NIF de sociedad (la maestra tiene dos sociedades con el mismo NIF, una de pruebas), y la regla de propagación de la razón social a los ejercicios.

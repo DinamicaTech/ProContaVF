@@ -91,7 +91,7 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         using var cert = await CertificadoAsync(ctx.IdSociedad);
         if (cert is null)
         {
-            bloqueos.Add("La sociedad no tiene certificado en este equipo. Elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa» (el mismo de VeriFactu).");
+            bloqueos.Add("La sociedad no tiene certificado en este equipo. Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital» (el mismo de VeriFactu).");
             return new BorradorTgvi(d, entorno, null, 0, 0, [], [], null, null, bloqueos, avisos);
         }
         var titular = TitularCertificado.De(cert);
@@ -164,7 +164,7 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         var entorno = await EntornoAsync(c);
         if (entorno != b.Entorno) return Fallo("El entorno de la base de datos ha cambiado desde que validaste.", null, "Vuelve a validar.");
         using var cert = await CertificadoAsync(ctx.IdSociedad);
-        if (cert is null) return Fallo("La sociedad no tiene certificado en este equipo.", null, "Elígelo en Configuración › Parámetros y tablas › «Certificado de la empresa».");
+        if (cert is null) return Fallo("La sociedad no tiene certificado en este equipo.", null, "Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital».");
         var titular = TitularCertificado.De(cert);
         RespuestaTgvi? r = null;
         string? firNif = null, firNombre = null;
