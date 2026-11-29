@@ -242,6 +242,7 @@ public partial class VentanaPrincipal : Window
         var autorizador = new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador);
         _trimestres = new ServicioTrimestreActivo(bd);
         _ejercicioTrabajo = contexto.Contexto;
+        _ = MostrarAvisoEjercicioAsync(sociedades);
         _puedeCambiarTrimestre = () => autorizador.PuedeAsync(Acciones.TrimestreCambiar);
         _puedeVerModelos = () => autorizador.PuedeAsync(Acciones.ModelosVer);
         _ = RefrescarTrimestreAsync();
@@ -976,13 +977,14 @@ public partial class VentanaPrincipal : Window
     }
 
     /// <summary>
-    /// Elige sociedad y ejercicio, cierra las pestañas (preguntando si hay cambios), comprueba el acceso con la misma sesión
+    /// Elige sociedad y ejercicio (o usa el destino dado), cierra las pestañas (preguntando si hay cambios), comprueba el acceso con la misma sesión
     /// y sustituye la ventana principal por la del contexto nuevo, que abre Inicio.
     /// </summary>
-    private async Task CambiarContextoAsync()
+    private async Task CambiarContextoAsync((string IdSociedad, int IdSociedadEjercicio)? destino = null)
     {
         if (Application.Current is not App { Acceso: { } acceso } app) return;
-        var eleccion = await DialogoCambioEjercicio.ElegirAsync(this, acceso, _sesionAcceso, _ejercicioTrabajo);
+        // Con destino («Volver a …» de la franja de ejercicio, usabilidad 2026-11-29) no se abre el diálogo.
+        var eleccion = destino ?? await DialogoCambioEjercicio.ElegirAsync(this, acceso, _sesionAcceso, _ejercicioTrabajo);
         if (eleccion is not { } elegido) return;
         var (idSociedad, idSociedadEjercicio) = elegido;
         if (!await _area.CerrarTodasAsync(TextosCambios.CambiarEjercicio)) return;
