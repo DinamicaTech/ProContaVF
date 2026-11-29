@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,7 +44,7 @@ public partial class VistaDocumentos : UserControl
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (EnControl(e.OriginalSource) || ((DataGrid)sender).SelectedItem is not FilaDocumentoVM fila || Vm is null) return;
-        if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e) && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
     }
 
     internal static string[]? Ficheros(DragEventArgs e) => e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;

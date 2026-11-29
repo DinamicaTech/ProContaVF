@@ -53,7 +53,7 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

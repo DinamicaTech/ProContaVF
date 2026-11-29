@@ -11,8 +11,8 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -85,7 +85,7 @@
                       ToolTip="Saca de la cola los pendientes seleccionados que aún no se han empezado a enviar; los que ya se están enviando no se pueden detener" />
             <MenuItem Header="Abrir el origen" Command="{Binding AbrirOrigenCommand}" ToolTip="Abre la factura (u otro documento) de la que salió el mensaje (solo con uno seleccionado)" />
             <Separator />
-            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer el registro de correo" />
+            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer el registro de correo" />
           </ContextMenu>
         </pc:VistaEstado.ContextMenu>
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="correo.enviado" TituloExportacion="Correo enviado"

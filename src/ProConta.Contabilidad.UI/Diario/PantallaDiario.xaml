@@ -66,16 +66,16 @@
       <MenuItem Header="{Binding TituloMenu}" IsEnabled="False" />
       <Separator />
       <MenuItem Header="{Binding AccionAbrir.Texto}" Command="{Binding AccionAbrir.Comando}" ToolTip="{Binding AccionAbrir.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Doble clic" />
-      <MenuItem Header="{Binding AccionModificar.Texto}" Command="{Binding AccionModificar.Comando}" ToolTip="{Binding AccionModificar.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem Header="{Binding AccionModificar.Texto}" Command="{Binding AccionModificar.Comando}" ToolTip="{Binding AccionModificar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Modificar}" />
       <MenuItem Header="{Binding AccionCorreccion.Texto}" Command="{Binding AccionCorreccion.Comando}" ToolTip="{Binding AccionCorreccion.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionBase.Texto}" Command="{Binding AccionBase.Comando}" ToolTip="{Binding AccionBase.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
-      <MenuItem Header="{Binding AccionMayor.Texto}" Command="{Binding AccionMayor.Comando}" ToolTip="{Binding AccionMayor.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionContrapartida.Texto}" Command="{Binding AccionContrapartida.Comando}" ToolTip="{Binding AccionContrapartida.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem Header="{Binding AccionMayor.Texto}" Command="{Binding AccionMayor.Comando}" ToolTip="{Binding AccionMayor.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.VerMayor}" />
+      <MenuItem Header="{Binding AccionContrapartida.Texto}" Command="{Binding AccionContrapartida.Comando}" ToolTip="{Binding AccionContrapartida.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Contrapartida}" />
       <MenuItem Header="{Binding AccionOrigen.Texto}" Command="{Binding AccionOrigen.Comando}" ToolTip="{Binding AccionOrigen.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
-      <MenuItem Header="{Binding AccionPuntear.Texto}" Command="{Binding AccionPuntear.Comando}" ToolTip="{Binding AccionPuntear.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="F4" />
-      <MenuItem Header="{Binding AccionDocumento.Texto}" Command="{Binding AccionDocumento.Comando}" ToolTip="{Binding AccionDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+N" />
+      <MenuItem Header="{Binding AccionPuntear.Texto}" Command="{Binding AccionPuntear.Comando}" ToolTip="{Binding AccionPuntear.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Puntear}" />
+      <MenuItem Header="{Binding AccionDocumento.Texto}" Command="{Binding AccionDocumento.Comando}" ToolTip="{Binding AccionDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.AsignarDocumento}" />
       <MenuItem Header="{Binding AccionConcepto.Texto}" Command="{Binding AccionConcepto.Comando}" ToolTip="{Binding AccionConcepto.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionCuenta.Texto}" Command="{Binding AccionCuenta.Comando}" ToolTip="{Binding AccionCuenta.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionCentro.Texto}" Command="{Binding AccionCentro.Comando}" ToolTip="{Binding AccionCentro.Ayuda}" ToolTipService.ShowOnDisabled="True" />
@@ -90,11 +90,14 @@
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="F4" Command="{Binding AccionPuntear.Comando}" />
-    <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding AccionDocumento.Comando}" />
-    <KeyBinding Key="F3" Command="{Binding BuscarCuentaCommand}" />
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding EnfocarBusquedaCommand, ElementName=Raiz}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Diario.Puntear" Command="{Binding AccionPuntear.Comando}" />
+    <pc:Atajo Id="Diario.AsignarDocumento" Command="{Binding AccionDocumento.Comando}" />
+    <pc:Atajo Id="Diario.ElegirCuenta" Command="{Binding BuscarCuentaCommand}" />
+    <pc:Atajo Id="Diario.Modificar" Command="{Binding AccionModificar.Comando}" />
+    <pc:Atajo Id="Diario.VerMayor" Command="{Binding AccionMayor.Comando}" />
+    <pc:Atajo Id="Diario.Contrapartida" Command="{Binding AccionContrapartida.Comando}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, ElementName=Raiz}" />
   </UserControl.InputBindings>
 
   <DockPanel>

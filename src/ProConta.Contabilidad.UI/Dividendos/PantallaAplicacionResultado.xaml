@@ -14,7 +14,7 @@
       </Style.Triggers>
     </Style>
     <ContextMenu x:Key="Menu.Asiento">
-      <MenuItem Header="Volver a calcular" Command="{Binding RecalcularCommand}" InputGestureText="F9" ToolTipService.ShowOnDisabled="True"
+      <MenuItem Header="Volver a calcular" Command="{Binding RecalcularCommand}" InputGestureText="{pc:Tecla Pantalla.Recalcular}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Vuelve a calcular la propuesta con los apuntes de ahora y los importes escritos" />
       <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado de la aplicación (solo si ya está aplicada)" />
@@ -26,8 +26,8 @@
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="F9" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

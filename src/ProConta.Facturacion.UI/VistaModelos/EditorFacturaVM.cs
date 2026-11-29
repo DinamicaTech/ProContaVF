@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -187,7 +188,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public string NombreCliente => ClienteSinCongelar ? _cliente?.Nombre ?? "" : NombreClienteFactura ?? _cliente?.Nombre ?? "";
     public string NifCliente => ClienteSinCongelar ? _cliente?.Nif ?? "Sin NIF" : _f.Cliente.Nif ?? "";
     public string DomicilioCliente => ClienteSinCongelar ? _cliente?.Domicilio ?? "" : _f.Cliente.DomicilioEnUnaLinea;
-    public string TextoBuscarCliente => _cliente is null ? "Buscar cliente… (F3)" : "Cambiar cliente…";
+    public string TextoBuscarCliente => _cliente is null ? "Buscar cliente…" + (CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirBuscador) is { Length: > 0 } t ? $" ({t})" : "") : "Cambiar cliente…";
     public string CuentaCliente => _cuentaCliente is null ? $"Sin cuenta en {_s.Trabajo.IdSociedad}" : Rotulo(_cuentaCliente);
     public bool FaltaCuentaCliente => _cliente is not null && _cuentaCliente is not { ExisteEnEjercicio: true };
     public string CuentaRetencion => _cuentaRetencion is null ? (_f.TipoRetencion > 0 ? "Sin cuenta (hace falta: hay retención)" : "Sin cuenta") : Rotulo(_cuentaRetencion);

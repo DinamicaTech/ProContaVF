@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Windows.Controls;
 using System.Windows.Input;
 using ProConta.Facturacion.UI.VistaModelos;
@@ -25,7 +26,7 @@ public partial class VistaListadoProgramadas : UserControl
 
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Vm?.AbrirCommand.CanExecute(null) == true)
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e) && Vm?.AbrirCommand.CanExecute(null) == true)
         {
             Vm.AbrirCommand.Execute(null);
             e.Handled = true;

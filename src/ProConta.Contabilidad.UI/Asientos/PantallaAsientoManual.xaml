@@ -17,7 +17,7 @@
     </Style>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="G" Modifiers="Ctrl" Command="{Binding GuardarCommand}" />
+    <pc:Atajo Id="Contenedor.Guardar" Command="{Binding GuardarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -77,11 +77,11 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBox x:Name="Valor" Text="{Binding Valor, UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="{Binding Ayuda}" Width="140" Style="{StaticResource Campo}">
                         <TextBox.InputBindings>
-                          <KeyBinding Key="F3" Command="{Binding BuscarCuentaCommand}" />
+                          <pc:Atajo Id="Campo.AbrirBuscador" Command="{Binding BuscarCuentaCommand}" />
                         </TextBox.InputBindings>
                       </TextBox>
                       <Button Style="{StaticResource Boton.Icono}" Width="26" Height="26" Margin="4,0,0,0" pc:Iconos.Icono="{StaticResource Icono.search}"
-                              Command="{Binding BuscarCuentaCommand}" ToolTip="Abre el buscador de cuentas (F3)" Visibility="{Binding EsCuenta, Converter={StaticResource Visible}}" />
+                              Command="{Binding BuscarCuentaCommand}" ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Abre el buscador de cuentas'}" Visibility="{Binding EsCuenta, Converter={StaticResource Visible}}" />
                       <TextBlock Text="{Binding NombreCuenta}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="260"
                                  TextTrimming="CharacterEllipsis" ToolTip="{Binding NombreCuenta}" />
                     </StackPanel>
@@ -178,7 +178,7 @@
                       <ColumnDefinition Width="28" /><ColumnDefinition Width="120" /><ColumnDefinition Width="200" /><ColumnDefinition Width="340" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" /><ColumnDefinition Width="200" /><ColumnDefinition Width="120" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="#" Style="{StaticResource Cabecera.Linea}" />
-                    <TextBlock Grid.Column="1" Text="Cuenta" Style="{StaticResource Cabecera.Linea}" ToolTip="Subcuenta del apunte (F3: buscador)" />
+                    <TextBlock Grid.Column="1" Text="Cuenta" Style="{StaticResource Cabecera.Linea}" ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Subcuenta del apunte; la lupa o esta tecla abren el buscador'}" />
                     <TextBlock Grid.Column="2" Text="Nombre de la cuenta" Style="{StaticResource Cabecera.Linea}" />
                     <TextBlock Grid.Column="3" Text="Concepto" Style="{StaticResource Cabecera.Linea}" ToolTip="Concepto del apunte: la descripción del asiento, salvo que lo cambies en la línea" />
                     <TextBlock Grid.Column="4" Text="Debe" Style="{StaticResource Cabecera.Linea}" HorizontalAlignment="Right" />
@@ -204,7 +204,7 @@
                               <MenuItem Header="Cuadrar con esta línea" Command="{Binding PlacementTarget.Tag.CuadrarConLineaCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                                         ToolTip="Pone en esta línea el importe que falta para que el Debe y el Haber del asiento coincidan" />
                               <MenuItem Header="Buscar la cuenta…" Command="{Binding PlacementTarget.Tag.BuscarCuentaLineaCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
-                                        InputGestureText="F3" ToolTip="Abre el buscador de cuentas del ejercicio, con «Crear subcuenta»" />
+                                        InputGestureText="{pc:Tecla Campo.AbrirBuscador}" ToolTip="Abre el buscador de cuentas del ejercicio, con «Crear subcuenta»" />
                               <Separator />
                               <MenuItem Header="Borrar la línea" Command="{Binding PlacementTarget.Tag.BorrarLineaCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
                                         ToolTip="Quita esta línea del asiento (no se graba nada hasta Guardar)" />
@@ -216,12 +216,12 @@
                           <TextBlock Text="{Binding Numero}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="4,0" ToolTip="Número de la línea; botón derecho para sus acciones" />
                           <DockPanel Grid.Column="1" Margin="2,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" Width="24" Height="24" Margin="2,0,0,0" pc:Iconos.Icono="{StaticResource Icono.search}"
-                                    Command="{Binding DataContext.BuscarCuentaLineaCommand, ElementName=Raiz}" CommandParameter="{Binding}" ToolTip="Abre el buscador de cuentas (F3)"
+                                    Command="{Binding DataContext.BuscarCuentaLineaCommand, ElementName=Raiz}" CommandParameter="{Binding}" ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Abre el buscador de cuentas'}"
                                     IsEnabled="{Binding CuentaEditable}" />
                             <TextBox x:Name="Cuenta" Text="{Binding Cuenta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" IsReadOnly="{Binding CuentaSoloLectura}"
                                      ToolTip="{Binding AyudaCuenta}" AutomationProperties.Name="Cuenta">
                               <TextBox.InputBindings>
-                                <KeyBinding Key="F3" Command="{Binding DataContext.BuscarCuentaLineaCommand, ElementName=Raiz}" CommandParameter="{Binding}" />
+                                <pc:Atajo Id="Campo.AbrirBuscador" Command="{Binding DataContext.BuscarCuentaLineaCommand, ElementName=Raiz}" CommandParameter="{Binding}" />
                               </TextBox.InputBindings>
                             </TextBox>
                           </DockPanel>

@@ -12,11 +12,11 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="R" Modifiers="Ctrl" Command="{Binding ReconocerCommand}" />
-    <KeyBinding Key="F12" Command="{Binding ExportarCommand}" />
-    <KeyBinding Key="L" Modifiers="Ctrl" Command="{Binding AlternarListaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Compras.VolverAReconocer" Command="{Binding ReconocerCommand}" />
+    <pc:Atajo Id="Pantalla.Contabilizar" Command="{Binding ExportarCommand}" />
+    <pc:Atajo Id="Compras.OcultarLista" Command="{Binding AlternarListaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -27,7 +27,7 @@
           <TextBlock Text="{Binding TextoOcupado}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0"
                      Visibility="{Binding Ocupado, Converter={StaticResource Visible}}" />
           <Button x:Name="BotonLista" Content="Ocultar lista" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.side}" Margin="0,0,6,0"
-                  ToolTip="Muestra u oculta la lista de facturas (para revisar a 1440 × 900 sin desplazarte) · Ctrl+L" Click="BotonLista_Click" />
+                  ToolTip="{pc:Tecla Compras.OcultarLista, Texto='Muestra u oculta la lista de facturas (para revisar a 1440 × 900 sin desplazarte)'}" Click="BotonLista_Click" />
         </StackPanel>
         <WrapPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
@@ -43,7 +43,7 @@
           </Border>
           <Grid Width="320" VerticalAlignment="Center" Margin="0,0,10,0">
             <TextBox x:Name="CajaBusqueda" Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0"
-                     ToolTip="Busca en fichero, número, NIF, proveedor y carpeta (Ctrl+F). Con «f+» solo en la ruta del fichero." AutomationProperties.Name="Buscar facturas de compra" />
+                     ToolTip="{pc:Tecla Pantalla.Buscar, Texto='Busca en fichero, número, NIF, proveedor y carpeta. Con «f+» solo en la ruta del fichero'}" AutomationProperties.Name="Buscar facturas de compra" />
             <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
           </Grid>
           <ComboBox Width="170" Margin="0,0,10,0" ItemsSource="{Binding OpcionesRapidas}" SelectedItem="{Binding FiltroRapido}" ToolTip="{Binding FiltroRapido.Ayuda}" VerticalAlignment="Center" />
@@ -103,7 +103,7 @@
           <ContextMenu>
             <MenuItem Header="Buscar PDF nuevos" Command="{Binding BuscarPdfNuevosCommand}" ToolTip="Recorre la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado"
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
-            <MenuItem Header="Volver a reconocer" Command="{Binding ReconocerCommand}" InputGestureText="Ctrl+R"
+            <MenuItem Header="Volver a reconocer" Command="{Binding ReconocerCommand}" InputGestureText="{pc:Tecla Compras.VolverAReconocer}"
                       ToolTip="Lee de nuevo el PDF de la factura activa con las reglas actuales; los datos leídos quedan en la ficha sin guardar" />
             <MenuItem Header="Modo prueba (no guarda nada)" IsCheckable="True" IsChecked="{Binding Prueba, Mode=TwoWay}"
                       ToolTip="Al elegir una factura se reconoce de nuevo su PDF con las reglas actuales y se compara con lo grabado, sin guardar nada" />
@@ -111,8 +111,8 @@
                       ToolTip="Reconoce de nuevo los PDF de la lista y cuenta, campo a campo, cuántos coinciden con lo grabado. No guarda nada"
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}}" />
             <Separator />
-            <MenuItem Header="Dar por revisada" Command="{Binding GuardarCommand}" InputGestureText="Ctrl+G" ToolTip="Guarda la ficha tal como está aunque no hayas cambiado nada: confirma lo leído y enseña dónde están el NIF, el número, la fecha y el total en las facturas de este proveedor" />
-            <MenuItem Header="Exportar" Command="{Binding ExportarCommand}" InputGestureText="F12"
+            <MenuItem Header="Dar por revisada" Command="{Binding GuardarCommand}" InputGestureText="{pc:Tecla Contenedor.Guardar}" ToolTip="Guarda la ficha tal como está aunque no hayas cambiado nada: confirma lo leído y enseña dónde están el NIF, el número, la fecha y el total en las facturas de este proveedor" />
+            <MenuItem Header="Exportar" Command="{Binding ExportarCommand}" InputGestureText="{pc:Tecla Pantalla.Contabilizar}"
                       ToolTip="Genera el asiento y el registro del libro de IVA soportado; con varias seleccionadas, exporta las pendientes sin preguntar y deja pendientes las que necesitan respuesta" />
             <MenuItem Header="Deshacer exportación" Command="{Binding DeshacerExportacionCommand}"
                       ToolTip="Del trimestre activo, borra el asiento; de uno cerrado, hace un contra-asiento en el trimestre activo" />
@@ -130,7 +130,7 @@
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}"
                       ToolTip="Para una factura registrada por error: la quita con su PDF (a la papelera de Windows). Si está exportada en el trimestre activo, borra antes su asiento y su libro de IVA; si su asiento es de un trimestre cerrado o del ERP, no se puede" />
             <Separator />
-            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las facturas" />
+            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas" />
           </ContextMenu>
         </pc:VistaEstado.ContextMenu>
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="compras.recibidas" TituloExportacion="Facturas recibidas"
@@ -167,7 +167,7 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Content="Cancelar" Command="{Binding DescartarCommand}" Margin="0,0,8,0" ToolTip="Vuelve a lo guardado de esta factura"
                   Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" />
-          <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="Guarda los cambios de esta factura (Ctrl+G)"
+          <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda los cambios de esta factura'}"
                   Visibility="{Binding MostrarGuardar, Converter={StaticResource Visible}}" />
           <Button Content="Guardar y exportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYExportarCommand}"
                   ToolTip="Guarda los cambios y genera el asiento y el registro del libro de IVA soportado"
@@ -293,13 +293,13 @@
                             <!-- Buscador de proveedores por nombre o NIF (compras/pantallas 2026-11-25), como el de la cuenta de gasto. -->
                             <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.search}" Margin="6,0,0,0"
                                     Command="{Binding BuscarProveedorCommand}" CommandParameter="{Binding Text, ElementName=CampoNif}"
-                                    ToolTip="Busca el proveedor por su nombre o su NIF entre los de la empresa (F4)" AutomationProperties.Name="Buscar el proveedor" />
+                                    ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Busca el proveedor por su nombre o su NIF entre los de la empresa'}" AutomationProperties.Name="Buscar el proveedor" />
                             <TextBox x:Name="CampoNif" Text="{Binding Nif, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" IsReadOnly="{Binding SoloLectura}" Tag="nif"
                                      GotKeyboardFocus="Campo_GotKeyboardFocus"
                                      ToolTip="NIF del proveedor; selecciona texto en el PDF para rellenarlo. Escribe un nombre o pulsa F4 para buscarlo entre los proveedores">
                               <TextBox.ContextMenu>
                                 <ContextMenu>
-                                  <MenuItem Header="Buscar proveedor…" InputGestureText="F4" Command="{Binding BuscarProveedorCommand}" CommandParameter="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  <MenuItem Header="Buscar proveedor…" InputGestureText="{pc:Tecla Campo.AbrirBuscador}" Command="{Binding BuscarProveedorCommand}" CommandParameter="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                             ToolTip="Busca el proveedor por su nombre o su NIF entre los de la empresa" />
                                   <Separator />
                                   <MenuItem Command="ApplicationCommands.Cut" Header="Cortar" />
@@ -308,7 +308,7 @@
                                 </ContextMenu>
                               </TextBox.ContextMenu>
                               <TextBox.InputBindings>
-                                <KeyBinding Key="F4" Command="{Binding BuscarProveedorCommand}" CommandParameter="{Binding Text, ElementName=CampoNif}" />
+                                <pc:Atajo Id="Campo.AbrirBuscador" Command="{Binding BuscarProveedorCommand}" CommandParameter="{Binding Text, ElementName=CampoNif}" />
                               </TextBox.InputBindings>
                             </TextBox>
                           </DockPanel>
@@ -371,13 +371,13 @@
                           <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.search}" Margin="6,0,0,0"
                                     Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding Text, ElementName=CampoCuentaGasto}"
-                                    ToolTip="Busca la cuenta por código o nombre, o crea una subcuenta (F4)" AutomationProperties.Name="Buscar la cuenta de gasto" />
+                                    ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Busca la cuenta por código o nombre, o crea una subcuenta'}" AutomationProperties.Name="Buscar la cuenta de gasto" />
                             <TextBox x:Name="CampoCuentaGasto" DockPanel.Dock="Left" Width="110" Text="{Binding CodigoCuentaGasto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}"
                                      IsReadOnly="{Binding SoloLectura}" Tag="cuenta" GotKeyboardFocus="CampoClave_GotKeyboardFocus"
                                      ToolTip="Código de la cuenta (629.1 = 6290001); F4 o un código que no existe abren el buscador. Con el foco aquí, selecciona un texto en el PDF para añadirlo como texto clave">
                               <TextBox.ContextMenu>
                                 <ContextMenu>
-                                  <MenuItem Header="Buscar cuenta…" InputGestureText="F4" Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                  <MenuItem Header="Buscar cuenta…" InputGestureText="{pc:Tecla Campo.AbrirBuscador}" Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                   <MenuItem Header="Añadir texto clave…" Command="{Binding AnadirTextoClaveCommand}"
                                             ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF, le asigna esta cuenta de gasto y, si quieres, este centro de coste" />
                                   <Separator />
@@ -387,7 +387,7 @@
                                 </ContextMenu>
                               </TextBox.ContextMenu>
                               <TextBox.InputBindings>
-                                <KeyBinding Key="F4" Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding Text, ElementName=CampoCuentaGasto}" />
+                                <pc:Atajo Id="Campo.AbrirBuscador" Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding Text, ElementName=CampoCuentaGasto}" />
                               </TextBox.InputBindings>
                             </TextBox>
                             <TextBlock Text="{Binding NombreCuentaGasto}" ToolTip="{Binding NombreCuentaGasto}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />

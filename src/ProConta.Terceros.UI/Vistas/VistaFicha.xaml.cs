@@ -128,7 +128,7 @@ public partial class VistaFicha : UserControl
 
     private void CuentaSocio_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Space or Key.F4 && sender is FrameworkElement { DataContext: CuentaRolVM c } && c.BuscarCommand.CanExecute(null))
+        if (e.Key is Key.Enter or Key.Space && sender is FrameworkElement { DataContext: CuentaRolVM c } && c.BuscarCommand.CanExecute(null))
         {
             c.BuscarCommand.Execute(null);
             e.Handled = true;

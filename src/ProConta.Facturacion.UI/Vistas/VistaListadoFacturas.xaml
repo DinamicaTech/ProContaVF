@@ -11,8 +11,8 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -95,7 +95,7 @@
         <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
           <pc:VistaEstado.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="Intro" ToolTip="Abre la factura: se puede editar si es un borrador o una validada sin enviar a VeriFactu (solo con una seleccionada)" />
+              <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTip="Abre la factura: se puede editar si es un borrador o una validada sin enviar a VeriFactu (solo con una seleccionada)" />
               <MenuItem Header="Programar…" Command="{Binding ProgramarCommand}" ToolTip="Crea una factura programada nueva con el cliente, las condiciones y las líneas de esta factura (solo con una seleccionada)" />
               <MenuItem Header="Rectificar…" Command="{Binding RectificarCommand}" ToolTip="Crea un borrador rectificativo que anula por completo la factura (solo con una validada seleccionada)" />
               <Separator />
@@ -112,7 +112,7 @@
               <MenuItem Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
               <MenuItem Header="Enviar pendientes a VeriFactu" IsEnabled="False" ToolTip="{Binding MotivoVeriFactu}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}" />
               <Separator />
-              <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las facturas" />
+              <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas" />
             </ContextMenu>
           </pc:VistaEstado.ContextMenu>
           <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="facturacion.emitidas" TituloExportacion="Facturas"

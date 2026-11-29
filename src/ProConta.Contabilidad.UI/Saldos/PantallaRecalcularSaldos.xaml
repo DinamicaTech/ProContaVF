@@ -12,7 +12,7 @@
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding CompararCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding CompararCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

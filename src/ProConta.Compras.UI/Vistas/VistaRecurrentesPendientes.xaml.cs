@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -34,6 +35,6 @@ public partial class VistaRecurrentesPendientes : UserControl
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Tabla.SelectedItem is not FilaRecurrenteVM fila || Vm is null) return;
-        if (e.Key == Key.Enter && Vm.AbrirPdfCommand.CanExecute(fila)) { Vm.AbrirPdfCommand.Execute(fila); e.Handled = true; }
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e) && Vm.AbrirPdfCommand.CanExecute(fila)) { Vm.AbrirPdfCommand.Execute(fila); e.Handled = true; }
     }
 }
