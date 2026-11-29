@@ -26,6 +26,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-11-18 18:31 · Validado por el propietario («Ok, ahora está perfecto. Ya puedes fusionar.»): las cuatro partes (a, b, c y d) se fusionan en orden y el nodo deja de ser borrador.
 - 2026-11-18 20:20 · Tipo de documento «Informe contable» (INFORME_CONTABLE, carpeta «Informes», por año, no se elige al subir a mano; esquema 76): lo usan los informes contables del menú Informes que se guardan por esta capa, de momento el balance de sumas y saldos (contabilidad/balances/sumas-y-saldos 2026-11-18 20:20).
 - 2026-11-25 12:10 · [Precisa la decisión del 2026-11-18 16:28 en lo que dice de eliminar] Eliminar documentos (propietario 2026-11-25 12:08, Q3 a): los de la bandeja y los archivados, también los que tienen uno o varios vínculos. La confirmación lista a qué está vinculado cada uno y su botón es «Quitar los vínculos y eliminar»: se quitan sus vínculos y el documento en una operación, lo vinculado no cambia y los ficheros van a la papelera de Windows. Los justificantes de una presentación a la AEAT (PresentacionesAeat.IdDocumento) no se eliminan nunca, porque son la prueba de lo presentado; el aviso dice que se sustituyan con «Nueva versión…» si son el fichero equivocado. Código: `ServicioDocumentos.EliminarAsync(ids, quitarVinculos)` y `JustificantesAsync`. Una factura de compra eliminada en Compras quita sus vínculos (compras/pantallas 2026-11-25 12:10).
+- 2026-11-29 10:20 · Selección (usabilidad 2026-11-29 10:20): Documentos (Por clasificar y Archivados) sin casilla de marca; selección normal de Windows (clic elige solo esa fila, Ctrl+clic añade o quita, Mayús+clic un tramo, flechas, Ctrl+A) y el menú contextual actúa sobre lo seleccionado; el clic derecho sobre una fila no seleccionada la selecciona a ella sola. Sustituye en eso a lo que decían las decisiones anteriores de este nodo sobre la casilla y el clic que marcaba o desmarcaba.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 21 RF-DOC-01..07: tabla base, rutas relativas, vínculos, versiones, almacén
@@ -58,6 +59,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-11-25 12:08 · Q3. a
 - 2026-11-25 12:08 · answer: justificantes de una presentación a la AEAT → (a) no se pueden eliminar; el mensaje lo explica
 - 2026-11-25 12:10 · Derived from compras/pantallas: al eliminar una factura de compra se quitan sus vínculos del gestor (FACTURA_COMPRA).
+- 2026-11-29 10:20 · Derived from usabilidad: Documentos (Por clasificar y Archivados) seleccionan como Windows, sin casilla de marca, con la selección común de la tabla (plataforma/ui-base).
 
 ## Hand-over
 - 2026-11-18 19:20 · Hecho (PR d, rama claude/gestor-documental-d sobre la c): correo enviado y recibido, nóminas e informe para la gestoría por la capa común, con pruebas. Con esto todo el guardado de documentos del programa pasa por el gestor; queda la validación del propietario de las cuatro PR, que se fusionan en orden (a, b, c, d).

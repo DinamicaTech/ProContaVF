@@ -9,8 +9,8 @@ using System.Windows.Media;
 namespace ProConta.Documentos.UI.Vistas;
 
 /// <summary>
-/// Pantalla Documentos: un clic en una fila (fuera de sus campos) la marca o la desmarca, doble clic abre el fichero, clic derecho marca solo esa si
-/// no lo estaba, y los ficheros arrastrados desde el Explorador o el correo se añaden a la bandeja.
+/// Pantalla Documentos: selección normal de Windows (<see cref="ProConta.UI.Base.Tablas.SeleccionMarcada"/>), doble clic o Intro abre el fichero,
+/// y los ficheros arrastrados desde el Explorador o el correo se añaden a la bandeja.
 /// </summary>
 public partial class VistaDocumentos : UserControl
 {
@@ -33,12 +33,6 @@ public partial class VistaDocumentos : UserControl
         DentroDe<CheckBox>(origen) || DentroDe<ComboBox>(origen) || DentroDe<DatePicker>(origen) || DentroDe<TextBox>(origen) || DentroDe<ButtonBase>(origen)
         || DentroDe<DataGridColumnHeader>(origen) || DentroDe<Thumb>(origen);
 
-    private void Tabla_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (EnControl(e.OriginalSource)) return;
-        if (FilaDe((DataGrid)sender, e.OriginalSource) is { } fila) fila.Marcado = !fila.Marcado;
-    }
-
     private void Tabla_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (EnControl(e.OriginalSource) || FilaDe((DataGrid)sender, e.OriginalSource) is not { } fila || Vm is null) return;
@@ -46,16 +40,10 @@ public partial class VistaDocumentos : UserControl
         e.Handled = true;
     }
 
-    private void Tabla_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (FilaDe((DataGrid)sender, e.OriginalSource) is { } fila) Vm?.MarcarSolo(fila);
-    }
-
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (EnControl(e.OriginalSource) || ((DataGrid)sender).SelectedItem is not FilaDocumentoVM fila || Vm is null) return;
-        if (e.Key == Key.Space) { fila.Marcado = !fila.Marcado; e.Handled = true; }
-        else if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
+        if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
     }
 
     internal static string[]? Ficheros(DragEventArgs e) => e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;

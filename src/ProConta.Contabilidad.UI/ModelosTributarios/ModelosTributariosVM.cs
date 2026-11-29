@@ -84,7 +84,7 @@ public sealed class FilaModeloVM(DefinicionModelo def, IReadOnlyList<FichaPeriod
 }
 
 /// <summary>Un periodo en la tabla del detalle o en la vista «Por plazo».</summary>
-public sealed class FilaPeriodoVM(PeriodoModelo datos, DateTime hoy, Action alMarcar) : ModeloVista
+public sealed class FilaPeriodoVM(PeriodoModelo datos, DateTime hoy, Action alMarcar) : ModeloVista, ProConta.UI.Base.Tablas.IFilaMarcable
 {
     private bool _marcado;
 
@@ -131,7 +131,7 @@ public sealed record OpcionMenuVM(string Texto, string? Detalle, bool Habilitada
 /// decisiones del propietario del 2026-11-18 05:34): los modelos de la sociedad con sus periodos del ejercicio coloreados por estado,
 /// el detalle del modelo elegido con la tabla de sus periodos, la vista «Por plazo» con todos los periodos ordenados por fin de plazo y
 /// la franja de vencidos, desactualizados y próximos plazos. Cabecera: Por modelo/Por plazo, «Consultar a la AEAT», «Modelos de la
-/// sociedad…» y Actualizar, con la marca PRUEBAS. Las acciones de los periodos marcados van en el menú contextual, con el botón «⋯» de
+/// sociedad…» y Actualizar, con la marca PRUEBAS. Las acciones de los periodos seleccionados van en el menú contextual, con el botón «⋯» de
 /// cada fila como atajo. Al abrirla, consulta sola a la AEAT una vez al día.
 /// </summary>
 public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
@@ -258,7 +258,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
     public bool HayProceso => _seleccion?.Definicion.Proceso is not (null or ProcesoModelo.Ninguno);
     public string? SoloConsultaDetalle => _seleccion?.SoloConsulta is { } s ? $"Solo consulta: {s} Puedes ver su calendario, lo que consta presentado en la AEAT y sus justificantes." : null;
     public bool EsSoloConsultaDetalle => _seleccion?.EsSoloConsulta == true;
-    public string TextoCasillasDetalle => _seleccion?.Definicion.Informativa == true ? "Registros del periodo marcado" : "Casillas del periodo marcado";
+    public string TextoCasillasDetalle => _seleccion?.Definicion.Informativa == true ? "Registros del periodo seleccionado" : "Casillas del periodo seleccionado";
 
     // ---------- carga ----------
 
@@ -470,9 +470,9 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
     public bool HayMarcados => _filas.Values.Any(f => f.Marcado);
     public string TextoMarcados => Marcados.Count switch
     {
-        0 => "Marca uno o varios periodos y usa el clic derecho (o «⋯») para ver el borrador, generar el fichero, presentar o abrir el justificante.",
-        1 => $"Marcado: {Marcados[0].Id} {Marcados[0].Periodo}. Clic derecho o «⋯» para sus acciones.",
-        var n => $"{n} periodos marcados. Clic derecho para sus acciones en bloque.",
+        0 => "Selecciona uno o varios periodos (Ctrl o Mayús + clic para varios) y usa el clic derecho (o «⋯») para ver el borrador, generar el fichero, presentar o abrir el justificante.",
+        1 => $"Seleccionado: {Marcados[0].Id} {Marcados[0].Periodo}. Clic derecho o «⋯» para sus acciones.",
+        var n => $"{n} periodos seleccionados. Clic derecho para sus acciones en bloque.",
     };
 
     public bool? TodosMarcadosDetalle
@@ -501,7 +501,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
         }
     }
 
-    /// <summary>Opciones del menú contextual para los periodos marcados (<see cref="AccionesPeriodos"/>).</summary>
+    /// <summary>Opciones del menú contextual para los periodos seleccionados (<see cref="AccionesPeriodos"/>).</summary>
     public IReadOnlyList<OpcionMenuVM> OpcionesMenu()
     {
         var marcados = Marcados;

@@ -159,7 +159,7 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
 
     public string Recuento => (VerBandeja ? ModuloDocumentos.Plural(_filas.Count, "por clasificar", "por clasificar") + $" · {NumeroListos} listos"
                                           : ModuloDocumentos.Plural(_filas.Count, "documento", "documentos"))
-                              + (Marcadas.Count > 0 ? $" · {ModuloDocumentos.Plural(Marcadas.Count, "marcado", "marcados")}" : "");
+                              + (Marcadas.Count > 0 ? $" · {ModuloDocumentos.Plural(Marcadas.Count, "seleccionado", "seleccionados")}" : "");
 
     public bool SinResultados => (VerBandeja ? _bandeja : _archivo).Count > 0 && _filas.Count == 0;
     public bool BandejaVacia => VerBandeja && _bandeja.Count == 0;
@@ -179,7 +179,7 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
     public bool HayActual => _actual is not null;
     public bool NoHayActual => _actual is null;
     public string TextoSinActual => Marcadas.Count > 1
-        ? $"{Marcadas.Count} marcados. Clic derecho para actuar sobre todos a la vez (por ejemplo, vincularlos al mismo ejercicio)."
+        ? $"{Marcadas.Count} seleccionados. Clic derecho para actuar sobre todos a la vez (por ejemplo, vincularlos al mismo ejercicio)."
         : "Elige un documento para ver su vista previa, sus vínculos y sus versiones.";
 
     public IReadOnlyList<VersionDocumento> Versiones { get => _versiones; private set { _versiones = value; Avisar(nameof(Versiones)); } }

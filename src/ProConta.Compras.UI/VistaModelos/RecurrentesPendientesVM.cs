@@ -10,7 +10,7 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Compras.UI.VistaModelos;
 
 /// <summary>Una factura recurrente pendiente con su casilla: un clic en la fila la marca o la desmarca.</summary>
-public sealed class FilaRecurrenteVM(FacturaRecurrentePendiente datos, Action alMarcar) : ModeloVista
+public sealed class FilaRecurrenteVM(FacturaRecurrentePendiente datos, Action alMarcar) : ModeloVista, ProConta.UI.Base.Tablas.IFilaMarcable
 {
     private bool _marcado;
 
@@ -110,7 +110,7 @@ public sealed class RecurrentesPendientesVM : ModeloVista, IPestanaTrabajo
 
     public string Recuento => Formatos.Plural(Pendientes.Count(), "factura pendiente", "facturas pendientes")
         + (_filas.Any(f => f.Descartada) ? $" · {Formatos.Plural(_filas.Count(f => f.Descartada), "descartada", "descartadas")}" : "")
-        + (Marcadas.Count > 0 ? $" · {Formatos.Plural(Marcadas.Count, "marcada", "marcadas")}" : "");
+        + (Marcadas.Count > 0 ? $" · {Formatos.Plural(Marcadas.Count, "seleccionada", "seleccionadas")}" : "");
 
     public string TotalEstimado => Formatos.Importe(Pendientes.Sum(f => f.Datos.ImporteEstimado));
     public bool HayTotal => Pendientes.Any();

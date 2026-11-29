@@ -32,17 +32,17 @@
     </GroupStyle>
     <ContextMenu x:Key="Menu.Activos">
       <MenuItem Header="Abrir la ficha" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre la ficha del activo marcado en una pestaña (solo con uno marcado). También con doble clic" />
+                ToolTip="Abre la ficha del activo seleccionado en una pestaña (solo con uno seleccionado). También con doble clic" />
       <MenuItem Header="Ver su cuenta de resultados" Command="{Binding CuentaResultadosCommand}" ToolTipService.ShowOnDisabled="True"
                 Visibility="{Binding VerMenuCuenta, Converter={StaticResource Visible}}"
-                ToolTip="Abre la ficha en Cuenta de resultados: sus ingresos y gastos del año, mes a mes (solo con uno marcado y que no sea ajeno)" />
+                ToolTip="Abre la ficha en Cuenta de resultados: sus ingresos y gastos del año, mes a mes (solo con uno seleccionado y que no sea ajeno)" />
       <MenuItem Header="Ver el Mayor de sus subcuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre el Mayor con todas las subcuentas de los activos marcados en el ejercicio de trabajo (los ajenos no tienen subcuentas)" />
+                ToolTip="Abre el Mayor con todas las subcuentas de los activos seleccionados en el ejercicio de trabajo (los ajenos no tienen subcuentas)" />
       <Separator Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}" />
       <MenuItem Header="Nueva compra…" Command="{Binding NuevaCompraCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
-                ToolTip="Anota otra compra de participaciones del activo financiero marcado: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo (solo con un activo financiero marcado)" />
+                ToolTip="Anota otra compra de participaciones del activo financiero seleccionado: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo (solo con un activo financiero seleccionado)" />
       <MenuItem Header="Vender…" Command="{Binding VenderCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
-                ToolTip="Anota una venta de participaciones del activo financiero marcado: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, pasa a inactivo" />
+                ToolTip="Anota una venta de participaciones del activo financiero seleccionado: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, pasa a inactivo" />
       <Separator />
       <MenuItem Header="Generar las subcuentas que les falten…" Command="{Binding GenerarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Propone las subcuentas de la plantilla de su tipo que les faltan (o con otro nombre) y las crea al confirmar. No vale para ajenos ni activos de baja" />
@@ -211,7 +211,7 @@
           </StackPanel>
         </StackPanel>
         <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center">
-          <Run Text="{Binding Recuento, Mode=OneWay}" /> · Clic: marcar · Doble clic: abrir la ficha · Clic derecho: acciones sobre lo marcado
+          <Run Text="{Binding Recuento, Mode=OneWay}" /> · Ctrl o Mayús + clic: varios · Doble clic: abrir la ficha · Clic derecho: acciones sobre lo seleccionado
         </TextBlock>
       </DockPanel>
     </Border>
@@ -219,25 +219,12 @@
     <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
       <Grid Margin="14,4,14,8">
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="activos.listado" TituloExportacion="Activos"
-                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Activos de la sociedad"
+                          IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Activos de la sociedad"
                           HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Activos}" RowStyle="{StaticResource Fila}"
                           Visibility="{Binding EnGeneral, Converter={StaticResource Visible}}"
-                          PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
-                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" PreviewKeyDown="Tabla_PreviewKeyDown">
+                          MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
           <pc:TablaProConta.GroupStyle><StaticResource ResourceKey="GrupoTipo" /></pc:TablaProConta.GroupStyle>
           <pc:TablaProConta.Columns>
-            <DataGridTemplateColumn Width="34" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-              <DataGridTemplateColumn.Header>
-                <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                          ToolTip="Marca o desmarca todos los activos que se ven" />
-              </DataGridTemplateColumn.Header>
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            ToolTip="Marcado: el menú contextual actúa sobre él. También se marca con un clic en la fila" />
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="175" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="codigo"
                                 pc:TablaProConta.Ayuda="Código corto del activo, único en la sociedad" />
             <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" MinWidth="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="nombre" />
@@ -287,25 +274,12 @@
         </pc:TablaProConta>
         <!-- Con el filtro «Financieros»: sus columnas propias (ergonomía de activos 2026-11-26) -->
         <pc:TablaProConta x:Name="TablaFinancieros" ItemsSource="{Binding Filas}" ClavePreferencias="activos.listado.financieros" TituloExportacion="Activos financieros"
-                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Activos financieros de la sociedad"
+                          IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Activos financieros de la sociedad"
                           HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Activos}" RowStyle="{StaticResource Fila}"
                           Visibility="{Binding EnFinancieros, Converter={StaticResource Visible}}"
-                          PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
-                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" PreviewKeyDown="Tabla_PreviewKeyDown">
+                          MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
           <pc:TablaProConta.GroupStyle><StaticResource ResourceKey="GrupoTipo" /></pc:TablaProConta.GroupStyle>
           <pc:TablaProConta.Columns>
-            <DataGridTemplateColumn Width="34" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-              <DataGridTemplateColumn.Header>
-                <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                          ToolTip="Marca o desmarca todos los activos que se ven" />
-              </DataGridTemplateColumn.Header>
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            ToolTip="Marcado: el menú contextual actúa sobre él. También se marca con un clic en la fila" />
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="SizeToCells" MinWidth="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="codigo" />
             <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" MinWidth="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="nombre" />
             <DataGridTextColumn Header="Compra" Binding="{Binding Compra}" SortMemberPath="FechaOrden" Width="SizeToCells" MinWidth="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="compra"
