@@ -257,4 +257,24 @@ public sealed class PendientesN43AccessTests : IDisposable
         Assert.Empty((await Conciliacion.ContabilizarLineasAsync("T01", ids, _actor)).Rechazadas);
         Assert.Equal(0m, await SaldoAsync(ServicioLineasN43.CuentaPuentePredeterminada));
     }
+
+    [Fact]
+    public async Task Desde_el_Mayor_la_555_de_una_linea_pasa_a_otra_cuenta_no_fiscal_en_un_trimestre_cerrado_y_la_linea_la_sigue()
+    {
+        var ids = await PrepararAsync([M(3, 2, 75m, true, "CARGO DESCONOCIDO", comun: "99")]);
+        var c = await ContabilizarPendientesAsync(ids);
+        await TrimestreActivoAsync(4);
+        var motor = new MotorAsientosAccess(Bd, origenes: [new OrigenAsientoN43()]);
+        var apunte = (await motor.ObtenerAsync(c.Asientos[ids[0]]))!.Apuntes.Single(a => a.CodigoCuenta == "5550015").IdApunte;
+
+        // A una cuenta fiscal, no: la reclasificación se hace desde Líneas N43 con «Asignar cuenta…».
+        Assert.False((await motor.CambiarCuentaApuntesAsync(_ctx, [apunte], "6400001", _actor, "prueba")).EsCorrecto);
+        var r = await motor.CambiarCuentaApuntesAsync(_ctx, [apunte], "6290001", _actor, "prueba");
+        Assert.True(r.EsCorrecto, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
+        var l = await LineaAsync(ids[0]);
+        Assert.Equal(("6290001", ServicioLineasN43.OrigenManual), (l.CuentaDestino, l.Destinos[0].Origen));
+        Assert.False(l.EnPendientes);
+        // Ya no está aparcada: reasignar por palabras clave no la toca.
+        Assert.Empty((await new AsignadorCuentasN43(Bd).AsignarAsync(_ctx)).Recontabilizar);
+    }
 }
