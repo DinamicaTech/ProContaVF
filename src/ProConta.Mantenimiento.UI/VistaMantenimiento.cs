@@ -407,7 +407,7 @@ public sealed class VistaMantenimiento : UserControl
                 break;
             case nameof(PantallaMantenimientoVM.EsLista):
                 // La lista toma el ancho que piden sus columnas (las de ancho libre, 200), entre 420 y 640: con 420 fijos, Nombre se quedaba en 60 px.
-                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Clamp(_vm.Columnas.Sum(c => c.Ancho > 0 ? c.Ancho + 12 : 200) + 24, 420, 640)) : new GridLength(0);
+                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Clamp(_vm.Columnas.Sum(c => c.Ancho > 0 ? c.Ancho + 12 : 200) + 24, 420, ListaMaxima())) : new GridLength(0);
                 _columnaLista.MinWidth = _vm.EsLista ? 260 : 0;
                 _columnaDivisor.Width = new GridLength(_vm.EsLista ? 6 : 0);
                 break;
@@ -434,6 +434,9 @@ public sealed class VistaMantenimiento : UserControl
                 break;
         }
     }
+
+    /// <summary>Con tablas hijas en la ficha, la lista no pasa de 480 px para que quepan (con 640 la plantilla de Tipos de activo se salía).</summary>
+    private double ListaMaxima() => _vm.Proveedor is { } p && _vm.Servicio.HijasDe(p).Count > 0 ? 480 : 640;
 
     /// <summary>Qué se ve: la lista con la ficha, la tabla editable o la vista propia; el pie, si hay algo que guardar.</summary>
     private void ActualizarZonas()
@@ -829,7 +832,15 @@ public sealed class VistaMantenimiento : UserControl
             caja.Margin = new Thickness(0, 0, 0, 6);
             panel.Children.Add(caja);
         }
-        panel.Children.Add(SitioTabla(tabla));
+        // Si la ficha es más estrecha que el mínimo de la tabla, la tabla se desplaza en horizontal en vez de salirse por la derecha.
+        var sitio = SitioTabla(tabla);
+        var desplazamiento = new ScrollViewer { Content = sitio, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        desplazamiento.SizeChanged += (_, e) =>
+        {
+            var minimo = (sitio.Content as FrameworkElement)?.MinWidth ?? 0;
+            sitio.Width = Math.Max(e.NewSize.Width, minimo);
+        };
+        panel.Children.Add(desplazamiento);
         if (tabla.PuedeAnadir) panel.Children.Add(BotonAnadir(tabla));
         return panel;
     }
