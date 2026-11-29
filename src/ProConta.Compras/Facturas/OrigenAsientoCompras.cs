@@ -15,8 +15,8 @@ public sealed class OrigenAsientoCompras : IOrigenAsiento
 {
     public async Task<Resultado<EstadoOrigen>> AplicarCambiosCuentaAsync(ISesionDatos s, Asiento asiento, IReadOnlyList<CambioCuentaOrigen> cambios, string actor, string motivo, DateTime ahora)
     {
-        var factura = await s.ConsultarPrimeroAsync("SELECT IdRegistro, IdProveedor, CuentaGasto, NumeroFactura FROM FacturasCompra WHERE IdAsientoContable = ?",
-            f => (Id: f.Entero("IdRegistro"), Proveedor: f.EnteroNulo("IdProveedor"), Gasto: (f.Texto("CuentaGasto") ?? "").Trim(), Numero: (f.Texto("NumeroFactura") ?? "").Trim()),
+        var factura = await s.ConsultarPrimeroAsync("SELECT IdRegistro, IdProveedor, ConceptoGasto, NumeroFactura FROM FacturasCompra WHERE IdAsientoContable = ?",
+            f => (Id: f.Entero("IdRegistro"), Proveedor: f.EnteroNulo("IdProveedor"), Gasto: (f.Texto("ConceptoGasto") ?? "").Trim(), Numero: (f.Texto("NumeroFactura") ?? "").Trim()),
             asiento.IdAsiento);
         if (factura.Id == 0) return Resultado<EstadoOrigen>.Correcto(EstadoOrigen.NoEsMio);
         var completo = true;
@@ -29,7 +29,7 @@ public sealed class OrigenAsientoCompras : IOrigenAsiento
                     $"El gasto de la factura {factura.Numero} no puede pasar de {factura.Gasto} a {nueva} desde el asiento.", $"Asiento {asiento.IdAsiento}",
                     "Entre el grupo 2 y otro grupo cambia si la compra es un bien de inversión, que consta en el libro de IVA y va en otras casillas del 303.",
                     "Cambia la cuenta de gasto en la propia factura de compra (Compras › Facturas recibidas): rehace el asiento y el libro de IVA."));
-            await s.EjecutarAsync("UPDATE FacturasCompra SET CuentaGasto = ?, Version = IIF(Version IS NULL, 1, Version + 1) WHERE IdRegistro = ?", nueva, factura.Id);
+            await s.EjecutarAsync("UPDATE FacturasCompra SET ConceptoGasto = ?, Version = IIF(Version IS NULL, 1, Version + 1) WHERE IdRegistro = ?", nueva, factura.Id);
             // La cuenta de gasto por defecto del proveedor (la de su última factura), si era la antigua, pasa a la nueva.
             if (factura.Proveedor is int proveedor
                 && await Identidad(s, asiento.Contexto.IdSociedadEjercicio, factura.Gasto) is int antigua
