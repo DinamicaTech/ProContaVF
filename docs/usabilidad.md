@@ -56,6 +56,7 @@ Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejerc
   - La franja del entorno de pruebas (naranja) sigue encima de la cabecera; la del ejercicio va debajo, con otro color, para no confundirlas.
   - El aviso se calcula al abrir la ventana principal (al entrar y al cambiar de ejercicio); si se crea o se cierra un ejercicio sin cambiar de contexto, se actualiza la próxima vez que se cambie o se entre.
 - 2026-11-29 14:20 · Segundo paso pendiente de la revisión: el motor de Parámetros y tablas aplica la maqueta v2 (navegación por áreas, formulario alineado, tabla editable y tablas hijas en la ficha); ver plataforma/mantenimiento 2026-11-29 14:20. Queda el tercero: las pantallas con diseño propio.
+- 2026-11-29 16:30 · Reglas de venta (hilo «Revisar las pantallas de configuración», a petición del propietario 16:08): maqueta v1 propia, `sources/maquetas/ReglasVenta/proconta-reglas-venta.html`, artifact https://claude.ai/artifact/2Ez5fK2aEve8ntBnjgUea7, pendiente de validar. La ficha tiene 12 campos, no 23 como decía la revisión del 12:25. Propone, sin cambiar datos ni esquema: lista agrupada por origen con la regla general («Todos los activos») primero y columnas IVA, Factura a y Agrupa; una frase que resume la regla y cambia al editar; cuatro apartados (A qué se aplica, Qué se factura, A quién se factura, Cómo se agrupan); el IVA como una sola elección (exenta con su causa, sujeta con su porcentaje o el IVA del concepto) en lugar de dos campos que se validan al guardar; el destinatario como elección entre la plataforma y cada huésped; y, como única función nueva, «Cambiar el IVA…» de varias reglas a la vez desde el menú contextual, con la lista de reglas afectadas antes de aplicar. Al validarla se anotará en facturacion/reservas como «Derived from usabilidad» y se programará en un hilo propio.
 
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
@@ -85,3 +86,5 @@ Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejerc
 - 2026-11-29 13:19 · answer: ¿confirmación al grabar en otro ejercicio? → No hace falta
 - 2026-11-29 14:13 · Adelante
 - 2026-11-29 13:32 · Relacionado con PR196. Rediseñar el motor de Parámetros y tablas según la maqueta. Navegación por áreas, formulario alineado, tabla editable y tablas hijas dentro de la ficha.
+- 2026-11-29 16:07 · Ok, 1 y 2 están hechos.
+- 2026-11-29 16:08 · answer: ¿empiezo la maqueta de Reglas de venta? → ok
