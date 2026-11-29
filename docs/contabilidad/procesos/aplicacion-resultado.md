@@ -1,6 +1,5 @@
 ---
 title: Aplicación del resultado y dividendos
-status: draft
 depends_on: [contabilidad/procesos, terceros/roles, norma43/remesas, norma43/pantallas, datos/esquema, seguridad/permisos, contabilidad/procesos/cierre-ejercicio, organizacion/sociedades-ejercicios]
 threads:
   - 2026-11-16 17:55 · Aplicar el resultado y repartir dividendos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4FqmdSmxsRsNmu2gdH41sp
@@ -10,7 +9,7 @@ threads:
 ## Summary
 Reparto de dividendos entre los socios, aplicación del resultado del ejercicio (la 129 a la 121, a reservas o a dividendos) y acta del reparto en PDF. Los socios son un rol del tercero con su % de participación, sus participaciones, su cargo en la junta y sus subcuentas 526 (dividendo a pagar) y 4751 (retención). El proceso Contabilidad › Reparto de dividendos parte del neto de cada socio, calcula el bruto y la retención con el % del ejercicio y graba un asiento de reservas a dividendos como lote regenerable; al confirmarlo ofrece generar el acta. En Líneas N43, «Pago de dividendos…» lleva un cargo a la 526 de un socio o lo desglosa entre varios con el mecanismo de explotar remesas.
 Fase 1 hecha y validada por el propietario (PR #95, esquema 62): rol Socio, % de retención y cuenta de reservas en Parámetros y tablas › Ejercicios, pantalla Contabilidad › Reparto de dividendos (`ServicioDividendos`) y «Pago de dividendos…» en Líneas N43 (`ServicioRemesasN43`); permiso PROCESOS.DIVIDENDOS.
-Fase 2 hecha, pendiente de validar (esquema 70): Contabilidad › Procesos contables › Fin de ejercicio › Aplicación del resultado (`ServicioAplicacionResultado`), en el ejercicio siguiente al del resultado: pérdida a la 121; beneficio primero a compensar la 121, luego el mínimo legal a la 112, los dividendos que se indiquen (un reparto desde la 129) y el resto a la 113. Acta del reparto en PDF (`ActaDividendos`) con los datos de la ficha de los socios y del administrador (rol Empleado).
+Fase 2 hecha y validada por el propietario (esquema 70): Contabilidad › Procesos contables › Fin de ejercicio › Aplicación del resultado (`ServicioAplicacionResultado`), en el ejercicio siguiente al del resultado: pérdida a la 121; beneficio primero a compensar la 121, luego el mínimo legal a la 112, los dividendos que se indiquen (un reparto desde la 129) y el resto a la 113. Acta del reparto en PDF (`ActaDividendos`) con los datos de la ficha de los socios y del administrador (rol Empleado).
 **Aceptación:** con 19 % de retención y 50.000 € netos por socio, el asiento es 1130000 D 123.456,80, cada 526 H 61.728,40 y D 11.728,40 y cada 4751 H 11.728,40 (como el reparto de 2025); repetirlo regenera el lote sin duplicar; un cargo de 100.000 € pagado a dos socios al 50 % queda en dos líneas de 50.000 € con el nombre de cada socio y su 526, y deshacer la explosión lo deja como estaba. Un beneficio de 30.000 € con capital de 20.000 € y 1.000 € en la 112 propone 3.000 € a la 112 y 27.000 € a la 113, y la 129 queda a cero. El acta del reparto de 2025 dice «123.456,80 euros (ciento veintitrés mil cuatrocientos cincuenta y seis euros con ochenta céntimos)».
 ## Decisions
 - 2026-11-13 12:05 · Creado como borrador desde contabilidad/procesos (hilo «Definir los procesos contables»), al acordar con el propietario la lista de procesos contables. Usa el marco común del nodo padre: propuesta revisable en el visor de asientos, confirmación de exactamente lo propuesto, lote propio regenerable (repetir no duplica), permisos y cuentas configuradas por sociedad y ejercicio.
@@ -36,6 +35,7 @@ Fase 2 hecha, pendiente de validar (esquema 70): Contabilidad › Procesos conta
 - 2026-11-17 20:30 · Cierre (contabilidad/procesos/cierre-ejercicio): la comprobación previa avisa si la cuenta de resultados del ejercicio anterior sigue con saldo (resultado sin aplicar), con enlace a esta pantalla.
 - 2026-11-17 20:30 · Hecho, pendiente de validar por el propietario. Esquema 70 (`MigracionesDividendos.AplicacionResultado`, 20261117_2010_APLICACION_RESULTADO). Cálculo sin BD en `CalculoAplicacionResultado`, servicio `ServicioAplicacionResultado`, pantalla `AplicacionResultadoVM`/`PantallaAplicacionResultado`/`ModuloAplicacionResultado`, importe en letras `ImporteEnLetras`, acta `ActaDividendos`/`ServicioActaDividendos`. Pruebas sin BD en `AplicacionResultadoTests`; no hay pruebas contra Access de la aplicación ni del acta (el propietario las prueba a mano con los demás hilos menores).
 - 2026-11-18 05:30 · Cuentas siempre asignadas (organizacion/sociedades-ejercicios 2026-11-18 05:30): Las cuentas de reserva legal, resultados negativos y reservas voluntarias ya no valen 1120000, 1210000 y 1130000 cuando están vacías: la aplicación del resultado, y el reparto de dividendos cuando no se elige otra cuenta de origen, se detienen y piden asignarlas en la pestaña Fin de ejercicio de Ejercicios. Hecho, pendiente de validar.
+- 2026-11-29 17:38 · Validado por el propietario («Ok, marca como validado»): la fase 2 (aplicación del resultado, acta del reparto y datos del acta en la ficha) y la regla de cuentas siempre asignadas del 2026-11-18 05:30. Pasa a estable.
 
 ## Requirements
 - 2026-11-13 11:52 · answer: ¿Dividendos como proceso o como plantilla asistente? → P4. A
@@ -57,6 +57,8 @@ Fase 2 hecha, pendiente de validar (esquema 70): Contabilidad › Procesos conta
 - 2026-11-17 20:08 · Haz los cambios.
 - 2026-11-18 05:30 · Derived from organizacion/sociedades-ejercicios: las cuentas de reserva legal, resultados negativos y reservas voluntarias ya no valen 1120000, 1210000 y 1130000 cuando están vacías: la aplicación del resultado, y el reparto de dividendos cuando no se elige otra cuenta de origen, se detienen y piden asignarlas en la pestaña Fin de ejercicio de Ejercicios.
 - 2026-11-18 18:10 · Derived from documentos: el acta del reparto se guarda por el gestor documental en «<año>\Actas», vinculada al ejercicio y a la empresa; si se genera otra vez para la misma fecha, es una versión nueva del mismo documento.
+- 2026-11-29 17:38 · Ok, marca como validado
 
 ## Hand-over
+- 2026-11-29 17:38 · Validado por el propietario; no queda nada pendiente en este nodo.
 - 2026-11-17 20:30 · Código y docs hechos y fusionados; falta que el propietario lo pruebe en su equipo (aplicación del resultado en una copia con el ejercicio cerrado, acta de un reparto y los campos nuevos de la ficha). Si hay correcciones, van en una PR nueva de este nodo.
