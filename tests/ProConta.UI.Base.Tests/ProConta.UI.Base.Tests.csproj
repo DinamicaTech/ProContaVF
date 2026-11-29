@@ -22,5 +22,6 @@
     <ProjectReference Include="..\..\src\ProConta.Terceros.UI\ProConta.Terceros.UI.csproj" />
     <ProjectReference Include="..\..\src\ProConta.Facturacion.UI\ProConta.Facturacion.UI.csproj" />
     <ProjectReference Include="..\..\src\ProConta.Correo.UI\ProConta.Correo.UI.csproj" />
+    <ProjectReference Include="..\ProConta.Pruebas.Access\ProConta.Pruebas.Access.csproj" />
   </ItemGroup>
 </Project>
