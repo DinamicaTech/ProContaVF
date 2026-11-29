@@ -18,6 +18,7 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Contenedor.Guardar" Command="{Binding GuardarCommand}" />
+    <pc:Atajo Id="AsientoManual.Aplicar" Command="{Binding AplicarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

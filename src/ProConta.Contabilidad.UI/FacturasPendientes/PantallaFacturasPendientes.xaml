@@ -18,6 +18,11 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="FacturasPendientes.CrearSiguiente" Command="{Binding CrearSiguienteCommand}" />
+    <pc:Atajo Id="FacturasPendientes.VerProvision" Command="{Binding VerProvisionCommand}" />
+    <pc:Atajo Id="FacturasPendientes.VerReversion" Command="{Binding VerReversionCommand}" />
+    <pc:Atajo Id="FacturasPendientes.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="FacturasPendientes.Confirmar" Command="{Binding ConfirmarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -27,13 +32,13 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="{Binding TextoCrearSiguiente}" Style="{StaticResource Boton}" Command="{Binding CrearSiguienteCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   Visibility="{Binding FaltaSiguiente, Converter={StaticResource Visible}}"
-                  ToolTip="Crea el ejercicio siguiente copiando los parámetros y el plan de cuentas de este: recibe la reversión del 1/1" />
+                  ToolTip="{pc:Tecla FacturasPendientes.CrearSiguiente, Texto='Crea el ejercicio siguiente copiando los parámetros y el plan de cuentas de este: recibe la reversión del 1/1'}" />
           <Button Content="Ver la provisión" Style="{StaticResource Boton}" Command="{Binding VerProvisionCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el asiento grabado del 31/12 (solo si ya está hecho)" />
+                  ToolTip="{pc:Tecla FacturasPendientes.VerProvision, Texto='Abre el asiento grabado del 31/12 (solo si ya está hecho)'}" />
           <Button Content="Ver la reversión" Style="{StaticResource Boton}" Command="{Binding VerReversionCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el asiento grabado del 1/1 del ejercicio siguiente (solo si ya está hecho)" />
+                  ToolTip="{pc:Tecla FacturasPendientes.VerReversion, Texto='Abre el asiento grabado del 1/1 del ejercicio siguiente (solo si ya está hecho)'}" />
           <Button Content="Deshacer…" Style="{StaticResource Boton}" Command="{Binding DeshacerCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Borra la provisión y su reversión, con motivo (las casillas y bases cambiadas se conservan)" />
+                  ToolTip="{pc:Tecla FacturasPendientes.Deshacer, Texto='Borra la provisión y su reversión, con motivo (las casillas y bases cambiadas se conservan)'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los saldos, los cuadres del Mayor y lo grabado, y recalcula la propuesta (F5). Descarta lo cambiado sin confirmar" />
         </StackPanel>

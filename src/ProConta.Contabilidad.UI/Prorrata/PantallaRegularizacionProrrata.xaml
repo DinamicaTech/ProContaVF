@@ -16,18 +16,25 @@
     <ContextMenu x:Key="Menu.Asiento">
       <MenuItem Header="Volver a calcular" Command="{Binding RecalcularCommand}" InputGestureText="{pc:Tecla Pantalla.Recalcular}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Vuelve a calcular la regularización con los apuntes de ahora y la definitiva escrita" />
-      <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Prorrata.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado de la regularización (solo si ya está regularizada)" />
-      <MenuItem Header="Mayor de la 4729" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Prorrata.Mayor}" Header="Mayor de la 4729" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta de regularización de la prorrata, para revisar sus apuntes" />
       <Separator />
-      <MenuItem Header="Deshacer la regularización…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Prorrata.Deshacer}" Header="Deshacer la regularización…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Borra el asiento de la regularización y quita la prorrata definitiva del ejercicio, con motivo" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="Prorrata.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="Prorrata.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="Prorrata.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="Prorrata.Informe" Command="{Binding InformeCommand}" />
+    <pc:Atajo Id="Prorrata.Liquidacion4T" Command="{Binding Liquidacion4TCommand}" />
+    <pc:Atajo Id="Prorrata.Confirmar" Command="{Binding ConfirmarCommand}" />
+    <pc:Atajo Id="Prorrata.UsarLegal" Command="{Binding UsarLegalCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -36,9 +43,9 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Informe para la gestoría…" Style="{StaticResource Boton}" Command="{Binding InformeCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Genera el Excel del trimestre para la gestoría: la hoja «Prorrata» tiene el desglose de este cálculo para contrastarlo" />
+                  ToolTip="{pc:Tecla Prorrata.Informe, Texto='Genera el Excel del trimestre para la gestoría: la hoja «Prorrata» tiene el desglose de este cálculo para contrastarlo'}" />
           <Button Content="Liquidación del 4T" Style="{StaticResource Boton}" Command="{Binding Liquidacion4TCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre la liquidación del IVA en el 4T, que deduce la regularización y salda la 4729" />
+                  ToolTip="{pc:Tecla Prorrata.Liquidacion4T, Texto='Abre la liquidación del IVA en el 4T, que deduce la regularización y salda la 4729'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer la prorrata guardada y recalcula la propuesta (F5)" />
         </StackPanel>
@@ -119,7 +126,7 @@
               <Button Content="Volver a calcular" Style="{StaticResource Boton.Pequeno}" Command="{Binding RecalcularCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                       ToolTip="Calcula de nuevo la regularización con los apuntes de ahora y la definitiva escrita (F9)" />
               <Button Content="Usar la legal" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarLegalCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                      ToolTip="Vuelve a poner la prorrata legal calculada desde las ventas del año" />
+                      ToolTip="{pc:Tecla Prorrata.UsarLegal, Texto='Vuelve a poner la prorrata legal calculada desde las ventas del año'}" />
               <TextBlock Text="{Binding Resultado}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" />
             </StackPanel>
 

@@ -13,6 +13,12 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="CorreoEnviado.Reenviar" Command="{Binding ReenviarCommand}" />
+    <pc:Atajo Id="CorreoEnviado.DarPorEnviado" Command="{Binding DarPorEnviadoCommand}" />
+    <pc:Atajo Id="CorreoEnviado.VolverAEnviar" Command="{Binding VolverAEnviarCommand}" />
+    <pc:Atajo Id="CorreoEnviado.CancelarEnvio" Command="{Binding CancelarEnvioCommand}" />
+    <pc:Atajo Id="CorreoEnviado.AbrirOrigen" Command="{Binding AbrirOrigenCommand}" />
+    <pc:Atajo Id="CorreoEnviado.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -20,7 +26,7 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" VerticalAlignment="Center"
-                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Vacía la búsqueda y quita el filtro de estado" />
+                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla CorreoEnviado.LimpiarFiltros, Texto='Vacía la búsqueda y quita el filtro de estado'}" />
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
           <Grid Width="360" VerticalAlignment="Center" Margin="0,0,10,0">
@@ -73,17 +79,17 @@
           <ContextMenu>
             <MenuItem Header="{Binding TextoReintentar}" Command="{Binding ReintentarCommand}"
                       ToolTip="Vuelve a enviar ya los fallidos seleccionados, como otro intento del mismo mensaje (consta que no salieron)" />
-            <MenuItem Header="{Binding TextoReenviar}" Command="{Binding ReenviarCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoEnviado.Reenviar}" Header="{Binding TextoReenviar}" Command="{Binding ReenviarCommand}"
                       ToolTip="Envía otra vez los aceptados seleccionados como mensajes nuevos, enlazados al original: el destinatario los recibirá de nuevo" />
             <Separator />
-            <MenuItem Header="Dar por enviado…" Command="{Binding DarPorEnviadoCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoEnviado.DarPorEnviado}" Header="Dar por enviado…" Command="{Binding DarPorEnviadoCommand}"
                       ToolTip="Para un incierto que sabes que llegó: lo marca como aceptado, con tu nombre y el motivo (solo con uno seleccionado)" />
-            <MenuItem Header="Volver a enviar…" Command="{Binding VolverAEnviarCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoEnviado.VolverAEnviar}" Header="Volver a enviar…" Command="{Binding VolverAEnviarCommand}"
                       ToolTip="Para un incierto que no llegó: lo envía otra vez, aceptando que podría llegar dos veces (solo con uno seleccionado)" />
             <Separator />
-            <MenuItem Header="{Binding TextoCancelar}" Command="{Binding CancelarEnvioCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoEnviado.CancelarEnvio}" Header="{Binding TextoCancelar}" Command="{Binding CancelarEnvioCommand}"
                       ToolTip="Saca de la cola los pendientes seleccionados que aún no se han empezado a enviar; los que ya se están enviando no se pueden detener" />
-            <MenuItem Header="Abrir el origen" Command="{Binding AbrirOrigenCommand}" ToolTip="Abre la factura (u otro documento) de la que salió el mensaje (solo con uno seleccionado)" />
+            <MenuItem InputGestureText="{pc:Tecla CorreoEnviado.AbrirOrigen}" Header="Abrir el origen" Command="{Binding AbrirOrigenCommand}" ToolTip="Abre la factura (u otro documento) de la que salió el mensaje (solo con uno seleccionado)" />
             <Separator />
             <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer el registro de correo" />
           </ContextMenu>

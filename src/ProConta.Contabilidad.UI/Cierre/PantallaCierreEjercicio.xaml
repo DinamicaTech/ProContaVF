@@ -8,12 +8,16 @@
     <ContextMenu x:Key="Menu.Linea">
       <MenuItem Header="Mayor de la cuenta" Command="{Binding MayorCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                 ToolTipService.ShowOnDisabled="True" ToolTip="Abre el Mayor de la subcuenta seleccionada para revisar sus apuntes del ejercicio" />
-      <MenuItem Header="Ver el asiento grabado" Command="{Binding VerEnDiarioCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla CierreEjercicio.VerEnDiario}" Header="Ver el asiento grabado" Command="{Binding VerEnDiarioCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado (solo si el ejercicio está cerrado con ProContaVF)" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="CierreEjercicio.VerEnDiario" Command="{Binding VerEnDiarioCommand}" />
+    <pc:Atajo Id="CierreEjercicio.CrearSiguiente" Command="{Binding CrearSiguienteCommand}" />
+    <pc:Atajo Id="CierreEjercicio.Reabrir" Command="{Binding ReabrirCommand}" />
+    <pc:Atajo Id="CierreEjercicio.Confirmar" Command="{Binding ConfirmarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -23,12 +27,12 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="{Binding TextoCrearSiguiente}" Style="{StaticResource Boton}" Command="{Binding CrearSiguienteCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Crea el ejercicio siguiente copiando parámetros, plan de cuentas y series de facturación (solo si aún no existe)" />
+                  ToolTip="{pc:Tecla CierreEjercicio.CrearSiguiente, Texto='Crea el ejercicio siguiente copiando parámetros, plan de cuentas y series de facturación (solo si aún no existe)'}" />
           <Button Content="Ver en el Diario" Style="{StaticResource Boton}" Command="{Binding VerEnDiarioCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTipService.ShowOnDisabled="True" ToolTip="Abre el asiento grabado que se está viendo abajo (solo con el ejercicio cerrado)" />
+                  ToolTipService.ShowOnDisabled="True" ToolTip="{pc:Tecla CierreEjercicio.VerEnDiario, Texto='Abre el asiento grabado que se está viendo abajo (solo con el ejercicio cerrado)'}" />
           <Button Content="Reabrir el ejercicio…" Style="{StaticResource Boton}" Command="{Binding ReabrirCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Quita la marca de cerrado y borra la regularización, el cierre y la apertura de este proceso, con motivo (no si el ejercicio siguiente está cerrado)" />
+                  ToolTip="{pc:Tecla CierreEjercicio.Reabrir, Texto='Quita la marca de cerrado y borra la regularización, el cierre y la apertura de este proceso, con motivo (no si el ejercicio siguiente está cerrado)'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer la situación, la comprobación previa y la propuesta (F5)" />
         </StackPanel>

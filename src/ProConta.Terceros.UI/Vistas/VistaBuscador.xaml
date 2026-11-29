@@ -13,6 +13,7 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="Terceros.BuscarTercero" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="BuscadorTerceros.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -52,7 +53,7 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,7">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Quitar búsqueda y filtros" Command="{Binding QuitarFiltrosCommand}" VerticalAlignment="Center"
-                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Vacía la búsqueda y quita todos los filtros" />
+                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla BuscadorTerceros.QuitarFiltros, Texto='Vacía la búsqueda y quita todos los filtros'}" />
         <WrapPanel VerticalAlignment="Center">
           <Border Style="{StaticResource Segmentado}" VerticalAlignment="Center">
             <ItemsControl ItemsSource="{Binding Tipos}">

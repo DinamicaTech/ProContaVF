@@ -98,6 +98,9 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="ModelosTributarios.Consultar" Command="{Binding ConsultarCommand}" />
+    <pc:Atajo Id="ModelosTributarios.ModelosSociedad" Command="{Binding ModelosSociedadCommand}" />
+    <pc:Atajo Id="ModelosTributarios.AbrirCasillasDetalle" Command="{Binding AbrirCasillasDetalleCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -113,9 +116,9 @@
             </StackPanel>
           </Border>
           <Button Content="Consultar a la AEAT" Style="{StaticResource Boton}" Command="{Binding ConsultarCommand}" Margin="0,0,6,0"
-                  ToolTip="Pregunta a la AEAT qué se ha presentado de esta sociedad en el ejercicio, también lo que presentó la gestoría, y lo añade sin duplicar lo que ya está. Se hace sola una vez al día al abrir la pantalla" />
+                  ToolTip="{pc:Tecla ModelosTributarios.Consultar, Texto='Pregunta a la AEAT qué se ha presentado de esta sociedad en el ejercicio, también lo que presentó la gestoría, y lo añade sin duplicar lo que ya está. Se hace sola una vez al día al abrir la pantalla'}" />
           <Button Content="Modelos de la sociedad…" Style="{StaticResource Boton}" Command="{Binding ModelosSociedadCommand}" Margin="0,0,6,0"
-                  ToolTip="Elige qué modelos presenta esta sociedad; los demás no salen en la lista, en los plazos ni en los avisos de Inicio" />
+                  ToolTip="{pc:Tecla ModelosTributarios.ModelosSociedad, Texto='Elige qué modelos presenta esta sociedad; los demás no salen en la lista, en los plazos ni en los avisos de Inicio'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" ToolTip="Vuelve a calcular los modelos con lo contabilizado ahora (F5)" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -247,7 +250,7 @@
                     <Button Content="{Binding ProcesoDetalle}" ContentStringFormat="Abrir «{0}»" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirProcesoCommand}" Margin="0,0,14,0"
                             Visibility="{Binding HayProceso, Converter={StaticResource Visible}}" ToolTip="Abre la pantalla del proceso relacionado con este modelo" />
                     <Button Content="{Binding TextoCasillasDetalle}" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirCasillasDetalleCommand}"
-                            ToolTip="Abre las casillas del periodo seleccionado (o del último cerrado), con lo que impide presentarlo y sus avisos" />
+                            ToolTip="{pc:Tecla ModelosTributarios.AbrirCasillasDetalle, Texto='Abre las casillas del periodo seleccionado (o del último cerrado), con lo que impide presentarlo y sus avisos'}" />
                   </StackPanel>
                 </StackPanel>
                 <DataGrid x:Name="TablaDetalle" Style="{StaticResource Tabla}" ItemsSource="{Binding Periodos}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
