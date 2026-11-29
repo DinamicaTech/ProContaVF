@@ -858,7 +858,8 @@ public sealed class VistaMantenimiento : UserControl
     /// <summary>El sitio de una tabla: se vuelve a pintar cuando cambian sus filas (añadir, quitar, filtrar).</summary>
     private ContentControl SitioTabla(TablaEditableVM tabla)
     {
-        var sitio = new ContentControl { Focusable = false };
+        // HorizontalContentAlignment: sin él, ContentControl deja la tabla a su ancho mínimo y las columnas en estrella no se reparten nada.
+        var sitio = new ContentControl { Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         TablaPintada? pintada = null;
         void Recompuesta(object? s, EventArgs e) => sitio.Content = PintarFilas(tabla, pintada!);
         void Anadida(object? s, FilaEditableVM f) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (pintada!.PrimeraCelda.TryGetValue(f, out var ctl)) { ctl.Focus(); ctl.BringIntoView(); } });
