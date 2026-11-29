@@ -18,8 +18,8 @@
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="F9" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

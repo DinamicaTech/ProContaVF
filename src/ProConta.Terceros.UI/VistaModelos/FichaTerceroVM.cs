@@ -57,6 +57,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         IrAErrorCommand = new ComandoDelegado(p => { if (p is ErrorResumen e) IrAError(e.Error); });
         ElegirTipoCommand = new ComandoDelegado(p => TipoPersonaTexto = p as string ?? "");
         AnadirDomicilioCommand = new ComandoDelegado(AnadirDomicilio);
+        BuscarTerceroCommand = new ComandoDelegado(() => _modulo?.AbrirBuscador(), () => _modulo is not null);
         AnadirEmailCommand = new ComandoDelegado(() => AnadirDato(TipoDatoContacto.Email));
         MandatoSepaCommand = new ComandoDelegado(() => _ = MandatoSepaAsync(),
             () => _modulo?.HtmlAPdf is not null && Servicios.AcreedorSepa is not null && ClienteActivo && !string.IsNullOrWhiteSpace(T.Roles.Cliente?.Iban));
@@ -442,6 +443,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     public ObservableCollection<DomicilioVM> Domicilios { get; } = [];
     public ICommand AnadirDomicilioCommand { get; }
+    /// <summary>Buscar un tercero (F3 por defecto en el catálogo de atajos): abre el buscador para ir a otra ficha sin cerrar esta.</summary>
+    public ICommand BuscarTerceroCommand { get; }
 
     private void AnadirDomicilio()
     {

@@ -18,10 +18,10 @@ namespace ProConta.UI.Base.Tablas;
 /// <list type="bullet">
 /// <item>Redimensionar arrastrando el borde de la cabecera; doble clic en el borde: ajustar al contenido.</item>
 /// <item>Ordenar con clic en el título: ascendente, descendente y vuelta al orden de fábrica.</item>
-/// <item>Mover arrastrando el título o con Alt+← → en una celda de la columna.</item>
+/// <item>Mover arrastrando el título o con las teclas del catálogo de atajos (Alt+← → por defecto) en una celda de la columna.</item>
 /// <item>Clic derecho en la cabecera: mover u ocultar la columna, columnas visibles, ajustar todas, restablecer y exportar.</item>
 /// <item>Orden, visibles y anchos se guardan por operador y tabla (<see cref="ClavePreferencias"/>).</item>
-/// <item>Exportar a Excel (también con F11, <see cref="ExportacionTablas"/>): todas las filas de la vista con las columnas visibles en su orden.</item>
+/// <item>Exportar a Excel (también con su tecla del catálogo, F11 por defecto, <see cref="ExportacionTablas"/>): todas las filas de la vista con las columnas visibles en su orden.</item>
 /// </list>
 /// Ordenar o mover columnas no recalcula datos: un saldo acumulado conserva en cada fila su valor por fecha.
 /// </summary>
@@ -297,16 +297,20 @@ public class TablaProConta : DataGrid
         OrdenFilasCambiado?.Invoke(this, EventArgs.Empty);
     }
 
-    // ---------- teclado: Alt+← → mueve la columna actual ----------
+    // ---------- teclado: mover la columna actual (Alt+← → por defecto, teclas del catálogo de atajos) ----------
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        var k = e.Key == Key.System ? e.SystemKey : e.Key;
-        if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0 && (k == Key.Left || k == Key.Right) && CurrentColumn is { } col)
+        var catalogo = Atajos.CatalogoAtajos.Actual;
+        if (CurrentColumn is { } col && !Atajos.EscuchaAtajos.Capturando(Keyboard.FocusedElement as DependencyObject))
         {
-            e.Handled = true;
-            MoverJunto(col, k == Key.Left ? -1 : 1);
-            return;
+            var sentido = catalogo.Coincide(Atajos.OperativasPlataforma.MoverColumnaIzquierda, e) ? -1 : catalogo.Coincide(Atajos.OperativasPlataforma.MoverColumnaDerecha, e) ? 1 : 0;
+            if (sentido != 0)
+            {
+                e.Handled = true;
+                MoverJunto(col, sentido);
+                return;
+            }
         }
         base.OnPreviewKeyDown(e);
     }
@@ -530,8 +534,8 @@ public class TablaProConta : DataGrid
         if (col is not null)
         {
             var t = TituloDe(col);
-            m.Items.Add(Opcion("Mover «" + t + "» a la izquierda", "Icono.prev", () => MoverJunto(col, -1), "Alt+←"));
-            m.Items.Add(Opcion("Mover «" + t + "» a la derecha", "Icono.next", () => MoverJunto(col, 1), "Alt+→"));
+            m.Items.Add(Opcion("Mover «" + t + "» a la izquierda", "Icono.prev", () => MoverJunto(col, -1), Atajos.CatalogoAtajos.Actual.Tecla(Atajos.OperativasPlataforma.MoverColumnaIzquierda)));
+            m.Items.Add(Opcion("Mover «" + t + "» a la derecha", "Icono.next", () => MoverJunto(col, 1), Atajos.CatalogoAtajos.Actual.Tecla(Atajos.OperativasPlataforma.MoverColumnaDerecha)));
             var ocultar = Opcion("Ocultar «" + t + "»", "Icono.hide", () => CambiarVisible(col, false));
             ocultar.IsEnabled = !GetSiempreVisible(col);
             if (!ocultar.IsEnabled) ToolTipService.SetShowOnDisabled(ocultar, true);
@@ -555,7 +559,7 @@ public class TablaProConta : DataGrid
         m.Items.Add(new Separator());
         var exp = Opcion("Exportar a Excel", "Icono.xls", () => ExportarAExcel(), ExportacionTablas.TextoTecla);
         exp.IsEnabled = Items.Count > 0;
-        exp.ToolTip = Items.Count > 0 ? "Exporta todas las filas de la vista con las columnas visibles, en el mismo orden, y abre el libro en Excel (" + ExportacionTablas.TextoTecla + " desde cualquier tabla)" : "No hay filas que exportar.";
+        exp.ToolTip = Items.Count > 0 ? "Exporta todas las filas de la vista con las columnas visibles, en el mismo orden, y abre el libro en Excel" + (ExportacionTablas.TextoTecla is { Length: > 0 } tx ? " (" + tx + " desde cualquier tabla)" : "") : "No hay filas que exportar.";
         ToolTipService.SetShowOnDisabled(exp, true);
         m.Items.Add(exp);
         return m;

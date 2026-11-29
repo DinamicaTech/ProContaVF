@@ -33,7 +33,7 @@ public sealed class PestanaContenedor : INotifyPropertyChanged
     public IPestanaTrabajo Pantalla { get; }
     public bool Cerrable { get; }
     public string Titulo => Pantalla.Titulo;
-    public string Ayuda => Pantalla.Ayuda + (Cerrable ? ". Clic central o Ctrl+F4 para cerrar" : "");
+    public string Ayuda => Pantalla.Ayuda + (Cerrable ? ". Clic central" + (ProConta.UI.Base.Atajos.CatalogoAtajos.Actual.Tecla(ProConta.UI.Base.Atajos.OperativasPlataforma.CerrarPestana) is { Length: > 0 } t ? " o " + t : "") + " para cerrar" : "");
     public Geometry? Icono => Application.Current.TryFindResource("Icono." + Pantalla.Icono) as Geometry;
     public bool ConCambios => Pantalla.TieneCambios && !Pantalla.GuardadoFallido;
     public bool ConFallo => Pantalla.GuardadoFallido;
@@ -46,6 +46,9 @@ public sealed class PestanaContenedor : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Avisar([CallerMemberName] string? p = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
+
+    /// <summary>Las teclas del catálogo han cambiado: la ayuda de la pestaña lleva la de cerrar.</summary>
+    internal void Refrescar() => Avisar(nameof(Ayuda));
 }
 
 /// <summary>

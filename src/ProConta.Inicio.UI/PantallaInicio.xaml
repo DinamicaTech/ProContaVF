@@ -816,11 +816,11 @@
                       <ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate>
                     </ListBox.Template>
                     <ListBox.InputBindings>
-                      <KeyBinding Key="Enter" Command="{Binding AbrirCommand}" />
+                      <pc:Atajo Id="Pantalla.AbrirSeleccion" Command="{Binding AbrirCommand}" />
                     </ListBox.InputBindings>
                     <ListBox.ContextMenu>
                       <ContextMenu>
-                        <MenuItem Header="{Binding TextoAbrirSeleccion}" Command="{Binding AbrirCommand}" InputGestureText="Intro"
+                        <MenuItem Header="{Binding TextoAbrirSeleccion}" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}"
                                   ToolTip="Abre la pantalla donde se resuelve (solo con un elemento seleccionado y si la pantalla ya existe)" />
                         <MenuItem Header="¿Por qué aparece?" Command="{Binding PorQueCommand}" ToolTip="Qué lo detecta, la condición por la que aparece y cómo se resuelve" />
                         <Separator />

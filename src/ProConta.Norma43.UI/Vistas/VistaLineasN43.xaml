@@ -60,12 +60,12 @@
       </Style.Triggers>
     </Style>
     <ContextMenu x:Key="Menu.Lineas">
-      <MenuItem Header="{Binding AccionAsignar.Texto}" Command="{Binding AccionAsignar.Comando}" ToolTip="{Binding AccionAsignar.Ayuda}" InputGestureText="F2" />
+      <MenuItem Header="{Binding AccionAsignar.Texto}" Command="{Binding AccionAsignar.Comando}" ToolTip="{Binding AccionAsignar.Ayuda}" InputGestureText="{pc:Tecla LineasN43.AsignarCuenta}" />
       <MenuItem Header="{Binding AccionSimilares.Texto}" Command="{Binding AccionSimilares.Comando}" ToolTip="{Binding AccionSimilares.Ayuda}" />
       <MenuItem Header="{Binding AccionReasignar.Texto}" Command="{Binding AccionReasignar.Comando}" ToolTip="{Binding AccionReasignar.Ayuda}" />
-      <MenuItem Header="{Binding AccionPalabras.Texto}" Command="{Binding AccionPalabras.Comando}" ToolTip="{Binding AccionPalabras.Ayuda}" InputGestureText="Ctrl+K" />
+      <MenuItem Header="{Binding AccionPalabras.Texto}" Command="{Binding AccionPalabras.Comando}" ToolTip="{Binding AccionPalabras.Ayuda}" InputGestureText="{pc:Tecla LineasN43.PalabrasClave}" />
       <MenuItem Header="{Binding AccionTraspaso.Texto}" Command="{Binding AccionTraspaso.Comando}" ToolTip="{Binding AccionTraspaso.Ayuda}" />
-      <MenuItem Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" InputGestureText="Ctrl+B" />
+      <MenuItem Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" InputGestureText="{pc:Tecla LineasN43.BuscarPorImporte}" />
       <Separator />
       <MenuItem Header="{Binding AccionExplotarRemesa.Texto}" Command="{Binding AccionExplotarRemesa.Comando}" ToolTip="{Binding AccionExplotarRemesa.Ayuda}" />
       <MenuItem Header="{Binding AccionConciliarDevueltas.Texto}" Command="{Binding AccionConciliarDevueltas.Comando}" ToolTip="{Binding AccionConciliarDevueltas.Ayuda}" />
@@ -75,23 +75,23 @@
       <MenuItem Header="{Binding AccionQuitarCobroPlataforma.Texto}" Command="{Binding AccionQuitarCobroPlataforma.Comando}" ToolTip="{Binding AccionQuitarCobroPlataforma.Ayuda}"
                 Visibility="{Binding HayPlataformas, Converter={StaticResource Visible}}" />
       <Separator />
-      <MenuItem Header="{Binding AccionContabilizar.Texto}" Command="{Binding AccionContabilizar.Comando}" ToolTip="{Binding AccionContabilizar.Ayuda}" InputGestureText="Ctrl+E" />
+      <MenuItem Header="{Binding AccionContabilizar.Texto}" Command="{Binding AccionContabilizar.Comando}" ToolTip="{Binding AccionContabilizar.Ayuda}" InputGestureText="{pc:Tecla Pantalla.Contabilizar}" />
       <MenuItem Header="{Binding AccionVerAsiento.Texto}" Command="{Binding AccionVerAsiento.Comando}" ToolTip="{Binding AccionVerAsiento.Ayuda}" InputGestureText="Doble clic" />
       <MenuItem Header="{Binding AccionTextos.Texto}" Command="{Binding AccionTextos.Comando}" ToolTip="{Binding AccionTextos.Ayuda}" />
       <MenuItem Header="{Binding AccionDeshacer.Texto}" Command="{Binding AccionDeshacer.Comando}" ToolTip="{Binding AccionDeshacer.Ayuda}" />
       <Separator />
       <MenuItem Header="Exportar a Excel" Click="Exportar_Click"
                 ToolTip="Guarda en Excel todas las líneas que se ven (con los filtros puestos), con las mismas columnas y en el mismo orden" />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las líneas de los ejercicios marcados" />
+      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las líneas de los ejercicios marcados" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="F2" Command="{Binding AccionAsignar.Comando}" />
-    <KeyBinding Key="E" Modifiers="Ctrl" Command="{Binding AccionContabilizar.Comando}" />
-    <KeyBinding Key="K" Modifiers="Ctrl" Command="{Binding AccionPalabras.Comando}" />
-    <KeyBinding Key="B" Modifiers="Ctrl" Command="{Binding AccionBuscarImporte.Comando}" />
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="LineasN43.AsignarCuenta" Command="{Binding AccionAsignar.Comando}" />
+    <pc:Atajo Id="Pantalla.Contabilizar" Command="{Binding AccionContabilizar.Comando}" />
+    <pc:Atajo Id="LineasN43.PalabrasClave" Command="{Binding AccionPalabras.Comando}" />
+    <pc:Atajo Id="LineasN43.BuscarPorImporte" Command="{Binding AccionBuscarImporte.Comando}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -153,7 +153,7 @@
           </ComboBox>
           <Grid Width="300" Margin="0,0,10,0">
             <TextBox x:Name="CajaBusqueda" Text="{Binding TextoFiltro, UpdateSourceTrigger=PropertyChanged, Delay=250}" Padding="28,0,6,0" AutomationProperties.Name="Buscar texto"
-                     ToolTip="Busca en el concepto, las referencias, el documento, el tipo, el banco y las cuentas (código o nombre); varias palabras deben aparecer todas (Ctrl+F)" />
+                     ToolTip="Busca en el concepto, las referencias, el documento, el tipo, el banco y las cuentas (código o nombre); varias palabras deben aparecer todas (Ctrl+F por defecto)" />
             <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
           </Grid>
           <TextBlock Text="Importe" Style="{StaticResource Etiqueta.Filtro}" />

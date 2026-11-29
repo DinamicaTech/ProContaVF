@@ -10,10 +10,10 @@
     <pc:VisibleSiConverter x:Key="Visible" />
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F" Modifiers="Ctrl" Command="{Binding ElegirCuentaCommand}" />
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding AnteriorCommand}" />
-    <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding SiguienteCommand}" />
+    <pc:Atajo Id="Mayor.ElegirCuenta" Command="{Binding ElegirCuentaCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Mayor.CuentaAnterior" Command="{Binding AnteriorCommand}" />
+    <pc:Atajo Id="Mayor.CuentaSiguiente" Command="{Binding SiguienteCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -77,7 +77,7 @@
               <TextBlock Text="Cargando…" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0"
                          Visibility="{Binding Ocupado, Converter={StaticResource Visible}}" />
               <Button Content="Imprimir…" pc:Iconos.Icono="{StaticResource Icono.print}" Click="Imprimir_Click" Margin="0,0,8,0"
-                      ToolTip="Imprime la vista con sus cuentas, ejercicios, filtros, columnas visibles y totales (Ctrl+P). Con «Microsoft Print to PDF» sale un PDF" />
+                      ToolTip="{pc:Tecla Pantalla.Imprimir, Texto='Imprime la vista con sus cuentas, ejercicios, filtros, columnas visibles y totales. Con «Microsoft Print to PDF» sale un PDF'}" />
               <Button Content="Excel" pc:Iconos.Icono="{StaticResource Icono.xls}" Click="Exportar_Click" Margin="0,0,8,0"
                       ToolTip="Exporta a Excel todas las filas de la vista con las columnas visibles, en el mismo orden" />
               <Button x:Name="BotonEjercicios" Content="{Binding TextoEjercicios}" pc:Iconos.Icono="{StaticResource Icono.cal}" Click="BotonEjercicios_Click"
@@ -104,11 +104,11 @@
             <!-- Completo -->
             <WrapPanel Visibility="{Binding MostrarRecientes, Converter={StaticResource Visible}}">
               <Button Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.prev}" Command="{Binding AnteriorCommand}" VerticalAlignment="Center"
-                      ToolTip="Cuenta anterior de la lista del selector, con sus filtros (Alt+←)" ToolTipService.ShowOnDisabled="True" />
+                      ToolTip="{pc:Tecla Mayor.CuentaAnterior, Texto='Cuenta anterior de la lista del selector, con sus filtros'}" ToolTipService.ShowOnDisabled="True" />
               <Button Content="{Binding TextoCuenta}" Margin="4,0" FontWeight="SemiBold" pc:Iconos.Icono="{StaticResource Icono.search}" Command="{Binding ElegirCuentaCommand}"
                       ToolTip="{Binding AyudaCuenta}" MaxWidth="560" VerticalAlignment="Center" />
               <Button Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.next}" Command="{Binding SiguienteCommand}" VerticalAlignment="Center"
-                      ToolTip="Cuenta siguiente de la lista del selector, hasta la última (Alt+→)" ToolTipService.ShowOnDisabled="True" />
+                      ToolTip="{pc:Tecla Mayor.CuentaSiguiente, Texto='Cuenta siguiente de la lista del selector, hasta la última'}" ToolTipService.ShowOnDisabled="True" />
               <Button Content="Añadir cuenta" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirCuentaCommand}" VerticalAlignment="Center"
                       ToolTip="Añade otra cuenta a esta vista: mayor combinado, en orden de fecha" ToolTipService.ShowOnDisabled="True" />
             </WrapPanel>
@@ -212,7 +212,7 @@
           <pc:TablaProConta x:Name="Tabla" ClavePreferencias="mayor" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False"
                             BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" AutomationProperties.Name="Apuntes del mayor"
                             VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                            SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_DobleClic" PreviewKeyDown="Tabla_Tecla"
+                            SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_DobleClic"
                             ContextMenuOpening="Tabla_MenuContextual">
             <pc:TablaProConta.ContextMenu>
               <ContextMenu />

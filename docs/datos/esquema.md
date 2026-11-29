@@ -185,6 +185,7 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-11-24 18:55 · 1. A+B+C.
 - 2026-11-24 18:55 · 2. Ok, no tocamos maestra
 - 2026-11-25 10:15 · Derived from contabilidad/modelos-tributarios/presentacion: esquema 84 con la columna PresentacionesAeat.CasillasJustificante (casillas leídas del PDF justificante de la AEAT).
+- 2026-11-29 11:03 · Derived from plataforma/atajos-de-teclado: esquema 88 (migración 20261129_1200_ATAJOS_TECLADO) con la tabla AtajosTeclado (IdOperativa TEXT(100) clave, Tecla TEXT(40)), global y sin sociedad.
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: diagnóstico, actualizador con copia verificada, comprobación previa y parámetros, registro de intentos, migraciones idempotentes (catálogo en la versión 7), diccionario en `diccionario/`, copia sin datos y la maestra 0.24 del desarrollo anterior registrada como referencia estructural. Pendiente: «crear la maestra desde cero» se cubre con `copia-estructura` (estructura de la versión 1 sin datos), no con DDL desde cero; script de instalación en el servidor (plataforma/entrega); descripciones de campo que faltan en la maestra actual (se pueden tomar de la referencia 0.24).

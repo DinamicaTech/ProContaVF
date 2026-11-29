@@ -8,12 +8,17 @@
   <Window.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
   </Window.Resources>
+  <!-- Operativas globales (plataforma/atajos-de-teclado): la tecla sale del catálogo de atajos y las ejecuta la escucha única de la ventana. -->
   <Window.InputBindings>
-    <KeyBinding Key="M" Modifiers="Ctrl+Shift" Command="{Binding AlternarNavegacionCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-    <KeyBinding Key="G" Modifiers="Ctrl" Command="{Binding GuardarActivaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-    <KeyBinding Key="S" Modifiers="Ctrl" Command="{Binding GuardarActivaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-    <KeyBinding Key="F4" Modifiers="Ctrl" Command="{Binding CerrarActivaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-    <KeyBinding Key="F4" Modifiers="Ctrl+Shift" Command="{Binding CerrarTodasCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.AlternarMenu" Command="{Binding AlternarNavegacionCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.Guardar" Command="{Binding GuardarActivaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.CerrarPestana" Command="{Binding CerrarActivaCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.CerrarTodasMenosInicio" Command="{Binding CerrarTodasCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.PestanaSiguiente" Command="{Binding PestanaSiguienteCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.PestanaAnterior" Command="{Binding PestanaAnteriorCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.AyudaTeclado" Command="{Binding AyudaTecladoCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    <pc:Atajo Id="Contenedor.BuscarAcciones" Command="{Binding BuscarAccionesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+              Motivo="la búsqueda de pantallas y acciones aún no existe; la tecla queda reservada para ella" />
   </Window.InputBindings>
 
   <DockPanel>
@@ -120,10 +125,10 @@
         </ScrollViewer>
       </Border>
 
-      <!-- Separador: se arrastra para cambiar el ancho; doble clic o Ctrl+Mayús+M oculta o muestra el menú -->
+      <!-- Separador: se arrastra para cambiar el ancho; doble clic o «Mostrar u ocultar el menú lateral» (Ctrl+Mayús+M) oculta o muestra el menú -->
       <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Background="{StaticResource Pincel.Linea}"
                     MouseDoubleClick="Separador_MouseDoubleClick" Cursor="SizeWE"
-                    ToolTip="Arrastra para cambiar el ancho del menú; doble clic o Ctrl+Mayús+M para ocultarlo o mostrarlo" />
+                    ToolTip="{pc:Tecla Contenedor.AlternarMenu, Texto='Arrastra para cambiar el ancho del menú; doble clic para ocultarlo o mostrarlo'}" />
 
       <!-- Área de trabajo con pestañas -->
       <DockPanel Grid.Column="2">
@@ -133,7 +138,7 @@
           <Button x:Name="BotonCerrarTodas" DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.xx}"
                   Width="26" Height="26" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"
                   Command="{Binding CerrarTodasCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                  ToolTip="Cerrar todas las pestañas menos Inicio (Ctrl+Mayús+F4). Si alguna tiene cambios sin guardar, pregunta antes"
+                  ToolTip="{pc:Tecla Contenedor.CerrarTodasMenosInicio, Texto='Cerrar todas las pestañas menos Inicio. Si alguna tiene cambios sin guardar, pregunta antes'}"
                   AutomationProperties.Name="Cerrar todas las pestañas menos Inicio" />
           <ItemsControl x:Name="TiraPestanas" Focusable="False">
             <ItemsControl.ItemsPanel>

@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Tablas;
@@ -14,7 +15,7 @@ using ProConta.UI.Base.Tablas;
 namespace ProConta.Mantenimiento.UI;
 
 /// <summary>
-/// Vista de la pantalla genérica: navegación con búsqueda (Ctrl+K), cabecera con ámbito, lista y editor con divisor.
+/// Vista de la pantalla genérica: navegación con búsqueda (Ir a la búsqueda del catálogo de atajos, Ctrl+F), cabecera con ámbito, lista y editor con divisor.
 /// El editor se compone con los metadatos del proveedor (un grupo: formulario directo; varios: secciones plegables).
 /// </summary>
 public sealed class VistaMantenimiento : UserControl
@@ -37,7 +38,8 @@ public sealed class VistaMantenimiento : UserControl
         DataContext = vm;
         Background = Brushes.White;
 
-        _busqueda = new TextBox { ToolTip = "Busca un mantenimiento o un ajuste por su nombre (Ctrl+K). Intro abre el primero.", Margin = new Thickness(12, 12, 12, 8) };
+        _busqueda = new TextBox { Margin = new Thickness(12, 12, 12, 8) };
+        _busqueda.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Buscar, "Busca un mantenimiento o un ajuste por su nombre. Intro abre el primero."));
         AutomationPropertiesNombre(_busqueda, "Buscar un ajuste o mantenimiento");
         _busqueda.SetBinding(TextBox.TextProperty, new Binding(nameof(vm.Busqueda)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         _busqueda.PreviewKeyDown += (_, e) =>
@@ -57,7 +59,8 @@ public sealed class VistaMantenimiento : UserControl
         vm.ElegirRegistro ??= ElegirRegistroAsync;
 
         Content = Componer();
-        InputBindings.Add(new KeyBinding(new ComandoDelegado(() => { _busqueda.Focus(); _busqueda.SelectAll(); }), Key.K, ModifierKeys.Control));
+        // Ir a la búsqueda con la tecla del catálogo (Ctrl+F; antes Ctrl+K: plataforma/atajos-de-teclado 2026-11-29 10:30).
+        InputBindings.Add(new Atajo(OperativasPlataforma.Buscar, new ComandoDelegado(() => { _busqueda.Focus(); _busqueda.SelectAll(); })));
 
         vm.PropertyChanged += AlCambiar;
         vm.Grupos.CollectionChanged += (_, _) => ProgramarReconstruccion();
@@ -229,7 +232,8 @@ public sealed class VistaMantenimiento : UserControl
 
         var pie = new Border { Style = (Style)FindResource("Barra.Pie") };
         var piePanel = new DockPanel();
-        var guardar = new Button { Content = "Guardar", Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda los cambios del registro (Ctrl+G)" };
+        var guardar = new Button { Content = "Guardar", Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0) };
+        guardar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Guardar, "Guarda los cambios del registro"));
         guardar.SetBinding(Button.CommandProperty, nameof(_vm.GuardarCommand));
         var descartar = new Button { Content = "Descartar", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Vuelve a los valores guardados" };
         descartar.SetBinding(Button.CommandProperty, nameof(_vm.DescartarCommand));
@@ -255,7 +259,15 @@ public sealed class VistaMantenimiento : UserControl
         panelEditor.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayRegistro)) { Converter = new VisibleSiConverterLocal() });
         Grid.SetColumn(panelEditor, 2);
         cuerpo.Children.Add(panelEditor);
-        raiz.Children.Add(cuerpo);
+        // Proveedor con vista propia (Atajos de teclado): su vista ocupa el sitio de la lista y el editor.
+        var propia = new ContentControl { Focusable = false };
+        propia.SetBinding(ContentProperty, nameof(_vm.VistaPropia));
+        propia.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayVistaPropia)) { Converter = new VisibleSiConverterLocal() });
+        cuerpo.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayVistaPropia)) { Converter = new VisibleSiConverterLocal(invertir: true) });
+        var zona = new Grid();
+        zona.Children.Add(cuerpo);
+        zona.Children.Add(propia);
+        raiz.Children.Add(zona);
         return raiz;
     }
 
@@ -698,7 +710,7 @@ public sealed class VistaMantenimiento : UserControl
     /// <summary>
     /// Campo que no se escribe y se elige en un selector (plataforma/mantenimiento 2026-11-12, propietario 12:16): las cuentas
     /// en el buscador de cuentas del ejercicio (con «Crear subcuenta») y las referencias a otra tabla 1:N en esa tabla (con
-    /// su alta). Lo abren la lupa, el clic en el campo, Intro, Espacio y F4; Supr lo vacía.
+    /// su alta). Lo abren la lupa, el clic en el campo, Intro, Espacio y la tecla «Abrir el buscador del campo» del catálogo (F4); «Vaciar el campo» (Supr) y Retroceso lo vacían.
     /// </summary>
     private FrameworkElement CampoSelector(CampoEdicionVM c, TextBox texto, ICommand abrir, string propiedadAyuda, bool editable, Func<Task> abrirAsync, Action vaciar)
     {
@@ -712,10 +724,13 @@ public sealed class VistaMantenimiento : UserControl
         {
             texto.Cursor = Cursors.Hand;
             texto.PreviewMouseLeftButtonUp += (_, e) => { e.Handled = true; _ = abrirAsync(); };
+            // F4 (abrir el buscador) y Supr (vaciar) salen del catálogo de atajos (Campos con lupa); Intro, Espacio y Retroceso son del propio campo.
+            texto.InputBindings.Add(new Atajo(OperativasPlataforma.AbrirBuscador, new ComandoDelegado(() => _ = abrirAsync())));
+            texto.InputBindings.Add(new Atajo(OperativasPlataforma.Vaciar, new ComandoDelegado(vaciar)));
             texto.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key is Key.F4 or Key.Enter or Key.Space) { e.Handled = true; _ = abrirAsync(); }
-                else if (e.Key is Key.Delete or Key.Back) { e.Handled = true; vaciar(); }
+                if (e.Key is Key.Enter or Key.Space) { e.Handled = true; _ = abrirAsync(); }
+                else if (e.Key is Key.Back) { e.Handled = true; vaciar(); }
             };
         }
         var fila = new DockPanel { LastChildFill = true };

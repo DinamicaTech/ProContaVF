@@ -133,6 +133,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.FacturaNominalHuesped,
         MigracionesConciliacionN43.CobrosPlataformas,
         MigracionesActivos.CuentaCorriente,
+        MigracionesPlataforma.AtajosTeclado,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

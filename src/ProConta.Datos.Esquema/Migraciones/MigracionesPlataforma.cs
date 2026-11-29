@@ -63,5 +63,25 @@ public static class MigracionesPlataforma
         ],
     };
 
+    /// <summary>
+    /// Atajos de teclado (plataforma/atajos-de-teclado 2026-11-29 10:30): las teclas que el operador ha cambiado en Parámetros y tablas ›
+    /// General › «Atajos de teclado». El catálogo por defecto vive en el código; aquí solo están las operativas cuya tecla difiere de la de
+    /// por defecto, y una Tecla vacía es una operativa a la que se le quitó la tecla. Comunes a todos los operadores, sin sociedad.
+    /// </summary>
+    public static Migracion AtajosTeclado { get; } = new(
+        "20261129_1200_ATAJOS_TECLADO", 261129120,
+        "Atajos de teclado: tabla AtajosTeclado con las teclas personalizadas de las operativas, comunes a todos los operadores.",
+        "plataforma/atajos-de-teclado",
+        new CrearTabla("AtajosTeclado",
+            "CREATE TABLE AtajosTeclado (IdOperativa TEXT(100) NOT NULL CONSTRAINT PK_AtajosTeclado PRIMARY KEY, Tecla TEXT(40))"))
+    {
+        Descripciones =
+        [
+            new("AtajosTeclado", null, "Teclas de las operativas que el operador ha cambiado en Parámetros y tablas › General › «Atajos de teclado». Solo las que difieren de la tecla por defecto del catálogo del programa; comunes a todos los operadores."),
+            new("AtajosTeclado", "IdOperativa", "Id de la operativa en el catálogo de atajos del programa (por ejemplo LineasN43.BuscarPorImporte)."),
+            new("AtajosTeclado", "Tecla", "Tecla asignada en texto español (por ejemplo Ctrl+Mayús+F4). Vacía: la operativa no tiene tecla y se ejecuta solo desde su menú o botón."),
+        ],
+    };
+
     private const string ReconocimientoCompras = "ConfiguracionReconocimientoFacturasCompra";
 }

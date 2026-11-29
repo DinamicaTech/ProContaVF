@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -71,7 +72,7 @@ public partial class VistaCarteraFinanciera : UserControl
     {
         if (Tabla.SelectedItem is not FilaCarteraVM fila || Vm is null) return;
         if (e.Key == Key.Space && fila.PuedeMarcarse) { fila.Marcado = !fila.Marcado; e.Handled = true; }
-        else if (e.Key == Key.Enter) { Vm.AbrirFichaCommand.Execute(fila); e.Handled = true; }
+        else if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e)) { Vm.AbrirFichaCommand.Execute(fila); e.Handled = true; }
         else if (e.Key is Key.Right or Key.Left && fila.Desplegable) { fila.Abierto = e.Key == Key.Right; e.Handled = true; }
     }
 
