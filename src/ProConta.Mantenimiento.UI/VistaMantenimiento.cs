@@ -24,7 +24,7 @@ namespace ProConta.Mantenimiento.UI;
 public sealed class VistaMantenimiento : UserControl
 {
     /// <summary>Ancho del campo en el formulario según <see cref="CampoMantenimiento.Ancho"/> («f»: todo el que quede).</summary>
-    private static readonly Dictionary<string, double> Anchos = new() { ["xs"] = 96, ["s"] = 170, ["m"] = 280, ["l"] = 440, ["f"] = double.PositiveInfinity };
+    private static readonly Dictionary<string, double> Anchos = new() { ["xs"] = 96, ["s"] = 170, ["m"] = 280, ["l"] = 440, ["f"] = 720 };
     /// <summary>Ancho de la columna en una tabla editable («f»: el que quede).</summary>
     private static readonly Dictionary<string, double> AnchosTabla = new() { ["xs"] = 80, ["s"] = 130, ["m"] = 200, ["l"] = 300, ["f"] = double.PositiveInfinity };
     private const double ColumnaEtiquetas = 200;
@@ -433,7 +433,10 @@ public sealed class VistaMantenimiento : UserControl
     {
         var propia = _vm.HayVistaPropia;
         var tabla = !propia && _vm.EsTablaEditable;
-        _cuerpo.Visibility = !propia && !tabla ? Visibility.Visible : Visibility.Collapsed;
+        var cuerpoVisible = !propia && !tabla;
+        // Una DataGrid que estuvo oculta reparte mal las columnas en estrella al volver (quedaban de 10 px en Tipos de activo): se rehacen.
+        if (cuerpoVisible && _cuerpo.Visibility != Visibility.Visible) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ReconstruirColumnas);
+        _cuerpo.Visibility = cuerpoVisible ? Visibility.Visible : Visibility.Collapsed;
         _zonaTabla.Visibility = tabla ? Visibility.Visible : Visibility.Collapsed;
         _pie.Visibility = !propia && (tabla || _vm.HayRegistro) ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -448,7 +451,8 @@ public sealed class VistaMantenimiento : UserControl
             {
                 Header = c.Titulo,
                 Binding = new Binding($"{nameof(FilaRegistro.Celdas)}[{i}]"),
-                Width = c.Ancho > 0 ? new DataGridLength(c.Ancho) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                Width = c.Ancho > 0 ? new DataGridLength(Math.Max(c.Ancho, 80)) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = 60,
                 ElementStyle = (Style)FindResource(c.Derecha ? "Texto.Celda.Importe" : "Texto.Celda"),
                 SortMemberPath = $"{nameof(FilaRegistro.Celdas)}[{i}]"
             };
@@ -608,57 +612,32 @@ public sealed class VistaMantenimiento : UserControl
 
     /// <summary>
     /// Formulario alineado (maqueta v2, plataforma/mantenimiento 2026-11-29 14:20): una línea por campo, con la etiqueta en una columna fija a la
-    /// izquierda y el campo con su ancho. Si el proveedor junta campos en una línea (<see cref="CampoMantenimiento.NuevaFila"/> marca dónde
-    /// empieza cada una), los siguientes de la línea llevan su etiqueta delante, en la misma línea.
+    /// izquierda y el campo con su ancho. Un campo con <see cref="CampoMantenimiento.NuevaFila"/> empieza un bloque nuevo: deja un poco más de aire
+    /// encima (en Empresas, el domicilio fiscal, el certificado y el IBAN). Antes juntaba en una fila los campos entre dos «NuevaFila», pero con la
+    /// etiqueta a la izquierda las del medio quedaban sueltas entre los campos (ensayo del 2026-11-29 en Empresas).
     /// </summary>
     private FrameworkElement Formulario(IReadOnlyList<CampoEdicionVM> parametros)
     {
-        var lineas = new List<List<CampoEdicionVM>>();
-        var juntos = parametros.Skip(1).Any(c => c.Definicion.NuevaFila);
-        foreach (var c in parametros)
-        {
-            if (lineas.Count == 0 || !juntos || c.Definicion.NuevaFila) lineas.Add([]);
-            lineas[^1].Add(c);
-        }
         var rejilla = new Grid { Margin = new Thickness(0, 8, 0, 6) };
         rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ColumnaEtiquetas) });
         rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 120 });
-        foreach (var linea in lineas)
+        foreach (var c in parametros)
         {
             var fila = rejilla.RowDefinitions.Count;
             rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var primero = linea[0];
-            if (primero.Tipo != TipoCampo.Logico)
+            var arriba = fila > 0 && c.Definicion.NuevaFila ? 12 : 0;
+            if (c.Tipo != TipoCampo.Logico)
             {
-                var etiqueta = Etiqueta(primero);
+                var etiqueta = Etiqueta(c);
+                etiqueta.Margin = new Thickness(0, 6 + arriba, 12, 0);
                 Grid.SetRow(etiqueta, fila);
                 rejilla.Children.Add(etiqueta);
             }
-            FrameworkElement campos;
-            if (linea.Count == 1) campos = Bloque(primero, ajustable: true);
-            else
-            {
-                var envoltura = new WrapPanel();
-                for (var i = 0; i < linea.Count; i++)
-                {
-                    var c = linea[i];
-                    if (i > 0 && c.Tipo != TipoCampo.Logico)
-                    {
-                        var enLinea = Etiqueta(c);
-                        enLinea.Margin = new Thickness(4, 6, 8, 0);
-                        enLinea.MaxWidth = 180;
-                        envoltura.Children.Add(enLinea);
-                    }
-                    var bloque = Bloque(c, ajustable: false);
-                    bloque.Margin = new Thickness(0, 0, 12, 0);
-                    envoltura.Children.Add(bloque);
-                }
-                campos = envoltura;
-            }
-            campos.Margin = new Thickness(0, 0, 0, 10);
-            Grid.SetRow(campos, fila);
-            Grid.SetColumn(campos, 1);
-            rejilla.Children.Add(campos);
+            var campo = Bloque(c, ajustable: true);
+            campo.Margin = new Thickness(0, arriba, 0, 10);
+            Grid.SetRow(campo, fila);
+            Grid.SetColumn(campo, 1);
+            rejilla.Children.Add(campo);
         }
         return rejilla;
     }
@@ -685,7 +664,9 @@ public sealed class VistaMantenimiento : UserControl
         var ancho = Anchos.TryGetValue(c.Definicion.Ancho, out var a) ? a : Anchos["m"];
         var control = CrearControl(c, enTabla: false);
         _controles[c.Clave] = control;
-        var campo = Envolver(c, control);
+        // Una marca de agua que no cabe en el campo se corta («las cuentas…»): entonces va en la nota, debajo.
+        var marcaCabe = CabeMarca(c.Marca, ancho);
+        var campo = Envolver(c, control, marcaCabe);
         Button? boton = null;
         // Acción del mantenimiento junto al campo (p. ej. «Probar el certificado con la AEAT»), además de en «Acciones».
         if (c.Definicion.AccionJunto is { } clave && _vm.Acciones.FirstOrDefault(x => x.Clave == clave) is { } accion)
@@ -703,7 +684,8 @@ public sealed class VistaMantenimiento : UserControl
         if (ajustable) linea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         linea.Children.Add(campo);
         if (boton is not null) { Grid.SetColumn(boton, 1); linea.Children.Add(boton); }
-        if (c.Nota is not { } nota) return linea;
+        var nota = string.Join(" ", new[] { c.Nota, !marcaCabe && c.Marca is { } m ? $"Vacío: {m}." : null }.Where(x => x is not null));
+        if (nota.Length == 0) return linea;
         var bloque = new StackPanel { DataContext = c };
         bloque.Children.Add(linea);
         bloque.Children.Add(new TextBlock
@@ -771,7 +753,10 @@ public sealed class VistaMantenimiento : UserControl
     }
 
     /// <summary>El control con lo que lo acompaña: la lupa de las cuentas y las referencias, o la marca de agua del valor por defecto.</summary>
-    private FrameworkElement Envolver(CampoEdicionVM c, Control control)
+    /// <summary>Si el texto de la marca cabe en un campo de ese ancho (unos 7 px por letra más el margen).</summary>
+    private static bool CabeMarca(string? marca, double ancho) => marca is null || marca.Length * 7 + 24 <= ancho;
+
+    private FrameworkElement Envolver(CampoEdicionVM c, Control control, bool conMarca = true)
     {
         FrameworkElement resultado;
         if (c.EsCuenta && control is TextBox cuenta)
@@ -779,7 +764,7 @@ public sealed class VistaMantenimiento : UserControl
         else if (c.EsReferencia && control is TextBox referencia)
             resultado = CampoSelector(c, referencia, c.ElegirReferenciaCommand, nameof(CampoEdicionVM.AyudaElegirReferencia), c.PuedeElegirReferencia, c.ElegirReferenciaAsync, c.VaciarReferencia);
         else if (control is TextBox caja && c.Tipo != TipoCampo.TextoLargo)
-            resultado = ConMarca(caja, c.Marca, derecha: c.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje or TipoCampo.Importe);
+            resultado = ConMarca(caja, conMarca ? c.Marca : null, derecha: c.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje or TipoCampo.Importe);
         else resultado = control;
         resultado.DataContext = c;
         return resultado;
@@ -809,7 +794,7 @@ public sealed class VistaMantenimiento : UserControl
         var contenido = new StackPanel { Margin = new Thickness(18, 0, 18, 18) };
         contenido.Children.Add(SitioTabla(tabla));
         if (tabla.PuedeAnadir) contenido.Children.Add(BotonAnadir(tabla));
-        panel.Children.Add(new ScrollViewer { Content = contenido, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
+        panel.Children.Add(new ScrollViewer { Content = contenido, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         _zonaTablaPrincipal.Content = panel;
     }
 
@@ -836,7 +821,7 @@ public sealed class VistaMantenimiento : UserControl
             caja.Margin = new Thickness(0, 0, 0, 6);
             panel.Children.Add(caja);
         }
-        panel.Children.Add(new ScrollViewer { Content = SitioTabla(tabla), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        panel.Children.Add(SitioTabla(tabla));
         if (tabla.PuedeAnadir) panel.Children.Add(BotonAnadir(tabla));
         return panel;
     }
@@ -886,18 +871,26 @@ public sealed class VistaMantenimiento : UserControl
     {
         pintada.PrimeraCelda.Clear();
         var rejilla = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        var anchoTotal = 0.0;
+        // Columnas en estrella con el peso de su ancho: la tabla cabe en la ficha (antes, con anchos fijos, se salía por la derecha y el «⋯» no
+        // se veía; ensayo del 2026-11-29); cada columna estrecha hasta un mínimo y crece hasta vez y media su ancho.
+        var minimoTotal = 0.0;
         foreach (var col in tabla.Columnas)
         {
             var ancho = AnchosTabla.TryGetValue(col.Ancho, out var a) ? a : AnchosTabla["m"];
-            if (col.Tipo == TipoCampo.Cuenta || col.Referencia is not null) ancho = double.IsInfinity(ancho) ? ancho : ancho + 28;
-            if (col.Tipo == TipoCampo.Logico) ancho = Math.Min(ancho, 90);
-            if (double.IsInfinity(ancho)) { rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 220 }); anchoTotal += 260; }
-            else { rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho) }); anchoTotal += ancho; }
+            if (double.IsInfinity(ancho)) ancho = 320;
+            if (col.Tipo == TipoCampo.Cuenta || col.Referencia is not null) ancho += 28;
+            if (col.Tipo == TipoCampo.Logico)
+            {
+                rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+                minimoTotal += 90;
+                continue;
+            }
+            var minimo = Math.Min(ancho, col.Tipo == TipoCampo.Cuenta || col.Referencia is not null ? 120 : 80);
+            rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho, GridUnitType.Star), MinWidth = minimo, MaxWidth = col.Ancho == "f" ? double.PositiveInfinity : ancho * 1.6 });
+            minimoTotal += minimo;
         }
         rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-        // Con una columna «f», la tabla ocupa todo el ancho disponible; si no, el de sus columnas.
-        rejilla.MinWidth = anchoTotal + 34;
+        rejilla.MinWidth = minimoTotal + 34;
         var columnas = tabla.Columnas.Count;
 
         rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -944,9 +937,24 @@ public sealed class VistaMantenimiento : UserControl
             for (var i = 0; i < columnas; i++)
             {
                 var celda = fila.Celdas[i];
+                if (tabla.SoloLectura)
+                {
+                    // Tabla de consulta: texto, no cajas que parecen editables.
+                    var texto = new TextBlock
+                    {
+                        Text = celda.Tipo switch { TipoCampo.Logico => celda.Marcado ? "Sí" : "", TipoCampo.Lista => celda.Opcion?.Texto ?? "", _ => celda.Texto },
+                        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 4, 8, 4), Tag = fila,
+                        HorizontalAlignment = celda.Tipo == TipoCampo.Logico ? HorizontalAlignment.Center : HorizontalAlignment.Stretch,
+                    };
+                    texto.ToolTip = texto.Text.Length > 0 ? texto.Text : null;
+                    Grid.SetRow(texto, r);
+                    Grid.SetColumn(texto, i);
+                    rejilla.Children.Add(texto);
+                    continue;
+                }
                 var control = CrearControl(celda, enTabla: true);
                 control.Tag = fila;
-                var elemento = Envolver(celda, control);
+                var elemento = Envolver(celda, control, CabeMarca(celda.Marca, 120));
                 elemento.Tag = fila;
                 elemento.Margin = new Thickness(0, 2, 8, 2);
                 Grid.SetRow(elemento, r);

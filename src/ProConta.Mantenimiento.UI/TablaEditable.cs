@@ -128,13 +128,17 @@ public sealed class TablaEditableVM : ModeloVista
         Pantalla = pantalla;
         Proveedor = proveedor;
         Hija = hija;
-        Columnas = proveedor.Campos.Where(c => hija?.CampoPadre is not string padre || !string.Equals(c.Clave, padre, StringComparison.OrdinalIgnoreCase)).ToList();
+        Columnas = LeerColumnas();
     }
+
+    /// <summary>Las columnas se leen otra vez tras listar: algunos proveedores rellenan las opciones de sus desplegables al listar.</summary>
+    private List<CampoMantenimiento> LeerColumnas() =>
+        Proveedor.Campos.Where(c => Hija?.CampoPadre is not string padre || !string.Equals(c.Clave, padre, StringComparison.OrdinalIgnoreCase)).ToList();
 
     public PantallaMantenimientoVM Pantalla { get; }
     public IProveedorMantenimiento Proveedor { get; }
     public TablaHija? Hija { get; }
-    public IReadOnlyList<CampoMantenimiento> Columnas { get; }
+    public IReadOnlyList<CampoMantenimiento> Columnas { get; private set; }
     public ObservableCollection<FilaEditableVM> Filas { get; } = [];
 
     public string Titulo => Hija?.Titulo ?? Proveedor.Titulo;
@@ -198,6 +202,7 @@ public sealed class TablaEditableVM : ModeloVista
     {
         _registros = registros;
         ClavePadre = clavePadre;
+        Columnas = LeerColumnas();
         _borradas.Clear();
         _quitadas.Clear();
         Filas.Clear();
