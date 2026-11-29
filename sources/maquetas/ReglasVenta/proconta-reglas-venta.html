@@ -191,16 +191,9 @@ tr.org td span{font-weight:400;color:var(--mut);margin-left:6px}
 .opt.dis .sub{opacity:.45}
 .opt{min-width:0;max-width:100%}.opt .sub{min-width:0;flex:1 1 220px}.opt .sub select.in{flex:1 1 180px;width:auto}
 .form .v select.in{max-width:100%}.fic .body{min-width:0;overflow:hidden}.rows td{white-space:nowrap}.rows td.nm{white-space:normal}
-.veil{position:fixed;inset:0;background:rgba(10,14,22,.45);display:grid;place-items:center;z-index:45;padding:16px}
-.dlg{background:var(--card);border-radius:12px;box-shadow:0 12px 40px var(--shadow);width:min(520px,100%);display:flex;flex-direction:column}
-.dlg>header{padding:12px 16px;border-bottom:1px solid var(--ln)}
-.dlg h2{font:600 16px var(--f-disp);margin:0}
-.dlg .bd{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
-.dlg ul{margin:0;padding-left:18px;color:var(--txt2);font-size:13px}
-.dlg footer{padding:10px 16px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end}
 </style>
 
-<div class="top gut"><span class="logo"><i></i>ProContaVF</span><span class="ctx" title="Empresa de trabajo: la fija el contenedor">Empresa de ejemplo, SL</span><span class="ctx" title="Ejercicio de trabajo">2026</span><span class="ver">Maqueta v1 · 29/11/2026 · datos ficticios</span></div>
+<div class="top gut"><span class="logo"><i></i>ProContaVF</span><span class="ctx" title="Empresa de trabajo: la fija el contenedor">Empresa de ejemplo, SL</span><span class="ctx" title="Ejercicio de trabajo">2026</span><span class="ver">Maqueta v2 · 29/11/2026 · datos ficticios</span></div>
 <div class="ctabs gut" role="tablist"><button class="ctab" role="tab" aria-selected="false">Inicio</button><button class="ctab" role="tab" aria-selected="true">Parámetros y tablas</button></div>
 <div class="crumb gut">Parámetros y tablas › Facturación › <b>Reglas de venta</b> · la navegación de la izquierda es la de la maqueta ya validada y no se repite aquí</div>
 
@@ -213,7 +206,7 @@ tr.org td span{font-weight:400;color:var(--mut);margin-left:6px}
       <div class="lst">
         <div class="tw"><table class="rows" id="lst"><thead><tr><th>Se aplica a</th><th title="Tratamiento del IVA de la línea de factura">IVA</th><th title="A nombre de quién sale la factura">Factura a</th><th title="Cada cuánto se juntan las ventas en una factura">Agrupa</th></tr></thead><tbody></tbody></table></div>
         <span class="hint" id="cnt"></span>
-        <span class="hint">Ctrl+clic o Mayús+clic eligen varias. Clic derecho: Duplicar para otro activo, Cambiar el IVA y Borrar.</span>
+        <span class="hint">Ctrl+clic o Mayús+clic eligen varias. Clic derecho: Duplicar para otro activo y Borrar.</span>
       </div>
       <div class="fic" id="fic"></div>
     </div>
@@ -229,21 +222,19 @@ tr.org td span{font-weight:400;color:var(--mut);margin-left:6px}
     <li><b>Los campos van en cuatro apartados</b> que siguen el orden en que se piensa una regla: a qué se aplica, qué se factura, a quién y cómo se agrupan. Hoy van seguidos, con «Cómo se facturan» como único grupo.</li>
     <li><b>El IVA es una sola elección</b> entre exenta, sujeta con su porcentaje o el IVA del concepto. Hoy son dos campos sueltos y el programa avisa al guardar si no casan.</li>
     <li><b>«A quién» también es una elección:</b> a la plataforma o a cada huésped. Con el huésped se explica qué cliente presta su cuenta 430. El acreedor de la comisión solo aparece cuando tiene sentido.</li>
-    <li><b>Cambiar el IVA de varias reglas a la vez</b> desde el menú contextual. Es lo único nuevo de verdad: sirve para un cambio como el del alquiler turístico, sin abrir las reglas una a una.</li>
   </ol>
   <h3>Qué probar</h3>
-  <ul><li>Elige varias reglas con Ctrl+clic y abre el clic derecho; cambia el IVA o el destinatario en la ficha y mira la frase y el pie.</li></ul>
-  <h3>Preguntas</h3>
+  <ul><li>Abre el clic derecho sobre una regla; cambia el IVA o el destinatario en la ficha y mira la frase y el pie.</li></ul>
+  <h3>Decisiones del propietario (29/11/2026 17:31)</h3>
   <ol>
-    <li>¿Te sirve la lista agrupada por origen, con la regla general primero?</li>
-    <li>¿Quieres «Cambiar el IVA…» para varias reglas a la vez? Es código nuevo, pequeño, sin cambio de esquema.</li>
-    <li>La ficha no cambia ningún dato ni el esquema: solo cómo se presentan los 12 campos. ¿Echas en falta algo que hoy tengas que hacer fuera de esta pantalla?</li>
+    <li>La lista agrupada por origen, con la regla general primero: de acuerdo.</li>
+    <li>«Cambiar el IVA…» de varias reglas a la vez no se hace: se cambia rápido a mano y es una sola vez. Quitado de la maqueta.</li>
+    <li>No falta nada en la ficha.</li>
   </ol>
   <p><b>Corrección.</b> En la revisión dije que esta ficha tenía 23 campos; son 12. El problema no es la cantidad sino que van sin ordenar y con dos de ellos dependiendo uno del otro.</p>
 </div></section>
 
 <div class="menu" id="menu" role="menu" hidden></div>
-<div class="veil" id="veil" hidden><div class="dlg" role="dialog" aria-labelledby="dt"><header><h2 id="dt">Cambiar el IVA</h2></header><div class="bd" id="dbd"></div><footer><button class="btn" id="dno">Cancelar</button><button class="btn pri" id="dsi">Cambiar</button></footer></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -281,7 +272,7 @@ const fl=(et,c,nota,ay)=>'<label'+(ay?' title="'+esc(ay)+'"':'')+'>'+et+'</label
 const sec=(t,f)=>'<section class="sec"><h2>'+t+'</h2><div class="form">'+f.join('')+'</div></section>';
 const rad=(n,v,on,t,sub)=>'<label class="opt'+(on?'':' dis')+'"><input type="radio" name="'+n+'" value="'+v+'"'+(on?' checked':'')+'> '+t+(sub?'<span class="sub">'+sub+'</span>':'')+'</label>';
 function ficha(){const f=$('#fic');
-  if(sel.size>1){f.innerHTML='<div class="body"><div class="ph"><h2>'+sel.size+' reglas seleccionadas</h2><p>La ficha se edita con una sola regla. Con varias, el clic derecho ofrece «Cambiar el IVA de las '+sel.size+' reglas…» y «Borrar».</p><p><button class="btn" id="bulk">Cambiar el IVA de las '+sel.size+' reglas…</button></p></div></div>';$('#bulk').onclick=dialogo;return}
+  if(sel.size>1){f.innerHTML='<div class="body"><div class="ph"><h2>'+sel.size+' reglas seleccionadas</h2><p>La ficha se edita con una sola regla. Con varias, el clic derecho ofrece «Borrar las '+sel.size+' reglas…».</p></div></div>';return}
   const r=R[foco],d=x=>x?'':' disabled';
   f.innerHTML='<div class="fh"><div><h2>'+ORIG[r.o]+' · '+esc(ACT[r.a])+'</h2><div class="sub">'+(r.a===0?'Regla general del origen':'Regla propia de este activo: manda sobre la general')+'</div></div><button class="btn sm more" id="acc" title="Las mismas acciones del clic derecho sobre la fila">Acciones ▾</button></div><div class="body">'+
    '<div class="sum" id="sum">'+frase(r)+'</div>'+
@@ -309,21 +300,15 @@ $('#lst').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');i
 $('#lst').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;e.preventDefault();const i=+tr.dataset.i;if(!sel.has(i)){sel=new Set([i]);foco=i;lista();ficha()}menu(e.clientX,e.clientY)});
 function menu(x,y){const m=$('#menu'),n=sel.size;
   m.innerHTML=(n===1?'<button role="menuitem" data-k="dup" title="Crea una regla igual para otro activo del mismo origen">Duplicar para otro activo…</button>':'')+
-   '<button role="menuitem" data-k="iva" title="Cambia el tratamiento del IVA de lo seleccionado; antes enseña qué reglas toca">Cambiar el IVA'+(n>1?' de las '+n+' reglas':'')+'…</button><hr><button role="menuitem" class="dng" data-k="del" title="Lo que ya está facturado no cambia">Borrar'+(n>1?' las '+n+' reglas':'')+'…</button>';
+   ''+(n===1?'<hr>':'')+'<button role="menuitem" class="dng" data-k="del" title="Lo que ya está facturado no cambia">Borrar'+(n>1?' las '+n+' reglas':'')+'…</button>';
   m.hidden=false;m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';
-  $$('button',m).forEach(b=>b.onclick=()=>{m.hidden=true;b.dataset.k==='iva'?dialogo():aviso(b.textContent.replace('…','')+': pediría confirmación')});$('button',m).focus()}
-function dialogo(){const ids=[...sel].sort((a,b)=>a-b);
-  $('#dbd').innerHTML='<div>Se cambia en '+(ids.length===1?'esta regla':'estas '+ids.length+' reglas')+':</div><ul>'+ids.map(i=>'<li>'+ORIG[R[i].o]+' · '+esc(ACT[R[i].a])+' <span class="hint">(ahora: '+ivaTxt(R[i])+')</span></li>').join('')+'</ul>'+
-   '<div class="opts">'+rad('biva','E',false,'Exenta',sl('bcau',CAU,0,'w-m'))+rad('biva','S',true,'Sujeta, al','<input class="in w-xs num" id="bpct" value="10" aria-label="Porcentaje de IVA"> %')+rad('biva','C',false,'Con el IVA del concepto')+'</div><span class="hint">Vale para lo que se facture a partir de ahora. Las facturas ya hechas no cambian.</span>';
-  $('#veil').hidden=false;$('#bpct').focus();
-  $('#dno').onclick=()=>$('#veil').hidden=true;
-  $('#dsi').onclick=()=>{const v=$('input[name=biva]:checked').value;ids.forEach(i=>{R[i].iva=v;R[i].pct=v==='S'?$('#bpct').value.trim():'';R[i].cau=+$('#bcau').value});$('#veil').hidden=true;toca();lista();ficha();aviso('IVA cambiado en '+(ids.length===1?'1 regla':ids.length+' reglas')+'. Falta guardar.')}}
+  $$('button',m).forEach(b=>b.onclick=()=>{m.hidden=true;aviso(b.textContent.replace('…','')+': pediría confirmación')});$('button',m).focus()}
 function aviso(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>el.hidden=true,2800)}
 function reinicia(msg){cambios=0;$('#msg').textContent='Sin cambios';$('#guar').disabled=$('#desc').disabled=true;lista();ficha();aviso(msg)}
 $('#guar').onclick=()=>{BASE.splice(0,BASE.length,...JSON.parse(JSON.stringify(R)));reinicia('Guardado')};
 $('#desc').onclick=()=>{R=JSON.parse(JSON.stringify(BASE));reinicia('Cambios descartados')};
 $('#nueva').onclick=()=>aviso('Abriría una regla nueva: exenta E1, mensual, separada por activo y en borrador');
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))$('#menu').hidden=true});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true;$('#veil').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true}});
 lista();ficha();
 </script>
