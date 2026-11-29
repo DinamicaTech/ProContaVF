@@ -43,6 +43,7 @@ public sealed class VistaMantenimiento : UserControl
     private FrameworkElement _zonaTabla = null!;
     private FrameworkElement _pie = null!;
     private bool _reconstruirPendiente;
+    private ScrollViewer? _desplazamientoFicha;
 
     /// <summary>Las tablas editables pintadas: su sitio, la primera celda de cada fila (para enfocar la fila añadida) y los avisos a los que se ha suscrito.</summary>
     private readonly Dictionary<TablaEditableVM, TablaPintada> _tablas = [];
@@ -280,7 +281,8 @@ public sealed class VistaMantenimiento : UserControl
         var resumen = ResumenErrores();
         DockPanel.SetDock(resumen, Dock.Top);
         panelEditor.Children.Add(resumen);
-        panelEditor.Children.Add(new ScrollViewer { Content = _editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        _desplazamientoFicha = new ScrollViewer { Content = _editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        panelEditor.Children.Add(_desplazamientoFicha);
         panelEditor.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayRegistro)) { Converter = new VisibleSiConverterLocal() });
         Grid.SetColumn(panelEditor, 2);
         cuerpo.Children.Add(panelEditor);
@@ -404,9 +406,14 @@ public sealed class VistaMantenimiento : UserControl
                 ActualizarZonas();
                 break;
             case nameof(PantallaMantenimientoVM.EsLista):
-                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Max(_columnaLista.Width.Value, 420)) : new GridLength(0);
+                // La lista toma el ancho que piden sus columnas (las de ancho libre, 200), entre 420 y 640: con 420 fijos, Nombre se quedaba en 60 px.
+                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Clamp(_vm.Columnas.Sum(c => c.Ancho > 0 ? c.Ancho + 12 : 200) + 24, 420, 640)) : new GridLength(0);
                 _columnaLista.MinWidth = _vm.EsLista ? 260 : 0;
                 _columnaDivisor.Width = new GridLength(_vm.EsLista ? 6 : 0);
+                break;
+            case nameof(PantallaMantenimientoVM.Proveedor):
+                // Otro mantenimiento empieza arriba, no donde se quedó la ficha anterior.
+                _desplazamientoFicha?.ScrollToTop();
                 break;
             case nameof(PantallaMantenimientoVM.EsTablaEditable):
             case nameof(PantallaMantenimientoVM.HayVistaPropia):
@@ -451,8 +458,9 @@ public sealed class VistaMantenimiento : UserControl
             {
                 Header = c.Titulo,
                 Binding = new Binding($"{nameof(FilaRegistro.Celdas)}[{i}]"),
-                Width = c.Ancho > 0 ? new DataGridLength(Math.Max(c.Ancho, 80)) : new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 60,
+                // Las de ancho propio, a la medida de su contenido (con ese ancho como mínimo); las demás se reparten lo que queda.
+                Width = c.Ancho > 0 ? new DataGridLength(1, DataGridLengthUnitType.Auto) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = c.Ancho > 0 ? c.Ancho : 120,
                 ElementStyle = (Style)FindResource(c.Derecha ? "Texto.Celda.Importe" : "Texto.Celda"),
                 SortMemberPath = $"{nameof(FilaRegistro.Celdas)}[{i}]"
             };
@@ -629,7 +637,7 @@ public sealed class VistaMantenimiento : UserControl
             if (c.Tipo != TipoCampo.Logico)
             {
                 var etiqueta = Etiqueta(c);
-                etiqueta.Margin = new Thickness(0, 6 + arriba, 12, 0);
+                etiqueta.Margin = new Thickness(0, 6 + arriba, 12, 8);
                 Grid.SetRow(etiqueta, fila);
                 rejilla.Children.Add(etiqueta);
             }
@@ -647,7 +655,7 @@ public sealed class VistaMantenimiento : UserControl
     {
         var etiqueta = new TextBlock
         {
-            Text = c.Etiqueta, Foreground = (Brush)FindResource("Pincel.Texto2"), Margin = new Thickness(0, 6, 12, 0), TextWrapping = TextWrapping.Wrap,
+            Text = c.Etiqueta, Foreground = (Brush)FindResource("Pincel.Texto2"), Margin = new Thickness(0, 6, 12, 8), TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Top, DataContext = c,
         };
         etiqueta.SetBinding(ToolTipProperty, nameof(CampoEdicionVM.AyudaEtiqueta));
@@ -886,7 +894,7 @@ public sealed class VistaMantenimiento : UserControl
                 continue;
             }
             var minimo = Math.Min(ancho, col.Tipo == TipoCampo.Cuenta || col.Referencia is not null ? 120 : 80);
-            rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho, GridUnitType.Star), MinWidth = minimo, MaxWidth = col.Ancho == "f" ? double.PositiveInfinity : ancho * 1.6 });
+            rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho, GridUnitType.Star), MinWidth = minimo });
             minimoTotal += minimo;
         }
         rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
@@ -900,7 +908,8 @@ public sealed class VistaMantenimiento : UserControl
             var cabecera = new TextBlock
             {
                 Text = col.Etiqueta + (col.Obligatorio ? " *" : ""), FontSize = (double)FindResource("Letra.Pequena"), FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("Pincel.Apagado"), Margin = new Thickness(2, 0, 8, 4), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom,
+                Foreground = (Brush)FindResource("Pincel.Apagado"), Margin = new Thickness(2, 0, 8, 4), TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 34, VerticalAlignment = VerticalAlignment.Bottom,
                 ToolTip = string.IsNullOrWhiteSpace(col.Ayuda) ? col.Etiqueta : col.Etiqueta + Environment.NewLine + col.Ayuda,
                 HorizontalAlignment = col.Tipo == TipoCampo.Logico ? HorizontalAlignment.Center : HorizontalAlignment.Left,
             };
