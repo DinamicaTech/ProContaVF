@@ -240,8 +240,16 @@ public interface IProveedorMantenimiento
 {
     string Clave { get; }
     string Titulo { get; }
-    /// <summary>Categoría de la navegación: General, Empresas y ejercicios, Facturación, Integraciones o Catálogos.</summary>
+    /// <summary>
+    /// Categoría de la navegación, una de <see cref="ServicioMantenimiento.Categorias"/>. Una que no esté en la lista sale
+    /// igualmente, al final del menú (usabilidad 2026-11-29: ninguna entrada se queda fuera).
+    /// </summary>
     string Categoria { get; }
+    /// <summary>
+    /// Clave del mantenimiento de la misma categoría tras el que sale en el menú (p. ej. el certificado, tras «Empresas»).
+    /// Null: en el orden en que se registra.
+    /// </summary>
+    string? SituarTras => null;
     string Finalidad { get; }
     AmbitoMantenimiento Ambito { get; }
     Cardinalidad Cardinalidad { get; }
@@ -285,6 +293,7 @@ public abstract class ProveedorBase : IProveedorMantenimiento
     public abstract string Clave { get; }
     public abstract string Titulo { get; }
     public abstract string Categoria { get; }
+    public virtual string? SituarTras => null;
     public abstract string Finalidad { get; }
     public abstract AmbitoMantenimiento Ambito { get; }
     public virtual Cardinalidad Cardinalidad => Cardinalidad.Lista;

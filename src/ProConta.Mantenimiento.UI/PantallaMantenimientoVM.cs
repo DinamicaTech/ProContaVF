@@ -323,10 +323,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _preguntar = preguntar;
         _avisar = avisar;
         _crearVista = crearVista;
-        foreach (var categoria in ServicioMantenimiento.Categorias)
+        foreach (var (categoria, deCategoria) in servicio.Navegacion())
         {
-            var deCategoria = servicio.Proveedores.Where(p => p.Categoria == categoria).ToList();
-            if (deCategoria.Count == 0) continue;
             Navegacion.Add(new EntradaNavegacion(categoria, null));
             foreach (var p in deCategoria) Navegacion.Add(new EntradaNavegacion(p.Titulo, p));
         }

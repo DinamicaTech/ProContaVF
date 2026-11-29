@@ -376,7 +376,7 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
 
     public override string Clave => "reconocimientocompra";
     public override string Titulo => "Reconocimiento de facturas de compra";
-    public override string Categoria => "Parámetros";
+    public override string Categoria => "Compras";
     public override string Finalidad => "Cómo se leen los PDF de compra de la empresa: si se reconocen y si se usa el OCR para los escaneados. Las claves de AWS del OCR están en Integraciones › «AWS · Conexión».";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
@@ -487,7 +487,9 @@ public sealed class ProveedorCertificadoEmpresa(IBaseDatos bd, Func<IReadOnlyLis
 
     public override string Clave => "certificadoempresa";
     public override string Titulo => "Certificado de la empresa";
-    public override string Categoria => "Parámetros";
+    public override string Categoria => "Empresas y ejercicios";
+    /// <summary>Justo debajo de «Empresas» (usabilidad 2026-11-29); el rediseño lo llevará arriba en la ficha de cada empresa.</summary>
+    public override string? SituarTras => "sociedades";
     public override string Finalidad => "Certificado digital con el que la empresa consulta la AEAT (razón social de los NIF de proveedores) y, más adelante, envía a VeriFactu.";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
