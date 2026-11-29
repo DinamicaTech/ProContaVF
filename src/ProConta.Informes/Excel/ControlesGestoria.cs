@@ -101,7 +101,7 @@ public static class ControlesGestoria
             sinCentro.Count == 0
                 ? "Todas las líneas de IVA tienen centro con actividad: su deducción está clasificada."
                 : $"Asientos {Lista(sinCentro.Select(l => l.IdAsiento))} (cuota {Imp(sinCentro.Sum(l => l.Cuota))}): no entran en lo deducible. Abre cada asiento en Contabilidad › Diario y pon el centro de coste " +
-                  "en su apunte de IVA, o asigna la actividad al centro en Catálogos › «Actividad de los centros de coste»; después vuelve a generar el informe.",
+                  "en su apunte de IVA, o asigna la actividad al centro en Contabilidad e IVA › Actividades (IVA), en la tabla «Centros de coste de la actividad» de su ficha; después vuelve a generar el informe.",
             $"COUNTIF({NombresGestoria.IvaDeduccion},{N}{TextosIva.SinCentro}{N})", EsImporte: false));
 
         // 2. Asientos con fecha fuera del ejercicio.

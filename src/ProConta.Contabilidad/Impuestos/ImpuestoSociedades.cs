@@ -299,7 +299,7 @@ public static class CalculoImpuestoSociedades
         if (!p.TieneTramo)
             avisos.Add($"El ejercicio no tiene tramo reducido: toda la base va al {Porcentaje(p.TipoGeneral)}. Si la gestoría aplica los tramos de microempresa, ponlos en Parámetros y tablas › Ejercicios (Impuestos).");
         if (p.Bonificacion > 0m && !d.HayActividadBonificada)
-            avisos.Add($"Hay bonificación por alquiler de viviendas ({Porcentaje(p.Bonificacion)}), pero ninguna actividad la tiene marcada: márcala en Catálogos › Actividades (IVA) para que se proponga.");
+            avisos.Add($"Hay bonificación por alquiler de viviendas ({Porcentaje(p.Bonificacion)}), pero ninguna actividad la tiene marcada: márcala en Contabilidad e IVA › Actividades (IVA) para que se proponga.");
         if (e.RentaViviendas is decimal rv && rv != d.RentaViviendas)
             avisos.Add($"Has escrito una renta de viviendas de {Euros(rv)}; la calculada es {Euros(d.RentaViviendas)}.");
         if (e.Bonificaciones is decimal b && b != bonifPropuesta)

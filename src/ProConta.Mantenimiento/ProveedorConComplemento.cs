@@ -16,6 +16,8 @@ public interface IComplementoMantenimiento
     IReadOnlyList<string> Sinonimos { get; }
     /// <summary>Clave del campo del mantenimiento delante del que van sus campos; null o si no existe, al principio.</summary>
     string? Antes => null;
+    /// <summary>Sus campos van al final, detrás de los del mantenimiento (prevalece sobre <see cref="Antes"/>).</summary>
+    bool AlFinal => false;
 
     /// <summary>Añade a cada registro los valores de sus campos (y prepara, si hace falta, las opciones de sus listas).</summary>
     Task CompletarAsync(IReadOnlyList<RegistroMantenimiento> registros, ContextoMantenimiento contexto);
@@ -52,6 +54,7 @@ public sealed class ProveedorConComplemento(IProveedorMantenimiento original, IC
         get
         {
             var campos = original.Campos.ToList();
+            if (complemento.AlFinal) return [.. campos, .. complemento.Campos];
             var i = complemento.Antes is { } antes ? campos.FindIndex(c => string.Equals(c.Clave, antes, StringComparison.OrdinalIgnoreCase)) : -1;
             campos.InsertRange(Math.Max(i, 0), complemento.Campos);
             return campos;

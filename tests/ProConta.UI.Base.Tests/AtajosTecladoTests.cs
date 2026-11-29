@@ -17,6 +17,7 @@ public class AtajosTecladoTests
     internal static IReadOnlyList<Operativa> CatalogoInicial { get; } =
     [
         .. OperativasPlataforma.Todas,
+        .. Mantenimiento.UI.Atajos.OperativasMantenimiento.Todas,
         .. Contabilidad.UI.Atajos.OperativasContabilidad.Todas,
         .. Norma43.UI.Atajos.OperativasNorma43.Todas,
         .. Compras.UI.Atajos.OperativasCompras.Todas,

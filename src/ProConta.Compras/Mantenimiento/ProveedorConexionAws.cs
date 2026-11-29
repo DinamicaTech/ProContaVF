@@ -8,7 +8,7 @@ using ProConta.Nucleo.Seguridad;
 namespace ProConta.Compras.Mantenimiento;
 
 /// <summary>
-/// Parámetros › Integraciones › «AWS · Conexión» (plataforma/mantenimiento/conexion-aws 2026-11-24; regla «Integraciones»): la región y
+/// Parámetros › Integraciones › «AWS» (plataforma/mantenimiento/conexion-aws 2026-11-24; regla «Integraciones»): la región y
 /// las claves de AWS de la sociedad (ConexionesAws), que antes estaban en la configuración del reconocimiento de compras. Las usa el
 /// OCR de Textract y las usará lo que vaya después sobre AWS. El secreto se guarda cifrado (<see cref="SecretoProtegido"/>) y nunca
 /// vuelve a la pantalla: solo se sustituye o se quita. Sin claves, cada equipo usa su perfil de AWS «proconta-textract».
@@ -136,11 +136,11 @@ public sealed class ProveedorConexionAws(IBaseDatos bd, Func<CredencialesOcr?, C
         var (credenciales, motivo) = await bd.EjecutarAsync(s => CredencialesAsync(s, idSociedad));
         if (motivo is not null)
             return Resultado<ResultadoAccion>.Fallo(new Error("Aws.ClavesNoValen", $"No puedo usar las claves de AWS: {motivo}.", titulo, null,
-                "Corrígelas en Parámetros y tablas › Integraciones › «AWS · Conexión» y guarda."));
+                "Corrígelas en Parámetros y tablas › Integraciones › «AWS» y guarda."));
         var (correcta, mensaje) = await (probar ?? ExtractorOcrTextract.ProbarAsync)(credenciales, CancellationToken.None);
         return correcta ? Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(mensaje))
             : Resultado<ResultadoAccion>.Fallo(new Error("Aws.OcrNoFunciona", mensaje, titulo, null,
-                "Revisa en Parámetros y tablas › Integraciones › «AWS · Conexión» la región y las claves, y que el usuario de AWS pueda usar Textract (DetectDocumentText)."));
+                "Revisa en Parámetros y tablas › Integraciones › «AWS» la región y las claves, y que el usuario de AWS pueda usar Textract (DetectDocumentText)."));
     }
 
     /// <summary>
@@ -160,7 +160,7 @@ public sealed class ProveedorConexionAws(IBaseDatos bd, Func<CredencialesOcr?, C
         if (string.IsNullOrWhiteSpace(claveAcceso)) return (null, null);
         if (string.IsNullOrWhiteSpace(region)) return (null, "las claves de AWS guardadas no dicen la región");
         if (SecretoProtegido.Desproteger(secretoProtegido) is not { Length: > 0 } secreto)
-            return (null, "no puedo descifrar la clave secreta de AWS guardada: vuelve a escribirla en Integraciones › «AWS · Conexión»");
+            return (null, "no puedo descifrar la clave secreta de AWS guardada: vuelve a escribirla en Integraciones › «AWS»");
         return (new CredencialesOcr(region.Trim(), claveAcceso.Trim(), secreto), null);
     }
 }

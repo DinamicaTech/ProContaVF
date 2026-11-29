@@ -148,7 +148,7 @@ public static class ReglasAsiento
 
     /// <summary>
     /// Las mismas cuentas fiscales del trimestre con el modelo que las declara y el motivo (contabilidad/asientos 2026-11-29 10:30): de aquí
-    /// sale <see cref="CuentasFiscalesTrimestre"/> y las enseña, de solo consulta, Parámetros y tablas › Catálogos › Cuentas fiscales del trimestre.
+    /// sale <see cref="CuentasFiscalesTrimestre"/> y las enseña, de solo consulta, Parámetros y tablas › Contabilidad e IVA › Cuentas fiscales del trimestre.
     /// </summary>
     public static readonly IReadOnlyList<CuentaFiscalTrimestre> DetalleCuentasFiscalesTrimestre =
     [

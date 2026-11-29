@@ -171,7 +171,7 @@ public sealed class ProveedorEmpleados190(IBaseDatos bd) : ProveedorBase
     public override string Titulo => "Datos de los empleados (190)";
     public override string Categoria => ProveedoresModelos.Categoria;
     public override string Finalidad =>
-        "Lo que el modelo 190 pide de cada empleado y no está en sus nóminas: año de nacimiento, situación familiar, discapacidad, contrato y movilidad geográfica. Los hijos y ascendientes van en «Familiares de los empleados (190)».";
+        "Lo que el modelo 190 pide de cada empleado y no está en sus nóminas: año de nacimiento, situación familiar, discapacidad, contrato y movilidad geográfica. Los hijos y ascendientes van en la tabla «Familiares» de su ficha.";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override bool PermiteAlta => false;
     public override bool PermiteBaja => false;

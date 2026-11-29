@@ -141,7 +141,7 @@ public static class ReglasFactura
         if (sepa)
             return tieneIbanCliente ? [] : [new("Facturas.ReciboSinIban", $"La forma de pago es «{formaPago.Trim()}», pero el cliente {nombreCliente} no tiene IBAN: la factura saldrá sin la cuenta en la que se cargará. Escríbelo en su ficha (pestaña Roles).", "FormaPago", EsAviso: true, Accion: "AbrirFichaCliente")];
         return EsTransferencia(formaPago) && !tieneCuentaEmpresa
-            ? [new("Facturas.TransferenciaSinCuenta", $"La forma de pago es «{formaPago.Trim()}», pero la empresa no tiene una cuenta bancaria asignada a ella: la factura saldrá sin la cuenta en la que ingresar. Asígnala en Parámetros y tablas › Cuentas de las formas de pago.", "FormaPago", EsAviso: true)]
+            ? [new("Facturas.TransferenciaSinCuenta", $"La forma de pago es «{formaPago.Trim()}», pero la empresa no tiene una cuenta bancaria asignada a ella: la factura saldrá sin la cuenta en la que ingresar. Asígnala en Parámetros y tablas › Cobros y pagos › Formas de pago (columnas de la empresa).", "FormaPago", EsAviso: true)]
             : [];
     }
 

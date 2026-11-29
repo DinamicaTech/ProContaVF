@@ -5,9 +5,9 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Compras.Tests;
 
 /// <summary>
-/// Menú de Configuración › Parámetros y tablas (usabilidad 2026-11-29): el reconocimiento de compras sale en «Compras», el
-/// certificado ya no es una entrada suelta (va en la ficha de Empresas) y ningún mantenimiento se queda fuera por tener una
-/// categoría que no está en la lista.
+/// Menú de Configuración › Parámetros y tablas por áreas (usabilidad 2026-11-29; plataforma/mantenimiento 2026-11-29 14:20): el reconocimiento
+/// y los textos clave salen en «Compras», el certificado ya no es una entrada suelta (va en la ficha de Empresas), las tablas hijas no tienen
+/// entrada y ningún mantenimiento se queda fuera por tener una categoría que no está en la lista.
 /// </summary>
 public sealed class NavegacionMantenimientoTests
 {
@@ -38,16 +38,38 @@ public sealed class NavegacionMantenimientoTests
         s.Navegacion().Single(n => n.Categoria == categoria).Proveedores.Select(p => p.Clave).ToList();
 
     [Fact]
-    public void Los_mantenimientos_de_compras_tienen_categoria_conocida() =>
-        Assert.All(ProveedoresCompras.Todos(null!), p => Assert.Contains(p.Categoria, ServicioMantenimiento.Categorias));
+    public void Los_mantenimientos_de_compras_tienen_area_conocida()
+    {
+        var s = Servicio();
+        Assert.All(ProveedoresCompras.Todos(null!), p => Assert.Contains(s.AreaDe(p), ServicioMantenimiento.Categorias));
+    }
 
     [Fact]
     public void El_certificado_no_es_una_entrada_suelta() =>
-        Assert.Equal(new[] { "sociedades", "ejercicios" }, Claves(Servicio(), "Empresas y ejercicios"));
+        Assert.Equal(new[] { "sociedades", "ejercicios" }, Claves(Servicio(), "Empresa"));
 
     [Fact]
     public void El_reconocimiento_sale_en_compras() =>
-        Assert.Equal(new[] { "reconocimientocompra" }, Claves(Servicio(), "Compras"));
+        Assert.Equal(new[] { "reconocimientocompra", "textosclavecompra" }, Claves(Servicio(), "Compras"));
+
+    [Fact]
+    public void Los_cambios_de_deduccion_y_los_centros_van_en_la_ficha_de_la_actividad()
+    {
+        var s = Servicio();
+        Assert.Equal(new[] { "actividades" }, Claves(s, "Contabilidad e IVA"));
+        Assert.Equal(new[] { "cambiosdeduccion", "actividadcentros" }, s.HijasDe(s.Proveedor("actividades")!).Select(h => h.Proveedor.Clave));
+        Assert.True(s.HijasDe(s.Proveedor("actividades")!)[1].Hija.Vincular);
+        Assert.Equal("actividades", s.PadreDe(s.Proveedor("cambiosdeduccion")!)!.Clave);
+        Assert.Equal(("Integraciones", "AWS"), (s.AreaDe(s.Proveedor("conexionaws")!), s.TituloDe(s.Proveedor("conexionaws")!)));
+    }
+
+    [Fact]
+    public void La_busqueda_de_una_tabla_hija_lleva_a_la_ficha_que_la_contiene()
+    {
+        var r = Servicio().Buscar("cambios de deduccion").First();
+        Assert.Equal("actividades", r.Proveedor.Clave);
+        Assert.Equal("Contabilidad e IVA › Actividades (IVA)", r.Ruta);
+    }
 
     [Fact]
     public void Las_categorias_salen_en_el_orden_de_la_lista()
@@ -62,7 +84,8 @@ public sealed class NavegacionMantenimientoTests
         var navegacion = Servicio(new ProveedorFalso("nuevo", "Otra")).Navegacion();
         Assert.Equal("Otra", navegacion[^1].Categoria);
         Assert.Equal(new[] { "nuevo" }, navegacion[^1].Proveedores.Select(p => p.Clave));
-        Assert.Equal(Servicio(new ProveedorFalso("nuevo", "Otra")).Proveedores.Count, navegacion.Sum(n => n.Proveedores.Count));
+        var s = Servicio(new ProveedorFalso("nuevo", "Otra"));
+        Assert.Equal(s.Proveedores.Count(s.EnNavegacion), navegacion.Sum(n => n.Proveedores.Count));
     }
 
     /// <summary>Complemento sin BD: anota lo que se le pide.</summary>

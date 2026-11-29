@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ProConta.Mantenimiento.UI.Atajos;
 using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
@@ -15,22 +16,44 @@ using ProConta.UI.Base.Tablas;
 namespace ProConta.Mantenimiento.UI;
 
 /// <summary>
-/// Vista de la pantalla genérica: navegación con búsqueda (Ir a la búsqueda del catálogo de atajos, Ctrl+F), cabecera con ámbito, lista y editor con divisor.
-/// El editor se compone con los metadatos del proveedor (un grupo: formulario directo; varios: secciones plegables).
+/// Vista de la pantalla genérica (plataforma/mantenimiento 2026-11-29 14:20, maqueta v2 de Parámetros y tablas): navegación por áreas plegables
+/// con búsqueda (Ctrl+F), cabecera con ámbito y «Nuevo…», y debajo uno de los tres patrones: registro único (formulario), lista con ficha
+/// (formulario y sus tablas hijas) o tabla editable. «Guardar» y «Descartar» van en el pie, que cruza todo el cuerpo.
+/// El formulario es alineado: la etiqueta en una columna a la izquierda y el campo con el ancho que pide su contenido.
 /// </summary>
 public sealed class VistaMantenimiento : UserControl
 {
-    private static readonly Dictionary<string, double> Anchos = new() { ["xs"] = 96, ["s"] = 170, ["m"] = 280, ["l"] = 440, ["f"] = 900 };
+    /// <summary>Ancho del campo en el formulario según <see cref="CampoMantenimiento.Ancho"/> («f»: todo el que quede).</summary>
+    private static readonly Dictionary<string, double> Anchos = new() { ["xs"] = 96, ["s"] = 170, ["m"] = 280, ["l"] = 440, ["f"] = double.PositiveInfinity };
+    /// <summary>Ancho de la columna en una tabla editable («f»: el que quede).</summary>
+    private static readonly Dictionary<string, double> AnchosTabla = new() { ["xs"] = 80, ["s"] = 130, ["m"] = 200, ["l"] = 300, ["f"] = double.PositiveInfinity };
+    private const double ColumnaEtiquetas = 200;
 
     private readonly PantallaMantenimientoVM _vm;
     private readonly TextBox _busqueda;
     private readonly TablaProConta _tabla;
     private readonly StackPanel _editor = new() { Margin = new Thickness(18, 4, 18, 18) };
-    private readonly StackPanel _acciones = new() { Orientation = Orientation.Horizontal };
+    private readonly Button _botonAcciones;
     private readonly ColumnDefinition _columnaLista = new() { Width = new GridLength(520), MinWidth = 260 };
     private readonly ColumnDefinition _columnaDivisor = new() { Width = new GridLength(6) };
     private readonly Dictionary<string, Control> _controles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<InputBinding> _atajosAcciones = [];
+    private readonly ContentControl _zonaTablaPrincipal = new() { Focusable = false };
+    private FrameworkElement _cuerpo = null!;
+    private FrameworkElement _zonaTabla = null!;
+    private FrameworkElement _pie = null!;
     private bool _reconstruirPendiente;
+
+    /// <summary>Las tablas editables pintadas: su sitio, la primera celda de cada fila (para enfocar la fila añadida) y los avisos a los que se ha suscrito.</summary>
+    private readonly Dictionary<TablaEditableVM, TablaPintada> _tablas = [];
+
+    private sealed class TablaPintada(ContentControl sitio, EventHandler recompuesta, EventHandler<FilaEditableVM> anadida)
+    {
+        public ContentControl Sitio { get; } = sitio;
+        public EventHandler Recompuesta { get; } = recompuesta;
+        public EventHandler<FilaEditableVM> Anadida { get; } = anadida;
+        public Dictionary<FilaEditableVM, Control> PrimeraCelda { get; } = [];
+    }
 
     public VistaMantenimiento(PantallaMantenimientoVM vm)
     {
@@ -38,9 +61,9 @@ public sealed class VistaMantenimiento : UserControl
         DataContext = vm;
         Background = Brushes.White;
 
-        _busqueda = new TextBox { Margin = new Thickness(12, 12, 12, 8) };
+        _busqueda = new TextBox { Margin = new Thickness(0) };
         _busqueda.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Buscar, "Busca un mantenimiento o un ajuste por su nombre. Intro abre el primero."));
-        AutomationPropertiesNombre(_busqueda, "Buscar un ajuste o mantenimiento");
+        AutomationPropertiesNombre(_busqueda, "Buscar un ajuste");
         _busqueda.SetBinding(TextBox.TextProperty, new Binding(nameof(vm.Busqueda)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         _busqueda.PreviewKeyDown += (_, e) =>
         {
@@ -56,16 +79,41 @@ public sealed class VistaMantenimiento : UserControl
         _tabla.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(vm.Seleccionada)) { Mode = BindingMode.TwoWay });
         _tabla.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { if (vm.ModoSeleccion) FilaActivada?.Invoke(this, EventArgs.Empty); else EnfocarPrimerCampo(); e.Handled = true; } };
         _tabla.MouseDoubleClick += (_, e) => { if (vm.ModoSeleccion && e.OriginalSource is FrameworkElement { DataContext: FilaRegistro }) FilaActivada?.Invoke(this, EventArgs.Empty); };
+        // Menú contextual de la lista: solo acciones sobre el registro seleccionado (criterio de UI del propietario 2026-11-05), con «Borrar».
+        _tabla.ContextMenu = new ContextMenu();
+        _tabla.ContextMenuOpening += (_, e) =>
+        {
+            var menu = MenuAcciones();
+            if (menu.Items.Count == 0) { e.Handled = true; return; }
+            _tabla.ContextMenu = menu;
+        };
         vm.ElegirRegistro ??= ElegirRegistroAsync;
+
+        _botonAcciones = new Button { Content = "Acciones ▾", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        _botonAcciones.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasMantenimiento.Acciones, "Acciones sobre este registro y «Borrar»"));
+        _botonAcciones.Click += (_, _) => AbrirMenuAcciones();
 
         Content = Componer();
         // Ir a la búsqueda con la tecla del catálogo (Ctrl+F; antes Ctrl+K: plataforma/atajos-de-teclado 2026-11-29 10:30).
         InputBindings.Add(new Atajo(OperativasPlataforma.Buscar, new ComandoDelegado(() => { _busqueda.Focus(); _busqueda.SelectAll(); })));
+        // Operativas de la pantalla, sin tecla salvo las del catálogo común: el operador se la puede dar en Atajos de teclado (Ronald 2026-11-29 14:20).
+        InputBindings.Add(new Atajo(OperativasMantenimiento.Nuevo, vm.NuevoCommand));
+        InputBindings.Add(new Atajo(OperativasMantenimiento.Descartar, vm.DescartarCommand));
+        InputBindings.Add(new Atajo(OperativasMantenimiento.Borrar, vm.EliminarCommand));
+        InputBindings.Add(new Atajo(OperativasMantenimiento.Acciones, new ComandoDelegado(AbrirMenuAcciones, () => _botonAcciones.IsVisible)));
+        InputBindings.Add(new Atajo(OperativasMantenimiento.AnadirFila, new ComandoDelegado(() => { if (TablaActiva() is { } t) _ = t.AnadirAsync(); }, () => TablaActiva() is { PuedeAnadir: true })));
+        InputBindings.Add(new Atajo(OperativasMantenimiento.QuitarFila, new ComandoDelegado(() => { if (FilaConFoco() is { } f) f.Tabla.Quitar(f); }, () => FilaConFoco() is { Tabla.PuedeQuitar: true })));
+        if (!vm.ModoSeleccion)
+            CatalogoAtajos.Actual.Registrar(OperativasMantenimiento.DeAcciones(vm.Servicio.Proveedores.Select(p => (p.Clave, vm.Servicio.TituloDe(p), p.Acciones))));
 
         vm.PropertyChanged += AlCambiar;
         vm.Grupos.CollectionChanged += (_, _) => ProgramarReconstruccion();
+        vm.Hijas.CollectionChanged += (_, _) => ProgramarReconstruccion();
         ReconstruirColumnas();
         ReconstruirAcciones();
+        PintarTablaPrincipal();
+        ActualizarZonas();
+        ProgramarReconstruccion();
     }
 
     private static void AutomationPropertiesNombre(DependencyObject o, string nombre) => System.Windows.Automation.AutomationProperties.SetName(o, nombre);
@@ -74,10 +122,12 @@ public sealed class VistaMantenimiento : UserControl
     {
         var raiz = new DockPanel();
 
-        // ----- navegación -----
+        // ----- navegación por áreas -----
         var nav = new DockPanel { Width = 250, Background = (Brush)FindResource("Pincel.Fondo") };
-        nav.Children.Add(_busqueda);
-        DockPanel.SetDock(_busqueda, Dock.Top);
+        var caja = ConMarca(_busqueda, "Buscar un ajuste");
+        caja.Margin = new Thickness(12, 12, 12, 8);
+        nav.Children.Add(caja);
+        DockPanel.SetDock(caja, Dock.Top);
         var resultados = new ListBox { ToolTip = "Resultados de la búsqueda: Intro o clic abre el mantenimiento y enfoca el ajuste" };
         resultados.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(_vm.ResultadosBusqueda)));
         resultados.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayBusqueda)) { Converter = new VisibleSiConverterLocal() });
@@ -97,23 +147,11 @@ public sealed class VistaMantenimiento : UserControl
         lista.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(_vm.Navegacion)));
         lista.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(_vm.EntradaElegida)) { Mode = BindingMode.TwoWay });
         lista.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayBusqueda)) { Converter = new VisibleSiConverterLocal(invertir: true) });
-        lista.ItemTemplate = Plantilla(_ =>
-        {
-            var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-            t.SetBinding(TextBlock.TextProperty, nameof(EntradaNavegacion.Texto));
-            t.SetBinding(ToolTipProperty, nameof(EntradaNavegacion.Ayuda));
-            var estilo = new Style(typeof(TextBlock));
-            var categoria = new DataTrigger { Binding = new Binding(nameof(EntradaNavegacion.EsCategoria)), Value = true };
-            categoria.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
-            categoria.Setters.Add(new Setter(TextBlock.ForegroundProperty, FindResource("Pincel.Apagado")));
-            categoria.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(0, 8, 0, 0)));
-            estilo.Triggers.Add(categoria);
-            var hija = new DataTrigger { Binding = new Binding(nameof(EntradaNavegacion.EsCategoria)), Value = false };
-            hija.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(12, 0, 0, 0)));
-            estilo.Triggers.Add(hija);
-            t.Style = estilo;
-            return t;
-        });
+        var contenedor = new Style(typeof(ListBoxItem), lista.ItemContainerStyle ?? TryFindResource(typeof(ListBoxItem)) as Style);
+        contenedor.Setters.Add(new Setter(VisibilityProperty, new Binding(nameof(EntradaNavegacion.Visible)) { Converter = new VisibleSiConverterLocal() }));
+        contenedor.Setters.Add(new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        lista.ItemContainerStyle = contenedor;
+        lista.ItemTemplate = Plantilla(dato => dato is EntradaNavegacion { EsCategoria: true } ? EntradaArea() : EntradaMantenimiento());
         var contenedorNav = new Grid();
         contenedorNav.Children.Add(lista);
         contenedorNav.Children.Add(resultados);
@@ -123,8 +161,16 @@ public sealed class VistaMantenimiento : UserControl
         if (_vm.ModoSeleccion) bordeNav.Visibility = Visibility.Collapsed;
         raiz.Children.Add(bordeNav);
 
-        // ----- cabecera -----
-        var cabecera = new StackPanel { Margin = new Thickness(18, 12, 18, 8) };
+        // ----- cabecera: título, ámbito, finalidad y «Nuevo…» arriba a la derecha -----
+        var cabeceraPanel = new DockPanel { Margin = new Thickness(18, 12, 18, 8) };
+        var nuevo = new Button { Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        nuevo.SetBinding(ContentProperty, nameof(_vm.TextoNuevo));
+        nuevo.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasMantenimiento.Nuevo, "Crea un registro nuevo en este mantenimiento (en una tabla, una fila nueva al final)"));
+        nuevo.SetBinding(Button.CommandProperty, nameof(_vm.NuevoCommand));
+        nuevo.SetBinding(VisibilityProperty, new Binding(nameof(_vm.PuedeCrear)) { Converter = new VisibleSiConverterLocal() });
+        DockPanel.SetDock(nuevo, Dock.Right);
+        cabeceraPanel.Children.Add(nuevo);
+        var cabecera = new StackPanel();
         var fila = new StackPanel { Orientation = Orientation.Horizontal };
         var titulo = new TextBlock { Style = (Style)FindResource("Texto.TituloPantalla"), VerticalAlignment = VerticalAlignment.Center };
         titulo.SetBinding(TextBlock.TextProperty, nameof(_vm.TituloProveedor));
@@ -153,89 +199,19 @@ public sealed class VistaMantenimiento : UserControl
         bandaLectura.Child = textoLectura;
         bandaLectura.SetBinding(VisibilityProperty, new Binding(nameof(_vm.SoloLectura)) { Converter = new VisibleSiConverterLocal() });
         cabecera.Children.Add(bandaLectura);
-        var bordeCabecera = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 0, 1), Child = cabecera };
+        cabeceraPanel.Children.Add(cabecera);
+        var bordeCabecera = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 0, 1), Child = cabeceraPanel };
         DockPanel.SetDock(bordeCabecera, Dock.Top);
         raiz.Children.Add(bordeCabecera);
 
-        // ----- lista y editor -----
-        var cuerpo = new Grid();
-        cuerpo.ColumnDefinitions.Add(_columnaLista);
-        cuerpo.ColumnDefinitions.Add(_columnaDivisor);
-        cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
-
-        var panelLista = new DockPanel();
-        var barraLista = new DockPanel { Margin = new Thickness(12, 10, 12, 8) };
-        var nuevo = new Button { Content = "Nuevo", Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Crea un registro nuevo en este mantenimiento" };
-        nuevo.SetBinding(Button.CommandProperty, nameof(_vm.NuevoCommand));
-        nuevo.SetBinding(VisibilityProperty, new Binding(nameof(_vm.PuedeCrear)) { Converter = new VisibleSiConverterLocal() });
-        DockPanel.SetDock(nuevo, Dock.Right);
-        barraLista.Children.Add(nuevo);
-        var recuento = new TextBlock { Style = (Style)FindResource("Texto.Apagado"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        recuento.SetBinding(TextBlock.TextProperty, nameof(_vm.Recuento));
-        DockPanel.SetDock(recuento, Dock.Right);
-        barraLista.Children.Add(recuento);
-        var filtro = new TextBox { ToolTip = "Filtra la lista por cualquiera de sus columnas" };
-        filtro.SetBinding(TextBox.TextProperty, new Binding(nameof(_vm.Filtro)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-        barraLista.Children.Add(filtro);
-        DockPanel.SetDock(barraLista, Dock.Top);
-        panelLista.Children.Add(barraLista);
-        var estado = new VistaEstado { Content = _tabla, Titulo = "No se han podido leer los datos" };
-        estado.SetBinding(VistaEstado.EstadoProperty, nameof(_vm.Estado));
-        estado.SetBinding(VistaEstado.MensajeProperty, nameof(_vm.MensajeEstado));
-        estado.TextoAccion = "Reintentar";
-        estado.SetBinding(VistaEstado.ComandoAccionProperty, nameof(_vm.ReintentarCommand));
-        panelLista.Children.Add(estado);
-        var bordeLista = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 1, 0), Child = panelLista };
-        Grid.SetColumn(bordeLista, 0);
-        cuerpo.Children.Add(bordeLista);
-        var divisor = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, ToolTip = "Arrastra para repartir el ancho entre la lista y el editor (← → con el teclado)" };
-        Grid.SetColumn(divisor, 1);
-        cuerpo.Children.Add(divisor);
-
-        var panelEditor = new DockPanel();
-        var cabEditor = new DockPanel { Margin = new Thickness(18, 12, 18, 6) };
-        var eliminar = new Button { Content = "Borrar", Style = (Style)FindResource("Boton.Peligro"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Borra el registro si nada lo usa" };
-        eliminar.SetBinding(Button.CommandProperty, nameof(_vm.EliminarCommand));
-        eliminar.SetBinding(VisibilityProperty, new Binding(nameof(_vm.PuedeBorrar)) { Converter = new VisibleSiConverterLocal() });
-        DockPanel.SetDock(eliminar, Dock.Right);
-        cabEditor.Children.Add(eliminar);
-        DockPanel.SetDock(_acciones, Dock.Right);
-        cabEditor.Children.Add(_acciones);
-        var titulos = new StackPanel();
-        var tituloRegistro = new TextBlock { Style = (Style)FindResource("Texto.Titulo"), TextTrimming = TextTrimming.CharacterEllipsis };
-        tituloRegistro.SetBinding(TextBlock.TextProperty, nameof(_vm.TituloRegistro));
-        var subtitulo = new TextBlock { Style = (Style)FindResource("Texto.Apagado") };
-        subtitulo.SetBinding(TextBlock.TextProperty, nameof(_vm.SubtituloRegistro));
-        titulos.Children.Add(tituloRegistro);
-        titulos.Children.Add(subtitulo);
-        cabEditor.Children.Add(titulos);
-        DockPanel.SetDock(cabEditor, Dock.Top);
-        panelEditor.Children.Add(cabEditor);
-
-        var resumen = new Border
-        {
-            Margin = new Thickness(18, 4, 18, 4), Padding = new Thickness(10, 6, 10, 6), CornerRadius = (CornerRadius)FindResource("Radio.Panel"),
-            Background = (Brush)FindResource("Pincel.RojoSuave"), BorderBrush = (Brush)FindResource("Pincel.RojoBorde"), BorderThickness = new Thickness(1)
-        };
-        var erroresLista = new ItemsControl();
-        erroresLista.SetBinding(ItemsControl.ItemsSourceProperty, nameof(_vm.ResumenErrores));
-        erroresLista.ItemTemplate = Plantilla(_ =>
-        {
-            var t = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Pincel.RojoError") };
-            t.SetBinding(TextBlock.TextProperty, new Binding());
-            return t;
-        });
-        resumen.Child = erroresLista;
-        resumen.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayErrores)) { Converter = new VisibleSiConverterLocal() });
-        DockPanel.SetDock(resumen, Dock.Top);
-        panelEditor.Children.Add(resumen);
-
+        // ----- pie: cruza todo el cuerpo (Guardar y Descartar valen para la ficha con sus tablas o para la tabla editable) -----
         var pie = new Border { Style = (Style)FindResource("Barra.Pie") };
         var piePanel = new DockPanel();
         var guardar = new Button { Content = "Guardar", Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0) };
-        guardar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Guardar, "Guarda los cambios del registro"));
+        guardar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Guardar, "Guarda los cambios: los del registro y los de sus tablas, o todas las filas de la tabla"));
         guardar.SetBinding(Button.CommandProperty, nameof(_vm.GuardarCommand));
-        var descartar = new Button { Content = "Descartar", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Vuelve a los valores guardados" };
+        var descartar = new Button { Content = "Descartar", Margin = new Thickness(8, 0, 0, 0) };
+        descartar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasMantenimiento.Descartar, "Vuelve a los valores guardados"));
         descartar.SetBinding(Button.CommandProperty, nameof(_vm.DescartarCommand));
         DockPanel.SetDock(guardar, Dock.Right);
         DockPanel.SetDock(descartar, Dock.Right);
@@ -254,21 +230,162 @@ public sealed class VistaMantenimiento : UserControl
         piePanel.Children.Add(cambios);
         pie.Child = piePanel;
         DockPanel.SetDock(pie, Dock.Bottom);
-        panelEditor.Children.Add(pie);
+        _pie = pie;
+        raiz.Children.Add(pie);
+
+        // ----- lista y ficha -----
+        var cuerpo = new Grid();
+        cuerpo.ColumnDefinitions.Add(_columnaLista);
+        cuerpo.ColumnDefinitions.Add(_columnaDivisor);
+        cuerpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 360 });
+
+        var panelLista = new DockPanel();
+        var barraLista = new DockPanel { Margin = new Thickness(12, 10, 12, 8) };
+        var recuento = new TextBlock { Style = (Style)FindResource("Texto.Apagado"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        recuento.SetBinding(TextBlock.TextProperty, nameof(_vm.Recuento));
+        DockPanel.SetDock(recuento, Dock.Right);
+        barraLista.Children.Add(recuento);
+        var filtro = new TextBox { ToolTip = "Filtra la lista por cualquiera de sus columnas" };
+        filtro.SetBinding(TextBox.TextProperty, new Binding(nameof(_vm.Filtro)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        barraLista.Children.Add(ConMarca(filtro, "Filtrar"));
+        DockPanel.SetDock(barraLista, Dock.Top);
+        panelLista.Children.Add(barraLista);
+        var estado = new VistaEstado { Content = _tabla, Titulo = "No se han podido leer los datos" };
+        estado.SetBinding(VistaEstado.EstadoProperty, nameof(_vm.Estado));
+        estado.SetBinding(VistaEstado.MensajeProperty, nameof(_vm.MensajeEstado));
+        estado.TextoAccion = "Reintentar";
+        estado.SetBinding(VistaEstado.ComandoAccionProperty, nameof(_vm.ReintentarCommand));
+        panelLista.Children.Add(estado);
+        var bordeLista = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 1, 0), Child = panelLista };
+        Grid.SetColumn(bordeLista, 0);
+        cuerpo.Children.Add(bordeLista);
+        var divisor = new GridSplitter { Width = 6, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brushes.Transparent, ToolTip = "Arrastra para repartir el ancho entre la lista y la ficha (← → con el teclado)" };
+        Grid.SetColumn(divisor, 1);
+        cuerpo.Children.Add(divisor);
+
+        var panelEditor = new DockPanel();
+        var cabEditor = new DockPanel { Margin = new Thickness(18, 12, 18, 6) };
+        DockPanel.SetDock(_botonAcciones, Dock.Right);
+        cabEditor.Children.Add(_botonAcciones);
+        var titulos = new StackPanel();
+        var tituloRegistro = new TextBlock { Style = (Style)FindResource("Texto.Titulo"), TextTrimming = TextTrimming.CharacterEllipsis };
+        tituloRegistro.SetBinding(TextBlock.TextProperty, nameof(_vm.TituloRegistro));
+        var subtitulo = new TextBlock { Style = (Style)FindResource("Texto.Apagado") };
+        subtitulo.SetBinding(TextBlock.TextProperty, nameof(_vm.SubtituloRegistro));
+        titulos.Children.Add(tituloRegistro);
+        titulos.Children.Add(subtitulo);
+        cabEditor.Children.Add(titulos);
+        DockPanel.SetDock(cabEditor, Dock.Top);
+        panelEditor.Children.Add(cabEditor);
+        var resumen = ResumenErrores();
+        DockPanel.SetDock(resumen, Dock.Top);
+        panelEditor.Children.Add(resumen);
         panelEditor.Children.Add(new ScrollViewer { Content = _editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         panelEditor.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayRegistro)) { Converter = new VisibleSiConverterLocal() });
         Grid.SetColumn(panelEditor, 2);
         cuerpo.Children.Add(panelEditor);
-        // Proveedor con vista propia (Atajos de teclado): su vista ocupa el sitio de la lista y el editor.
+        _cuerpo = cuerpo;
+
+        // ----- tabla editable: ocupa el sitio de la lista y la ficha -----
+        var zonaTabla = new DockPanel();
+        var resumenTabla = ResumenErrores();
+        DockPanel.SetDock(resumenTabla, Dock.Top);
+        zonaTabla.Children.Add(resumenTabla);
+        var estadoTabla = new VistaEstado { Content = _zonaTablaPrincipal, Titulo = "No se han podido leer los datos" };
+        estadoTabla.SetBinding(VistaEstado.EstadoProperty, nameof(_vm.Estado));
+        estadoTabla.SetBinding(VistaEstado.MensajeProperty, nameof(_vm.MensajeEstado));
+        estadoTabla.TextoAccion = "Reintentar";
+        estadoTabla.SetBinding(VistaEstado.ComandoAccionProperty, nameof(_vm.ReintentarCommand));
+        zonaTabla.Children.Add(estadoTabla);
+        _zonaTabla = zonaTabla;
+
+        // Proveedor con vista propia (Atajos de teclado): su vista ocupa el sitio de la lista y la ficha.
         var propia = new ContentControl { Focusable = false };
         propia.SetBinding(ContentProperty, nameof(_vm.VistaPropia));
         propia.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayVistaPropia)) { Converter = new VisibleSiConverterLocal() });
-        cuerpo.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayVistaPropia)) { Converter = new VisibleSiConverterLocal(invertir: true) });
         var zona = new Grid();
         zona.Children.Add(cuerpo);
+        zona.Children.Add(zonaTabla);
         zona.Children.Add(propia);
         raiz.Children.Add(zona);
         return raiz;
+    }
+
+    /// <summary>Rótulo de un área: flecha de plegar, nombre y cuántas entradas tiene.</summary>
+    private FrameworkElement EntradaArea()
+    {
+        var panel = new DockPanel { Margin = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent };
+        panel.SetBinding(ToolTipProperty, nameof(EntradaNavegacion.Ayuda));
+        var flecha = new TextBlock { Width = 14, Foreground = (Brush)FindResource("Pincel.Apagado"), VerticalAlignment = VerticalAlignment.Center };
+        flecha.SetBinding(TextBlock.TextProperty, new Binding(nameof(EntradaNavegacion.Plegada)) { Converter = new TextoSiConverterLocal("▸", "▾") });
+        DockPanel.SetDock(flecha, Dock.Left);
+        panel.Children.Add(flecha);
+        var recuento = new TextBlock { Foreground = (Brush)FindResource("Pincel.Apagado"), FontSize = (double)FindResource("Letra.Pequena"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+        recuento.SetBinding(TextBlock.TextProperty, nameof(EntradaNavegacion.Recuento));
+        DockPanel.SetDock(recuento, Dock.Right);
+        panel.Children.Add(recuento);
+        var texto = new TextBlock { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Pincel.Texto2"), TextTrimming = TextTrimming.CharacterEllipsis };
+        texto.SetBinding(TextBlock.TextProperty, nameof(EntradaNavegacion.Texto));
+        panel.Children.Add(texto);
+        return panel;
+    }
+
+    /// <summary>Un mantenimiento del área, sangrado, con la marca «consulta» si es de solo consulta.</summary>
+    private FrameworkElement EntradaMantenimiento()
+    {
+        var panel = new DockPanel { Margin = new Thickness(14, 0, 0, 0) };
+        panel.SetBinding(ToolTipProperty, nameof(EntradaNavegacion.Ayuda));
+        var marca = new Border
+        {
+            Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(6, 0, 6, 0), CornerRadius = (CornerRadius)FindResource("Radio.Pastilla"),
+            Background = (Brush)FindResource("Pincel.Fondo2"), VerticalAlignment = VerticalAlignment.Center,
+        };
+        var textoMarca = new TextBlock { FontSize = (double)FindResource("Letra.Pequena"), Foreground = (Brush)FindResource("Pincel.Apagado") };
+        textoMarca.SetBinding(TextBlock.TextProperty, nameof(EntradaNavegacion.Etiqueta));
+        marca.Child = textoMarca;
+        marca.SetBinding(VisibilityProperty, new Binding(nameof(EntradaNavegacion.Etiqueta)) { Converter = new VisibleSiConverterLocal() });
+        DockPanel.SetDock(marca, Dock.Right);
+        panel.Children.Add(marca);
+        var texto = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        texto.SetBinding(TextBlock.TextProperty, nameof(EntradaNavegacion.Texto));
+        panel.Children.Add(texto);
+        return panel;
+    }
+
+    private Border ResumenErrores()
+    {
+        var resumen = new Border
+        {
+            Margin = new Thickness(18, 4, 18, 4), Padding = new Thickness(10, 6, 10, 6), CornerRadius = (CornerRadius)FindResource("Radio.Panel"),
+            Background = (Brush)FindResource("Pincel.RojoSuave"), BorderBrush = (Brush)FindResource("Pincel.RojoBorde"), BorderThickness = new Thickness(1)
+        };
+        var erroresLista = new ItemsControl();
+        erroresLista.SetBinding(ItemsControl.ItemsSourceProperty, nameof(_vm.ResumenErrores));
+        erroresLista.ItemTemplate = Plantilla(_ =>
+        {
+            var t = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Pincel.RojoError") };
+            t.SetBinding(TextBlock.TextProperty, new Binding());
+            return t;
+        });
+        resumen.Child = erroresLista;
+        resumen.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayErrores)) { Converter = new VisibleSiConverterLocal() });
+        return resumen;
+    }
+
+    /// <summary>Texto de ayuda dentro de una caja vacía (la marca de agua de la maqueta): desaparece en cuanto se escribe.</summary>
+    private FrameworkElement ConMarca(TextBox caja, string? marca, bool derecha = false)
+    {
+        if (string.IsNullOrWhiteSpace(marca)) return caja;
+        var rejilla = new Grid();
+        rejilla.Children.Add(caja);
+        var texto = new TextBlock
+        {
+            Text = marca, IsHitTestVisible = false, Foreground = (Brush)FindResource("Pincel.Apagado2"), Margin = new Thickness(8, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = derecha ? HorizontalAlignment.Right : HorizontalAlignment.Left, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        texto.SetBinding(VisibilityProperty, new Binding(nameof(TextBox.Text)) { Source = caja, Converter = new VisibleSiConverterLocal(invertir: true) });
+        rejilla.Children.Add(texto);
+        return rejilla;
     }
 
     private static DataTemplate Plantilla(Func<object?, FrameworkElement> crear) => PlantillaCodigo.Crear(crear);
@@ -282,12 +399,22 @@ public sealed class VistaMantenimiento : UserControl
                 break;
             case nameof(PantallaMantenimientoVM.Acciones):
             case nameof(PantallaMantenimientoVM.HayRegistro):
+            case nameof(PantallaMantenimientoVM.PuedeBorrar):
                 ReconstruirAcciones();
+                ActualizarZonas();
                 break;
             case nameof(PantallaMantenimientoVM.EsLista):
                 _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Max(_columnaLista.Width.Value, 420)) : new GridLength(0);
                 _columnaLista.MinWidth = _vm.EsLista ? 260 : 0;
                 _columnaDivisor.Width = new GridLength(_vm.EsLista ? 6 : 0);
+                break;
+            case nameof(PantallaMantenimientoVM.EsTablaEditable):
+            case nameof(PantallaMantenimientoVM.HayVistaPropia):
+                ActualizarZonas();
+                break;
+            case nameof(PantallaMantenimientoVM.TablaPrincipal):
+                PintarTablaPrincipal();
+                ActualizarZonas();
                 break;
             case nameof(PantallaMantenimientoVM.CampoEnfocado):
                 if (_vm.CampoEnfocado is string c) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (_controles.TryGetValue(c, out var ctl)) ctl.Focus(); });
@@ -299,6 +426,16 @@ public sealed class VistaMantenimiento : UserControl
                 RefrescarRotulosPestana();
                 break;
         }
+    }
+
+    /// <summary>Qué se ve: la lista con la ficha, la tabla editable o la vista propia; el pie, si hay algo que guardar.</summary>
+    private void ActualizarZonas()
+    {
+        var propia = _vm.HayVistaPropia;
+        var tabla = !propia && _vm.EsTablaEditable;
+        _cuerpo.Visibility = !propia && !tabla ? Visibility.Visible : Visibility.Collapsed;
+        _zonaTabla.Visibility = tabla ? Visibility.Visible : Visibility.Collapsed;
+        _pie.Visibility = !propia && (tabla || _vm.HayRegistro) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ReconstruirColumnas()
@@ -320,20 +457,63 @@ public sealed class VistaMantenimiento : UserControl
         }
     }
 
+    /// <summary>
+    /// «Acciones ▾» de la ficha (con las acciones del mantenimiento y «Borrar») y la tecla de cada acción, que el operador puede asignar en
+    /// Atajos de teclado (plataforma/mantenimiento 2026-11-29 14:20).
+    /// </summary>
     private void ReconstruirAcciones()
     {
-        _acciones.Children.Clear();
+        _botonAcciones.Visibility = _vm.HayRegistro && (_vm.Acciones.Count > 0 || _vm.PuedeBorrar) ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var a in _atajosAcciones) InputBindings.Remove(a);
+        _atajosAcciones.Clear();
+        if (_vm.Proveedor is not { } p || _vm.ModoSeleccion) return;
         foreach (var a in _vm.Acciones)
         {
-            var b = new Button { Content = a.Texto, ToolTip = a.Ayuda, Margin = new Thickness(8, 0, 0, 0), Command = _vm.AccionCommand, CommandParameter = a.Clave, Style = (Style)FindResource("Boton.Pequeno") };
-            _acciones.Children.Add(b);
+            var atajo = new Atajo(OperativasMantenimiento.IdAccion(p.Clave, a.Clave), new ComandoDelegado(() => EjecutarAccion(a.Clave), () => PuedeEjecutarAccion(a.Clave)));
+            _atajosAcciones.Add(atajo);
+            InputBindings.Add(atajo);
         }
-        // Las acciones sobre el registro también van en el menú contextual de la lista (criterio de UI del propietario 2026-11-05).
-        if (_vm.Acciones.Count == 0) { _tabla.ContextMenu = null; return; }
+    }
+
+    /// <summary>Una acción con su tecla: sobre el registro de la ficha o, en una tabla editable, sobre la fila con el foco.</summary>
+    private void EjecutarAccion(string clave)
+    {
+        if (_vm.EsTablaEditable) { if (FilaConFoco() is { } f) _ = _vm.AccionFilaAsync(f, clave); }
+        else _vm.AccionCommand.Execute(clave);
+    }
+
+    private bool PuedeEjecutarAccion(string clave) => _vm.EsTablaEditable ? FilaConFoco() is { EsNueva: false } : _vm.AccionCommand.CanExecute(clave);
+
+    private ContextMenu MenuAcciones()
+    {
         var menu = new ContextMenu();
+        if (!_vm.HayRegistro) return menu;
+        var proveedor = _vm.Proveedor?.Clave ?? "";
         foreach (var a in _vm.Acciones)
-            menu.Items.Add(new MenuItem { Header = a.Texto, ToolTip = a.Ayuda, Command = _vm.AccionCommand, CommandParameter = a.Clave });
-        _tabla.ContextMenu = menu;
+            menu.Items.Add(new MenuItem
+            {
+                Header = a.Texto, ToolTip = a.Ayuda, Command = _vm.AccionCommand, CommandParameter = a.Clave,
+                InputGestureText = CatalogoAtajos.Actual.Tecla(OperativasMantenimiento.IdAccion(proveedor, a.Clave)),
+            });
+        if (_vm.PuedeBorrar)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem
+            {
+                Header = "Borrar", ToolTip = "Borra el registro si nada lo usa", Command = _vm.EliminarCommand,
+                InputGestureText = CatalogoAtajos.Actual.Tecla(OperativasMantenimiento.Borrar),
+            });
+        }
+        return menu;
+    }
+
+    private void AbrirMenuAcciones()
+    {
+        var menu = MenuAcciones();
+        if (menu.Items.Count == 0) return;
+        menu.PlacementTarget = _botonAcciones;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
     private void ProgramarReconstruccion()
@@ -346,14 +526,16 @@ public sealed class VistaMantenimiento : UserControl
     private readonly List<(TextBlock Rotulo, GrupoEdicion Grupo)> _rotulosPestana = [];
 
     /// <summary>
-    /// Compone el editor (plataforma/mantenimiento 2026-11-18): un grupo es el formulario directo; de dos a tres, secciones plegables; con
-    /// cuatro o más, pestañas. En cada grupo, los parámetros arriba y las cuentas en una tabla con su nombre y su estado.
+    /// Compone la ficha (plataforma/mantenimiento 2026-11-18 y 2026-11-29 14:20): un grupo es el formulario directo; de dos a tres, secciones
+    /// plegables; con cuatro o más, pestañas. En cada grupo, los parámetros alineados y las cuentas en una tabla con su nombre y su estado.
+    /// Debajo, las tablas hijas del registro.
     /// </summary>
     private void ReconstruirEditor()
     {
         _editor.Children.Clear();
         _controles.Clear();
         _rotulosPestana.Clear();
+        Soltar(_tablas.Keys.Where(t => t != _vm.TablaPrincipal).ToList());
         var varios = _vm.Grupos.Count > 1;
         TabControl? pestanas = null;
         if (_vm.UsaPestanas)
@@ -380,6 +562,7 @@ public sealed class VistaMantenimiento : UserControl
             pestanas.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedIndexProperty, new Binding(nameof(_vm.Pestana)) { Mode = BindingMode.TwoWay });
             if (pestanas.SelectedIndex < 0) pestanas.SelectedIndex = 0;
         }
+        foreach (var hija in _vm.Hijas) _editor.Children.Add(SeccionHija(hija));
         if (_vm.CampoEnfocado is string enfocar && _controles.TryGetValue(enfocar, out var ctl)) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ctl.Focus());
     }
 
@@ -403,7 +586,7 @@ public sealed class VistaMantenimiento : UserControl
         foreach (var (rotulo, g) in _rotulosPestana) { rotulo.Text = RotuloPestana(g); if (rotulo.Parent is TabItem t) t.ToolTip = AyudaPestana(g); }
     }
 
-    /// <summary>Un grupo: sus parámetros (campos que se escriben) y, debajo, la tabla de sus cuentas.</summary>
+    /// <summary>Un grupo: sus parámetros (formulario alineado) y, debajo, la tabla de sus cuentas.</summary>
     private FrameworkElement Contenido(GrupoEdicion g)
     {
         var panel = new StackPanel();
@@ -413,24 +596,7 @@ public sealed class VistaMantenimiento : UserControl
         if (parametros.Count > 0)
         {
             if (ambos) panel.Children.Add(Rotulo("Parámetros"));
-            // Un panel por fila pedida (CampoMantenimiento.NuevaFila); dentro, los campos se reparten con el ancho.
-            WrapPanel? campos = null;
-            List<TextBlock> etiquetas = [];
-            foreach (var c in parametros)
-            {
-                if (campos is null || (c.Definicion.NuevaFila && campos.Children.Count > 0))
-                {
-                    var fila = new WrapPanel { Margin = new Thickness(0, campos is null ? 6 : 0, 0, 0) };
-                    var deFila = new List<TextBlock>();
-                    // Tras cada colocación (con la letra del tema ya aplicada y al cambiar el ancho, que reparte los campos en otras filas).
-                    fila.SizeChanged += (_, e) => { if (e.WidthChanged) IgualarAlturaEtiquetas(fila, deFila); };
-                    panel.Children.Add(fila);
-                    campos = fila;
-                    etiquetas = deFila;
-                }
-                campos.Children.Add(Campo(c, etiquetas));
-            }
-            if (campos is not null) campos.Margin = new Thickness(campos.Margin.Left, campos.Margin.Top, 0, 6);
+            panel.Children.Add(Formulario(parametros));
         }
         if (cuentas.Count > 0)
         {
@@ -440,6 +606,407 @@ public sealed class VistaMantenimiento : UserControl
         return panel;
     }
 
+    /// <summary>
+    /// Formulario alineado (maqueta v2, plataforma/mantenimiento 2026-11-29 14:20): una línea por campo, con la etiqueta en una columna fija a la
+    /// izquierda y el campo con su ancho. Si el proveedor junta campos en una línea (<see cref="CampoMantenimiento.NuevaFila"/> marca dónde
+    /// empieza cada una), los siguientes de la línea llevan su etiqueta delante, en la misma línea.
+    /// </summary>
+    private FrameworkElement Formulario(IReadOnlyList<CampoEdicionVM> parametros)
+    {
+        var lineas = new List<List<CampoEdicionVM>>();
+        var juntos = parametros.Skip(1).Any(c => c.Definicion.NuevaFila);
+        foreach (var c in parametros)
+        {
+            if (lineas.Count == 0 || !juntos || c.Definicion.NuevaFila) lineas.Add([]);
+            lineas[^1].Add(c);
+        }
+        var rejilla = new Grid { Margin = new Thickness(0, 8, 0, 6) };
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ColumnaEtiquetas) });
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 120 });
+        foreach (var linea in lineas)
+        {
+            var fila = rejilla.RowDefinitions.Count;
+            rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var primero = linea[0];
+            if (primero.Tipo != TipoCampo.Logico)
+            {
+                var etiqueta = Etiqueta(primero);
+                Grid.SetRow(etiqueta, fila);
+                rejilla.Children.Add(etiqueta);
+            }
+            FrameworkElement campos;
+            if (linea.Count == 1) campos = Bloque(primero, ajustable: true);
+            else
+            {
+                var envoltura = new WrapPanel();
+                for (var i = 0; i < linea.Count; i++)
+                {
+                    var c = linea[i];
+                    if (i > 0 && c.Tipo != TipoCampo.Logico)
+                    {
+                        var enLinea = Etiqueta(c);
+                        enLinea.Margin = new Thickness(4, 6, 8, 0);
+                        enLinea.MaxWidth = 180;
+                        envoltura.Children.Add(enLinea);
+                    }
+                    var bloque = Bloque(c, ajustable: false);
+                    bloque.Margin = new Thickness(0, 0, 12, 0);
+                    envoltura.Children.Add(bloque);
+                }
+                campos = envoltura;
+            }
+            campos.Margin = new Thickness(0, 0, 0, 10);
+            Grid.SetRow(campos, fila);
+            Grid.SetColumn(campos, 1);
+            rejilla.Children.Add(campos);
+        }
+        return rejilla;
+    }
+
+    /// <summary>Etiqueta de la columna izquierda: en varias líneas si hace falta; la ayuda, al pasar el ratón, y la explicación, al hacer clic.</summary>
+    private TextBlock Etiqueta(CampoEdicionVM c)
+    {
+        var etiqueta = new TextBlock
+        {
+            Text = c.Etiqueta, Foreground = (Brush)FindResource("Pincel.Texto2"), Margin = new Thickness(0, 6, 12, 0), TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Top, DataContext = c,
+        };
+        etiqueta.SetBinding(ToolTipProperty, nameof(CampoEdicionVM.AyudaEtiqueta));
+        if (c.TieneExplicacion) HacerExplicable(etiqueta, c);
+        return etiqueta;
+    }
+
+    /// <summary>
+    /// El campo con su ancho (<paramref name="ajustable"/>: estrecha si no cabe), el botón de su acción al lado (<see cref="CampoMantenimiento.AccionJunto"/>)
+    /// y, debajo, su nota (valor por defecto, bloqueo o significado pendiente).
+    /// </summary>
+    private FrameworkElement Bloque(CampoEdicionVM c, bool ajustable)
+    {
+        var ancho = Anchos.TryGetValue(c.Definicion.Ancho, out var a) ? a : Anchos["m"];
+        var control = CrearControl(c, enTabla: false);
+        _controles[c.Clave] = control;
+        var campo = Envolver(c, control);
+        Button? boton = null;
+        // Acción del mantenimiento junto al campo (p. ej. «Probar el certificado con la AEAT»), además de en «Acciones».
+        if (c.Definicion.AccionJunto is { } clave && _vm.Acciones.FirstOrDefault(x => x.Clave == clave) is { } accion)
+            boton = new Button
+            {
+                Content = accion.Texto, ToolTip = accion.Ayuda, Command = _vm.AccionCommand, CommandParameter = accion.Clave, Style = (Style)FindResource("Boton.Pequeno"),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            };
+        var linea = new Grid();
+        // El campo crece hasta su ancho y no más; si no cabe, estrecha (columna en estrella con máximo; la última recoge lo que sobra).
+        linea.ColumnDefinitions.Add(ajustable
+            ? new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = ancho }
+            : new ColumnDefinition { Width = double.IsInfinity(ancho) ? new GridLength(Anchos["l"]) : new GridLength(ancho) });
+        linea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (ajustable) linea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        linea.Children.Add(campo);
+        if (boton is not null) { Grid.SetColumn(boton, 1); linea.Children.Add(boton); }
+        if (c.Nota is not { } nota) return linea;
+        var bloque = new StackPanel { DataContext = c };
+        bloque.Children.Add(linea);
+        bloque.Children.Add(new TextBlock
+        {
+            Text = nota, FontSize = (double)FindResource("Letra.Pequena"), Foreground = (Brush)FindResource("Pincel.Apagado"), TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 3, 0, 0), MaxWidth = ajustable ? 640 : Math.Min(ancho, 440), HorizontalAlignment = HorizontalAlignment.Left,
+        });
+        return bloque;
+    }
+
+    /// <summary>El control que edita el valor, el mismo en el formulario y en las celdas de una tabla editable.</summary>
+    private Control CrearControl(CampoEdicionVM c, bool enTabla)
+    {
+        Control control;
+        switch (c.Tipo)
+        {
+            case TipoCampo.Logico:
+                var cb = new CheckBox { IsEnabled = !c.SoloLectura, VerticalAlignment = VerticalAlignment.Center };
+                if (enTabla) cb.HorizontalAlignment = HorizontalAlignment.Center;
+                else cb.Content = new TextBlock { Text = c.Etiqueta, TextWrapping = TextWrapping.Wrap };
+                cb.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(nameof(CampoEdicionVM.Marcado)) { Mode = BindingMode.TwoWay, ValidatesOnNotifyDataErrors = true });
+                if (!enTabla && c.TieneExplicacion && cb.Content is TextBlock textoCb) HacerExplicable(textoCb, c);
+                control = cb;
+                break;
+            case TipoCampo.Secreto:
+                // Sin enlace al texto: lo escrito pasa al modelo y lo guardado nunca vuelve a la pantalla.
+                var pb = new PasswordBox { IsEnabled = !c.SoloLectura };
+                if (c.Definicion.Longitud is int lp) pb.MaxLength = lp;
+                pb.PasswordChanged += (_, _) => c.Texto = pb.Password;
+                control = pb;
+                break;
+            case TipoCampo.Lista:
+                var combo = new ComboBox { ItemsSource = c.Opciones, DisplayMemberPath = nameof(OpcionCampo.Texto), IsEnabled = !c.SoloLectura };
+                combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(CampoEdicionVM.Opcion)) { Mode = BindingMode.TwoWay, ValidatesOnNotifyDataErrors = true });
+                control = combo;
+                break;
+            case TipoCampo.ListaAbierta:
+                // Se elige una opción o se escribe una nueva: el texto pasa al modelo, que lo convierte en la opción que coincide.
+                var abierta = new ComboBox { ItemsSource = c.Opciones, DisplayMemberPath = nameof(OpcionCampo.Texto), IsEditable = true, IsTextSearchEnabled = true, IsEnabled = !c.SoloLectura };
+                abierta.SetBinding(ComboBox.TextProperty, new Binding(nameof(CampoEdicionVM.Texto)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, ValidatesOnNotifyDataErrors = true });
+                control = abierta;
+                break;
+            default:
+                var estilo = c.Tipo switch
+                {
+                    TipoCampo.TextoLargo when !enTabla => "Campo.Multilinea",
+                    TipoCampo.Codigo or TipoCampo.Cuenta => "Campo.Mono",
+                    TipoCampo.Importe => "Campo.Importe",
+                    // Campo.Importe formatea en euros: los demás números van a la derecha sin moneda.
+                    TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje => "Campo.Numero",
+                    _ => "Campo"
+                };
+                var tb = new TextBox { Style = (Style)FindResource(estilo), IsReadOnly = c.SoloLectura };
+                if (c.Tipo == TipoCampo.TextoLargo && !enTabla) { tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.Wrap; }
+                if (c.Definicion.Longitud is int l && c.Tipo is not (TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje or TipoCampo.Importe)) tb.MaxLength = l;
+                if (c.SoloLectura) tb.Background = (Brush)FindResource("Pincel.Fondo2");
+                tb.SetBinding(TextBox.TextProperty, new Binding(nameof(CampoEdicionVM.Texto)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, ValidatesOnNotifyDataErrors = true });
+                control = tb;
+                break;
+        }
+        control.DataContext = c;
+        control.SetBinding(ToolTipProperty, nameof(CampoEdicionVM.Ayuda));
+        System.Windows.Automation.AutomationProperties.SetName(control, c.Definicion.Etiqueta);
+        return control;
+    }
+
+    /// <summary>El control con lo que lo acompaña: la lupa de las cuentas y las referencias, o la marca de agua del valor por defecto.</summary>
+    private FrameworkElement Envolver(CampoEdicionVM c, Control control)
+    {
+        FrameworkElement resultado;
+        if (c.EsCuenta && control is TextBox cuenta)
+            resultado = CampoSelector(c, cuenta, c.BuscarCuentaCommand, nameof(CampoEdicionVM.AyudaBuscarCuenta), c.PuedeBuscarCuenta, c.BuscarCuentaAsync, c.VaciarCuenta);
+        else if (c.EsReferencia && control is TextBox referencia)
+            resultado = CampoSelector(c, referencia, c.ElegirReferenciaCommand, nameof(CampoEdicionVM.AyudaElegirReferencia), c.PuedeElegirReferencia, c.ElegirReferenciaAsync, c.VaciarReferencia);
+        else if (control is TextBox caja && c.Tipo != TipoCampo.TextoLargo)
+            resultado = ConMarca(caja, c.Marca, derecha: c.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje or TipoCampo.Importe);
+        else resultado = control;
+        resultado.DataContext = c;
+        return resultado;
+    }
+
+    // ---------- tablas editables ----------
+
+    /// <summary>Pinta la tabla editable del mantenimiento (patrón tabla): filtro y recuento arriba, y las filas en una tabla que se escribe.</summary>
+    private void PintarTablaPrincipal()
+    {
+        Soltar(_tablas.Keys.Where(t => !_vm.Hijas.Contains(t)).ToList());
+        if (_vm.TablaPrincipal is not { } tabla) { _zonaTablaPrincipal.Content = null; return; }
+        var panel = new DockPanel();
+        var barra = new DockPanel { Margin = new Thickness(18, 10, 18, 8) };
+        var recuento = new TextBlock { Style = (Style)FindResource("Texto.Apagado"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        recuento.SetBinding(TextBlock.TextProperty, new Binding(nameof(TablaEditableVM.Recuento)) { Source = tabla });
+        DockPanel.SetDock(recuento, Dock.Right);
+        barra.Children.Add(recuento);
+        var filtro = new TextBox { ToolTip = "Filtra las filas por cualquiera de sus columnas (las nuevas siempre se ven)", MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        filtro.SetBinding(TextBox.TextProperty, new Binding(nameof(TablaEditableVM.Filtro)) { Source = tabla, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        var cajaFiltro = ConMarca(filtro, "Filtrar las filas");
+        cajaFiltro.HorizontalAlignment = HorizontalAlignment.Left;
+        cajaFiltro.Width = 360;
+        barra.Children.Add(cajaFiltro);
+        DockPanel.SetDock(barra, Dock.Top);
+        panel.Children.Add(barra);
+        var contenido = new StackPanel { Margin = new Thickness(18, 0, 18, 18) };
+        contenido.Children.Add(SitioTabla(tabla));
+        if (tabla.PuedeAnadir) contenido.Children.Add(BotonAnadir(tabla));
+        panel.Children.Add(new ScrollViewer { Content = contenido, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
+        _zonaTablaPrincipal.Content = panel;
+    }
+
+    /// <summary>Una tabla hija en la ficha: título, para qué sirve, sus filas y «Añadir…».</summary>
+    private FrameworkElement SeccionHija(TablaEditableVM tabla)
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
+        var cab = new DockPanel();
+        var recuento = new TextBlock { Style = (Style)FindResource("Texto.Apagado"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 0, 0) };
+        recuento.SetBinding(TextBlock.TextProperty, new Binding(nameof(TablaEditableVM.Recuento)) { Source = tabla });
+        DockPanel.SetDock(recuento, Dock.Right);
+        cab.Children.Add(recuento);
+        cab.Children.Add(new TextBlock { Text = tabla.Titulo, Style = (Style)FindResource("Texto.Seccion") });
+        panel.Children.Add(cab);
+        if (!string.IsNullOrWhiteSpace(tabla.Ayuda))
+            panel.Children.Add(new TextBlock { Text = tabla.Ayuda, Style = (Style)FindResource("Texto.Apagado"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) });
+        if (tabla.Filas.Count > 10)
+        {
+            var filtro = new TextBox { ToolTip = "Filtra las filas por cualquiera de sus columnas" };
+            filtro.SetBinding(TextBox.TextProperty, new Binding(nameof(TablaEditableVM.Filtro)) { Source = tabla, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+            var caja = ConMarca(filtro, "Filtrar las filas");
+            caja.Width = 300;
+            caja.HorizontalAlignment = HorizontalAlignment.Left;
+            caja.Margin = new Thickness(0, 0, 0, 6);
+            panel.Children.Add(caja);
+        }
+        panel.Children.Add(new ScrollViewer { Content = SitioTabla(tabla), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        if (tabla.PuedeAnadir) panel.Children.Add(BotonAnadir(tabla));
+        return panel;
+    }
+
+    private Button BotonAnadir(TablaEditableVM tabla)
+    {
+        var boton = new Button
+        {
+            Content = tabla.TextoAnadir, Style = (Style)FindResource("Boton.Pequeno"), Command = _vm.AnadirFilaCommand, CommandParameter = tabla,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0),
+        };
+        boton.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasMantenimiento.AnadirFila, tabla.AyudaAnadir));
+        return boton;
+    }
+
+    /// <summary>El sitio de una tabla: se vuelve a pintar cuando cambian sus filas (añadir, quitar, filtrar).</summary>
+    private ContentControl SitioTabla(TablaEditableVM tabla)
+    {
+        var sitio = new ContentControl { Focusable = false };
+        TablaPintada? pintada = null;
+        void Recompuesta(object? s, EventArgs e) => sitio.Content = PintarFilas(tabla, pintada!);
+        void Anadida(object? s, FilaEditableVM f) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (pintada!.PrimeraCelda.TryGetValue(f, out var ctl)) { ctl.Focus(); ctl.BringIntoView(); } });
+        pintada = new TablaPintada(sitio, Recompuesta, Anadida);
+        Soltar([tabla]);
+        _tablas[tabla] = pintada;
+        tabla.Recompuesta += pintada.Recompuesta;
+        tabla.FilaAnadida += pintada.Anadida;
+        sitio.Content = PintarFilas(tabla, pintada);
+        return sitio;
+    }
+
+    private void Soltar(IReadOnlyList<TablaEditableVM> tablas)
+    {
+        foreach (var t in tablas)
+        {
+            if (!_tablas.Remove(t, out var p)) continue;
+            t.Recompuesta -= p.Recompuesta;
+            t.FilaAnadida -= p.Anadida;
+        }
+    }
+
+    /// <summary>
+    /// Las filas de una tabla editable (plataforma/mantenimiento 2026-11-29 14:20): cabecera con las columnas y una fila de controles por
+    /// registro; el menú «⋯» y el menú contextual de la fila llevan las acciones del mantenimiento y «Borrar la fila» (o «Quitar de aquí»).
+    /// </summary>
+    private FrameworkElement PintarFilas(TablaEditableVM tabla, TablaPintada pintada)
+    {
+        pintada.PrimeraCelda.Clear();
+        var rejilla = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+        var anchoTotal = 0.0;
+        foreach (var col in tabla.Columnas)
+        {
+            var ancho = AnchosTabla.TryGetValue(col.Ancho, out var a) ? a : AnchosTabla["m"];
+            if (col.Tipo == TipoCampo.Cuenta || col.Referencia is not null) ancho = double.IsInfinity(ancho) ? ancho : ancho + 28;
+            if (col.Tipo == TipoCampo.Logico) ancho = Math.Min(ancho, 90);
+            if (double.IsInfinity(ancho)) { rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 220 }); anchoTotal += 260; }
+            else { rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho) }); anchoTotal += ancho; }
+        }
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        // Con una columna «f», la tabla ocupa todo el ancho disponible; si no, el de sus columnas.
+        rejilla.MinWidth = anchoTotal + 34;
+        var columnas = tabla.Columnas.Count;
+
+        rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (var i = 0; i < columnas; i++)
+        {
+            var col = tabla.Columnas[i];
+            var cabecera = new TextBlock
+            {
+                Text = col.Etiqueta + (col.Obligatorio ? " *" : ""), FontSize = (double)FindResource("Letra.Pequena"), FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("Pincel.Apagado"), Margin = new Thickness(2, 0, 8, 4), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Bottom,
+                ToolTip = string.IsNullOrWhiteSpace(col.Ayuda) ? col.Etiqueta : col.Etiqueta + Environment.NewLine + col.Ayuda,
+                HorizontalAlignment = col.Tipo == TipoCampo.Logico ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            };
+            Grid.SetColumn(cabecera, i);
+            rejilla.Children.Add(cabecera);
+        }
+        var linea = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 0, 1), IsHitTestVisible = false };
+        Grid.SetColumnSpan(linea, columnas + 1);
+        rejilla.Children.Add(linea);
+
+        var visibles = tabla.Filas.Where(f => f.Visible).ToList();
+        if (visibles.Count == 0)
+        {
+            rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var vacia = new TextBlock
+            {
+                Text = tabla.Filas.Count == 0 ? (tabla.PuedeAnadir ? $"Sin filas. «{tabla.TextoAnadir}» para crear la primera." : "Sin filas.") : "Ninguna fila coincide con el filtro.",
+                Style = (Style)FindResource("Texto.Apagado"), Margin = new Thickness(2, 8, 0, 8),
+            };
+            Grid.SetRow(vacia, 1);
+            Grid.SetColumnSpan(vacia, columnas + 1);
+            rejilla.Children.Add(vacia);
+        }
+        foreach (var fila in visibles)
+        {
+            var r = rejilla.RowDefinitions.Count;
+            rejilla.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            // Fondo de la fila: recoge el clic derecho entre celdas y marca las filas nuevas.
+            var fondo = new Border { Background = fila.EsNueva ? (Brush)FindResource("Pincel.AzulSuave") : Brushes.Transparent, Tag = fila, ContextMenu = MenuFila(tabla, fila) };
+            if (fila.MotivoSoloLectura is { } motivo) fondo.ToolTip = motivo;
+            Grid.SetRow(fondo, r);
+            Grid.SetColumnSpan(fondo, columnas + 1);
+            rejilla.Children.Add(fondo);
+            for (var i = 0; i < columnas; i++)
+            {
+                var celda = fila.Celdas[i];
+                var control = CrearControl(celda, enTabla: true);
+                control.Tag = fila;
+                var elemento = Envolver(celda, control);
+                elemento.Tag = fila;
+                elemento.Margin = new Thickness(0, 2, 8, 2);
+                Grid.SetRow(elemento, r);
+                Grid.SetColumn(elemento, i);
+                rejilla.Children.Add(elemento);
+                if (!pintada.PrimeraCelda.ContainsKey(fila) && !celda.SoloLectura) pintada.PrimeraCelda[fila] = control;
+            }
+            var mas = new Button { Content = "⋯", Style = (Style)FindResource("Boton.Pequeno"), Tag = fila, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Acciones de la fila" };
+            mas.Click += (_, _) =>
+            {
+                var menu = MenuFila(tabla, fila);
+                if (menu.Items.Count == 0) return;
+                menu.PlacementTarget = mas;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
+            };
+            mas.Visibility = MenuFila(tabla, fila).Items.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+            Grid.SetRow(mas, r);
+            Grid.SetColumn(mas, columnas);
+            rejilla.Children.Add(mas);
+        }
+        return rejilla;
+    }
+
+    /// <summary>Menú de una fila: las acciones del mantenimiento (solo en la tabla del mantenimiento, sobre filas ya guardadas) y borrar o quitar.</summary>
+    private ContextMenu MenuFila(TablaEditableVM tabla, FilaEditableVM fila)
+    {
+        var menu = new ContextMenu();
+        if (tabla == _vm.TablaPrincipal && !fila.EsNueva)
+            foreach (var a in tabla.Proveedor.Acciones)
+            {
+                var item = new MenuItem { Header = a.Texto, ToolTip = a.Ayuda, InputGestureText = CatalogoAtajos.Actual.Tecla(OperativasMantenimiento.IdAccion(tabla.Proveedor.Clave, a.Clave)) };
+                item.Click += (_, _) => _ = _vm.AccionFilaAsync(fila, a.Clave);
+                menu.Items.Add(item);
+            }
+        if (tabla.PuedeQuitar)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem
+            {
+                Header = tabla.TextoQuitar, Command = _vm.QuitarFilaCommand, CommandParameter = fila, InputGestureText = CatalogoAtajos.Actual.Tecla(OperativasMantenimiento.QuitarFila),
+                ToolTip = tabla.Vincular ? "La quita de esta tabla (no la borra). Se guarda con «Guardar»." : "La fila se borra al guardar, si nada la usa. «Descartar» la recupera.",
+            });
+        }
+        return menu;
+    }
+
+    /// <summary>La fila de una tabla editable que tiene el foco (las celdas llevan su fila en <c>Tag</c>).</summary>
+    private FilaEditableVM? FilaConFoco()
+    {
+        for (var e = Keyboard.FocusedElement as DependencyObject; e is not null; e = VisualTreeHelper.GetParent(e) ?? LogicalTreeHelper.GetParent(e))
+        {
+            if (e is FrameworkElement { Tag: FilaEditableVM f }) return f;
+            if (e == this) break;
+        }
+        return null;
+    }
+
+    /// <summary>Tabla donde añadir con la tecla: la de la fila con el foco, la del mantenimiento o la primera tabla hija.</summary>
+    private TablaEditableVM? TablaActiva() => FilaConFoco()?.Tabla ?? _vm.TablaPrincipal ?? _vm.Hijas.FirstOrDefault(t => t.PuedeAnadir);
     private TextBlock Rotulo(string texto) => new()
     {
         Text = texto.ToUpperInvariant(), FontSize = (double)FindResource("Letra.Pequena"), FontWeight = FontWeights.SemiBold,
@@ -625,114 +1192,6 @@ public sealed class VistaMantenimiento : UserControl
     }
 
     /// <summary>
-    /// Las etiquetas largas pasan a dos líneas en vez de cortarse (plataforma/mantenimiento 2026-11-12). Todas las del grupo
-    /// de una misma fila se bajan hasta la altura de la más alta, así sus editores quedan alineados.
-    /// </summary>
-    private static void IgualarAlturaEtiquetas(WrapPanel panel, List<TextBlock> etiquetas)
-    {
-        var medidas = new List<(TextBlock Etiqueta, double Fila, double Alto)>();
-        foreach (var e in etiquetas)
-        {
-            if (e.Parent is not FrameworkElement bloque) continue;
-            e.MaxHeight = Math.Ceiling(e.FontFamily.LineSpacing * e.FontSize * 2) + 1;
-            e.Padding = new Thickness(0);
-            e.Measure(new Size(e.MaxWidth, double.PositiveInfinity));
-            medidas.Add((e, Math.Round(bloque.TranslatePoint(new Point(0, 0), panel).Y), e.DesiredSize.Height));
-        }
-        foreach (var fila in medidas.GroupBy(m => m.Fila))
-        {
-            var alto = fila.Max(m => m.Alto);
-            foreach (var m in fila) m.Etiqueta.Padding = new Thickness(0, alto - m.Alto, 0, 0);
-        }
-    }
-
-    private FrameworkElement Campo(CampoEdicionVM c, List<TextBlock> etiquetas)
-    {
-        var ancho = Anchos.TryGetValue(c.Definicion.Ancho, out var a) ? a : Anchos["m"];
-        var bloque = new StackPanel { Width = ancho, Margin = new Thickness(0, 0, 16, 10), DataContext = c };
-        // Hasta dos líneas: más allá se corta, y la ayuda (al pasar el ratón) la muestra entera.
-        var etiqueta = new TextBlock
-        {
-            Text = c.Etiqueta + (c.Pendiente ? " · por confirmar" : ""), Foreground = (Brush)FindResource("Pincel.Texto2"), Margin = new Thickness(0, 0, 0, 3),
-            TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = ancho, VerticalAlignment = VerticalAlignment.Bottom,
-        };
-        etiqueta.SetBinding(ToolTipProperty, nameof(CampoEdicionVM.AyudaEtiqueta));
-        if (c.TieneExplicacion) HacerExplicable(etiqueta, c);
-        etiquetas.Add(etiqueta);
-        Control control;
-        switch (c.Tipo)
-        {
-            case TipoCampo.Logico:
-                var cb = new CheckBox { Content = new TextBlock { Text = c.Definicion.Etiqueta, TextWrapping = TextWrapping.Wrap }, IsEnabled = !c.SoloLectura };
-                cb.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(nameof(CampoEdicionVM.Marcado)) { Mode = BindingMode.TwoWay, ValidatesOnNotifyDataErrors = true });
-                etiqueta.Text = " ";
-                control = cb;
-                break;
-            case TipoCampo.Secreto:
-                // Sin enlace al texto: lo escrito pasa al modelo y lo guardado nunca vuelve a la pantalla.
-                var pb = new PasswordBox { IsEnabled = !c.SoloLectura };
-                if (c.Definicion.Longitud is int lp) pb.MaxLength = lp;
-                pb.PasswordChanged += (_, _) => c.Texto = pb.Password;
-                control = pb;
-                break;
-            case TipoCampo.Lista:
-                var combo = new ComboBox { ItemsSource = c.Opciones, DisplayMemberPath = nameof(OpcionCampo.Texto), IsEnabled = !c.SoloLectura };
-                combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(CampoEdicionVM.Opcion)) { Mode = BindingMode.TwoWay, ValidatesOnNotifyDataErrors = true });
-                control = combo;
-                break;
-            case TipoCampo.ListaAbierta:
-                // Se elige una opción o se escribe una nueva: el texto pasa al modelo, que lo convierte en la opción que coincide.
-                var abierta = new ComboBox { ItemsSource = c.Opciones, DisplayMemberPath = nameof(OpcionCampo.Texto), IsEditable = true, IsTextSearchEnabled = true, IsEnabled = !c.SoloLectura };
-                abierta.SetBinding(ComboBox.TextProperty, new Binding(nameof(CampoEdicionVM.Texto)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, ValidatesOnNotifyDataErrors = true });
-                control = abierta;
-                break;
-            default:
-                var estilo = c.Tipo switch
-                {
-                    TipoCampo.TextoLargo => "Campo.Multilinea",
-                    TipoCampo.Codigo or TipoCampo.Cuenta => "Campo.Mono",
-                    TipoCampo.Importe => "Campo.Importe",
-                    // Campo.Importe formatea en euros: los demás números van a la derecha sin moneda.
-                    TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje => "Campo.Numero",
-                    _ => "Campo"
-                };
-                var tb = new TextBox { Style = (Style)FindResource(estilo), IsReadOnly = c.SoloLectura };
-                if (c.Tipo == TipoCampo.TextoLargo) { tb.AcceptsReturn = true; tb.TextWrapping = TextWrapping.Wrap; }
-                if (c.Definicion.Longitud is int l && c.Tipo is not (TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje or TipoCampo.Importe)) tb.MaxLength = l;
-                if (c.SoloLectura) tb.Background = (Brush)FindResource("Pincel.Fondo2");
-                tb.SetBinding(TextBox.TextProperty, new Binding(nameof(CampoEdicionVM.Texto)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, ValidatesOnNotifyDataErrors = true });
-                control = tb;
-                break;
-        }
-        control.SetBinding(ToolTipProperty, nameof(CampoEdicionVM.Ayuda));
-        System.Windows.Automation.AutomationProperties.SetName(control, c.Definicion.Etiqueta);
-        _controles[c.Clave] = control;
-        bloque.Children.Add(etiqueta);
-        if (c.EsCuenta && control is TextBox cuenta)
-            bloque.Children.Add(CampoSelector(c, cuenta, c.BuscarCuentaCommand, nameof(CampoEdicionVM.AyudaBuscarCuenta), c.PuedeBuscarCuenta, c.BuscarCuentaAsync, c.VaciarCuenta));
-        else if (c.EsReferencia && control is TextBox referencia)
-            bloque.Children.Add(CampoSelector(c, referencia, c.ElegirReferenciaCommand, nameof(CampoEdicionVM.AyudaElegirReferencia), c.PuedeElegirReferencia, c.ElegirReferenciaAsync, c.VaciarReferencia));
-        else
-            bloque.Children.Add(control);
-        if (c.Bloqueo is string motivo)
-            bloque.Children.Add(new TextBlock { Text = motivo, FontSize = (double)FindResource("Letra.Pequena"), Foreground = (Brush)FindResource("Pincel.Apagado"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
-        // Acción del mantenimiento junto al campo (p. ej. «Probar el certificado con la AEAT»), además de en «Acciones».
-        if (c.Definicion.AccionJunto is { } clave && _vm.Acciones.FirstOrDefault(x => x.Clave == clave) is { } accion)
-        {
-            var boton = new Button
-            {
-                Content = accion.Texto, ToolTip = accion.Ayuda, Command = _vm.AccionCommand, CommandParameter = accion.Clave, Style = (Style)FindResource("Boton.Pequeno"),
-                VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 10),
-            };
-            var conBoton = new StackPanel { Orientation = Orientation.Horizontal };
-            conBoton.Children.Add(bloque);
-            conBoton.Children.Add(boton);
-            return conBoton;
-        }
-        return bloque;
-    }
-
-    /// <summary>
     /// Campo que no se escribe y se elige en un selector (plataforma/mantenimiento 2026-11-12, propietario 12:16): las cuentas
     /// en el buscador de cuentas del ejercicio (con «Crear subcuenta») y las referencias a otra tabla 1:N en esa tabla (con
     /// su alta). Lo abren la lupa, el clic en el campo, Intro, Espacio y la tecla «Abrir el buscador del campo» del catálogo (F4); «Vaciar el campo» (Supr) y Retroceso lo vacían.
@@ -760,7 +1219,7 @@ public sealed class VistaMantenimiento : UserControl
         }
         var fila = new DockPanel { LastChildFill = true };
         fila.Children.Add(buscar);
-        fila.Children.Add(texto);
+        fila.Children.Add(ConMarca(texto, c.Marca));
         return fila;
     }
 
@@ -817,5 +1276,12 @@ internal sealed class VisibleSiConverterLocal(bool invertir = false) : IValueCon
         return si ^ invertir ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>Un texto si el valor es true y otro si es false (la flecha de plegar de las áreas).</summary>
+internal sealed class TextoSiConverterLocal(string si, string no) : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => value is true ? si : no;
     public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }

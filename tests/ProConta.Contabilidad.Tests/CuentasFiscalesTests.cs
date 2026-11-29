@@ -6,7 +6,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>
-/// Parámetros y tablas › Catálogos › Cuentas fiscales del trimestre (contabilidad/asientos 2026-11-29 10:30): la pantalla enseña la misma
+/// Parámetros y tablas › Contabilidad e IVA › Cuentas fiscales del trimestre (contabilidad/asientos 2026-11-29 10:30): la pantalla enseña la misma
 /// lista que usa el bloqueo del trimestre cerrado y no deja cambiar nada.
 /// </summary>
 public class CuentasFiscalesTests

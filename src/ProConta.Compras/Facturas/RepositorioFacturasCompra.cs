@@ -488,7 +488,7 @@ internal static class RepositorioFacturasCompra
 
     /// <summary>
     /// Configuración del reconocimiento de la empresa; sin fila, la predeterminada (activo, sin OCR ni VIES). Las claves de AWS del OCR
-    /// salen de Integraciones › «AWS · Conexión» (ConexionesAws, plataforma/mantenimiento/conexion-aws).
+    /// salen de Integraciones › «AWS» (ConexionesAws, plataforma/mantenimiento/conexion-aws).
     /// </summary>
     public static async Task<ConfiguracionReconocimiento> ConfiguracionAsync(ISesionDatos s, string idSociedad)
     {

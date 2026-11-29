@@ -568,7 +568,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
     public bool HayDetalleRenta => _propuesta?.Viviendas is not null;
     /// <summary>Por qué la renta sale vacía: ninguna actividad tiene la marca de bonificación (null si alguna la tiene).</summary>
     public string? SinActividadBonificada => _datos is { HayActividadBonificada: false }
-        ? "Ninguna actividad tiene marcada la bonificación: marca «Bonificación IS por alquiler de viviendas» en la de viviendas (Catálogos › Actividades (IVA)) y pulsa F9."
+        ? "Ninguna actividad tiene marcada la bonificación: marca «Bonificación IS por alquiler de viviendas» en la de viviendas (Contabilidad e IVA › Actividades (IVA)) y pulsa F9."
         : null;
     public bool HaySinActividadBonificada => SinActividadBonificada is not null;
     public string EcIngresos => _propuesta?.Viviendas is { } v ? Formatos.Importe(v.Ingresos) : "";

@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProConta.Mantenimiento.UI.Tests" />
+    <InternalsVisibleTo Include="ProConta.UI.Base.Tests" />
   </ItemGroup>
 </Project>

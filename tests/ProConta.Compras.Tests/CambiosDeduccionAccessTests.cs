@@ -9,7 +9,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Compras.Tests;
 
 /// <summary>
-/// Catálogos › Cambios de deducción de las actividades y su lectura (contabilidad/procesos/cambio-deduccion-actividad) contra una
+/// Cambios de deducción de las actividades (tabla de la ficha de la actividad) y su lectura (contabilidad/procesos/cambio-deduccion-actividad) contra una
 /// copia con datos sintéticos: alta, fecha repetida, calendario en la ficha de la actividad y deducción por fecha al leer los centros.
 /// </summary>
 [Trait("Categoria", "Access")]
