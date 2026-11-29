@@ -921,7 +921,7 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
 
     private sealed class TonoConverter(bool fondo) : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value as string switch
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => (value as string) switch
         {
             "Verde" => Pincel(fondo ? "Pincel.VerdeSuave" : "Pincel.Verde"),
             "Ambar" => Pincel(fondo ? "Pincel.AmbarSuave" : "Pincel.Ambar"),
