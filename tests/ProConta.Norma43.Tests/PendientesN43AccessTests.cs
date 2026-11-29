@@ -86,7 +86,7 @@ public sealed class PendientesN43AccessTests : IDisposable
     private async Task<LineaN43> LineaAsync(int id) => Assert.Single(await Consulta.LineasAsync("T01", [2026], [id]));
 
     private Task<decimal> SaldoAsync(string cuenta) => Bd.EjecutarAsync(async s =>
-        await s.EscalarAsync("SELECT SUM(ImporteDebe - ImporteHaber) FROM Apuntes WHERE CuentaContable = ?", cuenta) is { } v and not DBNull
+        await s.EscalarAsync("SELECT SUM(IIF(ImporteDebe IS NULL, 0, ImporteDebe)) - SUM(IIF(ImporteHaber IS NULL, 0, ImporteHaber)) FROM Apuntes WHERE CuentaContable = ?", cuenta) is { } v and not DBNull
             ? Convert.ToDecimal(v, CultureInfo.InvariantCulture) : 0m);
 
     /// <summary>Aparca y contabiliza las líneas, como el botón «Contabilizar pendientes».</summary>
