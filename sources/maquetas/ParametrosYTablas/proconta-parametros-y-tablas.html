@@ -1,0 +1,411 @@
+<title>Parámetros y tablas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Configuración › Parámetros y tablas (nodo usabilidad; motor de plataforma/mantenimiento). Datos ficticios.
+   Tokens de las maquetas validadas (Ejercicios, Diario, Cierre).
+   Composición: navegación por áreas a la izquierda; a la derecha, cabecera con acciones generales, cuerpo según el patrón
+   (parámetros únicos · tabla editable · lista con ficha) y pie con Descartar y Guardar. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--sel:#E3ECF6;--shadow:rgba(20,33,58,.18);--onnavy:#FFFFFF;--onnavy2:#C9CED8;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--navy);color:var(--onnavy);display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--navy2);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--onnavy2)}
+.top .ver{margin-left:auto;font-size:12.5px;color:var(--onnavy2)}
+.ctabs{background:var(--navy3);display:flex;gap:2px;overflow-x:auto;padding-top:6px}
+.ctab{background:transparent;border:0;color:var(--onnavy2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.ctab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:248px minmax(0,1fr);gap:12px;align-items:start;max-width:1440px;padding-block:14px}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+
+/* navegación */
+.nav{padding:10px}
+.srch{display:flex;align-items:center;gap:6px;border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:0 8px;height:34px}
+.srch input{border:0;background:none;flex:1;min-width:0;outline:none;height:100%}
+.srch:focus-within{outline:2px solid var(--or2);outline-offset:1px}
+.srch svg{flex:none;color:var(--mut)}
+kbd{font:500 11px var(--f-mono);border:1px solid var(--inb);border-radius:4px;padding:0 4px;color:var(--mut);background:var(--card)}
+.nav details{margin-top:6px}
+.nav summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;font-weight:600;font-size:12.5px;color:var(--mut)}
+.nav summary::-webkit-details-marker{display:none}
+.nav summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s;margin-right:2px}
+.nav details[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.nav summary::before{transition:none}}
+.nav summary .n{margin-left:auto;font:500 11px var(--f-mono);color:var(--mut)}
+.nav ul{list-style:none;margin:0;padding:0 0 2px}
+.nav li button{width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px 5px 20px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:13.5px}
+.nav li button:hover{background:var(--bg2)}
+.nav li button[aria-current=true]{background:var(--sel);font-weight:600}
+.nav li .tag{margin-left:auto;font-size:10.5px;color:var(--mut);white-space:nowrap}
+.nav .none{color:var(--mut);font-size:13px;padding:10px 6px}
+mark{background:var(--ambb);color:inherit;border-radius:2px}
+
+/* contenido */
+.head{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.head h1{font:600 20px var(--f-disp);margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;text-wrap:balance}
+.head .sub{color:var(--mut);font-size:13px;max-width:78ch}
+.head .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 9px;font:600 11.5px var(--f-ui);white-space:nowrap}
+.p-sc{background:var(--blueb);color:var(--blue)}.p-ok{background:var(--greenb);color:var(--green)}.p-def{background:var(--ln2);color:var(--mut)}.p-warn{background:var(--ambb);color:var(--amb)}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--navy);color:var(--onnavy);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.body{padding:14px 16px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--ln);flex-wrap:wrap;background:var(--bg2);border-radius:0 0 10px 10px;position:sticky;bottom:0}
+.foot .msg{color:var(--mut);font-size:12.5px;flex:1;min-width:160px}
+.foot .msg b{color:var(--amb)}
+
+/* formulario alineado: etiqueta | campo y nota */
+.sec>h2{font:600 14px var(--f-ui);margin:0 0 2px}
+.sec>p{margin:0 0 8px;color:var(--mut);font-size:12.5px;max-width:78ch}
+.form{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr);gap:8px 16px;align-items:start;border-top:1px solid var(--ln2);padding-top:10px}
+.form>label{padding-top:6px;color:var(--txt2);font-size:13px}
+.form .v{display:flex;flex-direction:column;gap:3px;min-width:0}
+.form .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{color:var(--mut);font-size:12px;max-width:70ch}
+@media (max-width:620px){.form{grid-template-columns:minmax(0,1fr);gap:2px 0}.form>label{padding-top:8px}}
+input.in,select.in,.ref{border:1px solid var(--inb);background:var(--inbg);border-radius:6px;padding:5px 8px;height:32px;min-width:0;max-width:100%}
+input.in::placeholder{color:var(--mut);font-style:italic}
+input.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+input.mono{font-family:var(--f-mono)}
+.ref{display:inline-flex;align-items:center;gap:8px;cursor:pointer;justify-content:space-between}
+.ref .c{font:500 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+.ref svg{color:var(--mut);flex:none}
+.w-xs{width:96px}.w-s{width:170px}.w-m{width:280px}.w-l{width:440px}.w-f{width:100%;max-width:640px}
+.chk{display:flex;align-items:center;gap:8px;min-height:32px}
+.chk input{width:16px;height:16px;accent-color:var(--navy)}
+.ro{padding-top:6px;font-variant-numeric:tabular-nums}
+.fold{border:1px solid var(--ln);border-radius:8px;background:var(--bg2)}
+.fold>summary{cursor:pointer;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary .lnk{margin-left:auto;color:var(--blue);font-size:12.5px;text-decoration:underline}
+.fold .form{margin:0 12px 12px}
+
+/* tablas */
+.tw{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);font-size:12px;white-space:nowrap}
+th.grp{border-bottom:0;padding-bottom:0;font-weight:500}
+th.grp span{display:block;border-bottom:2px solid var(--ln);padding-bottom:3px}
+td{padding:3px 8px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+td.r,th.r{text-align:right}td.c,th.c{text-align:center}
+.grid td{padding:2px 4px}
+.grid td input.in,.grid td select.in{height:28px;border-color:transparent;background:transparent;width:100%}
+.grid td input.in:hover,.grid td select.in:hover,.grid td .ref:hover{border-color:var(--inb);background:var(--inbg)}
+.grid td input.in:focus,.grid td select.in:focus{border-color:var(--inb);background:var(--inbg)}
+.grid td .ref{height:28px;border-color:transparent;background:transparent;width:100%;justify-content:flex-start}
+.grid td .ref .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt2)}
+.grid td.code{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--mut);padding-left:8px}
+.grid tr.dirty td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.grid tr.sel td,.rows tr[aria-selected=true] td{background:var(--sel)}
+.grid tr.new td{background:var(--greenb)}
+.rows tr{cursor:pointer}
+.rows tbody tr:hover td{background:var(--bg2)}
+.rows tr[aria-selected=true]:hover td{background:var(--sel)}
+.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tbar .cnt{color:var(--mut);font-size:12.5px}
+.empty{color:var(--mut);font-style:italic}
+
+/* lista con ficha */
+.split{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);min-width:0}
+.split>.lst{border-right:1px solid var(--ln);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.split>.fic{min-width:0;display:flex;flex-direction:column}
+.fic .fh{padding:12px 16px 0;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.fic .fh h2{font:600 16px var(--f-disp);margin:0}
+.fic .fh .sub{color:var(--mut);font-size:12.5px}
+.fic .fh .more{margin-left:auto}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.split>.lst{border-right:0;border-bottom:1px solid var(--ln)}}
+.rel{display:flex;gap:8px;flex-wrap:wrap}
+.rel a{border:1px solid var(--ln);border-radius:8px;padding:6px 10px;text-decoration:none;color:var(--ink);font-size:13px;display:flex;gap:8px;align-items:center;background:var(--bg2);cursor:pointer}
+.rel a:hover{border-color:var(--mut)}
+.rel a b{font:600 12px var(--f-mono);color:var(--blue)}
+
+/* conexión */
+.conn{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--ln);border-radius:8px;padding:10px 12px;background:var(--bg2)}
+.conn .dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}
+.conn .t{font-weight:600}
+.conn .d{color:var(--mut);font-size:12.5px}
+.conn .btn{margin-left:auto}
+
+/* patrón de las entradas que no se han dibujado */
+.ph{border:1px dashed var(--inb);border-radius:8px;padding:14px 16px;background:var(--bg2);max-width:78ch}
+.ph h2{font:600 14px var(--f-ui);margin:0 0 4px}
+.ph p{margin:4px 0}
+
+/* menú contextual y aviso */
+.menu{position:fixed;z-index:40;background:var(--card);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px;min-width:230px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover,.menu button:focus-visible{background:var(--bg2)}
+.menu button.dng{color:var(--red)}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--navy);color:var(--onnavy);padding:8px 14px;border-radius:8px;z-index:50;font-size:13px;max-width:calc(100% - 32px)}
+
+.notes{padding-block:4px 28px;max-width:1440px}
+.notes .card{padding:14px 18px;font-size:13.5px}
+.notes h2{font:600 16px var(--f-disp);margin:0 0 6px}
+.notes h3{font:600 14px var(--f-ui);margin:14px 0 4px}
+.notes p,.notes li{max-width:80ch}
+.notes ol,.notes ul{margin:4px 0;padding-left:20px}
+.notes li{margin:3px 0}
+</style>
+
+<div class="top gut"><span class="logo"><i></i>ProContaVF</span><span class="ctx" title="Empresa de trabajo: la fija el contenedor">Empresa de ejemplo, SL</span><span class="ctx" title="Ejercicio de trabajo">2026</span><span class="ver">Maqueta v1 · 29/11/2026 · datos ficticios</span></div>
+<div class="ctabs gut" role="tablist"><button class="ctab" role="tab" aria-selected="false">Inicio</button><button class="ctab" role="tab" aria-selected="true">Parámetros y tablas</button></div>
+
+<main class="gut">
+  <nav class="card nav" aria-label="Parámetros y tablas">
+    <label class="srch" title="Busca una tabla o un ajuste por su nombre. Intro abre el primero; Esc borra la búsqueda.">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input id="q" type="search" placeholder="Buscar un ajuste" aria-label="Buscar una tabla o un ajuste"><kbd>Ctrl+F</kbd>
+    </label>
+    <div id="nav"></div>
+  </nav>
+  <section class="card" id="scr" aria-live="polite"></section>
+</main>
+
+<section class="notes gut"><div class="card">
+  <h2>Qué cambia respecto a la pantalla de hoy</h2>
+  <ol>
+    <li><b>Navegación por áreas.</b> Las entradas se agrupan como el menú del programa (Empresa, Contabilidad e IVA, Facturación, Compras…) en lugar de repartirse entre «Catálogos» y «Empresas y ejercicios». Los grupos se pliegan y el buscador dice para qué sirve. Aparecen las cinco entradas que hoy no salen en el menú: Correo (tres), Reconocimiento de facturas de compra y Certificado de la empresa.</li>
+    <li><b>Menos entradas, porque las tablas hijas van dentro de su padre.</b> De 36 pasan a 28: Formas de pago incluye sus cuentas; Tipos de activo, su plantilla de subcuentas; Actividades (IVA), sus cambios de deducción y sus centros de coste; Empleados (190), sus familiares; Conceptos, sus tipos; Avaibook, sus alojamientos.</li>
+    <li><b>Tres patrones en lugar de uno.</b> <i>Parámetros únicos</i> (Configuración general): formulario alineado por apartados, sin lista. <i>Tabla editable</i> (Formas de pago): se escribe en la propia tabla y se guarda todo junto. <i>Lista con ficha</i> (Empresas, Tipos de activo): lista estrecha y ficha con apartados; las tablas hijas se editan dentro de la ficha.</li>
+    <li><b>Formulario alineado.</b> Etiqueta a la izquierda y campo a la derecha, siempre en el mismo orden, en lugar de bloques que se recolocan con el ancho. Debajo del campo, una nota corta solo cuando aporta algo; el valor por defecto se ve dentro del campo vacío.</li>
+    <li><b>Acciones según tu criterio.</b> «Nueva…» y las acciones generales, en la cabecera. Borrar, Duplicar, Ver uso y las acciones propias del registro, en el menú contextual (clic derecho sobre la fila; el botón «Acciones» de la ficha abre el mismo menú). Descartar y Guardar, al pie.</li>
+    <li><b>Lo que no se edita no parece un campo.</b> Los datos calculados (código, «Modificado el», recuentos) van como texto.</li>
+  </ol>
+  <h3>Qué probar en la maqueta</h3>
+  <ul>
+    <li>Configuración general, Empresas, Formas de pago, Tipos de activo y Avaibook están dibujadas enteras. El resto de entradas dicen qué patrón usarían.</li>
+    <li>Escribe en el buscador («iva», «correo», «token»), pliega un grupo, cambia un valor y mira el pie, y haz clic derecho sobre una fila.</li>
+  </ul>
+  <h3>Preguntas</h3>
+  <ol>
+    <li>¿Te encaja el reparto por áreas y los nombres de los grupos?</li>
+    <li>¿Bien que las tablas hijas se editen dentro de su padre y desaparezcan como entradas sueltas?</li>
+    <li>Tablas pequeñas: ¿edición en la propia tabla con un Guardar para todo, como en Formas de pago?</li>
+    <li>¿Mantengo el botón «Acciones» en la ficha, que repite el menú contextual, o lo dejo solo en el clic derecho?</li>
+  </ol>
+</div></section>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const plano=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const LUPA='<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+
+/* Áreas y entradas. p: patrón (u único, t tabla editable, f lista con ficha). k: palabras que también la encuentran. */
+const AREAS=[
+ ['General',[
+  {id:'general',t:'Configuración general',p:'u',sc:'Toda la instalación',d:'Ajustes comunes a todas las empresas de esta base de datos.',k:'umbral cuadre mayor correo incidencias desviar operadores ipc irav verifactu nif productor'},
+  {id:'atajos',t:'Atajos de teclado',p:'t',sc:'Toda la instalación',d:'Tecla de cada operativa del programa.',nota:'La está construyendo su propio hilo; aquí solo se le reserva el sitio.'}]],
+ ['Empresa',[
+  {id:'empresas',t:'Empresas',p:'f',sc:'Toda la instalación',d:'Datos de cada empresa: identificación, domicilio fiscal, cuentas y carpeta de documentos.',k:'cif sociedad iban cnae logo'},
+  {id:'ejercicios',t:'Ejercicios',p:'f',sc:'Empresa de ejemplo, SL',d:'Parámetros y cuentas de cada ejercicio.',nota:'Ya rediseñada el 18/11 (pestañas por proceso y botón «Auto»). No cambia.'},
+  {id:'cargos',t:'Cargos de la empresa',p:'f',sc:'Empresa de ejemplo, SL',d:'Administradores, apoderados y socios con cargo, para los modelos y las actas.'},
+  {id:'certificado',t:'Certificado de la empresa',p:'u',sc:'Empresa de ejemplo, SL',d:'Certificado electrónico con el que se presentan los modelos.',nota:'Hoy no sale en el menú: solo se llega por el buscador o desde Inicio.'}]],
+ ['Contabilidad e IVA',[
+  {id:'iva',t:'Tipos de IVA',p:'t',sc:'Toda la instalación',d:'Porcentajes de IVA y de recargo.'},
+  {id:'retencion',t:'Tipos de retención',p:'t',sc:'Toda la instalación',d:'Porcentajes de retención, con su clase y su vigencia.'},
+  {id:'actividades',t:'Actividades (IVA)',p:'f',sc:'Empresa de ejemplo, SL',d:'Actividades a efectos de IVA, con su deducción.',nota:'Incluye, como tablas dentro de la ficha, «Cambios de deducción» y «Centros de coste de la actividad», que hoy son dos entradas aparte.',k:'prorrata deduccion centros de coste'},
+  {id:'fiscales',t:'Cuentas fiscales del trimestre',p:'f',sc:'Ejercicio 2026',d:'Cuentas que bloquean el trimestre cerrado.',tag:'consulta',nota:'Recién hecha y de solo consulta. No cambia.'}]],
+ ['Cobros y pagos',[
+  {id:'fpago',t:'Formas de pago',p:'t',sc:'Toda la instalación',d:'Formas de pago y, para la empresa de trabajo, su subcuenta y su cuenta bancaria de cobro.',k:'sepa domiciliacion transferencia recibo subcuenta tesoreria'}]],
+ ['Facturación',[
+  {id:'series',t:'Series de facturación',p:'f',sc:'Ejercicio 2026',d:'Series, numeración y uso.'},
+  {id:'conceptos',t:'Conceptos',p:'f',sc:'Empresa de ejemplo, SL',d:'Conceptos facturables con su precio, IVA y cuenta.',nota:'«Tipos de concepto» pasa a un desplegable con alta dentro de esta entrada.'},
+  {id:'origenes',t:'Orígenes de venta',p:'t',sc:'Empresa de ejemplo, SL',d:'De dónde llegan las ventas por facturar.'},
+  {id:'reglas',t:'Reglas de venta',p:'f',sc:'Empresa de ejemplo, SL',d:'Cómo se factura cada origen de venta.',nota:'Ficha de 23 campos: pide una maqueta propia en una segunda pasada.'},
+  {id:'tiposfac',t:'Tipos y estados de factura',p:'t',sc:'Toda la instalación',d:'Códigos fiscales de la AEAT.',tag:'consulta',nota:'Dos tablas de solo consulta que hoy son dos entradas: se juntan en una.'}]],
+ ['Compras',[
+  {id:'recon',t:'Reconocimiento de facturas',p:'u',sc:'Empresa de ejemplo, SL',d:'Cómo se leen los PDF de las facturas de compra.',nota:'Hoy no sale en el menú.',k:'ocr textract'},
+  {id:'textos',t:'Textos clave de compras',p:'t',sc:'Empresa de ejemplo, SL',d:'Palabras que proponen la cuenta de gasto.'}]],
+ ['Activos',[
+  {id:'tactivo',t:'Tipos de activo',p:'f',sc:'Toda la instalación',d:'Tipos de activo y la plantilla de subcuentas que se crea con cada activo.',k:'plantillas subcuentas inmueble generar'},
+  {id:'tsub',t:'Tipos de subcuenta',p:'t',sc:'Toda la instalación',d:'Papeles de las subcuentas de un activo (coste, amortización, gasto…).'}]],
+ ['Modelos tributarios',[
+  {id:'emp190',t:'Empleados (190)',p:'f',sc:'Empresa de ejemplo, SL',d:'Datos de cada empleado para el modelo 190.',nota:'Los familiares de cada empleado se editan en una tabla dentro de su ficha.',k:'familiares hijos descendientes'},
+  {id:'inm',t:'Inmuebles (180 y 347)',p:'t',sc:'Empresa de ejemplo, SL',d:'Referencia catastral y situación de los inmuebles alquilados.'}]],
+ ['Documentos',[
+  {id:'tdoc',t:'Tipos de documento',p:'t',sc:'Toda la instalación',d:'Tipos del gestor documental y su subcarpeta.'}]],
+ ['Correo',[
+  {id:'ccorreo',t:'Cuenta de correo',p:'u',sc:'Ejercicio 2026',d:'Cuenta con la que se envía y se recibe.',nota:'Hoy no sale en el menú. Sus 22 campos van en tres apartados (Cuenta, Envío, Recepción) con «Probar envío» y «Probar recepción» junto a cada uno.',k:'smtp pop3'},
+  {id:'remit',t:'Remitentes autorizados',p:'t',sc:'Ejercicio 2026',d:'Quién puede enviar documentos o pedir informes.',nota:'Hoy no sale en el menú.'},
+  {id:'plant',t:'Plantillas de correo',p:'f',sc:'Empresa de ejemplo, SL',d:'Asunto y texto de cada tipo de correo.',nota:'Hoy no sale en el menú.'}]],
+ ['Integraciones',[
+  {id:'avaibook',t:'Avaibook',p:'u',sc:'Empresa de ejemplo, SL',d:'Conexión con Avaibook y alojamientos cuyas reservas se importan.',k:'token api reservas alojamientos'},
+  {id:'aws',t:'AWS',p:'u',sc:'Empresa de ejemplo, SL',d:'Claves de Amazon para el reconocimiento de facturas.',nota:'Mismo patrón que Avaibook: estado de la conexión arriba y «Probar la conexión».'},
+  {id:'eodhd',t:'Cotizaciones · EODHD',p:'u',sc:'Empresa de ejemplo, SL',d:'Clave del servicio de cotizaciones.',nota:'Mismo patrón que Avaibook.'}]],
+];
+const PATRON={u:'Parámetros únicos: formulario alineado por apartados, sin lista.',t:'Tabla editable: se escribe en la propia tabla y se guarda todo junto.',f:'Lista con ficha: lista estrecha y ficha con apartados; las tablas hijas, dentro de la ficha.'};
+const TODAS=AREAS.flatMap(([a,es])=>es.map(e=>({...e,area:a})));
+let actual='general', cambios=new Set();
+
+/* ---------- navegación ---------- */
+function pintaNav(){
+  const q=plano($('#q').value.trim()), nav=$('#nav');
+  const res=q?TODAS.filter(e=>plano(e.t+' '+e.d+' '+(e.k||'')+' '+e.area).includes(q)):null;
+  if(res&&!res.length){nav.innerHTML='<p class="none">Nada con «'+esc($('#q').value)+'». Prueba con otra palabra: se busca en el nombre de las tablas y de sus campos.</p>';return}
+  nav.innerHTML=AREAS.map(([a,es])=>{
+    const vis=res?es.filter(e=>res.some(r=>r.id===e.id)):es; if(!vis.length)return'';
+    return '<details open><summary>'+esc(a)+'<span class="n">'+vis.length+'</span></summary><ul>'+vis.map(e=>
+      '<li><button data-id="'+e.id+'" title="'+esc(e.d)+'"'+(e.id===actual?' aria-current="true"':'')+'><span>'+marca(e.t,q)+'</span>'+(e.tag?'<span class="tag">'+e.tag+'</span>':'')+'</button></li>').join('')+'</ul></details>'}).join('');
+}
+function marca(t,q){if(!q)return esc(t);const i=plano(t).indexOf(q);return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+$('#q').addEventListener('input',pintaNav);
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#nav button');if(b)b.click()}if(e.key==='Escape'){e.target.value='';pintaNav()}});
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)abre(b.dataset.id)});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();$('#q').focus();$('#q').select()}if(e.key==='Escape')cierraMenu()});
+
+/* ---------- pantalla ---------- */
+function abre(id){actual=id;cambios.clear();pintaNav();const e=TODAS.find(x=>x.id===id);
+  const cuerpo=(PANT[id]||generica)(e);
+  $('#scr').innerHTML='<header class="head"><div><h1>'+esc(e.t)+' <span class="pill p-sc" title="A qué se aplica lo que cambies aquí">'+esc(e.sc)+'</span>'+(e.tag?' <span class="pill p-def">Solo consulta</span>':'')+'</h1><div class="sub">'+esc(e.d)+'</div></div><div class="acts">'+(cuerpo.acts||'')+'</div></header>'+cuerpo.html+
+   (cuerpo.sinPie?'':'<footer class="foot"><span class="msg" id="msg">'+(cuerpo.pie||'Sin cambios')+'</span><button class="btn" id="desc" disabled title="Vuelve a los valores guardados">Descartar</button><button class="btn pri" id="guar" disabled title="Guarda los cambios (Ctrl+G)">Guardar</button></footer>');
+  if(cuerpo.listo)cuerpo.listo();
+  const g=$('#guar');if(g){g.onclick=()=>{aviso('Guardado: '+cuenta());abre(actual)};$('#desc').onclick=()=>{aviso('Cambios descartados');abre(actual)}}
+}
+function cuenta(){return cambios.size===1?'1 cambio':cambios.size+' cambios'}
+function toca(clave,fila){cambios.add(clave);if(fila)fila.classList.add('dirty');const m=$('#msg');if(!m)return;m.innerHTML='<b>'+cuenta()+' sin guardar</b>';$('#guar').disabled=$('#desc').disabled=false}
+$('#scr').addEventListener('input',e=>{const c=e.target.closest('input,select');if(c&&c.id)toca(c.id,c.closest('tr'))});
+$('#scr').addEventListener('change',e=>{const c=e.target.closest('input,select');if(c&&c.id)toca(c.id,c.closest('tr'))});
+function aviso(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>el.hidden=true,2600)}
+
+/* piezas de formulario */
+const fila=(et,ctrl,nota,ayuda)=>'<label'+(ayuda?' title="'+esc(ayuda)+'"':'')+'>'+et+'</label><div class="v">'+ctrl+(nota?'<span class="hint">'+nota+'</span>':'')+'</div>';
+const inp=(id,v,w,o={})=>'<input class="in '+(w||'w-m')+(o.c?' '+o.c:'')+'" id="'+id+'" value="'+esc(v||'')+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.t?' title="'+esc(o.t)+'"':'')+(o.type?' type="'+o.type+'"':'')+'>';
+const chk=(id,t,on,ay)=>'<label class="chk"'+(ay?' title="'+esc(ay)+'"':'')+'><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t+'</label>';
+const selc=(id,ops,v,w)=>'<select class="in '+(w||'w-m')+'" id="'+id+'">'+ops.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+const cta=(id,c,n,w)=>'<button type="button" class="ref '+(w||'w-l')+'" id="'+id+'" title="Abre el buscador de cuentas del ejercicio, filtrado por las que tienen sentido aquí (F4). Supr la vacía."><span class="c">'+(c||'<span class="empty">Sin asignar</span>')+'</span><span class="nm" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(n||'')+'</span>'+LUPA+'</button>';
+const sec=(t,p,filas)=>'<section class="sec"><h2>'+t+'</h2>'+(p?'<p>'+p+'</p>':'')+'<div class="form">'+filas.join('')+'</div></section>';
+
+const PANT={};
+PANT.general=()=>({pie:'Sin cambios · Modificado el 27/11/2026 por Ronald',html:'<div class="body">'+
+ sec('Contabilidad','',[fila('Umbral para reiniciar el cuadre del Mayor',inp('g1','','w-xs',{c:'num',ph:'0,05 €'}),'Saldo máximo, positivo o negativo, con el que «Reiniciar el cuadre del Mayor» marca una subcuenta como cuadrada.')])+
+ sec('Correo','',[fila('Correo para incidencias',inp('g2','avisos@ejemplo.test','w-l',{type:'email'}),'Recibe los resúmenes de incidencias de los procesos. Vacío: no se envían.'),
+   fila('Desviar todo el correo a',inp('g3','','w-l',{type:'email',ph:'Sin desvío: el correo va a sus destinatarios'}),'Solo para una base de datos de pruebas.')])+
+ sec('Acceso','',[fila('Ventana de entrada',chk('g4','Ocultar la lista de operadores',false,'Marcado, cada operador escribe su nombre al entrar.'))])+
+ sec('Servicios externos','Direcciones de las que el programa lee datos. Vacías, se usa la dirección oficial.',[
+   fila('Servicio del IPC (INE)',inp('g5','','w-f',{ph:'Dirección oficial del INE'})),
+   fila('Servicio del IRAV (INE)',inp('g6','','w-f',{ph:'Dirección oficial del INE'})),
+   fila('Datos fiscales del IS (AEAT)',inp('g7','','w-f',{ph:'Página de ayuda de la Sede de la AEAT'}),'La abre el botón de la pantalla del Impuesto sobre Sociedades.')])+
+ sec('VeriFactu','No es obligatorio hasta 2028. Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR.',[
+   fila('Estado',chk('g8','Activar VeriFactu',false)+'<span class="hint">Aún no disponible en esta versión.</span>'),
+   fila('Carpeta de datos',inp('g9','C:\\Datos\\VeriFactu','w-l',{c:'mono'}),'Dentro se crean Inbox, Outbox, Blockchains, Invoices y Log.')])+
+ '<details class="fold"><summary><b>Identificación del sistema informático</b><span class="hint">ProContaVF · versión 1.4 · instalación 0001 · productor B00000000</span><span class="lnk">Ver y cambiar</span></summary><div class="form">'+
+   [fila('Nombre o razón social del productor',inp('s1','Productora de ejemplo, SL','w-l')),fila('NIF del productor',inp('s2','B00000000','w-s',{c:'mono'})),
+    fila('Nombre del sistema',inp('s3','ProContaVF','w-m')),fila('Id del sistema',inp('s4','PC','w-xs',{c:'mono'})),fila('Versión',inp('s5','1.4','w-s')),
+    fila('Número de instalación',inp('s6','0001','w-m',{c:'mono'}),'No se regenera ni se reutiliza en otra instalación.'),
+    fila('Uso posible',chk('s7','Solo puede funcionar en modo VeriFactu',false)+chk('s8','Factura para varios obligados tributarios',true))].join('')+
+ '</div></details></div>'});
+
+const EMP=[{c:'EJE',n:'Empresa de ejemplo, SL',cif:'B00000000'},{c:'OTR',n:'Otra sociedad de ejemplo, SL',cif:'B11111111'}];
+let empSel=0;
+PANT.empresas=()=>({acts:'<button class="btn pri" id="nueva" title="Crea una empresa nueva">Nueva empresa…</button>',
+ html:'<div class="split"><div class="lst"><div class="tw"><table class="rows" id="lemp"><thead><tr><th>Código</th><th>Nombre</th></tr></thead><tbody>'+
+  EMP.map((e,i)=>'<tr data-i="'+i+'" data-menu="emp" data-n="'+esc(e.n)+'" tabindex="0" aria-selected="'+(i===empSel)+'"><td class="mono" style="font-family:var(--f-mono)">'+e.c+'</td><td>'+esc(e.n)+'</td></tr>').join('')+'</tbody></table></div><span class="hint">2 empresas. Clic derecho sobre una fila: Ver uso y Borrar.</span></div>'+
+ '<div class="fic"><div class="fh"><div><h2>'+esc(EMP[empSel].n)+'</h2><div class="sub">Código '+EMP[empSel].c+'</div></div><button class="btn sm more" data-menu="emp" title="Las mismas acciones del clic derecho sobre la fila">Acciones ▾</button></div><div class="body">'+
+  sec('Identificación','',[fila('Nombre',inp('e1',EMP[empSel].n,'w-l')),fila('CIF',inp('e2',EMP[empSel].cif,'w-s',{c:'mono'})),
+    fila('CNAE de la actividad principal',inp('e3','6820','w-xs',{c:'mono'}),'Cuatro cifras. Se declara en los modelos 200 y 390.')])+
+  sec('Domicilio fiscal','Sale como emisor en las facturas.',[fila('Dirección',inp('e4','Calle de Ejemplo, 1','w-l')),
+    fila('Código postal y población','<div class="row">'+inp('e5','08000','w-xs',{c:'mono'})+inp('e6','Barcelona','w-m')+'</div>'),fila('Provincia',inp('e7','Barcelona','w-m')),fila('Teléfono',inp('e8','930 000 000','w-s'))])+
+  sec('Bancos y capital','',[fila('IBAN de domiciliación',inp('e9','ES00 0000 0000 0000 0000 0000','w-m',{c:'mono'}),'Cuenta en la que la AEAT carga los modelos domiciliados.'),
+    fila('Valor nominal de la participación',inp('e10','1,00 €','w-xs',{c:'num'}),'Para el acta del reparto de dividendos.')])+
+  sec('Cuentas','Las usan las plantillas de asiento de esta empresa.',[fila('Cuadres (113)',cta('e11','1130000','Reservas voluntarias')),fila('Tesorería (570)',cta('e12','5700000','Caja, euros'))])+
+  sec('Documentos','',[fila('Carpeta de documentos',inp('e13','C:\\Datos\\Documentos\\EJE','w-l',{c:'mono'}),'Dentro se guardan los PDF por ejercicio.'),
+    fila('Logo de las facturas',inp('e14','logo.jpg','w-m',{c:'mono'}),'Se busca dentro de la carpeta de documentos. Vacío: sale el nombre de la empresa.')])+
+  '<section class="sec"><h2>Relacionado</h2><div class="rel"><a data-go="ejercicios"><b>19</b> Ejercicios</a><a data-go="cargos"><b>3</b> Cargos de la empresa</a><a data-go="certificado"><span class="pill p-ok">Vigente</span> Certificado · caduca el 14/03/2028</a></div></section>'+
+ '</div></div></div>',
+ listo(){$('#lemp').onclick=e=>{const r=e.target.closest('tr[data-i]');if(r){empSel=+r.dataset.i;abre('empresas')}};$('#nueva').onclick=()=>aviso('Abriría una ficha vacía con el foco en el código')}});
+
+const FP=[[1,'Transferencia',0,'5720001','Banco Uno, c/c','ES00 0000 …0001 · Banco Uno'],[2,'Recibo domiciliado',1,'5720001','Banco Uno, c/c','ES00 0000 …0001 · Banco Uno'],[3,'Metálico',0,'5700000','Caja, euros',''],
+ [4,'Tarjeta',0,'5720002','Banco Dos, c/c','ES00 0000 …0002 · Banco Dos'],[5,'Talón bancario',0,'','',''],[6,'Pagaré',0,'4310000','Efectos comerciales en cartera',''],[7,'Compensación',0,'','','']];
+const BANCOS=['','ES00 0000 …0001 · Banco Uno','ES00 0000 …0002 · Banco Dos'];
+PANT.fpago=()=>({acts:'<button class="btn pri" id="nfp" title="Añade una fila al final para escribir la forma de pago nueva">Nueva forma de pago</button>',
+ html:'<div class="body"><div class="tbar"><label class="srch" style="flex:1;max-width:320px"><input type="search" id="ffp" placeholder="Filtrar por cualquier columna" aria-label="Filtrar la tabla"></label><span class="cnt" id="cfp"></span></div>'+
+ '<div class="tw"><table class="grid" id="tfp"><thead><tr><th colspan="3" class="grp"><span>Común a todas las empresas</span></th><th colspan="2" class="grp"><span>En Empresa de ejemplo, SL</span></th></tr>'+
+ '<tr><th style="width:64px">Código</th><th style="min-width:200px">Descripción</th><th class="c" style="width:90px" title="Los recibos de esta forma de pago entran en las remesas SEPA">Domic. SEPA</th><th style="min-width:250px" title="Subcuenta de tesorería o de efectos que usa el asiento de cobro">Subcuenta</th><th style="min-width:190px">Cuenta bancaria de cobro</th></tr></thead><tbody></tbody></table></div>'+
+ '<span class="hint">Se escribe directamente en la tabla; Tab pasa a la celda siguiente. Clic derecho sobre una fila: Ver uso y Borrar (solo si ninguna factura la usa).</span></div>',
+ listo(){const tb=$('#tfp tbody');const pinta=()=>{const q=plano($('#ffp').value);const f=FP.filter(r=>plano(r.join(' ')).includes(q));
+   tb.innerHTML=f.map(r=>'<tr data-menu="fp" data-n="'+esc(r[1])+'"><td class="code">'+r[0]+'</td><td>'+inp('fd'+r[0],r[1],'')+'</td><td class="c"><input type="checkbox" id="fs'+r[0]+'"'+(r[2]?' checked':'')+' aria-label="Domiciliación SEPA"></td><td>'+cta('fc'+r[0],r[3],r[4],'')+'</td><td>'+selc('fb'+r[0],BANCOS,r[5],'')+'</td></tr>').join('');
+   $('#cfp').textContent=f.length===FP.length?FP.length+' formas de pago · 2 sin subcuenta':f.length+' de '+FP.length};
+  pinta();$('#ffp').oninput=pinta;
+  $('#nfp').onclick=()=>{const n=FP.length+1;tb.insertAdjacentHTML('beforeend','<tr class="new dirty"><td class="code">'+n+'</td><td>'+inp('fd'+n,'','',{ph:'Descripción'})+'</td><td class="c"><input type="checkbox" id="fs'+n+'" aria-label="Domiciliación SEPA"></td><td>'+cta('fc'+n,'','','')+'</td><td>'+selc('fb'+n,BANCOS,'','')+'</td></tr>');toca('nueva'+n);$('#fd'+n).focus()}}});
+
+const TA=[{c:'VIVIENDA',n:'Vivienda en alquiler',cat:'Inmueble',am:1,ac:1,na:6,l:[['Coste del suelo','Coste','2100',1,6],['Coste de la construcción','Coste','2110',1,6],['Amortización acumulada','Amortización acumulada','2811',1,6],['Dotación a la amortización','Gasto de amortización','6811',1,6],['Ingresos por alquiler','Ingreso','7520',1,6]]},
+ {c:'LOCAL',n:'Local comercial',cat:'Inmueble',am:1,ac:1,na:2,l:[['Coste de la construcción','Coste','2110',1,2],['Amortización acumulada','Amortización acumulada','2811',1,2],['Ingresos por alquiler','Ingreso','7521',1,2]]},
+ {c:'VEHICULO',n:'Vehículo',cat:'Elemento de transporte',am:1,ac:1,na:1,l:[['Coste','Coste','2180',1,1],['Amortización acumulada','Amortización acumulada','2818',1,1]]},
+ {c:'ETF',n:'Fondo cotizado',cat:'Inversión financiera',am:0,ac:1,na:4,l:[['Coste','Coste','5400',1,4]]},
+ {c:'EQUIPO',n:'Equipo informático',cat:'Inmovilizado material',am:1,ac:0,na:0,l:[]}];
+let taSel=0;
+PANT.tactivo=()=>{const t=TA[taSel];return{acts:'<button class="btn pri" id="nta" title="Crea un tipo de activo nuevo">Nuevo tipo…</button>',
+ html:'<div class="split"><div class="lst"><div class="tw"><table class="rows" id="lta"><thead><tr><th>Tipo</th><th class="r" title="Activos de la empresa de trabajo que son de este tipo">Activos</th></tr></thead><tbody>'+
+  TA.map((x,i)=>'<tr data-i="'+i+'" data-menu="ta" tabindex="0" aria-selected="'+(i===taSel)+'"><td>'+esc(x.n)+(x.ac?'':' <span class="pill p-def">Inactivo</span>')+'<div class="hint">'+x.cat+'</div></td><td class="r" style="font-variant-numeric:tabular-nums">'+x.na+'</td></tr>').join('')+'</tbody></table></div><span class="hint">Clic derecho: Generar subcuentas, Duplicar y Borrar.</span></div>'+
+ '<div class="fic"><div class="fh"><div><h2>'+esc(t.n)+'</h2><div class="sub">'+t.cat+' · '+t.na+' activos en esta empresa</div></div><button class="btn sm more" data-menu="ta" title="Las mismas acciones del clic derecho sobre la fila">Acciones ▾</button></div><div class="body">'+
+  sec('Tipo','',[fila('Código',inp('t1',t.c,'w-s',{c:'mono'})),fila('Nombre',inp('t2',t.n,'w-m')),fila('Categoría',selc('t3',['Inmueble','Elemento de transporte','Inmovilizado material','Inmovilizado intangible','Inversión financiera'],t.cat)),
+    fila('Opciones',chk('t4','Amortizable por defecto',t.am)+chk('t5','Activo (se ofrece al dar de alta)',t.ac))])+
+  '<section class="sec"><h2>Plantilla de subcuentas</h2><p>Subcuentas que se crean para cada activo de este tipo. Hoy es una entrada aparte («Plantillas de subcuentas») en la que hay que elegir el tipo en cada línea.</p>'+
+  '<div class="tw"><table class="grid"><thead><tr><th style="width:56px">Orden</th><th style="min-width:210px">Tipo de subcuenta</th><th style="min-width:170px">Rol</th><th style="width:90px">Prefijo</th><th class="c" style="width:70px">Activa</th><th class="r" style="width:110px" title="Subcuentas ya generadas con esta línea, en todas las empresas">Generadas</th></tr></thead><tbody>'+
+  (t.l.length?t.l.map((l,i)=>'<tr data-menu="lin" data-n="'+esc(l[0])+'"><td class="code">'+(i+1)+'</td><td>'+inp('p'+i+'a',l[0],'',{t:'Elige un tipo de subcuenta o escribe uno nuevo'})+'</td><td style="color:var(--mut);padding-left:8px">'+l[1]+'</td><td>'+inp('p'+i+'b',l[2],'',{c:'mono'})+'</td><td class="c"><input type="checkbox" id="p'+i+'c"'+(l[3]?' checked':'')+' aria-label="Activa"></td><td class="r" style="font-variant-numeric:tabular-nums;padding-right:8px">'+l[4]+'</td></tr>').join(''):'<tr><td colspan="6" class="empty" style="padding:10px 8px">Este tipo aún no tiene plantilla. «Añadir línea» crea la primera.</td></tr>')+
+  '</tbody></table></div><div class="tbar" style="margin-top:8px"><button class="btn sm" id="alin" title="Añade una línea al final de la plantilla">Añadir línea</button><span class="hint">Las filas se reordenan arrastrando o con Alt+↑ ↓.</span></div></section>'+
+ '</div></div></div>',
+ listo(){$('#lta').onclick=e=>{const r=e.target.closest('tr[data-i]');if(r){taSel=+r.dataset.i;abre('tactivo')}};$('#nta').onclick=()=>aviso('Abriría una ficha vacía con el foco en el código');$('#alin').onclick=()=>{toca('linea-nueva');aviso('Añadiría una fila vacía al final de la plantilla')}}}};
+
+const ALO=[['48213','Ático Mar 3.º 2.ª','Vivienda turística Mar, 3.º 2.ª',1],['48214','Estudio Centro','Vivienda turística Centro, 1.º',1],['51902','Apartamento Playa (antiguo)','',0]];
+PANT.avaibook=()=>({html:'<div class="body"><div class="conn"><span class="dot"></span><div><div class="t">Conectado</div><div class="d">Última importación: hoy a las 08:00 · 3 alojamientos</div></div><button class="btn" id="prob" title="Pide a Avaibook la lista de alojamientos con el token guardado y dice si responde">Probar la conexión</button></div>'+
+ sec('Conexión','',[fila('Estado',chk('a1','Conexión activa',true,'Desmarcada, no se importan reservas.')),
+   fila('Dirección de la API',inp('a2','https://api.avaibook.com/api/owner/','w-l',{c:'mono'})),
+   fila('Token',inp('a3','','w-m',{type:'password',ph:'Guardado · escribe solo para cambiarlo'}),'La clave «owner» de app.avaibook.com › API. Lo guardado nunca se muestra.'),
+   fila('Importar entradas desde',inp('a4','01/01/2026','w-s',{c:'num'}))])+
+ '<section class="sec"><h2>Alojamientos</h2><p>A qué activo corresponde cada alojamiento de Avaibook. Hoy es la entrada aparte «Avaibook · Alojamientos».</p><div class="tw"><table class="grid"><thead><tr><th style="width:80px">Id</th><th style="min-width:200px">Nombre en Avaibook</th><th style="min-width:260px">Activo relacionado</th><th class="c" style="width:120px">Importar reservas</th></tr></thead><tbody>'+
+  ALO.map((a,i)=>'<tr><td class="code">'+a[0]+'</td><td style="padding-left:8px">'+esc(a[1])+'</td><td>'+selc('al'+i,['','Vivienda turística Mar, 3.º 2.ª','Vivienda turística Centro, 1.º'],a[2],'')+'</td><td class="c"><input type="checkbox" id="ai'+i+'"'+(a[3]?' checked':'')+' aria-label="Importar reservas"></td></tr>').join('')+
+ '</tbody></table></div><span class="hint">Los alojamientos nuevos aparecen solos al probar la conexión o al importar.</span></section></div>',
+ listo(){$('#prob').onclick=()=>aviso('Avaibook responde: 3 alojamientos')}});
+
+function generica(e){return{sinPie:true,html:'<div class="body"><div class="ph"><h2>No está dibujada en esta maqueta</h2><p><b>Patrón que usaría.</b> '+PATRON[e.p]+'</p>'+(e.nota?'<p><b>Qué cambia.</b> '+esc(e.nota)+'</p>':'<p>Solo cambia el patrón; los campos son los de hoy.</p>')+'</div></div>'}}
+
+/* ---------- menú contextual ---------- */
+const MENUS={emp:[['Ver uso','Cuenta los ejercicios, conceptos y cuentas de la empresa'],['-'],['Borrar…','Solo si nada la usa','dng']],
+ fp:[['Ver uso','Cuenta las facturas y los terceros que la usan'],['-'],['Borrar…','Solo si ninguna factura la usa','dng']],
+ ta:[['Generar subcuentas…','Crea las subcuentas que faltan en los activos de este tipo; antes enseña lo que hará'],['Borrar subcuentas sin apuntes…','Quita las generadas que no tienen movimientos'],['Duplicar','Crea un tipo nuevo con la misma plantilla'],['-'],['Borrar…','Solo si ningún activo es de este tipo','dng']],
+ lin:[['Subir','Alt+↑'],['Bajar','Alt+↓'],['-'],['Quitar la línea','Solo si no ha generado subcuentas','dng']]};
+function menu(tipo,x,y,nombre){const m=$('#menu');m.innerHTML=MENUS[tipo].map(i=>i[0]==='-'?'<hr>':'<button role="menuitem" class="'+(i[2]||'')+'" title="'+esc(i[1])+'">'+i[0]+'</button>').join('');m.hidden=false;
+  m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';
+  $$('button',m).forEach(b=>b.onclick=()=>{cierraMenu();aviso(b.textContent+(nombre?' · '+nombre:''))});$('button',m).focus()}
+function cierraMenu(){$('#menu').hidden=true}
+$('#scr').addEventListener('contextmenu',e=>{const r=e.target.closest('tr[data-menu]');if(!r)return;e.preventDefault();menu(r.dataset.menu,e.clientX,e.clientY,r.dataset.n||r.cells[0].textContent.trim().split('\n')[0])});
+$('#scr').addEventListener('click',e=>{const b=e.target.closest('button[data-menu]');if(b){e.stopPropagation();const r=b.getBoundingClientRect();menu(b.dataset.menu,r.left,r.bottom+4)}
+  const g=e.target.closest('[data-go]');if(g)abre(g.dataset.go);
+  const c=e.target.closest('.ref');if(c)aviso('Abriría el buscador de cuentas, filtrado por las que encajan en este campo')});
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))cierraMenu()});
+
+pintaNav();abre('general');
+</script>
