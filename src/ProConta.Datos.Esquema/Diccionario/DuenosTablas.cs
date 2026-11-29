@@ -71,7 +71,7 @@ public static class DuenosTablas
         Asignar("correo", "correo/recepcion", "MensajesRecibidosCorreo", "AdjuntosRecibidosCorreo", "RemitentesAutorizadosCorreo");
         Asignar("nominas", "nominas", "AliasCamposNomina", "ImportacionesNomina", "Nominas");
         Asignar("implantacion", "implantacion/importador-contasol", "ImportacionesContaSol", "FasesImportacionContaSol",
-            "IncidenciasImportacionContaSol", "MapasIdentidadContaSol");
+            "IncidenciasImportacionContaSol", "MapasIdentidadContaSol", "ConfiguracionContaSol");
         Asignar("implantacion", "implantacion/migracion-erp", "MigracionesERP", "IncidenciasMigracionERP", "MapasIdentidadERP");
         Asignar("activos", "activos", "Activos", "TiposActivo", "TiposSubcuentaActivo", "PlantillasSubcuentasActivo", "SubcuentasActivo", "SubcuentasActivoOmitidas",
             "ActivosInmuebles", "PlanesAmortizacionActivo", "LotesAmortizacionActivo", "DetallesLoteAmortizacionActivo",

@@ -228,4 +228,35 @@ public sealed class ImportadorAccessTests : IDisposable
         Assert.Contains(r.Incidencias, i => i.Codigo == "ContaSol.EmpresaDistinta");
         Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos"));
     }
+
+    [Fact]
+    public async Task LaPantallaGuardaLaUbicacionYVeLaUltimaImportacionDeCadaEjercicio()
+    {
+        var explorador = new ExploradorContaSol(Bd);
+        Assert.Null(await explorador.LeerUbicacionAsync());
+        await explorador.GuardarUbicacionAsync(@"C:\ContaSol\contasol.exe");
+        await explorador.GuardarUbicacionAsync(@"D:\ContaSol\contasol.exe");
+        Assert.Equal(@"D:\ContaSol\contasol.exe", await explorador.LeerUbicacionAsync());
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM ConfiguracionContaSol"));
+
+        Assert.False((await explorador.LeerDestinoAsync("T01")).Existe);
+        var r2024 = await Ejercicio2024().CrearAsync(_carpeta);
+        var r2025 = await Ejercicio2025().CrearAsync(_carpeta);
+        await ImportarAsync(r2024, r2025);
+        await ImportarAsync(r2025);
+
+        var destino = await explorador.LeerDestinoAsync("T01");
+        Assert.True(destino.Existe);
+        Assert.False(destino.Choca("B12345674"));
+        var ultimas = await explorador.LeerImportacionesAsync("T01");
+        Assert.Equal([2024, 2025], ultimas.Keys.OrderBy(k => k));
+        Assert.Equal(3, ultimas[2024].Asientos);
+        Assert.Equal(2, ultimas[2025].Asientos);
+        Assert.True(ultimas[2025].Id > ultimas[2024].Id, "La de 2025 es la segunda importación, la última.");
+        Assert.Equal(LectorContaSol.Huella(r2025), ultimas[2025].Huella, ignoreCase: true);
+        var fichero2025 = new FicheroEjercicioContaSol("T01", 2025, r2025, File.GetLastWriteTime(r2025), new FileInfo(r2025).Length);
+        Assert.Equal(SituacionEjercicioContaSol.Importado, ExploradorContaSol.Situacion(fichero2025, ultimas[2025], LectorContaSol.Huella));
+        Assert.Equal(ultimas[2025].Incidencias, (await explorador.LeerIncidenciasAsync(ultimas[2025].Id)).Count);
+        Assert.Equal(3, await ExploradorContaSol.ContarAsientosAsync(r2024));
+    }
 }

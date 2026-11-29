@@ -31,6 +31,25 @@ public static class MigracionesImplantacion
             "TipoEntidad TEXT(30) NOT NULL, ClaveOrigen TEXT(150) NOT NULL, IdDestino LONG NOT NULL)"),
         new CrearIndice("MapasIdentidadERP", "UX_MapasIdentidadERP_Clave",
             "CREATE UNIQUE INDEX UX_MapasIdentidadERP_Clave ON MapasIdentidadERP (IdMigracionERP, TipoEntidad, ClaveOrigen)"));
+
+    /// <summary>
+    /// Ubicación de ContaSol (implantacion/importador-contasol 2026-11-29): la ruta de contasol.exe que la pantalla «Importar ContaSol»
+    /// pide la primera vez y guarda en la BD (propietario 2026-11-29 12:32, «En la BD»). Una sola fila (Id 1), común a todos los operadores.
+    /// </summary>
+    public static Migracion UbicacionContaSol { get; } = new(
+        "20261129_1300_UBICACION_CONTASOL", 261129130,
+        "Importar ContaSol: tabla ConfiguracionContaSol con la ubicación de contasol.exe.",
+        "implantacion/importador-contasol",
+        new CrearTabla("ConfiguracionContaSol",
+            "CREATE TABLE ConfiguracionContaSol (IdConfiguracionContaSol LONG NOT NULL CONSTRAINT PK_ConfiguracionContaSol PRIMARY KEY, RutaEjecutable TEXT(255))"))
+    {
+        Descripciones =
+        [
+            new("ConfiguracionContaSol", null, "Dónde está ContaSol para la pantalla «Importar ContaSol»: una sola fila, común a todos los operadores."),
+            new("ConfiguracionContaSol", "IdConfiguracionContaSol", "Siempre 1: la tabla tiene una sola fila."),
+            new("ConfiguracionContaSol", "RutaEjecutable", "Ruta completa de contasol.exe. De ella salen Datos\\Datos generales\\General.accdb (empresas, F_EMP) y Datos\\CS (una BD por empresa y ejercicio)."),
+        ],
+    };
 }
 
 /// <summary>Migraciones pedidas por el nodo norma43 (docs/norma43.md).</summary>
