@@ -373,4 +373,61 @@ public sealed class LineasN43Tests
         Assert.Contains("ninguna cuenta de banco", AsientosErpN43.Bloqueo(Erp("4300001", "7050000"), null));
         Assert.Contains("5720001", AsientosErpN43.Bloqueo(Erp("6280001", "5720009"), "5720001"));
     }
+
+    // ---------- contabilizar pendientes (norma43/conciliacion 2026-11-29 09:40) ----------
+
+    [Fact]
+    public void Contabilizar_pendientes_trata_las_pendientes_visibles_de_ejercicios_abiertos_y_deja_las_remesas_sin_explotar()
+    {
+        var lineas = new[]
+        {
+            L(1, 10m),                                      // sin cuenta
+            L(2, 20m, cuenta: true),                        // con cuenta
+            L(3, 30m, asiento: 70),                         // contabilizada
+            L(4, 40m, cerrado: true),                       // ejercicio cerrado
+            L(5, 50m, cargo: false, cuenta: true) with { Especial = ReglasPalabrasClave.EspecialRemesa },          // remesa sin explotar
+            L(6, 60m, cargo: false, cuenta: true) with { Especial = ReglasPalabrasClave.EspecialRemesa, IdExtractoDesglose = 9 }, // explotada
+        };
+        Assert.Equal([1, 2, 6], AccionesLineasN43.ParaContabilizarPendientes(lineas).Select(l => l.Id));
+    }
+
+    [Fact]
+    public void Las_aparcadas_en_la_555_cuentan_como_pendientes_y_se_pueden_reasignar_y_cambiar_de_cuenta()
+    {
+        var aparcada = L(1, 10m, asiento: 80) with { EnPendientes = true };
+        Assert.True(aparcada.AparcadaContabilizada);
+        Assert.Equal("En la 555", FiltroLineasN43.TextoEstado(aparcada));
+        Assert.True(new FiltroLineasN43(FiltroEstadoN43.Pendientes).Cumple(aparcada));
+        Assert.False(new FiltroLineasN43(FiltroEstadoN43.Contabilizadas).Cumple(aparcada));
+        var a = AccionesLineasN43.Evaluar([aparcada]);
+        Assert.Null(a.Reasignar);
+        Assert.Null(a.AsignarCuenta);
+
+        // Del ERP: solo si su asiento es «de banco limpio» y solo suyo.
+        var erp = L(2, 10m, asiento: 81, propio: false) with { EnPendientes = true };
+        Assert.True(AccionesLineasN43.ErpAparcadaSustituible(erp));
+        Assert.Null(AccionesLineasN43.Evaluar([erp]).AsignarCuenta);
+        Assert.False(AccionesLineasN43.ErpAparcadaSustituible(erp with { LineasMismoAsiento = [3] }));
+        Assert.NotNull(AccionesLineasN43.Evaluar([erp with { BloqueoDeshacerErp = "Es una nómina." }]).AsignarCuenta);
+        Assert.NotNull(AccionesLineasN43.Evaluar([erp with { EnPendientes = false }]).AsignarCuenta);
+    }
+
+    [Fact]
+    public void La_reclasificacion_de_la_555_lleva_cada_cuenta_a_su_lado_y_la_555_por_el_total_y_cuadra()
+    {
+        // Cargo repartido: las cuentas al Debe (importe firmado positivo) y la 555 al Haber.
+        var cargo = ServicioConciliacionN43.Reclasificacion(7, [new(1, "6400001", "Sueldos", 1000m, null, null), new(2, "6290001", "Otros", 500m, null, 3)],
+            "5550015", new DateTime(2026, 10, 1), "PAGO NOMINA");
+        Assert.Equal(new DateTime(2026, 10, 1), cargo.Fecha);
+        Assert.True(cargo.Cuadrado);
+        Assert.Contains(cargo.Apuntes, x => x is { Cuenta: "6400001", AlDebe: true, Importe: 1000m });
+        Assert.Contains(cargo.Apuntes, x => x is { Cuenta: "6290001", AlDebe: true, Importe: 500m, IdCentroCoste: 3 });
+        Assert.Contains(cargo.Apuntes, x => x is { Cuenta: "5550015", AlDebe: false, Importe: 1500m });
+        // Abono: al revés.
+        var abono = ServicioConciliacionN43.Reclasificacion(8, [new(1, "4751001", "Retenciones", -200m, null, null)], "5550015", new DateTime(2026, 10, 1), null);
+        Assert.True(abono.Cuadrado);
+        Assert.Contains(abono.Apuntes, x => x is { Cuenta: "4751001", AlDebe: false, Importe: 200m });
+        Assert.Contains(abono.Apuntes, x => x is { Cuenta: "5550015", AlDebe: true, Importe: 200m });
+        Assert.Contains("5550015", abono.Descripcion);
+    }
 }

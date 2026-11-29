@@ -138,11 +138,13 @@ public static class ReglasAsiento
     public const int LongitudDescripcion = 255;
 
     /// <summary>
-    /// Cuentas fiscales del trimestre (contabilidad/asientos 2026-11-13 09:45), por prefijo de código: las de los modelos 303 (472, 477,
-    /// 4700, 4750), 111 (4751, 640, 623) y 115 (4751, 621). Un asiento con algún apunte en ellas no se crea, cambia ni borra en un
-    /// trimestre cerrado; el resto (bancos, clientes, proveedores, amortizaciones…) sí, porque no altera las declaraciones presentadas.
+    /// Cuentas fiscales del trimestre (contabilidad/asientos 2026-11-29 09:40), por prefijo de código: las de los modelos 303 (472, 477,
+    /// 4700, 4750) y 111 y 115 (4751, y la 640, porque la base del 111 son todos los rendimientos del trabajo pagados aunque no lleven
+    /// retención). La 621 y la 623 ya no: el 111 y el 115 solo recogen los profesionales y alquileres con retención, y esos asientos ya llevan
+    /// la 4751. Un asiento con algún apunte en ellas no se crea, cambia ni borra en un trimestre cerrado; el resto (bancos, clientes,
+    /// proveedores, amortizaciones…) sí, porque no altera las declaraciones presentadas.
     /// </summary>
-    public static readonly IReadOnlyList<string> CuentasFiscalesTrimestre = ["472", "477", "4700", "4750", "4751", "640", "623", "621"];
+    public static readonly IReadOnlyList<string> CuentasFiscalesTrimestre = ["472", "477", "4700", "4750", "4751", "640"];
 
     /// <summary>Si la cuenta es fiscal del trimestre (<see cref="CuentasFiscalesTrimestre"/>).</summary>
     public static bool EsCuentaFiscalTrimestre(string? codigo) =>

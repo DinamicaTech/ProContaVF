@@ -26,9 +26,16 @@ public sealed class OrigenAsientoN43 : IOrigenAsiento
             if (antigua is null || nueva is null) { completo = false; continue; }
             var cambiadas = 0;
             foreach (var linea in lineas.Distinct())
+            {
+                // Sacarla de la 555 de pendientes desde el Mayor es ponerle su cuenta a mano (norma43/conciliacion 2026-11-29 09:40): deja de estar
+                // aparcada y «Reasignar por palabras clave» ya no la toca.
+                await s.EjecutarAsync(
+                    "UPDATE ImputacionesLineaExtractoBancario SET Origen = ? WHERE IdLineaExtractoBancario = ? AND IdIdentidadContable = ? AND Estado <> 'DESCARTADA' AND Origen = ?",
+                    "MANUAL", linea, antigua.Value, CuentaPendientesN43.Origen);
                 cambiadas += await s.EjecutarAsync(
                     "UPDATE ImputacionesLineaExtractoBancario SET IdIdentidadContable = ? WHERE IdLineaExtractoBancario = ? AND IdIdentidadContable = ? AND Estado <> 'DESCARTADA'",
                     nueva.Value, linea, antigua.Value);
+            }
             if (cambiadas == 0) completo = false;
         }
         return Resultado<EstadoOrigen>.Correcto(completo ? EstadoOrigen.Completo : EstadoOrigen.Parcial);

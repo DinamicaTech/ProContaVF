@@ -7,12 +7,14 @@ namespace ProConta.Norma43.Lineas;
 public enum FiltroEstadoN43
 {
     Todas,
-    /// <summary>Sin contabilizar: sin cuenta o con cuenta pendiente.</summary>
+    /// <summary>Sin contabilizar (sin cuenta o con cuenta pendiente) o aparcadas en la 555 de pendientes de su banco.</summary>
     Pendientes,
     SinCuenta,
     ConCuenta,
-    /// <summary>Contabilizadas, por ProContaVF o en el ERP.</summary>
+    /// <summary>Contabilizadas, por ProContaVF o en el ERP, salvo las aparcadas en la 555.</summary>
     Contabilizadas,
+    /// <summary>Aparcadas en la 555 de pendientes de su banco y contabilizadas: falta su cuenta buena (norma43/conciliacion 2026-11-29 09:40).</summary>
+    EnPendientes,
 }
 
 /// <summary>
@@ -59,10 +61,11 @@ public sealed record FiltroLineasN43(
         ArgumentNullException.ThrowIfNull(l);
         var estado = Estado switch
         {
-            FiltroEstadoN43.Pendientes => l.Estado is EstadoLineaN43.SinCuenta or EstadoLineaN43.ConCuenta,
+            FiltroEstadoN43.Pendientes => l.Estado is EstadoLineaN43.SinCuenta or EstadoLineaN43.ConCuenta || l.AparcadaContabilizada,
             FiltroEstadoN43.SinCuenta => l.Estado == EstadoLineaN43.SinCuenta,
             FiltroEstadoN43.ConCuenta => l.Estado == EstadoLineaN43.ConCuenta,
-            FiltroEstadoN43.Contabilizadas => l.Estado is EstadoLineaN43.Contabilizada or EstadoLineaN43.ContabilizadaErp,
+            FiltroEstadoN43.Contabilizadas => l.Estado is EstadoLineaN43.Contabilizada or EstadoLineaN43.ContabilizadaErp && !l.AparcadaContabilizada,
+            FiltroEstadoN43.EnPendientes => l.AparcadaContabilizada,
             _ => true,
         };
         if (!estado) return false;
@@ -120,8 +123,16 @@ public sealed record FiltroLineasN43(
         FiltroEstadoN43.SinCuenta => "sin cuenta",
         FiltroEstadoN43.ConCuenta => "con cuenta, sin contabilizar",
         FiltroEstadoN43.Contabilizadas => "contabilizadas",
+        FiltroEstadoN43.EnPendientes => "en la 555 de pendientes",
         _ => "todas",
     };
+
+    /// <summary>Estado de la línea para la rejilla: el de <see cref="LineaN43.Estado"/> o, si está aparcada y contabilizada, «En la 555».</summary>
+    public static string TextoEstado(LineaN43 l)
+    {
+        ArgumentNullException.ThrowIfNull(l);
+        return l.AparcadaContabilizada ? "En la 555" : TextoEstado(l.Estado);
+    }
 
     public static string TextoEstado(EstadoLineaN43 e) => e switch
     {
@@ -165,10 +176,13 @@ public sealed record AccionesLineasN43(
         var cerrada = sel.FirstOrDefault(l => l.EjercicioCerrado);
         var soloLectura = cerrada is null ? null : $"El ejercicio {cerrada.Ejercicio} está cerrado: sus líneas solo se consultan. Quítalas de la selección o reabre el ejercicio.";
         var erp = sel.FirstOrDefault(l => l.Estado == EstadoLineaN43.ContabilizadaErp);
-        var porErp = erp is null ? null
-            : erp.BloqueoDeshacerErp is null
-                ? $"El {Minuscula(erp.Rotulo)} se contabilizó en el ERP (asiento {erp.IdAsiento}): deshaz antes su asiento con «Deshacer el asiento…» y vuelve a intentarlo."
-                : $"El {Minuscula(erp.Rotulo)} se contabilizó en el ERP (asiento {erp.IdAsiento}): no se toca desde aquí. Corrígelo desde el Mayor con doble clic en su cuenta.";
+        // Las del ERP aparcadas en la 555 de pendientes con un asiento «de banco limpio» propio sí admiten cuenta: al ponérsela se sustituye
+        // su asiento (norma43/conciliacion 2026-11-29 09:40).
+        var erpFija = sel.FirstOrDefault(l => l.Estado == EstadoLineaN43.ContabilizadaErp && !ErpAparcadaSustituible(l));
+        var porErp = erpFija is null ? null
+            : erpFija.BloqueoDeshacerErp is null
+                ? $"El {Minuscula(erpFija.Rotulo)} se contabilizó en el ERP (asiento {erpFija.IdAsiento}): deshaz antes su asiento con «Deshacer el asiento…» y vuelve a intentarlo."
+                : $"El {Minuscula(erpFija.Rotulo)} se contabilizó en el ERP (asiento {erpFija.IdAsiento}): no se toca desde aquí. Corrígelo desde el Mayor con doble clic en su cuenta.";
 
         var asignar = ninguna ?? soloLectura ?? porErp;
 
@@ -197,8 +211,9 @@ public sealed record AccionesLineasN43(
 
         // Sin selección, la reasignación actúa sobre todas las pendientes sin cuenta; con selección, sobre las seleccionadas sin asiento.
         var textoReasignar = n == 0 ? "Reasignar por palabras clave (todas las pendientes)" : "Reasignar por palabras clave" + (n > 1 ? $" ({n})" : "");
-        var reasignar = soloLectura ?? (n > 0 && sel.All(l => l.IdAsiento is not null)
-            ? "Las líneas contabilizadas no se reasignan: deshaz antes su asiento si quieres cambiarles la cuenta."
+        // Las aparcadas en la 555 de pendientes (de ProContaVF) sí se reasignan: si reciben cuenta, se regenera su asiento.
+        var reasignar = soloLectura ?? (n > 0 && sel.All(l => l.IdAsiento is not null && !(l.AparcadaContabilizada && l.AsientoPropio))
+            ? "Las líneas contabilizadas no se reasignan, salvo las aparcadas en la 555 de pendientes: deshaz antes su asiento si quieres cambiarles la cuenta."
             : null);
 
         var palabras = n != 1 ? (n == 0 ? "Selecciona una línea." : "Las palabras clave se crean desde una sola línea: deja seleccionada solo una.") : null;
@@ -245,4 +260,23 @@ public sealed record AccionesLineasN43(
     }
 
     private static string Minuscula(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+
+    /// <summary>Línea del ERP aparcada en la 555 de pendientes cuyo asiento, «de banco limpio» y solo suyo, se sustituye al ponerle cuenta.</summary>
+    public static bool ErpAparcadaSustituible(LineaN43 l)
+    {
+        ArgumentNullException.ThrowIfNull(l);
+        return l is { Estado: EstadoLineaN43.ContabilizadaErp, EnPendientes: true, BloqueoDeshacerErp: null } && l.LineasMismoAsiento.Count == 0;
+    }
+
+    /// <summary>
+    /// Líneas que trata «Contabilizar pendientes» (norma43/conciliacion 2026-11-29 09:40) entre las que se ven con los filtros: las pendientes
+    /// sin asiento de ejercicios abiertos, salvo las remesas o devoluciones aún sin explotar o conciliar (palabra clave Especial 5 o 6).
+    /// Las sin cuenta se aparcan antes en la 555 de su banco.
+    /// </summary>
+    public static IReadOnlyList<LineaN43> ParaContabilizarPendientes(IEnumerable<LineaN43> visibles)
+    {
+        ArgumentNullException.ThrowIfNull(visibles);
+        return visibles.Where(l => !l.EjercicioCerrado && l.IdAsiento is null && l.Estado is EstadoLineaN43.SinCuenta or EstadoLineaN43.ConCuenta
+            && !(l.Especial is not null && ReglasPalabrasClave.AdmiteSinCuenta(l.Especial) && !l.Explotada)).ToList();
+    }
 }
