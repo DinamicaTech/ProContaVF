@@ -1,0 +1,314 @@
+<title>Reglas de venta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Parámetros y tablas › Facturación › Reglas de venta (nodo usabilidad; pantalla de facturacion/reservas). Datos ficticios.
+   Tokens y piezas de la maqueta validada de Parámetros y tablas.
+   Composición: lista de reglas agrupada por origen a la izquierda; ficha a la derecha con una frase resumen y cuatro apartados. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--sel:#E3ECF6;--shadow:rgba(20,33,58,.18);--onnavy:#FFFFFF;--onnavy2:#C9CED8;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;--sel:#1E3150;--shadow:rgba(0,0,0,.5);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--navy);color:var(--onnavy);display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--navy2);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--onnavy2)}
+.top .ver{margin-left:auto;font-size:12.5px;color:var(--onnavy2)}
+.ctabs{background:var(--navy3);display:flex;gap:2px;overflow-x:auto;padding-top:6px}
+.ctab{background:transparent;border:0;color:var(--onnavy2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.ctab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:248px minmax(0,1fr);gap:12px;align-items:start;max-width:1440px;padding-block:14px}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+
+/* navegación */
+.nav{padding:10px}
+.srch{display:flex;align-items:center;gap:6px;border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:0 8px;height:34px}
+.srch input{border:0;background:none;flex:1;min-width:0;outline:none;height:100%}
+.srch:focus-within{outline:2px solid var(--or2);outline-offset:1px}
+.srch svg{flex:none;color:var(--mut)}
+kbd{font:500 11px var(--f-mono);border:1px solid var(--inb);border-radius:4px;padding:0 4px;color:var(--mut);background:var(--card)}
+.nav details{margin-top:6px}
+.nav summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;font-weight:600;font-size:12.5px;color:var(--mut)}
+.nav summary::-webkit-details-marker{display:none}
+.nav summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s;margin-right:2px}
+.nav details[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.nav summary::before{transition:none}}
+.nav summary .n{margin-left:auto;font:500 11px var(--f-mono);color:var(--mut)}
+.nav ul{list-style:none;margin:0;padding:0 0 2px}
+.nav li button{width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px 5px 20px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:13.5px}
+.nav li button:hover{background:var(--bg2)}
+.nav li button[aria-current=true]{background:var(--sel);font-weight:600}
+.nav li .tag{margin-left:auto;font-size:10.5px;color:var(--mut);white-space:nowrap}
+.nav .none{color:var(--mut);font-size:13px;padding:10px 6px}
+mark{background:var(--ambb);color:inherit;border-radius:2px}
+
+/* contenido */
+.head{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.head h1{font:600 20px var(--f-disp);margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;text-wrap:balance}
+.head .sub{color:var(--mut);font-size:13px;max-width:78ch}
+.head .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 9px;font:600 11.5px var(--f-ui);white-space:nowrap}
+.p-sc{background:var(--blueb);color:var(--blue)}.p-ok{background:var(--greenb);color:var(--green)}.p-def{background:var(--ln2);color:var(--mut)}.p-warn{background:var(--ambb);color:var(--amb)}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--navy);color:var(--onnavy);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.body{padding:14px 16px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--ln);flex-wrap:wrap;background:var(--bg2);border-radius:0 0 10px 10px;position:sticky;bottom:0}
+.foot .msg{color:var(--mut);font-size:12.5px;flex:1;min-width:160px}
+.foot .msg b{color:var(--amb)}
+
+/* formulario alineado: etiqueta | campo y nota */
+.sec>h2{font:600 14px var(--f-ui);margin:0 0 2px}
+.sec>p{margin:0 0 8px;color:var(--mut);font-size:12.5px;max-width:78ch}
+.form{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr);gap:8px 16px;align-items:start;border-top:1px solid var(--ln2);padding-top:10px}
+.form>label{padding-top:6px;color:var(--txt2);font-size:13px}
+.form .v{display:flex;flex-direction:column;gap:3px;min-width:0}
+.form .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint{color:var(--mut);font-size:12px;max-width:70ch}
+@media (max-width:620px){.form{grid-template-columns:minmax(0,1fr);gap:2px 0}.form>label{padding-top:8px}}
+input.in,select.in,.ref{border:1px solid var(--inb);background:var(--inbg);border-radius:6px;padding:5px 8px;height:32px;min-width:0;max-width:100%}
+input.in::placeholder{color:var(--mut);font-style:italic}
+input.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+input.mono{font-family:var(--f-mono)}
+.ref{display:inline-flex;align-items:center;gap:8px;cursor:pointer;justify-content:space-between}
+.ref .c{font:500 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+.ref svg{color:var(--mut);flex:none}
+.w-xs{width:96px}.w-s{width:170px}.w-m{width:280px}.w-l{width:440px}.w-f{width:100%;max-width:640px}
+.chk{display:flex;align-items:center;gap:8px;min-height:32px}
+.chk input{width:16px;height:16px;accent-color:var(--navy)}
+.ro{padding-top:6px;font-variant-numeric:tabular-nums}
+.fold{border:1px solid var(--ln);border-radius:8px;background:var(--bg2)}
+.fold>summary{cursor:pointer;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary .lnk{margin-left:auto;color:var(--blue);font-size:12.5px;text-decoration:underline}
+.fold .form{margin:0 12px 12px}
+
+/* tablas */
+.tw{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);font-size:12px;white-space:nowrap}
+th.grp{border-bottom:0;padding-bottom:0;font-weight:500}
+th.grp span{display:block;border-bottom:2px solid var(--ln);padding-bottom:3px}
+td{padding:3px 8px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+td.r,th.r{text-align:right}td.c,th.c{text-align:center}
+.grid td{padding:2px 4px}
+.grid td input.in,.grid td select.in{height:28px;border-color:transparent;background:transparent;width:100%}
+.grid td input.in:hover,.grid td select.in:hover,.grid td .ref:hover{border-color:var(--inb);background:var(--inbg)}
+.grid td input.in:focus,.grid td select.in:focus{border-color:var(--inb);background:var(--inbg)}
+.grid td .ref{height:28px;border-color:transparent;background:transparent;width:100%;justify-content:flex-start}
+.grid td .ref .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt2)}
+.grid td.code{font-family:var(--f-mono);font-variant-numeric:tabular-nums;color:var(--mut);padding-left:8px}
+.grid tr.dirty td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.grid tr.sel td,.rows tr[aria-selected=true] td{background:var(--sel)}
+.grid tr.new td{background:var(--greenb)}
+.rows tr{cursor:pointer}
+.rows tbody tr:hover td{background:var(--bg2)}
+.rows tr[aria-selected=true]:hover td{background:var(--sel)}
+.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tbar .cnt{color:var(--mut);font-size:12.5px}
+.empty{color:var(--mut);font-style:italic}
+
+/* lista con ficha */
+.split{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);min-width:0}
+.split>.lst{border-right:1px solid var(--ln);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.split>.fic{min-width:0;display:flex;flex-direction:column}
+.fic .fh{padding:12px 16px 0;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.fic .fh h2{font:600 16px var(--f-disp);margin:0}
+.fic .fh .sub{color:var(--mut);font-size:12.5px}
+.fic .fh .more{margin-left:auto}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.split>.lst{border-right:0;border-bottom:1px solid var(--ln)}}
+.rel{display:flex;gap:8px;flex-wrap:wrap}
+.rel a{border:1px solid var(--ln);border-radius:8px;padding:6px 10px;text-decoration:none;color:var(--ink);font-size:13px;display:flex;gap:8px;align-items:center;background:var(--bg2);cursor:pointer}
+.rel a:hover{border-color:var(--mut)}
+.rel a b{font:600 12px var(--f-mono);color:var(--blue)}
+
+/* conexión */
+.conn{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--ln);border-radius:8px;padding:10px 12px;background:var(--bg2)}
+.conn .dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}
+.conn .t{font-weight:600}
+.conn .d{color:var(--mut);font-size:12.5px}
+.conn .btn{margin-left:auto}
+
+/* patrón de las entradas que no se han dibujado */
+.ph{border:1px dashed var(--inb);border-radius:8px;padding:14px 16px;background:var(--bg2);max-width:78ch}
+.ph h2{font:600 14px var(--f-ui);margin:0 0 4px}
+.ph p{margin:4px 0}
+
+/* menú contextual y aviso */
+.menu{position:fixed;z-index:40;background:var(--card);border:1px solid var(--ln);border-radius:8px;box-shadow:0 8px 28px var(--shadow);padding:4px;min-width:230px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover,.menu button:focus-visible{background:var(--bg2)}
+.menu button.dng{color:var(--red)}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--navy);color:var(--onnavy);padding:8px 14px;border-radius:8px;z-index:50;font-size:13px;max-width:calc(100% - 32px)}
+
+.notes{padding-block:4px 28px;max-width:1440px}
+.notes .card{padding:14px 18px;font-size:13.5px}
+.notes h2{font:600 16px var(--f-disp);margin:0 0 6px}
+.notes h3{font:600 14px var(--f-ui);margin:14px 0 4px}
+.notes p,.notes li{max-width:80ch}
+.notes ol,.notes ul{margin:4px 0;padding-left:20px}
+.notes li{margin:3px 0}
+
+.crumb{font-size:12.5px;color:var(--mut);padding-block:12px 0;max-width:1440px}
+.crumb b{color:var(--ink);font-weight:600}
+main.one{grid-template-columns:minmax(0,1fr)}
+.split.wide{grid-template-columns:minmax(300px,470px) minmax(0,1fr)}
+@media (max-width:860px){.split.wide{grid-template-columns:minmax(0,1fr)}}
+tr.org td{background:var(--bg2);font-weight:600;font-size:12.5px;color:var(--txt2);padding:6px 8px;cursor:default}
+tr.org td span{font-weight:400;color:var(--mut);margin-left:6px}
+.rows td.nm{padding-left:18px}
+.rows tr.off td{color:var(--mut)}
+.sum{border:1px solid var(--ln);background:var(--bg2);border-radius:8px;padding:10px 12px;max-width:78ch}
+.sum b{font-weight:600}
+.opts{display:flex;flex-direction:column;gap:4px}
+.opt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px}
+.opt input[type=radio]{width:16px;height:16px;accent-color:var(--navy);flex:none}
+.opt .sub{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt.dis .sub{opacity:.45}
+.opt{min-width:0;max-width:100%}.opt .sub{min-width:0;flex:1 1 220px}.opt .sub select.in{flex:1 1 180px;width:auto}
+.form .v select.in{max-width:100%}.fic .body{min-width:0;overflow:hidden}.rows td{white-space:nowrap}.rows td.nm{white-space:normal}
+</style>
+
+<div class="top gut"><span class="logo"><i></i>ProContaVF</span><span class="ctx" title="Empresa de trabajo: la fija el contenedor">Empresa de ejemplo, SL</span><span class="ctx" title="Ejercicio de trabajo">2026</span><span class="ver">Maqueta v2 · 29/11/2026 · datos ficticios</span></div>
+<div class="ctabs gut" role="tablist"><button class="ctab" role="tab" aria-selected="false">Inicio</button><button class="ctab" role="tab" aria-selected="true">Parámetros y tablas</button></div>
+<div class="crumb gut">Parámetros y tablas › Facturación › <b>Reglas de venta</b> · la navegación de la izquierda es la de la maqueta ya validada y no se repite aquí</div>
+
+<main class="gut one">
+  <section class="card">
+    <header class="head"><div><h1>Reglas de venta <span class="pill p-sc" title="A qué se aplica lo que cambies aquí">Empresa de ejemplo, SL</span></h1>
+      <div class="sub">Cómo se factura lo que llega de cada origen (Airbnb, Booking, reservas directas): concepto, IVA, cliente y agrupación. Se aplican al facturar, así que un cambio vale para todo lo que aún esté pendiente.</div></div>
+      <div class="acts"><button class="btn pri" id="nueva" title="Crea una regla para un origen, general o de un activo concreto">Nueva regla…</button></div></header>
+    <div class="split wide">
+      <div class="lst">
+        <div class="tw"><table class="rows" id="lst"><thead><tr><th>Se aplica a</th><th title="Tratamiento del IVA de la línea de factura">IVA</th><th title="A nombre de quién sale la factura">Factura a</th><th title="Cada cuánto se juntan las ventas en una factura">Agrupa</th></tr></thead><tbody></tbody></table></div>
+        <span class="hint" id="cnt"></span>
+        <span class="hint">Ctrl+clic o Mayús+clic eligen varias. Clic derecho: Duplicar para otro activo y Borrar.</span>
+      </div>
+      <div class="fic" id="fic"></div>
+    </div>
+    <footer class="foot"><span class="msg" id="msg">Sin cambios</span><button class="btn" id="desc" disabled title="Vuelve a los valores guardados">Descartar</button><button class="btn pri" id="guar" disabled title="Guarda los cambios (Ctrl+G)">Guardar</button></footer>
+  </section>
+</main>
+
+<section class="notes gut"><div class="card">
+  <h2>Qué cambia respecto a la ficha de hoy</h2>
+  <ol>
+    <li><b>La lista se agrupa por origen</b> y dice de un vistazo lo que hace cada regla: IVA, a quién se factura y cómo agrupa. La regla general del origen («Todos los activos») va la primera y las de un activo concreto, debajo. Hoy es una lista plana de ocho columnas.</li>
+    <li><b>Una frase resume la regla</b> en la cabecera de la ficha y cambia según editas, para comprobar que dice lo que quieres antes de guardar.</li>
+    <li><b>Los campos van en cuatro apartados</b> que siguen el orden en que se piensa una regla: a qué se aplica, qué se factura, a quién y cómo se agrupan. Hoy van seguidos, con «Cómo se facturan» como único grupo.</li>
+    <li><b>El IVA es una sola elección</b> entre exenta, sujeta con su porcentaje o el IVA del concepto. Hoy son dos campos sueltos y el programa avisa al guardar si no casan.</li>
+    <li><b>«A quién» también es una elección:</b> a la plataforma o a cada huésped. Con el huésped se explica qué cliente presta su cuenta 430. El acreedor de la comisión solo aparece cuando tiene sentido.</li>
+  </ol>
+  <h3>Qué probar</h3>
+  <ul><li>Abre el clic derecho sobre una regla; cambia el IVA o el destinatario en la ficha y mira la frase y el pie.</li></ul>
+  <h3>Decisiones del propietario (29/11/2026 17:31)</h3>
+  <ol>
+    <li>La lista agrupada por origen, con la regla general primero: de acuerdo.</li>
+    <li>«Cambiar el IVA…» de varias reglas a la vez no se hace: se cambia rápido a mano y es una sola vez. Quitado de la maqueta.</li>
+    <li>No falta nada en la ficha.</li>
+  </ol>
+  <p><b>Corrección.</b> En la revisión dije que esta ficha tenía 23 campos; son 12. El problema no es la cantidad sino que van sin ordenar y con dos de ellos dependiendo uno del otro.</p>
+</div></section>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ORIG=['Airbnb','Booking','Reservas directas'];
+const ACT=['Todos los activos','Vivienda turística Mar, 3.º 2.ª','Vivienda turística Centro, 1.º','Vivienda turística Puerto, ático'];
+const CONC=['Alquiler piso turístico (7520001)','Alquiler de temporada (7520002)','Sin concepto'];
+const CLI=['Clientes varios Airbnb (4300012)','Booking.com BV (4300015)','Clientes varios directos (4300020)','Sin cliente (cada venta lleva el suyo)'];
+const ACR=['El mismo tercero que el cliente','Airbnb Ireland UC (4100031)','Booking.com BV (4100034)'];
+const AGR=['No agrupar','Semanal','Quincenal','Mensual','Trimestral','Anual'];
+const CAU=['E1 · artículo 20 (alquiler sin servicios de hostelería)','E2 · artículo 21','E3 · artículo 22','E4 · artículos 23 y 24','E5 · artículo 25','E6 · otros'];
+/* iva: 'E' exenta (cau), 'S' sujeta (pct), 'C' la del concepto */
+const BASE=[
+ {o:0,a:0,c:0,iva:'E',cau:0,pct:'',cli:0,hue:false,acr:1,agr:3,sep:true,val:false,on:true},
+ {o:0,a:1,c:0,iva:'S',cau:0,pct:'10',cli:0,hue:false,acr:1,agr:3,sep:true,val:false,on:true},
+ {o:1,a:0,c:0,iva:'E',cau:0,pct:'',cli:1,hue:false,acr:0,agr:3,sep:false,val:true,on:true},
+ {o:1,a:3,c:1,iva:'E',cau:0,pct:'',cli:1,hue:false,acr:0,agr:4,sep:true,val:true,on:true},
+ {o:2,a:0,c:0,iva:'E',cau:0,pct:'',cli:2,hue:true,acr:0,agr:0,sep:true,val:false,on:true},
+ {o:2,a:2,c:0,iva:'C',cau:0,pct:'',cli:2,hue:true,acr:0,agr:0,sep:true,val:false,on:false}];
+let R=JSON.parse(JSON.stringify(BASE)), sel=new Set([0]), foco=0, cambios=0;
+
+const ivaTxt=r=>r.iva==='E'?'Exenta '+CAU[r.cau].slice(0,2):r.iva==='S'?(r.pct||'?')+' %':'Del concepto';
+function lista(){let h='';ORIG.forEach((o,oi)=>{const rs=R.map((r,i)=>[r,i]).filter(([r])=>r.o===oi);if(!rs.length)return;
+  h+='<tr class="org"><td colspan="4">'+o+'<span>'+(rs.length===1?'1 regla':rs.length+' reglas')+'</span></td></tr>';
+  rs.forEach(([r,i])=>{h+='<tr data-i="'+i+'" tabindex="0" class="'+(r.on?'':'off')+'" aria-selected="'+sel.has(i)+'"><td class="nm">'+(r.a===0?'<b>Todos los activos</b>':esc(ACT[r.a]))+(r.on?'':' <span class="pill p-def">Inactiva</span>')+'</td><td><span class="pill '+(r.iva==='S'?'p-warn':r.iva==='E'?'p-ok':'p-def')+'">'+ivaTxt(r)+'</span></td><td>'+(r.hue?'Huésped':'Plataforma')+'</td><td>'+AGR[r.agr]+'</td></tr>'})});
+  $('#lst tbody').innerHTML=h;$('#cnt').textContent=R.length+' reglas en '+ORIG.length+' orígenes'+(sel.size>1?' · '+sel.size+' seleccionadas':'')}
+function frase(r){const q=r.a===0?'de todos los activos sin regla propia':'de «'+ACT[r.a]+'»';
+  const iva=r.iva==='E'?'exentas de IVA ('+CAU[r.cau].slice(0,2)+')':r.iva==='S'?'con IVA del '+(r.pct||'?')+' % incluido en el importe':'con el IVA de su concepto';
+  const quien=r.hue?'a nombre de cada huésped, con la cuenta 430 de '+CLI[r.cli].replace(/ \(.*/,''):'a '+CLI[r.cli].replace(/ \(.*/,'');
+  const agr=r.hue||r.agr===0?'una factura por reserva':'una factura '+['','a la semana','a la quincena','al mes','al trimestre','al año'][r.agr]+(r.sep?' por activo':' para todos los activos');
+  return (r.on?'':'<b>Regla inactiva: no se aplica.</b> ')+'Las ventas de <b>'+ORIG[r.o]+'</b> '+q+' se facturan <b>'+quien+'</b>, '+iva+': '+agr+', y quedan '+(r.val?'<b>numeradas y contabilizadas</b>':'<b>en borrador</b>')+'.'}
+const sl=(id,ops,v,w)=>'<select class="in '+(w||'w-l')+'" id="'+id+'">'+ops.map((o,i)=>'<option value="'+i+'"'+(i===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+const fl=(et,c,nota,ay)=>'<label'+(ay?' title="'+esc(ay)+'"':'')+'>'+et+'</label><div class="v">'+c+(nota?'<span class="hint">'+nota+'</span>':'')+'</div>';
+const sec=(t,f)=>'<section class="sec"><h2>'+t+'</h2><div class="form">'+f.join('')+'</div></section>';
+const rad=(n,v,on,t,sub)=>'<label class="opt'+(on?'':' dis')+'"><input type="radio" name="'+n+'" value="'+v+'"'+(on?' checked':'')+'> '+t+(sub?'<span class="sub">'+sub+'</span>':'')+'</label>';
+function ficha(){const f=$('#fic');
+  if(sel.size>1){f.innerHTML='<div class="body"><div class="ph"><h2>'+sel.size+' reglas seleccionadas</h2><p>La ficha se edita con una sola regla. Con varias, el clic derecho ofrece «Borrar las '+sel.size+' reglas…».</p></div></div>';return}
+  const r=R[foco],d=x=>x?'':' disabled';
+  f.innerHTML='<div class="fh"><div><h2>'+ORIG[r.o]+' · '+esc(ACT[r.a])+'</h2><div class="sub">'+(r.a===0?'Regla general del origen':'Regla propia de este activo: manda sobre la general')+'</div></div><button class="btn sm more" id="acc" title="Las mismas acciones del clic derecho sobre la fila">Acciones ▾</button></div><div class="body">'+
+   '<div class="sum" id="sum">'+frase(r)+'</div>'+
+   sec('A qué se aplica',[fl('Origen',sl('o',ORIG,r.o,'w-m')),fl('Activo',sl('a',ACT,r.a),'«Todos los activos» vale para los del origen que no tengan una regla propia.'),
+     fl('Estado','<label class="chk"><input type="checkbox" id="on"'+(r.on?' checked':'')+'> Regla activa</label>')])+
+   sec('Qué se factura',[fl('Concepto',sl('c',CONC,r.c),'Da el texto de la línea y la cuenta de venta.'),
+     fl('IVA','<div class="opts" id="iva">'+rad('iva','E',r.iva==='E','Exenta',sl('cau',CAU,r.cau,'w-l'))+rad('iva','S',r.iva==='S','Sujeta, al','<input class="in w-xs num" id="pct" value="'+esc(r.pct)+'" placeholder="10" aria-label="Porcentaje de IVA"> % <span class="hint">El importe de la venta lleva el IVA incluido.</span>')+rad('iva','C',r.iva==='C','Con el IVA del concepto')+'</div>')])+
+   sec('A quién se factura',[fl('Destinatario','<div class="opts" id="hue">'+rad('hue','0',!r.hue,'A la plataforma o al cliente de la regla')+rad('hue','1',r.hue,'A cada huésped, con su nombre','<span class="hint">Una factura por reserva. Con NIF sale completa; sin NIF, simplificada.</span>')+'</div>'),
+     fl(r.hue?'Cliente que presta su cuenta 430':'Cliente',sl('cli',CLI,r.cli),r.hue?'Los huéspedes se dan de alta como clientes y comparten la cuenta 430 de este.':'Una venta puede llevar otro si el huésped pide la factura a su nombre.'),
+     fl('Acreedor de la comisión',sl('acr',ACR,r.acr),'Quien factura la comisión de la plataforma; se compensa contra la 430 del cliente.')])+
+   sec('Cómo se agrupan',[fl('Una factura',sl('agr',AGR.map((x,i)=>i?['','por semana, de lunes a domingo','por quincena','por mes','por trimestre','por año'][i]:'por cada venta, sin agrupar'),r.hue?0:r.agr,'w-m').replace('<select','<select'+d(!r.hue)),r.hue?'Al facturar a cada huésped siempre es una factura por reserva.':'Según la fecha de entrada de cada venta.'),
+     fl('Activos','<label class="chk"><input type="checkbox" id="sep"'+(r.sep?' checked':'')+d(!r.hue&&r.agr>0)+'> Una factura por activo en cada periodo</label>'),
+     fl('Al facturar','<div class="opts" id="val">'+rad('val','0',!r.val,'Dejarlas en borrador, para revisarlas en Facturas')+rad('val','1',r.val,'Numerarlas, validarlas y generar su asiento')+'</div>')])+
+   '</div>';
+  $('#acc').onclick=e=>{e.stopPropagation();const b=e.target.getBoundingClientRect();menu(b.left,b.bottom+4)}}
+function toca(){cambios++;$('#msg').innerHTML='<b>'+(cambios===1?'1 cambio':cambios+' cambios')+' sin guardar</b>';$('#guar').disabled=$('#desc').disabled=false}
+$('#fic').addEventListener('change',e=>{const r=R[foco],t=e.target;if(!t.id&&!t.name)return;
+  if(t.name==='iva')r.iva=t.value;else if(t.name==='hue')r.hue=t.value==='1';else if(t.name==='val')r.val=t.value==='1';
+  else if(t.id==='on')r.on=t.checked;else if(t.id==='sep')r.sep=t.checked;else if(t.id==='pct'){r.pct=t.value.trim();r.iva='S'}
+  else if(t.id==='cau'){r.cau=+t.value;r.iva='E'}else if(['o','a','c','cli','acr','agr'].includes(t.id))r[t.id]=+t.value;
+  toca();lista();ficha()});
+$('#lst').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const i=+tr.dataset.i;
+  if(e.ctrlKey||e.metaKey){sel.has(i)&&sel.size>1?sel.delete(i):sel.add(i)}else if(e.shiftKey){const a=Math.min(foco,i),b=Math.max(foco,i);sel=new Set();for(let k=a;k<=b;k++)sel.add(k)}else sel=new Set([i]);
+  foco=sel.has(i)?i:[...sel][0];lista();ficha()});
+$('#lst').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;e.preventDefault();const i=+tr.dataset.i;if(!sel.has(i)){sel=new Set([i]);foco=i;lista();ficha()}menu(e.clientX,e.clientY)});
+function menu(x,y){const m=$('#menu'),n=sel.size;
+  m.innerHTML=(n===1?'<button role="menuitem" data-k="dup" title="Crea una regla igual para otro activo del mismo origen">Duplicar para otro activo…</button>':'')+
+   ''+(n===1?'<hr>':'')+'<button role="menuitem" class="dng" data-k="del" title="Lo que ya está facturado no cambia">Borrar'+(n>1?' las '+n+' reglas':'')+'…</button>';
+  m.hidden=false;m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+'px';
+  $$('button',m).forEach(b=>b.onclick=()=>{m.hidden=true;aviso(b.textContent.replace('…','')+': pediría confirmación')});$('button',m).focus()}
+function aviso(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(()=>el.hidden=true,2800)}
+function reinicia(msg){cambios=0;$('#msg').textContent='Sin cambios';$('#guar').disabled=$('#desc').disabled=true;lista();ficha();aviso(msg)}
+$('#guar').onclick=()=>{BASE.splice(0,BASE.length,...JSON.parse(JSON.stringify(R)));reinicia('Guardado')};
+$('#desc').onclick=()=>{R=JSON.parse(JSON.stringify(BASE));reinicia('Cambios descartados')};
+$('#nueva').onclick=()=>aviso('Abriría una regla nueva: exenta E1, mensual, separada por activo y en borrador');
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))$('#menu').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true}});
+lista();ficha();
+</script>
