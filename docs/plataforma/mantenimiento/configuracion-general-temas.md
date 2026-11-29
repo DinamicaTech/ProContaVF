@@ -1,6 +1,5 @@
 ---
 title: Configuración general por temas
-status: draft
 depends_on: [plataforma/mantenimiento, facturacion/verifactu]
 threads:
   - 2026-11-29 16:08 · Rediseñar fichas de correo, integraciones y configuración | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9TDEpMPM9KUPJhRh8dZ8cE
@@ -13,7 +12,7 @@ La ficha «Configuración general» de Parámetros y tablas (General › Configu
 - Servicios externos: las direcciones del IPC, del IRAV y de los datos fiscales del IS. Vacías, se usa la oficial.
 - VeriFactu: activarlo y la carpeta de datos.
 
-Al final va «Identificación del sistema informático», plegada, con una línea de resumen (nombre, versión, instalación y NIF del productor). Se abre con un clic. «Modificado el / por» ya no está en la ficha: va en el pie («Sin cambios · Modificado el 27/11/2026 por Ronald»). Pendiente: que el propietario lo pruebe en pantalla.
+Al final va «Identificación del sistema informático», plegada, con una línea de resumen (nombre, versión, instalación y NIF del productor). Se abre con un clic. «Modificado el / por» ya no está en la ficha: va en el pie («Sin cambios · Modificado el 27/11/2026 por Ronald»).
 **Aceptación:** la ficha muestra los cinco temas en ese orden, con el formulario alineado, y la identificación del sistema plegada con su resumen; el pie dice cuándo y quién la cambió; guardar sigue funcionando igual y no se pierde ningún valor.
 
 ## Decisions
@@ -27,8 +26,10 @@ Al final va «Identificación del sistema informático», plegada, con una líne
   - Notas: «Solo para una base de datos de pruebas» en el desvío, «Aún no disponible en esta versión» en VeriFactu y la del botón del Impuesto sobre Sociedades.
 
   Los dos «Tipo de uso posible» siguen siendo desplegables S/N porque así se guardan. Sin cambio de esquema. Lo comprueba `FichasConfiguracionTests` (Facturacion.Tests).
+- 2026-11-29 17:43 · Validado por el propietario: «Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.», tras ver las capturas de la PR #211.
 
 ## Requirements
 - 2026-11-29 16:08 · Abre un hilo para terminar las fichas de Parámetros y tablas según la maqueta: Cuenta de correo en apartados, estado de la conexión en AWS y EODHD, y Configuración general por temas
 - 2026-11-29 16:52 · 3. a
 - 2026-11-29 16:52 · answer: «Modificado el / por» de Configuración general → (a) al pie, como en la maqueta
+- 2026-11-29 17:43 · Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.

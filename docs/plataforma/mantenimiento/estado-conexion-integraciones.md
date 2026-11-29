@@ -1,13 +1,12 @@
 ---
 title: Estado de la conexión en Integraciones
-status: draft
 depends_on: [plataforma/mantenimiento, plataforma/mantenimiento/conexion-aws, activos/activos-financieros, facturacion/reservas]
 threads:
   - 2026-11-29 14:20 · Rediseñar el motor de Parámetros y tablas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GW6rZZCLSEJG8uehZK32qcn
   - 2026-11-29 16:08 · Rediseñar fichas de correo, integraciones y configuración | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9TDEpMPM9KUPJhRh8dZ8cE
 ---
 ## Summary
-Las entradas de Integraciones «AWS», «Cotizaciones · EODHD» y «Avaibook» siguen el patrón de la ficha de Avaibook de la maqueta de Parámetros y tablas (`sources/maquetas/ParametrosYTablas/`). Arriba va una banda con el estado de la conexión: un punto de color, el estado, una línea de detalle que se puede copiar y el botón «Probar la conexión». Debajo va el formulario alineado con las claves. Los estados son: gris si no hay datos o la conexión está desactivada, ámbar si hay datos guardados sin probar, verde si la última prueba fue bien y rojo si falló o si lo guardado no se puede leer. La última prueba se recuerda solo mientras el programa está abierto y se olvida al guardar otros datos. Pendiente: que el propietario lo pruebe en pantalla.
+Las entradas de Integraciones «AWS», «Cotizaciones · EODHD» y «Avaibook» siguen el patrón de la ficha de Avaibook de la maqueta de Parámetros y tablas (`sources/maquetas/ParametrosYTablas/`). Arriba va una banda con el estado de la conexión: un punto de color, el estado, una línea de detalle que se puede copiar y el botón «Probar la conexión». Debajo va el formulario alineado con las claves. Los estados son: gris si no hay datos o la conexión está desactivada, ámbar si hay datos guardados sin probar, verde si la última prueba fue bien y rojo si falló o si lo guardado no se puede leer. La última prueba se recuerda solo mientras el programa está abierto y se olvida al guardar otros datos.
 **Aceptación:** en AWS y en EODHD (y en Avaibook) se ve arriba el estado de la conexión y «Probar la conexión» lo actualiza; las claves guardadas siguen funcionando sin volver a escribirlas.
 
 ## Decisions
@@ -20,6 +19,7 @@ Las entradas de Integraciones «AWS», «Cotizaciones · EODHD» y «Avaibook» 
   - EODHD sin clave sale gris (solo se usa Yahoo Finance). Con clave y «Consultar EODHD» sin marcar sale ámbar («Clave guardada, consulta desactivada»). Su acción «Probar la clave» pasa a llamarse «Probar la conexión».
   - Avaibook desactivado o sin token sale gris; con token sale ámbar, con la última importación.
 - 2026-11-29 16:52 · Lo comprueba `FichasConfiguracionTests` (Facturacion.Tests).
+- 2026-11-29 17:43 · Validado por el propietario: «Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.», tras ver las capturas de la PR #211.
 
 ## Requirements
 - 2026-11-29 14:20 · Ok, mientras crees los borradores.
@@ -29,3 +29,4 @@ Las entradas de Integraciones «AWS», «Cotizaciones · EODHD» y «Avaibook» 
 - 2026-11-29 16:52 · 2. a
 - 2026-11-29 16:52 · answer: ¿se guarda el resultado de la última prueba? → (a) solo mientras el programa está abierto, sin cambiar la BD
 - 2026-11-29 16:52 · answer: ¿la banda también en Avaibook? → (a) sí, es la misma pieza
+- 2026-11-29 17:43 · Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.
