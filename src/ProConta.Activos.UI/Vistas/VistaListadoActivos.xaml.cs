@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -73,7 +74,7 @@ public partial class VistaListadoActivos : UserControl
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if ((sender as DataGrid)?.SelectedItem is not FilaActivoVM fila || Vm is null) return;
-        if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e) && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
     }
 }
 

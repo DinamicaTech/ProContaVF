@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using ProConta.Correo.UI.VistaModelos;
+using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
 
@@ -39,15 +40,17 @@ public sealed class VentanaCompositorCorreo : DialogoProConta
         var enviar = new Button
         {
             Content = "Enviar", Style = (Style)FindResource("Boton.Primario"), Command = vm.EnviarCommand,
-            ToolTip = "Guarda el mensaje en el registro de correo y lo envía ya con la cuenta del ejercicio (Ctrl+Intro)",
+            ToolTip = CatalogoAtajos.Actual.ConTecla("Correo.Enviar", "Guarda el mensaje en el registro de correo y lo envía ya con la cuenta del ejercicio"),
         };
         Iconos.SetIcono(enviar, (System.Windows.Media.Geometry)FindResource("Icono.send"));
         enviar.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(CompositorCorreoVM.Terminado)) { Converter = new VisibleSiConverter(), ConverterParameter = "invertir" });
         Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, enviar } };
 
-        InputBindings.Add(new KeyBinding(vm.EnviarCommand, Key.Enter, ModifierKeys.Control));
-        InputBindings.Add(new KeyBinding(vm.MostrarCcCommand, Key.C, ModifierKeys.Control | ModifierKeys.Shift));
-        InputBindings.Add(new KeyBinding(vm.MostrarCcoCommand, Key.B, ModifierKeys.Control | ModifierKeys.Shift));
+        // Teclas del catálogo de atajos (plataforma/atajos-de-teclado): esta ventana escucha las suyas como la principal.
+        InputBindings.Add(new Atajo("Correo.Enviar", vm.EnviarCommand));
+        InputBindings.Add(new Atajo("Correo.MostrarCc", vm.MostrarCcCommand));
+        InputBindings.Add(new Atajo("Correo.MostrarCco", vm.MostrarCcoCommand));
+        EscuchaAtajos.Instalar(this);
         Loaded += (_, _) => vista.Enfocar();
     }
 

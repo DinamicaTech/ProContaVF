@@ -1,0 +1,689 @@
+<title>Atajos de teclado ProContaVF</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Parámetros y tablas › General › Atajos de teclado (nodo plataforma/atajos-de-teclado, proveedor de plataforma/mantenimiento).
+   Datos: el catálogo inicial propuesto, sacado de las teclas que hoy están fijas en el código y de las maquetas.
+   Composición: lista de mantenimientos a la izquierda; en el centro la tabla de operativas agrupada por ámbito; a la derecha, la ficha de la operativa con la captura de la tecla. Tokens de las maquetas de Ejercicios y del Diario. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--sel:#DCE8F5;--selln:#9DBBDA;--shadow:rgba(20,33,58,.18);--onnavy:#FFFFFF;--onnavy2:#C9CED8;
+  --kbd:#FFFFFF;--kbdln:#CFCAC0;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;
+  --sel:#1F3552;--selln:#3E6390;--shadow:rgba(0,0,0,.5);--kbd:#232A38;--kbdln:#3A4458;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --navy:#0E1626;--navy2:#1E2B45;--navy3:#141F35;--ink:#E7EAF0;--mut:#9AA2B2;--txt2:#C4CAD6;
+  --bg:#12161F;--bg2:#181D28;--card:#1B212D;--ln:#2A3242;--ln2:#232A38;--inb:#36405A;--inbg:#161B26;
+  --blue:#8DB8E6;--blueb:#1E3150;--green:#7FCBA0;--greenb:#173727;--red:#F2958B;--redb:#3D1D1A;--amb:#F2B77A;--ambb:#3B2A16;
+  --sel:#1F3552;--selln:#3E6390;--shadow:rgba(0,0,0,.5);--kbd:#232A38;--kbdln:#3A4458;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.top{background:var(--navy);color:var(--onnavy);display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--navy2);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--onnavy2)}
+.top .op{margin-left:auto;font-size:13px;color:var(--onnavy2)}
+.ver{font:500 11.5px var(--f-mono);background:var(--or);color:#14213A;border-radius:999px;padding:2px 9px}
+.ctabs{background:var(--navy3);display:flex;gap:2px;overflow-x:auto;padding-top:6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ctab{background:transparent;border:0;color:var(--onnavy2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.ctab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start;max-width:1500px;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}.nav{display:none}}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.nav header{padding:10px 12px;border-bottom:1px solid var(--ln)}
+.nav input{width:100%;border:1px solid var(--inb);background:var(--inbg);border-radius:6px;padding:4px 8px;font-size:13px}
+.nav h3{font:600 11px var(--f-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin:10px 12px 2px}
+.nav ul{list-style:none;margin:0;padding:0 4px 6px}
+.nav li{padding:5px 10px;border-radius:7px;font-size:13px;color:var(--txt2)}
+.nav li[aria-current=true]{background:var(--ln2);color:var(--ink);font-weight:600}
+.ed>header{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.ed h1{font:600 19px var(--f-disp);margin:0;text-wrap:balance}
+.ed .sub{color:var(--mut);font-size:13px;max-width:70ch}
+.ed>header .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--mut)}
+.btn.pri{background:var(--navy);color:var(--onnavy);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn.prop{border-color:var(--or2);color:var(--or2);font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn kbd{margin-left:6px}
+.tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:1px solid var(--ln);overflow-x:auto}
+.tab{border:0;background:none;padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;color:var(--txt2);display:flex;gap:6px;align-items:center}
+.tab[aria-selected=true]{border-bottom-color:var(--or2);color:var(--ink);font-weight:600}
+.badge{font:600 11px var(--f-mono);background:var(--ambb);color:var(--amb);border-radius:999px;padding:0 6px}
+.tools{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--ln)}
+.search{display:flex;align-items:center;gap:6px;border:1px solid var(--inb);background:var(--inbg);border-radius:6px;padding:0 4px 0 8px;flex:1;min-width:220px;max-width:420px;height:32px}
+.search input{border:0;background:none;flex:1;min-width:0;outline:none}
+.search.cap{border-color:var(--or2);box-shadow:0 0 0 2px var(--ambb)}
+.keybtn{border:1px solid transparent;background:none;border-radius:5px;padding:2px 6px;cursor:pointer;color:var(--mut);font-size:12px;white-space:nowrap}
+.keybtn:hover,.keybtn[aria-pressed=true]{border-color:var(--or2);color:var(--or2)}
+select.f{border:1px solid var(--inb);background:var(--inbg);border-radius:6px;height:32px;padding:0 6px;max-width:100%}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--inb);background:var(--card);border-radius:999px;padding:2px 10px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--onnavy)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 350px;min-height:480px}
+@media (max-width:1180px){.work{grid-template-columns:minmax(0,1fr)}.det{border-left:0!important;border-top:1px solid var(--ln)}}
+.tw{overflow:auto;max-height:640px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--card);z-index:1;font-weight:600;color:var(--mut);text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);font-size:12px;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+tr.grp td{background:var(--bg2);font-weight:600;font-size:12.5px;color:var(--txt2);padding:7px 8px;position:relative}
+tr.grp td small{font-weight:400;color:var(--mut);margin-left:6px}
+tbody tr.op{cursor:default;user-select:none}
+tbody tr.op:hover td{background:var(--bg2)}
+tbody tr.op[aria-selected=true] td{background:var(--sel)}
+tbody tr.op.fija td{color:var(--mut)}
+td.txt{min-width:220px}
+td.txt .t{font-weight:500}
+td.txt .i{font:400 11.5px var(--f-mono);color:var(--mut)}
+td.k{white-space:nowrap;width:1%}
+td.cond{color:var(--txt2);font-size:12.5px;white-space:nowrap}
+kbd{display:inline-block;font:500 12px var(--f-mono);background:var(--kbd);border:1px solid var(--kbdln);border-bottom-width:2px;border-radius:5px;padding:0 6px;line-height:20px;white-space:nowrap;color:var(--ink)}
+kbd.none{border-style:dashed;color:var(--mut);background:transparent;font-family:var(--f-ui);font-style:italic}
+kbd.old{text-decoration:line-through;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--ln2);color:var(--mut)}.p-new{background:var(--blueb);color:var(--blue)}.p-warn{background:var(--ambb);color:var(--amb)}.p-err{background:var(--redb);color:var(--red)}.p-fix{background:transparent;color:var(--mut);border:1px dashed var(--inb)}.p-chg{background:var(--greenb);color:var(--green)}
+.det{border-left:1px solid var(--ln);padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.det h2{font:600 16px var(--f-disp);margin:0;text-wrap:balance}
+.det .i{font:400 12px var(--f-mono);color:var(--mut);word-break:break-all}
+.det p{margin:0;color:var(--txt2);font-size:13px}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12.5px}
+.meta dt{color:var(--mut)}.meta dd{margin:0}
+.lbl{font:600 11px var(--f-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.cap{display:flex;align-items:center;gap:8px;border:1.5px solid var(--inb);background:var(--inbg);border-radius:8px;padding:8px 10px;min-height:44px;cursor:pointer}
+.cap:focus{outline:none;border-color:var(--or2);box-shadow:0 0 0 3px var(--ambb)}
+.cap .hint{color:var(--mut);font-size:12.5px;margin-left:auto;text-align:right}
+.cap kbd{font-size:14px;line-height:26px;padding:0 9px}
+.cap.wait kbd{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.cap.wait kbd{animation:none}}
+.typed{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+.typed input{border:1px solid var(--inb);background:var(--inbg);border-radius:5px;padding:2px 6px;width:130px;font:500 12px var(--f-mono)}
+.val{border-radius:8px;padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.val.ok{background:var(--greenb);color:var(--green)}
+.val.warn{background:var(--ambb);color:var(--amb)}
+.val.err{background:var(--redb);color:var(--red)}
+.val .acts{display:flex;gap:6px;flex-wrap:wrap}
+.val .btn{background:var(--card);color:var(--ink);white-space:normal;text-align:left}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.prev{background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.mi{display:flex;justify-content:space-between;gap:18px;background:var(--card);border:1px solid var(--ln);border-radius:6px;padding:5px 10px;font-size:13px;box-shadow:0 2px 8px var(--shadow)}
+.mi span:last-child{color:var(--mut);font:12px var(--f-mono)}
+.tip{align-self:flex-start;background:var(--navy);color:var(--onnavy);border-radius:6px;padding:5px 9px;font-size:12px;max-width:100%}
+.empty{color:var(--mut);font-size:13px;padding:30px 10px;text-align:center}
+.foot{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--ln);flex-wrap:wrap;background:var(--bg2);border-radius:0 0 10px 10px}
+.foot .msg{color:var(--mut);font-size:12.5px;flex:1;min-width:180px}
+.foot .msg.bad{color:var(--red)}
+.status{display:flex;gap:16px;padding:4px max(16px,env(safe-area-inset-right,0px)) 4px max(16px,env(safe-area-inset-left,0px));background:var(--navy3);color:var(--onnavy2);font-size:12px;flex-wrap:wrap}
+.notes{grid-column:1/-1;padding:16px 20px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+.notes h2{font:600 17px var(--f-disp);margin:0}
+.notes h3{font:600 14px var(--f-ui);margin:10px 0 2px}
+.notes p,.notes li{max-width:86ch;margin:2px 0}
+.notes ol,.notes ul{margin:2px 0;padding-left:20px}
+.notes .tw{max-height:none}
+.notes td,.notes th{position:static}
+.ctxm{position:fixed;z-index:40;background:var(--card);border:1px solid var(--ln);border-radius:8px;box-shadow:0 10px 30px var(--shadow);padding:4px;min-width:250px}
+.ctxm button{display:flex;justify-content:space-between;gap:20px;width:100%;background:none;border:0;border-radius:5px;padding:6px 10px;text-align:left;cursor:pointer;font-size:13px}
+.ctxm button:hover:not(:disabled){background:var(--sel)}
+.ctxm button:disabled{color:var(--mut);cursor:not-allowed}
+.ctxm button span:last-child{color:var(--mut);font:12px var(--f-mono)}
+.ctxm hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--navy);color:var(--onnavy);padding:8px 14px;border-radius:8px;z-index:50;font-size:13px;max-width:calc(100% - 32px)}
+.veil{position:fixed;inset:0;background:rgba(10,14,22,.45);display:grid;place-items:center;z-index:45;padding:16px}
+.dlg{background:var(--card);border-radius:12px;box-shadow:0 12px 40px var(--shadow);width:min(520px,100%);display:flex;flex-direction:column}
+.dlg header{padding:12px 16px;border-bottom:1px solid var(--ln)}.dlg h2{font:600 16px var(--f-disp);margin:0}
+.dlg .body{padding:12px 16px;font-size:13.5px;display:flex;flex-direction:column;gap:8px}
+.dlg footer{padding:10px 16px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mapk td:first-child{width:1%;white-space:nowrap}
+.mapk .use{display:flex;flex-wrap:wrap;gap:4px}
+.mapk .u{background:var(--ln2);border-radius:5px;padding:1px 7px;font-size:12px;white-space:nowrap}
+.mapk .u b{font-weight:600}
+.mapk tr.bad td{background:var(--redb)}
+.mapk tbody tr{cursor:pointer}
+.mapk tbody tr:hover td{background:var(--bg2)}
+</style>
+
+<div class="top"><span class="logo"><i></i>ProContaVF</span><span class="ctx" title="Empresa de trabajo">Empresa de ejemplo, SL</span><span class="ctx" title="Ejercicio de trabajo">2026</span><span class="ver" title="Versión de la maqueta">Maqueta v2 · 29/11/2026</span><span class="op">Operador: Ronald</span></div>
+<div class="ctabs" role="tablist"><button class="ctab" role="tab" aria-selected="false">Inicio</button><button class="ctab" role="tab" aria-selected="false">Líneas N43</button><button class="ctab" role="tab" aria-selected="true">Parámetros y tablas</button></div>
+
+<main>
+  <nav class="card nav" aria-label="Mantenimientos">
+    <header><input id="navq" type="search" placeholder="Busca un ajuste (Ctrl+F)" title="Busca un ajuste o un mantenimiento por su nombre (Ctrl+F; antes Ctrl+K)"></header>
+    <h3>General</h3>
+    <ul><li>Configuración general</li><li aria-current="true">Atajos de teclado</li></ul>
+    <h3>Organización</h3>
+    <ul><li>Empresas</li><li>Ejercicios</li><li>Actividades (IVA)</li></ul>
+    <h3>Facturación</h3>
+    <ul><li>Series de facturación</li><li>Formas de pago</li><li>Tipos de IVA</li><li>Conceptos</li></ul>
+    <h3>Correo</h3>
+    <ul><li>Cuenta de correo</li><li>Plantillas de correo</li></ul>
+    <h3>Integraciones</h3>
+    <ul><li>Avaibook · Conexión</li></ul>
+  </nav>
+
+  <section class="card ed" aria-label="Atajos de teclado">
+    <header>
+      <div><h1>Atajos de teclado</h1><div class="sub">Las teclas de las operativas de todo el programa. Son comunes a todos los operadores y se aplican al guardar, sin salir de ProContaVF. Los menús, los botones y sus tooltips muestran la tecla que haya aquí.</div></div>
+      <div class="sp"><button class="btn" id="resetAll" title="Vuelve a poner la tecla por defecto en todas las operativas; antes enseña qué cambiará y se aplica al guardar">Restaurar todo por defecto…</button></div>
+    </header>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabOp" aria-selected="true" title="Lista de operativas por ámbito, con su tecla">Por operativa</button>
+      <button class="tab" role="tab" id="tabKey" aria-selected="false" title="Cada tecla y quién la usa en cada ámbito, para ver de un vistazo las libres y los choques">Por tecla <span class="badge" id="badgeKey" hidden></span></button>
+    </div>
+    <div class="tools">
+      <label class="search" id="sbox" title="Filtra por el texto de la operativa, su id o su tecla"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Busca una operativa, su id o su tecla" autocomplete="off"><button class="keybtn" id="byKey" aria-pressed="false" title="Pulsa este botón y después la combinación: la lista enseña quién la usa">Pulsar tecla</button></label>
+      <select class="f" id="amb" title="Muestra solo un ámbito: global, común a varias pantallas o una pantalla concreta"></select>
+      <div class="chips" role="group" aria-label="Filtro de estado">
+        <button class="chip" data-f="all" aria-pressed="true" title="Todas las operativas">Todas</button>
+        <button class="chip" data-f="chg" aria-pressed="false" title="Las que tienen una tecla distinta de la de por defecto">Cambiadas</button>
+        <button class="chip" data-f="bad" aria-pressed="false" title="Las que chocan con otra operativa">Choques</button>
+        <button class="chip" data-f="none" aria-pressed="false" title="Las que solo se ejecutan desde su menú o botón">Sin tecla</button>
+        <button class="chip" data-f="fix" aria-pressed="false" title="Ver también las teclas de Windows y de edición, que no se cambian">Ver fijas</button>
+      </div>
+    </div>
+    <div class="work" id="workOp">
+      <div class="tw" id="tw">
+        <table aria-label="Operativas y sus teclas" id="tbl">
+          <thead><tr><th>Operativa</th><th>Cuándo</th><th>Por defecto</th><th>Asignada</th><th>Estado</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+      <aside class="det" id="det" aria-live="polite"></aside>
+    </div>
+    <div class="work" id="workKey" hidden>
+      <div class="tw" style="grid-column:1/-1">
+        <table class="mapk" aria-label="Teclas y quién las usa">
+          <thead><tr><th>Tecla</th><th>Global, común o todas las tablas</th><th>Pantallas</th><th>Estado</th></tr></thead>
+          <tbody id="tbk"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="foot">
+      <span class="msg" id="fmsg"></span>
+      <button class="btn" id="cancel" title="Deshace los cambios sin guardar (Esc)">Cancelar</button>
+      <button class="btn pri" id="save" title="Guarda los atajos para todos los operadores (Ctrl+G)">Guardar <kbd style="background:transparent;color:inherit;border-color:rgba(255,255,255,.35)">Ctrl+G</kbd></button>
+    </div>
+  </section>
+
+  <section class="card notes" aria-label="Notas de la maqueta">
+    <h2>Qué propone esta maqueta</h2>
+    <p>La lista de la pantalla es el <b>catálogo fijo inicial</b>: las teclas que hoy están escritas en el código, ordenadas por ámbito, con los choques ya resueltos. La pantalla de mantenimiento permite después cambiarlas. Prueba: elige «Buscar por importe…» en Líneas N43 y pulsa <kbd>Ctrl+E</kbd> en el recuadro de la tecla, o pulsa <kbd>Ctrl+Alt+Supr</kbd> o <kbd>Ctrl+C</kbd> para ver los avisos.</p>
+
+    <h3>Los dos choques que pedía resolver el nodo</h3>
+    <ul>
+      <li><kbd>Ctrl+B</kbd>: la maqueta del contenedor la proponía para plegar el menú, y Correo la usa para la negrita. El menú ya se pliega con <kbd>Ctrl+Mayús+M</kbd>, así que Ctrl+B queda para la negrita (tecla del editor, fija) y para «Buscar por importe…» en Líneas N43. No chocan: el editor de correo es otra ventana y, si tiene el foco, sus teclas mandan.</li>
+      <li><kbd>Ctrl+K</kbd>: Correo la usa para el enlace y Parámetros y tablas para su buscador. Propongo que el buscador de Parámetros y tablas use <kbd>Ctrl+F</kbd>, como el resto de pantallas con caja de búsqueda. Ctrl+K queda para el enlace del correo y para «Palabras clave de la línea…» en Líneas N43.</li>
+    </ul>
+
+    <h3>Otros cambios respecto a hoy</h3>
+    <div class="tw"><table>
+      <thead><tr><th>Operativa</th><th>Hoy</th><th>Propuesta</th><th>Por qué</th></tr></thead>
+      <tbody>
+        <tr><td>Mayor › Elegir la cuenta</td><td><kbd>Ctrl+F</kbd></td><td><kbd>F3</kbd></td><td>Ctrl+F es «ir a la búsqueda» en todas las pantallas, y en el Diario elegir la cuenta ya es F3.</td></tr>
+        <tr><td>Mayor › Cuenta anterior y siguiente</td><td><kbd>Alt+←</kbd> <kbd>Alt+→</kbd></td><td><kbd>Alt+↑</kbd> <kbd>Alt+↓</kbd></td><td>Alt+← → mueve la columna en todas las tablas: hoy en el Mayor las dos cosas compiten.</td></tr>
+        <tr><td>Asiento manual y factura de venta › Buscar cuenta o cliente en el campo</td><td><kbd>F3</kbd></td><td><kbd>F4</kbd></td><td>Una sola tecla para abrir el buscador de cualquier campo con lupa, como ya hacen Parámetros y tablas, Terceros y Compras.</td></tr>
+        <tr><td>Compras › Exportar (a contabilidad)</td><td><kbd>F12</kbd></td><td><kbd>Ctrl+E</kbd></td><td>Contabilizar es Ctrl+E en Líneas N43 y en Nóminas: la misma acción, la misma tecla.</td></tr>
+        <tr><td>Guardar</td><td><kbd>Ctrl+G</kbd> y <kbd>Ctrl+S</kbd></td><td><kbd>Ctrl+G</kbd></td><td>Una tecla por operativa. Ventas por facturar, el asiento manual y Compras usan el Guardar global en lugar del suyo.</td></tr>
+        <tr><td>Exportar a Excel cualquier tabla</td><td><kbd>F11</kbd></td><td><kbd>F11</kbd></td><td>Ya está en el programa (PR #192), con la tecla fija; pasará a leerse de aquí.</td></tr>
+        <tr><td>Terceros › Buscar un tercero</td><td>sin tecla</td><td><kbd>F3</kbd></td><td>Pedido por Ronald el 29/11.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Cómo decide la pantalla si una tecla vale</h3>
+    <ul>
+      <li><b>Teclas de Windows o de Escritorio remoto</b> (Alt+Tab, Alt+F4, Ctrl+Alt+Supr, Ctrl+Esc, Alt+RePág…): no se pueden asignar, porque no llegarían al programa.</li>
+      <li><b>Teclas de edición</b> (Ctrl+C, V, X, Z, Y, A, Tab, Esc, flechas, Mayús+F10…) y letras sin Ctrl ni Alt: tampoco, porque se perderían al escribir en los campos.</li>
+      <li><b>Choque</b>: una tecla no puede estar en dos operativas del mismo ámbito, ni en una global, común o de tablas y a la vez en una de pantalla. Dos pantallas distintas sí pueden repetirla (F4 puntea en el Diario y en el Mayor). Las teclas de campo (F4 en un campo con lupa) solo chocan entre sí, porque el campo con el foco manda.</li>
+      <li>Con un choque, la ficha propone una tecla libre parecida, intercambiar las teclas o quitársela a la otra operativa. No deja guardar mientras quede un choque.</li>
+    </ul>
+
+    <h3>Decidido por Ronald (29/11/2026 10:13)</h3>
+    <ul>
+      <li>Ok a todos los cambios de la tabla anterior, y se añade <kbd>F3</kbd> «Buscar un tercero» en la pantalla de Terceros.</li>
+      <li>Guardar queda solo en <kbd>Ctrl+G</kbd>: se quita Ctrl+S.</li>
+      <li>La lista enseña todas las operativas, también las que no tienen tecla.</li>
+      <li>La pantalla se abre desde Parámetros y tablas › General › «Atajos de teclado» y desde la ayuda de teclado (<kbd>F1</kbd>), con un enlace «Cambiar atajos…».</li>
+    </ul>
+  </section>
+</main>
+<div class="status"><span>BD: ProConta-pruebas.accdb</span><span>Esquema 86</span><span id="stmsg">Listo</span></div>
+
+<div class="ctxm" id="ctx" hidden role="menu"></div>
+<div class="toast" id="toast" hidden></div>
+<div class="veil" id="veil" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><header><h2 id="dlgT"></h2></header><div class="body" id="dlgB"></div><footer id="dlgF"></footer></div></div>
+
+<script>
+(function(){
+'use strict';
+/* ---------- Ámbitos ---------- */
+const AMB = [
+  {k:'global', n:'Global', d:'Funcionan en cualquier pantalla'},
+  {k:'comun', n:'Común a las pantallas', d:'Cada pantalla que la admite la ejecuta a su manera'},
+  {k:'tabla', n:'Todas las tablas', d:'En cualquier tabla con el foco'},
+  {k:'campo', n:'Campos con lupa', d:'En el campo que tiene el foco'},
+  {k:'diario', n:'Diario', d:'Contabilidad › Diario'},
+  {k:'mayor', n:'Mayor', d:'Contabilidad › Mayor'},
+  {k:'n43', n:'Líneas N43', d:'Bancos › Líneas N43'},
+  {k:'compras', n:'Facturas recibidas', d:'Compras › Facturas recibidas'},
+  {k:'terceros', n:'Terceros', d:'Datos maestros › Terceros'},
+  {k:'fventa', n:'Factura de venta', d:'Editor de la factura de venta'},
+  {k:'correo', n:'Redactar correo', d:'Ventana de redactar un correo'},
+  {k:'fija', n:'Windows y edición', d:'No se cambian: las usa Windows o el control que tiene el foco'}
+];
+const GENERAL = new Set(['global','comun','tabla']);
+const ambN = k => AMB.find(a=>a.k===k).n;
+
+/* ---------- Catálogo inicial propuesto ----------
+   c: condición · hoy: tecla que tiene hoy en el código si es distinta · fija: no se cambia */
+const OPS = [
+ {id:'Contenedor.Guardar', t:'Guardar', d:'Guarda los cambios de la pestaña activa', a:'global', c:'Con cambios', def:'Ctrl+G', hoy:'Ctrl+G y Ctrl+S', w:'Botón Guardar del pie de cada pantalla'},
+ {id:'Contenedor.CerrarPestana', t:'Cerrar la pestaña', d:'Cierra la pestaña activa; si tiene cambios, pregunta', a:'global', c:'—', def:'Ctrl+F4', w:'Aspa de la pestaña'},
+ {id:'Contenedor.CerrarTodasMenosInicio', t:'Cerrar todas menos Inicio', d:'Cierra todas las pestañas salvo Inicio; pregunta por los cambios pendientes', a:'global', c:'—', def:'Ctrl+Mayús+F4', w:'Botón al final de la tira de pestañas'},
+ {id:'Contenedor.PestanaSiguiente', t:'Pestaña siguiente', d:'Pasa a la pestaña de la derecha', a:'global', c:'—', def:'Ctrl+Tab', w:'Tira de pestañas'},
+ {id:'Contenedor.PestanaAnterior', t:'Pestaña anterior', d:'Pasa a la pestaña de la izquierda', a:'global', c:'—', def:'Ctrl+Mayús+Tab', w:'Tira de pestañas'},
+ {id:'Contenedor.AlternarMenu', t:'Mostrar u ocultar el menú lateral', d:'Oculta el menú lateral para ganar espacio, o lo vuelve a mostrar', a:'global', c:'—', def:'Ctrl+Mayús+M', w:'Separador del menú lateral'},
+ {id:'Contenedor.BuscarAcciones', t:'Buscar pantallas y acciones', d:'Abre el buscador para ir a una pantalla o ejecutar una acción por su nombre (aún no existe)', a:'global', c:'—', def:'Ctrl+Mayús+F', w:'Cabecera'},
+ {id:'Contenedor.AyudaTeclado', t:'Atajos de esta pantalla', d:'Enseña las teclas de la pantalla activa y las globales', a:'global', c:'—', def:'F1', w:'Cabecera'},
+
+ {id:'Pantalla.Actualizar', t:'Actualizar', d:'Vuelve a leer los datos de la pantalla', a:'comun', c:'—', def:'F5', w:'Menú contextual y cabecera de 25 pantallas'},
+ {id:'Pantalla.Buscar', t:'Ir a la búsqueda', d:'Pone el cursor en la caja de búsqueda de la pantalla', a:'comun', c:'—', def:'Ctrl+F', w:'Caja de búsqueda'},
+ {id:'Pantalla.AbrirSeleccion', t:'Abrir lo seleccionado', d:'Abre el elemento seleccionado (también con doble clic)', a:'comun', c:'Una fila', def:'Intro', w:'Menú contextual'},
+ {id:'Pantalla.Recalcular', t:'Volver a calcular', d:'Recalcula la propuesta (liquidación de IVA, prorrata, IS, dividendos)', a:'comun', c:'—', def:'F9', w:'Menú contextual'},
+ {id:'Pantalla.Contabilizar', t:'Contabilizar lo seleccionado', d:'Genera el asiento de lo seleccionado: líneas N43, nóminas o facturas recibidas', a:'comun', c:'Una o varias filas', def:'Ctrl+E', hoy:'F12 en Compras', w:'Menú contextual'},
+ {id:'Pantalla.Imprimir', t:'Imprimir', d:'Imprime o genera el PDF de lo que se ve', a:'comun', c:'—', def:'Ctrl+P', w:'Cabecera'},
+
+ {id:'Tabla.ExportarExcel', t:'Exportar a Excel', d:'Exporta a Excel la tabla con el foco: sus filas filtradas y las columnas visibles', a:'tabla', c:'Tabla con filas', def:'F11', hoy:'F11 fija en el código (PR #192)', w:'Menú contextual de la tabla'},
+ {id:'Tabla.MoverColumnaIzquierda', t:'Mover la columna a la izquierda', d:'Mueve la columna de la celda actual un puesto a la izquierda', a:'tabla', c:'Celda con foco', def:'Alt+←', w:'Menú del título de la columna'},
+ {id:'Tabla.MoverColumnaDerecha', t:'Mover la columna a la derecha', d:'Mueve la columna de la celda actual un puesto a la derecha', a:'tabla', c:'Celda con foco', def:'Alt+→', w:'Menú del título de la columna'},
+
+ {id:'Campo.AbrirBuscador', t:'Abrir el buscador del campo', d:'Abre el buscador de cuentas, clientes o tablas del campo con lupa', a:'campo', c:'Campo con lupa', def:'F4', hoy:'F3 en asiento y factura', w:'Lupa del campo'},
+ {id:'Campo.Vaciar', t:'Vaciar el campo', d:'Quita el valor del campo con lupa', a:'campo', c:'Campo con lupa', def:'Supr', w:'—'},
+
+ {id:'Diario.ElegirCuenta', t:'Elegir la cuenta', d:'Abre el buscador de cuentas para filtrar el Diario', a:'diario', c:'—', def:'F3', w:'Cabecera'},
+ {id:'Diario.Puntear', t:'Puntear', d:'Marca o desmarca los apuntes seleccionados como revisados', a:'diario', c:'Una o varias filas', def:'F4', w:'Menú contextual'},
+ {id:'Diario.AsignarDocumento', t:'Asignar número de factura…', d:'Pone el número de factura o documento en los apuntes seleccionados', a:'diario', c:'Una o varias filas', def:'Ctrl+N', w:'Menú contextual'},
+ {id:'Diario.Modificar', t:'Modificar el asiento…', d:'Abre el asiento para cambiarlo: pide el motivo y solo guarda si cuadra', a:'diario', c:'Una fila', def:'', w:'Menú contextual'},
+ {id:'Diario.VerMayor', t:'Ver el Mayor', d:'Abre el Mayor de las cuentas seleccionadas', a:'diario', c:'Una o varias filas', def:'', w:'Menú contextual'},
+ {id:'Diario.Contrapartida', t:'Ir a la contrapartida', d:'Selecciona el apunte de la contrapartida, en el mismo asiento', a:'diario', c:'Una fila', def:'', w:'Menú contextual'},
+ {id:'Diario.Copiar', t:'Copiar los apuntes', d:'Copia los apuntes seleccionados para pegarlos en Excel', a:'fija', c:'Una o varias filas', def:'Ctrl+C', fija:true, w:'Menú contextual'},
+
+ {id:'Mayor.ElegirCuenta', t:'Elegir la cuenta', d:'Abre el buscador para elegir las cuentas del Mayor', a:'mayor', c:'—', def:'F3', hoy:'Ctrl+F', w:'Cabecera'},
+ {id:'Mayor.CuentaAnterior', t:'Cuenta anterior', d:'Pasa a la cuenta anterior del plan', a:'mayor', c:'—', def:'Alt+↑', hoy:'Alt+←', w:'Botón ‹ de la cabecera'},
+ {id:'Mayor.CuentaSiguiente', t:'Cuenta siguiente', d:'Pasa a la cuenta siguiente del plan', a:'mayor', c:'—', def:'Alt+↓', hoy:'Alt+→', w:'Botón › de la cabecera'},
+ {id:'Mayor.Puntear', t:'Puntear', d:'Marca o desmarca los apuntes seleccionados como revisados', a:'mayor', c:'Una o varias filas', def:'F4', w:'Menú contextual'},
+ {id:'Mayor.AsignarDocumento', t:'Asignar número de factura…', d:'Pone el número de factura en los apuntes seleccionados', a:'mayor', c:'Una o varias filas', def:'Ctrl+N', w:'Menú contextual'},
+ {id:'Mayor.QuitarCuenta', t:'Quitar del Mayor', d:'Quita las cuentas seleccionadas del Mayor agrupado', a:'mayor', c:'Una o varias filas', def:'Supr', w:'Menú contextual'},
+
+ {id:'LineasN43.AsignarCuenta', t:'Asignar cuenta…', d:'Pone la cuenta de destino de las líneas seleccionadas con el buscador de subcuentas', a:'n43', c:'Una o varias filas', def:'F2', w:'Menú contextual'},
+ {id:'LineasN43.PalabrasClave', t:'Palabras clave de la línea…', d:'Crea, corrige o borra las palabras clave que asignan la cuenta a movimientos como este', a:'n43', c:'Una fila', def:'Ctrl+K', w:'Menú contextual'},
+ {id:'LineasN43.BuscarPorImporte', t:'Buscar por importe…', d:'Busca para cada línea seleccionada las facturas de su importe', a:'n43', c:'Una o varias filas', def:'Ctrl+B', w:'Menú contextual'},
+ {id:'LineasN43.Similares', t:'Movimientos similares…', d:'Busca las líneas con cuenta cuyo concepto se parece al de esta', a:'n43', c:'Una fila', def:'', w:'Menú contextual'},
+ {id:'LineasN43.Reasignar', t:'Reasignar por palabras clave', d:'Vuelve a buscar palabra clave para las líneas sin asiento', a:'n43', c:'Una o varias filas', def:'', w:'Menú contextual'},
+ {id:'LineasN43.Traspaso', t:'Traspaso entre bancos', d:'Imputa el cargo de un banco y el abono del otro a la cuenta puente de traspasos', a:'n43', c:'Dos filas', def:'', w:'Menú contextual'},
+ {id:'LineasN43.ExplotarRemesa', t:'Explotar remesa…', d:'Desglosa la remesa del banco en un recibo por factura domiciliada del mes', a:'n43', c:'Una fila', def:'', w:'Menú contextual'},
+ {id:'LineasN43.DeshacerAsiento', t:'Deshacer el asiento…', d:'Borra el asiento generado y la línea vuelve a estar pendiente', a:'n43', c:'Una o varias filas', def:'', w:'Menú contextual'},
+
+ {id:'Compras.OcultarLista', t:'Ocultar o mostrar la lista', d:'Oculta la lista de facturas para ver la ficha y el PDF más grandes', a:'compras', c:'—', def:'Ctrl+L', w:'Botón de la lista'},
+ {id:'Compras.VolverAReconocer', t:'Volver a reconocer', d:'Vuelve a leer el PDF con el reconocimiento de texto y propone los datos', a:'compras', c:'Una fila', def:'Ctrl+R', w:'Menú contextual'},
+ {id:'Compras.DeshacerExportacion', t:'Deshacer exportación', d:'Borra el asiento y el registro del libro de IVA de la factura', a:'compras', c:'Una o varias filas', def:'', w:'Menú contextual'},
+
+ {id:'Terceros.BuscarTercero', t:'Buscar un tercero', d:'Abre el buscador de terceros para ir a otra ficha sin cerrar la que tienes', a:'terceros', c:'—', def:'F3', hoy:'sin tecla', w:'Cabecera de Terceros'},
+
+ {id:'FacturaVenta.AnadirLinea', t:'Añadir línea', d:'Añade una línea vacía al final de la factura', a:'fventa', c:'Borrador', def:'F2', w:'Botón de las líneas'},
+ {id:'FacturaVenta.SubirLinea', t:'Subir la línea', d:'Sube la línea actual un puesto', a:'fventa', c:'Borrador', def:'Alt+↑', w:'Menú contextual de la línea'},
+ {id:'FacturaVenta.BajarLinea', t:'Bajar la línea', d:'Baja la línea actual un puesto', a:'fventa', c:'Borrador', def:'Alt+↓', w:'Menú contextual de la línea'},
+
+ {id:'Correo.Enviar', t:'Enviar', d:'Envía el correo', a:'correo', c:'Con destinatario', def:'Ctrl+Intro', w:'Botón Enviar'},
+ {id:'Correo.MostrarCc', t:'Mostrar CC', d:'Muestra el campo de copia', a:'correo', c:'—', def:'Ctrl+Mayús+C', w:'Enlace CC'},
+ {id:'Correo.MostrarCco', t:'Mostrar CCO', d:'Muestra el campo de copia oculta', a:'correo', c:'—', def:'Ctrl+Mayús+B', w:'Enlace CCO'},
+ {id:'Correo.Negrita', t:'Negrita', d:'Tecla del editor de texto del correo', a:'fija', c:'Editor con foco', def:'Ctrl+B', fija:true, w:'Barra del editor'},
+ {id:'Correo.Cursiva', t:'Cursiva', d:'Tecla del editor de texto del correo', a:'fija', c:'Editor con foco', def:'Ctrl+I', fija:true, w:'Barra del editor'},
+ {id:'Correo.Enlace', t:'Insertar enlace', d:'Tecla del editor de texto del correo', a:'fija', c:'Editor con foco', def:'Ctrl+K', fija:true, w:'Barra del editor'},
+ {id:'Windows.Copiar', t:'Copiar, cortar, pegar, deshacer', d:'Teclas de edición de Windows en los campos', a:'fija', c:'Campo con foco', def:'Ctrl+C · X · V · Z', fija:true, w:'—'},
+ {id:'Windows.MenuContextual', t:'Abrir el menú contextual', d:'Abre el menú de acciones de lo seleccionado', a:'fija', c:'—', def:'Mayús+F10', fija:true, w:'—'},
+ {id:'Windows.Seleccion', t:'Seleccionar varias filas', d:'Selección estándar de Windows: Ctrl+clic añade o quita una fila, Mayús+clic selecciona un tramo, Mayús+↑ ↓ amplía el tramo, Ctrl+A todas y Ctrl+Espacio añade o quita la fila actual (hilo «Hacer cómoda la selección con casillas»)', a:'fija', c:'Tabla', def:'Ctrl+A', fija:true, w:'—'},
+ {id:'Windows.CerrarVentana', t:'Cerrar ProContaVF', d:'Tecla de Windows', a:'fija', c:'—', def:'Alt+F4', fija:true, w:'—'}
+];
+const byId = Object.fromEntries(OPS.map(o=>[o.id,o]));
+
+/* ---------- Teclas reservadas y de edición ---------- */
+const RESERVADAS = {'Alt+Tab':'Windows cambia de programa','Alt+Mayús+Tab':'Windows cambia de programa','Alt+F4':'Windows cierra la ventana','Alt+Esc':'Windows cambia de programa','Ctrl+Esc':'Windows abre el menú Inicio','Ctrl+Alt+Supr':'Windows abre la pantalla de seguridad','Ctrl+Mayús+Esc':'Windows abre el Administrador de tareas','Alt+Espacio':'Windows abre el menú de la ventana','Alt+RePág':'Escritorio remoto cambia de programa','Alt+AvPág':'Escritorio remoto cambia de programa','Alt+Inicio':'Escritorio remoto abre el menú Inicio','Ctrl+Alt+Fin':'Escritorio remoto envía Ctrl+Alt+Supr','Ctrl+Alt+Pausa':'Escritorio remoto cambia a pantalla completa','F10':'Windows activa la barra de menús','Impr':'Windows hace una captura'};
+const EDICION = new Set(['Ctrl+C','Ctrl+V','Ctrl+X','Ctrl+Z','Ctrl+Y','Ctrl+A','Tab','Mayús+Tab','Esc','Mayús+F10','←','→','↑','↓','Inicio','Fin','RePág','AvPág','Ctrl+←','Ctrl+→','Ctrl+Inicio','Ctrl+Fin','Retroceso','Ctrl+Retroceso','Ctrl+Supr','Mayús+←','Mayús+→','Mayús+↑','Mayús+↓','Mayús+Inicio','Mayús+Fin','Ctrl+Insert','Mayús+Insert','Mayús+Supr','Espacio','Mayús+Espacio','Ctrl+Espacio']);
+
+/* ---------- Estado ---------- */
+const def = Object.fromEntries(OPS.map(o=>[o.id,o.def]));
+let saved = {...def, 'LineasN43.Similares':'Ctrl+M'}; // ejemplo de una tecla cambiada antes
+let draft = {...saved};
+let sel = new Set(['LineasN43.BuscarPorImporte']);
+let anchor = 'LineasN43.BuscarPorImporte';
+let filt = 'all', showFix = false, keyFilter = null, capturing = false, searchCap = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Teclas ---------- */
+const NAMES = {Enter:'Intro',Delete:'Supr',Escape:'Esc',Backspace:'Retroceso',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',PageUp:'RePág',PageDown:'AvPág',Home:'Inicio',End:'Fin',Tab:'Tab',' ':'Espacio',Insert:'Insert',Pause:'Pausa',PrintScreen:'Impr',ContextMenu:'Menú'};
+function keyName(e){
+  if (['Control','Alt','Shift','Meta','AltGraph','OS'].includes(e.key)) return null;
+  let k;
+  if (/^F\d{1,2}$/.test(e.key)) k = e.key;
+  else if (NAMES[e.key]) k = NAMES[e.key];
+  else if (/^Key[A-Z]$/.test(e.code)) k = e.code.slice(3);
+  else if (/^Digit\d$/.test(e.code)) k = e.code.slice(5);
+  else if (e.code==='Semicolon'||e.key==='ñ'||e.key==='Ñ') k = 'Ñ';
+  else k = (e.key||'').toUpperCase();
+  const m = [];
+  if (e.ctrlKey) m.push('Ctrl'); if (e.altKey) m.push('Alt'); if (e.shiftKey) m.push('Mayús');
+  if (e.metaKey) return 'Win+'+k;
+  return [...m,k].join('+');
+}
+function normTyped(s){
+  s = s.trim(); if (!s) return '';
+  const parts = s.split('+').map(p=>p.trim()).filter(Boolean);
+  const map = {control:'Ctrl',ctrl:'Ctrl',alt:'Alt',mayus:'Mayús','mayús':'Mayús',shift:'Mayús',enter:'Intro',intro:'Intro',supr:'Supr',del:'Supr',esc:'Esc'};
+  const m = [], ks = [];
+  parts.forEach(p=>{ const l=p.toLowerCase(); const v=map[l]; if (v==='Ctrl'||v==='Alt'||v==='Mayús') m.push(v); else ks.push(v || (p.length===1? p.toUpperCase(): p.charAt(0).toUpperCase()+p.slice(1))); });
+  const order = ['Ctrl','Alt','Mayús'];
+  return [...order.filter(o=>m.includes(o)), ...ks].join('+');
+}
+function kbd(k, cls){ return k ? `<kbd${cls?` class="${cls}"`:''}>${esc(k)}</kbd>` : `<kbd class="none">sin tecla</kbd>`; }
+
+/* ---------- Validación ---------- */
+function clash(a,b){ if (a==='fija'||b==='fija') return false; if (a===b) return true; if (a==='campo'||b==='campo') return false; return GENERAL.has(a)||GENERAL.has(b); }
+function others(id, key, st){ const o=byId[id]; return OPS.filter(x=>x.id!==id && !x.fija && st[x.id]===key && clash(o.a,x.a)); }
+function basicCheck(key){
+  if (!key) return null;
+  if (key.startsWith('Win+')) return {lvl:'err', msg:'La tecla Windows la usa Windows: no llegaría a ProContaVF.'};
+  if (RESERVADAS[key]) return {lvl:'err', msg:`${key} la usa ${RESERVADAS[key].replace(/^(Windows|Escritorio remoto) /,'$1 para ')}: no llegaría a ProContaVF.`};
+  if (EDICION.has(key)) return {lvl:'err', msg:`${key} es una tecla de edición o de movimiento: dejaría de funcionar en los campos y las tablas.`};
+  const parts = key.split('+'); const base = parts[parts.length-1];
+  const hasCA = parts.includes('Ctrl')||parts.includes('Alt');
+  if (!hasCA && base.length===1) return {lvl:'err', msg:`${key} escribiría en los campos. Usa Ctrl o Alt con la letra, o una tecla de función (F2…F12).`};
+  return null;
+}
+function validate(id, key, st){
+  st = st||draft;
+  const b = basicCheck(key); if (b) return {...b, conf:[]};
+  if (!key) return {lvl:'ok', msg:'Sin tecla: se ejecuta solo desde su menú o botón.', conf:[]};
+  const conf = others(id,key,st);
+  if (conf.length) return {lvl:'warn', msg: conf.map(c=>`Ya la usa «${c.t}» (${ambN(c.a)}).`).join(' '), conf};
+  const reuse = OPS.filter(x=>x.id!==id && !x.fija && st[x.id]===key);
+  return {lvl:'ok', msg: reuse.length ? `Libre en este ámbito. También la usa${reuse.length>1?'n':''} ${reuse.map(r=>`«${r.t}» en ${ambN(r.a)}`).join(', ')}, que no choca porque es otra pantalla.` : 'Libre: ninguna otra operativa la usa.', conf};
+}
+function proposals(id, key, st){
+  st = st||draft;
+  const parts = key.split('+'); const base = parts[parts.length-1];
+  const cands = ['Ctrl+Mayús+'+base,'Ctrl+Alt+'+base,'Alt+Mayús+'+base,'Ctrl+'+base,'Alt+'+base,'Mayús+'+base].filter(k=>k!==key);
+  for (const fk of ['F2','F3','F6','F7','F8','F9','F12']) cands.push(fk, 'Mayús+'+fk, 'Ctrl+'+fk);
+  return cands.filter((k,i,a)=>a.indexOf(k)===i).filter(k=>!basicCheck(k) && !others(id,k,st).length).slice(0,2);
+}
+function stateOf(o, st){
+  st=st||draft;
+  if (o.fija) return 'fix';
+  const v = validate(o.id, st[o.id], st);
+  if (v.lvl!=='ok') return 'bad';
+  if (!st[o.id]) return st[o.id]!==def[o.id] ? 'chg' : 'none';
+  return st[o.id]!==def[o.id] ? 'chg' : 'ok';
+}
+function pill(s){
+  return {fix:'<span class="pill p-fix" title="La usa Windows o el control con el foco: no se cambia">Fija</span>',
+    bad:'<span class="pill p-err" title="Choca con otra operativa o no se puede usar: resuélvelo antes de guardar">Choque</span>',
+    chg:'<span class="pill p-chg" title="Distinta de la tecla por defecto">Cambiada</span>',
+    none:'<span class="pill p-ok" title="Se ejecuta desde su menú o botón">Sin tecla</span>',
+    ok:'<span class="pill p-ok" title="La tecla por defecto del catálogo">Por defecto</span>'}[s];
+}
+
+/* ---------- Tabla ---------- */
+function visible(){
+  const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const amb = $('#amb').value;
+  return OPS.filter(o=>{
+    if (o.fija && !showFix && filt!=='fix') return false;
+    if (amb!=='*' && o.a!==amb) return false;
+    const s = stateOf(o);
+    if (filt==='chg' && s!=='chg') return false;
+    if (filt==='bad' && s!=='bad') return false;
+    if (filt==='none' && draft[o.id]) return false;
+    if (keyFilter) return draft[o.id]===keyFilter || def[o.id]===keyFilter;
+    if (q){ const h=(o.t+' '+o.id+' '+(draft[o.id]||'')+' '+o.d).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); if (!h.includes(q)) return false; }
+    return true;
+  });
+}
+function render(){
+  const rows = visible();
+  let h=''; let last=null;
+  for (const o of rows){
+    if (o.a!==last){ last=o.a; const A=AMB.find(a=>a.k===o.a); h+=`<tr class="grp"><td colspan="5">${esc(A.n)}<small>${esc(A.d)}</small></td></tr>`; }
+    const s = stateOf(o); const cur = draft[o.id];
+    const showOld = cur!==saved[o.id];
+    h+=`<tr class="op${o.fija?' fija':''}" data-id="${o.id}" aria-selected="${sel.has(o.id)}" title="${esc(o.d)}">
+      <td class="txt"><div class="t">${esc(o.t)}</div><div class="i">${esc(o.id)}</div></td>
+      <td class="cond">${esc(o.c)}</td>
+      <td class="k">${kbd(def[o.id])}</td>
+      <td class="k">${kbd(cur)}${showOld && saved[o.id]? ' '+kbd(saved[o.id],'old'):''}</td>
+      <td>${pill(s)}</td></tr>`;
+  }
+  if (!rows.length) h = `<tr><td colspan="5"><div class="empty">${keyFilter? `Nadie usa ${esc(keyFilter)}: está libre en todos los ámbitos.` : 'Ninguna operativa coincide con la búsqueda o el filtro.'}</div></td></tr>`;
+  $('#tb').innerHTML = h;
+  renderDet(); renderFoot(); renderKeys();
+}
+function renderFoot(){
+  const n = OPS.filter(o=>draft[o.id]!==saved[o.id]).length;
+  const bad = OPS.filter(o=>stateOf(o)==='bad');
+  const m = $('#fmsg');
+  if (bad.length){ m.className='msg bad'; m.textContent = `${bad.length===1?'Hay un choque':'Hay '+bad.length+' choques'}: ${bad.map(b=>'«'+b.t+'»').join(', ')}. Resuélvelo para poder guardar.`; }
+  else { m.className='msg'; m.textContent = n ? `${n} ${n===1?'cambio':'cambios'} sin guardar. Se aplicarán a todos los operadores.` : 'Sin cambios pendientes.'; }
+  $('#save').disabled = !n || bad.length>0;
+  $('#save').title = bad.length ? 'No se puede guardar con choques: usa la propuesta de la ficha de cada uno' : 'Guarda los atajos para todos los operadores (Ctrl+G)';
+  $('#cancel').disabled = !n;
+  const b = $('#badgeKey'); b.hidden = !bad.length; b.textContent = bad.length;
+}
+
+/* ---------- Ficha ---------- */
+function renderDet(){
+  const d = $('#det');
+  const ids = [...sel].filter(id=>byId[id]);
+  if (!ids.length){ d.innerHTML = '<div class="empty">Elige una operativa para ver o cambiar su tecla.<br>Ctrl+clic o Mayús+clic para elegir varias.</div>'; return; }
+  if (ids.length>1){
+    const editables = ids.filter(id=>!byId[id].fija);
+    d.innerHTML = `<h2>${ids.length} operativas seleccionadas</h2>
+      <p>${editables.length===ids.length?'':`${ids.length-editables.length} son fijas y no cambian. `}Puedes quitarles la tecla o volver a la de por defecto a la vez.</p>
+      <div class="row"><button class="btn" id="dQuit" ${editables.length?'':'disabled'} title="Deja las operativas seleccionadas sin tecla (Supr)">Quitar las teclas</button>
+      <button class="btn" id="dDef" ${editables.length?'':'disabled'} title="Vuelve a la tecla del catálogo en las seleccionadas">Restaurar por defecto</button></div>`;
+    $('#dQuit').onclick=()=>{editables.forEach(id=>draft[id]=''); render();};
+    $('#dDef').onclick=()=>{editables.forEach(id=>draft[id]=def[id]); render();};
+    return;
+  }
+  const o = byId[ids[0]]; const cur = draft[o.id];
+  const A = AMB.find(a=>a.k===o.a);
+  let h = `<div><h2>${esc(o.t)}</h2><div class="i">${esc(o.id)}</div></div><p>${esc(o.d)}</p>
+   <dl class="meta"><dt>Ámbito</dt><dd>${esc(A.n)} · ${esc(A.d)}</dd><dt>Cuándo</dt><dd>${esc(o.c==='—'?'Siempre':o.c)}</dd><dt>Dónde sale</dt><dd>${esc(o.w)}</dd>
+   <dt>Por defecto</dt><dd>${kbd(def[o.id])}</dd>${o.hoy?`<dt>Hoy en el programa</dt><dd>${esc(o.hoy)}</dd>`:''}</dl>`;
+  if (o.fija){
+    h += `<div class="val err" style="background:var(--ln2);color:var(--txt2)">Esta tecla la usa ${o.a==='fija' && o.id.startsWith('Correo')?'el editor de texto del correo cuando tiene el foco':'Windows o el control que tiene el foco'}. Sale en la lista para que sepas que existe; no se puede cambiar.</div>`;
+    d.innerHTML = h; return;
+  }
+  const v = validate(o.id, cur);
+  h += `<div><div class="lbl">Tecla asignada</div>
+    <div class="cap" id="cap" tabindex="0" role="button" title="Pulsa aquí y después la combinación de teclas. Esc cancela.">${kbd(cur)}<span class="hint" id="capHint">Pulsa aquí y después la combinación</span></div>
+    <div class="typed" style="margin-top:6px"><label for="typed">Si el navegador se queda la tecla (solo en la maqueta), escríbela:</label><input id="typed" placeholder="Ctrl+Mayús+B"></div></div>`;
+  h += `<div class="val ${v.lvl}" id="val"><span>${esc(v.msg)}</span>${actsFor(o, cur, v)}</div>`;
+  h += `<div class="row"><button class="btn" id="dQuit" ${cur?'':'disabled'} title="Deja la operativa sin tecla: se ejecuta desde su menú o botón (Supr)">Quitar la tecla</button>
+        <button class="btn" id="dDef" ${cur===def[o.id]?'disabled':''} title="Vuelve a ${esc(def[o.id]||'sin tecla')}, la tecla del catálogo">Restaurar por defecto</button></div>`;
+  h += `<div><div class="lbl">Así se verá</div><div class="prev"><div class="mi"><span>${esc(o.t)}</span><span>${esc(cur||'')}</span></div><div class="tip">${esc(o.d)}${cur?' · '+esc(cur):''}</div></div></div>`;
+  d.innerHTML = h;
+  wireDet(o);
+}
+function actsFor(o, key, v){
+  if (v.lvl==='ok' || !key) return '';
+  const props = proposals(o.id, key);
+  let a = props.map(p=>`<button class="btn sm prop" data-set="${esc(p)}" title="Asigna ${esc(p)}, que está libre en este ámbito">Usar ${esc(p)}</button>`).join('');
+  if (v.lvl==='warn' && v.conf.length===1){
+    const c = v.conf[0]; const prev = saved[o.id]!==key ? saved[o.id] : def[o.id]!==key ? def[o.id] : '';
+    const okSwap = prev && !basicCheck(prev) && !others(c.id, prev, {...draft,[c.id]:prev,[o.id]:key}).length;
+    if (okSwap) a += `<button class="btn sm" data-swap="${esc(c.id)}" data-prev="${esc(prev)}" title="«${esc(c.t)}» pasa a ${esc(prev)}">Intercambiar: «${esc(c.t)}» pasa a ${esc(prev)}</button>`;
+    a += `<button class="btn sm" data-steal="${esc(c.id)}" title="«${esc(c.t)}» se queda sin tecla">Quitársela a «${esc(c.t)}»</button>`;
+  }
+  if (v.lvl==='err') a += `<button class="btn sm" data-set="${esc(saved[o.id]||'')}" title="Vuelve a la tecla que tenía">Dejar ${esc(saved[o.id]||'sin tecla')}</button>`;
+  return a ? `<div class="acts">${a}</div>` : '';
+}
+function wireDet(o){
+  const cap = $('#cap');
+  cap.addEventListener('focus', ()=>{ capturing=true; cap.classList.add('wait'); $('#capHint').textContent='Esperando la combinación… (Esc cancela)'; });
+  cap.addEventListener('blur', ()=>{ capturing=false; cap.classList.remove('wait'); const h=$('#capHint'); if (h) h.textContent='Pulsa aquí y después la combinación'; });
+  cap.addEventListener('keydown', e=>{
+    e.preventDefault(); e.stopPropagation();
+    if (e.key==='Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey){ cap.blur(); return; }
+    const k = keyName(e); if (!k) { $('#capHint').textContent = [e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.shiftKey&&'Mayús'].filter(Boolean).join('+')+'+…'; return; }
+    setKey(o.id, k, true);
+  });
+  $('#typed').addEventListener('keydown', e=>{ e.stopPropagation(); if (e.key==='Enter'){ const k=normTyped(e.target.value); if (k) setKey(o.id,k,true); }});
+  $('#dQuit').onclick=()=>{ draft[o.id]=''; render(); };
+  $('#dDef').onclick=()=>{ draft[o.id]=def[o.id]; render(); };
+  document.querySelectorAll('#val [data-set]').forEach(b=>b.onclick=()=>setKey(o.id,b.dataset.set));
+  document.querySelectorAll('#val [data-swap]').forEach(b=>b.onclick=()=>{ draft[b.dataset.swap]=b.dataset.prev; render(); toast(`«${byId[b.dataset.swap].t}» pasa a ${b.dataset.prev}`); });
+  document.querySelectorAll('#val [data-steal]').forEach(b=>b.onclick=()=>{ draft[b.dataset.steal]=''; render(); toast(`«${byId[b.dataset.steal].t}» se queda sin tecla`); });
+}
+function setKey(id, k, refocus){
+  const b = basicCheck(k);
+  if (b){ // no se asigna: se enseña el aviso con la tecla pulsada
+    renderDet();
+    const v = $('#val'); v.className='val err';
+    v.innerHTML = `<span>${esc(b.msg)}</span>${actsFor(byId[id], k, {lvl:'err',conf:[]})}`;
+    document.querySelectorAll('#val [data-set]').forEach(x=>x.onclick=()=>setKey(id,x.dataset.set));
+    status(`${k}: no se puede asignar`);
+    return;
+  }
+  draft[id]=k; render();
+  if (refocus){ const c=$('#cap'); if (c){ /* deja la ficha lista para otra prueba sin seguir capturando */ } }
+  status(`«${byId[id].t}»: ${k}`);
+}
+
+/* ---------- Selección estándar de Windows ---------- */
+$('#tb').addEventListener('mousedown', e=>{
+  const tr = e.target.closest('tr.op'); if (!tr) return;
+  const id = tr.dataset.id;
+  if (e.button===2 && sel.has(id)) return;
+  const ids = [...document.querySelectorAll('#tb tr.op')].map(r=>r.dataset.id);
+  if (e.shiftKey && anchor){ const a=ids.indexOf(anchor), b=ids.indexOf(id); sel=new Set(ids.slice(Math.min(a,b),Math.max(a,b)+1)); }
+  else if (e.ctrlKey||e.metaKey){ sel.has(id)?sel.delete(id):sel.add(id); anchor=id; }
+  else { sel=new Set([id]); anchor=id; }
+  render(); $('#tbl').focus?.();
+});
+$('#tb').addEventListener('dblclick', e=>{ const tr=e.target.closest('tr.op'); if (tr){ const c=$('#cap'); if (c) c.focus(); }});
+$('#tb').addEventListener('contextmenu', e=>{ const tr=e.target.closest('tr.op'); if (!tr) return; e.preventDefault(); openCtx(e.clientX, e.clientY); });
+$('#tbl').tabIndex = 0;
+$('#tbl').addEventListener('keydown', e=>{
+  const ids = [...document.querySelectorAll('#tb tr.op')].map(r=>r.dataset.id);
+  const cur = ids.indexOf(anchor);
+  if (e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); const n = Math.max(0,Math.min(ids.length-1, cur+(e.key==='ArrowDown'?1:-1))); anchor=ids[n]; sel=new Set([anchor]); render(); document.querySelector(`#tb tr[data-id="${anchor}"]`)?.scrollIntoView({block:'nearest'}); }
+  else if (e.key==='Enter'){ e.preventDefault(); $('#cap')?.focus(); }
+  else if (e.key==='Delete'){ e.preventDefault(); [...sel].filter(id=>!byId[id].fija).forEach(id=>draft[id]=''); render(); }
+  else if ((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){ e.preventDefault(); const r=document.querySelector(`#tb tr[data-id="${anchor}"]`)?.getBoundingClientRect(); if (r) openCtx(r.left+40, r.bottom); }
+});
+
+/* ---------- Menú contextual (solo acciones sobre lo seleccionado) ---------- */
+function openCtx(x,y){
+  const ids=[...sel]; const ed = ids.filter(id=>!byId[id].fija);
+  const one = ids.length===1;
+  const fixWhy = 'Las teclas fijas no se cambian';
+  const m = $('#ctx');
+  m.innerHTML = `
+    <button data-c="cap" ${one&&ed.length?'':'disabled'} title="${one?(ed.length?'Pon el foco en el recuadro de la tecla y pulsa la combinación':fixWhy):'Solo con una operativa seleccionada'}"><span>Cambiar la tecla…</span><span>Intro</span></button>
+    <button data-c="quit" ${ed.length?'':'disabled'} title="${ed.length?'Deja sin tecla lo seleccionado':fixWhy}"><span>Quitar la tecla${ids.length>1?' ('+ed.length+')':''}</span><span>Supr</span></button>
+    <button data-c="def" ${ed.length?'':'disabled'} title="${ed.length?'Vuelve a la tecla del catálogo':fixWhy}"><span>Restaurar por defecto${ids.length>1?' ('+ed.length+')':''}</span><span></span></button>
+    <hr><button data-c="who" ${one&&draft[ids[0]]?'':'disabled'} title="Enseña todas las operativas que usan esta tecla en cualquier ámbito"><span>Ver quién más usa esta tecla</span><span></span></button>`;
+  m.hidden=false;
+  const r=m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, innerWidth-r.width-8))+'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight-r.height-8))+'px';
+  m.querySelector('button:not(:disabled)')?.focus();
+  m.onclick = e=>{ const b=e.target.closest('button'); if (!b||b.disabled) return; m.hidden=true;
+    if (b.dataset.c==='cap') $('#cap')?.focus();
+    if (b.dataset.c==='quit'){ ed.forEach(id=>draft[id]=''); render(); }
+    if (b.dataset.c==='def'){ ed.forEach(id=>draft[id]=def[id]); render(); }
+    if (b.dataset.c==='who'){ setKeyFilter(draft[ids[0]]); }
+  };
+}
+document.addEventListener('mousedown', e=>{ if (!e.target.closest('#ctx')) $('#ctx').hidden=true; });
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && !$('#ctx').hidden){ $('#ctx').hidden=true; } });
+
+/* ---------- Filtros ---------- */
+const sAmb = $('#amb');
+sAmb.innerHTML = '<option value="*">Todos los ámbitos</option>' + AMB.filter(a=>a.k!=='fija').map(a=>`<option value="${a.k}">${esc(a.n)}</option>`).join('');
+$('#q').addEventListener('input', ()=>{ keyFilter=null; render(); });
+sAmb.addEventListener('change', render);
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+  if (c.dataset.f==='fix'){ showFix=!showFix; c.setAttribute('aria-pressed',showFix); render(); return; }
+  filt=c.dataset.f; document.querySelectorAll('.chip:not([data-f=fix])').forEach(x=>x.setAttribute('aria-pressed', x===c)); render();
+});
+function setKeyFilter(k){
+  keyFilter=k; $('#q').value=k; sAmb.value='*'; filt='all';
+  document.querySelectorAll('.chip:not([data-f=fix])').forEach(x=>x.setAttribute('aria-pressed', x.dataset.f==='all'));
+  showTab('op'); render();
+}
+const byKey = $('#byKey');
+byKey.onclick = e=>{ e.preventDefault(); searchCap=!searchCap; byKey.setAttribute('aria-pressed',searchCap); $('#sbox').classList.toggle('cap',searchCap); byKey.textContent = searchCap? 'Pulsa la combinación…' : 'Pulsar tecla'; if (searchCap) byKey.focus(); };
+byKey.addEventListener('keydown', e=>{
+  if (!searchCap) return; e.preventDefault(); e.stopPropagation();
+  if (e.key==='Escape'){ byKey.click(); return; }
+  const k=keyName(e); if (!k) return;
+  searchCap=false; byKey.setAttribute('aria-pressed',false); $('#sbox').classList.remove('cap'); byKey.textContent='Pulsar tecla';
+  setKeyFilter(k);
+});
+
+/* ---------- Por tecla ---------- */
+function renderKeys(){
+  const map = {};
+  OPS.forEach(o=>{ const k=draft[o.id]; if (!k||o.fija) return; (map[k]=map[k]||[]).push(o); });
+  const keys = Object.keys(map).sort((a,b)=>{ const r=x=>/^F\d/.test(x.split('+').pop())?0:1; return r(a)-r(b) || a.localeCompare(b,'es',{numeric:true}); });
+  $('#tbk').innerHTML = keys.map(k=>{
+    const os = map[k]; const gen = os.filter(o=>GENERAL.has(o.a)||o.a==='campo'); const scr = os.filter(o=>!GENERAL.has(o.a)&&o.a!=='campo');
+    const bad = os.some(o=>stateOf(o)==='bad');
+    const u = o=>`<span class="u" title="${esc(o.id)}"><b>${esc(ambN(o.a))}</b> · ${esc(o.t)}</span>`;
+    return `<tr data-k="${esc(k)}" class="${bad?'bad':''}" title="Clic: ver estas operativas en la lista"><td>${kbd(k)}</td><td><div class="use">${gen.map(u).join('')||'<span style="color:var(--mut)">—</span>'}</div></td><td><div class="use">${scr.map(u).join('')||'<span style="color:var(--mut)">—</span>'}</div></td><td>${bad?'<span class="pill p-err">Choque</span>':'<span class="pill p-ok">Correcta</span>'}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('#tbk tr').forEach(r=>r.onclick=()=>setKeyFilter(r.dataset.k));
+}
+function showTab(t){
+  $('#tabOp').setAttribute('aria-selected', t==='op'); $('#tabKey').setAttribute('aria-selected', t==='key');
+  $('#workOp').hidden = t!=='op'; $('#workKey').hidden = t!=='key';
+}
+$('#tabOp').onclick=()=>showTab('op'); $('#tabKey').onclick=()=>showTab('key');
+
+/* ---------- Pie y cabecera ---------- */
+$('#save').onclick=()=>{ if ($('#save').disabled) return; const n=OPS.filter(o=>draft[o.id]!==saved[o.id]).length; saved={...draft}; render(); toast(`Guardado: ${n} ${n===1?'atajo':'atajos'}. Los menús y tooltips ya enseñan las teclas nuevas.`); };
+$('#cancel').onclick=()=>{ draft={...saved}; render(); status('Cambios descartados'); };
+$('#resetAll').onclick=()=>{
+  const ch = OPS.filter(o=>!o.fija && draft[o.id]!==def[o.id]);
+  dialog('Restaurar todo por defecto', ch.length? `<p>Volverán a su tecla del catálogo ${ch.length} ${ch.length===1?'operativa':'operativas'}:</p><ul>${ch.map(o=>`<li>${esc(o.t)} (${esc(ambN(o.a))}): ${kbd(draft[o.id])} → ${kbd(def[o.id])}</li>`).join('')}</ul><p>No se guarda hasta que pulses Guardar.</p>` : '<p>Todas las operativas ya tienen su tecla por defecto: no hay nada que restaurar.</p>',
+    ch.length? [['Cancelar',null],['Restaurar',()=>{ ch.forEach(o=>draft[o.id]=def[o.id]); render(); }]] : [['Cerrar',null]]);
+};
+document.addEventListener('keydown', e=>{
+  if (capturing||searchCap) return;
+  if (e.ctrlKey && !e.altKey && (e.key==='g'||e.key==='G')){ e.preventDefault(); $('#save').click(); }
+  if (e.ctrlKey && !e.altKey && (e.key==='f'||e.key==='F') && !e.target.closest('input')){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
+});
+function dialog(t, body, btns){
+  $('#dlgT').textContent=t; $('#dlgB').innerHTML=body;
+  $('#dlgF').innerHTML=''; btns.forEach(([l,fn],i)=>{ const b=document.createElement('button'); b.className='btn'+(i===btns.length-1?' pri':''); b.textContent=l; b.onclick=()=>{ $('#veil').hidden=true; fn&&fn(); }; $('#dlgF').appendChild(b); });
+  $('#veil').hidden=false; $('#dlgF').lastChild.focus();
+}
+let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,3200); status(m); }
+function status(m){ $('#stmsg').textContent=m; }
+
+render();
+(function(){const r=document.querySelector('#tb tr[aria-selected=true]');const tw=document.getElementById('tw');if(r&&tw)tw.scrollTop=r.offsetTop-tw.clientHeight/3;})();
+})();
+</script>

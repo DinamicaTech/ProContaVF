@@ -82,9 +82,9 @@
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,6,0,0">
         <Button Content="CC" Command="{Binding MostrarCcCommand}" Style="{StaticResource Boton.Enlace}" Margin="0,0,8,0"
-                ToolTip="Añade el campo de copia: los destinatarios en copia se ven entre sí (Ctrl+Mayús+C)" />
+                ToolTip="{pc:Tecla Correo.MostrarCc, Texto='Añade el campo de copia: los destinatarios en copia se ven entre sí'}" />
         <Button Content="CCO" Command="{Binding MostrarCcoCommand}" Style="{StaticResource Boton.Enlace}"
-                ToolTip="Añade el campo de copia oculta: nadie ve a quién va en copia oculta (Ctrl+Mayús+B)" />
+                ToolTip="{pc:Tecla Correo.MostrarCco, Texto='Añade el campo de copia oculta: nadie ve a quién va en copia oculta'}" />
       </StackPanel>
 
       <TextBlock Grid.Row="1" Text="CC" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Top" Margin="0,8,0,0" Visibility="{Binding MostrarCc, Converter={StaticResource Visible}}" />

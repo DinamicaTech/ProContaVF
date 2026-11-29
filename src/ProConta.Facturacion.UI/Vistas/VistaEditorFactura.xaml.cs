@@ -12,7 +12,7 @@ public partial class VistaEditorFactura : UserControl
     public VistaEditorFactura()
     {
         InitializeComponent();
-        // Al abrir o volver a la pestaña, el foco pasa al editor para que F2 y F3 funcionen sin hacer clic antes.
+        // Al abrir o volver a la pestaña, el foco pasa al editor para que sus atajos (Añadir línea, buscar el cliente) funcionen sin hacer clic antes.
         Focusable = true;
         FocusVisualStyle = null;
         IsVisibleChanged += (_, e) =>

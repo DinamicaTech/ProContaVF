@@ -246,7 +246,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
 
 /// <summary>
 /// Pantalla genérica de mantenimiento (plataforma/mantenimiento, prototipo validado el 31/10): navegación por
-/// categorías, búsqueda Ctrl+K, lista y editor con divisor, editores por tipo, Guardar y Descartar, solo lectura por
+/// categorías, búsqueda (Ctrl+F), lista y editor con divisor, editores por tipo, Guardar y Descartar, solo lectura por
 /// permiso o por proveedor, y el ámbito (empresa o ejercicio) que fija el contenedor.
 /// </summary>
 public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
@@ -363,7 +363,56 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     public void AlCerrar() { }
 
     public IReadOnlyList<string> DescribirCambios() =>
-        TieneCambios && _proveedor is not null && _edicion is not null ? [$"{_proveedor.Titulo}: {_proveedor.TituloRegistro(_edicion)} ({CamposCambiados().Count} cambios)"] : [];
+        _editorPropio is { TieneCambios: true } ep && _proveedor is not null ? ep.DescribirCambios().Select(c => $"{_proveedor.Titulo}: {c}").ToList()
+        : TieneCambios && _proveedor is not null && _edicion is not null ? [$"{_proveedor.Titulo}: {_proveedor.TituloRegistro(_edicion)} ({CamposCambiados().Count} cambios)"] : [];
+
+    // ---------- vista propia ----------
+    private IEditorMantenimiento? _editorPropio;
+    private readonly Dictionary<IProveedorMantenimiento, IEditorMantenimiento> _editores = [];
+
+    /// <summary>Editor del proveedor con vista propia abierto (Atajos de teclado), o null si el proveedor usa la lista y el formulario genéricos.</summary>
+    public IEditorMantenimiento? EditorPropio => _editorPropio;
+    /// <summary>Vista del proveedor con vista propia, que ocupa el sitio de la lista y el editor.</summary>
+    public object? VistaPropia => _editorPropio?.Vista;
+    public bool HayVistaPropia => _editorPropio is not null;
+
+    private async Task<bool> CargarVistaPropiaAsync(IProveedorMantenimiento proveedor)
+    {
+        if (proveedor is not IProveedorConVistaPropia conVista)
+        {
+            if (_editorPropio is null) return false;
+            _editorPropio = null;
+            Avisar(nameof(EditorPropio), nameof(VistaPropia), nameof(HayVistaPropia), nameof(TieneCambios), nameof(TextoCambios));
+            return false;
+        }
+        if (!_editores.TryGetValue(proveedor, out var editor))
+        {
+            _editores[proveedor] = editor = conVista.CrearEditor(_contexto, _avisar, _preguntar);
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IEditorMantenimiento.TieneCambios)) { Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Ayuda)); CommandManager.InvalidateRequerySuggested(); }
+            };
+        }
+        _editorPropio = editor;
+        _todas = [];
+        Registros.Clear();
+        _seleccionada = null;
+        Editar(null);
+        Avisar(nameof(EditorPropio), nameof(VistaPropia), nameof(HayVistaPropia), nameof(Seleccionada), nameof(Recuento));
+        try
+        {
+            await editor.CargarAsync(SoloLectura);
+            Estado = EstadoVista.Contenido;
+        }
+        catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+        {
+            Estado = EstadoVista.Error;
+            MensajeEstado = ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+            _avisar($"No he podido leer «{proveedor.Titulo}»: {MensajeEstado}");
+        }
+        Avisar(nameof(TieneCambios), nameof(TextoCambios));
+        return true;
+    }
 
     // ---------- navegación y búsqueda ----------
     public ObservableCollection<EntradaNavegacion> Navegacion { get; } = [];
@@ -435,7 +484,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         set
         {
             _campoEnfocado = value;
-            // Con pestañas, el campo que hay que enfocar (búsqueda Ctrl+K o primer error) abre antes la suya.
+            // Con pestañas, el campo que hay que enfocar (búsqueda Ctrl+F o primer error) abre antes la suya.
             if (value is not null && UsaPestanas && Grupos.Select((g, i) => (g, i)).FirstOrDefault(x => x.g.Campos.Any(c => string.Equals(c.Clave, value, StringComparison.OrdinalIgnoreCase))) is { g: not null } p)
                 Pestana = p.i;
             Avisar();
@@ -491,6 +540,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         Estado = EstadoVista.Cargando;
         Avisar(nameof(Proveedor), nameof(TituloProveedor), nameof(FinalidadProveedor), nameof(EsLista), nameof(TextoAmbito), nameof(AyudaAmbito), nameof(EntradaElegida),
             nameof(Columnas), nameof(Acciones), nameof(PuedeCrear), nameof(PuedeBorrar));
+        if (await CargarVistaPropiaAsync(proveedor)) return;
         try
         {
             var registros = await proveedor.ListarAsync(_contexto);
@@ -700,8 +750,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         return string.Equals(Convert.ToString(a, CultureInfo.InvariantCulture)?.Trim(), Convert.ToString(b, CultureInfo.InvariantCulture)?.Trim(), StringComparison.Ordinal);
     }
 
-    public bool TieneCambios => _edicion is not null && (_edicion.EsNuevo || CamposCambiados().Count > 0);
-    public string TextoCambios => !TieneCambios ? "Sin cambios" : _edicion!.EsNuevo ? "Registro nuevo sin guardar" : Formatos.Plural(CamposCambiados().Count, "cambio sin guardar", "cambios sin guardar");
+    public bool TieneCambios => _editorPropio?.TieneCambios ?? (_edicion is not null && (_edicion.EsNuevo || CamposCambiados().Count > 0));
+    public string TextoCambios => _editorPropio is { } ep ? ep.TextoCambios : !TieneCambios ? "Sin cambios" : _edicion!.EsNuevo ? "Registro nuevo sin guardar" : Formatos.Plural(CamposCambiados().Count, "cambio sin guardar", "cambios sin guardar");
 
     public ICommand NuevoCommand { get; }
     public ICommand EliminarCommand { get; }
@@ -730,6 +780,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
 
     public async Task<bool> GuardarAsync()
     {
+        if (_editorPropio is { } ep)
+        {
+            if (SoloLectura) return false;
+            var ok = await ep.GuardarAsync();
+            GuardadoFallido = !ok;
+            return ok;
+        }
         if (_proveedor is null || _edicion is null) return true;
         var formato = Grupos.SelectMany(g => g.Campos).Where(c => c.ErrorDeFormato).ToList();
         if (formato.Count > 0)
@@ -776,6 +833,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
 
     public void Descartar()
     {
+        if (_editorPropio is { } ep) { ep.Descartar(); GuardadoFallido = false; return; }
         if (_edicion is { EsNuevo: true })
         {
             var primera = Registros.FirstOrDefault();
@@ -854,7 +912,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> ResolverCambiosAsync(string queHara)
     {
         if (!TieneCambios || _proveedor is null) return true;
-        var opcion = _preguntar("Cambios sin guardar", $"«{TituloRegistro}» tiene {TextoCambios.ToLowerInvariant()}. ¿Qué hago antes de: {queHara.ToLowerInvariant()}?", CamposCambiados(),
+        var titulo = _editorPropio is not null ? _proveedor.Titulo : TituloRegistro;
+        var detalle = _editorPropio is { } ep ? ep.DescribirCambios().ToList() : CamposCambiados();
+        var opcion = _preguntar("Cambios sin guardar", $"«{titulo}» tiene {TextoCambios.ToLowerInvariant()}. ¿Qué hago antes de: {queHara.ToLowerInvariant()}?", detalle,
             [new OpcionMensaje("Guardar", "Guarda los cambios y sigue", Principal: true), new OpcionMensaje("Descartar", "Pierde los cambios y sigue", Peligro: true),
              new OpcionMensaje("Seguir editando", "Vuelve al registro sin hacer nada", Cancelar: true)]);
         switch (opcion)
@@ -862,7 +922,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
             case 0:
                 return await GuardarAsync();
             case 1:
-                Editar(_original is { EsNuevo: true } ? null : _original);
+                if (_editorPropio is { } epd) epd.Descartar();
+                else Editar(_original is { EsNuevo: true } ? null : _original);
                 return true;
             default:
                 return false;

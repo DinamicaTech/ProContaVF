@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ProConta.Contabilidad.Mayor;
@@ -87,7 +88,7 @@ public sealed class MayorVM : ModeloVista
     private bool _iniciado;
     private EstadoVista _estado = EstadoVista.Vacio;
     private string _tituloEstado = "Elige una cuenta";
-    private string _mensajeEstado = "Escribe un código o parte del nombre en el selector de cuentas (Ctrl+F), o elige una de tus recientes. Un código corto, como 572, muestra todas sus subcuentas juntas.";
+    private string _mensajeEstado = $"Escribe un código o parte del nombre en el selector de cuentas ({CatalogoAtajos.Actual.Tecla("Mayor.ElegirCuenta")}), o elige una de tus recientes. Un código corto, como 572, muestra todas sus subcuentas juntas.";
     private string? _accionEstado = "Elegir cuenta…";
     private ICommand? _comandoEstado;
     private IReadOnlyList<FilaMayorVM> _filas = [];
@@ -211,8 +212,8 @@ public sealed class MayorVM : ModeloVista
     };
 
     public string AyudaCuenta => _sesion.Cuentas.Count == 0
-        ? "Elige la cuenta del mayor (Ctrl+F): un código, parte del nombre o un código corto para ver todas sus subcuentas"
-        : "Cuentas de la vista: " + string.Join(" · ", _sesion.CuentasDeLaVista().Take(20).Select(c => c.Etiqueta)) + " · Ctrl+F: elegir otra";
+        ? CatalogoAtajos.Actual.ConTecla("Mayor.ElegirCuenta", "Elige la cuenta del mayor: un código, parte del nombre o un código corto para ver todas sus subcuentas")
+        : "Cuentas de la vista: " + string.Join(" · ", _sesion.CuentasDeLaVista().Take(20).Select(c => c.Etiqueta)) + (CatalogoAtajos.Actual.Tecla("Mayor.ElegirCuenta") is { Length: > 0 } t ? $" · {t}: elegir otra" : " · clic: elegir otra");
 
     public string TextoEjercicios => _sesion.Elegidos.Count switch
     {
@@ -430,7 +431,7 @@ public sealed class MayorVM : ModeloVista
             TituloEstado = Embebido ? "Este tercero no tiene cuentas contables" : "Elige una cuenta";
             MensajeEstado = Embebido
                 ? "Asígnale sus subcuentas en la pestaña Roles (cliente, proveedor, acreedor, empleado, socio…) y aquí verás su mayor."
-                : "Escribe un código o parte del nombre en el selector de cuentas (Ctrl+F), o elige una de tus recientes. Un código corto, como 572, muestra todas sus subcuentas juntas.";
+                : $"Escribe un código o parte del nombre en el selector de cuentas ({CatalogoAtajos.Actual.Tecla("Mayor.ElegirCuenta")}), o elige una de tus recientes. Un código corto, como 572, muestra todas sus subcuentas juntas.";
             AccionEstado = Embebido ? null : "Elegir cuenta…";
             ComandoEstado = ElegirCuentaCommand;
         }

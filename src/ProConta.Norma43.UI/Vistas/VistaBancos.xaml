@@ -19,7 +19,7 @@
       <MenuItem Header="Importar N43…" Command="{Binding ImportarCommand}"
                 ToolTip="Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si ya está importado no se duplica; si se solapa con lo importado, no se importa nada" />
       <Separator />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
+      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Lotes">
       <MenuItem Header="Revertir lote…" Command="{Binding RevertirCommand}"
@@ -28,11 +28,11 @@
                 ToolTip="Abre el fichero desde el que se importó el lote, si sigue en la misma carpeta" />
       <Separator />
       <MenuItem Header="Importar N43…" Command="{Binding ImportarCommand}" ToolTip="Elige un fichero Norma 43 descargado del banco e impórtalo" />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
+      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

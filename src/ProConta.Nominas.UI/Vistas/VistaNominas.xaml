@@ -54,7 +54,7 @@
       </DataTemplate.Triggers>
     </DataTemplate>
     <ContextMenu x:Key="Menu.Periodos">
-      <MenuItem Header="Contabilizar" Command="{Binding ContabilizarCommand}" ToolTip="{Binding AyudaContabilizar}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+E" />
+      <MenuItem Header="Contabilizar" Command="{Binding ContabilizarCommand}" ToolTip="{Binding AyudaContabilizar}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Pantalla.Contabilizar}" />
       <MenuItem Header="Deshacer la contabilización…" Command="{Binding DeshacerCommand}" ToolTip="{Binding AyudaDeshacer}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="Reemplazar con otro fichero…" Command="{Binding ReemplazarCommand}" ToolTip="{Binding AyudaReemplazar}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
@@ -63,7 +63,7 @@
       <Separator />
       <MenuItem Header="Importar fichero…" Command="{Binding ImportarCommand}" ToolTip="Elige el Excel de nóminas de la gestoría e impórtalo (también puedes soltarlo en la pantalla)" />
       <MenuItem Header="Exportar a Excel" Click="ExportarPeriodos_Click" ToolTip="Guarda en Excel la lista de periodos que se ve, con las mismas columnas" />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer las nóminas del ejercicio" />
+      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las nóminas del ejercicio" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Nominas">
       <MenuItem Header="Abrir la ficha del empleado" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del tercero, en su pestaña Nóminas. Si no se puede, primero resuelve el trabajador" ToolTipService.ShowOnDisabled="True" />
@@ -74,8 +74,8 @@
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
-    <KeyBinding Key="E" Modifiers="Ctrl" Command="{Binding ContabilizarCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Contabilizar" Command="{Binding ContabilizarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

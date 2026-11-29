@@ -11,7 +11,7 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
-    <KeyBinding Key="F5" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -51,7 +51,7 @@
             <MenuItem Header="Abrir el mensaje original" Command="{Binding AbrirOriginalCommand}" ToolTip="Abre la copia .eml del mensaje tal como llegó, con el programa de correo de Windows" />
             <MenuItem Header="Ver la respuesta enviada" Command="{Binding VerRespuestaCommand}" ToolTip="Muestra la respuesta enviada al remitente en el registro de correo enviado" />
             <Separator />
-            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="F5" ToolTip="Vuelve a leer el registro de correo recibido" />
+            <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer el registro de correo recibido" />
           </ContextMenu>
         </pc:VistaEstado.ContextMenu>
         <pc:TablaProConta ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="correo.recibido" TituloExportacion="Correo recibido"

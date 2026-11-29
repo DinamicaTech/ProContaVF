@@ -1,3 +1,5 @@
+using ProConta.UI.Base.Comandos;
+using ProConta.UI.Base.Atajos;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,7 +29,18 @@ public partial class PantallaMayor : UserControl
         Tabla.Aviso += (_, t) => _vm?.Aviso(t);
         Tabla.OrdenFilasCambiado += (_, _) => AjustarAgrupacion();
         Tabla.PreviewMouseRightButtonDown += Tabla_ClicDerecho;
-        InputBindings.Add(new KeyBinding(new RelayCommand(Imprimir), Key.P, ModifierKeys.Control));
+        // Teclas del catálogo de atajos (plataforma/atajos-de-teclado): imprimir en la pantalla; abrir, puntear, número de factura y quitar en la tabla.
+        InputBindings.Add(new Atajo(OperativasPlataforma.Imprimir, new RelayCommand(Imprimir)));
+        Tabla.InputBindings.Add(new Atajo(OperativasPlataforma.AbrirSeleccion,
+            new ComandoDelegado(() => { if (Tabla.SelectedItem is FilaMayorVM f) _ = _vm!.VerAsientoAsync(f); }, () => _vm is not null && Tabla.SelectedItem is FilaMayorVM)) { Motivo = "selecciona una fila" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.Puntear",
+            new ComandoDelegado(() => { var p = Seleccionadas(); _ = _vm!.PuntearAsync(p, !p.All(x => x.Punteado)); }, () => _vm is { PuedeEscribir: true } && Seleccionadas().Count > 0))
+            { Motivo = "selecciona al menos una fila (y que tu perfil pueda escribir en el Mayor)" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.AsignarDocumento",
+            new ComandoDelegado(() => _ = _vm!.AsignarNumeroAsync(Seleccionadas()), () => _vm is { PuedeEscribir: true } && Seleccionadas().Count > 0))
+            { Motivo = "selecciona al menos una fila (y que tu perfil pueda escribir en el Mayor)" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.QuitarCuenta",
+            new ComandoDelegado(() => _vm!.Quitar(Seleccionadas()), () => _vm is not null && Seleccionadas().Count > 0)));
     }
 
     private void Conectar(MayorVM? vm)
@@ -131,31 +144,6 @@ public partial class PantallaMayor : UserControl
         e.Handled = true;
     }
 
-    private void Tabla_Tecla(object sender, KeyEventArgs e)
-    {
-        if (_vm is null) return;
-        if (e.Key == Key.Delete && Seleccionadas() is { Count: > 0 } quitar)
-        {
-            _vm.Quitar(quitar);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter && Tabla.SelectedItem is FilaMayorVM f)
-        {
-            _ = _vm.VerAsientoAsync(f);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.F4 && _vm.PuedeEscribir && Seleccionadas() is { Count: > 0 } puntear)
-        {
-            _ = _vm.PuntearAsync(puntear, !puntear.All(x => x.Punteado));
-            e.Handled = true;
-        }
-        else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && _vm.PuedeEscribir && Seleccionadas() is { Count: > 0 } numerar)
-        {
-            _ = _vm.AsignarNumeroAsync(numerar);
-            e.Handled = true;
-        }
-    }
-
     // ---------- menú contextual de las filas ----------
 
     private void Tabla_MenuContextual(object sender, ContextMenuEventArgs e)
@@ -194,10 +182,10 @@ public partial class PantallaMayor : UserControl
         var escribe = _vm.PuedeEscribir;
         var soloConsulta = _vm.PorQueSoloConsulta;
         var todosPunteados = sel.All(f => f.Punteado);
-        menu.Items.Add(Opcion(todosPunteados ? "Quitar el punteo" : "Puntear", "Icono.check", () => _ = _vm.PuntearAsync(sel, !todosPunteados), "F4",
+        menu.Items.Add(Opcion(todosPunteados ? "Quitar el punteo" : "Puntear", "Icono.check", () => _ = _vm.PuntearAsync(sel, !todosPunteados), CatalogoAtajos.Actual.Tecla("Mayor.Puntear"),
             todosPunteados ? "Quita el punteo de los apuntes de la selección" : "Puntea los apuntes de la selección (también en asientos automáticos y en ejercicios cerrados); queda en su historial",
             escribe, soloConsulta));
-        menu.Items.Add(Opcion("Asignar número de factura…", "Icono.doc", () => _ = _vm.AsignarNumeroAsync(sel), "Ctrl+N",
+        menu.Items.Add(Opcion("Asignar número de factura…", "Icono.doc", () => _ = _vm.AsignarNumeroAsync(sel), CatalogoAtajos.Actual.Tecla("Mayor.AsignarDocumento"),
             "Pone el número de factura a los apuntes de la selección, para que se agrupen con su factura; también en automáticos y cerrados", escribe, soloConsulta));
         var automaticos = sel.Any(f => f.Fila.EsAutomatico);
         var cerrados = sel.Any(f => f.Fila.EjercicioCerrado);
@@ -239,7 +227,7 @@ public partial class PantallaMayor : UserControl
             : una.Fila.Ejercicio != _vm.EjercicioTrabajo ? $"El asiento es del ejercicio {una.Fila.Ejercicio}: cámbialo con ese ejercicio de trabajo, o corrígelo aquí con «Asistente de corrección…»"
             : "Esta pantalla no puede modificar asientos"));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Opcion("Quitar de la vista", "Icono.hide", () => _vm.Quitar(sel), "Supr",
+        menu.Items.Add(Opcion("Quitar de la vista", "Icono.hide", () => _vm.Quitar(sel), CatalogoAtajos.Actual.Tecla("Mayor.QuitarCuenta"),
             "Quita las filas solo de la vista (no se borra nada) y recalcula el saldo; se recuperan quitando la etiqueta"));
         menu.Items.Add(Opcion("Copiar las filas", "Icono.copy", () => ApplicationCommands.Copy.Execute(null, Tabla), "Ctrl+C", "Copia las filas seleccionadas para pegarlas en Excel"));
     }

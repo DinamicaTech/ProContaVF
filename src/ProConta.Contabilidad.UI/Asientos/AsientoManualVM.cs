@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
@@ -60,7 +61,7 @@ public sealed class DatoPlantillaVM : ModeloVista
     public bool EsImporte => Dato.Tipo == TipoDato.Importe;
     public string Ayuda => (Dato.Ayuda ?? Dato.Etiqueta) + Dato.Tipo switch
     {
-        TipoDato.Cuenta => Dato.FiltroCuenta is { Length: > 0 } f ? $" Solo subcuentas {f}; F3 o la lupa abre el buscador." : " F3 o la lupa abre el buscador de cuentas.",
+        TipoDato.Cuenta => Dato.FiltroCuenta is { Length: > 0 } f ? $" Solo subcuentas {f}; {AsientoManualVM.TeclaBuscador} o la lupa abre el buscador." : $" {AsientoManualVM.TeclaBuscador} o la lupa abre el buscador de cuentas.",
         TipoDato.Importe => " En negativo, los apuntes van al lado contrario.",
         TipoDato.Fecha => " Escríbela como dd/mm/aaaa.",
         _ => "",
@@ -151,8 +152,8 @@ public sealed class LineaAsientoVM : ModeloVista
     public string AyudaCuenta => BloqueoCuenta ?? AyudaCuentaLibre;
 
     private string AyudaCuentaLibre => CuentaValida
-        ? "Subcuenta del apunte: escribe el código (629.1 vale por 6290001), o F3 o la lupa para el buscador (con «Crear subcuenta»)"
-        : _cuenta.Length == 0 ? "Falta la cuenta de este apunte: F3 o la lupa abre el buscador" : $"La cuenta {_cuenta} no existe en este ejercicio: búscala con F3 o la lupa, o créala desde el buscador";
+        ? $"Subcuenta del apunte: escribe el código (629.1 vale por 6290001), o {AsientoManualVM.TeclaBuscador} o la lupa para el buscador (con «Crear subcuenta»)"
+        : _cuenta.Length == 0 ? $"Falta la cuenta de este apunte: {AsientoManualVM.TeclaBuscador} o la lupa abre el buscador" : $"La cuenta {_cuenta} no existe en este ejercicio: búscala con {AsientoManualVM.TeclaBuscador} o la lupa, o créala desde el buscador";
 
     /// <summary>
     /// Concepto del apunte. Mientras no se cambia a mano, sigue a la descripción del asiento (contabilidad/plantillas-asiento 2026-11-12 20:11):
@@ -335,6 +336,9 @@ public sealed class BloqueAsientoVM : ModeloVista
 /// </summary>
 public sealed class AsientoManualVM : ModeloVista
 {
+    /// <summary>Tecla del buscador de los campos con lupa en el catálogo de atajos (F4 por defecto; antes F3), para las ayudas.</summary>
+    internal static string TeclaBuscador => CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirBuscador) is { Length: > 0 } t ? t : "la tecla del buscador";
+
     private readonly IFuenteAsientoManual _fuente;
     private readonly IDialogosAsiento _dialogos;
     private EntornoSociedad _entorno;
@@ -484,7 +488,7 @@ public sealed class AsientoManualVM : ModeloVista
 
     public bool TieneCambios => _cambios;
     public bool PuedeGuardar => !_guardando && PorQueNoGuardar is null;
-    public string AyudaGuardar => PorQueNoGuardar ?? (Bloques.Count > 1 ? $"Guarda los {Bloques.Count} asientos juntos (Ctrl+G)" : "Guarda el asiento (Ctrl+G)");
+    public string AyudaGuardar => PorQueNoGuardar ?? (Bloques.Count > 1 ? CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, $"Guarda los {Bloques.Count} asientos juntos") : CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda el asiento"));
     public string? ErrorGuardado { get => _errorGuardado; private set => Fijar(ref _errorGuardado, value); }
     public ICommand GuardarCommand { get; }
     public ICommand CancelarCommand { get; }

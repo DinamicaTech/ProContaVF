@@ -14,7 +14,7 @@ namespace ProConta.UI.Base.Tablas;
 /// <summary>
 /// Exportar a Excel cualquier tabla del programa (usabilidad 2026-11-29): la tabla común y los DataGrid simples de procesos y diálogos.
 /// <list type="bullet">
-/// <item>F11 (operativa <see cref="IdOperativa"/>) exporta la tabla con el foco o, si el foco está fuera de una tabla, la única tabla visible
+/// <item>La tecla de la operativa <see cref="IdOperativa"/> en el catálogo de atajos (F11 por defecto) exporta la tabla con el foco o, si el foco está fuera de una tabla, la única tabla visible
 /// de la ventana; con varias, la barra de estado pide hacer clic en la que se quiere exportar.</item>
 /// <item>Todas las filas de la vista (lo filtrado, aunque haya filas seleccionadas) con las columnas visibles en su orden.</item>
 /// <item>Se guarda en Documentos\ProContaVF\Exportaciones con el título de la pantalla y la fecha y hora, y se abre en Excel.</item>
@@ -23,14 +23,11 @@ namespace ProConta.UI.Base.Tablas;
 /// </summary>
 public static class ExportacionTablas
 {
-    /// <summary>Id de la operativa en el futuro catálogo de atajos (plataforma/atajos-de-teclado).</summary>
-    public const string IdOperativa = "Tabla.ExportarExcel";
+    /// <summary>Id de la operativa en el catálogo de atajos (plataforma/atajos-de-teclado).</summary>
+    public const string IdOperativa = Atajos.OperativasPlataforma.ExportarExcel;
 
-    /// <summary>Tecla por defecto. Fija hasta que exista el catálogo de atajos, que pasará a leerla de él.</summary>
-    public static readonly Key Tecla = Key.F11;
-
-    /// <summary>Texto de la tecla para menús y tooltips.</summary>
-    public const string TextoTecla = "F11";
+    /// <summary>Texto de la tecla actual del catálogo (F11 por defecto), para menús y tooltips; vacío si el operador le quitó la tecla.</summary>
+    public static string TextoTecla => Atajos.CatalogoAtajos.Actual.Tecla(IdOperativa);
 
     /// <summary>Avisos de exportación para la barra de estado del contenedor (exportada, sin filas, varias tablas…).</summary>
     public static event EventHandler<string>? Aviso;
@@ -40,7 +37,7 @@ public static class ExportacionTablas
 
     private static bool _registrado;
 
-    /// <summary>Engancha F11 en todas las ventanas del programa. Se llama una vez al arrancar.</summary>
+    /// <summary>Engancha la tecla de exportar (F11 por defecto, del catálogo de atajos) en todas las ventanas del programa. Se llama una vez al arrancar.</summary>
     public static void Registrar()
     {
         if (_registrado) return;
@@ -50,7 +47,8 @@ public static class ExportacionTablas
 
     private static void TeclaPulsada(object sender, KeyEventArgs e)
     {
-        if (e.Handled || e.Key != Tecla || Keyboard.Modifiers != ModifierKeys.None || sender is not Window ventana) return;
+        if (e.Handled || sender is not Window ventana || !Atajos.CatalogoAtajos.Actual.Coincide(IdOperativa, e)) return;
+        if (Atajos.EscuchaAtajos.Capturando(Keyboard.FocusedElement as DependencyObject)) return;
         e.Handled = true;
         var tabla = TablaDestino(ventana, Keyboard.FocusedElement as DependencyObject, out var motivo);
         if (tabla is null) { Avisar(null, motivo!); return; }
@@ -68,7 +66,7 @@ public static class ExportacionTablas
         if (visibles.Count == 1) return visibles[0];
         motivo = visibles.Count == 0
             ? "En esta pantalla no hay ninguna tabla que exportar a Excel."
-            : "Hay " + visibles.Count + " tablas en esta pantalla: haz clic en la que quieres exportar y vuelve a pulsar " + TextoTecla + ".";
+            : "Hay " + visibles.Count + " tablas en esta pantalla: haz clic en la que quieres exportar y vuelve a pulsar " + (TextoTecla is { Length: > 0 } t ? t : "«Exportar a Excel»") + ".";
         return null;
     }
 
@@ -97,7 +95,7 @@ public static class ExportacionTablas
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Avisar(tabla, "No se ha podido guardar " + Path.GetFileName(ruta) + ": " + ex.Message + " Comprueba que la carpeta " + Path.GetDirectoryName(ruta) +
-                          " existe y se puede escribir en ella, o que el libro no está abierto en Excel, y vuelve a pulsar " + TextoTecla + ".");
+                          " existe y se puede escribir en ella, o que el libro no está abierto en Excel, y vuelve a intentarlo.");
             return null;
         }
     }

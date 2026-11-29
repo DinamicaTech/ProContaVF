@@ -1,3 +1,4 @@
+using ProConta.UI.Base.Atajos;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,6 +15,9 @@ public partial class VistaBuscador : UserControl
     {
         EnfocarBusquedaCommand = new ComandoDelegado(() => { CajaBusqueda.Focus(); CajaBusqueda.SelectAll(); });
         InitializeComponent();
+        // «Abrir lo seleccionado» (Intro por defecto) en la tabla, con la tecla del catálogo de atajos; también sale en la ayuda F1.
+        Tabla.InputBindings.Add(new Atajo(OperativasPlataforma.AbrirSeleccion,
+            new ComandoDelegado(() => Vm?.AbrirCommand.Execute(null), () => Vm?.AbrirCommand.CanExecute(null) == true)) { Motivo = "selecciona una fila" });
         Loaded += (_, _) =>
         {
             if (DataContext is BuscadorTercerosVM { ModoSeleccion: true })
@@ -54,7 +58,7 @@ public partial class VistaBuscador : UserControl
 
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Vm?.AbrirCommand.CanExecute(null) == true)
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e) && Vm?.AbrirCommand.CanExecute(null) == true)
         {
             Vm.AbrirCommand.Execute(null);
             e.Handled = true;

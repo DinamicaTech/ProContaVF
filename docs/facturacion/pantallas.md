@@ -7,6 +7,7 @@ threads:
   - 2026-11-01 17:20 · Construir facturación de venta | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GCSSp6rAPiW3SbbKR5GnpnG
   - 2026-11-15 12:10 · Mejorar el circuito de facturación | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GLrpTRSm4X7wfe7TuGkTuQX
   - 2026-11-04 14:15 · Revisión visual de facturación de venta | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJ1hUmWghpJQT8AjYb4rrpj
+  - 2026-11-29 10:30 · Maquetar la configuración de atajos de teclado | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G3NRdXWsWfhg1yLiJXAD6Zh
 ---
 ## Summary
 Listados filtrables de facturas y de programaciones, en pantallas separadas, con selección explícita, ficha de factura, acciones sobre la selección en el menú contextual y acciones generales en la cabecera. El circuito está cosido: «Generar vencidas (n)» enseña antes lo que saldrá y lo que no, el resumen del lote lleva a sus facturas, y Facturas destaca los borradores y las validadas sin asiento y permite validar y enviar por correo en un paso. Código: `src/ProConta.Facturacion.UI` (`ListadoFacturasVM` y `VistaListadoFacturas`, `ListadoProgramadasVM` y `VistaListadoProgramadas`, `EditorFacturaVM` y `VistaEditorFactura`, `DialogosFacturacion`), en el menú Facturación › Facturas y Facturación › Facturas programadas; `ListadoVentasVM` y `VistaListadoVentas` en Ventas › Ventas por facturar. Las programadas se editan con el mismo editor, con la programación siempre a la vista y la vista previa de la próxima factura; se crean con «Nueva programada» o «Programar…».
@@ -55,6 +56,7 @@ Editor: «Nueva factura» abre el editor con el buscador de cliente ya abierto; 
 - 2026-11-15 15:18 · Validado por el propietario (circuito de facturación y buscador de subcuentas en la línea, PR #74).
 - 2026-11-15 17:25 · Editor, cuenta de la línea (precisa 2026-11-15 14:05): la pregunta para guardar la cuenta elegida como cuenta por defecto del concepto solo sale si la cuenta es del grupo 7; con una cuenta de otro grupo (elegida al quitar el filtro) la línea la toma y no se pregunta.
 - 2026-11-15 17:26 · Validado por el propietario (pregunta de la cuenta del concepto solo con el grupo 7, PR #77).
+- 2026-11-29 10:30 · Atajos (plataforma/atajos-de-teclado 2026-11-29 10:30): En el editor de la factura de venta, el buscador de cliente se abre con F4 (antes F3), como en cualquier campo con lupa; Ventas por facturar guarda con el Ctrl+G global (antes Ctrl+S). Las operativas de la pantalla se publican en el catálogo de atajos y su tecla se lee de él.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 10 RF-FAC-10: listado, selección, proforma, contadores
@@ -98,6 +100,7 @@ Editor: «Nueva factura» abre el editor con el buscador de cliente ya abierto; 
 - 2026-11-15 15:16 · Ok, funciona bien.
 - 2026-11-15 17:21 · Sí, solo con cuentas del grupo 7
 - 2026-11-15 17:26 · Ya puedes fusionar
+- 2026-11-29 10:30 · Derived from plataforma/atajos-de-teclado: buscador de cliente de la factura de venta con F4 en lugar de F3; Ventas por facturar guarda con Ctrl+G en lugar de Ctrl+S.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: las dos pantallas compiladas y en el menú. Pendiente: probarlas en el equipo del propietario y validarlas contra la maqueta; el motivo de la rectificación y la doble pantalla quedan por decidir.
