@@ -138,9 +138,16 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
     public string AyudaFacturas => _datos.Facturas is null
         ? "Sin facturas enlazadas: búscalas con «Buscar por importe…» (clic derecho)"
         : $"Facturas enlazadas: {_datos.Facturas}";
-    public string Estado => FiltroLineasN43.TextoEstado(_datos.Estado);
+    public string Estado => FiltroLineasN43.TextoEstado(_datos);
     public EstadoLineaN43 EstadoDatos => _datos.Estado;
-    public string AyudaEstado => _datos.Estado switch
+    public string AyudaEstado => (_datos.AparcadaContabilizada
+        ? $"Aparcada en la {_datos.CuentaDestino} de pendientes de aplicación, contabilizada en el asiento {_datos.IdAsiento}: el banco está cuadrado. " +
+          (_datos.AsientoPropio
+              ? "Ponle su cuenta con «Asignar cuenta…» (F2), «Movimientos similares…» o una palabra clave: su asiento se regenera con el mismo número"
+              : AccionesLineasN43.ErpAparcadaSustituible(_datos)
+                  ? "Es del ERP: al ponerle su cuenta (F2) se sustituye su asiento por uno de ProContaVF"
+                  : $"Es del ERP y su asiento no se sustituye desde aquí. {_datos.BloqueoDeshacerErp ?? "Comparte asiento con otras líneas: corrígelo desde el Mayor"}")
+        : _datos.Estado switch
     {
         EstadoLineaN43.SinCuenta => "Sin cuenta de destino: no se puede contabilizar todavía",
         EstadoLineaN43.ConCuenta => "Tiene cuenta y falta contabilizarla (Ctrl+E)",
@@ -148,7 +155,7 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         _ => _datos.BloqueoDeshacerErp is null
             ? $"Contabilizada en el ERP (asiento {_datos.IdAsiento}): para cambiarla, «Deshacer el asiento…» lo borra y la deja pendiente con su cuenta"
             : $"Contabilizada en el ERP (asiento {_datos.IdAsiento}): solo se consulta. {_datos.BloqueoDeshacerErp}",
-    } + (_datos.EjercicioCerrado ? $". El ejercicio {_datos.Ejercicio} está cerrado: solo lectura" : "");
+    }) + (_datos.EjercicioCerrado ? $". El ejercicio {_datos.Ejercicio} está cerrado: solo lectura" : "");
     public string Asiento => _datos.IdAsiento?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
     public int AsientoOrden => _datos.IdAsiento ?? 0;
     public bool SoloLectura => _datos.EjercicioCerrado;
@@ -163,6 +170,7 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         ServicioRemesasN43.OrigenDevolucion => "la del cliente del recibo devuelto",
         ServicioRemesasN43.OrigenDividendos => "pago de dividendos (la 526 del socio, o la 555 si se desglosó entre varios)",
         ServicioActivosN43.OrigenActivo => "compra o venta de un activo financiero conciliada",
+        CuentaPendientesN43.Origen => "aparcada en la 555 de pendientes de su banco por «Contabilizar pendientes»",
         _ => $"origen {d.Origen.ToLowerInvariant()} (migración del ERP)",
     };
 }
@@ -252,10 +260,11 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         Estados =
         [
             new(FiltroEstadoN43.Todas, "Todas", "Todas las líneas de los ejercicios elegidos"),
-            new(FiltroEstadoN43.Pendientes, "Pendientes", "Las que faltan por contabilizar: sin cuenta o con cuenta sin asiento"),
+            new(FiltroEstadoN43.Pendientes, "Pendientes", "Las que faltan por contabilizar (sin cuenta o con cuenta sin asiento) y las aparcadas en la 555 de pendientes"),
             new(FiltroEstadoN43.SinCuenta, "Sin cuenta", "Las que aún no tienen cuenta de destino"),
             new(FiltroEstadoN43.ConCuenta, "Por contabilizar", "Con cuenta de destino y sin asiento"),
-            new(FiltroEstadoN43.Contabilizadas, "Contabilizadas", "Con asiento, de ProContaVF o del ERP"),
+            new(FiltroEstadoN43.Contabilizadas, "Contabilizadas", "Con asiento, de ProContaVF o del ERP, salvo las aparcadas en la 555"),
+            new(FiltroEstadoN43.EnPendientes, "En la 555", "Contabilizadas contra la 555 de pendientes de su banco: falta ponerles su cuenta buena"),
         ];
         _estadoFiltro = Estados[0];
         _bancoFiltro = new OpcionFiltroN43<int?>(null, "Todos los bancos", "Líneas de todas las cuentas bancarias");
@@ -279,6 +288,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         AccionPagoDividendos = new("Pago de dividendos…", "Lleva el cargo a la 526 del socio que cobra o, si son varios, lo desglosa en una línea por socio con su importe y su 526", () => _ = PagoDividendosAsync());
         AccionActivo = new("Compra de activo…", "Concilia el movimiento con una compra (cargo) o venta (abono) de un activo financiero sin conciliar: genera su asiento y la deja conciliada", () => _ = ConciliarActivoAsync());
         ExplotarPendientesCommand = new ComandoDelegado(() => _ = ExplotarPendientesAsync(), () => _remesas is not null && !Ocupado && AniosMarcados.Count > 0);
+        ContabilizarPendientesCommand = new ComandoDelegado(() => _ = ContabilizarPendientesAsync(), () => !Ocupado && _filas.Count > 0);
         ConciliarPlataformasCommand = new ComandoDelegado(() => _ = ConciliarPlataformasAsync(), () => _plataformas is not null && !Ocupado && AniosMarcados.Count > 0);
         AccionQuitarCobroPlataforma = new("Quitar el cobro de la reserva", "Deshace la conciliación con plataformas de los cobros seleccionados y de todo su cruce (los demás trozos de la misma reserva y las demás reservas del mismo cobro): las facturas vuelven a estar pendientes de cobro; la cuenta de la línea no cambia", () => _ = QuitarCobroPlataformaAsync());
         ActualizarAcciones();
@@ -410,6 +420,11 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public AccionLineasVM AccionActivo { get; }
     /// <summary>Botón de cabecera: explota las remesas pendientes de los ejercicios marcados que cuadran solas (acción general, no de la selección).</summary>
     public ICommand ExplotarPendientesCommand { get; }
+    /// <summary>
+    /// Botón de cabecera «Contabilizar pendientes» (norma43/conciliacion 2026-11-29 09:40): contabiliza las líneas pendientes que se ven con los
+    /// filtros; las que no tienen cuenta, contra la 555 de pendientes de su banco.
+    /// </summary>
+    public ICommand ContabilizarPendientesCommand { get; }
     public bool HayRemesas => _remesas is not null;
     /// <summary>Botón de cabecera: concilia los cobros de Airbnb, Booking… de los ejercicios marcados con las facturas de sus reservas (norma43/conciliacion/plataformas).</summary>
     public ICommand ConciliarPlataformasCommand { get; }
@@ -695,7 +710,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         if (r.Recontabilizar.Count > 0)
         {
             var c = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, r.Recontabilizar, _contexto.Actor);
-            texto += $"; {Formatos.Plural(c.Hechas, "asiento regenerado", "asientos regenerados")} con la cuenta nueva";
+            texto += $"; {Formatos.Plural(c.Hechas, "asiento regenerado", "asientos regenerados")} con la cuenta nueva (o sustituido, si era del ERP, o reclasificado desde la 555 si la cuenta es fiscal y el trimestre está cerrado)";
             InformarRechazos("Algún asiento no se ha regenerado", c.Rechazadas, c.Hechas, "La cuenta sí se ha asignado");
         }
         await RefrescarLineasAsync(sel.Select(f => f.Id).ToList());
@@ -1110,13 +1125,60 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
             r = await _asignador.AsignarAsync(_contexto.Trabajo);
             await CargarAsync();
         }
-        else
+        else r = await _asignador.ReasignarLineasAsync(_contexto.Trabajo, ids);
+        var texto = r.Texto;
+        // Las aparcadas en la 555 que han recibido cuenta: se regenera su asiento (norma43/conciliacion 2026-11-29 09:40).
+        if (r.Recontabilizar.Count > 0)
         {
-            r = await _asignador.ReasignarLineasAsync(_contexto.Trabajo, ids);
-            await RefrescarLineasAsync(ids);
+            var c = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, r.Recontabilizar, _contexto.Actor);
+            texto += $" {Formatos.Plural(c.Hechas, "asiento de la 555 regenerado", "asientos de la 555 regenerados")} con su cuenta.";
+            InformarRechazos("Algún asiento de la 555 no se ha regenerado", c.Rechazadas, c.Hechas, "La cuenta sí se ha asignado");
         }
-        _contexto.Avisar(r.Texto);
+        if (ids.Count == 0) await CargarAsync();
+        else await RefrescarLineasAsync([.. ids.Concat(r.Recontabilizar).Distinct()]);
+        _contexto.Avisar(texto);
     }, "reasignar por palabras clave");
+
+    /// <summary>
+    /// «Contabilizar pendientes» (norma43/conciliacion 2026-11-29 09:40): de las líneas que se ven con los filtros, aparca en la 555 de
+    /// pendientes de su banco las que no tienen cuenta y contabiliza todas las pendientes. Pide confirmación con el resumen.
+    /// </summary>
+    public Task ContabilizarPendientesAsync() => Ejecutar(async () =>
+    {
+        var candidatas = AccionesLineasN43.ParaContabilizarPendientes(_filas.Select(f => f.Datos));
+        if (candidatas.Count == 0)
+        {
+            _contexto.Avisar("No hay líneas pendientes de contabilizar entre las que se ven con los filtros.");
+            return;
+        }
+        var sinCuenta = candidatas.Where(l => l.Estado == EstadoLineaN43.SinCuenta).ToList();
+        var conCuenta = candidatas.Count - sinCuenta.Count;
+        var porBanco = sinCuenta.GroupBy(l => l.NombreBanco).OrderBy(g => g.Key, StringComparer.CurrentCulture)
+            .Select(g => $"{g.Key}: {Formatos.Plural(g.Count(), "línea sin cuenta", "líneas sin cuenta")} ({Formatos.Importe(g.Sum(l => l.ImporteFirmado))}) a su 555 de pendientes").ToList();
+        var partes = new List<string>();
+        if (conCuenta > 0) partes.Add($"{Formatos.Plural(conCuenta, "línea con su cuenta", "líneas con su cuenta")}");
+        if (sinCuenta.Count > 0) partes.Add($"{Formatos.Plural(sinCuenta.Count, "línea sin cuenta", "líneas sin cuenta")}, contra la 555 de pendientes de su banco para que el banco quede cuadrado");
+        if (_dialogos.Preguntar("Contabilizar pendientes",
+                $"De las líneas que se ven con los filtros se contabilizarán {string.Join(" y ", partes)}. " +
+                (sinCuenta.Count > 0 ? "Después, al ponerles su cuenta, su asiento se regenera con el mismo número, aunque el trimestre esté cerrado. " : "") +
+                "Las remesas y los recibos devueltos sin explotar no se tocan.",
+                porBanco.Count > 0 ? porBanco : null,
+                new OpcionMensaje("Contabilizar", "Genera los asientos", Principal: true),
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        var aparcar = await _servicio.AparcarEnPendientesAsync(_contexto.Trabajo.IdSociedad, sinCuenta.Select(l => l.Id).ToList(), _contexto.Actor);
+        var ids = candidatas.Where(l => l.Estado == EstadoLineaN43.ConCuenta).Select(l => l.Id).Concat(aparcar.Hechas).ToList();
+        var r = ids.Count > 0
+            ? await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor)
+            : new ResultadoConciliacionN43(new Dictionary<int, int>(), new Dictionary<int, IReadOnlyList<Error>>());
+        await RefrescarLineasAsync([.. candidatas.Select(l => l.Id)]);
+        var enPendientes = aparcar.Hechas.Count(r.Asientos.ContainsKey);
+        var hecho = $"{Formatos.Plural(r.Hechas, "línea contabilizada", "líneas contabilizadas")}" +
+                    (enPendientes > 0 ? $", {enPendientes} contra la 555 de pendientes" : "");
+        _contexto.Avisar(hecho + ".");
+        var rechazos = r.Rechazadas.ToDictionary(x => x.Key, x => x.Value);
+        foreach (var (id, e) in aparcar.Rechazadas) rechazos.TryAdd(id, [e]);
+        InformarRechazos("Algunas líneas no se han contabilizado", rechazos, r.Hechas, hecho);
+    }, "contabilizar las líneas pendientes");
 
     public Task TraspasoAsync() => Ejecutar(async () =>
     {
@@ -1125,7 +1187,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         var cargo = sel.First(f => f.Datos.EsCargo).Datos;
         var abono = sel.First(f => !f.Datos.EsCargo).Datos;
         if (_dialogos.Preguntar("Traspaso entre bancos",
-                $"Las dos líneas se imputarán a la cuenta puente de traspasos ({ServicioLineasN43.CuentaPuentePredeterminada} salvo que la cuenta bancaria tenga otra configurada), " +
+                $"Las dos líneas se imputarán a la cuenta puente de traspasos ({ServicioLineasN43.CuentaPuentePredeterminada}), " +
                 "donde sus dos asientos se compensan. Después, contabilízalas (Ctrl+E).",
                 [$"Sale de {cargo.NombreBanco} ({cargo.Ccc}) el {Formatos.Fecha(cargo.FechaOperacion)}: {Formatos.Importe(cargo.Importe)}",
                  $"Entra en {abono.NombreBanco} ({abono.Ccc}) el {Formatos.Fecha(abono.FechaOperacion)}: {Formatos.Importe(abono.Importe)}"],

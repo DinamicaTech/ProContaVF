@@ -15,6 +15,12 @@ public sealed record ResultadoAsignacionN43(IReadOnlyList<AsignacionLineaN43> Li
 {
     public static readonly ResultadoAsignacionN43 Vacio = new([]);
 
+    /// <summary>
+    /// Líneas aparcadas en la 555 de pendientes de su banco y contabilizadas por ProContaVF que han recibido cuenta (norma43/conciliacion
+    /// 2026-11-29 09:40): hay que regenerar su asiento con la cuenta nueva.
+    /// </summary>
+    public IReadOnlyList<int> Recontabilizar { get; init; } = [];
+
     /// <summary>Líneas sin cuenta que se han revisado.</summary>
     public int Revisadas => Lineas.Count;
     /// <summary>Líneas que reciben (o recibirían, al simular) la cuenta de su palabra clave.</summary>
@@ -29,7 +35,7 @@ public sealed record ResultadoAsignacionN43(IReadOnlyList<AsignacionLineaN43> Li
 
     /// <summary>Resumen para el operador.</summary>
     public string Texto => Revisadas == 0
-        ? "No había líneas sin cuenta."
+        ? "No había líneas sin cuenta ni aparcadas en la 555."
         : $"{Asignadas} de {Revisadas} línea(s) sin cuenta la han recibido por palabra clave" +
           (Ambiguas > 0 ? $"; {Ambiguas} encajan con varias palabras clave de cuentas distintas y se dejan sin asignar" : "") +
           (PalabraSinCuenta > 0 ? $"; {PalabraSinCuenta} tienen una palabra clave sin cuenta" : "") +
@@ -66,7 +72,7 @@ public sealed class AsignadorCuentasN43
 
     /// <summary>
     /// «Reasignar por palabras clave» de la pantalla de líneas N43 (norma43/pantallas) sobre unas líneas concretas: a las que no tienen
-    /// asiento se les vuelve a buscar palabra clave. Las imputaciones que puso antes el motor (Origen PALABRA_CLAVE) se descartan y se vuelve a
+    /// asiento (o que están aparcadas en la 555 de pendientes de su banco) se les vuelve a buscar palabra clave. Las imputaciones que puso antes el motor (Origen PALABRA_CLAVE) se descartan y se vuelve a
     /// elegir con las palabras clave de ahora (p. ej. después de crear o corregir una); las puestas a mano, por un traspaso o por la migración
     /// del ERP no se tocan, ni las líneas contabilizadas o de lotes revertidos.
     /// </summary>
@@ -103,13 +109,18 @@ public sealed class AsignadorCuentasN43
         if (soloLineas is not null) lineas = lineas.Where(l => soloLineas.Contains(l.IdLinea)).ToList();
         if (lineas.Count == 0) return ResultadoAsignacionN43.Vacio;
 
+        // Aparcadas en la 555 de pendientes de su banco por «Contabilizar pendientes» (norma43/conciliacion 2026-11-29 09:40): cuentan como sin
+        // cuenta aunque estén contabilizadas; si una palabra clave les da cuenta, la 555 se descarta y su asiento se regenera.
+        var aparcadas = await IdsAsync(s, "SELECT DISTINCT IdLineaExtractoBancario FROM ImputacionesLineaExtractoBancario WHERE Estado <> 'DESCARTADA' AND Origen = '" +
+            Conciliacion.CuentaPendientesN43.Origen + "'");
+        var conAsiento = await IdsAsync(s, "SELECT DISTINCT IdLineaExtractoBancario FROM ContabilizacionesLineaExtracto WHERE Estado <> 'ANULADA'");
         if (!incluirAsignadas)
         {
-            // Una línea con cuenta (imputación no descartada) o con asiento no se toca: la reasignación nunca pisa nada.
+            // Una línea con cuenta (imputación no descartada) o con asiento no se toca: la reasignación nunca pisa nada, salvo la 555 de pendientes.
             var conCuenta = await IdsAsync(s, "SELECT DISTINCT IdLineaExtractoBancario FROM ImputacionesLineaExtractoBancario WHERE Estado <> 'DESCARTADA'");
-            var conAsiento = await IdsAsync(s, "SELECT DISTINCT IdLineaExtractoBancario FROM ContabilizacionesLineaExtracto WHERE Estado <> 'ANULADA'");
-            lineas = lineas.Where(l => !conCuenta.Contains(l.IdLinea) && !conAsiento.Contains(l.IdLinea)).ToList();
+            lineas = lineas.Where(l => aparcadas.Contains(l.IdLinea) || (!conCuenta.Contains(l.IdLinea) && !conAsiento.Contains(l.IdLinea))).ToList();
         }
+        var recontabilizar = new List<int>();
 
         var resultado = new List<AsignacionLineaN43>(lineas.Count);
         foreach (var l in lineas)
@@ -119,18 +130,23 @@ public sealed class AsignadorCuentasN43
             resultado.Add(a);
             if (!escribir || !a.RecibeCuenta) continue;
             var p = a.Eleccion.Palabra!;
+            if (aparcadas.Contains(l.IdLinea))
+            {
+                await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", l.IdLinea);
+                if (conAsiento.Contains(l.IdLinea)) recontabilizar.Add(l.IdLinea);
+            }
             await s.EjecutarAsync(
                 "INSERT INTO ImputacionesLineaExtractoBancario (IdLineaExtractoBancario, IdIdentidadContable, Rol, ImporteFirmado, Origen, Confianza, Estado, Concepto, IdCentroCoste, IdPalabraClaveBancaria) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 l.IdLinea, p.IdIdentidadContable!.Value, Rol, ImporteFirmado(l), Origen, null, Estado, l.ConceptoCompleto, null, p.Id);
         }
-        return new ResultadoAsignacionN43(resultado);
+        return new ResultadoAsignacionN43(resultado) { Recontabilizar = recontabilizar };
     }
 
     /// <summary>Importe de la contrapartida con signo: positivo en los cargos (D) y negativo en los abonos (H), como la migración del ERP.</summary>
     internal static decimal ImporteFirmado(LineaN43ParaAsignar l) => string.Equals(l.Sentido.Trim(), "D", StringComparison.OrdinalIgnoreCase) ? l.Importe : -l.Importe;
 
-    private static Task<IReadOnlyList<PalabraClaveN43>> PalabrasAsync(ISesionDatos s, string idSociedad) =>
+    internal static Task<IReadOnlyList<PalabraClaveN43>> PalabrasAsync(ISesionDatos s, string idSociedad) =>
         s.ConsultarAsync("SELECT IdPalabraClaveBancaria, Entidad, Sentido, PalabraClave, PalabraClave2, IdIdentidadContable, Especial FROM PalabrasClaveBancarias " +
             "WHERE IdSociedad = ? AND Activa = True ORDER BY IdPalabraClaveBancaria",
             f => new PalabraClaveN43(f.Entero("IdPalabraClaveBancaria"), f.Texto("Entidad"), f.Texto("Sentido"), f.Texto("PalabraClave") ?? "", f.Texto("PalabraClave2"),

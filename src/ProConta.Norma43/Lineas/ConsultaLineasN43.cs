@@ -50,6 +50,16 @@ public sealed record LineaN43(
     /// <summary>Otras líneas contabilizadas con el mismo asiento del ERP (traspasos y cargos agrupados): se deshacen a la vez.</summary>
     public IReadOnlyList<int> LineasMismoAsiento { get; init; } = [];
 
+    /// <summary>
+    /// Aparcada en la 555 de partidas pendientes de aplicación de su banco (norma43/conciliacion 2026-11-29 09:40): su cuenta de destino es esa
+    /// 555 (la puso «Contabilizar pendientes» o la trajo el ERP). Cuenta como pendiente aunque esté contabilizada: al ponerle su cuenta se
+    /// regenera su asiento (o, si es del ERP, se sustituye).
+    /// </summary>
+    public bool EnPendientes { get; init; }
+
+    /// <summary>Aparcada en la 555 y contabilizada: el banco está cuadrado, pero falta su cuenta buena.</summary>
+    public bool AparcadaContabilizada => EnPendientes && IdAsiento is not null;
+
     /// <summary>La desglosa un extracto ficticio de recibos (remesa o devolución explotada).</summary>
     public bool Explotada => IdExtractoDesglose is not null;
 
@@ -210,11 +220,12 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 desgloses[d.Linea] = d.Extracto;
         }
 
-        // La 572 de cada cuenta bancaria según la fecha, y la cuenta puente.
+        // La 572 de cada cuenta bancaria según la fecha, y su 555 de pendientes de aplicación (norma43/conciliacion 2026-11-29 09:40).
         var configuraciones = (await s.ConsultarAsync(
-                "SELECT cfg.IdCuentaBancaria, cfg.IdIdentidadContableBanco, cfg.FechaDesde, cfg.FechaHasta, cb.Nombre FROM ConfiguracionesContablesCuentaBancaria AS cfg " +
+                "SELECT cfg.IdCuentaBancaria, cfg.IdIdentidadContableBanco, cfg.IdIdentidadCuentaPuente, cfg.FechaDesde, cfg.FechaHasta, cb.Nombre FROM ConfiguracionesContablesCuentaBancaria AS cfg " +
                 "INNER JOIN CuentasBancarias AS cb ON cfg.IdCuentaBancaria = cb.IdCuentaBancaria WHERE cb.IdSociedad = ? ORDER BY cfg.FechaDesde DESC",
-                f => (Cuenta: f.Entero("IdCuentaBancaria"), Identidad: f.Entero("IdIdentidadContableBanco"), Desde: f.FechaNula("FechaDesde"), Hasta: f.FechaNula("FechaHasta")), idSociedad))
+                f => (Cuenta: f.Entero("IdCuentaBancaria"), Identidad: f.Entero("IdIdentidadContableBanco"), Pendientes: f.EnteroNulo("IdIdentidadCuentaPuente"),
+                    Desde: f.FechaNula("FechaDesde"), Hasta: f.FechaNula("FechaHasta")), idSociedad))
             .ToLookup(x => x.Cuenta);
         var nombresBanco = (await s.ConsultarAsync("SELECT IdCuentaBancaria, Nombre FROM CuentasBancarias WHERE IdSociedad = ?",
             f => (Id: f.Entero("IdCuentaBancaria"), Nombre: Limpio(f.Texto("Nombre"))), idSociedad)).ToDictionary(x => x.Id, x => x.Nombre);
@@ -227,9 +238,17 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
             var vigente = lista.FirstOrDefault(x => x.Hasta is null);
             return vigente.Identidad != 0 ? vigente.Identidad : null;
         }
+        int? Pendientes(int? idCuenta, DateTime fecha)
+        {
+            if (idCuenta is not int id) return null;
+            var lista = configuraciones[id].ToList();
+            var enFecha = lista.FirstOrDefault(x => (x.Desde is null || x.Desde.Value.Date <= fecha) && (x.Hasta is null || x.Hasta.Value.Date >= fecha));
+            return enFecha.Pendientes ?? lista.FirstOrDefault(x => x.Hasta is null).Pendientes;
+        }
 
         // Códigos de las cuentas en el ejercicio de cada línea (o, si no existen en él, el último que tuvieron).
-        var identidades = imputaciones.Select(i => i.Identidad).Concat(filas.Select(f => Banco(f.IdCuentaBancaria, f.FechaMovimiento) ?? 0)).Where(i => i != 0).Distinct().ToList();
+        var identidades = imputaciones.Select(i => i.Identidad).Concat(filas.Select(f => Banco(f.IdCuentaBancaria, f.FechaMovimiento) ?? 0))
+            .Concat(filas.Select(f => Pendientes(f.IdCuentaBancaria, f.FechaMovimiento) ?? 0)).Where(i => i != 0).Distinct().ToList();
         var codigos = new Dictionary<(int Ejercicio, int Identidad), (string Codigo, string Nombre)>();
         var ultimos = new Dictionary<int, (string Codigo, string Nombre)>();
         var idsEjercicio = ejercicios.ToDictionary(e => e.IdSociedadEjercicio, e => e.Ejercicio);
@@ -271,6 +290,12 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
             var c = contabilizadas.TryGetValue(f.Id, out var x) && x.Existe ? x : ((int Asiento, bool Propio, bool Existe)?)null;
             var tipo = ReglasConceptoN43.Elegir(reglas, new MovimientoConceptoN43(f.ConceptoComun, f.Sentido, f.Entidad, f.Concepto, destinos.FirstOrDefault()?.Cuenta))?.ConceptoReducido;
             var nombreBanco = f.IdCuentaBancaria is int ib ? nombresBanco.GetValueOrDefault(ib) : null;
+            // Aparcada en la 555 de pendientes: su cuenta es esa 555 o, si es del ERP sin cuenta migrada, su asiento la lleva.
+            var pendientes = Pendientes(f.IdCuentaBancaria, f.FechaMovimiento);
+            var codigoPendientes = pendientes is int ip ? Cuenta(anio, ip)?.Codigo : null;
+            var enPendientes = pendientes is int ip2 && (destinos.Count > 0 && destinos.All(d => d.IdIdentidadContable == ip2)
+                || destinos.Count == 0 && c is { Propio: false } cp && codigoPendientes is not null
+                   && asientosErp.TryGetValue(cp.Asiento, out var ap) && ap.Cuentas.Any(x => string.Equals((x ?? "").Trim(), codigoPendientes, StringComparison.Ordinal)));
             r.Add(new LineaN43(f.Id, f.IdLote, f.IdCuentaBancaria, nombreBanco ?? banco?.Nombre ?? f.Ccc, f.Ccc, f.Entidad, f.FechaOperacion, f.FechaValor, anio,
                 porAnio.TryGetValue(anio, out var ej) && ej.Cerrado, f.Sentido, f.Importe, f.ConceptoComun, f.Concepto, f.Documento, f.Referencia1, f.Referencia2,
                 banco?.Codigo, banco?.Nombre, destinos, c?.Asiento, c?.Propio ?? false, tipo,
@@ -280,6 +305,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
             {
                 BloqueoDeshacerErp = c is { Propio: false } ce ? AsientosErpN43.Bloqueo(asientosErp.GetValueOrDefault(ce.Asiento), banco?.Codigo) : null,
                 LineasMismoAsiento = c is { Propio: false } cl && asientosErp.TryGetValue(cl.Asiento, out var ae) ? [.. ae.Lineas.Where(i => i != f.Id)] : [],
+                EnPendientes = enPendientes,
             });
         }
         return r.OrderBy(l => l.FechaOperacion).ThenBy(l => l.Id).ToList();

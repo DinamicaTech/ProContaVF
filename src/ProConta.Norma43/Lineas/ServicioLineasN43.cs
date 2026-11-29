@@ -9,7 +9,8 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Norma43.Lineas;
 
 /// <summary>Resultado de una acción sobre varias líneas: las hechas y las rechazadas con su motivo.</summary>
-/// <param name="Recontabilizar">Líneas hechas que ya estaban contabilizadas por ProContaVF: su asiento hay que regenerarlo.</param>
+/// <param name="Recontabilizar">Líneas hechas que ya estaban contabilizadas: su asiento hay que regenerarlo (las de ProContaVF) o sustituirlo
+/// (las del ERP aparcadas en la 555 de su banco, norma43/conciliacion 2026-11-29 09:40).</param>
 public sealed record ResultadoLineasN43(IReadOnlyList<int> Hechas, IReadOnlyDictionary<int, Error> Rechazadas, IReadOnlyList<int> Recontabilizar)
 {
     public static ResultadoLineasN43 Fallo(IEnumerable<int> ids, Error e) => new([], ids.Distinct().ToDictionary(i => i, _ => e), []);
@@ -41,8 +42,9 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
     public const string OrigenTraspaso = "TRASPASO";
 
     /// <summary>
-    /// Cuenta puente de los traspasos entre bancos propios si la cuenta bancaria no tiene otra configurada
-    /// (ConfiguracionesContablesCuentaBancaria.IdIdentidadCuentaPuente): la del ERP.
+    /// Cuenta puente de los traspasos entre bancos propios (norma43/pantallas 2026-11-29 09:40): siempre esta, para que los dos lados del
+    /// traspaso se compensen en la misma cuenta. La «cuenta puente» de la configuración de cada banco es su 555 de pendientes
+    /// (<see cref="CuentaPendientesN43"/>), no la de traspasos.
     /// </summary>
     public const string CuentaPuentePredeterminada = "5729999";
 
@@ -65,13 +67,16 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
         return await bd.EnTransaccionAsync(async s =>
         {
             var lineas = await LeerAsync(s, idSociedad, ids);
+            // Del ERP solo se admiten, poniendo la cuenta a mano, las aparcadas en la 555 de su banco con un asiento «de banco limpio» que no
+            // comparten con otras líneas (norma43/conciliacion 2026-11-29 09:40): al contabilizarlas se sustituye ese asiento.
+            var aparcadasErp = origen == OrigenManual ? await AparcadasErpAsync(s, lineas.Values) : new HashSet<int>();
             var hechas = new List<int>();
             var recontabilizar = new List<int>();
             var rechazadas = new Dictionary<int, Error>();
             foreach (var id in ids.Distinct())
             {
                 if (!lineas.TryGetValue(id, out var l)) { rechazadas[id] = NoExiste(id); continue; }
-                if (Bloqueo(l) is { } e) { rechazadas[id] = e; continue; }
+                if (Bloqueo(l, aparcadasErp.Contains(id)) is { } e) { rechazadas[id] = e; continue; }
                 var (identidad, error) = cuenta(l);
                 if (identidad is not int idIdentidad)
                 {
@@ -109,12 +114,126 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
             l.Concepto, null, null);
     }
 
+    /// <summary>
+    /// Líneas del ERP aparcadas en la 555 de pendientes de su banco cuyo asiento se puede sustituir: «de banco limpio»
+    /// (<see cref="AsientosErpN43.Bloqueo"/>), con la 555 del banco y sin otras líneas en el mismo asiento.
+    /// </summary>
+    private static async Task<HashSet<int>> AparcadasErpAsync(ISesionDatos s, IEnumerable<LineaEscritura> lineas)
+    {
+        var r = new HashSet<int>();
+        var erp = lineas.Where(l => l.IdAsiento is not null && !l.AsientoPropio && l.IdCuentaBancaria is not null && l.IdSociedadEjercicio is not null).ToList();
+        if (erp.Count == 0) return r;
+        var asientos = await AsientosErpN43.LeerAsync(s, erp.Select(l => l.IdAsiento!.Value));
+        foreach (var l in erp)
+        {
+            if (!asientos.TryGetValue(l.IdAsiento!.Value, out var a) || a.Lineas.Count > 1) continue;
+            var banco = await IdentidadBancoAsync(s, l.IdCuentaBancaria!.Value, l.FechaMovimiento);
+            var pendientes = await CuentaPendientesN43.IdentidadAsync(s, l.IdCuentaBancaria.Value, l.FechaMovimiento);
+            if (banco is null || pendientes is null) continue;
+            var codigoBanco = await CodigoAsync(s, l.IdSociedadEjercicio!.Value, banco.Value);
+            var codigoPendientes = await CodigoAsync(s, l.IdSociedadEjercicio.Value, pendientes.Value);
+            if (codigoPendientes is null || AsientosErpN43.Bloqueo(a, codigoBanco) is not null) continue;
+            if (a.Cuentas.Any(c => string.Equals((c ?? "").Trim(), codigoPendientes, StringComparison.Ordinal))) r.Add(l.Id);
+        }
+        return r;
+    }
+
+    private static async Task<int?> IdentidadBancoAsync(ISesionDatos s, int idCuentaBancaria, DateTime fecha)
+    {
+        var filas = await s.ConsultarAsync(
+            "SELECT IdIdentidadContableBanco, FechaDesde, FechaHasta FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? ORDER BY FechaDesde DESC",
+            f => (Id: f.EnteroNulo("IdIdentidadContableBanco"), Desde: f.FechaNula("FechaDesde"), Hasta: f.FechaNula("FechaHasta")), idCuentaBancaria);
+        var enFecha = filas.FirstOrDefault(x => (x.Desde is null || x.Desde.Value.Date <= fecha) && (x.Hasta is null || x.Hasta.Value.Date >= fecha));
+        return enFecha.Id ?? filas.FirstOrDefault(x => x.Hasta is null).Id;
+    }
+
+    private static async Task<string?> CodigoAsync(ISesionDatos s, int idSociedadEjercicio, int idIdentidad) =>
+        await s.EscalarAsync("SELECT TOP 1 Codigo FROM CuentasContables WHERE IdSociedadEjercicio = ? AND IdIdentidadContable = ?", idSociedadEjercicio, idIdentidad) is string c
+            ? c.Trim() : null;
+
+    // ---------- aparcar en la 555 de pendientes ----------
+
+    /// <summary>
+    /// Primer paso de «Contabilizar pendientes» (norma43/conciliacion 2026-11-29 09:40): pone a las líneas sin cuenta la 555 de partidas
+    /// pendientes de aplicación de su banco (<see cref="CuentaPendientesN43"/>) por el importe entero, con origen
+    /// <see cref="CuentaPendientesN43.Origen"/>, para contabilizarlas después y tener el banco cuadrado. No toca las que ya tienen cuenta o
+    /// asiento, ni las de ejercicios cerrados o lotes revertidos, ni las remesas o recibos devueltos (sus palabras clave Especial 5 y 6), que
+    /// se explotan o concilian con sus facturas. Cada línea que no se puede aparcar sale en Rechazadas con su motivo.
+    /// </summary>
+    public async Task<ResultadoLineasN43> AparcarEnPendientesAsync(string idSociedad, IReadOnlyCollection<int> ids, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(actor);
+        if (ids.Count == 0) return new ResultadoLineasN43([], new Dictionary<int, Error>(), []);
+        return await bd.EnTransaccionAsync(async s =>
+        {
+            var lineas = await LeerAsync(s, idSociedad, ids);
+            var palabras = await AsignadorCuentasN43.PalabrasAsync(s, idSociedad);
+            var conCuenta = new HashSet<int>();
+            var paraPalabras = new Dictionary<int, LineaN43ParaAsignar>();
+            foreach (var bloque in ids.Distinct().Chunk(300))
+            {
+                var lista = ConsultaLineasN43.Lista(bloque);
+                conCuenta.UnionWith(await s.ConsultarAsync(
+                    $"SELECT DISTINCT IdLineaExtractoBancario FROM ImputacionesLineaExtractoBancario WHERE Estado <> 'DESCARTADA' AND IdLineaExtractoBancario IN ({lista})",
+                    f => f.Entero("IdLineaExtractoBancario")));
+                foreach (var l in await s.ConsultarAsync(
+                    "SELECT l.IdLineaExtractoBancario, e.Entidad, l.Sentido, l.Importe, l.ConceptoCompleto, l.Documento, l.Referencia1, l.Referencia2 " +
+                    "FROM LineasExtractoBancario AS l INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario " +
+                    $"WHERE l.IdLineaExtractoBancario IN ({lista})",
+                    f => new LineaN43ParaAsignar(f.Entero("IdLineaExtractoBancario"), f.Texto("Entidad") ?? "", f.Texto("Sentido") ?? "", f.Decimal("Importe"),
+                        f.Texto("ConceptoCompleto"), f.Texto("Documento"), f.Texto("Referencia1"), f.Texto("Referencia2"))))
+                    paraPalabras[l.IdLinea] = l;
+            }
+            var hechas = new List<int>();
+            var rechazadas = new Dictionary<int, Error>();
+            foreach (var id in ids.Distinct())
+            {
+                if (!lineas.TryGetValue(id, out var l)) { rechazadas[id] = NoExiste(id); continue; }
+                if (Bloqueo(l) is { } e) { rechazadas[id] = e; continue; }
+                if (l.IdAsiento is not null || conCuenta.Contains(id))
+                {
+                    rechazadas[id] = new Error("Lineas.YaTieneCuenta", "Este movimiento ya tiene cuenta o asiento: no se aparca en la 555.", l.Rotulo, null,
+                        "Se contabiliza con su cuenta; si la cuenta no es buena, cámbiala con «Asignar cuenta…» (F2).");
+                    continue;
+                }
+                if (paraPalabras.TryGetValue(id, out var pl) && ReglasPalabrasClave.Elegir(pl, palabras).Palabra is { } palabra
+                    && ReglasPalabrasClave.AdmiteSinCuenta(palabra.Especial))
+                {
+                    rechazadas[id] = palabra.EsRemesa
+                        ? new Error("Lineas.EsRemesa", "Este movimiento es una remesa de recibos: no se aparca en la 555.", l.Rotulo,
+                            "Las remesas se explotan en sus recibos, cada uno a la cuenta de su cliente.", "Explótala con «Explotar remesa…» o con el botón «Explotar remesas pendientes».")
+                        : new Error("Lineas.EsDevolucion", "Este movimiento es un recibo devuelto: no se aparca en la 555.", l.Rotulo,
+                            "Los recibos devueltos se concilian con sus facturas, que vuelven a la cuenta de su cliente.", "Concílialo con «Conciliar facturas devueltas…».");
+                    continue;
+                }
+                if (l.IdCuentaBancaria is not int cb || await CuentaPendientesN43.IdentidadAsync(s, cb, l.FechaMovimiento) is not int pendientes)
+                {
+                    rechazadas[id] = new Error("Lineas.SinCuentaPendientes", $"La cuenta bancaria {l.Ccc} no tiene cuenta de partidas pendientes de aplicación (555).", l.Rotulo,
+                        "Los movimientos sin cuenta se aparcan en la 555 de pendientes de su banco, que trajo la migración del ERP; este banco no la tiene.",
+                        "Asígnale la cuenta a mano con «Asignar cuenta…» (F2), p. ej. una 555 de pendientes.");
+                    continue;
+                }
+                if (await CodigoAsync(s, l.IdSociedadEjercicio!.Value, pendientes) is null)
+                {
+                    rechazadas[id] = new Error("Lineas.PendientesNoEstaEnEjercicio", $"La 555 de pendientes de la cuenta bancaria {l.Ccc} no existe en el ejercicio {l.Ejercicio}.", l.Rotulo,
+                        "La cuenta tiene que estar dada de alta en el ejercicio del movimiento, que es donde irá su asiento.",
+                        $"Dala de alta en el plan de cuentas del ejercicio {l.Ejercicio} y vuelve a intentarlo.");
+                    continue;
+                }
+                await ImputarAsync(s, l, pendientes, CuentaPendientesN43.Origen);
+                hechas.Add(id);
+            }
+            return new ResultadoLineasN43(hechas, rechazadas, []);
+        });
+    }
+
     // ---------- traspaso entre bancos ----------
 
     /// <summary>
     /// Registra dos líneas como traspaso entre cuentas bancarias de la sociedad: el cargo en un banco y el abono en el otro, por el mismo
-    /// importe y sin contabilizar. Las dos van a la cuenta puente (la de la configuración de cada cuenta bancaria o, si no tiene, la
-    /// <see cref="CuentaPuentePredeterminada"/> del ejercicio de la línea), donde sus dos asientos se compensan. Se hace todo o nada.
+    /// importe y sin contabilizar. Las dos van a la cuenta puente de traspasos, la <see cref="CuentaPuentePredeterminada"/> del ejercicio de
+    /// cada línea, donde sus dos asientos se compensan. Se hace todo o nada.
     /// </summary>
     public async Task<ResultadoLineasN43> TraspasoAsync(string idSociedad, int idA, int idB, Actor actor)
     {
@@ -148,21 +267,14 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
             "Elige el cargo de un banco y el abono del mismo importe en el otro, sin contabilizar (deshaz antes su asiento si hace falta).");
     }
 
+    // La cuenta puente de traspasos es siempre la 5729999 (norma43/pantallas 2026-11-29 09:40): la de la configuración del banco es su 555 de
+    // pendientes, y con ella cada lado del traspaso iría a una 555 distinta y no se compensarían.
     private Task<(int? Id, string? Error)> CuentaPuenteAsync(LineaEscritura l) => bd.EjecutarAsync(async s =>
     {
-        if (l.IdCuentaBancaria is int cb)
-        {
-            var cfg = await s.ConsultarAsync(
-                "SELECT IdIdentidadCuentaPuente, FechaDesde, FechaHasta FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? ORDER BY FechaDesde DESC",
-                f => (Id: f.EnteroNulo("IdIdentidadCuentaPuente"), Desde: f.FechaNula("FechaDesde"), Hasta: f.FechaNula("FechaHasta")), cb);
-            var fecha = l.FechaMovimiento;
-            var vigente = cfg.FirstOrDefault(x => (x.Desde is null || x.Desde.Value.Date <= fecha) && (x.Hasta is null || x.Hasta.Value.Date >= fecha));
-            if (vigente.Id is int puente) return ((int?)puente, (string?)null);
-        }
         var id = await s.EscalarAsync("SELECT TOP 1 IdIdentidadContable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?",
             l.IdSociedadEjercicio ?? 0, CuentaPuentePredeterminada);
         return id is null or DBNull
-            ? (null, $"El ejercicio {l.Ejercicio} no tiene la cuenta puente de traspasos {CuentaPuentePredeterminada} ni la cuenta bancaria {l.Ccc} tiene otra configurada.")
+            ? ((int?)null, (string?)$"El ejercicio {l.Ejercicio} no tiene la cuenta puente de traspasos {CuentaPuentePredeterminada}.")
             : (Convert.ToInt32(id, CultureInfo.InvariantCulture), null);
     });
 
@@ -284,13 +396,14 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
         "Se ha revertido su extracto o es de otra sociedad.", "Actualiza la lista (F5).");
 
     /// <summary>Por qué no se puede cambiar la cuenta de una línea (null si se puede).</summary>
-    internal static Error? Bloqueo(LineaEscritura l) =>
+    /// <param name="erpAparcada">La línea es del ERP, aparcada en la 555 de su banco con un asiento que se puede sustituir: se admite.</param>
+    internal static Error? Bloqueo(LineaEscritura l, bool erpAparcada = false) =>
         l.LoteRevertido ? new Error("Lineas.LoteRevertido", "El extracto de este movimiento está revertido.", l.Rotulo, "Sus movimientos no cuentan.", "Vuelve a importar el fichero si el movimiento es bueno.")
         : l.IdSociedadEjercicio is null ? new Error("Lineas.SinEjercicio", $"La sociedad no tiene el ejercicio {l.Ejercicio}.", l.Rotulo,
             "La cuenta de destino se busca en el ejercicio del movimiento.", $"Da de alta el ejercicio {l.Ejercicio} en Parámetros y tablas › Ejercicios.")
         : l.EjercicioCerrado ? new Error("Lineas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Las líneas de un ejercicio cerrado solo se consultan.",
             "Si hay que corregir algo, reabre el ejercicio con el proceso contable autorizado.")
-        : l.IdAsiento is not null && !l.AsientoPropio ? new Error("Lineas.ContabilizadaFuera", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}).", l.Rotulo,
+        : l.IdAsiento is not null && !l.AsientoPropio && !erpAparcada ? new Error("Lineas.ContabilizadaFuera", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}).", l.Rotulo,
             "Ese asiento no lo generó ProContaVF y no se regenera desde aquí.", "Corrígelo desde el Mayor con una plantilla de corrección o un asiento manual.")
         : null;
 

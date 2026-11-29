@@ -155,7 +155,14 @@ public class CorreccionAutomaticoTests
         Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "6280001", conRetenciones: false));
         Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6220000", "2160001", conRetenciones: false));
         Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("4720021", "4720010", conRetenciones: false));
-        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6230001", "6230002", conRetenciones: false));
+        Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6400001", "6400002", conRetenciones: false));
+        // La 623 y la 621 ya no son fiscales (contabilidad/asientos 2026-11-29 09:40): solo las bloquea la 4751 del asiento.
+        Assert.True(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6230001", "6230002", conRetenciones: false));
+        Assert.True(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("6210001", "6210002", conRetenciones: true));
+        Assert.False(ReglasAsiento.EsCuentaFiscalTrimestre("6230000"));
+        Assert.False(ReglasAsiento.EsCuentaFiscalTrimestre("6210000"));
+        Assert.True(ReglasAsiento.EsCuentaFiscalTrimestre("6400000"));
+        Assert.True(ReglasAsiento.EsCuentaFiscalTrimestre("4751000"));
         Assert.False(ReglasAsiento.EsCambioDeSubcuentaSinEfectoFiscal("62", "6220003", conRetenciones: false));
 
         var antes = Venta();

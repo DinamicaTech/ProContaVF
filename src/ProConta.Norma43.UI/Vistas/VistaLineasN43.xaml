@@ -120,7 +120,9 @@
             </MenuItem.ItemContainerStyle>
           </MenuItem>
         </Menu>
-        <Button Content="Explotar remesas pendientes" Command="{Binding ExplotarPendientesCommand}" Margin="18,0,0,0" VerticalAlignment="Center"
+        <Button Content="Contabilizar pendientes" Command="{Binding ContabilizarPendientesCommand}" Margin="18,0,0,0" VerticalAlignment="Center"
+                ToolTip="Contabiliza las líneas pendientes que se ven con los filtros: las que tienen cuenta, con su cuenta; las que no, contra la 555 de pendientes de su banco, para tener el banco cuadrado. Al ponerles después su cuenta, su asiento se regenera con el mismo número. Las remesas y recibos devueltos sin explotar no se tocan" />
+        <Button Content="Explotar remesas pendientes" Command="{Binding ExplotarPendientesCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                 Visibility="{Binding HayRemesas, Converter={StaticResource Visible}}"
                 ToolTip="Desglosa en recibos todas las remesas sin explotar de los ejercicios marcados cuyas facturas domiciliadas cuadran solas; las que no cuadran se abren una a una con «Explotar remesa…» (clic derecho)" />
         <Button Content="Conciliar plataformas…" Command="{Binding ConciliarPlataformasCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
