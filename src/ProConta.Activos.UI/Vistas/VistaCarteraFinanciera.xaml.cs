@@ -11,8 +11,9 @@ using ProConta.UI.Base.Graficos;
 namespace ProConta.Activos.UI.Vistas;
 
 /// <summary>
-/// Cartera de los activos financieros: un clic en una fila la muestra u oculta en los gráficos (sin Ctrl ni Mayús), doble clic abre su ficha (con su
-/// análisis), el título de una columna ordena y la leyenda de la comparativa resalta la línea del activo al pasar el ratón.
+/// Cartera de los activos financieros: selección normal de Windows (clic, Ctrl+clic, Mayús+clic, Ctrl+A); los gráficos muestran lo seleccionado y,
+/// sin selección (Esc), todos. Doble clic abre su ficha (con su análisis), el título de una columna ordena y la leyenda de la comparativa resalta la
+/// línea del activo al pasar el ratón.
 /// </summary>
 public partial class VistaCarteraFinanciera : UserControl
 {
@@ -56,9 +57,43 @@ public partial class VistaCarteraFinanciera : UserControl
             e.Handled = true;
             return;
         }
-        if (e.ClickCount > 1 || DentroDe<CheckBox>(e.OriginalSource) || DentroDe<ButtonBase>(e.OriginalSource) || DentroDe<DataGridColumnHeader>(e.OriginalSource)
-            || DentroDe<Thumb>(e.OriginalSource)) return;
-        if (FilaDe(e.OriginalSource) is { PuedeMarcarse: true } fila) fila.Marcado = !fila.Marcado;
+    }
+
+    /// <summary>Clic derecho sobre una fila no seleccionada: queda seleccionada ella sola antes de abrir el menú.</summary>
+    private void Tabla_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(Tabla, o) is DataGridRow { IsSelected: false } fila) Tabla.SelectedItem = fila.Item;
+    }
+
+    private bool _restaurando;
+
+    /// <summary>
+    /// Los gráficos siguen a la selección. Al cambiar las filas (filtro, orden, desplegar lotes) la tabla pierde la selección: se ignora ese
+    /// vaciado y se vuelve a seleccionar lo que había.
+    /// </summary>
+    private void Tabla_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Vm is not { } vm || _restaurando || !ReferenceEquals(e.OriginalSource, Tabla)) return;
+        var seleccion = Tabla.SelectedItems.OfType<FilaCarteraVM>().ToList();
+        if (seleccion.Count == 0 && e.RemovedItems.Count > 0 && !e.RemovedItems.OfType<object>().Any(Tabla.Items.Contains))
+        {
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, Restaurar);
+            return;
+        }
+        vm.Seleccionar(seleccion);
+    }
+
+    private void Restaurar()
+    {
+        if (Vm is not { } vm) return;
+        _restaurando = true;
+        try
+        {
+            foreach (var f in Tabla.Items.OfType<FilaCarteraVM>().Where(vm.EstaSeleccionado))
+                if (!Tabla.SelectedItems.Contains(f)) Tabla.SelectedItems.Add(f);
+        }
+        finally { _restaurando = false; }
+        vm.Seleccionar(Tabla.SelectedItems.OfType<FilaCarteraVM>());
     }
 
     private void Tabla_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -70,9 +105,9 @@ public partial class VistaCarteraFinanciera : UserControl
 
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && Tabla.SelectedItems.Count > 0) { Tabla.UnselectAll(); e.Handled = true; return; }
         if (Tabla.SelectedItem is not FilaCarteraVM fila || Vm is null) return;
-        if (e.Key == Key.Space && fila.PuedeMarcarse) { fila.Marcado = !fila.Marcado; e.Handled = true; }
-        else if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e)) { Vm.AbrirFichaCommand.Execute(fila); e.Handled = true; }
+        if (CatalogoAtajos.Actual.Coincide(OperativasPlataforma.AbrirSeleccion, e)) { Vm.AbrirFichaCommand.Execute(fila); e.Handled = true; }
         else if (e.Key is Key.Right or Key.Left && fila.Desplegable) { fila.Abierto = e.Key == Key.Right; e.Handled = true; }
     }
 

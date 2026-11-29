@@ -54,6 +54,7 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-24 19:30 · Un tipo de activo es inversión financiera (cartera, operaciones, cotizaciones, plusvalías y clase «Financieros») si su código es INVERSION o su categoría es «Inversión financiera» (TiposActivo.Categoria = INVERSION), para tener tipos con su propia plantilla, como los fondos de capital riesgo a largo plazo (propietario 2026-11-24 19:12). `TiposActivoPgc.EsInversion` lo resuelve con las categorías que lee el servicio de activos al listar los tipos, los activos o una ficha. En «Plantillas de subcuentas» el prefijo es un código de 3 a 7 cifras que no tiene por qué existir como cuenta (66902), no una cuenta del plan (propietario 2026-11-24 19:21).
 - 2026-11-27 11:42 · Validado por el propietario (cartera, ficha, compra, venta y alta de la revisión de ergonomía, probados en pantalla con una copia de la BD; PR #175 y #176).
 - 2026-11-27 13:40 · Resultado del ejercicio y menú (propietario 2026-11-27 «Ok, adelante con todo»): en el listado de Activos el resultado del ejercicio de un activo financiero es lo ganado o perdido en el año: el resultado de sus ventas del año más lo que ha subido o bajado su plusvalía latente desde el 31/12 anterior (hoy, si el año está en curso); las compras y las ventas no cuentan como ganancia y sin cotización solo cuentan las ventas. Sus columnas de ingresos y gastos contables quedan vacías. La opción «Activos financieros» de Datos maestros desaparece: la cartera se abre con el botón «Activos financieros» del listado de Activos.
+- 2026-11-29 12:35 · Selección en la cartera (usabilidad 2026-11-29 12:35): la tabla «Rentabilidad por activo» no tiene casilla; selección normal de Windows (clic, Ctrl+clic, Mayús+clic, flechas, Ctrl+A). Los gráficos (rentabilidad, comparativa e invertido y valor) muestran los activos seleccionados que cotizan y, sin selección (Esc), todos los que se ven en la tabla; una fila de lote cuenta como su activo. Un punto con el color de la línea sustituye a la casilla. Sustituye en eso a «casilla y clic de fila para verlo o no en los gráficos» de las decisiones anteriores.
 
 ## Requirements
 - 2026-11-11 18:20 · Q1. Ok, importamos todo excepto ETFs, que quedan en Creative Lab para una segunda fase
@@ -107,6 +108,7 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-27 13:24 · Por otro lado, tiene sentido ahora el menú de 'Activos financieros' ? Ya hay acceso desde la propia pantalla de activos.
 - 2026-11-27 13:24 · Para los activos financieros, aparece '0' como resultado 2026
 - 2026-11-27 13:35 · Ok, adelante con todo
+- 2026-11-29 12:35 · Derived from usabilidad: la cartera selecciona como Windows, sin casilla, y los gráficos siguen a la selección (sin selección, todos).
 
 ## Acceptance criteria
 - La pantalla de Activos lista los activos financieros con su posición (participaciones, coste, valor actual con fecha y origen de la cotización), rentabilidad acumulada y proyección, y su saldo contable cuadra con la cartera del intermediario.

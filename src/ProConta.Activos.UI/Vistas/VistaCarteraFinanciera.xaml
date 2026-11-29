@@ -174,7 +174,7 @@
                     </Border>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Border Width="17" Height="17" CornerRadius="9" BorderThickness="1" BorderBrush="{StaticResource Pincel.Linea3}" Margin="0,0,8,0" Cursor="Help"
-                              ToolTip="Compara cómo se ha movido el mercado de cada activo, tanto si había participaciones como si no: los días sin participaciones, su línea va punteada y tenue. Como los precios son muy distintos, cada línea muestra cuánto ha subido o bajado en porcentaje desde el primer día del periodo. Pasa el ratón por la leyenda para resaltar un activo. Se ven los activos marcados en la tabla. Rueda del ratón: acercar o alejar; arrastrar: ampliar una zona; doble clic: ver todo.">
+                              ToolTip="Compara cómo se ha movido el mercado de cada activo, tanto si había participaciones como si no: los días sin participaciones, su línea va punteada y tenue. Como los precios son muy distintos, cada línea muestra cuánto ha subido o bajado en porcentaje desde el primer día del periodo. Pasa el ratón por la leyenda para resaltar un activo. Se ven los activos seleccionados en la tabla o, sin selección, todos. Rueda del ratón: acercar o alejar; arrastrar: ampliar una zona; doble clic: ver todo.">
                         <TextBlock Text="i" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Apagado}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Border>
                       <TextBlock Text="Variación acumulada de la cotización desde el primer día del periodo" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
@@ -269,26 +269,21 @@
                       </TextBlock.Style>
                     </TextBlock>
                   </StackPanel>
-                  <TextBlock VerticalAlignment="Center" Text="Clic: ver u ocultar en los gráficos · Doble clic: abrir su ficha · Clic en un título: ordenar · Clic derecho: acciones" />
+                  <TextBlock VerticalAlignment="Center" Text="Clic: ver solo ese en los gráficos · Ctrl o Mayús + clic: varios · Esc: todos · Doble clic: abrir su ficha · Clic derecho: acciones" />
                 </DockPanel>
               </Border>
               <Grid>
                 <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="activos.financieros" TituloExportacion="Activos financieros"
-                                  IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" CanUserSortColumns="True" Sorting="Tabla_Sorting" AutomationProperties.Name="Rentabilidad por activo"
+                                  IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" CanUserSortColumns="True" Sorting="Tabla_Sorting" AutomationProperties.Name="Rentabilidad por activo"
                                   HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Cartera}" RowStyle="{StaticResource Fila.Cartera}" BorderThickness="0" RowHeight="42"
-                                  PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
+                                  PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
+                                  PreviewKeyDown="Tabla_PreviewKeyDown" SelectionChanged="Tabla_SelectionChanged">
                   <pc:TablaProConta.Columns>
-                    <DataGridTemplateColumn Width="34" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-                      <DataGridTemplateColumn.Header>
-                        <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                                  ToolTip="Marca o desmarca todos. Los marcados son los que se ven en los gráficos de arriba" />
-                      </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn Width="26" pc:TablaProConta.Clave="color" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                          <Grid Visibility="{Binding EsActivo, Converter={StaticResource Visible}}">
-                            <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeMarcarse}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      ToolTip="{Binding AyudaMarca}" ToolTipService.ShowOnDisabled="True" BorderBrush="{Binding Color, Converter={StaticResource PincelColor}}" BorderThickness="2" />
-                          </Grid>
+                          <Ellipse Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{Binding ColorPunto, Converter={StaticResource PincelColor}}"
+                                   Visibility="{Binding PuedeMarcarse, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaPunto}" />
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
