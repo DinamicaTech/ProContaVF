@@ -64,7 +64,6 @@ public sealed record LeyendaComparativa(int Serie, string Codigo, string Nombre,
 public sealed class FilaCarteraVM : ModeloVista
 {
     private readonly CarteraFinancieraVM _cartera;
-    private bool _marcado = true;
     private bool _abierto;
 
     internal FilaCarteraVM(CarteraFinancieraVM cartera, ActivoDeCartera activo, int indiceColor, decimal valorTotal)
@@ -93,10 +92,11 @@ public sealed class FilaCarteraVM : ModeloVista
     public bool EsActivo => Lote is null;
     public string Color { get; }
 
-    /// <summary>Marcado: se ve en los gráficos (solo los que cotizan).</summary>
-    public bool Marcado { get => _marcado; set { if (Fijar(ref _marcado, value) && EsActivo) _cartera.MarcasCambiadas(); } }
+    /// <summary>Cotiza: puede salir en los gráficos.</summary>
     public bool PuedeMarcarse => EsActivo && P.Historico.Count > 0;
-    public string AyudaMarca => !PuedeMarcarse ? "No cotiza: no entra en los gráficos" : P.Viva ? "Marcado: se ve en los gráficos de arriba" : "Marcado: se ve en los gráficos mientras se tuvo";
+    /// <summary>Punto con el color de su línea en los gráficos (solo los que cotizan).</summary>
+    public string ColorPunto => PuedeMarcarse ? Color : "";
+    public string AyudaPunto => PuedeMarcarse ? "Color de su línea en los gráficos" : "No cotiza: no sale en los gráficos";
 
     public bool Abierto { get => _abierto; set { if (Fijar(ref _abierto, value)) { Avisar(nameof(Flecha)); _cartera.Desplegar(this); } } }
     public bool Desplegable => EsActivo && P.Viva && P.LotesVivos > 1;
@@ -249,7 +249,6 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
     public string FiltroEstado { get => _filtroEstado; set { if (Fijar(ref _filtroEstado, value ?? "Activos")) Filtrar(); } }
     public IReadOnlyList<FilaCarteraVM> Filas { get => _filas; private set { _filas = value; Avisar(nameof(Filas)); } }
     private IEnumerable<FilaCarteraVM> Visibles => _filas.Where(f => f.EsActivo);
-    public bool TodosMarcados { get => Visibles.Where(f => f.PuedeMarcarse).All(f => f.Marcado); set => MarcarTodos(value); }
     private IEnumerable<FilaCarteraVM> VivosVisibles => Visibles.Where(f => !f.Vendido);
     public string TextoTotales => $"Total de {Formatos.Plural(VivosVisibles.Count(), "activo", "activos")} · {VivosVisibles.Sum(f => f.Activo.Posicion.LotesVivos)} lotes";
     public string TotalCoste => Formatos.Importe(VivosVisibles.Sum(f => f.CosteValor));
@@ -310,17 +309,13 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
 
     private void Mostrar(CarteraCargada c)
     {
-        var marcados = _activos.Count == 0 ? null : _activos.Where(f => !f.Marcado).Select(f => f.Activo.IdActivo).ToHashSet();
         var abiertos = _activos.Where(f => f.Abierto).Select(f => f.Activo.IdActivo).ToHashSet();
         _cartera = c;
         var total = c.Activos.Where(a => a.Posicion.Viva).Sum(a => a.Posicion.Valor);
         _marcando = true;
         _activos = c.Activos.Select((a, i) => new FilaCarteraVM(this, a, i, total)).ToList();
         foreach (var f in _activos)
-        {
-            f.Marcado = f.PuedeMarcarse && (marcados is null || !marcados.Contains(f.Activo.IdActivo));
             if (abiertos.Contains(f.Activo.IdActivo) && f.Desplegable) f.Abierto = true;
-        }
         _marcando = false;
         Estado = c.Activos.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
         MensajeEstado = c.Activos.Count == 0
@@ -371,7 +366,7 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
                 filas.AddRange(f.Activo.Posicion.Lotes.Where(l => l.Vivas > 0m).Select((l, i) => new FilaCarteraVM(this, f.Activo, l, i + 1, f.Color)));
         }
         Filas = filas;
-        Avisar(nameof(TextoTotales), nameof(TotalCoste), nameof(TotalValor), nameof(TotalPlusvalia), nameof(TonoTotal), nameof(TodosMarcados), nameof(SinResultados));
+        Avisar(nameof(TextoTotales), nameof(TotalCoste), nameof(TotalValor), nameof(TotalPlusvalia), nameof(TonoTotal), nameof(SinResultados));
         PintarGraficos();
     }
 
@@ -380,22 +375,25 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
         if (!_marcando) Filtrar();
     }
 
-    internal void MarcasCambiadas()
+    /// <summary>
+    /// Activos seleccionados en la tabla (por su id; una fila de lote cuenta como su activo). Los gráficos muestran los seleccionados que
+    /// cotizan; sin nada seleccionado, todos los que se ven (usabilidad 2026-11-29 12:27).
+    /// </summary>
+    private HashSet<int> _seleccion = [];
+
+    public bool EstaSeleccionado(FilaCarteraVM fila) => fila.EsActivo && _seleccion.Contains(fila.Activo.IdActivo);
+
+    public void Seleccionar(IEnumerable<FilaCarteraVM> filas)
     {
-        if (_marcando) return;
-        Avisar(nameof(TodosMarcados));
+        var nueva = filas.Select(f => f.Activo.IdActivo).ToHashSet();
+        if (nueva.SetEquals(_seleccion)) return;
+        _seleccion = nueva;
         PintarGraficos();
     }
 
-    private void MarcarTodos(bool marcar)
-    {
-        _marcando = true;
-        foreach (var f in Visibles.Where(f => f.PuedeMarcarse)) f.Marcado = marcar;
-        _marcando = false;
-        MarcasCambiadas();
-    }
+    private IReadOnlyList<FilaCarteraVM> Seleccionados => Visibles.Where(f => _seleccion.Contains(f.Activo.IdActivo)).ToList();
 
-    private IReadOnlyList<FilaCarteraVM> EnGrafico => Visibles.Where(f => f.Marcado && f.PuedeMarcarse).ToList();
+    private IReadOnlyList<FilaCarteraVM> EnGrafico => Seleccionados is { Count: > 0 } s ? s.Where(f => f.PuedeMarcarse).ToList() : Visibles.Where(f => f.PuedeMarcarse).ToList();
 
     private void PintarGraficos()
     {
@@ -419,15 +417,14 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
         _ => DateTime.MinValue,
     };
 
-    /// <summary>Días, puntos y compras y ventas del periodo elegido para los activos marcados (null si no hay nada que dibujar).</summary>
+    /// <summary>Días, puntos y compras y ventas del periodo elegido para los activos que salen en los gráficos (null si no hay nada que dibujar).</summary>
     private (IReadOnlyList<DateTime> Dias, IReadOnlyList<PuntoCartera> Puntos, IReadOnlyList<decimal?> Rentabilidad, Func<int, ContenidoTooltip> Tip, IReadOnlyList<MarcaTemporal> Marcas)? SerieCartera()
     {
         if (_cartera is null) return null;
         var filas = EnGrafico;
-        var cotizables = Visibles.Count(f => f.PuedeMarcarse);
-        Alcance = filas.Count == 0 ? "Marca algún activo en la tabla para verlo aquí"
-            : filas.Count == cotizables ? "Todos los activos cotizados que se ven en la tabla, mientras se tuvieron"
-            : $"{Formatos.Plural(filas.Count, "activo marcado", "activos marcados")}";
+        Alcance = filas.Count == 0 ? (Seleccionados.Count > 0 ? "Lo seleccionado no cotiza: no sale en los gráficos. Esc para ver todos" : "Ningún activo de la tabla cotiza")
+            : Seleccionados.Count == 0 ? "Todos los activos cotizados que se ven en la tabla, mientras se tuvieron"
+            : $"{Formatos.Plural(filas.Count, "activo seleccionado", "activos seleccionados")} · Esc para ver todos";
         if (filas.Count == 0) return null;
         var hoy = _cartera.Hoy;
         var posiciones = filas.Select(f => f.Activo.Posicion).ToList();
