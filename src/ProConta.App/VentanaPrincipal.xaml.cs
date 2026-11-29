@@ -193,6 +193,9 @@ public partial class VentanaPrincipal : Window
             new ProConta.Inicio.Bloques.ServicioBloques(new ProConta.Inicio.Bloques.FuenteBloquesAccess(bd))));
 
         var cuentas = new CatalogoCuentasAccess(bd);
+        // Al cambiar a mano la cuenta de un asiento de factura o de banco, su documento de origen la sigue (contabilidad/asientos 2026-11-29 09:30).
+        OrigenesAsiento.Registrar(new ProConta.Compras.Facturas.OrigenAsientoCompras(), new ProConta.Facturacion.Facturas.OrigenAsientoVentas(),
+            new ProConta.Norma43.Conciliacion.OrigenAsientoN43());
         // Ventas, compras y terceros actualizan los textos de los asientos de banco enlazados (norma43/conciliacion/actualizar-textos).
         var asientosBanco = new ProConta.Norma43.Conciliacion.AsientosBancoN43(bd);
         var servicios = new ServiciosTerceros(
