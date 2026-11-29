@@ -132,6 +132,21 @@ public class CorreccionAutomaticoTests
     }
 
     [Fact]
+    public void LosCambiosSoloDeCuentaSonLosQueSigueElOrigen()
+    {
+        var antes = Venta();
+        var despues = Venta(ingreso: "7050009");
+        var cambio = Assert.Single(MotorAsientosAccess.CambiosSoloDeCuenta(antes, despues));
+        Assert.Equal(("7050001", "7050009"), (cambio.CuentaAnterior, cambio.CuentaNueva));
+        // Si cambia también un importe o un centro, no es solo de cuenta: el origen no la recibe.
+        Assert.Empty(MotorAsientosAccess.CambiosSoloDeCuenta(antes, Venta(ingreso: "7050009", baseImponible: 200m)));
+        var otroCentro = Venta(ingreso: "7050009");
+        otroCentro.Apuntes[1].IdCentroCoste = 7;
+        Assert.Empty(MotorAsientosAccess.CambiosSoloDeCuenta(antes, otroCentro));
+        Assert.Empty(MotorAsientosAccess.CambiosSoloDeCuenta(antes, Venta()));
+    }
+
+    [Fact]
     public void ElCentroDeCosteNoTieneEfectoFiscal()
     {
         var antes = Venta();

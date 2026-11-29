@@ -209,7 +209,7 @@ public partial class PantallaMayor : UserControl
         // los automáticos y las líneas de IVA de las facturas siguen sin cambiarse (contabilidad/mayor 2026-11-28 20:30).
         menu.Items.Add(Opcion("Cambiar la subcuenta…", "Icono.swap", () => _ = _vm.CambiarCuentaAsync(sel), null,
             "Pasa a otra subcuenta los apuntes de la selección: primero eliges si cambias la cuenta del Mayor o la contrapartida; pide el motivo y queda en el historial" +
-            (automaticos ? ". Los de asientos automáticos quedan marcados como modificados a mano: regenerar su origen deshace el cambio" : ""),
+            (automaticos ? ". En los asientos automáticos, la factura o la línea del banco de origen se actualiza con la cuenta nueva" : ""),
             porQueNoCambiar is null, porQueNoCambiar));
         menu.Items.Add(new Separator());
         var cuentasSel = sel.Select(f => f.Cuenta).Distinct().ToList();

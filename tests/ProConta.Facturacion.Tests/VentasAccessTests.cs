@@ -218,6 +218,32 @@ public sealed class VentasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task CambiarLaCuentaDeIngresoEnElAsientoLaCambiaEnLasLineasDeLaFactura()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await VentaAsync(servicio, airbnb, new DateTime(2026, 1, 2), 1391m, 11);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET AlFacturar = 'VALIDAR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var r = await servicio.FacturarAsync("T01", _actor);
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        var idFactura = r.Valor.Facturas[0].IdFactura;
+        var idAsiento = (await Facturas().ObtenerAsync(idFactura))!.IdAsientoContable!.Value;
+        Assert.True((await Cuentas.AltaAsync(_ctx, new AltaCuenta("7520003", "Alquiler turístico del piso"))).EsCorrecto);
+        var motor = new MotorAsientosAccess(Bd, reloj: _reloj, origenes: [new OrigenAsientoVentas()]);
+        var ingreso = (await motor.ObtenerAsync(idAsiento))!.Apuntes.Where(a => a.CodigoCuenta == "7520002").Select(a => a.IdApunte).ToList();
+        Assert.NotEmpty(ingreso);
+
+        var cambio = await motor.CambiarCuentaApuntesAsync(_ctx, ingreso, "7520003", _actor, "Es del piso");
+        Assert.True(cambio.EsCorrecto, cambio.Error?.ToString());
+        var factura = (await Facturas().ObtenerAsync(idFactura))!;
+        Assert.All(factura.Lineas.Where(l => !l.EsSuplido), l => Assert.Equal("7520003", l.CuentaContable));
+        Assert.Contains("Cuenta cambiada desde el asiento", factura.Historial);
+        Assert.Contains("Es del piso", factura.Historial);
+        Assert.False((await motor.ObtenerAsync(idAsiento))!.CorregidoAMano);
+    }
+
+    [Fact]
     public async Task SinClienteSeQuedaPendienteYLoExplica()
     {
         await PrepararAsync();

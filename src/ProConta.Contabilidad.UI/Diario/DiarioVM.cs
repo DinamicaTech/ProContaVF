@@ -694,7 +694,7 @@ public sealed class DiarioVM : ModeloVista
         var automaticos = apuntes.Any(l => l.Asiento.EsAutomatico);
         if (_dialogos.PedirMotivo("Motivo del cambio de subcuenta",
                 $"{Formatos.Plural(apuntes.Count, "apunte pasa", "apuntes pasan")} de {actual} a {nueva.Codigo} {nueva.Nombre}." +
-                (automaticos ? " Hay apuntes de asientos automáticos: quedarán marcados como modificados a mano y, si se regenera su origen, el cambio se pierde." : "")) is not { } motivo) return;
+                (automaticos ? " Hay apuntes de asientos automáticos: la factura o la línea del banco de origen se actualiza con la cuenta nueva; lo que no pueda seguir el origen (la cuenta del cliente o del proveedor) queda marcado como modificado a mano y se pierde si se regenera." : "")) is not { } motivo) return;
         if (await Escribir("No he podido cambiar la subcuenta", () => _ctx.Motor.CambiarCuentaApuntesAsync(ejercicio, apuntes.Select(l => l.IdApunte).ToList(), nueva.Codigo, _ctx.Actor, motivo)))
             _ctx.Avisar($"{Formatos.Plural(apuntes.Count, "apunte pasado", "apuntes pasados")} a {nueva.Codigo} {nueva.Nombre}");
     }

@@ -122,6 +122,27 @@ public sealed class ConciliacionN43AccessTests : IDisposable
         Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Apuntes WHERE CuentaContable = '6290001' AND ImporteDebe = 120.5"));
     }
 
+    [Fact]
+    public async Task Cambiar_la_cuenta_en_el_asiento_la_cambia_en_la_linea_y_volver_a_contabilizar_la_conserva()
+    {
+        var ids = await PrepararAsync(M(11, 2, 120.50m, true, ".COR RECIBO LUZ FICTICIA", comun: "03"));
+        await ImputarAsync(ids[0], "6280001", 120.50m);
+        var r = await Servicio.ContabilizarLineasAsync("T01", ids, _actor);
+        var idAsiento = r.Asientos[ids[0]];
+        var motor = new MotorAsientosAccess(Bd, origenes: [new OrigenAsientoN43()]);
+        var gasto = (await motor.ObtenerAsync(idAsiento))!.Apuntes.Where(a => a.CodigoCuenta == "6280001").Select(a => a.IdApunte).ToList();
+
+        var cambio = await motor.CambiarCuentaApuntesAsync(_ctx, gasto, "6290001", _actor, "Es otro servicio");
+        Assert.True(cambio.EsCorrecto, cambio.Error?.ToString());
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND IdIdentidadContable = ?", ids[0], _identidades["6290001"]));
+        Assert.False((await motor.ObtenerAsync(idAsiento))!.CorregidoAMano);
+
+        // Volver a contabilizar la línea da la cuenta nueva.
+        var otra = Assert.Single(await Servicio.ProponerAsync("T01", ids));
+        Assert.Contains(otra.Asiento!.Apuntes, a => a.Cuenta == "6290001");
+        Assert.DoesNotContain(otra.Asiento.Apuntes, a => a.Cuenta == "6280001");
+    }
+
     private sealed class FacturasFijas(Dictionary<int, IReadOnlyList<FacturaEnlazadaN43>> facturas) : IFacturasLineaN43
     {
         public Task<IReadOnlyDictionary<int, IReadOnlyList<FacturaEnlazadaN43>>> FacturasAsync(IReadOnlyCollection<int> idsLineas) =>
