@@ -478,7 +478,7 @@ public class TablaProConta : DataGrid
                 return Formatear(v);
             };
         }
-        var lector = LectorDe(c);
+        var lector = ExportacionTablas.LectorDe(c);
         return fila => Formatear(lector(fila));
     }
 
