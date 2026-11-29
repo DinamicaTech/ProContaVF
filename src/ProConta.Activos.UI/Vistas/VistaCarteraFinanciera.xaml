@@ -79,12 +79,17 @@
       <MenuItem Header="Abrir su ficha" Command="{Binding AbrirFichaCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                 ToolTip="Abre la ficha del activo en su pestaña: cotización, lotes, operaciones, proyección y sus datos (también con doble clic)" />
       <Separator />
-      <MenuItem Header="Nueva compra…" Command="{Binding NuevaCompraCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+      <MenuItem InputGestureText="{pc:Tecla CarteraFinanciera.NuevaCompra}" Header="Nueva compra…" Command="{Binding NuevaCompraCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                 ToolTipService.ShowOnDisabled="True" ToolTip="Anota otra compra de participaciones de este activo; el precio del día se consulta solo (no para activos de baja)" />
-      <MenuItem Header="Vender…" Command="{Binding VenderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+      <MenuItem InputGestureText="{pc:Tecla CarteraFinanciera.Vender}" Header="Vender…" Command="{Binding VenderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                 ToolTipService.ShowOnDisabled="True" ToolTip="Anota una venta de participaciones de este activo; si no le quedan, pasa a inactivo (no para activos vendidos o de baja)" />
     </ContextMenu>
   </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="CarteraFinanciera.NuevoActivo" Command="{Binding NuevoActivoCommand}" />
+    <pc:Atajo Id="CarteraFinanciera.ActualizarCotizaciones" Command="{Binding ActualizarCommand}" />
+    <pc:Atajo Id="CarteraFinanciera.AbrirListado" Command="{Binding AbrirListadoCommand}" />
+  </UserControl.InputBindings>
 
   <DockPanel>
     <!-- Cabecera -->
@@ -93,11 +98,11 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <TextBlock Text="{Binding EstadoCotizaciones}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <Button Content="Nuevo activo financiero…" Style="{StaticResource Boton.Primario}" Command="{Binding NuevoActivoCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Da de alta un ETF, un fondo o unas acciones por su ISIN, con su primera compra" />
+                  ToolTip="{pc:Tecla CarteraFinanciera.NuevoActivo, Texto='Da de alta un ETF, un fondo o unas acciones por su ISIN, con su primera compra'}" />
           <Button Content="Actualizar cotizaciones" Style="{StaticResource Boton}" Command="{Binding ActualizarCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Completa el histórico con Yahoo Finance y pide la cotización del momento. La primera vez del día, el precio sale de EODHD y se guarda; después, de Yahoo. También se hace al abrir la pantalla" />
+                  ToolTip="{pc:Tecla CarteraFinanciera.ActualizarCotizaciones, Texto='Completa el histórico con Yahoo Finance y pide la cotización del momento. La primera vez del día, el precio sale de EODHD y se guarda; después, de Yahoo. También se hace al abrir la pantalla'}" />
           <Button Content="Listado de activos" Style="{StaticResource Boton}" Command="{Binding AbrirListadoCommand}" VerticalAlignment="Center"
-                  ToolTip="Abre Datos maestros › Activos, con todos los activos de la sociedad" />
+                  ToolTip="{pc:Tecla CarteraFinanciera.AbrirListado, Texto='Abre Datos maestros › Activos, con todos los activos de la sociedad'}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Activos financieros" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />

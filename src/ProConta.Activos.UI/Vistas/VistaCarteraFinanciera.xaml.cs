@@ -1,4 +1,5 @@
 using ProConta.UI.Base.Atajos;
+using ProConta.UI.Base.Comandos;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,7 +25,15 @@ public partial class VistaCarteraFinanciera : UserControl
         Rejilla.SizeChanged += (_, _) => FilaTabla.MaxHeight = Math.Max(FilaTabla.MinHeight, Rejilla.ActualHeight * 0.55);
         // Tercer clic en un título: la tabla quita el orden; aquí vuelve el de siempre.
         Tabla.OrdenFilasCambiado += (_, _) => { if (Tabla.Columns.All(c => c.SortDirection is null)) Vm?.Ordenar(null, false); };
+        // Opciones del menú contextual en el catálogo de atajos, sin tecla por defecto (plataforma/atajos-de-teclado): trabajan sobre la fila
+        // seleccionada, como el menú.
+        InputBindings.Add(new Atajo("CarteraFinanciera.NuevaCompra", ComandoDeLaFila(vm => vm.NuevaCompraCommand)) { Motivo = "selecciona un activo que no esté de baja" });
+        InputBindings.Add(new Atajo("CarteraFinanciera.Vender", ComandoDeLaFila(vm => vm.VenderCommand)) { Motivo = "selecciona un activo con participaciones, que no esté vendido ni de baja" });
     }
+
+    /// <summary>El comando del menú contextual con la fila seleccionada de parámetro.</summary>
+    private ComandoDelegado ComandoDeLaFila(Func<CarteraFinancieraVM, ICommand> comando) =>
+        new(() => { if (Vm is { } vm) comando(vm).Execute(Tabla.SelectedItem); }, () => Vm is { } vm && comando(vm).CanExecute(Tabla.SelectedItem));
 
     private void Tabla_Sorting(object sender, DataGridSortingEventArgs e)
     {
