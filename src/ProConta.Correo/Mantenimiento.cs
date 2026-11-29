@@ -93,7 +93,19 @@ public sealed class ProveedorCuentaCorreo(IBaseDatos bd, ITransporteSmtp smtp, I
     public override bool PermiteBaja => false;
     public override string NombreRegistro => "cuenta de correo";
     public override IReadOnlyList<string> Sinonimos => ["correo", "email", "smtp", "pop3", "servidor", "contraseña", "buzon", "cuenta"];
-    public override IReadOnlyList<GrupoCampos> Grupos => [new("cta", "Cuenta"), new("smtp", "Envío (SMTP)"), new("pop", "Recepción (POP3)")];
+    /// <summary>
+    /// Tres apartados, cada prueba en la cabecera del suyo (correo/pantallas/cuenta-correo-apartados 2026-11-29 16:52, maqueta de Parámetros y tablas);
+    /// las dos siguen también en «Acciones».
+    /// </summary>
+    public override IReadOnlyList<GrupoCampos> Grupos =>
+    [
+        new("cta", "Cuenta") { Descripcion = "Dirección, remitente y credenciales con que se inicia sesión en los dos servidores." },
+        new("smtp", "Envío (SMTP)") { Acciones = ["probarenvio"], Descripcion = "Servidor de correo saliente: con él se envían facturas, avisos y documentos." },
+        new("pop", "Recepción (POP3)") { Acciones = ["probarrecepcion"], Descripcion = "Servidor de correo entrante: de él se descargan los documentos que se envían a la cuenta." },
+    ];
+
+    public override bool SoloApartados => true;
+
     public override IReadOnlyList<AccionMantenimiento> Acciones =>
     [
         new("probarenvio", "Probar envío", "Se conecta al servidor SMTP con la seguridad elegida e inicia sesión con la contraseña guardada, sin enviar nada. Guarda antes los cambios.", Modifica: false),

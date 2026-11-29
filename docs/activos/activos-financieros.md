@@ -55,6 +55,7 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-27 11:42 · Validado por el propietario (cartera, ficha, compra, venta y alta de la revisión de ergonomía, probados en pantalla con una copia de la BD; PR #175 y #176).
 - 2026-11-27 13:40 · Resultado del ejercicio y menú (propietario 2026-11-27 «Ok, adelante con todo»): en el listado de Activos el resultado del ejercicio de un activo financiero es lo ganado o perdido en el año: el resultado de sus ventas del año más lo que ha subido o bajado su plusvalía latente desde el 31/12 anterior (hoy, si el año está en curso); las compras y las ventas no cuentan como ganancia y sin cotización solo cuentan las ventas. Sus columnas de ingresos y gastos contables quedan vacías. La opción «Activos financieros» de Datos maestros desaparece: la cartera se abre con el botón «Activos financieros» del listado de Activos.
 - 2026-11-29 12:35 · Selección en la cartera (usabilidad 2026-11-29 12:35): la tabla «Rentabilidad por activo» no tiene casilla; selección normal de Windows (clic, Ctrl+clic, Mayús+clic, flechas, Ctrl+A). Los gráficos (rentabilidad, comparativa e invertido y valor) muestran los activos seleccionados que cotizan y, sin selección (Esc), todos los que se ven en la tabla; una fila de lote cuenta como su activo. Un punto con el color de la línea sustituye a la casilla. Sustituye en eso a «casilla y clic de fila para verlo o no en los gráficos» de las decisiones anteriores.
+- 2026-11-29 16:52 · Integraciones › «Cotizaciones · EODHD» lleva arriba la banda del estado de la conexión, y su acción «Probar la clave» se llama ahora «Probar la conexión» (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52). La clave guardada y la prueba no cambian.
 
 ## Requirements
 - 2026-11-11 18:20 · Q1. Ok, importamos todo excepto ETFs, que quedan en Creative Lab para una segunda fase
@@ -108,9 +109,10 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-27 13:24 · Por otro lado, tiene sentido ahora el menú de 'Activos financieros' ? Ya hay acceso desde la propia pantalla de activos.
 - 2026-11-27 13:24 · Para los activos financieros, aparece '0' como resultado 2026
 - 2026-11-27 13:35 · Ok, adelante con todo
-- 2026-11-29 12:35 · Derived from usabilidad: la cartera selecciona como Windows, sin casilla, y los gráficos siguen a la selección (sin selección, todos).
+- 2026-11-29 12:35 · Derived from usabilidad: la cartera selecciona como Windows, sin casilla, y los gráficos siguen a la selección (sin selección, todos).- 2026-11-29 16:52 · Derived from plataforma/mantenimiento/estado-conexion-integraciones: Integraciones › «Cotizaciones · EODHD» muestra arriba el estado de la conexión, y «Probar la clave» pasa a llamarse «Probar la conexión».
 
 ## Acceptance criteria
+
 - La pantalla de Activos lista los activos financieros con su posición (participaciones, coste, valor actual con fecha y origen de la cotización), rentabilidad acumulada y proyección, y su saldo contable cuadra con la cartera del intermediario.
 - 2026-11-24 09:14 · En la revalorización de cartera, no añadir la referencia de capital invertido ya que desplaza a saltos la gráfica de valor de mercado y reduce su legibilidad. En lugar de eso, una tercera pestaña en la que se muestre un gráfico histórico con el total invertido y el valor total de la cartera (invertido+plusvalía)
 - 2026-11-24 09:14 · En la comparativa de activos, mostrar la línea punteada y mucho más sutil en períodos en los que ese ETF no estaba contratado
