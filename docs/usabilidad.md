@@ -2,6 +2,7 @@
 title: Usabilidad
 depends_on: [plataforma/ui-base, plataforma/atajos-de-teclado, activos, documentos, compras/facturas-recurrentes-pendientes, contabilidad/modelos-tributarios]
 threads:
+  - 2026-11-29 14:20 · Rediseñar el motor de Parámetros y tablas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GW6rZZCLSEJG8uehZK32qcn
   - 2026-11-29 12:25 · Revisar las pantallas de configuración | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GR3L6hzoAysqkMdbqNm9QHJ
   - 2026-11-29 10:20 · Hacer cómoda la selección con casillas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRrXQcHEWL4wCMhhxEaDQxk
   - 2026-11-29 09:52 · Exportar cualquier tabla a Excel con F11 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G8o9PtkJg83TXMnMV2YvTwy
@@ -45,6 +46,7 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
 - 2026-11-29 12:28 · Validado por el propietario (maqueta de «Parámetros y tablas», PR #196); la programación sigue en hilos aparte que abre el propietario.
 - 2026-11-29 14:15 · Hecho el primer paso pendiente de la revisión de las pantallas de configuración: las cinco entradas ocultas ya salen (grupos «Compras» y «Correo» en Parámetros y tablas) y el certificado se elige arriba en la ficha de cada empresa, sin entrada suelta (plataforma/mantenimiento 2026-11-29 13:50, PR #206, hilo «Mostrar las entradas ocultas de Parámetros y tablas»). Siguen pendientes el motor (navegación y patrones) y las pantallas con diseño propio.
 
+- 2026-11-29 14:20 · Segundo paso pendiente de la revisión: el motor de Parámetros y tablas aplica la maqueta v2 (navegación por áreas, formulario alineado, tabla editable y tablas hijas en la ficha); ver plataforma/mantenimiento 2026-11-29 14:20. Queda el tercero: las pantallas con diseño propio.
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
 - 2026-11-29 09:48 · Ya puedes quitar el 'Draft' del nodo de usabilidad
@@ -67,3 +69,4 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
 - 2026-11-29 12:26 · ...mmm, al menos activos financieros sigue con selección por casillas
 - 2026-11-29 12:27 · answer: ¿quitar la casilla de la cartera y que los gráficos sigan a la selección? → A (gráficos siguen a la selección)
 - 2026-11-29 12:28 · Ok, fusiona y voy abriendo hilos
+- 2026-11-29 13:32 · Relacionado con PR196. Rediseñar el motor de Parámetros y tablas según la maqueta. Navegación por áreas, formulario alineado, tabla editable y tablas hijas dentro de la ficha.
