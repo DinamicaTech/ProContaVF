@@ -39,7 +39,7 @@ public static class ProveedoresOrganizacion
     /// <summary>Solo en Ejercicios: el tipo general es del ejercicio (compras/pantallas 2026-11-06 12:10).</summary>
     internal static CampoMantenimiento TipoGeneral() =>
         new("TipoIVAGeneral", "Tipo general (%)", TipoCampo.Porcentaje) { Grupo = "iva", Ancho = "xs", Sinonimos = ["iva general", "21"],
-            Ayuda = "El de la autorrepercusión (inversión del sujeto pasivo e intracomunitarias) y el de la importación en las compras. Vacío: el más alto de los tipos de IVA activos (Catálogos › Tipos de IVA)." };
+            Ayuda = "El de la autorrepercusión (inversión del sujeto pasivo e intracomunitarias) y el de la importación en las compras. Vacío: el más alto de los tipos de IVA activos (Contabilidad e IVA › Tipos de IVA)." };
 
     /// <summary>Prorrata del año anterior, que usará el cálculo de la prorrata (organizacion/sociedades-ejercicios 2026-11-13 20:55).</summary>
     internal static CampoMantenimiento ProrrataAnterior() =>
@@ -81,7 +81,7 @@ public static class ProveedoresOrganizacion
         new("TipoTramoReducidoIS", "Tipo del tramo reducido (%)", TipoCampo.Porcentaje) { Grupo = "is", Ancho = "xs", Sinonimos = ["sociedades", "tramo", "microempresa"],
             Ayuda = "Tipo de la base hasta el límite del tramo reducido, en porcentaje (en 2025, el 21 % de microempresa). Vacío: sin tramo." },
         new("BonificacionViviendasIS", "Bonificación por alquiler de viviendas (%)", TipoCampo.Porcentaje) { Grupo = "is", Ancho = "xs", Sinonimos = ["sociedades", "bonificacion", "viviendas"],
-            Ayuda = "Porcentaje de la cuota que corresponde a las rentas del alquiler de viviendas que se bonifica (40 es el 40 %). Las actividades que la tienen se marcan en Catálogos › Actividades (IVA). Vacío: sin bonificación." },
+            Ayuda = "Porcentaje de la cuota que corresponde a las rentas del alquiler de viviendas que se bonifica (40 es el 40 %). Las actividades que la tienen se marcan en Contabilidad e IVA › Actividades (IVA). Vacío: sin bonificación." },
         new("PrefijosAjustesIS", "Cuentas de posibles ajustes", TipoCampo.Codigo) { Grupo = "is", Longitud = 255, Ancho = "m", Sinonimos = ["sociedades", "ajustes", "sanciones"],
             Ayuda = "Prefijos de las cuentas que se listan como posibles ajustes fiscales para validarlos con la gestoría, separados por comas. Vacío: 678, 669, 778, 760, 766, 666 " +
                 "(gastos e ingresos excepcionales, intereses de demora y dividendos o plusvalías de participaciones)." },

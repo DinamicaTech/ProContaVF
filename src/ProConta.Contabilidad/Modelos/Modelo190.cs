@@ -93,12 +93,12 @@ public static class Modelo190
                 avisos.Add($"{quien.Nombre} ({quien.Nif}) no tiene código postal en su ficha de tercero: el 190 pide su provincia. Complétalo en Terceros (si no, sale «00»).");
             if (clave == 'E' && string.IsNullOrWhiteSpace(sub))
                 errores.Add($"Falta la subclave de la clave E de {quien.Nombre} ({quien.Nif}), que está marcado como administrador: elígela en Parámetros y tablas › " +
-                    "Datos de los empleados (190).");
+                    "Modelos tributarios › Empleados (190).");
             if (clave == 'A' && datos?.AnioNacimiento is null)
-                errores.Add($"Falta el año de nacimiento de {quien.Nombre} ({quien.Nif}), que el 190 pide en la clave A: escríbelo en Parámetros y tablas › Datos de los empleados (190), " +
-                    "con su situación familiar y discapacidad; sus hijos y ascendientes, en Familiares de los empleados (190).");
+                errores.Add($"Falta el año de nacimiento de {quien.Nombre} ({quien.Nif}), que el 190 pide en la clave A: escríbelo en Parámetros y tablas › Modelos tributarios › Empleados (190), " +
+                    "con su situación familiar y discapacidad; sus hijos y ascendientes, en la tabla «Familiares» de su ficha.");
             if (clave == 'A' && datos is { SituacionFamiliar: 2 } && !Modelo347.EsNifEspanol(datos.NifConyuge))
-                errores.Add($"{quien.Nombre} tiene la situación familiar 2 y le falta el NIF del cónyuge: escríbelo en Parámetros y tablas › Datos de los empleados (190).");
+                errores.Add($"{quien.Nombre} tiene la situación familiar 2 y le falta el NIF del cónyuge: escríbelo en Parámetros y tablas › Modelos tributarios › Empleados (190).");
             if (p.Dinerario < 0m || p.Especie < 0m || p.Total < 0m) errores.Add($"{quien.Nombre} tiene importes negativos en el año: revisa sus nóminas o facturas.");
         }
         if (string.IsNullOrWhiteSpace(declarante.Nif)) errores.Add("La sociedad no tiene NIF: escríbelo en Configuración › Parámetros y tablas › Empresas.");

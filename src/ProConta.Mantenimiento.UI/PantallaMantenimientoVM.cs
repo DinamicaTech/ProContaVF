@@ -12,13 +12,49 @@ using ProConta.UI.Base.Modelos;
 
 namespace ProConta.Mantenimiento.UI;
 
-/// <summary>Entrada de la navegación: el rótulo de una categoría o un mantenimiento.</summary>
-public sealed class EntradaNavegacion(string texto, IProveedorMantenimiento? proveedor)
+/// <summary>
+/// Entrada de la navegación: el rótulo de un área plegable (con cuántas entradas tiene) o un mantenimiento de esa área
+/// (plataforma/mantenimiento 2026-11-29 14:20).
+/// </summary>
+public sealed class EntradaNavegacion : ModeloVista
 {
-    public string Texto { get; } = texto;
-    public IProveedorMantenimiento? Proveedor { get; } = proveedor;
+    /// <summary>Áreas plegadas en esta sesión del programa: se conservan al volver a abrir la pantalla.</summary>
+    private static readonly HashSet<string> Plegadas = new(StringComparer.Ordinal);
+    private readonly List<EntradaNavegacion> _entradas = [];
+
+    public EntradaNavegacion(string texto, IProveedorMantenimiento? proveedor, EntradaNavegacion? area = null)
+    {
+        Texto = texto;
+        Proveedor = proveedor;
+        Area = area;
+        area?._entradas.Add(this);
+    }
+
+    public string Texto { get; }
+    public IProveedorMantenimiento? Proveedor { get; }
+    public EntradaNavegacion? Area { get; }
     public bool EsCategoria => Proveedor is null;
-    public string Ayuda => Proveedor?.Finalidad ?? Texto;
+    public string Ayuda => EsCategoria
+        ? (Plegada ? $"{Texto}: clic para ver sus {_entradas.Count} entradas" : $"{Texto}: clic para plegar")
+        : Proveedor!.Finalidad;
+    public int Recuento => _entradas.Count;
+
+    /// <summary>Marca de las de solo consulta, como en la maqueta.</summary>
+    public string? Etiqueta => Proveedor?.MotivoSoloConsulta is not null ? "consulta" : null;
+
+    public bool Plegada
+    {
+        get => EsCategoria && Plegadas.Contains(Texto);
+        set
+        {
+            if (!EsCategoria || value == Plegada) return;
+            if (value) Plegadas.Add(Texto); else Plegadas.Remove(Texto);
+            Avisar(nameof(Plegada), nameof(Ayuda));
+            foreach (var e in _entradas) e.Avisar(nameof(Visible));
+        }
+    }
+
+    public bool Visible => EsCategoria || Area is null || !Area.Plegada;
 }
 
 /// <summary>Fila de la lista de registros con los textos de las columnas ya formateados.</summary>
@@ -51,15 +87,16 @@ public sealed class GrupoEdicion(string titulo, IReadOnlyList<CampoEdicionVM> ca
 /// </summary>
 public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
 {
-    private readonly PantallaMantenimientoVM _pantalla;
+    private readonly IAnfitrionCampos _anfitrion;
+    private PantallaMantenimientoVM _pantalla => _anfitrion.Pantalla;
     private string _texto = "";
     private bool _marcado;
     private OpcionCampo? _opcion;
     private string? _errorFormato;
 
-    internal CampoEdicionVM(PantallaMantenimientoVM pantalla, CampoMantenimiento definicion, RegistroMantenimiento registro)
+    internal CampoEdicionVM(IAnfitrionCampos anfitrion, CampoMantenimiento definicion, RegistroMantenimiento registro)
     {
-        _pantalla = pantalla;
+        _anfitrion = anfitrion;
         Definicion = definicion;
         var valor = registro[definicion.Clave];
         Bloqueo = registro.Bloqueos.TryGetValue(definicion.Clave, out var b) ? b
@@ -84,7 +121,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     public TipoCampo Tipo => Definicion.Tipo;
     public IReadOnlyList<OpcionCampo> Opciones => Definicion.Opciones ?? [];
     public string? Bloqueo { get; }
-    public bool SoloLectura => Definicion.SoloLectura || Bloqueo is not null || _pantalla.SoloLectura;
+    public bool SoloLectura => Definicion.SoloLectura || Bloqueo is not null || _anfitrion.SoloLectura;
     public bool Pendiente => Definicion.Pendiente;
 
     public string Ayuda => string.Join(Environment.NewLine, new[]
@@ -95,6 +132,22 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
         PuedeBuscarCuenta ? "Clic, Intro, F4 o la lupa: elegir la cuenta o crear una subcuenta. Supr la quita." : null,
         PuedeElegirReferencia ? $"Clic, Intro, F4 o la lupa: elegir en «{ProveedorReferencia!.Titulo}» o dar de alta uno nuevo. Supr lo quita." : null
     }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    /// <summary>Texto gris dentro del campo vacío: lo que vale si se deja vacío (plataforma/mantenimiento 2026-11-29 14:20).</summary>
+    public string? Marca => Definicion.Marca ?? MarcaDeAyuda(Definicion.Ayuda);
+
+    /// <summary>«Vacío: 0,05 €.» → «0,05 €»; solo si es corto, para que quepa en el campo.</summary>
+    internal static string? MarcaDeAyuda(string? ayuda)
+    {
+        if (string.IsNullOrWhiteSpace(ayuda)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(ayuda, @"\bVac[ií][oa]s?:\s*(?<t>[^.]+?)\.(\s|$)");
+        if (!m.Success) return null;
+        var t = m.Groups["t"].Value.Trim();
+        return t.Length is > 0 and <= 48 ? t : null;
+    }
+
+    /// <summary>Nota bajo el campo: la del proveedor y, si el campo está bloqueado, por qué.</summary>
+    public string? Nota => string.Join(" ", new[] { Definicion.Nota, Bloqueo, Definicion.Pendiente ? "Significado pendiente de confirmar." : null }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } n ? n : null;
 
     /// <summary>Ayuda de la etiqueta: el nombre completo (por si no cabe en dos líneas) y la ayuda del campo.</summary>
     public string AyudaEtiqueta => string.IsNullOrEmpty(Ayuda) ? Definicion.Etiqueta : Definicion.Etiqueta + Environment.NewLine + Ayuda;
@@ -121,7 +174,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
             else if (Tipo is TipoCampo.TextoLargo) v = string.IsNullOrWhiteSpace(_texto) ? null : _texto;
             else if (t.Length > 0 && Tipo is TipoCampo.ListaAbierta)
                 v = Opciones.FirstOrDefault(o => string.Equals(o.Texto.Trim(), t, StringComparison.CurrentCultureIgnoreCase)) is { } elegida ? elegida.Valor : t;
-            _pantalla.Cambiar(Clave, v);
+            _anfitrion.Cambiar(Clave, v);
             if (Tipo == TipoCampo.Cuenta) { RefrescarCuenta(); _pantalla.AvisarCuentas(); }
         }
     }
@@ -141,7 +194,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     public async Task BuscarCuentaAsync()
     {
         if (!PuedeBuscarCuenta) return;
-        if (_pantalla.ContextoCuentas is not { } contexto) { _pantalla.AvisarOperador("Guarda primero el registro: sus cuentas se eligen en el plan de su ejercicio."); return; }
+        if (_anfitrion.ContextoCuentas is not { } contexto) { _pantalla.AvisarOperador("Guarda primero el registro: sus cuentas se eligen en el plan de su ejercicio."); return; }
         var codigo = await _pantalla.Cuentas!.ElegirAsync(Definicion, _texto.Trim(), contexto);
         if (codigo is not null) await _pantalla.RecargarPlanAsync();
         if (codigo is not null) Texto = codigo;
@@ -197,7 +250,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     {
         _valorReferencia = clave;
         Fijar(ref _texto, texto, nameof(Texto));
-        _pantalla.Cambiar(Clave, clave);
+        _anfitrion.Cambiar(Clave, clave);
     }
 
     private async Task MostrarReferenciaAsync(object valor)
@@ -209,16 +262,16 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     public bool Marcado
     {
         get => _marcado;
-        set { if (Fijar(ref _marcado, value)) _pantalla.Cambiar(Clave, value); }
+        set { if (Fijar(ref _marcado, value)) _anfitrion.Cambiar(Clave, value); }
     }
 
     public OpcionCampo? Opcion
     {
         get => _opcion;
-        set { if (Fijar(ref _opcion, value)) _pantalla.Cambiar(Clave, value?.Valor); }
+        set { if (Fijar(ref _opcion, value)) _anfitrion.Cambiar(Clave, value?.Valor); }
     }
 
-    public string? Error => _errorFormato ?? _pantalla.ErrorDe(Clave);
+    public string? Error => _errorFormato ?? _anfitrion.ErrorDe(Clave);
     public bool TieneError => Error is not null;
 
     public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
@@ -249,7 +302,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
 /// categorías, búsqueda (Ctrl+F), lista y editor con divisor, editores por tipo, Guardar y Descartar, solo lectura por
 /// permiso o por proveedor, y el ámbito (empresa o ejercicio) que fija el contenedor.
 /// </summary>
-public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
+public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnfitrionCampos
 {
     private readonly ServicioMantenimiento _servicio;
     private readonly ContextoMantenimiento _contexto;
@@ -304,7 +357,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     public async Task IniciarSeleccionAsync(object? clave)
     {
         _puedeEditar = await _servicio.PuedeEditarAsync();
-        if (_servicio.Proveedores.FirstOrDefault() is { } p) await CargarAsync(p, clave);
+        // El selector se crea con un solo mantenimiento; la agrupación de tipos y estados de factura no es un destino de referencias.
+        if (_servicio.Proveedores.FirstOrDefault(x => x is not ProveedorAgrupacion) is { } p) await CargarAsync(p, clave);
     }
 
     /// <summary>El registro que se elige al pulsar «Elegir»: el seleccionado, una vez resueltos los cambios sin guardar.</summary>
@@ -314,6 +368,12 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         return _seleccionada?.Registro is { EsNuevo: false } r ? r : null;
     }
     internal ContextoMantenimiento Contexto => _contexto;
+
+    // ---------- IAnfitrionCampos: la ficha ----------
+    PantallaMantenimientoVM IAnfitrionCampos.Pantalla => this;
+    void IAnfitrionCampos.Cambiar(string clave, object? valor) => Cambiar(clave, valor);
+    string? IAnfitrionCampos.ErrorDe(string clave) => ErrorDe(clave);
+    ContextoMantenimiento? IAnfitrionCampos.ContextoCuentas => ContextoCuentas;
 
     public PantallaMantenimientoVM(ServicioMantenimiento servicio, ContextoMantenimiento contexto, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar,
         Action<string> avisar, Func<PantallaMantenimientoVM, object> crearVista)
@@ -325,10 +385,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _crearVista = crearVista;
         foreach (var (categoria, deCategoria) in servicio.Navegacion())
         {
-            Navegacion.Add(new EntradaNavegacion(categoria, null));
-            foreach (var p in deCategoria) Navegacion.Add(new EntradaNavegacion(p.Titulo, p));
+            var area = new EntradaNavegacion(categoria, null);
+            Navegacion.Add(area);
+            foreach (var p in deCategoria) Navegacion.Add(new EntradaNavegacion(servicio.TituloDe(p), p, area));
         }
         NuevoCommand = new ComandoDelegado(() => _ = NuevoAsync(), () => PuedeCrear);
+        AnadirFilaCommand = new ComandoDelegado(p => { if (p is TablaEditableVM t) _ = t.AnadirAsync(); }, p => p is TablaEditableVM { PuedeAnadir: true });
+        QuitarFilaCommand = new ComandoDelegado(p => { if (p is FilaEditableVM f) f.Tabla.Quitar(f); }, p => p is FilaEditableVM { Tabla.PuedeQuitar: true });
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => PuedeBorrar);
         GuardarCommand = new ComandoDelegado(() => _ = GuardarAsync(), () => TieneCambios && !SoloLectura);
         DescartarCommand = new ComandoDelegado(Descartar, () => TieneCambios);
@@ -341,28 +404,35 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     public async Task IniciarAsync(string? clave = null)
     {
         _puedeEditar = await _servicio.PuedeEditarAsync();
-        var p = clave is null ? _servicio.Proveedores.FirstOrDefault() : _servicio.Proveedor(clave);
-        if (p is not null) await AbrirAsync(p, null);
+        var p = clave is null ? _servicio.Navegacion().SelectMany(n => n.Proveedores).FirstOrDefault() : _servicio.Proveedor(clave);
+        // Una tabla hija o un uno a uno no tiene entrada propia: se abre la ficha que lo contiene.
+        if (p is not null) await AbrirAsync(ModoSeleccion ? p : _servicio.PadreDe(p) ?? p, null);
     }
 
     /// <summary>Con la pantalla ya abierta, cambia a la tabla de esa clave (si hay cambios sin guardar, pregunta antes).</summary>
     public async Task IrAAsync(string clave)
     {
-        if (_servicio.Proveedor(clave) is { } p) await AbrirAsync(p, null);
+        if (_servicio.Proveedor(clave) is { } p) await AbrirAsync(_servicio.PadreDe(p) ?? p, null);
     }
 
     // ---------- IPestanaTrabajo ----------
     public string Titulo => "Parámetros y tablas";
-    public string Ayuda => TieneCambios ? $"Parámetros y tablas auxiliares · cambios sin guardar en {_proveedor?.Titulo}" : "Parámetros y tablas auxiliares: configuración, empresas, ejercicios, series, conceptos y catálogos";
+    public string Ayuda => TieneCambios ? $"Parámetros y tablas auxiliares · cambios sin guardar en {TituloProveedor}" : "Parámetros y tablas auxiliares: configuración, empresas, ejercicios, series, conceptos y catálogos";
     public string Icono => "gear";
     private bool _guardadoFallido;
     public bool GuardadoFallido { get => _guardadoFallido; private set => Fijar(ref _guardadoFallido, value); }
     public object Vista => _vista ??= _crearVista(this);
     public void AlCerrar() { }
 
-    public IReadOnlyList<string> DescribirCambios() =>
-        _editorPropio is { TieneCambios: true } ep && _proveedor is not null ? ep.DescribirCambios().Select(c => $"{_proveedor.Titulo}: {c}").ToList()
-        : TieneCambios && _proveedor is not null && _edicion is not null ? [$"{_proveedor.Titulo}: {_proveedor.TituloRegistro(_edicion)} ({CamposCambiados().Count} cambios)"] : [];
+    public IReadOnlyList<string> DescribirCambios()
+    {
+        if (_editorPropio is { TieneCambios: true } ep && _proveedor is not null) return ep.DescribirCambios().Select(c => $"{TituloProveedor}: {c}").ToList();
+        if (!TieneCambios || _proveedor is null) return [];
+        var r = new List<string>();
+        if (_edicion is not null && TieneCambiosFicha) r.Add($"{TituloProveedor}: {_proveedor.TituloRegistro(_edicion)} ({CamposCambiados().Count} cambios)");
+        foreach (var t in TablasEnEdicion) r.AddRange(t.DescribirCambios().Select(c => $"{TituloProveedor}: {c}"));
+        return r;
+    }
 
     // ---------- vista propia ----------
     private IEditorMantenimiento? _editorPropio;
@@ -435,15 +505,50 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         get => _entrada;
         set
         {
+            if (value is { EsCategoria: true }) value.Plegada = !value.Plegada;
             if (value is null || value.EsCategoria || value.Proveedor == _proveedor) { Avisar(); return; }
             _ = AbrirAsync(value.Proveedor!, null);
         }
     }
 
     public IProveedorMantenimiento? Proveedor => _proveedor;
-    public string TituloProveedor => _proveedor?.Titulo ?? "";
+    public string TituloProveedor => _proveedor is null ? "" : _servicio.TituloDe(_proveedor);
     public string FinalidadProveedor => _proveedor?.Finalidad ?? "";
-    public bool EsLista => _proveedor?.Cardinalidad == Cardinalidad.Lista;
+    /// <summary>Lista con ficha: la lista estrecha a la izquierda (no en los de registro único ni en las tablas editables).</summary>
+    public bool EsLista => _proveedor?.Cardinalidad == Cardinalidad.Lista && !EsTablaEditable;
+
+    /// <summary>Patrón «tabla editable» (plataforma/mantenimiento 2026-11-29 14:20): sin ficha, se escribe en la tabla. El selector de referencias siempre usa lista y ficha.</summary>
+    public bool EsTablaEditable => !ModoSeleccion && _proveedor is not null && _servicio.EnTabla(_proveedor);
+
+    private TablaEditableVM? _tablaPrincipal;
+    /// <summary>La tabla editable del mantenimiento (patrón tabla), o null.</summary>
+    public TablaEditableVM? TablaPrincipal { get => _tablaPrincipal; private set => Fijar(ref _tablaPrincipal, value); }
+
+    /// <summary>Las tablas hijas del registro en la ficha (plataforma/mantenimiento 2026-11-29 14:20).</summary>
+    public ObservableCollection<TablaEditableVM> Hijas { get; } = [];
+
+    private IEnumerable<TablaEditableVM> TablasEnEdicion => TablaPrincipal is { } t ? [t, .. Hijas] : Hijas;
+
+    /// <summary>Las tablas son de solo consulta por perfil o por mantenimiento (las filas añaden su propio motivo).</summary>
+    internal bool SoloLecturaTablas => !_puedeEditar || _proveedor?.MotivoSoloConsulta is not null || _edicion?.MotivoSoloLectura is not null;
+
+    internal void AlCambiarTabla()
+    {
+        GuardadoFallido = false;
+        Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Ayuda));
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    internal void AlCambiarErroresTabla() => Avisar(nameof(ResumenErrores), nameof(HayErrores));
+
+    /// <summary>Texto del botón de la cabecera: «Nueva forma de pago», «Nuevo tipo de activo».</summary>
+    public string TextoNuevo => _proveedor is null ? "Nuevo" : $"{(EsFemenino(_proveedor.NombreRegistro) ? "Nueva" : "Nuevo")} {_proveedor.NombreRegistro}";
+
+    internal static bool EsFemenino(string nombre)
+    {
+        var primera = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? "";
+        return primera is "serie" or "clave" or "fuente" or "parte" || primera.EndsWith('a') || primera.EndsWith("dad") || primera.EndsWith("ión") || primera.EndsWith("ción");
+    }
 
     public string TextoAmbito => _proveedor?.Ambito switch
     {
@@ -468,7 +573,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
 
     public async Task AbrirAsync(IProveedorMantenimiento proveedor, string? campo)
     {
-        if (proveedor != _proveedor && !await ResolverCambiosAsync($"Cambiar a {proveedor.Titulo}")) { Avisar(nameof(EntradaElegida)); return; }
+        if (proveedor != _proveedor && !await ResolverCambiosAsync($"Cambiar a {_servicio.TituloDe(proveedor)}")) { Avisar(nameof(EntradaElegida)); return; }
+        // Si su área está plegada (se llega por la búsqueda o por un enlace), se despliega.
+        if (Navegacion.FirstOrDefault(e => e.Proveedor == proveedor)?.Area is { Plegada: true } area) area.Plegada = false;
         Busqueda = "";
         await CargarAsync(proveedor, null);
         if (campo is not null) CampoEnfocado = campo;
@@ -536,13 +643,29 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _proveedor = proveedor;
         _entrada = Navegacion.FirstOrDefault(e => e.Proveedor == proveedor);
         Estado = EstadoVista.Cargando;
-        Avisar(nameof(Proveedor), nameof(TituloProveedor), nameof(FinalidadProveedor), nameof(EsLista), nameof(TextoAmbito), nameof(AyudaAmbito), nameof(EntradaElegida),
-            nameof(Columnas), nameof(Acciones), nameof(PuedeCrear), nameof(PuedeBorrar));
+        TablaPrincipal = null;
+        Avisar(nameof(Proveedor), nameof(TituloProveedor), nameof(FinalidadProveedor), nameof(EsTablaEditable), nameof(EsLista), nameof(TextoAmbito), nameof(AyudaAmbito), nameof(EntradaElegida),
+            nameof(Columnas), nameof(Acciones), nameof(PuedeCrear), nameof(PuedeBorrar), nameof(TextoNuevo));
         if (await CargarVistaPropiaAsync(proveedor)) return;
         try
         {
             var registros = await proveedor.ListarAsync(_contexto);
             if (proveedor != _proveedor) return;
+            if (EsTablaEditable)
+            {
+                // Tabla editable: sin lista ni ficha; las filas se escriben en la tabla y se guardan juntas.
+                _todas = [];
+                Registros.Clear();
+                _seleccionada = null;
+                Editar(null);
+                var tabla = new TablaEditableVM(this, proveedor);
+                tabla.Cargar(registros, null);
+                TablaPrincipal = tabla;
+                Estado = EstadoVista.Contenido;
+                Avisar(nameof(Seleccionada), nameof(Recuento), nameof(TieneCambios), nameof(TextoCambios));
+                _ = RecargarPlanAsync();
+                return;
+            }
             _todas = registros.Select(r => new FilaRegistro(r, proveedor)).ToList();
             Avisar(nameof(Columnas));
             Filtrar();
@@ -570,14 +693,14 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<ColumnaLista> Columnas => _proveedor?.Columnas ?? [];
     public IReadOnlyList<AccionMantenimiento> Acciones => _proveedor?.Acciones ?? [];
     public bool PuedeCrear => _proveedor is { PermiteAlta: true } && _puedeEditar && _proveedor.MotivoSoloConsulta is null;
-    public bool PuedeBorrar => _proveedor is { PermiteBaja: true } && _puedeEditar && _edicion is { EsNuevo: false } && _edicion.MotivoSoloLectura is null;
+    public bool PuedeBorrar => _proveedor is { PermiteBaja: true } && _puedeEditar && _edicion is { EsNuevo: false } && _edicion.MotivoSoloLectura is null && !EsTablaEditable;
 
     // ---------- editor ----------
     public ObservableCollection<GrupoEdicion> Grupos { get; } = [];
     public bool HayRegistro => _edicion is not null;
     public string TituloRegistro => _edicion is null || _proveedor is null ? "" : _proveedor.TituloRegistro(_edicion);
     public string? SubtituloRegistro => _edicion is null || _proveedor is null ? null : _proveedor.SubtituloRegistro(_edicion);
-    public IReadOnlyList<string> ResumenErrores => [.. (_errorGeneral is null ? [] : new[] { _errorGeneral }), .. _errores.Values];
+    public IReadOnlyList<string> ResumenErrores => [.. (_errorGeneral is null ? [] : new[] { _errorGeneral }), .. _errores.Values, .. TablasEnEdicion.SelectMany(t => t.ResumenErrores())];
     public bool HayErrores => ResumenErrores.Count > 0;
 
     private void Editar(RegistroMantenimiento? registro)
@@ -588,10 +711,40 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _errorGeneral = null;
         _plan = null;
         ConstruirCampos();
+        _ = CargarHijasAsync();
         _ = RecargarPlanAsync();
         Avisar(nameof(HayRegistro), nameof(TituloRegistro), nameof(SubtituloRegistro), nameof(TieneCambios), nameof(ResumenErrores), nameof(HayErrores),
             nameof(MotivoSoloLectura), nameof(SoloLectura), nameof(PuedeBorrar), nameof(Ayuda), nameof(TextoCambios), nameof(HayAuto), nameof(UsaPestanas));
         AvisarCuentas();
+    }
+
+    /// <summary>
+    /// Las tablas hijas del registro de la ficha (plataforma/mantenimiento 2026-11-29 14:20): se leen sus filas y se quedan las del registro;
+    /// en uno nuevo, vacías (se guardan con él).
+    /// </summary>
+    private async Task CargarHijasAsync()
+    {
+        Hijas.Clear();
+        if (_edicion is null || _proveedor is null || ModoSeleccion) return;
+        var editando = _edicion;
+        foreach (var (hija, proveedor) in _servicio.HijasDe(_proveedor))
+        {
+            var tabla = new TablaEditableVM(this, proveedor, hija);
+            try
+            {
+                var registros = await proveedor.ListarAsync(_contexto);
+                if (editando != _edicion) return;
+                tabla.Cargar(registros, editando.EsNuevo ? null : editando.Clave);
+            }
+            catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+            {
+                if (editando != _edicion) return;
+                _avisar($"No he podido leer «{hija.Titulo}»: {(ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message)}");
+                continue;
+            }
+            Hijas.Add(tabla);
+        }
+        if (Hijas.Any(t => t.Columnas.Any(c => c.Tipo == TipoCampo.Cuenta))) _ = RecargarPlanAsync();
     }
 
     private void ConstruirCampos()
@@ -620,14 +773,17 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     internal ContextoMantenimiento? ContextoCuentas =>
         _edicion is null || _proveedor is null ? null : _proveedor.EjercicioDeCuentas(_edicion, _contexto) is { } ej ? _contexto with { Trabajo = ej } : null;
 
+    /// <summary>Plan que se lee para los nombres de las cuentas: el del registro de la ficha o, en una tabla editable, el del ejercicio de trabajo.</summary>
+    private ContextoMantenimiento? ContextoPlan => ContextoCuentas ?? (_edicion is null ? _contexto : null);
+
     internal bool PlanCargado => _plan is not null;
     internal string? NombreEnPlan(string codigo) => _plan is not null && _plan.TryGetValue(codigo, out var n) ? n : null;
-    private bool HayCuentas => Grupos.Any(g => g.Cuentas.Count > 0);
+    private bool HayCuentas => Grupos.Any(g => g.Cuentas.Count > 0) || TablasEnEdicion.Any(t => t.Columnas.Any(c => c.Tipo == TipoCampo.Cuenta));
 
     /// <summary>Lee el plan del ejercicio del registro para mostrar el nombre de cada cuenta junto a su código.</summary>
     public async Task RecargarPlanAsync()
     {
-        if (Cuentas is null || !HayCuentas || ContextoCuentas is not { } ctx) { _plan = null; AvisarCuentas(); return; }
+        if (Cuentas is null || !HayCuentas || ContextoPlan is not { } ctx) { _plan = null; AvisarCuentas(); return; }
         var editando = _edicion;
         try
         {
@@ -636,7 +792,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
             _plan = plan.GroupBy(c => c.Codigo, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Nombre, StringComparer.Ordinal);
         }
         catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { _plan = null; }
-        foreach (var c in Grupos.SelectMany(g => g.Campos)) c.RefrescarCuenta();
+        foreach (var c in Grupos.SelectMany(g => g.Campos).Concat(TablasEnEdicion.SelectMany(t => t.Filas).SelectMany(f => f.Celdas))) c.RefrescarCuenta();
         AvisarCuentas();
     }
 
@@ -739,7 +895,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _edicion is null || _original is null || _proveedor is null ? []
             : _proveedor.Campos.Where(c => !Igual(_original[c.Clave], _edicion[c.Clave])).Select(c => c.Etiqueta).ToList();
 
-    private static bool Igual(object? a, object? b)
+    internal static bool Igual(object? a, object? b)
     {
         if (a is null || (a is string sa && sa.Length == 0)) return b is null || (b is string sb && sb.Trim().Length == 0);
         if (b is null) return false;
@@ -748,10 +904,28 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         return string.Equals(Convert.ToString(a, CultureInfo.InvariantCulture)?.Trim(), Convert.ToString(b, CultureInfo.InvariantCulture)?.Trim(), StringComparison.Ordinal);
     }
 
-    public bool TieneCambios => _editorPropio?.TieneCambios ?? (_edicion is not null && (_edicion.EsNuevo || CamposCambiados().Count > 0));
-    public string TextoCambios => _editorPropio is { } ep ? ep.TextoCambios : !TieneCambios ? "Sin cambios" : _edicion!.EsNuevo ? "Registro nuevo sin guardar" : Formatos.Plural(CamposCambiados().Count, "cambio sin guardar", "cambios sin guardar");
+    /// <summary>Cambios en los campos de la ficha (un registro nuevo siempre los tiene).</summary>
+    private bool TieneCambiosFicha => _edicion is not null && (_edicion.EsNuevo || CamposCambiados().Count > 0);
+
+    public bool TieneCambios => _editorPropio?.TieneCambios ?? (TieneCambiosFicha || TablasEnEdicion.Any(t => t.TieneCambios));
+
+    public string TextoCambios
+    {
+        get
+        {
+            if (_editorPropio is { } ep) return ep.TextoCambios;
+            if (!TieneCambios) return "Sin cambios";
+            if (_edicion is { EsNuevo: true }) return "Registro nuevo sin guardar";
+            var n = (_edicion is null ? 0 : CamposCambiados().Count) + TablasEnEdicion.Sum(t => t.NumeroCambios);
+            return Formatos.Plural(n, "cambio sin guardar", "cambios sin guardar");
+        }
+    }
 
     public ICommand NuevoCommand { get; }
+    /// <summary>Añade una fila a la tabla editable que se pasa como parámetro.</summary>
+    public ICommand AnadirFilaCommand { get; }
+    /// <summary>Borra (o quita, en una tabla de enlaces) la fila que se pasa como parámetro.</summary>
+    public ICommand QuitarFilaCommand { get; }
     public ICommand EliminarCommand { get; }
     public ICommand GuardarCommand { get; }
     public ICommand DescartarCommand { get; }
@@ -762,6 +936,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
 
     private async Task NuevoAsync()
     {
+        if (TablaPrincipal is { } tabla) { await tabla.AnadirAsync(); return; }
         if (_proveedor is null || !await ResolverCambiosAsync($"Crear {_proveedor.NombreRegistro}")) return;
         var nuevo = await _proveedor.NuevoAsync(_contexto);
         _seleccionada = null;
@@ -771,6 +946,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         _errores = new(StringComparer.OrdinalIgnoreCase);
         _errorGeneral = null;
         ConstruirCampos();
+        _ = CargarHijasAsync();
         Avisar(nameof(HayRegistro), nameof(TituloRegistro), nameof(SubtituloRegistro), nameof(TieneCambios), nameof(ResumenErrores), nameof(HayErrores),
             nameof(MotivoSoloLectura), nameof(SoloLectura), nameof(PuedeBorrar), nameof(TextoCambios));
         CampoEnfocado = _proveedor.Campos.FirstOrDefault(c => !c.SoloLectura)?.Clave;
@@ -785,27 +961,111 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
             GuardadoFallido = !ok;
             return ok;
         }
-        if (_proveedor is null || _edicion is null) return true;
+        if (_proveedor is null) return true;
+        if (TablaPrincipal is { } principal) return await GuardarTablaAsync(principal);
+        if (_edicion is null) return true;
         var formato = Grupos.SelectMany(g => g.Campos).Where(c => c.ErrorDeFormato).ToList();
-        if (formato.Count > 0)
+        if (formato.Count > 0 || Hijas.Any(t => t.PrimeraConErrorDeFormato() is not null))
         {
-            MostrarErrores([], $"Corrige {Formatos.Plural(formato.Count, "campo", "campos")} con un valor que no se entiende.");
-            CampoEnfocado = formato[0].Clave;
+            var n = formato.Count + Hijas.Sum(t => t.Filas.Count(f => f.ErrorDeFormato));
+            MostrarErrores([], $"Corrige {Formatos.Plural(n, "campo", "campos")} con un valor que no se entiende.");
+            if (formato.Count > 0) CampoEnfocado = formato[0].Clave;
             GuardadoFallido = true;
             return false;
         }
-        var r = await _servicio.GuardarAsync(_proveedor, _edicion, _contexto);
-        if (!r.EsCorrecto)
+        // Las tablas hijas se validan antes de tocar nada: si alguna fila está mal, no se guarda ni el registro.
+        var claveActual = _edicion.EsNuevo ? null : _edicion.Clave;
+        foreach (var t in Hijas.Where(t => t.TieneCambios))
         {
-            MostrarErrores(r.Errores, null);
+            var v = await t.GuardarAsync(claveActual, soloValidar: true);
+            if (!v.EsCorrecto)
+            {
+                MostrarErrores([], $"Corrige las filas marcadas de «{t.Titulo}».");
+                GuardadoFallido = true;
+                return false;
+            }
+        }
+        var guardado = _edicion;
+        if (TieneCambiosFicha)
+        {
+            var r = await _servicio.GuardarAsync(_proveedor, _edicion, _contexto);
+            if (!r.EsCorrecto)
+            {
+                MostrarErrores(r.Errores, null);
+                GuardadoFallido = true;
+                return false;
+            }
+            guardado = r.Valor;
+        }
+        var fallos = new List<string>();
+        var avisoHijas = new List<string>();
+        foreach (var t in Hijas.Where(t => t.TieneCambios).ToList())
+        {
+            var g = await t.GuardarAsync(guardado.Clave, soloValidar: false);
+            if (!g.EsCorrecto) fallos.Add(t.Titulo);
+            else if (g.Guardadas + g.Borradas > 0) avisoHijas.Add($"{t.Titulo}: {Formatos.Plural(g.Guardadas + g.Borradas, "fila", "filas")}");
+        }
+        var aviso = guardado["_Aviso"] as string;
+        if (fallos.Count > 0)
+        {
+            // El registro sí quedó guardado: se dice qué tabla falta y se deja la ficha como está para corregir las filas.
             GuardadoFallido = true;
+            _errorGeneral = $"He guardado {_proveedor.TituloRegistro(guardado)}, pero no algunas filas de {string.Join(" y ", fallos.Select(f => $"«{f}»"))}: corrígelas y vuelve a guardar.";
+            AlCambiarErroresTabla();
+            if (_edicion.EsNuevo)
+            {
+                // Las filas que sí se guardaron ya cuelgan del registro nuevo: se vuelve a leer todo para no duplicarlas.
+                await CargarAsync(_proveedor, guardado.Clave);
+            }
             return false;
         }
         GuardadoFallido = false;
-        var aviso = r.Valor["_Aviso"] as string;
-        _avisar($"Hecho: he guardado {_proveedor.TituloRegistro(r.Valor)}.{(aviso is null ? "" : " " + aviso)}");
-        await CargarAsync(_proveedor, r.Valor.Clave);
+        _avisar($"Hecho: he guardado {_proveedor.TituloRegistro(guardado)}{(avisoHijas.Count > 0 ? $" ({string.Join("; ", avisoHijas)})" : "")}.{(aviso is null ? "" : " " + aviso)}");
+        await CargarAsync(_proveedor, guardado.Clave);
         return true;
+    }
+
+    /// <summary>Tabla editable: valida todas las filas y, si están bien, las guarda y borra juntas (un Guardar para todo).</summary>
+    private async Task<bool> GuardarTablaAsync(TablaEditableVM tabla)
+    {
+        if (tabla.PrimeraConErrorDeFormato() is { } mal)
+        {
+            MostrarErrores([], $"Corrige las celdas con un valor que no se entiende (por ejemplo en «{mal.Titulo}»).");
+            GuardadoFallido = true;
+            return false;
+        }
+        _errorGeneral = null;
+        var r = await tabla.GuardarAsync(null, soloValidar: false);
+        if (!r.EsCorrecto)
+        {
+            _errorGeneral = r.Validado
+                ? $"He guardado {Formatos.Plural(r.Guardadas, "fila", "filas")} y borrado {r.Borradas}, pero {Formatos.Plural(r.Fallos.Count, "fila no se ha podido", "filas no se han podido")} guardar: están marcadas."
+                : $"No he guardado nada: {Formatos.Plural(r.Fallos.Count, "fila tiene", "filas tienen")} errores, marcados en la tabla.";
+            AlCambiarErroresTabla();
+            GuardadoFallido = true;
+            if (r.Validado) await RecargarTablaConservandoAsync(tabla, r);
+            return false;
+        }
+        GuardadoFallido = false;
+        _avisar($"Hecho: he guardado {Formatos.Plural(r.Guardadas, "fila", "filas")}{(r.Borradas > 0 ? $" y borrado {Formatos.Plural(r.Borradas, "fila", "filas")}" : "")} de {TituloProveedor}.");
+        await CargarAsync(_proveedor!, null);
+        return true;
+    }
+
+    /// <summary>Tras un guardado a medias, lo que sí se guardó se vuelve a leer y las filas que fallaron se quedan con lo escrito y su error.</summary>
+    private async Task RecargarTablaConservandoAsync(TablaEditableVM tabla, ResultadoFilas r)
+    {
+        var registros = await tabla.Proveedor.ListarAsync(_contexto);
+        var pendientes = tabla.Filas.Where(f => r.Fallos.Any(x => ReferenceEquals(x.Registro, f.Edicion))).Select(f => (f.Edicion, f.ErrorGeneral, Errores: r.Fallos.First(x => ReferenceEquals(x.Registro, f.Edicion)).Errores)).ToList();
+        tabla.Cargar(registros, null);
+        foreach (var (edicion, _, errores) in pendientes)
+        {
+            var fila = tabla.Filas.FirstOrDefault(f => !edicion.EsNuevo && TablaEditableVM.MismaClave(f.Edicion.Clave, edicion.Clave));
+            if (fila is null) continue;
+            foreach (var (k, v) in edicion.Valores) fila.Edicion[k] = v;
+            fila.MostrarErrores(errores);
+        }
+        AlCambiarTabla();
     }
 
     private void MostrarErrores(IReadOnlyList<Error> errores, string? general)
@@ -832,6 +1092,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     public void Descartar()
     {
         if (_editorPropio is { } ep) { ep.Descartar(); GuardadoFallido = false; return; }
+        if (TablaPrincipal is { } tabla) { tabla.Descartar(); _errorGeneral = null; GuardadoFallido = false; AlCambiarTabla(); AlCambiarErroresTabla(); return; }
         if (_edicion is { EsNuevo: true })
         {
             var primera = Registros.FirstOrDefault();
@@ -848,7 +1109,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     {
         if (_proveedor is null || _edicion is null || _edicion.EsNuevo) return;
         var titulo = _proveedor.TituloRegistro(_edicion);
-        var opcion = _preguntar($"Borrar {_proveedor.NombreRegistro}", $"Borro «{titulo}» de {_proveedor.Titulo}. No se puede deshacer.", null,
+        var opcion = _preguntar($"Borrar {_proveedor.NombreRegistro}", $"Borro «{titulo}» de {TituloProveedor}. No se puede deshacer.", null,
             [new OpcionMensaje("Borrar", $"Borra «{titulo}»", Peligro: true), new OpcionMensaje("No borrar", "Vuelve sin cambiar nada", Principal: true, Cancelar: true)]);
         if (opcion != 0) return;
         var r = await _servicio.EliminarAsync(_proveedor, _edicion, _contexto);
@@ -862,6 +1123,17 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         await CargarAsync(_proveedor, null);
     }
 
+    /// <summary>Acción del mantenimiento sobre una fila de la tabla editable (menú contextual de la fila).</summary>
+    public async Task AccionFilaAsync(FilaEditableVM fila, string clave)
+    {
+        if (_proveedor is null || fila.EsNueva) { _avisar("Guarda primero la fila nueva."); return; }
+        var accion = _proveedor.Acciones.FirstOrDefault(a => a.Clave == clave);
+        if (accion is null) return;
+        if (accion.Modifica && TieneCambios && !await ResolverCambiosAsync(accion.Texto)) return;
+        var registro = TablaPrincipal?.Filas.FirstOrDefault(f => TablaEditableVM.MismaClave(f.Original.Clave, fila.Original.Clave))?.Original ?? fila.Original;
+        await EjecutarAccionAsync(accion, registro, registro.Clave);
+    }
+
     private async Task AccionAsync(string? clave)
     {
         if (_proveedor is null || _edicion is null || clave is null) return;
@@ -869,10 +1141,17 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         if (accion is null) return;
         if (accion.Modifica && TieneCambios && !await ResolverCambiosAsync(accion.Texto)) return;
         if (_edicion is null) return;
+        await EjecutarAccionAsync(accion, _edicion, _original?.Clave);
+    }
+
+    private async Task EjecutarAccionAsync(AccionMantenimiento accion, RegistroMantenimiento registro, object? claveVolver)
+    {
+        if (_proveedor is null) return;
+        var clave = accion.Clave;
         if (accion.ConPropuesta)
         {
             // Primero la propuesta: qué hará, sin cambiar nada; solo se ejecuta si el operador la confirma.
-            var p = await _servicio.ProponerAsync(_proveedor, clave, _edicion, _contexto);
+            var p = await _servicio.ProponerAsync(_proveedor, clave, registro, _contexto);
             if (!p.EsCorrecto)
             {
                 _preguntar(accion.Texto, p.Error!.TextoOperador(), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
@@ -887,7 +1166,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
                     [new OpcionMensaje("Confirmar", "Hace lo que dice la propuesta", Principal: true), new OpcionMensaje("Cancelar", "Vuelve sin cambiar nada", Cancelar: true)]) != 0)
                 return;
         }
-        var r = await _servicio.EjecutarAsync(_proveedor, clave, _edicion, _contexto);
+        var r = await _servicio.EjecutarAsync(_proveedor, clave, registro, _contexto);
         if (!r.EsCorrecto)
         {
             _preguntar(accion.Texto, r.Error!.TextoOperador(), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
@@ -902,7 +1181,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
         {
             _preguntar(accion.Texto, r.Valor.Mensaje, r.Valor.Detalle, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
             // Una acción que modifica puede cambiar lo que muestra la lista (recuentos, estados): se vuelve a leer.
-            if (accion.Modifica) await CargarAsync(_proveedor, _original?.Clave);
+            if (accion.Modifica) await CargarAsync(_proveedor, claveVolver);
         }
     }
 
@@ -910,8 +1189,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> ResolverCambiosAsync(string queHara)
     {
         if (!TieneCambios || _proveedor is null) return true;
-        var titulo = _editorPropio is not null ? _proveedor.Titulo : TituloRegistro;
-        var detalle = _editorPropio is { } ep ? ep.DescribirCambios().ToList() : CamposCambiados();
+        var titulo = _editorPropio is not null || TablaPrincipal is not null ? TituloProveedor : TituloRegistro;
+        var detalle = _editorPropio is { } ep ? ep.DescribirCambios().ToList() : [.. (TieneCambiosFicha ? CamposCambiados() : []), .. TablasEnEdicion.SelectMany(t => t.DescribirCambios())];
         var opcion = _preguntar("Cambios sin guardar", $"«{titulo}» tiene {TextoCambios.ToLowerInvariant()}. ¿Qué hago antes de: {queHara.ToLowerInvariant()}?", detalle,
             [new OpcionMensaje("Guardar", "Guarda los cambios y sigue", Principal: true), new OpcionMensaje("Descartar", "Pierde los cambios y sigue", Peligro: true),
              new OpcionMensaje("Seguir editando", "Vuelve al registro sin hacer nada", Cancelar: true)]);
@@ -921,6 +1200,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo
                 return await GuardarAsync();
             case 1:
                 if (_editorPropio is { } epd) epd.Descartar();
+                else if (TablaPrincipal is { } tabla) tabla.Descartar();
                 else Editar(_original is { EsNuevo: true } ? null : _original);
                 return true;
             default:

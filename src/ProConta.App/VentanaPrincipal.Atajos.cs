@@ -33,6 +33,7 @@ public partial class VentanaPrincipal
     [
         .. OperativasPlataforma.Todas,
         .. OperativasImportarContaSol.Todas,
+        .. ProConta.Mantenimiento.UI.Atajos.OperativasMantenimiento.Todas,
         .. ProConta.Contabilidad.UI.Atajos.OperativasContabilidad.Todas,
         .. ProConta.Norma43.UI.Atajos.OperativasNorma43.Todas,
         .. ProConta.Compras.UI.Atajos.OperativasCompras.Todas,

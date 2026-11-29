@@ -7,7 +7,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.Asientos;
 
 /// <summary>
-/// Parámetros y tablas › Catálogos › «Cuentas fiscales del trimestre» (contabilidad/asientos 2026-11-29 10:30): enseña, de solo consulta,
+/// Parámetros y tablas › Contabilidad e IVA › «Cuentas fiscales del trimestre» (contabilidad/asientos 2026-11-29 10:30): enseña, de solo consulta,
 /// las cuentas fiscales que bloquean un trimestre cerrado (<see cref="ReglasAsiento.DetalleCuentasFiscalesTrimestre"/>), con su modelo,
 /// el motivo, su nombre y sus subcuentas en el plan del ejercicio de trabajo y el trimestre activo. La lista la fija el programa: no se edita.
 /// </summary>

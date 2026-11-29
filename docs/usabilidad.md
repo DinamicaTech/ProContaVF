@@ -3,6 +3,7 @@ title: Usabilidad
 depends_on: [plataforma/ui-base, plataforma/contenedor, plataforma/atajos-de-teclado, activos, documentos, compras/facturas-recurrentes-pendientes, contabilidad/modelos-tributarios]
 threads:
   - 2026-11-29 14:15 · Avisar cuando se trabaja en otro ejercicio | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GP7B6Sdp7FaKyNmcghuYXV4
+  - 2026-11-29 14:20 · Rediseñar el motor de Parámetros y tablas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GW6rZZCLSEJG8uehZK32qcn
   - 2026-11-29 12:25 · Revisar las pantallas de configuración | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GR3L6hzoAysqkMdbqNm9QHJ
   - 2026-11-29 10:20 · Hacer cómoda la selección con casillas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRrXQcHEWL4wCMhhxEaDQxk
   - 2026-11-29 09:52 · Exportar cualquier tabla a Excel con F11 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G8o9PtkJg83TXMnMV2YvTwy
@@ -47,7 +48,6 @@ Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejerc
 - 2026-11-29 12:22 · Maqueta de «Parámetros y tablas» aceptada por el propietario (respuestas 12:22; maqueta v2 con ellas anotadas): (1) el reparto por áreas y los nombres de los grupos quedan como en la maqueta; (2) las tablas hijas se editan dentro de su padre y desaparecen como entradas sueltas; (3) las tablas pequeñas se editan en la propia tabla, con un Guardar para todo; (4) el botón «Acciones» de la ficha se mantiene de momento, además del menú contextual.
 - 2026-11-29 12:28 · Validado por el propietario (maqueta de «Parámetros y tablas», PR #196); la programación sigue en hilos aparte que abre el propietario.
 - 2026-11-29 14:15 · Hecho el primer paso pendiente de la revisión de las pantallas de configuración: las cinco entradas ocultas ya salen (grupos «Compras» y «Correo» en Parámetros y tablas) y el certificado se elige arriba en la ficha de cada empresa, sin entrada suelta (plataforma/mantenimiento 2026-11-29 13:50, PR #206, hilo «Mostrar las entradas ocultas de Parámetros y tablas»). Siguen pendientes el motor (navegación y patrones) y las pantallas con diseño propio.
-
 - 2026-11-29 14:15 · Aviso de ejercicio (hilo «Avisar cuando se trabaja en otro ejercicio»; desglose y maqueta v1 aceptados por el propietario 2026-11-29 13:19, «adelante» 14:13). Maqueta v1: https://claude.ai/artifact/B9aEnhiCxTfCqBTxw9NLUv.
   - El ejercicio actual de una sociedad es el último ejercicio abierto: el de año más alto que no está cerrado. Si todos están cerrados, no hay ejercicio actual.
   - En el ejercicio actual la cabecera queda como antes. En otro ejercicio abierto, la etiqueta del ejercicio de la cabecera pasa a amarilla con un triángulo de aviso («Ejercicio 2025 · no es el actual») y debajo de la cabecera sale una franja amarilla fija: «Estás trabajando en el ejercicio 2025, no en el actual (2026). Lo que grabes irá a 2025.» con el botón «Volver a 2026». En un ejercicio cerrado, etiqueta gris con candado («Ejercicio 2024 · cerrado») y franja gris «Ejercicio 2024 cerrado: solo consulta. El actual es 2026.», con el mismo botón (sin botón si no hay ejercicio actual). El título de la ventana añade «· no es el ejercicio actual» o «· cerrado».
@@ -55,6 +55,7 @@ Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejerc
   - No se pide confirmación al grabar en otro ejercicio: la franja siempre visible basta.
   - La franja del entorno de pruebas (naranja) sigue encima de la cabecera; la del ejercicio va debajo, con otro color, para no confundirlas.
   - El aviso se calcula al abrir la ventana principal (al entrar y al cambiar de ejercicio); si se crea o se cierra un ejercicio sin cambiar de contexto, se actualiza la próxima vez que se cambie o se entre.
+- 2026-11-29 14:20 · Segundo paso pendiente de la revisión: el motor de Parámetros y tablas aplica la maqueta v2 (navegación por áreas, formulario alineado, tabla editable y tablas hijas en la ficha); ver plataforma/mantenimiento 2026-11-29 14:20. Queda el tercero: las pantallas con diseño propio.
 
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
@@ -83,3 +84,4 @@ Aviso de ejercicio, hecho y pendiente de validar por el propietario: si el ejerc
 - 2026-11-29 13:19 · answer: ¿franja gris también en los ejercicios cerrados? → Ok
 - 2026-11-29 13:19 · answer: ¿confirmación al grabar en otro ejercicio? → No hace falta
 - 2026-11-29 14:13 · Adelante
+- 2026-11-29 13:32 · Relacionado con PR196. Rediseñar el motor de Parámetros y tablas según la maqueta. Navegación por áreas, formulario alineado, tabla editable y tablas hijas dentro de la ficha.

@@ -72,7 +72,8 @@ public class MantenimientoGenericoTests
     {
         var claves = Servicio().Proveedores.Select(p => p.Clave).ToHashSet();
         Assert.Superset(new HashSet<string> { "general", "sociedades", "ejercicios", "series", "formaspago", "iva", "tiposconcepto", "conceptos", "tiposfactura", "estadosfactura" }, claves);
-        Assert.All(Servicio().Proveedores, p => Assert.Contains(p.Categoria, ServicioMantenimiento.Categorias));
+        var s = Servicio();
+        Assert.All(s.Proveedores, p => Assert.Contains(s.AreaDe(p), ServicioMantenimiento.Categorias));
     }
 }
 

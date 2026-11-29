@@ -109,6 +109,17 @@ public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo
     /// </summary>
     public string? Subgrupo { get; init; }
 
+    /// <summary>
+    /// Nota corta que se ve debajo del campo en el formulario (plataforma/mantenimiento 2026-11-29 14:20: «una nota corta solo cuando aporta
+    /// algo»); la ayuda completa sigue en el tooltip.
+    /// </summary>
+    public string? Nota { get; init; }
+
+    /// <summary>
+    /// Texto gris dentro del campo vacío: qué vale si se deja vacío. Null: se saca de la ayuda cuando dice «Vacío: …» (o «Vacía: …»).
+    /// </summary>
+    public string? Marca { get; init; }
+
     /// <summary>Explicación detallada que se abre al hacer clic en la etiqueta; vacía, la etiqueta solo tiene su tooltip.</summary>
     public IReadOnlyList<ApartadoExplicacion> Explicacion { get; init; } = [];
 

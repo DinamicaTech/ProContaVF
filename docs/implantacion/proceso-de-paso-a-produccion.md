@@ -45,7 +45,7 @@ Cada paso se marca con la fecha en que se hace y cómo se comprobó.
 - [ ] Correo: envío y recepción POP3.
 - [ ] Integraciones › Avaibook · Conexión: volver a poner el token.
 - [ ] VeriFactu desactivado.
-- [ ] Catálogos › Cambios de deducción de las actividades: turístico 100 % deducible desde el 01/12/2026, antes de contabilizar compras de diciembre.
+- [ ] Contabilidad e IVA › Actividades (IVA), ficha del turístico, tabla «Cambios de deducción»: turístico 100 % deducible desde el 01/12/2026, antes de contabilizar compras de diciembre.
 
 **F. Validar la importación**
 - [ ] Sumas y saldos por ejercicio iguales a ContaSol.
@@ -79,7 +79,7 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - [ ] Cargos de la empresa: representante legal, con fecha del poder y notaría.
 
 *190*
-- [ ] Datos de los empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
+- [ ] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
 - [ ] Familiares de los empleados (190): sus hijos y ascendientes.
 - [ ] El administrador: marcado con el rol Empleado en su ficha de tercero, con su subclave (la gestoría usa la 04).
 - [ ] Código postal de todos los perceptores. Si falta, sale la provincia «00».
@@ -113,3 +113,4 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - 2026-11-24 12:15 · Tienes acceso total a c:\docs\ProConta y subcarpetas
 - 2026-11-24 12:15 · answer: pendientes de la migración del ERP → no bloquean el arranque; se revisan después
 - 2026-11-24 12:15 · answer: corte del ERP y ContaSol → sin cambios desde hace una semana; las copias de la carpeta del repositorio son las más actuales
+- 2026-11-29 14:20 · Derived from plataforma/mantenimiento: las rutas de Parámetros y tablas de la lista cambian con la navegación por áreas (los cambios de deducción van en la ficha de la actividad; los datos de los empleados, en Modelos tributarios › Empleados (190)).

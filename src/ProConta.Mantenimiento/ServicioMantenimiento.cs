@@ -5,8 +5,18 @@ using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Mantenimiento;
 
-/// <summary>Resultado de la búsqueda Ctrl+K: un mantenimiento o uno de sus campos.</summary>
+/// <summary>Resultado de la búsqueda Ctrl+F: un mantenimiento o uno de sus campos.</summary>
 public sealed record ResultadoBusqueda(IProveedorMantenimiento Proveedor, CampoMantenimiento? Campo, string Texto, string Ruta);
+
+/// <summary>Una fila que no se ha podido guardar o borrar, con sus errores (por campo cuando se sabe).</summary>
+public sealed record FalloFila(RegistroMantenimiento Registro, IReadOnlyList<Error> Errores);
+
+/// <summary>Resultado de guardar una tabla: cuántas filas se guardaron y borraron, las que fallaron y lo que devolvió cada guardado.</summary>
+public sealed record ResultadoFilas(int Guardadas, int Borradas, IReadOnlyList<FalloFila> Fallos,
+    IReadOnlyList<(RegistroMantenimiento Antes, RegistroMantenimiento Despues)> Resultados, bool Validado)
+{
+    public bool EsCorrecto => Fallos.Count == 0;
+}
 
 /// <summary>
 /// Servicio de la pantalla genérica (plataforma/mantenimiento): catálogo de proveedores, búsqueda, y guardar, borrar y
@@ -14,30 +24,105 @@ public sealed record ResultadoBusqueda(IProveedorMantenimiento Proveedor, CampoM
 /// </summary>
 public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> proveedores, Func<Task<bool>> puedeEditar)
 {
-    public static readonly IReadOnlyList<string> Categorias = ["General", "Empresas y ejercicios", "Facturación", "Activos", "Compras", "Correo", "Integraciones", "Catálogos"];
+    /// <summary>Las áreas de la navegación, en su orden (plataforma/mantenimiento 2026-11-29 14:20: maqueta de Parámetros y tablas v2).</summary>
+    public static IReadOnlyList<string> Categorias => OrganizacionParametros.Areas;
 
-    public IReadOnlyList<IProveedorMantenimiento> Proveedores { get; } = proveedores.ToList();
+    public IReadOnlyList<IProveedorMantenimiento> Proveedores { get; } = OrganizacionParametros.Componer(proveedores);
 
     public Task<bool> PuedeEditarAsync() => puedeEditar();
 
     public IProveedorMantenimiento? Proveedor(string clave) => Proveedores.FirstOrDefault(p => p.Clave == clave);
 
+    /// <summary>Área de la navegación del mantenimiento: la de la organización de la pantalla, la de la ficha que lo contiene o, si no, su categoría.</summary>
+    public string AreaDe(IProveedorMantenimiento p) => OrganizacionParametros.Sitio(p.Clave)?.Area ?? (PadreDe(p) is { } padre && padre != p ? AreaDe(padre) : p.Categoria);
+
+    /// <summary>Título con el que sale en la navegación y en la cabecera.</summary>
+    public string TituloDe(IProveedorMantenimiento p) => OrganizacionParametros.Sitio(p.Clave)?.Titulo ?? p.Titulo;
+
+    /// <summary>Patrón «tabla editable»: se escribe en la propia tabla y se guarda todo junto (solo para mantenimientos 1:N).</summary>
+    public bool EnTabla(IProveedorMantenimiento p) => p.Cardinalidad == Cardinalidad.Lista && OrganizacionParametros.Sitio(p.Clave)?.EnTabla == true;
+
+    /// <summary>Las tablas hijas que se editan dentro de la ficha del mantenimiento, con su proveedor (solo las que existen).</summary>
+    public IReadOnlyList<(TablaHija Hija, IProveedorMantenimiento Proveedor)> HijasDe(IProveedorMantenimiento p) =>
+        (OrganizacionParametros.Sitio(p.Clave)?.Hijas ?? []).Select(h => (h, Proveedor(h.Clave))).Where(x => x.Item2 is not null).Select(x => (x.h, x.Item2!)).ToList();
+
     /// <summary>
-    /// Navegación de la pantalla: las categorías en el orden de <see cref="Categorias"/> y, al final, las que no están en la
-    /// lista, para que ningún mantenimiento se quede sin entrada (usabilidad 2026-11-29). Dentro de cada categoría, en el orden
-    /// de registro.
+    /// Mantenimiento en cuya ficha se ve este (si es una tabla hija o un uno a uno) o desde cuyo campo se llega a él (si solo se llega por
+    /// referencia); null si tiene entrada propia.
+    /// </summary>
+    public IProveedorMantenimiento? PadreDe(IProveedorMantenimiento p)
+    {
+        foreach (var s in OrganizacionParametros.Sitios)
+            if (s.Hijas.Any(h => h.Clave == p.Clave) && Proveedor(s.Clave) is { } padre) return padre;
+        foreach (var (extra, principal, _) in OrganizacionParametros.UnoAUno)
+            if (extra == p.Clave && Proveedor(principal) is ProveedorConComplemento { } fundido) return fundido;
+        if (OrganizacionParametros.SoloPorReferencia.Contains(p.Clave))
+            return Proveedores.FirstOrDefault(o => o != p && o.Campos.Any(c => c.Tipo == TipoCampo.Referencia && c.Referencia == p.Clave));
+        return null;
+    }
+
+    /// <summary>Si el mantenimiento tiene entrada propia en la navegación (los hijos, los uno a uno y los de solo referencia, no).</summary>
+    public bool EnNavegacion(IProveedorMantenimiento p) => PadreDe(p) is null;
+
+    /// <summary>
+    /// Navegación de la pantalla: las áreas en el orden de <see cref="Categorias"/> y, al final, las que no están en la lista, para que
+    /// ningún mantenimiento se quede sin entrada (usabilidad 2026-11-29). Dentro de cada área, en el orden de la organización y después
+    /// los que no están en ella, en el orden de registro. Las tablas hijas no tienen entrada: se editan en la ficha de su padre.
     /// </summary>
     public IReadOnlyList<(string Categoria, IReadOnlyList<IProveedorMantenimiento> Proveedores)> Navegacion()
     {
-        var orden = Categorias.Concat(Proveedores.Select(p => p.Categoria).Where(c => !Categorias.Contains(c)).Distinct());
+        var visibles = Proveedores.Where(EnNavegacion).ToList();
+        var orden = Categorias.Concat(visibles.Select(AreaDe).Where(c => !Categorias.Contains(c)).Distinct());
         var r = new List<(string, IReadOnlyList<IProveedorMantenimiento>)>();
-        foreach (var categoria in orden)
+        foreach (var area in orden)
         {
-            var deCategoria = Proveedores.Where(p => p.Categoria == categoria).ToList();
-            if (deCategoria.Count == 0) continue;
-            r.Add((categoria, deCategoria));
+            var deArea = visibles.Where(p => AreaDe(p) == area)
+                .OrderBy(p => OrganizacionParametros.Sitio(p.Clave) is { } s ? OrganizacionParametros.Sitios.ToList().IndexOf(s) : int.MaxValue)
+                .ThenBy(p => visibles.IndexOf(p)).ToList();
+            if (deArea.Count == 0) continue;
+            r.Add((area, deArea));
         }
         return r;
+    }
+
+    /// <summary>
+    /// Guarda de una vez las filas de una tabla editable o de una tabla hija (plataforma/mantenimiento 2026-11-29 14:20, «un Guardar para
+    /// todo»). Primero valida todas (permiso, solo consulta y campos) y, si alguna tiene errores, no guarda nada y los devuelve por fila;
+    /// después borra y guarda una a una. Un fallo al guardar no deshace las filas ya guardadas: se devuelve con su fila.
+    /// <paramref name="campoIgnorado"/> es el campo que aún no tiene valor al validar (la clave de un padre nuevo).
+    /// </summary>
+    public async Task<ResultadoFilas> GuardarFilasAsync(IProveedorMantenimiento p, IReadOnlyList<RegistroMantenimiento> cambiadas, IReadOnlyList<RegistroMantenimiento> borradas,
+        ContextoMantenimiento c, string? campoIgnorado = null, bool soloValidar = false)
+    {
+        var fallos = new List<FalloFila>();
+        foreach (var r in borradas)
+        {
+            if (await Bloqueo(p, r, "borrar") is Error e) fallos.Add(new(r, [e]));
+            else if (!p.PermiteBaja) fallos.Add(new(r, [new Error("Mantenimiento.SinBaja", $"En {p.Titulo} no se borran registros.")]));
+        }
+        foreach (var r in cambiadas)
+        {
+            if (await Bloqueo(p, r, r.EsNuevo ? "crear" : "cambiar") is Error e) { fallos.Add(new(r, [e])); continue; }
+            if (r.EsNuevo && !p.PermiteAlta) { fallos.Add(new(r, [new Error("Mantenimiento.SinAlta", $"En {p.Titulo} no se crean registros.")])); continue; }
+            var errores = p.Validar(r).Where(x => campoIgnorado is null || !string.Equals(x.Campo, campoIgnorado, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (errores.Count > 0) fallos.Add(new(r, errores.Select(x => new Error("Mantenimiento.Campo", x.Mensaje, x.Campo)).ToList()));
+        }
+        if (fallos.Count > 0 || soloValidar) return new ResultadoFilas(0, 0, fallos, [], Validado: fallos.Count == 0);
+        var borradasOk = 0;
+        foreach (var r in borradas)
+        {
+            var b = await p.EliminarAsync(r, c);
+            if (b.EsCorrecto) borradasOk++;
+            else fallos.Add(new(r, b.Errores));
+        }
+        var guardadas = new List<(RegistroMantenimiento Antes, RegistroMantenimiento Despues)>();
+        foreach (var r in cambiadas)
+        {
+            var g = await p.GuardarAsync(r, c);
+            if (g.EsCorrecto) guardadas.Add((r, g.Valor));
+            else fallos.Add(new(r, g.Errores));
+        }
+        return new ResultadoFilas(guardadas.Count, borradasOk, fallos, guardadas, Validado: true);
     }
 
     /// <summary>Busca por título, finalidad, sinónimos y etiquetas de campo, sin tildes ni mayúsculas.</summary>
@@ -48,13 +133,20 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         var r = new List<(int Peso, ResultadoBusqueda R)>();
         foreach (var p in Proveedores)
         {
-            var ruta = $"{p.Categoria} › {p.Titulo}";
-            if (Plano(p.Titulo).Contains(q)) r.Add((0, new(p, null, p.Titulo, p.Categoria)));
-            else if (p.Sinonimos.Any(s => Plano(s).Contains(q)) || Plano(p.Finalidad).Contains(q)) r.Add((1, new(p, null, p.Titulo, p.Categoria)));
+            // Una tabla hija, un uno a uno o una tabla de solo referencia lleva a la ficha que la contiene (o desde la que se elige).
+            var padre = PadreDe(p);
+            var destino = padre ?? p;
+            var titulo = padre is null ? TituloDe(p) : p.Titulo;
+            var area = AreaDe(destino);
+            var ruta = padre is null ? $"{area} › {TituloDe(p)}" : $"{area} › {TituloDe(padre)}";
+            if (Plano(titulo).Contains(q)) r.Add((0, new(destino, null, titulo, padre is null ? area : ruta)));
+            else if (p.Sinonimos.Any(s => Plano(s).Contains(q)) || Plano(p.Finalidad).Contains(q)) r.Add((1, new(destino, null, titulo, padre is null ? area : ruta)));
             foreach (var c in p.Campos.Where(c => Plano(c.Etiqueta).Contains(q) || c.Sinonimos.Any(s => Plano(s).Contains(q))))
-                r.Add((2, new(p, c, c.Etiqueta, ruta)));
+                r.Add((2, new(destino, padre is null || destino.Campos.Contains(c) ? c : null, c.Etiqueta, padre is null ? ruta : $"{ruta} › {p.Titulo}")));
         }
-        return r.OrderBy(x => x.Peso).ThenBy(x => x.R.Texto, StringComparer.CurrentCulture).Select(x => x.R).Take(maximo).ToList();
+        // Un mismo resultado puede salir dos veces (el uno a uno fundido y su original): se queda el primero.
+        return r.OrderBy(x => x.Peso).ThenBy(x => x.R.Texto, StringComparer.CurrentCulture).Select(x => x.R)
+            .DistinctBy(x => (x.Proveedor.Clave, x.Campo?.Clave, x.Texto)).Take(maximo).ToList();
     }
 
     public async Task<Resultado<RegistroMantenimiento>> GuardarAsync(IProveedorMantenimiento p, RegistroMantenimiento r, ContextoMantenimiento c)

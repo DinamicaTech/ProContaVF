@@ -34,7 +34,7 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
             new("Deducible", "IVA soportado deducible", TipoCampo.Lista) { Obligatorio = true, Ancho = "m", Sinonimos = ["deducible", "prorrata", "exento"],
                 Opciones = [new OpcionCampo((byte)2, "100 % deducible"), new OpcionCampo((byte)1, "Por prorrata"), new OpcionCampo((byte)0, "No deducible")],
                 Ayuda = "No deducible: el IVA de sus compras va al gasto. Por prorrata: por ahora se deduce entero en la 472 de la actividad; la regularización (4729) se hará al cierre. " +
-                    "Si la deducción cambia desde una fecha, aquí va la de antes del cambio y el cambio se da de alta en Catálogos › Cambios de deducción de las actividades." },
+                    "Si la deducción cambia desde una fecha, aquí va la de antes del cambio y el cambio se da de alta en Contabilidad e IVA › Actividades (IVA), en la tabla «Cambios de deducción» de su ficha." },
             new("SerieCuentaIva", "Serie de la 472", TipoCampo.Codigo) { Longitud = 4, Ancho = "xs", Sinonimos = ["472", "4725", "4726", "4727", "4728"],
                 Ayuda = "Cuatro cifras, por ejemplo 4728. El IVA va a la serie con la terminación de la cuenta general (4720021 → 4728021; intracomunitario x121 y x221, inversión del sujeto pasivo x321, importación x421). Su IVA repercutido va a la 477 con el 2 cambiado por el 7 (4728 → 4778). Vacía: las cuentas generales del ejercicio." },
             new("Activa", "Activa", TipoCampo.Logico) { Ayuda = "Una actividad inactiva no se aplica: sus centros usan las cuentas generales." },
@@ -50,7 +50,7 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
             new("Orden390", "Orden en el 390", TipoCampo.Entero) { Ancho = "xs", Minimo = 1, Maximo = 99, Sinonimos = ["390", "principal"],
                 Ayuda = "Orden de la actividad en la página 1 del 390: la de menor orden es la principal (el 390 admite seis)." },
             new(CampoCalendario, "Deducción por fechas", TipoCampo.TextoLargo) { SoloLectura = true, Ancho = "f",
-                Ayuda = "La deducción que se aplica según la fecha de la factura: la de arriba hasta el primer cambio y, desde cada cambio, la suya. Los cambios se dan de alta en Catálogos › Cambios de deducción de las actividades." },
+                Ayuda = "La deducción que se aplica según la fecha de la factura: la de arriba hasta el primer cambio y, desde cada cambio, la suya. Los cambios se dan de alta en Contabilidad e IVA › Actividades (IVA), en la tabla «Cambios de deducción» de su ficha." },
             new(CampoSubcuentas, "Subcuentas de IVA en este ejercicio", TipoCampo.TextoLargo) { SoloLectura = true, Ancho = "f",
                 Ayuda = "Las subcuentas del ejercicio de trabajo de la serie (472…) y de su 477 (el 2 cambiado por el 7): las que ya había y las que se crean al contabilizar." },
         ],
@@ -137,7 +137,7 @@ public sealed class ProveedorCambiosDeduccion(IBaseDatos bd) : ProveedorBase
     public override IReadOnlyList<CampoMantenimiento> Campos =>
     [
         new("IdActividad", "Actividad", TipoCampo.Lista) { Obligatorio = true, Opciones = _actividades, Ancho = "l",
-            Ayuda = "La actividad de IVA que cambia. Antes de su primer cambio vale la deducción de su ficha (Catálogos › Actividades (IVA))." },
+            Ayuda = "La actividad de IVA que cambia. Antes de su primer cambio vale la deducción de su ficha (Contabilidad e IVA › Actividades (IVA))." },
         new("FechaDesde", "Desde", TipoCampo.Fecha) { Obligatorio = true, Ancho = "s",
             Ayuda = "Primer día de la deducción nueva. Las facturas con fecha igual o posterior usan esta deducción, aunque se contabilicen en otra fecha." },
         new("Deducible", "Deducción desde esa fecha", TipoCampo.Lista) { Obligatorio = true, Ancho = "m", Sinonimos = ["deducible", "prorrata", "exento"],
@@ -367,7 +367,7 @@ public sealed class ProveedorTextosClaveCompra(CatalogoTextosClaveCompra catalog
 
 /// <summary>
 /// Parámetros del reconocimiento de facturas de compra de la empresa de trabajo (ConfiguracionReconocimientoFacturasCompra,
-/// compras/reconocimiento 2026-11-07): activo, VIES y OCR. Las claves de AWS del OCR están en Integraciones › «AWS · Conexión»
+/// compras/reconocimiento 2026-11-07): activo, VIES y OCR. Las claves de AWS del OCR están en Integraciones › «AWS»
 /// (<see cref="ProveedorConexionAws"/>, plataforma/mantenimiento/conexion-aws 2026-11-24); aquí solo se dice si hay.
 /// </summary>
 public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<CredencialesOcr?, CancellationToken, Task<(bool Correcta, string Mensaje)>>? probar = null) : ProveedorBase
@@ -377,7 +377,7 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
     public override string Clave => "reconocimientocompra";
     public override string Titulo => "Reconocimiento de facturas de compra";
     public override string Categoria => "Compras";
-    public override string Finalidad => "Cómo se leen los PDF de compra de la empresa: si se reconocen y si se usa el OCR para los escaneados. Las claves de AWS del OCR están en Integraciones › «AWS · Conexión».";
+    public override string Finalidad => "Cómo se leen los PDF de compra de la empresa: si se reconocen y si se usa el OCR para los escaneados. Las claves de AWS del OCR están en Integraciones › «AWS».";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
     public override bool PermiteAlta => false;
@@ -387,7 +387,7 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
     public override IReadOnlyList<GrupoCampos> Grupos => [new("rec", "Reconocimiento"), new("ocr", "OCR (Amazon Textract)")];
     public override IReadOnlyList<AccionMantenimiento> Acciones =>
         [
-            new("probarclaves", "Probar el OCR", "Manda a Amazon Textract una página de prueba con las claves de Integraciones › «AWS · Conexión» (o, sin ellas, con el perfil de AWS de este equipo) y dice si la lee. Cuesta lo que una página de OCR.", Modifica: false),
+            new("probarclaves", "Probar el OCR", "Manda a Amazon Textract una página de prueba con las claves de Integraciones › «AWS» (o, sin ellas, con el perfil de AWS de este equipo) y dice si la lee. Cuesta lo que una página de OCR.", Modifica: false),
         ];
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
@@ -401,7 +401,7 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
         new("UsarTextract", "Usar OCR en los PDF escaneados", TipoCampo.Logico) { Grupo = "ocr", Sinonimos = ["ocr", "textract"],
             Ayuda = "Los PDF sin texto se leen con Amazon Textract (tiene coste por página). Sin marcar, esos PDF se rellenan a mano." },
         new("ConexionAws", "Claves de AWS") { Grupo = "ocr", SoloLectura = true, Ancho = "l", Sinonimos = ["aws", "credenciales", "claves"],
-            Ayuda = "Si la empresa tiene guardadas las claves de AWS del OCR. Se cambian en Parámetros y tablas › Integraciones › «AWS · Conexión»." },
+            Ayuda = "Si la empresa tiene guardadas las claves de AWS del OCR. Se cambian en Parámetros y tablas › Integraciones › «AWS»." },
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas => [new("ConexionAws", "Claves de AWS")];
@@ -422,13 +422,13 @@ public sealed class ProveedorReconocimientoCompra(IBaseDatos bd, Func<Credencial
             ["ConexionAws"] = null,
         }));
 
-    /// <summary>Lo que se ve en «Claves de AWS»: si hay claves en Integraciones › «AWS · Conexión» y si valen.</summary>
+    /// <summary>Lo que se ve en «Claves de AWS»: si hay claves en Integraciones › «AWS» y si valen.</summary>
     private async Task<string> EstadoConexionAwsAsync(string idSociedad)
     {
         var (credenciales, motivo) = await bd.EjecutarAsync(s => ProveedorConexionAws.CredencialesAsync(s, idSociedad));
-        return credenciales is not null ? $"Guardadas ({credenciales.ClaveAcceso}, {credenciales.Region}) en Integraciones › «AWS · Conexión»"
+        return credenciales is not null ? $"Guardadas ({credenciales.ClaveAcceso}, {credenciales.Region}) en Integraciones › «AWS»"
             : motivo is not null ? $"No valen: {motivo}"
-            : "No hay: cada equipo usa su perfil de AWS. Se guardan en Integraciones › «AWS · Conexión»";
+            : "No hay: cada equipo usa su perfil de AWS. Se guardan en Integraciones › «AWS»";
     }
 
     private Task<RegistroMantenimiento?> LeerAsync(string idSociedad) =>

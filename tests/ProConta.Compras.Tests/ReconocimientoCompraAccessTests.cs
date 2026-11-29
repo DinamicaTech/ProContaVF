@@ -11,7 +11,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Compras.Tests;
 
 /// <summary>
-/// Claves de AWS cifradas en Integraciones › «AWS · Conexión» (plataforma/mantenimiento/conexion-aws) y su uso desde el reconocimiento
+/// Claves de AWS cifradas en Integraciones › «AWS» (plataforma/mantenimiento/conexion-aws) y su uso desde el reconocimiento
 /// de compras, contra una copia de pruebas.
 /// </summary>
 [Trait("Categoria", "Access")]

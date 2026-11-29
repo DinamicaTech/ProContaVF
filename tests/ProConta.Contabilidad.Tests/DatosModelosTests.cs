@@ -60,7 +60,7 @@ public sealed class DatosModelosTests
     {
         var p = new[] { Pr(ClaseRetencionModelo.Trabajo, "E1", 1, 1000m, 100m) };
         var sin = Modelo190.Calcular(p, 2025, Sociedad, Quien, new Dictionary<string, string>(), _ => null);
-        Assert.Contains(sin.Errores, e => e.Contains("año de nacimiento") && e.Contains("Datos de los empleados (190)"));
+        Assert.Contains(sin.Errores, e => e.Contains("año de nacimiento") && e.Contains("Empleados (190)"));
         var conyuge = Modelo190.Calcular(p, 2025, Sociedad, Quien, new Dictionary<string, string>(), _ => new DatosPersonales190(1980, 2));
         Assert.Contains(conyuge.Errores, e => e.Contains("NIF del cónyuge"));
         var sinCp = Modelo190.Calcular(p, 2025, Sociedad, k => Quien(k) with { Provincia = null }, new Dictionary<string, string>(), _ => new DatosPersonales190(1980));
