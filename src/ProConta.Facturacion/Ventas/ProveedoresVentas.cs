@@ -221,7 +221,7 @@ public sealed class ProveedorAlojamientosAvaibook : ProveedorTablaAccess
 }
 
 /// <summary>Conexión de la empresa con la API de propietario de Avaibook: dirección y token (cifrado).</summary>
-public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook avaibook) : ProveedorBase
+public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook avaibook) : ProveedorBase, IConEstadoConexion
 {
     private const string Tabla = "ConexionesAvaibook";
 
@@ -254,6 +254,26 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
     public override IReadOnlyList<ColumnaLista> Columnas => [new("Direccion", "Dirección")];
 
     public override string TituloRegistro(RegistroMantenimiento r) => "Conexión con Avaibook";
+
+    public string AccionProbar => "probar";
+
+    /// <summary>
+    /// Estado de la conexión según lo guardado, con la última importación (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52, respuesta
+    /// 2a del propietario: también en Avaibook, como en la maqueta).
+    /// </summary>
+    public EstadoConexion EstadoGuardado(RegistroMantenimiento r)
+    {
+        var importacion = $"Última importación: {(r.Texto("UltimaImportacion") ?? "Nunca").TrimEnd('.', ' ')}.";
+
+        if (!r.Logico("Activa")) return new(NivelConexion.Neutro, "Desactivada", $"No se puede importar de Avaibook mientras «Conexión activa» esté sin marcar. {importacion}");
+        return r.Texto("EstadoToken") switch
+        {
+            "No" or null => new(NivelConexion.Neutro, "Sin token", "Pega la clave «owner» de app.avaibook.com › API en «Token» y guarda."),
+            "Sí" => new(NivelConexion.SinProbar, "Token guardado", $"{importacion} Sin probar desde que se abrió el programa: pulsa «Probar la conexión»."),
+            _ => new(NivelConexion.Fallida, "El token no se puede usar", "El token guardado no se puede leer en este equipo: pégalo de nuevo en «Token» y guarda."),
+        };
+    }
+
 
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) =>
         [await LeerAsync(c.Trabajo.IdSociedad) ?? await NuevoAsync(c)];

@@ -10,7 +10,7 @@ namespace ProConta.Activos.Mantenimiento;
 /// Parámetros › Integraciones › «Cotizaciones · EODHD» (activos/activos-financieros 2026-11-23 20:11; regla «Integraciones»): la clave de EOD Historical
 /// Data de la sociedad, cifrada, con la que se buscan los ISIN que Yahoo no encuentra y se pide la cotización del día.
 /// </summary>
-public sealed class ProveedorConexionCotizaciones(IBaseDatos bd, ClienteEodhd? eodhd) : ProveedorBase
+public sealed class ProveedorConexionCotizaciones(IBaseDatos bd, ClienteEodhd? eodhd) : ProveedorBase, IConEstadoConexion
 {
     private const string Tabla = "ConexionesCotizaciones";
 
@@ -28,7 +28,7 @@ public sealed class ProveedorConexionCotizaciones(IBaseDatos bd, ClienteEodhd? e
     public override string NombreRegistro => "conexión";
     public override IReadOnlyList<string> Sinonimos => ["eodhd", "cotizaciones", "cotizacion", "isin", "etf", "fondos", "api", "token", "bolsa"];
     public override IReadOnlyList<AccionMantenimiento> Acciones =>
-        [new("probar", "Probar la clave", $"Busca en EODHD el ISIN {IsinPrueba} con la clave guardada (gasta una de las 20 consultas diarias del plan gratuito). Guarda antes los cambios.",
+        [new("probar", "Probar la conexión", $"Busca en EODHD el ISIN {IsinPrueba} con la clave guardada (gasta una de las 20 consultas diarias del plan gratuito). Guarda antes los cambios.",
             Modifica: false)];
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
@@ -42,6 +42,24 @@ public sealed class ProveedorConexionCotizaciones(IBaseDatos bd, ClienteEodhd? e
     public override IReadOnlyList<ColumnaLista> Columnas => [new("EstadoClave", "Clave guardada")];
 
     public override string TituloRegistro(RegistroMantenimiento r) => "Conexión con EODHD";
+
+    public string AccionProbar => "probar";
+
+    /// <summary>Estado de la conexión según lo guardado (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52).</summary>
+    public EstadoConexion EstadoGuardado(RegistroMantenimiento r)
+    {
+        const string sinProbar = "Sin probar desde que se abrió el programa: pulsa «Probar la conexión».";
+        return r.Texto("EstadoClave") switch
+        {
+            "No" or null => new(NivelConexion.Neutro, "Sin clave",
+                "Las cotizaciones se piden solo a Yahoo Finance. Para usar EODHD, pega el API token de eodhd.com › Settings y guarda."),
+            "Sí" when !r.Logico("Activa") => new(NivelConexion.SinProbar, "Clave guardada, consulta desactivada",
+                $"Mientras «Consultar EODHD» esté sin marcar, las cotizaciones se piden solo a Yahoo Finance. {sinProbar}"),
+            "Sí" => new(NivelConexion.SinProbar, "Clave guardada", sinProbar),
+            _ => new(NivelConexion.Fallida, "La clave no se puede usar", "La clave guardada no se puede leer en este equipo: pégala de nuevo en «Clave (API token)» y guarda."),
+        };
+    }
+
 
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) =>
         [await LeerAsync(c.Trabajo.IdSociedad) ?? await NuevoAsync(c)];

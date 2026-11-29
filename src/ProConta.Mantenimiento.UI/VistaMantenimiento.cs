@@ -412,6 +412,9 @@ public sealed class VistaMantenimiento : UserControl
                 _columnaLista.MinWidth = _vm.EsLista ? 260 : 0;
                 _columnaDivisor.Width = new GridLength(_vm.EsLista ? 6 : 0);
                 break;
+            case nameof(PantallaMantenimientoVM.Conexion):
+                RefrescarBanda();
+                break;
             case nameof(PantallaMantenimientoVM.Proveedor):
                 // Otro mantenimiento empieza arriba, no donde se quedó la ficha anterior.
                 _desplazamientoFicha?.ScrollToTop();
@@ -561,6 +564,8 @@ public sealed class VistaMantenimiento : UserControl
         _rotulosPestana.Clear();
         Soltar(_tablas.Keys.Where(t => t != _vm.TablaPrincipal).ToList());
         var varios = _vm.Grupos.Count > 1;
+        _banda = null;
+        if (_vm.Conexion is not null) { _banda = new Border(); RefrescarBanda(); _editor.Children.Add(_banda); }
         TabControl? pestanas = null;
         if (_vm.UsaPestanas)
         {
@@ -576,8 +581,14 @@ public sealed class VistaMantenimiento : UserControl
                 _rotulosPestana.Add((rotulo, g));
                 pestanas.Items.Add(new TabItem { Header = rotulo, Content = contenido, ToolTip = AyudaPestana(g) });
             }
-            else if (varios)
-                _editor.Children.Add(new Expander { Header = new TextBlock { Text = g.Titulo, Style = (Style)FindResource("Texto.Seccion") }, IsExpanded = true, Content = contenido, Margin = new Thickness(0, 6, 0, 0) });
+            else if (g.Definicion is { Plegado: false } d && (_vm.SoloApartados || d.Acciones.Count > 0))
+                _editor.Children.Add(Apartado(g, contenido));
+            else if (varios || g.Definicion is { Plegado: true })
+                _editor.Children.Add(new Expander
+                {
+                    Header = CabeceraApartado(g, plegable: true), IsExpanded = g.Definicion is not { Plegado: true }, Content = ConDescripcion(g, contenido),
+                    Margin = new Thickness(0, g.Definicion is { Plegado: true } ? 18 : 6, 0, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                });
             else
                 _editor.Children.Add(contenido);
         }
@@ -600,7 +611,134 @@ public sealed class VistaMantenimiento : UserControl
         "<WrapPanel IsItemsHost=\"True\" Margin=\"0\" /></Border>" +
         "<ContentPresenter ContentSource=\"SelectedContent\" Margin=\"{TemplateBinding Padding}\" /></DockPanel></ControlTemplate>");
 
-    private static string RotuloPestana(GrupoEdicion g) => g.CuentasSinAsignar > 0 ? $"{g.Titulo} ({g.CuentasSinAsignar})" : g.Titulo;
+    private Border? _banda;
+
+    /// <summary>
+    /// Banda del estado de la conexión, arriba de la ficha de una integración (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52, como
+    /// Avaibook en la maqueta de Parámetros y tablas): un punto del color del estado, el estado, su detalle y «Probar la conexión».
+    /// </summary>
+    private void RefrescarBanda()
+    {
+        if (_banda is null || _vm.Conexion is not { } estado) return;
+        var (color, fondo, borde) = estado.Nivel switch
+        {
+            NivelConexion.Correcta => ("Pincel.Verde", "Pincel.VerdeSuave", "Pincel.VerdeBorde"),
+            NivelConexion.Fallida => ("Pincel.Rojo", "Pincel.RojoSuave", "Pincel.RojoBorde"),
+            NivelConexion.SinProbar => ("Pincel.Ambar", "Pincel.AmbarSuave", "Pincel.Linea"),
+            _ => ("Pincel.Apagado", "Pincel.Fondo2", "Pincel.Linea"),
+        };
+        _banda.Background = (Brush)FindResource(fondo);
+        _banda.BorderBrush = (Brush)FindResource(borde);
+        _banda.BorderThickness = new Thickness(1);
+        _banda.CornerRadius = new CornerRadius(6);
+        _banda.Padding = new Thickness(12, 10, 12, 10);
+        _banda.Margin = new Thickness(0, 8, 0, 6);
+        var rejilla = new Grid();
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rejilla.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 10, Height = 10, Fill = (Brush)FindResource(color), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 10, 0),
+        });
+        var textos = new StackPanel();
+        textos.Children.Add(new TextBlock { Text = estado.Titulo, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Pincel.Tinta") });
+        textos.Children.Add(new TextBox
+        {
+            // Se puede seleccionar y copiar (criterio de UI: un mensaje de resultado deja copiar su contenido).
+            // Estilo vacío: sin él, el del tema le pone fondo y borde de campo.
+            Style = new Style(typeof(TextBox)),
+            Text = estado.Detalle, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0),
+
+            TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Pincel.Texto2"), FontSize = (double)FindResource("Letra.Pequena"), Margin = new Thickness(-2, 2, 0, 0),
+        });
+        Grid.SetColumn(textos, 1);
+        rejilla.Children.Add(textos);
+        if (_vm.AccionConexion is { } accion)
+        {
+            var boton = new Button
+            {
+                Content = accion.Texto, ToolTip = accion.Ayuda, Command = _vm.AccionCommand, CommandParameter = accion.Clave, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0),
+            };
+            AutomationPropertiesNombre(boton, accion.Texto);
+            Grid.SetColumn(boton, 2);
+            rejilla.Children.Add(boton);
+        }
+        AutomationPropertiesNombre(_banda, $"Estado de la conexión: {estado.Titulo}");
+        _banda.Child = rejilla;
+    }
+
+    /// <summary>Apartado con su título siempre a la vista (Configuración general por temas, Cuenta de correo): no se pliega.</summary>
+    private FrameworkElement Apartado(GrupoEdicion g, FrameworkElement contenido)
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        panel.Children.Add(new Border
+        {
+            BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 6),
+            Child = CabeceraApartado(g, plegable: false),
+        });
+        panel.Children.Add(ConDescripcion(g, contenido));
+        return panel;
+    }
+
+    /// <summary>
+    /// Cabecera de un apartado: el título; en uno plegado, su resumen en gris; y a la derecha los botones de sus acciones (p. ej. «Probar envío»), que siguen
+    /// también en «Acciones ▾».
+    /// </summary>
+    private FrameworkElement CabeceraApartado(GrupoEdicion g, bool plegable)
+    {
+        var rejilla = new Grid();
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rejilla.Children.Add(new TextBlock { Text = g.Titulo, Style = (Style)FindResource("Texto.Seccion"), VerticalAlignment = VerticalAlignment.Center });
+        if (plegable && g.Definicion is { Plegado: true, Resumen: { } resumir } && _vm.RegistroEnEdicion is { } r && resumir(r) is { Length: > 0 } resumen)
+        {
+            var hint = new TextBlock
+            {
+                Text = resumen, Foreground = (Brush)FindResource("Pincel.Apagado"), FontSize = (double)FindResource("Letra.Pequena"), Margin = new Thickness(12, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "Haz clic en el título para ver y cambiar estos datos",
+            };
+            Grid.SetColumn(hint, 1);
+            rejilla.Children.Add(hint);
+        }
+        if (g.Definicion is { Acciones.Count: > 0 } def)
+        {
+            var botones = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var clave in def.Acciones)
+                if (_vm.Acciones.FirstOrDefault(a => a.Clave == clave) is { } accion)
+                {
+                    var b = new Button
+                    {
+                        Content = accion.Texto, ToolTip = accion.Ayuda, Command = _vm.AccionCommand, CommandParameter = accion.Clave, Style = (Style)FindResource("Boton.Pequeno"),
+                        Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                    };
+                    AutomationPropertiesNombre(b, accion.Texto);
+                    botones.Children.Add(b);
+                }
+            Grid.SetColumn(botones, 2);
+            rejilla.Children.Add(botones);
+        }
+        return rejilla;
+    }
+
+    /// <summary>El contenido del apartado con su texto explicativo encima, si lo tiene.</summary>
+    private FrameworkElement ConDescripcion(GrupoEdicion g, FrameworkElement contenido)
+    {
+        if (g.Definicion?.Descripcion is not { Length: > 0 } texto) return contenido;
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = texto, Foreground = (Brush)FindResource("Pincel.Texto2"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), MaxWidth = 720,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        });
+        panel.Children.Add(contenido);
+        return panel;
+    }
+
+    private static string RotuloPestana(GrupoEdicion g)
+ => g.CuentasSinAsignar > 0 ? $"{g.Titulo} ({g.CuentasSinAsignar})" : g.Titulo;
     private static string AyudaPestana(GrupoEdicion g) => g.CuentasSinAsignar > 0
         ? $"{g.Titulo}: {(g.CuentasSinAsignar == 1 ? "1 cuenta sin asignar" : $"{g.CuentasSinAsignar} cuentas sin asignar")}. «Auto» propone las habituales."
         : $"Parámetros y cuentas de {g.Titulo.ToLowerInvariant()}";

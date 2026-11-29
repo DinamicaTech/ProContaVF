@@ -110,4 +110,8 @@ public sealed class ProveedorConComplemento(IProveedorMantenimiento original, IC
 
     public ContextoSociedadEjercicio? EjercicioDeCuentas(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
         original.EjercicioDeCuentas(registro, contexto);
+
+    public bool SoloApartados => original.SoloApartados;
+
+    public string? TextoPie(RegistroMantenimiento registro) => original.TextoPie(registro);
 }

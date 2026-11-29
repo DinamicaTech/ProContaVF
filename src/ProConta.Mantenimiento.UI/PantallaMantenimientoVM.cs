@@ -70,9 +70,11 @@ public sealed class FilaRegistro(RegistroMantenimiento registro, IProveedorMante
 /// Grupo de campos del editor: el formulario directo si es el único, una sección plegable si hay pocos y una pestaña si hay muchos
 /// (plataforma/mantenimiento 2026-11-18). Sus cuentas se ven como tabla y el resto de campos encima, como «Parámetros».
 /// </summary>
-public sealed class GrupoEdicion(string titulo, IReadOnlyList<CampoEdicionVM> campos, string clave = "")
+public sealed class GrupoEdicion(string titulo, IReadOnlyList<CampoEdicionVM> campos, string clave = "", GrupoCampos? definicion = null)
 {
     public string Clave { get; } = clave;
+    /// <summary>El apartado tal como lo declara el proveedor (descripción, botones, plegado y resumen); null en el grupo único o en «Otros datos».</summary>
+    public GrupoCampos? Definicion { get; } = definicion;
     public string Titulo { get; } = titulo;
     public IReadOnlyList<CampoEdicionVM> Campos { get; } = campos;
     /// <summary>Las cuentas que se eligen en el buscador: van en la tabla de cuentas.</summary>
@@ -714,7 +716,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         _ = CargarHijasAsync();
         _ = RecargarPlanAsync();
         Avisar(nameof(HayRegistro), nameof(TituloRegistro), nameof(SubtituloRegistro), nameof(TieneCambios), nameof(ResumenErrores), nameof(HayErrores),
-            nameof(MotivoSoloLectura), nameof(SoloLectura), nameof(PuedeBorrar), nameof(Ayuda), nameof(TextoCambios), nameof(HayAuto), nameof(UsaPestanas));
+            nameof(MotivoSoloLectura), nameof(SoloLectura), nameof(PuedeBorrar), nameof(Ayuda), nameof(TextoCambios), nameof(HayAuto), nameof(UsaPestanas),
+            nameof(Conexion), nameof(AccionConexion));
         AvisarCuentas();
     }
 
@@ -751,7 +754,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     {
         Grupos.Clear();
         if (_edicion is null || _proveedor is null) return;
-        var campos = _proveedor.Campos.Select(c => new CampoEdicionVM(this, c, _edicion)).ToList();
+        // Los campos ocultos se leen y se guardan, pero no se ven en la ficha (p. ej. «Modificado el», que va al pie).
+        var campos = _proveedor.Campos.Where(c => !c.Oculto).Select(c => new CampoEdicionVM(this, c, _edicion)).ToList();
         if (_proveedor.Grupos.Count == 0)
         {
             Grupos.Add(new GrupoEdicion("", campos));
@@ -760,7 +764,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         foreach (var g in _proveedor.Grupos)
         {
             var deGrupo = campos.Where(c => c.Definicion.Grupo == g.Clave).ToList();
-            if (deGrupo.Count > 0) Grupos.Add(new GrupoEdicion(g.Titulo, deGrupo, g.Clave));
+            if (deGrupo.Count > 0) Grupos.Add(new GrupoEdicion(g.Titulo, deGrupo, g.Clave, g));
         }
         var sueltos = campos.Where(c => _proveedor.Grupos.All(g => g.Clave != c.Definicion.Grupo)).ToList();
         if (sueltos.Count > 0) Grupos.Add(new GrupoEdicion("Otros datos", sueltos));
@@ -813,7 +817,21 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     public int Pestana { get => _pestana; set => Fijar(ref _pestana, value); }
 
     /// <summary>Con cuatro grupos o más, el editor va en pestañas en vez de secciones plegables (plataforma/mantenimiento 2026-11-18).</summary>
-    public bool UsaPestanas => Grupos.Count >= 4;
+    public bool UsaPestanas => !SoloApartados && Grupos.Count >= 4;
+
+    /// <summary>El proveedor pide apartados uno debajo de otro, con su título, en vez de pestañas o secciones plegables (plataforma/mantenimiento 2026-11-29 16:52).</summary>
+    public bool SoloApartados => _proveedor?.SoloApartados == true;
+
+    // ---------- estado de la conexión (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52) ----------
+    /// <summary>Estado de la conexión del registro guardado, para la banda de arriba de la ficha; null si el mantenimiento no es una integración con prueba.</summary>
+    public EstadoConexion? Conexion => _proveedor is null || _original is null || ModoSeleccion ? null : _servicio.EstadoConexion(_proveedor, _original, _contexto);
+
+    /// <summary>El registro de la ficha tal como está (para el resumen de un apartado plegado).</summary>
+    internal RegistroMantenimiento? RegistroEnEdicion => _edicion;
+
+    /// <summary>La acción que prueba la conexión: el botón de la banda.</summary>
+
+    public AccionMantenimiento? AccionConexion => _proveedor is IConEstadoConexion c ? _proveedor.Acciones.FirstOrDefault(a => a.Clave == c.AccionProbar) : null;
 
     /// <summary>
     /// «Auto» (propietario 2026-11-18 04:59): propone una subcuenta para cada cuenta vacía, la enseña y, si el operador la confirma, crea las
@@ -914,7 +932,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         get
         {
             if (_editorPropio is { } ep) return ep.TextoCambios;
-            if (!TieneCambios) return "Sin cambios";
+            if (!TieneCambios)
+                return _proveedor is not null && _original is { EsNuevo: false } o && _editorPropio is null && _proveedor.TextoPie(o) is { Length: > 0 } pie
+                    ? $"Sin cambios · {pie}" : "Sin cambios";
             if (_edicion is { EsNuevo: true }) return "Registro nuevo sin guardar";
             var n = (_edicion is null ? 0 : CamposCambiados().Count) + TablasEnEdicion.Sum(t => t.NumeroCambios);
             return Formatos.Plural(n, "cambio sin guardar", "cambios sin guardar");
@@ -1167,6 +1187,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
                 return;
         }
         var r = await _servicio.EjecutarAsync(_proveedor, clave, registro, _contexto);
+        var esPrueba = _proveedor is IConEstadoConexion conexion && conexion.AccionProbar == clave;
+        if (esPrueba) Avisar(nameof(Conexion));
         if (!r.EsCorrecto)
         {
             _preguntar(accion.Texto, r.Error!.TextoOperador(), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
@@ -1177,6 +1199,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
             _avisar(r.Valor.Mensaje);
             await CargarAsync(_proveedor, r.Valor.ClaveAbrir);
         }
+        else if (esPrueba && r.Valor.Detalle is null)
+            // La banda de arriba ya dice el resultado: basta un aviso que se va solo (si falla, sí sale la ventana con qué hacer).
+            _avisar(r.Valor.Mensaje);
         else
         {
             _preguntar(accion.Texto, r.Valor.Mensaje, r.Valor.Detalle, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);

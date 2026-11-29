@@ -158,7 +158,10 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         var errores = p.Validar(r);
         if (errores.Count > 0)
             return Resultado<RegistroMantenimiento>.Fallo(errores.Select(e => new Error("Mantenimiento.Campo", e.Mensaje, e.Campo)));
-        return await p.GuardarAsync(r, c);
+        var guardado = await p.GuardarAsync(r, c);
+        // Con otros datos, la última prueba de la conexión ya no dice nada de lo guardado.
+        if (guardado.EsCorrecto) OlvidarPrueba(p, c);
+        return guardado;
     }
 
     public async Task<Resultado> EliminarAsync(IProveedorMantenimiento p, RegistroMantenimiento r, ContextoMantenimiento c)
@@ -174,7 +177,45 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         var a = p.Acciones.FirstOrDefault(x => x.Clave == accion);
         if (a is null) return Resultado<ResultadoAccion>.Fallo(new Error("Mantenimiento.AccionDesconocida", $"La acción «{accion}» no existe en {p.Titulo}."));
         if (a.Modifica && await Bloqueo(p, r, a.Texto.ToLowerInvariant()) is Error e) return Resultado<ResultadoAccion>.Fallo(e);
-        return await p.EjecutarAsync(accion, r, c);
+        var resultado = await p.EjecutarAsync(accion, r, c);
+        if (p is IConEstadoConexion conexion && accion == conexion.AccionProbar)
+            _pruebas[ClavePrueba(p, c)] = new PruebaConexion(resultado.EsCorrecto,
+                resultado.EsCorrecto ? resultado.Valor.Mensaje : resultado.Error?.Mensaje ?? "La prueba no ha ido bien.", DateTime.Now);
+        else if (a.Modifica && resultado.EsCorrecto) OlvidarPrueba(p, c);
+        return resultado;
+    }
+
+    // ---------- estado de la conexión (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52) ----------
+    private sealed record PruebaConexion(bool Correcta, string Mensaje, DateTime Cuando);
+
+    /// <summary>Última prueba de cada conexión mientras el programa está abierto (respuesta 1a del propietario: no se guarda en la BD).</summary>
+    private readonly Dictionary<string, PruebaConexion> _pruebas = [];
+
+    private static string ClavePrueba(IProveedorMantenimiento p, ContextoMantenimiento c) => p.Ambito switch
+    {
+        AmbitoMantenimiento.Sociedad => $"{p.Clave}|{c.Trabajo.IdSociedad}",
+        AmbitoMantenimiento.Ejercicio => $"{p.Clave}|{c.Trabajo.IdSociedadEjercicio}",
+        _ => p.Clave,
+    };
+
+    private void OlvidarPrueba(IProveedorMantenimiento p, ContextoMantenimiento c)
+    {
+        if (p is IConEstadoConexion) _pruebas.Remove(ClavePrueba(p, c));
+    }
+
+    /// <summary>
+    /// Estado de la conexión del registro guardado de una integración: el que da el proveedor según lo guardado y, encima, si hay datos que probar,
+    /// el resultado de la última prueba desde que se abrió el programa. Null si el mantenimiento no tiene estado de conexión.
+    /// </summary>
+    public EstadoConexion? EstadoConexion(IProveedorMantenimiento p, RegistroMantenimiento guardado, ContextoMantenimiento c)
+    {
+        if (p is not IConEstadoConexion conexion) return null;
+        var estado = conexion.EstadoGuardado(guardado);
+        if (estado.Nivel != NivelConexion.SinProbar || !_pruebas.TryGetValue(ClavePrueba(p, c), out var prueba)) return estado;
+        var cuando = prueba.Cuando.Date == DateTime.Today ? $"hoy a las {prueba.Cuando:HH:mm}" : $"el {prueba.Cuando:dd/MM/yyyy} a las {prueba.Cuando:HH:mm}";
+        return prueba.Correcta
+            ? new EstadoConexion(NivelConexion.Correcta, "Conectado", $"Probada {cuando}: {prueba.Mensaje}")
+            : new EstadoConexion(NivelConexion.Fallida, "La conexión falla", $"Probada {cuando}: {prueba.Mensaje}");
     }
 
     /// <summary>Propuesta de una acción (qué hará, sin cambiar nada), con las mismas comprobaciones que al ejecutarla.</summary>
@@ -204,11 +245,33 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
     }
 }
 
-/// <summary>Configuración general (tabla Configuracion, una sola fila con IdConfiguracion = 1; dueño: plataforma/mantenimiento).</summary>
+/// <summary>
+/// Configuración general (tabla Configuracion, una sola fila con IdConfiguracion = 1; dueño: plataforma/mantenimiento). Por temas
+/// (plataforma/mantenimiento/configuracion-general-temas 2026-11-29 16:52, maqueta de Parámetros y tablas): Contabilidad, Correo, Acceso, Servicios
+/// externos y VeriFactu, con la identificación del sistema informático plegada al final; «Modificado el / por» va al pie.
+/// </summary>
 public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTablaAccess(bd, "general", "Configuración general", "General",
-    "Identificación del sistema informático, ubicaciones de trabajo y correo de incidencias.", AmbitoMantenimiento.Compartido, "configuración",
+    "Ajustes comunes a todas las empresas de esta base de datos: contabilidad, correo, acceso, servicios externos, VeriFactu e identificación del sistema informático.",
+    AmbitoMantenimiento.Compartido, "configuración",
     "Configuracion", "IdConfiguracion", ClaveNueva.Escrita,
     [
+        new("UmbralCuadreMayor", "Umbral para reiniciar el cuadre del Mayor", TipoCampo.Importe) { Grupo = "con", Ancho = "s", Sinonimos = ["cuadre", "mayor", "umbral", "tolerancia"],
+            Ayuda = "Contabilidad › Reiniciar el cuadre del Mayor marca como cuadradas las subcuentas del ejercicio de trabajo con un saldo de hasta este importe, positivo o negativo, y quita la casilla a las demás. Vacío: 0,05 €." },
+        new("EmailIncidencias", "Correo para incidencias", TipoCampo.Email) { Grupo = "cor", Longitud = 255, Ancho = "l", Sinonimos = ["email", "correo"], Ayuda = "Recibe los resúmenes de incidencias de los procesos. Vacío: no se envían avisos." },
+        new("CorreoDesviarA", "Desviar todo el correo a", TipoCampo.Email) { Grupo = "cor", Longitud = 254, Ancho = "l", Sinonimos = ["pruebas", "desvio", "correo", "email"],
+            Nota = "Solo para una base de datos de pruebas.",
+            Ayuda = "Solo para una BD de pruebas: con una dirección, todo correo que envíe ProContaVF sale únicamente a ella, con los destinatarios reales anotados. Vacío, el correo va a sus destinatarios." },
+        new("OcultarListaOperadoresAcceso", "Ocultar la lista de operadores al entrar", TipoCampo.Logico) { Ayuda = "Marcado, la ventana de entrada no muestra los operadores existentes: cada uno escribe su nombre.", Grupo = "acc",
+            Sinonimos = ["operadores", "entrada", "login"] },
+        new("EndpointIPC", "Servicio del IPC (INE)") { Ayuda = "Dirección web oficial del INE de la que se lee el IPC interanual para actualizar rentas. Vacío: la dirección oficial del INE.", Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["endpoint", "url", "ipc"] },
+        new("EndpointIRAV", "Servicio del IRAV (INE)") { Ayuda = "Dirección web oficial del INE de la que se lee el índice de referencia de arrendamientos de vivienda (IRAV). Vacío: la dirección oficial del INE.", Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["endpoint", "url", "irav"] },
+        new("UrlDatosFiscalesIS", "Datos fiscales del IS (AEAT)") { Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["datos fiscales", "sede", "aeat", "url", "sociedades"],
+            Marca = "Página de ayuda de la Sede de la AEAT", Nota = "La abre el botón de la pantalla del Impuesto sobre Sociedades.",
+            Ayuda = "Página de la Sede de la AEAT con el enlace a la consulta de datos fiscales del Impuesto sobre Sociedades (hace falta certificado). La abre el botón de la pantalla del impuesto. Vacía: " + "https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/impuesto-sobre-sociedades-ayuda-tecnica/consulta-datos-fiscales-sociedades.html" + "." },
+        new("VeriFactuActivo", "Activar VeriFactu", TipoCampo.Logico) { Grupo = "vf", Sinonimos = ["verifactu", "aeat"], Nota = "Aún no disponible en esta versión.",
+            Ayuda = "Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR. Las validadas así no se envían después. VeriFactu aún no está disponible en esta versión: activado, validar se detiene y lo explica." },
+        new("RutaDatosVeriFactu", "Carpeta de datos", TipoCampo.Ruta) { Ayuda = "Carpeta raíz donde se guardan los registros de VeriFactu; dentro se crean Inbox, Outbox, Blockchains, Invoices y Log.", Grupo = "vf", Longitud = 255, Ancho = "l",
+            Sinonimos = ["verifactu", "carpeta"] },
         new("SistemaInformaticoNombreRazon", "Nombre o razón social del productor") { Ayuda = "Quién ha desarrollado el programa de facturación. Se declara a la AEAT en cada registro de VeriFactu.", Grupo = "sis", Longitud = 120, Ancho = "l" },
         new("SistemaInformaticoNIF", "NIF del productor", TipoCampo.Codigo) { Ayuda = "NIF de quien ha desarrollado el programa de facturación; va en cada registro de VeriFactu.", Grupo = "sis", Longitud = 9, Ancho = "s", Sinonimos = ["nif"] },
         new("SistemaInformaticoNombre", "Nombre del sistema") { Ayuda = "Nombre del programa de facturación tal como se declara a la AEAT (por ejemplo ProContaVF).", Grupo = "sis", Longitud = 30 },
@@ -217,29 +280,46 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
         new("SistemaInformaticoNumeroInstalacion", "Número de instalación") { Grupo = "sis", Longitud = 100, Ayuda = "Identificador estable y único de esta instalación. No se regenera ni se reutiliza en otra instalación." },
         new("SistemaInformaticoTipoUsoPosibleSoloVerifactu", "Tipo de uso posible solo VeriFactu", TipoCampo.Lista) { Ayuda = "Se declara a la AEAT: S si el programa solo puede funcionar en modo VeriFactu; N si también admite el modo no VeriFactu.", Grupo = "sis", Opciones = [new("S", "S · solo VeriFactu"), new("N", "N · también no VeriFactu")], Ancho = "s" },
         new("SistemaInformaticoTipoUsoPosibleMultiOT", "Tipo de uso posible multi-OT", TipoCampo.Lista) { Ayuda = "Se declara a la AEAT: S si el programa factura para varias empresas (obligados tributarios); N si solo para una.", Grupo = "sis", Opciones = [new("S", "S · varios obligados"), new("N", "N · un solo obligado")], Ancho = "s" },
-        new("RutaDatosVeriFactu", "Carpeta de datos de VeriFactu", TipoCampo.Ruta) { Ayuda = "Carpeta raíz donde se guardan los registros de VeriFactu; dentro se crean Inbox, Outbox, Blockchains, Invoices y Log.", Grupo = "ubi", Longitud = 255, Ancho = "l" },
-        new("EndpointIPC", "Dirección del servicio IPC") { Ayuda = "Dirección web oficial del INE de la que se lee el IPC interanual para actualizar rentas.", Grupo = "ubi", Longitud = 255, Ancho = "l", Sinonimos = ["endpoint", "url"] },
-        new("EndpointIRAV", "Dirección del servicio IRAV") { Ayuda = "Dirección web oficial del INE de la que se lee el índice de referencia de arrendamientos de vivienda (IRAV).", Grupo = "ubi", Longitud = 255, Ancho = "l", Sinonimos = ["endpoint", "url"] },
-        new("UrlDatosFiscalesIS", "Página de los datos fiscales del IS") { Grupo = "ubi", Longitud = 255, Ancho = "l", Sinonimos = ["datos fiscales", "sede", "aeat", "url", "sociedades"],
-            Ayuda = "Página de la Sede de la AEAT con el enlace a la consulta de datos fiscales del Impuesto sobre Sociedades (hace falta certificado). La abre el botón de la pantalla del impuesto. Vacía: " + "https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/impuesto-sobre-sociedades-ayuda-tecnica/consulta-datos-fiscales-sociedades.html" + "." },
-        new("EmailIncidencias", "Correo para incidencias", TipoCampo.Email) { Grupo = "ubi", Longitud = 255, Ancho = "l", Sinonimos = ["email", "correo"], Ayuda = "Recibe los resúmenes de incidencias de los procesos. Vacío: no se envían avisos." },
-        new("CorreoDesviarA", "Desviar todo el correo a", TipoCampo.Email) { Grupo = "ubi", Longitud = 254, Ancho = "l", Sinonimos = ["pruebas", "desvio", "correo", "email"],
-            Ayuda = "Solo para una BD de pruebas: con una dirección, todo correo que envíe ProContaVF sale únicamente a ella, con los destinatarios reales anotados. Vacío, el correo va a sus destinatarios." },
-        new("OcultarListaOperadoresAcceso", "Ocultar la lista de operadores al entrar", TipoCampo.Logico) { Ayuda = "Marcado, la ventana de entrada no muestra los operadores existentes: cada uno escribe su nombre.", Grupo = "ubi" },
-        new("VeriFactuActivo", "Activar VeriFactu", TipoCampo.Logico) { Grupo = "sis", Sinonimos = ["verifactu", "aeat"], Ayuda = "Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR. Las validadas así no se envían después. VeriFactu aún no está disponible en esta versión: activado, validar se detiene y lo explica." },
-        new("UmbralCuadreMayor", "Umbral para reiniciar el cuadre del Mayor", TipoCampo.Importe) { Grupo = "con", Ancho = "s", Sinonimos = ["cuadre", "mayor", "umbral", "tolerancia"],
-            Ayuda = "Contabilidad › Reiniciar el cuadre del Mayor marca como cuadradas las subcuentas del ejercicio de trabajo con un saldo de hasta este importe, positivo o negativo, y quita la casilla a las demás. Vacío: 0,05 €." },
-        new("FechaModificacion", "Modificado el", TipoCampo.Fecha) { Ayuda = "Fecha del último cambio guardado en esta configuración. Se rellena sola.", Grupo = "ubi", SoloLectura = true },
-        new("OperadorModificacion", "Modificado por") { Ayuda = "Operador que guardó el último cambio de esta configuración. Se rellena solo.", Grupo = "ubi", SoloLectura = true },
+        new("FechaModificacion", "Modificado el", TipoCampo.Fecha) { Ayuda = "Fecha del último cambio guardado en esta configuración. Se rellena sola y se ve en el pie.", SoloLectura = true, Oculto = true },
+        new("OperadorModificacion", "Modificado por") { Ayuda = "Operador que guardó el último cambio de esta configuración. Se rellena solo y se ve en el pie.", SoloLectura = true, Oculto = true },
     ],
     [])
 {
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
     public override bool PermiteAlta => false;
     public override bool PermiteBaja => false;
-    public override IReadOnlyList<string> Sinonimos => ["sistema informatico", "nif", "version", "instalacion", "incidencias", "endpoint", "cuadre"];
-    public override IReadOnlyList<GrupoCampos> Grupos => [new("sis", "Identificación del sistema"), new("ubi", "Ubicaciones e integraciones"), new("con", "Contabilidad")];
+    public override IReadOnlyList<string> Sinonimos => ["sistema informatico", "nif", "version", "instalacion", "incidencias", "endpoint", "cuadre", "verifactu", "correo", "acceso"];
+
+    public override IReadOnlyList<GrupoCampos> Grupos =>
+    [
+        new("con", "Contabilidad"),
+        new("cor", "Correo"),
+        new("acc", "Acceso"),
+        new("ext", "Servicios externos") { Descripcion = "Direcciones de las que el programa lee datos. Vacías, se usa la dirección oficial." },
+        new("vf", "VeriFactu") { Descripcion = "No es obligatorio hasta 2028. Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR." },
+        new("sis", "Identificación del sistema informático") { Plegado = true, Resumen = ResumenSistema },
+    ];
+
+    public override bool SoloApartados => true;
+
     public override string TituloRegistro(RegistroMantenimiento r) => "Configuración general";
+
+    /// <summary>Lo que se ve de la identificación del sistema sin desplegarla: «ProContaVF · versión 1.4 · instalación 0001 · productor B00000000».</summary>
+    internal static string? ResumenSistema(RegistroMantenimiento r)
+    {
+        var partes = new[]
+        {
+            r.Texto("SistemaInformaticoNombre"),
+            r.Texto("SistemaInformaticoVersion") is { } v ? $"versión {v}" : null,
+            r.Texto("SistemaInformaticoNumeroInstalacion") is { } n ? $"instalación {n}" : null,
+            r.Texto("SistemaInformaticoNIF") is { } nif ? $"productor {nif}" : null,
+        }.Where(p => p is not null).ToList();
+        return partes.Count == 0 ? "Sin rellenar" : string.Join(" · ", partes);
+    }
+
+    /// <summary>«Modificado el 27/11/2026 por Ronald», en el pie cuando no hay cambios.</summary>
+    public override string? TextoPie(RegistroMantenimiento r) => r["FechaModificacion"] is DateTime f
+        ? $"Modificado el {f:dd/MM/yyyy}{(r.Texto("OperadorModificacion") is { } o ? $" por {o}" : "")}" : null;
 
     /// <summary>La única fila; si aún no existe, un registro nuevo que se crea al guardar.</summary>
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto)

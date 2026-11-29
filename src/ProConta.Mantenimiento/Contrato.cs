@@ -62,7 +62,54 @@ public enum TipoCampo
 
 public sealed record OpcionCampo(object? Valor, string Texto);
 
-public sealed record GrupoCampos(string Clave, string Titulo);
+/// <summary>
+/// Apartado de la ficha. Además del título puede llevar (plataforma/mantenimiento 2026-11-29 16:52): un texto que explica el apartado
+/// (<see cref="Descripcion"/>), botones de acciones del mantenimiento en su cabecera (<see cref="Acciones"/>, que siguen también en «Acciones ▾»)
+/// e ir plegado (<see cref="Plegado"/>), con una línea de resumen (<see cref="Resumen"/>) que se ve sin abrirlo.
+/// </summary>
+public sealed record GrupoCampos(string Clave, string Titulo)
+{
+    public string? Descripcion { get; init; }
+    /// <summary>Claves de acciones del mantenimiento que salen como botón en la cabecera del apartado (p. ej. «Probar envío»).</summary>
+    public IReadOnlyList<string> Acciones { get; init; } = [];
+    /// <summary>Se muestra cerrado: lo que se cambia poco (p. ej. la identificación del sistema informático).</summary>
+    public bool Plegado { get; init; }
+    /// <summary>Resumen del apartado plegado a partir del registro (p. ej. «ProContaVF · versión 1.4 · instalación 0001»).</summary>
+    public Func<RegistroMantenimiento, string?>? Resumen { get; init; }
+}
+
+/// <summary>Cómo está una conexión con un servicio externo, para la banda de arriba de su ficha (plataforma/mantenimiento/estado-conexion-integraciones).</summary>
+public enum NivelConexion
+{
+    /// <summary>Sin datos guardados o desactivada: gris.</summary>
+    Neutro,
+    /// <summary>Datos guardados, sin probar desde que se abrió el programa: ámbar.</summary>
+    SinProbar,
+    /// <summary>La última prueba fue bien: verde.</summary>
+    Correcta,
+    /// <summary>La última prueba falló, o lo guardado no se puede leer: rojo.</summary>
+    Fallida,
+}
+
+/// <summary>Estado de una conexión: un título corto («Conectado») y una línea de detalle.</summary>
+public sealed record EstadoConexion(NivelConexion Nivel, string Titulo, string Detalle);
+
+/// <summary>
+/// Mantenimiento de una integración con estado de la conexión (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52): arriba de la
+/// ficha, el estado y el botón de su acción de prueba. El proveedor dice el estado según lo guardado; el resultado de la última prueba lo recuerda
+/// <see cref="ServicioMantenimiento"/> mientras el programa está abierto (respuesta 1a del propietario: no se guarda en la BD).
+/// </summary>
+public interface IConEstadoConexion
+{
+    /// <summary>Clave de la acción que prueba la conexión («probar»).</summary>
+    string AccionProbar { get; }
+
+    /// <summary>
+    /// Estado según lo guardado, sin probar nada: <see cref="NivelConexion.Neutro"/> si no hay datos o está desactivada (no se pinta encima ninguna
+    /// prueba), <see cref="NivelConexion.SinProbar"/> si hay datos que probar y <see cref="NivelConexion.Fallida"/> si lo guardado no se puede leer.
+    /// </summary>
+    EstadoConexion EstadoGuardado(RegistroMantenimiento guardado);
+}
 
 /// <summary>
 /// Apartado de la explicación de un campo (plataforma/mantenimiento 2026-11-18): la ventana que se abre al hacer clic en su etiqueta,
@@ -78,6 +125,8 @@ public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo
     public bool NuevaFila { get; init; }
     /// <summary>Acción del mantenimiento que se ofrece también como botón junto al campo (p. ej. probar el certificado).</summary>
     public string? AccionJunto { get; init; }
+    /// <summary>No se ve en la ficha, pero se lee y se guarda (p. ej. «Modificado el», que va al pie: plataforma/mantenimiento 2026-11-29 16:52).</summary>
+    public bool Oculto { get; init; }
     public string? Ayuda { get; init; }
     public bool Obligatorio { get; init; }
     public int? Longitud { get; init; }
@@ -295,6 +344,15 @@ public interface IProveedorMantenimiento
     /// registro (plataforma/mantenimiento 2026-11-18). Null: el registro aún no tiene plan (nuevo sin guardar).
     /// </summary>
     ContextoSociedadEjercicio? EjercicioDeCuentas(RegistroMantenimiento registro, ContextoMantenimiento contexto) => contexto.Trabajo;
+
+    /// <summary>
+    /// Los grupos van siempre en apartados uno debajo de otro, nunca en pestañas, aunque sean cuatro o más (plataforma/mantenimiento 2026-11-29 16:52:
+    /// Configuración general por temas y Cuenta de correo).
+    /// </summary>
+    bool SoloApartados => false;
+
+    /// <summary>Texto del pie cuando no hay cambios, tras «Sin cambios» (p. ej. «Modificado el 27/11/2026 por Ronald»). Null: nada.</summary>
+    string? TextoPie(RegistroMantenimiento registro) => null;
 }
 
 /// <summary>Valores por defecto y validación genérica (obligatorio, longitud, número, rango, email).</summary>
@@ -338,6 +396,10 @@ public abstract class ProveedorBase : IProveedorMantenimiento
         r.EsNuevo ? $"Nuevo {NombreRegistro}" : r.Texto(Columnas.FirstOrDefault()?.Clave ?? "") ?? $"{NombreRegistro} {r.Clave}";
 
     public virtual string? SubtituloRegistro(RegistroMantenimiento r) => null;
+
+    public virtual bool SoloApartados => false;
+
+    public virtual string? TextoPie(RegistroMantenimiento registro) => null;
 
     public virtual ContextoSociedadEjercicio? EjercicioDeCuentas(RegistroMantenimiento registro, ContextoMantenimiento contexto) => contexto.Trabajo;
 }

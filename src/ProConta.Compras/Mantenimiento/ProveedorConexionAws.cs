@@ -13,7 +13,8 @@ namespace ProConta.Compras.Mantenimiento;
 /// OCR de Textract y las usará lo que vaya después sobre AWS. El secreto se guarda cifrado (<see cref="SecretoProtegido"/>) y nunca
 /// vuelve a la pantalla: solo se sustituye o se quita. Sin claves, cada equipo usa su perfil de AWS «proconta-textract».
 /// </summary>
-public sealed class ProveedorConexionAws(IBaseDatos bd, Func<CredencialesOcr?, CancellationToken, Task<(bool Correcta, string Mensaje)>>? probar = null) : ProveedorBase
+public sealed class ProveedorConexionAws(IBaseDatos bd, Func<CredencialesOcr?, CancellationToken, Task<(bool Correcta, string Mensaje)>>? probar = null)
+    : ProveedorBase, IConEstadoConexion
 {
     private const string Tabla = "ConexionesAws";
 
@@ -66,6 +67,29 @@ public sealed class ProveedorConexionAws(IBaseDatos bd, Func<CredencialesOcr?, C
     public override IReadOnlyList<ColumnaLista> Columnas => [new("ClaveAcceso", "Clave de acceso")];
 
     public override string TituloRegistro(RegistroMantenimiento r) => "Conexión con AWS";
+
+    public string AccionProbar => "probar";
+
+    /// <summary>
+    /// Estado de la conexión según lo guardado (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52). Sin claves también se puede probar:
+    /// el OCR usa entonces el perfil de AWS del equipo.
+    /// </summary>
+    public EstadoConexion EstadoGuardado(RegistroMantenimiento r)
+    {
+        const string sinProbar = "Sin probar desde que se abrió el programa: pulsa «Probar la conexión».";
+        if (r.Texto("ClaveAcceso") is not { } clave)
+            return r.EsNuevo
+                ? new(NivelConexion.Neutro, "Sin claves guardadas",
+                    "El OCR usa el perfil de AWS «proconta-textract» de cada equipo, si lo tiene. Para probarlo, guarda la ficha una vez (aunque sea sin claves).")
+                : new(NivelConexion.SinProbar, "Sin claves guardadas", $"El OCR usa el perfil de AWS «proconta-textract» de cada equipo, si lo tiene. {sinProbar}");
+
+        if (r.Texto("EstadoSecreto") != "Sí")
+            return new(NivelConexion.Fallida, "La clave secreta no se puede usar",
+                "No hay clave secreta guardada o no se puede leer en este equipo: escríbela de nuevo en «Clave secreta» y guarda.");
+        var visible = clave.Length > 8 ? $"{clave[..4]}…{clave[^4..]}" : clave;
+        return new(NivelConexion.SinProbar, "Claves guardadas", $"Región {r.Texto("Region")} · clave de acceso {visible}. {sinProbar}");
+    }
+
 
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) =>
         [await LeerAsync(c.Trabajo.IdSociedad) ?? await NuevoAsync(c)];
