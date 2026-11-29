@@ -10,38 +10,38 @@
         <ResourceDictionary Source="/ProConta.Documentos.UI;component/Vistas/Recursos.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <ContextMenu x:Key="Menu.Bandeja">
-        <MenuItem Header="Clasificar y archivar…" Command="{Binding ClasificarCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Clasificar}" Header="Clasificar y archivar…" Command="{Binding ClasificarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Elige el tipo, la fecha y el título del documento seleccionado y lo archiva en su carpeta (solo con uno seleccionado)" />
-        <MenuItem Header="Archivar" Command="{Binding ArchivarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.ArchivarMarcados}" Header="Archivar" Command="{Binding ArchivarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Archiva los seleccionados que tienen tipo, fecha, título y algún vínculo; los demás se quedan aquí y se dice qué les falta" />
-        <MenuItem Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Vincular}" Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Busca un modelo, ejercicio, tercero, activo, factura o asiento; con varios seleccionados, el vínculo se añade a todos" />
-        <MenuItem Header="Poner tipo…" Command="{Binding PonerTipoCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.PonerTipo}" Header="Poner tipo…" Command="{Binding PonerTipoCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Pone el mismo tipo a todos los seleccionados (por ejemplo, «Notificación de Hacienda»)" />
         <MenuItem Header="Abrir el fichero" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Abre el fichero con el programa de Windows (solo con uno seleccionado). También con doble clic" />
-        <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno seleccionado)" />
         <Separator />
-        <MenuItem Header="Enviar a Facturas recibidas…" Command="{Binding EnviarComprasCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.EnviarCompras}" Header="Enviar a Facturas recibidas…" Command="{Binding EnviarComprasCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Para las facturas de compra que se han colado: las copia a la carpeta de facturas del ejercicio para que Compras las registre, y las quita de aquí" />
-        <MenuItem Header="Quitar de la bandeja…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Eliminar}" Header="Quitar de la bandeja…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Quita los seleccionados de «Por clasificar» y manda su copia a la papelera de Windows" />
       </ContextMenu>
       <ContextMenu x:Key="Menu.Archivo">
         <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Abre el documento con el programa de Windows (solo con uno seleccionado). También con doble clic" />
-        <MenuItem Header="Mostrar en la carpeta" Command="{Binding CarpetaCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Carpeta}" Header="Mostrar en la carpeta" Command="{Binding CarpetaCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Abre el Explorador en la carpeta del documento, con su fichero seleccionado" />
-        <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno seleccionado)" />
         <Separator />
-        <MenuItem Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Vincular}" Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Con uno seleccionado, ves y cambias todos sus vínculos; con varios, el vínculo que elijas se añade a todos" />
-        <MenuItem Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.NuevaVersion}" Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Guarda otro fichero como versión nueva (por ejemplo, el firmado); la anterior se conserva intacta" />
         <Separator />
-        <MenuItem Header="Eliminar…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.Eliminar}" Header="Eliminar…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Elimina los seleccionados aunque estén vinculados: enseña a qué lo están y quita esos vínculos en el mismo paso. Sus ficheros van a la papelera de Windows. Los justificantes de la AEAT se quedan" />
       </ContextMenu>
       <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
@@ -54,6 +54,18 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Documentos.Clasificar" Command="{Binding ClasificarCommand}" />
+    <pc:Atajo Id="Documentos.ArchivarMarcados" Command="{Binding ArchivarMarcadosCommand}" />
+    <pc:Atajo Id="Documentos.Vincular" Command="{Binding VincularCommand}" />
+    <pc:Atajo Id="Documentos.PonerTipo" Command="{Binding PonerTipoCommand}" />
+    <pc:Atajo Id="Documentos.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
+    <pc:Atajo Id="Documentos.EnviarCompras" Command="{Binding EnviarComprasCommand}" />
+    <pc:Atajo Id="Documentos.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Documentos.Carpeta" Command="{Binding CarpetaCommand}" />
+    <pc:Atajo Id="Documentos.NuevaVersion" Command="{Binding NuevaVersionCommand}" />
+    <pc:Atajo Id="Documentos.Anadir" Command="{Binding AnadirCommand}" />
+    <pc:Atajo Id="Documentos.AnadirCarpeta" Command="{Binding AnadirCarpetaCommand}" />
+    <pc:Atajo Id="Documentos.ArchivarListos" Command="{Binding ArchivarListosCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -62,12 +74,12 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Añadir documentos…" Style="{StaticResource Boton.Primario}" Command="{Binding AnadirCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Elige uno o varios ficheros: entran en «Por clasificar» con el tipo, la fecha, el título y el vínculo que propone el programa al leerlos. También puedes arrastrarlos aquí" />
+                  ToolTip="{pc:Tecla Documentos.Anadir, Texto='Elige uno o varios ficheros: entran en «Por clasificar» con el tipo, la fecha, el título y el vínculo que propone el programa al leerlos. También puedes arrastrarlos aquí'}" />
           <Button Content="Añadir carpeta…" Style="{StaticResource Boton}" Command="{Binding AnadirCarpetaCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Añade todos los ficheros de una carpeta (y sus subcarpetas) a «Por clasificar»" />
+                  ToolTip="{pc:Tecla Documentos.AnadirCarpeta, Texto='Añade todos los ficheros de una carpeta (y sus subcarpetas) a «Por clasificar»'}" />
           <Button Content="{Binding TextoArchivarListos}" Style="{StaticResource Boton}" Command="{Binding ArchivarListosCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   Visibility="{Binding VerBandeja, Converter={StaticResource Visible}}"
-                  ToolTip="Archiva de una vez los de «Por clasificar» que tienen tipo, fecha, título y algún vínculo, en la carpeta de su año y tipo; los demás se quedan aquí" />
+                  ToolTip="{pc:Tecla Documentos.ArchivarListos, Texto='Archiva de una vez los de «Por clasificar» que tienen tipo, fecha, título y algún vínculo, en la carpeta de su año y tipo; los demás se quedan aquí'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los documentos (F5)" />
         </StackPanel>

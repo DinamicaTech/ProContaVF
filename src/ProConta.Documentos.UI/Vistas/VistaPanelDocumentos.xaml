@@ -9,30 +9,42 @@
         <ResourceDictionary Source="/ProConta.Documentos.UI;component/Vistas/Recursos.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <ContextMenu x:Key="Menu.Panel">
-        <MenuItem Header="Clasificar y archivar…" Command="{Binding ClasificarCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Clasificar}" Header="Clasificar y archivar…" Command="{Binding ClasificarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Para los que están «Por clasificar»: elige el tipo y la fecha, y el documento se archiva en su carpeta. También con doble clic" />
         <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" ToolTip="Abre el documento con el programa de Windows. También con doble clic en los archivados" />
-        <MenuItem Header="Mostrar en la carpeta" Command="{Binding CarpetaCommand}" ToolTip="Abre el Explorador con el fichero seleccionado" />
-        <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del fichero" />
-        <MenuItem Header="Ver en Documentos" Command="{Binding VerEnDocumentosCommand}" ToolTip="Abre la pantalla Documentos con este documento a la vista" />
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Carpeta}" Header="Mostrar en la carpeta" Command="{Binding CarpetaCommand}" ToolTip="Abre el Explorador con el fichero seleccionado" />
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del fichero" />
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.VerEnDocumentos}" Header="Ver en Documentos" Command="{Binding VerEnDocumentosCommand}" ToolTip="Abre la pantalla Documentos con este documento a la vista" />
         <Separator />
-        <MenuItem Header="Vincular a…" Command="{Binding VincularCommand}" ToolTip="Ve y cambia todos sus vínculos (este y otros)" />
-        <MenuItem Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Vincular}" Header="Vincular a…" Command="{Binding VincularCommand}" ToolTip="Ve y cambia todos sus vínculos (este y otros)" />
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.NuevaVersion}" Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Guarda otro fichero como versión nueva; la anterior se conserva intacta" />
         <Separator />
-        <MenuItem Header="Desvincular de aquí" Command="{Binding DesvincularCommand}"
+        <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Desvincular}" Header="Desvincular de aquí" Command="{Binding DesvincularCommand}"
                   ToolTip="Quita el vínculo con esta ficha; el documento, su fichero y sus otros vínculos se quedan como están" />
       </ContextMenu>
     </ResourceDictionary>
   </UserControl.Resources>
+  <UserControl.InputBindings>
+  <!-- Operativas sin tecla del catálogo de atajos (plataforma/atajos-de-teclado): se les puede dar una en Parámetros y tablas › Atajos de teclado. -->
+    <pc:Atajo Id="PanelDocumentos.Clasificar" Command="{Binding ClasificarCommand}" />
+    <pc:Atajo Id="PanelDocumentos.Carpeta" Command="{Binding CarpetaCommand}" />
+    <pc:Atajo Id="PanelDocumentos.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
+    <pc:Atajo Id="PanelDocumentos.VerEnDocumentos" Command="{Binding VerEnDocumentosCommand}" />
+    <pc:Atajo Id="PanelDocumentos.Vincular" Command="{Binding VincularCommand}" />
+    <pc:Atajo Id="PanelDocumentos.NuevaVersion" Command="{Binding NuevaVersionCommand}" />
+    <pc:Atajo Id="PanelDocumentos.Desvincular" Command="{Binding DesvincularCommand}" />
+    <pc:Atajo Id="PanelDocumentos.Anadir" Command="{Binding AnadirCommand}" />
+    <pc:Atajo Id="PanelDocumentos.VincularArchivado" Command="{Binding VincularArchivadoCommand}" />
+  </UserControl.InputBindings>
 
   <DockPanel Margin="0,4,0,0">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button Content="Añadir…" Style="{StaticResource Boton}" Command="{Binding AnadirCommand}" Margin="0,0,8,0"
-                ToolTip="Elige ficheros: se archivan en la carpeta de documentos y quedan vinculados a esta ficha (si falta el tipo o la fecha, quedan en Documentos › Por clasificar, ya vinculados)" />
+                ToolTip="{pc:Tecla PanelDocumentos.Anadir, Texto='Elige ficheros: se archivan en la carpeta de documentos y quedan vinculados a esta ficha (si falta el tipo o la fecha, quedan en Documentos › Por clasificar, ya vinculados)'}" />
         <Button Content="Vincular uno archivado…" Style="{StaticResource Boton}" Command="{Binding VincularArchivadoCommand}"
-                ToolTip="Busca entre los documentos ya archivados y vincula a esta ficha los que elijas (siguen también en sus otros vínculos)" />
+                ToolTip="{pc:Tecla PanelDocumentos.VincularArchivado, Texto='Busca entre los documentos ya archivados y vincula a esta ficha los que elijas (siguen también en sus otros vínculos)'}" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.Titulo}" Margin="0,0,10,0" />

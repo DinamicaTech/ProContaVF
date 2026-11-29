@@ -17,6 +17,20 @@
     <pc:Atajo Id="Compras.VolverAReconocer" Command="{Binding ReconocerCommand}" />
     <pc:Atajo Id="Pantalla.Contabilizar" Command="{Binding ExportarCommand}" />
     <pc:Atajo Id="Compras.OcultarLista" Command="{Binding AlternarListaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Compras.BuscarPdfNuevos" Command="{Binding BuscarPdfNuevosCommand}" />
+    <pc:Atajo Id="Compras.CompararTodas" Command="{Binding CompararTodasCommand}" />
+    <pc:Atajo Id="Compras.DeshacerExportacion" Command="{Binding DeshacerExportacionCommand}" />
+    <pc:Atajo Id="Compras.DarDeAltaProveedor" Command="{Binding Ficha.DarDeAltaProveedorCommand}" />
+    <pc:Atajo Id="Compras.VerRelacionadas" Command="{Binding VerRelacionadasCommand}" />
+    <pc:Atajo Id="Compras.AbrirPdf" Command="{Binding AbrirPdfCommand}" />
+    <pc:Atajo Id="Compras.AbrirCarpeta" Command="{Binding AbrirCarpetaCommand}" />
+    <pc:Atajo Id="Compras.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
+    <pc:Atajo Id="Compras.Separar" Command="{Binding SepararCommand}" />
+    <pc:Atajo Id="Compras.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Compras.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
+    <pc:Atajo Id="Compras.QuitarRelacionadas" Command="{Binding QuitarRelacionadasCommand}" />
+    <pc:Atajo Id="Compras.GuardarYExportar" Command="{Binding GuardarYExportarCommand}" />
+    <pc:Atajo Id="Compras.GuardarYReexportar" Command="{Binding GuardarYReexportarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -62,7 +76,7 @@
             </Border>
           </Popup>
           <Button Style="{StaticResource Boton.Enlace}" Content="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" VerticalAlignment="Center"
-                  Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Vacía la búsqueda y quita todos los filtros" />
+                  Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Compras.LimpiarFiltros, Texto='Vacía la búsqueda y quita todos los filtros'}" />
         </WrapPanel>
       </DockPanel>
     </Border>
@@ -73,7 +87,7 @@
     <pc:Nota DockPanel.Dock="Top" Tipo="Info" Margin="14,8,14,0" Visibility="{Binding HayRelacionadas, Converter={StaticResource Visible}}">
       <WrapPanel>
         <TextBlock Text="{Binding TextoRelacionadas}" VerticalAlignment="Center" Margin="0,0,10,0" />
-        <Button Content="Ver todas" Command="{Binding QuitarRelacionadasCommand}" Style="{StaticResource Boton.Enlace}" ToolTip="Vuelve a la lista completa" />
+        <Button Content="Ver todas" Command="{Binding QuitarRelacionadasCommand}" Style="{StaticResource Boton.Enlace}" ToolTip="{pc:Tecla Compras.QuitarRelacionadas, Texto='Vuelve a la lista completa'}" />
       </WrapPanel>
     </pc:Nota>
 
@@ -101,32 +115,32 @@
                       TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
         <pc:VistaEstado.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Buscar PDF nuevos" Command="{Binding BuscarPdfNuevosCommand}" ToolTip="Recorre la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado"
+            <MenuItem InputGestureText="{pc:Tecla Compras.BuscarPdfNuevos}" Header="Buscar PDF nuevos" Command="{Binding BuscarPdfNuevosCommand}" ToolTip="Recorre la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado"
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
             <MenuItem Header="Volver a reconocer" Command="{Binding ReconocerCommand}" InputGestureText="{pc:Tecla Compras.VolverAReconocer}"
                       ToolTip="Lee de nuevo el PDF de la factura activa con las reglas actuales; los datos leídos quedan en la ficha sin guardar" />
             <MenuItem Header="Modo prueba (no guarda nada)" IsCheckable="True" IsChecked="{Binding Prueba, Mode=TwoWay}"
                       ToolTip="Al elegir una factura se reconoce de nuevo su PDF con las reglas actuales y se compara con lo grabado, sin guardar nada" />
-            <MenuItem Header="Comparar todas con lo grabado" Command="{Binding CompararTodasCommand}"
+            <MenuItem InputGestureText="{pc:Tecla Compras.CompararTodas}" Header="Comparar todas con lo grabado" Command="{Binding CompararTodasCommand}"
                       ToolTip="Reconoce de nuevo los PDF de la lista y cuenta, campo a campo, cuántos coinciden con lo grabado. No guarda nada"
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}}" />
             <Separator />
             <MenuItem Header="Dar por revisada" Command="{Binding GuardarCommand}" InputGestureText="{pc:Tecla Contenedor.Guardar}" ToolTip="Guarda la ficha tal como está aunque no hayas cambiado nada: confirma lo leído y enseña dónde están el NIF, el número, la fecha y el total en las facturas de este proveedor" />
             <MenuItem Header="Exportar" Command="{Binding ExportarCommand}" InputGestureText="{pc:Tecla Pantalla.Contabilizar}"
                       ToolTip="Genera el asiento y el registro del libro de IVA soportado; con varias seleccionadas, exporta las pendientes sin preguntar y deja pendientes las que necesitan respuesta" />
-            <MenuItem Header="Deshacer exportación" Command="{Binding DeshacerExportacionCommand}"
+            <MenuItem InputGestureText="{pc:Tecla Compras.DeshacerExportacion}" Header="Deshacer exportación" Command="{Binding DeshacerExportacionCommand}"
                       ToolTip="Del trimestre activo, borra el asiento; de uno cerrado, hace un contra-asiento en el trimestre activo" />
             <Separator />
-            <MenuItem Header="Dar de alta el proveedor…" Command="{Binding Ficha.DarDeAltaProveedorCommand}"
+            <MenuItem InputGestureText="{pc:Tecla Compras.DarDeAltaProveedor}" Header="Dar de alta el proveedor…" Command="{Binding Ficha.DarDeAltaProveedorCommand}"
                       ToolTip="Crea el proveedor con el NIF de la factura (confirmado con la AEAT si la empresa tiene certificado) y su cuenta de acreedor 410" />
-            <MenuItem Header="Ver relacionadas" Command="{Binding VerRelacionadasCommand}" ToolTip="Muestra la factura original y sus rectificativas, en los dos sentidos" />
-            <MenuItem Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
-            <MenuItem Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
-            <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
-            <MenuItem Header="Separar facturas…" Command="{Binding SepararCommand}"
+            <MenuItem InputGestureText="{pc:Tecla Compras.VerRelacionadas}" Header="Ver relacionadas" Command="{Binding VerRelacionadasCommand}" ToolTip="Muestra la factura original y sus rectificativas, en los dos sentidos" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.AbrirPdf}" Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.AbrirCarpeta}" Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.Separar}" Header="Separar facturas…" Command="{Binding SepararCommand}"
                       ToolTip="El PDF trae dos facturas: pregunta desde qué página empieza la segunda y su nombre, deja el original como .BAK y registra la segunda" />
             <Separator />
-            <MenuItem Header="Eliminar factura…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
+            <MenuItem InputGestureText="{pc:Tecla Compras.Eliminar}" Header="Eliminar factura…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                       Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}"
                       ToolTip="Para una factura registrada por error: la quita con su PDF (a la papelera de Windows). Si está exportada en el trimestre activo, borra antes su asiento y su libro de IVA; si su asiento es de un trimestre cerrado o del ERP, no se puede" />
             <Separator />
@@ -170,16 +184,16 @@
           <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda los cambios de esta factura'}"
                   Visibility="{Binding MostrarGuardar, Converter={StaticResource Visible}}" />
           <Button Content="Guardar y exportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYExportarCommand}"
-                  ToolTip="Guarda los cambios y genera el asiento y el registro del libro de IVA soportado"
+                  ToolTip="{pc:Tecla Compras.GuardarYExportar, Texto='Guarda los cambios y genera el asiento y el registro del libro de IVA soportado'}"
                   Visibility="{Binding MostrarGuardarYExportar, Converter={StaticResource Visible}}" />
           <Button Content="Guardar y re-exportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYReexportarCommand}"
-                  ToolTip="Guarda los cambios y regenera el asiento; si es de un trimestre cerrado, hace contra-asiento y asiento nuevo en el trimestre activo"
+                  ToolTip="{pc:Tecla Compras.GuardarYReexportar, Texto='Guarda los cambios y regenera el asiento; si es de un trimestre cerrado, hace contra-asiento y asiento nuevo en el trimestre activo'}"
                   Visibility="{Binding MostrarGuardarYReexportar, Converter={StaticResource Visible}}" />
           <Button Content="Exportar" Style="{StaticResource Boton.Primario}" Command="{Binding ExportarCommand}"
                   ToolTip="Genera el asiento de la factura (con su fecha, o el día 1 del trimestre activo si es anterior) y su registro del libro de IVA soportado"
                   Visibility="{Binding MostrarExportar, Converter={StaticResource Visible}}" />
           <Button Content="Deshacer exportación" Command="{Binding DeshacerExportacionCommand}"
-                  ToolTip="Del trimestre activo, borra el asiento; de uno cerrado, hace un contra-asiento en el trimestre activo"
+                  ToolTip="{pc:Tecla Compras.DeshacerExportacion, Texto='Del trimestre activo, borra el asiento; de uno cerrado, hace un contra-asiento en el trimestre activo'}"
                   Visibility="{Binding MostrarDeshacer, Converter={StaticResource Visible}}" />
         </StackPanel>
       </Border>

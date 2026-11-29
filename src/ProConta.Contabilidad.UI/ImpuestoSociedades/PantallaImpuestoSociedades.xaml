@@ -8,19 +8,19 @@
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Asiento">
-      <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado del impuesto (solo si ya está contabilizado)" />
-      <MenuItem Header="Mayor de sus cuentas" Command="{Binding MayorAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.MayorAsiento}" Header="Mayor de sus cuentas" Command="{Binding MayorAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de las cuentas del asiento propuesto (6300, 473, 4752 o 4709)" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Ajuste">
-      <MenuItem Header="Quitar el ajuste" Command="{Binding QuitarAjusteCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.QuitarAjuste}" Header="Quitar el ajuste" Command="{Binding QuitarAjusteCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Quita la línea de ajuste elegida y recalcula" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Posible">
-      <MenuItem Header="Añadir como ajuste" Command="{Binding AnadirPosibleCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.AnadirPosible}" Header="Añadir como ajuste" Command="{Binding AnadirPosibleCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Crea una línea de ajuste permanente con el saldo de la cuenta: aumento si es un gasto, disminución si es un ingreso. Cámbiala si la gestoría dice otra cosa" />
-      <MenuItem Header="Mayor de la cuenta" Command="{Binding MayorPosibleCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.MayorPosible}" Header="Mayor de la cuenta" Command="{Binding MayorPosibleCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta para ver sus apuntes" />
     </ContextMenu>
 
@@ -96,6 +96,24 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.MayorAsiento" Command="{Binding MayorAsientoCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.QuitarAjuste" Command="{Binding QuitarAjusteCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.AnadirPosible" Command="{Binding AnadirPosibleCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.MayorPosible" Command="{Binding MayorPosibleCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.Confirmar" Command="{Binding ConfirmarCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.Anterior" Command="{Binding AnteriorCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.Siguiente" Command="{Binding SiguienteCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.AnadirAjuste" Command="{Binding AnadirAjusteCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.UsarRentaCalculada" Command="{Binding UsarRentaCalculadaCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.UsarBonificacion" Command="{Binding UsarBonificacionCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.AbrirSede" Command="{Binding AbrirSedeCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.ImportarDatosFiscales" Command="{Binding ImportarDatosFiscalesCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.AbrirFichero" Command="{Binding AbrirFicheroCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.CopiarHaciendaTodas" Command="{Binding CopiarHaciendaTodasCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.CopiarContabilidadTodas" Command="{Binding CopiarContabilidadTodasCommand}" />
+    <pc:Atajo Id="ImpuestoSociedades.UsarCuota" Command="{Binding UsarCuotaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -104,9 +122,9 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Ver el asiento" Style="{StaticResource Boton}" Command="{Binding VerAsientoCommand}" VerticalAlignment="Center" Margin="0,0,8,0"
-                  ToolTipService.ShowOnDisabled="True" ToolTip="Abre el asiento grabado del impuesto (solo si ya está contabilizado)" />
+                  ToolTipService.ShowOnDisabled="True" ToolTip="{pc:Tecla ImpuestoSociedades.VerAsiento, Texto='Abre el asiento grabado del impuesto (solo si ya está contabilizado)'}" />
           <Button Content="Deshacer…" Style="{StaticResource Boton}" Command="{Binding DeshacerCommand}" VerticalAlignment="Center" Margin="0,0,8,0"
-                  ToolTipService.ShowOnDisabled="True" ToolTip="Borra el asiento del impuesto y el cálculo guardado, con motivo (solo si ya está contabilizado)" />
+                  ToolTipService.ShowOnDisabled="True" ToolTip="{pc:Tecla ImpuestoSociedades.Deshacer, Texto='Borra el asiento del impuesto y el cálculo guardado, con motivo (solo si ya está contabilizado)'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer el impuesto guardado y la contabilidad, y descarta lo escrito sin confirmar (F5). F9 vuelve a leer solo la contabilidad y conserva lo escrito" />
         </StackPanel>
@@ -263,8 +281,8 @@
         <DockPanel Grid.Column="1">
           <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="20,8">
             <DockPanel LastChildFill="False">
-              <Button DockPanel.Dock="Left" Content="Anterior" Style="{StaticResource Boton}" Command="{Binding AnteriorCommand}" ToolTip="Vuelve al paso anterior" />
-              <Button DockPanel.Dock="Right" Content="{Binding TextoSiguiente}" Style="{StaticResource Boton}" Command="{Binding SiguienteCommand}" ToolTip="Pasa al paso siguiente" />
+              <Button DockPanel.Dock="Left" Content="Anterior" Style="{StaticResource Boton}" Command="{Binding AnteriorCommand}" ToolTip="{pc:Tecla ImpuestoSociedades.Anterior, Texto='Vuelve al paso anterior'}" />
+              <Button DockPanel.Dock="Right" Content="{Binding TextoSiguiente}" Style="{StaticResource Boton}" Command="{Binding SiguienteCommand}" ToolTip="{pc:Tecla ImpuestoSociedades.Siguiente, Texto='Pasa al paso siguiente'}" />
             </DockPanel>
           </Border>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -312,7 +330,7 @@
 
                 <DockPanel Margin="0,0,0,6">
                   <Button DockPanel.Dock="Right" Content="Añadir ajuste" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirAjusteCommand}"
-                          ToolTip="Añade una línea de ajuste: permanente o temporal, aumento o disminución, con su texto e importe" />
+                          ToolTip="{pc:Tecla ImpuestoSociedades.AnadirAjuste, Texto='Añade una línea de ajuste: permanente o temporal, aumento o disminución, con su texto e importe'}" />
                   <TextBlock Text="Ajustes aplicados" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
                 </DockPanel>
                 <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Ajustes}" SelectedItem="{Binding AjusteSeleccionado}" AutoGenerateColumns="False" HeadersVisibility="Column"
@@ -583,7 +601,7 @@
                   <TextBox Text="{Binding RentaAplicar, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Width="120" ToolTip="{Binding AyudaRenta}"
                            AutomationProperties.Name="Ganancia de las viviendas a aplicar" />
                   <Button Content="Usar la calculada" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarRentaCalculadaCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                          ToolTip="Vacía el campo para aplicar la ganancia de las viviendas calculada" />
+                          ToolTip="{pc:Tecla ImpuestoSociedades.UsarRentaCalculada, Texto='Vacía el campo para aplicar la ganancia de las viviendas calculada'}" />
                   <TextBlock Text="{Binding AyudaRenta}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -592,7 +610,7 @@
                   <TextBox Text="{Binding Bonificaciones, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Width="120"
                            ToolTip="Vacía: la calculada con la ganancia de las viviendas. Escribe la de la gestoría si es otra" AutomationProperties.Name="Bonificación a aplicar" />
                   <Button Content="Usar la calculada" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarBonificacionCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                          ToolTip="Vacía el campo para usar la bonificación calculada" />
+                          ToolTip="{pc:Tecla ImpuestoSociedades.UsarBonificacion, Texto='Vacía el campo para usar la bonificación calculada'}" />
                 </StackPanel>
               </StackPanel>
 
@@ -601,9 +619,9 @@
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Content="Abrir la Sede" Style="{StaticResource Boton}" Command="{Binding AbrirSedeCommand}" Margin="0,0,8,0"
-                            ToolTip="Abre en el navegador los datos fiscales del Impuesto sobre Sociedades en la Sede de la AEAT. Guarda la página con Ctrl+S e impórtala" />
+                            ToolTip="{pc:Tecla ImpuestoSociedades.AbrirSede, Texto='Abre en el navegador los datos fiscales del Impuesto sobre Sociedades en la Sede de la AEAT. Guarda la página con Ctrl+S e impórtala'}" />
                     <Button Content="Importar de Hacienda…" Style="{StaticResource Boton}" Command="{Binding ImportarDatosFiscalesCommand}"
-                            ToolTip="Lee la página de datos fiscales guardada desde la Sede y guarda una copia en la carpeta de documentos de la empresa. Volver a importar sustituye lo anterior" />
+                            ToolTip="{pc:Tecla ImpuestoSociedades.ImportarDatosFiscales, Texto='Lee la página de datos fiscales guardada desde la Sede y guarda una copia en la carpeta de documentos de la empresa. Volver a importar sustituye lo anterior'}" />
                   </StackPanel>
                   <TextBlock Text="Retenciones y pagos a cuenta" Style="{StaticResource Paso.Titulo}" />
                 </DockPanel>
@@ -613,7 +631,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding HayFichero, Converter={StaticResource Visible}}">
                   <TextBlock Text="{Binding TextoFichero}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="700" />
                   <Button Content="Abrir el fichero" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirFicheroCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                          ToolTip="Abre en el navegador la página de Hacienda guardada" />
+                          ToolTip="{pc:Tecla ImpuestoSociedades.AbrirFichero, Texto='Abre en el navegador la página de Hacienda guardada'}" />
                 </StackPanel>
                 <pc:Nota Tipo="Aviso" Margin="0,0,0,10" MaxWidth="820" HorizontalAlignment="Left" Visibility="{Binding HayPorQueNoContraste, Converter={StaticResource Visible}}">
                   <TextBlock Text="{Binding PorQueNoContraste}" TextWrapping="Wrap" />
@@ -622,9 +640,9 @@
                 <DockPanel Margin="0,0,0,6" Visibility="{Binding HayContraste, Converter={StaticResource Visible}}">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="Usar Hacienda en todos" Style="{StaticResource Boton.Pequeno}" Command="{Binding CopiarHaciendaTodasCommand}" Margin="0,0,8,0"
-                            ToolTipService.ShowOnDisabled="True" ToolTip="Pone en todos los pagadores lo que dice Hacienda" />
+                            ToolTipService.ShowOnDisabled="True" ToolTip="{pc:Tecla ImpuestoSociedades.CopiarHaciendaTodas, Texto='Pone en todos los pagadores lo que dice Hacienda'}" />
                     <Button Content="Usar contabilidad en todos" Style="{StaticResource Boton.Pequeno}" Command="{Binding CopiarContabilidadTodasCommand}"
-                            ToolTipService.ShowOnDisabled="True" ToolTip="Pone en todos los pagadores lo contabilizado; donde no coincida con Hacienda habrá que justificarlo" />
+                            ToolTipService.ShowOnDisabled="True" ToolTip="{pc:Tecla ImpuestoSociedades.CopiarContabilidadTodas, Texto='Pone en todos los pagadores lo contabilizado; donde no coincida con Hacienda habrá que justificarlo'}" />
                   </StackPanel>
                   <TextBlock Text="Pagador a pagador" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
                 </DockPanel>
@@ -823,7 +841,7 @@
                   <TextBox Text="{Binding Cuota, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Width="120" ToolTip="{Binding AyudaCuota}"
                            AutomationProperties.Name="Impuesto del año fijado" />
                   <Button Content="Usar el calculado" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarCuotaCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                          ToolTip="Vacía el campo para contabilizar el impuesto calculado" />
+                          ToolTip="{pc:Tecla ImpuestoSociedades.UsarCuota, Texto='Vacía el campo para contabilizar el impuesto calculado'}" />
                   <TextBlock Text="{Binding AyudaCuota}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 </StackPanel>
 

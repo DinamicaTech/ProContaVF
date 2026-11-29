@@ -16,23 +16,26 @@
       <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
     <ContextMenu x:Key="Menu.Cuentas">
-      <MenuItem Header="Importar N43…" Command="{Binding ImportarCommand}"
+      <MenuItem InputGestureText="{pc:Tecla Bancos.Importar}" Header="Importar N43…" Command="{Binding ImportarCommand}"
                 ToolTip="Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si ya está importado no se duplica; si se solapa con lo importado, no se importa nada" />
       <Separator />
       <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Lotes">
-      <MenuItem Header="Revertir lote…" Command="{Binding RevertirCommand}"
+      <MenuItem InputGestureText="{pc:Tecla Bancos.Revertir}" Header="Revertir lote…" Command="{Binding RevertirCommand}"
                 ToolTip="Deja los movimientos del lote fuera de las líneas bancarias y de los saldos, sin borrar nada, con tu nombre, la hora y el motivo. No se puede si sus líneas tienen cuenta asignada o asiento" />
-      <MenuItem Header="Abrir el fichero original" Command="{Binding AbrirFicheroCommand}"
+      <MenuItem InputGestureText="{pc:Tecla Bancos.AbrirFichero}" Header="Abrir el fichero original" Command="{Binding AbrirFicheroCommand}"
                 ToolTip="Abre el fichero desde el que se importó el lote, si sigue en la misma carpeta" />
       <Separator />
-      <MenuItem Header="Importar N43…" Command="{Binding ImportarCommand}" ToolTip="Elige un fichero Norma 43 descargado del banco e impórtalo" />
+      <MenuItem InputGestureText="{pc:Tecla Bancos.Importar}" Header="Importar N43…" Command="{Binding ImportarCommand}" ToolTip="Elige un fichero Norma 43 descargado del banco e impórtalo" />
       <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Bancos.Importar" Command="{Binding ImportarCommand}" />
+    <pc:Atajo Id="Bancos.Revertir" Command="{Binding RevertirCommand}" />
+    <pc:Atajo Id="Bancos.AbrirFichero" Command="{Binding AbrirFicheroCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -40,7 +43,7 @@
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Importar N43…" Style="{StaticResource Boton.Primario}" Command="{Binding ImportarCommand}"
                 pc:Iconos.Icono="{StaticResource Icono.dl}" AutomationProperties.Name="Importar N43"
-                ToolTip="Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si trae una cuenta que no existe, te ofrece darla de alta para seguir" />
+                ToolTip="{pc:Tecla Bancos.Importar, Texto='Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si trae una cuenta que no existe, te ofrece darla de alta para seguir'}" />
         <TextBlock Text="Bancos" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
       </DockPanel>
     </Border>

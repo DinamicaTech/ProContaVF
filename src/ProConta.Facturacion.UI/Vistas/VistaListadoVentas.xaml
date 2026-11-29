@@ -13,6 +13,17 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.VerFactura" Command="{Binding VerFacturaCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.FacturarSeleccionadas" Command="{Binding FacturarSeleccionadasCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.Anular" Command="{Binding AnularCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.Reactivar" Command="{Binding ReactivarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.Importar" Command="{Binding ImportarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.FacturarTodo" Command="{Binding FacturarTodoCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.Nueva" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.ElegirCliente" Command="{Binding ElegirClienteCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.QuitarCliente" Command="{Binding QuitarClienteCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -21,11 +32,11 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="Importar de Avaibook…" Command="{Binding ImportarCommand}" Margin="0,0,8,0"
-                  ToolTip="Lee de Avaibook las reservas entre dos fechas de entrada y las guarda como ventas por facturar, sin duplicar" />
+                  ToolTip="{pc:Tecla VentasPorFacturar.Importar, Texto='Lee de Avaibook las reservas entre dos fechas de entrada y las guarda como ventas por facturar, sin duplicar'}" />
           <Button Content="{Binding TextoFacturarTodo}" Command="{Binding FacturarTodoCommand}" Margin="0,0,8,0"
-                  ToolTip="Factura las ventas pendientes de la lista (con los filtros puestos) según sus reglas de venta: enseña antes las facturas que saldrán y pide confirmación" />
+                  ToolTip="{pc:Tecla VentasPorFacturar.FacturarTodo, Texto='Factura las ventas pendientes de la lista (con los filtros puestos) según sus reglas de venta: enseña antes las facturas que saldrán y pide confirmación'}" />
           <Button Content="Nueva venta" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
-                  ToolTip="Da de alta a mano una venta para facturarla después (una reserva directa, un servicio…)" />
+                  ToolTip="{pc:Tecla VentasPorFacturar.Nueva, Texto='Da de alta a mano una venta para facturarla después (una reserva directa, un servicio…)'}" />
         </StackPanel>
         <WrapPanel Orientation="Horizontal">
           <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
@@ -41,7 +52,7 @@
           <ComboBox Width="150" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesOrigen}" SelectedItem="{Binding FiltroOrigen}" ToolTip="Solo las ventas de este origen" />
           <ComboBox Width="230" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesActivo}" SelectedItem="{Binding FiltroActivo}" ToolTip="Solo las ventas de este activo relacionado" />
           <Button Style="{StaticResource Boton.Enlace}" Content="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
-                  Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Vacía la búsqueda y vuelve a mostrar las pendientes del ejercicio de trabajo, de todos los orígenes y activos" />
+                  Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla VentasPorFacturar.LimpiarFiltros, Texto='Vacía la búsqueda y vuelve a mostrar las pendientes del ejercicio de trabajo, de todos los orígenes y activos'}" />
         </WrapPanel>
       </DockPanel>
     </Border>
@@ -69,13 +80,13 @@
       <pc:VistaEstado Grid.Column="0" Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
         <pc:VistaEstado.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Ver su factura" Command="{Binding VerFacturaCommand}" ToolTip="Abre el borrador o la factura en que está la venta (solo con una seleccionada)" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.VerFactura}" Header="Ver su factura" Command="{Binding VerFacturaCommand}" ToolTip="Abre el borrador o la factura en que está la venta (solo con una seleccionada)" />
             <Separator />
-            <MenuItem Header="{Binding TextoFacturarSeleccionadas}" Command="{Binding FacturarSeleccionadasCommand}" ToolTip="Factura solo las seleccionadas pendientes, según sus reglas de venta" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.FacturarSeleccionadas}" Header="{Binding TextoFacturarSeleccionadas}" Command="{Binding FacturarSeleccionadasCommand}" ToolTip="Factura solo las seleccionadas pendientes, según sus reglas de venta" />
             <Separator />
-            <MenuItem Header="{Binding TextoAnular}" Command="{Binding AnularCommand}" ToolTip="Deja fuera de la facturación las seleccionadas pendientes (por ejemplo, una reserva cancelada)" />
-            <MenuItem Header="{Binding TextoReactivar}" Command="{Binding ReactivarCommand}" ToolTip="Devuelve a pendientes las seleccionadas anuladas" />
-            <MenuItem Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra las seleccionadas dadas de alta a mano que no están facturadas (las importadas se anulan, no se borran)" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Anular}" Header="{Binding TextoAnular}" Command="{Binding AnularCommand}" ToolTip="Deja fuera de la facturación las seleccionadas pendientes (por ejemplo, una reserva cancelada)" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Reactivar}" Header="{Binding TextoReactivar}" Command="{Binding ReactivarCommand}" ToolTip="Devuelve a pendientes las seleccionadas anuladas" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra las seleccionadas dadas de alta a mano que no están facturadas (las importadas se anulan, no se borran)" />
             <Separator />
             <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las ventas" />
           </ContextMenu>
@@ -150,8 +161,8 @@
                     <StackPanel Orientation="Horizontal">
                       <TextBlock Text="{Binding FichaCliente}" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
                       <Button Content="Elegir…" Style="{StaticResource Boton.Pequeno}" Margin="10,0,0,0" Command="{Binding ElegirClienteCommand}"
-                              ToolTip="Factura esta venta a un cliente propio (el huésped que pide la factura a su nombre); va en una factura aparte" />
-                      <Button Content="Quitar" Style="{StaticResource Boton.Enlace}" Margin="8,0,0,0" Command="{Binding QuitarClienteCommand}" ToolTip="Vuelve a facturarla al cliente de su regla de venta" />
+                              ToolTip="{pc:Tecla VentasPorFacturar.ElegirCliente, Texto='Factura esta venta a un cliente propio (el huésped que pide la factura a su nombre); va en una factura aparte'}" />
+                      <Button Content="Quitar" Style="{StaticResource Boton.Enlace}" Margin="8,0,0,0" Command="{Binding QuitarClienteCommand}" ToolTip="{pc:Tecla VentasPorFacturar.QuitarCliente, Texto='Vuelve a facturarla al cliente de su regla de venta'}" />
                     </StackPanel>
                     <TextBlock Text="{Binding FichaClienteOrigen}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
                   </StackPanel>

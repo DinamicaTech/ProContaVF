@@ -28,12 +28,17 @@
     </Style>
     <ContextMenu x:Key="Menu.Nominas">
       <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" InputGestureText="Doble clic" ToolTip="Abre el asiento de la nómina (si ya está contabilizada)" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="Abrir el periodo en Nóminas" Command="{Binding AbrirPeriodoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla NominasEmpleado.AbrirPeriodo}" Header="Abrir el periodo en Nóminas" Command="{Binding AbrirPeriodoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre la pantalla Nóminas con ese periodo elegido (solo los del ejercicio activo)" />
       <Separator />
       <MenuItem Header="Exportar a Excel" Click="Exportar_Click" ToolTip="Guarda en Excel las nóminas que se ven, con las mismas columnas" />
     </ContextMenu>
   </UserControl.Resources>
+  <UserControl.InputBindings>
+  <!-- Operativas sin tecla del catálogo de atajos (plataforma/atajos-de-teclado): se les puede dar una en Parámetros y tablas › Atajos de teclado. -->
+    <pc:Atajo Id="NominasEmpleado.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="NominasEmpleado.AbrirPeriodo" Command="{Binding AbrirPeriodoCommand}" />
+  </UserControl.InputBindings>
 
   <DockPanel Margin="12,10">
     <!-- Datos del empleado -->

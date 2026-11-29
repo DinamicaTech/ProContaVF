@@ -38,6 +38,16 @@ public partial class VentanaPrincipal
         .. ProConta.Terceros.UI.Atajos.OperativasTerceros.Todas,
         .. ProConta.Facturacion.UI.Atajos.OperativasFacturacion.Todas,
         .. ProConta.Correo.UI.Atajos.OperativasCorreo.Todas,
+        .. ProConta.Activos.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Compras.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Contabilidad.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Correo.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Documentos.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Facturacion.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Inicio.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Nominas.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Norma43.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Terceros.UI.Atajos.OperativasSinTecla.Todas,
     ];
 
     /// <summary>Publica el catálogo, escucha las teclas en la ventana y aplica las teclas guardadas (sin esperar: hasta leerlas valen las de por defecto).</summary>

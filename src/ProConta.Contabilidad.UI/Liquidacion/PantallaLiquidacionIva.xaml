@@ -37,18 +37,23 @@
     <ContextMenu x:Key="Menu.Trimestres">
       <MenuItem Header="Volver a calcular" Command="{Binding RecalcularCommand}" InputGestureText="{pc:Tecla Pantalla.Recalcular}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Vuelve a calcular la propuesta del trimestre elegido con los apuntes de ahora y el importe escrito" />
-      <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla LiquidacionIva.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado de la liquidación del trimestre elegido (solo si ya está liquidado)" />
-      <MenuItem Header="Mayor de sus cuentas de IVA" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla LiquidacionIva.Mayor}" Header="Mayor de sus cuentas de IVA" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de las 472 y 477 que salda la propuesta, para revisar sus apuntes" />
       <Separator />
-      <MenuItem Header="Deshacer la liquidación…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla LiquidacionIva.Deshacer}" Header="Deshacer la liquidación…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Borra el asiento de la liquidación del trimestre elegido, con motivo; el trimestre activo no cambia" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="LiquidacionIva.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="LiquidacionIva.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="LiquidacionIva.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="LiquidacionIva.Confirmar" Command="{Binding ConfirmarCommand}" />
+    <pc:Atajo Id="LiquidacionIva.UsarCalculado" Command="{Binding UsarCalculadoCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -149,7 +154,7 @@
                 <Button Content="Volver a calcular" Style="{StaticResource Boton.Pequeno}" Command="{Binding RecalcularCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                         ToolTip="Calcula de nuevo la propuesta con los apuntes de ahora y el importe escrito (F9)" />
                 <Button Content="Usar el calculado" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarCalculadoCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Vuelve a poner el resultado calculado desde los libros de IVA y quita el ajuste por el importe" />
+                        ToolTip="{pc:Tecla LiquidacionIva.UsarCalculado, Texto='Vuelve a poner el resultado calculado desde los libros de IVA y quita el ajuste por el importe'}" />
                 <TextBlock Text="{Binding Resultado}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" />
               </StackPanel>
 

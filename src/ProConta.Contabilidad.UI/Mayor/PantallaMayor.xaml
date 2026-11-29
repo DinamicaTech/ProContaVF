@@ -14,6 +14,10 @@
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Mayor.CuentaAnterior" Command="{Binding AnteriorCommand}" />
     <pc:Atajo Id="Mayor.CuentaSiguiente" Command="{Binding SiguienteCommand}" />
+    <pc:Atajo Id="Mayor.VaciarRecientes" Command="{Binding VaciarRecientesCommand}" />
+    <pc:Atajo Id="Mayor.AnadirCuenta" Command="{Binding AnadirCuentaCommand}" />
+    <pc:Atajo Id="Mayor.AbrirEnMayor" Command="{Binding AbrirEnMayorCommand}" />
+    <pc:Atajo Id="Mayor.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -21,7 +25,7 @@
     <pc:PanelPlegable DockPanel.Dock="Left" Titulo="Recientes" ClavePreferencias="mayor.recientes" AnchoFabrica="252"
                       Visibility="{Binding MostrarRecientes, Converter={StaticResource Visible}}">
       <pc:PanelPlegable.Acciones>
-        <Button Style="{StaticResource Boton.Fantasma}" Content="Vaciar" Command="{Binding VaciarRecientesCommand}" ToolTip="Vacía la lista de cuentas recientes (la vista actual sigue abierta)" />
+        <Button Style="{StaticResource Boton.Fantasma}" Content="Vaciar" Command="{Binding VaciarRecientesCommand}" ToolTip="{pc:Tecla Mayor.VaciarRecientes, Texto='Vacía la lista de cuentas recientes (la vista actual sigue abierta)'}" />
       </pc:PanelPlegable.Acciones>
       <pc:PanelPlegable.Pie>
         <TextBlock Margin="10,6" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Mini}" TextWrapping="Wrap"
@@ -110,14 +114,14 @@
               <Button Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.next}" Command="{Binding SiguienteCommand}" VerticalAlignment="Center"
                       ToolTip="{pc:Tecla Mayor.CuentaSiguiente, Texto='Cuenta siguiente de la lista del selector, hasta la última'}" ToolTipService.ShowOnDisabled="True" />
               <Button Content="Añadir cuenta" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirCuentaCommand}" VerticalAlignment="Center"
-                      ToolTip="Añade otra cuenta a esta vista: mayor combinado, en orden de fecha" ToolTipService.ShowOnDisabled="True" />
+                      ToolTip="{pc:Tecla Mayor.AnadirCuenta, Texto='Añade otra cuenta a esta vista: mayor combinado, en orden de fecha'}" ToolTipService.ShowOnDisabled="True" />
             </WrapPanel>
 
             <!-- Embebido: qué cuentas se ven (las del tercero o una contrapartida navegada) y salir al Mayor completo -->
             <WrapPanel Visibility="{Binding Embebido, Converter={StaticResource Visible}}">
               <TextBlock Text="{Binding TextoCuenta}" ToolTip="{Binding AyudaCuenta}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" MaxWidth="560" TextTrimming="CharacterEllipsis" />
               <Button Content="Abrir en el Mayor" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.go}" Command="{Binding AbrirEnMayorCommand}"
-                      VerticalAlignment="Center" ToolTip="Abre las cuentas de esta vista en la pestaña Contabilidad › Mayor, con sus recientes y el selector de cuentas" />
+                      VerticalAlignment="Center" ToolTip="{pc:Tecla Mayor.AbrirEnMayor, Texto='Abre las cuentas de esta vista en la pestaña Contabilidad › Mayor, con sus recientes y el selector de cuentas'}" />
             </WrapPanel>
           </DockPanel>
 
@@ -150,7 +154,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Button Style="{StaticResource Boton.Enlace}" Content="Quitar filtros" Command="{Binding QuitarFiltrosCommand}" Margin="6,0,0,0" VerticalAlignment="Center"
-                    Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Quita todas las etiquetas, el texto y las filas quitadas" />
+                    Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Mayor.QuitarFiltros, Texto='Quita todas las etiquetas, el texto y las filas quitadas'}" />
           </WrapPanel>
 
           <pc:Nota Tipo="Aviso" Margin="0,8,0,0" Visibility="{Binding AvisoParcial, Converter={StaticResource Visible}}">

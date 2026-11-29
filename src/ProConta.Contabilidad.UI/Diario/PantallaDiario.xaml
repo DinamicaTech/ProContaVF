@@ -67,25 +67,25 @@
       <Separator />
       <MenuItem Header="{Binding AccionAbrir.Texto}" Command="{Binding AccionAbrir.Comando}" ToolTip="{Binding AccionAbrir.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Doble clic" />
       <MenuItem Header="{Binding AccionModificar.Texto}" Command="{Binding AccionModificar.Comando}" ToolTip="{Binding AccionModificar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Modificar}" />
-      <MenuItem Header="{Binding AccionCorreccion.Texto}" Command="{Binding AccionCorreccion.Comando}" ToolTip="{Binding AccionCorreccion.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionBase.Texto}" Command="{Binding AccionBase.Comando}" ToolTip="{Binding AccionBase.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Correccion}" Header="{Binding AccionCorreccion.Texto}" Command="{Binding AccionCorreccion.Comando}" ToolTip="{Binding AccionCorreccion.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Base}" Header="{Binding AccionBase.Texto}" Command="{Binding AccionBase.Comando}" ToolTip="{Binding AccionBase.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
       <MenuItem Header="{Binding AccionMayor.Texto}" Command="{Binding AccionMayor.Comando}" ToolTip="{Binding AccionMayor.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.VerMayor}" />
       <MenuItem Header="{Binding AccionContrapartida.Texto}" Command="{Binding AccionContrapartida.Comando}" ToolTip="{Binding AccionContrapartida.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Contrapartida}" />
-      <MenuItem Header="{Binding AccionOrigen.Texto}" Command="{Binding AccionOrigen.Comando}" ToolTip="{Binding AccionOrigen.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Origen}" Header="{Binding AccionOrigen.Texto}" Command="{Binding AccionOrigen.Comando}" ToolTip="{Binding AccionOrigen.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
       <MenuItem Header="{Binding AccionPuntear.Texto}" Command="{Binding AccionPuntear.Comando}" ToolTip="{Binding AccionPuntear.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Puntear}" />
       <MenuItem Header="{Binding AccionDocumento.Texto}" Command="{Binding AccionDocumento.Comando}" ToolTip="{Binding AccionDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.AsignarDocumento}" />
-      <MenuItem Header="{Binding AccionConcepto.Texto}" Command="{Binding AccionConcepto.Comando}" ToolTip="{Binding AccionConcepto.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionCuenta.Texto}" Command="{Binding AccionCuenta.Comando}" ToolTip="{Binding AccionCuenta.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionCentro.Texto}" Command="{Binding AccionCentro.Comando}" ToolTip="{Binding AccionCentro.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Concepto}" Header="{Binding AccionConcepto.Texto}" Command="{Binding AccionConcepto.Comando}" ToolTip="{Binding AccionConcepto.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Cuenta}" Header="{Binding AccionCuenta.Texto}" Command="{Binding AccionCuenta.Comando}" ToolTip="{Binding AccionCuenta.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Centro}" Header="{Binding AccionCentro.Texto}" Command="{Binding AccionCentro.Comando}" ToolTip="{Binding AccionCentro.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
-      <MenuItem Header="{Binding AccionFiltrarCuenta.Texto}" Command="{Binding AccionFiltrarCuenta.Comando}" ToolTip="{Binding AccionFiltrarCuenta.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionFiltrarDocumento.Texto}" Command="{Binding AccionFiltrarDocumento.Comando}" ToolTip="{Binding AccionFiltrarDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.FiltrarCuenta}" Header="{Binding AccionFiltrarCuenta.Texto}" Command="{Binding AccionFiltrarCuenta.Comando}" ToolTip="{Binding AccionFiltrarCuenta.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.FiltrarDocumento}" Header="{Binding AccionFiltrarDocumento.Texto}" Command="{Binding AccionFiltrarDocumento.Comando}" ToolTip="{Binding AccionFiltrarDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.BuscarImporte}" Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionCopiar.Texto}" Command="{Binding AccionCopiar.Comando}" ToolTip="{Binding AccionCopiar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+C" />
       <Separator />
-      <MenuItem Header="{Binding AccionEliminar.Texto}" Command="{Binding AccionEliminar.Comando}" ToolTip="{Binding AccionEliminar.Ayuda}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Diario.Eliminar}" Header="{Binding AccionEliminar.Texto}" Command="{Binding AccionEliminar.Comando}" ToolTip="{Binding AccionEliminar.Ayuda}" ToolTipService.ShowOnDisabled="True"
                 Foreground="{StaticResource Pincel.RojoError}" />
     </ContextMenu>
   </UserControl.Resources>
@@ -98,6 +98,27 @@
     <pc:Atajo Id="Diario.VerMayor" Command="{Binding AccionMayor.Comando}" />
     <pc:Atajo Id="Diario.Contrapartida" Command="{Binding AccionContrapartida.Comando}" />
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, ElementName=Raiz}" />
+    <pc:Atajo Id="Diario.Abrir" Command="{Binding AccionAbrir.Comando}" />
+    <pc:Atajo Id="Diario.Correccion" Command="{Binding AccionCorreccion.Comando}" />
+    <pc:Atajo Id="Diario.Base" Command="{Binding AccionBase.Comando}" />
+    <pc:Atajo Id="Diario.Origen" Command="{Binding AccionOrigen.Comando}" />
+    <pc:Atajo Id="Diario.Concepto" Command="{Binding AccionConcepto.Comando}" />
+    <pc:Atajo Id="Diario.Cuenta" Command="{Binding AccionCuenta.Comando}" />
+    <pc:Atajo Id="Diario.Centro" Command="{Binding AccionCentro.Comando}" />
+    <pc:Atajo Id="Diario.FiltrarCuenta" Command="{Binding AccionFiltrarCuenta.Comando}" />
+    <pc:Atajo Id="Diario.FiltrarDocumento" Command="{Binding AccionFiltrarDocumento.Comando}" />
+    <pc:Atajo Id="Diario.BuscarImporte" Command="{Binding AccionBuscarImporte.Comando}" />
+    <pc:Atajo Id="Diario.Copiar" Command="{Binding AccionCopiar.Comando}" />
+    <pc:Atajo Id="Diario.Eliminar" Command="{Binding AccionEliminar.Comando}" />
+    <pc:Atajo Id="Diario.Borrados" Command="{Binding BorradosCommand}" />
+    <pc:Atajo Id="Diario.Exportar" Command="{Binding ExportarCommand}" />
+    <pc:Atajo Id="Diario.NuevoAsiento" Command="{Binding NuevoAsientoCommand}" />
+    <pc:Atajo Id="Diario.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
+    <pc:Atajo Id="Diario.VerDiferencias" Command="{Binding VerDiferenciasCommand}" />
+    <pc:Atajo Id="Diario.DesplegarTodo" Command="{Binding DesplegarTodoCommand}" />
+    <pc:Atajo Id="Diario.PlegarTodo" Command="{Binding PlegarTodoCommand}" />
+    <pc:Atajo Id="Diario.CancelarFicha" Command="{Binding CancelarFichaCommand}" />
+    <pc:Atajo Id="Diario.GuardarFicha" Command="{Binding GuardarFichaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -108,11 +129,11 @@
           <Button Content="Columnas…" Click="Columnas_Click" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.layout}"
                   ToolTip="Elige qué columnas se ven. La elección se guarda para ti, como en el Mayor" />
           <Button Content="Asientos borrados…" Command="{Binding BorradosCommand}" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.trash}"
-                  ToolTip="Consulta los asientos eliminados, con el motivo, quién y cuándo" />
+                  ToolTip="{pc:Tecla Diario.Borrados, Texto='Consulta los asientos eliminados, con el motivo, quién y cuándo'}" />
           <Button Content="Exportar…" Command="{Binding ExportarCommand}" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.dl}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Exporta a PDF o a Excel todas las filas que cumplen el filtro, con las columnas que se ven y sus totales" />
+                  ToolTip="{pc:Tecla Diario.Exportar, Texto='Exporta a PDF o a Excel todas las filas que cumplen el filtro, con las columnas que se ven y sus totales'}" />
           <Button Content="Nuevo asiento" Command="{Binding NuevoAsientoCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
-                  ToolTip="Abre la pantalla de asiento manual en una pestaña nueva (a mano o con una guía). Al guardar, el asiento aparece aquí" />
+                  ToolTip="{pc:Tecla Diario.NuevoAsiento, Texto='Abre la pantalla de asiento manual en una pestaña nueva (a mano o con una guía). Al guardar, el asiento aparece aquí'}" />
         </StackPanel>
         <TextBlock Text="Diario" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
         <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -176,7 +197,7 @@
         </WrapPanel>
         <DockPanel Margin="0,2,0,0" Visibility="{Binding HayFichas, Converter={StaticResource Visible}}">
           <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Quitar los filtros" Command="{Binding QuitarFiltrosCommand}" VerticalAlignment="Center"
-                  ToolTip="Quita todos los filtros y vuelve al ejercicio de trabajo completo" />
+                  ToolTip="{pc:Tecla Diario.QuitarFiltros, Texto='Quita todos los filtros y vuelve al ejercicio de trabajo completo'}" />
           <TextBlock Text="Filtros:" Style="{StaticResource Etiqueta.Filtro}" />
           <ItemsControl ItemsSource="{Binding Fichas}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -190,7 +211,7 @@
         <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding HayAvisoApertura, Converter={StaticResource Visible}}">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Ver las diferencias…" Command="{Binding VerDiferenciasCommand}" Style="{StaticResource Boton.Pequeno}" Margin="10,0,0,0" VerticalAlignment="Center"
-                    ToolTip="Lista las cuentas cuya apertura no coincide con el saldo con que acabaron el ejercicio anterior, con los dos importes; se puede copiar" />
+                    ToolTip="{pc:Tecla Diario.VerDiferencias, Texto='Lista las cuentas cuya apertura no coincide con el saldo con que acabaron el ejercicio anterior, con los dos importes; se puede copiar'}" />
             <TextBlock Text="{Binding AvisoApertura}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
         </pc:Nota>
@@ -230,9 +251,9 @@
                 </StackPanel>
               </Border>
               <Button Content="Desplegar todo" Style="{StaticResource Boton.Pequeno}" Command="{Binding DesplegarTodoCommand}" Margin="12,0,0,0"
-                      Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="Despliega los apuntes de todos los asientos" />
+                      Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Diario.DesplegarTodo, Texto='Despliega los apuntes de todos los asientos'}" />
               <Button Content="Plegar todo" Style="{StaticResource Boton.Pequeno}" Command="{Binding PlegarTodoCommand}" Margin="6,0,0,0"
-                      Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="Deja solo la línea de cabecera de cada asiento" />
+                      Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Diario.PlegarTodo, Texto='Deja solo la línea de cabecera de cada asiento'}" />
               <CheckBox Content="Totales por mes" IsChecked="{Binding TotalesPorMes}" Margin="14,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="Añade una línea con los totales de cada mes" />
             </StackPanel>
@@ -312,7 +333,7 @@
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="16,10" Background="White"
                 Visibility="{Binding HayEdicion, Converter={StaticResource Visible}}">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Cancelar" Command="{Binding CancelarFichaCommand}" ToolTip="Descarta los cambios de esta ficha" ToolTipService.ShowOnDisabled="True" />
+            <Button Content="Cancelar" Command="{Binding CancelarFichaCommand}" ToolTip="{pc:Tecla Diario.CancelarFicha, Texto='Descarta los cambios de esta ficha'}" ToolTipService.ShowOnDisabled="True" />
             <Button Content="Guardar" Command="{Binding GuardarFichaCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" ToolTip="{Binding AyudaGuardarFicha}" ToolTipService.ShowOnDisabled="True" />
           </StackPanel>
         </Border>

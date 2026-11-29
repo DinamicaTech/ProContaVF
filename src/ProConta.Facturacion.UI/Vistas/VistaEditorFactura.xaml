@@ -15,6 +15,15 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Campo.AbrirBuscador" Command="{Binding BuscarClienteCommand}" Motivo="el cliente ya no se puede cambiar en esta factura" />
     <pc:Atajo Id="FacturaVenta.AnadirLinea" Command="{Binding AnadirLineaCommand}" />
+    <pc:Atajo Id="FacturaVenta.Volver" Command="{Binding VolverCommand}" />
+    <pc:Atajo Id="FacturaVenta.Duplicar" Command="{Binding DuplicarCommand}" />
+    <pc:Atajo Id="FacturaVenta.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="FacturaVenta.Pdf" Command="{Binding PdfCommand}" />
+    <pc:Atajo Id="FacturaVenta.EnviarCorreo" Command="{Binding EnviarCorreoCommand}" />
+    <pc:Atajo Id="FacturaVenta.Rectificar" Command="{Binding RectificarCommand}" />
+    <pc:Atajo Id="FacturaVenta.Validar" Command="{Binding ValidarCommand}" />
+    <pc:Atajo Id="FacturaVenta.AsignarCuentaCliente" Command="{Binding AsignarCuentaClienteCommand}" />
+    <pc:Atajo Id="FacturaVenta.AbrirFicha" Command="{Binding AbrirFichaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -22,7 +31,7 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="18,10">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="{Binding TextoVolver}" Command="{Binding VolverCommand}" Style="{StaticResource Boton.Fantasma}"
-                ToolTip="Vuelve al listado sin cerrar esta pestaña" VerticalAlignment="Center" />
+                ToolTip="{pc:Tecla FacturaVenta.Volver, Texto='Vuelve al listado sin cerrar esta pestaña'}" VerticalAlignment="Center" />
         <WrapPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <Border Style="{StaticResource Estado.Marco}" ToolTip="Estado de la factura">
@@ -61,14 +70,14 @@
                   Visibility="{Binding MostrarPdf, Converter={StaticResource Visible}}" />
           <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.send}"
                   Visibility="{Binding MostrarEnviarCorreo, Converter={StaticResource Visible}}"
-                  ToolTip="Abre el correo de esta factura con su PDF, la plantilla y los destinatarios del cliente, para revisarlo y enviarlo" />
+                  ToolTip="{pc:Tecla FacturaVenta.EnviarCorreo, Texto='Abre el correo de esta factura con su PDF, la plantilla y los destinatarios del cliente, para revisarlo y enviarlo'}" />
           <Button Content="Enviar a VeriFactu" IsEnabled="False" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding MotivoVeriFactu}"
                   Visibility="{Binding MostrarEnviarVeriFactu, Converter={StaticResource Visible}}" />
           <Button Content="Rectificar…" Command="{Binding RectificarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
-                  Visibility="{Binding EsValidada, Converter={StaticResource Visible}}" ToolTip="Crea un borrador rectificativo que anula esta factura por completo" />
+                  Visibility="{Binding EsValidada, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla FacturaVenta.Rectificar, Texto='Crea un borrador rectificativo que anula esta factura por completo'}" />
           <Button Content="Validar…" Command="{Binding ValidarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
                   Visibility="{Binding MostrarValidar, Converter={StaticResource Visible}}"
-                  ToolTip="Comprueba los datos, asigna el número, copia los datos del cliente y genera el asiento" />
+                  ToolTip="{pc:Tecla FacturaVenta.Validar, Texto='Comprueba los datos, asigna el número, copia los datos del cliente y genera el asiento'}" />
         </StackPanel>
       </DockPanel>
     </Border>
@@ -127,7 +136,7 @@
                       <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock Text="{Binding CuentaClienteCorta}" FontFamily="{StaticResource Fuente.Mono}" ToolTip="{Binding CuentaCliente}" />
                         <Button Content="Asignar…" Command="{Binding AsignarCuentaClienteCommand}" Style="{StaticResource Boton.Enlace}" Margin="6,0,0,0"
-                                Visibility="{Binding FaltaCuentaCliente, Converter={StaticResource Visible}}" ToolTip="Asigna o crea la cuenta 430 del cliente en esta sociedad" />
+                                Visibility="{Binding FaltaCuentaCliente, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla FacturaVenta.AsignarCuentaCliente, Texto='Asigna o crea la cuenta 430 del cliente en esta sociedad'}" />
                       </WrapPanel>
                       <TextBlock Text="{Binding NombreCliente}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding NombreCliente}" VerticalAlignment="Center" />
                     </DockPanel>
@@ -142,7 +151,7 @@
                     <Button Content="{Binding TextoBuscarCliente}" Command="{Binding BuscarClienteCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,12,0"
                             Visibility="{Binding EditableCliente, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Busca el cliente por nombre, NIF o Id'}" />
                     <Button Content="Ficha del cliente" Command="{Binding AbrirFichaCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Center"
-                            Visibility="{Binding HayCliente, Converter={StaticResource Visible}}" ToolTip="Abre la ficha del tercero en otra pestaña" />
+                            Visibility="{Binding HayCliente, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla FacturaVenta.AbrirFicha, Texto='Abre la ficha del tercero en otra pestaña'}" />
                   </WrapPanel>
                 </StackPanel>
               </Border>

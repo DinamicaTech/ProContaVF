@@ -146,6 +146,24 @@
       </DataTemplate>
     </ResourceDictionary>
   </UserControl.Resources>
+  <UserControl.InputBindings>
+  <!-- Operativas sin tecla del catálogo de atajos (plataforma/atajos-de-teclado): se les puede dar una en Parámetros y tablas › Atajos de teclado. -->
+    <pc:Atajo Id="Terceros.BuscarTercero" Command="{Binding BuscarTerceroCommand}" />
+    <pc:Atajo Id="Terceros.VerCambios" Command="{Binding VerCambiosCommand}" />
+    <pc:Atajo Id="Terceros.AnadirDomicilio" Command="{Binding AnadirDomicilioCommand}" />
+    <pc:Atajo Id="Terceros.AnadirEmail" Command="{Binding AnadirEmailCommand}" />
+    <pc:Atajo Id="Terceros.PasarEmailPrincipal" Command="{Binding PasarEmailPrincipalCommand}" />
+    <pc:Atajo Id="Terceros.AnadirTelefono" Command="{Binding AnadirTelefonoCommand}" />
+    <pc:Atajo Id="Terceros.PasarTelefonoPrincipal" Command="{Binding PasarTelefonoPrincipalCommand}" />
+    <pc:Atajo Id="Terceros.AnadirGrupo" Command="{Binding AnadirGrupoCommand}" />
+    <pc:Atajo Id="Terceros.VincularPersona" Command="{Binding VincularPersonaCommand}" />
+    <pc:Atajo Id="Terceros.VincularOrganizacion" Command="{Binding VincularOrganizacionCommand}" />
+    <pc:Atajo Id="Terceros.MandatoSepa" Command="{Binding MandatoSepaCommand}" />
+    <pc:Atajo Id="Terceros.PasarOperador" Command="{Binding PasarOperadorCommand}" />
+    <pc:Atajo Id="Terceros.CambiarContrasenaOperador" Command="{Binding CambiarContrasenaOperadorCommand}" />
+    <pc:Atajo Id="Terceros.NuevoPerfil" Command="{Binding NuevoPerfilCommand}" />
+    <pc:Atajo Id="Terceros.RecargarHistorial" Command="{Binding RecargarHistorialCommand}" />
+  </UserControl.InputBindings>
 
   <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Reintentar" ComandoAccion="{Binding RecargarCommand}"
                   AyudaAccion="Vuelve a leer la ficha de la base de datos">
@@ -215,7 +233,7 @@
           <TextBlock Text="Sin cambios pendientes" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}"
                      Visibility="{Binding TieneCambios, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
           <Button x:Name="BotonVerCambios" Style="{StaticResource Boton.Enlace}" Content="Ver cuáles" Margin="8,0,0,0" Command="{Binding VerCambiosCommand}" VerticalAlignment="Center"
-                  Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" ToolTip="Muestra la lista de cambios pendientes de guardar" />
+                  Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Terceros.VerCambios, Texto='Muestra la lista de cambios pendientes de guardar'}" />
           <Popup IsOpen="{Binding VerCambios}" PlacementTarget="{Binding ElementName=BotonVerCambios}" Placement="Top" StaysOpen="False" AllowsTransparency="True">
             <Border Background="White" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="8" Effect="{StaticResource Sombra.Menu}" MaxWidth="640">
               <StackPanel>
@@ -306,7 +324,7 @@
               <!-- Domicilios -->
               <DockPanel Margin="0,10,0,10" Width="1240" HorizontalAlignment="Left">
                 <Button DockPanel.Dock="Right" Content="Añadir domicilio" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirDomicilioCommand}"
-                        ToolTip="Añade un domicilio adicional con su finalidad (envío, almacén…)" />
+                        ToolTip="{pc:Tecla Terceros.AnadirDomicilio, Texto='Añade un domicilio adicional con su finalidad (envío, almacén…)'}" />
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="Domicilios" Style="{StaticResource Seccion.Ficha}" />
                   <TextBlock Text="Principal y adicionales, con su finalidad." Style="{StaticResource Texto.Apagado}" Margin="10,0,0,0" VerticalAlignment="Center" />
@@ -444,12 +462,12 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Button Content="Añadir email" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirEmailCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
-                          ToolTip="Añade una dirección de email a la lista" />
+                          ToolTip="{pc:Tecla Terceros.AnadirEmail, Texto='Añade una dirección de email a la lista'}" />
                   <!-- Email antiguo de la ficha, solo si aún no está en la lista -->
                   <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding MostrarEmailAntiguo, Converter={StaticResource Visible}}">
                     <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0">Email de la ficha antigua: <Run Text="{Binding EmailPrincipal, Mode=OneWay}" /></TextBlock>
                     <Button Style="{StaticResource Boton.Enlace}" Content="Añadirlo a la lista" Command="{Binding PasarEmailPrincipalCommand}" VerticalAlignment="Center"
-                            ToolTip="Copia este email a la lista, donde se le pueden marcar finalidades; el programa antiguo lo guardaba aparte" />
+                            ToolTip="{pc:Tecla Terceros.PasarEmailPrincipal, Texto='Copia este email a la lista, donde se le pueden marcar finalidades; el programa antiguo lo guardaba aparte'}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -481,12 +499,12 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Button Content="Añadir teléfono" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirTelefonoCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
-                          ToolTip="Añade un número de teléfono a la lista" />
+                          ToolTip="{pc:Tecla Terceros.AnadirTelefono, Texto='Añade un número de teléfono a la lista'}" />
                   <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding MostrarTelefonoAntiguo, Converter={StaticResource Visible}}">
                     <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0">Teléfono de la ficha antigua: <Run Text="{Binding TelefonoPrincipal, Mode=OneWay}" /></TextBlock>
                     <Button Style="{StaticResource Boton.Enlace}" Content="Añadirlo a la lista" Command="{Binding PasarTelefonoPrincipalCommand}" VerticalAlignment="Center"
                             Visibility="{Binding TelefonoAntiguoValido, Converter={StaticResource Visible}}"
-                            ToolTip="Copia este teléfono a la lista; el programa antiguo lo guardaba aparte" />
+                            ToolTip="{pc:Tecla Terceros.PasarTelefonoPrincipal, Texto='Copia este teléfono a la lista; el programa antiguo lo guardaba aparte'}" />
                     <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Text="(no parece un teléfono: si es una dirección, cópiala al domicilio)"
                                Visibility="{Binding TelefonoAntiguoValido, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
                   </StackPanel>
@@ -520,7 +538,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Button Content="Añadir persona" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirGrupoCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
-                          ToolTip="Añade una persona de contacto sin crear una ficha de tercero para ella; luego le asignas emails y teléfonos en la columna «Persona»" />
+                          ToolTip="{pc:Tecla Terceros.AnadirGrupo, Texto='Añade una persona de contacto sin crear una ficha de tercero para ella; luego le asignas emails y teléfonos en la columna «Persona»'}" />
                 </StackPanel>
               </Border>
 
@@ -580,9 +598,9 @@
                   </ItemsControl>
                   <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                     <Button Content="Vincular persona…" pc:Iconos.Icono="{StaticResource Icono.link}" Command="{Binding VincularPersonaCommand}" Margin="0,0,8,0"
-                            ToolTip="Elige en el buscador de terceros una persona que es contacto de este tercero; al guardar recibe el rol Contacto si no lo tiene" />
+                            ToolTip="{pc:Tecla Terceros.VincularPersona, Texto='Elige en el buscador de terceros una persona que es contacto de este tercero; al guardar recibe el rol Contacto si no lo tiene'}" />
                     <Button Content="Vincular a organización…" pc:Iconos.Icono="{StaticResource Icono.link}" Command="{Binding VincularOrganizacionCommand}"
-                            ToolTip="Elige en el buscador la organización de la que este tercero es contacto; al guardar recibe el rol Contacto si no lo tiene" />
+                            ToolTip="{pc:Tecla Terceros.VincularOrganizacion, Texto='Elige en el buscador la organización de la que este tercero es contacto; al guardar recibe el rol Contacto si no lo tiene'}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -834,7 +852,7 @@
                       </StackPanel>
                       <Button Style="{StaticResource Boton.Enlace}" Content="Pasar aquí un operador…" Command="{Binding PasarOperadorCommand}" VerticalAlignment="Center" Margin="0,0,10,0"
                               Visibility="{Binding PuedePasarOperador, Converter={StaticResource Visible}}"
-                              ToolTip="Si esta persona ya entra en ProContaVF desde otra ficha (por ejemplo, una ficha repetida que creó la migración), pasa aquí ese operador al momento, con su nombre de entrada, su contraseña y sus grupos" />
+                              ToolTip="{pc:Tecla Terceros.PasarOperador, Texto='Si esta persona ya entra en ProContaVF desde otra ficha (por ejemplo, una ficha repetida que creó la migración), pasa aquí ese operador al momento, con su nombre de entrada, su contraseña y sus grupos'}" />
                       <Button Content="Activar" Command="{Binding ActivarRolCommand}" CommandParameter="operador" Style="{StaticResource Boton.Pequeno}"
                               IsEnabled="{Binding PuedeActivarOperador}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaActivarOperador}"
                               Visibility="{Binding OperadorActivo, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
@@ -856,7 +874,7 @@
                         <StackPanel Orientation="Horizontal">
                           <Button Content="Contraseña…" Command="{Binding CambiarContrasenaOperadorCommand}" Style="{StaticResource Boton.Pequeno}" VerticalAlignment="Center"
                                   ToolTipService.ShowOnDisabled="True"
-                                  ToolTip="Pone, cambia o quita su contraseña al momento (vacía: entra sin contraseña). Disponible cuando el operador ya está guardado y activo" />
+                                  ToolTip="{pc:Tecla Terceros.CambiarContrasenaOperador, Texto='Pone, cambia o quita su contraseña al momento (vacía: entra sin contraseña). Disponible cuando el operador ya está guardado y activo'}" />
                           <TextBlock Text="{Binding TextoContrasenaOperador}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" MaxWidth="520" />
                         </StackPanel>
                       </StackPanel>
@@ -891,7 +909,7 @@
             <ContentControl DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource ResumenErrores}" />
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
               <Button DockPanel.Dock="Right" Content="Nuevo perfil…" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding NuevoPerfilCommand}"
-                      ToolTip="Crea un perfil nuevo en el catálogo (al momento) y lo asigna a esta ficha (se guarda con la ficha)" />
+                      ToolTip="{pc:Tecla Terceros.NuevoPerfil, Texto='Crea un perfil nuevo en el catálogo (al momento) y lo asigna a esta ficha (se guarda con la ficha)'}" />
               <TextBlock Text="Perfiles" Style="{StaticResource Seccion.Ficha}" />
               <TextBlock Text="Arrastra un perfil de una lista a la otra para asignarlo o quitarlo; también con doble clic, con Intro o con la flecha. Mayús o Ctrl para elegir varios."
                          Style="{StaticResource Texto.Apagado}" Margin="10,0,0,0" VerticalAlignment="Center" />
@@ -1015,7 +1033,7 @@
             <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
               <StackPanel Orientation="Horizontal">
                 <Button Content="Actualizar" pc:Iconos.Icono="{StaticResource Icono.refresh}" Command="{Binding RecargarHistorialCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
-                        ToolTip="Vuelve a leer el historial de la base de datos" />
+                        ToolTip="{pc:Tecla Terceros.RecargarHistorial, Texto='Vuelve a leer el historial de la base de datos'}" />
                 <Button Content="Exportar a Excel" pc:Iconos.Icono="{StaticResource Icono.xls}" Command="{Binding ExportarExcelCommand, ElementName=TablaHistorial}" Style="{StaticResource Boton.Pequeno}"
                         ToolTip="Exporta todas las filas del historial con las columnas visibles" />
               </StackPanel>

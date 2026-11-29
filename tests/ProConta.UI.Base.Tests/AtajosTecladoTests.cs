@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -22,6 +23,16 @@ public class AtajosTecladoTests
         .. Terceros.UI.Atajos.OperativasTerceros.Todas,
         .. Facturacion.UI.Atajos.OperativasFacturacion.Todas,
         .. Correo.UI.Atajos.OperativasCorreo.Todas,
+        .. Activos.UI.Atajos.OperativasSinTecla.Todas,
+        .. Compras.UI.Atajos.OperativasSinTecla.Todas,
+        .. Contabilidad.UI.Atajos.OperativasSinTecla.Todas,
+        .. Correo.UI.Atajos.OperativasSinTecla.Todas,
+        .. Documentos.UI.Atajos.OperativasSinTecla.Todas,
+        .. Facturacion.UI.Atajos.OperativasSinTecla.Todas,
+        .. Inicio.UI.Atajos.OperativasSinTecla.Todas,
+        .. Nominas.UI.Atajos.OperativasSinTecla.Todas,
+        .. Norma43.UI.Atajos.OperativasSinTecla.Todas,
+        .. Terceros.UI.Atajos.OperativasSinTecla.Todas,
     ];
 
     private static Dictionary<string, string> PorDefecto() => CatalogoInicial.ToDictionary(o => o.Id, o => o.TeclaPorDefecto);
@@ -32,6 +43,41 @@ public class AtajosTecladoTests
         var repetidos = CatalogoInicial.GroupBy(o => o.Id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         Assert.Empty(repetidos);
         Assert.All(CatalogoInicial, o => Assert.True(o.Id.Length <= 100, $"{o.Id} no cabe en AtajosTeclado.IdOperativa (100)"));
+    }
+
+    [Fact]
+    public void Las_operativas_de_menus_y_botones_se_publican_sin_tecla_y_con_texto()
+    {
+        var sinTecla = CatalogoInicial.Where(o => o.Ambito == AmbitoAtajo.Pantalla && o.TeclaPorDefecto.Length == 0).ToList();
+        Assert.True(sinTecla.Count > 250, $"Solo hay {sinTecla.Count} operativas sin tecla");
+        Assert.All(sinTecla, o =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(o.Texto), o.Id);
+            Assert.False(string.IsNullOrWhiteSpace(o.Descripcion), o.Id);
+            Assert.False(string.IsNullOrWhiteSpace(o.Pantalla), o.Id);
+        });
+    }
+
+    [Fact]
+    public void Todo_id_que_usan_las_pantallas_esta_en_el_catalogo()
+    {
+        // Sube desde la carpeta de las pruebas hasta la raíz del repositorio (la que tiene src).
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var ids = CatalogoInicial.Select(o => o.Id).ToHashSet();
+        var patron = new System.Text.RegularExpressions.Regex(@"pc:Atajo Id=""([^""]+)""|pc:Tecla ([A-Za-z0-9]+\.[A-Za-z0-9]+)");
+        var faltan = new List<string>();
+        foreach (var f in Directory.EnumerateFiles(Path.Combine(dir!.FullName, "src"), "*.xaml", SearchOption.AllDirectories))
+        {
+            if (f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)) continue;
+            foreach (System.Text.RegularExpressions.Match m in patron.Matches(File.ReadAllText(f)))
+            {
+                var id = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+                if (!ids.Contains(id)) faltan.Add($"{Path.GetFileName(f)}: {id}");
+            }
+        }
+        Assert.True(faltan.Count == 0, "No están en el catálogo: " + string.Join(", ", faltan.Distinct()));
     }
 
     [Fact]

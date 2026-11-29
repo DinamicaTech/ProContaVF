@@ -55,20 +55,20 @@
     </DataTemplate>
     <ContextMenu x:Key="Menu.Periodos">
       <MenuItem Header="Contabilizar" Command="{Binding ContabilizarCommand}" ToolTip="{Binding AyudaContabilizar}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Pantalla.Contabilizar}" />
-      <MenuItem Header="Deshacer la contabilización…" Command="{Binding DeshacerCommand}" ToolTip="{Binding AyudaDeshacer}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="Reemplazar con otro fichero…" Command="{Binding ReemplazarCommand}" ToolTip="{Binding AyudaReemplazar}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.Deshacer}" Header="Deshacer la contabilización…" Command="{Binding DeshacerCommand}" ToolTip="{Binding AyudaDeshacer}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.Reemplazar}" Header="Reemplazar con otro fichero…" Command="{Binding ReemplazarCommand}" ToolTip="{Binding AyudaReemplazar}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
-      <MenuItem Header="Ver los asientos" Command="{Binding VerAsientosCommand}" ToolTip="Abre los asientos de los periodos elegidos (doble clic en una nómina: el suyo)" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="Abrir el correo de origen" Command="{Binding AbrirCorreoCommand}" ToolTip="Abre la pantalla de correo recibido, donde está el mensaje con el Excel (solo si llegó por correo)" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.VerAsientos}" Header="Ver los asientos" Command="{Binding VerAsientosCommand}" ToolTip="Abre los asientos de los periodos elegidos (doble clic en una nómina: el suyo)" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.AbrirCorreo}" Header="Abrir el correo de origen" Command="{Binding AbrirCorreoCommand}" ToolTip="Abre la pantalla de correo recibido, donde está el mensaje con el Excel (solo si llegó por correo)" ToolTipService.ShowOnDisabled="True" />
       <Separator />
-      <MenuItem Header="Importar fichero…" Command="{Binding ImportarCommand}" ToolTip="Elige el Excel de nóminas de la gestoría e impórtalo (también puedes soltarlo en la pantalla)" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.Importar}" Header="Importar fichero…" Command="{Binding ImportarCommand}" ToolTip="Elige el Excel de nóminas de la gestoría e impórtalo (también puedes soltarlo en la pantalla)" />
       <MenuItem Header="Exportar a Excel" Click="ExportarPeriodos_Click" ToolTip="Guarda en Excel la lista de periodos que se ve, con las mismas columnas" />
       <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las nóminas del ejercicio" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Nominas">
-      <MenuItem Header="Abrir la ficha del empleado" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del tercero, en su pestaña Nóminas. Si no se puede, primero resuelve el trabajador" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.AbrirFicha}" Header="Abrir la ficha del empleado" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del tercero, en su pestaña Nóminas. Si no se puede, primero resuelve el trabajador" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" InputGestureText="Doble clic" ToolTip="Abre el asiento de la nómina (si ya está contabilizada)" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem Header="Resolver trabajador…" Command="{Binding ResolverCommand}" ToolTip="Asigna la nómina a un tercero existente o da de alta el empleado (solo si no se ha reconocido)" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Nominas.Resolver}" Header="Resolver trabajador…" Command="{Binding ResolverCommand}" ToolTip="Asigna la nómina a un tercero existente o da de alta el empleado (solo si no se ha reconocido)" ToolTipService.ShowOnDisabled="True" />
       <Separator />
       <MenuItem Header="Exportar a Excel" Click="ExportarNominas_Click" ToolTip="Guarda en Excel las nóminas del periodo, con las mismas columnas" />
     </ContextMenu>
@@ -76,6 +76,15 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Contabilizar" Command="{Binding ContabilizarCommand}" />
+    <pc:Atajo Id="Nominas.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="Nominas.Reemplazar" Command="{Binding ReemplazarCommand}" />
+    <pc:Atajo Id="Nominas.VerAsientos" Command="{Binding VerAsientosCommand}" />
+    <pc:Atajo Id="Nominas.AbrirCorreo" Command="{Binding AbrirCorreoCommand}" />
+    <pc:Atajo Id="Nominas.Importar" Command="{Binding ImportarCommand}" />
+    <pc:Atajo Id="Nominas.AbrirFicha" Command="{Binding AbrirFichaCommand}" />
+    <pc:Atajo Id="Nominas.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="Nominas.Resolver" Command="{Binding ResolverCommand}" />
+    <pc:Atajo Id="Nominas.ResolverPrimero" Command="{Binding ResolverPrimeroCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -84,7 +93,7 @@
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Importar fichero…" Style="{StaticResource Boton.Primario}" Command="{Binding ImportarCommand}" pc:Iconos.Icono="{StaticResource Icono.xls}"
                 AutomationProperties.Name="Importar fichero" VerticalAlignment="Center"
-                ToolTip="Elige el Excel de nóminas de la gestoría e impórtalo. También puedes soltarlo en esta pantalla; los que llegan por correo se importan solos" />
+                ToolTip="{pc:Tecla Nominas.Importar, Texto='Elige el Excel de nóminas de la gestoría e impórtalo. También puedes soltarlo en esta pantalla; los que llegan por correo se importan solos'}" />
         <TextBlock DockPanel.Dock="Right" Text="Suelta aquí el Excel de la gestoría" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Nóminas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -111,7 +120,7 @@
         <pc:Nota Tipo="Aviso" Margin="0,8,0,0" Visibility="{Binding HayIncidencia, Converter={StaticResource Visible}}">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Resolver…" Style="{StaticResource Boton.Pequeno}" Command="{Binding ResolverPrimeroCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
-                    ToolTip="Resuelve uno a uno los trabajadores sin reconocer de ese periodo y, al terminar, te ofrece contabilizarlo" />
+                    ToolTip="{pc:Tecla Nominas.ResolverPrimero, Texto='Resuelve uno a uno los trabajadores sin reconocer de ese periodo y, al terminar, te ofrece contabilizarlo'}" />
             <TextBlock Text="{Binding TextoIncidencia}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
         </pc:Nota>

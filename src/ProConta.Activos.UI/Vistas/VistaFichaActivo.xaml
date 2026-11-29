@@ -205,6 +205,15 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="FichaActivo.CambiarCoste" Command="{Binding CambiarCosteCommand}" />
+    <pc:Atajo Id="FichaActivo.NuevaCompra" Command="{Binding NuevaCompraCommand}" />
+    <pc:Atajo Id="FichaActivo.Vender" Command="{Binding VenderCommand}" />
+    <pc:Atajo Id="FichaActivo.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="FichaActivo.ElegirCentro" Command="{Binding ElegirCentroCommand}" />
+    <pc:Atajo Id="FichaActivo.CalcularConstruccion" Command="{Binding CalcularConstruccionCommand}" />
+    <pc:Atajo Id="FichaActivo.ExportarCuenta" Command="{Binding ExportarCuentaCommand}" />
+    <pc:Atajo Id="FichaActivo.GenerarSubcuentas" Command="{Binding GenerarSubcuentasCommand}" />
+    <pc:Atajo Id="FichaActivo.AbrirAmortizacion" Command="{Binding AbrirAmortizacionCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -216,12 +225,12 @@
                      Visibility="{Binding EsFinanciero, Converter={StaticResource Visible}}" />
           <Button Content="Nueva compra…" Style="{StaticResource Boton.Primario}" Command="{Binding NuevaCompraCommand}" Margin="0,0,8,0"
                   Visibility="{Binding EsFinanciero, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Anota otra compra de participaciones: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo" />
+                  ToolTip="{pc:Tecla FichaActivo.NuevaCompra, Texto='Anota otra compra de participaciones: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo'}" />
           <Button Content="Vender…" Style="{StaticResource Boton}" Command="{Binding VenderCommand}" Margin="0,0,8,0"
                   Visibility="{Binding EsFinanciero, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Anota una venta de participaciones: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, el activo pasa a inactivo" />
+                  ToolTip="{pc:Tecla FichaActivo.Vender, Texto='Anota una venta de participaciones: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, el activo pasa a inactivo'}" />
           <Button Content="Ver el Mayor" Style="{StaticResource Boton}" Command="{Binding MayorCommand}" Margin="0,0,8,0" Visibility="{Binding Propio, Converter={StaticResource Visible}}"
-                  ToolTip="Abre el Mayor con todas las subcuentas del activo en el ejercicio de trabajo" />
+                  ToolTip="{pc:Tecla FichaActivo.Mayor, Texto='Abre el Mayor con todas las subcuentas del activo en el ejercicio de trabajo'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}"
                   ToolTip="Vuelve a leer el activo, sus cifras y sus subcuentas (F5); en un activo financiero, también sus cotizaciones. Si hay cambios sin guardar, pregunta antes" />
         </StackPanel>
@@ -359,7 +368,7 @@
                       HeadersVisibility="Column" SelectionMode="Single" HorizontalAlignment="Left" MouseDoubleClick="Abrible_MouseDoubleClick" AutomationProperties.Name="Operaciones del activo financiero">
               <DataGrid.ContextMenu>
                 <ContextMenu>
-                  <MenuItem Header="Cambiar el importe…" Command="{Binding CambiarCosteCommand}" ToolTipService.ShowOnDisabled="True"
+                  <MenuItem InputGestureText="{pc:Tecla FichaActivo.CambiarCoste}" Header="Cambiar el importe…" Command="{Binding CambiarCosteCommand}" ToolTipService.ShowOnDisabled="True"
                             ToolTip="Pone el importe total que te ha confirmado el bróker para la compra o venta marcada; el coste del activo se recalcula (no en las ya conciliadas con el banco)" />
                 </ContextMenu>
               </DataGrid.ContextMenu>
@@ -464,7 +473,7 @@
                         <TextBox Text="{Binding Centro, Mode=OneWay, ValidatesOnNotifyDataErrors=True}" IsReadOnly="True" Width="260"
                                  ToolTip="Centro de coste del activo: en él se apuntan sus gastos e ingresos y de él hereda la actividad de IVA" />
                         <Button Content="Elegir…" Style="{StaticResource Boton}" Command="{Binding ElegirCentroCommand}" Margin="6,0,0,0"
-                                ToolTip="Elige el centro de coste del activo entre los centros activos e imputables de la sociedad" />
+                                ToolTip="{pc:Tecla FichaActivo.ElegirCentro, Texto='Elige el centro de coste del activo entre los centros activos e imputables de la sociedad'}" />
                       </StackPanel>
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding VerCompraPropia, Converter={StaticResource Visible}}">
@@ -500,7 +509,7 @@
                         <TextBox Text="{Binding PorcentajeConstruccion, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="70" TextAlignment="Right"
                                  ToolTip="Valor de la construcción sobre el total catastral. Se calcula solo al cambiar los valores catastrales y se puede corregir" />
                         <Button Content="Calcular" Style="{StaticResource Boton.Pequeno}" Command="{Binding CalcularConstruccionCommand}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                ToolTip="Vuelve a calcular el % con los valores catastrales (construcción / suelo + construcción)" />
+                                ToolTip="{pc:Tecla FichaActivo.CalcularConstruccion, Texto='Vuelve a calcular el % con los valores catastrales (construcción / suelo + construcción)'}" />
                       </StackPanel>
                     </StackPanel>
                   </WrapPanel>
@@ -577,7 +586,7 @@
                         ToolTip="Añade el importe del ejercicio anterior y la diferencia (en la vista Resumen)" />
               <CheckBox Content="Añadir su parte de gastos generales" IsChecked="{Binding AnadirGenerales}" VerticalAlignment="Center" Margin="0,0,14,4" ToolTip="{Binding AyudaGenerales}" />
               <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarCuentaCommand}" VerticalAlignment="Center" Margin="0,0,0,4"
-                      ToolTip="Guarda en Excel la cuenta de resultados que se ve, con los doce meses, el año y la comparación" />
+                      ToolTip="{pc:Tecla FichaActivo.ExportarCuenta, Texto='Guarda en Excel la cuenta de resultados que se ve, con los doce meses, el año y la comparación'}" />
             </WrapPanel>
             <pc:Nota Tipo="Info" Margin="0,0,0,8" MaxWidth="1100" HorizontalAlignment="Left" Visibility="{Binding AvisoCuenta, Converter={StaticResource Visible}}">
               <TextBlock Text="{Binding AvisoCuenta}" TextWrapping="Wrap" />
@@ -719,7 +728,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <Button DockPanel.Dock="Right" Content="Generar las que falten…" Style="{StaticResource Boton}" Command="{Binding GenerarSubcuentasCommand}" VerticalAlignment="Center"
                       ToolTipService.ShowOnDisabled="True"
-                      ToolTip="Propone las subcuentas de su plantilla que le faltan en el ejercicio de trabajo (o con otro nombre) y las crea al confirmar" />
+                      ToolTip="{pc:Tecla FichaActivo.GenerarSubcuentas, Texto='Propone las subcuentas de su plantilla que le faltan en el ejercicio de trabajo (o con otro nombre) y las crea al confirmar'}" />
               <TextBlock Text="{Binding TextoPlantilla}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
             <pc:Nota DockPanel.Dock="Top" Tipo="Aviso" Margin="0,0,0,8" MaxWidth="1100" HorizontalAlignment="Left" Visibility="{Binding HayQueFaltan, Converter={StaticResource Visible}}">
@@ -755,7 +764,7 @@
                 <TextBlock Text="La amortización se calcula y se contabiliza desde Contabilidad › Amortización de activos. El primer año y el último cuentan los días reales y la cuota nunca supera lo pendiente."
                            TextWrapping="Wrap" MaxWidth="760" VerticalAlignment="Center" />
                 <Button Content="Abrir Amortización de activos" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirAmortizacionCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Abre la pantalla del proceso de amortización de todos los activos" />
+                        ToolTip="{pc:Tecla FichaActivo.AbrirAmortizacion, Texto='Abre la pantalla del proceso de amortización de todos los activos'}" />
               </StackPanel>
             </pc:Nota>
             <DataGrid x:Name="TablaAmortizacion" Style="{StaticResource Tabla}" ItemsSource="{Binding FilasAmortizacion}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
