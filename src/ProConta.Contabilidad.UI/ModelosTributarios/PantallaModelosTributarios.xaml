@@ -82,10 +82,6 @@
     <ItemsPanelTemplate x:Key="Panel.Horizontal"><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
 
     <!-- Columnas comunes de las dos tablas de periodos -->
-    <DataTemplate x:Key="Celda.Marca">
-      <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" Focusable="False"
-                ToolTip="Marca el periodo para sus acciones (clic derecho o «⋯»); con varios marcados, en bloque" />
-    </DataTemplate>
     <DataTemplate x:Key="Celda.Estado">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
         <Border Style="{StaticResource Pastilla.Estado}" ToolTip="{Binding AyudaEstado}">
@@ -251,20 +247,13 @@
                     <Button Content="{Binding ProcesoDetalle}" ContentStringFormat="Abrir «{0}»" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirProcesoCommand}" Margin="0,0,14,0"
                             Visibility="{Binding HayProceso, Converter={StaticResource Visible}}" ToolTip="Abre la pantalla del proceso relacionado con este modelo" />
                     <Button Content="{Binding TextoCasillasDetalle}" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirCasillasDetalleCommand}"
-                            ToolTip="Abre las casillas del periodo marcado (o del último cerrado), con lo que impide presentarlo y sus avisos" />
+                            ToolTip="Abre las casillas del periodo seleccionado (o del último cerrado), con lo que impide presentarlo y sus avisos" />
                   </StackPanel>
                 </StackPanel>
                 <DataGrid x:Name="TablaDetalle" Style="{StaticResource Tabla}" ItemsSource="{Binding Periodos}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                          SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Periodos del modelo" ContextMenuOpening="Tabla_ContextMenuOpening"
-                          PreviewMouseLeftButtonUp="Tabla_PreviewMouseLeftButtonUp">
+                          pc:SeleccionMarcada.Activa="True" RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Periodos del modelo" ContextMenuOpening="Tabla_ContextMenuOpening">
                   <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
                   <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="34" CellTemplate="{StaticResource Celda.Marca}">
-                      <DataGridTemplateColumn.Header>
-                        <CheckBox IsChecked="{Binding DataContext.TodosMarcadosDetalle, RelativeSource={RelativeSource AncestorType=UserControl}}" IsThreeState="False"
-                                  ToolTip="Marcar o desmarcar todos" Focusable="False" />
-                      </DataGridTemplateColumn.Header>
-                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" Width="64" ElementStyle="{StaticResource Texto.Celda}" FontWeight="SemiBold" />
                     <DataGridTextColumn Header="Plazo" Binding="{Binding Plazo}" Width="140" ElementStyle="{StaticResource Texto.Celda}" />
                     <DataGridTemplateColumn Header="Estado" Width="230" CellTemplate="{StaticResource Celda.Estado}" />
@@ -304,16 +293,9 @@
                 <TextBlock Text="{Binding TextoPlazos}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" />
               </DockPanel>
               <DataGrid x:Name="TablaPlazos" Style="{StaticResource Tabla}" ItemsSource="{Binding PeriodosPlazo}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                        SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Periodos por plazo" ContextMenuOpening="Tabla_ContextMenuOpening"
-                        PreviewMouseLeftButtonUp="Tabla_PreviewMouseLeftButtonUp">
+                        pc:SeleccionMarcada.Activa="True" RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Periodos por plazo" ContextMenuOpening="Tabla_ContextMenuOpening">
                 <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
                 <DataGrid.Columns>
-                  <DataGridTemplateColumn Width="34" CellTemplate="{StaticResource Celda.Marca}">
-                    <DataGridTemplateColumn.Header>
-                      <CheckBox IsChecked="{Binding DataContext.TodosMarcadosPlazo, RelativeSource={RelativeSource AncestorType=UserControl}}" IsThreeState="False"
-                                ToolTip="Marcar o desmarcar todos" Focusable="False" />
-                    </DataGridTemplateColumn.Header>
-                  </DataGridTemplateColumn>
                   <DataGridTextColumn Header="Plazo hasta" Binding="{Binding PlazoHasta}" Width="90" ElementStyle="{StaticResource Texto.Celda}" />
                   <DataGridTextColumn Header="Modelo" Binding="{Binding Id}" Width="66" ElementStyle="{StaticResource Texto.Celda.Mono}" FontWeight="SemiBold" />
                   <DataGridTextColumn Header="" Binding="{Binding NombreModelo}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />

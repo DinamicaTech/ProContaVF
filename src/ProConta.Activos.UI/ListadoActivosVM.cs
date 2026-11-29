@@ -10,7 +10,7 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Activos.UI;
 
 /// <summary>Una fila del listado con su casilla: un clic en la fila la marca o la desmarca.</summary>
-public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejercicio = 0) : ModeloVista
+public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejercicio = 0) : ModeloVista, ProConta.UI.Base.Tablas.IFilaMarcable
 {
     private bool _marcado;
 
@@ -258,7 +258,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<FilaActivoVM> Filas { get => _filas; private set { _filas = value; Avisar(nameof(Filas)); } }
     public IReadOnlyList<FilaActivoVM> Marcadas => _filas.Where(f => f.Marcado).ToList();
     public bool TodosMarcados { get => _filas.Count > 0 && _filas.All(f => f.Marcado); set => MarcarTodos(value); }
-    public string Recuento => Formatos.Plural(_filas.Count, "activo", "activos") + (Marcadas.Count > 0 ? $" · {Formatos.Plural(Marcadas.Count, "marcado", "marcados")}" : "");
+    public string Recuento => Formatos.Plural(_filas.Count, "activo", "activos") + (Marcadas.Count > 0 ? $" · {Formatos.Plural(Marcadas.Count, "seleccionado", "seleccionados")}" : "");
 
     private IEnumerable<FilaActivoVM> Propios => _filas.Where(f => f.Propio);
     public bool HayTotales => Propios.Any();
@@ -448,7 +448,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
             var cuentas = await _modulo.Contexto.Servicio.CuentasDeActivosAsync(_modulo.Contexto.Trabajo, Marcadas.Select(f => f.Id).ToList());
             if (cuentas.Count == 0)
             {
-                _modulo.Dialogos.Error("Sin subcuentas", "Los activos marcados no tienen subcuentas en el ejercicio de trabajo. Usa «Generar las subcuentas que le falten…» para crearlas.");
+                _modulo.Dialogos.Error("Sin subcuentas", "Los activos seleccionados no tienen subcuentas en el ejercicio de trabajo. Usa «Generar las subcuentas que le falten…» para crearlas.");
                 return;
             }
             _modulo.Contexto.AbrirMayor?.Invoke(cuentas, []);

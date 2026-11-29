@@ -24,7 +24,7 @@ public sealed class VinculoVM(Vinculo vinculo)
 /// Una fila de la pantalla Documentos o del panel de una ficha. En la bandeja, el tipo, la fecha y el título se editan en la propia fila y se guardan
 /// al cambiarlos (<see cref="Cambiado"/>); un clic fuera de los campos marca o desmarca la fila.
 /// </summary>
-public sealed class FilaDocumentoVM : ModeloVista
+public sealed class FilaDocumentoVM : ModeloVista, ProConta.UI.Base.Tablas.IFilaMarcable
 {
     private bool _marcado;
     private string? _tipo;

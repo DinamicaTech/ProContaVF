@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 namespace ProConta.Activos.UI.Vistas;
 
-/// <summary>Listado de activos: un clic en una fila la marca o la desmarca (sin Ctrl ni Mayús), doble clic abre la ficha.</summary>
+/// <summary>Listado de activos: selección normal de Windows (<see cref="ProConta.UI.Base.Tablas.SeleccionMarcada"/>), doble clic o Intro abre la ficha.</summary>
 public partial class VistaListadoActivos : UserControl
 {
     private ListadoActivosVM? _vm;
@@ -63,13 +63,6 @@ public partial class VistaListadoActivos : UserControl
         return false;
     }
 
-    private void Tabla_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        // La casilla se marca sola; en el resto de la fila, el clic hace lo mismo que la casilla.
-        if (DentroDe<CheckBox>(e.OriginalSource) || DentroDe<DataGridColumnHeader>(e.OriginalSource) || DentroDe<Thumb>(e.OriginalSource)) return;
-        if (FilaDe(sender, e.OriginalSource) is { } fila) fila.Marcado = !fila.Marcado;
-    }
-
     private void Tabla_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (DentroDe<CheckBox>(e.OriginalSource) || FilaDe(sender, e.OriginalSource) is not { } fila || Vm is null) return;
@@ -77,16 +70,10 @@ public partial class VistaListadoActivos : UserControl
         e.Handled = true;
     }
 
-    private void Tabla_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (FilaDe(sender, e.OriginalSource) is { } fila) Vm?.MarcarSolo(fila);
-    }
-
     private void Tabla_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if ((sender as DataGrid)?.SelectedItem is not FilaActivoVM fila || Vm is null) return;
-        if (e.Key == Key.Space) { fila.Marcado = !fila.Marcado; e.Handled = true; }
-        else if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
+        if (e.Key == Key.Enter && Vm.AbrirCommand.CanExecute(fila)) { Vm.AbrirCommand.Execute(fila); e.Handled = true; }
     }
 }
 

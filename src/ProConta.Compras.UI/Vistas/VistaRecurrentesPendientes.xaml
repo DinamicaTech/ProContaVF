@@ -7,16 +7,16 @@
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Recurrentes">
       <MenuItem Header="Abrir el PDF de la última factura" Command="{Binding AbrirPdfCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre con el visor de Windows el PDF de la última factura registrada de ese proveedor, para ver qué factura y qué importe se esperan (solo con una marcada). También con doble clic" />
+                ToolTip="Abre con el visor de Windows el PDF de la última factura registrada de ese proveedor, para ver qué factura y qué importe se esperan (solo con una seleccionada). También con doble clic" />
       <MenuItem Header="Ver en Facturas recibidas" Command="{Binding VerFacturaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre Compras › Facturas recibidas con la última factura del proveedor a la vista (solo con una marcada; si es de otro ejercicio, te dice cómo verla)" />
+                ToolTip="Abre Compras › Facturas recibidas con la última factura del proveedor a la vista (solo con una seleccionada; si es de otro ejercicio, te dice cómo verla)" />
       <MenuItem Header="Abrir la ficha del proveedor" Command="{Binding AbrirFichaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre la ficha del proveedor (solo con una marcada). En Roles › Proveedor › «Facturas periódicas» puedes fijar su periodicidad o dejarlo fuera del control" />
+                ToolTip="Abre la ficha del proveedor (solo con una seleccionada). En Roles › Proveedor › «Facturas periódicas» puedes fijar su periodicidad o dejarlo fuera del control" />
       <Separator />
       <MenuItem Header="No llegará" Command="{Binding NoLlegaraCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Descarta los periodos marcados de esos proveedores: dejan de salir aquí y en Inicio, con tu nombre y la hora. Se puede deshacer con «Volver a esperarla»" />
+                ToolTip="Descarta los periodos seleccionados de esos proveedores: dejan de salir aquí y en Inicio, con tu nombre y la hora. Se puede deshacer con «Volver a esperarla»" />
       <MenuItem Header="Volver a esperarla" Command="{Binding VolverAEsperarCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Quita el descarte de los periodos marcados que dijiste que no llegarían: vuelven a salir como pendientes (marca «Mostrar descartadas» para verlos)" />
+                ToolTip="Quita el descarte de los periodos seleccionados que dijiste que no llegarían: vuelven a salir como pendientes (marca «Mostrar descartadas» para verlos)" />
     </ContextMenu>
     <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
       <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
@@ -61,7 +61,7 @@
           <TextBlock Text="{Binding TotalEstimado}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center">
-          <Run Text="{Binding Recuento, Mode=OneWay}" /> · Clic: marcar · Doble clic: abrir el PDF de la última · Clic derecho: acciones sobre lo marcado
+          <Run Text="{Binding Recuento, Mode=OneWay}" /> · Ctrl o Mayús + clic: varios · Doble clic: abrir el PDF de la última · Clic derecho: acciones sobre lo seleccionado
         </TextBlock>
       </DockPanel>
     </Border>
@@ -69,23 +69,10 @@
     <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
       <Grid Margin="14,8,14,8">
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="compras.recurrentes" TituloExportacion="Facturas recurrentes pendientes"
-                          IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Facturas recurrentes pendientes"
+                          IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas recurrentes pendientes"
                           HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Recurrentes}" RowStyle="{StaticResource Fila}"
-                          PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
-                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" PreviewKeyDown="Tabla_PreviewKeyDown">
+                          MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
           <pc:TablaProConta.Columns>
-            <DataGridTemplateColumn Width="34" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-              <DataGridTemplateColumn.Header>
-                <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                          ToolTip="Marca o desmarca todas las filas que se ven" />
-              </DataGridTemplateColumn.Header>
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            ToolTip="Marcada: el menú contextual actúa sobre ella. También se marca con un clic en la fila" />
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Proveedor" Binding="{Binding Proveedor}" Width="*" MinWidth="240" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="proveedor"
                                 pc:TablaProConta.Ayuda="Proveedor, con el nombre que se ve en Facturas recibidas" />
             <DataGridTemplateColumn Header="Periodicidad" Width="130" SortMemberPath="Periodicidad" pc:TablaProConta.Clave="periodicidad" pc:TablaProConta.RutaExportar="Periodicidad"

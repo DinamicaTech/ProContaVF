@@ -10,7 +10,7 @@ using ProConta.UI.Base.Controles;
 
 namespace ProConta.Contabilidad.UI.ModelosTributarios;
 
-/// <summary>Vista de la pantalla Modelos tributarios; la lógica está en <see cref="ModelosTributariosVM"/>. Aquí solo el menú contextual y el clic en la fila.</summary>
+/// <summary>Vista de la pantalla Modelos tributarios; la lógica está en <see cref="ModelosTributariosVM"/>. Aquí solo el menú contextual; la selección es la común de las tablas (SeleccionMarcada).</summary>
 public partial class PantallaModelosTributarios : UserControl
 {
     public PantallaModelosTributarios() => InitializeComponent();
@@ -42,14 +42,6 @@ public partial class PantallaModelosTributarios : UserControl
         menu.IsOpen = true;
     }
 
-    /// <summary>Un clic en la fila (fuera de la casilla y de «⋯») la marca o la desmarca, sin Ctrl ni Mayúsculas.</summary>
-    private void Tabla_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        var o = e.OriginalSource as DependencyObject;
-        for (var x = o; x is not null and not DataGridRow; x = x is Visual ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
-            if (x is ButtonBase) return;
-        if (FilaDe(o) is { } fila) fila.Marcado = !fila.Marcado;
-    }
 
     private ContextMenu Menu(ModelosTributariosVM vm)
     {
@@ -57,7 +49,7 @@ public partial class PantallaModelosTributarios : UserControl
         var marcados = vm.Marcados;
         menu.Items.Add(new MenuItem
         {
-            Header = marcados.Count == 1 ? $"{marcados[0].Id} · {marcados[0].Periodo} de {marcados[0].Datos.Ejercicio}" : $"{marcados.Count} periodos marcados",
+            Header = marcados.Count == 1 ? $"{marcados[0].Id} · {marcados[0].Periodo} de {marcados[0].Datos.Ejercicio}" : $"{marcados.Count} periodos seleccionados",
             IsEnabled = false, FontWeight = FontWeights.SemiBold,
         });
         foreach (var o in vm.OpcionesMenu())
@@ -362,7 +354,7 @@ public sealed class ModuloModelosTributarios(ContextoModelosTributarios contexto
 {
     private ModelosTributariosVM? _vm;
 
-    /// <summary>Abre la pantalla; con <paramref name="modelo"/> y <paramref name="periodo"/>, en ese periodo marcado (enlaces de Liquidación de IVA, Inicio y Fin de ejercicio).</summary>
+    /// <summary>Abre la pantalla; con <paramref name="modelo"/> y <paramref name="periodo"/>, en ese periodo seleccionado (enlaces de Liquidación de IVA, Inicio y Fin de ejercicio).</summary>
     public void Abrir(string? modelo = null, string? periodo = null)
     {
         if (_vm is not null)

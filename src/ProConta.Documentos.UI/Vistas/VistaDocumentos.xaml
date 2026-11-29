@@ -11,38 +11,38 @@
       </ResourceDictionary.MergedDictionaries>
       <ContextMenu x:Key="Menu.Bandeja">
         <MenuItem Header="Clasificar y archivar…" Command="{Binding ClasificarCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Elige el tipo, la fecha y el título del documento marcado y lo archiva en su carpeta (solo con uno marcado)" />
+                  ToolTip="Elige el tipo, la fecha y el título del documento seleccionado y lo archiva en su carpeta (solo con uno seleccionado)" />
         <MenuItem Header="Archivar" Command="{Binding ArchivarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Archiva los marcados que tienen tipo, fecha, título y algún vínculo; los demás se quedan aquí y se dice qué les falta" />
+                  ToolTip="Archiva los seleccionados que tienen tipo, fecha, título y algún vínculo; los demás se quedan aquí y se dice qué les falta" />
         <MenuItem Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Busca un modelo, ejercicio, tercero, activo, factura o asiento; con varios marcados, el vínculo se añade a todos" />
+                  ToolTip="Busca un modelo, ejercicio, tercero, activo, factura o asiento; con varios seleccionados, el vínculo se añade a todos" />
         <MenuItem Header="Poner tipo…" Command="{Binding PonerTipoCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Pone el mismo tipo a todos los marcados (por ejemplo, «Notificación de Hacienda»)" />
+                  ToolTip="Pone el mismo tipo a todos los seleccionados (por ejemplo, «Notificación de Hacienda»)" />
         <MenuItem Header="Abrir el fichero" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el fichero con el programa de Windows (solo con uno marcado). También con doble clic" />
+                  ToolTip="Abre el fichero con el programa de Windows (solo con uno seleccionado). También con doble clic" />
         <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno marcado)" />
+                  ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno seleccionado)" />
         <Separator />
         <MenuItem Header="Enviar a Facturas recibidas…" Command="{Binding EnviarComprasCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Para las facturas de compra que se han colado: las copia a la carpeta de facturas del ejercicio para que Compras las registre, y las quita de aquí" />
         <MenuItem Header="Quitar de la bandeja…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Quita los marcados de «Por clasificar» y manda su copia a la papelera de Windows" />
+                  ToolTip="Quita los seleccionados de «Por clasificar» y manda su copia a la papelera de Windows" />
       </ContextMenu>
       <ContextMenu x:Key="Menu.Archivo">
         <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el documento con el programa de Windows (solo con uno marcado). También con doble clic" />
+                  ToolTip="Abre el documento con el programa de Windows (solo con uno seleccionado). También con doble clic" />
         <MenuItem Header="Mostrar en la carpeta" Command="{Binding CarpetaCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Abre el Explorador en la carpeta del documento, con su fichero seleccionado" />
         <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno marcado)" />
+                  ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno seleccionado)" />
         <Separator />
         <MenuItem Header="Vincular a…" Command="{Binding VincularCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Con uno marcado, ves y cambias todos sus vínculos; con varios, el vínculo que elijas se añade a todos" />
+                  ToolTip="Con uno seleccionado, ves y cambias todos sus vínculos; con varios, el vínculo que elijas se añade a todos" />
         <MenuItem Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Guarda otro fichero como versión nueva (por ejemplo, el firmado); la anterior se conserva intacta" />
         <Separator />
         <MenuItem Header="Eliminar…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Elimina los marcados aunque estén vinculados: enseña a qué lo están y quita esos vínculos en el mismo paso. Sus ficheros van a la papelera de Windows. Los justificantes de la AEAT se quedan" />
+                  ToolTip="Elimina los seleccionados aunque estén vinculados: enseña a qué lo están y quita esos vínculos en el mismo paso. Sus ficheros van a la papelera de Windows. Los justificantes de la AEAT se quedan" />
       </ContextMenu>
       <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
         <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
@@ -104,7 +104,7 @@
     <!-- Pie -->
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
       <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center">
-        <Run Text="{Binding Recuento, Mode=OneWay}" /> · Clic: marcar · Doble clic: abrir · Clic derecho: acciones sobre lo marcado · Arrastra ficheros aquí para añadirlos
+        <Run Text="{Binding Recuento, Mode=OneWay}" /> · Ctrl o Mayús + clic: varios · Doble clic: abrir · Clic derecho: acciones sobre lo seleccionado · Arrastra ficheros aquí para añadirlos
       </TextBlock>
     </Border>
 
@@ -126,23 +126,11 @@
           <Grid>
             <!-- Bandeja «Por clasificar» -->
             <pc:TablaProConta x:Name="TablaBandeja" ItemsSource="{Binding Filas}" SelectedItem="{Binding Actual}" ClavePreferencias="documentos.bandeja" TituloExportacion="Documentos por clasificar"
-                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Documentos por clasificar"
+                              IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Documentos por clasificar"
                               HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Bandeja}" RowStyle="{StaticResource Fila}"
                               Visibility="{Binding VerBandeja, Converter={StaticResource Visible}}"
-                              PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
-                              PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" PreviewKeyDown="Tabla_PreviewKeyDown">
+                              MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
               <pc:TablaProConta.Columns>
-                <DataGridTemplateColumn Width="38" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-                  <DataGridTemplateColumn.Header>
-                    <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}" ToolTip="Marca o desmarca todos los que se ven" />
-                  </DataGridTemplateColumn.Header>
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                ToolTip="Marcado: el menú contextual actúa sobre él. También se marca con un clic en la fila" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Fichero" Binding="{Binding Fichero}" Width="170" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fichero"
                                     pc:TablaProConta.Ayuda="Nombre del fichero tal como llegó" />
                 <DataGridTemplateColumn Header="Tipo" Width="175" SortMemberPath="NombreTipo" pc:TablaProConta.Clave="tipo" pc:TablaProConta.RutaExportar="NombreTipo">
@@ -219,23 +207,11 @@
 
             <!-- Archivados -->
             <pc:TablaProConta x:Name="TablaArchivo" ItemsSource="{Binding Filas}" SelectedItem="{Binding Actual}" ClavePreferencias="documentos.archivo" TituloExportacion="Documentos"
-                              IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Documentos archivados"
+                              IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Documentos archivados"
                               HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Archivo}" RowStyle="{StaticResource Fila}"
                               Visibility="{Binding VerArchivo, Converter={StaticResource Visible}}"
-                              PreviewMouseLeftButtonDown="Tabla_PreviewMouseLeftButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick"
-                              PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" PreviewKeyDown="Tabla_PreviewKeyDown">
+                              MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
               <pc:TablaProConta.Columns>
-                <DataGridTemplateColumn Width="38" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" CanUserSort="False">
-                  <DataGridTemplateColumn.Header>
-                    <CheckBox IsChecked="{Binding DataContext.TodosMarcados, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}" ToolTip="Marca o desmarca todos los que se ven" />
-                  </DataGridTemplateColumn.Header>
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <CheckBox IsChecked="{Binding Marcado, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                ToolTip="Marcado: el menú contextual actúa sobre él. También se marca con un clic en la fila" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Fecha" Binding="{Binding FechaTexto}" SortMemberPath="FechaOrden" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
                                     pc:TablaProConta.Ayuda="Fecha del propio documento" />
                 <DataGridTextColumn Header="Tipo" Binding="{Binding NombreTipo}" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo" />

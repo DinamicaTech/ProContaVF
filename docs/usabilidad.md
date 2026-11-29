@@ -1,14 +1,17 @@
 ---
 title: Usabilidad
-depends_on: [plataforma/ui-base, plataforma/atajos-de-teclado]
+depends_on: [plataforma/ui-base, plataforma/atajos-de-teclado, activos, documentos, compras/facturas-recurrentes-pendientes, contabilidad/modelos-tributarios]
 threads:
+  - 2026-11-29 10:20 · Hacer cómoda la selección con casillas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRrXQcHEWL4wCMhhxEaDQxk
   - 2026-11-29 09:52 · Exportar cualquier tabla a Excel con F11 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G8o9PtkJg83TXMnMV2YvTwy
   - 2026-11-29 09:36 · Crear el nodo de usabilidad | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHe8xHjEg5C9poabFfre1z1
 ---
 ## Summary
 Mejoras de usabilidad de ProConta, tanto transversales (comunes a todas las pantallas: navegación, teclado, selección, mensajes, tamaño de campos) como de pantallas concretas. Recoge las peticiones, las prioriza y sigue su estado.
-Lo transversal se resuelve aquí, apoyándose en la base visual (`plataforma/ui-base`) y en el criterio de UI de las reglas globales (menú contextual solo para acciones sobre los seleccionados, acciones generales en la cabecera, Guardar y Cancelar al pie, selección múltiple por casilla); lo específico de una pantalla se deriva al nodo de esa pantalla.
+Lo transversal se resuelve aquí, apoyándose en la base visual (`plataforma/ui-base`) y en el criterio de UI de las reglas globales (menú contextual solo para acciones sobre los seleccionados, acciones generales en la cabecera, Guardar y Cancelar al pie, selección normal de Windows sin casillas en los listados de trabajo); lo específico de una pantalla se deriva al nodo de esa pantalla.
 Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 exporta a Excel cualquier tabla del programa (la tabla común y los DataGrid simples de procesos y diálogos), lo guarda en Documentos\ProContaVF\Exportaciones y lo abre, con importes, fechas y porcentajes como valores que Excel suma y filtra. Código en `src/ProConta.UI.Base/Tablas` (`ExportacionTablas`, `ExportadorExcel`).
+Segunda mejora, hecha y pendiente de la prueba del propietario: los listados de trabajo seleccionan como Windows, sin casillas de marca (clic elige solo esa fila; Ctrl+clic añade o quita; Mayús+clic, un tramo; ↑ ↓ mueven la fila elegida; Ctrl+A, todas); los diálogos de elegir uno o varios elementos conservan su casilla. Código en `src/ProConta.UI.Base/Tablas/SeleccionMarcada.cs`.
+**Aceptación (selección):** en Activos, Documentos, Facturas recurrentes pendientes y Modelos tributarios no hay columna de casilla; un clic en una fila deja solo esa seleccionada; Ctrl+clic y Mayús+clic seleccionan varias; las flechas mueven la selección; el clic derecho sobre una fila no seleccionada la selecciona a ella sola y el menú actúa sobre lo seleccionado; un enlace que lleva a un periodo (Modelos tributarios) lo deja seleccionado.
 **Aceptación (F11):** F11 exporta desde cualquier tabla de cualquier pantalla; en el Excel los importes se suman con Autosuma y tienen formato de moneda, las fechas se filtran por mes; el menú de la cabecera de la tabla muestra «F11».
 
 ## Decisions
@@ -21,6 +24,8 @@ Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 expor
   - Importes, fechas y porcentajes van como valores: importe con el formato de moneda euro de Excel (`#,##0.00 [$€-C0A]`), fecha como fecha, porcentaje con formato %. Si la columna muestra un texto ya formateado y ordena por un número o una fecha (SortMemberPath), se exporta ese valor. Como red de seguridad, un texto con forma de importe («1.234,56 €»), porcentaje («21 %») o fecha («05/11/2026») se convierte al exportar; cualquier otro texto (códigos de cuenta, NIF) se queda como texto.
 - 2026-11-29 10:08 · Validado por el propietario (exportación a Excel con F11, PR #192).
 
+- 2026-11-29 10:20 · Selección en los listados de trabajo (hilo «Hacer cómoda la selección con casillas», acordado con el propietario 2026-11-29 09:45): la selección normal de Windows, sin casillas de marca. Clic en una fila la deja seleccionada a ella sola; Ctrl+clic añade o quita; Mayús+clic, un tramo; ↑ ↓ mueven la fila elegida y Mayús+↑ ↓ amplían el tramo; Ctrl+A, todas; Ctrl+Espacio añade o quita la fila actual (el Espacio solo ya no marca); Intro y doble clic abren, como antes. La fila seleccionada (en azul) es la marca: el menú contextual y las acciones actúan sobre lo seleccionado. El clic derecho sobre una fila no seleccionada la selecciona a ella sola. Se hace con un comportamiento común de la tabla (`SeleccionMarcada`, plataforma/ui-base) que copia la selección en la marca de cada fila, de modo que los modelos de las pantallas no cambian. Se aplica a Activos (las dos tablas), Documentos (Por clasificar y Archivados), Facturas recurrentes pendientes y Modelos tributarios (por modelo y por plazo). Los diálogos de elegir uno o varios elementos (candidatas de la búsqueda por importe, destinatarios, modelos de la sociedad…) conservan la casilla con un clic que alterna, porque son de elección y no de trabajo; también la cartera de activos financieros (casilla «ver en los gráficos») y las casillas de inclusión de Amortización y Facturas pendientes de recibir, que no son selección. Facturas, Programadas, Diario, Mayor, Líneas N43 y Facturas recibidas ya seleccionaban así y no cambian. Sustituye al criterio del 2026-11-16 «selección múltiple con casilla y un clic, sin Ctrl ni Mayús».
+
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
 - 2026-11-29 09:48 · Ya puedes quitar el 'Draft' del nodo de usabilidad
@@ -30,3 +35,6 @@ Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 expor
 - 2026-11-29 09:51 · answer: ¿qué hace F11 con el fichero? → A (guardarlo directamente en Documentos\ProContaVF\Exportaciones con el nombre de la pantalla y la fecha, y abrirlo en Excel)
 - 2026-11-29 09:51 · answer: ¿con filas seleccionadas se exportan solo esas? → Todo (siempre todo lo filtrado)
 - 2026-11-29 09:51 · answer: ¿red de seguridad que convierte textos con forma de importe, porcentaje o fecha? → Ok
+- 2026-11-29 09:39 · Los selectores múltiples con 'checks' no son realmente cómodos ya que es como estar con un multii-select con el CTRL siempre pulsado. Si quiero seleccionar solo una fila, he de de-seleccionar el resto primero, navegar de una fila a otra obliga a desmarcar la anterior y marcar la nueva.
+- 2026-11-29 09:45 · La casilla ya sería redundante, no ? La fila seleccionada ya queda marcada en azul. Lo único que aporta la casilla es no hacer necesario el CTRL+Clic, pero esa metáfora ya es universal en Windows por lo que no es necesario buscarle una alternativa.
+- 2026-11-29 09:45 · Ok a mantener los diálogos, son de selección de uno o varios elementos, no de trabajo
