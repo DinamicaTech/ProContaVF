@@ -6,20 +6,27 @@
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Repartos">
-      <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado del reparto elegido" />
-      <MenuItem Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Mayor}" Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta de reservas y de las 526 y 4751 de los socios del reparto elegido" />
-      <MenuItem Header="Generar el acta…" Command="{Binding GenerarActaCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.GenerarActa}" Header="Generar el acta…" Command="{Binding GenerarActaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Genera en PDF el acta de la junta que aprueba el reparto elegido (socios, administrador, acuerdo con el importe en letras y firmas), la guarda en la carpeta de documentos de la empresa (&lt;ejercicio&gt;\Actas) y la abre" />
       <Separator />
-      <MenuItem Header="Deshacer el reparto…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Deshacer}" Header="Deshacer el reparto…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Borra el asiento del reparto elegido y el reparto, con motivo; los pagos a los socios quedan como pagos a cuenta en su 526" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="RepartoDividendos.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="RepartoDividendos.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="RepartoDividendos.GenerarActa" Command="{Binding GenerarActaCommand}" />
+    <pc:Atajo Id="RepartoDividendos.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="RepartoDividendos.Nuevo" Command="{Binding NuevoCommand}" />
+    <pc:Atajo Id="RepartoDividendos.Confirmar" Command="{Binding ConfirmarCommand}" />
+    <pc:Atajo Id="RepartoDividendos.Repartir" Command="{Binding RepartirCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -28,7 +35,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Nuevo reparto…" Style="{StaticResource Boton.Primario}" Command="{Binding NuevoCommand}" VerticalAlignment="Center" Margin="0,0,8,0"
-                  ToolTip="Abre la ficha de un reparto nuevo con la fecha de hoy y, como neto de cada socio, lo que ya tiene pagado a cuenta en su 526" />
+                  ToolTip="{pc:Tecla RepartoDividendos.Nuevo, Texto='Abre la ficha de un reparto nuevo con la fecha de hoy y, como neto de cada socio, lo que ya tiene pagado a cuenta en su 526'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los repartos del ejercicio (F5)" />
         </StackPanel>
@@ -104,7 +111,7 @@
                   </TextBox.InputBindings>
                 </TextBox>
                 <Button Content="Repartir" Style="{StaticResource Boton.Pequeno}" Command="{Binding RepartirCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
-                        ToolTip="Reparte el neto total entre los socios marcados según su % de participación (resto mayor al céntimo) y recalcula el asiento" />
+                        ToolTip="{pc:Tecla RepartoDividendos.Repartir, Texto='Reparte el neto total entre los socios marcados según su % de participación (resto mayor al céntimo) y recalcula el asiento'}" />
                 <Button Content="Volver a calcular" Style="{StaticResource Boton.Enlace}" Command="{Binding RecalcularCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
                         ToolTip="Calcula de nuevo la propuesta con la fecha y los netos escritos (F9); si cambia la fecha, vuelve a leer lo pagado de cada socio" />
                 <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" />

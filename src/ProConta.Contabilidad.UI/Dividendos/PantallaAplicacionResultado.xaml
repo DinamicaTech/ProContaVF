@@ -16,18 +16,24 @@
     <ContextMenu x:Key="Menu.Asiento">
       <MenuItem Header="Volver a calcular" Command="{Binding RecalcularCommand}" InputGestureText="{pc:Tecla Pantalla.Recalcular}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Vuelve a calcular la propuesta con los apuntes de ahora y los importes escritos" />
-      <MenuItem Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla AplicacionResultado.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el asiento grabado de la aplicación (solo si ya está aplicada)" />
-      <MenuItem Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla AplicacionResultado.Mayor}" Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta de resultados y de las cuentas de la propuesta" />
       <Separator />
-      <MenuItem Header="Deshacer la aplicación…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla AplicacionResultado.Deshacer}" Header="Deshacer la aplicación…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Borra el asiento de la aplicación y, si lo tiene, su reparto de dividendos, con motivo" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Pantalla.Recalcular" Command="{Binding RecalcularCommand}" />
+    <pc:Atajo Id="AplicacionResultado.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="AplicacionResultado.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="AplicacionResultado.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="AplicacionResultado.Repartos" Command="{Binding RepartosCommand}" />
+    <pc:Atajo Id="AplicacionResultado.Confirmar" Command="{Binding ConfirmarCommand}" />
+    <pc:Atajo Id="AplicacionResultado.UsarPropuesta" Command="{Binding UsarPropuestaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -36,7 +42,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Reparto de dividendos" Style="{StaticResource Boton}" Command="{Binding RepartosCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre los repartos de dividendos del ejercicio: el de la aplicación sale allí, con su acta" />
+                  ToolTip="{pc:Tecla AplicacionResultado.Repartos, Texto='Abre los repartos de dividendos del ejercicio: el de la aplicación sale allí, con su acta'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer la aplicación guardada y recalcula la propuesta (F5)" />
         </StackPanel>
@@ -137,7 +143,7 @@
               <Button Content="Volver a calcular" Style="{StaticResource Boton.Pequeno}" Command="{Binding RecalcularCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                       ToolTip="Calcula de nuevo la propuesta con los apuntes de ahora y los importes escritos (F9)" />
               <Button Content="Usar la propuesta" Style="{StaticResource Boton.Enlace}" Command="{Binding UsarPropuestaCommand}" VerticalAlignment="Center"
-                      ToolTip="Vuelve a poner la compensación y la reserva legal propuestas (el mínimo de la ley)" />
+                      ToolTip="{pc:Tecla AplicacionResultado.UsarPropuesta, Texto='Vuelve a poner la compensación y la reserva legal propuestas (el mínimo de la ley)'}" />
             </WrapPanel>
             <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
 

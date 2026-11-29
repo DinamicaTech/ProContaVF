@@ -61,24 +61,24 @@
     </Style>
     <ContextMenu x:Key="Menu.Lineas">
       <MenuItem Header="{Binding AccionAsignar.Texto}" Command="{Binding AccionAsignar.Comando}" ToolTip="{Binding AccionAsignar.Ayuda}" InputGestureText="{pc:Tecla LineasN43.AsignarCuenta}" />
-      <MenuItem Header="{Binding AccionSimilares.Texto}" Command="{Binding AccionSimilares.Comando}" ToolTip="{Binding AccionSimilares.Ayuda}" />
-      <MenuItem Header="{Binding AccionReasignar.Texto}" Command="{Binding AccionReasignar.Comando}" ToolTip="{Binding AccionReasignar.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Similares}" Header="{Binding AccionSimilares.Texto}" Command="{Binding AccionSimilares.Comando}" ToolTip="{Binding AccionSimilares.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Reasignar}" Header="{Binding AccionReasignar.Texto}" Command="{Binding AccionReasignar.Comando}" ToolTip="{Binding AccionReasignar.Ayuda}" />
       <MenuItem Header="{Binding AccionPalabras.Texto}" Command="{Binding AccionPalabras.Comando}" ToolTip="{Binding AccionPalabras.Ayuda}" InputGestureText="{pc:Tecla LineasN43.PalabrasClave}" />
-      <MenuItem Header="{Binding AccionTraspaso.Texto}" Command="{Binding AccionTraspaso.Comando}" ToolTip="{Binding AccionTraspaso.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Traspaso}" Header="{Binding AccionTraspaso.Texto}" Command="{Binding AccionTraspaso.Comando}" ToolTip="{Binding AccionTraspaso.Ayuda}" />
       <MenuItem Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" InputGestureText="{pc:Tecla LineasN43.BuscarPorImporte}" />
       <Separator />
-      <MenuItem Header="{Binding AccionExplotarRemesa.Texto}" Command="{Binding AccionExplotarRemesa.Comando}" ToolTip="{Binding AccionExplotarRemesa.Ayuda}" />
-      <MenuItem Header="{Binding AccionConciliarDevueltas.Texto}" Command="{Binding AccionConciliarDevueltas.Comando}" ToolTip="{Binding AccionConciliarDevueltas.Ayuda}" />
-      <MenuItem Header="{Binding AccionDeshacerExplosion.Texto}" Command="{Binding AccionDeshacerExplosion.Comando}" ToolTip="{Binding AccionDeshacerExplosion.Ayuda}" />
-      <MenuItem Header="{Binding AccionPagoDividendos.Texto}" Command="{Binding AccionPagoDividendos.Comando}" ToolTip="{Binding AccionPagoDividendos.Ayuda}" />
-      <MenuItem Header="{Binding AccionActivo.Texto}" Command="{Binding AccionActivo.Comando}" ToolTip="{Binding AccionActivo.Ayuda}" />
-      <MenuItem Header="{Binding AccionQuitarCobroPlataforma.Texto}" Command="{Binding AccionQuitarCobroPlataforma.Comando}" ToolTip="{Binding AccionQuitarCobroPlataforma.Ayuda}"
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.ExplotarRemesa}" Header="{Binding AccionExplotarRemesa.Texto}" Command="{Binding AccionExplotarRemesa.Comando}" ToolTip="{Binding AccionExplotarRemesa.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.ConciliarDevueltas}" Header="{Binding AccionConciliarDevueltas.Texto}" Command="{Binding AccionConciliarDevueltas.Comando}" ToolTip="{Binding AccionConciliarDevueltas.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.DeshacerExplosion}" Header="{Binding AccionDeshacerExplosion.Texto}" Command="{Binding AccionDeshacerExplosion.Comando}" ToolTip="{Binding AccionDeshacerExplosion.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.PagoDividendos}" Header="{Binding AccionPagoDividendos.Texto}" Command="{Binding AccionPagoDividendos.Comando}" ToolTip="{Binding AccionPagoDividendos.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Activo}" Header="{Binding AccionActivo.Texto}" Command="{Binding AccionActivo.Comando}" ToolTip="{Binding AccionActivo.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.QuitarCobroPlataforma}" Header="{Binding AccionQuitarCobroPlataforma.Texto}" Command="{Binding AccionQuitarCobroPlataforma.Comando}" ToolTip="{Binding AccionQuitarCobroPlataforma.Ayuda}"
                 Visibility="{Binding HayPlataformas, Converter={StaticResource Visible}}" />
       <Separator />
       <MenuItem Header="{Binding AccionContabilizar.Texto}" Command="{Binding AccionContabilizar.Comando}" ToolTip="{Binding AccionContabilizar.Ayuda}" InputGestureText="{pc:Tecla Pantalla.Contabilizar}" />
       <MenuItem Header="{Binding AccionVerAsiento.Texto}" Command="{Binding AccionVerAsiento.Comando}" ToolTip="{Binding AccionVerAsiento.Ayuda}" InputGestureText="Doble clic" />
-      <MenuItem Header="{Binding AccionTextos.Texto}" Command="{Binding AccionTextos.Comando}" ToolTip="{Binding AccionTextos.Ayuda}" />
-      <MenuItem Header="{Binding AccionDeshacer.Texto}" Command="{Binding AccionDeshacer.Comando}" ToolTip="{Binding AccionDeshacer.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Textos}" Header="{Binding AccionTextos.Texto}" Command="{Binding AccionTextos.Comando}" ToolTip="{Binding AccionTextos.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.DeshacerAsiento}" Header="{Binding AccionDeshacer.Texto}" Command="{Binding AccionDeshacer.Comando}" ToolTip="{Binding AccionDeshacer.Ayuda}" />
       <Separator />
       <MenuItem Header="Exportar a Excel" Click="Exportar_Click"
                 ToolTip="Guarda en Excel todas las líneas que se ven (con los filtros puestos), con las mismas columnas y en el mismo orden" />
@@ -92,6 +92,23 @@
     <pc:Atajo Id="LineasN43.PalabrasClave" Command="{Binding AccionPalabras.Comando}" />
     <pc:Atajo Id="LineasN43.BuscarPorImporte" Command="{Binding AccionBuscarImporte.Comando}" />
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="LineasN43.Similares" Command="{Binding AccionSimilares.Comando}" />
+    <pc:Atajo Id="LineasN43.Reasignar" Command="{Binding AccionReasignar.Comando}" />
+    <pc:Atajo Id="LineasN43.Traspaso" Command="{Binding AccionTraspaso.Comando}" />
+    <pc:Atajo Id="LineasN43.ExplotarRemesa" Command="{Binding AccionExplotarRemesa.Comando}" />
+    <pc:Atajo Id="LineasN43.ConciliarDevueltas" Command="{Binding AccionConciliarDevueltas.Comando}" />
+    <pc:Atajo Id="LineasN43.DeshacerExplosion" Command="{Binding AccionDeshacerExplosion.Comando}" />
+    <pc:Atajo Id="LineasN43.PagoDividendos" Command="{Binding AccionPagoDividendos.Comando}" />
+    <pc:Atajo Id="LineasN43.Activo" Command="{Binding AccionActivo.Comando}" />
+    <pc:Atajo Id="LineasN43.QuitarCobroPlataforma" Command="{Binding AccionQuitarCobroPlataforma.Comando}" />
+    <pc:Atajo Id="LineasN43.VerAsiento" Command="{Binding AccionVerAsiento.Comando}" />
+    <pc:Atajo Id="LineasN43.Textos" Command="{Binding AccionTextos.Comando}" />
+    <pc:Atajo Id="LineasN43.DeshacerAsiento" Command="{Binding AccionDeshacer.Comando}" />
+    <pc:Atajo Id="LineasN43.ContabilizarPendientes" Command="{Binding ContabilizarPendientesCommand}" />
+    <pc:Atajo Id="LineasN43.ExplotarPendientes" Command="{Binding ExplotarPendientesCommand}" />
+    <pc:Atajo Id="LineasN43.ConciliarPlataformas" Command="{Binding ConciliarPlataformasCommand}" />
+    <pc:Atajo Id="LineasN43.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
+    <pc:Atajo Id="LineasN43.VerTodosSimilares" Command="{Binding VerTodosSimilaresCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -121,13 +138,13 @@
           </MenuItem>
         </Menu>
         <Button Content="Contabilizar pendientes" Command="{Binding ContabilizarPendientesCommand}" Margin="18,0,0,0" VerticalAlignment="Center"
-                ToolTip="Contabiliza las líneas pendientes que se ven con los filtros: las que tienen cuenta, con su cuenta; las que no, contra la 555 de pendientes de su banco, para tener el banco cuadrado. Al ponerles después su cuenta, su asiento se regenera con el mismo número. Las remesas y recibos devueltos sin explotar no se tocan" />
+                ToolTip="{pc:Tecla LineasN43.ContabilizarPendientes, Texto='Contabiliza las líneas pendientes que se ven con los filtros: las que tienen cuenta, con su cuenta; las que no, contra la 555 de pendientes de su banco, para tener el banco cuadrado. Al ponerles después su cuenta, su asiento se regenera con el mismo número. Las remesas y recibos devueltos sin explotar no se tocan'}" />
         <Button Content="Explotar remesas pendientes" Command="{Binding ExplotarPendientesCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                 Visibility="{Binding HayRemesas, Converter={StaticResource Visible}}"
-                ToolTip="Desglosa en recibos todas las remesas sin explotar de los ejercicios marcados cuyas facturas domiciliadas cuadran solas; las que no cuadran se abren una a una con «Explotar remesa…» (clic derecho)" />
+                ToolTip="{pc:Tecla LineasN43.ExplotarPendientes, Texto='Desglosa en recibos todas las remesas sin explotar de los ejercicios marcados cuyas facturas domiciliadas cuadran solas; las que no cuadran se abren una a una con «Explotar remesa…» (clic derecho)'}" />
         <Button Content="Conciliar plataformas…" Command="{Binding ConciliarPlataformasCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                 Visibility="{Binding HayPlataformas, Converter={StaticResource Visible}}"
-                ToolTip="Cruza los cobros de Airbnb, Booking y demás plataformas de los ejercicios marcados con las facturas validadas de sus reservas, también los pagos a trozos y los que agrupan varias reservas, y concilia los que dejes marcados" />
+                ToolTip="{pc:Tecla LineasN43.ConciliarPlataformas, Texto='Cruza los cobros de Airbnb, Booking y demás plataformas de los ejercicios marcados con las facturas validadas de sus reservas, también los pagos a trozos y los que agrupan varias reservas, y concilia los que dejes marcados'}" />
       </StackPanel>
     </Border>
 
@@ -171,7 +188,7 @@
         </WrapPanel>
         <DockPanel Margin="0,6,0,0" Visibility="{Binding HayFichas, Converter={StaticResource Visible}}">
           <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Quitar todos" Command="{Binding QuitarFiltrosCommand}" VerticalAlignment="Center"
-                  ToolTip="Quita todos los filtros (los ejercicios marcados no cambian)" />
+                  ToolTip="{pc:Tecla LineasN43.QuitarFiltros, Texto='Quita todos los filtros (los ejercicios marcados no cambian)'}" />
           <TextBlock Text="Filtros:" Style="{StaticResource Etiqueta.Filtro}" />
           <ItemsControl ItemsSource="{Binding Fichas}">
             <ItemsControl.ItemsPanel>
@@ -267,7 +284,7 @@
             <StackPanel Visibility="{Binding HayAvanceVisible, Converter={StaticResource Visible}}">
               <DockPanel Margin="0,14,0,4">
                 <Button DockPanel.Dock="Right" Content="Ver todos" Style="{StaticResource Boton.Enlace}" Command="{Binding VerTodosSimilaresCommand}"
-                        ToolTip="Abre la lista completa de movimientos similares a esta línea, desde el 20 %" />
+                        ToolTip="{pc:Tecla LineasN43.VerTodosSimilares, Texto='Abre la lista completa de movimientos similares a esta línea, desde el 20 %'}" />
                 <TextBlock Text="Movimientos similares" Style="{StaticResource Etiqueta.Campo}" Margin="0" VerticalAlignment="Center" />
               </DockPanel>
               <TextBlock Text="{Binding TextoSinAvance}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Visibility="{Binding SinAvance, Converter={StaticResource Visible}}" />

@@ -24,6 +24,10 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Centimos.Parametros" Command="{Binding ParametrosCommand}" />
+    <pc:Atajo Id="Centimos.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="Centimos.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="Centimos.Confirmar" Command="{Binding ConfirmarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -32,11 +36,11 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Umbral y cuentas…" Style="{StaticResource Boton}" Command="{Binding ParametrosCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Parámetros y tablas › Ejercicios para cambiar el umbral de los céntimos residuales y las cuentas de redondeo (vacías: 1,00 €, 6590000 y 7590000)" />
+                  ToolTip="{pc:Tecla Centimos.Parametros, Texto='Abre Parámetros y tablas › Ejercicios para cambiar el umbral de los céntimos residuales y las cuentas de redondeo (vacías: 1,00 €, 6590000 y 7590000)'}" />
           <Button Content="Ver los asientos" Style="{StaticResource Boton}" Command="{Binding VerAsientoCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el primer asiento grabado; hay uno por subcuenta (solo si ya está hecho)" />
+                  ToolTip="{pc:Tecla Centimos.VerAsiento, Texto='Abre el primer asiento grabado; hay uno por subcuenta (solo si ya está hecho)'}" />
           <Button Content="Deshacer…" Style="{StaticResource Boton}" Command="{Binding DeshacerCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Borra los asientos de céntimos residuales del 31/12, con motivo (las casillas desmarcadas se conservan)" />
+                  ToolTip="{pc:Tecla Centimos.Deshacer, Texto='Borra los asientos de céntimos residuales del 31/12, con motivo (las casillas desmarcadas se conservan)'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los saldos, el umbral y lo contabilizado, y recalcula la propuesta (F5). Descarta lo cambiado sin confirmar" />
         </StackPanel>

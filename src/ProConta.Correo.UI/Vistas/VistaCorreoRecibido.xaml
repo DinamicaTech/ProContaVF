@@ -12,6 +12,10 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="CorreoRecibido.RecibirAhora" Command="{Binding RecibirAhoraCommand}" />
+    <pc:Atajo Id="CorreoRecibido.Reprocesar" Command="{Binding ReprocesarCommand}" />
+    <pc:Atajo Id="CorreoRecibido.AbrirOriginal" Command="{Binding AbrirOriginalCommand}" />
+    <pc:Atajo Id="CorreoRecibido.VerRespuesta" Command="{Binding VerRespuestaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -43,13 +47,13 @@
       <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
         <pc:VistaEstado.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Mirar el buzón ahora" Command="{Binding RecibirAhoraCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoRecibido.RecibirAhora}" Header="Mirar el buzón ahora" Command="{Binding RecibirAhoraCommand}"
                       ToolTip="Descarga y procesa ya el correo nuevo de todas las cuentas, sin esperar a su intervalo" />
-            <MenuItem Header="Volver a procesar" Command="{Binding ReprocesarCommand}"
+            <MenuItem InputGestureText="{pc:Tecla CorreoRecibido.Reprocesar}" Header="Volver a procesar" Command="{Binding ReprocesarCommand}"
                       ToolTip="Para un mensaje con incidencia, de un remitente que ya has autorizado o en espera: vuelve a procesar lo que falló y responde de nuevo al remitente. Lo ya registrado no se repite" />
             <Separator />
-            <MenuItem Header="Abrir el mensaje original" Command="{Binding AbrirOriginalCommand}" ToolTip="Abre la copia .eml del mensaje tal como llegó, con el programa de correo de Windows" />
-            <MenuItem Header="Ver la respuesta enviada" Command="{Binding VerRespuestaCommand}" ToolTip="Muestra la respuesta enviada al remitente en el registro de correo enviado" />
+            <MenuItem InputGestureText="{pc:Tecla CorreoRecibido.AbrirOriginal}" Header="Abrir el mensaje original" Command="{Binding AbrirOriginalCommand}" ToolTip="Abre la copia .eml del mensaje tal como llegó, con el programa de correo de Windows" />
+            <MenuItem InputGestureText="{pc:Tecla CorreoRecibido.VerRespuesta}" Header="Ver la respuesta enviada" Command="{Binding VerRespuestaCommand}" ToolTip="Muestra la respuesta enviada al remitente en el registro de correo enviado" />
             <Separator />
             <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer el registro de correo recibido" />
           </ContextMenu>

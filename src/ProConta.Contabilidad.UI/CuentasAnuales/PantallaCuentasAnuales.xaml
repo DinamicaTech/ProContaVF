@@ -15,7 +15,7 @@
       </Style.Triggers>
     </Style>
     <ContextMenu x:Key="Menu.Partida">
-      <MenuItem Header="Mayor de sus subcuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla CuentasAnuales.Mayor}" Header="Mayor de sus subcuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de las subcuentas que forman la partida elegida, en el ejercicio de las cuentas (no en los totales)" />
     </ContextMenu>
     <DataTemplate x:Key="Plantilla.Tabla">
@@ -43,6 +43,10 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="CuentasAnuales.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="CuentasAnuales.Cierre" Command="{Binding CierreCommand}" />
+    <pc:Atajo Id="CuentasAnuales.D2" Command="{Binding D2Command}" />
+    <pc:Atajo Id="CuentasAnuales.Pdf" Command="{Binding PdfCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -51,7 +55,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Cierre del ejercicio" Style="{StaticResource Boton}" Command="{Binding CierreCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Fin de ejercicio › Cierre del ejercicio: las cuentas anuales se formulan con el ejercicio cerrado" />
+                  ToolTip="{pc:Tecla CuentasAnuales.Cierre, Texto='Abre Fin de ejercicio › Cierre del ejercicio: las cuentas anuales se formulan con el ejercicio cerrado'}" />
           <Button Content="Ficheros para D2…" Style="{StaticResource Boton}" Command="{Binding D2Command}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTip="{Binding TextoD2}" ToolTipService.ShowOnDisabled="True" />
           <Button Content="Generar PDF…" Style="{StaticResource Boton.Primario}" Command="{Binding PdfCommand}" Margin="0,0,8,0" VerticalAlignment="Center"

@@ -27,6 +27,10 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Amortizacion.Periodicidad" Command="{Binding PeriodicidadCommand}" />
+    <pc:Atajo Id="Amortizacion.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="Amortizacion.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="Amortizacion.Confirmar" Command="{Binding ConfirmarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -35,11 +39,11 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Periodicidad…" Style="{StaticResource Boton}" Command="{Binding PeriodicidadCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Parámetros y tablas › Ejercicios para cambiar la periodicidad de la amortización (anual, trimestral o mensual)" />
+                  ToolTip="{pc:Tecla Amortizacion.Periodicidad, Texto='Abre Parámetros y tablas › Ejercicios para cambiar la periodicidad de la amortización (anual, trimestral o mensual)'}" />
           <Button Content="Ver los asientos" Style="{StaticResource Boton}" Command="{Binding VerAsientoCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Abre el primer asiento grabado del periodo elegido; hay uno por activo (solo si ya está hecho)" />
+                  ToolTip="{pc:Tecla Amortizacion.VerAsiento, Texto='Abre el primer asiento grabado del periodo elegido; hay uno por activo (solo si ya está hecho)'}" />
           <Button Content="Deshacer…" Style="{StaticResource Boton}" Command="{Binding DeshacerCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
-                  ToolTip="Borra los asientos de amortización del periodo elegido, con motivo (las casillas desmarcadas se conservan)" />
+                  ToolTip="{pc:Tecla Amortizacion.Deshacer, Texto='Borra los asientos de amortización del periodo elegido, con motivo (las casillas desmarcadas se conservan)'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los activos, sus planes y subcuentas y lo contabilizado, y recalcula la propuesta (F5). Descarta lo cambiado sin confirmar" />
         </StackPanel>

@@ -13,6 +13,8 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="ReinicioCuadre.Umbral" Command="{Binding UmbralCommand}" />
+    <pc:Atajo Id="ReinicioCuadre.Reiniciar" Command="{Binding ReiniciarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -21,7 +23,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Cambiar el umbral…" Style="{StaticResource Boton}" Command="{Binding UmbralCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Parámetros y tablas › Configuración general, donde está el umbral para reiniciar el cuadre del Mayor (vacío: 0,05 €). Después pulsa Actualizar" />
+                  ToolTip="{pc:Tecla ReinicioCuadre.Umbral, Texto='Abre Parámetros y tablas › Configuración general, donde está el umbral para reiniciar el cuadre del Mayor (vacío: 0,05 €). Después pulsa Actualizar'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
                   ToolTip="Vuelve a leer los saldos, los cuadres y el umbral, y recalcula lo que cambiaría (F5)" />
         </StackPanel>
@@ -38,7 +40,7 @@
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Reiniciar el cuadre" Style="{StaticResource Boton.Primario}" Command="{Binding ReiniciarCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Marca y desmarca exactamente las subcuentas de la tabla en el ejercicio de trabajo. Las notas no se tocan y no se hace ningún asiento" />
+                ToolTip="{pc:Tecla ReinicioCuadre.Reiniciar, Texto='Marca y desmarca exactamente las subcuentas de la tabla en el ejercicio de trabajo. Las notas no se tocan y no se hace ningún asiento'}" />
         <TextBlock Text="{Binding PorQueNoReiniciar}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding PorQueNoReiniciar}" />
       </DockPanel>
     </Border>

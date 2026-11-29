@@ -39,6 +39,24 @@ public partial class PantallaMayor : UserControl
         Tabla.InputBindings.Add(new Atajo("Mayor.AsignarDocumento",
             new ComandoDelegado(() => _ = _vm!.AsignarNumeroAsync(Seleccionadas()), () => _vm is { PuedeEscribir: true } && Seleccionadas().Count > 0))
             { Motivo = "selecciona al menos una fila (y que tu perfil pueda escribir en el Mayor)" });
+        // Operativas del menú contextual sin tecla por defecto: el operador les puede dar una en Parámetros y tablas › Atajos de teclado.
+        Tabla.InputBindings.Add(new Atajo("Mayor.VerHistorial",
+            new ComandoDelegado(() => _ = _vm!.VerHistorialAsync(Seleccionadas()[0]), () => _vm is not null && Seleccionadas() is [{ Fila.NumeroApuntes: 1 }]))
+            { Motivo = "elige una sola fila de la vista Normal: el historial es de un apunte" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.BuscarFactura",
+            new ComandoDelegado(() => _ = _vm!.BuscarFacturasAsync(Facturas()), () => _vm is not null && Facturas().Count > 0)) { Motivo = "las filas seleccionadas no tienen número de factura" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.FiltrarFactura",
+            new ComandoDelegado(() => _vm!.FiltrarFacturas(Facturas()), () => _vm is not null && Facturas().Count > 0)) { Motivo = "las filas seleccionadas no tienen número de factura" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.CambiarConcepto",
+            new ComandoDelegado(() => _ = _vm!.CambiarConceptoAsync(Seleccionadas()), () => PuedeCambiarApuntes()))
+            { Motivo = "selecciona filas de un ejercicio abierto (y que tu perfil pueda escribir en el Mayor)" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.CambiarSubcuenta",
+            new ComandoDelegado(() => _ = _vm!.CambiarCuentaAsync(Seleccionadas()), () => PuedeCambiarApuntes()))
+            { Motivo = "selecciona filas de un ejercicio abierto (y que tu perfil pueda escribir en el Mayor)" });
+        Tabla.InputBindings.Add(new Atajo("Mayor.ModificarAsiento",
+            new ComandoDelegado(() => _vm!.ModificarAsiento!(Seleccionadas()[0].Asiento),
+                () => _vm is { PuedeEscribir: true, ModificarAsiento: not null } && Seleccionadas() is [{ Fila.EjercicioCerrado: false } f] && f.Fila.Ejercicio == _vm.EjercicioTrabajo))
+            { Motivo = "elige una sola fila de un asiento del ejercicio de trabajo, no cerrado" });
         Tabla.InputBindings.Add(new Atajo("Mayor.QuitarCuenta",
             new ComandoDelegado(() => _vm!.Quitar(Seleccionadas()), () => _vm is not null && Seleccionadas().Count > 0)));
     }
@@ -114,6 +132,12 @@ public partial class PantallaMayor : UserControl
 
     private List<FilaMayorVM> Seleccionadas() => Tabla.SelectedItems.OfType<FilaMayorVM>().ToList();
 
+    /// <summary>Números de factura (normalizados, sin repetir) de las filas seleccionadas.</summary>
+    private List<string> Facturas() => Seleccionadas().Select(f => f.Fila.FacturaNormalizada).Where(x => x.Length > 0).Distinct().ToList();
+
+    /// <summary>Si se puede cambiar el concepto o la subcuenta de la selección: perfil que escribe y ningún ejercicio cerrado.</summary>
+    private bool PuedeCambiarApuntes() => _vm is { PuedeEscribir: true } && Seleccionadas() is { Count: > 0 } sel && !sel.Any(f => f.Fila.EjercicioCerrado);
+
     private void Tabla_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm?.Seleccion(Seleccionadas());
 
     private void Tabla_ClicDerecho(object sender, MouseButtonEventArgs e)
@@ -158,10 +182,10 @@ public partial class PantallaMayor : UserControl
             : $"{sel.Count} filas · {Formatos.Importe(sel.Sum(f => f.Debe - f.Haber))}";
         menu.Items.Add(new MenuItem { Header = cabecera, IsEnabled = false, FontWeight = FontWeights.SemiBold });
 
-        menu.Items.Add(Opcion("Ver asiento", "Icono.eye", () => _ = _vm.VerAsientoAsync(sel[0]), "Intro",
+        menu.Items.Add(Opcion("Ver asiento", "Icono.eye", () => _ = _vm.VerAsientoAsync(sel[0]), CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirSeleccion),
             una is not null ? "Abre el asiento completo en solo lectura" : "Abre el asiento de la primera fila seleccionada en solo lectura"));
         menu.Items.Add(Proxima("Ver línea Norma 43", "Icono.bank", "Llega con las pantallas de Norma 43: abrirá la línea del extracto bancario de este apunte"));
-        menu.Items.Add(Opcion("Ver historial del apunte", "Icono.hist", () => _ = _vm.VerHistorialAsync(sel[0]), null,
+        menu.Items.Add(Opcion("Ver historial del apunte", "Icono.hist", () => _ = _vm.VerHistorialAsync(sel[0]), CatalogoAtajos.Actual.Tecla("Mayor.VerHistorial"),
             "Cambios guardados del apunte: fecha, operador, motivo, campo, antes y después", una is not null && una.Fila.NumeroApuntes == 1,
             "Elige una sola fila de la vista Normal: el historial es de un apunte"));
         menu.Items.Add(IrAContrapartida(una));
@@ -170,11 +194,11 @@ public partial class PantallaMayor : UserControl
         var facturas = sel.Select(f => f.Fila.FacturaNormalizada).Where(x => x.Length > 0).Distinct().ToList();
         var sinFactura = "Las filas seleccionadas no tienen número de factura";
         menu.Items.Add(Opcion(facturas.Count == 1 ? $"Buscar la factura {facturas[0]} en todas las cuentas" : "Buscar estas facturas en todas las cuentas", "Icono.search",
-            () => _ = _vm.BuscarFacturasAsync(facturas), null,
+            () => _ = _vm.BuscarFacturasAsync(facturas), CatalogoAtajos.Actual.Tecla("Mayor.BuscarFactura"),
             "Muestra los apuntes de la factura en todas las cuentas de los ejercicios elegidos (F2024001 y 2024001 son la misma); se vuelve quitando la etiqueta",
             facturas.Count > 0, sinFactura));
         menu.Items.Add(Opcion(facturas.Count == 1 ? $"Filtrar por la factura {facturas[0]}" : "Filtrar por estas facturas", "Icono.funnel",
-            () => _vm.FiltrarFacturas(facturas), null, "Deja solo las filas de la factura en las cuentas de la vista; el saldo pasa a ser parcial", facturas.Count > 0, sinFactura));
+            () => _vm.FiltrarFacturas(facturas), CatalogoAtajos.Actual.Tecla("Mayor.FiltrarFactura"), "Deja solo las filas de la factura en las cuentas de la vista; el saldo pasa a ser parcial", facturas.Count > 0, sinFactura));
         menu.Items.Add(Proxima($"Buscar {Formatos.Importe(Math.Abs(sel.Sum(f => f.Debe - f.Haber)))} en Norma 43", "Icono.bank",
             "Llega con las pantallas de Norma 43: buscará el importe de la selección en las líneas del extracto de la cuenta"));
         menu.Items.Add(new Separator());
@@ -190,12 +214,12 @@ public partial class PantallaMayor : UserControl
         var automaticos = sel.Any(f => f.Fila.EsAutomatico);
         var cerrados = sel.Any(f => f.Fila.EjercicioCerrado);
         var porQueNoCambiar = !escribe ? soloConsulta : cerrados ? "Hay filas de un ejercicio cerrado: sus apuntes son de solo consulta" : null;
-        menu.Items.Add(Opcion("Cambiar el concepto…", "Icono.edit", () => _ = _vm.CambiarConceptoAsync(sel), null,
+        menu.Items.Add(Opcion("Cambiar el concepto…", "Icono.edit", () => _ = _vm.CambiarConceptoAsync(sel), CatalogoAtajos.Actual.Tecla("Mayor.CambiarConcepto"),
             "Cambia el concepto de los apuntes de la selección, también de asientos automáticos (si se regenera su origen, vuelve el original), con su motivo en el historial",
             porQueNoCambiar is null, porQueNoCambiar));
         // Un solo «Cambiar la subcuenta…» con un paso previo que elige el lado (la cuenta del Mayor o la contrapartida); el banco de
         // los automáticos y las líneas de IVA de las facturas siguen sin cambiarse (contabilidad/mayor 2026-11-28 20:30).
-        menu.Items.Add(Opcion("Cambiar la subcuenta…", "Icono.swap", () => _ = _vm.CambiarCuentaAsync(sel), null,
+        menu.Items.Add(Opcion("Cambiar la subcuenta…", "Icono.swap", () => _ = _vm.CambiarCuentaAsync(sel), CatalogoAtajos.Actual.Tecla("Mayor.CambiarSubcuenta"),
             "Pasa a otra subcuenta los apuntes de la selección: primero eliges si cambias la cuenta del Mayor o la contrapartida; pide el motivo y queda en el historial" +
             (automaticos ? ". En los asientos automáticos, la factura o la línea del banco de origen se actualiza con la cuenta nueva" : ""),
             porQueNoCambiar is null, porQueNoCambiar));
@@ -217,7 +241,7 @@ public partial class PantallaMayor : UserControl
             escribe && (unApunte || unaCuenta) && _vm.AsistenteCorreccion is not null,
             !escribe ? soloConsulta : !unaCuenta ? "Elige un apunte, o filas de una sola cuenta" : "Esta pantalla no puede crear asientos"));
         var modificable = una is not null && !una.Fila.EjercicioCerrado && una.Fila.Ejercicio == _vm.EjercicioTrabajo;
-        menu.Items.Add(Opcion("Modificar el asiento…", "Icono.edit", () => _vm.ModificarAsiento!(una!.Asiento), null,
+        menu.Items.Add(Opcion("Modificar el asiento…", "Icono.edit", () => _vm.ModificarAsiento!(una!.Asiento), CatalogoAtajos.Actual.Tecla("Mayor.ModificarAsiento"),
             una is { Fila.EsAutomatico: true }
                 ? "Abre el asiento automático de esta fila para corregir sus cuentas e importes, salvo los apuntes de la 572 y, en las facturas, el IVA y los importes; pide el motivo"
                 : "Abre el asiento de esta fila en la pantalla de asiento manual para cambiarlo, con su motivo en el historial",

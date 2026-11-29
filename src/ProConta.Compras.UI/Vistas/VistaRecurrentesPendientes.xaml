@@ -6,16 +6,16 @@
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Recurrentes">
-      <MenuItem Header="Abrir el PDF de la última factura" Command="{Binding AbrirPdfCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RecurrentesPendientes.AbrirPdf}" Header="Abrir el PDF de la última factura" Command="{Binding AbrirPdfCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre con el visor de Windows el PDF de la última factura registrada de ese proveedor, para ver qué factura y qué importe se esperan (solo con una seleccionada). También con doble clic" />
-      <MenuItem Header="Ver en Facturas recibidas" Command="{Binding VerFacturaCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RecurrentesPendientes.VerFactura}" Header="Ver en Facturas recibidas" Command="{Binding VerFacturaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre Compras › Facturas recibidas con la última factura del proveedor a la vista (solo con una seleccionada; si es de otro ejercicio, te dice cómo verla)" />
-      <MenuItem Header="Abrir la ficha del proveedor" Command="{Binding AbrirFichaCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RecurrentesPendientes.AbrirFicha}" Header="Abrir la ficha del proveedor" Command="{Binding AbrirFichaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre la ficha del proveedor (solo con una seleccionada). En Roles › Proveedor › «Facturas periódicas» puedes fijar su periodicidad o dejarlo fuera del control" />
       <Separator />
-      <MenuItem Header="No llegará" Command="{Binding NoLlegaraCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RecurrentesPendientes.NoLlegara}" Header="No llegará" Command="{Binding NoLlegaraCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Descarta los periodos seleccionados de esos proveedores: dejan de salir aquí y en Inicio, con tu nombre y la hora. Se puede deshacer con «Volver a esperarla»" />
-      <MenuItem Header="Volver a esperarla" Command="{Binding VolverAEsperarCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla RecurrentesPendientes.VolverAEsperar}" Header="Volver a esperarla" Command="{Binding VolverAEsperarCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Quita el descarte de los periodos seleccionados que dijiste que no llegarían: vuelven a salir como pendientes (marca «Mostrar descartadas» para verlos)" />
     </ContextMenu>
     <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
@@ -31,6 +31,11 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="RecurrentesPendientes.AbrirPdf" Command="{Binding AbrirPdfCommand}" />
+    <pc:Atajo Id="RecurrentesPendientes.VerFactura" Command="{Binding VerFacturaCommand}" />
+    <pc:Atajo Id="RecurrentesPendientes.AbrirFicha" Command="{Binding AbrirFichaCommand}" />
+    <pc:Atajo Id="RecurrentesPendientes.NoLlegara" Command="{Binding NoLlegaraCommand}" />
+    <pc:Atajo Id="RecurrentesPendientes.VolverAEsperar" Command="{Binding VolverAEsperarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

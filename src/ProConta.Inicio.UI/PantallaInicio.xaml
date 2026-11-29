@@ -276,6 +276,14 @@
       </CollectionViewSource.GroupDescriptions>
     </CollectionViewSource>
   </UserControl.Resources>
+  <UserControl.InputBindings>
+  <!-- Operativas sin tecla del catálogo de atajos (plataforma/atajos-de-teclado): se les puede dar una en Parámetros y tablas › Atajos de teclado. -->
+    <pc:Atajo Id="Inicio.PorQue" Command="{Binding Salud.PorQueCommand}" />
+    <pc:Atajo Id="Inicio.Copiar" Command="{Binding Salud.CopiarCommand}" />
+    <pc:Atajo Id="Inicio.AbrirCertificado" Command="{Binding Fase4.AbrirCertificadoCommand}" />
+    <pc:Atajo Id="Inicio.Personalizar" Command="{Binding Fase4.PersonalizarCommand}" />
+    <pc:Atajo Id="Inicio.Actualizar" Command="{Binding Fase4.ActualizarCommand}" />
+  </UserControl.InputBindings>
 
   <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}"
                   TextoAccion="Reintentar" AyudaAccion="Vuelve a leer la base de datos y a calcular los indicadores" ComandoAccion="{Binding ReintentarCommand}">
@@ -332,9 +340,9 @@
             <ComboBox ItemsSource="{Binding Comparables}" SelectedItem="{Binding Comparar}" DisplayMemberPath="Texto" Width="130" Margin="0,0,10,0"
                       ToolTip="{Binding AyudaComparar}" AutomationProperties.Name="Comparar con" />
             <Button Content="Personalizar…" Command="{Binding PersonalizarCommand}" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.layout}"
-                    ToolTip="Elige qué bloques se ven en Inicio. La elección se guarda para tu operador" />
+                    ToolTip="{pc:Tecla Inicio.Personalizar, Texto='Elige qué bloques se ven en Inicio. La elección se guarda para tu operador'}" />
             <Button Content="Actualizar" Command="{Binding ActualizarCommand}" pc:Iconos.Icono="{StaticResource Icono.refresh}"
-                    ToolTip="Vuelve a leer la base de datos, a calcular los indicadores y a revisar la salud de la contabilidad (se hace solo al abrir Inicio; cambiar «Comparar con» no vuelve a leer lo ya leído)" />
+                    ToolTip="{pc:Tecla Inicio.Actualizar, Texto='Vuelve a leer la base de datos, a calcular los indicadores y a revisar la salud de la contabilidad (se hace solo al abrir Inicio; cambiar «Comparar con» no vuelve a leer lo ya leído)'}" />
           </StackPanel>
           <TextBlock Text="{Binding Titulo}" FontFamily="{StaticResource Fuente.Titulo}" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Tinta}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Nota.Tarjeta}" FontSize="13" Margin="12,3,12,0" ToolTip="{Binding Subtitulo}" />
@@ -822,9 +830,9 @@
                       <ContextMenu>
                         <MenuItem Header="{Binding TextoAbrirSeleccion}" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}"
                                   ToolTip="Abre la pantalla donde se resuelve (solo con un elemento seleccionado y si la pantalla ya existe)" />
-                        <MenuItem Header="¿Por qué aparece?" Command="{Binding PorQueCommand}" ToolTip="Qué lo detecta, la condición por la que aparece y cómo se resuelve" />
+                        <MenuItem InputGestureText="{pc:Tecla Inicio.PorQue}" Header="¿Por qué aparece?" Command="{Binding PorQueCommand}" ToolTip="Qué lo detecta, la condición por la que aparece y cómo se resuelve" />
                         <Separator />
-                        <MenuItem Header="Copiar el texto" Command="{Binding CopiarCommand}" ToolTip="Copia al portapapeles el texto de los elementos seleccionados" />
+                        <MenuItem InputGestureText="{pc:Tecla Inicio.Copiar}" Header="Copiar el texto" Command="{Binding CopiarCommand}" ToolTip="Copia al portapapeles el texto de los elementos seleccionados" />
                       </ContextMenu>
                     </ListBox.ContextMenu>
                     <ListBox.GroupStyle>

@@ -6,16 +6,24 @@
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Fichero">
-      <MenuItem Header="Abrir el fichero" Command="{Binding AbrirFicheroCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Legalizacion.AbrirFichero}" Header="Abrir el fichero" Command="{Binding AbrirFicheroCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el PDF elegido con el visor de PDF de Windows para revisarlo (no lo guardes desde el visor: cambiaría su huella)" />
-      <MenuItem Header="Copiar la huella (base64)" Command="{Binding CopiarHuellaCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Legalizacion.CopiarHuella}" Header="Copiar la huella (base64)" Command="{Binding CopiarHuellaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Copia la huella SHA-256 del fichero en base64, como la pide la Instrucción de la DGRN, para pegarla en la solicitud" />
-      <MenuItem Header="Copiar la huella (hexadecimal)" Command="{Binding CopiarHuellaHexCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Legalizacion.CopiarHuellaHex}" Header="Copiar la huella (hexadecimal)" Command="{Binding CopiarHuellaHexCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Copia la misma huella SHA-256 escrita en hexadecimal (64 caracteres), por si el programa de presentación la pide así" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Legalizacion.AbrirFichero" Command="{Binding AbrirFicheroCommand}" />
+    <pc:Atajo Id="Legalizacion.CopiarHuella" Command="{Binding CopiarHuellaCommand}" />
+    <pc:Atajo Id="Legalizacion.CopiarHuellaHex" Command="{Binding CopiarHuellaHexCommand}" />
+    <pc:Atajo Id="Legalizacion.Cierre" Command="{Binding CierreCommand}" />
+    <pc:Atajo Id="Legalizacion.Cuentas" Command="{Binding CuentasCommand}" />
+    <pc:Atajo Id="Legalizacion.Web" Command="{Binding WebCommand}" />
+    <pc:Atajo Id="Legalizacion.Generar" Command="{Binding GenerarCommand}" />
+    <pc:Atajo Id="Legalizacion.Carpeta" Command="{Binding CarpetaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -24,11 +32,11 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Cierre del ejercicio" Style="{StaticResource Boton}" Command="{Binding CierreCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Fin de ejercicio › Cierre del ejercicio: los libros se legalizan con el ejercicio cerrado" />
+                  ToolTip="{pc:Tecla Legalizacion.Cierre, Texto='Abre Fin de ejercicio › Cierre del ejercicio: los libros se legalizan con el ejercicio cerrado'}" />
           <Button Content="Cuentas anuales" Style="{StaticResource Boton}" Command="{Binding CuentasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre Fin de ejercicio › Cuentas anuales, para revisar el balance, la cuenta de pérdidas y ganancias y la memoria que van en el libro de Inventarios" />
+                  ToolTip="{pc:Tecla Legalizacion.Cuentas, Texto='Abre Fin de ejercicio › Cuentas anuales, para revisar el balance, la cuenta de pérdidas y ganancias y la memoria que van en el libro de Inventarios'}" />
           <Button Content="Abrir la web del Registro" Style="{StaticResource Boton}" Command="{Binding WebCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre en el navegador la web del Colegio de Registradores (registradores.org), donde se presentan los libros para legalizar" />
+                  ToolTip="{pc:Tecla Legalizacion.Web, Texto='Abre en el navegador la web del Colegio de Registradores (registradores.org), donde se presentan los libros para legalizar'}" />
           <Button Content="Generar los libros" Style="{StaticResource Boton.Primario}" Command="{Binding GenerarCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTip="{Binding TextoGenerar}" ToolTipService.ShowOnDisabled="True" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
@@ -78,7 +86,7 @@
           <!-- Ficheros generados -->
           <DockPanel Margin="0,0,0,4">
             <Button DockPanel.Dock="Right" Content="Abrir la carpeta" Style="{StaticResource Boton}" Command="{Binding CarpetaCommand}" ToolTipService.ShowOnDisabled="True"
-                    ToolTip="Abre la carpeta de documentos donde se han guardado los dos libros, para subirlos desde ahí" />
+                    ToolTip="{pc:Tecla Legalizacion.Carpeta, Texto='Abre la carpeta de documentos donde se han guardado los dos libros, para subirlos desde ahí'}" />
             <TextBlock Text="{Binding TituloFicheros}" Style="{StaticResource Texto.Seccion}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
           <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Ficheros}" SelectedItem="{Binding Seleccionado}" IsReadOnly="True" AutoGenerateColumns="False"

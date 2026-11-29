@@ -33,18 +33,18 @@
     <ContextMenu x:Key="Menu.Activos">
       <MenuItem Header="Abrir la ficha" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre la ficha del activo seleccionado en una pestaña (solo con uno seleccionado). También con doble clic" />
-      <MenuItem Header="Ver su cuenta de resultados" Command="{Binding CuentaResultadosCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Activos.CuentaResultados}" Header="Ver su cuenta de resultados" Command="{Binding CuentaResultadosCommand}" ToolTipService.ShowOnDisabled="True"
                 Visibility="{Binding VerMenuCuenta, Converter={StaticResource Visible}}"
                 ToolTip="Abre la ficha en Cuenta de resultados: sus ingresos y gastos del año, mes a mes (solo con uno seleccionado y que no sea ajeno)" />
-      <MenuItem Header="Ver el Mayor de sus subcuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Activos.Mayor}" Header="Ver el Mayor de sus subcuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor con todas las subcuentas de los activos seleccionados en el ejercicio de trabajo (los ajenos no tienen subcuentas)" />
       <Separator Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}" />
-      <MenuItem Header="Nueva compra…" Command="{Binding NuevaCompraCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
+      <MenuItem InputGestureText="{pc:Tecla Activos.NuevaCompra}" Header="Nueva compra…" Command="{Binding NuevaCompraCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
                 ToolTip="Anota otra compra de participaciones del activo financiero seleccionado: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo (solo con un activo financiero seleccionado)" />
-      <MenuItem Header="Vender…" Command="{Binding VenderCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
+      <MenuItem InputGestureText="{pc:Tecla Activos.Vender}" Header="Vender…" Command="{Binding VenderCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
                 ToolTip="Anota una venta de participaciones del activo financiero seleccionado: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, pasa a inactivo" />
       <Separator />
-      <MenuItem Header="Generar las subcuentas que les falten…" Command="{Binding GenerarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
+      <MenuItem InputGestureText="{pc:Tecla Activos.GenerarMarcados}" Header="Generar las subcuentas que les falten…" Command="{Binding GenerarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Propone las subcuentas de la plantilla de su tipo que les faltan (o con otro nombre) y las crea al confirmar. No vale para ajenos ni activos de baja" />
     </ContextMenu>
     <Style x:Key="Pastilla" TargetType="Border">
@@ -100,6 +100,14 @@
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Activos.CuentaResultados" Command="{Binding CuentaResultadosCommand}" />
+    <pc:Atajo Id="Activos.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="Activos.NuevaCompra" Command="{Binding NuevaCompraCommand}" />
+    <pc:Atajo Id="Activos.Vender" Command="{Binding VenderCommand}" />
+    <pc:Atajo Id="Activos.GenerarMarcados" Command="{Binding GenerarMarcadosCommand}" />
+    <pc:Atajo Id="Activos.Nuevo" Command="{Binding NuevoCommand}" />
+    <pc:Atajo Id="Activos.AnalisisFinanciero" Command="{Binding AnalisisFinancieroCommand}" />
+    <pc:Atajo Id="Activos.GenerarTodas" Command="{Binding GenerarTodasCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -108,11 +116,11 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Nuevo activo…" Style="{StaticResource Boton.Primario}" Command="{Binding NuevoCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Da de alta un activo paso a paso: qué es, la compra, la amortización y un repaso de lo que se va a crear (ficha, centro y subcuentas). No graba asientos" />
+                  ToolTip="{pc:Tecla Activos.Nuevo, Texto='Da de alta un activo paso a paso: qué es, la compra, la amortización y un repaso de lo que se va a crear (ficha, centro y subcuentas). No graba asientos'}" />
           <Button Content="Activos financieros" Style="{StaticResource Boton}" Command="{Binding AnalisisFinancieroCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Abre la cartera de los activos financieros (ETFs, fondos y participaciones): su valor, su rentabilidad, la comparativa y la tabla por activo" />
+                  ToolTip="{pc:Tecla Activos.AnalisisFinanciero, Texto='Abre la cartera de los activos financieros (ETFs, fondos y participaciones): su valor, su rentabilidad, la comparativa y la tabla por activo'}" />
           <Button Content="Generar subcuentas…" Style="{StaticResource Boton}" Command="{Binding GenerarTodasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Para todos los activos propios en uso, propone las subcuentas de la plantilla de su tipo que faltan en el ejercicio de trabajo (o con otro nombre) y las crea al confirmar" />
+                  ToolTip="{pc:Tecla Activos.GenerarTodas, Texto='Para todos los activos propios en uso, propone las subcuentas de la plantilla de su tipo que faltan en el ejercicio de trabajo (o con otro nombre) y las crea al confirmar'}" />
           <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Margin="0,0,8,0" VerticalAlignment="Center"
                   Visibility="{Binding EnGeneral, Converter={StaticResource Visible}}"
                   ToolTip="Guarda en Excel los activos que se ven, con las mismas columnas, para sumarlos o filtrarlos" />

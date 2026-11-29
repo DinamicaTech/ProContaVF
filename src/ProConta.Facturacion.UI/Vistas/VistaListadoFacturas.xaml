@@ -13,6 +13,20 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Facturas.Programar" Command="{Binding ProgramarCommand}" />
+    <pc:Atajo Id="Facturas.Rectificar" Command="{Binding RectificarCommand}" />
+    <pc:Atajo Id="Facturas.Validar" Command="{Binding ValidarCommand}" />
+    <pc:Atajo Id="Facturas.Contabilizar" Command="{Binding ContabilizarCommand}" />
+    <pc:Atajo Id="Facturas.DeshacerExportacion" Command="{Binding DeshacerExportacionCommand}" />
+    <pc:Atajo Id="Facturas.Duplicar" Command="{Binding DuplicarCommand}" />
+    <pc:Atajo Id="Facturas.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Facturas.Pdf" Command="{Binding PdfCommand}" />
+    <pc:Atajo Id="Facturas.RegenerarPdf" Command="{Binding RegenerarPdfCommand}" />
+    <pc:Atajo Id="Facturas.EnviarCorreo" Command="{Binding EnviarCorreoCommand}" />
+    <pc:Atajo Id="Facturas.VerCorreo" Command="{Binding VerCorreoCommand}" />
+    <pc:Atajo Id="Facturas.Nueva" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="Facturas.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
+    <pc:Atajo Id="Facturas.VerTodas" Command="{Binding VerTodasCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -21,7 +35,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="Nueva factura" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
-                  ToolTip="Abre un borrador nuevo sin número en su pestaña" />
+                  ToolTip="{pc:Tecla Facturas.Nueva, Texto='Abre un borrador nuevo sin número en su pestaña'}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Facturas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
@@ -49,7 +63,7 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,7">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" VerticalAlignment="Center"
-                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Vacía la búsqueda y quita todos los filtros" />
+                Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Facturas.LimpiarFiltros, Texto='Vacía la búsqueda y quita todos los filtros'}" />
         <WrapPanel VerticalAlignment="Center">
           <ComboBox Width="190" Margin="0,0,10,0" ItemsSource="{Binding OpcionesEstado}" SelectedItem="{Binding FiltroEstado}" ToolTip="Estado de la factura" />
           <ComboBox Width="170" Margin="0,0,10,0" ItemsSource="{Binding OpcionesVeriFactu}" SelectedItem="{Binding FiltroVeriFactu}" ToolTip="Situación VeriFactu" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}" />
@@ -88,7 +102,7 @@
         <pc:Nota DockPanel.Dock="Top" Tipo="Info" Margin="14,8,14,0" Visibility="{Binding HayFiltroProgramada, Converter={StaticResource Visible}}">
           <WrapPanel>
             <TextBlock Text="{Binding FiltroProgramada}" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <Button Content="Ver todas" Command="{Binding VerTodasCommand}" Style="{StaticResource Boton.Enlace}" ToolTip="Quita este filtro y vuelve a mostrar todas las facturas" />
+            <Button Content="Ver todas" Command="{Binding VerTodasCommand}" Style="{StaticResource Boton.Enlace}" ToolTip="{pc:Tecla Facturas.VerTodas, Texto='Quita este filtro y vuelve a mostrar todas las facturas'}" />
           </WrapPanel>
         </pc:Nota>
 
@@ -96,20 +110,20 @@
           <pc:VistaEstado.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTip="Abre la factura: se puede editar si es un borrador o una validada sin enviar a VeriFactu (solo con una seleccionada)" />
-              <MenuItem Header="Programar…" Command="{Binding ProgramarCommand}" ToolTip="Crea una factura programada nueva con el cliente, las condiciones y las líneas de esta factura (solo con una seleccionada)" />
-              <MenuItem Header="Rectificar…" Command="{Binding RectificarCommand}" ToolTip="Crea un borrador rectificativo que anula por completo la factura (solo con una validada seleccionada)" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Programar}" Header="Programar…" Command="{Binding ProgramarCommand}" ToolTip="Crea una factura programada nueva con el cliente, las condiciones y las líneas de esta factura (solo con una seleccionada)" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Rectificar}" Header="Rectificar…" Command="{Binding RectificarCommand}" ToolTip="Crea un borrador rectificativo que anula por completo la factura (solo con una validada seleccionada)" />
               <Separator />
-              <MenuItem Header="{Binding TextoValidar}" Command="{Binding ValidarCommand}" ToolTip="Valida los borradores seleccionados: número, datos del cliente y asiento" />
-              <MenuItem Header="{Binding TextoContabilizar}" Command="{Binding ContabilizarCommand}" ToolTip="Genera el asiento de las facturas validadas seleccionadas que no lo tienen" />
-              <MenuItem Header="{Binding TextoDeshacerExportacion}" Command="{Binding DeshacerExportacionCommand}" ToolTip="Quita el asiento de las facturas seleccionadas: lo borra si es del trimestre activo o posterior y hace un contra-asiento si es de uno cerrado. No se puede con las enviadas a VeriFactu" />
-              <MenuItem Header="{Binding TextoDuplicar}" Command="{Binding DuplicarCommand}" ToolTip="Crea un borrador con el cliente y las líneas de cada factura seleccionada" />
-              <MenuItem Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra los borradores seleccionados; no consumen número" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Validar}" Header="{Binding TextoValidar}" Command="{Binding ValidarCommand}" ToolTip="Valida los borradores seleccionados: número, datos del cliente y asiento" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Contabilizar}" Header="{Binding TextoContabilizar}" Command="{Binding ContabilizarCommand}" ToolTip="Genera el asiento de las facturas validadas seleccionadas que no lo tienen" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.DeshacerExportacion}" Header="{Binding TextoDeshacerExportacion}" Command="{Binding DeshacerExportacionCommand}" ToolTip="Quita el asiento de las facturas seleccionadas: lo borra si es del trimestre activo o posterior y hace un contra-asiento si es de uno cerrado. No se puede con las enviadas a VeriFactu" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Duplicar}" Header="{Binding TextoDuplicar}" Command="{Binding DuplicarCommand}" ToolTip="Crea un borrador con el cliente y las líneas de cada factura seleccionada" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra los borradores seleccionados; no consumen número" />
               <Separator />
-              <MenuItem Header="{Binding TextoPdf}" Command="{Binding PdfCommand}" ToolTip="Abre el PDF de la factura y lo archiva si aún no lo está; con varias, los archiva todos. Un borrador sale como proforma, sin número ni validez fiscal" />
-              <MenuItem Header="{Binding TextoRegenerarPdf}" Command="{Binding RegenerarPdfCommand}" ToolTip="Vuelve a crear el PDF de las facturas numeradas con la plantilla actual y sus datos congelados; el número y los importes no cambian" />
-              <MenuItem Header="{Binding TextoEnviarCorreo}" Command="{Binding EnviarCorreoCommand}" pc:Iconos.Icono="{StaticResource Icono.send}"
+              <MenuItem InputGestureText="{pc:Tecla Facturas.Pdf}" Header="{Binding TextoPdf}" Command="{Binding PdfCommand}" ToolTip="Abre el PDF de la factura y lo archiva si aún no lo está; con varias, los archiva todos. Un borrador sale como proforma, sin número ni validez fiscal" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.RegenerarPdf}" Header="{Binding TextoRegenerarPdf}" Command="{Binding RegenerarPdfCommand}" ToolTip="Vuelve a crear el PDF de las facturas numeradas con la plantilla actual y sus datos congelados; el número y los importes no cambian" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.EnviarCorreo}" Header="{Binding TextoEnviarCorreo}" Command="{Binding EnviarCorreoCommand}" pc:Iconos.Icono="{StaticResource Icono.send}"
                         ToolTip="Envía por correo las facturas validadas seleccionadas con su PDF: con una, abre el compositor para revisarla; con varias, las envía sin abrir ventanas y al final muestra el resumen" />
-              <MenuItem Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.VerCorreo}" Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
               <MenuItem Header="Enviar pendientes a VeriFactu" IsEnabled="False" ToolTip="{Binding MotivoVeriFactu}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}" />
               <Separator />
               <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas" />
