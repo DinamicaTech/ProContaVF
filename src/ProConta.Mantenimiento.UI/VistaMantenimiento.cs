@@ -435,8 +435,8 @@ public sealed class VistaMantenimiento : UserControl
         }
     }
 
-    /// <summary>Con tablas hijas en la ficha, la lista no pasa de 480 px para que quepan (con 640 la plantilla de Tipos de activo se salía).</summary>
-    private double ListaMaxima() => _vm.Proveedor is { } p && _vm.Servicio.HijasDe(p).Count > 0 ? 480 : 640;
+    /// <summary>Con tablas hijas en la ficha, la lista no pasa de 520 px para que quepan (con 640 la plantilla de Tipos de activo se salía).</summary>
+    private double ListaMaxima() => _vm.Proveedor is { } p && _vm.Servicio.HijasDe(p).Count > 0 ? 520 : 640;
 
     /// <summary>Qué se ve: la lista con la ficha, la tabla editable o la vista propia; el pie, si hay algo que guardar.</summary>
     private void ActualizarZonas()
@@ -462,8 +462,9 @@ public sealed class VistaMantenimiento : UserControl
                 Header = c.Titulo,
                 Binding = new Binding($"{nameof(FilaRegistro.Celdas)}[{i}]"),
                 // Las de ancho propio, a la medida de su contenido (con ese ancho como mínimo); las demás se reparten lo que queda.
-                Width = c.Ancho > 0 ? new DataGridLength(1, DataGridLengthUnitType.Auto) : new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = c.Ancho > 0 ? c.Ancho : 120,
+                // Se reparten el ancho de la lista en proporción al que pide cada una (las de ancho libre, como 200): caben siempre, sin barra horizontal.
+                Width = new DataGridLength(c.Ancho > 0 ? c.Ancho : 200, DataGridLengthUnitType.Star),
+                MinWidth = 44,
                 ElementStyle = (Style)FindResource(c.Derecha ? "Texto.Celda.Importe" : "Texto.Celda"),
                 SortMemberPath = $"{nameof(FilaRegistro.Celdas)}[{i}]"
             };
@@ -905,6 +906,9 @@ public sealed class VistaMantenimiento : UserControl
                 continue;
             }
             var minimo = Math.Min(ancho, col.Tipo == TipoCampo.Cuenta || col.Referencia is not null ? 120 : 80);
+            // Los desplegables y los textos se llevan más parte que los números (en la plantilla, el tipo de subcuenta se quedaba en 99 px).
+            if (col.Tipo is TipoCampo.Lista or TipoCampo.ListaAbierta) ancho *= 1.6;
+            else if (col.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje) ancho *= 0.6;
             rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho, GridUnitType.Star), MinWidth = minimo });
             minimoTotal += minimo;
         }
