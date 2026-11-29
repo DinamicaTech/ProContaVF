@@ -454,6 +454,7 @@ public sealed class VistaMantenimiento : UserControl
     private void ReconstruirColumnas()
     {
         _tabla.Columns.Clear();
+        var enProporcion = ListaMaxima() < 640;
         for (var i = 0; i < _vm.Columnas.Count; i++)
         {
             var c = _vm.Columnas[i];
@@ -463,8 +464,11 @@ public sealed class VistaMantenimiento : UserControl
                 Binding = new Binding($"{nameof(FilaRegistro.Celdas)}[{i}]"),
                 // Las de ancho propio, a la medida de su contenido (con ese ancho como mínimo); las demás se reparten lo que queda.
                 // Se reparten el ancho de la lista en proporción al que pide cada una (las de ancho libre, como 200): caben siempre, sin barra horizontal.
-                Width = new DataGridLength(c.Ancho > 0 ? c.Ancho : 200, DataGridLengthUnitType.Star),
-                MinWidth = 44,
+                // Sin tablas hijas, las de ancho propio van a la medida de su contenido y las demás se reparten lo que queda; con tablas hijas (lista
+                // de 520 px como mucho) todas se reparten el ancho en proporción al que piden, para que no salga barra horizontal.
+                Width = enProporcion ? new DataGridLength(c.Ancho > 0 ? c.Ancho : 200, DataGridLengthUnitType.Star)
+                    : c.Ancho > 0 ? new DataGridLength(1, DataGridLengthUnitType.Auto) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = enProporcion ? 44 : c.Ancho > 0 ? c.Ancho : 120,
                 ElementStyle = (Style)FindResource(c.Derecha ? "Texto.Celda.Importe" : "Texto.Celda"),
                 SortMemberPath = $"{nameof(FilaRegistro.Celdas)}[{i}]"
             };
@@ -833,15 +837,9 @@ public sealed class VistaMantenimiento : UserControl
             caja.Margin = new Thickness(0, 0, 0, 6);
             panel.Children.Add(caja);
         }
-        // Si la ficha es más estrecha que el mínimo de la tabla, la tabla se desplaza en horizontal en vez de salirse por la derecha.
-        var sitio = SitioTabla(tabla);
-        var desplazamiento = new ScrollViewer { Content = sitio, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        desplazamiento.SizeChanged += (_, e) =>
-        {
-            var minimo = (sitio.Content as FrameworkElement)?.MinWidth ?? 0;
-            sitio.Width = Math.Max(e.NewSize.Width, minimo);
-        };
-        panel.Children.Add(desplazamiento);
+        // Sin desplazamiento horizontal: dentro de uno, las columnas en estrella se quedaban en su mínimo (ensayo del 2026-11-29). La lista se limita
+        // a 520 px cuando hay tablas hijas para que quepan.
+        panel.Children.Add(SitioTabla(tabla));
         if (tabla.PuedeAnadir) panel.Children.Add(BotonAnadir(tabla));
         return panel;
     }
