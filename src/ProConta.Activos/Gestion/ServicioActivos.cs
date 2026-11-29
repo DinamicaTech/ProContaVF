@@ -183,7 +183,7 @@ public sealed partial class ServicioActivos
     /// <summary>Todos los activos de la sociedad (también ajenos y de baja) con las cifras del ejercicio de trabajo.</summary>
     public async Task<IReadOnlyList<ActivoListado>> ListarAsync(ContextoSociedadEjercicio ctx)
     {
-        var (activos, planes, enlaces, nombres, codigoDe, apuntes, centros) = await _bd.EjecutarAsync(async s =>
+        var (activos, planes, enlaces, nombres, codigoDe, apuntes, centros, saldos) = await _bd.EjecutarAsync(async s =>
         {
             await CategoriasAsync(s);
             var a = await s.ConsultarAsync(SelectActivos + "WHERE a.IdSociedad = ? ORDER BY a.Codigo", LeerActivo, ctx.IdSociedad);
@@ -193,7 +193,8 @@ public sealed partial class ServicioActivos
             var ap = await ApuntesEjercicioAsync(s, ctx.IdSociedadEjercicio);
             var ce = await s.ConsultarAsync("SELECT IdCentroCoste, Codigo, Nombre FROM CentrosCoste WHERE IdSociedad = ?",
                 f => (Id: f.Entero("IdCentroCoste"), Texto: $"{(f.Texto("Codigo") ?? "").Trim()} {(f.Texto("Nombre") ?? "").Trim()}".Trim()), ctx.IdSociedad);
-            return (a, p, e, n, c, ap, ce.ToDictionary(x => x.Id, x => x.Texto));
+            var sc = await SaldosCuentasCorrientesAsync(s, ctx, a, e, c);
+            return (a, p, e, n, c, ap, ce.ToDictionary(x => x.Id, x => x.Texto), sc);
         });
         var previstas = await _amortizacion.PrevistaAnualAsync(ctx);
         var faltan = await QueFaltanPorActivoAsync(ctx, activos.Select(a => a.IdTipo).Distinct().ToList());
@@ -208,7 +209,7 @@ public sealed partial class ServicioActivos
                 a.Ajeno || a.Centro is not int c ? "" : centros.GetValueOrDefault(c, ""), a.Compra, a.Coste,
                 plan is null || a.Ajeno ? 0m : Math.Max(0m, plan.Base - plan.Residual), a.Ajeno ? 0m : Amortizado(apuntes, enlaces, codigoDe, a.Id),
                 cr?.Ingresos ?? 0m, cr?.Gastos ?? 0m, a.Ajeno, a.Baja, a.Ajeno || a.Baja is not null ? 0 : faltan.GetValueOrDefault(a.Id),
-                cr is null ? null : UltimoMesConIngresos(cr)));
+                cr is null ? null : UltimoMesConIngresos(cr), saldos.GetValueOrDefault(a.Id)));
         }
         return resultado;
     }

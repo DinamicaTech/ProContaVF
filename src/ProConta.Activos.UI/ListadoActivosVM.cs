@@ -23,8 +23,16 @@ public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejerc
     public string Compra => Datos.FechaCompra is DateTime f ? Formatos.Fecha(f) : "";
     public DateTime FechaOrden => Datos.FechaCompra ?? DateTime.MinValue;
     public bool Propio => !Datos.EsAjeno;
-    public string Coste => Propio ? Formatos.Importe(Datos.Coste) : "solo informativo";
-    public decimal CosteOrden => Datos.Coste;
+    public string Coste => !Propio ? "solo informativo" : EsCuentaCorriente ? (Datos.SaldoCuenta is { } s ? Formatos.Importe(s.Saldo) : "") : Formatos.Importe(Datos.Coste);
+    public decimal CosteOrden => EsCuentaCorriente ? Datos.SaldoCuenta?.Saldo ?? 0m : Datos.Coste;
+
+    // ---------- cuentas corrientes (activos/cuentas-corrientes 2026-11-28 21:50): en «Coste», el último saldo disponible ----------
+    public bool EsCuentaCorriente => Datos.EsCuentaCorriente;
+
+    public string AyudaCoste => !Propio ? "" : !EsCuentaCorriente ? "Coste de compra: precio más gastos"
+        : Datos.SaldoCuenta is not { } s ? $"Sin la subcuenta del banco (572) en {ejercicio}: no hay saldo. Clic derecho › «Generar las subcuentas que le falten…»"
+        : s.FechaSaldo is DateTime f ? $"Saldo de la {s.Cuenta} al {Formatos.Fecha(f)} (último apunte)"
+        : $"La {s.Cuenta} no tiene apuntes en {ejercicio}";
     public string Amortizado => Propio && Datos.PorcentajeAmortizado is decimal p ? Math.Round(p * 100m, 0).ToString("0", Formatos.Cultura) + " %" : "";
     public decimal AmortizadoOrden => Datos.PorcentajeAmortizado ?? -1m;
     public int Ejercicio => ejercicio;
@@ -53,10 +61,12 @@ public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejerc
     public int? MesesProyeccion => EsFinanciero || !Propio ? null : RentabilidadActivo.MesesTranscurridos(ejercicio, Datos.UltimoMesConIngresos, DateTime.Today);
 
     /// <summary>Físico: resultado entre coste. Financiero: la ponderada en el tiempo del año hasta la última cotización.</summary>
-    public decimal? RentabilidadValor => !Propio ? null : EsFinanciero ? _periodo?.Rentabilidad : RentabilidadActivo.DelEjercicio(Datos.Resultado, Datos.Coste);
+    public decimal? RentabilidadValor => !Propio ? null : EsFinanciero ? _periodo?.Rentabilidad
+        : EsCuentaCorriente ? Datos.SaldoCuenta?.Rentabilidad(Datos.Resultado) : RentabilidadActivo.DelEjercicio(Datos.Resultado, Datos.Coste);
 
     /// <summary>Físico: × 12 / último mes con ingresos. Financiero: × 365 / días hasta la última cotización.</summary>
-    public decimal? ProyectadaValor => !Propio ? null : EsFinanciero ? _periodo?.Proyectada : RentabilidadActivo.Proyectar(RentabilidadValor, MesesProyeccion);
+    public decimal? ProyectadaValor => !Propio ? null : EsFinanciero ? _periodo?.Proyectada
+        : EsCuentaCorriente ? Datos.SaldoCuenta?.Proyectada(Datos.Resultado) : RentabilidadActivo.Proyectar(RentabilidadValor, MesesProyeccion);
 
     public string Rentabilidad => !Propio ? "" : EsFinanciero && _posicion is null ? "…" : TextosCartera.Pct(RentabilidadValor);
     public decimal RentabilidadOrden => RentabilidadValor ?? decimal.MinValue;
@@ -65,7 +75,7 @@ public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejerc
     public string TonoRentabilidad => TextosCartera.Tono(RentabilidadValor);
     public string TonoProyectada => TextosCartera.Tono(ProyectadaValor);
 
-    public string AyudaProyectada => !Propio ? "" : EsFinanciero ? AyudaProyectadaFinanciero
+    public string AyudaProyectada => !Propio ? "" : EsFinanciero ? AyudaProyectadaFinanciero : EsCuentaCorriente ? AyudaProyectadaCuenta
         : ProyectadaValor is null ? (RentabilidadValor is null ? "Sin coste de compra no hay rentabilidad" : $"Sin ingresos en {ejercicio}: no hay meses con los que proyectar")
         : MesesProyeccion == 12 ? "Ejercicio completo: la proyectada es la real"
         : $"Resultado de enero a {Mes(MesesProyeccion!.Value)} (último mes con ingresos) llevado a doce meses: × 12/{MesesProyeccion}";
@@ -74,6 +84,11 @@ public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejerc
         : _periodo is not { } p ? $"Sin cotización o sin participaciones en {ejercicio}: no hay rentabilidad del año"
         : $"Rentabilidad ponderada en el tiempo del {Formatos.Fecha(p.Desde)} al {Formatos.Fecha(p.Hasta)} (última cotización), sin contar compras ni ventas: "
           + $"{TextosCartera.Pct(p.Rentabilidad)} en {p.Dias} días; × 365/{p.Dias} = {TextosCartera.Pct(p.Proyectada)} al año";
+
+    private string AyudaProyectadaCuenta => Datos.SaldoCuenta is not { } s ? "Sin la subcuenta del banco no hay saldo medio ni rentabilidad"
+        : s.Rentabilidad(Datos.Resultado) is not decimal r ? $"Sin saldo medio positivo del {Formatos.Fecha(s.Desde)} al {Formatos.Fecha(s.Hasta)}: no hay rentabilidad"
+        : $"Resultado {Formatos.Importe(Datos.Resultado)} entre el saldo medio de la {s.Cuenta} del {Formatos.Fecha(s.Desde)} al {Formatos.Fecha(s.Hasta)}, {Formatos.Importe(s.SaldoMedio!.Value)}: {TextosCartera.Pct(r)}"
+          + (s.EjercicioCompleto ? "; ejercicio completo: la proyectada es la real" : $"; × 365/{s.Dias} días = {TextosCartera.Pct(s.Proyectada(Datos.Resultado))} al año");
 
     private static string Mes(int m) => Formatos.Cultura.DateTimeFormat.GetMonthName(m);
 
@@ -88,6 +103,7 @@ public sealed class FilaActivoVM(ActivoListado datos, Action alMarcar, int ejerc
         : "En uso: tiene todas las subcuentas de su plantilla.";
 
     public string AyudaFila => !Propio ? $"{Datos.Nombre}. Activo ajeno a la sociedad, solo informativo. Doble clic: abrir la ficha."
+        : EsCuentaCorriente ? $"{Datos.Nombre}. Saldo {Coste}. Ingresos {Ingresos} − gastos {Gastos} = {Resultado} (grupos 7 y 6 de sus subcuentas y su centro). Doble clic: abrir la ficha."
         : EsFinanciero ? $"{Datos.Nombre}. Resultado de {ejercicio}: {Resultado}, lo ganado o perdido en el año (resultado de las ventas del año más lo que ha subido o bajado su valor; las compras y las ventas no cuentan como ganancia). Doble clic: abrir la ficha."
         : $"{Datos.Nombre}. Ingresos {Ingresos} − gastos {Gastos} = {Resultado} (sin la amortización). Amortizado {Formatos.Importe(Datos.Amortizado)} de {Formatos.Importe(Datos.Amortizable)}. Doble clic: abrir la ficha.";
 
@@ -250,9 +266,13 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
     public string TotalCoste => Formatos.Importe(Propios.Sum(f => f.Datos.Coste));
 
     /// <summary>El coste del inmovilizado y el de las inversiones financieras van por separado: no se suman pisos y ETF.</summary>
-    public string TotalInmovilizado => Formatos.Importe(Propios.Where(f => !f.EsFinanciero).Sum(f => f.Datos.Coste));
+    public string TotalInmovilizado => Formatos.Importe(Propios.Where(f => !f.EsFinanciero && !f.EsCuentaCorriente).Sum(f => f.Datos.Coste));
     public string TotalInversiones => Formatos.Importe(Propios.Where(f => f.EsFinanciero).Sum(f => f.Datos.Coste));
-    public bool HayInmovilizado => Propios.Any(f => !f.EsFinanciero);
+    public bool HayInmovilizado => Propios.Any(f => !f.EsFinanciero && !f.EsCuentaCorriente);
+
+    /// <summary>El último saldo de las cuentas corrientes, aparte del inmovilizado (activos/cuentas-corrientes 2026-11-28 21:50).</summary>
+    public string TotalBancos => Formatos.Importe(Propios.Where(f => f.EsCuentaCorriente).Sum(f => f.CosteOrden));
+    public bool HayCuentasCorrientes => Propios.Any(f => f.EsCuentaCorriente);
     public bool HayInversiones => Propios.Any(f => f.EsFinanciero);
     public bool HayResultados => EnGeneral && HayTotales;
 
@@ -310,8 +330,21 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
         var propios = lista.Where(f => f.Propio).ToList();
         var texto = Formatos.Plural(lista.Count, "activo", "activos");
         if (propios.Count == 0) return texto;
-        var resumen = $"{texto} · coste {Formatos.Importe(propios.Sum(f => f.Datos.Coste))} · resultado {propios[0].Ejercicio} {Formatos.Importe(propios.Sum(f => f.ResultadoValor))}";
-        var fisicos = propios.Where(f => !f.EsFinanciero).ToList();
+        var bancos = propios.Where(f => f.EsCuentaCorriente).ToList();
+        var otros = propios.Where(f => !f.EsCuentaCorriente).ToList();
+        var resumen = texto + (otros.Count > 0 ? $" · coste {Formatos.Importe(otros.Sum(f => f.Datos.Coste))}" : "")
+            + (bancos.Count > 0 ? $" · saldo {Formatos.Importe(bancos.Sum(f => f.CosteOrden))}" : "")
+            + $" · resultado {propios[0].Ejercicio} {Formatos.Importe(propios.Sum(f => f.ResultadoValor))}";
+        // Cuentas corrientes: resultado entre la suma de los saldos medios; la proyectada, la de cada cuenta ponderada por su saldo medio.
+        var medios = bancos.Where(f => f.Datos.SaldoCuenta?.SaldoMedio is > 0m).ToList();
+        if (medios.Count > 0)
+        {
+            var medio = medios.Sum(f => f.Datos.SaldoCuenta!.SaldoMedio!.Value);
+            var real = medios.Sum(f => f.Datos.Resultado) / medio;
+            var proyectado = medios.Sum(f => f.Datos.SaldoCuenta!.Proyectada(f.Datos.Resultado) * f.Datos.SaldoCuenta.SaldoMedio!.Value ?? 0m) / medio;
+            resumen += $" · rentabilidad {TextosCartera.Pct(real)} (proyectada {TextosCartera.Pct(proyectado)})";
+        }
+        var fisicos = otros.Where(f => !f.EsFinanciero).ToList();
         if (fisicos.Count > 0)
         {
             var (real, proyectada) = RentabilidadActivo.DeGrupo(fisicos.Select(f => (f.Datos.Resultado, f.Datos.Coste, f.MesesProyeccion)));
@@ -370,7 +403,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
         AlMarcar();
         Avisar(nameof(HayTotales), nameof(TextoTotales), nameof(TotalCoste), nameof(TotalIngresos), nameof(TotalGastos), nameof(TotalResultado), nameof(TotalNegativo),
             nameof(SinResultados), nameof(TotalInmovilizado), nameof(TotalInversiones), nameof(HayInmovilizado), nameof(HayInversiones), nameof(HayResultados),
-            nameof(TotalValor), nameof(TotalPlusvalia), nameof(TonoTotalPlusvalia));
+            nameof(TotalValor), nameof(TotalPlusvalia), nameof(TonoTotalPlusvalia), nameof(TotalBancos), nameof(HayCuentasCorrientes));
     }
 
     /// <summary>Hay activos pero ninguno cumple los filtros.</summary>
