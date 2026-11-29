@@ -32,6 +32,7 @@ public partial class VentanaPrincipal
     internal static IEnumerable<Operativa> OperativasPublicadas() =>
     [
         .. OperativasPlataforma.Todas,
+        .. OperativasImportarContaSol.Todas,
         .. ProConta.Contabilidad.UI.Atajos.OperativasContabilidad.Todas,
         .. ProConta.Norma43.UI.Atajos.OperativasNorma43.Todas,
         .. ProConta.Compras.UI.Atajos.OperativasCompras.Todas,

@@ -134,6 +134,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.CobrosPlataformas,
         MigracionesActivos.CuentaCorriente,
         MigracionesPlataforma.AtajosTeclado,
+        MigracionesImplantacion.UbicacionContaSol,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
