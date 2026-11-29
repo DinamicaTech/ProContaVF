@@ -154,6 +154,10 @@ public partial class VentanaPrincipal : Window
 
         _borrarAviso = new DispatcherTimer(TimeSpan.FromSeconds(12), DispatcherPriority.Background, (_, _) => { TextoAviso.Text = ""; _borrarAviso!.Stop(); }, Dispatcher);
         _borrarAviso.Stop();
+        // F11 en cualquier tabla (usabilidad 2026-11-29): el resultado de la exportación sale en la barra de estado.
+        EventHandler<string> avisoExportacion = (_, texto) => Avisar(texto);
+        ProConta.UI.Base.Tablas.ExportacionTablas.Aviso += avisoExportacion;
+        Closed += (_, _) => ProConta.UI.Base.Tablas.ExportacionTablas.Aviso -= avisoExportacion;
         _area = new AreaTrabajo(AreaVistas, Avisar);
         _area.PropertyChanged += (_, _) => RefrescarEstado();
         TiraPestanas.ItemsSource = _area.Lista;
