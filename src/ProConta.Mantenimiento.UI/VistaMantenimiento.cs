@@ -406,8 +406,9 @@ public sealed class VistaMantenimiento : UserControl
                 ActualizarZonas();
                 break;
             case nameof(PantallaMantenimientoVM.EsLista):
-                // La lista toma el ancho que piden sus columnas (las de ancho libre, 200), entre 420 y 640: con 420 fijos, Nombre se quedaba en 60 px.
-                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Clamp(_vm.Columnas.Sum(c => c.Ancho > 0 ? c.Ancho + 12 : 200) + 24, 420, ListaMaxima())) : new GridLength(0);
+                // La lista toma el ancho que piden sus columnas (las de ancho libre, 200), entre 420 y 640 (entre 360 y 420 con tablas hijas): con 420
+                // fijos, Nombre se quedaba en 60 px.
+                _columnaLista.Width = _vm.EsLista ? new GridLength(Math.Clamp(_vm.Columnas.Sum(c => c.Ancho > 0 ? c.Ancho + 12 : 200) + 24, Math.Min(420, ListaMaxima() - 60), ListaMaxima())) : new GridLength(0);
                 _columnaLista.MinWidth = _vm.EsLista ? 260 : 0;
                 _columnaDivisor.Width = new GridLength(_vm.EsLista ? 6 : 0);
                 break;
@@ -435,8 +436,11 @@ public sealed class VistaMantenimiento : UserControl
         }
     }
 
-    /// <summary>Con tablas hijas en la ficha, la lista no pasa de 520 px para que quepan (con 640 la plantilla de Tipos de activo se salía).</summary>
-    private double ListaMaxima() => _vm.Proveedor is { } p && _vm.Servicio.HijasDe(p).Count > 0 ? 520 : 640;
+    /// <summary>
+    /// Con tablas hijas en la ficha, la lista no pasa de 420 px para que quepan: con 640 la plantilla de Tipos de activo se salía y con 520 sus
+    /// desplegables se quedaban en 72 px (ensayos del 2026-11-29). La lista se ensancha con el divisor.
+    /// </summary>
+    private double ListaMaxima() => _vm.Proveedor is { } p && _vm.Servicio.HijasDe(p).Count > 0 ? 420 : 640;
 
     /// <summary>Qué se ve: la lista con la ficha, la tabla editable o la vista propia; el pie, si hay algo que guardar.</summary>
     private void ActualizarZonas()
@@ -465,7 +469,7 @@ public sealed class VistaMantenimiento : UserControl
                 // Las de ancho propio, a la medida de su contenido (con ese ancho como mínimo); las demás se reparten lo que queda.
                 // Se reparten el ancho de la lista en proporción al que pide cada una (las de ancho libre, como 200): caben siempre, sin barra horizontal.
                 // Sin tablas hijas, las de ancho propio van a la medida de su contenido y las demás se reparten lo que queda; con tablas hijas (lista
-                // de 520 px como mucho) todas se reparten el ancho en proporción al que piden, para que no salga barra horizontal.
+                // de 420 px como mucho) todas se reparten el ancho en proporción al que piden, para que no salga barra horizontal.
                 Width = enProporcion ? new DataGridLength(c.Ancho > 0 ? c.Ancho : 200, DataGridLengthUnitType.Star)
                     : c.Ancho > 0 ? new DataGridLength(1, DataGridLengthUnitType.Auto) : new DataGridLength(1, DataGridLengthUnitType.Star),
                 MinWidth = enProporcion ? 44 : c.Ancho > 0 ? c.Ancho : 120,
@@ -838,7 +842,7 @@ public sealed class VistaMantenimiento : UserControl
             panel.Children.Add(caja);
         }
         // Sin desplazamiento horizontal: dentro de uno, las columnas en estrella se quedaban en su mínimo (ensayo del 2026-11-29). La lista se limita
-        // a 520 px cuando hay tablas hijas para que quepan.
+        // a 420 px cuando hay tablas hijas para que quepan.
         panel.Children.Add(SitioTabla(tabla));
         if (tabla.PuedeAnadir) panel.Children.Add(BotonAnadir(tabla));
         return panel;
@@ -900,11 +904,14 @@ public sealed class VistaMantenimiento : UserControl
             if (col.Tipo == TipoCampo.Cuenta || col.Referencia is not null) ancho += 28;
             if (col.Tipo == TipoCampo.Logico)
             {
-                rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-                minimoTotal += 90;
+                // 64 px: con 90, la casilla dejaba huecos a los lados que les faltaban a los desplegables.
+                rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+                minimoTotal += 64;
                 continue;
             }
-            var minimo = Math.Min(ancho, col.Tipo == TipoCampo.Cuenta || col.Referencia is not null ? 120 : 80);
+            // Los números pueden estrechar más que los textos y los desplegables, que se cortaban («VALOI», «Otra cu€»).
+            var minimo = Math.Min(ancho, col.Tipo == TipoCampo.Cuenta || col.Referencia is not null ? 120
+                : col.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje ? 56 : 80);
             // Los desplegables y los textos se llevan más parte que los números (en la plantilla, el tipo de subcuenta se quedaba en 99 px).
             if (col.Tipo is TipoCampo.Lista or TipoCampo.ListaAbierta) ancho *= 1.6;
             else if (col.Tipo is TipoCampo.Entero or TipoCampo.Decimal or TipoCampo.Porcentaje) ancho *= 0.6;
