@@ -13,6 +13,7 @@ Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 expor
 
 ## Decisions
 - 2026-11-29 09:35 · Nodo creado en la raíz a petición del propietario (opción 1 del hilo «Crear el nodo de usabilidad»), en lugar de `plataforma/usabilidad` o de llevarlo en `plataforma/ui-base`. Reparto: las mejoras transversales se hacen desde este nodo; las de una pantalla concreta se anotan en el nodo de esa pantalla con una línea «Derived from usabilidad: …», para que cada pantalla conserve en un solo sitio todo lo suyo.
+- 2026-11-29 09:48 · Validado por el propietario: el nodo deja de ser borrador.
 - 2026-11-29 09:52 · Exportar a Excel con F11 (hilo «Exportar cualquier tabla a Excel con F11»), acordado con el propietario (respuestas 09:51):
   - F11 es la operativa `Tabla.ExportarExcel` del futuro catálogo de plataforma/atajos-de-teclado; hasta que exista el catálogo, la tecla está fija en el código (`ExportacionTablas.Tecla`) y se muestra en el menú de la cabecera de la tabla común («Exportar a Excel · F11»).
   - Un único punto de escucha para todas las ventanas: F11 exporta la tabla que tiene el foco; si el foco no está en una tabla, la única tabla visible de la ventana; con varias, la barra de estado pide hacer clic en la que se quiere exportar. Vale para la tabla común (`TablaProConta`) y para cualquier DataGrid simple, sin tocar las pantallas.
@@ -22,6 +23,7 @@ Primera mejora hecha y validada por el propietario (2026-11-29 10:08): F11 expor
 
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
+- 2026-11-29 09:48 · Ya puedes quitar el 'Draft' del nodo de usabilidad
 - 2026-11-29 09:48 · Exportación de tablas a Excel.
 - 2026-11-29 09:48 · 1- Que todas las tablas puedan ser exportadas a Excel con F11 (para no tener que añadir un botón de exportar en todas las pantallas). Este F11 es configurable con el nodo de Accesos directos
 - 2026-11-29 09:48 · 2- La exportación de monedas a Excel no va muy fina ya que se exporta con ' €' y eso es algo que Excel no reconoce
