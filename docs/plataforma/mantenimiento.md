@@ -1,6 +1,5 @@
 ---
 title: Mantenimiento de parámetros
-status: draft
 depends_on: [plataforma/ui-base, seguridad/permisos]
 threads:
   - 2026-10-28 12:30 · Carga de requisitos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRNMH95h9tnQp4dmEPHmw1w
@@ -56,6 +55,7 @@ Desde el 2026-11-29 (maqueta v2 de usabilidad) la pantalla navega por 11 áreas 
 - 2026-11-29 14:20 · Cabecera, ficha y pie: «Nuevo <registro>» (o «Nueva…») arriba a la derecha de la cabecera; en la ficha, título y subtítulo del registro con el botón «Acciones ▾» (acciones del mantenimiento y «Borrar»), y en la lista, las mismas en el menú contextual; el pie (cambios sin guardar, «Auto», «Descartar» y «Guardar») cruza todo el cuerpo.
 - 2026-11-29 14:20 · Operativas en el catálogo de atajos (Ronald 2026-11-29 14:20, «3. Ok»): Nuevo, Descartar, Borrar, Acciones, Añadir fila y Quitar la fila (pantalla «Parámetros y tablas») y una por cada acción de cada mantenimiento, todas sin tecla; Guardar (Ctrl+G) e Ir a la búsqueda (Ctrl+F) son las comunes.
 - 2026-11-29 14:20 · Los mensajes del programa que mandaban a una entrada que ya no existe dicen la nueva ruta (p. ej. «Contabilidad e IVA › Actividades (IVA), en la tabla «Cambios de deducción» de su ficha», «Integraciones › «AWS»», «Modelos tributarios › Empleados (190)»). Sin cambio de esquema.
+- 2026-11-29 16:05 · Validado por el propietario (rediseño del motor según la maqueta v2, PR #208): «Ok, fusiona», tras revisar las pasadas en pantalla; acepta que con tablas hijas la lista se limite a 420 px y se ensanche con el divisor.
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 8 RF-MAN-01..05: pantalla por proveedores, editores, servicios tipados para datos con invariantes, catálogo conocido
 - 2026-10-28 12:28 · From sources/traspaso-2026-10-03/referencias/WpfConfiguracion/docs/: contrato e integración anteriores
