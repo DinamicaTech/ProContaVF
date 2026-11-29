@@ -40,6 +40,7 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
   - Fuera de la maqueta: Ejercicios (rediseñada el 2026-11-18) y Cuentas fiscales del trimestre no cambian; Atajos de teclado la lleva plataforma/atajos-de-teclado; Reglas de venta pide una maqueta propia; Importar ContaSol y Registro de errores quedan para una segunda pasada en pantalla.
   - Pendiente: programarlo, en hilos aparte y por este orden: el fallo de las cinco entradas ocultas, el motor (navegación y patrones) y las pantallas con diseño propio. `plataforma/mantenimiento.md` no se toca desde este hilo porque el hilo de atajos lo tiene abierto; lo anotarán los hilos que programen.
 - 2026-11-29 12:22 · Maqueta de «Parámetros y tablas» aceptada por el propietario (respuestas 12:22; maqueta v2 con ellas anotadas): (1) el reparto por áreas y los nombres de los grupos quedan como en la maqueta; (2) las tablas hijas se editan dentro de su padre y desaparecen como entradas sueltas; (3) las tablas pequeñas se editan en la propia tabla, con un Guardar para todo; (4) el botón «Acciones» de la ficha se mantiene de momento, además del menú contextual.
+- 2026-11-29 12:28 · Validado por el propietario (maqueta de «Parámetros y tablas», PR #196); la programación sigue en hilos aparte que abre el propietario.
 
 ## Requirements
 - 2026-11-29 09:34 · Este nodo gestionará todas las mejoras transversales o específicas de usabilidad de ProConta
@@ -59,3 +60,4 @@ Revisión de las pantallas de configuración. Casi todas son una sola pantalla g
 - 2026-11-29 12:22 · answer: ¿las tablas hijas dentro de su padre, sin entrada suelta? → Sí, mas sencillo y usable
 - 2026-11-29 12:22 · answer: ¿tablas pequeñas con edición en la propia tabla? → Ok a edición en tabla
 - 2026-11-29 12:22 · answer: ¿se mantiene el botón «Acciones» de la ficha? → De momento mantén 'acciones'
+- 2026-11-29 12:28 · Ok, fusiona y voy abriendo hilos
