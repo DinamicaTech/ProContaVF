@@ -15,5 +15,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ProConta.UI.Base\ProConta.UI.Base.csproj" />
     <ProjectReference Include="..\..\src\ProConta.Mantenimiento.UI\ProConta.Mantenimiento.UI.csproj" />
+    <!-- Catálogo inicial de atajos: las operativas que publica cada módulo (plataforma/atajos-de-teclado). -->
+    <ProjectReference Include="..\..\src\ProConta.Contabilidad.UI\ProConta.Contabilidad.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Norma43.UI\ProConta.Norma43.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Compras.UI\ProConta.Compras.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Terceros.UI\ProConta.Terceros.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Facturacion.UI\ProConta.Facturacion.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Correo.UI\ProConta.Correo.UI.csproj" />
   </ItemGroup>
 </Project>
