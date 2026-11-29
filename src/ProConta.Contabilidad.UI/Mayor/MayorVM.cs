@@ -700,7 +700,7 @@ public sealed class MayorVM : ModeloVista
         if (!SelectorCuentasMayor.EsExacta(codigo, _sesion.Catalogo)) { _dialogos.Error("Elige una subcuenta", $"{codigo} es un código de grupo: los apuntes van siempre a una subcuenta que admite apuntes."); return; }
         var n = porEjercicio.Sum(x => x.Ids.Count);
         var motivo = _dialogos.PedirMotivo(titulo, $"Pasarás {Formatos.Plural(n, "apunte", "apuntes")} a la cuenta {codigo} {_sesion.Nombre(codigo)}. El cambio queda en el historial del apunte con su motivo." +
-            (filas.Any(f => f.Fila.EsAutomatico) ? " Hay apuntes de asientos automáticos: quedarán marcados como modificados a mano y, si se regenera su origen, el cambio se pierde." : ""));
+            (filas.Any(f => f.Fila.EsAutomatico) ? " Hay apuntes de asientos automáticos: la factura o la línea del banco de origen se actualiza con la cuenta nueva; lo que no pueda seguir el origen (la cuenta del cliente o del proveedor) queda marcado como modificado a mano y se pierde si se regenera." : ""));
         if (motivo is null) return;
         var bien = true;
         foreach (var (ej, lista) in porEjercicio)

@@ -628,7 +628,7 @@ public sealed class AsientoManualVM : ModeloVista
             AvisoCorreccion = (_conLibroIva
                     ? "Asiento automático de una factura: puedes cambiar las subcuentas de gasto, ingreso o tercero. La fecha, los importes y las líneas de IVA y retención van con el libro de IVA y se corrigen en la factura."
                     : "Asiento automático: puedes cambiar sus cuentas e importes, salvo los apuntes de la 572 (banco).")
-                + " El motivo es obligatorio. Si después regeneras su origen, este cambio se pierde sin avisar.";
+                + " El motivo es obligatorio. Si solo cambias subcuentas, la factura o la línea del banco de origen se actualiza con ellas; lo que no pueda seguir el origen (otros cambios, o la cuenta del cliente o del proveedor) se pierde si después regeneras el asiento.";
         }
         var bloque = NuevoBloque(1, asiento.FechaContable, asiento.Descripcion);
         foreach (var a in asiento.Apuntes.OrderBy(a => a.Orden))

@@ -240,12 +240,33 @@ public sealed record ResultadoCargaLibro(
     IReadOnlyList<(string Clave, int IdAsiento)> Borrados,
     IReadOnlyDictionary<string, IReadOnlyList<Error>> Rechazados);
 
-public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? politica = null, IReloj? reloj = null) : IMotorAsientos
+/// <param name="origenes">Documentos de origen que siguen los cambios de cuenta (<see cref="IOrigenAsiento"/>); sin ellos, los registrados al arrancar.</param>
+public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? politica = null, IReloj? reloj = null, IReadOnlyList<IOrigenAsiento>? origenes = null) : IMotorAsientos
 {
     private enum OperacionRevision : byte { Alta = 0, Modificacion = 1, Baja = 2, Lote = 3 }
 
     private readonly PoliticaCuadre _politica = politica ?? PoliticaCuadre.Estricta;
     private readonly IReloj _reloj = reloj ?? RelojSistema.Instancia;
+    private readonly IReadOnlyList<IOrigenAsiento>? _origenes = origenes;
+
+    /// <summary>
+    /// Pasa a los orígenes los cambios de cuenta de un asiento automático (contabilidad/asientos 2026-11-29 09:30) y dice si alguno los ha
+    /// recibido todos (<see cref="EstadoOrigen.Completo"/>): entonces regenerar el asiento daría lo mismo y no queda como modificado a mano.
+    /// </summary>
+    private async Task<Resultado<EstadoOrigen>> AplicarOrigenesAsync(ISesionDatos s, Asiento anterior, IReadOnlyList<CambioCuentaOrigen> cambios, Actor actor, string motivo)
+    {
+        if (!anterior.EsAutomatico || cambios.Count == 0) return Resultado<EstadoOrigen>.Correcto(EstadoOrigen.NoEsMio);
+        var estado = EstadoOrigen.NoEsMio;
+        foreach (var origen in _origenes ?? OrigenesAsiento.Registrados)
+        {
+            var r = await origen.AplicarCambiosCuentaAsync(s, anterior, cambios, actor.ToString(), motivo, _reloj.Ahora);
+            if (!r.EsCorrecto) return r;
+            if (r.Valor == EstadoOrigen.NoEsMio) continue;
+            estado = r.Valor;
+            break;
+        }
+        return Resultado<EstadoOrigen>.Correcto(estado);
+    }
 
     private const string ColumnasAsiento =
         "IdAsiento, IdSociedadEjercicio, FechaContable, Descripcion, TipoAsiento, Notas, EstadoAsiento, Version, EsAutomatico, MotorPropietario, CodigoProceso, ClaveEjecucion, IdPlantillaAsiento, CorregidoAMano";
@@ -497,6 +518,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             var idLote = Guid.NewGuid();
             var afectadas = new HashSet<string>(StringComparer.Ordinal) { cuenta.Valor.Codigo };
             var anteriores = new Dictionary<int, Asiento>();
+            var cambiosOrigen = new Dictionary<int, List<CambioCuentaOrigen>>();
             var libroIva = new Dictionary<int, bool>();
             foreach (var idApunte in idsApunte.Distinct())
             {
@@ -534,14 +556,24 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                     if (!trimestre.EsCorrecto) return Resultado<Guid>.Fallo(trimestre.Errores);
                 }
                 await s.EjecutarAsync("UPDATE Apuntes SET CuentaContable = ? WHERE IdApunte = ?", cuenta.Valor.Codigo, idApunte);
+                var centro = anteriores[fila.IdAsiento].Apuntes.FirstOrDefault(a => a.IdApunte == idApunte)?.IdCentroCoste;
+                (cambiosOrigen.TryGetValue(fila.IdAsiento, out var lista) ? lista : cambiosOrigen[fila.IdAsiento] = [])
+                    .Add(new CambioCuentaOrigen(idApunte, fila.Orden, fila.Cuenta, cuenta.Valor.Codigo, centro));
                 await RegistrarCambioAsync(s, idLote, actor, motivo.Trim(), fila.IdAsiento, idApunte, fila.Orden, "MODIFICACION", "CuentaContable", fila.Cuenta, cuenta.Valor.Codigo);
                 afectadas.Add(fila.Cuenta);
             }
             foreach (var (idAsiento, anterior) in anteriores)
             {
                 if (marcarCorregido)
+                {
+                    // El documento de origen sigue al asiento (contabilidad/asientos 2026-11-29 09:30): si lo recibe todo, el asiento no queda
+                    // como modificado a mano (salvo que ya lo estuviera).
+                    var origen = await AplicarOrigenesAsync(s, anterior, cambiosOrigen.GetValueOrDefault(idAsiento) ?? [], actor, motivo.Trim());
+                    if (!origen.EsCorrecto) return Resultado<Guid>.Fallo(origen.Errores);
+                    var corregido = anterior.EsAutomatico && (anterior.CorregidoAMano || origen.Valor != EstadoOrigen.Completo);
                     await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ?, CorregidoAMano = ? WHERE IdAsiento = ?",
-                        actor.ToString(), _reloj.Ahora, anterior.EsAutomatico, idAsiento);
+                        actor.ToString(), _reloj.Ahora, corregido, idAsiento);
+                }
                 else
                     await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ? WHERE IdAsiento = ?",
                         actor.ToString(), _reloj.Ahora, idAsiento);
@@ -720,8 +752,36 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             var reglas = ReglasAsiento.ValidarCorreccionAutomatico(anterior, asiento, await TieneLibroIvaAsync(s, asiento.IdAsiento));
             if (!reglas.EsCorrecto) return Resultado<Asiento>.Fallo(reglas.Errores);
             var guardado = await GuardarInternoAsync(s, asiento, actor, motivo.Trim(), Guid.NewGuid(), manual: true, correccion: true);
-            return guardado.EsCorrecto ? Resultado<Asiento>.Correcto((await CargarAsync(s, guardado.Valor))!) : Resultado<Asiento>.Fallo(guardado.Errores);
+            if (!guardado.EsCorrecto) return Resultado<Asiento>.Fallo(guardado.Errores);
+            // Si solo han cambiado cuentas (mismos apuntes, importes y centros), el documento de origen las sigue y, si las recibe todas,
+            // el asiento no queda como modificado a mano (contabilidad/asientos 2026-11-29 09:30).
+            var nuevo = (await CargarAsync(s, guardado.Valor))!;
+            if (CambiosSoloDeCuenta(anterior, nuevo) is { Count: > 0 } cambios)
+            {
+                var origen = await AplicarOrigenesAsync(s, anterior, cambios, actor, motivo.Trim());
+                if (!origen.EsCorrecto) return Resultado<Asiento>.Fallo(origen.Errores);
+                if (origen.Valor == EstadoOrigen.Completo && !anterior.CorregidoAMano)
+                {
+                    await s.EjecutarAsync("UPDATE Asientos SET CorregidoAMano = False WHERE IdAsiento = ?", nuevo.IdAsiento);
+                    nuevo = (await CargarAsync(s, nuevo.IdAsiento))!;
+                }
+            }
+            return Resultado<Asiento>.Correcto(nuevo);
         });
+
+    /// <summary>Los cambios de cuenta entre dos versiones de un asiento si es lo único que cambia en sus apuntes (importes, lado y centro iguales); si no, vacío.</summary>
+    internal static IReadOnlyList<CambioCuentaOrigen> CambiosSoloDeCuenta(Asiento anterior, Asiento nuevo)
+    {
+        if (anterior.Apuntes.Count != nuevo.Apuntes.Count) return [];
+        var cambios = new List<CambioCuentaOrigen>();
+        foreach (var (v, n) in anterior.Apuntes.OrderBy(a => a.Orden).Zip(nuevo.Apuntes.OrderBy(a => a.Orden)))
+        {
+            if (v.Debe.Valor != n.Debe.Valor || v.Haber.Valor != n.Haber.Valor || v.IdCentroCoste != n.IdCentroCoste) return [];
+            if (!string.Equals(v.CodigoCuenta.Trim(), n.CodigoCuenta.Trim(), StringComparison.Ordinal))
+                cambios.Add(new CambioCuentaOrigen(n.IdApunte, n.Orden, v.CodigoCuenta.Trim(), n.CodigoCuenta.Trim(), v.IdCentroCoste));
+        }
+        return cambios;
+    }
 
     public Task<bool> TieneLibroIvaAsync(int idAsiento) => bd.EjecutarAsync(s => TieneLibroIvaAsync(s, idAsiento));
 
@@ -846,7 +906,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                     "El ejercicio forma parte de la identidad del asiento.", "Bórralo y créalo en el ejercicio correcto, o usa la plantilla de rectificación."));
         }
         // Trimestre cerrado (contabilidad/asientos 2026-11-13 10:50): se comprueban el asiento anterior y el nuevo, salvo que el cambio no
-        // tenga efecto fiscal (solo textos, documento o la subcuenta de un tercero del mismo grupo 4XX).
+        // tenga efecto fiscal (solo textos, documento o la subcuenta dentro de la misma cuenta de tres cifras).
         if (!externo && !trimestreExento && (anterior is null || !ReglasAsiento.EsCambioSinEfectoFiscal(anterior, asiento)))
         {
             var trimestre = await ComprobarTrimestreAbiertoAsync(s, asiento);

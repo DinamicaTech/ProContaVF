@@ -115,6 +115,41 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Cambiar_la_cuenta_de_gasto_en_el_asiento_la_cambia_en_la_factura_y_no_deja_saltar_al_grupo_2()
+    {
+        await EmpresaAsync();
+        var cuentas = new CatalogoCuentasAccess(Bd);
+        foreach (var (codigo, nombre) in new[] { ("6290003", "Otros servicios del activo"), ("2160000", "Mobiliario") })
+            Assert.True((await cuentas.AltaAsync(_ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
+        var (f, _) = await FacturaAsync();
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var motor = new MotorAsientosAccess(Bd, reloj: _reloj, origenes: [new OrigenAsientoCompras()]);
+        var asiento = (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        var gasto = asiento.Apuntes.Where(a => a.CodigoCuenta == "6290000").Select(a => a.IdApunte).ToList();
+
+        // (a) Gasto genérico a la subcuenta del activo: la factura la sigue y el asiento no queda modificado a mano.
+        var cambio = await motor.CambiarCuentaApuntesAsync(_ctx, gasto, "6290003", _actor, "Es del activo");
+        Assert.True(cambio.EsCorrecto, cambio.Error?.ToString());
+        Assert.Equal("6290003", (await RecargarAsync(f.IdRegistro)).CuentaGasto);
+        Assert.False((await motor.ObtenerAsync(asiento.IdAsiento))!.CorregidoAMano);
+
+        // (b) Al grupo 2: lo impide la factura (bien de inversión) y no cambia nada.
+        var inmovilizado = await motor.CambiarCuentaApuntesAsync(_ctx, gasto, "2160000", _actor, "Es mobiliario");
+        Assert.Equal("Compras.CambioBienInversion", inmovilizado.Error!.Codigo);
+        Assert.Equal("6290003", (await RecargarAsync(f.IdRegistro)).CuentaGasto);
+        Assert.All((await motor.ObtenerAsync(asiento.IdAsiento))!.Apuntes.Where(a => gasto.Contains(a.IdApunte)), a => Assert.Equal("6290003", a.CodigoCuenta));
+
+        // (c) La cuenta del acreedor no está en la factura como gasto: el asiento sí queda modificado a mano.
+        Assert.True((await cuentas.AltaAsync(_ctx, new AltaCuenta("4100999", "Otro acreedor sintético"))).EsCorrecto);
+        var acreedor = asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("410", StringComparison.Ordinal)).Select(a => a.IdApunte).ToList();
+        Assert.NotEmpty(acreedor);
+        Assert.True((await motor.CambiarCuentaApuntesAsync(_ctx, acreedor, "4100999", _actor, "Otro acreedor")).EsCorrecto);
+        Assert.True((await motor.ObtenerAsync(asiento.IdAsiento))!.CorregidoAMano);
+        Assert.Equal("6290003", (await RecargarAsync(f.IdRegistro)).CuentaGasto);
+    }
+
+    [Fact]
     public async Task Con_una_cuenta_de_inmovilizado_el_libro_de_iva_marca_bien_de_inversion()
     {
         await EmpresaAsync();
