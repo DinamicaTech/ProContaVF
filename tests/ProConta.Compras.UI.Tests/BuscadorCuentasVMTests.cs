@@ -168,7 +168,8 @@ public sealed class BuscadorCuentasVMTests
         Assert.Equal("", vm.CuentaNuevaPropuesta);
         Assert.DoesNotContain(vm.Resultados, c => c.Codigo == "4759");   // no admite apuntes: no sale en la lista de subcuentas
 
-        Assert.Equal("4759000", (await vm.SiguienteCodigoAsync("4759")).Valor);
+        // Sin subcuentas propone la 4759001, como cualquier cuenta vacía; el código es editable y se escribe la 4759000.
+        Assert.Equal("4759001", (await vm.SiguienteCodigoAsync("4759")).Valor);
         var subcuenta = await vm.CrearAsync("4759", "4759000", "Tasas turísticas");
         Assert.True(subcuenta.EsCorrecto);
         Assert.Equal(cuenta.Valor.IdCuentaContable, subcuenta.Valor.IdCuentaPadre);
