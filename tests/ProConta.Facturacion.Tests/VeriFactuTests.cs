@@ -11,6 +11,7 @@ using ProConta.Organizacion.Sociedades;
 using ProConta.Pruebas.Access;
 using ProConta.Terceros;
 using ProConta.Terceros.Roles;
+using Xunit.Abstractions;
 
 namespace ProConta.Facturacion.Tests;
 
@@ -413,5 +414,115 @@ public sealed class VeriFactuAccessTests : IDisposable
         }
         using var despues = await BloqueoEnvioVeriFactu.TomarAsync(carpeta, TimeSpan.FromSeconds(1));
         Assert.NotNull(despues);
+    }
+}
+
+/// <summary>
+/// Envío real al entorno de PRUEBAS de la AEAT (facturacion/verifactu, entrega 1), con la biblioteca de verdad y una BD sintética nueva.
+/// Solo corre en el equipo del propietario y a propósito: sin PROCONTA_VERIFACTU_HUELLA no hace nada. Variables:
+/// PROCONTA_VERIFACTU_HUELLA (huella del certificado instalado), PROCONTA_VERIFACTU_NIF y PROCONTA_VERIFACTU_EMISOR (NIF y razón social del
+/// titular), PROCONTA_VERIFACTU_CARPETA (carpeta de datos; la cadena de pruebas va en su subcarpeta PRUEBAS) y, opcionales,
+/// PROCONTA_VERIFACTU_CLIENTE_NIF y PROCONTA_VERIFACTU_CLIENTE (cliente; por defecto, el propio emisor). Nunca envía a producción.
+/// </summary>
+[Trait("Categoria", "AeatPruebas")]
+[Trait("Area", "Facturacion")]
+public sealed class VeriFactuAeatPruebasTests(ITestOutputHelper salida) : IDisposable
+{
+    private readonly BdPruebas _copia = BdPruebas.Nueva();
+    private readonly Actor _actor = new("operador.prueba");
+    private readonly RelojFijo _reloj = new(DateTime.Now);
+
+    public void Dispose() => _copia.Dispose();
+
+    private static string? Variable(string nombre) => Environment.GetEnvironmentVariable(nombre) is { Length: > 0 } v ? v.Trim() : null;
+
+    [Fact]
+    public async Task Envia_al_entorno_de_pruebas_de_la_AEAT_y_queda_aceptada()
+    {
+        if (Variable("PROCONTA_VERIFACTU_HUELLA") is not { } huella) return;
+        var nif = Variable("PROCONTA_VERIFACTU_NIF") ?? throw new InvalidOperationException("Falta PROCONTA_VERIFACTU_NIF.");
+        var emisor = Variable("PROCONTA_VERIFACTU_EMISOR") ?? throw new InvalidOperationException("Falta PROCONTA_VERIFACTU_EMISOR.");
+        var carpeta = Variable("PROCONTA_VERIFACTU_CARPETA") ?? throw new InvalidOperationException("Falta PROCONTA_VERIFACTU_CARPETA.");
+        var bd = _copia.Bd();
+        var ejercicio = _reloj.Ahora.Year;
+        var ctx = new ContextoSociedadEjercicio("T01", 9001, ejercicio);
+        var cuentas = new CatalogoCuentasAccess(bd);
+        var roles = new ServicioRoles(bd, cuentas);
+
+        await DatosSinteticos.SociedadAsync(bd, "T01", emisor, nif);
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Sociedades SET DireccionFiscal = ?, CodigoPostalFiscal = ?, PoblacionFiscal = ? WHERE IdSociedad = ?", "Calle de pruebas 1", "08001", "Barcelona", "T01"));
+        await DatosSinteticos.EjercicioAsync(bd, 9001, "T01", ejercicio);
+        await DatosSinteticos.TiposIvaAsync(bd, 21m, 10m, 0m);
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaSuplido = ? WHERE IdSociedadEjercicio = ?", "5550001", 9001));
+        // Serie única por ejecución: la AEAT de pruebas guarda todo lo recibido y un número repetido sería un duplicado.
+        var serie = "VF" + _reloj.Ahora.ToString("yyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        await bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", "F1")) == 0)
+                await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", "F1", "Factura", false);
+            foreach (var (id, nombre) in new[] { ((byte)0, "Pendiente de validar"), ((byte)1, "Validada"), ((byte)2, "Rectificada"), ((byte)3, "Borrador"), ((byte)4, "Rectificación pendiente") })
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM EstadosFactura WHERE IdEstado = ?", id)) == 0)
+                    await s.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", id, nombre, id == 3, id == 2);
+            await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Pruebas VeriFactu", 1, 99999, serie, false, true);
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
+                await s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, VeriFactuActivo) VALUES (?, ?)", (byte)1, true);
+            await s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?, RutaDatosVeriFactu = ?, SistemaInformaticoNombreRazon = ?, SistemaInformaticoNIF = ?, " +
+                "SistemaInformaticoNombre = ?, SistemaId = ?, SistemaInformaticoVersion = ?, SistemaInformaticoNumeroInstalacion = ?",
+                true, carpeta, emisor, nif, "ProContaVF", "PV", "1.0", "PRUEBAS-AEAT-01");
+            if (s.LeerEsquema().ExisteColumna("Configuracion", "EntornoPruebas"))
+                await s.EjecutarAsync("UPDATE Configuracion SET EntornoPruebas = ?", true);
+            await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)",
+                9001, "T01", huella, "PRUEBAS");
+            return 0;
+        });
+
+        // Nunca a producción: la configuración tiene que salir completa y en Pruebas antes de enviar nada.
+        var estado = await new LectorConfiguracionVeriFactu(bd).ObtenerAsync("T01");
+        Assert.True(estado.Completa, string.Join(" ", estado.Faltas));
+        Assert.Equal(EntornoVeriFactu.Pruebas, estado.Configuracion!.Entorno);
+
+        foreach (var (codigo, nombre) in new[] { ("4300001", "Cliente de pruebas"), ("7520001", "Ingresos"), ("4770021", "IVA 21"), ("4770010", "IVA 10"), ("5550001", "Suplidos") })
+            Assert.True((await cuentas.AltaAsync(ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
+        var t = await new RepositorioTercerosAccess(bd, _reloj).GuardarAsync(new Tercero
+        {
+            TipoPersona = TipoPersona.Juridica, RazonSocial = Variable("PROCONTA_VERIFACTU_CLIENTE") ?? emisor, Nif = Variable("PROCONTA_VERIFACTU_CLIENTE_NIF") ?? nif,
+            Direccion = "Calle de pruebas 2", CodigoPostal = "08001", Poblacion = "Barcelona", Pais = "724",
+        }, _actor);
+        Assert.True(t.EsCorrecto, t.Error?.ToString());
+        var idCliente = (await roles.AsegurarClienteAsync(t.Valor.IdTercero)).Valor;
+        Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, idCliente, "T01", (await cuentas.ResolverAsync(ctx, "4300001")).Valor.IdIdentidadContable)).EsCorrecto);
+
+        var sociedades = new ServicioSociedadesAccess(bd);
+        var servicio = new ServicioFacturas(bd, sociedades, new RepositorioTercerosAccess(bd, _reloj), roles, cuentas,
+            new ContabilizadorVentas(bd, new MotorAsientosAccess(bd, reloj: _reloj), cuentas, roles, sociedades, _reloj), reloj: _reloj,
+            veriFactu: new ServicioVeriFactu(bd, new ClienteAeatBiblioteca(), reloj: _reloj));
+
+        // Caso 1: un tipo de IVA. Caso 2-3: dos tipos y un suplido (fuera del registro).
+        var lineas = new[]
+        {
+            new[] { (1000m, 21m, false) },
+            new[] { (500m, 21m, false), (200m, 10m, false), (50m, 0m, true) },
+        };
+        foreach (var caso in lineas)
+        {
+            var f = (await servicio.NuevoBorradorAsync(ctx)).Valor;
+            f.IdCliente = idCliente;
+            f.Descripcion = "Prueba de VeriFactu en el entorno de pruebas de la AEAT";
+            foreach (var (precio, iva, suplido) in caso)
+            {
+                var l = new LineaFacturaVenta { Nombre = suplido ? "Suplido" : "Servicio", PrecioUnitario = precio, TipoIva = iva, EsSuplido = suplido, CuentaContable = "7520001" };
+                l.Recalcular();
+                f.AnadirLinea(l);
+            }
+            var b = await servicio.GuardarBorradorAsync(f, _actor);
+            Assert.True(b.EsCorrecto, b.Error?.ToString());
+            var v = await servicio.ValidarAsync(b.Valor.IdFactura, b.Valor.Version, _actor);
+            var envio = v.VeriFactu;
+            salida.WriteLine($"{v.Factura?.NumeroFactura}: {envio?.Resultado.Estado} · CSV {envio?.Csv} · huella {envio?.Huella} · {envio?.UrlValidacion} · {envio?.Resultado.Mensaje} {string.Join(" ", v.Incidencias.Select(i => i.Mensaje))}");
+            Assert.True(v.Contabilizada, $"{envio?.Resultado.Mensaje} {string.Join(" ", v.Incidencias.Select(i => i.Mensaje))}");
+            Assert.False(string.IsNullOrEmpty(envio!.Csv));
+        }
+        salida.WriteLine($"Cadena de pruebas en {estado.Configuracion.CarpetaDatos}");
     }
 }
