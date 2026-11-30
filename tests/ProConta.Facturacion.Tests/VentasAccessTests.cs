@@ -263,6 +263,27 @@ public sealed class VentasAccessTests : IDisposable
         Assert.True((await servicio.GuardarAsync(v, _actor)).Guardada);
     }
 
+    [Fact]
+    public async Task ConReglaAlHuespedSeGuardaSinClientePropioSiTieneHuesped()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET FacturaAlHuesped = True, Agrupar = 'NO' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var v = servicio.Nueva("T01", airbnb);
+        v.FechaReferencia = new DateTime(2026, 1, 10);
+        v.Importe = 500m;
+        // Sin nombre del huésped no hay a quién facturar.
+        var sinHuesped = await servicio.GuardarAsync(v, _actor);
+        Assert.False(sinHuesped.Guardada);
+        Assert.Contains(sinHuesped.Incidencias, i => i.Codigo == "Ventas.SinHuesped");
+        Assert.DoesNotContain(sinHuesped.Incidencias, i => i.Codigo == "Ventas.SinCliente");
+        // Con el huésped se guarda sin cliente propio: se le da de alta al facturar.
+        v.Titular = "Huésped Sintético";
+        var r = await servicio.GuardarAsync(v, _actor);
+        Assert.True(r.Guardada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+    }
+
     private static ReservaAvaibook Reserva(string clave, string partner, DateTime entrada, int noches, decimal total, string estado = "CONFIRMED", string alojamiento = "377813") =>
         new(clave, clave, estado, "PARTNER", partner, entrada, entrada.AddDays(noches), alojamiento, "Apartamento sintético", total, Math.Round(total * 0.155m, 2), "Huésped");
 

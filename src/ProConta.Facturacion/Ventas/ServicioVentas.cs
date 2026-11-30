@@ -142,6 +142,14 @@ public sealed class ServicioVentas
         var origen = origenes.FirstOrDefault(o => o.IdOrigenVenta == v.IdOrigenVenta);
         var res = AgrupadorVentas.Resolver(v, await ReglasAsync(v.IdSociedad));
         if (origen is null) r.Add(new("Ventas.SinOrigen", "Elige el origen de la venta (Airbnb, Booking, Directa…).", "IdOrigenVenta"));
+        else if (res.IdCliente is null && res.Regla is { FacturaAlHuesped: true } nominal)
+        {
+            // La regla factura a nombre de cada huésped: el cliente se da de alta al facturar con la 430 del cliente de la regla.
+            if (nominal.IdCliente is null)
+                r.Add(new("Ventas.SinCliente", $"La regla de venta de «{origen.Nombre}» factura a cada huésped pero no tiene el cliente que presta su cuenta 430: ponlo en Parámetros y tablas › Reglas de venta (o elige aquí el cliente de esta venta).", "IdCliente"));
+            else if (string.IsNullOrWhiteSpace(v.Titular))
+                r.Add(new("Ventas.SinHuesped", "Su regla de venta factura a nombre de cada huésped: escribe el nombre del huésped (o elige aquí el cliente de esta venta).", "Titular"));
+        }
         else if (res.IdCliente is null)
             r.Add(new("Ventas.SinCliente", $"No hay regla de venta con cliente para «{origen.Nombre}» y este activo: elige el cliente al que se factura esta venta (o ponlo en Parámetros y tablas › Reglas de venta).", "IdCliente"));
         if (v.FechaReferencia == default) r.Add(new("Ventas.SinFecha", "Escribe la fecha de la venta (en una reserva, la de entrada): decide el mes en que se factura.", "FechaReferencia"));
