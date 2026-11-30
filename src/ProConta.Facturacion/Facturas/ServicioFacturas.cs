@@ -26,7 +26,7 @@ public sealed record ResultadoValidacion(FacturaVenta? Factura, IReadOnlyList<In
     public bool Contabilizada => Validada && !PendienteAeat && (ErrorContabilizacion is null || ErrorContabilizacion.Count == 0);
     /// <summary>Texto para el operador cuando la factura queda pendiente de la AEAT.</summary>
     public string? MotivoPendiente => PendienteAeat
-        ? $"La factura {Factura!.NumeroFactura} tiene su número, pero la AEAT aún no la ha aceptado y sigue pendiente de validar, sin asiento. {VeriFactu?.Resultado.Mensaje} Cuando esté resuelto, pulsa «Enviar a VeriFactu»."
+        ? $"La factura {Factura!.NumeroFactura} tiene su número, pero la AEAT aún no la ha aceptado y sigue pendiente de validar, sin asiento. {VeriFactu?.Resultado.Mensaje ?? string.Join(" ", Incidencias.Where(i => !i.EsAviso).Select(i => i.Mensaje))} Cuando esté resuelto, pulsa «Enviar a VeriFactu»."
         : null;
 }
 
@@ -538,7 +538,7 @@ public sealed class ServicioFacturas
         {
             // Numerada y confirmada: el envío va fuera de la transacción. Si la AEAT no la acepta sigue pendiente, sin asiento, y se reintenta.
             var envio = await EnviarAVeriFactuAsync(validada.IdFactura, actor);
-            return envio with { Incidencias = incidencias };
+            return envio with { Incidencias = [.. incidencias, .. envio.Incidencias] };
         }
 
         // La factura ya está numerada (transacción confirmada): lo que falle a partir de aquí no la deja sin validar,
@@ -577,7 +577,11 @@ public sealed class ServicioFacturas
 
         ProConta.Facturacion.VeriFactu.EnvioFacturaVeriFactu envio;
         try { envio = await _veriFactu.EnviarAsync(f, original); }
-        catch (ExcepcionDatos ex) { return new ResultadoValidacion(f, [], null, null) with { Incidencias = [new(ex.Error.Codigo, ex.Error.TextoOperador())] }; }
+        catch (ExcepcionDatos ex)
+        {
+            // No se ha podido registrar el intento: la factura sigue pendiente y el motivo va en las incidencias.
+            return new ResultadoValidacion(f, [new(ex.Error.Codigo, $"No se ha podido completar el envío a la AEAT: {ex.Error.TextoOperador()}")]);
+        }
 
         var ahora = _reloj.Ahora;
         try
