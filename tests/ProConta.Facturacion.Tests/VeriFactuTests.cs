@@ -140,6 +140,23 @@ public sealed class VeriFactuTests
     [InlineData("ACEPTADO_DUPLICADO", EstadoEnvioVeriFactu.AceptadoDuplicado)]
     public void Un_intento_a_medias_cuenta_como_dudoso(string codigo, EstadoEnvioVeriFactu estado) =>
         Assert.Equal(estado, TextosVeriFactu.DeCodigo(codigo));
+
+    /// <summary>VeriFactuEnvios.EstadoEnvio solo admite PENDIENTE, GENERADO, ENVIANDO, RESPONDIDO y ERROR (regla de la BD): el resultado va en ResultCode.</summary>
+    [Theory]
+    [InlineData(EstadoEnvioVeriFactu.Aceptado, "RESPONDIDO")]
+    [InlineData(EstadoEnvioVeriFactu.AceptadoDuplicado, "RESPONDIDO")]
+    [InlineData(EstadoEnvioVeriFactu.Rechazado, "RESPONDIDO")]
+    [InlineData(EstadoEnvioVeriFactu.ErrorPrevioEnvio, "ERROR")]
+    [InlineData(EstadoEnvioVeriFactu.ComunicacionDudosa, "ENVIANDO")]
+    public void El_resultado_se_guarda_y_se_vuelve_a_leer(EstadoEnvioVeriFactu resultado, string estadoEnvio)
+    {
+        Assert.Equal(estadoEnvio, TextosVeriFactu.EstadoEnvio(resultado));
+        Assert.Equal(resultado, TextosVeriFactu.Resultado(estadoEnvio, TextosVeriFactu.Codigo(resultado)));
+        Assert.Equal(EstadoEnvioVeriFactu.ComunicacionDudosa, TextosVeriFactu.Resultado("PENDIENTE", null));
+        Assert.Equal(EstadoEnvioVeriFactu.ComunicacionDudosa, TextosVeriFactu.Resultado("RESPONDIDO", "¿?"));
+        Assert.Null(TextosVeriFactu.EstadoRegistroBd("ParcialmenteCorrecto"));
+        Assert.Equal("Anulada", TextosVeriFactu.EstadoDuplicadoBd("ANULADA"));
+    }
 }
 
 /// <summary>AEAT simulada: devuelve las respuestas encoladas (aceptada si no queda ninguna) y anota cada llamada.</summary>
@@ -261,8 +278,9 @@ public sealed class VeriFactuAccessTests : IDisposable
 
     /// <summary>Los intentos de la factura como «número estado xml», para comparar de un vistazo.</summary>
     private async Task<IReadOnlyList<string>> EnviosAsync(int idFactura) =>
-        await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT NumeroIntento, EstadoEnvio, XMLSolicitud FROM VeriFactuEnvios WHERE IdFactura = ? ORDER BY NumeroIntento",
-            r => $"{r.Entero("NumeroIntento")} {r.Texto("EstadoEnvio")} {r.Texto("XMLSolicitud")}", idFactura));
+        await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT e.NumeroIntento, e.EstadoEnvio, r.ResultCode, e.XMLSolicitud FROM VeriFactuEnvios AS e " +
+            "LEFT JOIN VeriFactuRespuestas AS r ON r.IdEnvio = e.IdEnvio WHERE e.IdFactura = ? ORDER BY e.NumeroIntento",
+            r => $"{r.Entero("NumeroIntento")} {r.Texto("EstadoEnvio")}/{r.Texto("ResultCode")} {r.Texto("XMLSolicitud")}", idFactura));
 
     [Fact]
     public async Task Aceptada_por_la_AEAT_queda_validada_con_su_asiento_y_el_intento_registrado()
@@ -283,7 +301,7 @@ public sealed class VeriFactuAccessTests : IDisposable
         Assert.Equal("F20260001", registro.NumeroFactura);
         Assert.Equal(1210m, registro.ImporteTotal);
         Assert.Equal(new DestinatarioVeriFactu("Inquilina Sintética SL", "B87654323", null, null), registro.Destinatario);
-        Assert.Equal(["1 ACEPTADO <alta csv=\"CSV1\"/>"], await EnviosAsync(b.IdFactura));
+        Assert.Equal(["1 RESPONDIDO/ACEPTADO <alta csv=\"CSV1\"/>"], await EnviosAsync(b.IdFactura));
         Assert.Equal("CSV1", await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT r.CSV FROM VeriFactuRespuestas AS r INNER JOIN VeriFactuEnvios AS e ON r.IdEnvio = e.IdEnvio WHERE e.IdFactura = ?", b.IdFactura)));
         Assert.Contains((await servicio.ObtenerAsync(b.IdFactura))!.LineasHistorial, h => h.Contains("Aceptada por la AEAT"));
         // Ya enviada: no se puede modificar ni deshacer su exportación.
@@ -313,7 +331,7 @@ public sealed class VeriFactuAccessTests : IDisposable
 
         Assert.True(r.Contabilizada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
         Assert.Equal(["ALTA", "ALTA"], _aeat.Llamadas.Select(l => l.Tipo));
-        Assert.Equal(["1 RECHAZADO <alta n=\"1\"/>", "2 ACEPTADO <alta csv=\"CSV2\"/>"], await EnviosAsync(b.IdFactura));
+        Assert.Equal(["1 RESPONDIDO/RECHAZADO <alta n=\"1\"/>", "2 RESPONDIDO/ACEPTADO <alta csv=\"CSV2\"/>"], await EnviosAsync(b.IdFactura));
         Assert.Equal("F20260001", r.Factura!.NumeroFactura);
 
         // Aceptada, no se vuelve a enviar.
@@ -341,7 +359,7 @@ public sealed class VeriFactuAccessTests : IDisposable
         Assert.True(r.Contabilizada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
         Assert.Equal(("REENVIO", "<alta huella=\"H1\"/>"), (_aeat.Llamadas[1].Tipo, _aeat.Llamadas[1].Xml));
         // El reenvío guarda el mismo XML que el intento dudoso.
-        Assert.Equal(["1 COMUNICACION_DUDOSA <alta huella=\"H1\"/>", "2 ACEPTADO <alta huella=\"H1\"/>"], await EnviosAsync(b.IdFactura));
+        Assert.Equal(["1 ENVIANDO/COMUNICACION_DUDOSA <alta huella=\"H1\"/>", "2 RESPONDIDO/ACEPTADO <alta huella=\"H1\"/>"], await EnviosAsync(b.IdFactura));
     }
 
     [Fact]

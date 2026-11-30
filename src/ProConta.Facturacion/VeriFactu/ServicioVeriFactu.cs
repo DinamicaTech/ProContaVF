@@ -56,7 +56,8 @@ public sealed class ServicioVeriFactu(IBaseDatos bd, IClienteAeatVeriFactu clien
         if (ultimo is { Estado: { } previo } u && TextosVeriFactu.EsAceptado(previo))
         {
             var ya = await bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-                "SELECT r.CSV, e.URLValidacion, e.Huella FROM VeriFactuEnvios AS e LEFT JOIN VeriFactuRespuestas AS r ON r.IdEnvio = e.IdEnvio WHERE e.IdFactura = ? AND e.NumeroIntento = ?",
+                "SELECT r.CSV, e.URLValidacion, e.Huella FROM VeriFactuEnvios AS e LEFT JOIN VeriFactuRespuestas AS r ON r.IdEnvio = e.IdEnvio " +
+                "WHERE e.IdFactura = ? AND e.TipoRegistro = 'ALTA' AND e.NumeroIntento = ?",
                 x => (Csv: x.Texto("CSV"), Url: x.Texto("URLValidacion"), Huella: x.Texto("Huella")), f.IdFactura, u.Numero), cancelacion);
             return new EnvioFacturaVeriFactu(u.Numero, new ResultadoIntentoVeriFactu(previo, null, false, null, "Ya estaba aceptada por la AEAT."), ya.Csv, ya.Url, ya.Huella);
         }
@@ -76,13 +77,13 @@ public sealed class ServicioVeriFactu(IBaseDatos bd, IClienteAeatVeriFactu clien
         await bd.EnTransaccionAsync(async s =>
         {
             await s.EjecutarAsync("UPDATE VeriFactuEnvios SET EstadoEnvio = ?, FechaHoraHusoGenRegistro = ?, FechaHoraEnvio = ?, Endpoint = ?, XMLSolicitud = ?, Huella = ?, HuellaAnterior = ?, URLValidacion = ? WHERE IdEnvio = ?",
-                TextosVeriFactu.Codigo(resultado.Estado), Nulo(respuesta.FechaHoraHuso, 35), resultado.Estado == EstadoEnvioVeriFactu.ErrorPrevioEnvio ? null : _reloj.Ahora,
+                TextosVeriFactu.EstadoEnvio(resultado.Estado), Nulo(respuesta.FechaHoraHuso, 35), resultado.Estado == EstadoEnvioVeriFactu.ErrorPrevioEnvio ? null : _reloj.Ahora,
                 Nulo(respuesta.Endpoint, 255), xml, Nulo(respuesta.Huella, 64), Nulo(respuesta.HuellaAnterior, 64), respuesta.UrlValidacion, idEnvio);
             await s.EjecutarAsync("INSERT INTO VeriFactuRespuestas (IdEnvio, FechaHoraRespuesta, ResultCode, ResultMessage, EstadoRegistro, CSV, CodigoError, DescripcionError, EsDuplicado, EstadoRegistroDuplicado, TiempoEspera, RespuestaCompleta) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                idEnvio, _reloj.Ahora, Nulo(respuesta.EstadoEnvioBiblioteca, 50), resultado.Mensaje, Nulo(resultado.EstadoRegistro, 30), Nulo(respuesta.Csv, 100),
-                Nulo(respuesta.CodigoError, 50), respuesta.DescripcionError, resultado.EsDuplicado, Nulo(resultado.EstadoDuplicado, 30),
-                (int)Math.Min(int.MaxValue, respuesta.TiempoEsperaMs), respuesta.RespuestaCompleta);
+                idEnvio, _reloj.Ahora, TextosVeriFactu.Codigo(resultado.Estado), resultado.Mensaje, TextosVeriFactu.EstadoRegistroBd(resultado.EstadoRegistro), Nulo(respuesta.Csv, 100),
+                Nulo(respuesta.CodigoError, 50), respuesta.DescripcionError, resultado.EsDuplicado, TextosVeriFactu.EstadoDuplicadoBd(resultado.EstadoDuplicado),
+                (int)Math.Clamp(respuesta.TiempoEsperaMs, 0, int.MaxValue), respuesta.RespuestaCompleta);
             return true;
         }, cancelacion);
         return new EnvioFacturaVeriFactu(numero, resultado, respuesta.Csv, respuesta.UrlValidacion, respuesta.Huella);
@@ -96,10 +97,10 @@ public sealed class ServicioVeriFactu(IBaseDatos bd, IClienteAeatVeriFactu clien
         {
             var n = (short)(((await UltimoAsync(s, f.IdFactura))?.Numero ?? 0) + 1);
             await s.EjecutarAsync("INSERT INTO VeriFactuEnvios (IdFactura, TipoRegistro, NumeroIntento, Entorno, EstadoEnvio, FechaHoraGeneracion, TipoHuella) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                f.IdFactura, "ALTA", n, entorno, TextosVeriFactu.Codigo(resultado.Estado), _reloj.Ahora, "01");
+                f.IdFactura, "ALTA", n, entorno, TextosVeriFactu.EstadoEnvio(resultado.Estado), _reloj.Ahora, "01");
             var id = await s.UltimoIdAsync();
-            await s.EjecutarAsync("INSERT INTO VeriFactuRespuestas (IdEnvio, FechaHoraRespuesta, ResultMessage, CodigoError, DescripcionError, EsDuplicado, TiempoEspera) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, _reloj.Ahora, mensaje, codigo, mensaje, false, 0);
+            await s.EjecutarAsync("INSERT INTO VeriFactuRespuestas (IdEnvio, FechaHoraRespuesta, ResultCode, ResultMessage, CodigoError, DescripcionError, EsDuplicado, TiempoEspera) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                id, _reloj.Ahora, TextosVeriFactu.Codigo(resultado.Estado), mensaje, codigo, mensaje, false, 0);
             return n;
         }, cancelacion);
         return new EnvioFacturaVeriFactu(numero, resultado, null, null, null);
@@ -108,11 +109,12 @@ public sealed class ServicioVeriFactu(IBaseDatos bd, IClienteAeatVeriFactu clien
     private static async Task<(short Numero, EstadoEnvioVeriFactu? Estado, string? Xml)?> UltimoAsync(ISesionDatos s, int idFactura)
     {
         var fila = await s.ConsultarPrimeroAsync(
-            "SELECT TOP 1 NumeroIntento, EstadoEnvio, XMLSolicitud FROM VeriFactuEnvios WHERE IdFactura = ? AND TipoRegistro = 'ALTA' ORDER BY NumeroIntento DESC",
-            x => (Numero: (short)x.Entero("NumeroIntento"), Estado: x.Texto("EstadoEnvio"), Xml: x.Texto("XMLSolicitud")), idFactura);
+            "SELECT TOP 1 e.NumeroIntento, e.EstadoEnvio, e.XMLSolicitud, r.ResultCode FROM VeriFactuEnvios AS e LEFT JOIN VeriFactuRespuestas AS r ON r.IdEnvio = e.IdEnvio " +
+            "WHERE e.IdFactura = ? AND e.TipoRegistro = 'ALTA' ORDER BY e.NumeroIntento DESC, r.IdRespuesta DESC",
+            x => (Numero: (short)x.Entero("NumeroIntento"), Estado: x.Texto("EstadoEnvio"), Xml: x.Texto("XMLSolicitud"), Codigo: x.Texto("ResultCode")), idFactura);
         if (fila.Numero == 0) return null;
         // Tras un rechazo o un error previo, el XML anterior no sirve: el siguiente intento es un alta nueva.
-        return (fila.Numero, TextosVeriFactu.DeCodigo(fila.Estado), fila.Xml);
+        return (fila.Numero, TextosVeriFactu.Resultado(fila.Estado, fila.Codigo), fila.Xml);
     }
 
     private async Task<string> SociedadAsync(int idSociedadEjercicio, CancellationToken cancelacion) =>

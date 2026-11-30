@@ -6,7 +6,7 @@ namespace ProConta.Facturacion.VeriFactu;
 /// <summary>Entorno de la AEAT al que va una empresa (VeriFactuConfiguracion.Entorno).</summary>
 public enum EntornoVeriFactu { Pruebas, Produccion }
 
-/// <summary>Los cinco resultados de un intento (facturacion/verifactu 2026-11-01 16:20), con el código de VeriFactuEnvios.EstadoEnvio.</summary>
+/// <summary>Los cinco resultados de un intento (facturacion/verifactu 2026-11-01 16:20), con su código en VeriFactuRespuestas.ResultCode.</summary>
 public enum EstadoEnvioVeriFactu { Aceptado, AceptadoDuplicado, Rechazado, ErrorPrevioEnvio, ComunicacionDudosa }
 
 public static class TextosVeriFactu
@@ -30,6 +30,37 @@ public static class TextosVeriFactu
         "COMUNICACION_DUDOSA" or "PENDIENTE" => EstadoEnvioVeriFactu.ComunicacionDudosa,
         _ => null,
     };
+
+    /// <summary>
+    /// Estado técnico del intento en VeriFactuEnvios.EstadoEnvio, con los valores que admite la regla de validación de la BD
+    /// (facturacion/verifactu 2026-11-30 11:05): RESPONDIDO si la AEAT contestó (aceptada, duplicado o rechazo), ERROR si no salió nada,
+    /// ENVIANDO si se transmitió sin respuesta clara. PENDIENTE es el intento recién registrado. El resultado va en VeriFactuRespuestas.ResultCode.
+    /// </summary>
+    public static string EstadoEnvio(EstadoEnvioVeriFactu e) => e switch
+    {
+        EstadoEnvioVeriFactu.ErrorPrevioEnvio => "ERROR",
+        EstadoEnvioVeriFactu.ComunicacionDudosa => "ENVIANDO",
+        _ => "RESPONDIDO",
+    };
+
+    /// <summary>Resultado de un intento guardado a partir de su estado técnico y su ResultCode; null si no se puede saber.</summary>
+    public static EstadoEnvioVeriFactu? Resultado(string? estadoEnvio, string? resultCode) => estadoEnvio?.Trim().ToUpperInvariant() switch
+    {
+        "ERROR" => EstadoEnvioVeriFactu.ErrorPrevioEnvio,
+        // Registrado y sin respuesta guardada (el programa se cerró a mitad) o transmitido sin respuesta clara: se reenvía el mismo registro.
+        "PENDIENTE" or "GENERADO" or "ENVIANDO" => EstadoEnvioVeriFactu.ComunicacionDudosa,
+        // Respondido con un código que no se entiende: se trata como dudoso, y el reenvío lo aclara (la AEAT contesta duplicado o lo acepta).
+        "RESPONDIDO" => DeCodigo(resultCode) ?? EstadoEnvioVeriFactu.ComunicacionDudosa,
+        _ => DeCodigo(estadoEnvio),
+    };
+
+    /// <summary>Estado del registro tal como lo admite VeriFactuRespuestas.EstadoRegistro (Correcto, AceptadoConErrores, Incorrecto); si no, null.</summary>
+    public static string? EstadoRegistroBd(string? estado) =>
+        new[] { "Correcto", "AceptadoConErrores", "Incorrecto" }.FirstOrDefault(v => string.Equals(v, estado?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Estado del registro duplicado tal como lo admite VeriFactuRespuestas.EstadoRegistroDuplicado (Correcta, AceptadaConErrores, Anulada); si no, null.</summary>
+    public static string? EstadoDuplicadoBd(string? estado) =>
+        new[] { "Correcta", "AceptadaConErrores", "Anulada" }.FirstOrDefault(v => string.Equals(v, estado?.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public static string Codigo(EntornoVeriFactu e) => e == EntornoVeriFactu.Produccion ? "PRODUCCION" : "PRUEBAS";
 
