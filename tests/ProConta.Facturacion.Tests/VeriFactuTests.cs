@@ -576,7 +576,7 @@ public sealed class VeriFactuAccessTests : IDisposable
         Assert.Equal(EstadoFactura.Validada, f.Estado);
         Assert.NotNull(f.IdAsientoContable);
         Assert.Contains(f.LineasHistorial, h => h.Contains("ya la tenía aceptada"));
-        Assert.Equal(["1 RESPONDIDO/ACEPTADO <alta dudosa/>", "1 RESPONDIDO/COMUNICACION_DUDOSA <alta dudosa/>"], (await EnviosAsync(b.IdFactura)).Order(StringComparer.Ordinal));
+        Assert.Equal(["1 RESPONDIDO/ACEPTADO <alta dudosa/>"], await EnviosAsync(b.IdFactura));
         // Enviar otra vez no transmite nada.
         Assert.Contains((await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor)).Incidencias, i => i.Codigo == "Facturas.NoPendiente");
         Assert.Single(_aeat.Llamadas);

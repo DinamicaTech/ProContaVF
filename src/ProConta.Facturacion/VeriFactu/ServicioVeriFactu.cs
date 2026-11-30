@@ -144,9 +144,13 @@ public sealed class ServicioVeriFactu(IBaseDatos bd, IClienteAeatVeriFactu clien
                                                    && (desde is null || e.Generado is null || e.Generado >= desde));
             if (envio.Id == 0) return false;
             await s.EjecutarAsync("UPDATE VeriFactuEnvios SET EstadoEnvio = ? WHERE IdEnvio = ?", "RESPONDIDO", envio.Id);
-            await s.EjecutarAsync("INSERT INTO VeriFactuRespuestas (IdEnvio, FechaHoraRespuesta, ResultCode, ResultMessage, EstadoRegistro, EsDuplicado, TiempoEspera) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                envio.Id, _reloj.Ahora, TextosVeriFactu.Codigo(EstadoEnvioVeriFactu.Aceptado),
-                "Confirmada con una consulta a la AEAT: tiene el registro aceptado.", TextosVeriFactu.EstadoRegistroBd(estadoRegistro), false, 0);
+            // Una sola respuesta por envío (índice único UX_VeriFactuRespuestas_IdEnvio): la del intento dudoso se corrige con lo que dice la consulta.
+            const string mensaje = "Confirmada con una consulta a la AEAT: tiene el registro aceptado.";
+            var filas = await s.EjecutarAsync("UPDATE VeriFactuRespuestas SET FechaHoraRespuesta = ?, ResultCode = ?, ResultMessage = ?, EstadoRegistro = ? WHERE IdEnvio = ?",
+                _reloj.Ahora, TextosVeriFactu.Codigo(EstadoEnvioVeriFactu.Aceptado), mensaje, TextosVeriFactu.EstadoRegistroBd(estadoRegistro), envio.Id);
+            if (filas == 0)
+                await s.EjecutarAsync("INSERT INTO VeriFactuRespuestas (IdEnvio, FechaHoraRespuesta, ResultCode, ResultMessage, EstadoRegistro, EsDuplicado, TiempoEspera) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    envio.Id, _reloj.Ahora, TextosVeriFactu.Codigo(EstadoEnvioVeriFactu.Aceptado), mensaje, TextosVeriFactu.EstadoRegistroBd(estadoRegistro), false, 0);
             return true;
         });
 
