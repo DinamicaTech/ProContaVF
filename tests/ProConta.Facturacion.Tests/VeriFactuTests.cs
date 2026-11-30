@@ -83,6 +83,29 @@ public sealed class VeriFactuTests
         Assert.Throws<InvalidOperationException>(() => TraductorVeriFactu.Traducir(new FacturaVenta { Descripcion = "Borrador" }));
     }
 
+    [Fact]
+    public void Un_cliente_espanol_con_tipo_otro_va_como_nif_y_sin_letra_no_se_puede_comunicar()
+    {
+        var f = Numerada(Linea(100m));
+        f.Cliente = new InstantaneaCliente("43423282", "Clienta", "Clienta Sintética", null, 6, null, null, null, null, null);
+        var d = TraductorVeriFactu.Traducir(f).Destinatario!;
+        Assert.Equal((null, null), (d.Pais, d.TipoIdentificacion));
+        Assert.Contains("no es un NIF español válido", TraductorVeriFactu.ProblemaDestinatario(f.Cliente));
+        Assert.Null(TraductorVeriFactu.ProblemaDestinatario(f.Cliente with { Nif = "B87654323" }));
+        Assert.Null(TraductorVeriFactu.ProblemaDestinatario(f.Cliente with { Pais = "FR", Nif = "FR12345678901" }));
+        Assert.Null(TraductorVeriFactu.ProblemaDestinatario(f.Cliente with { TipoIdentificacion = 3 }));
+    }
+
+    [Fact]
+    public void La_fecha_de_operacion_solo_viaja_si_es_anterior_a_la_de_expedicion()
+    {
+        var f = Numerada(Linea(100m));
+        f.FechaOperacion = new DateTime(2026, 12, 31);
+        Assert.Equal(new DateTime(2026, 12, 31), TraductorVeriFactu.Traducir(f).FechaOperacion);
+        f.FechaOperacion = new DateTime(2027, 2, 1);
+        Assert.Null(TraductorVeriFactu.Traducir(f).FechaOperacion);
+    }
+
     private const string Soap = """
         <env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body>
         <tikR:RespuestaRegFactuSistemaFacturacion xmlns:tikR="urn:r" xmlns:tik="urn:t">
@@ -361,6 +384,43 @@ public sealed class VeriFactuAccessTests : IDisposable
         Assert.Equal(("REENVIO", "<alta huella=\"H1\"/>"), (_aeat.Llamadas[1].Tipo, _aeat.Llamadas[1].Xml));
         // El reenvío guarda el mismo XML que el intento dudoso.
         Assert.Equal(["1 ENVIANDO/COMUNICACION_DUDOSA <alta huella=\"H1\"/>", "2 RESPONDIDO/ACEPTADO <alta huella=\"H1\"/>"], await EnviosAsync(b.IdFactura));
+    }
+
+    [Fact]
+    public async Task Una_factura_con_fecha_futura_se_emite_con_la_fecha_de_hoy()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        b.FechaFactura = new DateTime(2026, 4, 1);
+        b = (await servicio.GuardarBorradorAsync(b, _actor)).Valor;
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor, aceptarAvisos: true);
+
+        Assert.True(v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)));
+        Assert.Equal(new DateTime(2026, 3, 10), v.Factura!.FechaFactura);
+        Assert.Equal(new DateTime(2026, 3, 10), _aeat.Llamadas[0].Registro.FechaExpedicion);
+        Assert.Contains(v.Factura.LineasHistorial, h => h.Contains("Fecha de factura cambiada del 01/04/2026"));
+    }
+
+    [Fact]
+    public async Task Una_pendiente_rechazada_se_reenvia_con_la_ficha_del_cliente_corregida()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { EstadoEnvioBiblioteca = "Incorrecto", CodigoError = "4109", DescripcionError = "El NIF no está identificado." });
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).PendienteAeat);
+
+        var repo = new RepositorioTercerosAccess(Bd, _reloj);
+        var t = (await servicio.TerceroDeClienteAsync(_idCliente))!;
+        t.RazonSocial = "Inquilina Corregida SL";
+        Assert.True((await repo.GuardarAsync(t, _actor)).EsCorrecto);
+
+        var r = await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor);
+        Assert.True(r.Contabilizada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+        Assert.Equal("Inquilina Corregida SL", _aeat.Llamadas[1].Registro.Destinatario!.Nombre);
+        Assert.Equal("Inquilina Corregida SL", r.Factura!.Cliente.RazonSocial);
     }
 
     [Fact]

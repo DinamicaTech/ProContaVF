@@ -467,7 +467,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     /// <summary>Envía a la AEAT, una tras otra, las pendientes seleccionadas; un rechazo no detiene las demás. Al final, el resumen.</summary>
     private async Task EnviarVeriFactuAsync()
     {
-        var pendientes = Ambito.Where(f => f.Datos.Estado == EstadoFactura.PendienteValidar).ToList();
+        // En orden de número: la cadena de la AEAT y el orden de fechas de la serie siguen la numeración.
+        var pendientes = Ambito.Where(f => f.Datos.Estado == EstadoFactura.PendienteValidar).OrderBy(f => f.Datos.NumeroFactura, StringComparer.Ordinal).ToList();
         var correctas = new List<string>();
         var problemas = new List<string>();
         foreach (var b in pendientes)

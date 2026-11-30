@@ -73,7 +73,8 @@ public static class TraductorVeriFactu
             (f.NombreEmisor ?? "").Trim(),
             f.NumeroFactura.Trim(),
             f.FechaFactura.Value.Date,
-            f.FechaOperacion is { } fop && fop.Date != f.FechaFactura.Value.Date ? fop.Date : null,
+            // La fecha de operación solo viaja si es anterior a la de expedición: la AEAT no admite fechas futuras (una factura anticipada la omite).
+            f.FechaOperacion is { } fop && fop.Date < f.FechaFactura.Value.Date ? fop.Date : null,
             f.TipoFactura,
             f.EsRectificativa ? (string.IsNullOrWhiteSpace(f.TipoRectificativa) ? "I" : f.TipoRectificativa) : null,
             DescripcionOperacion(f),
@@ -117,13 +118,28 @@ public static class TraductorVeriFactu
         return texto.Length <= MaxDescripcion ? texto : texto[..MaxDescripcion];
     }
 
+    /// <summary>
+    /// Lo que impide comunicar el cliente a la AEAT, antes de numerar (null si nada): con país España o sin país, y salvo pasaporte o no
+    /// censado, la identificación tiene que ser un NIF español válido (DNI, NIE o NIF de entidad, con su letra o dígito de control).
+    /// </summary>
+    public static string? ProblemaDestinatario(InstantaneaCliente c)
+    {
+        if (string.IsNullOrWhiteSpace(c.Nif)) return null;
+        var pais = string.IsNullOrWhiteSpace(c.Pais) ? null : c.Pais.Trim().ToUpperInvariant();
+        if (pais is not (null or "ES") || c.TipoIdentificacion is 3 or 7) return null;
+        return ProConta.Nucleo.Identificacion.Nif.EsValido(c.Nif)
+            ? null
+            : $"El NIF del cliente {c.NombreVisible} («{c.Nif.Trim()}») no es un NIF español válido, y la AEAT no admite la factura con él (falta la letra o no cuadra el control).";
+    }
+
     /// <summary>Destinatario: null en una simplificada (F2, R5) sin identificación.</summary>
     private static DestinatarioVeriFactu? Destinatario(FacturaVenta f)
     {
         var c = f.Cliente;
         if (string.IsNullOrWhiteSpace(c.Nif)) return null;
         var pais = string.IsNullOrWhiteSpace(c.Pais) ? null : c.Pais.Trim().ToUpperInvariant();
-        var espanol = pais is null or "ES" && c.TipoIdentificacion is null or 0 or 1;
+        // Con país España la AEAT solo admite IDOtro para pasaporte (03) o no censado (07); cualquier otro tipo va como NIF español.
+        var espanol = pais is null or "ES" && c.TipoIdentificacion is not (3 or 7);
         var tipo = espanol ? null : (c.TipoIdentificacion is { } t and > 1 ? t.ToString("00", System.Globalization.CultureInfo.InvariantCulture) : "02");
         var nombre = c.NombreVisible;
         return new DestinatarioVeriFactu(string.IsNullOrWhiteSpace(nombre) ? c.Nif.Trim() : nombre, c.Nif.Trim().ToUpperInvariant(), espanol ? null : pais ?? "ES", tipo);
