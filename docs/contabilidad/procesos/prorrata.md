@@ -23,6 +23,7 @@ Código: `CalculoIvaEjercicio`, `CalculoProrrata` (src/ProConta.Contabilidad/Iva
 - 2026-11-18 05:30 · Cuentas siempre asignadas (organizacion/sociedades-ejercicios 2026-11-18 05:30): La cuenta de la regularización de la prorrata ya no vale 4729001 cuando está vacía: si lo está, la propuesta se detiene y pide asignarla en la pestaña IVA de Ejercicios. Hecho, pendiente de validar.
 
 - 2026-11-18 12:25 · Prorrata especial (propietario 2026-11-18 11:05): «si en 2025 dedujiste el 100 % en locales, el 0 % en viviendas y el 15 % en gastos comunes, ese cálculo corresponde a prorrata especial dentro de un mismo sector. En ese supuesto, consignarías 117 = E y 118 = 15 %, si ese era el porcentaje definitivo.» El cálculo del programa es correcto (locales al 100 %, viviendas al 0 % y gastos comunes a la prorrata), pero es prorrata especial dentro de un mismo sector y así se declara: 390 con 117 = «E» y 118 = el porcentaje definitivo, y en el 303 del 4T la opción por la prorrata especial marcada (contabilidad/modelos-tributarios/modelo-390 y modelo-303 2026-11-18 12:25).
+- 2026-11-30 11:30 · Bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion): confirmar o deshacer la definitiva rehace el asiento de la regularización de los bienes de inversión si ya estaba grabado (con la definitiva nueva, o se borra sin ella) y lo avisa. La regularización de los bienes ya no queda fuera: tiene su nodo.
 
 ## Requirements
 - 2026-11-13 12:05 · draft: Calcular la prorrata de IVA (la legal propuesta por defecto, la del gestor si se fija, con desglose en Excel) y regularizar la prorrata definitiva (4729) al cierre del ejercicio.
@@ -30,3 +31,4 @@ Código: `CalculoIvaEjercicio`, `CalculoProrrata` (src/ProConta.Contabilidad/Iva
 - 2026-11-15 20:40 · Derived from contabilidad/procesos/cambio-deduccion-actividad: contar como operaciones con derecho a deducción las ventas de una actividad desde la fecha en que pasa a ser deducible.
 - 2026-11-17 10:50 · Ok, adelante con el nodo y el desarrollo
 - 2026-11-18 05:30 · Derived from organizacion/sociedades-ejercicios: la cuenta de la regularización de la prorrata ya no vale 4729001 cuando está vacía: si lo está, la propuesta se detiene y pide asignarla en la pestaña IVA de Ejercicios.
+- 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: al cambiar la definitiva, rehacer la regularización de los bienes de inversión ya grabada.
