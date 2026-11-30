@@ -1,0 +1,375 @@
+<UserControl x:Class="ProConta.Facturacion.UI.ReglasVenta.VistaReglasVenta"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:loc="clr-namespace:ProConta.Facturacion.UI.ReglasVenta"
+             x:Name="Raiz" Background="White">
+  <!-- Parámetros y tablas › Facturación › «Reglas de venta» (facturacion/reservas 2026-11-29 17:35, maqueta v2 en sources/maquetas/ReglasVenta). -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/ProConta.Facturacion.UI;component/Vistas/Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- Pastilla del IVA en la lista: exenta en verde, sujeta en ámbar, la del concepto en gris. -->
+      <Style x:Key="Pastilla.Iva" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="8,1" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{StaticResource Pincel.Linea2}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Apagado}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding NivelIva}" Value="ok">
+            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Verde}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding NivelIva}" Value="aviso">
+            <Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Ambar}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Fila.Regla" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+        <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Inactiva}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+        </Style.Triggers>
+      </Style>
+
+      <!-- Apartados de la ficha: título, y debajo etiqueta y valor alineados en dos columnas. -->
+      <Style x:Key="Apartado" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Padding" Value="0,10,0,4" />
+        <Setter Property="Margin" Value="0,12,0,0" />
+      </Style>
+      <Style x:Key="Apartado.Titulo" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource Letra.Normal}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Tinta}" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+      </Style>
+      <Style x:Key="Etiqueta" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+        <Setter Property="Margin" Value="0,6,12,6" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Nota" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+        <Setter Property="Margin" Value="0,3,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Valor" TargetType="StackPanel">
+        <Setter Property="Margin" Value="0,2,0,8" />
+      </Style>
+      <Style x:Key="Opcion" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+        <Setter Property="Margin" Value="0,3,0,3" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="ParametrosYTablas.Nuevo" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="ParametrosYTablas.Descartar" Command="{Binding DescartarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: recuento y «Nueva regla…» -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Nueva regla…" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
+                Command="{Binding NuevaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla ParametrosYTablas.Nuevo, Texto='Crea una regla para un origen, general o de un activo concreto: exenta E1, mensual, separada por activo y en borrador'}" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Recuento}" Style="{StaticResource Texto.Apagado}" />
+          <TextBlock Text="Ctrl+clic o Mayús+clic eligen varias. Clic derecho: Duplicar para otro activo y Borrar." Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie: cambios o error, Descartar y Guardar -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" Command="{Binding GuardarCommand}" ToolTipService.ShowOnDisabled="True"
+                AutomationProperties.Name="Guardar las reglas de venta" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda todas las reglas cambiadas o nuevas'}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Guardar" />
+            <TextBlock Text="{pc:Tecla Contenedor.Guardar}" Margin="8,0,0,0" Opacity="0.75" FontFamily="{StaticResource Fuente.Mono}" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button DockPanel.Dock="Right" Content="Descartar" Command="{Binding DescartarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla ParametrosYTablas.Descartar, Texto='Vuelve a los valores guardados y quita las reglas nuevas sin guardar'}" />
+        <TextBlock Text="{Binding MensajePie}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HayErrorPie}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" /></DataTrigger>
+                <DataTrigger Binding="{Binding TieneCambios}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="470" MinWidth="340" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" MinWidth="420" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Lista agrupada por origen: la regla general primero -->
+      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Extended" CanUserSortColumns="False"
+                        RowStyle="{StaticResource Fila.Regla}" TituloExportacion="Reglas de venta" AutomationProperties.Name="Reglas de venta por origen"
+                        SelectionChanged="Tabla_SelectionChanged" PreviewKeyDown="Tabla_PreviewKeyDown" ContextMenuOpening="Tabla_ContextMenuOpening">
+        <pc:TablaProConta.ContextMenu>
+          <ContextMenu />
+        </pc:TablaProConta.ContextMenu>
+        <pc:TablaProConta.GroupStyle>
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" />
+                    <TextBlock Foreground="{StaticResource Pincel.Apagado}" Margin="8,0,0,0" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center">
+                      <Run Text="(" /><Run Text="{Binding ItemCount, Mode=OneWay}" /><Run Text=")" />
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </pc:TablaProConta.GroupStyle>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Se aplica a" Width="*" MinWidth="150">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Margin="2,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding NombreActivo}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding EsGeneral}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <Border Background="{StaticResource Pincel.Linea2}" CornerRadius="9" Padding="7,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                          Visibility="{Binding Inactiva, Converter={StaticResource Visible}}" ToolTip="Regla inactiva: no se aplica al facturar">
+                    <TextBlock Text="Inactiva" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Apagado}" />
+                  </Border>
+                  <Border Background="{StaticResource Pincel.AzulSuave}" CornerRadius="9" Padding="7,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                          Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" ToolTip="Con cambios sin guardar">
+                    <TextBlock Text="Sin guardar" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Azul}" />
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Width="96">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="IVA" ToolTip="Tratamiento del IVA de la línea de factura" />
+            </DataGridTemplateColumn.Header>
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Pastilla.Iva}" Margin="2,0">
+                  <TextBlock Text="{Binding TextoIva}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Binding="{Binding TextoFacturaA}" Width="84" ElementStyle="{StaticResource Texto.Celda}">
+            <DataGridTextColumn.Header>
+              <TextBlock Text="Factura a" ToolTip="A nombre de quién sale la factura" />
+            </DataGridTextColumn.Header>
+          </DataGridTextColumn>
+          <DataGridTextColumn Binding="{Binding TextoAgrupa}" Width="88" ElementStyle="{StaticResource Texto.Celda}">
+            <DataGridTextColumn.Header>
+              <TextBlock Text="Agrupa" ToolTip="Cada cuánto se juntan las ventas en una factura" />
+            </DataGridTextColumn.Header>
+          </DataGridTextColumn>
+        </DataGrid.Columns>
+      </pc:TablaProConta>
+
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para ensanchar la lista o la ficha" />
+
+      <!-- Ficha -->
+      <Grid Grid.Column="2">
+        <!-- Nada elegido -->
+        <TextBlock Margin="18" TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" Visibility="{Binding NadaElegido, Converter={StaticResource Visible}}"
+                   Text="Elige una regla en la lista o crea una con «Nueva regla…»." />
+
+        <!-- Varias -->
+        <StackPanel Margin="18" Visibility="{Binding HayVarias, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding TextoVarias}" Style="{StaticResource Texto.Titulo}" />
+          <TextBlock TextWrapping="Wrap" Margin="0,6,0,10" Foreground="{StaticResource Pincel.Texto2}"
+                     Text="La ficha se edita con una sola regla. Con varias, el clic derecho ofrece borrarlas." />
+          <Button Content="{Binding TextoBorrar}" Command="{Binding BorrarCommand}" Style="{StaticResource Boton.Peligro}" HorizontalAlignment="Left" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="{pc:Tecla ParametrosYTablas.Borrar, Texto='Borra las reglas seleccionadas, después de confirmarlo. Lo que ya está facturado no cambia'}" />
+        </StackPanel>
+
+        <!-- Una -->
+        <DockPanel Visibility="{Binding HayUna, Converter={StaticResource Visible}}">
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="18,10,18,8" DataContext="{Binding Actual}">
+            <DockPanel>
+              <Button x:Name="BotonAcciones" DockPanel.Dock="Right" Content="Acciones ▾" Style="{StaticResource Boton.Pequeno}" VerticalAlignment="Top" Click="Acciones_Click"
+                      ToolTip="{pc:Tecla ParametrosYTablas.Acciones, Texto='Las mismas acciones del clic derecho sobre la regla: Duplicar para otro activo y Borrar'}" />
+              <StackPanel>
+                <TextBlock Text="{Binding TituloFicha}" Style="{StaticResource Texto.Titulo}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SubtituloFicha}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="18,12,18,18" DataContext="{Binding Actual}" IsEnabled="{Binding DataContext.PuedeEditar, ElementName=Raiz}" MaxWidth="760" HorizontalAlignment="Left">
+              <!-- Error al guardar -->
+              <Border Background="{StaticResource Pincel.RojoSuave}" BorderBrush="{StaticResource Pincel.RojoBorde}" BorderThickness="1" CornerRadius="{StaticResource Radio.Panel}"
+                      Padding="10,8" Margin="0,0,0,10" Visibility="{Binding HayError, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.RojoError}" />
+              </Border>
+
+              <!-- La frase que resume la regla -->
+              <Border Background="{StaticResource Pincel.AzulSuave}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="{StaticResource Radio.Panel}" Padding="12,9"
+                      ToolTip="Lo que hará esta regla al facturar. Cambia mientras editas, para comprobar que dice lo que quieres antes de guardar">
+                <TextBlock x:Name="Frase" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Tinta}" />
+              </Border>
+
+              <!-- 1. A qué se aplica -->
+              <Border Style="{StaticResource Apartado}">
+                <StackPanel>
+                  <TextBlock Text="A qué se aplica" Style="{StaticResource Apartado.Titulo}" />
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="Origen" Style="{StaticResource Etiqueta}" ToolTip="Origen de las ventas a las que se aplica la regla (Airbnb, Booking, Directa…)" />
+                    <StackPanel Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="220" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Origenes, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Origen}"
+                                AutomationProperties.Name="Origen" ToolTip="Origen de las ventas a las que se aplica la regla (Airbnb, Booking, Directa…)" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="Activo" Style="{StaticResource Etiqueta}" ToolTip="Activo (piso) de las ventas a las que se aplica" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Activos, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Activo}"
+                                AutomationProperties.Name="Activo" ToolTip="Activo (piso) de las ventas a las que se aplica. «Todos los activos» vale para los del origen que no tengan una regla propia" />
+                      <TextBlock Text="«Todos los activos» vale para los del origen que no tengan una regla propia." Style="{StaticResource Nota}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Estado" Style="{StaticResource Etiqueta}" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource Valor}">
+                      <CheckBox Content="Regla activa" IsChecked="{Binding Activa}" ToolTip="Sin marcar, la regla no se aplica al facturar" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- 2. Qué se factura -->
+              <Border Style="{StaticResource Apartado}">
+                <StackPanel>
+                  <TextBlock Text="Qué se factura" Style="{StaticResource Apartado.Titulo}" />
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="Concepto" Style="{StaticResource Etiqueta}" ToolTip="Concepto de la línea de factura: da el nombre y la cuenta de venta (por ejemplo «Alquiler piso turístico»)" />
+                    <StackPanel Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Conceptos, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Concepto}"
+                                AutomationProperties.Name="Concepto" ToolTip="Concepto de la línea de factura: da el nombre y la cuenta de venta (por ejemplo «Alquiler piso turístico»)" />
+                      <TextBlock Text="Da el texto de la línea y la cuenta de venta." Style="{StaticResource Nota}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="IVA" Style="{StaticResource Etiqueta}" ToolTip="Una sola elección: exenta con su causa, sujeta con su porcentaje o el IVA del concepto" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}">
+                      <StackPanel Orientation="Horizontal">
+                        <RadioButton GroupName="iva" Content="Exenta" IsChecked="{Binding EsExenta}" Style="{StaticResource Opcion}" Width="110"
+                                     ToolTip="La línea va exenta de IVA por la causa elegida (E1 mientras el alquiler turístico esté exento)" />
+                        <ComboBox Width="330" ItemsSource="{Binding Source={x:Static loc:EditorReglasVentaVM.Causas}}" DisplayMemberPath="Texto" SelectedItem="{Binding Causa}"
+                                  AutomationProperties.Name="Causa de exención"
+                                  ToolTip="Causa de la exención; elegirla deja la regla exenta" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <RadioButton GroupName="iva" Content="Sujeta, al" IsChecked="{Binding EsSujeta}" Style="{StaticResource Opcion}" Width="110"
+                                     ToolTip="La línea lleva el IVA del porcentaje escrito, incluido en el importe que paga el huésped" />
+                        <TextBox Width="56" Text="{Binding Porcentaje, UpdateSourceTrigger=PropertyChanged, Delay=250}" Style="{StaticResource Campo.Numero}" AutomationProperties.Name="Porcentaje de IVA"
+                                 ToolTip="Porcentaje de IVA (por ejemplo 10); escribirlo deja la regla sujeta" />
+                        <TextBlock Text=" %" VerticalAlignment="Center" />
+                        <TextBlock Text="El importe de la venta lleva el IVA incluido." Style="{StaticResource Nota}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                      </StackPanel>
+                      <RadioButton GroupName="iva" Content="Con el IVA del concepto" IsChecked="{Binding EsDelConcepto}" Style="{StaticResource Opcion}" Margin="0,6,0,0"
+                                   ToolTip="La línea lleva el IVA que tenga el concepto elegido arriba" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- 3. A quién se factura -->
+              <Border Style="{StaticResource Apartado}">
+                <StackPanel>
+                  <TextBlock Text="A quién se factura" Style="{StaticResource Apartado.Titulo}" />
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="Destinatario" Style="{StaticResource Etiqueta}" ToolTip="A nombre de quién sale la factura" />
+                    <StackPanel Grid.Column="1" Style="{StaticResource Valor}">
+                      <RadioButton GroupName="hue" Content="A la plataforma o al cliente de la regla" IsChecked="{Binding APlataforma}" Style="{StaticResource Opcion}"
+                                   ToolTip="Las ventas se facturan al cliente de abajo, agrupadas como diga «Cómo se agrupan»" />
+                      <RadioButton GroupName="hue" Content="A cada huésped, con su nombre" IsChecked="{Binding AlHuesped}" Style="{StaticResource Opcion}"
+                                   ToolTip="Cada reserva se factura a nombre de su huésped, que se da de alta como cliente con el nombre, el email y el teléfono de Avaibook" />
+                      <TextBlock Text="Una factura por reserva. Con NIF sale completa; sin NIF, simplificada." Style="{StaticResource Nota}" Margin="22,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding EtiquetaCliente}" Style="{StaticResource Etiqueta}"
+                               ToolTip="Cliente por defecto de esas ventas (la plataforma). Con factura a cada huésped, el cliente cuya 430 comparten todos los huéspedes" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Clientes, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Cliente}"
+                                AutomationProperties.Name="Cliente" ToolTip="Cliente por defecto de esas ventas (la plataforma). Con factura a cada huésped, el cliente cuya 430 comparten todos los huéspedes (por ejemplo «Clientes varios Airbnb»)" />
+                      <TextBlock Text="{Binding NotaCliente}" Style="{StaticResource Nota}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Acreedor de la comisión" Style="{StaticResource Etiqueta}" ToolTip="Quien factura la comisión de la plataforma" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Acreedores, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Acreedor}"
+                                AutomationProperties.Name="Acreedor de la comisión"
+                                ToolTip="Acreedor que factura la comisión de la plataforma (por ejemplo Airbnb). Déjalo en «El mismo tercero que el cliente» si cliente y acreedor son la misma ficha" />
+                      <TextBlock Text="Quien factura la comisión de la plataforma; se compensa contra la 430 del cliente." Style="{StaticResource Nota}" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- 4. Cómo se agrupan -->
+              <Border Style="{StaticResource Apartado}">
+                <StackPanel>
+                  <TextBlock Text="Cómo se agrupan" Style="{StaticResource Apartado.Titulo}" />
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="Una factura" Style="{StaticResource Etiqueta}" ToolTip="Cada cuánto junta «Facturar todo» las ventas en una factura, por su fecha de entrada" />
+                    <StackPanel Grid.Column="1" Style="{StaticResource Valor}">
+                      <ComboBox Width="280" HorizontalAlignment="Left" ItemsSource="{Binding Source={x:Static loc:EditorReglasVentaVM.Agrupaciones}}" DisplayMemberPath="Texto" SelectedItem="{Binding Agrupar}"
+                                IsEnabled="{Binding PuedeAgrupar}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Agrupación"
+                                ToolTip="Cada cuánto junta «Facturar todo» las ventas en una factura, por su fecha de entrada: semanas de lunes a domingo, quincenas (1–15 y 16–fin de mes), meses, trimestres o años naturales" />
+                      <TextBlock Text="{Binding NotaAgrupar}" Style="{StaticResource Nota}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="Activos" Style="{StaticResource Etiqueta}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}">
+                      <CheckBox Content="Una factura por activo en cada periodo" IsChecked="{Binding SepararPorActivo}" IsEnabled="{Binding PuedeSeparar}" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Marcado, una factura por activo en cada periodo. Sin marcar, una sola factura del origen con las ventas de todos sus activos. No se aplica si no se agrupa o se factura a cada huésped" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Al facturar" Style="{StaticResource Etiqueta}" ToolTip="Qué hace «Facturar todo» con las facturas que crea" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource Valor}">
+                      <RadioButton GroupName="val" Content="Dejarlas en borrador, para revisarlas en Facturas" IsChecked="{Binding Borrador}" Style="{StaticResource Opcion}"
+                                   ToolTip="Las facturas quedan sin número para revisarlas y validarlas desde Facturas" />
+                      <RadioButton GroupName="val" Content="Numerarlas, validarlas y generar su asiento" IsChecked="{Binding Validar}" Style="{StaticResource Opcion}"
+                                   ToolTip="Las facturas se numeran, se validan y se contabilizan al momento; si alguna no se puede validar, queda en borrador y se avisa" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>
