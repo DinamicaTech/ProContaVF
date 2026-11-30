@@ -1,12 +1,11 @@
 ---
 title: Grupos de operadores y sus permisos
-status: draft
 depends_on: [seguridad/pantallas, seguridad/permisos]
 threads:
   - 2026-11-30 09:50 · Diseñar la pantalla de grupos y permisos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G8ZCEZP8HgZwNA41xVCqmdq
 ---
 ## Summary
-Configuración › Grupos y permisos: crear, renombrar, duplicar y desactivar grupos de operadores y darles acciones protegidas (PermisosAccionesGrupo), sociedades (AccesoSociedadesGrupo) y miembros (OperadoresGrupos). Vista por grupo (Acciones, Sociedades, Operadores; doble clic en un operador abre su ficha de Terceros en la pestaña Roles) y vista Matriz. «Quién la puede ahora» aplica en vivo la regla común con los respaldos; «Guardar» enseña antes quién gana y quién pierde cada permiso y no deja quedarse sin quien gestione la seguridad. Solo para quien tiene SEGURIDAD.OPERADORES. Código: `ReglasGruposPermisos`, `ServicioGruposPermisos` y `CatalogoAcciones` (src/ProConta.Seguridad/Permisos/GruposPermisos.cs) y `PestanaGruposPermisos` (src/ProConta.App). Maqueta: sources/maquetas/GruposPermisos (v1). Pendiente: la prueba del propietario.
+Configuración › Grupos y permisos: crear, renombrar, duplicar y desactivar grupos de operadores y darles acciones protegidas (PermisosAccionesGrupo), sociedades (AccesoSociedadesGrupo) y miembros (OperadoresGrupos). Vista por grupo (Acciones, Sociedades, Operadores; doble clic en un operador abre su ficha de Terceros en la pestaña Roles) y vista Matriz. «Quién la puede ahora» aplica en vivo la regla común con los respaldos; «Guardar» enseña antes quién gana y quién pierde cada permiso y no deja quedarse sin quien gestione la seguridad. Solo para quien tiene SEGURIDAD.OPERADORES. Código: `ReglasGruposPermisos`, `ServicioGruposPermisos` y `CatalogoAcciones` (src/ProConta.Seguridad/Permisos/GruposPermisos.cs) y `PestanaGruposPermisos` (src/ProConta.App). Maqueta: sources/maquetas/GruposPermisos (v1).
 **Aceptación:** un administrador crea un grupo, le asigna sociedades y acciones, y un operador de ese grupo solo ve esas sociedades y solo puede esas acciones.
 
 ## Decisions
@@ -17,6 +16,7 @@ Configuración › Grupos y permisos: crear, renombrar, duplicar y desactivar gr
 - 2026-11-30 09:50 · Vista Matriz (respuesta 5): todas las acciones y sociedades frente a todos los grupos, editable, con «Quién la puede ahora». Las dos vistas comparten los cambios sin guardar.
 - 2026-11-30 09:50 · Los cambios se acumulan en pantalla (punto naranja en el grupo y la fila; pie con el resumen) y se guardan juntos en una transacción con Guardar (Ctrl+G) o se descartan con Cancelar. Antes de grabar, un resumen dice, para cada acción y sociedad que cambia, quién la puede antes y después, qué operadores activos la pierden y cuáles la ganan, y avisa de las acciones que solo tienen grupos inactivos y de los operadores que se quedan sin sociedad. Quitar el último grupo de una acción la deja libre para todos, por la regla común, y el resumen lo enseña (respuesta 3).
 - 2026-11-30 09:50 · No se guarda (y el servicio lo vuelve a comprobar con la BD de ese momento): si ningún operador activo podría gestionar la seguridad, si el que guarda se quita a sí mismo SEGURIDAD.OPERADORES o el grupo Administradores, si Administradores se queda sin operadores activos o se desactiva, o con nombres vacíos o repetidos y códigos no válidos o repetidos. Los dos primeros casos ofrecen «Dar la acción a Administradores». El servicio guarda la diferencia entre lo que leyó la pantalla y lo que deja, sin pisar lo que otro haya cambiado mientras; anota GRUPO_ALTA, GRUPO_CAMBIADO, GRUPO_ACTIVADO/DESACTIVADO y PERMISOS_GRUPOS en la auditoría de seguridad.
+- 2026-11-30 09:59 · Validado por el propietario (probó la pantalla; PR #213).
 
 ## Requirements
 - 2026-11-24 10:07 · 3. Sí, el mantenimiento de permisos por grupo lo podemos añadir a posteriori
@@ -30,4 +30,4 @@ Configuración › Grupos y permisos: crear, renombrar, duplicar y desactivar gr
 - 2026-11-30 09:30 · Pregunta 1: Ok, seguridad.operadores es el permiso para editar operadores
 
 ## Hand-over
-- 2026-11-30 09:50 · Hecho: reglas y servicio con pruebas (ReglasGruposPermisosTests sin BD y ServicioGruposPermisosTests contra Access), pantalla y opción de menú. Probado con capturas en una copia de pruebas con grupos y operadores inventados. Pendiente: la prueba del propietario.
+- 2026-11-30 09:50 · Hecho: reglas y servicio con pruebas (ReglasGruposPermisosTests sin BD y ServicioGruposPermisosTests contra Access), pantalla y opción de menú. Probado con capturas en una copia de pruebas con grupos y operadores inventados. Validado por el propietario el 2026-11-30 09:59.
