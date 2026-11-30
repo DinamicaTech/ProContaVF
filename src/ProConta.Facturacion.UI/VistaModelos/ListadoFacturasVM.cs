@@ -566,7 +566,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     private static void Anotar(FilaFacturaVM b, ResultadoValidacion r, List<string> correctas, List<string> problemas)
     {
         if (!r.Validada) problemas.Add($"{b.Numero}: {string.Join(" ", r.Incidencias.Select(i => i.Mensaje))}");
-        else if (r.PendienteAeat) problemas.Add($"{r.Factura!.NumeroFactura}: numerada, pendiente de la AEAT. {r.VeriFactu?.Resultado.Mensaje}");
+        else if (r.PendienteAeat) problemas.Add($"{r.Factura!.NumeroFactura}: numerada, pendiente de la AEAT. {r.VeriFactu?.Resultado.Mensaje ?? string.Join(" ", r.Incidencias.Where(i => !i.EsAviso).Select(i => i.Mensaje))}");
         else if (!r.Contabilizada) problemas.Add($"{r.Factura!.NumeroFactura}: validada pero sin asiento. {string.Join(" ", (r.ErrorContabilizacion ?? []).Select(e => e.Mensaje))}");
         else correctas.Add(r.Factura!.NumeroFactura!);
     }
