@@ -45,16 +45,16 @@ public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
                 for (var vuelta = 0; vuelta < 100; vuelta++)
                 {
                     var respuesta = query.GetSales(consulta.FechaPeriodo.Year.ToString(CultureInfo.InvariantCulture),
-                        consulta.FechaPeriodo.Month.ToString("00", CultureInfo.InvariantCulture), pagina);
+                        consulta.FechaPeriodo.Month.ToString("00", CultureInfo.InvariantCulture), pagina, configuracion.Certificado);
                     if (respuesta is null)
                         return new(SituacionConsultaVeriFactu.NoDisponible, Detalle: "La AEAT ha devuelto una respuesta vacía.");
                     var registro = respuesta.RegistroRespuestaConsultaFactuSistemaFacturacion?.FirstOrDefault(r =>
                         string.Equals(r?.IDFactura?.IDEmisorFactura?.Trim(), consulta.NifEmisor.Trim(), StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(r?.IDFactura?.NumSerieFactura?.Trim(), consulta.NumeroFactura.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (registro is not null)
-                        return new(SituacionConsultaVeriFactu.Encontrada, registro.EstadoRegistro?.EstadoRegistro.ToString(),
+                        return new(SituacionConsultaVeriFactu.Encontrada, registro.EstadoRegistro?.EstadoReg,
                             registro.EstadoRegistro?.DescripcionErrorRegistro);
-                    if (!string.Equals(respuesta.IndicadorPaginacion?.ToString(), "S", StringComparison.OrdinalIgnoreCase)) break;
+                    if (!string.Equals(respuesta.IndicadorPaginacion, "S", StringComparison.OrdinalIgnoreCase)) break;
                     pagina = respuesta.ClavePaginacion;
                     if (pagina is null)
                         return new(SituacionConsultaVeriFactu.NoDisponible, Detalle: "La AEAT indica que hay más resultados, pero no da la clave para pedirlos.");
