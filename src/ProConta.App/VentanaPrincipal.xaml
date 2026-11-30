@@ -59,11 +59,13 @@
             </StackPanel>
           </Border>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+        <!-- Operador de la sesión: pulsarlo abre «Cambiar mi contraseña» (seguridad/pantallas 2026-11-30, politica-contrasenas Q4). -->
+        <StackPanel x:Name="ZonaOperador" Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" Background="Transparent" Cursor="Hand"
+                    MouseLeftButtonUp="AlPulsarOperador" ToolTip="Operador con el que has entrado. Púlsalo para cambiar tu contraseña">
           <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Pincel.Acento}" VerticalAlignment="Center">
             <TextBlock x:Name="TextoIniciales" Foreground="White" FontWeight="Bold" FontSize="{StaticResource Letra.Mini}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
-          <TextBlock x:Name="TextoOperador" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Operador con el que has entrado" />
+          <TextBlock x:Name="TextoOperador" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
         <Border />
       </DockPanel>

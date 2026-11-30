@@ -11,13 +11,18 @@ internal sealed class VentanaPrimerAdministrador : Window
     private readonly TextBox _nombre = new() { Width = 280, MaxLength = 150, ToolTip = "Nombre de pila del administrador: con él entrará en ProContaVF" };
     private readonly TextBox _apellido1 = new() { Width = 280, MaxLength = 100, ToolTip = "Opcional. Se añade al nombre para entrar solo si otro operador se llama igual" };
     private readonly TextBox _apellido2 = new() { Width = 280, MaxLength = 100, ToolTip = "Opcional. Se añade si otro operador tiene el mismo nombre y primer apellido" };
-    private readonly PasswordBox _clave = new() { Width = 280, ToolTip = "Opcional: déjala vacía para entrar sin contraseña. Cualquier contraseña vale" };
+    private readonly PasswordBox _clave = new() { Width = 280 };
     private readonly PasswordBox _repetida = new() { Width = 280, ToolTip = "Escribe otra vez la misma contraseña (vacía si no pones ninguna)" };
     private readonly TextBlock _error = new() { Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("Pincel.RojoError"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
 
-    private VentanaPrimerAdministrador(ServicioOperadores operadores)
+    private readonly StackPanel _reglas = new();
+
+    private VentanaPrimerAdministrador(ServicioOperadores operadores, PoliticaContrasena politica)
     {
         _operadores = operadores;
+        _clave.ToolTip = politica.Obligatoria ? "Contraseña del administrador: tiene que cumplir las reglas de debajo"
+            : politica.ExigeAlgo ? "Opcional: déjala vacía para entrar sin contraseña. Si pones una, tiene que cumplir las reglas de debajo"
+            : "Opcional: déjala vacía para entrar sin contraseña. Cualquier contraseña vale";
         Title = "ProContaVF · Primer administrador";
         Style = (Style)Application.Current.FindResource("Ventana.ProConta");
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -30,8 +35,18 @@ internal sealed class VentanaPrimerAdministrador : Window
         Campo(panel, "Nombre", _nombre);
         Campo(panel, "Primer apellido (opcional)", _apellido1);
         Campo(panel, "Segundo apellido (opcional)", _apellido2);
-        Campo(panel, "Contraseña (opcional)", _clave);
+        Campo(panel, politica.Obligatoria ? "Contraseña" : "Contraseña (opcional)", _clave);
         Campo(panel, "Repite la contraseña", _repetida);
+        panel.Children.Add(_reglas);
+        void Reglas()
+        {
+            _reglas.Children.Clear();
+            foreach (var r in politica.Evaluar(_clave.Password))
+                _reglas.Children.Add(new TextBlock { Text = (r.Cumple ? "✓ " : "✗ ") + r.Texto, TextWrapping = TextWrapping.Wrap, MaxWidth = 380,
+                    Foreground = (System.Windows.Media.Brush)FindResource(r.Cumple ? "Pincel.Verde" : "Pincel.RojoError") });
+        }
+        _clave.PasswordChanged += (_, _) => Reglas();
+        Reglas();
         panel.Children.Add(_error);
 
         var botones = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
@@ -61,5 +76,5 @@ internal sealed class VentanaPrimerAdministrador : Window
         panel.Children.Add(control);
     }
 
-    public static bool Crear(ServicioOperadores operadores) => new VentanaPrimerAdministrador(operadores).ShowDialog() == true;
+    public static bool Crear(ServicioOperadores operadores, PoliticaContrasena politica) => new VentanaPrimerAdministrador(operadores, politica).ShowDialog() == true;
 }

@@ -29,7 +29,16 @@ public sealed class SesionAcceso
     public DateTimeOffset FechaHoraAutenticacion { get; }
 
     /// <summary>El operador entró sin contraseña (operador heredado sin credencial): conviene que la defina.</summary>
-    public bool SinContrasena { get; }
+    public bool SinContrasena { get; internal set; }
+
+    /// <summary>
+    /// Por qué tiene que poner una contraseña nueva antes de elegir sociedad (seguridad/acceso 2026-11-30): no tiene y es obligatoria, la
+    /// suya no cumple la política o es provisional. Null si no tiene que cambiarla. Mientras no la cambie, la sesión no da acceso a ninguna
+    /// sociedad (<see cref="ServicioAcceso.CambiarContrasenaAlEntrarAsync"/>).
+    /// </summary>
+    public string? MotivoCambioContrasena { get; internal set; }
+
+    public bool DebeCambiarContrasena => MotivoCambioContrasena is not null;
 
     internal string Token { get; }
 
@@ -93,12 +102,16 @@ public sealed class ServicioAcceso
             return Resultado<SesionAcceso>.Fallo(CredencialesNoValidas());
         }
 
-        var sesion = new SesionAcceso(operador!.IdOperador, operador.Nombre, new DateTimeOffset(_reloj.Ahora), !operador.TieneContrasena);
+        var sesion = new SesionAcceso(operador!.IdOperador, operador.Nombre, new DateTimeOffset(_reloj.Ahora), !operador.TieneContrasena)
+        {
+            MotivoCambioContrasena = MotivoCambio(operador, await _operadores.LeerPoliticaAsync(), contrasena),
+        };
         _sesiones[sesion.Token] = sesion;
         await _bd.EjecutarAsync(async s =>
         {
             await AuditoriaSeguridad.RegistrarAsync(s, _reloj, "LOGIN_CORRECTO", operador.IdOperador.ToString(), operador.Nombre, "CORRECTO",
-                sesion.SinContrasena ? "Operador sin contraseña." : null);
+                string.Join(' ', new[] { sesion.SinContrasena ? "Operador sin contraseña." : null, sesion.DebeCambiarContrasena ? "Debe cambiar la contraseña." : null }
+                    .OfType<string>()) is { Length: > 0 } detalle ? detalle : null);
             return true;
         });
         return Resultado<SesionAcceso>.Correcto(sesion);
@@ -114,6 +127,37 @@ public sealed class ServicioAcceso
         if (operador is not { Activo: true, TieneContrasena: false }) return null;
         var r = await AutenticarAsync(usuario, "");
         return r.EsCorrecto ? r.Valor : null;
+    }
+
+    /// <summary>
+    /// Qué obliga a cambiar la contraseña al entrar (politica-contrasenas 2026-11-30, Q2 y Q3): la escrita no cumple la política vigente
+    /// (incluida la vacía cuando es obligatoria) o es provisional. Al entrar es el único momento en que se conoce la contraseña en claro.
+    /// </summary>
+    internal static string? MotivoCambio(Operador operador, PoliticaContrasena politica, string? contrasena)
+    {
+        if (!operador.TieneContrasena)
+            return politica.Obligatoria ? "Las contraseñas son obligatorias y tu operador aún no tiene: pon una para entrar." : null;
+        if (!politica.Cumple(contrasena))
+            return "Tu contraseña no cumple la política de contraseñas actual: pon una nueva que la cumpla para entrar.";
+        if (operador.ContrasenaTemporal)
+            return "Tu contraseña es provisional (te la puso un administrador): pon una tuya para entrar.";
+        return null;
+    }
+
+    /// <summary>
+    /// Contraseña nueva de un operador al que se le pide al entrar: acaba de autenticarse, así que no se vuelve a pedir la actual. Tiene que
+    /// cumplir la política; hecho, la sesión ya da acceso a las sociedades.
+    /// </summary>
+    public async Task<Resultado> CambiarContrasenaAlEntrarAsync(SesionAcceso sesion, string? nueva)
+    {
+        var valida = await ValidarAsync(sesion);
+        if (!valida.EsCorrecto) return valida;
+        if (!sesion.DebeCambiarContrasena) return Resultado.Correcto();
+        var r = await _operadores.CambiarMiContrasenaAsync(sesion.IdOperador, null, nueva, sesion.Actor, actualYaComprobada: true);
+        if (!r.EsCorrecto) return r;
+        sesion.MotivoCambioContrasena = null;
+        sesion.SinContrasena = string.IsNullOrEmpty(nueva);
+        return Resultado.Correcto();
     }
 
     /// <summary>La sesión sigue siendo válida: la emitió este servicio, no se ha cerrado y el operador sigue activo.</summary>
@@ -133,7 +177,7 @@ public sealed class ServicioAcceso
     /// <summary>Fase 3: empresas autorizadas, con la última elegida si sigue siendo accesible.</summary>
     public async Task<Resultado<OpcionesSociedad>> ListarSociedadesAsync(SesionAcceso sesion)
     {
-        var valida = await ValidarAsync(sesion);
+        var valida = await ValidarConContrasenaAsync(sesion);
         if (!valida.EsCorrecto) return Resultado<OpcionesSociedad>.Fallo(valida.Errores);
         var todas = await _sociedades.ListarSociedadesAsync();
         var permitidas = (await _autorizador.FiltrarAsync(sesion.IdOperador, todas.Select(t => t.IdSociedad))).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -203,9 +247,18 @@ public sealed class ServicioAcceso
         });
     }
 
-    private async Task<Resultado> ComprobarSociedadAsync(SesionAcceso sesion, string idSociedad)
+    /// <summary>Sesión válida y sin un cambio de contraseña pendiente: lo comprueba el servicio, no solo la ventana.</summary>
+    private async Task<Resultado> ValidarConContrasenaAsync(SesionAcceso sesion)
     {
         var valida = await ValidarAsync(sesion);
+        if (!valida.EsCorrecto || !sesion.DebeCambiarContrasena) return valida;
+        return Resultado.Fallo(new Error("Acceso.CambioContrasenaPendiente", "Antes de elegir la sociedad tienes que poner una contraseña nueva.", null,
+            sesion.MotivoCambioContrasena, "Escríbela en la ventana de contraseña que se abre al entrar."));
+    }
+
+    private async Task<Resultado> ComprobarSociedadAsync(SesionAcceso sesion, string idSociedad)
+    {
+        var valida = await ValidarConContrasenaAsync(sesion);
         if (!valida.EsCorrecto) return valida;
         var existe = (await _sociedades.ListarSociedadesAsync()).Any(t => string.Equals(t.IdSociedad, idSociedad, StringComparison.OrdinalIgnoreCase));
         var permitida = existe && (await _autorizador.FiltrarAsync(sesion.IdOperador, [idSociedad])).Count == 1;

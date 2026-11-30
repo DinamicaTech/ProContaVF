@@ -27,9 +27,11 @@ Al final va «Identificación del sistema informático», plegada, con una líne
 
   Los dos «Tipo de uso posible» siguen siendo desplegables S/N porque así se guardan. Sin cambio de esquema. Lo comprueba `FichasConfiguracionTests` (Facturacion.Tests).
 - 2026-11-29 17:43 · Validado por el propietario: «Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.», tras ver las capturas de la PR #211.
+- 2026-11-30 09:50 · El tema Acceso lleva también la política de contraseñas (seguridad/permisos/politica-contrasenas): «Contraseña obligatoria», «Longitud mínima de la contraseña» (0 a 64) y «Tipos de carácter exigidos» (0 a 4), detrás de «Ocultar la lista de operadores al entrar». La ficha no deja exigir más tipos que la longitud mínima, y vacíos se guardan como 0.
 
 ## Requirements
 - 2026-11-29 16:08 · Abre un hilo para terminar las fichas de Parámetros y tablas según la maqueta: Cuenta de correo en apartados, estado de la conexión en AWS y EODHD, y Configuración general por temas
 - 2026-11-29 16:52 · 3. a
 - 2026-11-29 16:52 · answer: «Modificado el / por» de Configuración general → (a) al pie, como en la maqueta
 - 2026-11-29 17:43 · Quítalas de borrador. Si veo que hay algo que no cuadre, ya te aviso.
+- 2026-11-30 09:50 · Derived from seguridad/permisos/politica-contrasenas: los tres parámetros de la política de contraseñas en el tema Acceso.

@@ -133,6 +133,7 @@ public partial class VentanaPrincipal : Window
 
         var sesion = contexto.Sesion;
         _sesionAcceso = sesion;
+        _operadoresSesion = new ServicioOperadores(bd);
         var ejercicio = contexto.Contexto.Ejercicio;
         Title = $"ProContaVF · {contexto.RazonSocial} · {ejercicio}";
         TextoSociedad.Text = contexto.RazonSocial;
@@ -965,6 +966,33 @@ public partial class VentanaPrincipal : Window
 
     /// <summary>La ventana se cierra porque la sustituye la del ejercicio nuevo: al cerrarse no termina el programa.</summary>
     internal bool Sustituida { get; set; }
+
+    private readonly ServicioOperadores _operadoresSesion;
+
+    /// <summary>
+    /// «Cambiar mi contraseña» al pulsar el operador de la cabecera (politica-contrasenas 2026-11-30, Q4): pide la actual si tiene una y la
+    /// nueva según la política de contraseñas.
+    /// </summary>
+    private async void AlPulsarOperador(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        try
+        {
+            var politica = await _operadoresSesion.LeerPoliticaAsync();
+            var tiene = (await _operadoresSesion.ObtenerAsync(_sesionAcceso.IdOperador))?.TieneContrasena ?? false;
+            var nueva = VentanaContrasena.Pedir(this, _sesionAcceso.NombreOperador, UsoContrasena.Mia, politica, pedirActual: tiene,
+                guardarAsync: async (actual, clave) =>
+                {
+                    var r = await _operadoresSesion.CambiarMiContrasenaAsync(_sesionAcceso.IdOperador, actual, clave, _sesionAcceso.Actor);
+                    return r.EsCorrecto ? null : App.Explicar(r.Error!);
+                });
+            if (nueva is not null)
+                Avisar(nueva.Length == 0 ? "Hecho: ya no tienes contraseña; entras con la contraseña vacía." : "Hecho: he cambiado tu contraseña. Vale desde ahora.");
+        }
+        catch (ProConta.Datos.Persistencia.ExcepcionDatos ex)
+        {
+            Avisar($"No he podido cambiar tu contraseña: {App.Explicar(ex.Error)}");
+        }
+    }
 
     private async void AlPulsarContexto(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
