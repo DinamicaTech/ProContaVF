@@ -52,14 +52,10 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
             destinatarios.AddRange(r.Emails.Select(e => new Destinatario(TipoDestinatario.Para, e, f.Cliente.NombreVisible)));
             aviso = r.Incidencia;
         }
-        // Sin tercero o sin email elegible, el email congelado en la factura al validarla.
-        if (destinatarios.Count == 0 && !string.IsNullOrWhiteSpace(f.Cliente.Email) && aviso?.Codigo != "Contactos.EmailAmbiguo")
-        {
-            destinatarios.Add(new Destinatario(TipoDestinatario.Para, f.Cliente.Email.Trim(), f.Cliente.NombreVisible));
-            aviso = null;
-        }
+        // Solo a la lista de emails del cliente (facturacion/pantallas 2026-11-30 22:15): el email congelado en la factura sale de la
+        // ficha antigua, que no se ve ni se quita, y envió una factura de una empresa al email que Booking inventa para un huésped.
         if (destinatarios.Count == 0 && aviso is null)
-            aviso = new Error("Contactos.SinEmail", $"El cliente de {f.Rotulo} no tiene email.", f.Rotulo, "No hay a quién enviarla.", "Añade un email en la ficha del cliente y márcalo para el envío de facturas.");
+            aviso = new Error("Contactos.SinEmail", $"El cliente de {f.Rotulo} no tiene email.", f.Rotulo, "No hay a quién enviarla.", "Añade un email en la lista de emails de la ficha del cliente (pestaña Contacto) y márcalo para el envío de facturas.");
 
         var plantilla = await plantillas.ObtenerAsync(ejercicio.IdSociedad, TiposCorreo.Factura);
         var empresa = string.IsNullOrWhiteSpace(f.NombreEmisor) ? ejercicio.RazonSocial : f.NombreEmisor!;
