@@ -7,6 +7,7 @@ using static ProConta.Datos.Esquema.Migraciones.MigracionesIntegridad;
 namespace ProConta.Datos.Tests;
 
 /// <summary>Relaciones que faltaban (datos/esquema 2026-11-24, esquema 83).</summary>
+[Trait("Area", "Datos")]
 public class RelacionesPendientesTests
 {
     [Fact]
@@ -38,6 +39,7 @@ public class RelacionesPendientesTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class RelacionesPendientesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

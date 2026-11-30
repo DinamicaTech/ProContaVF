@@ -8,6 +8,7 @@ using ProConta.Terceros.Roles;
 
 namespace ProConta.Terceros.Tests;
 
+[Trait("Area", "Terceros")]
 public class ReglasTerceroTests
 {
     [Fact]
@@ -66,6 +67,7 @@ public class ReglasTerceroTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Terceros")]
 public sealed class TercerosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

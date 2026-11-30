@@ -5,6 +5,7 @@ using ProConta.Inicio.Salud;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Avisos de salud S1 a S10 (incidencias con la gestoría, contabilidad 2026-11-15 21:10), sin BD: casos que disparan y que no.</summary>
+[Trait("Area", "Inicio")]
 public sealed class SaludIncidenciasTests
 {
     private static readonly DateTime Corte = new(2026, 11, 15);

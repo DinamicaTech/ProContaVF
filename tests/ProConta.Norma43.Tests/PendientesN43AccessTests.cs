@@ -19,6 +19,7 @@ namespace ProConta.Norma43.Tests;
 /// salvo que la cuenta sea fiscal en un trimestre cerrado, que se reclasifica la 555 en el trimestre activo. Los traspasos van siempre a la 5729999.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class PendientesN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

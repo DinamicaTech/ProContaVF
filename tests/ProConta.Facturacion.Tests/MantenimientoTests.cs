@@ -11,6 +11,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Facturacion.Tests;
 
+[Trait("Area", "Facturacion")]
 public class MantenimientoGenericoTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));
@@ -78,6 +79,7 @@ public class MantenimientoGenericoTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
 public sealed class MantenimientoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

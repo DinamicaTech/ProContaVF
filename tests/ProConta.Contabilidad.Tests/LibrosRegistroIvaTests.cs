@@ -6,6 +6,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Libros registro de IVA (informes/excel/libros-registro-iva), sin BD: filtro por fecha contable, numeración por factura y cuadre con el 303
 /// del mismo periodo (el juego de paridad del 303 del libro anterior de la gestoría).
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class LibrosRegistroIvaTests
 {
     private static LineaIva L(DateTime fecha, int asiento, SentidoIva sentido, string factura, decimal tipo, decimal b, decimal cuota,

@@ -77,6 +77,8 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
     /// <summary>Por qué no se puede abrir el origen de un asiento automático (null: se puede) y cómo abrirlo; los conecta la aplicación.</summary>
     public Func<AsientoDiario, string?>? PorQueNoAbrirOrigen { get; set; }
     public Action<AsientoDiario>? AbrirOrigen { get; set; }
+    /// <summary>«Ver la factura» y «Ver la línea N43» del menú (contabilidad/asientos 2026-11-30); los conecta la aplicación.</summary>
+    public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
 
     /// <summary>Vuelve a leer el Diario si está abierto (otra pantalla ha cambiado asientos).</summary>
     public void Refrescar()
@@ -98,6 +100,7 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
             AbrirFichero = AbrirFichero,
             PorQueNoAbrirOrigen = a => PorQueNoAbrirOrigen is { } f ? f(a) : "Todavía no se puede abrir este origen desde aquí: ábrelo desde su pantalla",
             AbrirOrigen = AbrirOrigen is null ? null : a => AbrirOrigen(a),
+            Enlaces = Enlaces,
         };
         if (Mayor is { } mayor) vm.AbrirMayor = (cuentas, ejercicios) => mayor.Abrir(cuentas, ejercicios);
         if (_asientos is { } asientos)

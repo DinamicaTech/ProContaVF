@@ -11,6 +11,7 @@ namespace ProConta.UI.Base.Tests;
 /// tablas hijas, tabla editable que se guarda toda junta (o nada si una fila está mal), tablas hijas dentro de la ficha, tabla de enlaces y
 /// uno a uno fundido. Los mantenimientos son falsos, con las claves reales para que les aplique la organización de la pantalla.
 /// </summary>
+[Trait("Area", "UIBase")]
 public class MotorParametrosTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));

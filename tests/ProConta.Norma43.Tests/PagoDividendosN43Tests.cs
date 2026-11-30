@@ -10,6 +10,7 @@ namespace ProConta.Norma43.Tests;
 /// Diálogo «Pago de dividendos» sin BD (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55): reparto del cargo por participación entre los
 /// marcados, cuadre al céntimo y humo de la vista con los recursos de la aplicación. Datos inventados.
 /// </summary>
+[Trait("Area", "Norma43")]
 public sealed class PagoDividendosN43Tests
 {
     private static LineaN43 Cargo(decimal importe) => new(1, 1, 1, "Banco ficticio", "00490000000000000000", "0049", new DateTime(2026, 9, 5), new DateTime(2026, 9, 5), 2026, false,

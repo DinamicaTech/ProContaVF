@@ -5,6 +5,7 @@ using ProConta.UI.Base.Tablas;
 
 namespace ProConta.UI.Base.Tests;
 
+[Trait("Area", "UIBase")]
 public class PreferenciasTests
 {
     [Fact]
@@ -41,6 +42,7 @@ public class PreferenciasTests
     }
 }
 
+[Trait("Area", "UIBase")]
 public class ExportadorExcelTests
 {
     private sealed record Fila(DateOnly Fecha, string Concepto, decimal Debe);

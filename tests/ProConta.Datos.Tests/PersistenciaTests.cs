@@ -6,6 +6,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Datos.Tests;
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class PersistenciaTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

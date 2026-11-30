@@ -16,6 +16,7 @@ namespace ProConta.Norma43.Tests;
 /// plataforma en las líneas, y deshacer los deja como estaban.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class CobrosPlataformasN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

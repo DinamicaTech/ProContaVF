@@ -135,6 +135,7 @@ public static class CatalogoMigraciones
         MigracionesActivos.CuentaCorriente,
         MigracionesPlataforma.AtajosTeclado,
         MigracionesImplantacion.UbicacionContaSol,
+        MigracionesSeguridad.PoliticaContrasenas,
         MigracionesContabilidad.BienesInversion,
     ];
 

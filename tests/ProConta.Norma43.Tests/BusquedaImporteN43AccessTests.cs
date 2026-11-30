@@ -15,6 +15,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Búsqueda por importe (norma43/busqueda-por-importe) contra una copia de pruebas con datos inventados: candidatas, enlace, cuenta del tercero y desenlace.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class BusquedaImporteN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

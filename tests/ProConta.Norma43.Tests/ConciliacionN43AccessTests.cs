@@ -14,6 +14,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Conciliación bancaria (norma43/conciliacion) contra una copia de pruebas con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class ConciliacionN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -508,5 +509,56 @@ public sealed class ConciliacionN43AccessTests : IDisposable
         Assert.True(ServicioPlantillasAsiento.VistaPrevia(p).EsCorrecto, string.Join(" | ", ServicioPlantillasAsiento.VistaPrevia(p).Errores));
         // No se ofrece a mano.
         Assert.DoesNotContain(await new ServicioPlantillasAsiento(Bd).ListarAsync("T01"), x => x.Nombre == codigo.Nombre);
+    }
+
+    // ---------- documentos de un asiento: «Ver la factura» y «Ver la línea N43» (contabilidad/asientos 2026-11-30) ----------
+
+    [Fact]
+    public async Task Los_documentos_de_un_asiento_son_sus_facturas_y_sus_lineas_tambien_las_del_erp()
+    {
+        var ids = await PrepararAsync(M(11, 2, 500m, false, "COBRO DEL ERP", comun: "04"), M(11, 3, 121m, true, "PAGO DEL ERP"));
+        // El cobro (dos líneas) y la compra con su anulación, como los trae la migración del ERP; y un manual sin documentos.
+        var asientos = await ErpAsync(
+            ([ids[0], ids[1]], [Apunte.AlDebe("5720001", 500m), Apunte.AlHaber("4300001", 500m)]),
+            ([], [Apunte.AlDebe("6280001", 121m), Apunte.AlHaber("5720001", 121m)]));
+        var manual = new Asiento(_ctx, new DateTime(2026, 11, 4), "Manual sin documentos");
+        manual.Apuntes.AddRange([Apunte.AlDebe("6290001", 10m), Apunte.AlHaber("5720001", 10m)]);
+        var idManual = (await new MotorAsientosAccess(Bd).GuardarManualAsync(manual, _actor)).Valor.IdAsiento;
+        var (venta, compra, anulada) = await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Facturas 2026", 1, 99999, "S", false, true);
+            var serie = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdSerie) FROM SeriesFacturacion WHERE IdSociedadEjercicio = 9001"), CultureInfo.InvariantCulture);
+            await s.EjecutarAsync(
+                "INSERT INTO Facturas (IdSociedadEjercicio, IdSerie, NumeroFactura, Nombre, Descripcion, EstadoFactura, TipoFactura, FechaCreacion, FechaFactura, BaseImponible, ImporteTotal, IdAsientoContable) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                9001, serie, "0001", "Inquilino ficticio", "Alquiler ficticio", (byte)1, "F1", new DateTime(2026, 11, 1), new DateTime(2026, 11, 1), 500m, 500m, asientos[0]);
+            var v = await s.UltimoIdAsync();
+            async Task<int> CompraAsync(string numero, string columna)
+            {
+                await s.EjecutarAsync(
+                    "INSERT INTO FacturasCompra (Sociedad, Ejercicio, IdSociedadEjercicio, CuentaContableProveedor, NumeroFactura, Fecha, ImporteTotal, Carpeta, NIF, MD5, Pagada, Exportada, Duplicada, " +
+                    $"InversionSujetoPasivo, {columna}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "T01", "2026", 9001, "4000001", numero, new DateTime(2026, 11, 3), 121m, "Ficticio", "A00000000", numero, false, true, false, false, asientos[1]);
+                return await s.UltimoIdAsync();
+            }
+            return (v, await CompraAsync("FP-1", "IdAsientoContable"), await CompraAsync("FP-2", "IdAsientoAnulado"));
+        });
+
+        var documentos = new DocumentosOrigenAsiento(Bd);
+        var cobro = await documentos.DeAsync(asientos[0]);
+        Assert.Equal([venta], cobro.FacturasVenta);
+        Assert.Empty(cobro.FacturasCompra);
+        Assert.Equal(ids.Order().ToArray(), cobro.LineasN43.ToArray());
+        var pago = await documentos.DeAsync(asientos[1]);
+        Assert.Equal(new[] { compra, anulada }.Order().ToArray(), pago.FacturasCompra.ToArray());
+        Assert.True(pago.TieneFactura);
+        Assert.False(pago.TieneLineaN43);
+        Assert.Same(DocumentosAsiento.Ninguno, await documentos.DeAsync(idManual));
+
+        var todos = await documentos.TodosAsync();
+        Assert.Equal(new[] { asientos[0], asientos[1] }.Order().ToArray(), todos.Keys.Order().ToArray());
+        Assert.Equal(cobro.LineasN43.ToArray(), todos[asientos[0]].LineasN43.ToArray());
+        Assert.Equal(pago.FacturasCompra.ToArray(), todos[asientos[1]].FacturasCompra.ToArray());
     }
 }

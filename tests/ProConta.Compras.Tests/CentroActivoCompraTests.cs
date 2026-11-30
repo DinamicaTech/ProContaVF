@@ -3,6 +3,7 @@ using ProConta.Compras.Facturas;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Centro de coste de la factura de compra según el activo de su cuenta de gasto (activos 2026-11-17 20:35).</summary>
+[Trait("Area", "Compras")]
 public sealed class CentroActivoCompraTests
 {
     private static readonly ActivoDeCuenta PisoA = new(1, "Piso A", 300);

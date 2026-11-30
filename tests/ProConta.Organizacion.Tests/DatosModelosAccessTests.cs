@@ -13,6 +13,7 @@ namespace ProConta.Organizacion.Tests;
 /// datos de los empleados para el 190 y sus familiares. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Organizacion")]
 public sealed class DatosModelosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

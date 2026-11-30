@@ -28,6 +28,8 @@ public static class OperativasContabilidad
         M("Mayor.AsignarDocumento", "Asignar número de factura…", "Pone el número de factura en los apuntes seleccionados", "Una o varias filas", "Ctrl+N", "Menú contextual"),
         M("Mayor.QuitarCuenta", "Quitar del Mayor", "Quita las cuentas seleccionadas del Mayor agrupado", "Una o varias filas", "Supr", "Menú contextual"),
         M("Mayor.VerHistorial", "Ver historial del apunte", "Cambios guardados del apunte: fecha, operador, motivo, campo, antes y después", "Una fila", "", "Menú contextual"),
+        M("Mayor.VerFactura", "Ver la factura", "Abre el PDF de la factura de venta o de compra que generó el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
+        M("Mayor.VerLineaN43", "Ver la línea N43", "Abre Líneas N43 con el movimiento bancario que contabiliza el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
         M("Mayor.BuscarFactura", "Buscar la factura en todas las cuentas", "Muestra los apuntes de la factura de la selección en todas las cuentas de los ejercicios elegidos", "Una o varias filas", "", "Menú contextual"),
         M("Mayor.FiltrarFactura", "Filtrar por la factura", "Deja solo las filas de la factura en las cuentas de la vista; el saldo pasa a ser parcial", "Una o varias filas", "", "Menú contextual"),
         M("Mayor.CambiarConcepto", "Cambiar el concepto…", "Cambia el concepto de los apuntes de la selección, con su motivo en el historial", "Una o varias filas", "", "Menú contextual"),

@@ -8,6 +8,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Nominas.UI.Tests;
 
 /// <summary>Lógica de las pantallas de nóminas sin ventanas ni BD: cambios entre versiones, filas y pestaña del empleado. Datos inventados.</summary>
+[Trait("Area", "Nominas")]
 public sealed class LogicaPantallasNominasTests
 {
     private static readonly ContextoNominas Contexto = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("Pruebas"), _ => { });

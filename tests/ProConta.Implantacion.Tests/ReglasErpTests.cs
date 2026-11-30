@@ -6,6 +6,7 @@ using ProConta.Terceros.Contactos;
 namespace ProConta.Implantacion.Tests;
 
 /// <summary>Reglas de la migración del ERP (implantacion/migracion-erp), sin BD y con datos inventados.</summary>
+[Trait("Area", "Implantacion")]
 public sealed class ReglasErpTests
 {
     private static LineaVentaErp Linea(decimal cantidad, decimal precio, decimal iva = 21m, bool cabecera = false, int num = 1) =>

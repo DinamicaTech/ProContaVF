@@ -19,6 +19,7 @@ namespace ProConta.Norma43.Tests;
 /// explosión» lo deja como estaba.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class PagoDividendosN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

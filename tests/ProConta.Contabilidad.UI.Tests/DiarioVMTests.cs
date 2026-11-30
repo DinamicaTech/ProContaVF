@@ -11,6 +11,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>Pantalla Diario sin BD (contabilidad/diario): vistas, filtros, selección, ficha, acciones del menú y exportación.</summary>
+[Trait("Area", "Contabilidad")]
 public class DiarioVMTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);
@@ -296,6 +297,62 @@ public class DiarioVMTests
         Seleccionar(vm, Fila(vm, 10, 3));
         Assert.Contains("libro de IVA", vm.InfoFicha);
         Assert.Contains(vm.DatosFicha, d => d.Etiqueta == "Bloqueo");
+    }
+
+    /// <summary>Documentos en memoria: la venta 7 es del asiento 10 y la línea N43 3 del 11.</summary>
+    private sealed class Documentos : IDocumentosOrigenAsiento
+    {
+        public Dictionary<int, DocumentosAsiento> Mapa { get; } = new()
+        {
+            [10] = new([7], [], []),
+            [11] = new([], [], [3]),
+        };
+        public Task<IReadOnlyDictionary<int, DocumentosAsiento>> TodosAsync(CancellationToken cancelacion = default) =>
+            Task.FromResult<IReadOnlyDictionary<int, DocumentosAsiento>>(new Dictionary<int, DocumentosAsiento>(Mapa));
+        public Task<DocumentosAsiento> DeAsync(int idAsiento, CancellationToken cancelacion = default) =>
+            Task.FromResult(Mapa.TryGetValue(idAsiento, out var d) ? d : DocumentosAsiento.Ninguno);
+    }
+
+    [Fact]
+    public async Task Ver_la_factura_y_la_linea_N43_del_asiento_seleccionado()
+    {
+        var (vm, _, _, _, avisos) = await CrearAsync();
+        Seleccionar(vm, Fila(vm, 10, 1));
+        Assert.Equal("No disponible aquí", vm.AccionFactura.Motivo);
+
+        var documentos = new Documentos();
+        var vistas = new List<string>();
+        vm.Enlaces = new ProConta.Contabilidad.UI.Asientos.EnlacesOrigenAsiento(documentos, avisos.Add)
+        {
+            VerFacturaVenta = id => { vistas.Add($"venta {id}"); return Task.CompletedTask; },
+            VerFacturaCompra = id => { vistas.Add($"compra {id}"); return Task.CompletedTask; },
+            VerLineasN43 = ids => vistas.Add($"líneas {string.Join(",", ids)}"),
+        };
+        await vm.CargarAsync();
+
+        // Asiento de la venta: se ve su factura; no tiene línea N43.
+        Seleccionar(vm, Fila(vm, 10, 2));
+        Assert.True(vm.AccionFactura.Habilitada);
+        Assert.Contains("movimiento bancario", vm.AccionLineaN43.Motivo);
+        vm.AccionFactura.Comando.Execute(null);
+        // Asiento del cobro: su línea N43; no viene de una factura.
+        Seleccionar(vm, Fila(vm, 11, 1));
+        Assert.Contains("no viene de una factura", vm.AccionFactura.Motivo);
+        vm.AccionLineaN43.Comando.Execute(null);
+        Assert.Equal(["venta 7", "líneas 3"], vistas);
+
+        // Manual y selección de dos asientos: desactivadas con su motivo.
+        Seleccionar(vm, Fila(vm, 14, 1));
+        Assert.False(vm.AccionFactura.Habilitada || vm.AccionLineaN43.Habilitada);
+        Seleccionar(vm, Cabecera(vm, 10), Cabecera(vm, 11));
+        Assert.Equal("Solo con apuntes de un asiento", vm.AccionFactura.Motivo);
+
+        // Si el enlace desaparece después de cargar (factura regenerada), al pulsar se avisa en lugar de abrir nada.
+        Seleccionar(vm, Fila(vm, 10, 1));
+        documentos.Mapa.Remove(10);
+        vm.AccionFactura.Comando.Execute(null);
+        Assert.Equal(2, vistas.Count);
+        Assert.Contains(avisos, a => a.Contains("ya no está enlazado"));
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Impuestos;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Cuenta de resultados de un activo sin BD (activos 2026-11-17 18:50).</summary>
+[Trait("Area", "Activos")]
 public sealed class CuentaResultadosActivoTests
 {
     private static readonly CriterioActivo Piso = new(new HashSet<string> { "7520001", "6250001", "6820001" }, 30, false);

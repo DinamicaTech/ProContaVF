@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Legalización de libros sin BD (contabilidad/procesos/legalizacion-libros): orden y numeración del Diario, «suma y sigue» por página, balance
 /// inicial, inventario de cierre, plazo, huellas y comprobaciones. Invariante contable: el Diario cuadra y la última «suma y sigue» es su total.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class LegalizacionLibrosTests
 {
     private static readonly EjercicioDiario E2025 = new(9201, 2025, true, 4);

@@ -15,6 +15,7 @@ namespace ProConta.Documentos.Tests;
 /// sale una sola vez aunque tenga varios vínculos, desvincular no borra el fichero y una versión nueva conserva la anterior.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Documentos")]
 public sealed class DocumentosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

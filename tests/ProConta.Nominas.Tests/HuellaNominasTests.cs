@@ -2,6 +2,7 @@ using ProConta.Nominas.Importacion;
 
 namespace ProConta.Nominas.Tests;
 
+[Trait("Area", "Nominas")]
 public class HuellaNominasTests
 {
     [Fact]

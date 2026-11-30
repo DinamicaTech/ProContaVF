@@ -14,6 +14,7 @@ namespace ProConta.Facturacion.Tests;
 /// estado de la conexión de las integraciones (plataforma/mantenimiento/estado-conexion-integraciones) y Configuración general por temas
 /// (plataforma/mantenimiento/configuracion-general-temas). Sin BD.
 /// </summary>
+[Trait("Area", "Facturacion")]
 public sealed class FichasConfiguracionTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));
@@ -53,6 +54,24 @@ public sealed class FichasConfiguracionTests
         Assert.Contains(p.Campos, c => c.Clave == "VeriFactuActivo" && c.Grupo == "vf");
         Assert.Contains(p.Campos, c => c.Clave == "RutaDatosVeriFactu" && c.Grupo == "vf");
         Assert.Contains(p.Campos, c => c.Clave == "EndpointIPC" && c.Grupo == "ext");
+    }
+
+    [Fact]
+    public void La_politica_de_contrasenas_va_en_Acceso_y_no_exige_mas_tipos_que_caracteres()
+    {
+        // seguridad/permisos/politica-contrasenas 2026-11-30.
+        var p = new ProveedorConfiguracionGeneral(null!);
+        Assert.Equal(["OcultarListaOperadoresAcceso", "ContrasenaObligatoria", "ContrasenaLongitudMinima", "ContrasenaTiposCaracter"],
+            p.Campos.Where(c => c.Grupo == "acc").Select(c => c.Clave));
+        Assert.Equal((0m, 64m), p.Campos.Where(c => c.Clave == "ContrasenaLongitudMinima").Select(c => (c.Minimo!.Value, c.Maximo!.Value)).Single());
+        Assert.Equal((0m, 4m), p.Campos.Where(c => c.Clave == "ContrasenaTiposCaracter").Select(c => (c.Minimo!.Value, c.Maximo!.Value)).Single());
+
+        IReadOnlyList<ErrorCampo> Errores(int longitud, int tipos) =>
+            p.Validar(Registro(("ContrasenaLongitudMinima", (decimal)longitud), ("ContrasenaTiposCaracter", (decimal)tipos))).Where(e => e.Campo == "ContrasenaTiposCaracter").ToList();
+        Assert.Single(Errores(3, 4));
+        Assert.Empty(Errores(8, 2));
+        Assert.Empty(Errores(0, 4)); // sin longitud mínima no hay choque
+        Assert.Single(Errores(8, 5)); // fuera de rango
     }
 
     [Fact]

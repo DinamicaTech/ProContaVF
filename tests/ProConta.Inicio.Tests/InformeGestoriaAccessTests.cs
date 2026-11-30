@@ -19,6 +19,7 @@ namespace ProConta.Inicio.Tests;
 /// libro y un resumen con las líneas de IVA en la carpeta de la copia. Sin la variable, la prueba no hace nada.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Inicio")]
 public sealed class InformeGestoriaAccessTests
 {
     [Fact]

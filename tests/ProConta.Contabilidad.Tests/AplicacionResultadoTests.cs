@@ -5,6 +5,7 @@ namespace ProConta.Contabilidad.Tests;
 /// <summary>
 /// Aplicación del resultado y acta del reparto de dividendos sin BD (contabilidad/procesos/aplicacion-resultado 2026-11-17). Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class AplicacionResultadoTests
 {
     private static readonly DateTime Fecha = new(2027, 6, 30);

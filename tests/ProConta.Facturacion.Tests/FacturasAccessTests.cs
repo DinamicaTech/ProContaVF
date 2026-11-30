@@ -12,12 +12,14 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Reloj fijo para que fechas y número no dependan del día en que se ejecutan las pruebas.</summary>
+[Trait("Area", "Facturacion")]
 internal sealed class RelojFijo(DateTime ahora) : IReloj
 {
     public DateTime Ahora { get; set; } = ahora;
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
 public sealed class FacturasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

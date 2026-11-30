@@ -10,6 +10,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Evaluador de fórmulas de las plantillas (contabilidad/plantillas-asiento 2026-11-12 11:15, «Fórmulas»).</summary>
+[Trait("Area", "Contabilidad")]
 public class FormulasPlantillaTests
 {
     private static ValorFormula E(string formula, params (string Nombre, object? Valor)[] nombres)
@@ -85,6 +86,7 @@ public class FormulasPlantillaTests
 }
 
 /// <summary>Catálogo inicial y motor de plantillas sin BD (contabilidad/plantillas-asiento, aceptación).</summary>
+[Trait("Area", "Contabilidad")]
 public class MotorPlantillasTests
 {
     private static readonly IReadOnlyList<PlantillaAsiento> _catalogo = PlantillasJson.LeerCatalogo(SemillaPlantillasAsiento.JsonCatalogo);

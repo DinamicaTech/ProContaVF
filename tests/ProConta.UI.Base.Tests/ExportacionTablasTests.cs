@@ -7,6 +7,7 @@ using ProConta.UI.Base.Tablas;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>Exportar cualquier tabla a Excel con F11 (usabilidad 2026-11-29): valores de verdad, no textos con « €».</summary>
+[Trait("Area", "UIBase")]
 public class ExportacionTablasTests
 {
     public sealed class Fila

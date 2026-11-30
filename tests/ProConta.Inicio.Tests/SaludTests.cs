@@ -5,6 +5,7 @@ using ProConta.Inicio.UI;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Fuente de salud en memoria: cada lectura devuelve lo que se le ponga.</summary>
+[Trait("Area", "Inicio")]
 internal sealed class FuenteSaludFija : IFuenteSalud
 {
     public List<EjercicioSociedad> Ejercicios { get; set; } = [new(9001, 2025), new(9002, 2026)];
@@ -54,6 +55,7 @@ internal sealed class FuenteSaludFija : IFuenteSalud
 }
 
 /// <summary>Las revisiones de la salud de la contabilidad (pantalla-de-inicio, fase 3), sin BD: casos que disparan y que no.</summary>
+[Trait("Area", "Inicio")]
 public sealed class RevisionesSaludTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 15);
@@ -337,6 +339,7 @@ public sealed class RevisionesSaludTests
 }
 
 /// <summary>Orden, «Lo más urgente» y el servicio que ejecuta las revisiones.</summary>
+[Trait("Area", "Inicio")]
 public sealed class ServicioSaludTests
 {
     private static ElementoSalud E(string clave, TipoSalud tipo, GravedadSalud g, DateTime? plazo = null) =>
@@ -395,6 +398,7 @@ public sealed class ServicioSaludTests
 }
 
 /// <summary>El panel de salud de Inicio (modelo de vista, sin ventanas).</summary>
+[Trait("Area", "Inicio")]
 public sealed class SaludVMTests
 {
     private sealed class Dialogos : IDialogosInicio

@@ -3,6 +3,7 @@ using ProConta.Nucleo.Identificacion;
 namespace ProConta.Nucleo.Tests;
 
 // IBAN sintéticos: dígitos de control calculados sobre cuentas inventadas.
+[Trait("Area", "Nucleo")]
 public class IbanesTests
 {
     [Theory]

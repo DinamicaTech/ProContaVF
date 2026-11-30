@@ -297,7 +297,7 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
             if (!await _ctx.Servicio.DisponibleAsync())
             {
                 Estado = EstadoVista.Error;
-                MensajeEstado = "La BD aún no tiene el libro de bienes de inversión (esquema 90). Actualiza la BD con el programa nuevo y vuelve a abrir la pantalla.";
+                MensajeEstado = "La BD aún no tiene el libro de bienes de inversión (esquema 91). Actualiza la BD con el programa nuevo y vuelve a abrir la pantalla.";
                 return;
             }
             var libro = await _ctx.Servicio.LibroAsync(_ctx.Trabajo);

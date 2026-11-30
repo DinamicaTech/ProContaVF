@@ -60,7 +60,7 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
 
     // ---------- lecturas ----------
 
-    /// <summary>Si la BD tiene el libro (esquema 90 o posterior).</summary>
+    /// <summary>Si la BD tiene el libro (esquema 91 o posterior).</summary>
     public Task<bool> DisponibleAsync() => bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteTabla("BienesInversion")));
 
     /// <summary>El libro con la regularización del ejercicio de trabajo y el asiento propuesto.</summary>

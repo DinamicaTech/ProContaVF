@@ -19,6 +19,7 @@ namespace ProConta.Compras.Tests;
 /// pregunta 400/410 en la primera exportación de un acreedor.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class ContabilizacionComprasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

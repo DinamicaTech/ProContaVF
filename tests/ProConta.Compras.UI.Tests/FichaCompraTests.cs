@@ -7,6 +7,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.UI.Tests;
 
 /// <summary>Ficha de la factura de compra sin ventanas: cálculos, confianza «Manual», importación y lo que se guarda.</summary>
+[Trait("Area", "Compras")]
 public sealed class FichaCompraTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

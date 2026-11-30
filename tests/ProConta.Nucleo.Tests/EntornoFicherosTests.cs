@@ -5,6 +5,7 @@ namespace ProConta.Nucleo.Tests;
 
 /// <summary>Protección de los ficheros de producción desde la copia de pruebas (plataforma/entorno-pruebas 2026-11-24).</summary>
 [Collection(nameof(EntornoFicherosTests))]
+[Trait("Area", "Nucleo")]
 public sealed class EntornoFicherosTests : IDisposable
 {
     private readonly string _raiz = Path.Combine(Path.GetTempPath(), "entorno-ficheros-" + Guid.NewGuid().ToString("N"));

@@ -5,6 +5,7 @@ using ProConta.Norma43.UI.VistaModelos;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Búsqueda por importe (norma43/busqueda-por-importe) sin base de datos: criterios, orden, premarcado y marcado en el diálogo.</summary>
+[Trait("Area", "Norma43")]
 public sealed class BusquedaImporteN43Tests
 {
     private static readonly DateTime Banco = new(2026, 3, 15);

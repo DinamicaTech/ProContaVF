@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grupos y permisos · ProContaVF · maqueta v1</title>
+<style>
+:root{
+  --bg:#E9E6DF; --frame:#F3F1EC; --surface:#FFFFFF; --surface-2:#FBFAF7; --surface-3:#F1EEE7;
+  --line:#E3DED2; --line-2:#D3CCBD; --ink:#16213A; --muted:#646A78; --faint:#8A909C;
+  --navy:#14213A; --navy-2:#22345A; --on-navy:#FFFFFF; --on-navy-muted:#AEB8CC;
+  --accent:#F4A259; --accent-ink:#9A4A12; --accent-soft:#FFF3E6; --accent-line:#F2C9A1;
+  --link:#1D5C8C; --sel:#E3ECF6; --sel-line:#9DB8D6; --hover:#F4F1EA;
+  --err:#B42318; --err-soft:#FDECEA; --err-line:#F1B5AE;
+  --ok:#1E6B45; --ok-soft:#E2F0E8; --info-soft:#EEF3F9;
+  --demo:#5B3F86; --demo-soft:#F1ECF7; --demo-line:#CDBFE0;
+  --shadow:0 12px 32px rgba(20,33,58,.18);
+  --ui:"Segoe UI","Segoe UI Variable Text",system-ui,Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 var(--ui);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .mono{font-family:var(--mono);font-size:12px}
+.page{height:100%;display:flex;flex-direction:column}
+
+/* barra de demostración */
+.demo{flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px 16px;background:var(--demo-soft);border-bottom:1px dashed var(--demo-line);font-size:12px}
+.demo .tag{font-weight:600;color:var(--demo)}
+.demo .dbtn{height:24px;border:1px solid var(--demo-line);background:var(--surface);border-radius:4px;padding:0 9px;cursor:pointer}
+.demo .dbtn:hover{border-color:var(--demo)}
+.demo .grow{flex:1}
+
+.stage{flex:1;min-height:0;padding:12px 16px;display:flex}
+.frame{flex:1;min-width:0;background:var(--frame);border:1px solid var(--line-2);border-radius:6px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow);resize:both}
+.ctxbar{height:28px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--navy);color:var(--on-navy-muted);font-size:12px}
+.ctxbar b{color:var(--on-navy);font-weight:600}
+.ctxbar .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tabs{flex-shrink:0;display:flex;gap:2px;padding:6px 10px 0;background:var(--surface-3);border-bottom:1px solid var(--line-2)}
+.tab{padding:5px 12px;border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;color:var(--muted);display:flex;gap:8px;align-items:center}
+.tab.on{background:var(--surface);border-color:var(--line-2);color:var(--ink);font-weight:600;margin-bottom:-1px}
+.tab .x{color:var(--faint);font-weight:400}
+
+.mhead{flex-shrink:0;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mhead .tl{flex:1;min-width:280px}
+.crumb{font-size:11.5px;color:var(--muted)}
+.mhead h1{font-size:18px;font-weight:600;margin-top:1px}
+.purpose{color:var(--muted);margin-top:2px;max-width:80ch}
+.mhead .tr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{height:28px;border:1px solid var(--line-2);background:var(--surface);border-radius:4px;padding:0 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navy-2)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{height:24px;padding:0 9px;font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--surface);height:26px;padding:0 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed="true"]{background:var(--sel);font-weight:600}
+
+.mbody{flex:1;min-height:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex}
+
+/* partición */
+.split{flex:1;min-height:0;display:grid;grid-template-columns:var(--listw,380px) 7px minmax(0,1fr)}
+.gutter{cursor:col-resize;position:relative;background:var(--frame)}
+.gutter::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--line-2)}
+.gutter:hover::after{background:var(--accent);width:2px}
+.pane{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface)}
+.pane-h{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.pane-h h2{font-size:13px;font-weight:600;flex:1}
+.pane-h label{display:flex;gap:5px;align-items:center;color:var(--muted);font-size:12px}
+.scroll{flex:1;min-height:0;overflow:auto}
+
+table.grid{width:100%;border-collapse:collapse;user-select:none}
+.grid th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap;z-index:1}
+.grid td{padding:4px 8px;border-bottom:1px solid var(--line);height:28px;white-space:nowrap}
+.grid tr.row{cursor:default}
+.grid tr.row:hover td{background:var(--hover)}
+.grid tr.row.sel td{background:var(--sel)}
+.grid tr.row.sel td:first-child{box-shadow:inset 3px 0 0 var(--navy-2)}
+.grid tr.inact td{color:var(--faint)}
+.grid td.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid tr.area td{background:var(--surface-3);font-weight:600;font-size:12px;color:var(--muted);height:24px}
+.grid td.wrap{white-space:normal}
+.pill{display:inline-block;padding:0 7px;border-radius:9px;font-size:11.5px;line-height:18px;border:1px solid var(--line-2);background:var(--surface-2)}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.off{background:var(--surface-3);color:var(--muted)}
+.pill.tec{background:var(--info-soft);border-color:var(--sel-line)}
+.pend{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:1px}
+.who{color:var(--muted)}
+.who.free{color:var(--ok)}
+.who.none{color:var(--err);font-weight:600}
+.chg td{background:var(--accent-soft)!important}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--navy-2);cursor:pointer;vertical-align:-3px}
+
+/* detalle del grupo */
+.ghead{flex-shrink:0;padding:10px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.ghead label{color:var(--muted);font-size:12px;text-align:right}
+.ghead input{height:28px;border:1px solid var(--line-2);border-radius:4px;padding:0 8px;background:var(--surface)}
+.ghead input[readonly]{background:var(--surface-3);color:var(--muted)}
+.ghead .fld{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.subtabs{flex-shrink:0;display:flex;gap:0;padding:0 12px;border-bottom:1px solid var(--line-2);background:var(--surface)}
+.subtabs button{border:0;background:transparent;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted)}
+.subtabs button[aria-selected="true"]{border-bottom-color:var(--navy-2);color:var(--ink);font-weight:600}
+.subtabs .n{color:var(--faint);font-weight:400;margin-left:4px}
+.note{flex-shrink:0;margin:8px 12px;padding:7px 10px;border-radius:4px;background:var(--info-soft);border:1px solid var(--sel-line);font-size:12px;display:flex;gap:8px}
+.note.warn{background:var(--accent-soft);border-color:var(--accent-line)}
+.note b{font-weight:600}
+.tpanel{display:none;flex:1;min-height:0;flex-direction:column}
+.tpanel.on{display:flex}
+.tbar{flex-shrink:0;display:flex;gap:8px;align-items:center;padding:6px 12px}
+.tbar .grow{flex:1}
+
+/* pie */
+.foot{flex-shrink:0;display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--line-2);background:var(--surface-2)}
+.foot .st{flex:1;color:var(--muted)}
+.foot .st b{color:var(--accent-ink)}
+
+/* matriz */
+.matrix{flex:1;min-height:0;overflow:auto;background:var(--surface)}
+.matrix .grid th.gcol,.matrix .grid td.gcell{text-align:center;width:96px}
+.matrix .grid th.gcol.inact{color:var(--faint);font-style:italic}
+
+/* menú contextual */
+.ctx{position:fixed;z-index:50;min-width:230px;background:var(--surface);border:1px solid var(--line-2);border-radius:5px;box-shadow:var(--shadow);padding:4px 0;display:none}
+.ctx button{display:flex;width:100%;gap:10px;border:0;background:transparent;text-align:left;padding:6px 14px;cursor:pointer}
+.ctx button:hover:not(:disabled){background:var(--sel)}
+.ctx button:disabled{color:var(--faint);cursor:default}
+.ctx .k{margin-left:auto;color:var(--faint);font-size:12px}
+.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+/* diálogos */
+.ovl{position:fixed;inset:0;background:rgba(20,33,58,.35);display:none;align-items:center;justify-content:center;z-index:40}
+.ovl.on{display:flex}
+.dlg{background:var(--surface);border-radius:6px;box-shadow:var(--shadow);width:min(620px,94vw);max-height:88vh;display:flex;flex-direction:column;resize:both;overflow:hidden;min-width:380px;min-height:220px}
+.dlg-h{padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+.dlg-h h2{font-size:15px;font-weight:600}
+.dlg-b{flex:1;min-height:0;overflow:auto;padding:12px 16px}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
+.form{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.form label{color:var(--muted);text-align:right}
+.form input,.form select{height:28px;border:1px solid var(--line-2);border-radius:4px;padding:0 8px;background:var(--surface)}
+.form .help{grid-column:2;font-size:12px;color:var(--muted);margin-top:-4px}
+.cons{margin:0;padding-left:18px}
+.cons li{margin:4px 0}
+.errbox{border:1px solid var(--err-line);background:var(--err-soft);border-radius:4px;padding:8px 10px;margin-bottom:10px}
+.errbox h3{font-size:13px;color:var(--err);margin-bottom:3px}
+.errbox .act{margin-top:6px;display:flex;gap:8px}
+.copy{float:right}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 14px;border-radius:5px;box-shadow:var(--shadow);display:none;z-index:60;max-width:80vw}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="demo">
+    <span class="tag">Maqueta · Grupos y permisos · v1 · 29/11/2026</span>
+    <span class="muted">Datos inventados. Prueba: clic derecho en un grupo o un operador, doble clic en un operador, marcar acciones y «Guardar».</span>
+    <span class="grow"></span>
+    <button class="dbtn" id="demoErr" title="Prepara un cambio que dejaría sin nadie que gestione operadores, para ver el error al guardar">Escenario: quitar el permiso de seguridad</button>
+    <button class="dbtn" id="demoReset" title="Vuelve a los datos iniciales">Reiniciar</button>
+  </div>
+
+  <div class="stage">
+  <div class="frame" id="frame">
+    <div class="ctxbar"><span class="dot"></span>Vas a trabajar en <b>Apartamentos Demo SL</b> · ejercicio <b>2026</b> · operador <b>Ana</b></div>
+    <div class="tabs"><span class="tab">Inicio</span><span class="tab">Terceros</span><span class="tab on">Grupos y permisos <span class="x">×</span></span></div>
+
+    <div class="mhead">
+      <div class="tl">
+        <div class="crumb">Configuración › Grupos y permisos</div>
+        <h1>Grupos y permisos</h1>
+        <p class="purpose">Qué puede hacer cada grupo de operadores: las acciones protegidas y las sociedades en las que entra. Los operadores se dan de alta en Terceros (rol «Operador ProConta»); aquí ves y cambias quién está en cada grupo.</p>
+      </div>
+      <div class="tr">
+        <div class="seg" role="group" aria-label="Vista">
+          <button id="vGrupo" aria-pressed="true" title="Un grupo cada vez, con sus acciones, sus sociedades y sus operadores">Por grupo</button>
+          <button id="vMatriz" aria-pressed="false" title="Todas las acciones y sociedades frente a todos los grupos en una sola tabla, para ver el reparto completo">Matriz</button>
+        </div>
+        <button class="btn" id="bNuevo" title="Crea un grupo nuevo, vacío o copiando los permisos de otro">Nuevo grupo…</button>
+      </div>
+    </div>
+
+    <div class="mbody">
+      <!-- Vista por grupo -->
+      <div class="view on" id="viewGrupo">
+        <div class="split" id="split">
+          <div class="pane">
+            <div class="pane-h"><h2>Grupos</h2>
+              <label title="Muestra también los grupos desactivados, que no dan ningún permiso a sus miembros"><input type="checkbox" id="fInact" checked> Ver inactivos</label>
+            </div>
+            <div class="scroll">
+              <table class="grid" id="tGrupos"><thead><tr><th>Nombre</th><th>Código</th><th class="num" title="Operadores activos del grupo">Miembros</th><th>Estado</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+          <div class="gutter" id="gutter" title="Arrastra para cambiar el ancho de la lista"></div>
+          <div class="pane" id="detalle">
+            <div class="ghead">
+              <label for="gNombre">Nombre</label>
+              <div class="fld"><input id="gNombre" size="28" title="Nombre del grupo que ven los operadores. Se cambia aquí mismo (o F2 en la lista)">
+                <span class="muted">Código</span><input id="gCodigo" size="16" readonly class="mono" title="Código estable del grupo; el programa lo usa para reconocer los grupos técnicos (ADMINISTRADORES). No se cambia una vez creado">
+                <span id="gEstado"></span></div>
+              <label for="gDesc">Descripción</label>
+              <div class="fld"><input id="gDesc" style="flex:1;min-width:200px" title="Para qué sirve el grupo"></div>
+            </div>
+            <div class="subtabs" role="tablist">
+              <button role="tab" data-t="acc" aria-selected="true" title="Acciones protegidas que puede hacer este grupo">Acciones<span class="n" id="nAcc"></span></button>
+              <button role="tab" data-t="soc" aria-selected="false" title="Sociedades en las que pueden entrar los miembros de este grupo">Sociedades<span class="n" id="nSoc"></span></button>
+              <button role="tab" data-t="ope" aria-selected="false" title="Operadores que pertenecen a este grupo">Operadores<span class="n" id="nOpe"></span></button>
+            </div>
+
+            <div class="tpanel on" id="pAcc">
+              <div class="note"><span>ⓘ</span><span>Una acción <b>sin ningún grupo</b> la puede cualquier operador (o quien pueda la acción de la que depende). En cuanto la marcas para un grupo, <b>solo</b> la pueden los grupos marcados. La columna «Quién la puede ahora» lo calcula con lo que tienes en pantalla.</span></div>
+              <div class="scroll"><table class="grid" id="tAcc"><thead><tr><th style="width:34px"></th><th>Acción</th><th>Código</th><th>Quién la puede ahora</th></tr></thead><tbody></tbody></table></div>
+            </div>
+
+            <div class="tpanel" id="pSoc">
+              <div class="note"><span>ⓘ</span><span>Si <b>ningún grupo</b> tiene sociedades asignadas, todos los operadores entran en todas. En cuanto alguna tiene un grupo, cada operador solo ve las sociedades de sus grupos activos.</span></div>
+              <div class="scroll"><table class="grid" id="tSoc"><thead><tr><th style="width:34px"></th><th>Sociedad</th><th>NIF</th><th>Quién entra ahora</th></tr></thead><tbody></tbody></table></div>
+            </div>
+
+            <div class="tpanel" id="pOpe">
+              <div class="tbar"><span class="muted">Doble clic o Intro abre la ficha del tercero en su pestaña Roles.</span><span class="grow"></span>
+                <button class="btn sm" id="bAddOp" title="Elige operadores existentes para meterlos en este grupo. Los operadores nuevos se crean en Terceros">Añadir operadores…</button></div>
+              <div class="scroll"><table class="grid" id="tOpe"><thead><tr><th>Operador</th><th>Tercero</th><th>Otros grupos</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vista matriz -->
+      <div class="view" id="viewMatriz">
+        <div class="matrix"><table class="grid" id="tMat"></table></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span class="st" id="estado">Sin cambios.</span>
+      <button class="btn" id="bCancelar" title="Descarta todos los cambios sin guardar de esta pantalla (Esc)">Cancelar</button>
+      <button class="btn pri" id="bGuardar" title="Revisa las consecuencias y guarda todos los cambios de todos los grupos (Ctrl+G)">Guardar</button>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="ctx" id="ctx"></div>
+
+<div class="ovl" id="ovl"><div class="dlg" id="dlg">
+  <div class="dlg-h"><h2 id="dT"></h2></div>
+  <div class="dlg-b" id="dB"></div>
+  <div class="dlg-f" id="dF"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const YO = 1; // Ana, el operador de la sesión
+const AREAS = ["Facturas","Contabilidad","Datos maestros","Modelos tributarios","Documentos","Seguridad"];
+const ACC = [
+ {c:"FACTURAS.EDITAR",n:"Editar facturas",a:"Facturas",d:"Crear y modificar borradores de facturas de venta y de compra"},
+ {c:"FACTURAS.VALIDAR",n:"Validar facturas",a:"Facturas",d:"Validar un borrador: le da número y lo contabiliza"},
+ {c:"FACTURAS.RECTIFICAR",n:"Rectificar facturas",a:"Facturas",d:"Emitir facturas rectificativas de facturas validadas"},
+ {c:"TRIMESTRE.CAMBIAR",n:"Cambiar el trimestre activo",a:"Contabilidad",d:"Cambiar el trimestre en el que se trabaja",r:"FACTURAS.EDITAR"},
+ {c:"PROCESOS.LIQUIDACION_IVA",n:"Liquidar el IVA",a:"Contabilidad",d:"Liquidar el IVA de un trimestre y deshacerlo; cierra el trimestre",r:"TRIMESTRE.CAMBIAR"},
+ {c:"PROCESOS.AMORTIZACION",n:"Amortizar los activos",a:"Contabilidad",d:"Confirmar y deshacer la amortización de un periodo",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"PROCESOS.FACTURAS_PENDIENTES",n:"Contabilizar las facturas pendientes de recibir",a:"Contabilidad",d:"Provisión del 31/12 y su reversión",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"PROCESOS.CENTIMOS_RESIDUALES",n:"Saldar los céntimos residuales",a:"Contabilidad",d:"Asientos de redondeo del 31/12",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"PROCESOS.IMPUESTO_SOCIEDADES",n:"Contabilizar el Impuesto sobre Sociedades",a:"Contabilidad",d:"Gasto por impuesto y saldo de las 473",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"PROCESOS.CIERRE_EJERCICIO",n:"Cerrar y reabrir el ejercicio",a:"Contabilidad",d:"Regularización, cierre, apertura del siguiente y reapertura",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"PROCESOS.DIVIDENDOS",n:"Repartir dividendos",a:"Contabilidad",d:"Repartir, corregir y deshacer un reparto de dividendos",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"MANTENIMIENTO.EDITAR",n:"Editar Parámetros y tablas",a:"Datos maestros",d:"Modificar parámetros, series, conceptos, formas de pago…"},
+ {c:"MAESTROS.ACTIVOS",n:"Ver y modificar los activos",a:"Datos maestros",d:"Listado, ficha, alta y subcuentas de los activos",r:"MANTENIMIENTO.EDITAR"},
+ {c:"MODELOS.VER",n:"Ver los modelos tributarios",a:"Modelos tributarios",d:"Borradores, ficheros, justificantes y consulta a la AEAT"},
+ {c:"MODELOS.PRESENTAR",n:"Presentar modelos a la AEAT",a:"Modelos tributarios",d:"Presentar modelos y complementarias con el certificado",r:"PROCESOS.LIQUIDACION_IVA"},
+ {c:"DOCUMENTOS.EDITAR",n:"Gestionar documentos",a:"Documentos",d:"Añadir, archivar, vincular, versionar y eliminar documentos"},
+ {c:"SEGURIDAD.OPERADORES",n:"Gestionar operadores, grupos y permisos",a:"Seguridad",d:"El rol de operador en Terceros, sus grupos y contraseñas, y esta pantalla",adm:true},
+];
+const SOC = [
+ {id:"S1",n:"Apartamentos Demo SL",nif:"B00000011"},
+ {id:"S2",n:"Inversiones Ejemplo SL",nif:"B00000022"},
+ {id:"S3",n:"Patrimonial Prueba SL",nif:"B00000033"},
+];
+let INI;
+function datosIniciales(){return {
+ grupos:[
+  {id:1,c:"ADMINISTRADORES",n:"Administradores",d:"Todo, incluida la seguridad",act:true,tec:true},
+  {id:2,c:"CONTABILIDAD",n:"Contabilidad",d:"Procesos contables y modelos",act:true},
+  {id:3,c:"FACTURACION",n:"Facturación",d:"Facturas de venta y compra",act:true},
+  {id:4,c:"CONSULTA",n:"Solo consulta",d:"Ver sin modificar",act:false},
+ ],
+ ops:[
+  {id:1,n:"Ana",t:"Ana Ruiz Gómez",nt:101,act:true,g:[1,2]},
+  {id:2,n:"Luis",t:"Luis Pérez Martín",nt:102,act:true,g:[3]},
+  {id:3,n:"Marta García",t:"Marta García Sanz",nt:103,act:true,g:[2,3]},
+  {id:4,n:"Marta López",t:"Marta López Díaz",nt:104,act:true,g:[3]},
+  {id:5,n:"Jorge",t:"Jorge Vidal Ortega",nt:105,act:false,g:[4]},
+ ],
+ perm:["FACTURAS.VALIDAR|1","FACTURAS.VALIDAR|3","FACTURAS.RECTIFICAR|1","PROCESOS.LIQUIDACION_IVA|1","PROCESOS.LIQUIDACION_IVA|2","MODELOS.PRESENTAR|1","MANTENIMIENTO.EDITAR|1"],
+ soc:["S1|1","S2|1","S3|1","S1|2","S2|2","S1|3"],
+};}
+const clone=o=>JSON.parse(JSON.stringify(o));
+let G, ORIG, sel=1, subtab="acc", selOp=null;
+function reset(){ORIG=datosIniciales();G=clone(ORIG);sel=1;selOp=null;render();}
+
+/* ---------- lógica de permisos (la regla común) ---------- */
+const grupo=id=>G.grupos.find(g=>g.id===id);
+function puede(st,op,cod,depth=0){ // ¿el operador op puede la acción cod con el estado st?
+  if(!op.act) return false;
+  const filas=st.perm.filter(p=>p.split("|")[0]===cod);
+  const act=id=>st.grupos.find(g=>g.id===id)?.act;
+  if(filas.length===0){
+    if(cod==="SEGURIDAD.OPERADORES") return op.g.includes(1)&&act(1);
+    const a=ACC.find(x=>x.c===cod); return a?.r? puede(st,op,a.r,depth+1) : true;
+  }
+  return filas.some(p=>{const gid=+p.split("|")[1];return op.g.includes(gid)&&act(gid);});
+}
+function quien(st,cod){
+  const filas=st.perm.filter(p=>p.split("|")[0]===cod);
+  if(filas.length===0){
+    if(cod==="SEGURIDAD.OPERADORES") return {cls:"",t:"Solo Administradores (sin configurar)"};
+    const a=ACC.find(x=>x.c===cod);
+    if(a.r){const r=ACC.find(x=>x.c===a.r);const q=quien(st,a.r);return {cls:q.cls,t:`Como «${r.n}»: ${q.cls==="free"?"cualquier operador":q.t}`};}
+    return {cls:"free",t:"Cualquier operador"};
+  }
+  const act=filas.map(p=>st.grupos.find(g=>g.id===+p.split("|")[1])).filter(g=>g.act).map(g=>g.n);
+  return act.length? {cls:"",t:act.join(", ")} : {cls:"none",t:"Nadie: solo tiene grupos inactivos"};
+}
+function entra(st,op,sid){
+  if(!op.act) return false;
+  if(st.soc.length===0) return true;
+  return st.soc.some(p=>{const [s,g]=p.split("|");const gr=st.grupos.find(x=>x.id===+g);return s===sid&&op.g.includes(+g)&&gr.act;});
+}
+function quienSoc(st,sid){
+  if(st.soc.length===0) return {cls:"free",t:"Todos (sin configurar)"};
+  const gs=st.soc.filter(p=>p.split("|")[0]===sid).map(p=>st.grupos.find(g=>g.id===+p.split("|")[1])).filter(g=>g.act).map(g=>g.n);
+  return gs.length?{cls:"",t:gs.join(", ")}:{cls:"none",t:"Nadie"};
+}
+
+/* ---------- pintado ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function cambios(){
+  const n=[];
+  G.grupos.forEach(g=>{const o=ORIG.grupos.find(x=>x.id===g.id);if(!o) n.push(`grupo nuevo «${g.n}»`);else{if(o.n!==g.n||o.d!==g.d)n.push(`datos de «${g.n}»`);if(o.act!==g.act)n.push(`${g.act?"activar":"desactivar"} «${g.n}»`);}});
+  const dp=(a,b)=>a.filter(x=>!b.includes(x)).length+b.filter(x=>!a.includes(x)).length;
+  const p=dp(G.perm,ORIG.perm), s=dp(G.soc,ORIG.soc);
+  const m=G.ops.reduce((t,o)=>{const oo=ORIG.ops.find(x=>x.id===o.id);return t+dp(o.g.map(String),oo.g.map(String));},0);
+  if(p)n.push(`${p} permiso${p>1?"s":""} de acción`); if(s)n.push(`${s} acceso${s>1?"s":""} a sociedades`); if(m)n.push(`${m} cambio${m>1?"s":""} de miembros`);
+  return n;
+}
+function grupoPendiente(gid){
+  const o=ORIG.grupos.find(x=>x.id===gid), g=grupo(gid);
+  if(!o) return true; if(o.n!==g.n||o.d!==g.d||o.act!==g.act) return true;
+  const f=(arr,i)=>arr.filter(p=>+p.split("|")[1]===gid).sort().join();
+  if(f(G.perm)!==f(ORIG.perm)||f(G.soc)!==f(ORIG.soc)) return true;
+  return G.ops.some(op=>{const oo=ORIG.ops.find(x=>x.id===op.id);return op.g.includes(gid)!==oo.g.includes(gid);});
+}
+function render(){
+  const ver=$("fInact").checked;
+  const tb=$("tGrupos").tBodies[0]; tb.innerHTML="";
+  G.grupos.filter(g=>ver||g.act||g.id===sel).forEach(g=>{
+    const n=G.ops.filter(o=>o.act&&o.g.includes(g.id)).length;
+    const tr=document.createElement("tr");tr.className="row"+(g.id===sel?" sel":"")+(g.act?"":" inact");tr.tabIndex=0;tr.dataset.id=g.id;
+    tr.title=g.d||"";
+    tr.innerHTML=`<td>${esc(g.n)}${g.tec?' <span class="faint" title="Grupo técnico: el programa lo reconoce por su código. No se puede desactivar">🔒</span>':""}${grupoPendiente(g.id)?'<span class="pend" title="Este grupo tiene cambios sin guardar"></span>':""}</td><td class="mono">${esc(g.c)}</td><td class="num">${n}</td><td>${g.act?'':'<span class="pill off" title="No da ningún permiso ni acceso a sus miembros">Inactivo</span>'}</td>`;
+    tb.appendChild(tr);
+  });
+  const g=grupo(sel);
+  $("gNombre").value=g.n;$("gCodigo").value=g.c;$("gDesc").value=g.d||"";
+  $("gEstado").innerHTML=g.act?"":'<span class="pill off" title="Un grupo inactivo no da ningún permiso ni acceso a sus miembros">Inactivo: no da permisos</span>';
+  // acciones
+  const ta=$("tAcc").tBodies[0];ta.innerHTML="";
+  AREAS.forEach(ar=>{
+    ta.insertAdjacentHTML("beforeend",`<tr class="area"><td colspan="4">${ar}</td></tr>`);
+    ACC.filter(a=>a.a===ar).forEach(a=>{
+      const k=a.c+"|"+sel, on=G.perm.includes(k), was=ORIG.perm.includes(k);
+      const q=quien(G,a.c);
+      const tr=document.createElement("tr");tr.className="row"+(on!==was?" chg":"");
+      tr.title=a.d+(a.r?`. Mientras no tenga ningún grupo, la puede quien pueda «${ACC.find(x=>x.c===a.r).n}».`:"")+(a.adm?". Mientras no tenga ningún grupo, solo los miembros activos de Administradores.":"");
+      tr.innerHTML=`<td><input type="checkbox" data-k="${k}" ${on?"checked":""} title="Marca para que «${esc(g.n)}» pueda «${esc(a.n)}»"></td><td>${esc(a.n)}<div class="faint" style="font-size:11.5px">${esc(a.d)}</div></td><td class="mono faint">${a.c}</td><td class="who ${q.cls}">${esc(q.t)}</td>`;
+      ta.appendChild(tr);
+    });
+  });
+  $("nAcc").textContent=G.perm.filter(p=>+p.split("|")[1]===sel).length;
+  // sociedades
+  const ts=$("tSoc").tBodies[0];ts.innerHTML="";
+  SOC.forEach(s=>{const k=s.id+"|"+sel,on=G.soc.includes(k),was=ORIG.soc.includes(k);const q=quienSoc(G,s.id);
+    ts.insertAdjacentHTML("beforeend",`<tr class="row${on!==was?" chg":""}"><td><input type="checkbox" data-s="${k}" ${on?"checked":""} title="Marca para que los miembros de «${esc(g.n)}» puedan entrar en ${esc(s.n)}"></td><td>${esc(s.n)}</td><td class="mono">${s.nif}</td><td class="who ${q.cls}">${esc(q.t)}</td></tr>`);});
+  $("nSoc").textContent=G.soc.filter(p=>+p.split("|")[1]===sel).length;
+  // operadores
+  const to=$("tOpe").tBodies[0];to.innerHTML="";
+  const mi=G.ops.filter(o=>o.g.includes(sel));
+  if(!mi.length) to.innerHTML=`<tr><td colspan="4" class="muted" style="padding:14px">Este grupo no tiene operadores. Usa «Añadir operadores…» o dale el grupo en la ficha del tercero (Terceros › Roles).</td></tr>`;
+  mi.forEach(o=>{const oo=ORIG.ops.find(x=>x.id===o.id);const tr=document.createElement("tr");
+    tr.className="row"+(o.id===selOp?" sel":"")+(o.act?"":" inact")+(!oo.g.includes(sel)?" chg":"");tr.tabIndex=0;tr.dataset.op=o.id;
+    tr.title="Doble clic: abre la ficha del tercero en su pestaña Roles";
+    const otros=o.g.filter(x=>x!==sel).map(x=>grupo(x).n).join(", ")||"—";
+    tr.innerHTML=`<td>${esc(o.n)}${o.id===YO?' <span class="faint">(tú)</span>':""}</td><td>${o.nt} · ${esc(o.t)}</td><td class="muted">${esc(otros)}</td><td>${o.act?'<span class="pill ok">Activo</span>':'<span class="pill off" title="El operador no puede entrar en el programa; se reactiva en su ficha">Inactivo</span>'}</td>`;
+    to.appendChild(tr);});
+  $("nOpe").textContent=mi.filter(o=>o.act).length;
+  // pie
+  const c=cambios();
+  $("estado").innerHTML=c.length?`<b>Cambios sin guardar:</b> ${esc(c.join(", "))}.`:"Sin cambios.";
+  $("bGuardar").disabled=!c.length;$("bCancelar").disabled=!c.length;
+  renderMatriz();
+}
+function renderMatriz(){
+  const gs=G.grupos;
+  let h=`<thead><tr><th>Acción</th>${gs.map(g=>`<th class="gcol${g.act?"":" inact"}" title="${esc(g.d)}${g.act?"":" (inactivo: no da permisos)"}">${esc(g.n)}</th>`).join("")}<th>Quién la puede ahora</th></tr></thead><tbody>`;
+  AREAS.forEach(ar=>{h+=`<tr class="area"><td colspan="${gs.length+2}">${ar}</td></tr>`;
+    ACC.filter(a=>a.a===ar).forEach(a=>{const q=quien(G,a.c);
+      h+=`<tr class="row" title="${esc(a.d)}"><td>${esc(a.n)} <span class="mono faint">${a.c}</span></td>${gs.map(g=>{const k=a.c+"|"+g.id,on=G.perm.includes(k),was=ORIG.perm.includes(k);return `<td class="gcell${on!==was?" chgc":""}" style="${on!==was?"background:var(--accent-soft)":""}"><input type="checkbox" data-k="${k}" ${on?"checked":""} title="«${esc(g.n)}» puede «${esc(a.n)}»"></td>`;}).join("")}<td class="who ${q.cls}">${esc(q.t)}</td></tr>`;});});
+  h+=`<tr class="area"><td colspan="${gs.length+2}">Sociedades en las que entra cada grupo</td></tr>`;
+  SOC.forEach(s=>{const q=quienSoc(G,s.id);h+=`<tr class="row"><td>${esc(s.n)} <span class="mono faint">${s.nif}</span></td>${gs.map(g=>{const k=s.id+"|"+g.id,on=G.soc.includes(k),was=ORIG.soc.includes(k);return `<td class="gcell" style="${on!==was?"background:var(--accent-soft)":""}"><input type="checkbox" data-s="${k}" ${on?"checked":""}></td>`;}).join("")}<td class="who ${q.cls}">${esc(q.t)}</td></tr>`;});
+  $("tMat").innerHTML=h+"</tbody>";
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener("change",e=>{
+  const k=e.target.dataset.k, s=e.target.dataset.s;
+  if(k){G.perm=e.target.checked?[...G.perm,k]:G.perm.filter(x=>x!==k);render();}
+  if(s){G.soc=e.target.checked?[...G.soc,s]:G.soc.filter(x=>x!==s);render();}
+});
+$("fInact").onchange=render;
+$("tGrupos").addEventListener("mousedown",e=>{const tr=e.target.closest("tr.row");if(!tr)return;sel=+tr.dataset.id;selOp=null;render();});
+$("tGrupos").addEventListener("keydown",e=>{
+  const ids=[...$("tGrupos").tBodies[0].rows].map(r=>+r.dataset.id),i=ids.indexOf(sel);
+  if(e.key==="ArrowDown"&&i<ids.length-1){sel=ids[i+1];render();focusSel();e.preventDefault();}
+  if(e.key==="ArrowUp"&&i>0){sel=ids[i-1];render();focusSel();e.preventDefault();}
+  if(e.key==="F2"){renombrar();e.preventDefault();}
+});
+function focusSel(){$("tGrupos").querySelector("tr.sel")?.focus();}
+$("gNombre").oninput=e=>{grupo(sel).n=e.target.value;renderLite();};
+$("gDesc").oninput=e=>{grupo(sel).d=e.target.value;renderLite();};
+function renderLite(){const a=document.activeElement,pos=a.selectionStart;render();a.focus();try{a.setSelectionRange(pos,pos);}catch{}}
+document.querySelectorAll(".subtabs button").forEach(b=>b.onclick=()=>{subtab=b.dataset.t;document.querySelectorAll(".subtabs button").forEach(x=>x.setAttribute("aria-selected",x===b));["acc","soc","ope"].forEach(t=>$("p"+t[0].toUpperCase()+t.slice(1)).classList.toggle("on",t===subtab));});
+$("vGrupo").onclick=()=>vista(false);$("vMatriz").onclick=()=>vista(true);
+function vista(m){$("vGrupo").setAttribute("aria-pressed",!m);$("vMatriz").setAttribute("aria-pressed",m);$("viewGrupo").classList.toggle("on",!m);$("viewMatriz").classList.toggle("on",m);}
+// operadores
+$("tOpe").addEventListener("mousedown",e=>{const tr=e.target.closest("tr.row");if(!tr)return;selOp=+tr.dataset.op;render();$("tOpe").querySelector("tr.sel")?.focus();});
+$("tOpe").addEventListener("dblclick",e=>{const tr=e.target.closest("tr.row");if(tr)abrirFicha(+tr.dataset.op);});
+$("tOpe").addEventListener("keydown",e=>{if(e.key==="Enter"&&selOp)abrirFicha(selOp);if(e.key==="Delete"&&selOp)quitarDelGrupo(selOp);});
+function abrirFicha(id){const o=G.ops.find(x=>x.id===id);toast(`Abriría Terceros con la ficha nº ${o.nt} · ${o.t}, en su pestaña Roles (tarjeta «Operador ProConta»).`);}
+// gutter
+(()=>{const gu=$("gutter"),sp=$("split");gu.onmousedown=e=>{e.preventDefault();const x0=e.clientX,w0=sp.firstElementChild.getBoundingClientRect().width;
+  const mv=ev=>sp.style.setProperty("--listw",Math.max(240,Math.min(700,w0+ev.clientX-x0))+"px");const up=()=>{removeEventListener("mousemove",mv);removeEventListener("mouseup",up);};addEventListener("mousemove",mv);addEventListener("mouseup",up);};})();
+
+/* ---------- menú contextual ---------- */
+const ctx=$("ctx");
+function menu(x,y,items){ctx.innerHTML="";items.forEach(it=>{if(it==="-"){ctx.appendChild(document.createElement("hr"));return;}
+  const b=document.createElement("button");b.innerHTML=`<span>${it.t}</span>${it.k?`<span class="k">${it.k}</span>`:""}`;b.disabled=!!it.dis;b.title=it.tip||"";b.onclick=()=>{hide();it.f();};ctx.appendChild(b);});
+  ctx.style.display="block";ctx.style.left=Math.min(x,innerWidth-ctx.offsetWidth-8)+"px";ctx.style.top=Math.min(y,innerHeight-ctx.offsetHeight-8)+"px";}
+function hide(){ctx.style.display="none";}
+addEventListener("mousedown",e=>{if(!ctx.contains(e.target))hide();});
+$("tGrupos").addEventListener("contextmenu",e=>{const tr=e.target.closest("tr.row");if(!tr)return;e.preventDefault();sel=+tr.dataset.id;render();const g=grupo(sel);
+  menu(e.clientX,e.clientY,[
+   {t:"Renombrar",k:"F2",tip:"Pone el foco en el nombre del grupo para cambiarlo",f:renombrar},
+   {t:"Duplicar como grupo nuevo…",tip:"Crea un grupo nuevo con las mismas acciones y sociedades (sin operadores)",f:()=>nuevo(g.id)},
+   "-",
+   g.act?{t:"Desactivar",dis:g.tec,tip:g.tec?"Administradores es un grupo técnico y no se puede desactivar: sin él nadie podría gestionar la seguridad":"Sus miembros dejan de tener los permisos y sociedades de este grupo. No se borra nada y se puede volver a activar",f:()=>{g.act=false;render();}}
+        :{t:"Activar",tip:"Sus miembros vuelven a tener los permisos y sociedades de este grupo",f:()=>{g.act=true;render();}},
+  ]);});
+$("tOpe").addEventListener("contextmenu",e=>{const tr=e.target.closest("tr.row");if(!tr)return;e.preventDefault();selOp=+tr.dataset.op;render();const o=G.ops.find(x=>x.id===selOp);
+  menu(e.clientX,e.clientY,[
+   {t:"Abrir la ficha del tercero",k:"Intro",tip:"Abre Terceros con su ficha en la pestaña Roles: activo, contraseña y grupos",f:()=>abrirFicha(o.id)},
+   "-",
+   {t:"Quitar del grupo",k:"Supr",dis:o.id===YO&&sel===1,tip:o.id===YO&&sel===1?"No puedes quitarte a ti mismo de Administradores; que lo haga otro administrador":"Saca al operador de este grupo al guardar; sigue siendo operador y conserva sus otros grupos",f:()=>quitarDelGrupo(o.id)},
+  ]);});
+function quitarDelGrupo(id){const o=G.ops.find(x=>x.id===id);if(o.id===YO&&sel===1){toast("No puedes quitarte a ti mismo de Administradores.");return;}o.g=o.g.filter(x=>x!==sel);selOp=null;render();}
+function renombrar(){$("gNombre").focus();$("gNombre").select();}
+
+/* ---------- diálogos ---------- */
+function dlg(t,body,btns){$("dT").textContent=t;$("dB").innerHTML=body;$("dF").innerHTML="";btns.forEach(b=>{const x=document.createElement("button");x.className="btn"+(b.pri?" pri":"");x.textContent=b.t;x.title=b.tip||"";x.disabled=!!b.dis;x.onclick=b.f;$("dF").appendChild(x);});$("ovl").classList.add("on");setTimeout(()=>$("dB").querySelector("input,select")?.focus(),0);}
+function cerrar(){$("ovl").classList.remove("on");}
+addEventListener("keydown",e=>{if(e.key==="Escape"){if($("ovl").classList.contains("on"))cerrar();else if(ctx.style.display==="block")hide();}
+  if(e.ctrlKey&&e.key.toLowerCase()==="g"){e.preventDefault();if(!$("bGuardar").disabled)guardar();}});
+$("bNuevo").onclick=()=>nuevo(null);
+function codigoDe(n){return n.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_|_$/g,"");}
+function nuevo(copia){
+  dlg(copia?"Duplicar como grupo nuevo":"Nuevo grupo",`<div class="form">
+   <label for="nN">Nombre</label><input id="nN" value="${copia?esc(grupo(copia).n+" (copia)"):""}" title="Nombre que verán los operadores">
+   <label for="nC">Código</label><input id="nC" class="mono" title="Código estable del grupo; se propone a partir del nombre y no se puede cambiar después">
+   <div class="help">Se propone a partir del nombre. Después no se puede cambiar.</div>
+   <label for="nD">Descripción</label><input id="nD" value="${copia?esc(grupo(copia).d):""}">
+   <label for="nP">Copiar permisos de</label><select id="nP" title="Copia las acciones y las sociedades de otro grupo (no sus operadores)"><option value="">— Ninguno: empieza vacío —</option>${G.grupos.map(g=>`<option value="${g.id}" ${g.id===copia?"selected":""}>${esc(g.n)}</option>`).join("")}</select>
+   <div class="help" id="nErr" style="color:var(--err)"></div></div>`,
+   [{t:"Cancelar",f:cerrar},{t:"Crear",pri:true,tip:"Crea el grupo en pantalla; se graba con «Guardar»",f:()=>{
+     const n=$("nN").value.trim(),c=$("nC").value.trim().toUpperCase();
+     if(!n){$("nErr").textContent="Escribe un nombre para el grupo.";return;}
+     if(G.grupos.some(g=>g.c===c)){$("nErr").textContent=`Ya hay un grupo con el código ${c}. Cambia el código (p. ej. ${c}_2).`;return;}
+     if(G.grupos.some(g=>g.n.toLowerCase()===n.toLowerCase())){$("nErr").textContent=`Ya hay un grupo llamado «${n}». Elige otro nombre.`;return;}
+     const id=Math.max(...G.grupos.map(g=>g.id))+1;G.grupos.push({id,c,n,d:$("nD").value.trim(),act:true});
+     const src=+$("nP").value;if(src){G.perm.push(...G.perm.filter(p=>+p.split("|")[1]===src).map(p=>p.split("|")[0]+"|"+id));G.soc.push(...G.soc.filter(p=>+p.split("|")[1]===src).map(p=>p.split("|")[0]+"|"+id));}
+     sel=id;cerrar();vista(false);render();}}]);
+  const sync=()=>{$("nC").value=codigoDe($("nN").value);};sync();$("nN").addEventListener("input",sync);
+}
+$("bAddOp").onclick=()=>{
+  const fuera=G.ops.filter(o=>!o.g.includes(sel));
+  dlg(`Añadir operadores a «${grupo(sel).n}»`, fuera.length?`<p class="muted" style="margin-bottom:8px">Marca los operadores que quieres meter en el grupo. Para dar de alta un operador nuevo, dale el rol «Operador ProConta» en su ficha de Terceros.</p>
+    <table class="grid">${fuera.map(o=>`<tr class="row"><td style="width:30px"><input type="checkbox" data-add="${o.id}"></td><td>${esc(o.n)}</td><td class="muted">${o.nt} · ${esc(o.t)}</td><td>${o.act?"":'<span class="pill off">Inactivo</span>'}</td></tr>`).join("")}</table>`
+    :`<p>Todos los operadores ya están en este grupo.</p>`,
+   [{t:"Cancelar",f:cerrar},{t:"Añadir",pri:true,dis:!fuera.length,f:()=>{document.querySelectorAll("[data-add]:checked").forEach(c=>G.ops.find(o=>o.id===+c.dataset.add).g.push(sel));cerrar();render();}}]);
+  // clic en la fila alterna la casilla (diálogo de elegir varios)
+  $("dB").querySelectorAll("tr.row").forEach(tr=>tr.addEventListener("click",e=>{if(e.target.type!=="checkbox"){const c=tr.querySelector("input");c.checked=!c.checked;}}));
+};
+$("bCancelar").onclick=()=>{G=clone(ORIG);if(!grupo(sel))sel=1;render();toast("Cambios descartados.");};
+
+/* ---------- guardar: consecuencias y comprobaciones ---------- */
+$("bGuardar").onclick=guardar;
+function guardar(){
+  const errs=[], cons=[], avisos=[];
+  const actOps=G.ops.filter(o=>o.act);
+  // bloqueos
+  if(!actOps.some(o=>puede(G,o,"SEGURIDAD.OPERADORES")))
+    errs.push({h:"Nadie podría gestionar operadores, grupos y permisos",t:"Con estos cambios ningún operador activo tendría «Gestionar operadores, grupos y permisos», y nadie podría volver a entrar en esta pantalla.",fix:{t:"Dar la acción a Administradores",f:()=>{if(!G.perm.includes("SEGURIDAD.OPERADORES|1"))G.perm.push("SEGURIDAD.OPERADORES|1");grupo(1).act=true;cerrar();render();guardar();}}});
+  else if(!puede(G,G.ops.find(o=>o.id===YO),"SEGURIDAD.OPERADORES"))
+    errs.push({h:"Te quitarías a ti mismo el permiso de seguridad",t:"Con estos cambios tú (Ana) dejarías de poder gestionar operadores, grupos y permisos. Si es lo que quieres, que lo haga otro operador que la tenga.",fix:{t:"Dar la acción a Administradores",f:()=>{if(!G.perm.includes("SEGURIDAD.OPERADORES|1"))G.perm.push("SEGURIDAD.OPERADORES|1");cerrar();render();guardar();}}});
+  // consecuencias por acción
+  ACC.forEach(a=>{const antes=actOps.filter(o=>puede(ORIG,o,a.c)).map(o=>o.n),ahora=actOps.filter(o=>puede(G,o,a.c)).map(o=>o.n);
+    const pierden=antes.filter(x=>!ahora.includes(x)),ganan=ahora.filter(x=>!antes.includes(x));
+    if(!pierden.length&&!ganan.length)return;
+    const qa=quien(ORIG,a.c).t,qn=quien(G,a.c).t;
+    let li=`<b>${esc(a.n)}</b>: ${esc(qa)} → <b>${esc(qn)}</b>.`;
+    if(pierden.length)li+=` <span style="color:var(--err)">Dejan de poder: ${esc(pierden.join(", "))}.</span>`;
+    if(ganan.length)li+=` <span style="color:var(--ok)">Pasan a poder: ${esc(ganan.join(", "))}.</span>`;
+    cons.push(li);
+    if(quien(G,a.c).cls==="none")avisos.push(`Nadie podrá «${a.n}»: solo la tienen grupos inactivos.`);
+  });
+  SOC.forEach(s=>{const antes=actOps.filter(o=>entra(ORIG,o,s.id)).map(o=>o.n),ahora=actOps.filter(o=>entra(G,o,s.id)).map(o=>o.n);
+    const p=antes.filter(x=>!ahora.includes(x)),g=ahora.filter(x=>!antes.includes(x));
+    if(p.length||g.length)cons.push(`<b>Entrar en ${esc(s.n)}</b>:${p.length?` <span style="color:var(--err)">dejan de entrar ${esc(p.join(", "))}.</span>`:""}${g.length?` <span style="color:var(--ok)">pasan a entrar ${esc(g.join(", "))}.</span>`:""}`);});
+  actOps.forEach(o=>{if(!SOC.some(s=>entra(G,o,s.id)))avisos.push(`${o.n} no podrá entrar en ninguna sociedad.`);});
+  const sinCons=!cons.length;
+  const body=(errs.map(e=>`<div class="errbox"><h3>✕ ${esc(e.h)}</h3><div>${esc(e.t)}</div><div class="act"><button class="btn sm" data-fix>${esc(e.fix.t)}</button></div></div>`).join(""))
+   +(avisos.length?`<div class="note warn" style="margin:0 0 10px"><span>⚠</span><span>${avisos.map(esc).join("<br>")}</span></div>`:"")
+   +(sinCons?`<p>Los cambios no cambian lo que puede hacer ningún operador activo (${esc(cambios().join(", "))}).</p>`
+     :`<p style="margin-bottom:6px">Esto es lo que cambia para los operadores activos:</p><ul class="cons">${cons.map(c=>`<li>${c}</li>`).join("")}</ul>`)
+   +`<p class="muted" style="margin-top:10px;font-size:12px">Los operadores que tengan el programa abierto lo notan en su próxima operación. Queda anotado en la auditoría de seguridad.</p>`;
+  dlg(errs.length?"No se puede guardar todavía":"Revisa antes de guardar",body,[
+    {t:"Copiar",tip:"Copia este resumen al portapapeles",f:()=>{navigator.clipboard?.writeText($("dB").innerText);toast("Resumen copiado.");}},
+    {t:errs.length?"Volver":"Volver sin guardar",f:cerrar},
+    {t:"Guardar",pri:true,dis:errs.length>0,tip:errs.length?"Corrige antes lo que dice el recuadro rojo":"Guarda todos los cambios",f:()=>{ORIG=clone(G);cerrar();render();toast("Guardado. Grupos, permisos y sociedades al día.");}}]);
+  $("dB").querySelectorAll("[data-fix]").forEach((b,i)=>b.onclick=errs[i].fix.f);
+}
+
+/* ---------- demo ---------- */
+$("demoReset").onclick=()=>{reset();vista(false);toast("Datos iniciales.");};
+$("demoErr").onclick=()=>{reset();G.perm.push("SEGURIDAD.OPERADORES|3");render();subtab="acc";toast("Se ha marcado «Gestionar operadores…» solo para Facturación. Pulsa «Guardar».");};
+let tt;function toast(t){const x=$("toast");x.textContent=t;x.style.display="block";clearTimeout(tt);tt=setTimeout(()=>x.style.display="none",4200);}
+reset();
+const qd=new URLSearchParams(location.search).get("demo");
+if(qd==="guardar"){G.perm=G.perm.filter(x=>x!=="FACTURAS.RECTIFICAR|1");G.perm.push("FACTURAS.EDITAR|3");render();guardar();}
+if(qd==="error"){$("demoErr").click();render();guardar();}
+if(qd==="matriz"){vista(true);}
+if(qd==="ope"){sel=3;render();document.querySelector('[data-t=ope]').click();}
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ using ProConta.Compras.Integraciones;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Paso de los bloques de Textract a palabras en puntos del PDF (sin llamar a AWS).</summary>
+[Trait("Area", "Compras")]
 public sealed class ExtractorOcrTextractTests
 {
     private static Block Palabra(string texto, float izq, float arriba, float ancho, float alto) => new()

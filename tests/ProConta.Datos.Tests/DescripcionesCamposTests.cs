@@ -8,6 +8,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Datos.Tests;
 
 /// <summary>Catálogo de descripciones de tablas y campos (datos/esquema/descripciones-campos).</summary>
+[Trait("Area", "Datos")]
 public class DescripcionesCamposTests
 {
     [Fact]
@@ -44,6 +45,7 @@ public class DescripcionesCamposTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class DescripcionesCamposAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

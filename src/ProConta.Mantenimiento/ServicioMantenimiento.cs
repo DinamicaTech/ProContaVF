@@ -263,6 +263,14 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
             Ayuda = "Solo para una BD de pruebas: con una dirección, todo correo que envíe ProContaVF sale únicamente a ella, con los destinatarios reales anotados. Vacío, el correo va a sus destinatarios." },
         new("OcultarListaOperadoresAcceso", "Ocultar la lista de operadores al entrar", TipoCampo.Logico) { Ayuda = "Marcado, la ventana de entrada no muestra los operadores existentes: cada uno escribe su nombre.", Grupo = "acc",
             Sinonimos = ["operadores", "entrada", "login"] },
+        new("ContrasenaObligatoria", "Contraseña obligatoria", TipoCampo.Logico) { Grupo = "acc", Sinonimos = ["contraseña", "password", "clave", "seguridad"],
+            Ayuda = "Marcado, todo operador tiene que tener contraseña: quien no la tenga la pone al entrar, antes de elegir la sociedad. Desmarcado, la contraseña es opcional y vacía se entra sin ella." },
+        new("ContrasenaLongitudMinima", "Longitud mínima de la contraseña", TipoCampo.Entero) { Grupo = "acc", Ancho = "xs", Minimo = 0, Maximo = 64,
+            Sinonimos = ["contraseña", "password", "longitud", "caracteres"],
+            Ayuda = "Caracteres mínimos de una contraseña (0 a 64; se recomienda 8 o más). 0: sin mínimo. Quien entre con una más corta la cambia al entrar." },
+        new("ContrasenaTiposCaracter", "Tipos de carácter exigidos", TipoCampo.Entero) { Grupo = "acc", Ancho = "xs", Minimo = 0, Maximo = 4,
+            Sinonimos = ["contraseña", "password", "complejidad", "mayúsculas", "números", "símbolos"],
+            Ayuda = "Cuántos tipos distintos tiene que mezclar la contraseña (0 a 4) entre mayúsculas, minúsculas, números y símbolos. Se recomienda 2 como mucho: alarga antes la longitud. Quien entre con una que no cumpla la cambia al entrar." },
         new("EndpointIPC", "Servicio del IPC (INE)") { Ayuda = "Dirección web oficial del INE de la que se lee el IPC interanual para actualizar rentas. Vacío: la dirección oficial del INE.", Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["endpoint", "url", "ipc"] },
         new("EndpointIRAV", "Servicio del IRAV (INE)") { Ayuda = "Dirección web oficial del INE de la que se lee el índice de referencia de arrendamientos de vivienda (IRAV). Vacío: la dirección oficial del INE.", Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["endpoint", "url", "irav"] },
         new("UrlDatosFiscalesIS", "Datos fiscales del IS (AEAT)") { Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["datos fiscales", "sede", "aeat", "url", "sociedades"],
@@ -302,6 +310,15 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
 
     public override bool SoloApartados => true;
 
+    /// <summary>Una contraseña no puede mezclar más tipos de carácter que caracteres tiene (seguridad/permisos/politica-contrasenas).</summary>
+    public override IReadOnlyList<ErrorCampo> Validar(RegistroMantenimiento r)
+    {
+        var errores = base.Validar(r).ToList();
+        if (r.Entero("ContrasenaLongitudMinima") is int longitud and > 0 && r.Entero("ContrasenaTiposCaracter") is int tipos && tipos > longitud)
+            errores.Add(new("ContrasenaTiposCaracter", $"Tipos de carácter exigidos: con una longitud mínima de {longitud} no se pueden exigir {tipos} tipos. Sube la longitud mínima a {tipos} o más, o baja los tipos a {longitud}."));
+        return errores;
+    }
+
     public override string TituloRegistro(RegistroMantenimiento r) => "Configuración general";
 
     /// <summary>Lo que se ve de la identificación del sistema sin desplegarla: «ProContaVF · versión 1.4 · instalación 0001 · productor B00000000».</summary>
@@ -335,6 +352,8 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
             await _bd2.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, OcultarListaOperadoresAcceso) VALUES (?, ?)", (byte)1, false));
             registro.Clave = (byte)1;
         }
+        foreach (var campo in new[] { "ContrasenaLongitudMinima", "ContrasenaTiposCaracter" })
+            registro[campo] ??= 0;
         registro["FechaModificacion"] = DateTime.Now;
         registro["OperadorModificacion"] = contexto.Actor.Nombre.Length > 30 ? contexto.Actor.Nombre[..30] : contexto.Actor.Nombre;
         var r = await base.GuardarAsync(registro, contexto);

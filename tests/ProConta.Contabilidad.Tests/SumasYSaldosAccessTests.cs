@@ -14,6 +14,7 @@ namespace ProConta.Contabilidad.Tests;
 /// las sumas cuadran, el saldo de cada subcuenta es el del Mayor entre las mismas fechas y el cierre solo entra si se pide.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class SumasYSaldosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

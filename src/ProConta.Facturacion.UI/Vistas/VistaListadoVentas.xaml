@@ -100,6 +100,7 @@
             <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
             <DataGridTextColumn Header="Activo relacionado" Binding="{Binding Activo}" Width="*" MinWidth="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="activo" />
             <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" />
+            <DataGridTextColumn Header="Huésped" Binding="{Binding Huesped}" Width="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped" />
             <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="concepto" />
             <DataGridTextColumn Header="IVA" Binding="{Binding Iva}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="iva" />
             <DataGridTextColumn Header="Referencia" Binding="{Binding Referencia}" Width="120" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="referencia" />

@@ -4,6 +4,7 @@ using ProConta.Implantacion.ERP;
 namespace ProConta.Implantacion.Tests;
 
 /// <summary>Reglas de la fase 6 (activos) de la migración del ERP, sin BD (docs/activos.md, fase 1).</summary>
+[Trait("Area", "Implantacion")]
 public sealed class ReglasActivosErpTests
 {
     [Theory]

@@ -19,6 +19,7 @@ namespace ProConta.Contabilidad.Tests;
 /// una sola vez, con origen AEAT y sin dar por desactualizado lo que no tiene importe. Cliente de la AEAT simulado; datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class ModelosTributariosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

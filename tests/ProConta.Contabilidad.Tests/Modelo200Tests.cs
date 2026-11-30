@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// balance y la PyG, liquidación desde el cálculo del IS, cuadros de correcciones, límite de gastos financieros, aplicación del
 /// resultado, claves de la página 1, forma de declarar y fichero con el diseño de 2025. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo200Tests
 {
     private static readonly Declarante303 Declarante = new("B12345674", "Sociedad sintética", "ES9121000418450200051332");

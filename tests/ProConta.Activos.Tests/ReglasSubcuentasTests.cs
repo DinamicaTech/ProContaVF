@@ -3,6 +3,7 @@ using ProConta.Activos.Subcuentas;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Nombre por plantilla, parecido y planificación de «Generar subcuentas» (sin BD).</summary>
+[Trait("Area", "Activos")]
 public sealed class ReglasSubcuentasTests
 {
     [Theory]

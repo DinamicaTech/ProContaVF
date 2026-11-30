@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// pago; complementaria; posiciones de los diseños de registro; plazo de domiciliación; bloqueos y cuadre con las 4751 (aviso S4).
 /// Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class ModelosRetencionesTests
 {
     private static readonly Declarante303 Sociedad = new("B00000000", "Sociedad sintética, SL", "ES9121000418450200051332");

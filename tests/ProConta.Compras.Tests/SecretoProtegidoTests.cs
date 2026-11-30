@@ -6,6 +6,7 @@ using ProConta.Compras.Mantenimiento;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Cifrado de las claves de AWS que se guardan en la configuración de la sociedad.</summary>
+[Trait("Area", "Compras")]
 public sealed class SecretoProtegidoTests
 {
     [Fact]

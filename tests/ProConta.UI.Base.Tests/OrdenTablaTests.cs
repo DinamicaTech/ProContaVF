@@ -6,6 +6,7 @@ using ProConta.UI.Base.Tablas;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>La tabla común conserva la ordenación cuando la pantalla le cambia las filas (norma43/pantallas 2026-11-25 20:40).</summary>
+[Trait("Area", "UIBase")]
 public class OrdenTablaTests
 {
     public sealed record Fila(int Id, decimal Importe);

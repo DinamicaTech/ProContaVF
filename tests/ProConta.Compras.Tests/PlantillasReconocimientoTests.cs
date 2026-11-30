@@ -4,6 +4,7 @@ using static ProConta.Compras.Tests.Documentos;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Plantillas por proveedor: aprender dónde está cada campo al guardar y leerlo así en la siguiente factura.</summary>
+[Trait("Area", "Compras")]
 public sealed class PlantillasReconocimientoTests
 {
     private const string Abril = """

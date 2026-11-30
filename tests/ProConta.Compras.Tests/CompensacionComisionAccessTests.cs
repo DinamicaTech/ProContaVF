@@ -18,6 +18,7 @@ namespace ProConta.Compras.Tests;
 /// re-exportar no duplica, deshacer quita y un trimestre cerrado no toca (contra-asiento en el lote siguiente).
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class CompensacionComisionAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

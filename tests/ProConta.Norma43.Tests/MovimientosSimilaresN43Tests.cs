@@ -5,6 +5,7 @@ using ProConta.Norma43.UI.VistaModelos;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Cálculo de «Movimientos similares» (norma43/movimientos-similares) y su diálogo, sin BD.</summary>
+[Trait("Area", "Norma43")]
 public sealed class MovimientosSimilaresN43Tests
 {
     private static LineaN43 L(int id, string concepto, int ejercicio = 2026, int? especial = null, int? origen = null, int? desglose = null,

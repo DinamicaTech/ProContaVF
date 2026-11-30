@@ -12,6 +12,7 @@ namespace ProConta.Activos.Tests;
 
 /// <summary>Mantenimientos de plantillas y «Generar subcuentas» contra una copia de pruebas con datos sintéticos.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Activos")]
 public sealed class SubcuentasActivoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

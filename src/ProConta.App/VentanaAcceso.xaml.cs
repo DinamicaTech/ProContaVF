@@ -117,6 +117,26 @@ public partial class VentanaAcceso : Window
     /// <summary>Operador correcto: aparece «Dónde quieres trabajar» con lo último elegido y el foco en «Entrar».</summary>
     private async Task IdentificadoAsync(SesionAcceso sesion)
     {
+        if (sesion.DebeCambiarContrasena)
+        {
+            // Política de contraseñas (seguridad/acceso 2026-11-30): antes de elegir sociedad pone una contraseña nueva; si cancela, no entra.
+            var politica = await _acceso.Operadores.LeerPoliticaAsync();
+            var nueva = VentanaContrasena.Pedir(this, sesion.NombreOperador, UsoContrasena.AlEntrar, politica, motivo: sesion.MotivoCambioContrasena,
+                guardarAsync: async (_, clave) =>
+                {
+                    var r = await _acceso.CambiarContrasenaAlEntrarAsync(sesion, clave);
+                    return r.EsCorrecto ? null : App.Explicar(r.Error!);
+                });
+            if (nueva is null)
+            {
+                await _acceso.CerrarSesionAsync(sesion);
+                if (_conLista) ComboOperador.SelectedItem = null;
+                Mostrar(new Error("Acceso.SinCambioContrasena", "No has entrado: falta poner la contraseña nueva.", null, sesion.MotivoCambioContrasena,
+                    "Identifícate otra vez y escribe una contraseña que cumpla las reglas."));
+                if (_conLista) ComboOperador.Focus(); else CampoContrasena.Focus();
+                return;
+            }
+        }
         _sesion = sesion;
         ResumenOperador.Text = "Operador: " + sesion.NombreOperador;
         CampoOperador.IsEnabled = ComboOperador.IsEnabled = CampoContrasena.IsEnabled = false;

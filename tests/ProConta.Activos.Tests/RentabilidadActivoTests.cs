@@ -3,6 +3,7 @@ using ProConta.Activos.Gestion;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Rentabilidad del ejercicio y anual proyectada del listado de activos, sin BD (activos 2026-11-28).</summary>
+[Trait("Area", "Activos")]
 public sealed class RentabilidadActivoTests
 {
     private static readonly CriterioActivo Piso = new(new HashSet<string> { "7520001", "6250001" }, 30, false);

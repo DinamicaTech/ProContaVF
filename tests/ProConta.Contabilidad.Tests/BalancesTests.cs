@@ -9,6 +9,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Modelo sintético reducido, con la estructura del PGC Pymes 2008 (bloque › apartado › título › subtítulo).</summary>
+[Trait("Area", "Contabilidad")]
 internal static class ModelosSinteticos
 {
     public static ModeloBalance Situacion { get; } = new("SIT", "Balance de situación sintético", TipoBalance.Situacion,
@@ -61,6 +62,7 @@ internal static class ModelosSinteticos
     };
 }
 
+[Trait("Area", "Contabilidad")]
 public sealed class ClasificadorBalancesTests
 {
     [Fact]
@@ -150,6 +152,7 @@ public sealed class ClasificadorBalancesTests
 
 /// <summary>Balances sobre una copia de la maestra: el modelo PGC Pymes 2008 cargado y los apuntes de un ejercicio sintético.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class GeneradorBalancesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
