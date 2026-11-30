@@ -135,6 +135,7 @@ public static class CatalogoMigraciones
         MigracionesActivos.CuentaCorriente,
         MigracionesPlataforma.AtajosTeclado,
         MigracionesImplantacion.UbicacionContaSol,
+        MigracionesContabilidad.BienesInversion,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
