@@ -304,6 +304,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public string FichaCliente { get => _fCliente; private set => Fijar(ref _fCliente, value); }
     private ReglaVenta? ReglaFicha => _fOrigen?.Id is int o ? ReglaVenta.Para(_reglas, o, _fActivo?.Id as int?) : null;
     public string FichaClienteOrigen => _fOrigen?.Id is not int ? ""
+        : ReglaFicha is { FacturaAlHuesped: true, IdCliente: int h } ? $"Sin cliente propio se factura a nombre del huésped, que se da de alta como cliente al facturar con la cuenta 430 de {_clientes.GetValueOrDefault(h, $"cliente {h}")} (su regla de venta factura a cada huésped)."
         : ReglaFicha?.IdCliente is int c ? $"Sin cliente propio se factura a {_clientes.GetValueOrDefault(c, $"cliente {c}")}, el de su regla de venta."
         : "Su regla de venta no tiene cliente: elige uno aquí o ponlo en Parámetros y tablas › Reglas de venta.";
 
