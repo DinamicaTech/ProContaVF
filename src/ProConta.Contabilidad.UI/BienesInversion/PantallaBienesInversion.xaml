@@ -24,7 +24,7 @@
       <Setter Property="ToolTip" Value="{Binding AyudaEstado}" />
       <Style.Triggers>
         <DataTrigger Binding="{Binding EsBien}" Value="False">
-          <Setter Property="Foreground" Value="{StaticResource Pincel.TextoApagado}" />
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
         </DataTrigger>
       </Style.Triggers>
     </Style>
@@ -139,29 +139,22 @@
                           ContextMenu="{StaticResource Menu.Bienes}" SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick"
                           AutoGenerateColumns="False" HeadersVisibility="Column" AutomationProperties.Name="Libro registro de bienes de inversión">
           <pc:TablaProConta.Columns>
-            <DataGridTextColumn Header="Compra" Binding="{Binding FechaTexto}" SortMemberPath="Fecha" Width="86" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.RutaExportar="Fecha" />
-            <DataGridTemplateColumn Header="Bien" SortMemberPath="Descripcion" Width="2*" MinWidth="220" pc:TablaProConta.RutaExportar="Descripcion" pc:TablaProConta.SiempreVisible="True">
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <StackPanel Margin="4,2">
-                    <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Origen}" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Compra" Binding="{Binding FechaTexto}" SortMemberPath="Fecha" Width="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.RutaExportar="Fecha" />
+            <DataGridTextColumn Header="Bien" Binding="{Binding Descripcion}" Width="2*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="Factura de compra" Binding="{Binding Origen}" Width="2*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}"
+                                pc:TablaProConta.Ayuda="Proveedor, número de factura y cuenta de inmovilizado de la compra" />
             <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="120" ElementStyle="{StaticResource Texto.Celda}" />
             <DataGridTextColumn Header="Activo" Binding="{Binding Activo}" Width="*" MinWidth="120" ElementStyle="{StaticResource Texto.Celda}" />
             <DataGridTextColumn Header="Base" Binding="{Binding BaseTexto}" SortMemberPath="Base" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.RutaExportar="Base" />
             <DataGridTextColumn Header="IVA" Binding="{Binding CuotaTexto}" SortMemberPath="Cuota" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.RutaExportar="Cuota" />
-            <DataGridTextColumn Header="% inicial" Binding="{Binding Inicial}" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+            <DataGridTextColumn Header="% inicial" Binding="{Binding Inicial}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.Ayuda="Prorrata definitiva del año de compra, con la que se dedujo su IVA" />
             <DataGridTextColumn Header="Deducido" Binding="{Binding Deducido}" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.Ayuda="IVA que se dedujo el año de compra: IVA × % inicial" />
             <DataGridTextColumn Header="Año" Binding="{Binding Ano}" Width="64" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Ayuda="Año del periodo de regularización en que estamos" />
-            <DataGridTextColumn Header="% del año" Binding="{Binding PorcentajeAno}" Width="74" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+            <DataGridTextColumn Header="% del año" Binding="{Binding PorcentajeAno}" Width="84" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.Ayuda="Prorrata definitiva del ejercicio de trabajo" />
-            <DataGridTextColumn Header="Puntos" Binding="{Binding Puntos}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+            <DataGridTextColumn Header="Puntos" Binding="{Binding Puntos}" Width="68" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.Ayuda="Diferencia en puntos con el % inicial: solo se regulariza si pasa de 10" />
             <DataGridTextColumn Header="Regulariza" Binding="{Binding ImporteTexto}" SortMemberPath="Importe" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.RutaExportar="Importe" pc:TablaProConta.Ayuda="Regularización del ejercicio: positiva a favor, negativa en contra" />
