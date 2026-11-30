@@ -88,6 +88,7 @@ Aplicación principal (UI-PRINCIPAL): cabecera con empresa, ejercicio y operador
 - 2026-11-28 12:15 · Cómo lo he de hacer para cambiar de ejercicio sin tener que cerrar ProConta ?
 - 2026-11-28 12:18 · De paso, puedes añadir una opción para cerrar todas las pestañas abiertas ? (excepto inicio)
 - 2026-11-29 10:30 · Derived from plataforma/atajos-de-teclado: Guardar solo con Ctrl+G (se quita Ctrl+S); los atajos globales salen del catálogo; F1 abre la ayuda de teclado con el enlace «Cambiar atajos…»; Ctrl+Tab y Ctrl+Mayús+Tab cambian de pestaña; Ctrl+Mayús+F reservada para la búsqueda de pantallas y acciones.
+- 2026-11-30 10:16 · Derived from contabilidad/centros-coste/mantenimiento: entrada «Centros de coste» en la navegación, hija de «Datos maestros», junto a Activos, que abre el mantenimiento de centros de coste.
 
 ## Hand-over
 - 2026-10-31 19:30 · Hecho: ejecutable con arranque, primer administrador, acceso y ventana principal; revisado renderizando las ventanas fuera de pantalla contra una copia de la maestra en la versión 6. Pendiente (próximas entregas): búsqueda «Ir a», pestañas de pantallas con cambios pendientes, cambio de sociedad o ejercicio sin volver a entrar, franja de iconos por debajo de 150 px y posición del separador guardada por operador, barra de título propia de la maqueta, doble pantalla y el resto del catálogo de atajos.

@@ -62,6 +62,7 @@ Operadores, grupos (N:M) y permisos por ámbito: ámbito sin configurar permite 
 - 2026-11-18 16:28 · Derived from documentos: nueva acción DOCUMENTOS.EDITAR, «Documentos» (añadir, archivar, vincular, versionar y eliminar documentos); sin grupos asignados la tiene cualquier operador, sin respaldo.
 - 2026-11-24 11:20 · Derived from seguridad/pantallas: acción SEGURIDAD.OPERADORES (sin grupos, solo administradores) y reglas del rol de operador (no quitarse a sí mismo, no quedarse sin administradores).
 - 2026-11-30 09:50 · Derived from seguridad/pantallas/grupos-y-permisos: servicio para crear, renombrar y desactivar grupos y asignarles acciones, sociedades y miembros, con la regla común y las comprobaciones de seguridad, y el catálogo de acciones con su nombre y área.
+- 2026-11-30 10:16 · Derived from contabilidad/centros-coste/mantenimiento: permiso propio para ver y modificar los centros de coste que, sin grupos, sigue al de editar Parámetros y tablas.
 
 ## Hand-over
 - 2026-10-31 19:10 · Hecho: política común, ámbito de sociedades, operadores (búsqueda, grupos activos, primer administrador, cambio de contraseña) y pruebas. Pendiente: mantenimiento completo de operadores y grupos (seguridad/pantallas); ámbitos de reports (las RestriccionesReportsGrupo antiguas son de denegación y necesitan adaptarse, RF-SEG-07) y de procesos que generan asientos o borran datos (requisito 2026-10-29 17:45, sin tabla todavía); regeneración de contraseña temporal por correo.

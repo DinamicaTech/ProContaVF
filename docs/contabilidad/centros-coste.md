@@ -24,6 +24,7 @@ Centros de coste jerárquicos por sociedad y revisiones de cuenta a fecha de cor
 - 2026-10-29 17:45 · From sources/proconta-antiguo/menu-principal/ANALISIS-FUNCIONAL.md § 0, 3.12: «Regenera saldos» recalcula los saldos por periodo (0 apertura, 1-12 meses, 13 regularización, 14 cierre) a partir de los apuntes; es la reconstrucción de la caché de saldos.
 - 2026-10-31 17:53 · Derived from architecture: el catálogo de centros de coste que necesita el motor de asientos (comprobar centro imputable) y su alta jerárquica.
 - 2026-11-15 21:10 · Derived from contabilidad: aviso de salud S7 «Gastos e ingresos sin centro de coste» (gravedad atención): apuntes contabilizados del ejercicio en cuentas de los grupos 6 y 7 sin centro de coste, sin regularización ni cierre; número e importe, por cuenta; abre el Mayor de esas cuentas.
+- 2026-11-30 10:16 · Derived from contabilidad/centros-coste/mantenimiento: modificar (código, nombre, actividad de IVA, imputable), mover a otro padre recalculando ruta, nivel, orden y raíz de toda la rama, dar de baja con sus hijos, reactivar y eliminar centros sin ningún uso, en el contrato `ICatalogoCentrosCoste`.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: contrato y alta jerárquica, con pruebas (ruta y nivel, repetido, padre de otra sociedad, imputable o no). Pendiente: revisiones de cuenta a fecha de corte (falta su tabla), modificación y baja de centros, saldos por centro.
