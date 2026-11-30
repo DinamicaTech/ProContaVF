@@ -126,10 +126,20 @@ public sealed class FilaReglaVM : ModeloVista
         set => Poner("FacturaAlHuesped", value);
     }
 
+    // Las opciones de los RadioButton solo actúan al marcarse: al pasar de una regla a otra, WPF desmarca la opción del grupo antes de
+    // cambiar el enlace de la otra, y ese «false» llegaba a la regla que se dejaba y le quitaba la elección (incidencia del 2026-11-30 17:21:
+    // «A cada huésped» volvía a «A la plataforma»).
     public bool APlataforma
     {
         get => !AlHuesped;
         set { if (value) AlHuesped = false; }
+    }
+
+    /// <summary>Opción «A cada huésped, con su nombre»: solo actúa al marcarse.</summary>
+    public bool ACadaHuesped
+    {
+        get => AlHuesped;
+        set { if (value) AlHuesped = true; }
     }
 
     public OpcionCampo? Cliente
@@ -180,6 +190,13 @@ public sealed class FilaReglaVM : ModeloVista
     {
         get => !Validar;
         set { if (value) Validar = false; }
+    }
+
+    /// <summary>Opción «Numerarlas, validarlas y generar su asiento»: solo actúa al marcarse.</summary>
+    public bool NumerarYValidar
+    {
+        get => Validar;
+        set { if (value) Validar = true; }
     }
 
     // ---------- lista ----------
@@ -309,8 +326,8 @@ public sealed class FilaReglaVM : ModeloVista
     }
 
     internal void Refrescar() => Avisar(nameof(Origen), nameof(Activo), nameof(Activa), nameof(Inactiva), nameof(Concepto), nameof(ModoIva), nameof(EsExenta), nameof(EsSujeta),
-        nameof(EsDelConcepto), nameof(Causa), nameof(Porcentaje), nameof(AlHuesped), nameof(APlataforma), nameof(Cliente), nameof(Acreedor), nameof(EtiquetaCliente),
-        nameof(NotaCliente), nameof(Agrupar), nameof(PuedeAgrupar), nameof(NotaAgrupar), nameof(SepararPorActivo), nameof(PuedeSeparar), nameof(Validar), nameof(Borrador),
+        nameof(EsDelConcepto), nameof(Causa), nameof(Porcentaje), nameof(AlHuesped), nameof(APlataforma), nameof(ACadaHuesped), nameof(Cliente), nameof(Acreedor), nameof(EtiquetaCliente),
+        nameof(NotaCliente), nameof(Agrupar), nameof(PuedeAgrupar), nameof(NotaAgrupar), nameof(SepararPorActivo), nameof(PuedeSeparar), nameof(Validar), nameof(Borrador), nameof(NumerarYValidar),
         nameof(NombreOrigen), nameof(EsGeneral), nameof(NombreActivo), nameof(Orden), nameof(TextoIva), nameof(NivelIva), nameof(TextoFacturaA), nameof(TextoAgrupa),
         nameof(AyudaFila), nameof(TituloFicha), nameof(SubtituloFicha), nameof(Frase), nameof(TieneCambios), nameof(EsNueva));
 
