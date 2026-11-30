@@ -760,7 +760,8 @@ public static class MigracionesContabilidad
         "contabilidad/procesos/regularizacion-bienes-inversion",
         new CrearTabla("BienesInversion",
             "CREATE TABLE BienesInversion (IdBienInversion COUNTER CONSTRAINT PK_BienesInversion PRIMARY KEY, " +
-            "IdSociedad TEXT(3) NOT NULL CONSTRAINT FK_BienesInversion_Sociedad REFERENCES Sociedades (IdSociedad), " +
+            // Sin relación con Sociedades: Access no admite más índices en esa tabla (límite de 32).
+            "IdSociedad TEXT(3) NOT NULL, " +
             "IdIVASoportado LONG, IdAsientoCompra LONG, FechaCompra DATETIME NOT NULL, Proveedor TEXT(120), NumeroFactura TEXT(60), " +
             "CuentaContable TEXT(10), IdCentroCoste LONG, Descripcion TEXT(255) NOT NULL, " +
             "IdActivo LONG CONSTRAINT FK_BienesInversion_Activo REFERENCES Activos (IdActivo), " +
@@ -772,7 +773,8 @@ public static class MigracionesContabilidad
         new CrearTabla("RegularizacionesBienesInversion",
             "CREATE TABLE RegularizacionesBienesInversion (IdRegularizacionBienInversion COUNTER CONSTRAINT PK_RegularizacionesBienesInversion PRIMARY KEY, " +
             "IdBienInversion LONG NOT NULL CONSTRAINT FK_RegularizacionesBienesInversion_Bien REFERENCES BienesInversion (IdBienInversion), " +
-            "IdSociedadEjercicio LONG NOT NULL CONSTRAINT FK_RegularizacionesBienesInversion_Ejercicio REFERENCES SociedadesEjercicios (IdSociedadEjercicio), " +
+            // Sin relación con SociedadesEjercicios: tampoco admite más índices.
+            "IdSociedadEjercicio LONG NOT NULL, " +
             "PorcentajeDefinitivo DECIMAL(9,4) NOT NULL, Importe CURRENCY NOT NULL, IdAsiento LONG)"),
         new CrearIndice("RegularizacionesBienesInversion", "UX_RegularizacionesBienesInversion_Bien",
             "CREATE UNIQUE INDEX UX_RegularizacionesBienesInversion_Bien ON RegularizacionesBienesInversion (IdBienInversion, IdSociedadEjercicio)"))
@@ -781,7 +783,7 @@ public static class MigracionesContabilidad
         [
             new("BienesInversion", null, "Libro registro de bienes de inversión (obligatorio con prorrata): una fila por compra de un bien de inversión de una actividad en prorrata, o por compra del grupo 2 marcada como «no es bien de inversión» con su motivo."),
             new("BienesInversion", "IdBienInversion", "Identificador del bien en el libro."),
-            new("BienesInversion", "IdSociedad", "Sociedad que compró el bien."),
+            new("BienesInversion", "IdSociedad", "Sociedad que compró el bien (sin relación declarada: la tabla Sociedades ya tiene el máximo de índices de Access)."),
             new("BienesInversion", "IdIVASoportado", "Registro del libro de IVA soportado de la compra (sin restricción: el registro puede rehacerse al recontabilizar la factura)."),
             new("BienesInversion", "IdAsientoCompra", "Asiento de la compra."),
             new("BienesInversion", "FechaCompra", "Fecha de expedición de la factura de compra (o, sin ella, la del asiento)."),
@@ -804,7 +806,7 @@ public static class MigracionesContabilidad
             new("RegularizacionesBienesInversion", null, "Lo regularizado de cada bien de inversión en el asiento del 31/12 de un ejercicio (casilla 43 del 303 del 4T)."),
             new("RegularizacionesBienesInversion", "IdRegularizacionBienInversion", "Identificador de la regularización."),
             new("RegularizacionesBienesInversion", "IdBienInversion", "Bien regularizado."),
-            new("RegularizacionesBienesInversion", "IdSociedadEjercicio", "Ejercicio de la regularización."),
+            new("RegularizacionesBienesInversion", "IdSociedadEjercicio", "Ejercicio de la regularización (sin relación declarada: SociedadesEjercicios ya tiene el máximo de índices de Access)."),
             new("RegularizacionesBienesInversion", "PorcentajeDefinitivo", "Prorrata definitiva del ejercicio con la que se regularizó, en porcentaje."),
             new("RegularizacionesBienesInversion", "Importe", "Regularización del bien: positiva a favor (más IVA deducible), negativa en contra."),
             new("RegularizacionesBienesInversion", "IdAsiento", "Asiento de la regularización del ejercicio."),
