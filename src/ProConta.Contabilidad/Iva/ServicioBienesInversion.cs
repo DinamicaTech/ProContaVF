@@ -84,12 +84,12 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
     public Task<IReadOnlyList<BienInversion>> BienesAsync(string idSociedad) => bd.EjecutarAsync<IReadOnlyList<BienInversion>>(async s =>
         await s.ConsultarAsync(
             "SELECT IdBienInversion, FechaCompra, Proveedor, NumeroFactura, CuentaContable, IdCentroCoste, Descripcion, IdActivo, EsInmueble, AnoInicioUso, " +
-            "BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, MotivoExclusion, FechaTransmision FROM BienesInversion WHERE IdSociedad = ? " +
+            "BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, MotivoExclusion, FechaTransmision, IdAsientoCompra FROM BienesInversion WHERE IdSociedad = ? " +
             "ORDER BY FechaCompra DESC, IdBienInversion DESC",
             f => new BienInversion(f.Entero("IdBienInversion"), f.Fecha("FechaCompra"), (f.Texto("Proveedor") ?? "").Trim(), f.Texto("NumeroFactura")?.Trim(),
                 f.Texto("CuentaContable")?.Trim(), f.EnteroNulo("IdCentroCoste"), (f.Texto("Descripcion") ?? "").Trim(), f.EnteroNulo("IdActivo"), f.Logico("EsInmueble"),
                 f.Entero("AnoInicioUso"), f.DecimalNulo("BaseImponible") ?? 0m, f.DecimalNulo("CuotaSoportada") ?? 0m, f.DecimalNulo("PorcentajeInicial") ?? 0m,
-                f.Logico("EsBienInversion"), f.Texto("MotivoExclusion")?.Trim(), f.FechaNula("FechaTransmision")), idSociedad));
+                f.Logico("EsBienInversion"), f.Texto("MotivoExclusion")?.Trim(), f.FechaNula("FechaTransmision")) { IdAsientoCompra = f.EnteroNulo("IdAsientoCompra") }, idSociedad));
 
     /// <summary>
     /// Prorrata definitiva de cada año de la sociedad, en porcentaje: la fijada en el ejercicio o, sin ella, la «prorrata del año anterior»

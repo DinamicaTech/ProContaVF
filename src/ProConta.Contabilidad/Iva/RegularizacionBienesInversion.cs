@@ -13,6 +13,9 @@ public sealed record BienInversion(
     bool EsInmueble, int AnoInicioUso, decimal Base, decimal Cuota, decimal PorcentajeInicial, bool EsBienInversion, string? Motivo,
     DateTime? FechaTransmision = null)
 {
+    /// <summary>Asiento de la compra (para abrirlo desde el libro).</summary>
+    public int? IdAsientoCompra { get; init; }
+
     /// <summary>Años del periodo de regularización: 10 los inmuebles y 5 los demás (art. 107 LIVA).</summary>
     public int Anos => EsInmueble ? 10 : 5;
 
