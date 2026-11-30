@@ -7,6 +7,7 @@ using ProConta.Seguridad.Permisos;
 namespace ProConta.Seguridad.Tests;
 
 /// <summary>Reglas de Configuración › Grupos y permisos sin BD (seguridad/pantallas/grupos-y-permisos).</summary>
+[Trait("Area", "Seguridad")]
 public class ReglasGruposPermisosTests
 {
     // Grupos: 1 Administradores, 2 Contabilidad, 3 Facturación, 4 Consulta (inactivo). Operadores: 1 Ana (admin y contabilidad), 2 Luis (facturación), 3 Jorge (inactivo).
@@ -155,6 +156,7 @@ public class ReglasGruposPermisosTests
 
 /// <summary>Servicio de Grupos y permisos contra Access.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Seguridad")]
 public sealed class ServicioGruposPermisosTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -7,6 +7,7 @@ using ProConta.Seguridad.Permisos;
 namespace ProConta.Seguridad.Tests;
 
 /// <summary>Reglas de la política de contraseñas sin BD (seguridad/permisos/politica-contrasenas).</summary>
+[Trait("Area", "Seguridad")]
 public class PoliticaContrasenaTests
 {
     [Fact]
@@ -66,6 +67,7 @@ public class PoliticaContrasenaTests
 
 /// <summary>La política aplicada en el servicio de operadores y en el acceso, contra Access.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Seguridad")]
 public sealed class PoliticaContrasenasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
