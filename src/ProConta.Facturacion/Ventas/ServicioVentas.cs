@@ -142,6 +142,14 @@ public sealed class ServicioVentas
         var origen = origenes.FirstOrDefault(o => o.IdOrigenVenta == v.IdOrigenVenta);
         var res = AgrupadorVentas.Resolver(v, await ReglasAsync(v.IdSociedad));
         if (origen is null) r.Add(new("Ventas.SinOrigen", "Elige el origen de la venta (Airbnb, Booking, Directa…).", "IdOrigenVenta"));
+        else if (res.IdCliente is null && res.Regla is { FacturaAlHuesped: true } nominal)
+        {
+            // La regla factura a nombre de cada huésped: el cliente se da de alta al facturar con la 430 del cliente de la regla.
+            if (nominal.IdCliente is null)
+                r.Add(new("Ventas.SinCliente", $"La regla de venta de «{origen.Nombre}» factura a cada huésped pero no tiene el cliente que presta su cuenta 430: ponlo en Parámetros y tablas › Reglas de venta (o elige aquí el cliente de esta venta).", "IdCliente"));
+            else if (string.IsNullOrWhiteSpace(v.Titular))
+                r.Add(new("Ventas.SinHuesped", "Su regla de venta factura a nombre de cada huésped: escribe el nombre del huésped (o elige aquí el cliente de esta venta).", "Titular"));
+        }
         else if (res.IdCliente is null)
             r.Add(new("Ventas.SinCliente", $"No hay regla de venta con cliente para «{origen.Nombre}» y este activo: elige el cliente al que se factura esta venta (o ponlo en Parámetros y tablas › Reglas de venta).", "IdCliente"));
         if (v.FechaReferencia == default) r.Add(new("Ventas.SinFecha", "Escribe la fecha de la venta (en una reserva, la de entrada): decide el mes en que se factura.", "FechaReferencia"));
@@ -257,8 +265,8 @@ public sealed class ServicioVentas
     /// Factura nominal al huésped (facturacion/reservas 2026-11-25 14:13): cada venta pendiente sin cliente cuya regla de venta
     /// lo pide recibe como cliente a su huésped. El huésped se da de alta como tercero (persona física con el nombre, el email
     /// y el teléfono de la reserva, sin NIF hasta que se escriba en su ficha) con el rol de cliente y, como cuenta, la misma
-    /// 430 que el cliente de la regla, que es la de todos los huéspedes del origen. Un huésped que repite (mismo email entre
-    /// los clientes de esa 430) reutiliza su ficha. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
+    /// 430 que el cliente de la regla, que es la de todos los huéspedes del origen. Un huésped que repite (mismo email o, si
+    /// no, mismo nombre completo entre los clientes de esa 430) reutiliza su ficha. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
     /// </summary>
     public async Task<AltaHuespedes> AsegurarClientesHuespedAsync(string idSociedad, Actor actor)
     {
@@ -277,6 +285,7 @@ public sealed class ServicioVentas
         var avisadas = new HashSet<int>();
         var identidades = new Dictionary<int, int?>();
         var porEmail = new Dictionary<(int, string), int>();
+        var porNombre = new Dictionary<(int, string), int>();
         int altas = 0, ventas = 0;
         var nombres = await NombresClientesAsync();
         foreach (var (v, regla) in candidatas)
@@ -310,6 +319,18 @@ public sealed class ServicioVentas
                     "WHERE t.Email = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
                     f => (int?)f.Entero("IdCliente"), email, idSociedad, idIdentidad, idClienteRegla));
             }
+            // Sin coincidencia por email (Booking inventa uno distinto en cada reserva), el mismo nombre completo entre los
+            // huéspedes de esa 430 es el mismo huésped (facturacion/reservas 2026-11-30 17:50).
+            var nombre = string.Join(' ', v.Titular!.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (idCliente is null)
+            {
+                if (porNombre.TryGetValue((idIdentidad, nombre.ToLowerInvariant()), out var yaVisto)) idCliente = yaVisto;
+                else idCliente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+                    "SELECT TOP 1 c.IdCliente FROM (Terceros AS t INNER JOIN Clientes AS c ON c.IdTercero = t.IdTercero) " +
+                    "INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = c.IdCliente " +
+                    "WHERE t.Nombre = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
+                    f => (int?)f.Entero("IdCliente"), nombre, idSociedad, idIdentidad, idClienteRegla));
+            }
             if (idCliente is null)
             {
                 var alta = await AltaHuespedAsync(v, idSociedad, idIdentidad, actor);
@@ -322,6 +343,7 @@ public sealed class ServicioVentas
                 altas++;
             }
             if (email is not null) porEmail[(idIdentidad, email.ToLowerInvariant())] = idCliente.Value;
+            porNombre[(idIdentidad, nombre.ToLowerInvariant())] = idCliente.Value;
             var ahora = _reloj.Ahora;
             if (await _bd.EjecutarAsync(s => RepositorioVentas.AsignarClienteHuespedAsync(s, v.IdVentaPorFacturar, idCliente.Value, ahora))) ventas++;
         }

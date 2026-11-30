@@ -114,7 +114,7 @@ VeriFactuConfiguracion.IdSistemaInformatico: Identificador de dos caracteres dec
 VeriFactuConfiguracion.VersionSistemaInformatico: Versión instalada del sistema informático que genera el registro.
 VeriFactuConfiguracion.NumeroInstalacion: Identificador estable y único de esta instalación de ProConta.
 VeriFactuConfiguracion.IndicadorMultiplesOT: S/N. Indica si esta instalación gestiona varios obligados tributarios.
-VeriFactuEnvios.EstadoEnvio: Resultado técnico del intento: ACEPTADO, ACEPTADO_DUPLICADO, RECHAZADO, ERROR_PREVIO_ENVIO o COMUNICACION_DUDOSA. Los errores legados pueden conservar el valor ERROR.
+VeriFactuEnvios.EstadoEnvio: Estado técnico del intento: PENDIENTE (registrado, sin respuesta), RESPONDIDO (la AEAT contestó), ENVIANDO (transmitido sin respuesta clara) o ERROR (no salió nada). El resultado está en VeriFactuRespuestas.ResultCode.
 VeriFactuEnvios.IdLoteEnvio: Lote o petición AEAT que contiene este intento de envío. Relacionado con VeriFactuLotesEnvio.IdLoteEnvio.
 VeriFactuLotesEnvio: Peticiones o lotes remitidos a la AEAT, cada uno con uno o varios intentos de envío de facturas.
 VeriFactuLotesEnvio.IdLoteEnvio: Identificador autonumérico de la petición o lote VeriFactu.
@@ -122,4 +122,5 @@ VeriFactuLotesEnvio.FechaHoraGeneracion: Fecha y hora en que se construyó el XM
 VeriFactuLotesEnvio.FechaHoraEnvio: Fecha y hora en que se remitió el lote a la AEAT.
 VeriFactuLotesEnvio.Operador: Usuario u operador que inició el envío.
 VeriFactuLotesEnvio.IdSociedadEjercicio: Sociedad y obligado tributario al que pertenece la petición AEAT. Un lote no puede mezclar emisores.
+VeriFactuRespuestas.ResultCode: Resultado del intento: ACEPTADO, ACEPTADO_DUPLICADO, RECHAZADO, ERROR_PREVIO_ENVIO o COMUNICACION_DUDOSA.
 VeriFactuRespuestas.EsDuplicado: Indica que la AEAT rechazó el reenvío como duplicado y proporcionó el estado del registro almacenado previamente.

@@ -263,6 +263,27 @@ public sealed class VentasAccessTests : IDisposable
         Assert.True((await servicio.GuardarAsync(v, _actor)).Guardada);
     }
 
+    [Fact]
+    public async Task ConReglaAlHuespedSeGuardaSinClientePropioSiTieneHuesped()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET FacturaAlHuesped = True, Agrupar = 'NO' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var v = servicio.Nueva("T01", airbnb);
+        v.FechaReferencia = new DateTime(2026, 1, 10);
+        v.Importe = 500m;
+        // Sin nombre del huésped no hay a quién facturar.
+        var sinHuesped = await servicio.GuardarAsync(v, _actor);
+        Assert.False(sinHuesped.Guardada);
+        Assert.Contains(sinHuesped.Incidencias, i => i.Codigo == "Ventas.SinHuesped");
+        Assert.DoesNotContain(sinHuesped.Incidencias, i => i.Codigo == "Ventas.SinCliente");
+        // Con el huésped se guarda sin cliente propio: se le da de alta al facturar.
+        v.Titular = "Huésped Sintético";
+        var r = await servicio.GuardarAsync(v, _actor);
+        Assert.True(r.Guardada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+    }
+
     private static ReservaAvaibook Reserva(string clave, string partner, DateTime entrada, int noches, decimal total, string estado = "CONFIRMED", string alojamiento = "377813") =>
         new(clave, clave, estado, "PARTNER", partner, entrada, entrada.AddDays(noches), alojamiento, "Apartamento sintético", total, Math.Round(total * 0.155m, 2), "Huésped");
 
@@ -484,5 +505,13 @@ public sealed class VentasAccessTests : IDisposable
         await importador.AplicarAsync("T01", [h4 with { ExternalId = "H5", Id = "H5", CheckIn = new DateTime(2026, 3, 2), CheckOut = new DateTime(2026, 3, 4) }], _actor);
         var b5 = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
         Assert.Equal("F1", (await Facturas().ObtenerAsync(b5.IdFactura))!.TipoFactura);
+
+        // La huésped repite con el email que inventa Booking para la reserva: se la reconoce por el nombre y no se duplica su ficha
+        // (facturacion/reservas 2026-11-30 17:50).
+        var h6 = Reserva("H6", "Airbnb", new DateTime(2026, 4, 2), 2, 200m) with { TravellerName = "Ana  Sintética", TravellerEmail = "anasin.123456@guest.booking.com" };
+        await importador.AplicarAsync("T01", [h6], _actor);
+        var v6 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H6");
+        Assert.Equal(ventas[0].IdCliente, v6.IdCliente);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Terceros WHERE Nombre = 'Ana Sintética'"));
     }
 }

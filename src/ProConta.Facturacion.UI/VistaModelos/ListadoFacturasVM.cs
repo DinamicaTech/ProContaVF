@@ -102,7 +102,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
             new("Todos los estados", null), new("Borrador", nameof(EstadoFactura.Borrador)), new("Validada", nameof(EstadoFactura.Validada)),
             new("Rectificación pendiente", nameof(EstadoFactura.RectificacionPendiente)), new("Rectificada", nameof(EstadoFactura.Rectificada))
         ];
-        OpcionesVeriFactu = [new("VeriFactu: todas", null), new("No aplica", "No aplica"), new("Sin VeriFactu", "Sin VeriFactu"), new("Pendiente", "Pendiente")];
+        OpcionesVeriFactu = [new("VeriFactu: todas", null), new("No aplica", "No aplica"), new("Sin VeriFactu", "Sin VeriFactu"), new("Pendiente", "Pendiente"), new("Aceptada", "Aceptada")];
         OpcionesOrigen = [new("Todos los orígenes", null), new("Manual", "Manual"), new("Programada", "Programada"), new("Venta", "Venta"), new("Rectificativa", "Rectificativa")];
         OpcionesSerie.Add(new("Todas las series", null));
         _filtroEstado = OpcionesEstado[0];
@@ -320,7 +320,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaFacturaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoValidar), nameof(TextoContabilizar), nameof(TextoDeshacerExportacion),nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoEnviarCorreo), nameof(TextoPdf), nameof(TextoRegenerarPdf));
+        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoValidar), nameof(TextoContabilizar), nameof(TextoDeshacerExportacion),nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoEnviarCorreo), nameof(TextoEnviarVeriFactu), nameof(TextoPdf), nameof(TextoRegenerarPdf));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -459,7 +459,23 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public ICommand RefrescarCommand { get; }
     public ICommand LimpiarFiltrosCommand { get; }
 
-    public string MotivoVeriFactu => "VeriFactu aún no está disponible en esta versión.";
+    /// <summary>«Enviar pendientes a VeriFactu»: las facturas seleccionadas pendientes de validar (numeradas y sin aceptar por la AEAT).</summary>
+    public string TextoEnviarVeriFactu => ConCuenta("Enviar pendientes a VeriFactu", Ambito.Count(f => f.Datos.Estado == EstadoFactura.PendienteValidar));
+    public ICommand EnviarVeriFactuCommand => _enviarVeriFactu ??= new ComandoDelegado(() => _ = EnviarVeriFactuAsync(), () => VeriFactuActivo && Ambito.Any(f => f.Datos.Estado == EstadoFactura.PendienteValidar));
+    private ICommand? _enviarVeriFactu;
+
+    /// <summary>Envía a la AEAT, una tras otra, las pendientes seleccionadas; un rechazo no detiene las demás. Al final, el resumen.</summary>
+    private async Task EnviarVeriFactuAsync()
+    {
+        // En orden de número: la cadena de la AEAT y el orden de fechas de la serie siguen la numeración.
+        var pendientes = Ambito.Where(f => f.Datos.Estado == EstadoFactura.PendienteValidar).OrderBy(f => f.Datos.NumeroFactura, StringComparer.Ordinal).ToList();
+        var correctas = new List<string>();
+        var problemas = new List<string>();
+        foreach (var b in pendientes)
+            Anotar(b, await _s.Facturas.EnviarAVeriFactuAsync(b.Datos.IdFactura, _s.Actor), correctas, problemas);
+        await CargarAsync(_activa?.Datos.IdFactura);
+        Informar(correctas.Count == 1 ? $"Aceptada por la AEAT {correctas[0]}" : $"{Formatos.Plural(correctas.Count, "factura aceptada", "facturas aceptadas")} por la AEAT", correctas, problemas);
+    }
     public ICommand EnviarCorreoCommand { get; }
     public ICommand VerCorreoCommand { get; }
     public string TextoEnviarCorreo => ConCuenta("Enviar por correo…", Ambito.Count(f => !f.Datos.EsBorrador));
@@ -550,6 +566,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     private static void Anotar(FilaFacturaVM b, ResultadoValidacion r, List<string> correctas, List<string> problemas)
     {
         if (!r.Validada) problemas.Add($"{b.Numero}: {string.Join(" ", r.Incidencias.Select(i => i.Mensaje))}");
+        else if (r.PendienteAeat) problemas.Add($"{r.Factura!.NumeroFactura}: numerada, pendiente de la AEAT. {r.VeriFactu?.Resultado.Mensaje ?? string.Join(" ", r.Incidencias.Where(i => !i.EsAviso).Select(i => i.Mensaje))}");
         else if (!r.Contabilizada) problemas.Add($"{r.Factura!.NumeroFactura}: validada pero sin asiento. {string.Join(" ", (r.ErrorContabilizacion ?? []).Select(e => e.Mensaje))}");
         else correctas.Add(r.Factura!.NumeroFactura!);
     }

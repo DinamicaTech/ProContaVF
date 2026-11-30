@@ -140,7 +140,7 @@ public sealed class NavegacionMantenimientoTests
     {
         var p = new ProveedorConComplemento(new ProveedorFalso("sociedades", "Empresas y ejercicios", "IdSociedad", "Telefono", "IbanDomiciliacion"),
             new ComplementoCertificadoEmpresa(null!, "ident", "IbanDomiciliacion", certificados: () => []));
-        Assert.Equal(new[] { "IdSociedad", "Telefono", "Huella", "HuellaGuardada", "IbanDomiciliacion" }, p.Campos.Select(c => c.Clave));
+        Assert.Equal(new[] { "IdSociedad", "Telefono", "Huella", "HuellaGuardada", "Entorno", "IbanDomiciliacion" }, p.Campos.Select(c => c.Clave));
         Assert.True(p.Campos[2].NuevaFila);
         Assert.Equal("probaraeat", p.Campos[3].AccionJunto);
         Assert.Contains(p.Acciones, a => a.Clave == "probaraeat");
