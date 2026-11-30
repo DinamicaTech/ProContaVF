@@ -67,10 +67,11 @@ public class CentrosCosteVMTests
         Assert.False(baja.PuedeAceptar);
         Assert.Contains("43 · Banco Norte", baja.TextoBloqueo);
         Assert.Contains("43, 431", baja.TextoHijos);
-        var sinActivos = new ArbolVista([C(2, null, "43", "Banco Norte", uso: new UsoCentroCoste(Subcuentas: 2)), C(5, null, "5", "Bancos")], []);
+        var sinActivos = new ArbolVista([C(2, null, "43", "Banco Norte", uso: new UsoCentroCoste(Subcuentas: 2, TextosClave: 1)), C(5, null, "5", "Bancos")], []);
         var b2 = new BajaCentrosVM(Ctx(), sinActivos, [2]);
         Assert.True(b2.HaySustitucion);
         Assert.Equal(["Dejarlo vacío", "5 · Bancos"], b2.Sustitutos.Select(s => s.Texto));
-        Assert.Contains("2 subcuentas", b2.TextoSustitucion);
+        Assert.Equal(3, b2.PorDefecto);
+        Assert.Contains("2 subcuentas y 1 texto clave de compras", b2.TextoSustitucion);
     }
 }

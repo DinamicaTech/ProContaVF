@@ -497,7 +497,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         var vm = new BajaCentrosVM(_ctx, _arbol, ids);
         if (!_dialogos.Baja(vm) || vm.Hecho is not { } hecho) return;
         _ctx.Avisar($"{Formatos.Plural(hecho.Centros, "centro dado", "centros dados")} de baja" +
-            (hecho.Sustituciones > 0 ? $"; {Formatos.Plural(hecho.Sustituciones, "subcuenta, concepto o proveedor cambia", "subcuentas, conceptos o proveedores cambian")} de centro por defecto" : "") +
+            (hecho.Sustituciones > 0 ? $"; {Formatos.Plural(hecho.Sustituciones, "subcuenta, concepto, proveedor o texto clave cambia", "subcuentas, conceptos, proveedores o textos clave cambian")} de centro por defecto" : "") +
             (_filtroEstado == "Activos" ? ". Elige «De baja» o «Todos» para verlos." : "."));
         _ficha = null;
         await CargarAsync();
