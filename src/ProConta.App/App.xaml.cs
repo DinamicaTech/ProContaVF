@@ -107,7 +107,7 @@ public partial class App : Application
             var sociedades = new ServicioSociedadesAccess(bd);
             _acceso = new ServicioAcceso(bd, sociedades);
 
-            if (!await _acceso.Operadores.HayOperadoresAsync() && !VentanaPrimerAdministrador.Crear(_acceso.Operadores))
+            if (!await _acceso.Operadores.HayOperadoresAsync() && !VentanaPrimerAdministrador.Crear(_acceso.Operadores, await _acceso.Operadores.LeerPoliticaAsync()))
             {
                 Shutdown(0);
                 return;
