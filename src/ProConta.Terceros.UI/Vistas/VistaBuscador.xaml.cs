@@ -22,6 +22,9 @@ public partial class VistaBuscador : UserControl
         {
             if (DataContext is BuscadorTercerosVM { ModoSeleccion: true })
             {
+                // Al elegir un tercero en una ventana se elige uno solo y sin menú de acciones.
+                Tabla.SelectionMode = DataGridSelectionMode.Single;
+                Tabla.ContextMenu = null;
                 BotonNuevo.Visibility = Visibility.Collapsed;
                 BotonAbrir.Visibility = Visibility.Collapsed;
                 TituloPantalla.Visibility = Visibility.Collapsed;
@@ -45,6 +48,14 @@ public partial class VistaBuscador : UserControl
             menu.IsOpen = true;
         }
     }
+
+    /// <summary>La selección de la tabla (normal de Windows) va al VM para el menú contextual.</summary>
+    private void Tabla_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Vm is { } vm && ReferenceEquals(e.OriginalSource, Tabla)) vm.Seleccion = Tabla.SelectedItems.OfType<FilaBuscador>().ToList();
+    }
+
+    private void Menu_Opened(object sender, RoutedEventArgs e) => Vm?.PrepararMenu();
 
     private void Tabla_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {

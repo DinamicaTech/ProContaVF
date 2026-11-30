@@ -141,4 +141,34 @@ public sealed class ModuloTerceros
     }
 
     internal void Avisar(string texto) => _anfitrion.Avisar(texto);
+
+    /// <summary>Eliminar y fusionar fichas (terceros/tercero 2026-11-30); null, el menú contextual no lo ofrece.</summary>
+    internal BajasFusionesTerceros? BajasFusiones => _s.BajasFusiones;
+
+    /// <summary>
+    /// ¿Puede el operador eliminar y fusionar terceros? Lo conecta el contenedor con el permiso «Eliminar y fusionar terceros»; null, sí
+    /// (el servicio lo vuelve a comprobar al hacerlo).
+    /// </summary>
+    public Func<Task<bool>>? PuedeEliminarOFusionar { get; set; }
+
+    /// <summary>Títulos de las fichas abiertas de esos terceros que tienen cambios sin guardar.</summary>
+    internal IReadOnlyList<string> FichasConCambios(IReadOnlyCollection<int> ids) =>
+        _fichas.Where(f => ids.Contains(f.Clave) && f.TieneCambios).Select(f => f.Titulo).ToList();
+
+    /// <summary>Cierra las fichas abiertas de esos terceros (sin cambios: comprobado antes) para que nadie edite una ficha eliminada.</summary>
+    internal void CerrarFichas(IReadOnlyCollection<int> ids)
+    {
+        foreach (var f in _fichas.Where(f => ids.Contains(f.Clave)).ToList())
+        {
+            _anfitrion.Cerrar(f);
+            _fichas.Remove(f);
+        }
+    }
+
+    /// <summary>Se han eliminado o fusionado fichas: el buscador vuelve a leerlas.</summary>
+    internal void TercerosCambiados()
+    {
+        _s.Buscador.Invalidar();
+        _buscador?.Refrescar();
+    }
 }

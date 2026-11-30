@@ -210,6 +210,7 @@ public partial class VentanaPrincipal : Window
             new ProConta.Norma43.Conciliacion.OrigenAsientoN43());
         // Ventas, compras y terceros actualizan los textos de los asientos de banco enlazados (norma43/conciliacion/actualizar-textos).
         var asientosBanco = new ProConta.Norma43.Conciliacion.AsientosBancoN43(bd);
+        var puedeEliminarTerceros = new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador);
         var servicios = new ServiciosTerceros(
             new RepositorioTercerosAccess(bd), new BuscadorTerceros(bd), new CatalogoPerfilesAccess(bd), new ServicioRoles(bd, cuentas), cuentas,
             () => new FuenteGeografiaAccess(bd).CargarAsync(), contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador),
@@ -219,8 +220,14 @@ public partial class VentanaPrincipal : Window
             // Mandato SEPA del cliente: el acreedor es la sociedad activa (terceros/roles/mandato-sepa).
             new ProConta.Terceros.Roles.LectorAcreedorSepa(bd),
             // El buscador de subcuentas muestra el centro de coste por defecto (contabilidad/cuenta-contable 2026-11-28).
-            new CatalogoCentrosCosteAccess(bd));
-        _terceros = new ModuloTerceros(servicios, _area, new DialogosTerceros(servicios));
+            new CatalogoCentrosCosteAccess(bd),
+            // Eliminar y fusionar fichas desde el menú contextual del buscador (terceros/tercero 2026-11-30), con su permiso.
+            new BajasFusionesTerceros(bd, cuentas, new CambioSubcuentaTercero(bd, cuentas, new MotorAsientosAccess(bd), asientosBanco),
+                () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar)));
+        _terceros = new ModuloTerceros(servicios, _area, new DialogosTerceros(servicios))
+        {
+            PuedeEliminarOFusionar = () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar),
+        };
 
         // Mayor (contabilidad/mayor): pestaña Contabilidad › Mayor y el mismo control embebido en la ficha de terceros.
         _mayor = new ProConta.Contabilidad.UI.Mayor.ModuloMayor(
