@@ -60,6 +60,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     private CuentaRol? _cuentaRetencion;
     private ConfiguracionEjercicio? _config;
     private IReadOnlyList<decimal> _tiposIva = [21m, 10m, 4m, 0m];
+    private IReadOnlyList<TipoFacturaAeat> _tiposFactura = [];
     private IReadOnlyList<OpcionCentroCoste> _centros = [SinCentro];
     private IReadOnlyList<ActivoLinea> _activos = [];
     private IReadOnlyDictionary<int, string> _seriesPorCentro = new Dictionary<int, string>();
@@ -79,7 +80,8 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         DescartarCommand = new ComandoDelegado(Descartar, () => TieneCambios);
         ValidarCommand = new ComandoDelegado(() => _ = ValidarAsync(), () => EsBorrador && !EsProgramada && _puedeValidar && !_cargando);
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => Guardada && _puedeEditar && !_cargando);
-        EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => EsBorrador && _puedeEditar && !_cargando);
+        EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => MostrarEliminar && _puedeEditar && !_cargando);
+        VolverABorradorCommand = new ComandoDelegado(() => _ = VolverABorradorAsync(), () => MostrarVolverABorrador && _puedeValidar && !_cargando && !_enviandoVeriFactu);
         RectificarCommand = new ComandoDelegado(() => _ = RectificarAsync(), () => PuedeRectificar);
         PdfCommand = new ComandoDelegado(() => _ = PdfAsync(), () => _p is null && !_f.EsNueva && !_cargando);
         BuscarClienteCommand = new ComandoDelegado(() => _ = BuscarClienteAsync(), () => EditableCliente);
@@ -159,6 +161,10 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     /// <summary>«Enviar a VeriFactu» solo se ve con el parámetro general activado y la factura numerada pero sin aceptar por la AEAT.</summary>
     public bool MostrarEnviarVeriFactu => _p is null && _veriFactuActivo && _f.Estado == EstadoFactura.PendienteValidar;
+    /// <summary>«Volver a borrador» en una pendiente de validar: antes pregunta a la AEAT si la tiene.</summary>
+    public bool MostrarVolverABorrador => _p is null && _f.Estado == EstadoFactura.PendienteValidar;
+    /// <summary>«Eliminar» en un borrador sin número (uno numerado no se borra: dejaría un hueco en la serie).</summary>
+    public bool MostrarEliminar => EsBorrador && _f.NumeroFactura is null;
     private bool PuedeEnviarVeriFactu => MostrarEnviarVeriFactu && _puedeValidar && !_cargando && !_enviandoVeriFactu;
     private bool _enviandoVeriFactu;
     public bool MostrarPdf => _p is null;
@@ -175,9 +181,13 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public string? MotivoSoloLectura =>
         _cargando ? null
         : !EsBorrador && _validadaModificable && _puedeEditar ? null
-        : _f.Estado == EstadoFactura.PendienteValidar ? "Esta factura ya tiene número y está pendiente de que la AEAT la acepte: solo puedes cambiar sus notas internas. Pulsa «Enviar a VeriFactu» para reintentarlo."
+        : _f.Estado == EstadoFactura.PendienteValidar ? "Esta factura ya tiene número y está pendiente de que la AEAT la acepte: solo puedes cambiar sus notas internas. Pulsa «Enviar a VeriFactu» para reintentarlo o «Volver a borrador» para corregirla."
         : !EsBorrador ? "Esta factura ya se ha enviado a VeriFactu o está rectificada: solo puedes cambiar sus notas internas. Para corregirla, crea una rectificativa."
         : !_puedeEditar ? "Tu perfil es de consulta: puedes ver el borrador pero no cambiarlo."
+        : null;
+
+    public string? AvisoBorradorNumerado => EsBorradorNumerado
+        ? $"Esta factura volvió a borrador para corregirla y conserva su número {_f.NumeroFactura} y su fecha, que no cambian: corrige lo que haga falta y valídala de nuevo. No se puede eliminar porque dejaría un hueco en la serie."
         : null;
 
     public string? AvisoRectificativa => _f.EsRectificativa && EsBorrador
@@ -219,7 +229,13 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         set { if (value is not null && value.IdSerie != _f.IdSerie) { _f.IdSerie = value.IdSerie; Cambio(); } }
     }
 
-    public bool PuedeCambiarSerie => Editable && EsBorrador && !_f.EsRectificativa;
+    public bool PuedeCambiarSerie => Editable && EsBorrador && !_f.EsRectificativa && !EsBorradorNumerado;
+    /// <summary>El tipo se elige en un borrador; en una rectificativa, entre R1 y R4 (la de una simplificada es siempre R5).</summary>
+    public bool PuedeCambiarTipo => Editable && EsBorrador && (!_f.EsRectificativa || _f.TipoFactura != "R5");
+    /// <summary>Pendiente que volvió a borrador: conserva su número y su fecha (facturacion/verifactu/recuperacion-rectificativas).</summary>
+    public bool EsBorradorNumerado => _p is null && EsBorrador && _f.NumeroFactura is not null;
+    /// <summary>La fecha de factura no se escribe: factura de solo lectura o borrador que ya tiene número.</summary>
+    public bool FechaFacturaFija => SoloLectura || EsBorradorNumerado;
 
     public TipoFacturaAeat? TipoFactura
     {
@@ -611,6 +627,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public ICommand VolverCommand { get; }
     public ICommand EnviarCorreoCommand { get; }
     public ICommand EnviarVeriFactuCommand { get; }
+    public ICommand VolverABorradorCommand { get; }
 
     /// <summary>
     /// Se ha añadido una línea y el foco debe ir a ella: a la cantidad si viene de un concepto, o al nombre si es una
@@ -681,7 +698,8 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
             _centros = [SinCentro, .. centros.Where(c => c.EstaActivo && c.EsImputable).Select(c => new OpcionCentroCoste(c.IdCentroCoste, $"{c.Codigo.Trim()} · {c.Nombre.Trim()}"))];
             _activos = await _s.Apoyo.ActivosAsync(_s.Trabajo);
             Rellenar(Series, await _s.Facturas.SeriesAsync(_s.Trabajo.IdSociedadEjercicio));
-            Rellenar(TiposFactura, await _s.Apoyo.TiposFacturaAsync());
+            _tiposFactura = await _s.Apoyo.TiposFacturaAsync();
+            Rellenar(TiposFactura, _tiposFactura);
             Rellenar(FormasPago, await _s.FormasPago.ListarAsync());
         }
         catch (Exception ex)
@@ -705,6 +723,10 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     private async Task MostrarAsync(FacturaVenta f)
     {
         _f = f.Clonar();
+        // Una rectificativa elige entre los tipos de rectificativa (R1 a R4, o R5 si rectifica una simplificada); las demás, entre los que no lo son.
+        Rellenar(TiposFactura, _f.EsRectificativa
+            ? ReglasFactura.TiposRectificativa(_f.TipoFactura == "R5" ? "F2" : "F1").Select(t => new TipoFacturaAeat(t.Codigo, t.Texto[(t.Codigo.Length + 3)..], true))
+            : _tiposFactura.Where(t => !t.EsRectificativa));
         _p?.CambiarPlantilla(_f);
         _idClienteCongelado = f.IdCliente;
         _validadaModificable = _p is null && !f.EsBorrador && await _s.Facturas.SePuedeModificarAsync(f);
@@ -1018,6 +1040,30 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         finally { _enviandoVeriFactu = false; }
     }
 
+    /// <summary>Pregunta a la AEAT y, si no tiene la factura, la devuelve a borrador con su número y su fecha.</summary>
+    private async Task VolverABorradorAsync()
+    {
+        if (TieneCambios && !await GuardarAsync()) return;
+        if (_modulo.Dialogos.Preguntar($"Volver a borrador {_f.NumeroFactura}",
+                "Antes de abrirla para corregirla pregunto a la AEAT si ya tiene esta factura. Si la tiene aceptada, queda validada y no vuelve a borrador; si no contesta, sigue pendiente. Si vuelve, conserva su número y su fecha.",
+                null,
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true),
+                new OpcionMensaje("Consultar y volver a borrador", "Consulta a la AEAT y, si no la tiene, la deja en borrador", Principal: true)) != 1) return;
+        _enviandoVeriFactu = true;
+        try
+        {
+            var r = await _s.Facturas.VolverABorradorAsync(_f.IdFactura, _s.Actor);
+            if (!r.EsCorrecto) { MostrarErrores("No ha vuelto a borrador", r.Errores); return; }
+            await MostrarAsync(r.Valor.Factura);
+            _modulo.FacturaCambiada(_f.IdFactura);
+            if (r.Valor.Desenlace == DesenlaceVolverABorrador.Borrador) _modulo.Avisar(r.Valor.Mensaje);
+            else
+                _modulo.Dialogos.Preguntar(r.Valor.Desenlace == DesenlaceVolverABorrador.Validada ? $"Factura {_f.NumeroFactura} validada" : $"Factura {_f.NumeroFactura} sigue pendiente",
+                    r.Valor.Mensaje, null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        }
+        finally { _enviandoVeriFactu = false; CommandManager.InvalidateRequerySuggested(); }
+    }
+
     private async Task MostrarResultadoAsync(ResultadoValidacion r)
     {
         await MostrarAsync(r.Factura!);
@@ -1109,11 +1155,11 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     private async Task RectificarAsync()
     {
         if (TieneCambios && !await GuardarAsync()) return;
-        var tipo = ReglasFactura.TipoRectificativaDe(_f.TipoFactura);
-        var motivo = _modulo.Dialogos.PedirMotivoRectificacion(_f.NumeroFactura ?? _f.Rotulo,
-            $"Se crea un borrador rectificativo {tipo} en la serie de rectificativas con las mismas líneas y las cantidades en negativo. Mientras sea borrador, {_f.NumeroFactura} queda en «Rectificación pendiente»; al validarlo pasa a «Rectificada». Si eliminas el borrador, vuelve a «Validada».");
-        if (motivo is null) return;
-        var r = await _s.Facturas.CrearRectificativaAsync(_f.IdFactura, motivo, _s.Trabajo, _s.Actor);
+        var tipos = ReglasFactura.TiposRectificativa(_f.TipoFactura);
+        var eleccion = _modulo.Dialogos.PedirMotivoRectificacion(_f.NumeroFactura ?? _f.Rotulo,
+            $"Se crea un borrador rectificativo en la serie de rectificativas con las mismas líneas y las cantidades en negativo. Mientras sea borrador, {_f.NumeroFactura} queda en «Rectificación pendiente»; al validarlo pasa a «Rectificada». Si eliminas el borrador, vuelve a «Validada».", tipos);
+        if (eleccion is not { } e) return;
+        var r = await _s.Facturas.CrearRectificativaAsync(_f.IdFactura, e.Motivo, _s.Trabajo, _s.Actor, e.Tipo);
         if (!r.EsCorrecto) { MostrarErrores("No se ha creado la rectificativa", r.Errores); return; }
         await RecargarAsync(_f.IdFactura);
         _modulo.FacturaCambiada(r.Valor.IdFactura);

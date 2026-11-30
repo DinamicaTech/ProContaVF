@@ -65,12 +65,15 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Content="Duplicar" Command="{Binding DuplicarCommand}" Margin="8,0,0,0" ToolTip="{Binding AyudaDuplicar}" />
           <Button Content="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" Style="{StaticResource Boton.Peligro}" Margin="8,0,0,0"
-                  Visibility="{Binding EsBorrador, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaEliminar}" />
+                  Visibility="{Binding MostrarEliminar, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaEliminar}" />
           <Button Content="{Binding TextoPdf}" Command="{Binding PdfCommand}" Margin="8,0,0,0" ToolTip="{Binding AyudaPdf}"
                   Visibility="{Binding MostrarPdf, Converter={StaticResource Visible}}" />
           <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.send}"
                   Visibility="{Binding MostrarEnviarCorreo, Converter={StaticResource Visible}}"
                   ToolTip="{pc:Tecla FacturaVenta.EnviarCorreo, Texto='Abre el correo de esta factura con su PDF, la plantilla y los destinatarios del cliente, para revisarlo y enviarlo'}" />
+          <Button Content="Volver a borrador…" Command="{Binding VolverABorradorCommand}" Margin="8,0,0,0"
+                  Visibility="{Binding MostrarVolverABorrador, Converter={StaticResource Visible}}"
+                  ToolTip="Pregunta a la AEAT si ya tiene esta factura y, si no la tiene, la deja en borrador con su número y su fecha para corregirla" />
           <Button Content="Enviar a VeriFactu" Command="{Binding EnviarVeriFactuCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" ToolTip="{Binding MotivoVeriFactu}"
                   Visibility="{Binding MostrarEnviarVeriFactu, Converter={StaticResource Visible}}" />
           <Button Content="Rectificar…" Command="{Binding RectificarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
@@ -93,6 +96,9 @@
         <StackPanel Margin="18,14" MinWidth="1180">
           <pc:Nota Tipo="Info" Margin="0,0,0,14" Visibility="{Binding MotivoSoloLectura, Converter={StaticResource Visible}}">
             <TextBlock Text="{Binding MotivoSoloLectura}" TextWrapping="Wrap" />
+          </pc:Nota>
+          <pc:Nota Tipo="Info" Margin="0,0,0,14" Visibility="{Binding AvisoBorradorNumerado, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding AvisoBorradorNumerado}" TextWrapping="Wrap" />
           </pc:Nota>
 
           <!-- Resumen de errores y avisos -->
@@ -250,8 +256,8 @@
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}">
                         <TextBlock Text="Tipo" Style="{StaticResource Etiqueta.Campo}" />
-                        <ComboBox Width="240" ItemsSource="{Binding TiposFactura}" SelectedItem="{Binding TipoFactura}" DisplayMemberPath="Rotulo" IsEnabled="{Binding PuedeCambiarSerie}"
-                                  ToolTip="Tipo de factura para la AEAT" />
+                        <ComboBox Width="360" ItemsSource="{Binding TiposFactura}" SelectedItem="{Binding TipoFactura}" DisplayMemberPath="Rotulo" IsEnabled="{Binding PuedeCambiarTipo}"
+                                  ToolTip="Tipo de factura para la AEAT. En una rectificativa: R1 a R3 según el artículo 80 de la Ley del IVA, R4 para el resto; la de una simplificada es R5" />
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}">
                         <TextBlock Text="Número" Style="{StaticResource Etiqueta.Campo}" />
@@ -259,7 +265,7 @@
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsFactura, Converter={StaticResource Visible}}">
                         <TextBlock Text="Fecha de factura" Style="{StaticResource Etiqueta.Campo}" />
-                        <TextBox Width="110" Text="{Binding FechaFactura, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
+                        <TextBox Width="110" Text="{Binding FechaFactura, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding FechaFacturaFija}" Style="{StaticResource Campo}"
                                  ToolTip="Fecha de expedición; si la dejas vacía se pone la de hoy al validar. No puede ser anterior a la última factura de la serie." />
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsFactura, Converter={StaticResource Visible}}">

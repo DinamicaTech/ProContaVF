@@ -22,7 +22,7 @@ public sealed record ProgramadaPendiente(FacturaProgramada Programada, string Cl
 }
 
 /// <summary>Factura creada por un lote: su vencimiento y si se ha validado.</summary>
-public sealed record FacturaGenerada(int IdFactura, string Programada, DateTime Vencimiento, string Rotulo, bool Validada, bool EnviarPorEmail = false);
+public sealed record FacturaGenerada(int IdFactura, string Programada, DateTime Vencimiento, string Rotulo, bool Validada, bool EnviarPorEmail = false, bool PendienteAeat = false);
 
 /// <summary>
 /// Resultado de un lote (RF-PRO-03, 04): lo creado y las incidencias de cada programada, que no detienen a las demás.
@@ -434,14 +434,21 @@ public sealed class ServicioProgramadas
             if (p.AlGenerar == AlGenerar.Validar)
             {
                 var v = await _facturas.ValidarAsync(creada.IdFactura, creada.Version, actor);
-                validada = v.Validada;
-                if (!v.Validada)
+                // Con VeriFactu, una factura numerada que la AEAT no ha aceptado sigue pendiente: no cuenta como validada ni se envía por correo,
+                // y el lote sigue con las demás (facturacion/verifactu/recuperacion-rectificativas).
+                validada = v.Validada && !v.PendienteAeat;
+                if (v.PendienteAeat)
+                {
+                    incidencias.Add($"{p.Rotulo}: {v.MotivoPendiente}");
+                    creada = v.Factura!;
+                }
+                else if (!v.Validada)
                     incidencias.Add($"{p.Rotulo}: {creada.Rotulo} creado pero no validado; queda como borrador para validarlo desde Facturas. {string.Join(" ", v.Incidencias.Select(i => i.Mensaje))}");
                 else if (!v.Contabilizada)
                     incidencias.Add($"{p.Rotulo}: {v.Factura!.NumeroFactura} validada sin asiento. {string.Join(" ", (v.ErrorContabilizacion ?? []).Select(e => e.Mensaje))} Contabilízala desde Facturas.");
-                if (v.Validada) creada = v.Factura!;
+                if (validada) creada = v.Factura!;
             }
-            generadas.Add(new FacturaGenerada(creada.IdFactura, p.Rotulo, vencimiento, creada.Rotulo, validada, p.EnviarPorEmail));
+            generadas.Add(new FacturaGenerada(creada.IdFactura, p.Rotulo, vencimiento, creada.Rotulo, validada, p.EnviarPorEmail, creada.Estado == EstadoFactura.PendienteValidar));
         }
     }
 

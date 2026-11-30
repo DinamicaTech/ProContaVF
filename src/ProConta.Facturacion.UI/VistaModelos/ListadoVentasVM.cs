@@ -631,7 +631,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             _modulo.FacturaCambiada();
             var res = r.Valor;
             var validadas = res.Facturas.Count(f => f.Validada);
-            var borradores = res.Facturas.Count - validadas;
+            var pendientes = res.Facturas.Count(f => f.PendienteAeat);
+            var borradores = res.Facturas.Count - validadas - pendientes;
             var titulo = res.Facturas.Count == 0 ? "No se ha creado ninguna factura" : Formatos.Plural(res.Facturas.Count, "factura creada", "facturas creadas");
             var lineas = res.Facturas.Select(f => $"{f.Rotulo} · {f.Descripcion} · {f.Cliente} · {Formatos.Plural(f.Ventas, "venta", "ventas")} · {Formatos.Importe(f.Total)}").ToList();
             if (res.Facturas.Count == 0)
@@ -641,8 +642,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             }
             // Como en el lote de programadas (facturacion/pantallas 2026-11-15): el resumen lleva a las facturas creadas.
             var explicacion = $"Total {Formatos.Importe(res.Facturas.Sum(f => f.Total))}. " +
-                              (borradores == 0 ? "Todas han quedado validadas y contabilizadas."
+                              (borradores == 0 && pendientes == 0 ? "Todas han quedado validadas y contabilizadas." : borradores == 0 ? ""
                                   : $"{Formatos.Plural(borradores, "ha quedado como borrador", "han quedado como borradores")}: revísalas y valídalas desde Facturas.") +
+                              (pendientes == 0 ? "" : $" {Formatos.Plural(pendientes, "ha quedado numerada y pendiente de la AEAT", "han quedado numeradas y pendientes de la AEAT")}: reinténtalo con «Enviar pendientes a VeriFactu» en Facturas.") +
                               (res.SinIncidencias ? "" : " Lo demás necesita revisión; lo creado ya está guardado.");
             if (_modulo.Dialogos.Preguntar(titulo, explicacion, [.. lineas, .. res.Incidencias.Select(i => "⚠ " + i)],
                     new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Ventas por facturar", Cancelar: true),

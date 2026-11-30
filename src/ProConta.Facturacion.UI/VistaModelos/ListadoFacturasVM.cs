@@ -117,7 +117,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         DeshacerExportacionCommand = new ComandoDelegado(() => _ = DeshacerExportacionAsync(), () => _puedeValidar && Ambito.Any(f => f.ConAsiento));
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
         RectificarCommand = new ComandoDelegado(() => _ = RectificarAsync(), () => _puedeRectificar && Ambito is [{ Datos: { Estado: EstadoFactura.Validada, EsRectificativa: false } }]);
-        EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Any(f => f.Datos.EsBorrador));
+        EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Any(Eliminable));
+        VolverABorradorCommand = new ComandoDelegado(() => _ = VolverABorradorAsync(), () => _puedeValidar && Ambito is [{ Datos.Estado: EstadoFactura.PendienteValidar }]);
         PdfCommand = new ComandoDelegado(() => _ = PdfAsync(false), () => Ambito.Count > 0);
         RegenerarPdfCommand = new ComandoDelegado(() => _ = PdfAsync(true), () => _puedeEditar && Ambito.Any(f => !f.Datos.EsBorrador));
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => _modulo.Correo is not null && Ambito.Any(f => !f.Datos.EsBorrador));
@@ -337,7 +338,10 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     /// <summary>Parámetro general «Activar VeriFactu»: desactivado, lo de VeriFactu no se ve.</summary>
     public bool VeriFactuActivo { get => _veriFactuActivo; private set => Fijar(ref _veriFactuActivo, value); }
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
-    public string TextoEliminar => ConCuenta("Eliminar borrador", Ambito.Count(f => f.Datos.EsBorrador));
+    public string TextoEliminar => ConCuenta("Eliminar borrador", Ambito.Count(Eliminable));
+
+    /// <summary>Un borrador sin número: el que ya tiene número (pendiente devuelta a borrador) no se borra, dejaría un hueco en la serie.</summary>
+    private static bool Eliminable(FilaFacturaVM f) => f.Datos.EsBorrador && f.Datos.NumeroFactura is null;
 
     /// <summary>Con varias seleccionadas, deja claro de cuál es el detalle.</summary>
     public string? AvisoSeleccion => _seleccion.Count > 1 && _activa is not null ? $"{_seleccion.Count} facturas seleccionadas. El detalle es de {_activa.Numero}." : null;
@@ -463,6 +467,32 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public string TextoEnviarVeriFactu => ConCuenta("Enviar pendientes a VeriFactu", Ambito.Count(f => f.Datos.Estado == EstadoFactura.PendienteValidar));
     public ICommand EnviarVeriFactuCommand => _enviarVeriFactu ??= new ComandoDelegado(() => _ = EnviarVeriFactuAsync(), () => VeriFactuActivo && Ambito.Any(f => f.Datos.Estado == EstadoFactura.PendienteValidar));
     private ICommand? _enviarVeriFactu;
+    public ICommand VolverABorradorCommand { get; }
+
+    /// <summary>«Volver a borrador…» de una pendiente: consulta a la AEAT y, si no la tiene, la deja en borrador con su número y su fecha.</summary>
+    private async Task VolverABorradorAsync()
+    {
+        if (Ambito is not [var fila]) return;
+        if (_modulo.Dialogos.Preguntar($"Volver a borrador {fila.Numero}",
+                "Antes de abrirla para corregirla pregunto a la AEAT si ya tiene esta factura. Si la tiene aceptada, queda validada y no vuelve a borrador; si no contesta, sigue pendiente. Si vuelve, conserva su número y su fecha.",
+                null,
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true),
+                new OpcionMensaje("Consultar y volver a borrador", "Consulta a la AEAT y, si no la tiene, la deja en borrador", Principal: true)) != 1) return;
+        var r = await _s.Facturas.VolverABorradorAsync(fila.Datos.IdFactura, _s.Actor);
+        await CargarAsync(fila.Datos.IdFactura);
+        if (!r.EsCorrecto) { Error("No ha vuelto a borrador", r.Errores); return; }
+        _modulo.FacturaCambiada(fila.Datos.IdFactura);
+        if (r.Valor.Desenlace == DesenlaceVolverABorrador.Borrador)
+        {
+            if (_modulo.Dialogos.Preguntar($"{fila.Numero} en borrador", r.Valor.Mensaje, null,
+                    new OpcionMensaje("Cerrar", "Se queda en el listado", Cancelar: true),
+                    new OpcionMensaje("Abrir para corregirla", "Abre la factura en borrador", Principal: true)) == 1)
+                _modulo.AbrirFactura(fila.Datos.IdFactura);
+        }
+        else
+            _modulo.Dialogos.Preguntar(r.Valor.Desenlace == DesenlaceVolverABorrador.Validada ? $"{fila.Numero} validada" : $"{fila.Numero} sigue pendiente", r.Valor.Mensaje, null,
+                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+    }
 
     /// <summary>Envía a la AEAT, una tras otra, las pendientes seleccionadas; un rechazo no detiene las demás. Al final, el resumen.</summary>
     private async Task EnviarVeriFactuAsync()
@@ -668,11 +698,11 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     {
         if (_activa is null) return;
         var fila = _activa;
-        var tipo = ReglasFactura.TipoRectificativaDe(fila.Datos.TipoFactura);
-        var motivo = _modulo.Dialogos.PedirMotivoRectificacion(fila.Numero,
-                $"Se crea un borrador rectificativo {tipo} en la serie de rectificativas con las mismas líneas y las cantidades en negativo. Mientras sea borrador, {fila.Numero} queda en «Rectificación pendiente»; al validarlo pasa a «Rectificada». Si eliminas el borrador, vuelve a «Validada».");
-        if (motivo is null) return;
-        var r = await _s.Facturas.CrearRectificativaAsync(fila.Datos.IdFactura, motivo, _s.Trabajo, _s.Actor);
+        var tipos = ReglasFactura.TiposRectificativa(fila.Datos.TipoFactura);
+        var eleccion = _modulo.Dialogos.PedirMotivoRectificacion(fila.Numero,
+                $"Se crea un borrador rectificativo en la serie de rectificativas con las mismas líneas y las cantidades en negativo. Mientras sea borrador, {fila.Numero} queda en «Rectificación pendiente»; al validarlo pasa a «Rectificada». Si eliminas el borrador, vuelve a «Validada».", tipos);
+        if (eleccion is not { } e) return;
+        var r = await _s.Facturas.CrearRectificativaAsync(fila.Datos.IdFactura, e.Motivo, _s.Trabajo, _s.Actor, e.Tipo);
         if (!r.EsCorrecto) { Error("No se ha creado la rectificativa", r.Errores); return; }
         await CargarAsync(r.Valor.IdFactura);
         _modulo.AbrirFactura(r.Valor.IdFactura);
@@ -680,7 +710,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
 
     private async Task EliminarAsync()
     {
-        var filas = Ambito.Where(f => f.Datos.EsBorrador).ToList();
+        var filas = Ambito.Where(Eliminable).ToList();
         if (filas.Count == 0) return;
         var hayRectificativa = filas.Any(f => f.Datos.EsRectificativa);
         var mensaje = filas.Count == 1 && hayRectificativa

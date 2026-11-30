@@ -447,7 +447,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
             // Las validadas de programadas con «Enviar por email» salen en un lote de correo, con su resumen al final.
             var aEnviar = lote.Facturas.Where(f => f.Validada && f.EnviarPorEmail).Select(f => (f.IdFactura, f.Rotulo)).ToList();
             if (aEnviar.Count > 0 && _modulo.Correo is not null) await _modulo.EnviarPorCorreoAsync(aEnviar, $"Facturas programadas · lote {lote.IdLote}");
-            var creadas = lote.Facturas.Select(f => $"{f.Programada} · {Formatos.Fecha(f.Vencimiento)} → {(f.Validada ? f.Rotulo : f.Rotulo + " (borrador)")}").ToList();
+            var creadas = lote.Facturas.Select(f => $"{f.Programada} · {Formatos.Fecha(f.Vencimiento)} → {(f.Validada ? f.Rotulo : f.PendienteAeat ? f.Rotulo + " (pendiente de la AEAT)" : f.Rotulo + " (borrador)")}").ToList();
             var titulo = lote.Facturas.Count == 0 ? "No se ha creado ninguna factura" : $"Lote {lote.IdLote}: {Formatos.Plural(lote.Facturas.Count, "factura creada", "facturas creadas")}";
             if (lote.Facturas.Count == 0)
             {
@@ -456,10 +456,13 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
                 return;
             }
             // El resumen del lote lleva a sus facturas (facturacion/pantallas 2026-11-15): Facturas se abre con solo esas.
-            var borradores = lote.Facturas.Count(f => !f.Validada);
-            var explicacion = (borradores == 0 ? "Todas han quedado validadas y contabilizadas."
+            var pendientes = lote.Facturas.Count(f => f.PendienteAeat);
+            var borradores = lote.Facturas.Count(f => !f.Validada && !f.PendienteAeat);
+            var textoPendientes = pendientes == 0 ? "" : $" {Formatos.Plural(pendientes, "ha quedado numerada y pendiente de la AEAT", "han quedado numeradas y pendientes de la AEAT")}: no se envían por correo hasta que la AEAT las acepte; reinténtalo con «Enviar pendientes a VeriFactu» en Facturas.";
+            var explicacion = (borradores == 0 && pendientes == 0 ? "Todas han quedado validadas y contabilizadas."
+                                  : borradores == 0 ? textoPendientes.Trim()
                                   : borradores == lote.Facturas.Count ? "Han quedado como borradores: revísalas y valídalas desde Facturas."
-                                  : $"{Formatos.Plural(borradores, "ha quedado como borrador", "han quedado como borradores")}: revísalas y valídalas desde Facturas.") +
+                                  : $"{Formatos.Plural(borradores, "ha quedado como borrador", "han quedado como borradores")}: revísalas y valídalas desde Facturas." + textoPendientes) +
                               (lote.SinIncidencias ? "" : " Las demás programadas necesitan revisión; lo creado ya está guardado.");
             var opcion = _modulo.Dialogos.Preguntar(titulo, explicacion, [.. creadas, .. lote.Incidencias.Select(i => "⚠ " + i)],
                 new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Facturas programadas", Cancelar: true),

@@ -4,10 +4,13 @@ using System.Reflection;
 using System.Text;
 using System.Xml.Serialization;
 using VeriFactu.Business;
+using VeriFactu.Business.Operations;
 using VeriFactu.Common.Exceptions;
 using VeriFactu.Config;
 using VeriFactu.Xml.Factu;
 using VeriFactu.Xml.Factu.Alta;
+using VeriFactu.Xml.Factu.Consulta;
+using VeriFactu.Xml.Factu.Consulta.Respuesta;
 
 namespace ProConta.Facturacion.VeriFactu;
 
@@ -28,6 +31,43 @@ public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
 
     public RespuestaAeatVeriFactu Reenviar(RegistroAltaVeriFactu registro, string? xmlOriginal, ConfiguracionEnvioVeriFactu configuracion) =>
         Intento(configuracion, () => new InvoiceRetrySend(Factura(registro)), xmlOriginal);
+
+    public RespuestaConsultaVeriFactu Consultar(ConsultaFacturaVeriFactu consulta, ConfiguracionEnvioVeriFactu configuracion)
+    {
+        lock (Cerrojo)
+        {
+            try
+            {
+                Configurar(configuracion);
+                var query = new InvoiceQuery(consulta.NifEmisor, consulta.NombreEmisor);
+                ClavePaginacion? pagina = null;
+                // Tope de páginas por si la AEAT repite la clave: un mes de una empresa pequeña cabe en muy pocas.
+                for (var vuelta = 0; vuelta < 100; vuelta++)
+                {
+                    var respuesta = query.GetSales(consulta.FechaPeriodo.Year.ToString(CultureInfo.InvariantCulture),
+                        consulta.FechaPeriodo.Month.ToString("00", CultureInfo.InvariantCulture), pagina);
+                    if (respuesta is null)
+                        return new(SituacionConsultaVeriFactu.NoDisponible, Detalle: "La AEAT ha devuelto una respuesta vacía.");
+                    var registro = respuesta.RegistroRespuestaConsultaFactuSistemaFacturacion?.FirstOrDefault(r =>
+                        string.Equals(r?.IDFactura?.IDEmisorFactura?.Trim(), consulta.NifEmisor.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r?.IDFactura?.NumSerieFactura?.Trim(), consulta.NumeroFactura.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (registro is not null)
+                        return new(SituacionConsultaVeriFactu.Encontrada, registro.EstadoRegistro?.EstadoRegistro.ToString(),
+                            registro.EstadoRegistro?.DescripcionErrorRegistro);
+                    if (!string.Equals(respuesta.IndicadorPaginacion?.ToString(), "S", StringComparison.OrdinalIgnoreCase)) break;
+                    pagina = respuesta.ClavePaginacion;
+                    if (pagina is null)
+                        return new(SituacionConsultaVeriFactu.NoDisponible, Detalle: "La AEAT indica que hay más resultados, pero no da la clave para pedirlos.");
+                }
+                return new(SituacionConsultaVeriFactu.NoEncontrada, Detalle: $"La AEAT no tiene la factura {consulta.NumeroFactura} en {consulta.FechaPeriodo:MM/yyyy}.");
+            }
+            catch (Exception ex)
+            {
+                // Certificado, red o respuesta ilegible: no se sabe si la tiene, así que la factura no puede volver a borrador.
+                return new(SituacionConsultaVeriFactu.NoDisponible, Detalle: (ex.InnerException ?? ex).Message);
+            }
+        }
+    }
 
     private static RespuestaAeatVeriFactu Intento(ConfiguracionEnvioVeriFactu c, Func<InvoiceEntry> crear, string? xmlOriginal)
     {
