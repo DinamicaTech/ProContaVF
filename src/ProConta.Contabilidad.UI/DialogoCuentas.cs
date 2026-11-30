@@ -169,7 +169,8 @@ public static class DialogoCuentas
     /// <summary>
     /// «Crear subcuenta» en dos pasos: primero la cuenta (de 3 a 6 cifras) en un desplegable con código, nombre y descripción
     /// (propuesta: la de la seleccionada) y después el código (el siguiente libre, editable), el nombre, la descripción y el
-    /// centro de coste por defecto. Devuelve la subcuenta creada o null.
+    /// centro de coste por defecto. Si la cuenta no está en el plan, «Nueva cuenta…» la da de alta antes (código, nombre y
+    /// descripción; contabilidad/cuenta-contable 2026-11-30) y sigue con el paso 2. Devuelve la subcuenta creada o null.
     /// </summary>
     private static CuentaContable? CrearSubcuenta(Window propietario, BuscadorCuentasVM vm)
     {
@@ -197,11 +198,35 @@ public static class DialogoCuentas
         var sinCuentas = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, Foreground = apagado, Margin = new Thickness(0, 6, 0, 0),
-            Text = vm.HayGrupos && vm.SoloGrupos ? $"No hay cuentas (XXX, XXXX…) del {vm.TextoGrupos.ToLowerInvariant().Replace("solo ", "")} en el ejercicio. Quita «{vm.TextoGrupos}» en el buscador o da de alta la cuenta en el plan."
-                : "No hay cuentas (XXX, XXXX…) en el ejercicio. Da de alta la cuenta en el plan.",
+            Text = vm.HayGrupos && vm.SoloGrupos ? $"No hay cuentas (XXX, XXXX…) del {vm.TextoGrupos.ToLowerInvariant().Replace("solo ", "")} en el ejercicio. Quita «{vm.TextoGrupos}» en el buscador o pulsa «Nueva cuenta…»."
+                : "No hay cuentas (XXX, XXXX…) en el ejercicio. Pulsa «Nueva cuenta…» para darla de alta.",
             Visibility = padres.Count == 0 ? Visibility.Visible : Visibility.Collapsed,
         };
-        var paso1 = new StackPanel { Children = { explicacionCuenta, Etiqueta("Cuenta"), cuenta, sinCuentas } };
+        var noEsta = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap, Foreground = apagado, Margin = new Thickness(0, 6, 0, 0),
+            Text = "¿No está la cuenta en la lista (por ejemplo, la 4759)? Pulsa «Nueva cuenta…» para darla de alta en el plan.",
+        };
+        var paso1 = new StackPanel { Children = { explicacionCuenta, Etiqueta("Cuenta"), cuenta, sinCuentas, noEsta } };
+
+        // Paso «Nueva cuenta»: alta de la cuenta de agrupación que falta en el plan (contabilidad/cuenta-contable 2026-11-30).
+        var explicacionNueva = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = $"Nueva cuenta (de 3 a 6 cifras) en el plan del ejercicio {vm.Ejercicio}. Agrupa subcuentas y no admite apuntes; después creas su subcuenta.",
+        };
+        var codigoNueva = new TextBox { Style = estiloMono, Width = 120, MaxLength = 6, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Código de la cuenta, de 3 a 6 cifras, por ejemplo 4759" };
+        var nombreNueva = new TextBox { MaxLength = ReglasCuenta.LongitudMaximaNombre, ToolTip = "Nombre de la cuenta, por ejemplo «H.P. acreedora por tasas turísticas»" };
+        var descripcionNueva = new TextBox
+        {
+            MaxLength = ReglasCuenta.LongitudMaximaDescripcion, AcceptsReturn = false, TextWrapping = TextWrapping.Wrap, MinHeight = 48,
+            ToolTip = "Para qué se usa la cuenta (opcional)",
+        };
+        var pasoNueva = new StackPanel
+        {
+            Visibility = Visibility.Collapsed,
+            Children = { explicacionNueva, Etiqueta("Código"), codigoNueva, Etiqueta("Nombre"), nombreNueva, Etiqueta("Descripción"), descripcionNueva },
+        };
 
         // Paso 2: código, nombre, descripción y centro de coste.
         var explicacionAlta = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -226,12 +251,13 @@ public static class DialogoCuentas
             Children = { explicacionAlta, Etiqueta("Código"), codigo, Etiqueta("Nombre"), nombre, Etiqueta("Descripción"), descripcion, Etiqueta("Centro de coste por defecto"), centro },
         };
         var error = new TextBlock { Foreground = rojo, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-        dialogo.Content = new StackPanel { Children = { paso1, paso2, error } };
+        dialogo.Content = new StackPanel { Children = { paso1, pasoNueva, paso2, error } };
 
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Vuelve al buscador sin crear nada" };
         var atras = new Button { Content = "Atrás", Style = (Style)dialogo.FindResource("Boton.Fantasma"), Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Collapsed, ToolTip = "Vuelve a elegir la cuenta" };
+        var nueva = new Button { Content = "Nueva cuenta…", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Da de alta en el plan una cuenta (XXX, XXXX…) que no está en la lista, para crear después su subcuenta" };
         var siguiente = new Button { Content = "Siguiente", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
-        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, atras, siguiente } };
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, nueva, atras, siguiente } };
 
         void Mostrar(Error? e)
         {
@@ -241,12 +267,19 @@ public static class DialogoCuentas
         void IrAPaso(int paso)
         {
             paso1.Visibility = paso == 1 ? Visibility.Visible : Visibility.Collapsed;
+            pasoNueva.Visibility = paso == 3 ? Visibility.Visible : Visibility.Collapsed;
             paso2.Visibility = paso == 2 ? Visibility.Visible : Visibility.Collapsed;
-            atras.Visibility = paso == 2 ? Visibility.Visible : Visibility.Collapsed;
-            siguiente.Content = paso == 1 ? "Siguiente" : "Crear";
-            siguiente.ToolTip = paso == 1 ? "Propone el siguiente código libre de la cuenta" : "Da de alta la subcuenta y la elige";
+            atras.Visibility = paso != 1 ? Visibility.Visible : Visibility.Collapsed;
+            nueva.Visibility = paso == 1 ? Visibility.Visible : Visibility.Collapsed;
+            siguiente.Content = paso switch { 1 => "Siguiente", 3 => "Crear cuenta", _ => "Crear" };
+            siguiente.ToolTip = paso switch
+            {
+                1 => "Propone el siguiente código libre de la cuenta",
+                3 => "Da de alta la cuenta en el plan y pasa a crear su subcuenta",
+                _ => "Da de alta la subcuenta y la elige",
+            };
             Mostrar(null);
-            (paso == 1 ? (Control)cuenta : nombre).Focus();
+            (paso switch { 1 => (Control)cuenta, 3 => codigoNueva.Text.Length == 0 ? codigoNueva : nombreNueva, _ => nombre }).Focus();
         }
         string CodigoCuenta() => (cuenta.SelectedItem as Opcion<CuentaContable>)?.Valor?.Codigo ?? "";
 
@@ -260,6 +293,20 @@ public static class DialogoCuentas
             siguiente.IsEnabled = false;
             try
             {
+                if (paso == 3)
+                {
+                    var r = await vm.CrearCuentaAsync(codigoNueva.Text, nombreNueva.Text, descripcionNueva.Text);
+                    if (!r.EsCorrecto) { Mostrar(r.Errores[0]); return; }
+                    var op = new Opcion<CuentaContable>(r.Valor, $"{r.Valor.Codigo} · {r.Valor.Nombre}", r.Valor.Descripcion);
+                    padres.Add(op);
+                    padres.Sort((a, b) => string.CompareOrdinal(a.Valor!.Codigo, b.Valor!.Codigo));
+                    cuenta.ItemsSource = null;
+                    cuenta.ItemsSource = padres;
+                    cuenta.SelectedItem = op;
+                    sinCuentas.Visibility = Visibility.Collapsed;
+                    paso = 1;
+                    IrAPaso(1);
+                }
                 if (paso == 1)
                 {
                     var r = await vm.SiguienteCodigoAsync(CodigoCuenta());
@@ -291,6 +338,12 @@ public static class DialogoCuentas
             }
         };
         atras.Click += (_, _) => { paso = 1; IrAPaso(1); };
+        nueva.Click += (_, _) =>
+        {
+            if (codigoNueva.Text.Length == 0) codigoNueva.Text = vm.CuentaNuevaPropuesta;
+            paso = 3;
+            IrAPaso(3);
+        };
         cancelar.Click += (_, _) => dialogo.DialogResult = false;
         dialogo.Loaded += (_, _) => cuenta.Focus();
         return dialogo.ShowDialog() == true ? creada : null;

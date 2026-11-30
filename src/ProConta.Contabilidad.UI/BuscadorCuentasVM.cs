@@ -165,6 +165,52 @@ public sealed class BuscadorCuentasVM : ModeloVista
     }
 
     /// <summary>
+    /// Código que se propone para una cuenta nueva (XXX, XXXX…): lo escrito en el buscador si tiene de 3 a 6 cifras y no
+    /// existe en el ejercicio; si no, vacío (contabilidad/cuenta-contable 2026-11-30).
+    /// </summary>
+    public string CuentaNuevaPropuesta
+    {
+        get
+        {
+            var t = _texto.Trim();
+            return t.Length >= 3 && !BuscadorCuentas.EsSubcuenta(t) && t.All(char.IsAsciiDigit) && !_todas.Any(c => c.Codigo.Trim() == t) ? t : "";
+        }
+    }
+
+    /// <summary>
+    /// Da de alta en el ejercicio de trabajo una cuenta de agrupación (de 3 a 6 cifras, no admite apuntes) que no existe en
+    /// el plan, para crear después sus subcuentas: la 4759 para la 4759000 (contabilidad/cuenta-contable 2026-11-30).
+    /// Cuelga de la cuenta del ejercicio cuyo código es el prefijo más largo del suyo, si la hay, y respeta el filtro de
+    /// grupos como el paso 1 de «Crear subcuenta». Si el código se usó en otro ejercicio, trae esa misma cuenta.
+    /// </summary>
+    public async Task<Resultado<CuentaContable>> CrearCuentaAsync(string codigo, string nombre, string? descripcion = null)
+    {
+        var c = (codigo ?? "").Trim();
+        var registro = $"Cuenta {c}";
+        if (c.Length < 3 || BuscadorCuentas.EsSubcuenta(c) || !c.All(char.IsAsciiDigit))
+            return Resultado<CuentaContable>.Fallo(new Error("Cuentas.CuentaNoValida", "El código de la cuenta tiene que tener de 3 a 6 cifras.", registro, null,
+                "Por ejemplo, 4759. Las de 7 cifras o más son subcuentas: créalas en el paso siguiente."));
+        if (!_soloGrupos && Limite is { } ampliado && !ampliado.Any(g => c.StartsWith(g, StringComparison.Ordinal) || g.StartsWith(c, StringComparison.Ordinal)))
+            return Resultado<CuentaContable>.Fallo(new Error("Cuentas.FueraDeGrupo", $"La cuenta {c} no se puede usar aquí.", registro, null,
+                $"Escribe una cuenta que empiece por {string.Join(", ", ampliado)}."));
+        if (_soloGrupos && HayGrupos && !Grupos.Any(g => c.StartsWith(g, StringComparison.Ordinal) || g.StartsWith(c, StringComparison.Ordinal)))
+            return Resultado<CuentaContable>.Fallo(new Error("Cuentas.FueraDeGrupo", $"La cuenta {c} no es del {TextoGrupos.ToLowerInvariant().Replace("solo ", "")}.", registro, null,
+                $"Escribe una cuenta del grupo o quita «{TextoGrupos}» en el buscador."));
+        if (_todas.Any(x => x.Codigo.Trim() == c))
+            return Resultado<CuentaContable>.Fallo(new Error("Cuentas.Repetida", $"La cuenta {c} ya existe en el ejercicio {Ejercicio}.", registro, null,
+                "Elígela en la lista de cuentas."));
+        var padre = _todas.Where(x => x.Codigo.Trim().Length < c.Length && c.StartsWith(x.Codigo.Trim(), StringComparison.Ordinal))
+            .OrderByDescending(x => x.Codigo.Trim().Length).FirstOrDefault();
+        var alta = await _cuentas.AltaAsync(_trabajo, new AltaCuenta(c, nombre, padre?.IdCuentaContable, EsImputable: false, Descripcion: descripcion));
+        if (!alta.EsCorrecto && alta.Errores.Count > 0 && alta.Errores[0].Codigo == "Cuentas.CodigoReservado")
+            alta = await _cuentas.AltaOTraerSubcuentaAsync(_trabajo, c, nombre);
+        if (!alta.EsCorrecto) return alta;
+        _todas.Add(alta.Valor);
+        Avisar(nameof(CuentasPadre));
+        return alta;
+    }
+
+    /// <summary>
     /// Da de alta la subcuenta en el ejercicio de trabajo (bajo la cuenta de tres cifras si existe), con su descripción
     /// y su centro de coste por defecto, y la elige.
     /// </summary>
