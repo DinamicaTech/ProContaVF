@@ -505,5 +505,13 @@ public sealed class VentasAccessTests : IDisposable
         await importador.AplicarAsync("T01", [h4 with { ExternalId = "H5", Id = "H5", CheckIn = new DateTime(2026, 3, 2), CheckOut = new DateTime(2026, 3, 4) }], _actor);
         var b5 = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
         Assert.Equal("F1", (await Facturas().ObtenerAsync(b5.IdFactura))!.TipoFactura);
+
+        // La huésped repite con el email que inventa Booking para la reserva: se la reconoce por el nombre y no se duplica su ficha
+        // (facturacion/reservas 2026-11-30 17:50).
+        var h6 = Reserva("H6", "Airbnb", new DateTime(2026, 4, 2), 2, 200m) with { TravellerName = "Ana  Sintética", TravellerEmail = "anasin.123456@guest.booking.com" };
+        await importador.AplicarAsync("T01", [h6], _actor);
+        var v6 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H6");
+        Assert.Equal(ventas[0].IdCliente, v6.IdCliente);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Terceros WHERE Nombre = 'Ana Sintética'"));
     }
 }
