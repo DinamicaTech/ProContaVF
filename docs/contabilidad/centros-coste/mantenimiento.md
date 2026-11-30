@@ -1,16 +1,44 @@
 ---
 title: Mantenimiento de centros de coste
-status: draft
-depends_on: []
+depends_on: [datos/esquema, plataforma/contenedor, seguridad/permisos, activos]
 threads:
   - 2026-11-28 20:02 · Añadir cuentas bancarias como activos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GS8chqJSgF5js1bFXGhQYta
+  - 2026-11-30 10:03 · Maquetar el mantenimiento de centros de coste | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GFVJtmMUSEUerbeuqsgZ6SW
 ---
 ## Summary
-Borrador: una pantalla para crear, editar y dar de baja los centros de coste de la sociedad, también los raíz. Hoy solo se crean desde el alta de un activo (un hijo con el nombre corto del activo bajo un padre que ya existe) y en la migración; no se puede crear un centro raíz como «5 BANCOS» ni cambiar el nombre, el padre, la actividad de IVA o la marca de imputable de uno existente. El contrato `ICatalogoCentrosCoste` ya da la jerarquía y el alta con su ruta; faltan la modificación y la baja (Hand-over del padre, 2026-10-31).
+Pantalla Datos maestros › Centros de coste (`src/ProConta.Contabilidad.UI/CentrosCoste`) para crear, editar, mover, dar de baja, reactivar y eliminar los centros de coste de la sociedad, también los raíz, según la maqueta v2 (`sources/maquetas/CentrosCoste/proconta-centros-coste.html`): árbol con código, nombre, actividad de IVA (propia o heredada, en cursiva), imputable o «Agrupa», apuntes, activos y estado; búsqueda, filtro Activos / De baja / Todos, desplegar y plegar; selección normal de Windows; «Nuevo centro…» en la cabecera y el resto en el menú contextual sobre lo seleccionado; ficha del centro elegido a la derecha con «Dónde se usa» y Guardar / Cancelar al pie. Al mover se recodifica con el prefijo del nuevo padre. El código es único en la sociedad (esquema 92). Permiso propio MAESTROS.CENTROS_COSTE. Servicio: `IMantenimientoCentrosCoste` (src/ProConta.Contabilidad/CentrosCoste).
+**Aceptación:** en una copia de pruebas se crea el centro raíz «5 BANCOS», se mueve bajo él el centro de una cuenta corriente con recodificación y el cambio se ve en el listado de Activos y en el Mayor.
 
 ## Decisions
 - 2026-11-29 09:22 · Creado como borrador hijo de contabilidad/centros-coste a petición del propietario, desde el hilo de las cuentas corrientes como activos (no se podía crear el centro raíz «5 BANCOS» para los bancos).
 
+- 2026-11-30 10:16 · Maqueta v2 (artifact https://claude.ai/artifact/TMXdRKfj6wzu1z75LMygvf, copia en `sources/maquetas/CentrosCoste/proconta-centros-coste.html`), aceptada por el propietario con las recomendaciones 1 a 7 (2026-11-30 10:14 y 10:15):
+  1. Entrada «Centros de coste» en Datos maestros, junto a Activos, con permiso propio que, sin grupos, sigue al de editar Parámetros y tablas.
+  2. Mover un centro a otro padre («Cambiar…» en la ficha o «Mover a otro padre…» en el menú) enseña antes la ruta y la actividad de IVA de antes y de después de toda la rama y propone recodificar con el prefijo del nuevo padre (43 → 51, sus hijos 431 → 511), desmarcable. Apuntes, activos y facturas guardan el centro por su Id, así que no se rompe nada; en Activos y en el Mayor se ve el código nuevo.
+  3. El código es único en toda la sociedad (índice IdSociedad + Codigo), no solo la ruta, para que un código no signifique dos centros en el Mayor, el Diario, Activos y los selectores, que muestran «código · nombre». Al crear, el código propuesto es el siguiente libre con el prefijo del padre (raíz: 1, 2, 3…).
+  4. Los hermanos se ordenan solos por código (RutaOrden recalculada); no hay orden manual.
+  5. Dar de baja desactiva el centro con todos sus hijos; apuntes y facturas ya grabados lo conservan y los selectores dejan de ofrecerlo. No se permite si un activo en uso lleva alguno de esos centros (se ofrece ver sus activos). Si es el centro por defecto de subcuentas, conceptos o proveedores, en el mismo diálogo se elige por cuál se sustituye o si se deja vacío. Reactivar un centro reactiva también sus padres de baja.
+  6. Eliminar del todo solo un centro sin hijos que nunca se ha usado (sin apuntes, activos, facturas, líneas, programadas, conceptos, subcuentas ni proveedores con él); los demás, solo baja.
+  7. Cambiar la actividad de IVA de un centro, o moverlo bajo otro con otra actividad, solo afecta a lo que se grabe después: nada contabilizado se recalcula; se avisa antes de guardar. Quitar la marca de imputable a un centro con apuntes avisa de que dejará de poder elegirse.
+  8. No hay arrastrar para mover (propietario: «ya funciona bien con el botón de cambiar de padre»).
+  La ficha enseña además dónde se usa el centro: apuntes de todos los ejercicios, activos, conceptos de factura, subcuentas con él por defecto, facturas de compra y venta, programadas y centros hijos.
+- 2026-11-30 10:22 · Códigos repetidos en la BD (propietario, opción 1): la migración del código único recodifica solo el centro repetido de nivel más bajo con el siguiente código libre con el prefijo de su padre (1/1 EMPRESA → 11, 2/2 TIENDA → 21), sin borrar nada.
+- 2026-11-30 11:25 · Programado (esquema 92, migración 20261130_1100_CODIGO_CENTRO_COSTE_UNICO):
+  1. Servicio `IMantenimientoCentrosCoste : ICatalogoCentrosCoste` (`MantenimientoCentrosCosteAccess`), cada operación en una transacción y con errores que dicen por qué y qué hacer: listar con la actividad propia y dónde se usa cada centro (apuntes de todos los ejercicios, activos y activos en uso, conceptos, subcuentas y proveedores con él por defecto, facturas de compra, facturas de venta y programadas, movimientos del banco, textos clave de compras y apuntes borrados); crear; modificar código, nombre, actividad e imputable; mover uno o varios con su rama, con recodificación opcional; dar de baja con los hijos (bloqueado si un activo en uso lleva alguno; sustituye el centro por defecto en CuentasContables, Conceptos y CuentasProveedoresSociedad por el elegido o lo deja vacío); reactivar con los padres de baja; eliminar solo sin hijos y sin ningún uso. Tras cada alta, cambio de código, movimiento o eliminación se recalculan ruta, nivel, orden entre hermanos (por código, en orden natural: 2 antes que 10), ruta de orden y raíz de todos los centros de la sociedad; los códigos y rutas que cambian pasan antes por un valor provisional para no chocar con los índices únicos.
+  2. Reglas puras en `ArbolCentrosCoste`: siguiente código libre con el prefijo del padre (raíz: 1, 2, 3…), plan de movimiento (un hijo elegido con su padre se mueve con él; no se puede colgar de la propia rama ni de un centro de baja; al recodificar, un descendiente que no empieza por el código del centro movido conserva el suyo; si el resultado repite un código, falla y propone mover sin recodificar).
+  3. Pantalla con diálogos «Nuevo centro», «Mover» (vista previa de ruta y actividad de IVA de antes y después de toda la rama) y «Dar de baja» (hijos que caen, bloqueo con «Ver sus activos», centro sustituto). «Ver sus activos» abre Activos filtrado por el centro. Cambiar de centro con la ficha a medias pregunta Guardar / Descartar / Seguir editando. Operativas sin tecla en el catálogo de atajos (CentrosCoste.*).
+  4. La migración del esquema 92 crea el índice único UX_CentrosCoste_Codigo tras recodificar los repetidos (decisión de 10:22).
+- 2026-11-30 17:33 · Validado por el propietario (PR #222).
+
 ## Requirements
 - 2026-11-29 09:22 · Sí, crea un nuevo borrador para poder gestionar centros de coste, no tiene mucho sentido no dejar que se puedan crear ni editar.
 - 2026-11-29 09:22 · draft: Crear la pantalla de mantenimiento de centros de coste de la sociedad (árbol con código, nombre, actividad de IVA, imputable y activo): dar de alta centros raíz e hijos, editar nombre, código, padre, actividad de IVA y marcas, y dar de baja (desactivar) los que no se usen, sin romper la ruta jerárquica ni los apuntes, activos, conceptos y facturas que ya los llevan; botón «Nuevo centro…» en la cabecera y menú contextual solo sobre lo marcado, según las reglas de UI. Hecho cuando en una copia de pruebas se pueda crear el centro raíz «5 BANCOS», mover bajo él el centro de una cuenta corriente y ver el cambio en el listado de activos y en el Mayor.
+- 2026-11-30 10:03 · ¿Puedes hacer primero una maqueta para validarla?
+- 2026-11-30 10:14 · 1. Ok 2. Ok 3. Dame más datos sobre 4/43 4. Ok 5. Ok 6. Ok 7. Ok 8. No hace falta, ya funciona bien con el botón de cambiar de padre.
+- 2026-11-30 10:15 · Ok. Actualmente diría que no hay códigos repetidos.
+- 2026-11-30 10:16 · Adelante
+- 2026-11-30 10:22 · answer: códigos repetidos en la migración → recodificar el hijo repetido (11 y 21)
+- 2026-11-30 17:33 · Ok, fusiona y quita como borrador
+
+## Hand-over
+- 2026-11-30 11:25 · Hecho: servicio, migración (esquema 92), permiso, pantalla, navegación y pruebas (sin BD: ArbolCentrosCosteTests y CentrosCosteVMTests; con Access: MantenimientoCentrosCosteAccessTests y CodigoCentroCosteUnicoAccessTests). Aceptación hecha en C:\Docs\ProContaVF-validacion\ProConta-centros-01.accdb (copia de ProConta-cuentas-02): 5 BANCOS creado, La Caixa movido de 1/LaCaixa a 5/51 y visto en Activos como «51 La Caixa»; capturas en C:\Docs\ProContaVF-validacion\centros-coste. Los apuntes del banco de La Caixa llevan el centro 108, no el de La Caixa, así que el Mayor se comprobó cambiando y deshaciendo el código de 108 (se vio 109 · Gastos de personal en el Mayor de 6490005). Pendiente: validación del propietario; la batería completa de pruebas la lanza él.

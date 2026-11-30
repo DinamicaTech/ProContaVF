@@ -152,7 +152,8 @@ public static class Modelo303
             var cifra = r.Linea(clave).En(trimestre);
             Poner(b, cifra.Base); Poner(q, cifra.Cuota);
         }
-        c[40] = 0m; c[41] = 0m; c[42] = 0m; c[43] = 0m;
+        c[40] = 0m; c[41] = 0m; c[42] = 0m;
+        c[43] = r.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(trimestre).Cuota;
         c[44] = r.Linea(Calculo303.ClaveRegularizacionProrrata).En(trimestre).Cuota;
         c[45] = new[] { 29, 31, 33, 35, 37, 39, 41, 42, 43, 44 }.Sum(n => c.GetValueOrDefault(n));
         c[46] = c[27] - c[45];
@@ -201,6 +202,7 @@ public static class Modelo303
             errores.Add($"La casilla {n:00} sale negativa ({Euros(c[n])}) y el modelo no lo admite. Suele deberse a abonos de proveedores mayores que las compras del trimestre: " +
                 "revisa las facturas rectificativas recibidas en el informe para la gestoría (hoja «Datos IVA»).");
         if (c[44] != 0m && trimestre != 4) avisos.Add("La regularización de la prorrata solo se declara en el 4T.");
+        if (c[43] != 0m && trimestre != 4) avisos.Add("La regularización de los bienes de inversión solo se declara en el 4T.");
         return new Declaracion303(ejercicio, trimestre, declarante, c, tipo, rectificativa, errores, avisos);
     }
 

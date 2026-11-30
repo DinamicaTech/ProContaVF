@@ -200,7 +200,7 @@ Relaciones:
 | IdCentroCoste | COUNTER | no |  |  |
 | IdSociedad | TEXT(3) | no |  |  |
 | IdCentroCostePadre | LONG | sí |  | Nodo superior; nulo para una raíz. |
-| Codigo | TEXT(30) | no |  |  |
+| Codigo | TEXT(30) | no |  | Código del centro (no es una cuenta contable), único en la empresa: en el Mayor, el Diario y Activos se ve «código · nombre». |
 | Nombre | TEXT(150) | no |  |  |
 | Descripcion | LONGTEXT | sí |  |  |
 | EsImputable | YESNO | no |  | Indica si el nodo puede asignarse directamente a un apunte. |
@@ -220,6 +220,7 @@ Relaciones:
 - IX_CentrosCoste_RutaOrden: IdSociedad, RutaOrden
 - IX_CentrosCoste_SociedadPadre: IdSociedad, IdCentroCostePadre, Orden
 - PK_CentrosCoste (clave primaria): IdCentroCoste
+- UX_CentrosCoste_Codigo (único): IdSociedad, Codigo
 - UX_CentrosCoste_Ruta (único): IdSociedad, RutaJerarquica
 
 Relaciones:

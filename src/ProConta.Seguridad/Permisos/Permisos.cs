@@ -72,6 +72,11 @@ public static class Acciones
     public const string CentimosResiduales = "PROCESOS.CENTIMOS_RESIDUALES";
     /// <summary>Ver y modificar los activos: listado, ficha, alta y generación de sus subcuentas (activos 2026-11-17 18:50).</summary>
     public const string Activos = "MAESTROS.ACTIVOS";
+    /// <summary>
+    /// Ver y modificar los centros de coste: crear, editar, mover con recodificación, dar de baja, reactivar y eliminar (contabilidad/centros-coste/mantenimiento
+    /// 2026-11-30 10:16).
+    /// </summary>
+    public const string CentrosCoste = "MAESTROS.CENTROS_COSTE";
     /// <summary>Ver la pantalla Contabilidad › Modelos tributarios, sus borradores, ficheros y justificantes, y consultar a la AEAT (contabilidad/modelos-tributarios 2026-11-18).</summary>
     public const string ModelosVer = "MODELOS.VER";
     /// <summary>Presentar modelos a la AEAT, también complementarias (contabilidad/modelos-tributarios 2026-11-18; pendiente desde el 303).</summary>
@@ -110,6 +115,8 @@ public static class Acciones
         CentimosResiduales => LiquidacionIva,
         // Los activos son datos maestros con sus subcuentas y centros: mientras no tenga grupos, la tienen quienes pueden editar Parámetros y tablas.
         Activos => MantenimientoEditar,
+        // Los centros de coste son datos maestros como los activos: mientras no tenga grupos, la tienen quienes pueden editar Parámetros y tablas.
+        CentrosCoste => MantenimientoEditar,
         // Presentar un modelo lo envía a la AEAT con el certificado de la sociedad: mientras no tenga grupos, lo tienen quienes pueden liquidar el IVA.
         ModelosPresentar => LiquidacionIva,
         // Ver los modelos no cambia nada: sin grupos, cualquier operador (sin respaldo).

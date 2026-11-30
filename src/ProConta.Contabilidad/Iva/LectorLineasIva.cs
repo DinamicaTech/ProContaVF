@@ -99,6 +99,22 @@ public sealed class LectorLineasIva(IBaseDatos bd)
         var lineas = await LeerAsync(ctx, cancelacion);
         var provisional = await ProrrataProvisionalAsync(ctx, cancelacion);
         var definitiva = await ProrrataDefinitivaAsync(ctx, cancelacion);
-        return (lineas, provisional, definitiva, CalculoIvaEjercicio.Calcular(lineas, provisional, definitiva));
+        var bienes = await RegularizacionBienesInversionAsync(ctx, cancelacion);
+        return (lineas, provisional, definitiva, CalculoIvaEjercicio.Calcular(lineas, provisional, definitiva, bienes));
     }
+
+    /// <summary>
+    /// Regularización de los bienes de inversión grabada en el asiento del 31/12 del ejercicio (contabilidad/procesos/regularizacion-bienes-inversion):
+    /// lo que su lote lleva en la 4729 (Debe − Haber), positivo a favor. 0 sin asiento o si la BD aún no tiene el libro de bienes de inversión.
+    /// </summary>
+    public Task<decimal> RegularizacionBienesInversionAsync(ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(async s =>
+        {
+            var filas = await s.ConsultarAsync(
+                "SELECT p.CuentaContable, p.ImporteDebe, p.ImporteHaber FROM Asientos AS a INNER JOIN Apuntes AS p ON p.IdAsiento = a.IdAsiento " +
+                "WHERE a.IdSociedadEjercicio = ? AND a.MotorPropietario = ? AND a.CodigoProceso = ? AND a.ClaveEjecucion = ?",
+                f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Debe: f.DecimalNulo("ImporteDebe") ?? 0m, Haber: f.DecimalNulo("ImporteHaber") ?? 0m),
+                ctx.IdSociedadEjercicio, Asientos.OpcionesLote.MotorLiquidacionIva, CalculoBienesInversion.CodigoProceso, ctx.Ejercicio.ToString(CultureInfo.InvariantCulture));
+            return filas.Where(x => CalculoLiquidacionIva.EsRegularizacionProrrata(x.Cuenta)).Sum(x => x.Debe - x.Haber);
+        }, cancelacion);
 }

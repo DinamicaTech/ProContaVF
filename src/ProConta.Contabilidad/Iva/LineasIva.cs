@@ -80,7 +80,8 @@ public sealed record LineaIva(
 
     /// <summary>
     /// Soportado de un bien de inversión (contabilidad/modelos-tributarios/modelo-303): la marca IVASoportado.BienInversion o un asiento
-    /// con un cargo a una cuenta de inmovilizado (20 a 23). Va en las casillas 30/31, 34/35 o 38/39 del 303.
+    /// con un cargo a una cuenta de inmovilizado (20 a 23), con una base de 3.005,06 € o más (art. 108 LIVA). Va en las casillas 30/31,
+    /// 34/35 o 38/39 del 303.
     /// </summary>
     public bool BienInversion { get; init; }
 
@@ -164,7 +165,9 @@ public static class ClasificadorLineasIva
             var isp = soportado && (reg.IspLibro || (operacion == OperacionIva.Nacional && hay477));
             var fueraEjercicio = reg.FechaContable.Year != ejercicio;
             var trimestre = fueraEjercicio ? 0 : (reg.FechaContable.Month - 1) / 3 + 1;
-            var bienInversion = soportado && (reg.BienInversion || reg.Apuntes.Any(EsCargoInmovilizado));
+            // Bien de inversión a efectos del IVA (art. 108 LIVA): no lo es el de menos de 3.005,06 € (propietario 2026-11-30, pregunta 1 a).
+            var bienInversion = soportado && (reg.BienInversion || reg.Apuntes.Any(EsCargoInmovilizado))
+                && Math.Abs(reg.Desgloses.Sum(d => d.Base)) >= CalculoBienesInversion.ImporteMinimo;
             foreach (var d in reg.Desgloses)
             {
                 var apunteIva = ApunteIva(reg.Apuntes, prefijoIva, d.Cuota);

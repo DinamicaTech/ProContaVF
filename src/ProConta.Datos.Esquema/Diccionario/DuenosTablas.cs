@@ -34,6 +34,7 @@ public static class DuenosTablas
         Asignar("contabilidad", "contabilidad/procesos", "ConfiguracionesContables", "ConfiguracionesContablesCuentaBancaria", "PeriodosIVA", "IVARepercutido", "IVASoportado", "DesglosesIVASoportado", "Actividades");
         Asignar("contabilidad", "contabilidad/procesos/cambio-deduccion-actividad", "ActividadesDeduccion");
         Asignar("contabilidad", "contabilidad/procesos/liquidacion-iva", "LiquidacionesIva");
+        Asignar("contabilidad", "contabilidad/procesos/regularizacion-bienes-inversion", "BienesInversion", "RegularizacionesBienesInversion");
         Asignar("contabilidad", "contabilidad/procesos/facturas-pendientes-recibir", "FacturasPendientesAjustes");
         Asignar("contabilidad", "contabilidad/procesos/amortizacion-de-activos", "AmortizacionExclusiones");
         Asignar("contabilidad", "contabilidad/procesos/cuentas-anuales", "CuentasAnualesMemoria");

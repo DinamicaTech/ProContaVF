@@ -1,0 +1,438 @@
+<meta charset="utf-8">
+<title>Maqueta Bienes de inversión</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Contabilidad › Bienes de inversión (nodo contabilidad/procesos/regularizacion-bienes-inversion).
+   Datos ficticios. Tokens de las maquetas del Diario y de Modelos tributarios; un solo aspecto (claro), como el programa.
+   Disposición: cabecera con la prorrata del año y la casilla 43; el libro en una tabla; debajo, el detalle por años del bien elegido y el asiento. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--grey:#5E6470;--greyb:#ECEAE4;--sel:#FFF6EA;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.demo .g{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.demo .sep{width:1px;height:18px;background:#3A4A6A}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.demo .ver{margin-left:auto;font:500 12px var(--f-mono);color:#E6E9EF}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{color:#C9CED8;padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px;max-width:1440px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font-family:var(--f-ui);border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.card>header{display:flex;align-items:center;gap:10px;padding:11px 14px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.card>header h2{font:600 15px var(--f-ui);margin:0}
+.card>header .n{color:var(--mut);font-size:13px}
+.card>header .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;background:var(--greyb);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+/* Resumen del año */
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0}
+.sum>div{padding:11px 14px;border-right:1px solid var(--ln2);display:flex;flex-direction:column;gap:2px}
+.sum>div:last-child{border-right:0}
+.sum .k{color:var(--mut);font-size:12px}
+.sum .v{font:600 20px var(--f-mono);font-variant-numeric:tabular-nums}
+.sum .d{color:var(--txt2);font-size:12.5px}
+.sum .v.pos{color:var(--green)}.sum .v.neg{color:var(--red)}
+/* Estados */
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-ok{background:var(--greenb);color:var(--green)}.s-des{background:var(--ambb);color:var(--amb)}.s-bad{background:var(--redb);color:var(--red)}
+.s-pl{background:var(--blueb);color:var(--blue)}.s-na{background:var(--greyb);color:var(--grey)}
+/* Tablas */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;background:var(--card)}
+td{padding:6px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+#tLibro tbody tr{cursor:default;user-select:none}
+tbody tr:hover td{background:var(--bg2)}
+tbody tr.on td{background:var(--sel)}
+tbody tr.off td{color:var(--mut)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:12.5px}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+td.mut,.mut{color:var(--mut)}
+td.desc{white-space:normal;min-width:210px;max-width:300px}
+td.desc small{display:block;color:var(--mut);font-size:11.5px}
+td.mm{width:34px;text-align:right}
+.kb{border:1px solid transparent;background:none;border-radius:6px;padding:0 7px;cursor:pointer;font-weight:700;color:var(--txt2);line-height:1.5}
+.kb:hover{border-color:var(--inb);background:var(--card)}
+.bar{display:inline-flex;gap:2px;vertical-align:middle;margin-right:6px}
+.bar i{width:9px;height:9px;border-radius:2px;background:var(--greyb)}
+.bar i.y{background:var(--navy)}.bar i.c{background:var(--or2)}
+tfoot td{font-weight:600;border-top:1px solid var(--ln);border-bottom:0}
+.hint{padding:7px 14px;color:var(--mut);font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* Detalle */
+.grid2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,6fr);gap:12px;align-items:start}
+@media (max-width:1040px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.dh{padding:12px 14px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:8px}
+.dh h3{font:600 17px var(--f-disp);margin:0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px}
+.facts .k{color:var(--mut);font-size:12px}
+.facts .v{font-size:13px}
+.formula{font:500 12.5px var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:7px;padding:7px 10px;overflow-wrap:anywhere}
+.note{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.warn{background:var(--ambb);color:var(--amb);border-radius:8px;padding:9px 12px;font-size:13px}
+.box{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.empty{padding:22px 14px;color:var(--mut);text-align:center}
+/* Menú contextual */
+.menu{position:fixed;z-index:80;background:var(--card);border:1px solid var(--inb);border-radius:9px;box-shadow:0 12px 34px rgba(20,33,58,.22);padding:5px;min-width:270px;max-width:min(360px,calc(100vw - 24px))}
+.menu h4{margin:0;padding:4px 10px 5px;font:600 11.5px var(--f-ui);color:var(--mut)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:13.5px}
+.menu button:hover:not(:disabled){background:var(--sel)}
+.menu button:disabled{color:var(--mut);cursor:not-allowed}
+.menu button small{display:block;color:var(--mut);font-size:11.5px;white-space:normal}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 2px}
+/* Diálogos */
+.scrim{position:fixed;inset:0;background:rgba(20,33,58,.38);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--card);border-radius:12px;box-shadow:0 18px 50px rgba(20,33,58,.3);width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.dlg.wide{width:min(980px,100%)}
+.dlg>header{padding:16px 18px 6px}
+.dlg>header h3{margin:0;font:600 18px var(--f-disp)}
+.dlg>header p{margin:4px 0 0;color:var(--mut);font-size:13px;max-width:80ch}
+.dlg .body{padding:10px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.dlg>footer{padding:12px 18px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.dlg>footer .l{margin-right:auto;color:var(--mut);font-size:12.5px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12.5px;color:var(--mut)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--navy);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;z-index:90;max-width:calc(100vw - 32px)}
+.qs{padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.qs ol{margin:0;padding-left:20px;max-width:100ch}
+.qs li{margin:4px 0}
+</style>
+
+<div class="demo gut">
+  <b>MAQUETA</b><span>Datos ficticios.</span>
+  <span class="g">Prorrata definitiva de 2026:
+    <button data-esc="20" aria-pressed="true" title="Lo previsto para 2026: los bienes de 2023 y 2024 se compraron con un 14 %, solo 6 puntos de diferencia">20 % (previsto)</button>
+    <button data-esc="30" aria-pressed="false" title="Ejemplo para ver una regularización: 16 puntos más que el 14 % del año de compra">30 % (ejemplo)</button>
+    <button data-esc="" aria-pressed="false" title="La definitiva aún no está fijada en Prorrata de IVA">Sin fijar</button>
+  </span>
+  <span class="ver">Versión 2 · 30/11/2026</span>
+</div>
+<div class="top gut">
+  <span class="logo"><i></i>ProConta</span>
+  <span class="ctx" title="Sociedad y ejercicio de trabajo">Ribera Gestión · Ejercicio 2026</span>
+  <span class="op">Operador <b>Ronald</b></span>
+</div>
+<div class="tabs gut" role="tablist">
+  <span class="tab" role="tab" aria-selected="false">Inicio</span>
+  <span class="tab" role="tab" aria-selected="false">Prorrata de IVA</span>
+  <span class="tab" role="tab" aria-selected="false">Libros registro de IVA</span>
+  <span class="tab" role="tab" aria-selected="true">Bienes de inversión</span>
+</div>
+
+<main class="gut">
+  <div class="ph">
+    <h1>Bienes de inversión</h1>
+    <span class="sub">Libro registro y regularización por la prorrata · Ribera Gestión · 2026</span>
+    <span class="sp">
+      <button class="btn" id="bRevisar" title="Busca las compras cargadas a cuentas del grupo 2 (20 a 23) que aún no están en el libro y te deja decir, una por una, si son un bien de inversión">Revisar compras del grupo 2…</button>
+      <button class="btn" id="bExcel" title="Exporta el libro registro de bienes de inversión, con la prorrata de cada año y lo regularizado, a una hoja de Excel">Exportar a Excel</button>
+      <button class="btn" id="bAct" title="Vuelve a calcular con las prorratas y las compras de ahora (F5)">Actualizar</button>
+    </span>
+  </div>
+
+  <section class="card" aria-label="Resumen del año">
+    <div class="sum" id="sum"></div>
+  </section>
+
+  <section class="card">
+    <header>
+      <h2>Libro registro</h2><span class="n" id="nLibro"></span>
+      <span class="sp">
+        <span class="seg" id="segFiltro">
+          <button data-f="periodo" aria-pressed="true" title="Bienes que aún están en su periodo de regularización: 5 años, o 10 si es un inmueble">En periodo</button>
+          <button data-f="fuera" aria-pressed="false" title="Bienes cuyo periodo ya terminó: se conservan en el libro">Periodo terminado</button>
+          <button data-f="no" aria-pressed="false" title="Compras del grupo 2 que marcaste como «no es bien de inversión», con su motivo">No son bienes</button>
+          <button data-f="todos" aria-pressed="false">Todos</button>
+        </span>
+        <input class="inp" id="q" type="search" placeholder="Buscar proveedor, factura o bien" size="26" title="Filtra por proveedor, número de factura, descripción o activo">
+      </span>
+    </header>
+    <div class="tw">
+      <table id="tLibro">
+        <thead><tr>
+          <th title="Fecha de expedición de la factura de compra">Compra</th>
+          <th>Bien</th>
+          <th title="Activo de la pantalla Activos al que pertenece, si lo tiene">Activo</th>
+          <th class="num" title="Base imponible de la factura">Base</th>
+          <th class="num" title="IVA soportado de la compra">IVA</th>
+          <th class="num" title="Prorrata definitiva del año en que se empezó a usar el bien">% inicial</th>
+          <th class="num" title="IVA que se dedujo ese año: IVA × % inicial">Deducido</th>
+          <th title="Año del periodo de regularización en que estamos (5 años los bienes, 10 los inmuebles)">Año</th>
+          <th class="num" id="thPct" title="Prorrata definitiva del ejercicio de trabajo">% 2026</th>
+          <th class="num" title="Diferencia en puntos con el % inicial. Solo se regulariza si pasa de 10">Puntos</th>
+          <th class="num" title="Regularización del ejercicio: positiva a favor, negativa en contra">Regulariza</th>
+          <th>Estado</th>
+          <th class="mm"></th>
+        </tr></thead>
+        <tbody id="tb"></tbody>
+        <tfoot id="tf"></tfoot>
+      </table>
+    </div>
+    <div class="hint">Clic elige una fila, Ctrl+clic añade o quita y Mayús+clic elige un tramo. Botón derecho o «⋯» para las acciones. Doble clic abre la factura de compra.</div>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="det"></section>
+    <section class="card" id="asi"></section>
+  </div>
+
+  <section class="card">
+    <header><h2>Lo que hay que decidir en esta maqueta</h2></header>
+    <div class="qs">
+      <ol>
+        <li><b>Dónde vive.</b> Una pantalla propia, Contabilidad › Bienes de inversión, junto a Prorrata de IVA. El asiento se graba aquí con «Grabar el asiento…», una vez fijada la definitiva del año. Si después cambias la definitiva en Prorrata de IVA, este asiento se vuelve a calcular en el mismo paso.</li>
+        <li><b>Qué entra.</b> Solo las compras con IVA de actividades en prorrata (la General), de 3.005,06 € o más (pregunta 1). Las del turístico anteriores al 1/12/2026 no se regularizan, como decidiste.</li>
+        <li><b>«No es bien de inversión».</b> Una compra del grupo 2 que es un servicio (la comisión de un API) o no llega al mínimo se queda en el libro con su motivo, en el filtro «No son bienes», y no cuenta.</li>
+        <li><b>Venta de un bien.</b> «Registrar la venta…» sale desactivado hasta que exista la baja o venta de activos (pregunta 4).</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div class="menu" id="menu" hidden></div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const EJ=2026;
+// Prorratas definitivas de cada año (las de 2023-2025 salen de la «prorrata del año anterior» del ejercicio siguiente).
+const PRO={2021:46,2022:32,2023:14,2024:14,2025:15,2026:20};
+const BIENES=[
+ {id:1,fecha:'2023-02-24',prov:'Automoción Llevant, S.A.',fac:'F23-0412',desc:'Turismo para la empresa',cuenta:'2180001',activo:'VEH-01 · Turismo',inm:false,base:6109.00,iva:1282.89,centro:'201 · Turismo',tipo:'bien'},
+ {id:2,fecha:'2023-10-23',prov:'Instal·lacions Fotovoltaiques Garraf, S.L.',fac:'2023/187',desc:'Instalación técnica (placas solares)',cuenta:'2120001',activo:'INS-01 · Placas solares',inm:false,base:20000.00,iva:4200.00,centro:'103 · Suministros',tipo:'bien'},
+ {id:3,fecha:'2024-10-02',prov:'Motos Delta, S.L.',fac:'M-2024-77',desc:'Motocicleta de reparto',cuenta:'2180007',activo:'VEH-03 · Motocicleta',inm:false,base:5789.84,iva:1215.87,centro:'204 · Motocicleta',tipo:'bien'},
+ {id:4,fecha:'2021-06-17',prov:'Habitat Mediterrània API, S.L.',fac:'A-118',desc:'Comisión por la compra del piso',cuenta:'2210005',activo:'—',inm:true,base:7200.00,iva:1512.00,centro:'—',tipo:'no',motivo:'Comisión de intermediación: es un servicio, no un bien (art. 108 LIVA). Su IVA se dedujo como corriente.'},
+ {id:5,fecha:'2023-03-02',prov:'Oficina Total, S.L.',fac:'OT-5521',desc:'Silla y mesa de despacho',cuenta:'2160000',activo:'—',inm:false,base:162.57,iva:34.14,centro:'102 · Infraestructura',tipo:'no',motivo:'No llega a 3.005,06 €: no es bien de inversión a efectos del IVA (art. 108 LIVA).'},
+ {id:6,fecha:'2019-05-08',prov:'Climatització Vallès, S.L.',fac:'CV-19/033',desc:'Equipo de climatización del local',cuenta:'2150000',activo:'—',inm:false,base:4100.00,iva:861.00,centro:'102 · Infraestructura',tipo:'bien',pctIni:52}
+];
+const fmt=n=>n==null?'—':n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=s=>s.split('-').reverse().join('/');
+const r2=x=>Math.round((x+Math.sign(x)*1e-9)*100)/100;
+let pct2026=20, filtro='periodo', sel=new Set([1]), ancla=1;
+
+function calc(b){
+  const y=+b.fecha.slice(0,4), anos=b.inm?10:5, ini=b.pctIni??PRO[y];
+  const deducido=r2(b.iva*ini/100), n=EJ-y+1, fin=y+anos-1;
+  const enPeriodo=b.tipo==='bien'&&EJ<=fin;
+  const anios=[];
+  for(let a=y;a<=fin;a++){
+    const p=a===EJ?pct2026:(a<EJ?PRO[a]:null);
+    let pts=null,imp=null,est;
+    if(a===y){est='compra'}
+    else if(p==null||p===''){est=a>EJ?'prevista':'sinfijar'}
+    else{pts=p-ini; imp=Math.abs(pts)>10?r2((b.iva*p/100-deducido)/anos):0; est=Math.abs(pts)>10?(a<EJ?'hecha':'regulariza'):'no'}
+    anios.push({a,p,pts,imp,est});
+  }
+  const act=anios.find(x=>x.a===EJ)||null;
+  return {y,anos,ini,deducido,n,fin,enPeriodo,anios,act};
+}
+function estado(b,c){
+  if(b.tipo==='no')return ['No es bien de inversión','s-na'];
+  if(!c.enPeriodo)return ['Periodo terminado','s-na'];
+  const a=c.act;
+  if(pct2026===''||pct2026==null)return ['Falta la definitiva','s-des'];
+  if(a.imp)return [a.imp>0?'Regulariza a favor':'Regulariza en contra','s-pl'];
+  return ['Sin regularizar · '+Math.abs(a.pts)+' puntos','s-ok'];
+}
+function visibles(){
+  const q=document.getElementById('q').value.trim().toLowerCase();
+  return BIENES.filter(b=>{const c=calc(b);
+    if(filtro==='periodo'&&!(b.tipo==='bien'&&c.enPeriodo))return false;
+    if(filtro==='fuera'&&!(b.tipo==='bien'&&!c.enPeriodo))return false;
+    if(filtro==='no'&&b.tipo!=='no')return false;
+    return !q||[b.prov,b.fac,b.desc,b.activo].join(' ').toLowerCase().includes(q);});
+}
+function render(){
+  document.getElementById('thPct').textContent='% '+EJ;
+  const vis=visibles(), tb=document.getElementById('tb');
+  let tot=0;
+  tb.innerHTML=vis.map(b=>{const c=calc(b),[et,ec]=estado(b,c);const a=c.act;
+    if(b.tipo==='bien'&&c.enPeriodo&&a&&a.imp)tot+=a.imp;
+    const barra=b.tipo==='bien'?`<span class="bar" aria-hidden="true">${Array.from({length:c.anos},(_,i)=>`<i class="${i+1<c.n?'y':i+1===c.n?'c':''}"></i>`).join('')}</span>${c.enPeriodo?c.n+' de '+c.anos:'—'}`:'<span class="mut">—</span>';
+    const p=b.tipo==='bien'&&c.enPeriodo?(pct2026===''?'—':pct2026+' %'):'—';
+    const pts=b.tipo==='bien'&&c.enPeriodo&&a&&a.pts!=null?(a.pts>0?'+':'')+a.pts:'—';
+    const imp=b.tipo==='bien'&&c.enPeriodo&&a&&a.imp!=null?fmt(a.imp):'—';
+    return `<tr data-id="${b.id}" class="${sel.has(b.id)?'on':''} ${b.tipo==='no'?'off':''}">
+      <td class="mono">${fd(b.fecha)}</td>
+      <td class="desc">${b.desc}${b.inm?' <span class="pill s-na" title="Inmueble: 10 años de regularización">Inmueble</span>':''}<small>${b.prov} · ${b.fac} · ${b.cuenta}</small></td>
+      <td class="mut">${b.activo}</td>
+      <td class="num">${fmt(b.base)}</td><td class="num">${fmt(b.iva)}</td>
+      <td class="num">${b.tipo==='bien'?c.ini+' %':'—'}</td><td class="num">${b.tipo==='bien'?fmt(c.deducido):'—'}</td>
+      <td>${barra}</td><td class="num">${p}</td><td class="num">${pts}</td><td class="num">${imp}</td>
+      <td><span class="pill ${ec}">${et}</span></td>
+      <td class="mm"><button class="kb" data-k="${b.id}" title="Acciones de este bien" aria-label="Acciones">⋯</button></td></tr>`}).join('')
+    || `<tr><td colspan="13" class="empty">No hay bienes con este filtro.</td></tr>`;
+  document.getElementById('tf').innerHTML=filtro==='periodo'&&vis.length?`<tr><td colspan="10">Total de ${EJ}</td><td class="num">${fmt(r2(tot))}</td><td colspan="2" class="mut">casilla 43 del 303 del 4T</td></tr>`:'';
+  document.getElementById('nLibro').textContent=vis.length+(vis.length===1?' compra':' compras');
+  renderSum(); renderDet(); renderAsi();
+}
+function totalAno(){let t=0,n=0;BIENES.forEach(b=>{const c=calc(b);if(b.tipo==='bien'&&c.enPeriodo){n++;if(c.act&&c.act.imp)t+=c.act.imp}});return {t:r2(t),n}}
+function renderSum(){
+  const {t,n}=totalAno(), sinf=pct2026===''||pct2026==null;
+  const no=BIENES.filter(b=>b.tipo==='no').length;
+  document.getElementById('sum').innerHTML=`
+   <div><span class="k">Prorrata definitiva de ${EJ}</span><span class="v">${sinf?'—':pct2026+' %'}</span><span class="d">${sinf?'Sin fijar: se fija en Prorrata de IVA':'Fijada en Prorrata de IVA'}</span></div>
+   <div><span class="k">Bienes en periodo de regularización</span><span class="v">${n}</span><span class="d">De actividades en prorrata, con IVA</span></div>
+   <div><span class="k">Casilla 43 del 303 del 4T</span><span class="v ${t>0?'pos':t<0?'neg':''}">${sinf?'—':fmt(t)}</span><span class="d">${sinf?'Se calcula al fijar la definitiva':t===0?'Ningún bien pasa de 10 puntos':t>0?'A favor de la sociedad':'En contra de la sociedad'}</span></div>
+   <div><span class="k">Compras del grupo 2 sin revisar</span><span class="v">2</span><span class="d">${no} marcadas como «no es bien» · <button class="btn sm" data-rev>Revisar…</button></span></div>`;
+}
+function renderDet(){
+  const el=document.getElementById('det');
+  if(sel.size!==1){el.innerHTML=`<header><h2>Detalle por años</h2></header><div class="empty">${sel.size?'Elige un solo bien para ver su detalle.':'Elige un bien del libro para ver su detalle.'}</div>`;return}
+  const b=BIENES.find(x=>sel.has(x.id)),c=calc(b);
+  if(b.tipo==='no'){el.innerHTML=`<header><h2>Detalle por años</h2></header><div class="box"><h3 style="margin:0;font:600 17px var(--f-disp)">${b.desc}</h3><div class="warn"><b>No es bien de inversión.</b> ${b.motivo}</div><div class="mut" style="font-size:13px">Se queda en el libro para que conste por qué no se regulariza. «Es un bien de inversión…» en el menú lo vuelve a meter.</div></div>`;return}
+  el.innerHTML=`<header><h2>Detalle por años</h2><span class="n">${b.inm?'Inmueble · 10 años':'Bien · 5 años'} · ${c.y}–${c.fin}</span></header>
+   <div class="dh"><h3>${b.desc}</h3>
+    <div class="facts">
+     <div><div class="k">Factura</div><div class="v">${b.prov}<br>${b.fac} · ${fd(b.fecha)}</div></div>
+     <div><div class="k">Cuenta y centro</div><div class="v">${b.cuenta} · ${b.centro}</div></div>
+     <div><div class="k">Inicio de uso</div><div class="v">${c.y} (el de la compra)</div></div>
+     <div><div class="k">IVA soportado y deducido</div><div class="v">${fmt(b.iva)} € · ${fmt(c.deducido)} € al ${c.ini} %</div></div>
+    </div>
+    <div class="formula" title="Art. 109 LIVA">Cada año: (IVA × % del año − deducido) / ${c.anos}, si la diferencia pasa de 10 puntos<br>= (${fmt(b.iva)} × % − ${fmt(c.deducido)}) / ${c.anos}</div>
+   </div>
+   <div class="tw"><table><thead><tr><th>Año</th><th class="num">% definitivo</th><th class="num">Puntos</th><th class="num">Regularización</th><th>Estado</th></tr></thead><tbody>
+   ${c.anios.map(x=>{let e;switch(x.est){case'compra':e='<span class="pill s-na">Año de compra · se deduce el '+c.ini+' %</span>';break;case'prevista':e='<span class="mut">Por venir</span>';break;case'sinfijar':e='<span class="pill s-des">Falta la definitiva</span>';break;case'hecha':e='<span class="pill s-ok">Regularizada</span>';break;case'regulariza':e='<span class="pill s-pl">Se regulariza este año</span>';break;default:e='<span class="pill s-ok">Sin regularizar</span>'}
+     return `<tr class="${x.a===EJ?'on':''}"><td class="mono">${x.a}</td><td class="num">${x.p==null||x.p===''?'—':x.p+' %'}</td><td class="num">${x.pts==null?'—':(x.pts>0?'+':'')+x.pts}</td><td class="num">${x.imp==null?'—':fmt(x.imp)}</td><td>${e}</td></tr>`}).join('')}
+   </tbody></table></div>`;
+}
+function renderAsi(){
+  const el=document.getElementById('asi'), {t}=totalAno(), sinf=pct2026===''||pct2026==null;
+  let body;
+  if(sinf) body=`<div class="warn">La prorrata definitiva de ${EJ} aún no está fijada. Cuando la fijes en Prorrata de IVA, la regularización de los bienes se calcula con ella y se graba en el mismo paso.</div>`;
+  else if(t===0) body=`<div class="note">En ${EJ} no hay asiento: ningún bien en periodo pasa de 10 puntos de diferencia con su % inicial. La casilla 43 del 303 del 4T va a 0,00.</div>`;
+  else{
+    const lin=[];BIENES.forEach(b=>{const c=calc(b);if(b.tipo==='bien'&&c.enPeriodo&&c.act&&c.act.imp)lin.push({b,imp:c.act.imp})});
+    const fav=t>0, ab=Math.abs(t);
+    const rows=fav?[`<tr><td class="mono">4729001</td><td>H.P. IVA regularización</td><td></td><td class="num">${fmt(ab)}</td><td></td></tr>`].concat(lin.map(l=>`<tr><td class="mono">6391000</td><td>Ajustes positivos en IVA de inversión</td><td class="mut">${l.b.centro}</td><td></td><td class="num">${fmt(l.imp)}</td></tr>`))
+      :lin.map(l=>`<tr><td class="mono">6341000</td><td>Ajustes negativos en IVA de inversión</td><td class="mut">${l.b.centro}</td><td class="num">${fmt(-l.imp)}</td><td></td></tr>`).concat([`<tr><td class="mono">4729001</td><td>H.P. IVA regularización</td><td></td><td></td><td class="num">${fmt(ab)}</td></tr>`]);
+    body=`<div class="tw"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Centro</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>${rows.join('')}</tbody>
+     <tfoot><tr><td colspan="3">Total</td><td class="num">${fmt(ab)}</td><td class="num">${fmt(ab)}</td></tr></tfoot></table></div>
+     <div class="note">Va a la casilla 43 del 303 del 4T (${fmt(t)}) y a su casilla del resumen anual (390). La liquidación del 4T salda la 4729 junto con la de la prorrata.</div>`;
+  }
+  const g=grabado===String(pct2026);
+  const acc=sinf?`<button class="btn sm" id="bPro" title="Abre Prorrata de IVA para fijar la definitiva de ${EJ}; sin ella no se puede calcular la regularización">Fijar la prorrata definitiva…</button>`
+    :t===0?'':g?`<span class="pill s-ok">Grabado</span><button class="btn sm" id="bDes" title="Borra el asiento de la regularización de bienes de inversión de ${EJ}">Deshacer</button>`
+    :`<button class="btn pri sm" id="bGrab" title="Graba el asiento del 31/12/${EJ} con la regularización de los bienes de inversión">Grabar el asiento…</button>`;
+  el.innerHTML=`<header><h2>Asiento del 31/12/${EJ}</h2><span class="n">${sinf||t===0?'':g?'Asiento 2026/1873':'Propuesta · aún no grabado'}</span><span class="sp">${acc}</span></header><div class="box">${body}${!sinf&&t!==0?`<div class="mut" style="font-size:12.5px">Si cambias la definitiva en Prorrata de IVA después de grabarlo, el asiento se vuelve a calcular en el mismo paso.</div>`:''}</div>`;
+  document.getElementById('bPro')?.addEventListener('click',()=>toast('Abriría Contabilidad › Prorrata de IVA con el ejercicio 2026.'));
+  document.getElementById('bDes')?.addEventListener('click',()=>{grabado=null;render();toast('Asiento borrado.')});
+  document.getElementById('bGrab')?.addEventListener('click',()=>{
+    const s=abrir(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hGr"><header><h3 id="hGr">Grabar la regularización de ${EJ}</h3><p>Se graba un asiento el 31/12/${EJ} por ${fmt(Math.abs(t))} € ${t>0?'a favor':'en contra'}, el que ves en la propuesta. Irá a la casilla 43 del 303 del 4T.</p></header>
+     <div class="body"><div class="note">Repetirlo no duplica: el asiento se rehace con lo que se calcule entonces.</div></div>
+     <footer><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okGr">Grabar</button></footer></div>`);
+    s.querySelector('#okGr').onclick=()=>{grabado=String(pct2026);cerrar();render();toast('Asiento grabado.')};
+  });
+}
+let grabado=null;
+// Selección de Windows
+document.getElementById('tb').addEventListener('click',e=>{
+  if(e.target.closest('[data-k]'))return;
+  const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=+tr.dataset.id;
+  if(e.ctrlKey||e.metaKey){sel.has(id)?sel.delete(id):sel.add(id);ancla=id}
+  else if(e.shiftKey&&ancla){const ids=visibles().map(b=>b.id),i=ids.indexOf(ancla),j=ids.indexOf(id);sel=new Set(ids.slice(Math.min(i,j),Math.max(i,j)+1))}
+  else{sel=new Set([id]);ancla=id}
+  render();
+});
+document.getElementById('tb').addEventListener('dblclick',e=>{const tr=e.target.closest('tr[data-id]');if(tr)toast('Abriría la factura de compra '+BIENES.find(b=>b.id==tr.dataset.id).fac+'.')});
+document.getElementById('tb').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;if(!sel.has(id)){sel=new Set([id]);ancla=id;render()}menu(e.clientX,e.clientY)});
+document.getElementById('tb').addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(!k)return;const id=+k.dataset.k;if(!sel.has(id)){sel=new Set([id]);ancla=id;render()}const r=k.getBoundingClientRect();menu(r.right-280,r.bottom+4)});
+function menu(x,y){
+  const m=document.getElementById('menu'),uno=sel.size===1,bs=BIENES.filter(b=>sel.has(b.id));
+  const todosNo=bs.every(b=>b.tipo==='no'),todosSi=bs.every(b=>b.tipo==='bien');
+  m.innerHTML=`<h4>${uno?bs[0].desc:sel.size+' compras elegidas'}</h4>
+   <button data-a="fac" ${uno?'':'disabled'}>Abrir la factura de compra</button>
+   <button data-a="act" ${uno&&bs[0].activo!=='—'?'':'disabled'}>Abrir el activo</button>
+   <button data-a="asoc" ${uno&&todosSi?'':'disabled'}>Asociar a un activo…<small>Para enlazarlo con su ficha de Activos</small></button>
+   <button data-a="ini" ${uno&&todosSi?'':'disabled'}>Cambiar el año de inicio de uso…<small>Si se empezó a usar un año después de comprarlo</small></button>
+   <hr>
+   ${todosNo?'<button data-a="si">Es un bien de inversión…<small>Vuelve a contar en la regularización</small></button>':`<button data-a="no" ${todosSi?'':'disabled'}>No es un bien de inversión…<small>Se queda en el libro con el motivo y no se regulariza</small></button>`}
+   <hr>
+   <button disabled>Registrar la venta…<small>Cuando exista la baja o venta de activos: regularización única en el trimestre de la venta</small></button>`;
+  m.hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#menu')&&!e.target.closest('[data-k]'))document.getElementById('menu').hidden=true});
+document.getElementById('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;document.getElementById('menu').hidden=true;const bs=BIENES.filter(x=>sel.has(x.id));
+  switch(b.dataset.a){
+   case'fac':toast('Abriría la factura de compra '+bs[0].fac+'.');break;
+   case'act':toast('Abriría la ficha del activo '+bs[0].activo+'.');break;
+   case'asoc':toast('Abriría el buscador de activos para enlazarlo.');break;
+   case'ini':dlgIni(bs[0]);break;
+   case'no':dlgNo(bs);break;
+   case'si':bs.forEach(x=>{x.tipo='bien';delete x.motivo});render();toast('Vuelve a contar como bien de inversión.');break;
+  }});
+// Diálogos
+function abrir(html){const s=document.getElementById('scrim');s.innerHTML=html;s.hidden=false;s.querySelector('[data-x]')?.addEventListener('click',cerrar);return s}
+function cerrar(){const s=document.getElementById('scrim');s.hidden=true;s.innerHTML=''}
+document.getElementById('scrim').addEventListener('click',e=>{if(e.target.id==='scrim')cerrar()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cerrar();document.getElementById('menu').hidden=true}});
+function dlgNo(bs){
+  const s=abrir(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hNo"><header><h3 id="hNo">No es un bien de inversión</h3><p>${bs.length===1?bs[0].desc+' · '+bs[0].fac:bs.length+' compras'}. Se queda en el libro con el motivo y deja de contar en la regularización. Se puede deshacer.</p></header>
+   <div class="body"><div class="fld"><label for="selMot">Motivo</label><select class="inp" id="selMot">
+    <option>Es un servicio, no un bien (art. 108 LIVA)</option><option>No llega a 3.005,06 € (art. 108 LIVA)</option><option>No se usará más de un año</option><option>Otro</option></select></div>
+    <div class="fld"><label for="txMot">Explicación (sale en el libro)</label><textarea class="inp" id="txMot" rows="3">Comisión de intermediación de la compra.</textarea></div></div>
+   <footer><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okNo">Marcar como «no es bien»</button></footer></div>`);
+  s.querySelector('#okNo').onclick=()=>{const m=s.querySelector('#selMot').value+'. '+s.querySelector('#txMot').value;bs.forEach(x=>{x.tipo='no';x.motivo=m});cerrar();render();toast('Marcada como «no es bien de inversión».')};
+}
+function dlgIni(b){
+  const y=+b.fecha.slice(0,4);
+  const s=abrir(`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hIni"><header><h3 id="hIni">Año de inicio de uso</h3><p>${b.desc}. El periodo de regularización empieza el año en que se empieza a usar el bien. Por defecto es el año de la compra (${y}).</p></header>
+   <div class="body"><div class="fld"><label for="selIni">Se empezó a usar en</label><select class="inp" id="selIni" style="width:9ch">${[y,y+1,y+2].map(a=>`<option>${a}</option>`).join('')}</select></div>
+   <div class="note">Si es un año posterior, ese año se regulariza con su prorrata definitiva, sin el margen de 10 puntos (art. 109 LIVA).</div></div>
+   <footer><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okIni">Guardar</button></footer></div>`);
+  s.querySelector('#okIni').onclick=()=>{cerrar();toast('Guardado. En la maqueta no cambia el cálculo.')};
+}
+const CANDIDATAS=[
+ {f:'2026-03-12',prov:'Informàtica Garraf, S.L.',fac:'IG-26-0098',cta:'2170000',desc:'Servidor y SAI',base:3480.00,iva:730.80,act:'General',dec:'si'},
+ {f:'2026-05-20',prov:'Oficina Total, S.L.',fac:'OT-7713',cta:'2160000',desc:'Archivador',base:240.00,iva:50.40,act:'General',dec:'no',mot:'No llega a 3.005,06 €'}
+];
+function dlgRevisar(){
+  const s=abrir(`<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="hRev"><header><h3 id="hRev">Revisar compras del grupo 2</h3><p>Compras con IVA cargadas a cuentas 20 a 23 de actividades en prorrata que aún no están en el libro. La propuesta marca como bien las de 3.005,06 € o más; cámbiala donde no lo sea, por ejemplo un servicio.</p></header>
+   <div class="body"><div class="tw"><table><thead><tr><th>Fecha</th><th>Compra</th><th>Cuenta</th><th class="num">Base</th><th class="num">IVA</th><th>Actividad</th><th>¿Bien de inversión?</th><th>Motivo si no lo es</th></tr></thead><tbody>
+   ${CANDIDATAS.map((c,i)=>`<tr><td class="mono">${fd(c.f)}</td><td class="desc">${c.desc}<small>${c.prov} · ${c.fac}</small></td><td class="mono">${c.cta}</td><td class="num">${fmt(c.base)}</td><td class="num">${fmt(c.iva)}</td><td>${c.act}</td>
+     <td><select class="inp" id="dec${i}"><option value="si" ${c.dec==='si'?'selected':''}>Sí</option><option value="no" ${c.dec==='no'?'selected':''}>No</option></select></td>
+     <td><input class="inp" id="mot${i}" value="${c.mot||''}" size="24" placeholder="Solo si no lo es"></td></tr>`).join('')}
+   </tbody></table></div>
+   <div class="note">Las compras del alquiler turístico anteriores al 1/12/2026 y las de actividades que deducen todo o nada no salen: no se regularizan.</div></div>
+   <footer><span class="l">2 compras</span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okRev">Pasar al libro</button></footer></div>`);
+  s.querySelector('#okRev').onclick=()=>{cerrar();toast('2 compras pasadas al libro (en la maqueta no se añaden).')};
+}
+document.getElementById('bRevisar').onclick=dlgRevisar;
+document.getElementById('sum').addEventListener('click',e=>{if(e.target.closest('[data-rev]'))dlgRevisar()});
+document.getElementById('bExcel').onclick=()=>toast('Exportaría el libro registro de bienes de inversión a Excel.');
+document.getElementById('bAct').onclick=()=>{render();toast('Actualizado.')};
+document.getElementById('q').addEventListener('input',render);
+document.getElementById('segFiltro').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filtro=b.dataset.f;document.querySelectorAll('#segFiltro button').forEach(x=>x.setAttribute('aria-pressed',x===b));sel=new Set();const v=visibles();if(v.length){sel.add(v[0].id);ancla=v[0].id}render()});
+document.querySelectorAll('[data-esc]').forEach(b=>b.onclick=()=>{pct2026=b.dataset.esc===''?'':+b.dataset.esc;PRO[2026]=pct2026;document.querySelectorAll('[data-esc]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+let tt;function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,2600)}
+render();
+</script>

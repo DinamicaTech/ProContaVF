@@ -96,6 +96,8 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado _aplicacionResultado;
     private readonly ProConta.Contabilidad.UI.Prorrata.ModuloRegularizacionProrrata _prorrata;
+    private readonly ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion _bienesInversion;
+    private readonly ProConta.Contabilidad.Iva.ServicioBienesInversion _servicioBienesInversion;
     private readonly ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades _impuestoSociedades;
     private readonly ProConta.Contabilidad.UI.Cierre.ModuloCierreEjercicio _cierreEjercicio;
     private readonly ProConta.Contabilidad.UI.CuentasAnuales.ModuloCuentasAnuales _cuentasAnuales;
@@ -106,6 +108,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.ReinicioCuadre.ModuloReinicioCuadre _reinicioCuadre;
     private readonly ProConta.Contabilidad.UI.Centimos.ModuloCentimos _centimos;
     private readonly ProConta.Activos.UI.ModuloActivos _activos;
+    private readonly ProConta.Contabilidad.UI.CentrosCoste.ModuloCentrosCoste _centrosCoste;
     private readonly ProConta.Documentos.UI.ModuloDocumentos _documentos;
     private readonly ProConta.Documentos.ServicioDocumentos _servicioDocumentos;
     private readonly ModuloFacturacion _facturacion;
@@ -415,7 +418,7 @@ public partial class VentanaPrincipal : Window
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd) }),
@@ -528,9 +531,22 @@ public partial class VentanaPrincipal : Window
                 AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
                 AbrirLiquidacion4T = () => _liquidacionIva.Abrir(4),
                 GenerarInforme = () => _ = GenerarInformeGestoriaAsync(4),
+                // Cambiar la definitiva rehace la regularización de los bienes de inversión si ya estaba grabada (contabilidad/procesos/regularizacion-bienes-inversion).
+                Cambiada = () => _ = RehacerBienesInversionAsync(contexto.Contexto, new Actor(sesion.NombreOperador)),
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirProrrata = new ComandoDelegado(() => _prorrata.Abrir());
+        // Bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion): libro registro y regularización anual de su IVA por la prorrata (casilla 43).
+        _servicioBienesInversion = new ProConta.Contabilidad.Iva.ServicioBienesInversion(bd, new MotorAsientosAccess(bd), cuentas, () => autorizador.PuedeAsync(Acciones.LiquidacionIva));
+        _bienesInversion = new ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion(
+            new ProConta.Contabilidad.UI.BienesInversion.ContextoBienesInversion(_servicioBienesInversion, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                VerAsiento = id => _mayor.VerAsientoAsync(id),
+                AbrirActivo = id => _activos!.AbrirFicha(id),
+                AbrirProrrata = () => _prorrata.Abrir(),
+            },
+            _area, new ProConta.Contabilidad.UI.BienesInversion.DialogosBienesInversion(() => this));
+        var abrirBienesInversion = new ComandoDelegado(() => _bienesInversion.Abrir());
         // Impuesto sobre Sociedades (contabilidad/procesos/impuesto-sociedades): cálculo como la hoja de la gestoría y asiento del 31/12 antes de la regularización.
         _impuestoSociedades = new ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades(
             new ProConta.Contabilidad.UI.ImpuestoSociedades.ContextoImpuestoSociedades(
@@ -733,6 +749,16 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Activos.UI.Vistas.DialogosActivos(() => this));
         var abrirActivos = new ComandoDelegado(() => _activos.AbrirListado());
+        // Centros de coste (contabilidad/centros-coste/mantenimiento 2026-11-30 10:16): árbol y ficha en Datos maestros, con permiso propio; «Ver sus activos» abre Activos filtrado.
+        _centrosCoste = new ProConta.Contabilidad.UI.CentrosCoste.ModuloCentrosCoste(
+            new ProConta.Contabilidad.UI.CentrosCoste.ContextoCentrosCoste(
+                new ProConta.Contabilidad.CentrosCoste.MantenimientoCentrosCosteAccess(bd, () => autorizador.PuedeAsync(Acciones.CentrosCoste)),
+                contexto.Contexto.IdSociedad, contexto.RazonSocial, Avisar)
+            {
+                AbrirActivos = (id, texto) => _activos.AbrirListado(id, texto),
+            },
+            _area, new ProConta.Contabilidad.UI.CentrosCoste.DialogosCentrosCoste(() => this));
+        var abrirCentrosCoste = new ComandoDelegado(() => _centrosCoste.Abrir());
         // Informes (contabilidad/balances e informes/excel): cada opción genera el libro Excel con su tabla dinámica y lo abre.
         _balances = new ProConta.Contabilidad.Balances.GeneradorBalances(bd);
         _razonSocial = contexto.RazonSocial;
@@ -750,11 +776,14 @@ public partial class VentanaPrincipal : Window
         var opciones = new[]
         {
             new OpcionNavegacion("Inicio", Icono("layout"), true, false, "Página de inicio", irAInicio),
-            new OpcionNavegacion("Datos maestros", Icono("user"), true, false, "Terceros (clientes, proveedores, contactos…), activos de la sociedad (inmuebles, vehículos, instalaciones…) y documentos", abrirTerceros),
+            new OpcionNavegacion("Datos maestros", Icono("user"), true, false, "Terceros (clientes, proveedores, contactos…), activos de la sociedad (inmuebles, vehículos, instalaciones…), centros de coste y documentos", abrirTerceros),
             new OpcionNavegacion("Terceros", null, true, false, "Buscador y fichas de terceros (clientes, proveedores, contactos…)", abrirTerceros, EsHija: true),
             new OpcionNavegacion("Activos", null, true, false,
                 "Inmuebles, vehículos, instalaciones y aplicaciones de la sociedad: listado con sus cifras del año, ficha con su cuenta de resultados, subcuentas y amortización, y alta paso a paso",
                 abrirActivos, EsHija: true),
+            new OpcionNavegacion("Centros de coste", null, true, false,
+                "Árbol de centros de coste de la sociedad: crear, editar, mover a otro padre (con recodificación), dar de baja, reactivar y eliminar; actividad de IVA propia o heredada y dónde se usa cada centro",
+                abrirCentrosCoste, EsHija: true),
             new OpcionNavegacion("Documentos", null, true, false,
                 "Gestor documental de la sociedad: añade ficheros (o arrástralos) a «Por clasificar», revisa lo que el programa propone (tipo, fecha, título y vínculo), " +
                 "archívalos de una vez y vincúlalos a modelos, ejercicios, terceros, activos, facturas o asientos; vista previa, versiones y búsqueda",
@@ -838,6 +867,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Prorrata de IVA", null, true, false,
                 "Procesos contables › Fin de ejercicio › Prorrata de IVA: provisional, legal del año y definitiva (la de la gestoría), su regularización por trimestre y el asiento del 31/12 a la 4729 que deduce el 303 del 4T",
                 abrirProrrata, EsNieta: true),
+            new OpcionNavegacion("Bienes de inversión", null, true, false,
+                "Procesos contables › Fin de ejercicio › Bienes de inversión: libro registro de los bienes de inversión de actividades en prorrata y regularización anual de su IVA " +
+                "cuando la prorrata definitiva se aparta más de 10 puntos de la del año de compra (5 años, 10 los inmuebles), con el asiento del 31/12 que va a la casilla 43 del 303 del 4T",
+                abrirBienesInversion, EsNieta: true),
             new OpcionNavegacion("Liquidación de IVA (4T)", null, true, false,
                 "Procesos contables › Fin de ejercicio › Liquidación de IVA del cuarto trimestre: la misma pantalla de la liquidación, abierta en el 4T, después de regularizar la prorrata",
                 new ComandoDelegado(() => _liquidacionIva.Abrir(4)), EsNieta: true),
@@ -937,6 +970,15 @@ public partial class VentanaPrincipal : Window
 
     /// <summary>Abre (o activa) la pestaña Parámetros y tablas.</summary>
     /// <param name="clave">Tabla que se abre dentro (por ejemplo «reglasventa»); null, la primera o la que estuviera.</param>
+    /// <summary>
+    /// Los mantenimientos de las ventas por facturar, con «Reglas de venta» en su ficha propia (facturacion/reservas 2026-11-29 17:35): lista
+    /// agrupada por origen, frase que resume la regla y cuatro apartados, sobre los mismos datos del proveedor de la tabla.
+    /// </summary>
+    private static IEnumerable<IProveedorMantenimiento> ProveedoresVentasConVistas(IBaseDatos bd, ProConta.Facturacion.Ventas.ServicioVentas ventas,
+        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook) =>
+        ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
+            ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas) : p);
+
     private void AbrirParametros(string? clave = null)
     {
         if (_mantenimiento is not null && _area.Pestanas.Contains(_mantenimiento))
@@ -1726,6 +1768,23 @@ public partial class VentanaPrincipal : Window
         {
             Cursor = anterior;
             _generandoLibrosIva = false;
+        }
+    }
+
+    /// <summary>
+    /// Después de confirmar o deshacer la prorrata definitiva: si la regularización de los bienes de inversión ya estaba grabada, se rehace con
+    /// la definitiva nueva (o se borra sin ella) y se avisa (contabilidad/procesos/regularizacion-bienes-inversion, maqueta v2).
+    /// </summary>
+    private async Task RehacerBienesInversionAsync(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio ctx, Actor actor)
+    {
+        try
+        {
+            if (await _servicioBienesInversion.RehacerSiGrabadoAsync(ctx, actor) is { } aviso) Avisar(aviso);
+            _bienesInversion.Refrescar();
+        }
+        catch (Exception ex)
+        {
+            Avisar($"No he podido rehacer la regularización de los bienes de inversión: {ex.Message} Ábrela en Bienes de inversión y vuelve a grabarla.");
         }
     }
 

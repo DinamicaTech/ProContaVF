@@ -32,6 +32,7 @@ public static class CatalogoAcciones
         new(Acciones.Dividendos, "Repartir dividendos", "Contabilidad", "Repartir, corregir y deshacer un reparto de dividendos"),
         new(Acciones.MantenimientoEditar, "Editar Parámetros y tablas", "Datos maestros", "Modificar parámetros, series, conceptos, formas de pago…"),
         new(Acciones.Activos, "Ver y modificar los activos", "Datos maestros", "Listado, ficha, alta y subcuentas de los activos"),
+        new(Acciones.CentrosCoste, "Ver y modificar los centros de coste", "Datos maestros", "Crear, editar, mover, dar de baja, reactivar y eliminar centros de coste"),
         new(Acciones.ModelosVer, "Ver los modelos tributarios", "Modelos tributarios", "Borradores, ficheros, justificantes y consulta a la AEAT"),
         new(Acciones.ModelosPresentar, "Presentar modelos a la AEAT", "Modelos tributarios", "Presentar modelos y complementarias con el certificado"),
         new(Acciones.Documentos, "Gestionar documentos", "Documentos", "Añadir, archivar, vincular, versionar y eliminar documentos"),

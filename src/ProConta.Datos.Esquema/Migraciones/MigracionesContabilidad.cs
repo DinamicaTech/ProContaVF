@@ -748,4 +748,68 @@ public static class MigracionesContabilidad
             new("CuentasAnualesMemoria", "FechaHora", "Fecha y hora en que se guardó por última vez."),
         ],
     };
+    /// <summary>
+    /// Libro registro de bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion 2026-11-30): una fila por compra de un
+    /// bien de inversión de una actividad en prorrata (o por compra del grupo 2 que el operador marca como «no es bien de inversión», con su
+    /// motivo), con los datos de la compra copiados para que sobrevivan a los ejercicios, el porcentaje deducido el año de compra y el
+    /// activo al que pertenece; y una fila por bien y ejercicio con lo regularizado en el asiento del 31/12. Solo estructura, sin datos.
+    /// </summary>
+    public static Migracion BienesInversion { get; } = new(
+        "20261130_1000_BIENES_INVERSION", 261130100,
+        "Libro registro de bienes de inversión y regularizaciones anuales de su IVA por la prorrata.",
+        "contabilidad/procesos/regularizacion-bienes-inversion",
+        new CrearTabla("BienesInversion",
+            "CREATE TABLE BienesInversion (IdBienInversion COUNTER CONSTRAINT PK_BienesInversion PRIMARY KEY, " +
+            // Sin relación con Sociedades: Access no admite más índices en esa tabla (límite de 32).
+            "IdSociedad TEXT(3) NOT NULL, " +
+            "IdIVASoportado LONG, IdAsientoCompra LONG, FechaCompra DATETIME NOT NULL, Proveedor TEXT(120), NumeroFactura TEXT(60), " +
+            "CuentaContable TEXT(10), IdCentroCoste LONG, Descripcion TEXT(255) NOT NULL, " +
+            "IdActivo LONG CONSTRAINT FK_BienesInversion_Activo REFERENCES Activos (IdActivo), " +
+            "EsInmueble YESNO NOT NULL, AnoInicioUso SHORT NOT NULL, BaseImponible CURRENCY NOT NULL, CuotaSoportada CURRENCY NOT NULL, " +
+            "PorcentajeInicial DECIMAL(9,4) NOT NULL, EsBienInversion YESNO NOT NULL, MotivoExclusion TEXT(255), FechaTransmision DATETIME, " +
+            "Operador TEXT(100), FechaHoraAlta DATETIME NOT NULL)"),
+        new CrearIndice("BienesInversion", "IX_BienesInversion_Registro",
+            "CREATE INDEX IX_BienesInversion_Registro ON BienesInversion (IdSociedad, IdIVASoportado)"),
+        new CrearTabla("RegularizacionesBienesInversion",
+            "CREATE TABLE RegularizacionesBienesInversion (IdRegularizacionBienInversion COUNTER CONSTRAINT PK_RegularizacionesBienesInversion PRIMARY KEY, " +
+            "IdBienInversion LONG NOT NULL CONSTRAINT FK_RegularizacionesBienesInversion_Bien REFERENCES BienesInversion (IdBienInversion), " +
+            // Sin relación con SociedadesEjercicios: tampoco admite más índices.
+            "IdSociedadEjercicio LONG NOT NULL, " +
+            "PorcentajeDefinitivo DECIMAL(9,4) NOT NULL, Importe CURRENCY NOT NULL, IdAsiento LONG)"),
+        new CrearIndice("RegularizacionesBienesInversion", "UX_RegularizacionesBienesInversion_Bien",
+            "CREATE UNIQUE INDEX UX_RegularizacionesBienesInversion_Bien ON RegularizacionesBienesInversion (IdBienInversion, IdSociedadEjercicio)"))
+    {
+        Descripciones =
+        [
+            new("BienesInversion", null, "Libro registro de bienes de inversión (obligatorio con prorrata): una fila por compra de un bien de inversión de una actividad en prorrata, o por compra del grupo 2 marcada como «no es bien de inversión» con su motivo."),
+            new("BienesInversion", "IdBienInversion", "Identificador del bien en el libro."),
+            new("BienesInversion", "IdSociedad", "Sociedad que compró el bien (sin relación declarada: la tabla Sociedades ya tiene el máximo de índices de Access)."),
+            new("BienesInversion", "IdIVASoportado", "Registro del libro de IVA soportado de la compra (sin restricción: el registro puede rehacerse al recontabilizar la factura)."),
+            new("BienesInversion", "IdAsientoCompra", "Asiento de la compra."),
+            new("BienesInversion", "FechaCompra", "Fecha de expedición de la factura de compra (o, sin ella, la del asiento)."),
+            new("BienesInversion", "Proveedor", "Nombre del proveedor, copiado del libro de IVA."),
+            new("BienesInversion", "NumeroFactura", "Número de la factura de compra."),
+            new("BienesInversion", "CuentaContable", "Cuenta de inmovilizado (20 a 23) a la que se cargó la compra."),
+            new("BienesInversion", "IdCentroCoste", "Centro de coste de la compra: el de las líneas 6391/6341 del asiento de regularización."),
+            new("BienesInversion", "Descripcion", "Qué es el bien (por defecto, la cuenta de inmovilizado y el proveedor)."),
+            new("BienesInversion", "IdActivo", "Activo de la pantalla Activos al que pertenece, si lo tiene."),
+            new("BienesInversion", "EsInmueble", "Es un inmueble: se regulariza durante 10 años en vez de 5 (art. 107 LIVA)."),
+            new("BienesInversion", "AnoInicioUso", "Año en que se empezó a usar el bien, el primero de su periodo de regularización (el de la compra)."),
+            new("BienesInversion", "BaseImponible", "Base imponible de la compra."),
+            new("BienesInversion", "CuotaSoportada", "IVA soportado de la compra."),
+            new("BienesInversion", "PorcentajeInicial", "Prorrata con la que se dedujo el IVA el año de compra, en porcentaje (14 = 14 %): la definitiva de ese año, corregible."),
+            new("BienesInversion", "EsBienInversion", "Falso si el operador la marcó como «no es bien de inversión» (un servicio, menos de 3.005,06 €…): no se regulariza."),
+            new("BienesInversion", "MotivoExclusion", "Por qué no es un bien de inversión, cuando no lo es."),
+            new("BienesInversion", "FechaTransmision", "Fecha de venta o baja del bien dentro de su periodo (pendiente: la regularización única de la venta aún no se calcula)."),
+            new("BienesInversion", "Operador", "Operador que lo dio de alta o lo cambió por última vez."),
+            new("BienesInversion", "FechaHoraAlta", "Fecha y hora del alta en el libro."),
+            new("RegularizacionesBienesInversion", null, "Lo regularizado de cada bien de inversión en el asiento del 31/12 de un ejercicio (casilla 43 del 303 del 4T)."),
+            new("RegularizacionesBienesInversion", "IdRegularizacionBienInversion", "Identificador de la regularización."),
+            new("RegularizacionesBienesInversion", "IdBienInversion", "Bien regularizado."),
+            new("RegularizacionesBienesInversion", "IdSociedadEjercicio", "Ejercicio de la regularización (sin relación declarada: SociedadesEjercicios ya tiene el máximo de índices de Access)."),
+            new("RegularizacionesBienesInversion", "PorcentajeDefinitivo", "Prorrata definitiva del ejercicio con la que se regularizó, en porcentaje."),
+            new("RegularizacionesBienesInversion", "Importe", "Regularización del bien: positiva a favor (más IVA deducible), negativa en contra."),
+            new("RegularizacionesBienesInversion", "IdAsiento", "Asiento de la regularización del ejercicio."),
+        ],
+    };
 }

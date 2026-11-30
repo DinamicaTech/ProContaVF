@@ -1,0 +1,84 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.CentrosCoste.VistaMoverCentros"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Diálogo «Mover a otro padre…»: DataContext = MoverCentrosVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <!-- Lista de padres posibles con sangría por nivel; los que no se pueden elegir, apagados -->
+    <Style x:Key="ListaPadresCentros" TargetType="ListBox">
+      <Setter Property="Height" Value="230" />
+      <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="IsEnabled" Value="{Binding Habilitada}" />
+            <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="Padding" Value="4,3" />
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="ItemTemplate">
+        <Setter.Value>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal" Margin="{Binding Margen}">
+              <TextBlock Text="{Binding Codigo}" FontFamily="{StaticResource Fuente.Mono}" Margin="0,0,6,0" Visibility="{Binding EsRaiz, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+              <TextBlock Text="{Binding Nombre}" Visibility="{Binding EsRaiz, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+              <TextBlock Text="Ninguno: centro raíz" FontWeight="SemiBold" Visibility="{Binding EsRaiz, Converter={StaticResource Visible}}" />
+            </StackPanel>
+          </DataTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <StackPanel Width="760">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Margin="0,0,0,6" />
+    <ListBox Style="{StaticResource ListaPadresCentros}" ItemsSource="{Binding Padres}" SelectedItem="{Binding Padre}" AutomationProperties.Name="Nuevo padre"
+             ToolTip="El nuevo padre. Los apagados no se pueden elegir: el propio centro, sus hijos y los de baja" />
+    <CheckBox Content="Recodificar con el prefijo del nuevo padre" IsChecked="{Binding Recodificar}" Margin="0,10,0,6"
+              ToolTip="Cambia el código para que empiece por el del nuevo padre (43 → 51) y el de sus hijos igual (431 → 511). Lo grabado no se toca: solo cambia lo que se ve" />
+    <TextBlock Text="Elige un padre para ver qué cambia." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayFilas, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+    <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" MaxHeight="220"
+              SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" Visibility="{Binding HayFilas, Converter={StaticResource Visible}}"
+              AutomationProperties.Name="Qué cambia al mover" ToolTip="Cada centro que se mueve: su ruta de ahora y la nueva, y su actividad de IVA (si cambia, de antes → después)">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="Centro" Width="200">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Style="{StaticResource Texto.Celda}" TextTrimming="CharacterEllipsis">
+                <Run Text="{Binding Codigo, Mode=OneWay}" FontFamily="{StaticResource Fuente.Mono}" /> <Run Text="{Binding Nombre, Mode=OneWay}" />
+              </TextBlock>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Ruta ahora" Binding="{Binding RutaAntes}" Width="150" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+        <DataGridTemplateColumn Header="Ruta nueva" Width="150">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Border Background="{StaticResource Pincel.AmbarSuave}" Padding="4,0"><TextBlock Text="{Binding RutaDespues}" Style="{StaticResource Texto.Celda.Mono}" /></Border>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="Actividad de IVA" Width="*">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Border Padding="4,0">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding CambiaActividad}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Actividad}" Style="{StaticResource Texto.Celda}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Actividad}" />
+              </Border>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+    <pc:Nota Tipo="Aviso" Margin="0,10,0,0" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" /></pc:Nota>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayError, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></pc:Nota>
+  </StackPanel>
+</UserControl>

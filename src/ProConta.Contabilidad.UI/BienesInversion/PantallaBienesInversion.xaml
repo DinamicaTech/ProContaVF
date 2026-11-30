@@ -1,0 +1,252 @@
+﻿<UserControl x:Class="ProConta.Contabilidad.UI.BienesInversion.PantallaBienesInversion"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Pastilla" TargetType="Border">
+      <Setter Property="CornerRadius" Value="{StaticResource Radio.Pastilla}" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+    </Style>
+    <Style x:Key="Fila.Ano" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EsActual}" Value="True">
+          <Setter Property="FontWeight" Value="SemiBold" />
+          <Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Fila.Bien" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaEstado}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EsBien}" Value="False">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <ContextMenu x:Key="Menu.Bienes">
+      <MenuItem Header="Ver el asiento de la compra" Command="{Binding VerCompraCommand}" InputGestureText="{pc:Tecla BienesInversion.VerCompra}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el asiento de la factura de compra del bien (con uno elegido)" />
+      <MenuItem Header="Abrir el activo" Command="{Binding AbrirActivoCommand}" InputGestureText="{pc:Tecla BienesInversion.AbrirActivo}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre la ficha del activo al que pertenece el bien (con uno elegido que tenga activo)" />
+      <MenuItem Header="Asociar a un activo…" Command="{Binding AsociarActivoCommand}" InputGestureText="{pc:Tecla BienesInversion.AsociarActivo}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Enlaza el bien con su activo de la pantalla Activos, o le quita el que tiene" />
+      <MenuItem Header="Cambiar el % del año de compra…" Command="{Binding PorcentajeCommand}" InputGestureText="{pc:Tecla BienesInversion.Porcentaje}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="La prorrata con la que se dedujo su IVA el año de compra (casilla 118 del 390 de ese año); la regularización compara con ella" />
+      <MenuItem Header="Inmueble (10 años) / bien (5 años)" Command="{Binding InmuebleCommand}" InputGestureText="{pc:Tecla BienesInversion.Inmueble}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Cambia el periodo de regularización: 10 años los inmuebles y 5 los demás bienes" />
+      <Separator />
+      <MenuItem Header="No es un bien de inversión…" Command="{Binding NoEsBienCommand}" InputGestureText="{pc:Tecla BienesInversion.NoEsBien}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Se queda en el libro con el motivo (un servicio, menos de 3.005,06 €…) y no se regulariza. Con uno o varios" />
+      <MenuItem Header="Es un bien de inversión" Command="{Binding EsBienCommand}" InputGestureText="{pc:Tecla BienesInversion.EsBien}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Vuelve a contar en la regularización la compra que se marcó como «no es bien de inversión». Con una o varias" />
+      <Separator />
+      <MenuItem Header="Registrar la venta…" Command="{Binding VentaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Pendiente: cuando exista la baja o venta de activos, la venta dentro del periodo tendrá su regularización única en el trimestre de la venta" />
+    </ContextMenu>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="BienesInversion.Revisar" Command="{Binding RevisarCommand}" />
+    <pc:Atajo Id="BienesInversion.Grabar" Command="{Binding GrabarCommand}" />
+    <pc:Atajo Id="BienesInversion.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="BienesInversion.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="BienesInversion.Prorrata" Command="{Binding ProrrataCommand}" />
+    <pc:Atajo Id="BienesInversion.VerCompra" Command="{Binding VerCompraCommand}" />
+    <pc:Atajo Id="BienesInversion.AbrirActivo" Command="{Binding AbrirActivoCommand}" />
+    <pc:Atajo Id="BienesInversion.AsociarActivo" Command="{Binding AsociarActivoCommand}" />
+    <pc:Atajo Id="BienesInversion.Porcentaje" Command="{Binding PorcentajeCommand}" />
+    <pc:Atajo Id="BienesInversion.Inmueble" Command="{Binding InmuebleCommand}" />
+    <pc:Atajo Id="BienesInversion.NoEsBien" Command="{Binding NoEsBienCommand}" />
+    <pc:Atajo Id="BienesInversion.EsBien" Command="{Binding EsBienCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Revisar compras del grupo 2…" Style="{StaticResource Boton}" Command="{Binding RevisarCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="{pc:Tecla BienesInversion.Revisar, Texto='Busca las compras con IVA de una actividad en prorrata cargadas a las cuentas 20 a 23 (3.005,06 € o más) que aún no están en el libro y te deja decir, una por una, si son un bien de inversión'}" />
+          <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Click="Exportar_Click" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Exporta el libro registro de bienes de inversión, con las columnas a la vista, a una hoja de Excel" />
+          <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a calcular con las prorratas y las compras de ahora (F5)" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Bienes de inversión" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
+      <Grid Margin="14,10,14,10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" MinHeight="160" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Resumen del año -->
+        <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+          <StackPanel Margin="0,0,28,4" ToolTip="{Binding AyudaDefinitiva}">
+            <TextBlock Text="Prorrata definitiva del año" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+            <TextBlock Text="{Binding Definitiva}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding AyudaDefinitiva}" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,4" ToolTip="Bienes de inversión de actividades en prorrata, con IVA, que están en su periodo de regularización este año">
+            <TextBlock Text="Bienes en periodo de regularización" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+            <TextBlock Text="{Binding EnPeriodo}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,4" ToolTip="Regularización del año: va a la casilla 43 del 303 del 4T y a la 63 del 390">
+            <TextBlock Text="Casilla 43 del 303 del 4T" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+            <TextBlock Text="{Binding Casilla43}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding AyudaCasilla43}" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,4" ToolTip="{Binding AyudaSinRevisar}">
+            <TextBlock Text="Compras del grupo 2 sin revisar" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+            <TextBlock Text="{Binding SinRevisar}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+          </StackPanel>
+        </WrapPanel>
+
+        <!-- Filtros -->
+        <DockPanel Grid.Row="1" Margin="0,0,0,6">
+          <TextBlock DockPanel.Dock="Left" Text="Libro registro" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBlock DockPanel.Dock="Left" Text="{Binding Recuento}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,16,0" />
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+            <RadioButton Content="En periodo" GroupName="filtro" IsChecked="True" Command="{Binding FiltroCommand}" CommandParameter="periodo" Margin="0,0,12,0" VerticalAlignment="Center"
+                         ToolTip="Bienes que aún están en su periodo de regularización: 5 años, o 10 si es un inmueble" />
+            <RadioButton Content="Periodo terminado" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="fuera" Margin="0,0,12,0" VerticalAlignment="Center"
+                         ToolTip="Bienes cuyo periodo ya terminó: se conservan en el libro" />
+            <RadioButton Content="No son bienes" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="no" Margin="0,0,12,0" VerticalAlignment="Center"
+                         ToolTip="Compras del grupo 2 marcadas como «no es bien de inversión», con su motivo" />
+            <RadioButton Content="Todos" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="todos" VerticalAlignment="Center" ToolTip="Todo el libro" />
+          </StackPanel>
+          <TextBox DockPanel.Dock="Right" Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="240" HorizontalAlignment="Right"
+                   ToolTip="Filtra por descripción, proveedor, número de factura, cuenta o activo" AutomationProperties.Name="Buscar en el libro" />
+          <TextBlock DockPanel.Dock="Right" Text="Buscar" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,6,0" />
+        </DockPanel>
+
+        <!-- Libro -->
+        <pc:TablaProConta x:Name="Tabla" Grid.Row="2" ItemsSource="{Binding Filas}" ClavePreferencias="bienes.inversion" TituloExportacion="Libro registro de bienes de inversión"
+                          IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" Style="{StaticResource Tabla}" RowStyle="{StaticResource Fila.Bien}"
+                          ContextMenu="{StaticResource Menu.Bienes}" SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick"
+                          AutoGenerateColumns="False" HeadersVisibility="Column" AutomationProperties.Name="Libro registro de bienes de inversión">
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Compra" Binding="{Binding FechaTexto}" SortMemberPath="Fecha" Width="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.RutaExportar="Fecha" />
+            <DataGridTextColumn Header="Bien" Binding="{Binding Descripcion}" Width="2*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="Factura de compra" Binding="{Binding Origen}" Width="2*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}"
+                                pc:TablaProConta.Ayuda="Proveedor, número de factura y cuenta de inmovilizado de la compra" />
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="120" ElementStyle="{StaticResource Texto.Celda}" />
+            <DataGridTextColumn Header="Activo" Binding="{Binding Activo}" Width="*" MinWidth="120" ElementStyle="{StaticResource Texto.Celda}" />
+            <DataGridTextColumn Header="Base" Binding="{Binding BaseTexto}" SortMemberPath="Base" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.RutaExportar="Base" />
+            <DataGridTextColumn Header="IVA" Binding="{Binding CuotaTexto}" SortMemberPath="Cuota" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.RutaExportar="Cuota" />
+            <DataGridTextColumn Header="% inicial" Binding="{Binding Inicial}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Ayuda="Prorrata definitiva del año de compra, con la que se dedujo su IVA" />
+            <DataGridTextColumn Header="Deducido" Binding="{Binding Deducido}" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Ayuda="IVA que se dedujo el año de compra: IVA × % inicial" />
+            <DataGridTextColumn Header="Año" Binding="{Binding Ano}" Width="64" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Ayuda="Año del periodo de regularización en que estamos" />
+            <DataGridTextColumn Header="% del año" Binding="{Binding PorcentajeAno}" Width="84" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Ayuda="Prorrata definitiva del ejercicio de trabajo" />
+            <DataGridTextColumn Header="Puntos" Binding="{Binding Puntos}" Width="68" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Ayuda="Diferencia en puntos con el % inicial: solo se regulariza si pasa de 10" />
+            <DataGridTextColumn Header="Regulariza" Binding="{Binding ImporteTexto}" SortMemberPath="Importe" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.RutaExportar="Importe" pc:TablaProConta.Ayuda="Regularización del ejercicio: positiva a favor, negativa en contra" />
+            <DataGridTemplateColumn Header="Estado" SortMemberPath="Estado" Width="190" pc:TablaProConta.RutaExportar="Estado">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border x:Name="P" Style="{StaticResource Pastilla}" Margin="4,0" ToolTip="{Binding AyudaEstado}">
+                    <TextBlock Text="{Binding Estado}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" />
+                  </Border>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding ClaseEstado}" Value="OK"><Setter TargetName="P" Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding ClaseEstado}" Value="AVISO"><Setter TargetName="P" Property="Background" Value="{StaticResource Pincel.AvisoSuave}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding ClaseEstado}" Value="INFO"><Setter TargetName="P" Property="Background" Value="{StaticResource Pincel.AzulSuave}" /></DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+
+        <!-- Detalle por años y asiento -->
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="7*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="6*" />
+          </Grid.ColumnDefinitions>
+
+          <DockPanel Grid.Column="0">
+            <TextBlock DockPanel.Dock="Top" Text="Detalle por años" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />
+            <Grid>
+              <TextBlock Text="{Binding TextoSinDetalle}" Style="{StaticResource Texto.Apagado}"
+                         Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+              <pc:Nota Tipo="Aviso" Visibility="{Binding HayMotivo, Converter={StaticResource Visible}}" HorizontalAlignment="Left" MaxWidth="700">
+                <TextBlock TextWrapping="Wrap"><Run Text="No es bien de inversión: " FontWeight="SemiBold" /><Run Text="{Binding MotivoDetalle, Mode=OneWay}" /></TextBlock>
+              </pc:Nota>
+              <DockPanel Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding TituloDetalle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SubtituloDetalle}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,4" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding FormulaDetalle}" Style="{StaticResource Texto.Celda.Mono}" TextWrapping="Wrap" Margin="0,0,0,6" ToolTip="Art. 109 LIVA" />
+                <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Detalle}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" MaxHeight="260"
+                          RowStyle="{StaticResource Fila.Ano}" HorizontalAlignment="Left" AutomationProperties.Name="Detalle por años"
+                          ToolTip="Un año por fila de su periodo de regularización; resaltado, el ejercicio de trabajo">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Año" Binding="{Binding Ano}" Width="60" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                    <DataGridTextColumn Header="% definitivo" Binding="{Binding Porcentaje}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                    <DataGridTextColumn Header="Puntos" Binding="{Binding Puntos}" Width="64" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                    <DataGridTextColumn Header="Regularización" Binding="{Binding Importe}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                    <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+
+          <DockPanel Grid.Column="2">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Fijar la prorrata definitiva…" Style="{StaticResource Boton.Pequeno}" Command="{Binding ProrrataCommand}" Margin="8,0,0,0"
+                        Visibility="{Binding SinDefinitiva, Converter={StaticResource Visible}}"
+                        ToolTip="{pc:Tecla BienesInversion.Prorrata, Texto='Abre Prorrata de IVA para fijar la definitiva del año; sin ella no se puede calcular la regularización'}" />
+                <Button Content="Ver el asiento" Style="{StaticResource Boton.Pequeno}" Command="{Binding VerAsientoCommand}" Margin="8,0,0,0"
+                        Visibility="{Binding Grabado, Converter={StaticResource Visible}}"
+                        ToolTip="{pc:Tecla BienesInversion.VerAsiento, Texto='Abre el asiento grabado de la regularización'}" />
+                <Button Content="Deshacer…" Style="{StaticResource Boton.Pequeno}" Command="{Binding DeshacerCommand}" Margin="8,0,0,0"
+                        Visibility="{Binding Grabado, Converter={StaticResource Visible}}"
+                        ToolTip="{pc:Tecla BienesInversion.Deshacer, Texto='Borra el asiento de la regularización de los bienes de inversión, con motivo'}" />
+                <Button Content="{Binding TextoGrabar}" Style="{StaticResource Boton.Primario}" Command="{Binding GrabarCommand}" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="{Binding PorQueNoGrabar, TargetNullValue='Graba el asiento del 31/12 con la regularización de los bienes de inversión, tal como se ve en la propuesta (repetirlo lo sustituye)'}" />
+              </StackPanel>
+              <TextBlock Text="{Binding TituloAsiento}" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding EstadoAsiento}" TextWrapping="Wrap" Margin="0,0,0,6" Style="{StaticResource Texto.Apagado}" />
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="{Binding HayLineas, Converter={StaticResource Visible}}">
+              <TextBlock Text="Total Debe" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
+              <TextBlock Text="{Binding TotalDebe}" Style="{StaticResource Texto.Importe}" Margin="0,0,18,0" />
+              <TextBlock Text="Total Haber" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
+              <TextBlock Text="{Binding TotalHaber}" Style="{StaticResource Texto.Importe}" />
+            </StackPanel>
+            <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Lineas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" MaxHeight="220"
+                      RowStyle="{StaticResource Tabla.Fila}" Visibility="{Binding HayLineas, Converter={StaticResource Visible}}" AutomationProperties.Name="Asiento propuesto"
+                      ToolTip="Asiento del 31/12: la 6391 (a favor) o la 6341 (en contra) con el centro de coste de cada compra, y la 4729 por la diferencia">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" Width="*" ElementStyle="{StaticResource Texto.Celda}" />
+                <DataGridTextColumn Header="Debe" Binding="{Binding Debe}" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                <DataGridTextColumn Header="Haber" Binding="{Binding Haber}" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Grid>
+      </Grid>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>
