@@ -1,6 +1,5 @@
 ---
 title: Regularización de bienes de inversión
-status: draft
 depends_on: [contabilidad/procesos/prorrata, contabilidad/modelos-tributarios/modelo-303, compras/factura-compra/contabilizacion, activos, contabilidad/modelos-tributarios/modelo-390, contabilidad/procesos/liquidacion-iva, datos/esquema]
 threads:
   - 2026-11-29 17:34 · Regularizar el IVA de los bienes de inversión | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G7QMFNMbpR3DwzS6ASiWRyJ
@@ -9,7 +8,7 @@ threads:
 Libro registro de bienes de inversión, obligatorio con prorrata, y regularización anual del IVA deducido de cada bien de inversión cuando la prorrata definitiva se aparta más de 10 puntos de la del año de compra (5 años para bienes, 10 para inmuebles), en la casilla 43 del 303 del 4T y la 63 del 390.
 Pantalla Contabilidad › Fin de ejercicio › Bienes de inversión (maqueta v2 `sources/maquetas/BienesInversion/proconta-bienes-inversion.html`, validada el 2026-11-30): resumen del año, el libro (una fila por compra, con su % del año de compra, lo deducido, el año del periodo, el % del año, los puntos, lo que regulariza y su estado), el detalle por años del bien elegido y el asiento del 31/12, que se graba aquí con la definitiva del año fijada en Prorrata de IVA. «Revisar compras del grupo 2…» propone las compras con IVA de una actividad en prorrata cargadas a las cuentas 20 a 23 de 3.005,06 € o más; las que no son bien (un servicio) se quedan en el libro con su motivo. Esquema 91: BienesInversion y RegularizacionesBienesInversion.
 Código: `CalculoBienesInversion` (src/ProConta.Contabilidad/Iva/RegularizacionBienesInversion.cs), `ServicioBienesInversion` y la pantalla `src/ProConta.Contabilidad.UI/BienesInversion`.
-Sigue en borrador hasta que el propietario lo pruebe. Queda fuera (borrador hijo propuesto): la regularización única por la venta de un bien dentro de su periodo, cuando exista la baja o venta de activos, y el año de inicio de uso distinto del de compra.
+Validado por el propietario el 2026-11-30 (PR #219). La venta de un bien dentro de su periodo y el año de inicio de uso distinto del de compra son el borrador hijo contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion.
 **Aceptación:** con un bien de inversión comprado con prorrata del 15 % y una definitiva del 30 % en un año posterior, la regularización da el importe calculado a mano y sale en la casilla 43 del 303 del 4T y en su asiento; con una variación de 10 puntos o menos no hay regularización; el libro lista cada bien con su IVA soportado, la prorrata de cada año y lo regularizado.
 
 ## Decisions
@@ -21,6 +20,7 @@ Sigue en borrador hasta que el propietario lo pruebe. Queda fuera (borrador hijo
 - 2026-11-30 09:56 · Censo en la copia ProConta-fichas-01 (2018 a octubre de 2026): 4 compras del grupo 2 con IVA de más de 3.005,06 €, todas de la actividad General: la comisión de 2021 (no es bien), dos de 2023 y una de 2024 compradas con un 14 %. Con el 20 % previsto para 2026 son 6 puntos: la casilla 43 de 2026 sale a cero. Prorratas de 2021 y 2022, por los 390 del propietario: prorrata especial por sectores, software 100 % y alquiler de locales 46 % (2021) y 32 % (2022).
 - 2026-11-30 11:30 · Esquema 91 (20261130_1000_BIENES_INVERSION; el 90 es la política de contraseñas): BienesInversion (los datos de la compra copiados, para que sobrevivan a los ejercicios y a recontabilizar la factura; el registro de IVA sin restricción) y RegularizacionesBienesInversion. Sin relación declarada con Sociedades ni SociedadesEjercicios: Access ya no admite más índices en esas tablas (como ConexionesAws, datos/esquema 2026-11-24 10:30).
 - 2026-11-30 11:30 · Pantalla (maqueta v2): cabecera con «Revisar compras del grupo 2…», «Exportar a Excel» y Actualizar; resumen (definitiva del año, bienes en periodo, casilla 43 y compras sin revisar); libro con filtro En periodo / Periodo terminado / No son bienes / Todos y búsqueda; selección normal de Windows y menú contextual (ver el asiento de la compra, abrir o asociar el activo, cambiar el % del año de compra, inmueble o bien, «No es un bien de inversión…» y «Es un bien de inversión» con uno o varios, y «Registrar la venta…» desactivado); detalle por años del bien elegido; y el asiento con «Grabar el asiento…», «Ver el asiento», «Deshacer…» o, sin definitiva, «Fijar la prorrata definitiva…». En el menú, Fin de ejercicio › Bienes de inversión, tras Prorrata de IVA. No se implementa «Cambiar el año de inicio de uso» de la maqueta: el periodo empieza siempre el año de compra (va con el borrador hijo).
+- 2026-11-30 10:55 · Validado por el propietario («Probado. Está ok. Ya puedes fusionar.», PR #219): pasa a estable. Nuevo borrador hijo contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion (OK del propietario 2026-11-30 10:55) con la venta dentro del periodo y el año de inicio de uso.
 
 ## Requirements
 - 2026-11-18 12:16 · Nuevo nodo draft
@@ -30,3 +30,4 @@ Sigue en borrador hasta que el propietario lo pruebe. Queda fuera (borrador hijo
 - 2026-11-30 09:46 · ¿Me puedes hacer una maqueta de cómo quedaría la pantalla?
 - 2026-11-30 09:53 · Ok, y si un activo se ve afectado por la regularización, 'Abrir Prorrata de IVA' genera el asiento de regularización ? Si es así, el nombre del botón no parece del todo adecuado ...
 - 2026-11-30 09:56 · Ok, perfecto. Adelante con el desarrollo.
+- 2026-11-30 10:55 · Probado. Está ok. Ya puedes fusionar.
