@@ -1,0 +1,349 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>ProConta Centros de coste</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: maqueta de una pantalla de escritorio de ProContaVF
+   IDEA el árbol de centros de coste tal como lo verá el programa, con su ficha al lado
+   PICTURE la tabla en árbol (código, nombre, actividad de IVA, imputable, uso)
+   COLOUR los tokens de las demás maquetas de sources/maquetas (fondo crema, azul marino, naranja de acento)
+   TYPE IBM Plex Sans + IBM Plex Mono para los códigos
+   LAYOUT árbol a la izquierda y ficha a la derecha; en el móvil, ficha debajo */
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#CFE0F5;--gris:#EEF0F3;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+main{padding-block:16px;display:flex;flex-direction:column;gap:14px}
+.miga{color:var(--mut);font-size:12.5px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-ui);margin:0}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.peligro{background:var(--red);color:#fff;border-color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.mini{padding:3px 9px;font-size:12.5px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13.5px;max-width:100%}
+.inp[readonly]{background:var(--ln2);color:var(--txt2)}
+.inp.cod{font-family:var(--f-mono)}
+label.l{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--txt2)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--ln)}
+.hint{color:var(--mut);font-size:12.5px}
+.split{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.split>.arbol{flex:1 1 640px}
+.split>.ficha{flex:1 1 330px;position:sticky;top:10px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{font-weight:600;font-size:12px;color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2)}
+td{padding:6px 10px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel{background:var(--selb)}
+tbody tr.baja td{color:var(--mut)}
+tbody tr.nuevo td{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:var(--ambb)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){tbody tr.nuevo td{animation:none}}
+.cod{font-family:var(--f-mono);font-size:12.5px;color:var(--txt2)}
+.tg{display:inline-block;width:18px;border:0;background:none;padding:0;cursor:pointer;color:var(--mut);font-size:11px}
+.her{color:var(--mut);font-style:italic}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.baja{background:var(--gris);color:var(--mut)}.pill.ag{background:var(--ln2);color:var(--txt2)}
+.ficha header{padding:12px 16px 4px}
+.ficha h2{font:600 17px var(--f-ui);margin:0}
+.ficha .cuerpo{padding:8px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+.campo{display:flex;flex-direction:column;gap:3px}
+.campo>span{font-size:12px;color:var(--mut)}
+.campo.ancho{grid-column:1/-1}
+.fila{display:flex;gap:6px;align-items:center}
+.uso{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:13px;margin:0}
+.uso dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.uso dt{color:var(--txt2)}
+.pie{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 10px 10px;align-items:center;flex-wrap:wrap}
+.aviso{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.aviso.amb{background:var(--ambb);color:var(--amb)}
+.aviso.err{background:var(--redb);color:var(--red)}
+.menu{position:fixed;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;z-index:30;min-width:250px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover{background:var(--blueb)}
+.menu button[disabled]{color:var(--mut);cursor:default;background:none}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:4px 0}
+.velo{position:fixed;inset:0;background:rgba(20,33,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,5vh) 16px;z-index:40;overflow:auto}
+.dlg{background:var(--card);border-radius:12px;width:min(640px,100%);display:flex;flex-direction:column}
+.dlg>header{padding:14px 18px 4px}
+.dlg h2{font:600 18px var(--f-ui);margin:0}
+.dlg .cuerpo{padding:8px 18px 14px;display:flex;flex-direction:column;gap:12px}
+.dlg .cuerpo>p{margin:0;color:var(--txt2)}
+.lista{border:1px solid var(--ln3);border-radius:8px;max-height:260px;overflow:auto;padding:4px}
+.lista label{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.lista label:hover{background:var(--bg2)}
+.lista label.no{color:var(--mut);cursor:default}
+.cambia{background:var(--ambb)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;font-size:13.5px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.preg{padding:14px 16px}
+.preg h2{font:600 16px var(--f-ui);margin:0 0 6px}
+.preg ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.preg em{font-style:normal;background:var(--greenb);color:var(--green);border-radius:4px;padding:0 5px;font-size:12px}
+@media (max-width:760px){.split>.ficha{position:static}}
+</style>
+
+<div class="demo pad"><b>MAQUETA v2 · 30/11/2026</b><span>Datos ficticios. Clic elige, Ctrl+clic añade, Mayús+clic un tramo; clic derecho para las acciones. Prueba: «Nuevo centro…» → 5 BANCOS, y luego mueve «43 Banco Norte» bajo él.</span>
+  <button id="demoReset" title="Vuelve a dejar el árbol como al abrir la maqueta">Empezar de nuevo</button>
+</div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Inversiones Ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador: Ronald</span></div>
+
+<main class="pad">
+  <div class="miga">Datos maestros › Centros de coste</div>
+  <div class="ph">
+    <h1>Centros de coste</h1><span class="hint" id="cuenta"></span>
+    <span class="sp"></span>
+    <button class="btn pri" id="bNuevo" title="Da de alta un centro de coste nuevo: raíz o hijo del centro que elijas">Nuevo centro…</button>
+  </div>
+  <div class="split">
+    <div class="card arbol">
+      <div class="filtros">
+        <input class="inp" id="fBuscar" placeholder="Buscar por código o nombre" title="Escribe parte del código o del nombre; se ven también sus padres para no perder el sitio en el árbol" style="width:220px">
+        <div class="seg" id="fEstado" title="Activos: los que se pueden elegir en apuntes y facturas. De baja: los desactivados, que siguen en lo ya grabado"></div>
+        <button class="btn mini" id="bExp" title="Despliega todas las ramas del árbol">Desplegar todo</button>
+        <button class="btn mini" id="bPleg" title="Deja a la vista solo los centros raíz">Plegar todo</button>
+      </div>
+      <div class="tw"><table id="t">
+        <thead><tr><th>Código</th><th>Nombre</th><th title="Actividad a efectos de IVA. En cursiva, la que hereda de un centro de arriba">Actividad de IVA</th><th title="Si admite apuntes. Los que solo agrupan a otros no admiten">Imputable</th><th class="n" title="Apuntes con este centro, de todos los ejercicios">Apuntes</th><th class="n" title="Activos que llevan este centro">Activos</th><th>Estado</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+    <div class="card ficha" id="ficha"></div>
+  </div>
+
+  <div class="card preg">
+    <h2>Decidido el 30/11/2026</h2>
+    <ol>
+      <li><b>Dónde va.</b> En Datos maestros › Centros de coste, junto a Activos, con un permiso propio que, sin grupos, sigue al de editar Parámetros y tablas. <em>recomendado</em></li>
+      <li><b>Mover y recodificar.</b> Al mover un centro a otro padre se propone su código nuevo con el prefijo del padre (43 → 51) y se recodifican sus hijos igual; se puede desmarcar. Como apuntes, activos y facturas guardan el centro por su número interno, nada se rompe: en Activos y en el Mayor se verá «51 · Banco Norte». <em>recomendado</em></li>
+      <li><b>Código único.</b> Hoy solo la ruta (4/43) es única. Propongo que el código también lo sea en toda la sociedad, para que «43» no pueda significar dos centros en el Mayor: índice único sociedad + código (cambio de esquema). <em>recomendado</em></li>
+      <li><b>Orden.</b> Los hermanos se ordenan solos por código; no hay que ordenarlos a mano. <em>recomendado</em></li>
+      <li><b>Dar de baja.</b> Se desactiva con todos sus hijos; los apuntes y facturas ya grabados lo conservan y los selectores dejan de ofrecerlo. No se deja si un activo en uso lo lleva (primero hay que cambiar el centro del activo o darlo de baja). Si es el centro por defecto de cuentas, conceptos o proveedores, en el mismo diálogo eliges por cuál se sustituye o si se deja vacío. <em>recomendado</em></li>
+      <li><b>Eliminar.</b> Solo un centro que nunca se ha usado y no tiene hijos (por ejemplo, uno creado por error). Los demás, solo baja. <em>recomendado</em></li>
+      <li><b>Actividad de IVA.</b> Cambiarla, o mover un centro bajo otro con otra actividad, solo afecta a lo que se grabe después: nada contabilizado se recalcula. Se avisa antes de guardar. <em>recomendado</em></li>
+      <li><b>Arrastrar para mover.</b> No hace falta: se mueve con «Cambiar…» en la ficha o «Mover a otro padre…» en el menú, que enseñan antes lo que cambia.</li>
+    </ol>
+  </div>
+</main>
+<div id="capa"></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ACT={GEN:'General (prorrata)',CON:'Consultoría (100 %)',VIV:'Viviendas (no deducible)',LOC:'Locales (100 %)',TUR:'Alquiler turístico'};
+const INI=[
+ [1,'1','Estructura general',null,'GEN',1,1,[1840,1,0,6,12,3]],[2,'11','Administración',1,null,1,1,[920,0,3,4,9,0]],[3,'12','Vehículos',1,null,0,1,[0,0,0,0,0,0]],
+ [4,'121','Furgoneta',3,null,1,1,[212,1,0,0,2,0]],[5,'2','Consultoría',null,'CON',1,1,[610,0,2,1,3,1]],[6,'21','Proyectos',5,null,1,1,[388,0,0,2,0,2]],
+ [7,'3','Inmuebles',null,null,0,1,[0,0,0,0,0,0]],[8,'31','Viviendas',7,'VIV',0,1,[0,0,0,0,0,0]],[9,'311','Roble 14',8,null,1,1,[402,1,0,1,3,1]],
+ [10,'312','Faro 8',8,null,1,1,[377,1,0,1,3,1]],[11,'313','Olmo 3',8,null,1,1,[351,1,0,1,3,1]],[12,'314','Ribera 31',8,null,1,0,[290,1,0,0,0,0]],
+ [13,'32','Locales',7,'LOC',0,1,[0,0,0,0,0,0]],[14,'321','Molino 22',13,null,1,1,[530,2,0,1,4,2]],[15,'33','Turístico',7,'TUR',0,1,[0,0,0,0,0,0]],
+ [16,'331','Marina 5',15,null,1,1,[1260,1,0,2,5,0]],[17,'4','Inversiones',null,'GEN',0,1,[0,0,0,0,0,0]],[18,'41','Fondos y ETF',17,null,1,1,[64,3,0,0,1,0]],
+ [19,'43','Banco Norte',17,null,1,1,[148,1,0,0,2,0]],[20,'44','Banco Sur',17,null,1,1,[97,1,0,0,2,0]],[21,'45','Prueba borrar',17,null,1,1,[0,0,0,0,0,0]]];
+let C,st={estado:'Activos',sel:new Set(),plegados:new Set()};
+function reset(){C=INI.map(r=>({id:r[0],cod:r[1],nom:r[2],padre:r[3],act:r[4],imp:!!r[5],activo:!!r[6],u:{ap:r[7][0],acts:r[7][1],conc:r[7][2],ctas:r[7][3],fact:r[7][4],prog:r[7][5]}}));
+  st={sel:new Set([19]),ancla:19,foco:19,plegados:new Set(),estado:'Activos',sucio:false,nuevo:null,borr:null};pintar();}
+const por=id=>C.find(c=>c.id===id);
+const hijos=id=>C.filter(c=>c.padre===id).sort((a,b)=>a.cod.localeCompare(b.cod,'es',{numeric:true}));
+const desc=id=>hijos(id).flatMap(h=>[h,...desc(h.id)]);
+const nivel=c=>c.padre?nivel(por(c.padre))+1:0;
+const ruta=c=>c.padre?ruta(por(c.padre))+'/'+c.cod:c.cod;
+function heredada(c){for(let p=c;p;p=p.padre?por(p.padre):null)if(p.act)return {act:p.act,de:p};return null;}
+const textoAct=c=>{const h=heredada(c);return h?ACT[h.act]:'Ninguna (cuentas generales)';};
+const usado=c=>Object.values(c.u).some(v=>v>0);
+function toast(t){$$('.toast').forEach(e=>e.remove());const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4500);}
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+/* ---------- árbol ---------- */
+function visibles(){const q=$('#fBuscar').value.trim().toLowerCase(),out=[];
+  const pasa=c=>(st.estado==='Todos'||(st.estado==='Activos')===c.activo)&&(!q||(c.cod+' '+c.nom).toLowerCase().includes(q));
+  const conPasa=c=>pasa(c)||desc(c.id).some(pasa);
+  const rec=(lista)=>lista.forEach(c=>{if(!conPasa(c))return;out.push(c);if(q||!st.plegados.has(c.id))rec(hijos(c.id));});
+  rec(C.filter(c=>!c.padre).sort((a,b)=>a.cod.localeCompare(b.cod,'es',{numeric:true})));return out;}
+function pintar(){const v=visibles();
+  $('#t tbody').innerHTML=v.map(c=>{const h=heredada(c),propia=!!c.act,tiene=hijos(c.id).length;
+    return `<tr data-id="${c.id}" class="${st.sel.has(c.id)?'sel':''} ${c.activo?'':'baja'} ${st.nuevo===c.id?'nuevo':''}" title="Ruta ${esc(ruta(c))}. Clic derecho: acciones sobre lo seleccionado">
+    <td class="cod" style="padding-left:${10+nivel(c)*18}px">${tiene?`<button class="tg" data-tg="${c.id}" aria-label="${st.plegados.has(c.id)?'Desplegar':'Plegar'} ${esc(c.nom)}">${st.plegados.has(c.id)?'▶':'▼'}</button>`:'<span class="tg"></span>'}${esc(c.cod)}</td>
+    <td>${esc(c.nom)}</td>
+    <td>${h?(propia?esc(ACT[h.act]):`<span class="her" title="Heredada de ${esc(h.de.cod+' '+h.de.nom)}">↳ ${esc(ACT[h.act])}</span>`):'<span class="hint">sin actividad</span>'}</td>
+    <td>${c.imp?'Sí':'<span class="pill ag" title="Solo agrupa a otros centros: no admite apuntes">Agrupa</span>'}</td>
+    <td class="n">${c.u.ap?c.u.ap.toLocaleString('es-ES'):''}</td><td class="n">${c.u.acts||''}</td>
+    <td>${c.activo?'':'<span class="pill baja" title="No se puede elegir en apuntes ni facturas nuevas; lo ya grabado lo conserva">De baja</span>'}</td></tr>`;}).join('')
+    ||'<tr><td colspan="7" class="hint" style="padding:18px">Ningún centro cumple el filtro. Borra la búsqueda o elige «Todos».</td></tr>';
+  $('#cuenta').textContent=C.filter(c=>c.activo).length+' centros activos'+(st.sel.size>1?' · '+st.sel.size+' seleccionados':'');
+  st.nuevo=null;ficha();}
+function seg(el,ops,get,set){el.innerHTML=ops.map(o=>`<button aria-pressed="${o===get()}">${o}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(b){set(b.textContent);seg(el,ops,get,set);}};}
+seg($('#fEstado'),['Activos','De baja','Todos'],()=>st.estado,v=>{st.estado=v;pintar();});
+$('#fBuscar').oninput=pintar;
+$('#bExp').onclick=()=>{st.plegados.clear();pintar();};
+$('#bPleg').onclick=()=>{C.filter(c=>!c.padre).forEach(c=>st.plegados.add(c.id));pintar();};
+const tb=$('#t tbody');
+tb.onclick=e=>{const tg=e.target.closest('[data-tg]');if(tg){const id=+tg.dataset.tg;st.plegados.has(id)?st.plegados.delete(id):st.plegados.add(id);pintar();return;}
+  const tr=e.target.closest('tr[data-id]');if(!tr)return;if(st.sucio&&!avisarSucio())return;const id=+tr.dataset.id;
+  if(e.shiftKey&&st.ancla){const v=visibles().map(c=>c.id),a=v.indexOf(st.ancla),b=v.indexOf(id);if(!e.ctrlKey)st.sel.clear();v.slice(Math.min(a,b),Math.max(a,b)+1).forEach(i=>st.sel.add(i));}
+  else if(e.ctrlKey||e.metaKey){st.sel.has(id)?st.sel.delete(id):st.sel.add(id);st.ancla=id;}
+  else{st.sel.clear();st.sel.add(id);st.ancla=id;}
+  st.foco=id;pintar();};
+addEventListener('keydown',e=>{if(e.key==='Escape'){cerrarMenu();$('#capa').innerHTML='';}
+  if((e.ctrlKey||e.metaKey)&&e.key==='a'&&!e.target.matches('input,select')){e.preventDefault();visibles().forEach(c=>st.sel.add(c.id));pintar();}});
+function avisarSucio(){toast('Hay cambios sin guardar en la ficha. Pulsa Guardar o Cancelar al pie.');return false;}
+
+/* ---------- menú contextual: solo acciones sobre lo seleccionado ---------- */
+tb.oncontextmenu=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;
+  if(!st.sel.has(id)){st.sel.clear();st.sel.add(id);st.ancla=st.foco=id;pintar();}
+  const sel=[...st.sel].map(por),n=sel.length,uno=n===1,c=sel[0];
+  const ops=uno?[
+    ['Nuevo centro hijo…',c.activo?()=>dlgNuevo(c.id):null],
+    ['Mover a otro padre…',()=>dlgMover(sel)],
+    [c.u.acts?`Ver sus activos (${c.u.acts})`:'Ver sus activos (no tiene)',c.u.acts?()=>toast('Se abriría Activos filtrado por el centro '+c.cod+' '+c.nom+'.'):null],'-',
+    c.activo?['Dar de baja…',()=>dlgBaja(sel)]:['Reactivar',()=>reactivar(sel)],
+    [usado(c)||hijos(c.id).length?'Eliminar (solo si nunca se ha usado)':'Eliminar…',usado(c)||hijos(c.id).length?null:()=>dlgEliminar(c)]]
+   :[[`Mover los ${n} a otro padre…`,()=>dlgMover(sel)],'-',
+    sel.some(x=>x.activo)?[`Dar de baja los ${n}…`,()=>dlgBaja(sel.filter(x=>x.activo))]:[`Reactivar los ${n}`,()=>reactivar(sel)]];
+  menu(e.clientX,e.clientY,ops);};
+function menu(x,y,ops){cerrarMenu();const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  ops.forEach(o=>{if(o==='-'){m.append(document.createElement('hr'));return;}const b=document.createElement('button');b.textContent=o[0];b.setAttribute('role','menuitem');if(!o[1])b.disabled=true;else b.onclick=()=>{cerrarMenu();o[1]();};m.append(b);});
+  document.body.append(m);const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';}
+function cerrarMenu(){$$('.menu').forEach(m=>m.remove());}
+addEventListener('click',cerrarMenu);addEventListener('scroll',cerrarMenu,true);
+
+/* ---------- ficha ---------- */
+function ficha(){const f=$('#ficha');
+  if(st.sel.size!==1){f.innerHTML=`<header><h2>${st.sel.size?st.sel.size+' centros seleccionados':'Ningún centro seleccionado'}</h2></header><div class="cuerpo"><p class="hint" style="margin:0">${st.sel.size?'Con varios seleccionados, usa el clic derecho para moverlos o darlos de baja juntos. Elige uno solo para editarlo.':'Elige un centro del árbol para ver y editar su ficha.'}</p></div>`;return;}
+  const c=por([...st.sel][0]),p=c.padre?por(c.padre):null,h=heredada(p||{});
+  f.innerHTML=`<header><h2>${esc(c.cod+' · '+c.nom)}</h2><div class="hint">Ruta ${esc(ruta(c))}${c.activo?'':' · <b>de baja</b>'}</div></header>
+  <div class="cuerpo">
+    <div class="campos">
+      <label class="campo" title="Código corto, único en la sociedad. Cambiarlo no rompe nada: lo grabado guarda el centro por su número interno"><span>Código</span><input class="inp cod" id="cCod" value="${esc(c.cod)}" style="width:90px"></label>
+      <label class="campo" title="Nombre que se ve en el Mayor, el Diario, Activos y los selectores"><span>Nombre</span><input class="inp" id="cNom" value="${esc(c.nom)}"></label>
+      <div class="campo ancho" title="Centro bajo el que cuelga. Para cambiarlo usa «Cambiar…», que enseña antes lo que cambia"><span>Centro padre</span><div class="fila"><input class="inp" readonly value="${p?esc(p.cod+' · '+p.nom):'Ninguno: es un centro raíz'}" style="flex:1"><button class="btn mini" id="cMover" title="Mueve este centro, con sus hijos, bajo otro padre o a la raíz">Cambiar…</button></div></div>
+      <label class="campo ancho" title="La actividad decide las cuentas de IVA y la deducción de compras y ventas con este centro. Si no tiene propia, hereda la del centro de arriba"><span>Actividad de IVA</span>
+        <select class="inp" id="cAct"><option value="">${h?'Heredar: '+esc(ACT[h.act])+' (de '+esc(h.de.cod)+')':'Heredar: ninguna (cuentas generales)'}</option>${Object.entries(ACT).map(([k,v])=>`<option value="${k}" ${c.act===k?'selected':''}>${v}</option>`).join('')}</select></label>
+      <label class="campo ancho" title="Desmárcalo si este centro solo agrupa a otros: entonces no admite apuntes"><span class="l" style="padding-top:4px"><input type="checkbox" id="cImp" ${c.imp?'checked':''}> Admite apuntes (imputable)</span></label>
+    </div>
+    <div id="cAviso"></div>
+    <div><div class="hint" style="margin-bottom:4px">Dónde se usa</div><dl class="uso">
+      <dt>Apuntes (todos los ejercicios)</dt><dd>${c.u.ap.toLocaleString('es-ES')}</dd><dt>Activos</dt><dd>${c.u.acts}</dd><dt>Conceptos de factura</dt><dd>${c.u.conc}</dd>
+      <dt>Subcuentas con este centro por defecto</dt><dd>${c.u.ctas}</dd><dt>Facturas de compra y venta</dt><dd>${c.u.fact}</dd><dt>Facturas programadas</dt><dd>${c.u.prog}</dd>
+      <dt>Centros hijos</dt><dd>${hijos(c.id).length}</dd></dl></div>
+  </div>
+  <div class="pie"><span class="hint" id="pieTxt" style="margin-right:auto">${st.sucio?'Hay cambios sin guardar.':'Sin cambios.'}</span>
+    <button class="btn" id="bCanc" ${st.sucio?'':'disabled'} title="Descarta los cambios y deja la ficha como estaba">Cancelar</button>
+    <button class="btn pri" id="bGuar" ${st.sucio?'':'disabled'} title="Guarda los cambios del centro">Guardar</button></div>`;
+  const marcar=()=>{st.sucio=true;$('#pieTxt').textContent='Hay cambios sin guardar.';$('#bCanc').disabled=$('#bGuar').disabled=false;avisoFicha(c);};
+  $('#ficha .cuerpo').oninput=marcar;$('#ficha .cuerpo').onchange=marcar;
+  $('#cMover').onclick=()=>st.sucio?avisarSucio():dlgMover([c]);
+  $('#bCanc').onclick=()=>{st.sucio=false;ficha();toast('Cambios descartados.');};
+  $('#bGuar').onclick=()=>guardar(c);}
+function avisoFicha(c){const a=$('#cAviso'),cod=$('#cCod').value.trim(),nueva=$('#cAct').value||null,antes=heredada(c),
+    despues=nueva?{act:nueva}:heredada(c.padre?por(c.padre):{}),msgs=[];
+  if(!cod)msgs.push(['err','El código no puede quedar vacío.']);
+  else if(C.some(x=>x.id!==c.id&&x.cod===cod))msgs.push(['err',`El código ${cod} ya lo tiene ${por(C.find(x=>x.id!==c.id&&x.cod===cod).id).nom}. Elige otro; el siguiente libre bajo su padre es ${libre(c.padre)}.`]);
+  if((antes&&antes.act)!==(despues&&despues.act)){const n=1+desc(c.id).filter(d=>!d.act).length;
+    msgs.push(['amb',`La actividad pasa de «${antes?ACT[antes.act]:'ninguna'}» a «${despues?ACT[despues.act]:'ninguna'}» en ${n} centro${n>1?'s':''}. Solo afecta a lo que se grabe desde ahora: las facturas ya contabilizadas no se recalculan.`]);}
+  if(c.imp&&!$('#cImp').checked&&c.u.ap)msgs.push(['amb',`Tiene ${c.u.ap.toLocaleString('es-ES')} apuntes grabados; se quedan como están, pero ya no se podrá elegir en apuntes nuevos.`]);
+  a.innerHTML=msgs.map(m=>`<div class="aviso ${m[0]}" style="margin-bottom:6px">${esc(m[1])}</div>`).join('');$('#bGuar').disabled=msgs.some(m=>m[0]==='err');}
+function guardar(c){const cod=$('#cCod').value.trim();if(!cod||C.some(x=>x.id!==c.id&&x.cod===cod))return;
+  c.cod=cod;c.nom=$('#cNom').value.trim()||c.nom;c.act=$('#cAct').value||null;c.imp=$('#cImp').checked;st.sucio=false;pintar();toast('Centro '+c.cod+' guardado.');}
+
+/* ---------- diálogos ---------- */
+function libre(padre){const base=padre?por(padre).cod:'',ex=new Set(C.map(c=>c.cod));for(let i=1;i<100;i++){const k=base+i;if(!ex.has(k))return k;}return base+'99';}
+function dlg(html){$('#capa').innerHTML=`<div class="velo"><div class="dlg" role="dialog" aria-modal="true">${html}</div></div>`;const v=$('#capa .velo');v.onclick=e=>{if(e.target===v)cerrar();};$$('[data-cerrar]',v).forEach(b=>b.onclick=cerrar);}
+const cerrar=()=>{$('#capa').innerHTML='';};
+const opcionesPadre=(excluir,elegido)=>`<label><input type="radio" name="pad" value="" ${elegido==null?'checked':''}> <b>Ninguno: centro raíz</b></label>`+
+  visiblesTodos().map(c=>{const no=excluir.has(c.id)||!c.activo;return `<label class="${no?'no':''}" style="padding-left:${6+(nivel(c)+1)*16}px" title="${no?(c.activo?'No puede ser su propio padre ni colgar de un hijo suyo':'Está de baja'):'Colgar de '+esc(c.cod+' '+c.nom)}"><input type="radio" name="pad" value="${c.id}" ${no?'disabled':''} ${elegido===c.id?'checked':''}> <span class="cod">${esc(c.cod)}</span> ${esc(c.nom)}</label>`;}).join('');
+function visiblesTodos(){const out=[];const rec=l=>l.forEach(c=>{out.push(c);rec(hijos(c.id));});rec(C.filter(c=>!c.padre).sort((a,b)=>a.cod.localeCompare(b.cod,'es',{numeric:true})));return out;}
+
+function dlgNuevo(padreInicial){const pi=padreInicial===undefined?(st.sel.size===1&&por([...st.sel][0]).activo?[...st.sel][0]:null):padreInicial;
+  dlg(`<header><h2>Nuevo centro de coste</h2></header><div class="cuerpo">
+   <p>Elige bajo qué centro cuelga, o déjalo como raíz.</p>
+   <div class="lista" id="nPad">${opcionesPadre(new Set(),pi)}</div>
+   <div class="campos">
+    <label class="campo" title="Se propone el siguiente libre con el prefijo del padre; puedes cambiarlo"><span>Código</span><input class="inp cod" id="nCod" style="width:90px"></label>
+    <label class="campo" style="grid-column:span 2" title="Nombre que se verá en el Mayor, Activos y los selectores"><span>Nombre</span><input class="inp" id="nNom" placeholder="Por ejemplo, Bancos"></label>
+    <label class="campo ancho" title="Si no eliges una, hereda la del padre"><span>Actividad de IVA</span><select class="inp" id="nAct"></select></label>
+    <label class="campo ancho"><span class="l"><input type="checkbox" id="nImp" checked> Admite apuntes (desmárcalo si solo va a agrupar a otros centros)</span></label></div>
+   <div id="nRes" class="aviso"></div></div>
+   <div class="pie"><button class="btn" data-cerrar title="Cierra sin crear nada">Cancelar</button><button class="btn pri" id="nOk" title="Crea el centro y lo selecciona en el árbol">Crear centro</button></div>`);
+  const padre=()=>{const v=$('input[name=pad]:checked').value;return v?+v:null;};
+  const act=()=>{const h=heredada(padre()?por(padre()):{});$('#nAct').innerHTML=`<option value="">${h?'Heredar: '+esc(ACT[h.act]):'Heredar: ninguna (cuentas generales)'}</option>`+Object.entries(ACT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');};
+  const res=()=>{const p=padre(),cod=$('#nCod').value.trim(),dup=C.find(c=>c.cod===cod);
+    $('#nRes').className='aviso'+(dup||!cod?' err':'');$('#nRes').textContent=!cod?'Escribe un código.':dup?`El código ${cod} ya es de ${dup.nom}. El siguiente libre es ${libre(p)}.`:`Se creará ${p?ruta(por(p))+'/':''}${cod}${$('#nNom').value.trim()?' · '+$('#nNom').value.trim():''}${p?'':', un centro raíz'}.`;
+    $('#nOk').disabled=!cod||!!dup||!$('#nNom').value.trim();};
+  $('#nPad').onchange=()=>{$('#nCod').value=libre(padre());act();res();};$('#nCod').oninput=res;$('#nNom').oninput=res;
+  $('#nCod').value=libre(pi);act();res();setTimeout(()=>$('#nNom').focus(),30);
+  $('#nOk').onclick=()=>{const id=Math.max(...C.map(c=>c.id))+1,c={id,cod:$('#nCod').value.trim(),nom:$('#nNom').value.trim(),padre:padre(),act:$('#nAct').value||null,imp:$('#nImp').checked,activo:true,u:{ap:0,acts:0,conc:0,ctas:0,fact:0,prog:0}};
+    C.push(c);if(c.padre)st.plegados.delete(c.padre);st.sel=new Set([id]);st.ancla=st.foco=id;st.nuevo=id;cerrar();pintar();toast('Centro '+c.cod+' · '+c.nom+' creado.');};}
+$('#bNuevo').onclick=()=>st.sucio?avisarSucio():dlgNuevo();
+
+function dlgMover(sel){const ex=new Set(sel.flatMap(c=>[c.id,...desc(c.id).map(d=>d.id)]));
+  dlg(`<header><h2>Mover ${sel.length>1?'los '+sel.length+' centros':esc(sel[0].cod+' · '+sel[0].nom)}</h2></header><div class="cuerpo">
+   <p>Elige el nuevo padre. ${sel.some(c=>hijos(c.id).length)?'Sus hijos se mueven con él.':''}</p>
+   <div class="lista" id="mPad">${opcionesPadre(ex,undefined)}</div>
+   <label class="l" title="Cambia el código para que empiece por el del nuevo padre, y el de sus hijos igual. Lo grabado no se toca: solo cambia lo que se ve"><input type="checkbox" id="mRec" checked> Recodificar con el prefijo del nuevo padre</label>
+   <div class="tw"><table><thead><tr><th>Centro</th><th>Ruta ahora</th><th>Ruta nueva</th><th>Actividad de IVA</th></tr></thead><tbody id="mPrev"><tr><td colspan="4" class="hint">Elige un padre para ver qué cambia.</td></tr></tbody></table></div>
+   <div id="mAviso"></div></div>
+   <div class="pie"><button class="btn" data-cerrar title="Cierra sin mover nada">Cancelar</button><button class="btn pri" id="mOk" disabled title="Mueve los centros y recalcula sus rutas">Mover</button></div>`);
+  const plan=()=>{const r=$('input[name=pad]:checked');if(!r)return null;const p=r.value?+r.value:null,rec=$('#mRec').checked,usados=new Set(C.filter(c=>!ex.has(c.id)).map(c=>c.cod)),nuevo=new Map();
+    const sig=()=>{const base=p?por(p).cod:'';for(let i=1;i<100;i++){const k=base+i;if(!usados.has(k)){usados.add(k);return k;}}};
+    sel.forEach(c=>{const nc=rec?sig():c.cod;[c,...desc(c.id)].forEach(d=>nuevo.set(d.id,d===c?nc:(rec?nc+d.cod.slice(c.cod.length):d.cod)));});
+    // simulación: copia del árbol con el padre y los códigos nuevos, para calcular ruta y actividad heredada después del cambio
+    const S=new Map(C.map(c=>[c.id,{...c,cod:nuevo.get(c.id)??c.cod,padre:sel.includes(c)?p:c.padre}]));
+    const rutaS=d=>d.padre?rutaS(S.get(d.padre))+'/'+d.cod:d.cod;
+    const actS=d=>{for(let q=d;q;q=q.padre?S.get(q.padre):null)if(q.act)return q.act;return null;};
+    const filas=[...nuevo.keys()].map(id=>{const d=por(id),h=heredada(d);return {d,cod:S.get(id).cod,rn:rutaS(S.get(id)),antes:h?h.act:null,des:actS(S.get(id))};});
+    return {p,filas};};
+  const prev=()=>{const x=plan();if(!x)return;$('#mOk').disabled=false;
+    $('#mPrev').innerHTML=x.filas.map(f=>`<tr><td><span class="cod">${esc(f.cod)}</span> ${esc(f.d.nom)}</td><td class="cod">${esc(ruta(f.d))}</td><td class="cod cambia">${esc(f.rn)}</td><td class="${f.antes!==f.des?'cambia':''}">${f.antes!==f.des?esc((f.antes?ACT[f.antes]:'ninguna')+' → '+(f.des?ACT[f.des]:'ninguna')):esc(f.des?ACT[f.des]:'ninguna')}</td></tr>`).join('');
+    const ca=x.filas.filter(f=>f.antes!==f.des).length,ac=x.filas.reduce((s,f)=>s+f.d.u.acts,0);
+    $('#mAviso').innerHTML=(ca?`<div class="aviso amb" style="margin-bottom:6px">Cambia la actividad de IVA de ${ca} centro${ca>1?'s':''}: solo afecta a lo que se grabe desde ahora; lo contabilizado no se recalcula.</div>`:'')+
+      `<div class="aviso">Apuntes, activos y facturas guardan el centro por su número interno: nada se rompe.${ac?` En Activos y en el Mayor se verá ${esc(x.filas[0].cod+' · '+x.filas[0].d.nom)}.`:''}</div>`;};
+  $('#mPad').onchange=prev;$('#mRec').onchange=prev;
+  $('#mOk').onclick=()=>{const x=plan();x.filas.forEach(f=>{f.d.cod=f.cod;});sel.forEach(c=>{c.padre=x.p;});if(x.p)st.plegados.delete(x.p);
+    cerrar();st.nuevo=sel[0].id;pintar();toast(sel.length>1?`${sel.length} centros movidos.`:`Movido. En Activos y en el Mayor sale ahora como ${sel[0].cod} · ${sel[0].nom}.`);};}
+
+function dlgBaja(sel){const todos=[...new Set(sel.flatMap(c=>[c,...desc(c.id)]))].filter(c=>c.activo),bloq=todos.filter(c=>c.u.acts),
+    refs=todos.reduce((s,c)=>s+c.u.ctas+c.u.conc,0);
+  dlg(`<header><h2>Dar de baja ${sel.length>1?sel.length+' centros':esc(sel[0].cod+' · '+sel[0].nom)}</h2></header><div class="cuerpo">
+   <p>Dejará de ofrecerse en apuntes, facturas, activos y selectores. Los ${todos.reduce((s,c)=>s+c.u.ap,0).toLocaleString('es-ES')} apuntes y las facturas ya grabadas lo conservan, y se puede reactivar cuando quieras.</p>
+   ${todos.length>sel.length?`<div class="aviso">También se dan de baja sus ${todos.length-sel.length} centros hijos: ${esc(todos.filter(c=>!sel.includes(c)).map(c=>c.cod).join(', '))}.</div>`:''}
+   ${bloq.length?`<div class="aviso err">No se puede: ${esc(bloq.map(c=>c.cod+' '+c.nom).join(', '))} lo lleva${bloq.length>1?'n':''} un activo en uso. Cambia antes el centro del activo o dalo de baja. <button class="btn mini" id="bAct" title="Abre Activos filtrado por este centro">Ver sus activos</button></div>`:''}
+   ${refs&&!bloq.length?`<label class="campo" title="Las subcuentas, conceptos y proveedores que lo proponen por defecto pasarán a proponer este otro"><span>Es el centro por defecto de ${refs} subcuentas y conceptos. Sustituirlo por:</span>
+     <select class="inp" id="bSus"><option>Dejarlo vacío</option>${C.filter(c=>c.activo&&c.imp&&!todos.includes(c)).map(c=>`<option>${esc(c.cod+' · '+c.nom)}</option>`).join('')}</select></label>`:''}</div>
+   <div class="pie"><button class="btn" data-cerrar title="Cierra sin cambiar nada">Cancelar</button><button class="btn peligro" id="bOk" ${bloq.length?'disabled':''} title="Desactiva los centros">Dar de baja</button></div>`);
+  const ba=$('#bAct');if(ba)ba.onclick=()=>{cerrar();toast('Se abriría Activos filtrado por '+bloq[0].cod+' '+bloq[0].nom+'.');};
+  $('#bOk').onclick=()=>{todos.forEach(c=>c.activo=false);cerrar();pintar();toast(todos.length+' centro'+(todos.length>1?'s dados':' dado')+' de baja. Elige «De baja» o «Todos» para verlos.');};}
+function reactivar(sel){sel.forEach(c=>{c.activo=true;for(let p=c.padre?por(c.padre):null;p;p=p.padre?por(p.padre):null)p.activo=true;});pintar();toast('Reactivado. Si su padre estaba de baja, también se ha reactivado.');}
+function dlgEliminar(c){dlg(`<header><h2>Eliminar ${esc(c.cod+' · '+c.nom)}</h2></header><div class="cuerpo"><p>No tiene apuntes, activos, facturas, conceptos ni hijos: se puede borrar del todo. No se puede deshacer.</p></div>
+   <div class="pie"><button class="btn" data-cerrar>Cancelar</button><button class="btn peligro" id="eOk" title="Borra el centro para siempre">Eliminar</button></div>`);
+  $('#eOk').onclick=()=>{C=C.filter(x=>x.id!==c.id);st.sel.clear();cerrar();pintar();toast('Centro '+c.cod+' eliminado.');};}
+
+$('#demoReset').onclick=()=>{$('#fBuscar').value='';reset();toast('Árbol como al principio.');};
+reset();
+}
+</script>

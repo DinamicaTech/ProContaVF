@@ -137,6 +137,7 @@ public static class CatalogoMigraciones
         MigracionesImplantacion.UbicacionContaSol,
         MigracionesSeguridad.PoliticaContrasenas,
         MigracionesContabilidad.BienesInversion,
+        MigracionesCentrosCoste.CodigoUnico,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

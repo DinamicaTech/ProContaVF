@@ -47,7 +47,7 @@ Asientos.ClaveEjecucion: Clave de la ejecución del proceso, para no generar el 
 CentrosCoste: Árbol de centros de coste de cada empresa (departamentos y subdepartamentos): reparten ingresos y gastos, y deciden la actividad de IVA.
 CentrosCoste.IdCentroCoste: Identificador autonumérico del centro.
 CentrosCoste.IdSociedad: Empresa a la que pertenece.
-CentrosCoste.Codigo: Código del centro (no es una cuenta contable).
+CentrosCoste.Codigo: Código del centro (no es una cuenta contable), único en la empresa: en el Mayor, el Diario y Activos se ve «código · nombre».
 CentrosCoste.Nombre: Nombre del centro.
 CentrosCoste.Descripcion: Para qué sirve el centro.
 CentrosCoste.EstaActivo: No: el centro no se ofrece en apuntes ni facturas nuevas.
