@@ -56,6 +56,24 @@ public sealed class FichasConfiguracionTests
     }
 
     [Fact]
+    public void La_politica_de_contrasenas_va_en_Acceso_y_no_exige_mas_tipos_que_caracteres()
+    {
+        // seguridad/permisos/politica-contrasenas 2026-11-30.
+        var p = new ProveedorConfiguracionGeneral(null!);
+        Assert.Equal(["OcultarListaOperadoresAcceso", "ContrasenaObligatoria", "ContrasenaLongitudMinima", "ContrasenaTiposCaracter"],
+            p.Campos.Where(c => c.Grupo == "acc").Select(c => c.Clave));
+        Assert.Equal((0m, 64m), p.Campos.Where(c => c.Clave == "ContrasenaLongitudMinima").Select(c => (c.Minimo!.Value, c.Maximo!.Value)).Single());
+        Assert.Equal((0m, 4m), p.Campos.Where(c => c.Clave == "ContrasenaTiposCaracter").Select(c => (c.Minimo!.Value, c.Maximo!.Value)).Single());
+
+        IReadOnlyList<ErrorCampo> Errores(int longitud, int tipos) =>
+            p.Validar(Registro(("ContrasenaLongitudMinima", (decimal)longitud), ("ContrasenaTiposCaracter", (decimal)tipos))).Where(e => e.Campo == "ContrasenaTiposCaracter").ToList();
+        Assert.Single(Errores(3, 4));
+        Assert.Empty(Errores(8, 2));
+        Assert.Empty(Errores(0, 4)); // sin longitud mínima no hay choque
+        Assert.Single(Errores(8, 5)); // fuera de rango
+    }
+
+    [Fact]
     public void La_identificacion_plegada_se_resume_en_una_linea()
     {
         var sis = new ProveedorConfiguracionGeneral(null!).Grupos.Single(g => g.Clave == "sis");

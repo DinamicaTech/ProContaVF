@@ -307,7 +307,7 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
     /// <summary>
     /// Crea el primer administrador cuando no hay ningún operador (la maestra no trae operadores por defecto): da de alta su tercero
     /// persona física con el nombre y los apellidos, le da el rol de operador y lo pone en el grupo ADMINISTRADORES (lo crea si falta).
-    /// Si ya hay operadores, no hace nada. La contraseña es opcional y sin requisitos de longitud ni complejidad.
+    /// Si ya hay operadores, no hace nada. La contraseña tiene que cumplir la política de contraseñas (<see cref="PoliticaContrasena"/>).
     /// </summary>
     public Task<Resultado<Operador>> CrearPrimerAdministradorAsync(string nombre, string? primerApellido, string? segundoApellido, string? contrasena) =>
         bd.EnTransaccionAsync(async s =>
@@ -322,6 +322,8 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
                     "Ya hay operadores dados de alta; el asistente del primer administrador no se puede usar.", null,
                     "Solo se ofrece cuando la base de datos no tiene ningún operador.",
                     "Entra con un operador existente; un administrador puede dar de alta otros desde la ficha del tercero (pestaña Roles)."));
+
+            if ((await PoliticaContrasena.LeerAsync(s)).Validar(contrasena) is { } noCumple) return Resultado<Operador>.Fallo(noCumple);
 
             var completo = string.Join(' ', new[] { pila, apellido1, apellido2 }.OfType<string>());
             var ahora = _reloj.Ahora;
@@ -365,32 +367,59 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
         return id;
     }
 
-    /// <summary>
-    /// Cambia la contraseña de un operador (la guarda como hash). Sin requisitos de longitud ni complejidad;
-    /// vacía, le quita la contraseña y el operador entra con la contraseña vacía.
-    /// </summary>
-    public Task<Resultado> EstablecerContrasenaAsync(int idOperador, string? contrasena, Actor actor) =>
-        bd.EnTransaccionAsync(s => EstablecerAsync(s, idOperador, contrasena, actor));
+    /// <summary>Política de contraseñas vigente (Configuración general › Acceso).</summary>
+    public Task<PoliticaContrasena> LeerPoliticaAsync() => bd.EjecutarAsync(PoliticaContrasena.LeerAsync);
 
     /// <summary>
-    /// Contraseña desde la ficha del tercero: la cambia quien puede gestionar operadores, o el propio operador la suya.
+    /// Cambia la contraseña de un operador (la guarda como hash) sin comprobar quién lo pide (procesos internos y pruebas). Tiene que cumplir
+    /// la política de contraseñas; vacía, si la política no la hace obligatoria, le quita la contraseña y entra con la contraseña vacía.
+    /// </summary>
+    public Task<Resultado> EstablecerContrasenaAsync(int idOperador, string? contrasena, Actor actor) =>
+        bd.EnTransaccionAsync(s => EstablecerAsync(s, idOperador, contrasena, temporal: false, actor));
+
+    /// <summary>
+    /// Contraseña desde la ficha del tercero: la cambia quien puede gestionar operadores, o el propio operador la suya. La que un
+    /// administrador pone a otro operador es provisional (politica-contrasenas 2026-11-30, Q3): ese operador la cambia al entrar.
     /// </summary>
     public Task<Resultado> EstablecerContrasenaAsync(int idOperador, string? contrasena, int idOperadorActor, Actor actor) =>
         bd.EnTransaccionAsync(async s =>
             idOperador != idOperadorActor && !await PuedeGestionarAsync(s, idOperadorActor)
                 ? Resultado.Fallo(SinPermiso())
-                : await EstablecerAsync(s, idOperador, contrasena, actor));
+                : await EstablecerAsync(s, idOperador, contrasena, temporal: idOperador != idOperadorActor && !string.IsNullOrEmpty(contrasena), actor));
 
-    private async Task<Resultado> EstablecerAsync(ISesionDatos s, int idOperador, string? contrasena, Actor actor)
+    /// <summary>
+    /// El propio operador cambia su contraseña («Cambiar mi contraseña», o al entrar si se le pide): si tiene una, hay que escribir la actual
+    /// (salvo <paramref name="actualYaComprobada"/>, cuando acaba de autenticarse con ella). La nueva cumple la política y no es provisional.
+    /// </summary>
+    public Task<Resultado> CambiarMiContrasenaAsync(int idOperador, string? actual, string? nueva, Actor actor, bool actualYaComprobada = false) =>
+        bd.EnTransaccionAsync(async s =>
+        {
+            var operador = (await TodosAsync(s)).FirstOrDefault(o => o.IdOperador == idOperador);
+            if (operador is not { Activo: true })
+                return Resultado.Fallo(new Error("Seguridad.OperadorInexistente", "Tu operador ya no está activo.", $"Operador {idOperador}",
+                    "Lo han desactivado o borrado mientras trabajabas.", "Pide a un administrador que lo revise."));
+            if (!actualYaComprobada && operador.Credencial is { } credencial && !HashContrasena.Verificar(actual, credencial))
+            {
+                await AuditoriaSeguridad.RegistrarAsync(s, _reloj, "CONTRASENA_CAMBIADA", idOperador.ToString(), actor.Nombre, "ACTUAL_NO_VALIDA");
+                return Resultado.Fallo(new Error("Seguridad.ContrasenaActualNoValida", "La contraseña actual no es correcta.", null,
+                    "Para cambiarla hay que escribir antes la que tienes ahora.", "Escríbela otra vez (mayúsculas incluidas); si no la recuerdas, pide a un administrador que te ponga una nueva."));
+            }
+            return await EstablecerAsync(s, idOperador, nueva, temporal: false, actor);
+        });
+
+    private async Task<Resultado> EstablecerAsync(ISesionDatos s, int idOperador, string? contrasena, bool temporal, Actor actor)
     {
+        if ((await PoliticaContrasena.LeerAsync(s)).Validar(contrasena) is { } noCumple) return Resultado.Fallo(noCumple);
         var credencial = CredencialDe(contrasena);
         var filas = await s.EjecutarAsync(
             "UPDATE OperadoresSeguridad SET HashPassword = ?, SaltPassword = ?, IteracionesPassword = ?, PasswordTemporal = ?, FechaHoraPassword = ? WHERE IdOperador = ?",
-            (object?)credencial?.Hash ?? DBNull.Value, (object?)credencial?.Salt ?? DBNull.Value, (object?)credencial?.Iteraciones ?? DBNull.Value, false, credencial is null ? DBNull.Value : _reloj.Ahora, idOperador);
+            (object?)credencial?.Hash ?? DBNull.Value, (object?)credencial?.Salt ?? DBNull.Value, (object?)credencial?.Iteraciones ?? DBNull.Value, temporal && credencial is not null,
+            credencial is null ? DBNull.Value : _reloj.Ahora, idOperador);
         if (filas == 0)
             return Resultado.Fallo(new Error("Seguridad.OperadorInexistente", "El operador ya no existe.", $"Operador {idOperador}",
                 "Se ha borrado mientras se editaba.", "Vuelve a abrir la ficha del tercero."));
-        await AuditoriaSeguridad.RegistrarAsync(s, _reloj, credencial is null ? "CONTRASENA_QUITADA" : "CONTRASENA_CAMBIADA", idOperador.ToString(), actor.Nombre, "CORRECTO");
+        await AuditoriaSeguridad.RegistrarAsync(s, _reloj, credencial is null ? "CONTRASENA_QUITADA" : "CONTRASENA_CAMBIADA", idOperador.ToString(), actor.Nombre, "CORRECTO",
+            temporal && credencial is not null ? "Provisional: el operador la cambia al entrar." : null);
         return Resultado.Correcto();
     }
 
@@ -420,13 +449,13 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
         s.ConsultarAsync("SELECT IdGrupoOperadores, Codigo, Nombre, Descripcion FROM GruposOperadores WHERE Activo = True",
             f => new GrupoOperadores(f.Entero("IdGrupoOperadores"), f.Texto("Codigo") ?? "", f.Texto("Nombre") ?? "", f.Texto("Descripcion")));
 
-    private static async Task<bool> EsAdministradorAsync(ISesionDatos s, int idOperador) =>
+    internal static async Task<bool> EsAdministradorAsync(ISesionDatos s, int idOperador) =>
         Convert.ToInt32(await s.EscalarAsync(
             "SELECT COUNT(*) FROM (OperadoresGrupos AS og INNER JOIN GruposOperadores AS g ON og.IdGrupoOperadores = g.IdGrupoOperadores) " +
             "INNER JOIN OperadoresSeguridad AS o ON og.IdOperador = o.IdOperador WHERE og.IdOperador = ? AND g.Codigo = ? AND g.Activo = True AND o.Activo = True",
             idOperador, GrupoAdministradores)) > 0;
 
-    private static async Task<bool> PuedeGestionarAsync(ISesionDatos s, int idOperador)
+    internal static async Task<bool> PuedeGestionarAsync(ISesionDatos s, int idOperador)
     {
         var asignaciones = await s.ConsultarAsync("SELECT IdGrupoOperadores, CodigoAccion FROM PermisosAccionesGrupo WHERE CodigoAccion = ?",
             f => (Grupo: f.Entero("IdGrupoOperadores"), Recurso: f.Texto("CodigoAccion") ?? ""), Acciones.Operadores);
@@ -451,10 +480,7 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
                 "El nombre es obligatorio (hasta 150 caracteres) y cada apellido puede tener hasta 100.", "Escribe el nombre de pila y, si quieres, los apellidos.")
             : null;
 
-    /// <summary>
-    /// Criterio de seguridad/permisos (2026-11-14): la contraseña no es obligatoria ni tiene requisitos de
-    /// longitud o complejidad («a» vale). Vacía = sin credencial.
-    /// </summary>
+    /// <summary>Vacía = sin credencial. La política se comprueba antes (<see cref="PoliticaContrasena"/>).</summary>
     private static Credencial? CredencialDe(string? contrasena) =>
         string.IsNullOrEmpty(contrasena) ? null : HashContrasena.Crear(contrasena);
 }

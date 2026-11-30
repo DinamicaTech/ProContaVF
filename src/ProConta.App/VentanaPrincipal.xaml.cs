@@ -136,6 +136,7 @@ public partial class VentanaPrincipal : Window
 
         var sesion = contexto.Sesion;
         _sesionAcceso = sesion;
+        _operadoresSesion = new ServicioOperadores(bd);
         var ejercicio = contexto.Contexto.Ejercicio;
         Title = $"ProContaVF · {contexto.RazonSocial} · {ejercicio}";
         TextoSociedad.Text = contexto.RazonSocial;
@@ -231,6 +232,10 @@ public partial class VentanaPrincipal : Window
         _terceros.MayorEmbebido = cuentas => _mayor.CrearEmbebido(cuentas);
         // Rol «Operador ProConta» en la ficha del tercero (seguridad/pantallas): lo gestionan los administradores.
         _terceros.Operadores = new OperadoresFichaTercero(new ServicioOperadores(bd), sesion.IdOperador, new Actor(sesion.NombreOperador), () => this);
+        // Configuración › Grupos y permisos (seguridad/pantallas/grupos-y-permisos): solo quien puede gestionar operadores.
+        _crearGruposPermisos = () => new PestanaGruposPermisos(new ServicioGruposPermisos(bd), sesion.IdOperador, new Actor(sesion.NombreOperador),
+            idTercero => _terceros.AbrirFicha(idTercero, ProConta.Terceros.UI.Logica.PestanaFicha.Roles), Avisar, () => this);
+        _puedeGestionarSeguridad = () => new ServicioOperadores(bd).PuedeGestionarAsync(sesion.IdOperador);
         // Mandato SEPA (terceros/roles/mandato-sepa): HTML › PDF con el motor de informes, A4 vertical, y se abre para imprimirlo.
         _terceros.HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18));
         _terceros.AbrirFichero = ruta =>
@@ -897,6 +902,10 @@ public partial class VentanaPrincipal : Window
                 abrirClaude, EsHija: true),
             new OpcionNavegacion("Configuración", Icono("gear"), true, false, "Parámetros y tablas: empresas, ejercicios, series, conceptos, formas de pago…", abrirParametros),
             new OpcionNavegacion("Parámetros y tablas", null, true, false, "Mantenimiento de las tablas y los parámetros de la aplicación, con buscador", abrirParametros, EsHija: true),
+            // Grupos y permisos (seguridad/pantallas/grupos-y-permisos): acciones y sociedades de cada grupo de operadores.
+            new OpcionNavegacion("Grupos y permisos", null, true, false,
+                "Qué puede hacer cada grupo de operadores (acciones protegidas y sociedades) y quién está en cada grupo. Solo para quien gestiona operadores",
+                new ComandoDelegado(() => _ = AbrirGruposPermisosAsync()), EsHija: true),
             new OpcionNavegacion("Importar ContaSol", null, true, false, "Importa la contabilidad de ContaSol por ejercicios (una BD por ejercicio), con simulación previa", abrirContaSol, EsHija: true),
             // Registro de errores (plataforma/registro-errores): consulta de los errores inesperados guardados en este equipo.
             new OpcionNavegacion("Registro de errores", null, true, false,
@@ -970,6 +979,33 @@ public partial class VentanaPrincipal : Window
 
     /// <summary>La ventana se cierra porque la sustituye la del ejercicio nuevo: al cerrarse no termina el programa.</summary>
     internal bool Sustituida { get; set; }
+
+    private readonly ServicioOperadores _operadoresSesion;
+
+    /// <summary>
+    /// «Cambiar mi contraseña» al pulsar el operador de la cabecera (politica-contrasenas 2026-11-30, Q4): pide la actual si tiene una y la
+    /// nueva según la política de contraseñas.
+    /// </summary>
+    private async void AlPulsarOperador(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        try
+        {
+            var politica = await _operadoresSesion.LeerPoliticaAsync();
+            var tiene = (await _operadoresSesion.ObtenerAsync(_sesionAcceso.IdOperador))?.TieneContrasena ?? false;
+            var nueva = VentanaContrasena.Pedir(this, _sesionAcceso.NombreOperador, UsoContrasena.Mia, politica, pedirActual: tiene,
+                guardarAsync: async (actual, clave) =>
+                {
+                    var r = await _operadoresSesion.CambiarMiContrasenaAsync(_sesionAcceso.IdOperador, actual, clave, _sesionAcceso.Actor);
+                    return r.EsCorrecto ? null : App.Explicar(r.Error!);
+                });
+            if (nueva is not null)
+                Avisar(nueva.Length == 0 ? "Hecho: ya no tienes contraseña; entras con la contraseña vacía." : "Hecho: he cambiado tu contraseña. Vale desde ahora.");
+        }
+        catch (ProConta.Datos.Persistencia.ExcepcionDatos ex)
+        {
+            Avisar($"No he podido cambiar tu contraseña: {App.Explicar(ex.Error)}");
+        }
+    }
 
     private async void AlPulsarContexto(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {

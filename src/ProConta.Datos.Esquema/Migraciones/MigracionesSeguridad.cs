@@ -54,6 +54,26 @@ public static class MigracionesSeguridad
         ],
     };
 
+    /// <summary>
+    /// Política de contraseñas de los operadores (seguridad/permisos/politica-contrasenas 2026-11-30), en Configuración general › Acceso:
+    /// obligatoria, longitud mínima y tipos de carácter exigidos. Por defecto no exige nada, como hasta ahora.
+    /// </summary>
+    public static Migracion PoliticaContrasenas { get; } = new(
+        "20261130_0930_POLITICA_CONTRASENAS", 261130093,
+        "Configuracion.ContrasenaObligatoria (sí/no), ContrasenaLongitudMinima y ContrasenaTiposCaracter (por defecto 0: sin requisitos).",
+        "seguridad/permisos/politica-contrasenas",
+        new AnadirColumna("Configuracion", "ContrasenaObligatoria", "YESNO NOT NULL DEFAULT No"),
+        new AnadirColumna("Configuracion", "ContrasenaLongitudMinima", "SHORT NOT NULL DEFAULT 0"),
+        new AnadirColumna("Configuracion", "ContrasenaTiposCaracter", "SHORT NOT NULL DEFAULT 0"))
+    {
+        Descripciones =
+        [
+            new("Configuracion", "ContrasenaObligatoria", "Sí: todo operador tiene que tener contraseña; quien no la tenga la pone al entrar. Por defecto no."),
+            new("Configuracion", "ContrasenaLongitudMinima", "Caracteres mínimos de una contraseña nueva (0 a 64). 0: sin mínimo."),
+            new("Configuracion", "ContrasenaTiposCaracter", "Cuántos tipos de carácter distintos exige una contraseña nueva (0 a 4) entre mayúsculas, minúsculas, números y símbolos. 0: ninguno."),
+        ],
+    };
+
     private static async Task VincularOperadoresAsync(ISesionDatos s)
     {
         if (!s.LeerEsquema().ExisteColumna("OperadoresSeguridad", "Nombre")) return;
