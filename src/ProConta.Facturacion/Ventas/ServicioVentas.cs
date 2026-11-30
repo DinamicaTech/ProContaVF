@@ -467,6 +467,11 @@ public sealed class ServicioVentas
                 continue;
             }
             var propuesta = await _facturas.PropuestaClienteAsync(g.Clave!.IdCliente, idSociedad);
+            // A nombre del huésped paga la plataforma: forma y día de pago de la última factura del cliente de la regla
+            // (facturacion/reservas 2026-11-30 18:45), no los de por defecto del ejercicio.
+            var reglaGrupo = AgrupadorVentas.Resolver(g.Ventas[0], d.Reglas).Regla;
+            if (reglaGrupo is { FacturaAlHuesped: true, IdCliente: int idPagador } && idPagador != g.Clave.IdCliente)
+                propuesta = await _facturas.PropuestaClienteAsync(idPagador, idSociedad);
             FacturaVenta f = borrador.Valor;
             f.IdCliente = g.Clave.IdCliente;
             f.FechaFactura = hoy;
@@ -477,7 +482,7 @@ public sealed class ServicioVentas
             if (propuesta?.FormaDePago is byte forma) f.FormaDePago = forma;
             if (propuesta?.DiaDePago is byte dia) f.DiaDePago = dia;
             f.TipoRetencion = 0m;
-            if (AgrupadorVentas.Resolver(g.Ventas[0], d.Reglas).Regla is { FacturaAlHuesped: true })
+            if (reglaGrupo is { FacturaAlHuesped: true })
                 f.TipoFactura = TipoFacturaHuesped(await TieneNifAsync(g.Clave.IdCliente), g.Total);
             foreach (var v in g.Ventas)
             {

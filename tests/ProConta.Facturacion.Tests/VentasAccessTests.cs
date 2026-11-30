@@ -495,10 +495,14 @@ public sealed class VentasAccessTests : IDisposable
 
         // Un borrador completo de antes de ese cambio, con el huésped aún sin NIF, pasa a simplificada en la siguiente importación o facturación.
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET AlFacturar = 'BORRADOR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var forma = Convert.ToInt32(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT MAX(Id) FROM FormasPago")));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET IdCliente = ?, FormaDePago = ?, DiaDePago = 7 WHERE ImporteTotal = 300", _idPlataforma, forma));
         var h4 = Reserva("H4", "Airbnb", new DateTime(2026, 2, 2), 5, 800m) with { TravellerName = "Luis Sintético", TravellerEmail = "luis@ejemplo.test" };
         await importador.AplicarAsync("T01", [h4], _actor);
         var b4 = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
         Assert.False(b4.Validada);
+        // Paga la plataforma: forma y día de pago de la última factura del cliente de la regla (2026-11-30 18:45).
+        Assert.Equal(7, (await Facturas().ObtenerAsync(b4.IdFactura))!.DiaDePago);
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET TipoFactura = 'F1' WHERE IdFactura = ?", b4.IdFactura));
         await servicio.AsegurarClientesHuespedAsync("T01", _actor);
         Assert.Equal("F2", (await Facturas().ObtenerAsync(b4.IdFactura))!.TipoFactura);
