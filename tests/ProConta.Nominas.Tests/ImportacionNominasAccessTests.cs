@@ -12,6 +12,7 @@ namespace ProConta.Nominas.Tests;
 
 /// <summary>Importación de nóminas, alias, empleados y reemplazo contra una copia de pruebas con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Nominas")]
 public sealed class ImportacionNominasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -7,6 +7,7 @@ using ProConta.Informes.Excel;
 namespace ProConta.Informes.Tests;
 
 /// <summary>Libro del informe para la gestoría con datos inventados: hojas, tablas, nombres, sello y fórmulas que dan lo mismo que el programa.</summary>
+[Trait("Area", "Informes")]
 public sealed class InformeGestoriaExcelTests : IDisposable
 {
     private readonly string _carpeta = Directory.CreateTempSubdirectory("ProContaVF-gestoria-").FullName;

@@ -10,6 +10,7 @@ namespace ProConta.Facturacion.Tests;
 /// lleva IVA del 21 % y retención del 19 % (en el ERP la retención salía como una línea negativa; aquí es el tipo de
 /// retención de la factura, que da el mismo total).
 /// </summary>
+[Trait("Area", "Facturacion")]
 public class ParidadProContaTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

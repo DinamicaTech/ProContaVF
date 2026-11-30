@@ -3,6 +3,7 @@ using ProConta.Documentos;
 namespace ProConta.Documentos.Tests;
 
 /// <summary>Lo que se propone al leer un fichero (documentos 2026-11-18, casos de la maqueta validada), sin BD ni disco.</summary>
+[Trait("Area", "Documentos")]
 public sealed class LectorPropuestasTests
 {
     private static readonly Vinculo Empresa = new(TiposEntidad.Empresa, null, "T01", "Sociedad sintética SL");

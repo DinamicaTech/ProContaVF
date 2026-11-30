@@ -3,6 +3,7 @@ using ProConta.Activos.Financieros;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Coste medio ponderado de un activo financiero (activos/activos-financieros 2026-11-24 09:14): lo que se lleva cada venta y lo que queda.</summary>
+[Trait("Area", "Activos")]
 public sealed class CosteMedioInversionTests
 {
     private static MovimientoCoste Compra(int id, int dia, decimal p, decimal importe) => new(id, OperacionDeInversion.TipoCompra, new DateTime(2026, 1, dia), p, importe);

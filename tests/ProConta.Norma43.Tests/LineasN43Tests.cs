@@ -10,6 +10,7 @@ using ProConta.UI.Base.Controles;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Pantalla de líneas N43 (norma43/pantallas) sin base de datos: filtros, reglas de las acciones y selección por Id.</summary>
+[Trait("Area", "Norma43")]
 public sealed class LineasN43Tests
 {
     private static LineaN43 L(int id, decimal importe, bool cargo = true, int banco = 1, string concepto = "RECIBO LUZ FICTICIA", int? asiento = null, bool propio = true,

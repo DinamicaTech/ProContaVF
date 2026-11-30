@@ -4,6 +4,7 @@ using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Nucleo.Tests;
 
+[Trait("Area", "Nucleo")]
 public class ImporteTests
 {
     [Theory]
@@ -49,6 +50,7 @@ public class ImporteTests
     }
 }
 
+[Trait("Area", "Nucleo")]
 public class ResultadoTests
 {
     [Fact]
@@ -81,6 +83,7 @@ public class ResultadoTests
     }
 }
 
+[Trait("Area", "Nucleo")]
 public class AuditoriaTests
 {
     private sealed class RelojFijo(DateTime ahora) : IReloj

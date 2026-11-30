@@ -4,6 +4,7 @@ using ProConta.Compras.Proveedores;
 namespace ProConta.Compras.Tests;
 
 /// <summary>VIES (propietario 2026-11-07 20:25): qué NIF son comunitarios y cómo se lee la respuesta del servicio.</summary>
+[Trait("Area", "Compras")]
 public sealed class ViesTests
 {
     [Theory]

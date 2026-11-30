@@ -3,6 +3,7 @@ using ProConta.Implantacion.ContaSol;
 namespace ProConta.Implantacion.Tests;
 
 /// <summary>Pantalla «Importar ContaSol» sin BD: ubicación de ContaSol, BD de ejercicio de Datos\CS, empresas y situación de cada ejercicio.</summary>
+[Trait("Area", "Implantacion")]
 public sealed class ExploradorContaSolTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF-explorador-" + Guid.NewGuid().ToString("N"));

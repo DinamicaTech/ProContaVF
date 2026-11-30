@@ -3,6 +3,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Terceros.Tests;
 
 /// <summary>Mandato SEPA del cliente (terceros/roles/mandato-sepa 2026-11-23). Datos inventados.</summary>
+[Trait("Area", "Terceros")]
 public class MandatoSepaTests
 {
     private static DatosMandatoSepa Datos() => new("1234", "Cliente <Inventado> SL",

@@ -5,6 +5,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Organizacion.Tests;
 
+[Trait("Area", "Organizacion")]
 public class GeografiaTests
 {
     private static readonly CatalogoGeografico _catalogo = new(
@@ -58,6 +59,7 @@ public class GeografiaTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Organizacion")]
 public sealed class OrganizacionAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -220,6 +222,7 @@ public sealed class OrganizacionAccessTests : IDisposable
 }
 
 /// <summary>Trimestre contable activo (compras/pantallas 2026-11-06 12:10).</summary>
+[Trait("Area", "Organizacion")]
 public class TrimestreActivoTests
 {
     [Fact]

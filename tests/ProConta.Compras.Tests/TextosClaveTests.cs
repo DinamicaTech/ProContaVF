@@ -4,6 +4,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Reglas de los textos clave de compras (compras/pantallas 2026-11-06 17:02).</summary>
+[Trait("Area", "Compras")]
 public sealed class TextosClaveTests
 {
     private static TextoClaveCompra Texto(string texto, string? cuenta = null, int? centro = null, bool enEjercicio = true) =>

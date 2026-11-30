@@ -13,6 +13,7 @@ namespace ProConta.Compras.Tests;
 /// copia con datos sintéticos: alta, fecha repetida, calendario en la ficha de la actividad y deducción por fecha al leer los centros.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class CambiosDeduccionAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

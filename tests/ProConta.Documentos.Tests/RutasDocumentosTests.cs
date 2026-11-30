@@ -3,6 +3,7 @@ using ProConta.Documentos;
 namespace ProConta.Documentos.Tests;
 
 /// <summary>Nombres y rutas: el gestor limpia, no sobrescribe y guarda rutas relativas a la carpeta de documentos.</summary>
+[Trait("Area", "Documentos")]
 public sealed class RutasDocumentosTests
 {
     [Theory]

@@ -11,6 +11,7 @@ namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Plantillas de asiento contra una copia de la BD de pruebas (contabilidad/plantillas-asiento, PR 1).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class PlantillasAsientoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

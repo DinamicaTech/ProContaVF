@@ -9,6 +9,7 @@ namespace ProConta.Datos.Tests;
 /// programa con una violación de acceso si dos hilos consultan a la vez, aunque cada uno tenga su conexión.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class TurnoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -74,9 +75,11 @@ public sealed class TurnoAccessTests : IDisposable
 
 /// <summary>La memoria de la estructura en todo el proceso es estado global: estas pruebas no corren a la vez que las demás.</summary>
 [CollectionDefinition(nameof(MemoriaEsquemaProcesoTests), DisableParallelization = true)]
+[Trait("Area", "Datos")]
 public sealed class ColeccionMemoriaEsquemaProceso;
 
 [Collection(nameof(MemoriaEsquemaProcesoTests))]
+[Trait("Area", "Datos")]
 public sealed class MemoriaEsquemaProcesoTests : IDisposable
 {
     private static readonly EsquemaFisico Vacio = new([]);

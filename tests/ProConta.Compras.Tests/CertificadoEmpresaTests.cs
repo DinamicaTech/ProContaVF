@@ -8,6 +8,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Titular y NIF del sujeto de un certificado.</summary>
+[Trait("Area", "Compras")]
 public sealed class SujetoCertificadoTests
 {
     [Theory]
@@ -23,6 +24,7 @@ public sealed class SujetoCertificadoTests
 
 /// <summary>Elegir el certificado de la empresa y probarlo, contra una copia de pruebas (sin almacén de Windows ni AEAT).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class CertificadoEmpresaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

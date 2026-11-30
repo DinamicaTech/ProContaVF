@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// tramos, la bonificación por alquiler de viviendas, el asiento (a ingresar, a devolver y crédito por pérdidas) y que cuadra.
 /// El caso «gestoría 2025» reproduce con cifras de la hoja de cálculo de la gestoría el asiento 11241 de 2025 (paridad).
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class ImpuestoSociedadesTests
 {
     private static readonly IReadOnlyList<SaldoCuentaImpuesto> Retenciones2025 =

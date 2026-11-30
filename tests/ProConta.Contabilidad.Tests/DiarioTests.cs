@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Mayor;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>El Diario sin BD (contabilidad/diario): filtros, sumas, bloqueos, apertura desactualizada y exportación.</summary>
+[Trait("Area", "Contabilidad")]
 public class DiarioTests
 {
     private static readonly EjercicioDiario E2025 = new(9000, 2025, false, null);

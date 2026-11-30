@@ -11,6 +11,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Asignación de cuentas por palabras clave contra una copia de pruebas con datos inventados (norma43/asignacion-cuentas).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class AsignacionN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

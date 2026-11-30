@@ -11,6 +11,7 @@ namespace ProConta.UI.Base.Tests;
 /// Catálogo de atajos de teclado (plataforma/atajos-de-teclado 2026-11-29 10:30): el catálogo inicial, la regla de choques de la maqueta v2
 /// y el texto de las teclas en español.
 /// </summary>
+[Trait("Area", "UIBase")]
 public class AtajosTecladoTests
 {
     /// <summary>El catálogo inicial: lo que publica la plataforma y cada módulo al arrancar.</summary>

@@ -5,6 +5,7 @@ using ProConta.Seguridad.Acceso;
 namespace ProConta.Seguridad.Tests;
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Seguridad")]
 public sealed class ListaOperadoresTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

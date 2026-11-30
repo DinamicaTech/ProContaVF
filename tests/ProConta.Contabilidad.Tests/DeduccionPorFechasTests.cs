@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// origina: el alquiler turístico, no deducible hasta el 30/11/2026 y 100 % deducible desde el 01/12/2026; cada factura se
 /// clasifica por su fecha de expedición, no por la del asiento. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class DeduccionPorFechasTests
 {
     private static readonly DateTime Corte = new(2026, 12, 1);

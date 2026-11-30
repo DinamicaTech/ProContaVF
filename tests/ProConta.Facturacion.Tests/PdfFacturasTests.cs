@@ -14,6 +14,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Modelo y ruta del PDF, y plantillas reales de FastReport, sin BD (facturacion/factura-venta 2026-11-05).</summary>
+[Trait("Area", "Facturacion")]
 public sealed class PdfFacturasTests
 {
     private static FacturaVenta Factura()
@@ -106,6 +107,7 @@ public sealed class PdfFacturasTests
 
 /// <summary>Validar sin VeriFactu y PDF contra una copia de pruebas con datos sintéticos.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
 public sealed class PdfFacturasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

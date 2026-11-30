@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.UI.Tests;
 /// Mayor embebido en la ficha del tercero (terceros/pantallas 2026-11-23): panel con las subcuentas del tercero y su papel, mayor
 /// fusionado de las elegidas y navegación a la contrapartida dentro del embebido, sin añadirla al panel. Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public class MayorEmbebidoVMTests
 {
     private static FuenteMayorMemoria Fuente()

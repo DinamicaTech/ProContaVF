@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// de las casillas da el resultado del cálculo del 303, y cada línea de IVA llega a una sola casilla; y la paridad del 1T al 3T de 2026
 /// con los totales del libro anterior (sin la importación con DUA, que ya no se devenga). Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo303Tests
 {
     private const SentidoIva R = SentidoIva.Repercutido, S = SentidoIva.Soportado;

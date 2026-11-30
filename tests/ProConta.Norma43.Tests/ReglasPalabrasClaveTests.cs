@@ -3,6 +3,7 @@ using ProConta.Norma43.Asignacion;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Reglas de las palabras clave bancarias, sin BD (norma43/asignacion-cuentas).</summary>
+[Trait("Area", "Norma43")]
 public sealed class ReglasPalabrasClaveTests
 {
     private static LineaN43ParaAsignar Cargo(string concepto, string entidad = "0049", string? ref1 = null) => new(1, entidad, "D", 10m, concepto, null, ref1, null);

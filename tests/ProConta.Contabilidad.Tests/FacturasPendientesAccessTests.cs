@@ -16,6 +16,7 @@ namespace ProConta.Contabilidad.Tests;
 /// ejercicio siguiente no se graba; y el cierre enseña su estado y al reabrirlo no los toca. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class FacturasPendientesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

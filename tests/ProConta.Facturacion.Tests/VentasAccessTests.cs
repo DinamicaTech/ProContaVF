@@ -16,6 +16,7 @@ namespace ProConta.Facturacion.Tests;
 
 /// <summary>Ventas por facturar contra una copia de pruebas con datos sintéticos (facturacion/reservas 2026-11-14).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
 public sealed class VentasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

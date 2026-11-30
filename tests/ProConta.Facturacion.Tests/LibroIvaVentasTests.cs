@@ -7,6 +7,7 @@ namespace ProConta.Facturacion.Tests;
 /// Libro de IVA repercutido sin BD (facturacion/factura-venta/contabilizacion 2026-11-11): desglose por tipo,
 /// calificación y 477 de la actividad, exentas con su 477 del 0 %, rectificativas en negativo y aviso del trimestre.
 /// </summary>
+[Trait("Area", "Facturacion")]
 public class LibroIvaVentasTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

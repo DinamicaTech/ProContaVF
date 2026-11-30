@@ -9,6 +9,7 @@ namespace ProConta.Nominas.Tests;
 /// Plantilla «Nómina» sin BD: conversión de las fórmulas de PlantillasApuntes, asientos que propone con una plantilla inventada y
 /// contra-asiento de la anulación. Las líneas son inventadas (las de la empresa no están en el repositorio).
 /// </summary>
+[Trait("Area", "Nominas")]
 public sealed class PlantillaNominaTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

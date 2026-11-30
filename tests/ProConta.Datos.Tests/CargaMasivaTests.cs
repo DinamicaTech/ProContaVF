@@ -6,6 +6,7 @@ namespace ProConta.Datos.Tests;
 
 /// <summary>Carga masiva contra Access: tipos, nulos, acentos, autonuméricos y tandas.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class CargaMasivaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

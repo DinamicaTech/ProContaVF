@@ -2,6 +2,7 @@ using ProConta.UI.Base.Tablas;
 
 namespace ProConta.UI.Base.Tests;
 
+[Trait("Area", "UIBase")]
 public class ColumnasTests
 {
     private static readonly DefinicionColumna[] Defs =

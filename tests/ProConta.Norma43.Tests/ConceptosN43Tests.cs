@@ -7,6 +7,7 @@ namespace ProConta.Norma43.Tests;
 /// Tipos de movimiento (ConceptosN43, norma43/conciliacion 2026-11-13 10:50) con la semilla de la migración y textos con la forma de los
 /// extractos reales (Santander 0049, La Caixa 2100); los nombres, NIF y referencias son inventados.
 /// </summary>
+[Trait("Area", "Norma43")]
 public class ConceptosN43Tests
 {
     private static readonly IReadOnlyList<ConceptoN43> Semilla = MigracionesConciliacionN43.SemillaConceptos

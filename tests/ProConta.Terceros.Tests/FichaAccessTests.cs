@@ -12,6 +12,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Terceros.Tests;
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Terceros")]
 public sealed class FichaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

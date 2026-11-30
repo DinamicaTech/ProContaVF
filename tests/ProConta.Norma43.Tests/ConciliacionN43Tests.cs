@@ -5,6 +5,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Reglas de la conciliación que no necesitan la BD: fecha del asiento, documento y apuntes de la plantilla de sistema.</summary>
+[Trait("Area", "Norma43")]
 public sealed class ConciliacionN43Tests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

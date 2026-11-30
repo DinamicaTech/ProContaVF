@@ -15,6 +15,7 @@ namespace ProConta.Activos.Tests;
 /// bloqueo, apertura por centro de coste (uno, varios, ninguno) y cuenta de resultados con su amortización prevista. Ninguna operación graba asientos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Activos")]
 public sealed class ActivosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

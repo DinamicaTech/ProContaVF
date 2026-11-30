@@ -7,6 +7,7 @@ namespace ProConta.Compras.Tests;
 /// Detector de facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes 2026-11-23 18:55), sin BD: periodicidad deducida desde la
 /// factura más reciente con 3 seguidas, la fijada en la ficha, «No controlar», descartes, varias en un mes, exclusiones y cambio de año.
 /// </summary>
+[Trait("Area", "Compras")]
 public sealed class FacturasRecurrentesTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 23);

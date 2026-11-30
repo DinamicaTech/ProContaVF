@@ -7,6 +7,7 @@ namespace ProConta.Activos.Tests;
 /// Cálculos de la vista de análisis de activos financieros sin base de datos (activos/activos-financieros, maqueta v4 validada 2026-11-23 20:11):
 /// lotes a coste medio ponderado, coste de lo vendido, TIR, revalorización por lotes según su fecha de compra, variación relativa e indicadores de la proyección.
 /// </summary>
+[Trait("Area", "Activos")]
 public sealed class CarteraFinancieraTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 23);

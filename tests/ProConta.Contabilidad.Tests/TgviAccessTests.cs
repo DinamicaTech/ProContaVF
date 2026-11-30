@@ -17,6 +17,7 @@ namespace ProConta.Contabilidad.Tests;
 /// archivado, el número siguiente cambia, y la baja queda anotada. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class TgviAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -5,6 +5,7 @@ using ProConta.Terceros.UI.Logica;
 
 namespace ProConta.Terceros.UI.Tests;
 
+[Trait("Area", "Terceros")]
 public class GestorFichasTests
 {
     private static FichaAbierta F(int clave, long orden, bool cambios = false) => new(clave, orden, cambios);
@@ -33,6 +34,7 @@ public class GestorFichasTests
         Assert.Equal(AccionApertura.Rechazar, GestorFichas.Decidir(Enumerable.Range(1, 5).Select(i => F(i, i, cambios: true)).ToList(), 99).Accion);
 }
 
+[Trait("Area", "Terceros")]
 public class CambiosFichaTests
 {
     private static Tercero Base()
@@ -116,6 +118,7 @@ public class CambiosFichaTests
     }
 }
 
+[Trait("Area", "Terceros")]
 public class DestinatariosFichaTests
 {
     private static DatoContacto Email(string v, bool activo = true, bool facturas = false, bool admin = false) =>
@@ -157,6 +160,7 @@ public class DestinatariosFichaTests
     public void SinEmailsNoHayAvisoEnLaColumna() => Assert.Null(DestinatariosFicha.Calcular([]).AvisoFacturas);
 }
 
+[Trait("Area", "Terceros")]
 public class ValidacionFichaTests
 {
     private sealed record Dom(string Etiqueta, string? Pais, string? CodigoPostal, string? Direccion, string? TipoDomicilio, bool EsPrincipal) : IDomicilioEditable;

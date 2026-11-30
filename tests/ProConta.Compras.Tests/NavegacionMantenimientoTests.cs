@@ -9,6 +9,7 @@ namespace ProConta.Compras.Tests;
 /// y los textos clave salen en «Compras», el certificado ya no es una entrada suelta (va en la ficha de Empresas), las tablas hijas no tienen
 /// entrada y ningún mantenimiento se queda fuera por tener una categoría que no está en la lista.
 /// </summary>
+[Trait("Area", "Compras")]
 public sealed class NavegacionMantenimientoTests
 {
     private sealed class ProveedorFalso(string clave, string categoria, params string[] campos) : ProveedorBase

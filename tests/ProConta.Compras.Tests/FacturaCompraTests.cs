@@ -5,6 +5,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Ente factura de compra, carpeta del proveedor y búsqueda de PDF, sin BD.</summary>
+[Trait("Area", "Compras")]
 public sealed class FacturaCompraTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

@@ -16,6 +16,7 @@ namespace ProConta.Contabilidad.Tests;
 /// al borrarlos vuelve el propuesto. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class CuentasAnualesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

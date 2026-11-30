@@ -5,6 +5,7 @@ using ProConta.UI.Base.Preferencias;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Datos sintéticos de dos ejercicios cuadrados (2025 completo y 2026 hasta el 15/11) para el panel y el modelo de vista.</summary>
+[Trait("Area", "Inicio")]
 internal sealed class FuenteSintetica(bool conBroker = false) : IFuenteInicio
 {
     public static readonly EjercicioSociedad E2025 = new(1, 2025, 4, null);
@@ -84,6 +85,7 @@ internal sealed class FuenteSintetica(bool conBroker = false) : IFuenteInicio
         Task.FromResult<IReadOnlyList<ActividadInicio>>([new("Locales", 2, null), new("Viviendas", 0, "4726")]);
 }
 
+[Trait("Area", "Inicio")]
 public sealed class PanelInicioTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 15);
@@ -284,6 +286,7 @@ public sealed class PanelInicioTests
 }
 
 /// <summary>Modelo de vista de la pantalla de inicio con datos sintéticos (sin ventanas).</summary>
+[Trait("Area", "Inicio")]
 public sealed class InicioVMTests
 {
     private sealed class DialogosFijos(IReadOnlySet<string>? respuesta, IReadOnlySet<string>? inversiones = null) : IDialogosInicio

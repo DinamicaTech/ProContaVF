@@ -12,6 +12,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Pantalla Bancos con diálogos simulados contra una copia de pruebas con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class BancosVMAccessTests : IDisposable
 {
     private sealed class Dialogos : IDialogosBancos

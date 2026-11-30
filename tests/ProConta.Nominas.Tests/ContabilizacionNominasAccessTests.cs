@@ -18,6 +18,7 @@ namespace ProConta.Nominas.Tests;
 /// (borrado o anulación) y reemplazo. Datos inventados.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Nominas")]
 public sealed class ContabilizacionNominasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

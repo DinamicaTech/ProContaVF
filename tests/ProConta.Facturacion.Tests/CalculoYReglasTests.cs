@@ -4,6 +4,7 @@ using ProConta.Nucleo.Contexto;
 
 namespace ProConta.Facturacion.Tests;
 
+[Trait("Area", "Facturacion")]
 public class CalculoTests
 {
     private static LineaFacturaVenta Linea(decimal cantidad, decimal precio, decimal iva = 21m, decimal descPct = 0m, decimal descImp = 0m, bool suplido = false)
@@ -78,6 +79,7 @@ public class CalculoTests
     }
 }
 
+[Trait("Area", "Facturacion")]
 public class ReglasFacturaTests
 {
     private static FacturaVenta Borrador()
@@ -201,6 +203,7 @@ public class ReglasFacturaTests
     }
 }
 
+[Trait("Area", "Facturacion")]
 public class AsientoVentaTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);
@@ -361,6 +364,7 @@ public class AsientoVentaTests
     }
 }
 
+[Trait("Area", "Facturacion")]
 public class FechasLegadasTests
 {
     [Fact]
@@ -373,6 +377,7 @@ public class FechasLegadasTests
     }
 }
 
+[Trait("Area", "Facturacion")]
 public class OrdenLineasTests
 {
     private static FacturaVenta ConLineas(params string[] nombres)

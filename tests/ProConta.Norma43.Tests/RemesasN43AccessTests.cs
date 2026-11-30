@@ -20,6 +20,7 @@ namespace ProConta.Norma43.Tests;
 /// explosión, cuadre de la contabilidad, devoluciones de uno y de varios recibos, reintento de cobro y deshacer.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class RemesasN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

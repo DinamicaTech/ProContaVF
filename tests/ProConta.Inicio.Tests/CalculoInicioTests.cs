@@ -3,6 +3,7 @@ using ProConta.Inicio;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Definiciones de cálculo de la pantalla de inicio, sin BD.</summary>
+[Trait("Area", "Inicio")]
 public sealed class CalculoInicioTests
 {
     private static MovimientoDia M(int anio, int mes, int dia, string cuenta, decimal debe, decimal haber, byte tipo = 0) =>

@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// reales (366 en bisiesto), tope en lo pendiente, lo ya contabilizado se descuenta, doce cuotas mensuales suman la anual, el asiento
 /// cuadra y los activos con problemas o excluidos no generan líneas. Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class AmortizacionTests
 {
     private static PeriodoAmortizacion Ano(int ejercicio) => PeriodoAmortizacion.DelEjercicio(ejercicio, PeriodicidadAmortizacion.Anual)[0];

@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// por subcuenta que cuadra y la deja a cero, contra la 659 si es deudora y contra la 759 si es acreedora; las excluidas no generan
 /// asiento y cambiar las casillas no vuelve a leer nada. Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class CentimosTests
 {
     private static readonly ConfiguracionCentimos Cfg = ConfiguracionCentimos.Defecto;
