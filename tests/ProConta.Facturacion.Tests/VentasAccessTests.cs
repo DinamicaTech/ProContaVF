@@ -502,7 +502,7 @@ public sealed class VentasAccessTests : IDisposable
         var b4 = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
         Assert.False(b4.Validada);
         // Paga la plataforma: forma y día de pago de la última factura del cliente de la regla (2026-11-30 18:45).
-        Assert.Equal(7, (await Facturas().ObtenerAsync(b4.IdFactura))!.DiaDePago);
+        Assert.Equal((byte?)7, (await Facturas().ObtenerAsync(b4.IdFactura))!.DiaDePago);
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET TipoFactura = 'F1' WHERE IdFactura = ?", b4.IdFactura));
         await servicio.AsegurarClientesHuespedAsync("T01", _actor);
         Assert.Equal("F2", (await Facturas().ObtenerAsync(b4.IdFactura))!.TipoFactura);
