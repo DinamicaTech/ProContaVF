@@ -477,6 +477,9 @@ public sealed class VentasAccessTests : IDisposable
         Assert.Equal(identidadPlataforma, await IdentidadClienteAsync(ventas[2].IdCliente!.Value));
         Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email IN ('ana@ejemplo.test', 'luis@ejemplo.test') AND NIF IS NULL"));
         Assert.Equal("+34 600 000 001", await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT Telefono FROM Terceros WHERE Email = 'ana@ejemplo.test'")));
+        // También en su lista de contactos, para que la migración del contacto de la ficha antigua no parezca a medias.
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM DatosContacto WHERE Tipo = 'EMAIL' AND Valor = 'ana@ejemplo.test'"));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM DatosContacto WHERE Tipo = 'TELEFONO' AND Valor = '+34 600 000 001'"));
         // Repetir la importación no da de alta a nadie más.
         await importador.AplicarAsync("T01", reservas, _actor);
         Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email IN ('ana@ejemplo.test', 'luis@ejemplo.test')"));

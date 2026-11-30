@@ -7,6 +7,7 @@ using ProConta.Nucleo.Resultados;
 using ProConta.Organizacion.Sociedades;
 using ProConta.Seguridad.Permisos;
 using ProConta.Terceros;
+using ProConta.Terceros.Contactos;
 using ProConta.Terceros.Roles;
 
 namespace ProConta.Facturacion.Ventas;
@@ -361,6 +362,11 @@ public sealed class ServicioVentas
             Telefono = RepositorioVentas.Recortar(v.TelefonoTitular, 50),
             Notas = $"Huésped dado de alta desde la venta {v.Rotulo}{(string.IsNullOrWhiteSpace(v.Referencia) ? "" : $" (reserva {v.Referencia.Trim()})")}. Escribe aquí su NIF y su dirección si pide factura completa.",
         };
+        // El email y el teléfono van también a la lista de contactos, como los de cualquier ficha (terceros/contactos).
+        if (tercero.Email?.Trim() is { Length: > 2 } correo && correo.IndexOf('@') is > 0 && !correo.EndsWith('@') && !correo.Contains(' '))
+            tercero.DatosContacto.Add(new DatoContacto { Tipo = TipoDatoContacto.Email, Etiqueta = "Principal", Valor = correo, Activo = true });
+        if (tercero.Telefono?.Trim() is { Length: > 0 } telefono)
+            tercero.DatosContacto.Add(new DatoContacto { Tipo = TipoDatoContacto.Telefono, Etiqueta = "Principal", Valor = telefono, Activo = true });
         tercero.Roles.Cliente = new RolCliente { Activo = true };
         var guardado = await _terceros!.GuardarAsync(tercero, actor);
         if (!guardado.EsCorrecto) return Resultado<int>.Fallo(guardado.Errores);
