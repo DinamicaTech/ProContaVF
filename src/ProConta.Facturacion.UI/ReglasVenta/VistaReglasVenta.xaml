@@ -315,7 +315,7 @@
                     <StackPanel Grid.Column="1" Style="{StaticResource Valor}">
                       <RadioButton GroupName="hue" Content="A la plataforma o al cliente de la regla" IsChecked="{Binding APlataforma}" Style="{StaticResource Opcion}"
                                    ToolTip="Las ventas se facturan al cliente de abajo, agrupadas como diga «Cómo se agrupan»" />
-                      <RadioButton GroupName="hue" Content="A cada huésped, con su nombre" IsChecked="{Binding AlHuesped}" Style="{StaticResource Opcion}"
+                      <RadioButton GroupName="hue" Content="A cada huésped, con su nombre" IsChecked="{Binding ACadaHuesped}" Style="{StaticResource Opcion}"
                                    ToolTip="Cada reserva se factura a nombre de su huésped, que se da de alta como cliente con el nombre, el email y el teléfono de Avaibook" />
                       <TextBlock Text="Una factura por reserva. Con NIF sale completa; sin NIF, simplificada." Style="{StaticResource Nota}" Margin="22,0,0,0" />
                     </StackPanel>
@@ -360,7 +360,7 @@
                     <StackPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource Valor}">
                       <RadioButton GroupName="val" Content="Dejarlas en borrador, para revisarlas en Facturas" IsChecked="{Binding Borrador}" Style="{StaticResource Opcion}"
                                    ToolTip="Las facturas quedan sin número para revisarlas y validarlas desde Facturas" />
-                      <RadioButton GroupName="val" Content="Numerarlas, validarlas y generar su asiento" IsChecked="{Binding Validar}" Style="{StaticResource Opcion}"
+                      <RadioButton GroupName="val" Content="Numerarlas, validarlas y generar su asiento" IsChecked="{Binding NumerarYValidar}" Style="{StaticResource Opcion}"
                                    ToolTip="Las facturas se numeran, se validan y se contabilizan al momento; si alguna no se puede validar, queda en borrador y se avisa" />
                     </StackPanel>
                   </Grid>
