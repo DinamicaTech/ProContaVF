@@ -267,7 +267,7 @@ public sealed class ServicioVentas
     /// lo pide recibe como cliente a su huésped. El huésped se da de alta como tercero (persona física con el nombre, el email
     /// y el teléfono de la reserva, sin NIF hasta que se escriba en su ficha) con el rol de cliente y, como cuenta, la misma
     /// 430 que el cliente de la regla, que es la de todos los huéspedes del origen. Un huésped que repite (mismo email o, si
-    /// no, mismo nombre completo entre los clientes de esa 430) reutiliza su ficha. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
+    /// no, mismo nombre y apellido entre los clientes de esa 430) reutiliza su ficha; con solo el nombre de pila, cada reserva tiene la suya. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
     /// </summary>
     public async Task<AltaHuespedes> AsegurarClientesHuespedAsync(string idSociedad, Actor actor)
     {
@@ -321,9 +321,12 @@ public sealed class ServicioVentas
                     f => (int?)f.Entero("IdCliente"), email, idSociedad, idIdentidad, idClienteRegla));
             }
             // Sin coincidencia por email (Booking inventa uno distinto en cada reserva), el mismo nombre completo entre los
-            // huéspedes de esa 430 es el mismo huésped (facturacion/reservas 2026-11-30 17:50).
-            var nombre = string.Join(' ', v.Titular!.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            if (idCliente is null)
+            // huéspedes de esa 430 es el mismo huésped (facturacion/reservas 2026-11-30 17:50), pero solo con nombre y apellido: un nombre
+            // de pila solo juntaría a huéspedes distintos, y entonces cada reserva tiene su ficha (2026-11-30 18:04).
+            var partes = v.Titular!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var nombre = string.Join(' ', partes);
+            var nombreCompleto = partes.Length >= 2;
+            if (idCliente is null && nombreCompleto)
             {
                 if (porNombre.TryGetValue((idIdentidad, nombre.ToLowerInvariant()), out var yaVisto)) idCliente = yaVisto;
                 else idCliente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
@@ -344,7 +347,7 @@ public sealed class ServicioVentas
                 altas++;
             }
             if (email is not null) porEmail[(idIdentidad, email.ToLowerInvariant())] = idCliente.Value;
-            porNombre[(idIdentidad, nombre.ToLowerInvariant())] = idCliente.Value;
+            if (nombreCompleto) porNombre[(idIdentidad, nombre.ToLowerInvariant())] = idCliente.Value;
             var ahora = _reloj.Ahora;
             if (await _bd.EjecutarAsync(s => RepositorioVentas.AsignarClienteHuespedAsync(s, v.IdVentaPorFacturar, idCliente.Value, ahora))) ventas++;
         }

@@ -516,5 +516,13 @@ public sealed class VentasAccessTests : IDisposable
         var v6 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H6");
         Assert.Equal(ventas[0].IdCliente, v6.IdCliente);
         Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Terceros WHERE Nombre = 'Ana Sintética'"));
+
+        // Con solo el nombre de pila y sin email no se identifica a nadie: cada reserva tiene su ficha (2026-11-30 18:04).
+        var h7 = Reserva("H7", "Airbnb", new DateTime(2026, 4, 10), 2, 200m) with { TravellerName = "Marta", TravellerEmail = null };
+        var h8 = Reserva("H8", "Airbnb", new DateTime(2026, 4, 20), 2, 200m) with { TravellerName = "Marta", TravellerEmail = null };
+        await importador.AplicarAsync("T01", [h7, h8], _actor);
+        var martas = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "H7" or "H8").ToList();
+        Assert.Equal(2, martas.Select(v => v.IdCliente).Distinct().Count());
+        Assert.All(martas, v => Assert.NotNull(v.IdCliente));
     }
 }
