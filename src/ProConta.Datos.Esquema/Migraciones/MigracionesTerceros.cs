@@ -80,7 +80,9 @@ public static class MigracionesTerceros
         new PasoPersonalizado(
             "Añadir a DatosContacto el email y el teléfono de la ficha antigua que falten",
             "INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos) <- Terceros.Email (por cada email, sin mayúsculas ni espacios) y Terceros.Telefono (por cifras), 'Principal', activo, sin marcas; una fila de HistorialTerceros por tercero",
-            async (s, _) => (await PlanContactoFichaAntiguaAsync(s)).Count == 0,
+            // Hecha si ya hay algún dato en DatosContacto o si no queda nada que trasladar: después, una ficha guardada con email o teléfono
+            // en la ficha antigua (como el alta de huéspedes antes del 2026-11-30) no debe hacer parecer la migración a medias.
+            async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM DatosContacto")) > 0 || (await PlanContactoFichaAntiguaAsync(s)).Count == 0,
             TrasladarContactoFichaAntiguaAsync));
 
     /// <summary>Dato de la ficha antigua que falta en la lista de un tercero.</summary>
