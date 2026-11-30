@@ -1,0 +1,26 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.CentrosCoste.VistaBajaCentros"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Diálogo «Dar de baja…»: DataContext = BajaCentrosVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <StackPanel Width="560">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" />
+    <pc:Nota Tipo="Info" Margin="0,10,0,0" Visibility="{Binding HayHijos, Converter={StaticResource Visible}}"><TextBlock Text="{Binding TextoHijos}" TextWrapping="Wrap" /></pc:Nota>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayBloqueo, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="{Binding TextoBloqueo}" TextWrapping="Wrap" />
+        <Button Content="Ver sus activos" Style="{StaticResource Boton.Pequeno}" Command="{Binding VerActivosCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                ToolTip="Cierra este diálogo y abre Activos filtrado por el centro, para cambiar su centro o darlo de baja" />
+      </StackPanel>
+    </pc:Nota>
+    <StackPanel Margin="0,10,0,0" Visibility="{Binding HaySustitucion, Converter={StaticResource Visible}}">
+      <TextBlock Text="{Binding TextoSustitucion}" TextWrapping="Wrap" Margin="0,0,0,4" />
+      <ComboBox ItemsSource="{Binding Sustitutos}" SelectedItem="{Binding Sustituto}" DisplayMemberPath="Texto" AutomationProperties.Name="Centro que lo sustituye"
+                ToolTip="Las subcuentas, conceptos y proveedores que lo proponen por defecto pasarán a proponer este otro (o ninguno). Lo ya grabado no cambia" />
+    </StackPanel>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayError, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></pc:Nota>
+  </StackPanel>
+</UserControl>

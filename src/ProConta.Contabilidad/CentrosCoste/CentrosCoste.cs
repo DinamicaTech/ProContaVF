@@ -66,9 +66,7 @@ public sealed class CatalogoCentrosCosteAccess(IBaseDatos bd) : ICatalogoCentros
         {
             var cod = (codigo ?? "").Trim();
             var nom = (nombre ?? "").Trim();
-            if (cod.Length is 0 or > 30 || cod.Contains(SeparadorRuta) || nom.Length is 0 or > 150)
-                return Resultado<CentroCoste>.Fallo(new Error("CentrosCoste.DatosNoValidos", "El código o el nombre del centro de coste no son válidos.",
-                    $"Centro {cod}", $"El código tiene de 1 a 30 caracteres sin «{SeparadorRuta}» y el nombre de 1 a 150.", "Corrige el código o el nombre."));
+            if (ValidarDatos(cod, nom) is { } invalido) return Resultado<CentroCoste>.Fallo(invalido);
 
             CentroCoste? padre = null;
             if (idPadre is int id)
@@ -78,6 +76,10 @@ public sealed class CatalogoCentrosCosteAccess(IBaseDatos bd) : ICatalogoCentros
                     return Resultado<CentroCoste>.Fallo(new Error("CentrosCoste.PadreNoValido", "El centro padre no existe en esta sociedad.",
                         $"Centro {cod}", "La jerarquía es de cada sociedad.", "Elige un centro padre de la misma sociedad."));
             }
+            // El código es único en la sociedad (contabilidad/centros-coste/mantenimiento 2026-11-30 10:16), no solo la ruta.
+            var codigos = await s.ConsultarAsync("SELECT Codigo, Nombre FROM CentrosCoste WHERE IdSociedad = ?", f => (Codigo: (f.Texto("Codigo") ?? "").Trim(), Nombre: (f.Texto("Nombre") ?? "").Trim()), idSociedad);
+            if (codigos.FirstOrDefault(c => string.Equals(c.Codigo, cod, StringComparison.OrdinalIgnoreCase)) is { Codigo.Length: > 0 } repetido)
+                return Resultado<CentroCoste>.Fallo(MantenimientoCentrosCosteAccess.CodigoRepetido(cod, repetido.Nombre, ArbolCentrosCoste.SiguienteLibre(codigos.Select(c => c.Codigo), padre?.Codigo)));
             var ruta = padre is null ? cod : padre.RutaJerarquica + SeparadorRuta + cod;
             var nivel = padre is null ? 1 : padre.Nivel + 1;
             var hermanos = Convert.ToInt32(padre is null
@@ -98,9 +100,18 @@ public sealed class CatalogoCentrosCosteAccess(IBaseDatos bd) : ICatalogoCentros
             var nuevo = await s.UltimoIdAsync();
             var raiz = padre is null ? nuevo : await s.EscalarAsync("SELECT IIF(IdCentroCosteRaiz IS NULL, IdCentroCoste, IdCentroCosteRaiz) FROM CentrosCoste WHERE IdCentroCoste = ?", padre.IdCentroCoste);
             await s.EjecutarAsync("UPDATE CentrosCoste SET IdCentroCosteRaiz = ? WHERE IdCentroCoste = ?", Convert.ToInt32(raiz), nuevo);
+            // Los hermanos se ordenan solos por código: el nuevo ocupa su sitio y los de detrás corren su orden.
+            await MantenimientoCentrosCosteAccess.ReordenarAsync(s, idSociedad);
             return Resultado<CentroCoste>.Correcto(new CentroCoste(nuevo, idSociedad, padre?.IdCentroCoste, cod, nom, esImputable, true, nivel, ruta));
         }
     }
+
+    /// <summary>Código de 1 a 30 caracteres sin «/» (separa la ruta) ni «~» (lo usa el cambio provisional al reordenar), nombre de 1 a 150.</summary>
+    internal static Error? ValidarDatos(string cod, string nom) =>
+        cod.Length is 0 or > 30 || cod.Contains(SeparadorRuta) || cod.StartsWith('~') || nom.Length is 0 or > 150
+            ? new Error("CentrosCoste.DatosNoValidos", "El código o el nombre del centro de coste no son válidos.",
+                $"Centro {cod}", $"El código tiene de 1 a 30 caracteres sin «{SeparadorRuta}» y sin «~» delante, y el nombre de 1 a 150.", "Corrige el código o el nombre.")
+            : null;
 
     private static CentroCoste Mapear(IFilaDatos f) => new(
         f.Entero("IdCentroCoste"), f.Texto("IdSociedad") ?? "", f.EnteroNulo("IdCentroCostePadre"), f.Texto("Codigo") ?? "", f.Texto("Nombre") ?? "",

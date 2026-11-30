@@ -136,6 +136,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.AtajosTeclado,
         MigracionesImplantacion.UbicacionContaSol,
         MigracionesSeguridad.PoliticaContrasenas,
+        MigracionesCentrosCoste.CodigoUnico,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
