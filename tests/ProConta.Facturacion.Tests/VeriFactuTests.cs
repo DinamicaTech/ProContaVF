@@ -143,6 +143,7 @@ public sealed class VeriFactuTests
 }
 
 /// <summary>AEAT simulada: devuelve las respuestas encoladas (aceptada si no queda ninguna) y anota cada llamada.</summary>
+[Trait("Area", "Facturacion")]
 internal sealed class AeatSimulada : IClienteAeatVeriFactu
 {
     public Queue<RespuestaAeatVeriFactu> Respuestas { get; } = new();
@@ -250,7 +251,6 @@ public sealed class VeriFactuAccessTests : IDisposable
         var f = (await servicio.NuevoBorradorAsync(_ctx)).Valor;
         f.IdCliente = _idCliente;
         f.Descripcion = "Alquiler del local, marzo 2026";
-        f.TipoRetencion = 19m;
         var l = new LineaFacturaVenta { Nombre = "Renta marzo", PrecioUnitario = 1000m, CuentaContable = "7520001" };
         l.Recalcular();
         f.AnadirLinea(l);
