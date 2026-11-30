@@ -200,6 +200,32 @@ public class PantallaReglasVentaTests
     });
 
     [Fact]
+    public void Desmarcar_una_opcion_al_cambiar_de_regla_no_cambia_la_regla_que_se_deja() => EnSta(() =>
+    {
+        // Al pasar de una regla a otra, WPF desmarca la opción del grupo antes de mover su enlace: ese «false» llega a la regla que se deja.
+        var (vm, p, _) = Crear(0, Regla(1, 1, null, huesped: true), Regla(2, 2, null));
+        var a = Fila(vm, 1);
+        a.Validar = true;
+        Assert.True(vm.GuardarAsync().GetAwaiter().GetResult());
+        a.ACadaHuesped = false;
+        a.APlataforma = false;
+        a.NumerarYValidar = false;
+        a.Borrador = false;
+        Assert.True(a.AlHuesped);
+        Assert.True(a.Validar);
+        Assert.False(vm.TieneCambios);
+        // Marcar sí cambia.
+        a.APlataforma = true;
+        Assert.False(a.AlHuesped);
+        a.ACadaHuesped = true;
+        a.Borrador = true;
+        Assert.False(a.Validar);
+        Assert.True(vm.GuardarAsync().GetAwaiter().GetResult());
+        Assert.True(p.Filas.Single(r => Equals(r.Clave, 1)).Logico("FacturaAlHuesped"));
+        Assert.Equal(ReglaVenta.Borrador, p.Filas.Single(r => Equals(r.Clave, 1))["AlFacturar"]);
+    });
+
+    [Fact]
     public void Duplicar_para_otro_activo_ofrece_solo_los_del_origen_sin_regla_y_se_guarda_con_Guardar() => EnSta(() =>
     {
         var (vm, p, _) = Crear(0, Regla(1, 1, null, causa: null, iva: 10m), Regla(2, 1, 10), Regla(3, 2, 11));
