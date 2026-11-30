@@ -33,10 +33,12 @@ Después de la Versión Mínima Viable.
 - 2026-11-18 12:25 · Pruebas: `Modelos390y202Tests` con la marca de prorrata especial y general, la página 02 bis, el traslado de posiciones al diseño de 2025 y el apartado de territorio vacío en 2025.
 - 2026-11-18 13:45 · Datos estadísticos desde la BD (esquema 72): actividades con clave del 390 en Actividades (una por clave y epígrafe, en el orden de Orden390, con el nombre de la primera), CNAE de la empresa o, si no tiene, el de la primera actividad, y representantes legales vigentes a 31/12 de «Cargos de la empresa» (nombre, NIF, fecha del poder y notaría; la AEAT los exige a las personas jurídicas, PAR012). Hasta 6 actividades y 3 representantes. Sin actividades o sin CNAE, bloqueo que manda a Parámetros y tablas › Actividades o Empresas.
 - 2026-11-18 13:45 · ServaliDos: el 390 de 2025 con los datos leídos de la BD (copia ProConta-modelos-72) es correcto, resultado 6.752,42 €, igual que con los datos a mano.
+- 2026-11-30 11:30 · Casilla 63 (contabilidad/procesos/regularizacion-bienes-inversion): la regularización de los bienes de inversión del año (la casilla 43 del 303 del 4T), que entra en la suma de deducciones (64). Antes, siempre 0.
 
 ## Requirements
 - 2026-11-17 13:50 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo con la pieza común.
 - 2026-11-17 13:50 · draft: Generar el modelo 390 de cada ejercicio desde los cuatro 303 calculados: casillas, fichero con el diseño de registro del ejercicio, PDF oficial de la AEAT y presentación directa con la pieza común contabilidad/modelos-tributarios/presentacion, después de la Versión Mínima Viable.
+- 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: la casilla 63 con la regularización de los bienes de inversión.
 
 ## Hand-over
 - 2026-11-18 10:10 · Hecho en la rama claude/project-thread-v1z0ue (sin PR: la abre el hilo coordinador). Pendiente: validar el 2025 con su diseño (dr390e2025.xlsx) cuando el propietario dé el OK a descargarlo; validar y presentar el de 2026 en enero, cuando la AEAT lo admita; guardar por sociedad las actividades y el CNAE (cambio de esquema); revisar con la gestoría la clasificación de 2025 y la marca de prorrata especial.

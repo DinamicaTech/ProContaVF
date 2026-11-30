@@ -96,6 +96,8 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado _aplicacionResultado;
     private readonly ProConta.Contabilidad.UI.Prorrata.ModuloRegularizacionProrrata _prorrata;
+    private readonly ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion _bienesInversion;
+    private readonly ProConta.Contabilidad.Iva.ServicioBienesInversion _servicioBienesInversion;
     private readonly ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades _impuestoSociedades;
     private readonly ProConta.Contabilidad.UI.Cierre.ModuloCierreEjercicio _cierreEjercicio;
     private readonly ProConta.Contabilidad.UI.CuentasAnuales.ModuloCuentasAnuales _cuentasAnuales;
@@ -526,9 +528,22 @@ public partial class VentanaPrincipal : Window
                 AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
                 AbrirLiquidacion4T = () => _liquidacionIva.Abrir(4),
                 GenerarInforme = () => _ = GenerarInformeGestoriaAsync(4),
+                // Cambiar la definitiva rehace la regularización de los bienes de inversión si ya estaba grabada (contabilidad/procesos/regularizacion-bienes-inversion).
+                Cambiada = () => _ = RehacerBienesInversionAsync(contexto.Contexto, new Actor(sesion.NombreOperador)),
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirProrrata = new ComandoDelegado(() => _prorrata.Abrir());
+        // Bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion): libro registro y regularización anual de su IVA por la prorrata (casilla 43).
+        _servicioBienesInversion = new ProConta.Contabilidad.Iva.ServicioBienesInversion(bd, new MotorAsientosAccess(bd), cuentas, () => autorizador.PuedeAsync(Acciones.LiquidacionIva));
+        _bienesInversion = new ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion(
+            new ProConta.Contabilidad.UI.BienesInversion.ContextoBienesInversion(_servicioBienesInversion, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                VerAsiento = id => _mayor.VerAsientoAsync(id),
+                AbrirActivo = id => _activos!.AbrirFicha(id),
+                AbrirProrrata = () => _prorrata.Abrir(),
+            },
+            _area, new ProConta.Contabilidad.UI.BienesInversion.DialogosBienesInversion(() => this));
+        var abrirBienesInversion = new ComandoDelegado(() => _bienesInversion.Abrir());
         // Impuesto sobre Sociedades (contabilidad/procesos/impuesto-sociedades): cálculo como la hoja de la gestoría y asiento del 31/12 antes de la regularización.
         _impuestoSociedades = new ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades(
             new ProConta.Contabilidad.UI.ImpuestoSociedades.ContextoImpuestoSociedades(
@@ -836,6 +851,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Prorrata de IVA", null, true, false,
                 "Procesos contables › Fin de ejercicio › Prorrata de IVA: provisional, legal del año y definitiva (la de la gestoría), su regularización por trimestre y el asiento del 31/12 a la 4729 que deduce el 303 del 4T",
                 abrirProrrata, EsNieta: true),
+            new OpcionNavegacion("Bienes de inversión", null, true, false,
+                "Procesos contables › Fin de ejercicio › Bienes de inversión: libro registro de los bienes de inversión de actividades en prorrata y regularización anual de su IVA " +
+                "cuando la prorrata definitiva se aparta más de 10 puntos de la del año de compra (5 años, 10 los inmuebles), con el asiento del 31/12 que va a la casilla 43 del 303 del 4T",
+                abrirBienesInversion, EsNieta: true),
             new OpcionNavegacion("Liquidación de IVA (4T)", null, true, false,
                 "Procesos contables › Fin de ejercicio › Liquidación de IVA del cuarto trimestre: la misma pantalla de la liquidación, abierta en el 4T, después de regularizar la prorrata",
                 new ComandoDelegado(() => _liquidacionIva.Abrir(4)), EsNieta: true),
@@ -1724,6 +1743,23 @@ public partial class VentanaPrincipal : Window
         {
             Cursor = anterior;
             _generandoLibrosIva = false;
+        }
+    }
+
+    /// <summary>
+    /// Después de confirmar o deshacer la prorrata definitiva: si la regularización de los bienes de inversión ya estaba grabada, se rehace con
+    /// la definitiva nueva (o se borra sin ella) y se avisa (contabilidad/procesos/regularizacion-bienes-inversion, maqueta v2).
+    /// </summary>
+    private async Task RehacerBienesInversionAsync(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio ctx, Actor actor)
+    {
+        try
+        {
+            if (await _servicioBienesInversion.RehacerSiGrabadoAsync(ctx, actor) is { } aviso) Avisar(aviso);
+            _bienesInversion.Refrescar();
+        }
+        catch (Exception ex)
+        {
+            Avisar($"No he podido rehacer la regularización de los bienes de inversión: {ex.Message} Ábrela en Bienes de inversión y vuelve a grabarla.");
         }
     }
 

@@ -464,7 +464,8 @@ public static class ExportadorInformeGestoriaExcel
                 {
                     var cb = 1 + 2 * q;
                     // La regularización de la prorrata (solo 4T, con la definitiva fijada) es un dato del programa, no una fórmula.
-                    if (l.Clave == Calculo303.ClaveRegularizacionProrrata) { ws.Cell(f, cb + 1).Value = l.En(q).Cuota; Importe(ws.Cell(f, cb + 1)); continue; }
+                    // Igual la de los bienes de inversión (casilla 43, la grabada en su asiento del 31/12).
+                    if (l.Clave is Calculo303.ClaveRegularizacionProrrata or Calculo303.ClaveRegularizacionBienesInversion) { ws.Cell(f, cb + 1).Value = l.En(q).Cuota; Importe(ws.Cell(f, cb + 1)); continue; }
                     if (l.ConBase) Formula(ws, f, cb, FormulaLinea(l.Clave, q, cuota: false));
                     if (l.ConCuota) Formula(ws, f, cb + 1, FormulaLinea(l.Clave, q, cuota: true));
                 }
