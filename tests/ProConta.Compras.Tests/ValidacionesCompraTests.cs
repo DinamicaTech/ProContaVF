@@ -4,6 +4,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Validaciones V1 a V3 de la factura de compra (avisan sin bloquear; incidencias con la gestoría), sin BD.</summary>
+[Trait("Area", "Compras")]
 public sealed class ValidacionesCompraTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

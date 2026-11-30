@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Ejemplo sintético: ingresos 10.000 (7050000), gastos 6.000 (6210000) + 1.000 (6300000), banco 8.000, capital −3.000, proveedor −1.000,
 /// 1290000 de un ejercicio anterior sin aplicar −1.000 (beneficio de 3.000).
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class CierreEjercicioTests
 {
     private static SaldoCuentaCierre S(string cuenta, decimal saldo, string nombre = "") => new(cuenta, nombre, saldo);

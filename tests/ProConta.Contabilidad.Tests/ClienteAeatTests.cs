@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Respuestas de los servicios de la AEAT (contabilidad/modelos-tributarios/presentacion), con los ejemplos de la especificación versión 30
 /// y los que ha devuelto el entorno de pruebas, y la comprobación de que una BD de pruebas nunca envía a producción. Sin red.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class ClienteAeatTests
 {
     [Fact]

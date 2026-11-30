@@ -6,6 +6,7 @@ namespace ProConta.Implantacion.Tests;
 
 /// <summary>Corrección del piso de las reservas del ERP ya migradas (facturacion/reservas 2026-11-15 17:45), con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Implantacion")]
 public sealed class PisosReservasErpAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

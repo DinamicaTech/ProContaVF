@@ -6,6 +6,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Cálculo de la liquidación del IVA de un trimestre (contabilidad/procesos/liquidacion-iva), sin BD. Comprueba el ejemplo de
 /// aceptación del nodo, la compensación de la 4700 (V4), el importe fijado a mano, el ajuste y el cuadre de cada asiento.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class LiquidacionIvaTests
 {
     private const int Centro100 = 10, CentroProrrata = 20, CentroProrrataB = 21, CentroNoDed = 30;

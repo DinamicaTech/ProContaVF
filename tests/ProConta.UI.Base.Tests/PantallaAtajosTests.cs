@@ -7,6 +7,7 @@ using ProConta.UI.Base.Controles;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>Pantalla «Atajos de teclado» (plataforma/atajos-de-teclado 2026-11-29 10:30): cambiar, resolver choques, guardar y aplicar sin reiniciar.</summary>
+[Trait("Area", "UIBase")]
 public class PantallaAtajosTests
 {
     private sealed class AlmacenMemoria(Dictionary<string, string>? inicial = null) : IAlmacenAtajos
@@ -144,6 +145,7 @@ public class PantallaAtajosTests
 
 /// <summary>Tabla AtajosTeclado contra una copia de pruebas: solo las teclas distintas de la de por defecto, con la vacía como «sin tecla».</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "UIBase")]
 public sealed class RepositorioAtajosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// paridad son los totales agregados del libro anterior de la gestoría (AsientosIVA2026-3Tv1, hoja DatosIVA): no hay datos de
 /// terceros, solo sumas por trimestre, sentido, deducción, operación y tipo.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Iva303Tests
 {
     private static LineaIva L(int trim, SentidoIva sentido, DeduccionIva ded, OperacionIva op, bool isp, decimal tipo, decimal b, decimal cuota) =>

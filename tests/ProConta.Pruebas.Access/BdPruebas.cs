@@ -116,11 +116,15 @@ public sealed class BdPruebas : IDisposable
                 "define PROCONTA_MAESTRA con su ruta o ejecuta «probar.cmd sinbd».");
         Directory.CreateDirectory(Carpeta);
         var huella = ActualizadorEsquema.Sha256(RutaMaestra)[..16];
-        var plantilla = Path.Combine(Carpeta, $"plantilla-v1-{huella}.accdb");
-        ConExclusion($"v1-{huella}", () =>
+        // «-aislada»: los vínculos ya no apuntan al ERP real (las plantillas anteriores sí, y se rehacen).
+        var plantilla = Path.Combine(Carpeta, $"plantilla-v1-{huella}-aislada.accdb");
+        ConExclusion($"v1-{huella}-aislada", () =>
         {
-            if (!File.Exists(plantilla))
-                CopiaEstructura.CrearAsync(RutaMaestra, plantilla).GetAwaiter().GetResult();
+            if (File.Exists(plantilla)) return;
+            var temporal = Path.Combine(CarpetaTemporal(), "plantilla-v1.accdb");
+            CopiaEstructura.CrearAsync(RutaMaestra, temporal).GetAwaiter().GetResult();
+            AislarVinculos(temporal);
+            File.Move(temporal, plantilla);
         });
         return plantilla;
     }
@@ -147,6 +151,50 @@ public sealed class BdPruebas : IDisposable
             File.Move(temporal, plantilla);
         });
         return plantilla;
+    }
+
+    /// <summary>
+    /// Las tablas vinculadas de la maestra apuntan al accdb del ERP (C:\docs\VeriFactu\ProcontaEstructura.accdb), que en el equipo
+    /// del propietario existe y tiene datos reales. Las pruebas no deben leerlo ni depender de si está: cada vínculo se vuelve a
+    /// enlazar a una tabla vacía con los mismos campos en un accdb temporal que después se borra, así que en la plantilla los
+    /// vínculos quedan siempre rotos, como si el ERP no estuviera. Antes de esto, las pruebas de migraciones leían el ERP real
+    /// y fallaban por bloqueo cuando varias lo abrían a la vez.
+    /// </summary>
+    private static void AislarVinculos(string rutaPlantilla)
+    {
+        var tipo = Type.GetTypeFromProgID("DAO.DBEngine.120")
+            ?? throw new InvalidOperationException("No está DAO.DBEngine.120 (motor de Access de 64 bits).");
+        var ausente = Path.Combine(Path.GetDirectoryName(rutaPlantilla)!, $"erp-ausente-{Guid.NewGuid():N}.accdb");
+        CrearBdVacia(ausente);
+        dynamic motor = Activator.CreateInstance(tipo)!;
+        dynamic? plantilla = null;
+        dynamic? origen = null;
+        try
+        {
+            plantilla = motor.OpenDatabase(rutaPlantilla, true, false);
+            origen = motor.OpenDatabase(ausente, true, false);
+            var vinculos = new List<dynamic>();
+            foreach (dynamic t in plantilla.TableDefs)
+                if (((string)t.Connect).Contains("DATABASE=", StringComparison.OrdinalIgnoreCase)) vinculos.Add(t);
+            foreach (var t in vinculos)
+            {
+                dynamic tabla = origen.CreateTableDef((string)t.SourceTableName);
+                foreach (dynamic f in t.Fields)
+                    tabla.Fields.Append(tabla.CreateField((string)f.Name, (short)f.Type, (int)f.Size));
+                origen.TableDefs.Append(tabla);
+                t.Connect = $";DATABASE={ausente}";
+                t.RefreshLink();
+            }
+        }
+        finally
+        {
+            try { origen?.Close(); } catch (System.Runtime.InteropServices.COMException) { /* ya cerrada */ }
+            try { plantilla?.Close(); } catch (System.Runtime.InteropServices.COMException) { /* ya cerrada */ }
+            if (origen is not null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(origen);
+            if (plantilla is not null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(plantilla);
+            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(motor);
+        }
+        File.Delete(ausente);
     }
 
     // Varios proyectos de pruebas se ejecutan a la vez: solo uno crea cada plantilla.

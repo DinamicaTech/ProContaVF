@@ -14,6 +14,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Conciliación bancaria (norma43/conciliacion) contra una copia de pruebas con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class ConciliacionN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -3,6 +3,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Plataforma.Configuracion.Tests;
 
+[Trait("Area", "Configuracion")]
 public sealed class ResolutorTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF-pruebas", $"cfg-{Guid.NewGuid():N}");
@@ -128,6 +129,7 @@ public sealed class ResolutorTests : IDisposable
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Configuracion")]
 public sealed class ComprobadorArranqueTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

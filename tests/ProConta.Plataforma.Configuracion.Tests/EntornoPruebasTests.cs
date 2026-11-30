@@ -6,6 +6,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Plataforma.Configuracion.Tests;
 
 /// <summary>Elección de entorno antes del acceso (plataforma/entorno-pruebas), sin BD: solo rutas y configuración local.</summary>
+[Trait("Area", "Configuracion")]
 public sealed class SelectorEntornoTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF-pruebas", $"entorno-{Guid.NewGuid():N}");
@@ -134,6 +135,7 @@ public sealed class SelectorEntornoTests : IDisposable
 
 /// <summary>Refresco de la copia de pruebas contra Access (plataforma/entorno-pruebas): copia, rutas, correo, VeriFactu y protecciones.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Configuracion")]
 public sealed class RefrescoPruebasAccessTests : IDisposable
 {
     private const int Ejercicio = 9201;

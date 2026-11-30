@@ -13,6 +13,7 @@ namespace ProConta.Activos.Tests;
 /// líneas de venta y de programada, y los apartados «Facturas» y «Ventas» de la ficha, con un centro compartido por dos activos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Activos")]
 public sealed class EnlacesActivoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

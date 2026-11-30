@@ -13,6 +13,7 @@ namespace ProConta.Conector.Tests;
 
 /// <summary>Conector de Claude Desktop contra una copia de la BD de pruebas (plataforma/conector-claude).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Conector")]
 public sealed class ServicioConectorAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -7,6 +7,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Lógica sin BD que usa la pantalla de facturas recibidas: comparación del modo «Probar», confianza del log, listas y cambio.</summary>
+[Trait("Area", "Compras")]
 public sealed class PantallaComprasTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

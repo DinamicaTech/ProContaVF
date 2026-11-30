@@ -6,6 +6,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Implantacion.Tests;
 
 /// <summary>Reglas del planificador de ContaSol (sin BD): datos sintéticos, nunca datos reales.</summary>
+[Trait("Area", "Implantacion")]
 public sealed class PlanificadorTests
 {
     private static ApunteContaSol Ap(int asiento, int orden, string cuenta, decimal importe, bool debe, string? concepto = "Concepto", int mes = 3,
@@ -152,6 +153,7 @@ public sealed class PlanificadorTests
     public void NifSeNormaliza() => Assert.Equal("B12345674", PlanificadorContaSol.NormalizarNif(" b-12.345.674 "));
 }
 
+[Trait("Area", "Implantacion")]
 public sealed class PlanificadorIvaFechasTests
 {
     [Fact]

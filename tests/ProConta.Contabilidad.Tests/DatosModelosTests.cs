@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Datos que los modelos leen de la BD desde el esquema 72 (contabilidad/modelos-tributarios), sin BD: los datos personales y familiares del
 /// 190, el inmueble del 180, el registro de inmuebles del 347 y la línea del 200 de cada ajuste del Impuesto sobre Sociedades. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class DatosModelosTests
 {
     private static readonly Declarante303 Sociedad = new("B00000000", "Sociedad sintética, SL", "ES9121000418450200051332");

@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// en la propuesta (se deduce lo que conoce la AEAT, lo escrito manda y se avisa de cada diferencia). Página sintética con la estructura de
 /// la real; NIF y nombres inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class DatosFiscalesAeatTests
 {
     /// <summary>Página sintética con la estructura de la consulta de datos fiscales del IS de la Sede.</summary>

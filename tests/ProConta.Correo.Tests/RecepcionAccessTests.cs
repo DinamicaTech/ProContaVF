@@ -10,6 +10,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Correo.Tests;
 
 /// <summary>Buzón POP3 en memoria.</summary>
+[Trait("Area", "Correo")]
 internal sealed class BuzonFalso : IClientePop3
 {
     public Dictionary<string, byte[]> Mensajes { get; } = [];
@@ -51,6 +52,7 @@ internal sealed class BuzonFalso : IClientePop3
 }
 
 /// <summary>Procesador de facturas programado: devuelve el estado pedido o falla.</summary>
+[Trait("Area", "Correo")]
 internal sealed class FacturasFalsas : IProcesadorFacturaCompraRecibida
 {
     public EstadoAdjuntoRecibido Estado { get; set; } = EstadoAdjuntoRecibido.Procesado;
@@ -73,6 +75,7 @@ internal sealed class FacturasFalsas : IProcesadorFacturaCompraRecibida
 /// el borrado es el último paso, tras la respuesta aceptada.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Correo")]
 public sealed class RecepcionAccessTests : IDisposable
 {
     private const int Ejercicio = 9201;

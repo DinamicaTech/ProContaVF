@@ -13,6 +13,7 @@ namespace ProConta.Implantacion.Tests;
 
 /// <summary>Importación de dos ejercicios de ContaSol sintéticos en una BD de pruebas (nunca la real).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Implantacion")]
 public sealed class ImportadorAccessTests : IDisposable
 {
     private sealed class RelojFijo(DateTime ahora) : IReloj { public DateTime Ahora => ahora; }

@@ -7,6 +7,7 @@ namespace ProConta.Inicio.Tests;
 /// Plazos de los modelos tributarios en Inicio (contabilidad/modelos-tributarios 2026-11-18): la agenda con los modelos de la sociedad
 /// sin lo presentado y abriendo Modelos tributarios en su periodo, y las tareas de los demás modelos. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Inicio")]
 public sealed class ModelosInicioTests
 {
     private static readonly IReadOnlySet<int> Ejercicios = new HashSet<int> { 2026, 2027 };

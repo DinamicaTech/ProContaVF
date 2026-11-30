@@ -4,6 +4,7 @@ using ProConta.Datos.Esquema.Migraciones;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Reglas sin BD de los enlaces con compras y facturación (activos 2026-11-17 20:35): relleno inicial, facturas de compra del activo y ventas.</summary>
+[Trait("Area", "Activos")]
 public sealed class EnlacesActivoTests
 {
     [Fact]

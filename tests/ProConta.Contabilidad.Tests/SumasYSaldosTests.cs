@@ -3,6 +3,7 @@ using ProConta.Contabilidad.Balances;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Balance de sumas y saldos (contabilidad/balances/sumas-y-saldos): cálculo sin BD con sus invariantes.</summary>
+[Trait("Area", "Contabilidad")]
 public sealed class SumasYSaldosTests
 {
     private static readonly DateTime Ahora = new(2026, 11, 18, 19, 30, 0);

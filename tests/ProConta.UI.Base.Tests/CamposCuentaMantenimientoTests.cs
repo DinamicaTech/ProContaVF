@@ -7,6 +7,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>Campos de cuenta de la pantalla de Parámetros (plataforma/mantenimiento 2026-11-12): solo se eligen en el buscador (propietario 2026-11-12 12:16).</summary>
+[Trait("Area", "UIBase")]
 public class CamposCuentaMantenimientoTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));

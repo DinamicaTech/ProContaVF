@@ -4,6 +4,7 @@ using static ProConta.Compras.Tests.Documentos;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Pruebas unitarias del motor (lista «Pruebas obligatorias · Unitarias» de la especificación del reconocimiento).</summary>
+[Trait("Area", "Compras")]
 public sealed class MotorReconocimientoTests
 {
     [Fact]

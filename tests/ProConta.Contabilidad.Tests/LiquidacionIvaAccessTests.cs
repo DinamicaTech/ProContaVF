@@ -13,6 +13,7 @@ namespace ProConta.Contabilidad.Tests;
 /// activo, grabación en el trimestre cerrado que liquida, motivo obligatorio y deshacer. Sin libros de IVA: el 303 da cero y el
 /// importe se fija a mano, como cuando se ajusta a lo presentado. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class LiquidacionIvaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

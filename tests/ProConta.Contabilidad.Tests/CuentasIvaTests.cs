@@ -3,6 +3,7 @@ using ProConta.Contabilidad.CentrosCoste;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Regla única de las cuentas de IVA (organizacion/sociedades-ejercicios 2026-11-13 20:55), sin BD.</summary>
+[Trait("Area", "Contabilidad")]
 public sealed class CuentasIvaTests
 {
     [Theory]

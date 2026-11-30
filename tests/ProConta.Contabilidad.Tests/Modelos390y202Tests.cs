@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// de los cuatro 303 (también con prorrata y su redondeo por grupo y tipo), resultado anual, volumen y prorrata, páginas y posiciones del
 /// fichero; y el pago fraccionado del 202 (18 % de la base, negativa, complementaria, plazos y posiciones). Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Modelos390y202Tests
 {
     private const SentidoIva R = SentidoIva.Repercutido, S = SentidoIva.Soportado;

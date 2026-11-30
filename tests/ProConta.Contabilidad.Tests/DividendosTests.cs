@@ -3,6 +3,7 @@ using ProConta.Contabilidad.Dividendos;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Cálculo del reparto de dividendos sin BD (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55). Datos inventados.</summary>
+[Trait("Area", "Contabilidad")]
 public sealed class DividendosTests
 {
     private static readonly DateTime Fecha = new(2026, 12, 15);

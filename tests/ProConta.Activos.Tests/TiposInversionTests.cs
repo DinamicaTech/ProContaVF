@@ -5,6 +5,7 @@ namespace ProConta.Activos.Tests;
 
 /// <summary>Un tipo de activo es inversión financiera por su categoría, no solo el código INVERSION (propietario 2026-11-24 19:12).</summary>
 [Collection(nameof(TiposInversionTests))]
+[Trait("Area", "Activos")]
 public sealed class TiposInversionTests : IDisposable
 {
     public void Dispose() => TiposActivoPgc.RegistrarCategorias([]);

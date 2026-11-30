@@ -11,6 +11,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Respuestas de VNifV2 (sin llamar a la AEAT).</summary>
+[Trait("Area", "Compras")]
 public sealed class ConsultaNifAeatTests
 {
     private const string Identificado = """
@@ -56,6 +57,7 @@ public sealed class ConsultaNifAeatTests
 
 /// <summary>Alta de proveedor desde la factura contra una copia de pruebas con datos sintéticos.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class AltaProveedorAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -154,6 +156,7 @@ public sealed class AltaProveedorAccessTests : IDisposable
 }
 
 /// <summary>¿La razón social de la AEAT está en el texto del PDF? (alta automática del proveedor).</summary>
+[Trait("Area", "Compras")]
 public sealed class NombreEnTextoTests
 {
     [Theory]

@@ -9,6 +9,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>Pantalla de asiento manual sin BD (contabilidad/pantallas, PR 2 de contabilidad/plantillas-asiento).</summary>
+[Trait("Area", "Contabilidad")]
 public class AsientoManualVMTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 1, 2026);

@@ -5,6 +5,7 @@ using ProConta.Activos.Financieros;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Respuestas HTTP fijas por dirección, para probar los clientes de cotizaciones sin red.</summary>
+[Trait("Area", "Activos")]
 internal sealed class HttpFijo(Func<string, (HttpStatusCode Codigo, string Cuerpo)?> responder) : HttpMessageHandler
 {
     public List<string> Pedidas { get; } = [];
@@ -22,6 +23,7 @@ internal sealed class HttpFijo(Func<string, (HttpStatusCode Codigo, string Cuerp
 /// Servicio de cotizaciones de los activos financieros sin base de datos ni red (activos/activos-financieros 2026-11-23 20:32): ISIN, lectura de las
 /// respuestas de Yahoo, EODHD y el BCE, orden de los proveedores (Yahoo; si no, EODHD; si no, aviso grave), precio de un día no hábil y redondeos.
 /// </summary>
+[Trait("Area", "Activos")]
 public sealed class CotizacionesTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 23);

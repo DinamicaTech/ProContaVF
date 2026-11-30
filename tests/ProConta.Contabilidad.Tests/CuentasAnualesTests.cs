@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// del modelo, invariantes (Debe = Haber → activo = patrimonio neto y pasivo; resultado de pérdidas y ganancias = el del balance) y comprobaciones.
 /// Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class CuentasAnualesTests
 {
     private static (string, byte, decimal, decimal) A(string cuenta, decimal debe, decimal haber, byte tipo = 0) => (cuenta, tipo, debe, haber);

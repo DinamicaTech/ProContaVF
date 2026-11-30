@@ -3,6 +3,7 @@ using ProConta.Organizacion.Sociedades;
 namespace ProConta.Organizacion.Tests;
 
 /// <summary>Regla del ejercicio actual y aviso de la cabecera (usabilidad 2026-11-29).</summary>
+[Trait("Area", "Organizacion")]
 public class EjercicioActualTests
 {
     private static SociedadEjercicio E(int id, int anio, bool cerrado = false) => new(id, "S1", anio, "Sociedad de ejemplo SL", true, cerrado);

@@ -9,6 +9,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Compras.UI.Tests;
 
 /// <summary>Buscador de cuentas común (contabilidad/cuenta-contable 2026-11-06) y su uso en la cuenta de gasto de la ficha.</summary>
+[Trait("Area", "Compras")]
 public sealed class BuscadorCuentasVMTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

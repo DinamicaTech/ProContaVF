@@ -17,6 +17,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>«Movimientos similares» (norma43/movimientos-similares) contra una copia de pruebas con datos inventados: qué líneas se comparan y asignar desde el diálogo.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class MovimientosSimilaresN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -11,6 +11,7 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>Pantalla Diario sin BD (contabilidad/diario): vistas, filtros, selección, ficha, acciones del menú y exportación.</summary>
+[Trait("Area", "Contabilidad")]
 public class DiarioVMTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

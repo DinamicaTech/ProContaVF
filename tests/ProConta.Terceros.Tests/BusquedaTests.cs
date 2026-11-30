@@ -8,6 +8,7 @@ using ProConta.Terceros.Roles;
 
 namespace ProConta.Terceros.Tests;
 
+[Trait("Area", "Terceros")]
 public class IndiceBusquedaTests
 {
     private static EntradaIndiceTercero Entrada(int id, string nombre, TipoPersona? tipo = TipoPersona.Juridica, bool activo = true, params (string Fuente, string Valor)[] datos)
@@ -95,6 +96,7 @@ public class IndiceBusquedaTests
     }
 }
 
+[Trait("Area", "Terceros")]
 public class ModeloFichaTests
 {
     [Fact]
@@ -153,6 +155,7 @@ public class ModeloFichaTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Terceros")]
 public sealed class BusquedaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

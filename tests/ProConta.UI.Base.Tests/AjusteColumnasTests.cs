@@ -3,6 +3,7 @@ using ProConta.UI.Base.Tablas;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>«Ajustar todas al contenido»: reparto del espacio entre las columnas de contenido variable (plataforma/ui-base 2026-11-12).</summary>
+[Trait("Area", "UIBase")]
 public class AjusteColumnasTests
 {
     [Fact]

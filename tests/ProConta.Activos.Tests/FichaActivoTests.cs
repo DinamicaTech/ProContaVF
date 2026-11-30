@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Amortizacion;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Tabla de amortización, regla de bloqueo del tipo y del ajeno y validación de la ficha, sin BD (activos 2026-11-17 18:50).</summary>
+[Trait("Area", "Activos")]
 public sealed class FichaActivoTests
 {
     // ---------- tabla de amortización ----------

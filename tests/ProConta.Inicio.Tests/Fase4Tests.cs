@@ -6,6 +6,7 @@ using ProConta.Inicio.UI;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Reglas de la fase 4 de Inicio sin BD: amortizaciones, céntimos residuales, ocupación, agenda y tendencia «desde el lunes».</summary>
+[Trait("Area", "Inicio")]
 public sealed class Fase4Tests
 {
     private static readonly DateTime Hoy = new(2026, 11, 15);

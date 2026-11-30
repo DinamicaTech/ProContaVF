@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// saldo inicial + Debe − Haber, número de apuntes, códigos sin espacios, cuentas sin apuntes a cero y apuntes de cuentas que no están
 /// en el plan del ejercicio. Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class RecalcularSaldosTests
 {
     [Fact]

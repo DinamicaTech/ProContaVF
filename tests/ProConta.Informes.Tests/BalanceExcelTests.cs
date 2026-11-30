@@ -6,6 +6,7 @@ using ProConta.Informes.Excel;
 
 namespace ProConta.Informes.Tests;
 
+[Trait("Area", "Informes")]
 public sealed class BalanceExcelTests : IDisposable
 {
     private static readonly XNamespace X = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";

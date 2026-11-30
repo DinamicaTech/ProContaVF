@@ -14,6 +14,7 @@ namespace ProConta.Compras.Tests;
 /// inserción atómica de los desgloses, contexto del proveedor desde su carpeta y búsqueda de PDF nuevos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class FacturasCompraAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

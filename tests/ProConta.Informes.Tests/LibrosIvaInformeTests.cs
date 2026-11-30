@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Iva;
 namespace ProConta.Informes.Tests;
 
 /// <summary>Salidas de los libros registro de IVA (informes/excel/libros-registro-iva): HTML del PDF y libro Excel.</summary>
+[Trait("Area", "Informes")]
 public sealed class LibrosIvaInformeTests : IDisposable
 {
     private readonly string _carpeta = Directory.CreateTempSubdirectory("ProContaVF-libros-iva-").FullName;

@@ -20,6 +20,7 @@ namespace ProConta.Contabilidad.Tests;
 /// desactualizado lo liquidado por otro importe. Datos sintéticos; certificado autofirmado de prueba creado en memoria.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class PresentacionAeatAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

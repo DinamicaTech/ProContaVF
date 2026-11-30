@@ -4,6 +4,7 @@ using ProConta.Plataforma.Configuracion;
 namespace ProConta.Plataforma.Configuracion.Tests;
 
 /// <summary>Entrada del conector en la configuración de Claude Desktop (plataforma/conector-claude, menú «IA»).</summary>
+[Trait("Area", "Configuracion")]
 public sealed class ConectorClaudeDesktopTests : IDisposable
 {
     private const string Exe = @"C:\Docs\ProConta\Conector\ProContaConector.exe";

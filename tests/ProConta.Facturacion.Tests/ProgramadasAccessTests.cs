@@ -14,6 +14,7 @@ namespace ProConta.Facturacion.Tests;
 
 /// <summary>Programadas y lotes contra una copia de pruebas con datos sintéticos (RF-PRO-01..06).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
 public sealed class ProgramadasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

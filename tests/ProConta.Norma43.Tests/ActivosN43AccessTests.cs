@@ -20,6 +20,7 @@ namespace ProConta.Norma43.Tests;
 /// conciliada y «Deshacer el asiento…» la deja sin conciliar con su importe anterior y quita las cuentas del activo de la línea.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class ActivosN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

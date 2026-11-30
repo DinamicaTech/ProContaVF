@@ -15,6 +15,7 @@ namespace ProConta.Norma43.Tests;
 
 /// <summary>Pantalla de líneas N43 (norma43/pantallas) contra una copia de pruebas con datos inventados: lectura, cuenta a mano, traspaso, reasignación y palabras clave.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class LineasN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -19,6 +19,7 @@ namespace ProConta.Contabilidad.Tests;
 /// la AEAT simulado y se avisa si lo ingresado no está cargado en la 473 de pagos a cuenta. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo202AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

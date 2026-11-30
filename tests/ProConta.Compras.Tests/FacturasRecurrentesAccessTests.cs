@@ -17,6 +17,7 @@ namespace ProConta.Compras.Tests;
 /// periodicidad de la ficha del proveedor se guarda con su historial y manda.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class FacturasRecurrentesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -6,6 +6,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Modelos 123 y 193 sin BD (contabilidad/modelos-tributarios/modelo-123 y modelo-193): casillas del 123, complementaria y forma de pago,
 /// posiciones de su fichero y registros del 193 con el diseño de 2025. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo123Tests
 {
     private static readonly Declarante303 Sociedad = new("B12345674", "Sociedad sintética, SL", "ES9121000418450200051332");

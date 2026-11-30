@@ -14,6 +14,7 @@ namespace ProConta.Contabilidad.Tests;
 /// y el inventario de cierre son los saldos del balance a 31/12 sin el cierre.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class LegalizacionAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

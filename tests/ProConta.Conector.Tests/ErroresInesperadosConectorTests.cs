@@ -8,6 +8,7 @@ namespace ProConta.Conector.Tests;
 /// Errores inesperados de las herramientas del conector (plataforma/registro-errores): se guardan en el registro con la sociedad
 /// que pidió la herramienta y Claude recibe qué ha fallado y dónde está el fichero. Sin BD: una BD falsa que siempre falla.
 /// </summary>
+[Trait("Area", "Conector")]
 public sealed class ErroresInesperadosConectorTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "registro-conector-" + Guid.NewGuid().ToString("N"));

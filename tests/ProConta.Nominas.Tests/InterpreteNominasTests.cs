@@ -3,6 +3,7 @@ using ProConta.Terceros.Roles;
 
 namespace ProConta.Nominas.Tests;
 
+[Trait("Area", "Nominas")]
 public sealed class InterpreteNominasTests
 {
     [Fact]

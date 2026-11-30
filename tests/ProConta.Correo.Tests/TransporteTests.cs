@@ -5,6 +5,7 @@ namespace ProConta.Correo.Tests;
 /// Transporte SMTP contra un servidor local (sin red): cada fallo se clasifica según la fase en que ocurre, y un destinatario
 /// rechazado no convierte en fallo total a los aceptados (aceptación de spec § 22).
 /// </summary>
+[Trait("Area", "Correo")]
 public sealed class TransporteTests : IDisposable
 {
     private readonly ServidorSmtpFalso _servidor = new();

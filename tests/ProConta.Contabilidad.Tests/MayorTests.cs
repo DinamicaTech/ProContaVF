@@ -3,6 +3,7 @@ using ProConta.Contabilidad.Mayor;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Datos sintéticos del Mayor: dos ejercicios con apertura, facturas, cobros, una remesa y un cierre que no se ve.</summary>
+[Trait("Area", "Contabilidad")]
 internal static class DatosMayorSinteticos
 {
     public const string Sociedad = "S01";
@@ -50,6 +51,7 @@ internal static class DatosMayorSinteticos
     }
 }
 
+[Trait("Area", "Contabilidad")]
 public sealed class MayorTests
 {
     [Theory]

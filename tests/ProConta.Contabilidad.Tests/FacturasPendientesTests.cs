@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// proveedores entran, la base supuesta (por la última factura o por el tipo), la cuenta de gasto, los ajustes a mano y los dos asientos
 /// (Debe = Haber, la reversión es la provisión al revés). Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class FacturasPendientesTests
 {
     private static readonly ConfiguracionFacturasPendientes Cfg = ConfiguracionFacturasPendientes.Defecto;

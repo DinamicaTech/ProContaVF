@@ -8,6 +8,7 @@ using FastReport.Utils;
 namespace ProConta.Informes.Tests;
 
 /// <summary>Motor PDF (informes/reporting, 2026-11-12 15:19): .frx › HTML › PDF con WebView2, sin ventanas y con texto real.</summary>
+[Trait("Area", "Informes")]
 public sealed class MotorPdfTests
 {
     private static readonly DatosFacturaPdf Datos = new()

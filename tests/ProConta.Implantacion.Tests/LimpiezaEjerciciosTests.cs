@@ -7,6 +7,7 @@ namespace ProConta.Implantacion.Tests;
 /// Limpieza de SociedadesEjercicios (organizacion/sociedades-ejercicios 2026-11-13 20:55), sin BD: subcuentas del IVA del 0 %
 /// al importar de ContaSol y configuración del ejercicio que rellena la migración del ERP. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Implantacion")]
 public sealed class LimpiezaEjerciciosTests
 {
     private static ApunteContaSol Ap(int asiento, int orden, string cuenta, decimal importe, bool debe) =>

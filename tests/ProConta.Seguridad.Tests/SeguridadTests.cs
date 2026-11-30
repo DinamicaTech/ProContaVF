@@ -7,6 +7,7 @@ using ProConta.Seguridad.Permisos;
 
 namespace ProConta.Seguridad.Tests;
 
+[Trait("Area", "Seguridad")]
 public class HashYPoliticaTests
 {
     [Fact]
@@ -48,6 +49,7 @@ public class HashYPoliticaTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Seguridad")]
 public sealed class AccesoAccessTests : IDisposable
 {
     private sealed class RelojFijo : IReloj

@@ -3,6 +3,7 @@ using ProConta.Nucleo.Identificacion;
 namespace ProConta.Nucleo.Tests;
 
 // Todos los NIF de estas pruebas son sintéticos (calculados), no de personas ni empresas reales.
+[Trait("Area", "Nucleo")]
 public class NifTests
 {
     [Theory]

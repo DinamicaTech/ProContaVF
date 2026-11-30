@@ -21,6 +21,7 @@ namespace ProConta.Nominas.Tests;
 /// Excel recibido por correo, contra una copia de pruebas con datos inventados (nominas/pantallas, correo/recepcion).
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Nominas")]
 public sealed class PantallasNominasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -12,6 +12,7 @@ namespace ProConta.Contabilidad.Tests;
 
 /// <summary>El Mayor sobre una copia de la maestra con dos ejercicios sintéticos grabados con el motor de asientos.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class MayorAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
