@@ -415,7 +415,7 @@ public partial class VentanaPrincipal : Window
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd) }),
@@ -954,6 +954,15 @@ public partial class VentanaPrincipal : Window
 
     /// <summary>Abre (o activa) la pestaña Parámetros y tablas.</summary>
     /// <param name="clave">Tabla que se abre dentro (por ejemplo «reglasventa»); null, la primera o la que estuviera.</param>
+    /// <summary>
+    /// Los mantenimientos de las ventas por facturar, con «Reglas de venta» en su ficha propia (facturacion/reservas 2026-11-29 17:35): lista
+    /// agrupada por origen, frase que resume la regla y cuatro apartados, sobre los mismos datos del proveedor de la tabla.
+    /// </summary>
+    private static IEnumerable<IProveedorMantenimiento> ProveedoresVentasConVistas(IBaseDatos bd, ProConta.Facturacion.Ventas.ServicioVentas ventas,
+        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook) =>
+        ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
+            ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas) : p);
+
     private void AbrirParametros(string? clave = null)
     {
         if (_mantenimiento is not null && _area.Pestanas.Contains(_mantenimiento))
