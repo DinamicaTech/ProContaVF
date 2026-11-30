@@ -32,3 +32,21 @@ public sealed class PasoFiscalSinVeriFactu : IPasoFiscal
         return Task.FromResult(EstadoFactura.Validada);
     }
 }
+
+/// <summary>
+/// Paso «VeriFactu» (facturacion/verifactu 2026-11-30): con el parámetro general activado, la factura recién numerada queda Pendiente de
+/// validar; el envío a la AEAT se hace después de confirmar la transacción y solo la aceptación la deja Validada (facturacion/factura-venta
+/// 2026-11-30 10:26).
+/// </summary>
+public sealed class PasoFiscalVeriFactu : IPasoFiscal
+{
+    public static readonly PasoFiscalVeriFactu Instancia = new();
+
+    public string Nombre => "VeriFactu";
+
+    public Task<EstadoFactura> AlEmitirAsync(ISesionDatos sesion, FacturaVenta factura)
+    {
+        factura.SinVeriFactu = false;
+        return Task.FromResult(EstadoFactura.PendienteValidar);
+    }
+}

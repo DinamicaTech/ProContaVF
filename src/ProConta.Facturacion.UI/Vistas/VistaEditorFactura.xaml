@@ -71,7 +71,7 @@
           <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.send}"
                   Visibility="{Binding MostrarEnviarCorreo, Converter={StaticResource Visible}}"
                   ToolTip="{pc:Tecla FacturaVenta.EnviarCorreo, Texto='Abre el correo de esta factura con su PDF, la plantilla y los destinatarios del cliente, para revisarlo y enviarlo'}" />
-          <Button Content="Enviar a VeriFactu" IsEnabled="False" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding MotivoVeriFactu}"
+          <Button Content="Enviar a VeriFactu" Command="{Binding EnviarVeriFactuCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" ToolTip="{Binding MotivoVeriFactu}"
                   Visibility="{Binding MostrarEnviarVeriFactu, Converter={StaticResource Visible}}" />
           <Button Content="Rectificar…" Command="{Binding RectificarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
                   Visibility="{Binding EsValidada, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla FacturaVenta.Rectificar, Texto='Crea un borrador rectificativo que anula esta factura por completo'}" />

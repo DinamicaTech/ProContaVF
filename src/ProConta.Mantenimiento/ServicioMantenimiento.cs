@@ -276,9 +276,10 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
         new("UrlDatosFiscalesIS", "Datos fiscales del IS (AEAT)") { Grupo = "ext", Longitud = 255, Ancho = "f", Sinonimos = ["datos fiscales", "sede", "aeat", "url", "sociedades"],
             Marca = "Página de ayuda de la Sede de la AEAT", Nota = "La abre el botón de la pantalla del Impuesto sobre Sociedades.",
             Ayuda = "Página de la Sede de la AEAT con el enlace a la consulta de datos fiscales del Impuesto sobre Sociedades (hace falta certificado). La abre el botón de la pantalla del impuesto. Vacía: " + "https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/impuesto-sobre-sociedades-ayuda-tecnica/consulta-datos-fiscales-sociedades.html" + "." },
-        new("VeriFactuActivo", "Activar VeriFactu", TipoCampo.Logico) { Grupo = "vf", Sinonimos = ["verifactu", "aeat"], Nota = "Aún no disponible en esta versión.",
-            Ayuda = "Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR. Las validadas así no se envían después. VeriFactu aún no está disponible en esta versión: activado, validar se detiene y lo explica." },
-        new("RutaDatosVeriFactu", "Carpeta de datos", TipoCampo.Ruta) { Ayuda = "Carpeta raíz donde se guardan los registros de VeriFactu; dentro se crean Inbox, Outbox, Blockchains, Invoices y Log.", Grupo = "vf", Longitud = 255, Ancho = "l",
+        new("VeriFactuActivo", "Activar VeriFactu", TipoCampo.Logico) { Grupo = "vf", Sinonimos = ["verifactu", "aeat"], Nota = "Activado, cada factura se envía a la AEAT al validarla.",
+            Ayuda = "Activado, validar numera la factura y la envía a la AEAT; solo cuando la acepta queda validada y se genera su asiento. Si no la acepta, queda pendiente de validar con su número y se reintenta con «Enviar a VeriFactu». " +
+                "Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR; las validadas así no se envían después. Para enviar hace falta la carpeta de datos, la identificación del sistema y, en Empresas, el certificado y el entorno de cada empresa." },
+        new("RutaDatosVeriFactu", "Carpeta de datos", TipoCampo.Ruta) { Ayuda = "Carpeta raíz donde se guardan los registros de VeriFactu y la cadena de huellas, compartida por todos los equipos (mejor en red). Dentro hay una subcarpeta para pruebas y otra para producción. Si se cambia, hay que cerrar y abrir ProContaVF.", Grupo = "vf", Longitud = 255, Ancho = "l",
             Sinonimos = ["verifactu", "carpeta"] },
         new("SistemaInformaticoNombreRazon", "Nombre o razón social del productor") { Ayuda = "Quién ha desarrollado el programa de facturación. Se declara a la AEAT en cada registro de VeriFactu.", Grupo = "sis", Longitud = 120, Ancho = "l" },
         new("SistemaInformaticoNIF", "NIF del productor", TipoCampo.Codigo) { Ayuda = "NIF de quien ha desarrollado el programa de facturación; va en cada registro de VeriFactu.", Grupo = "sis", Longitud = 9, Ancho = "s", Sinonimos = ["nif"] },
@@ -304,7 +305,7 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
         new("cor", "Correo"),
         new("acc", "Acceso"),
         new("ext", "Servicios externos") { Descripcion = "Direcciones de las que el programa lee datos. Vacías, se usa la dirección oficial." },
-        new("vf", "VeriFactu") { Descripcion = "No es obligatorio hasta 2028. Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR." },
+        new("vf", "VeriFactu") { Descripcion = "Obligatorio para las sociedades desde el 1/1/2027 (RDL 15/2025). Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR." },
         new("sis", "Identificación del sistema informático") { Plegado = true, Resumen = ResumenSistema },
     ];
 

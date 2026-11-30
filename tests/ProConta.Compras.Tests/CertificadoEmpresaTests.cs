@@ -55,6 +55,15 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         await complemento.CompletarAsync([leida], _c);
         Assert.Equal("AA11", leida["Huella"]);
         Assert.Equal("AA11", leida["HuellaGuardada"]);
+        Assert.Equal("PRUEBAS", leida["Entorno"]);
+
+        // El entorno de VeriFactu se guarda junto al certificado (facturacion/verifactu 2026-11-30 10:26).
+        leida["Entorno"] = "PRODUCCION";
+        Assert.True((await complemento.GuardarAsync("T01", leida, _c)).EsCorrecto);
+        var conEntorno = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([conEntorno], _c);
+        Assert.Equal("PRODUCCION", conEntorno["Entorno"]);
+        Assert.Equal("AA11", conEntorno["HuellaGuardada"]);
 
         // En otro equipo sin ese certificado, la huella guardada sigue y se avisa.
         var otro = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => []);

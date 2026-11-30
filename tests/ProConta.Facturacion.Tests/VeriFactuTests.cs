@@ -1,0 +1,399 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using ProConta.Contabilidad.Asientos;
+using ProConta.Contabilidad.Cuentas;
+using ProConta.Datos.Persistencia;
+using ProConta.Facturacion.Facturas;
+using ProConta.Facturacion.VeriFactu;
+using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Contexto;
+using ProConta.Organizacion.Sociedades;
+using ProConta.Pruebas.Access;
+using ProConta.Terceros;
+using ProConta.Terceros.Roles;
+
+namespace ProConta.Facturacion.Tests;
+
+/// <summary>Traducción de la factura al registro de alta y clasificación de las respuestas (facturacion/verifactu), sin red ni BD.</summary>
+[Trait("Area", "Facturacion")]
+public sealed class VeriFactuTests
+{
+    private static LineaFacturaVenta Linea(decimal precio, decimal iva = 21m, decimal descuento = 0m, bool suplido = false, string? exencion = null)
+    {
+        var l = new LineaFacturaVenta { Nombre = "Línea", PrecioUnitario = precio, TipoIva = iva, DescuentoPorcentaje = descuento, EsSuplido = suplido, CausaExencion = exencion };
+        l.Recalcular();
+        return l;
+    }
+
+    private static FacturaVenta Numerada(params LineaFacturaVenta[] lineas)
+    {
+        var f = new FacturaVenta { Descripcion = "Alquiler del local\r\nmarzo", TipoRetencion = 19m, FechaFactura = new DateTime(2027, 1, 4), NumeroFactura = "F2027/0001" };
+        f.NifEmisor = "b12345674";
+        f.NombreEmisor = "Sociedad sintética SL";
+        f.Cliente = new InstantaneaCliente("B87654323", "Inquilina", "Inquilina Sintética SL", "ES", null, "Calle Mayor 1", "08001", "Barcelona", null, null);
+        foreach (var l in lineas) f.AnadirLinea(l);
+        return f;
+    }
+
+    [Fact]
+    public void El_desglose_agrupa_por_tipo_deja_fuera_suplidos_y_retencion_y_las_exentas_van_a_cero()
+    {
+        var f = Numerada(Linea(1000m), Linea(500m), Linea(100m, 10m, 10m), Linea(50m, suplido: true), Linea(200m, exencion: "E1"));
+        var r = TraductorVeriFactu.Traducir(f);
+
+        Assert.Equal("B12345674", r.NifEmisor);
+        Assert.Equal("F2027/0001", r.NumeroFactura);
+        Assert.Equal("F1", r.TipoFactura);
+        Assert.Null(r.TipoRectificativa);
+        Assert.Equal("Alquiler del local marzo", r.DescripcionOperacion);
+        Assert.Equal(3, r.Desglose.Count);
+        var d21 = r.Desglose[0];
+        Assert.Equal((21m, 1500m, 315m, "S1"), (d21.TipoImpositivo, d21.BaseImponible, d21.Cuota, d21.CalificacionOperacion));
+        Assert.Equal((10m, 90m, 9m), (r.Desglose[1].TipoImpositivo, r.Desglose[1].BaseImponible, r.Desglose[1].Cuota));
+        var exenta = r.Desglose[2];
+        Assert.Equal(("E1", "", 0m, 200m, 0m), (exenta.CausaExencion, exenta.CalificacionOperacion, exenta.TipoImpositivo, exenta.BaseImponible, exenta.Cuota));
+        // La retención (19 %) y el suplido no cuentan: total = bases + cuotas.
+        Assert.Equal(324m, r.CuotaTotal);
+        Assert.Equal(1500m + 315m + 90m + 9m + 200m, r.ImporteTotal);
+        Assert.Equal(new DestinatarioVeriFactu("Inquilina Sintética SL", "B87654323", null, null), r.Destinatario);
+    }
+
+    [Fact]
+    public void Una_rectificativa_lleva_la_original_y_es_por_diferencias_si_no_se_dice()
+    {
+        var original = Numerada(Linea(1000m));
+        var f = Numerada(Linea(-1000m));
+        f.NumeroFactura = "R2027/0001";
+        f.TipoFactura = "R4";
+        var r = TraductorVeriFactu.Traducir(f, original);
+        Assert.Equal("I", r.TipoRectificativa);
+        var rect = Assert.Single(r.Rectificadas);
+        Assert.Equal(("F2027/0001", new DateTime(2027, 1, 4)), (rect.NumeroFactura, rect.FechaExpedicion));
+        Assert.Equal(-1210m, r.ImporteTotal);
+    }
+
+    [Fact]
+    public void Un_cliente_extranjero_va_con_su_pais_y_un_borrador_no_se_traduce()
+    {
+        var f = Numerada(Linea(100m));
+        f.Cliente = new InstantaneaCliente("FR12345678901", "Client", "Client SARL", "FR", null, null, null, null, null, null);
+        var d = TraductorVeriFactu.Traducir(f).Destinatario!;
+        Assert.Equal(("FR", "02"), (d.Pais, d.TipoIdentificacion));
+        Assert.Throws<InvalidOperationException>(() => TraductorVeriFactu.Traducir(new FacturaVenta { Descripcion = "Borrador" }));
+    }
+
+    private const string Soap = """
+        <env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body>
+        <tikR:RespuestaRegFactuSistemaFacturacion xmlns:tikR="urn:r" xmlns:tik="urn:t">
+        <tikR:EstadoEnvio>{0}</tikR:EstadoEnvio>
+        <tikR:RespuestaLinea><tikR:EstadoRegistro>{1}</tikR:EstadoRegistro>{2}</tikR:RespuestaLinea>
+        </tikR:RespuestaRegFactuSistemaFacturacion></env:Body></env:Envelope>
+        """;
+
+    private static RespuestaAeatVeriFactu Recibida(string envio, string registro, string resto = "") =>
+        new() { RespuestaCompleta = string.Format(System.Globalization.CultureInfo.InvariantCulture, Soap, envio, registro, resto), EstadoEnvioBiblioteca = envio };
+
+    [Fact]
+    public void Clasifica_los_cinco_resultados()
+    {
+        Assert.Equal(EstadoEnvioVeriFactu.ErrorPrevioEnvio, ClasificadorVeriFactu.Clasificar(new() { FalloPrevio = true, DescripcionError = "Sin certificado" }).Estado);
+        var dudosa = ClasificadorVeriFactu.Clasificar(new() { FalloComunicacion = true, DescripcionError = "Timeout" });
+        Assert.Equal(EstadoEnvioVeriFactu.ComunicacionDudosa, dudosa.Estado);
+        Assert.Contains("mismo registro", dudosa.Mensaje);
+
+        Assert.Equal(EstadoEnvioVeriFactu.Aceptado, ClasificadorVeriFactu.Clasificar(Recibida("Correcto", "Correcto")).Estado);
+        var conErrores = ClasificadorVeriFactu.Clasificar(Recibida("ParcialmenteCorrecto", "AceptadoConErrores",
+            "<tikR:CodigoErrorRegistro>2000</tikR:CodigoErrorRegistro><tikR:DescripcionErrorRegistro>Dato dudoso</tikR:DescripcionErrorRegistro>"));
+        Assert.True(conErrores.Aceptado);
+        Assert.Contains("Dato dudoso (código 2000)", conErrores.Mensaje);
+
+        var duplicado = ClasificadorVeriFactu.Clasificar(Recibida("Incorrecto", "Incorrecto",
+            "<tikR:CodigoErrorRegistro>3000</tikR:CodigoErrorRegistro><tik:RegistroDuplicado><tik:EstadoRegistroDuplicado>Correcta</tik:EstadoRegistroDuplicado></tik:RegistroDuplicado>"));
+        Assert.Equal((EstadoEnvioVeriFactu.AceptadoDuplicado, true, "Correcta"), (duplicado.Estado, duplicado.EsDuplicado, duplicado.EstadoDuplicado));
+
+        var anulada = ClasificadorVeriFactu.Clasificar(Recibida("Incorrecto", "Incorrecto",
+            "<tik:RegistroDuplicado><tik:EstadoRegistroDuplicado>Anulada</tik:EstadoRegistroDuplicado></tik:RegistroDuplicado>"));
+        Assert.Equal(EstadoEnvioVeriFactu.Rechazado, anulada.Estado);
+        Assert.True(anulada.EsDuplicado);
+
+        var rechazo = ClasificadorVeriFactu.Clasificar(Recibida("Incorrecto", "Incorrecto",
+            "<tikR:CodigoErrorRegistro>1100</tikR:CodigoErrorRegistro><tikR:DescripcionErrorRegistro>Valor o tipo incorrecto del campo NIF.</tikR:DescripcionErrorRegistro>"));
+        Assert.Equal(EstadoEnvioVeriFactu.Rechazado, rechazo.Estado);
+        Assert.Equal("Rechazada por la AEAT: Valor o tipo incorrecto del campo NIF. (código 1100).", rechazo.Mensaje);
+    }
+
+    [Fact]
+    public void Un_soap_fault_es_un_rechazo_con_su_motivo()
+    {
+        var r = ClasificadorVeriFactu.Clasificar(new()
+        {
+            RespuestaCompleta = "<s:Envelope xmlns:s=\"urn:s\"><s:Body><s:Fault><faultcode>env:Client</faultcode><faultstring>Codigo[4102].El XML no cumple el esquema.</faultstring></s:Fault></s:Body></s:Envelope>",
+        });
+        Assert.Equal(EstadoEnvioVeriFactu.Rechazado, r.Estado);
+        Assert.Contains("El XML no cumple el esquema", r.Mensaje);
+    }
+
+    [Theory]
+    [InlineData("PENDIENTE", EstadoEnvioVeriFactu.ComunicacionDudosa)]
+    [InlineData("comunicacion_dudosa", EstadoEnvioVeriFactu.ComunicacionDudosa)]
+    [InlineData("ERROR", EstadoEnvioVeriFactu.ErrorPrevioEnvio)]
+    [InlineData("ACEPTADO_DUPLICADO", EstadoEnvioVeriFactu.AceptadoDuplicado)]
+    public void Un_intento_a_medias_cuenta_como_dudoso(string codigo, EstadoEnvioVeriFactu estado) =>
+        Assert.Equal(estado, TextosVeriFactu.DeCodigo(codigo));
+}
+
+/// <summary>AEAT simulada: devuelve las respuestas encoladas (aceptada si no queda ninguna) y anota cada llamada.</summary>
+internal sealed class AeatSimulada : IClienteAeatVeriFactu
+{
+    public Queue<RespuestaAeatVeriFactu> Respuestas { get; } = new();
+    public List<(string Tipo, RegistroAltaVeriFactu Registro, string? Xml)> Llamadas { get; } = [];
+
+    public static RespuestaAeatVeriFactu Aceptada(string csv) =>
+        new() { EstadoEnvioBiblioteca = "Correcto", Csv = csv, XmlSolicitud = $"<alta csv=\"{csv}\"/>", Huella = new string('A', 64), UrlValidacion = "https://prewww2.aeat.es/qr", TiempoEsperaMs = 5 };
+
+    public RespuestaAeatVeriFactu EnviarAlta(RegistroAltaVeriFactu registro, ConfiguracionEnvioVeriFactu configuracion)
+    {
+        Llamadas.Add(("ALTA", registro, null));
+        return Respuestas.Count > 0 ? Respuestas.Dequeue() : Aceptada("CSV" + Llamadas.Count);
+    }
+
+    public RespuestaAeatVeriFactu Reenviar(RegistroAltaVeriFactu registro, string? xmlOriginal, ConfiguracionEnvioVeriFactu configuracion)
+    {
+        Llamadas.Add(("REENVIO", registro, xmlOriginal));
+        return Respuestas.Count > 0 ? Respuestas.Dequeue() : Aceptada("CSV" + Llamadas.Count);
+    }
+}
+
+/// <summary>Validar con VeriFactu activado contra una copia de pruebas y una AEAT simulada: nada sale a la red.</summary>
+[Trait("Categoria", "Access")]
+[Trait("Area", "Facturacion")]
+public sealed class VeriFactuAccessTests : IDisposable
+{
+    private readonly BdPruebas _copia = BdPruebas.Nueva();
+    private readonly Actor _actor = new("operador.prueba");
+    private readonly ContextoSociedadEjercicio _ctx = new("T01", 9001, 2026);
+    private readonly RelojFijo _reloj = new(new DateTime(2026, 3, 10, 10, 0, 0));
+    private readonly string _carpeta = BdPruebas.CarpetaTemporal();
+    private readonly AeatSimulada _aeat = new();
+    private readonly X509Certificate2 _certificado = Certificado();
+    private bool _conCertificado = true;
+    private int _idCliente;
+
+    public void Dispose()
+    {
+        _certificado.Dispose();
+        _copia.Dispose();
+        try { Directory.Delete(_carpeta, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private static X509Certificate2 Certificado()
+    {
+        using var rsa = RSA.Create(2048);
+        var peticion = new CertificateRequest("CN=EMISOR FICTICIO, O=Sociedad sintética SL, C=ES", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return peticion.CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddYears(1));
+    }
+
+    private IBaseDatos Bd => _copia.Bd();
+    private CatalogoCuentasAccess Cuentas => new(Bd);
+    private ServicioRoles Roles => new(Bd, Cuentas);
+
+    private ServicioFacturas Servicio()
+    {
+        var sociedades = new ServicioSociedadesAccess(Bd);
+        var contabilizador = new ContabilizadorVentas(Bd, new MotorAsientosAccess(Bd, reloj: _reloj), Cuentas, Roles, sociedades, _reloj);
+        var lector = new LectorConfiguracionVeriFactu(Bd, (_, _) => _conCertificado ? _certificado : null);
+        return new ServicioFacturas(Bd, sociedades, new RepositorioTercerosAccess(Bd, _reloj), Roles, Cuentas, contabilizador, reloj: _reloj,
+            veriFactu: new ServicioVeriFactu(Bd, _aeat, lector, _reloj));
+    }
+
+    private async Task<int> Contar(string sql, params object?[] p) => Convert.ToInt32(await Bd.EjecutarAsync(s => s.EscalarAsync(sql, p)));
+
+    private async Task PrepararAsync()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética SL");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Sociedades SET DireccionFiscal = ?, CodigoPostalFiscal = ?, PoblacionFiscal = ? WHERE IdSociedad = ?", "Calle Sintética 1", "08001", "Barcelona", "T01"));
+        await DatosSinteticos.EjercicioAsync(Bd, 9001, "T01", 2026);
+        await DatosSinteticos.TiposIvaAsync(Bd, 21m, 10m, 0m);
+        await Bd.EjecutarAsync(async s =>
+        {
+            foreach (var (tipo, descripcion, rect) in new[] { ("F1", "Factura", false), ("R4", "Rectificativa (resto)", true) })
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", tipo)) == 0)
+                    await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", tipo, descripcion, rect);
+            foreach (var (id, nombre) in new[] { ((byte)0, "Pendiente de validar"), ((byte)1, "Validada"), ((byte)2, "Rectificada"), ((byte)3, "Borrador"), ((byte)4, "Rectificación pendiente") })
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM EstadosFactura WHERE IdEstado = ?", id)) == 0)
+                    await s.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", id, nombre, id == 3, id == 2);
+            await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Facturas 2026", 1, 99999, "F2026", false, true);
+
+            // VeriFactu activado, con carpeta de datos, identificación del sistema y la empresa con certificado.
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
+                await s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, VeriFactuActivo) VALUES (?, ?)", (byte)1, true);
+            await s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?, RutaDatosVeriFactu = ?, SistemaInformaticoNombreRazon = ?, SistemaInformaticoNIF = ?, " +
+                "SistemaInformaticoNombre = ?, SistemaId = ?, SistemaInformaticoVersion = ?, SistemaInformaticoNumeroInstalacion = ?",
+                true, _carpeta, "Productor sintético SL", "B12345674", "ProContaVF", "PV", "1.0", "PRUEBAS-01");
+            await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)",
+                9001, "T01", _certificado.Thumbprint, "PRODUCCION");
+            return 0;
+        });
+        foreach (var (codigo, nombre) in new[] { ("4300001", "Cliente sintético"), ("7520001", "Ingresos por arrendamientos"), ("4770021", "IVA repercutido 21") })
+            Assert.True((await Cuentas.AltaAsync(_ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
+
+        var t = await new RepositorioTercerosAccess(Bd, _reloj).GuardarAsync(new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = "Inquilina Sintética SL", Nif = "B87654323", Direccion = "Calle Mayor 1", CodigoPostal = "08001", Poblacion = "Barcelona", Pais = "724" }, _actor);
+        Assert.True(t.EsCorrecto, t.Error?.ToString());
+        _idCliente = (await Roles.AsegurarClienteAsync(t.Valor.IdTercero)).Valor;
+        var cuenta = (await Cuentas.ResolverAsync(_ctx, "4300001")).Valor;
+        Assert.True((await Roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, _idCliente, "T01", cuenta.IdIdentidadContable)).EsCorrecto);
+    }
+
+    private async Task<FacturaVenta> BorradorAsync(ServicioFacturas servicio)
+    {
+        var f = (await servicio.NuevoBorradorAsync(_ctx)).Valor;
+        f.IdCliente = _idCliente;
+        f.Descripcion = "Alquiler del local, marzo 2026";
+        f.TipoRetencion = 19m;
+        var l = new LineaFacturaVenta { Nombre = "Renta marzo", PrecioUnitario = 1000m, CuentaContable = "7520001" };
+        l.Recalcular();
+        f.AnadirLinea(l);
+        var r = await servicio.GuardarBorradorAsync(f, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        return r.Valor;
+    }
+
+    /// <summary>Los intentos de la factura como «número estado xml», para comparar de un vistazo.</summary>
+    private async Task<IReadOnlyList<string>> EnviosAsync(int idFactura) =>
+        await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT NumeroIntento, EstadoEnvio, XMLSolicitud FROM VeriFactuEnvios WHERE IdFactura = ? ORDER BY NumeroIntento",
+            r => $"{r.Entero("NumeroIntento")} {r.Texto("EstadoEnvio")} {r.Texto("XMLSolicitud")}", idFactura));
+
+    [Fact]
+    public async Task Aceptada_por_la_AEAT_queda_validada_con_su_asiento_y_el_intento_registrado()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+
+        Assert.True(v.Validada && v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + v.VeriFactu?.Resultado.Mensaje);
+        Assert.Equal(EstadoFactura.Validada, v.Factura!.Estado);
+        Assert.False(v.Factura.SinVeriFactu);
+        Assert.NotNull(v.Factura.IdAsientoContable);
+        Assert.Equal("CSV1", v.VeriFactu!.Csv);
+        var (tipo, registro, _) = Assert.Single(_aeat.Llamadas);
+        Assert.Equal("ALTA", tipo);
+        Assert.Equal("F20260001", registro.NumeroFactura);
+        Assert.Equal(1210m, registro.ImporteTotal);
+        Assert.Equal(new DestinatarioVeriFactu("Inquilina Sintética SL", "B87654323", null, null), registro.Destinatario);
+        Assert.Equal(["1 ACEPTADO <alta csv=\"CSV1\"/>"], await EnviosAsync(b.IdFactura));
+        Assert.Equal("CSV1", await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT r.CSV FROM VeriFactuRespuestas AS r INNER JOIN VeriFactuEnvios AS e ON r.IdEnvio = e.IdEnvio WHERE e.IdFactura = ?", b.IdFactura)));
+        Assert.Contains((await servicio.ObtenerAsync(b.IdFactura))!.LineasHistorial, h => h.Contains("Aceptada por la AEAT"));
+        // Ya enviada: no se puede modificar ni deshacer su exportación.
+        Assert.False(await servicio.SePuedeModificarAsync(v.Factura));
+    }
+
+    [Fact]
+    public async Task Rechazada_queda_numerada_y_pendiente_sin_asiento_y_el_reintento_es_un_alta_nueva()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { EstadoEnvioBiblioteca = "Incorrecto", CodigoError = "1100", DescripcionError = "Valor incorrecto.", XmlSolicitud = "<alta n=\"1\"/>" });
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+
+        Assert.True(v.Validada);
+        Assert.True(v.PendienteAeat);
+        Assert.False(v.Contabilizada);
+        Assert.Equal("F20260001", v.Factura!.NumeroFactura);
+        Assert.Equal(EstadoFactura.PendienteValidar, v.Factura.Estado);
+        Assert.Null(v.Factura.IdAsientoContable);
+        Assert.Contains("Valor incorrecto", v.MotivoPendiente);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Asientos WHERE MotorPropietario = ?", AsientoVenta.MotorPropietario));
+
+        var r = await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor);
+
+        Assert.True(r.Contabilizada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+        Assert.Equal(["ALTA", "ALTA"], _aeat.Llamadas.Select(l => l.Tipo));
+        Assert.Equal(["1 RECHAZADO <alta n=\"1\"/>", "2 ACEPTADO <alta csv=\"CSV2\"/>"], await EnviosAsync(b.IdFactura));
+        Assert.Equal("F20260001", r.Factura!.NumeroFactura);
+
+        // Aceptada, no se vuelve a enviar.
+        var otra = await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor);
+        Assert.False(otra.Validada);
+        Assert.Contains(otra.Incidencias, i => i.Codigo == "Facturas.NoPendiente");
+        Assert.Equal(2, _aeat.Llamadas.Count);
+    }
+
+    [Fact]
+    public async Task Tras_una_comunicacion_dudosa_se_reenvia_el_mismo_registro()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { FalloComunicacion = true, DescripcionError = "Se agotó el tiempo de espera", XmlSolicitud = "<alta huella=\"H1\"/>", Huella = "H1" });
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+        Assert.True(v.PendienteAeat);
+        Assert.Equal(EstadoEnvioVeriFactu.ComunicacionDudosa, v.VeriFactu!.Resultado.Estado);
+
+        _aeat.Respuestas.Enqueue(AeatSimulada.Aceptada("CSV-R") with { XmlSolicitud = null });
+        var r = await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor);
+
+        Assert.True(r.Contabilizada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+        Assert.Equal(("REENVIO", "<alta huella=\"H1\"/>"), (_aeat.Llamadas[1].Tipo, _aeat.Llamadas[1].Xml));
+        // El reenvío guarda el mismo XML que el intento dudoso.
+        Assert.Equal(["1 COMUNICACION_DUDOSA <alta huella=\"H1\"/>", "2 ACEPTADO <alta huella=\"H1\"/>"], await EnviosAsync(b.IdFactura));
+    }
+
+    [Fact]
+    public async Task Sin_certificado_no_se_numera_y_se_dice_como_resolverlo()
+    {
+        await PrepararAsync();
+        _conCertificado = false;
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+
+        Assert.False(v.Validada);
+        var falta = Assert.Single(v.Incidencias, i => i.Codigo == "Facturas.VeriFactuConfiguracion");
+        Assert.Contains("no está instalado en este equipo", falta.Mensaje);
+        Assert.Null((await servicio.ObtenerAsync(b.IdFactura))!.NumeroFactura);
+        Assert.Empty(_aeat.Llamadas);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM VeriFactuEnvios"));
+    }
+
+    [Fact]
+    public async Task Una_empresa_en_pruebas_no_envia_desde_la_bd_real()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", "PRUEBAS", "T01"));
+        var esquema = await Bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteColumna("Configuracion", "EntornoPruebas")));
+        if (esquema) await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Configuracion SET EntornoPruebas = ?", false));
+
+        var estado = await new LectorConfiguracionVeriFactu(Bd, (_, _) => _certificado).ObtenerAsync("T01");
+        Assert.False(estado.Completa);
+        Assert.Contains(estado.Faltas, f => f.Contains("entorno de pruebas"));
+
+        if (!esquema) return;
+        // En la copia de pruebas siempre se envía a Pruebas, con su propia cadena.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Configuracion SET EntornoPruebas = ?", true));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", "PRODUCCION", "T01"));
+        var copia = await new LectorConfiguracionVeriFactu(Bd, (_, _) => _certificado).ObtenerAsync("T01");
+        Assert.True(copia.Completa, string.Join(" ", copia.Faltas));
+        Assert.Equal(EntornoVeriFactu.Pruebas, copia.Configuracion!.Entorno);
+        Assert.Equal(Path.Combine(_carpeta, "PRUEBAS"), copia.Configuracion.CarpetaDatos);
+    }
+
+    [Fact]
+    public async Task El_turno_de_envio_es_de_uno_en_uno()
+    {
+        var carpeta = Path.Combine(_carpeta, "turno");
+        using (var primero = await BloqueoEnvioVeriFactu.TomarAsync(carpeta, TimeSpan.FromSeconds(1)))
+        {
+            Assert.NotNull(primero);
+            Assert.Null(await BloqueoEnvioVeriFactu.TomarAsync(carpeta, TimeSpan.FromMilliseconds(300)));
+        }
+        using var despues = await BloqueoEnvioVeriFactu.TomarAsync(carpeta, TimeSpan.FromSeconds(1));
+        Assert.NotNull(despues);
+    }
+}
