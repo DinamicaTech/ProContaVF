@@ -29,6 +29,8 @@ public sealed class FilaVentaVM(VentaPorFacturar datos, string origen, string cl
     public string Activo { get; } = activo;
     public string Concepto { get; } = concepto;
     public string Iva { get; } = iva;
+    /// <summary>Nombre del huésped o titular (dato personal; facturacion/reservas 2026-11-30 10:11).</summary>
+    public string Huesped => Datos.Titular ?? "";
     public string Referencia => Datos.Referencia ?? "";
     public decimal Cantidad => Datos.Cantidad;
     public string TextoCantidad => Texto.Cantidad(Datos.Cantidad);
