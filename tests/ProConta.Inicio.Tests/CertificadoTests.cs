@@ -3,6 +3,7 @@ using ProConta.Inicio.Bloques;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Etiqueta del certificado de la empresa en la cabecera de Inicio (contabilidad/modelos-tributarios/presentacion/aviso-certificado).</summary>
+[Trait("Area", "Inicio")]
 public sealed class CertificadoTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 23);

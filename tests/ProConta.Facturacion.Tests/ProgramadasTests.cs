@@ -4,6 +4,7 @@ using ProConta.Facturacion.Programadas;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Calendario y reglas de las programadas, sin BD (RF-PRO-01, 02, 06).</summary>
+[Trait("Area", "Facturacion")]
 public sealed class ProgramadasTests
 {
     private static DateTime D(int a, int m, int d) => new(a, m, d);

@@ -14,6 +14,7 @@ namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>La pantalla de asiento manual con su fuente real contra una copia de la BD de pruebas.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class AsientoManualAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -3,6 +3,7 @@ using ProConta.Activos.Gestion;
 namespace ProConta.Activos.Tests;
 
 /// <summary>Saldo, saldo medio y rentabilidad de una cuenta corriente, sin BD (activos/cuentas-corrientes 2026-11-28 21:50).</summary>
+[Trait("Area", "Activos")]
 public sealed class SaldoCuentaCorrienteTests
 {
     private static (DateTime, decimal) M(int ano, int mes, int dia, decimal importe) => (new DateTime(ano, mes, dia), importe);

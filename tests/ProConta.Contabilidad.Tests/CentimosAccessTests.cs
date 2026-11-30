@@ -15,6 +15,7 @@ namespace ProConta.Contabilidad.Tests;
 /// guardan; el umbral del ejercicio manda; deshacer borra el lote; y el cierre enseña su estado. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class CentimosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

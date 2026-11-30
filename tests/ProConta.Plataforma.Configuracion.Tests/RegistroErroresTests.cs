@@ -3,6 +3,7 @@
 namespace ProConta.Plataforma.Configuracion.Tests;
 
 /// <summary>Registro de errores inesperados (plataforma/registro-errores): qué se guarda, dónde y cuánto tiempo.</summary>
+[Trait("Area", "Configuracion")]
 public sealed class RegistroErroresTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "registro-errores-" + Guid.NewGuid().ToString("N"));

@@ -10,6 +10,7 @@ namespace ProConta.UI.Base.Tests;
 /// Pestañas, nombre de la cuenta y botón «Auto» de la pantalla de Parámetros (plataforma/mantenimiento 2026-11-18, propietario 2026-11-18
 /// 04:59 y 05:10).
 /// </summary>
+[Trait("Area", "UIBase")]
 public class AutoCuentasMantenimientoTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));

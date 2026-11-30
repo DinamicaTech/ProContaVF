@@ -2,6 +2,7 @@ using ProConta.Contabilidad.Cuentas;
 
 namespace ProConta.Contabilidad.Tests;
 
+[Trait("Area", "Contabilidad")]
 public class BuscadorCuentasTests
 {
     private static CuentaContable C(string codigo, string nombre, bool imputable = true, bool activa = true, bool bloqueada = false) =>

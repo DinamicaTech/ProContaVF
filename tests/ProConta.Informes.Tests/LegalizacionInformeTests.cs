@@ -13,6 +13,7 @@ namespace ProConta.Informes.Tests;
 /// PDF de la legalización (contabilidad/procesos/legalizacion-libros) sin WebView2: el HTML del Diario lleva la portada, las páginas con
 /// «Suma anterior», «Suma y sigue» y el total del ejercicio; al unir los PDF, cada página lleva su folio.
 /// </summary>
+[Trait("Area", "Informes")]
 public sealed class LegalizacionInformeTests
 {
     private static readonly EjercicioDiario E = new(1, 2025, true, 4);

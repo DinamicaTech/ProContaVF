@@ -5,6 +5,7 @@ using ProConta.Norma43.Importacion;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Lector y validación del cuaderno 43, sin BD, con ficheros inventados.</summary>
+[Trait("Area", "Norma43")]
 public sealed class LectorCuaderno43Tests
 {
     private static readonly DateTime D1 = new(2026, 11, 2);

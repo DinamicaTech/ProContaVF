@@ -15,6 +15,7 @@ namespace ProConta.Contabilidad.Tests;
 /// asiento lo cubren las pruebas sin BD). Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class RegularizacionProrrataAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

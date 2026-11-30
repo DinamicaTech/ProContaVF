@@ -13,6 +13,7 @@ namespace ProConta.Activos.Tests;
 /// pide la referencia catastral con las situaciones 1 a 3 y crea o actualiza su fila de ActivosInmuebles. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Activos")]
 public sealed class InmueblesModelosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

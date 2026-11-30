@@ -13,6 +13,7 @@ namespace ProConta.Contabilidad.Tests;
 /// asiento del reparto, lote regenerable (confirmar dos veces no duplica), corrección con motivo y deshacer. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class DividendosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

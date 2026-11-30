@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Balances;
 namespace ProConta.Informes.Tests;
 
 /// <summary>Salidas del balance de sumas y saldos (contabilidad/balances/sumas-y-saldos): HTML del PDF y libro Excel.</summary>
+[Trait("Area", "Informes")]
 public sealed class SumasYSaldosInformeTests : IDisposable
 {
     private readonly string _carpeta = Directory.CreateTempSubdirectory("ProContaVF-sumas-saldos-").FullName;

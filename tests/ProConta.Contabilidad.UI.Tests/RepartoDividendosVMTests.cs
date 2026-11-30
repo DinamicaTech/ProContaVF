@@ -14,6 +14,7 @@ namespace ProConta.Contabilidad.UI.Tests;
 /// Pantalla Contabilidad › Reparto de dividendos (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55): humo de la vista y, contra Access, la
 /// ficha de un reparto nuevo con el neto total repartido por participación y su confirmación. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class RepartoDividendosVMTests
 {
     private sealed class Dialogos : IDialogosRepartoDividendos

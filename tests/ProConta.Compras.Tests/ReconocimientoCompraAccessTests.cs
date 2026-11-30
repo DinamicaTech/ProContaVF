@@ -15,6 +15,7 @@ namespace ProConta.Compras.Tests;
 /// de compras, contra una copia de pruebas.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Compras")]
 public sealed class ReconocimientoCompraAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

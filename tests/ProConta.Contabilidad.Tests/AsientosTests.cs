@@ -8,6 +8,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Contabilidad.Tests;
 
+[Trait("Area", "Contabilidad")]
 public class ReglasAsientoTests
 {
     private static readonly ContextoSociedadEjercicio _ctx = new("T01", 9001, 2025);
@@ -70,6 +71,7 @@ public class ReglasAsientoTests
     }
 }
 
+[Trait("Area", "Contabilidad")]
 public class CorreccionAutomaticoTests
 {
     private static readonly ContextoSociedadEjercicio _ctx = new("T01", 9001, 2025);
@@ -188,6 +190,7 @@ public class CorreccionAutomaticoTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class MotorAsientosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

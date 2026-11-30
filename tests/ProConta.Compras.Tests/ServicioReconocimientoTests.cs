@@ -5,6 +5,7 @@ using static ProConta.Compras.Tests.Documentos;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Orquestación: OCR solo sin texto nativo, divisas, confianza global, revisión, MD5 y concepto.</summary>
+[Trait("Area", "Compras")]
 public sealed class ServicioReconocimientoTests : IDisposable
 {
     private readonly string _pdf = Path.Combine(Path.GetTempPath(), $"compra-{Guid.NewGuid():N}.pdf");

@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// periodos, opciones del menú contextual según el estado, deduplicación de la consulta a la AEAT, modelos por defecto y la ventana de
 /// conformidad. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class ModelosTributariosTests
 {
     private static PresentacionGuardada Presentada(string modelo, string periodo, decimal resultado, string? origen = null, string justificante = "3030000000001", string csv = "CSVPRUEBA0000001") =>

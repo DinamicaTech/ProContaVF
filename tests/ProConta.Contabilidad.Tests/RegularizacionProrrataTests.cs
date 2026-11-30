@@ -8,6 +8,7 @@ namespace ProConta.Contabilidad.Tests;
 /// 4729 sin ajuste. Ejemplo sintético: ventas con derecho 2.000 de 10.000 (legal 20 %), cuota sujeta 1.000 en el 1T (centro 20) y 500
 /// en el 3T (centro 21), provisional 15 %: deducido 150 + 75 = 225.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class RegularizacionProrrataTests
 {
     private const int Centro100 = 10, CentroA = 20, CentroB = 21, CentroExento = 30;

@@ -5,6 +5,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.Tests;
 
 /// <summary>Asiento de una factura de compra sin BD (compras/factura-compra/contabilizacion).</summary>
+[Trait("Area", "Compras")]
 public sealed class AsientoCompraTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

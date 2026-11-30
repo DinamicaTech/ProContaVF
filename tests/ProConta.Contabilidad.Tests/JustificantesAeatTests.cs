@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// el lector con justificantes inventados (los reales de la carpeta del proyecto no van al repositorio), las casillas que se comparan, el
 /// justificante de otro periodo, las casillas guardadas en PresentacionesAeat y el menú del periodo. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class JustificantesAeatTests
 {
     private static readonly DateTime Hoy = new(2026, 11, 25);

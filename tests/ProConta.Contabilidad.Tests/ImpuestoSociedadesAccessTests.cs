@@ -16,6 +16,7 @@ namespace ProConta.Contabilidad.Tests;
 /// con regularización o con otro asiento de la 630. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class ImpuestoSociedadesAccessTests(ITestOutputHelper salida) : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -8,6 +8,7 @@ namespace ProConta.Compras.Tests;
 /// Factura de compra recibida por correo (correo/recepcion 2026-11-10 19:40): solo se contabiliza sola si todos los campos
 /// alcanzan el 95 % de confianza, tiene proveedor y el reconocimiento no pide revisión.
 /// </summary>
+[Trait("Area", "Compras")]
 public sealed class FacturasRecibidasCorreoTests
 {
     private static FacturaCompra Factura(int? proveedor = 7, bool revisar = false) =>

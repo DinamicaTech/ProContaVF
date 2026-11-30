@@ -3,6 +3,7 @@ using ProConta.UI.Base.Graficos;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Escalas y geometría del motor de gráficos (informes/graficos), sin WPF.</summary>
+[Trait("Area", "Inicio")]
 public sealed class GraficosTests
 {
     [Theory]

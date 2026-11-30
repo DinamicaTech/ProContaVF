@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// de TGVI Online, sin BD: formato de los registros de 500 posiciones, el 349 cuadra con la casilla 10 del 303, el 347 aplica el umbral y
 /// las exclusiones, el 190 y el 180 cuadran con la suma de los cuatro 111 y 115, número identificativo y bloques. Datos sintéticos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class InformativasTests
 {
     private const SentidoIva R = SentidoIva.Repercutido, S = SentidoIva.Soportado;

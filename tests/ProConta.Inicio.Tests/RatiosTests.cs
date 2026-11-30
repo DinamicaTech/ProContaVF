@@ -6,6 +6,7 @@ using ProConta.UI.Base.Graficos;
 namespace ProConta.Inicio.Tests;
 
 /// <summary>Modelo de balance de situación mínimo con los códigos de apartado y título del PGC Pymes de la maestra.</summary>
+[Trait("Area", "Inicio")]
 internal static class ModeloSintetico
 {
     private static ReglaBalance R(string prefijo, int mult, string apartado, string titulo, int prioridad = 10) =>
@@ -31,6 +32,7 @@ internal static class ModeloSintetico
 }
 
 /// <summary>Los 12 ratios con valores conocidos, sus estados y los casos límite (informes/ratios), sin BD.</summary>
+[Trait("Area", "Inicio")]
 public sealed class RatiosTests
 {
     private static readonly DateTime Balance = new(2026, 10, 31);

@@ -3,6 +3,7 @@ using ProConta.UI.Base.Graficos;
 namespace ProConta.UI.Base.Tests;
 
 /// <summary>Geometría del gráfico temporal (informes/graficos, para activos/activos-financieros): eje de fechas, eje de valores y sombreado.</summary>
+[Trait("Area", "UIBase")]
 public class GraficoTemporalTests
 {
     private static readonly Caja Area = new(0, 0, 100, 50);

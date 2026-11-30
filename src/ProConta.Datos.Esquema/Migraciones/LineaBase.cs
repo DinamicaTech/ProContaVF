@@ -136,6 +136,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.AtajosTeclado,
         MigracionesImplantacion.UbicacionContaSol,
         MigracionesSeguridad.PoliticaContrasenas,
+        MigracionesContabilidad.BienesInversion,
         MigracionesCentrosCoste.CodigoUnico,
     ];
 

@@ -9,6 +9,7 @@ using ProConta.UI.Base.Controles;
 namespace ProConta.Correo.Tests;
 
 /// <summary>Diálogos que no abren ventanas: anotan lo que se pide.</summary>
+[Trait("Area", "Correo")]
 internal sealed class DialogosFalsos : IDialogosCorreo
 {
     public int Respuesta { get; set; }
@@ -23,6 +24,7 @@ internal sealed class DialogosFalsos : IDialogosCorreo
 /// Compositor sin ventanas (validación junto a cada campo, cancelar no envía) y humo de las vistas: se construyen y miden
 /// con los recursos de ProConta.UI.Base, así que un recurso que falte en el XAML falla aquí y no al abrirlas.
 /// </summary>
+[Trait("Area", "Correo")]
 public sealed class PantallasTests
 {
     private static CompositorCorreoVM Compositor(MensajeNuevo m) =>
@@ -92,6 +94,7 @@ public sealed class PantallasTests
 }
 
 /// <summary>BD que no debe usarse: las pruebas de pantallas no llegan a la cola.</summary>
+[Trait("Area", "Correo")]
 internal sealed class BdNula : ProConta.Datos.Persistencia.IBaseDatos
 {
     public string Ruta => "nula";

@@ -19,6 +19,7 @@ namespace ProConta.Contabilidad.Tests;
 /// fichero del 123 lo valida la pieza común con un cliente de la AEAT simulado. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo123AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

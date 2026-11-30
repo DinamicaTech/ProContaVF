@@ -5,6 +5,7 @@ using ProConta.Nucleo.Contexto;
 namespace ProConta.Compras.UI.Tests;
 
 /// <summary>Buscador de proveedores por nombre de la ficha de compras (compras/pantallas 2026-11-25), con datos inventados.</summary>
+[Trait("Area", "Compras")]
 public sealed class BuscadorProveedoresCompraTests
 {
     private static readonly ContextoSociedadEjercicio Ctx = new("T01", 9001, 2026);

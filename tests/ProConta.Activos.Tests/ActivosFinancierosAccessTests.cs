@@ -16,6 +16,7 @@ namespace ProConta.Activos.Tests;
 /// BCE se guardan una vez y se reutilizan.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Activos")]
 public sealed class ActivosFinancierosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

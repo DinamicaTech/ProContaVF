@@ -15,6 +15,7 @@ namespace ProConta.Contabilidad.Tests;
 /// ejercicio siguiente cerrado lo impiden. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class CierreEjercicioAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

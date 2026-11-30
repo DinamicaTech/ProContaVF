@@ -4,6 +4,7 @@ using ProConta.Facturacion.Programadas;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Activo de las líneas de venta y de programada (activos 2026-11-17 20:35): valores por defecto al elegirlo, sin tocar importes.</summary>
+[Trait("Area", "Facturacion")]
 public sealed class ActivoLineaTests
 {
     private static readonly ActivoLinea Piso = new(18, "PisoA", "Piso A", 34, "7520018");

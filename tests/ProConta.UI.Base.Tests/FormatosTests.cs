@@ -2,6 +2,7 @@ using ProConta.UI.Base.Formato;
 
 namespace ProConta.UI.Base.Tests;
 
+[Trait("Area", "UIBase")]
 public class FormatosTests
 {
     [Theory]
@@ -25,6 +26,7 @@ public class FormatosTests
     public void Recuento_singular() => Assert.Equal("1 apunte", Formatos.Plural(1, "apunte", "apuntes"));
 }
 
+[Trait("Area", "UIBase")]
 public class ReglaSaldoTests
 {
     [Theory]

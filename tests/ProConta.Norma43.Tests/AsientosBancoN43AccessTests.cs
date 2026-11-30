@@ -17,6 +17,7 @@ namespace ProConta.Norma43.Tests;
 /// una copia de pruebas con datos inventados.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Norma43")]
 public sealed class AsientosBancoN43AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -179,6 +180,7 @@ public sealed class AsientosBancoN43AccessTests : IDisposable
 }
 
 /// <summary>Aviso de la actualización de los asientos de banco, sin BD.</summary>
+[Trait("Area", "Norma43")]
 public sealed class AvisoAsientosBancoTests
 {
     [Fact]

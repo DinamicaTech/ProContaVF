@@ -19,6 +19,7 @@ namespace ProConta.Contabilidad.Tests;
 /// fraccionado por el mes de su cargo; el fichero se valida con un cliente de la AEAT simulado. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class Modelo200AccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

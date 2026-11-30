@@ -2,6 +2,7 @@ using System.IO;
 namespace ProConta.Correo.Tests;
 
 /// <summary>Reglas sin BD: direcciones, mensaje, reintentos, desvío y plantillas.</summary>
+[Trait("Area", "Correo")]
 public sealed class ReglasTests
 {
     [Theory]

@@ -9,6 +9,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Parámetros y tablas › Contabilidad e IVA › Cuentas fiscales del trimestre (contabilidad/asientos 2026-11-29 10:30): la pantalla enseña la misma
 /// lista que usa el bloqueo del trimestre cerrado y no deja cambiar nada.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public class CuentasFiscalesTests
 {
     private static readonly IReadOnlyList<CuentaPlan> _plan =

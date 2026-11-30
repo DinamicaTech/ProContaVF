@@ -3,6 +3,7 @@ using ProConta.Norma43.Plataformas;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Cruce de los cobros de las plataformas con sus reservas (norma43/conciliacion/plataformas), sin BD y con datos inventados.</summary>
+[Trait("Area", "Norma43")]
 public sealed class CobrosPlataformasN43Tests
 {
     private const int Airbnb = 1;

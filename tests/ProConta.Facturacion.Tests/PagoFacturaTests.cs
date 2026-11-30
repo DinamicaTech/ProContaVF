@@ -4,6 +4,7 @@ using ProConta.Facturacion.Facturas;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Bloque de pago del PDF y sus avisos al validar (facturacion/factura-venta 2026-11-13), sin BD; IBAN sintéticos.</summary>
+[Trait("Area", "Facturacion")]
 public sealed class PagoFacturaTests
 {
     private const string IbanCliente = "ES4021000001000000000001";

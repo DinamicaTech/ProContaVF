@@ -4,6 +4,7 @@ using ProConta.Norma43.Remesas;
 namespace ProConta.Norma43.Tests;
 
 /// <summary>Reglas de la explosión de remesas y devoluciones (norma43/remesas), sin BD.</summary>
+[Trait("Area", "Norma43")]
 public sealed class RemesasN43Tests
 {
     private static LineaN43 Abono(DateTime fecha, decimal importe) => new(1, 1, 1, "Banco", "0049 1500 0012345678", "0049", fecha, fecha, fecha.Year, false,

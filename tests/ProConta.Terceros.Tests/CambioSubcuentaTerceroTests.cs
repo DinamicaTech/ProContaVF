@@ -3,6 +3,7 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Terceros.Tests;
 
 /// <summary>Cambiar la subcuenta del tercero (terceros/roles/cambio-subcuenta): qué cambios se detectan y qué asientos no se pasan, sin BD.</summary>
+[Trait("Area", "Terceros")]
 public sealed class CambioSubcuentaTerceroTests
 {
     private static Tercero ConCuentas(Action<CuentasRolesFicha> fijar, bool cliente = true, bool proveedor = true)

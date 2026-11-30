@@ -89,7 +89,7 @@ public static class Modelo390
         (52, "Importaciones corrientes · base"), (53, "Importaciones corrientes · cuota"), (54, "Importaciones bienes de inversión · base"), (55, "Importaciones bienes de inversión · cuota"),
         (56, "Intracomunitarias bienes corrientes · base"), (57, "Intracomunitarias bienes corrientes · cuota"), (58, "Intracomunitarias bienes de inversión · base"),
         (59, "Intracomunitarias bienes de inversión · cuota"), (597, "Intracomunitarias servicios · base"), (598, "Intracomunitarias servicios · cuota"),
-        (522, "Regularización por la prorrata definitiva"), (64, "Suma de deducciones"), (65, "Resultado régimen general"), (84, "Suma de resultados"),
+        (63, "Regularización de bienes de inversión"), (522, "Regularización por la prorrata definitiva"), (64, "Suma de deducciones"), (65, "Resultado régimen general"), (84, "Suma de resultados"),
         (85, "Compensación de cuotas del ejercicio anterior"), (86, "Resultado de la liquidación"), (95, "Total a ingresar en las autoliquidaciones del ejercicio"),
         (97, "Resultado del último periodo a compensar"), (662, "Cuotas pendientes de compensación generadas en el ejercicio"),
         (99, "Volumen · régimen general"), (103, "Volumen · entregas intracomunitarias"), (104, "Volumen · exportaciones"), (105, "Volumen · exentas sin derecho a deducción"),
@@ -187,7 +187,8 @@ public static class Modelo390
             c[g.Total.B] = g.PorTipo.Sum(x => c.GetValueOrDefault(x.B));
             c[g.Total.C] = g.PorTipo.Sum(x => c.GetValueOrDefault(x.C));
         }
-        c[62] = 0m; c[639] = 0m; c[63] = 0m;
+        c[62] = 0m; c[639] = 0m;
+        c[63] = r.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(0).Cuota;
         c[522] = r.Linea(Calculo303.ClaveRegularizacionProrrata).En(0).Cuota;
         c[64] = new[] { 49, 51, 53, 55, 57, 59, 598, 61, 661, 62, 652, 63, 522 }.Sum(n => c.GetValueOrDefault(n));
         c[65] = c[34] - c[64];

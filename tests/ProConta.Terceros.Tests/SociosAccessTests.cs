@@ -13,6 +13,7 @@ namespace ProConta.Terceros.Tests;
 /// 4751 creadas al guardar si faltan, historial de los cambios del % y quitar el rol. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Terceros")]
 public sealed class SociosAccessTests : IDisposable
 {
     private sealed class RelojFijo(DateTime ahora) : IReloj { public DateTime Ahora => ahora; }

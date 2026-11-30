@@ -3,6 +3,7 @@ using ProConta.Contabilidad.Mayor;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Punteo y cuadre del Mayor (contabilidad/mayor, PR 2) sobre la fuente en memoria.</summary>
+[Trait("Area", "Contabilidad")]
 public sealed class MayorCuadreTests
 {
     private static readonly DateTime Ahora = new(2025, 6, 30, 10, 0, 0);

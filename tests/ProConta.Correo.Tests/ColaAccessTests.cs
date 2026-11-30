@@ -10,6 +10,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Correo.Tests;
 
 /// <summary>Transporte programado para las pruebas de la cola: devuelve la clase pedida y anota lo que recibe.</summary>
+[Trait("Area", "Correo")]
 internal sealed class TransporteProgramado : ITransporteSmtp
 {
     public Queue<ClaseResultado> Respuestas { get; } = new();
@@ -29,6 +30,7 @@ internal sealed class TransporteProgramado : ITransporteSmtp
 }
 
 /// <summary>Reloj que avanza cuando se le pide.</summary>
+[Trait("Area", "Correo")]
 internal sealed class RelojManual(DateTime ahora) : IReloj
 {
     public DateTime Ahora { get; set; } = ahora;
@@ -40,6 +42,7 @@ internal sealed class RelojManual(DateTime ahora) : IReloj
 /// reintentar, reenviar, cancelar y resolver un incierto, y la cuenta de correo en Parámetros y tablas.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Correo")]
 public sealed class ColaAccessTests : IDisposable
 {
     private const int Ejercicio = 9101;

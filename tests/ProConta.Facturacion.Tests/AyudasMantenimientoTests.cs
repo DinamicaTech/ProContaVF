@@ -8,6 +8,7 @@ namespace ProConta.Facturacion.Tests;
 /// Regla «Useful tooltips» en la pantalla de Parámetros (plataforma/mantenimiento 2026-11-12): todo campo de todo proveedor
 /// explica para qué sirve; «Hasta N caracteres» no es una ayuda.
 /// </summary>
+[Trait("Area", "Facturacion")]
 public class AyudasMantenimientoTests
 {
     /// <summary>Los mismos proveedores que registra la aplicación (VentanaPrincipal), sin BD.</summary>

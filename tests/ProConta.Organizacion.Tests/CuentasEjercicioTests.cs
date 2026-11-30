@@ -7,6 +7,7 @@ namespace ProConta.Organizacion.Tests;
 /// Botón «Auto» y cuentas del ejercicio (plataforma/mantenimiento y organizacion/sociedades-ejercicios 2026-11-18): la habitual se propone y
 /// se crea si falta; sin habitual, solo la única que encaja; nunca se cambia una cuenta puesta.
 /// </summary>
+[Trait("Area", "Organizacion")]
 public class CuentasEjercicioTests
 {
     private static readonly IReadOnlyList<CampoMantenimiento> Campos = [.. CuentasEjercicio.Todas.Select(CuentasEjercicio.Campo)];

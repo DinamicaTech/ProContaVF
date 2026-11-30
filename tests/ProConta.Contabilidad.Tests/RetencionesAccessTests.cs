@@ -19,6 +19,7 @@ namespace ProConta.Contabilidad.Tests;
 /// certificado autofirmado de prueba creado en memoria.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class RetencionesAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

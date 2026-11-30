@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// gestoría): cada línea de IVA llega una sola vez al 303, sin omisiones ni dobles (una línea no puede estar a la vez en
 /// importación y en régimen general), y la prorrata o la no deducción de una actividad no reduce el IVA devengado autorrepercutido.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class Iva303CasillasTests
 {
     private const SentidoIva R = SentidoIva.Repercutido, S = SentidoIva.Soportado;

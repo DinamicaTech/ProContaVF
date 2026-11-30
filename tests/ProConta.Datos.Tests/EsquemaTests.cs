@@ -7,6 +7,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Datos.Tests;
 
+[Trait("Area", "Datos")]
 public class MigracionTests
 {
     [Fact]
@@ -70,6 +71,7 @@ public class MigracionTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class EsquemaAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

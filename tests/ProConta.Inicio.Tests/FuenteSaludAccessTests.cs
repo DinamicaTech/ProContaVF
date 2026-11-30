@@ -10,6 +10,7 @@ namespace ProConta.Inicio.Tests;
 
 /// <summary>Lecturas de la salud de la contabilidad sobre una copia de la maestra con datos sintéticos (2025 y 2026).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Inicio")]
 public sealed class FuenteSaludAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

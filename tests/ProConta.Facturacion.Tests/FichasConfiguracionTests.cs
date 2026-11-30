@@ -14,6 +14,7 @@ namespace ProConta.Facturacion.Tests;
 /// estado de la conexión de las integraciones (plataforma/mantenimiento/estado-conexion-integraciones) y Configuración general por temas
 /// (plataforma/mantenimiento/configuracion-general-temas). Sin BD.
 /// </summary>
+[Trait("Area", "Facturacion")]
 public sealed class FichasConfiguracionTests
 {
     private static readonly ContextoMantenimiento Ctx = new(new ContextoSociedadEjercicio("T01", 9001, 2026), "Sociedad sintética", new Actor("prueba"));

@@ -2,6 +2,7 @@ using ProConta.UI.Base.Navegacion;
 
 namespace ProConta.UI.Base.Tests;
 
+[Trait("Area", "UIBase")]
 public class MenuPlegableTests
 {
     private sealed class Opcion(string titulo, int nivel) : OpcionPlegable

@@ -7,6 +7,7 @@ using ProConta.Seguridad.Permisos;
 namespace ProConta.Seguridad.Tests;
 
 /// <summary>Nombre de acceso de los operadores (seguridad/pantallas 2026-11-24), sin BD.</summary>
+[Trait("Area", "Seguridad")]
 public class NombresAccesoTests
 {
     private static IdentidadOperador Op(int id, string pila, string? a1 = null, string? a2 = null) => new(id, 100 + id, pila, a1, a2, null);
@@ -47,6 +48,7 @@ public class NombresAccesoTests
 
 /// <summary>Rol «Operador ProConta» de los terceros contra Access (seguridad/pantallas 2026-11-24).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Seguridad")]
 public sealed class OperadoresTercerosTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

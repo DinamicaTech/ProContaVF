@@ -9,6 +9,7 @@ namespace ProConta.Terceros.Tests;
 
 /// <summary>Subcuentas automáticas de los roles (terceros/roles 2026-11-16): alta al dar el rol y borrado al quitarlo.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Terceros")]
 public sealed class SubcuentasRolesAccessTests : IDisposable
 {
     private sealed class RelojFijo(DateTime ahora) : IReloj { public DateTime Ahora => ahora; }

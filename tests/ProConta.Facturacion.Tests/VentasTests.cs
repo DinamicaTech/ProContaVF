@@ -5,6 +5,7 @@ using ProConta.Facturacion.Ventas;
 namespace ProConta.Facturacion.Tests;
 
 /// <summary>Reglas sin BD de las ventas por facturar (facturacion/reservas): reglas de venta, agrupación, líneas exactas y lectura de Avaibook.</summary>
+[Trait("Area", "Facturacion")]
 public sealed class VentasTests
 {
     private static readonly OrigenVenta Airbnb = new(1, "T01", "AIRBNB", "Airbnb", "Airbnb", false, true);
@@ -301,6 +302,7 @@ public sealed class VentasTests
     }
 }
 
+[Trait("Area", "Facturacion")]
 internal static class VentasPrueba
 {
     public static VentaPorFacturar ConId(this VentaPorFacturar v, int id)

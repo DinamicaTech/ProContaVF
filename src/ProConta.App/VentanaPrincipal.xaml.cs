@@ -29,6 +29,7 @@ using ProConta.Mantenimiento;
 using ProConta.Mantenimiento.UI;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Resultados;
 using ProConta.Organizacion.FormasPago;
 using ProConta.Organizacion.Geografia;
 using ProConta.Organizacion.Mantenimiento;
@@ -95,6 +96,8 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado _aplicacionResultado;
     private readonly ProConta.Contabilidad.UI.Prorrata.ModuloRegularizacionProrrata _prorrata;
+    private readonly ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion _bienesInversion;
+    private readonly ProConta.Contabilidad.Iva.ServicioBienesInversion _servicioBienesInversion;
     private readonly ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades _impuestoSociedades;
     private readonly ProConta.Contabilidad.UI.Cierre.ModuloCierreEjercicio _cierreEjercicio;
     private readonly ProConta.Contabilidad.UI.CuentasAnuales.ModuloCuentasAnuales _cuentasAnuales;
@@ -113,6 +116,8 @@ public partial class VentanaPrincipal : Window
     private readonly ModuloCorreo _correo;
     private readonly ProConta.Norma43.UI.VistaModelos.ModuloBancos _bancos;
     private readonly ProConta.Norma43.UI.VistaModelos.ModuloLineasN43 _lineasN43;
+    /// <summary>«Ver la factura» y «Ver la línea N43» de un asiento en el Diario, el Mayor y la ventana del asiento (contabilidad/asientos 2026-11-30).</summary>
+    private readonly ProConta.Contabilidad.UI.Asientos.EnlacesOrigenAsiento _enlacesOrigen;
     private readonly ProConta.Nominas.UI.VistaModelos.ModuloNominas _nominas;
     private readonly CoordinadorCorreo _coordinadorCorreo;
     private static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -222,6 +227,11 @@ public partial class VentanaPrincipal : Window
             new ProConta.Contabilidad.UI.Mayor.ContextoMayor(new ProConta.Contabilidad.Mayor.FuenteMayorAccess(bd), contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial,
                 new MotorAsientosAccess(bd), new Actor(sesion.NombreOperador)),
             _area, new ProConta.Contabilidad.UI.Mayor.DialogosMayor(() => this));
+        _enlacesOrigen = new ProConta.Contabilidad.UI.Asientos.EnlacesOrigenAsiento(new DocumentosOrigenAsiento(bd), Avisar)
+        {
+            VerLineasN43 = ids => _ = _lineasN43!.AbrirLineasAsync(ids),
+        };
+        _mayor.Enlaces = _enlacesOrigen;
         _terceros.MayorEmbebido = cuentas => _mayor.CrearEmbebido(cuentas);
         // Rol «Operador ProConta» en la ficha del tercero (seguridad/pantallas): lo gestionan los administradores.
         _terceros.Operadores = new OperadoresFichaTercero(new ServicioOperadores(bd), sesion.IdOperador, new Actor(sesion.NombreOperador), () => this);
@@ -259,6 +269,8 @@ public partial class VentanaPrincipal : Window
             new LectorConfiguracionEjercicio(bd), contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), new CatalogoCentrosCosteAccess(bd),
             new ServicioProgramadas(bd, sociedades, facturas, autorizador),
             new ServicioPdfFacturas(bd, facturas, sociedades, new GeneradorPdfFastReport(), autorizador), asientosBanco);
+        // «Ver la factura» de un asiento de venta: el PDF archivado o, si aún no lo está, lo crea y lo archiva (contabilidad/asientos 2026-11-30).
+        _enlacesOrigen.VerFacturaVenta = id => VerPdfFacturaVentaAsync(serviciosFacturacion.Pdf, id, new Actor(sesion.NombreOperador));
         _facturacion = new ModuloFacturacion(serviciosFacturacion, _area, new DialogosFacturacion(apoyo, cuentas, new CatalogoCentrosCosteAccess(bd), () => this), _terceros.AbrirFicha);
         // Ventas por facturar (facturacion/reservas): reservas de Avaibook y altas manuales que se facturan por mes, cliente y activo.
         var ventas = new ProConta.Facturacion.Ventas.ServicioVentas(bd, sociedades, facturas, serviciosFacturacion.Conceptos, autorizador,
@@ -297,6 +309,8 @@ public partial class VentanaPrincipal : Window
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
             new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
+        // «Ver la factura» de un asiento de compra: el PDF registrado de la factura (contabilidad/asientos 2026-11-30).
+        _enlacesOrigen.VerFacturaCompra = id => VerPdfFacturaCompraAsync(serviciosCompras.Facturas, id);
 
         // Gestor documental (documentos 2026-11-18): pantalla Datos maestros › Documentos, «Vincular a…» y el panel Documentos de las fichas (tercero,
         // activo y periodo de un modelo). Cada vínculo abre su registro; una factura de compra que se cuela en la bandeja va a la carpeta de Compras.
@@ -402,7 +416,7 @@ public partial class VentanaPrincipal : Window
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd) }),
@@ -451,6 +465,7 @@ public partial class VentanaPrincipal : Window
             },
             PorQueNoAbrirOrigen = asiento => OrigenDelDiario(asiento) is null ? PorQueNoSeAbreElOrigen(asiento) : null,
             AbrirOrigen = asiento => OrigenDelDiario(asiento)?.Invoke(),
+            Enlaces = _enlacesOrigen,
         };
         var abrirDiario = new ComandoDelegado(() => _diario.Abrir());
         // Liquidación de IVA (contabilidad/procesos/liquidacion-iva): un asiento por trimestre, como lote regenerable; activa el trimestre siguiente.
@@ -514,9 +529,22 @@ public partial class VentanaPrincipal : Window
                 AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
                 AbrirLiquidacion4T = () => _liquidacionIva.Abrir(4),
                 GenerarInforme = () => _ = GenerarInformeGestoriaAsync(4),
+                // Cambiar la definitiva rehace la regularización de los bienes de inversión si ya estaba grabada (contabilidad/procesos/regularizacion-bienes-inversion).
+                Cambiada = () => _ = RehacerBienesInversionAsync(contexto.Contexto, new Actor(sesion.NombreOperador)),
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirProrrata = new ComandoDelegado(() => _prorrata.Abrir());
+        // Bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion): libro registro y regularización anual de su IVA por la prorrata (casilla 43).
+        _servicioBienesInversion = new ProConta.Contabilidad.Iva.ServicioBienesInversion(bd, new MotorAsientosAccess(bd), cuentas, () => autorizador.PuedeAsync(Acciones.LiquidacionIva));
+        _bienesInversion = new ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion(
+            new ProConta.Contabilidad.UI.BienesInversion.ContextoBienesInversion(_servicioBienesInversion, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                VerAsiento = id => _mayor.VerAsientoAsync(id),
+                AbrirActivo = id => _activos!.AbrirFicha(id),
+                AbrirProrrata = () => _prorrata.Abrir(),
+            },
+            _area, new ProConta.Contabilidad.UI.BienesInversion.DialogosBienesInversion(() => this));
+        var abrirBienesInversion = new ComandoDelegado(() => _bienesInversion.Abrir());
         // Impuesto sobre Sociedades (contabilidad/procesos/impuesto-sociedades): cálculo como la hoja de la gestoría y asiento del 31/12 antes de la regularización.
         _impuestoSociedades = new ProConta.Contabilidad.UI.ImpuestoSociedades.ModuloImpuestoSociedades(
             new ProConta.Contabilidad.UI.ImpuestoSociedades.ContextoImpuestoSociedades(
@@ -837,6 +865,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Prorrata de IVA", null, true, false,
                 "Procesos contables › Fin de ejercicio › Prorrata de IVA: provisional, legal del año y definitiva (la de la gestoría), su regularización por trimestre y el asiento del 31/12 a la 4729 que deduce el 303 del 4T",
                 abrirProrrata, EsNieta: true),
+            new OpcionNavegacion("Bienes de inversión", null, true, false,
+                "Procesos contables › Fin de ejercicio › Bienes de inversión: libro registro de los bienes de inversión de actividades en prorrata y regularización anual de su IVA " +
+                "cuando la prorrata definitiva se aparta más de 10 puntos de la del año de compra (5 años, 10 los inmuebles), con el asiento del 31/12 que va a la casilla 43 del 303 del 4T",
+                abrirBienesInversion, EsNieta: true),
             new OpcionNavegacion("Liquidación de IVA (4T)", null, true, false,
                 "Procesos contables › Fin de ejercicio › Liquidación de IVA del cuarto trimestre: la misma pantalla de la liquidación, abierta en el 4T, después de regularizar la prorrata",
                 new ComandoDelegado(() => _liquidacionIva.Abrir(4)), EsNieta: true),
@@ -936,6 +968,15 @@ public partial class VentanaPrincipal : Window
 
     /// <summary>Abre (o activa) la pestaña Parámetros y tablas.</summary>
     /// <param name="clave">Tabla que se abre dentro (por ejemplo «reglasventa»); null, la primera o la que estuviera.</param>
+    /// <summary>
+    /// Los mantenimientos de las ventas por facturar, con «Reglas de venta» en su ficha propia (facturacion/reservas 2026-11-29 17:35): lista
+    /// agrupada por origen, frase que resume la regla y cuatro apartados, sobre los mismos datos del proveedor de la tabla.
+    /// </summary>
+    private static IEnumerable<IProveedorMantenimiento> ProveedoresVentasConVistas(IBaseDatos bd, ProConta.Facturacion.Ventas.ServicioVentas ventas,
+        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook) =>
+        ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
+            ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas) : p);
+
     private void AbrirParametros(string? clave = null)
     {
         if (_mantenimiento is not null && _area.Pestanas.Contains(_mantenimiento))
@@ -1184,8 +1225,9 @@ public partial class VentanaPrincipal : Window
     /// estado dice los totales (activo y patrimonio neto y pasivo, o el resultado) y si hay cuentas sin clasificar.
     /// </summary>
     /// <summary>
-    /// Cómo abrir el documento que generó un asiento automático desde el Diario, o null si su pantalla aún no sabe abrir uno concreto:
-    /// la factura de venta (la clave del lote es su IdFactura) y la importación de nóminas (la clave empieza por su Id).
+    /// Cómo abrir el documento que generó un asiento automático desde el Diario, o null si no se puede: la factura de venta (la clave del
+    /// lote es su IdFactura), la factura de compra (su IdRegistro), la línea N43 (su Id) y la importación de nóminas (la clave empieza
+    /// por su Id). Compras y bancos, desde contabilidad/asientos 2026-11-30.
     /// </summary>
     private Action? OrigenDelDiario(ProConta.Contabilidad.Diario.AsientoDiario asiento)
     {
@@ -1194,6 +1236,8 @@ public partial class VentanaPrincipal : Window
         return asiento.MotorPropietario switch
         {
             AsientoVenta.MotorPropietario => () => _facturacion.AbrirFactura(id),
+            AsientoCompra.MotorPropietario => () => _compras.AbrirFactura(id),
+            ProConta.Norma43.Conciliacion.ServicioConciliacionN43.MotorPropietario => () => _ = _lineasN43.AbrirLineasAsync([id]),
             ProConta.Nominas.Contabilizacion.ServicioContabilizacionNominas.MotorPropietario => () => _nominas.Abrir(id),
             _ => null,
         };
@@ -1201,11 +1245,83 @@ public partial class VentanaPrincipal : Window
 
     private static string PorQueNoSeAbreElOrigen(ProConta.Contabilidad.Diario.AsientoDiario asiento) => asiento.MotorPropietario switch
     {
-        "compras/factura-compra" => $"Ábrela en Compras › Facturas recibidas (registro {asiento.ClaveEjecucion}): esa pantalla aún no abre una factura concreta desde aquí",
-        "norma43/conciliacion" => $"Búscala en Bancos › Líneas N43 (línea {asiento.ClaveEjecucion}): esa pantalla aún no abre una línea concreta desde aquí",
-        OpcionesLote.MotorImportadorContaSol => "Viene de la importación de ContaSol: no tiene documento de origen en ProContaVF",
+        AsientoCompra.MotorPropietario or ProConta.Norma43.Conciliacion.ServicioConciliacionN43.MotorPropietario => $"No sé qué documento es (referencia «{asiento.ClaveEjecucion}»): prueba con «Ver la factura» o «Ver la línea N43»",
+        OpcionesLote.MotorImportadorContaSol => "Viene de la importación de ContaSol: no tiene documento de origen en ProContaVF (prueba con «Ver la factura» o «Ver la línea N43», que encuentran las del ERP)",
         _ => "Este origen no tiene una pantalla que abrir",
     };
+
+    /// <summary>
+    /// «Ver la factura» de un asiento de venta (contabilidad/asientos 2026-11-30): abre su PDF archivado o, si aún no lo está, lo crea y lo
+    /// archiva como el botón «PDF» de Facturas. Si no se puede, dice por qué y ofrece abrir la factura en su pantalla.
+    /// </summary>
+    private async Task VerPdfFacturaVentaAsync(ServicioPdfFacturas pdf, int idFactura, Actor actor)
+    {
+        var anterior = Cursor;
+        Cursor = Cursors.Wait;
+        Resultado<PdfFactura> r;
+        try { r = await pdf.ObtenerAsync(idFactura, actor); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            r = Resultado<PdfFactura>.Fallo(new Error("Facturas.Pdf", $"No he podido preparar el PDF: {ex.Message}", null, null, "Vuelve a intentarlo en un momento."));
+        }
+        finally { Cursor = anterior; }
+        if (r.EsCorrecto) { AbrirPdf(r.Valor.Ruta, () => _facturacion.AbrirFactura(idFactura)); return; }
+        OfrecerAbrirFactura("No he podido abrir el PDF de la factura", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador())),
+            "Abre la factura en Ventas › Facturas", () => _facturacion.AbrirFactura(idFactura));
+    }
+
+    /// <summary>
+    /// «Ver la factura» de un asiento de compra (contabilidad/asientos 2026-11-30): abre el PDF registrado de la factura. Si no tiene o ya
+    /// no está en su carpeta, dice por qué y ofrece abrir la factura en Facturas recibidas.
+    /// </summary>
+    private async Task VerPdfFacturaCompraAsync(ServicioFacturasCompra facturas, int idRegistro)
+    {
+        FacturaCompra? f;
+        try { f = await facturas.CargarAsync(idRegistro); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Avisar($"No he podido leer la factura de compra {idRegistro}: {ex.Message} Vuelve a intentarlo en un momento.");
+            return;
+        }
+        void Abrir() => _compras.AbrirFactura(idRegistro);
+        if (f is null)
+        {
+            Avisar($"La factura de compra {idRegistro} ya no existe: puede que se haya borrado. Actualiza la vista con F5.");
+            return;
+        }
+        var nombre = string.IsNullOrWhiteSpace(f.NumeroFactura) ? $"registro {idRegistro}" : f.NumeroFactura.Trim();
+        if (string.IsNullOrWhiteSpace(f.RutaPdf))
+        {
+            OfrecerAbrirFactura("La factura no tiene PDF", $"La factura de compra {nombre} no tiene ningún PDF registrado (pasa con algunas migradas del ERP).",
+                "Abre la factura en Compras › Facturas recibidas, donde puedes ver sus datos", Abrir);
+            return;
+        }
+        if (!System.IO.File.Exists(f.RutaPdf))
+        {
+            OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta.",
+                "Abre la factura en Compras › Facturas recibidas, donde puedes ver su ruta y sus datos", Abrir);
+            return;
+        }
+        AbrirPdf(f.RutaPdf, Abrir);
+    }
+
+    private void AbrirPdf(string ruta, Action abrirFactura)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            OfrecerAbrirFactura("No he podido abrir el PDF", $"El PDF está en {ruta}, pero Windows no lo ha podido abrir: {ex.Message} Comprueba que tienes un visor de PDF instalado.",
+                "Abre la factura en su pantalla", abrirFactura);
+        }
+    }
+
+    /// <summary>Explica por qué no se ve el PDF y ofrece abrir la factura en su pantalla (sin callejón sin salida).</summary>
+    private void OfrecerAbrirFactura(string titulo, string mensaje, string ayuda, Action abrirFactura)
+    {
+        var eleccion = ServicioMensajes.Preguntar(this, titulo, mensaje, null,
+            new OpcionMensaje("Abrir la factura", ayuda, Principal: true), new OpcionMensaje("Cerrar", "No hace nada más", Cancelar: true));
+        if (eleccion == 0) abrirFactura();
+    }
 
     private async Task GenerarBalanceAsync(ProConta.Contabilidad.Balances.TipoBalance tipo)
     {
@@ -1650,6 +1766,23 @@ public partial class VentanaPrincipal : Window
         {
             Cursor = anterior;
             _generandoLibrosIva = false;
+        }
+    }
+
+    /// <summary>
+    /// Después de confirmar o deshacer la prorrata definitiva: si la regularización de los bienes de inversión ya estaba grabada, se rehace con
+    /// la definitiva nueva (o se borra sin ella) y se avisa (contabilidad/procesos/regularizacion-bienes-inversion, maqueta v2).
+    /// </summary>
+    private async Task RehacerBienesInversionAsync(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio ctx, Actor actor)
+    {
+        try
+        {
+            if (await _servicioBienesInversion.RehacerSiGrabadoAsync(ctx, actor) is { } aviso) Avisar(aviso);
+            _bienesInversion.Refrescar();
+        }
+        catch (Exception ex)
+        {
+            Avisar($"No he podido rehacer la regularización de los bienes de inversión: {ex.Message} Ábrela en Bienes de inversión y vuelve a grabarla.");
         }
     }
 

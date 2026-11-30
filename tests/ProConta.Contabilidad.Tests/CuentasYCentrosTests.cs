@@ -5,6 +5,7 @@ using ProConta.Pruebas.Access;
 
 namespace ProConta.Contabilidad.Tests;
 
+[Trait("Area", "Contabilidad")]
 public class ReglasCuentaTests
 {
     private static CuentaContable Cuenta(bool activa = true, bool bloqueada = false, bool imputable = true) =>
@@ -21,6 +22,7 @@ public class ReglasCuentaTests
 }
 
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class CuentasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
