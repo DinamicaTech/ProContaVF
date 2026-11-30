@@ -1,13 +1,12 @@
 ---
 title: Mantenimiento de centros de coste
-status: draft
 depends_on: [datos/esquema, plataforma/contenedor, seguridad/permisos, activos]
 threads:
   - 2026-11-28 20:02 · Añadir cuentas bancarias como activos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GS8chqJSgF5js1bFXGhQYta
   - 2026-11-30 10:03 · Maquetar el mantenimiento de centros de coste | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GFVJtmMUSEUerbeuqsgZ6SW
 ---
 ## Summary
-Borrador programado, pendiente de la validación del propietario: pantalla Datos maestros › Centros de coste (`src/ProConta.Contabilidad.UI/CentrosCoste`) para crear, editar, mover, dar de baja, reactivar y eliminar los centros de coste de la sociedad, también los raíz, según la maqueta v2 (`sources/maquetas/CentrosCoste/proconta-centros-coste.html`): árbol con código, nombre, actividad de IVA (propia o heredada, en cursiva), imputable o «Agrupa», apuntes, activos y estado; búsqueda, filtro Activos / De baja / Todos, desplegar y plegar; selección normal de Windows; «Nuevo centro…» en la cabecera y el resto en el menú contextual sobre lo seleccionado; ficha del centro elegido a la derecha con «Dónde se usa» y Guardar / Cancelar al pie. Al mover se recodifica con el prefijo del nuevo padre. El código es único en la sociedad (esquema 92). Permiso propio MAESTROS.CENTROS_COSTE. Servicio: `IMantenimientoCentrosCoste` (src/ProConta.Contabilidad/CentrosCoste).
+Pantalla Datos maestros › Centros de coste (`src/ProConta.Contabilidad.UI/CentrosCoste`) para crear, editar, mover, dar de baja, reactivar y eliminar los centros de coste de la sociedad, también los raíz, según la maqueta v2 (`sources/maquetas/CentrosCoste/proconta-centros-coste.html`): árbol con código, nombre, actividad de IVA (propia o heredada, en cursiva), imputable o «Agrupa», apuntes, activos y estado; búsqueda, filtro Activos / De baja / Todos, desplegar y plegar; selección normal de Windows; «Nuevo centro…» en la cabecera y el resto en el menú contextual sobre lo seleccionado; ficha del centro elegido a la derecha con «Dónde se usa» y Guardar / Cancelar al pie. Al mover se recodifica con el prefijo del nuevo padre. El código es único en la sociedad (esquema 92). Permiso propio MAESTROS.CENTROS_COSTE. Servicio: `IMantenimientoCentrosCoste` (src/ProConta.Contabilidad/CentrosCoste).
 **Aceptación:** en una copia de pruebas se crea el centro raíz «5 BANCOS», se mueve bajo él el centro de una cuenta corriente con recodificación y el cambio se ve en el listado de Activos y en el Mayor.
 
 ## Decisions
@@ -29,6 +28,7 @@ Borrador programado, pendiente de la validación del propietario: pantalla Datos
   2. Reglas puras en `ArbolCentrosCoste`: siguiente código libre con el prefijo del padre (raíz: 1, 2, 3…), plan de movimiento (un hijo elegido con su padre se mueve con él; no se puede colgar de la propia rama ni de un centro de baja; al recodificar, un descendiente que no empieza por el código del centro movido conserva el suyo; si el resultado repite un código, falla y propone mover sin recodificar).
   3. Pantalla con diálogos «Nuevo centro», «Mover» (vista previa de ruta y actividad de IVA de antes y después de toda la rama) y «Dar de baja» (hijos que caen, bloqueo con «Ver sus activos», centro sustituto). «Ver sus activos» abre Activos filtrado por el centro. Cambiar de centro con la ficha a medias pregunta Guardar / Descartar / Seguir editando. Operativas sin tecla en el catálogo de atajos (CentrosCoste.*).
   4. La migración del esquema 92 crea el índice único UX_CentrosCoste_Codigo tras recodificar los repetidos (decisión de 10:22).
+- 2026-11-30 17:33 · Validado por el propietario (PR #222).
 
 ## Requirements
 - 2026-11-29 09:22 · Sí, crea un nuevo borrador para poder gestionar centros de coste, no tiene mucho sentido no dejar que se puedan crear ni editar.
@@ -38,6 +38,7 @@ Borrador programado, pendiente de la validación del propietario: pantalla Datos
 - 2026-11-30 10:15 · Ok. Actualmente diría que no hay códigos repetidos.
 - 2026-11-30 10:16 · Adelante
 - 2026-11-30 10:22 · answer: códigos repetidos en la migración → recodificar el hijo repetido (11 y 21)
+- 2026-11-30 17:33 · Ok, fusiona y quita como borrador
 
 ## Hand-over
 - 2026-11-30 11:25 · Hecho: servicio, migración (esquema 92), permiso, pantalla, navegación y pruebas (sin BD: ArbolCentrosCosteTests y CentrosCosteVMTests; con Access: MantenimientoCentrosCosteAccessTests y CodigoCentroCosteUnicoAccessTests). Aceptación hecha en C:\Docs\ProContaVF-validacion\ProConta-centros-01.accdb (copia de ProConta-cuentas-02): 5 BANCOS creado, La Caixa movido de 1/LaCaixa a 5/51 y visto en Activos como «51 La Caixa»; capturas en C:\Docs\ProContaVF-validacion\centros-coste. Los apuntes del banco de La Caixa llevan el centro 108, no el de La Caixa, así que el Mayor se comprobó cambiando y deshaciendo el código de 108 (se vio 109 · Gastos de personal en el Mayor de 6490005). Pendiente: validación del propietario; la batería completa de pruebas la lanza él.
