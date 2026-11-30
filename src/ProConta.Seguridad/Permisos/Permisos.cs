@@ -83,7 +83,7 @@ public static class Acciones
     public const string Documentos = "DOCUMENTOS.EDITAR";
     /// <summary>
     /// Dar o quitar el rol «Operador ProConta» de un tercero, sus grupos y su contraseña (seguridad/pantallas 2026-11-24). Sin grupos
-    /// asignados, solo los miembros del grupo ADMINISTRADORES (no cualquier operador): ver <see cref="ServicioOperadores.PuedeGestionarAsync"/>.
+    /// asignados, solo los miembros del grupo ADMINISTRADORES (no cualquier operador): ver <see cref="ServicioOperadores.PuedeGestionarAsync(int)"/>.
     /// </summary>
     public const string Operadores = "SEGURIDAD.OPERADORES";
 

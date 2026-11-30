@@ -420,13 +420,13 @@ public sealed class ServicioOperadores(IBaseDatos bd, IReloj? reloj = null)
         s.ConsultarAsync("SELECT IdGrupoOperadores, Codigo, Nombre, Descripcion FROM GruposOperadores WHERE Activo = True",
             f => new GrupoOperadores(f.Entero("IdGrupoOperadores"), f.Texto("Codigo") ?? "", f.Texto("Nombre") ?? "", f.Texto("Descripcion")));
 
-    private static async Task<bool> EsAdministradorAsync(ISesionDatos s, int idOperador) =>
+    internal static async Task<bool> EsAdministradorAsync(ISesionDatos s, int idOperador) =>
         Convert.ToInt32(await s.EscalarAsync(
             "SELECT COUNT(*) FROM (OperadoresGrupos AS og INNER JOIN GruposOperadores AS g ON og.IdGrupoOperadores = g.IdGrupoOperadores) " +
             "INNER JOIN OperadoresSeguridad AS o ON og.IdOperador = o.IdOperador WHERE og.IdOperador = ? AND g.Codigo = ? AND g.Activo = True AND o.Activo = True",
             idOperador, GrupoAdministradores)) > 0;
 
-    private static async Task<bool> PuedeGestionarAsync(ISesionDatos s, int idOperador)
+    internal static async Task<bool> PuedeGestionarAsync(ISesionDatos s, int idOperador)
     {
         var asignaciones = await s.ConsultarAsync("SELECT IdGrupoOperadores, CodigoAccion FROM PermisosAccionesGrupo WHERE CodigoAccion = ?",
             f => (Grupo: f.Entero("IdGrupoOperadores"), Recurso: f.Texto("CodigoAccion") ?? ""), Acciones.Operadores);
