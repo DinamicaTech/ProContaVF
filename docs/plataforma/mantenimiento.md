@@ -104,6 +104,7 @@ Desde el 2026-11-29 16:52, un apartado puede llevar un texto que lo explica, bot
 - 2026-11-29 14:20 · draft: Rediseñar el motor según la maqueta v2 (áreas, formulario alineado, tabla editable, tablas hijas); se valida probando en pantalla las 28 entradas con una copia de la BD de pruebas.
 - 2026-11-29 16:08 · Abre un hilo para terminar las fichas de Parámetros y tablas según la maqueta: Cuenta de correo en apartados, estado de la conexión en AWS y EODHD, y Configuración general por temas
 - 2026-11-29 16:52 · Derived from plataforma/mantenimiento/configuracion-general-temas, plataforma/mantenimiento/estado-conexion-integraciones y correo/pantallas/cuenta-correo-apartados: apartados con descripción, botones y plegado con resumen; registro único en apartados en vez de pestañas; texto en el pie; campos ocultos; banda del estado de la conexión.
+- 2026-11-30 10:26 · Derived from facturacion/verifactu: en la ficha de Empresas, junto al certificado digital, el entorno de VeriFactu de la empresa (Pruebas o Producción); una BD de pruebas solo admite Pruebas.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: contrato, servicio, proveedores y pantalla, con pruebas sin BD (validación, búsqueda, permisos, solo consulta) y contra Access (series y conceptos). Pendiente: probar la pantalla en el equipo del propietario; Correo, VeriFactu y Ubicación de datos llegan con sus nodos.

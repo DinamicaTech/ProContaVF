@@ -43,8 +43,11 @@ public sealed record FilaFactura(
     public bool EsProgramada => IdFacturaProgramada is not null;
     public string TextoEstado => TextosEstado.Texto(Estado);
 
-    /// <summary>Situación VeriFactu mientras no hay VeriFactu: no aplica en borradores; «Sin VeriFactu» en las validadas con el paso provisional.</summary>
-    public string TextoVeriFactu => EsBorrador ? "No aplica" : SinVeriFactu ? "Sin VeriFactu" : "Pendiente";
+    /// <summary>
+    /// Situación VeriFactu: no aplica en borradores; «Sin VeriFactu» en las validadas con el parámetro desactivado; «Pendiente» mientras la AEAT
+    /// no la acepta; «Aceptada» cuando la AEAT la ha aceptado (facturacion/verifactu 2026-11-30).
+    /// </summary>
+    public string TextoVeriFactu => EsBorrador ? "No aplica" : SinVeriFactu ? "Sin VeriFactu" : Estado == EstadoFactura.PendienteValidar ? "Pendiente" : "Aceptada";
 
     /// <summary>Texto de búsqueda: número, cliente, NIF, descripción y descripción abreviada, notas, facturas relacionadas y motivo de la rectificación.</summary>
     public bool Contiene(string texto) =>

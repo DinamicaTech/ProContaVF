@@ -15,11 +15,19 @@ namespace ProConta.Facturacion.Facturas;
 /// por qué, y si solo hay avisos basta con confirmarlos. Si se ha validado pero el asiento falló, la factura queda
 /// validada sin asiento y <see cref="ErrorContabilizacion"/> lo explica (se puede volver a contabilizar).
 /// </summary>
-public sealed record ResultadoValidacion(FacturaVenta? Factura, IReadOnlyList<Incidencia> Incidencias, IReadOnlyList<Error>? ErrorContabilizacion = null)
+public sealed record ResultadoValidacion(FacturaVenta? Factura, IReadOnlyList<Incidencia> Incidencias, IReadOnlyList<Error>? ErrorContabilizacion = null,
+    ProConta.Facturacion.VeriFactu.EnvioFacturaVeriFactu? VeriFactu = null)
 {
+    /// <summary>La factura tiene número (validada, o pendiente de la AEAT con VeriFactu activado).</summary>
     public bool Validada => Factura is not null;
     public bool SoloAvisos => Factura is null && Incidencias.Count > 0 && Incidencias.All(i => i.EsAviso);
-    public bool Contabilizada => Validada && (ErrorContabilizacion is null || ErrorContabilizacion.Count == 0);
+    /// <summary>Numerada pero sin aceptar por la AEAT: sigue Pendiente de validar, sin asiento; <see cref="VeriFactu"/> dice por qué.</summary>
+    public bool PendienteAeat => Factura is { Estado: EstadoFactura.PendienteValidar };
+    public bool Contabilizada => Validada && !PendienteAeat && (ErrorContabilizacion is null || ErrorContabilizacion.Count == 0);
+    /// <summary>Texto para el operador cuando la factura queda pendiente de la AEAT.</summary>
+    public string? MotivoPendiente => PendienteAeat
+        ? $"La factura {Factura!.NumeroFactura} tiene su número, pero la AEAT aún no la ha aceptado y sigue pendiente de validar, sin asiento. {VeriFactu?.Resultado.Mensaje ?? string.Join(" ", Incidencias.Where(i => !i.EsAviso).Select(i => i.Mensaje))} Cuando esté resuelto, pulsa «Enviar a VeriFactu»."
+        : null;
 }
 
 /// <summary>Valores que se proponen al elegir el cliente de un borrador: los de su última factura en la sociedad.</summary>
@@ -43,10 +51,13 @@ public sealed class ServicioFacturas
     private readonly IAutorizadorAcciones _autorizador;
     private readonly IPasoFiscal _pasoFiscal;
     private readonly IReloj _reloj;
+    private readonly VeriFactu.ServicioVeriFactu? _veriFactu;
 
     public ServicioFacturas(IBaseDatos bd, IServicioSociedades sociedades, IRepositorioTerceros terceros, ServicioRoles roles, ICatalogoCuentas cuentas,
-        ContabilizadorVentas contabilizador, IAutorizadorAcciones? autorizador = null, IPasoFiscal? pasoFiscal = null, IReloj? reloj = null)
+        ContabilizadorVentas contabilizador, IAutorizadorAcciones? autorizador = null, IPasoFiscal? pasoFiscal = null, IReloj? reloj = null,
+        VeriFactu.ServicioVeriFactu? veriFactu = null)
     {
+        _veriFactu = veriFactu;
         _bd = bd;
         _sociedades = sociedades;
         _terceros = terceros;
@@ -367,15 +378,26 @@ public sealed class ServicioFacturas
         var abierto = await _sociedades.ComprobarEjercicioAbiertoAsync(ejercicio.Contexto);
         if (!abierto.EsCorrecto) r.Add(new(abierto.Error!.Codigo, abierto.Error.Mensaje));
         var numerada = f.NumeroFactura is not null;
+        var conVeriFactu = !numerada && _veriFactu is not null && await VeriFactuActivoAsync();
         if (!numerada && await VeriFactuActivoAsync())
-            r.Add(new("Facturas.VeriFactuNoDisponible", "VeriFactu está activado, pero aún no está disponible en esta versión, así que no se puede validar sin dejar la factura fuera de la AEAT. Desactívalo en Configuración › Parámetros y tablas › Configuración general para seguir validando sin VeriFactu."));
+        {
+            if (_veriFactu is null)
+                r.Add(new("Facturas.VeriFactuNoDisponible", "VeriFactu está activado, pero no está disponible en este puesto, así que no se puede validar sin dejar la factura fuera de la AEAT. Desactívalo en Configuración › Parámetros y tablas › Configuración general para seguir validando sin VeriFactu."));
+            else
+                // Lo que falta para enviar se dice antes de numerar: una factura no se queda numerada y sin poder enviarse por falta de configuración.
+                foreach (var falta in await _veriFactu.FaltasAsync(f.IdSociedadEjercicio))
+                    r.Add(new("Facturas.VeriFactuConfiguracion", $"VeriFactu está activado y no se puede enviar la factura a la AEAT: {falta}"));
+        }
+        if (conVeriFactu && !f.EsRectificativa && f.IdCliente is int idClienteVf && await TerceroDeClienteAsync(idClienteVf) is { } terceroVf
+            && VeriFactu.TraductorVeriFactu.ProblemaDestinatario(Instantaneas.DeTercero(terceroVf)) is { } problema)
+            r.Add(new("Facturas.VeriFactuDestinatario", $"{problema} Corrígelo en la ficha del cliente (Terceros) y vuelve a validar.", "IdCliente"));
         var configuracion = await new LectorConfiguracionEjercicio(_bd).ObtenerAsync(f.IdSociedadEjercicio);
         if (string.IsNullOrWhiteSpace(configuracion?.DireccionEmisor))
             r.Add(new("Facturas.EmisorSinDomicilio", $"La empresa {ejercicio.RazonSocial} no tiene domicilio fiscal, que es obligatorio en la factura. Escríbelo en Configuración › Parámetros y tablas › Empresas."));
 
         var (serie, ultimaFecha) = await _bd.EjecutarAsync(async s =>
             (await RepositorioFacturas.SerieAsync(s, f.IdSerie), await RepositorioFacturas.UltimaFechaSerieAsync(s, f.IdSerie, f.IdFactura)));
-        var fecha = (f.FechaFactura ?? _reloj.Ahora).Date;
+        var fecha = conVeriFactu ? FechaEmisionVeriFactu(f.FechaFactura) : (f.FechaFactura ?? _reloj.Ahora).Date;
         var conFecha = f.Clonar();
         conFecha.FechaFactura = fecha;
         if (numerada)
@@ -457,6 +479,8 @@ public sealed class ServicioFacturas
         else
             cliente = Instantaneas.DeTercero((await TerceroDeClienteAsync(f.IdCliente!.Value))!);
 
+        // Con «Activar VeriFactu», la factura queda Pendiente de validar y se envía a la AEAT después de confirmar la transacción.
+        var paso = _veriFactu is not null && await VeriFactuActivoAsync() ? PasoFiscalVeriFactu.Instancia : _pasoFiscal;
         FacturaVenta validada;
         try
         {
@@ -481,7 +505,10 @@ public sealed class ServicioFacturas
 
                 var ahora = _reloj.Ahora;
                 actual.NumeroFactura = ReglasFactura.ComponerNumero(serie, numero.Value, await RepositorioFacturas.UltimoNumeroEmitidoAsync(s, serie.IdSerie));
-                actual.FechaFactura = (actual.FechaFactura ?? ahora).Date;
+                var fechaPrevista = actual.FechaFactura;
+                actual.FechaFactura = paso is PasoFiscalVeriFactu ? FechaEmisionVeriFactu(actual.FechaFactura) : (actual.FechaFactura ?? ahora).Date;
+                if (fechaPrevista is { } fp && fp.Date != actual.FechaFactura)
+                    actual.Anotar(ahora, actor.Nombre, $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: con VeriFactu la AEAT no admite facturas con fecha futura");
                 actual.FechaHoraEmision = ahora;
                 actual.Cliente = cliente;
                 actual.NifEmisor = config?.NifEmisor;
@@ -491,8 +518,10 @@ public sealed class ServicioFacturas
                 actual.PoblacionEmisor = config?.PoblacionEmisor;
                 actual.ProvinciaEmisor = config?.ProvinciaEmisor;
                 actual.Estado = EstadoFactura.PendienteValidar;
-                actual.Estado = await _pasoFiscal.AlEmitirAsync(s, actual);
-                actual.Anotar(ahora, actor.Nombre, $"Validada con el número {actual.NumeroFactura} ({_pasoFiscal.Nombre})");
+                actual.Estado = await paso.AlEmitirAsync(s, actual);
+                actual.Anotar(ahora, actor.Nombre, actual.Estado == EstadoFactura.PendienteValidar
+                    ? $"Numerada con el número {actual.NumeroFactura}, pendiente de enviar a la AEAT ({paso.Nombre})"
+                    : $"Validada con el número {actual.NumeroFactura} ({paso.Nombre})");
                 await RepositorioFacturas.EmitirAsync(s, actual);
                 actual.Version++;
 
@@ -512,6 +541,13 @@ public sealed class ServicioFacturas
             return new ResultadoValidacion(null, [new(ex.Error.Codigo, ex.Error.TextoOperador())]);
         }
 
+        if (validada.Estado == EstadoFactura.PendienteValidar)
+        {
+            // Numerada y confirmada: el envío va fuera de la transacción. Si la AEAT no la acepta sigue pendiente, sin asiento, y se reintenta.
+            var envio = await EnviarAVeriFactuAsync(validada.IdFactura, actor);
+            return envio with { Incidencias = [.. incidencias, .. envio.Incidencias] };
+        }
+
         // La factura ya está numerada (transacción confirmada): lo que falle a partir de aquí no la deja sin validar,
         // solo sin asiento, y se puede volver a contabilizar.
         IReadOnlyList<Error>? errorAsiento;
@@ -528,6 +564,128 @@ public sealed class ServicioFacturas
         try { final = await ObtenerAsync(validada.IdFactura) ?? validada; }
         catch (ExcepcionDatos) { final = validada; }
         return new ResultadoValidacion(final, incidencias, errorAsiento);
+    }
+
+    /// <summary>
+    /// Fecha con que se emite una factura con VeriFactu activado: la suya, o la de hoy si es futura o no tiene (facturacion/verifactu
+    /// 2026-11-30 17:40). La AEAT no admite fecha de expedición posterior al día del envío; una programada del día 1 validada antes se emite hoy.
+    /// </summary>
+    private DateTime FechaEmisionVeriFactu(DateTime? fecha)
+    {
+        var hoy = _reloj.Ahora.Date;
+        return fecha is { } d && d.Date <= hoy ? d.Date : hoy;
+    }
+
+    /// <summary>
+    /// Antes de reintentar una pendiente que la AEAT no tiene (nunca enviada, error previo o rechazada; no tras una comunicación dudosa, que
+    /// reenvía el mismo registro): se pone al día con la ficha del cliente, por si se ha corregido tras el rechazo, y una fecha futura pasa a
+    /// hoy si el orden de la serie lo permite (facturacion/verifactu 2026-11-30 17:40). Una rectificativa conserva el cliente de su original.
+    /// </summary>
+    private async Task PrepararPendienteAsync(FacturaVenta f, Actor actor)
+    {
+        if (f.NumeroFactura is null || _veriFactu is null) return;
+        if (await _veriFactu.UltimoIntentoAsync(f.IdFactura) is { Estado: VeriFactu.EstadoEnvioVeriFactu.ComunicacionDudosa }) return;
+        var hoy = _reloj.Ahora.Date;
+        var cliente = !f.EsRectificativa && f.IdCliente is int idCliente && await TerceroDeClienteAsync(idCliente) is { } t ? Instantaneas.DeTercero(t) : f.Cliente;
+        var fechaFutura = f.FechaFactura is { } fecha && fecha.Date > hoy && fecha.Year == hoy.Year;
+        if (!fechaFutura && cliente == f.Cliente) return;
+        await _bd.EnTransaccionAsync(async s =>
+        {
+            var actual = await RepositorioFacturas.CargarAsync(s, f.IdFactura);
+            if (actual is null || actual.Estado != EstadoFactura.PendienteValidar) return false;
+            var nuevaFecha = actual.FechaFactura;
+            // La factura anterior de la serie no puede quedar con fecha posterior: entonces se deja la fecha y el error de la AEAT lo explica.
+            var anterior = fechaFutura ? (await RepositorioFacturas.FechasVecinasAsync(s, f.IdSerie, f.NumeroFactura)).Anterior : null;
+            if (fechaFutura && (anterior is null || anterior.Value.Date <= hoy))
+            {
+                actual.Anotar(_reloj.Ahora, actor.Nombre, $"Fecha de factura cambiada del {actual.FechaFactura:dd/MM/yyyy} a hoy, {hoy:dd/MM/yyyy}: con VeriFactu la AEAT no admite facturas con fecha futura");
+                nuevaFecha = hoy;
+            }
+            if (cliente != actual.Cliente) actual.Anotar(_reloj.Ahora, actor.Nombre, "Datos del cliente actualizados con su ficha antes de enviar a la AEAT");
+            await s.EjecutarAsync("UPDATE Facturas SET FechaFactura = ?, CIF = ?, Nombre = ?, RazonSocial = ?, PaisCliente = ?, TipoIdentificacionCliente = ?, DireccionCliente = ?, " +
+                "CodigoPostalCliente = ?, PoblacionCliente = ?, ProvinciaCliente = ?, EmailCliente = ?, Historial = ?, Version = Version + 1 WHERE IdFactura = ? AND EstadoFactura = ?",
+                nuevaFecha, Nulo(cliente.Nif), Nulo(cliente.Nombre), Nulo(cliente.RazonSocial), Nulo(cliente.Pais), cliente.TipoIdentificacion, Nulo(cliente.Direccion),
+                Nulo(cliente.CodigoPostal), Nulo(cliente.Poblacion), Nulo(cliente.Provincia), Nulo(cliente.Email), actual.Historial, f.IdFactura, (byte)EstadoFactura.PendienteValidar);
+            return true;
+        });
+    }
+
+    private static string? Nulo(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
+
+    /// <summary>
+    /// Envía a VeriFactu una factura pendiente de validar (al validarla o al reintentar): si la AEAT la acepta pasa a Validada, su original pasa
+    /// a Rectificada si es una rectificativa, y se genera el asiento; si no, sigue pendiente, sin asiento, con el motivo en su historial.
+    /// </summary>
+    public async Task<ResultadoValidacion> EnviarAVeriFactuAsync(int idFactura, Actor actor)
+    {
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasValidar))
+            return new ResultadoValidacion(null, [new("Seguridad.SinPermiso", "No tienes permiso para validar facturas. Pídeselo a quien administra los permisos.")]);
+        var f = await ObtenerAsync(idFactura);
+        if (f is null) return new ResultadoValidacion(null, [new("Facturas.NoExiste", "La factura ya no existe.")]);
+        if (f.Estado != EstadoFactura.PendienteValidar || f.NumeroFactura is null)
+            return new ResultadoValidacion(null, [new("Facturas.NoPendiente", $"La factura {f.Rotulo} no está pendiente de enviar a la AEAT: está {TextosEstado.Texto(f.Estado).ToLowerInvariant()}.")]);
+        if (_veriFactu is null)
+            return new ResultadoValidacion(null, [new("Facturas.VeriFactuNoDisponible", "VeriFactu no está disponible en este puesto.")]);
+        await PrepararPendienteAsync(f, actor);
+        f = await ObtenerAsync(idFactura) ?? f;
+        if (VeriFactu.TraductorVeriFactu.ProblemaDestinatario(f.Cliente) is { } problema)
+            return new ResultadoValidacion(f, [new("Facturas.VeriFactuDestinatario", $"{problema} Corrígelo en la ficha del cliente (Terceros) y vuelve a pulsar «Enviar a VeriFactu».", "IdCliente")]);
+        var original = f.IdFacturaRectificada is int idOriginal ? await ObtenerAsync(idOriginal) : null;
+
+        ProConta.Facturacion.VeriFactu.EnvioFacturaVeriFactu envio;
+        try { envio = await _veriFactu.EnviarAsync(f, original); }
+        catch (ExcepcionDatos ex)
+        {
+            // No se ha podido registrar el intento: la factura sigue pendiente y el motivo va en las incidencias.
+            return new ResultadoValidacion(f, [new(ex.Error.Codigo, $"No se ha podido completar el envío a la AEAT: {ex.Error.TextoOperador()}")]);
+        }
+
+        var ahora = _reloj.Ahora;
+        try
+        {
+            await _bd.EnTransaccionAsync(async s =>
+            {
+                var actual = await RepositorioFacturas.CargarAsync(s, idFactura);
+                if (actual is null || actual.Estado != EstadoFactura.PendienteValidar) return false;
+                if (!envio.Aceptado)
+                {
+                    actual.Anotar(ahora, actor.Nombre, $"Envío {envio.NumeroIntento} a la AEAT sin aceptar: {envio.Resultado.Mensaje}");
+                    await RepositorioFacturas.CambiarEstadoAsync(s, idFactura, EstadoFactura.PendienteValidar, EstadoFactura.PendienteValidar, actual.Historial);
+                    return false;
+                }
+                actual.Anotar(ahora, actor.Nombre, $"Aceptada por la AEAT en el envío {envio.NumeroIntento}" + (envio.Csv is { Length: > 0 } csv ? $" (CSV {csv})" : ""));
+                if (!await RepositorioFacturas.CambiarEstadoAsync(s, idFactura, EstadoFactura.PendienteValidar, EstadoFactura.Validada, actual.Historial))
+                    throw new ConflictoConcurrenciaException(new Error("Facturas.Conflicto", "Otro operador ha cambiado la factura mientras se enviaba.", actual.Rotulo));
+                if (actual.IdFacturaRectificada is int idOrig)
+                {
+                    var orig = await RepositorioFacturas.CargarAsync(s, idOrig);
+                    orig?.Anotar(ahora, actor.Nombre, $"Rectificada por {actual.NumeroFactura}");
+                    if (orig is null || !await RepositorioFacturas.CambiarEstadoAsync(s, idOrig, EstadoFactura.RectificacionPendiente, EstadoFactura.Rectificada, orig.Historial))
+                        throw new ConflictoConcurrenciaException(new Error("Facturas.OriginalNoPendiente", "La factura que se rectifica ya no está pendiente de rectificación.",
+                            orig?.Rotulo, "Otro operador la ha cambiado.", "Revisa la factura original."));
+                }
+                return true;
+            });
+        }
+        catch (ExcepcionDatos ex)
+        {
+            // La AEAT ya la ha aceptado: reintentar no crea otra alta (el siguiente intento ve el aceptado y solo pone la factura al día).
+            return new ResultadoValidacion(await ObtenerAsync(idFactura) ?? f, [new(ex.Error.Codigo, ex.Error.TextoOperador())], null, envio);
+        }
+
+        var tras = await ObtenerAsync(idFactura) ?? f;
+        if (tras.Estado != EstadoFactura.Validada) return new ResultadoValidacion(tras, [], null, envio);
+        IReadOnlyList<Error>? errorAsiento;
+        try
+        {
+            var asiento = await _contabilizador.ContabilizarAsync(tras, actor);
+            errorAsiento = asiento.EsCorrecto ? null : asiento.Errores;
+        }
+        catch (ExcepcionDatos ex)
+        {
+            errorAsiento = [ex.Error];
+        }
+        return new ResultadoValidacion(await ObtenerAsync(idFactura) ?? tras, [], errorAsiento, envio);
     }
 
     /// <summary>Vuelve a generar el asiento de una factura validada (por ejemplo, tras corregir una cuenta), con su registro del libro de IVA. No duplica.</summary>

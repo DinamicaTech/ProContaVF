@@ -124,7 +124,8 @@
               <MenuItem InputGestureText="{pc:Tecla Facturas.EnviarCorreo}" Header="{Binding TextoEnviarCorreo}" Command="{Binding EnviarCorreoCommand}" pc:Iconos.Icono="{StaticResource Icono.send}"
                         ToolTip="Envía por correo las facturas validadas seleccionadas con su PDF: con una, abre el compositor para revisarla; con varias, las envía sin abrir ventanas y al final muestra el resumen" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.VerCorreo}" Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
-              <MenuItem Header="Enviar pendientes a VeriFactu" IsEnabled="False" ToolTip="{Binding MotivoVeriFactu}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}" />
+              <MenuItem Header="{Binding TextoEnviarVeriFactu}" Command="{Binding EnviarVeriFactuCommand}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}"
+                        ToolTip="Envía a la AEAT las facturas seleccionadas que están numeradas y pendientes de validar: tras una comunicación dudosa reenvía el mismo registro, sin crear otro; las aceptadas pasan a Validada y se contabilizan" />
               <Separator />
               <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas" />
             </ContextMenu>

@@ -92,6 +92,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         SubirLineaCommand = new ComandoDelegado(p => { if (p is LineaFacturaVM l) MoverLinea(l, -1); }, p => EditableLineas && p is LineaFacturaVM l && Lineas.IndexOf(l) > 0);
         BajarLineaCommand = new ComandoDelegado(p => { if (p is LineaFacturaVM l) MoverLinea(l, 1); }, p => EditableLineas && p is LineaFacturaVM l && Lineas.IndexOf(l) is var i && i >= 0 && i < Lineas.Count - 1);
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => PuedeEnviarCorreo);
+        EnviarVeriFactuCommand = new ComandoDelegado(() => _ = EnviarVeriFactuAsync(), () => PuedeEnviarVeriFactu);
         VolverCommand = new ComandoDelegado(() => { if (_p is null) _modulo.VolverAlListado(); else _modulo.VolverAProgramadas(); });
     }
 
@@ -156,8 +157,10 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public string? TextoRectifica => _f.EsRectificativa && _f.NumeroFacturaRectificada is { } n ? $"Rectifica a {n}" : null;
     public bool SinVeriFactu => _veriFactuActivo && _f.SinVeriFactu && !_f.EsBorrador;
 
-    /// <summary>El botón de VeriFactu solo se ve con el parámetro general activado.</summary>
-    public bool MostrarEnviarVeriFactu => _veriFactuActivo && EsValidada;
+    /// <summary>«Enviar a VeriFactu» solo se ve con el parámetro general activado y la factura numerada pero sin aceptar por la AEAT.</summary>
+    public bool MostrarEnviarVeriFactu => _p is null && _veriFactuActivo && _f.Estado == EstadoFactura.PendienteValidar;
+    private bool PuedeEnviarVeriFactu => MostrarEnviarVeriFactu && _puedeValidar && !_cargando && !_enviandoVeriFactu;
+    private bool _enviandoVeriFactu;
     public bool MostrarPdf => _p is null;
 
     /// <summary>«Enviar por correo…» se ofrece en una factura validada, sin volver al listado (facturacion/pantallas 2026-11-15).</summary>
@@ -172,6 +175,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public string? MotivoSoloLectura =>
         _cargando ? null
         : !EsBorrador && _validadaModificable && _puedeEditar ? null
+        : _f.Estado == EstadoFactura.PendienteValidar ? "Esta factura ya tiene número y está pendiente de que la AEAT la acepte: solo puedes cambiar sus notas internas. Pulsa «Enviar a VeriFactu» para reintentarlo."
         : !EsBorrador ? "Esta factura ya se ha enviado a VeriFactu o está rectificada: solo puedes cambiar sus notas internas. Para corregirla, crea una rectificativa."
         : !_puedeEditar ? "Tu perfil es de consulta: puedes ver el borrador pero no cambiarlo."
         : null;
@@ -606,6 +610,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public ICommand BajarLineaCommand { get; }
     public ICommand VolverCommand { get; }
     public ICommand EnviarCorreoCommand { get; }
+    public ICommand EnviarVeriFactuCommand { get; }
 
     /// <summary>
     /// Se ha añadido una línea y el foco debe ir a ella: a la cantidad si viene de un concepto, o al nombre si es una
@@ -613,7 +618,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     /// </summary>
     public event Action<bool>? LineaAnadida;
 
-    public string MotivoVeriFactu => "VeriFactu aún no está disponible en esta versión.";
+    public string MotivoVeriFactu => "Envía a la AEAT la factura numerada; si la acepta, queda validada y se genera su asiento.";
 
     // ---------- carga ----------
 
@@ -997,9 +1002,30 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         if (opcion != 1) return;
         var r = await _s.Facturas.ValidarAsync(_f.IdFactura, _f.Version, _s.Actor, aceptarAvisos: true);
         if (!r.Validada) { MostrarIncidencias(r.Incidencias); return; }
+        await MostrarResultadoAsync(r);
+    }
+
+    /// <summary>Reintenta el envío a la AEAT de la factura numerada y pendiente (rechazo corregido, comunicación dudosa, turno ocupado…).</summary>
+    private async Task EnviarVeriFactuAsync()
+    {
+        _enviandoVeriFactu = true;
+        try
+        {
+            var r = await _s.Facturas.EnviarAVeriFactuAsync(_f.IdFactura, _s.Actor);
+            if (!r.Validada) { MostrarIncidencias(r.Incidencias); return; }
+            await MostrarResultadoAsync(r);
+        }
+        finally { _enviandoVeriFactu = false; }
+    }
+
+    private async Task MostrarResultadoAsync(ResultadoValidacion r)
+    {
         await MostrarAsync(r.Factura!);
         _modulo.FacturaCambiada(r.Factura!.IdFactura);
-        if (r.Contabilizada) _modulo.Avisar($"Factura {r.Factura!.NumeroFactura} validada y contabilizada.");
+        if (r.PendienteAeat)
+            _modulo.Dialogos.Preguntar($"Factura {r.Factura!.NumeroFactura} pendiente de la AEAT", r.MotivoPendiente!, null,
+                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        else if (r.Contabilizada) _modulo.Avisar($"Factura {r.Factura!.NumeroFactura} {(r.VeriFactu is { Aceptado: true } ? "aceptada por la AEAT, validada" : "validada")} y contabilizada.");
         else
             MostrarErrores($"Factura {r.Factura!.NumeroFactura} validada sin asiento", r.ErrorContabilizacion ?? [],
                 "La factura ya tiene su número y no cambia. El asiento no se ha podido generar; corrige lo que se indica y contabilízala desde Facturas.");
