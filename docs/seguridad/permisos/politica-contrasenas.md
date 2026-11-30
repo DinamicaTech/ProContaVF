@@ -1,12 +1,11 @@
 ---
 title: Política de contraseñas
-status: draft
 depends_on: [seguridad/acceso, seguridad/pantallas, plataforma/mantenimiento/configuracion-general-temas, datos/esquema]
 threads:
   - 2026-11-30 09:50 · Política de contraseñas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GGh84EmuzUyyj8QWWMeEsZc
 ---
 ## Summary
-Política de contraseñas de los operadores, configurable en Configuración › Parámetros y tablas › General › Acceso con tres parámetros: «Contraseña obligatoria», «Longitud mínima de la contraseña» (0 a 64) y «Tipos de carácter exigidos» (0 a 4, entre mayúsculas, minúsculas, números y símbolos). Por defecto no exige nada, como el criterio anterior. Se aplica al poner o cambiar una contraseña (ficha del tercero, «Cambiar mi contraseña» al pulsar el operador de la cabecera y asistente del primer administrador), con las reglas a la vista marcadas ✓ o ✗, y al entrar: quien no tiene contraseña siendo obligatoria, entra con una que no cumple o tiene una provisional, pone una nueva antes de elegir sociedad. La que un administrador pone a otro operador es provisional. Código: `PoliticaContrasena` (src/ProConta.Seguridad/Permisos), `ServicioOperadores` y `ServicioAcceso`, `VentanaContrasena` (src/ProConta.App). Sigue en borrador hasta que el propietario lo pruebe.
+Política de contraseñas de los operadores, configurable en Configuración › Parámetros y tablas › General › Acceso con tres parámetros: «Contraseña obligatoria», «Longitud mínima de la contraseña» (0 a 64) y «Tipos de carácter exigidos» (0 a 4, entre mayúsculas, minúsculas, números y símbolos). Por defecto no exige nada, como el criterio anterior. Se aplica al poner o cambiar una contraseña (ficha del tercero, «Cambiar mi contraseña» al pulsar el operador de la cabecera y asistente del primer administrador), con las reglas a la vista marcadas ✓ o ✗, y al entrar: quien no tiene contraseña siendo obligatoria, entra con una que no cumple o tiene una provisional, pone una nueva antes de elegir sociedad. La que un administrador pone a otro operador es provisional. Código: `PoliticaContrasena` (src/ProConta.Seguridad/Permisos), `ServicioOperadores` y `ServicioAcceso`, `VentanaContrasena` (src/ProConta.App).
 **Aceptación:** con los parámetros por defecto todo sigue igual que hoy. Con la contraseña obligatoria, un operador sin contraseña no puede elegir sociedad sin definir una que cumpla; una contraseña que no cumple se rechaza en el alta, en el cambio y en el asistente; la que pone un administrador a otro se cambia en la primera entrada. Lo comprueban `PoliticaContrasenaTests` y `PoliticaContrasenasAccessTests` (Seguridad.Tests) y `FichasConfiguracionTests` (Facturacion.Tests).
 
 ## Decisions
@@ -21,6 +20,7 @@ Política de contraseñas de los operadores, configurable en Configuración › 
   - La ventana de contraseña (`VentanaContrasena`, la misma para los tres usos) enseña cada regla con ✓ o ✗ según se escribe y solo activa «Guardar» cuando se cumplen todas y las dos coinciden; el servicio lo vuelve a comprobar (error Seguridad.ContrasenaNoCumple, que dice qué falta).
   - Al activar la contraseña obligatoria no se avisa ni se ofrece ponerla en ese momento, como se propuso: el motor de Parámetros y tablas no tiene avisos al guardar. Quien no la tenga la pone al entrar, y antes puede ponerla con «Cambiar mi contraseña».
   - Siguen fuera (seguridad/permisos 2026-10-31 16:54): bloqueo por intentos, caducidad, segundo factor e historial de contraseñas.
+- 2026-11-30 09:59 · Validado por el propietario: «Ok, perfecto. Ya puedes fusionar. Ya he probado la pantalla, está ok.»
 
 ## Requirements
 - 2026-11-14 20:04 · En fases más avanzadas del proyecto ya lo afinaremos más
@@ -32,6 +32,7 @@ Política de contraseñas de los operadores, configurable en Configuración › 
 - 2026-11-30 09:30 · answer: operador que no cumple al entrar → (a) la cambia en ese momento; si cancela, no entra
 - 2026-11-30 09:30 · answer: contraseña puesta por un administrador a otro → (a) provisional, la cambia en su primera entrada
 - 2026-11-30 09:30 · answer: «Cambiar mi contraseña» → (a) sí, para el propio operador
+- 2026-11-30 09:59 · Ya puedes fusionar.
 
 ## Hand-over
-- 2026-11-30 09:50 · Hecho: política, migración del esquema 90, parámetros, ventana de contraseña, cambio obligado al entrar y «Cambiar mi contraseña», con pruebas (rama claude/politica-contrasenas). Pendiente: que el propietario lo pruebe en la app para quitar el borrador.
+- 2026-11-30 09:50 · Hecho: política, migración del esquema 90, parámetros, ventana de contraseña, cambio obligado al entrar y «Cambiar mi contraseña», con pruebas (rama claude/politica-contrasenas, PR #214). Validado por el propietario el 2026-11-30 09:59; nada pendiente.
