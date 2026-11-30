@@ -62,8 +62,12 @@ public sealed class ModuloMayor(ContextoMayor contexto, IAnfitrionPestanas anfit
         }
     }
 
+    /// <summary>«Ver la factura» y «Ver la línea N43» del menú y de la ventana del asiento (contabilidad/asientos 2026-11-30); los conecta la aplicación.</summary>
+    public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
+
     private void Conectar(MayorVM vm)
     {
+        vm.Enlaces = Enlaces;
         if (_asientos is not { } a) return;
         vm.NuevoAsiento = (cuenta, importe) => _ = a.AbrirNuevoAsync(cuenta, importe);
         vm.AsistenteCorreccion = (id, cuenta) => _ = a.AbrirCorreccionAsync(id, cuenta);
@@ -103,7 +107,7 @@ public sealed class ModuloMayor(ContextoMayor contexto, IAnfitrionPestanas anfit
     /// </summary>
     public Task VerAsientoAsync(int idAsiento)
     {
-        var vm = new MayorVM(contexto, dialogos, anfitrion.Avisar, []) { AbrirEnMayor = c => Abrir(c) };
+        var vm = new MayorVM(contexto, dialogos, anfitrion.Avisar, []) { AbrirEnMayor = c => Abrir(c), Enlaces = Enlaces };
         return vm.VerAsientoAsync(idAsiento);
     }
 

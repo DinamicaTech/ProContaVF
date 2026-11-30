@@ -811,6 +811,38 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     }, "buscar los movimientos similares");
 
     /// <summary>
+    /// «Ver la línea N43» de un asiento (contabilidad/asientos 2026-11-30): selecciona estas líneas y pone la primera en el detalle. Si
+    /// alguna no está entre las leídas, marca todos los ejercicios y vuelve a leer (no se sabe de qué año es); si los filtros las ocultan,
+    /// los quita.
+    /// </summary>
+    public async Task IrALineasAsync(IReadOnlyList<int> ids)
+    {
+        if (ids.Count == 0) return;
+        if (ids.Any(id => _todas.All(f => f.Id != id)) && Ejercicios.Any(e => !e.Marcado))
+        {
+            foreach (var e in Ejercicios) e.FijarSinAvisar(true);
+            Avisar(nameof(TextoEjercicios));
+            await CargarAsync();
+            _contexto.Avisar("He marcado todos los ejercicios para enseñarte la línea del asiento.");
+        }
+        var filas = _todas.Where(f => ids.Contains(f.Id)).ToList();
+        if (filas.Count == 0)
+        {
+            _contexto.Avisar("La línea del asiento ya no está en la lista: puede que se haya revertido su importación. Pulsa Actualizar (F5).");
+            return;
+        }
+        if (filas.Any(f => !_filas.Contains(f)))
+        {
+            QuitarFiltros();
+            _contexto.Avisar("He quitado los filtros para enseñarte la línea del asiento.");
+        }
+        _seleccion.Clear();
+        foreach (var f in filas) _seleccion.Add(f.Id);
+        Actual = filas[0];
+        Filtrar();
+    }
+
+    /// <summary>
     /// Selecciona una línea en la lista y la pone en el detalle: si es de un ejercicio no marcado, lo marca y vuelve a leer; si los filtros
     /// la ocultan, los quita.
     /// </summary>

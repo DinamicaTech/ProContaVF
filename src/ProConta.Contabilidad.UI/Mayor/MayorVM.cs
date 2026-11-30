@@ -22,6 +22,8 @@ public interface IDialogosMayor
     /// <summary>Selector de cuentas: devuelve el código elegido (subcuenta o código corto) o null.</summary>
     string? ElegirCuenta(SelectorCuentasVM selector, string titulo);
     void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor);
+    /// <summary>La ventana del asiento con botones propios («Ver la factura», «Ver la línea N43»): cierran la ventana y hacen su acción.</summary>
+    void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones) => VerAsiento(asiento, abrirMayor);
     void VerHistorial(FilaMayor fila, IReadOnlyList<CambioApunteMayor> cambios);
     void Error(string titulo, string mensaje);
 
@@ -133,6 +135,8 @@ public sealed class MayorVM : ModeloVista
 
     /// <summary>Abre la pestaña del Mayor con unas cuentas (lo fija el contenedor; en el embebido, para salir de las cuentas del tercero).</summary>
     public Action<IReadOnlyList<string>>? AbrirEnMayor { get; set; }
+    /// <summary>«Ver la factura» y «Ver la línea N43» del menú y de la ventana del asiento (contabilidad/asientos 2026-11-30).</summary>
+    public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
 
     /// <summary>Abre la pestaña del Mayor buscando unas facturas en todas las cuentas (embebido).</summary>
     public Action<IReadOnlyList<string>>? BuscarEnMayor { get; set; }
@@ -331,12 +335,27 @@ public sealed class MayorVM : ModeloVista
                 _dialogos.Error("El asiento ya no existe", $"El asiento {idAsiento} se ha borrado o regenerado. Actualiza la lista (F5) para ver cómo está ahora.");
                 return;
             }
-            _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c));
+            await MostrarAsientoAsync(a);
         }
         catch (Exception ex)
         {
             _dialogos.Error("No he podido abrir el asiento", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo en un momento.");
         }
+    }
+
+    /// <summary>
+    /// La ventana del asiento; con <see cref="Enlaces"/>, con los botones «Ver la factura» y «Ver la línea N43» del asiento (desactivados
+    /// con su motivo si no tiene), leídos en el momento.
+    /// </summary>
+    private async Task MostrarAsientoAsync(AsientoMayor a)
+    {
+        if (Enlaces is not { } enlaces)
+        {
+            _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c));
+            return;
+        }
+        var botones = await enlaces.BotonesAsync(a.IdAsiento);
+        _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c), botones);
     }
 
     /// <summary>Busca facturas en todas las cuentas; en el embebido, en una pestaña del Mayor.</summary>
@@ -400,6 +419,7 @@ public sealed class MayorVM : ModeloVista
         try
         {
             await trabajo();
+            if (Enlaces is { } enlaces) await enlaces.ActualizarAsync();
             Refrescar();
         }
         catch (Exception ex)
@@ -582,7 +602,7 @@ public sealed class MayorVM : ModeloVista
                 _dialogos.Error("El asiento ya no existe", $"El asiento {fila.Fila.IdAsiento} se ha borrado o regenerado desde que cargaste el mayor. Actualiza la vista (F5) para verlo como está ahora.");
                 return;
             }
-            _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c));
+            await MostrarAsientoAsync(a);
         }
         catch (Exception ex)
         {
@@ -806,3 +826,8 @@ public sealed class MayorVM : ModeloVista
         return string.Join(" · ", partes);
     }
 }
+/// <summary>
+/// Botón propio de la ventana del asiento (contabilidad/asientos 2026-11-30): cierra la ventana y hace su acción; sin poder hacerla,
+/// sale desactivado y su ayuda dice por qué.
+/// </summary>
+public sealed record BotonVisorAsiento(string Texto, string Ayuda, string? PorQueNo, Action Hacer);
