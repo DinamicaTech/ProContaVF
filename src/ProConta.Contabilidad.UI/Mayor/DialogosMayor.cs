@@ -126,7 +126,9 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
 
     private static readonly DependencyProperty ToggleButtonIsChecked = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty;
 
-    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor)
+    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor) => VerAsiento(a, abrirMayor, []);
+
+    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones)
     {
         var d = new DialogoProConta
         {
@@ -188,7 +190,25 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         d.Content = cuerpo;
         var cerrar = new Button { Content = "Cerrar", IsCancel = true, IsDefault = true, ToolTip = "Cierra el asiento (solo lectura: aquí no se cambia nada)" };
         cerrar.Click += (_, _) => d.DialogResult = false;
-        d.Botones = cerrar;
+        if (botones.Count == 0) d.Botones = cerrar;
+        else
+        {
+            // «Ver la factura» y «Ver la línea N43» (contabilidad/asientos 2026-11-30): cierran la ventana y abren el documento.
+            var fila = new StackPanel { Orientation = Orientation.Horizontal };
+            Action? despues = null;
+            foreach (var b in botones)
+            {
+                var boton = new Button { Content = b.Texto, ToolTip = b.PorQueNo ?? b.Ayuda, IsEnabled = b.PorQueNo is null, Margin = new Thickness(0, 0, 8, 0) };
+                ToolTipService.SetShowOnDisabled(boton, true);
+                boton.Click += (_, _) => { despues = b.Hacer; d.DialogResult = true; };
+                fila.Children.Add(boton);
+            }
+            fila.Children.Add(cerrar);
+            d.Botones = fila;
+            d.ShowDialog();
+            despues?.Invoke();
+            return;
+        }
         d.ShowDialog();
     }
 

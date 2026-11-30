@@ -27,4 +27,24 @@ public sealed class ModuloLineasN43(ConsultaLineasN43 consulta, ServicioLineasN4
         anfitrion.Abrir(_lineas);
         _ = _lineas.IniciarAsync();
     }
+
+    /// <summary>
+    /// Abre (o activa) Líneas N43 con unas líneas seleccionadas y la primera en el detalle: «Ver la línea N43» de un asiento
+    /// (contabilidad/asientos 2026-11-30).
+    /// </summary>
+    public async Task AbrirLineasAsync(IReadOnlyList<int> ids)
+    {
+        if (_lineas is not null)
+        {
+            anfitrion.Activar(_lineas);
+            await _lineas.CargarAsync();
+        }
+        else
+        {
+            _lineas = new LineasN43VM(consulta, servicio, conciliacion, asignador, dialogos, contexto, () => _lineas = null, busqueda, remesas, ajustes, similares, activos, plataformas);
+            anfitrion.Abrir(_lineas);
+            await _lineas.IniciarAsync();
+        }
+        await _lineas.IrALineasAsync(ids);
+    }
 }

@@ -73,6 +73,8 @@
       <MenuItem Header="{Binding AccionMayor.Texto}" Command="{Binding AccionMayor.Comando}" ToolTip="{Binding AccionMayor.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.VerMayor}" />
       <MenuItem Header="{Binding AccionContrapartida.Texto}" Command="{Binding AccionContrapartida.Comando}" ToolTip="{Binding AccionContrapartida.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Contrapartida}" />
       <MenuItem InputGestureText="{pc:Tecla Diario.Origen}" Header="{Binding AccionOrigen.Texto}" Command="{Binding AccionOrigen.Comando}" ToolTip="{Binding AccionOrigen.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Factura}" Header="{Binding AccionFactura.Texto}" Command="{Binding AccionFactura.Comando}" ToolTip="{Binding AccionFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.LineaN43}" Header="{Binding AccionLineaN43.Texto}" Command="{Binding AccionLineaN43.Comando}" ToolTip="{Binding AccionLineaN43.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <Separator />
       <MenuItem Header="{Binding AccionPuntear.Texto}" Command="{Binding AccionPuntear.Comando}" ToolTip="{Binding AccionPuntear.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Puntear}" />
       <MenuItem Header="{Binding AccionDocumento.Texto}" Command="{Binding AccionDocumento.Comando}" ToolTip="{Binding AccionDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.AsignarDocumento}" />
@@ -102,6 +104,8 @@
     <pc:Atajo Id="Diario.Correccion" Command="{Binding AccionCorreccion.Comando}" />
     <pc:Atajo Id="Diario.Base" Command="{Binding AccionBase.Comando}" />
     <pc:Atajo Id="Diario.Origen" Command="{Binding AccionOrigen.Comando}" />
+    <pc:Atajo Id="Diario.Factura" Command="{Binding AccionFactura.Comando}" />
+    <pc:Atajo Id="Diario.LineaN43" Command="{Binding AccionLineaN43.Comando}" />
     <pc:Atajo Id="Diario.Concepto" Command="{Binding AccionConcepto.Comando}" />
     <pc:Atajo Id="Diario.Cuenta" Command="{Binding AccionCuenta.Comando}" />
     <pc:Atajo Id="Diario.Centro" Command="{Binding AccionCentro.Comando}" />

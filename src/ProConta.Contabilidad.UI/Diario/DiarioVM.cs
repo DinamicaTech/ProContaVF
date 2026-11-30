@@ -140,6 +140,8 @@ public sealed class DiarioVM : ModeloVista
         AccionMayor = new("Ver el Mayor", "Abre el Mayor de las cuentas seleccionadas en su ejercicio, en una pestaña", VerMayor);
         AccionContrapartida = new("Ir a la contrapartida", "Selecciona el apunte de la contrapartida, en el mismo asiento", IrAContrapartida);
         AccionOrigen = new("Abrir el origen", "Abre el documento que generó este asiento en su pantalla", () => { if (UnAsiento is { } a) AbrirOrigen?.Invoke(a); });
+        AccionFactura = new("Ver la factura", "Abre el PDF de la factura de venta o de compra que generó este asiento", () => { if (UnAsiento is { } a && Enlaces is { } e) _ = e.VerFacturaAsync(a.IdAsiento); });
+        AccionLineaN43 = new("Ver la línea N43", "Abre Líneas N43 con el movimiento bancario que contabiliza este asiento", () => { if (UnAsiento is { } a && Enlaces is { } e) _ = e.VerLineaN43Async(a.IdAsiento); });
         AccionPuntear = new("Puntear", "Marca o desmarca los apuntes como revisados; también en automáticos y periodos cerrados", () => _ = PuntearAsync());
         AccionDocumento = new("Asignar número de factura…", "Pone el número de factura o documento en los apuntes seleccionados; también en automáticos y periodos cerrados", () => _ = AsignarDocumentoAsync());
         AccionConcepto = new("Cambiar el concepto…", "Cambia el concepto de los apuntes seleccionados, también en automáticos; pide el motivo", () => _ = CambiarConceptoAsync());
@@ -165,6 +167,8 @@ public sealed class DiarioVM : ModeloVista
     /// <summary>Por qué no se puede abrir el origen de un asiento automático (null: se puede con <see cref="AbrirOrigen"/>).</summary>
     public Func<AsientoDiario, string?>? PorQueNoAbrirOrigen { get; set; }
     public Action<AsientoDiario>? AbrirOrigen { get; set; }
+    /// <summary>«Ver la factura» y «Ver la línea N43» (contabilidad/asientos 2026-11-30); sin ellos, las opciones salen desactivadas.</summary>
+    public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
     /// <summary>Convierte el HTML del Diario en PDF (el motor de informes); sin él, solo se exporta a Excel.</summary>
     public Func<string, byte[]>? HtmlAPdf { get; set; }
     public Action<string>? AbrirFichero { get; set; }
@@ -250,6 +254,7 @@ public sealed class DiarioVM : ModeloVista
             CentrosFiltro = [new(null, "Todos", "Con cualquier centro de coste o sin él"), .. centros.Select(c => new OpcionDiario<int?>(c.IdCentroCoste, $"{c.Codigo} · {c.Nombre}", c.RutaJerarquica))];
             _centro = CentrosFiltro.FirstOrDefault(c => c.Valor == idCentro) ?? CentrosFiltro[0];
             _datos = await _ctx.Fuente.CargarAsync(_ctx.Trabajo.IdSociedad, _anterior is null ? [_trabajo] : [_anterior, _trabajo]);
+            if (Enlaces is { } enlaces) await enlaces.ActualizarAsync();
             _diferencias = _anterior is null ? [] : CalculadoraDiario.DiferenciasApertura(_datos, _anterior, _trabajo);
             if (_desde is null && _hasta is null && _periodo.Length > 0) PonerFechasDelPeriodo(_periodo);
         }
@@ -535,6 +540,8 @@ public sealed class DiarioVM : ModeloVista
     public AccionDiarioVM AccionMayor { get; }
     public AccionDiarioVM AccionContrapartida { get; }
     public AccionDiarioVM AccionOrigen { get; }
+    public AccionDiarioVM AccionFactura { get; }
+    public AccionDiarioVM AccionLineaN43 { get; }
     public AccionDiarioVM AccionPuntear { get; }
     public AccionDiarioVM AccionDocumento { get; }
     public AccionDiarioVM AccionConcepto { get; }
@@ -574,6 +581,10 @@ public sealed class DiarioVM : ModeloVista
             unApunte ?? (contra.Count == 0 ? "Este apunte no tiene contrapartida" : contra.Count > 1 ? $"Tiene varias ({string.Join(", ", contra)}): míralas en la ficha" : null));
         AccionOrigen.Poner(a1 is { EsAutomatico: true } ? $"Abrir el origen: {a1.Referencia}" : "Abrir el origen",
             unAsiento ?? (!a1!.EsAutomatico ? "Asiento manual, sin origen" : AbrirOrigen is null ? "No disponible aquí" : PorQueNoAbrirOrigen?.Invoke(a1)));
+        AccionFactura.Poner(a1 is null || Enlaces is null ? "Ver la factura" : Enlaces.TextoFactura(a1.IdAsiento),
+            unAsiento ?? (Enlaces is null ? "No disponible aquí" : Enlaces.PorQueNoFactura(a1!.IdAsiento)));
+        AccionLineaN43.Poner(a1 is null || Enlaces is null ? "Ver la línea N43" : Enlaces.TextoLineaN43(a1.IdAsiento),
+            unAsiento ?? (Enlaces is null ? "No disponible aquí" : Enlaces.PorQueNoLineaN43(a1!.IdAsiento)));
         AccionPuntear.Poner(_sel.Count > 0 && _sel.All(l => l.Punteado) ? "Quitar el punteo" : "Puntear", nada);
         AccionDocumento.Poner("Asignar número de factura…", nada);
         AccionConcepto.Poner("Cambiar el concepto…", nada ?? cerrado);

@@ -184,7 +184,21 @@ public partial class PantallaMayor : UserControl
 
         menu.Items.Add(Opcion("Ver asiento", "Icono.eye", () => _ = _vm.VerAsientoAsync(sel[0]), CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirSeleccion),
             una is not null ? "Abre el asiento completo en solo lectura" : "Abre el asiento de la primera fila seleccionada en solo lectura"));
-        menu.Items.Add(Proxima("Ver línea Norma 43", "Icono.bank", "Llega con las pantallas de Norma 43: abrirá la línea del extracto bancario de este apunte"));
+        // «Ver la factura» y «Ver la línea N43» del asiento (contabilidad/asientos 2026-11-30): con filas de un solo asiento.
+        var idsAsiento = sel.Select(f => f.Fila.IdAsiento).Distinct().ToList();
+        var enlaces = _vm.Enlaces;
+        var unSoloAsiento = idsAsiento.Count == 1 ? null : "Elige filas de un solo asiento";
+        var idAsiento = idsAsiento[0];
+        menu.Items.Add(Opcion(enlaces is null || unSoloAsiento is not null ? "Ver la factura" : enlaces.TextoFactura(idAsiento), "Icono.doc",
+            () => _ = enlaces!.VerFacturaAsync(idAsiento), CatalogoAtajos.Actual.Tecla("Mayor.VerFactura"),
+            "Abre el PDF de la factura de venta o de compra que generó el asiento de esta fila",
+            enlaces is not null && unSoloAsiento is null && enlaces.PorQueNoFactura(idAsiento) is null,
+            unSoloAsiento ?? enlaces?.PorQueNoFactura(idAsiento) ?? "No disponible aquí"));
+        menu.Items.Add(Opcion(enlaces is null || unSoloAsiento is not null ? "Ver la línea N43" : enlaces.TextoLineaN43(idAsiento), "Icono.bank",
+            () => _ = enlaces!.VerLineaN43Async(idAsiento), CatalogoAtajos.Actual.Tecla("Mayor.VerLineaN43"),
+            "Abre Líneas N43 con el movimiento bancario que contabiliza el asiento de esta fila",
+            enlaces is not null && unSoloAsiento is null && enlaces.PorQueNoLineaN43(idAsiento) is null,
+            unSoloAsiento ?? enlaces?.PorQueNoLineaN43(idAsiento) ?? "No disponible aquí"));
         menu.Items.Add(Opcion("Ver historial del apunte", "Icono.hist", () => _ = _vm.VerHistorialAsync(sel[0]), CatalogoAtajos.Actual.Tecla("Mayor.VerHistorial"),
             "Cambios guardados del apunte: fecha, operador, motivo, campo, antes y después", una is not null && una.Fila.NumeroApuntes == 1,
             "Elige una sola fila de la vista Normal: el historial es de un apunte"));
