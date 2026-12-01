@@ -161,9 +161,40 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
         if (ReferenceEquals(pestana, _recibidas)) _recibidas = null;
     }
 
-    /// <summary>Una factura cambió (reservado para otras pantallas que muestren facturas de compra).</summary>
+    /// <summary>Una factura cambió: se actualizan las otras pantallas que muestran facturas de compra (también las fichas de terceros abiertas).</summary>
     internal void FacturaCambiada(FacturasRecibidasVM origen)
     {
         if (_recibidas is not null && !ReferenceEquals(origen, _recibidas)) _ = _recibidas.CargarAsync();
+        RefrescarComprasTerceros();
+    }
+
+    /// <summary>«Ver en Facturas recibidas…» de la ficha del tercero: abre la pestaña buscando por el NIF (o el nombre) del proveedor.</summary>
+    internal void VerDeProveedor(string texto)
+    {
+        AbrirRecibidas();
+        if (_recibidas is not null) _recibidas.Busqueda = texto;
+    }
+
+    // ---------- pestaña Compras de la ficha de terceros ----------
+
+    private readonly List<WeakReference<ComprasTerceroVM>> _comprasTerceros = [];
+
+    /// <summary>
+    /// Pestaña Compras de la ficha de un tercero (terceros/pantallas 2026-12-01): la vista con sus facturas recibidas, o null si
+    /// no es proveedor ni acreedor de la sociedad de trabajo.
+    /// </summary>
+    public async Task<object?> CrearComprasTerceroAsync(int idTercero, string nombre)
+    {
+        if (await ComprasTerceroVM.CrearAsync(this, idTercero, nombre) is not { } vm) return null;
+        _comprasTerceros.RemoveAll(r => !r.TryGetTarget(out _));
+        _comprasTerceros.Add(new WeakReference<ComprasTerceroVM>(vm));
+        return new Vistas.VistaComprasTercero { DataContext = vm };
+    }
+
+    private void RefrescarComprasTerceros()
+    {
+        foreach (var r in _comprasTerceros.ToList())
+            if (r.TryGetTarget(out var vm)) _ = vm.CargarAsync();
+            else _comprasTerceros.Remove(r);
     }
 }

@@ -977,16 +977,24 @@
           </DockPanel>
         </TabItem>
 
-        <!-- ===================== Huecos de otras áreas ===================== -->
-        <TabItem ToolTip="Facturas programadas y emitidas del cliente (llega con el desarrollo de facturación)">
+        <!-- ===================== Pestañas de otras áreas ===================== -->
+        <TabItem ToolTip="Facturas del cliente en la sociedad activa: arriba sus programadas y abajo las emitidas; al elegir una programada, solo las facturas que ha generado">
           <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[4]}" /></TabItem.Header>
-          <pc:VistaEstado Estado="Vacio" Titulo="Ventas llega con el desarrollo de facturación"
-                          Mensaje="Aquí verás primero las facturas programadas del cliente y después las emitidas; al elegir una programación, solo las facturas que ha generado. Doble clic abrirá la factura en su pestaña de Facturas." />
+          <Grid>
+            <ContentControl Content="{Binding VentasCliente}" FontWeight="Normal" Visibility="{Binding HayVentas, Converter={StaticResource Visible}}" />
+            <pc:VistaEstado Estado="{Binding EstadoSinVentas}" Titulo="{Binding TituloSinVentas}" Mensaje="{Binding MensajeSinVentas}"
+                            TextoAccion="{Binding AccionSinVentas}" ComandoAccion="{Binding IrARolClienteCommand}"
+                            Visibility="{Binding HayVentas, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          </Grid>
         </TabItem>
-        <TabItem ToolTip="Facturas recibidas del proveedor (llega con el desarrollo de compras)">
+        <TabItem ToolTip="Facturas recibidas del proveedor o acreedor en la sociedad activa, con el resumen del gasto y las facturas periódicas que faltan">
           <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[5]}" /></TabItem.Header>
-          <pc:VistaEstado Estado="Vacio" Titulo="Compras llega con el desarrollo de compras"
-                          Mensaje="Aquí verás las facturas recibidas del proveedor, con su estado de contabilización y el acceso a cada factura y a su PDF." />
+          <Grid>
+            <ContentControl Content="{Binding ComprasProveedor}" FontWeight="Normal" Visibility="{Binding HayCompras, Converter={StaticResource Visible}}" />
+            <pc:VistaEstado Estado="{Binding EstadoSinCompras}" Titulo="{Binding TituloSinCompras}" Mensaje="{Binding MensajeSinCompras}"
+                            TextoAccion="{Binding AccionSinCompras}" ComandoAccion="{Binding IrARolProveedorCommand}"
+                            Visibility="{Binding HayCompras, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          </Grid>
         </TabItem>
         <TabItem ToolTip="Nóminas del empleado en la sociedad activa: código en la gestoría, cuenta 465, totales del año y cada nómina con su asiento"
                  Visibility="{Binding HayNominas, Converter={StaticResource Visible}}">
