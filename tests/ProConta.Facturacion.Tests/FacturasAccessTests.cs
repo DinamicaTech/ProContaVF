@@ -612,6 +612,25 @@ public sealed class FacturasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task LaPestanaVentasDelTerceroLeeLasFacturasDeSuCliente()
+    {
+        // terceros/pantallas 2026-12-01: la consulta por cliente y sociedad devolvía 0 filas por el orden de los parámetros en Access.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).Validada);
+        await BorradorAsync(servicio);
+        var consulta = new ConsultaFacturas(Bd);
+        Assert.Equal(_idCliente, await consulta.ClienteDeTerceroAsync(_idTercero));
+        var filas = await consulta.ListarDeClienteAsync(_ctx.IdSociedad, _idCliente);
+        Assert.Equal(2, filas.Count);
+        Assert.All(filas, f => Assert.Equal(_idCliente, f.IdCliente));
+        Assert.Empty(await consulta.ListarDeClienteAsync("ZZZ", _idCliente));
+        var cobros = await consulta.CobrosDeClienteAsync(_idCliente);
+        Assert.Equal(SituacionCobro.Pendiente, cobros[b.IdFactura]);
+    }
+
+    [Fact]
     public async Task ValidacionesALaVezNoRepitenNumero()
     {
         await PrepararAsync();
