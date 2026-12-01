@@ -52,6 +52,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 20:15 · Compras: facturas recibidas del proveedor o acreedor (por su Id de proveedor, y por su NIF las que aún no tienen proveedor asignado) de todos los ejercicios de la sociedad, con fecha, número, fichero, cuenta, centro de coste, base, IVA, retención (oculta de fábrica), total, estado y asiento. Tarjetas: gasto (base), IVA soportado, media mensual y facturas sin contabilizar; aviso de las facturas periódicas que faltan (compras/facturas-recurrentes-pendientes) con acceso a esa pantalla. Menú contextual: Abrir (en Facturas recibidas), Abrir el PDF, Abrir la carpeta, Copiar ruta y Actualizar; cabecera: «Ver en Facturas recibidas…». Sin «Nueva»: las facturas de compra entran por su carpeta.
 - 2026-12-01 20:15 · Sin el rol Cliente (Ventas) o Proveedor (Compras) la pestaña sigue visible con un aviso que explica cómo verla y el botón «Ir a Roles» (propietario 2026-12-01 20:00, «Mejor aviso»). El contenedor conecta `ModuloTerceros.VentasEmbebidas` y `ComprasEmbebidas`, que crean facturación y compras.
 - 2026-12-01 21:08 · Fusionado e instalado en producción con el OK del propietario (PR #234).
+- 2026-12-01 21:45 · Corregido: la pestaña Ventas salía vacía en producción porque Access asignaba en otro orden los parámetros de la consulta por cliente y sociedad; ahora los ejercicios de la sociedad van como lista y solo queda el parámetro del cliente (PR #235, prueba Access nueva). Las facturas migradas del ERP no llevan su programada, así que elegir una programada antigua deja la lista vacía.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-05, 09, 11, 15: comportamiento del domicilio, pastilla de destinatarios, búsqueda modal, pestaña Ventas
@@ -95,6 +96,8 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 20:00 · answer: las 8 preguntas de la maqueta v1 → «1. Si 2. Ok 3. Ok 4. Ok 5. Ok 6. Mejor aviso 7. Ok 8. Ok» (todas como se recomendaban salvo la 6: sin rol, aviso con acceso a Roles en lugar de ocultar la pestaña)
 - 2026-12-01 20:00 · Adelante con el desarrollo
 - 2026-12-01 21:08 · ok, fusiona y pasa a producción
+- 2026-12-01 21:33 · Facturas de venta no me aparecen, por ejemplo, Marta Amat
+- 2026-12-01 21:37 · Ok, cuando acabes fusiona y a producción
 
 ## Hand-over
 - 2026-11-01 10:46 · Hecho: buscador, ficha completa con sus diez pestañas, motores y pruebas (147 sin BD y 204 con Access, todas superadas), compilado en `C:\Docs\Codigo\ProContaVF-build` con la BD de prueba `capturas-terceros\prueba-terceros.accdb` (operador «capturas» sin contraseña) y capturas a 2560×1440 en la misma carpeta. Pendiente: validación del propietario (cuadros de mensaje, arrastre de perfiles y foco tras el CP, que solo se comprueban a mano); la BD real está en la versión 1 del esquema y necesita el ActualizadorEsquema (con `--origen-formas-pago`) antes de abrirla con esta versión; Ventas, Compras, Contabilidad y Documentos llegan con sus áreas.
