@@ -97,8 +97,12 @@ public sealed class ConsultaFacturas(IBaseDatos bd)
     /// </summary>
     public async Task<IReadOnlyList<FilaFactura>> ListarDeClienteAsync(string idSociedad, int idCliente)
     {
-        var filas = await bd.EjecutarAsync(s => s.ConsultarAsync(
-            Sql + "WHERE f.IdCliente = ? AND f.IdSociedadEjercicio IN (SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ?)", Mapear, idCliente, idSociedad));
+        // Los ejercicios se leen antes y van como lista de números: con una subconsulta con parámetro en el WHERE, Access
+        // asigna los parámetros en otro orden y la consulta no devolvía nada (terceros/pantallas 2026-12-01 21:33).
+        var ejercicios = await EjerciciosAsync(idSociedad);
+        if (ejercicios.Count == 0) return [];
+        var lista = string.Join(",", ejercicios.Select(e => e.IdSociedadEjercicio.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var filas = await bd.EjecutarAsync(s => s.ConsultarAsync(Sql + $"WHERE f.IdCliente = ? AND f.IdSociedadEjercicio IN ({lista})", Mapear, idCliente));
         return Ordenar(filas);
     }
 
