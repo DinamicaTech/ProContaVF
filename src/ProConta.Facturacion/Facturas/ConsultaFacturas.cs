@@ -77,6 +77,55 @@ public sealed class ConsultaFacturas(IBaseDatos bd)
         return Ordenar(filas);
     }
 
+    /// <summary>Ejercicios de la sociedad (IdSociedadEjercicio y año), del más antiguo al más reciente.</summary>
+    public async Task<IReadOnlyList<(int IdSociedadEjercicio, int Ejercicio)>> EjerciciosAsync(string idSociedad)
+    {
+        var filas = await bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdSociedadEjercicio, Ejercicio FROM SociedadesEjercicios WHERE IdSociedad = ?",
+            r => (Id: r.Entero("IdSociedadEjercicio"), Anio: (r.Texto("Ejercicio") ?? "").Trim()), idSociedad));
+        return filas.Where(f => int.TryParse(f.Anio, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _))
+            .Select(f => (f.Id, int.Parse(f.Anio, System.Globalization.CultureInfo.InvariantCulture))).OrderBy(f => f.Item2).ToList();
+    }
+
+    /// <summary>Cliente (rol Cliente) del tercero; null si el tercero no es cliente.</summary>
+    public async Task<int?> ClienteDeTerceroAsync(int idTercero) =>
+        await bd.EjecutarAsync(s => s.EscalarAsync("SELECT MIN(IdCliente) FROM Clientes WHERE IdTercero = ?", idTercero)) is { } v and not DBNull
+            ? Convert.ToInt32(v, System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    /// <summary>
+    /// Facturas y borradores de un cliente en todos los ejercicios de la sociedad (pestaña Ventas de la ficha del tercero,
+    /// terceros/pantallas 2026-12-01), con el orden por defecto del listado.
+    /// </summary>
+    public async Task<IReadOnlyList<FilaFactura>> ListarDeClienteAsync(string idSociedad, int idCliente)
+    {
+        var filas = await bd.EjecutarAsync(s => s.ConsultarAsync(
+            Sql + "WHERE f.IdCliente = ? AND f.IdSociedadEjercicio IN (SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ?)", Mapear, idCliente, idSociedad));
+        return Ordenar(filas);
+    }
+
+    /// <summary>
+    /// Situación de cobro de las facturas de un cliente según la conciliación bancaria (norma43/remesas): el primer recibo en
+    /// Facturas.LineaN43 y su devolución en Facturas.LineaN43Devolucion, y los siguientes intentos en ReintentosSEPA.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, SituacionCobro>> CobrosDeClienteAsync(int idCliente)
+    {
+        var (facturas, reintentos) = await bd.EjecutarAsync(async s =>
+        {
+            var f = await s.ConsultarAsync(
+                "SELECT IdFactura, EstadoFactura, ImporteTotal, LineaN43, LineaN43Devolucion FROM Facturas WHERE IdCliente = ?",
+                r => new CobroLeido(r.Entero("IdFactura"), (EstadoFactura)r.Entero("EstadoFactura"), r.Decimal("ImporteTotal"),
+                    r.EnteroNulo("LineaN43") is int c and > 0, r.EnteroNulo("LineaN43Devolucion") is int d and > 0), idCliente);
+            var re = await s.ConsultarAsync(
+                "SELECT r.IdFactura, r.Intento, r.LineaN43Devolucion FROM ReintentosSEPA AS r INNER JOIN Facturas AS f ON r.IdFactura = f.IdFactura WHERE f.IdCliente = ?",
+                r => (IdFactura: r.Entero("IdFactura"), Intento: r.Entero("Intento"), Devuelto: r.EnteroNulo("LineaN43Devolucion") is int d and > 0), idCliente);
+            return (f, re);
+        });
+        var ultimos = reintentos.GroupBy(r => r.IdFactura).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Intento).First().Devuelto);
+        return facturas.ToDictionary(f => f.IdFactura,
+            f => CobroFactura.Situacion(f.Estado, f.Total, f.Cobrada, ultimos.TryGetValue(f.IdFactura, out var devuelto) ? devuelto : f.Devuelta));
+    }
+
+    private sealed record CobroLeido(int IdFactura, EstadoFactura Estado, decimal Total, bool Cobrada, bool Devuelta);
+
     public Task<FilaFactura?> FilaAsync(int idFactura) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(Sql + "WHERE f.IdFactura = ?", Mapear, idFactura));
 
@@ -119,4 +168,37 @@ public sealed class ConsultaFacturas(IBaseDatos bd)
             (r.EnteroNulo("NumVentas") ?? 0) > 0,
             r.Texto("DescripcionAbreviada"));
     }
+}
+
+/// <summary>Situación de cobro de una factura de venta en la pestaña Ventas de la ficha del tercero.</summary>
+public enum SituacionCobro
+{
+    /// <summary>No se cobra: borrador, rectificada, rectificativa o total cero o negativo.</summary>
+    NoAplica,
+    /// <summary>Sin ningún cobro conciliado.</summary>
+    Pendiente,
+    /// <summary>El último recibo se devolvió y no se ha vuelto a cobrar.</summary>
+    Devuelta,
+    /// <summary>Cobrada por un movimiento bancario conciliado cuyo recibo no se devolvió.</summary>
+    Cobrada,
+}
+
+/// <summary>Regla de la situación de cobro (terceros/pantallas 2026-12-01), sin BD.</summary>
+public static class CobroFactura
+{
+    /// <param name="cobrada">Tiene un primer cobro conciliado (Facturas.LineaN43).</param>
+    /// <param name="ultimoDevuelto">El último intento de cobro (el primero o el último de ReintentosSEPA) está devuelto.</param>
+    public static SituacionCobro Situacion(EstadoFactura estado, decimal total, bool cobrada, bool ultimoDevuelto) =>
+        estado is EstadoFactura.Borrador or EstadoFactura.Rectificada or EstadoFactura.RectificacionPendiente || total <= 0m ? SituacionCobro.NoAplica
+        : !cobrada ? SituacionCobro.Pendiente
+        : ultimoDevuelto ? SituacionCobro.Devuelta
+        : SituacionCobro.Cobrada;
+
+    public static string Texto(SituacionCobro s) => s switch
+    {
+        SituacionCobro.Pendiente => "Pendiente",
+        SituacionCobro.Devuelta => "Devuelta",
+        SituacionCobro.Cobrada => "Cobrada",
+        _ => "",
+    };
 }

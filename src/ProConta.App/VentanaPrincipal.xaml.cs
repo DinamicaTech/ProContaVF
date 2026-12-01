@@ -311,6 +311,9 @@ public partial class VentanaPrincipal : Window
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
             new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
+        // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
+        _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
+        _terceros.ComprasEmbebidas = _compras.CrearComprasTerceroAsync;
         // «Ver la factura» de un asiento de compra: el PDF registrado de la factura (contabilidad/asientos 2026-11-30).
         _enlacesOrigen.VerFacturaCompra = id => VerPdfFacturaCompraAsync(serviciosCompras.Facturas, id);
 

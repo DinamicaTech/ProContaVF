@@ -398,6 +398,38 @@ public sealed class ServicioFacturasCompra(
             return filas;
         }, cancelacion);
 
+    /// <summary>
+    /// Facturas recibidas de un tercero (sus proveedores en la sociedad, o su NIF si la factura no tiene proveedor) en unos
+    /// ejercicios, con el PDF localizado: pestaña Compras de la ficha del tercero (terceros/pantallas 2026-12-01).
+    /// </summary>
+    public Task<IReadOnlyList<FilaFacturaCompra>> ListarDeTerceroAsync(IReadOnlyList<ContextoSociedadEjercicio> ejercicios, IReadOnlyList<int> idsProveedor, string? nif,
+        CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync<IReadOnlyList<FilaFacturaCompra>>(async s =>
+        {
+            var todas = new List<FilaFacturaCompra>();
+            if (ejercicios.Count == 0) return todas;
+            var raiz = await RaizAsync(s, ejercicios[0].IdSociedad);
+            foreach (var ctx in ejercicios)
+            {
+                var filas = await RepositorioFacturasCompra.ListarAsync(s, ctx, idsProveedor, nif);
+                var carpeta = await CarpetaAsync(s, raiz, ctx);
+                foreach (var f in filas.Where(f => f.RutasGuardadas.Count > 0)) f.RutaPdf = LocalizarPdf(f.RutasGuardadas, raiz, carpeta);
+                todas.AddRange(filas);
+            }
+            return todas;
+        }, cancelacion);
+
+    /// <summary>Ejercicios de la sociedad, del más antiguo al más reciente.</summary>
+    public Task<IReadOnlyList<ContextoSociedadEjercicio>> EjerciciosAsync(string idSociedad, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync<IReadOnlyList<ContextoSociedadEjercicio>>(async s =>
+        {
+            var filas = await s.ConsultarAsync("SELECT IdSociedadEjercicio, Ejercicio FROM SociedadesEjercicios WHERE IdSociedad = ?",
+                r => (Id: r.Entero("IdSociedadEjercicio"), Anio: (r.Texto("Ejercicio") ?? "").Trim()), idSociedad);
+            return filas.Where(f => int.TryParse(f.Anio, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                .Select(f => new ContextoSociedadEjercicio(idSociedad, f.Id, int.Parse(f.Anio, CultureInfo.InvariantCulture)))
+                .OrderBy(c => c.Ejercicio).ToList();
+        }, cancelacion);
+
     private async Task<string?> RaizAsync(ISesionDatos s, string idSociedad)
     {
         var (_, raiz) = await RepositorioFacturasCompra.EmpresaAsync(s, idSociedad);
