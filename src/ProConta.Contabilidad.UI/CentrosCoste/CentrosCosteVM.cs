@@ -64,7 +64,7 @@ public sealed record FilaUso(string Que, string Cuantos, string Ayuda);
 public sealed record AvisoFicha(TipoNota Tipo, string Texto);
 
 /// <summary>
-/// Datos maestros › Centros de coste (contabilidad/centros-coste/mantenimiento, maqueta v2): árbol con código, nombre, actividad de IVA (propia o heredada,
+/// Parámetros y tablas › Contabilidad e IVA › Centros de coste (contabilidad/centros-coste/mantenimiento, maqueta v2): árbol con código, nombre, actividad de IVA (propia o heredada,
 /// en cursiva), imputable o «Agrupa», apuntes, activos y estado; búsqueda, filtro Activos / De baja / Todos, desplegar y plegar; selección normal de
 /// Windows; «Nuevo centro…» en la cabecera y el resto en el menú contextual, solo sobre lo seleccionado; ficha del centro elegido a la derecha con
 /// Guardar y Cancelar al pie.
@@ -120,6 +120,8 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
     }
 
     // ---------- pestaña ----------
+    /// <summary>Dentro de Parámetros y tablas, que ya pone el título y la empresa en su cabecera: la vista no los repite.</summary>
+    public bool EnParametros { get; init; }
     public string Titulo => "Centros de coste";
     public string Ayuda => TieneCambios ? $"Centros de coste de {_ctx.RazonSocial}: la ficha de {_ficha?.Codigo} tiene cambios sin guardar" : $"Centros de coste de {_ctx.RazonSocial}";
     public string Icono => "layers";
