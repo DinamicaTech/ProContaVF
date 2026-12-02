@@ -147,6 +147,70 @@ public static class SemillaPlantillasAsiento
         }
     }
 
+    // ---------- claves de serie (contabilidad/plantillas-asiento/mantenimiento 2026-12-02 08:44) ----------
+
+    /// <summary>Clave de serie y nombre de cada plantilla del catálogo en vigor, en su orden.</summary>
+    public static IReadOnlyList<(string Clave, string Nombre)> ClavesSerie
+    {
+        get
+        {
+            using var doc = JsonDocument.Parse(JsonCatalogo);
+            return doc.RootElement.EnumerateArray().Select(e => (Texto(e, "claveSerie")!, e.GetProperty("nombre").GetString()!)).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Hecho si existe la columna ClaveSerie y alguna plantilla ya tiene su clave. No exige que estén todas: el propietario puede eliminar una
+    /// plantilla de serie que no haya usado, y eso no deja la migración a medias.
+    /// </summary>
+    public static async Task<bool> ClavesSerieAsignadasAsync(ISesionDatos s, EsquemaFisico e) =>
+        e.ExisteColumna("PlantillasAsiento", "ClaveSerie")
+        && Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasAsiento WHERE ClaveSerie IS NOT NULL"), CultureInfo.InvariantCulture) > 0;
+
+    /// <summary>
+    /// Pone su clave de serie a las plantillas comunes del catálogo que ya están en la BD (por su nombre, como las dejó la versión 44) y da de
+    /// alta las de serie que falten. Nunca cambia el contenido de una que exista.
+    /// </summary>
+    public static async Task AsignarClavesSerieAsync(ISesionDatos s)
+    {
+        foreach (var (clave, nombre) in ClavesSerie)
+        {
+            if (await IdPorClaveAsync(s, clave) is not null) continue;
+            if (await IdAsync(s, nombre) is int id)
+                await s.EjecutarAsync("UPDATE PlantillasAsiento SET ClaveSerie = ? WHERE IdPlantillaAsiento = ?", clave, id);
+        }
+        await AnadirSerieQueFaltenAsync(s);
+    }
+
+    /// <summary>
+    /// Siembra de plantillas de serie desde la versión 93: da de alta las del catálogo cuya clave de serie no está en la BD, con su clave, y no
+    /// toca ninguna que ya exista aunque el propietario la haya cambiado. Devuelve cuántas ha añadido. Una migración futura que traiga una
+    /// plantilla de serie nueva la añade al catálogo con su clave y llama a este método.
+    /// </summary>
+    public static async Task<int> AnadirSerieQueFaltenAsync(ISesionDatos s)
+    {
+        using var doc = JsonDocument.Parse(JsonCatalogo);
+        var anadidas = 0;
+        foreach (var p in doc.RootElement.EnumerateArray())
+        {
+            if (Texto(p, "claveSerie") is not { } clave || await IdPorClaveAsync(s, clave) is not null) continue;
+            await s.EjecutarAsync(
+                "INSERT INTO PlantillasAsiento (Nombre, Descripcion, Tipo, Clase, IdSociedad, Origen, ClaveProceso, ReglaFecha, AgruparPorCuenta, Activa, MotivoPropuesto, Ejemplo, Orden, ClaveSerie) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                p.GetProperty("nombre").GetString()!, Texto(p, "descripcion"), Texto(p, "tipo") ?? "USUARIO", Texto(p, "clase") ?? "CORRECCION", DBNull.Value,
+                Texto(p, "origen") ?? "NINGUNO", Texto(p, "claveProceso"), Texto(p, "reglaFecha") ?? "TRIMESTRE_ACTIVO", Logico(p, "agruparPorCuenta", false),
+                Logico(p, "activa", true), Texto(p, "motivoPropuesto"), p.TryGetProperty("ejemplo", out var ej) ? ej.GetRawText() : null,
+                (short)(p.TryGetProperty("orden", out var o) ? o.GetInt32() : 0), clave);
+            await InsertarDatosYLineasAsync(s, Convert.ToInt32(await s.UltimoIdAsync(), CultureInfo.InvariantCulture), p);
+            anadidas++;
+        }
+        return anadidas;
+    }
+
+    private static async Task<int?> IdPorClaveAsync(ISesionDatos s, string clave) =>
+        await s.EscalarAsync("SELECT TOP 1 IdPlantillaAsiento FROM PlantillasAsiento WHERE ClaveSerie = ?", clave) is { } v and not DBNull
+            ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : null;
+
     private static async Task InsertarDatosYLineasAsync(ISesionDatos s, int id, JsonElement p)
     {
         var orden = 0;

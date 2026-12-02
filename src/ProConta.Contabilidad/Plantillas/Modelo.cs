@@ -73,8 +73,12 @@ public sealed record PlantillaAsiento(
     string? MotivoPropuesto = null,
     string? Ejemplo = null,
     int Orden = 0,
-    ClasePlantilla Clase = ClasePlantilla.Correccion)
+    ClasePlantilla Clase = ClasePlantilla.Correccion,
+    string? ClaveSerie = null)
 {
+    /// <summary>Viene con el programa (tiene clave de serie): se puede devolver a su versión de serie.</summary>
+    public bool EsDeSerie => !string.IsNullOrWhiteSpace(ClaveSerie);
+
     /// <summary>Necesita un apunte (y su asiento) del Mayor.</summary>
     public bool ParteDeUnApunte => Origen is OrigenPlantilla.Apunte or OrigenPlantilla.Asiento;
 

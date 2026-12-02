@@ -140,6 +140,7 @@ public static class CatalogoMigraciones
         MigracionesCentrosCoste.CodigoUnico,
         MigracionesTerceros.FormaPagoCliente,
         MigracionesCorreo.VariosOrigenes,
+        MigracionesContabilidad.ClaveSeriePlantillas,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

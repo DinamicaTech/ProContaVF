@@ -348,8 +348,17 @@ public sealed class DiarioVM : ModeloVista
     public FiltroDiario Filtro => new()
     {
         Desde = _desde, Hasta = _hasta, Texto = _texto.Trim().Length == 0 ? null : _texto.Trim(), Cuenta = _cuenta.Length == 0 ? null : CuentaExpandida(),
-        Origen = _origen.Valor, Punteado = _punteo.Valor, IdCentroCoste = _centro.Valor,
+        Origen = _origen.Valor, Punteado = _punteo.Valor, IdCentroCoste = _centro.Valor, Plantilla = _plantilla,
     };
+
+    private string? _plantilla;
+
+    /// <summary>Solo los asientos hechos con esta plantilla (lo pone «Ver los asientos hechos con ella» del mantenimiento de plantillas).</summary>
+    public string? PlantillaFiltro
+    {
+        get => _plantilla;
+        set { if (Fijar(ref _plantilla, string.IsNullOrWhiteSpace(value) ? null : value)) { Avisar(nameof(Fichas), nameof(HayFichas)); Filtrar(); } }
+    }
 
     /// <summary>«629.1» vale por 6290001, como en el resto de pantallas.</summary>
     private string CuentaExpandida() => _cuenta.Contains('.') && Cuentas.BuscadorCuentas.ExpandirPunto(_cuenta) is { } c ? c : _cuenta;
@@ -366,10 +375,11 @@ public sealed class DiarioVM : ModeloVista
             if (_origen.Valor is not null) Ficha($"Origen: {_origen.Texto}", () => OrigenFiltro = Origenes[0]);
             if (_punteo.Valor is not null) Ficha(_punteo.Texto, () => PunteoFiltro = Punteos[0]);
             if (_centro.Valor is not null) Ficha($"Centro: {_centro.Texto}", () => CentroFiltro = CentrosFiltro[0]);
+            if (_plantilla is not null) Ficha($"Plantilla: {_plantilla}", () => PlantillaFiltro = null);
             return lista;
         }
     }
-    public bool HayFichas => _texto.Trim().Length > 0 || _cuenta.Length > 0 || _origen.Valor is not null || _punteo.Valor is not null || _centro.Valor is not null;
+    public bool HayFichas => _texto.Trim().Length > 0 || _cuenta.Length > 0 || _origen.Valor is not null || _punteo.Valor is not null || _centro.Valor is not null || _plantilla is not null;
 
     private void QuitarFiltros()
     {
@@ -378,10 +388,11 @@ public sealed class DiarioVM : ModeloVista
         _origen = Origenes[0];
         _punteo = Punteos[0];
         _centro = CentrosFiltro[0];
+        _plantilla = null;
         _periodo = PeriodoEjercicio;
         _errorFechas = null;
         PonerFechasDelPeriodo(_periodo);
-        Avisar(nameof(TextoFiltro), nameof(Cuenta), nameof(OrigenFiltro), nameof(PunteoFiltro), nameof(CentroFiltro), nameof(ErrorFechas));
+        Avisar(nameof(TextoFiltro), nameof(Cuenta), nameof(OrigenFiltro), nameof(PunteoFiltro), nameof(CentroFiltro), nameof(PlantillaFiltro), nameof(ErrorFechas));
         Filtrar();
     }
 

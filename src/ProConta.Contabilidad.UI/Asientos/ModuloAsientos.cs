@@ -139,6 +139,22 @@ public sealed class ModuloAsientos(Func<IFuenteAsientoManual> fuente, IAnfitrion
         return AbrirAsync(vm => vm.IniciarModificarAsync(idAsiento, corregirAutomatico), ejercicio);
     }
 
+    /// <summary>
+    /// Abre Parámetros y tablas › Plantillas de asiento con la plantilla de ese id elegida («Editar esta plantilla…» del asiento manual y del
+    /// asistente de corrección). Lo conecta la aplicación; sin él, el botón no se ve.
+    /// </summary>
+    public Action<int>? EditarPlantilla { get; set; }
+
+    /// <summary>Asiento nuevo con una guía ya elegida («Probar en el asiento manual…» del mantenimiento de plantillas).</summary>
+    public Task AbrirNuevoConPlantillaAsync(int idPlantilla) => AbrirAsync(async vm =>
+    {
+        await vm.IniciarNuevoAsync();
+        return vm.ElegirPlantilla(idPlantilla) ? ProConta.Nucleo.Resultados.Resultado.Correcto()
+            : ProConta.Nucleo.Resultados.Resultado.Fallo(new ProConta.Nucleo.Resultados.Error("Plantillas.NoSeOfrece", "Esta plantilla no se ofrece en el asiento manual.", null,
+                "Solo se ofrecen las guías activas de esta empresa (las correcciones salen en el asistente de corrección del Mayor).",
+                "Actívala, o guarda antes sus cambios, y vuelve a probarla."));
+    });
+
     /// <summary>Asiento nuevo con las cuentas e importes de otro («Usar como base de un asiento nuevo»).</summary>
     public Task AbrirNuevoDesdeAsync(int idAsiento) => AbrirAsync(vm => vm.IniciarNuevoDesdeAsync(idAsiento));
 
@@ -147,6 +163,7 @@ public sealed class ModuloAsientos(Func<IFuenteAsientoManual> fuente, IAnfitrion
         var deTrabajo = fuente();
         var otro = ejercicio is not null && ejercicio.IdSociedadEjercicio != deTrabajo.Contexto.IdSociedadEjercicio && ParaEjercicio is { } crear ? crear(ejercicio) : ((IFuenteAsientoManual, IDialogosAsiento)?)null;
         var vm = new AsientoManualVM(otro?.Item1 ?? deTrabajo, otro?.Item2 ?? dialogos);
+        if (EditarPlantilla is { } editar) vm.EditarPlantillaPedida += editar;
         var r = await iniciar(vm);
         if (!r.EsCorrecto)
         {

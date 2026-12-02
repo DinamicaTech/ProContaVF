@@ -64,7 +64,10 @@ Desde el 2026-11-29 16:52, un apartado puede llevar un texto que lo explica, bot
   - `TextoPie(registro)` añade un texto al pie cuando no hay cambios («Sin cambios · Modificado el 27/11/2026 por Ronald»).
   - `CampoMantenimiento.Oculto`: el campo se lee y se guarda, pero no se ve en la ficha.
   - `ProveedorConComplemento` reenvía `SoloApartados` y `TextoPie`.
-  - Sin cambio de esquema.- 2026-12-02 19:42 · Entrada Contabilidad e IVA › «Centros de coste», tras Actividades (IVA), con vista propia (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): `ProveedorCentrosCoste` (src/ProConta.Contabilidad.UI/CentrosCoste) implementa `IProveedorConVistaPropia` y enseña la misma pantalla de árbol y ficha que tenía en Datos maestros, sin repetir el título ni la empresa de la cabecera genérica. No usa «Nuevo…» ni «Eliminar» genéricos (los tiene la vista). El permiso que cuenta es el propio de centros de coste (MAESTROS.CENTROS_COSTE), que comprueba su servicio; el de Parámetros y tablas no lo cambia.
+  - Sin cambio de esquema.
+- 2026-12-02 08:53 · Derivado de contabilidad/plantillas-asiento/mantenimiento: entrada «Plantillas de asiento» en el área «Contabilidad e IVA» de Parámetros y tablas, con vista propia (`IProveedorConVistaPropia`), descrita en ese nodo.
+- 2026-12-02 19:42 · Entrada Contabilidad e IVA › «Centros de coste», tras Actividades (IVA), con vista propia (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): `ProveedorCentrosCoste` (src/ProConta.Contabilidad.UI/CentrosCoste) implementa `IProveedorConVistaPropia` y enseña la misma pantalla de árbol y ficha que tenía en Datos maestros, sin repetir el título ni la empresa de la cabecera genérica. No usa «Nuevo…» ni «Eliminar» genéricos (los tiene la vista). El permiso que cuenta es el propio de centros de coste (MAESTROS.CENTROS_COSTE), que comprueba su servicio; el de Parámetros y tablas no lo cambia.
+- 2026-12-02 20:20 · Entrada Contabilidad e IVA › «Plan de cuentas», la primera del área, con vista propia (contabilidad/cuenta-contable/mantenimiento 2026-12-02 19:51): `ProveedorPlanCuentas` (src/ProConta.Contabilidad.UI/PlanCuentas) implementa `IProveedorConVistaPropia` con el árbol del plan del ejercicio de trabajo y su ficha. No usa «Nuevo…» ni «Eliminar» genéricos (los tiene la vista). Permiso: el de editar Parámetros y tablas; sin él se abre de solo consulta.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 8 RF-MAN-01..05: pantalla por proveedores, editores, servicios tipados para datos con invariantes, catálogo conocido
@@ -107,6 +110,8 @@ Desde el 2026-11-29 16:52, un apartado puede llevar un texto que lo explica, bot
 - 2026-11-29 16:52 · Derived from plataforma/mantenimiento/configuracion-general-temas, plataforma/mantenimiento/estado-conexion-integraciones y correo/pantallas/cuenta-correo-apartados: apartados con descripción, botones y plegado con resumen; registro único en apartados en vez de pestañas; texto en el pie; campos ocultos; banda del estado de la conexión.
 - 2026-12-02 19:42 · Derived from contabilidad/centros-coste/mantenimiento: entrada «Centros de coste» en Contabilidad e IVA, tras Actividades (IVA), con su vista propia de árbol y ficha.
 - 2026-11-30 10:26 · Derived from facturacion/verifactu: en la ficha de Empresas, junto al certificado digital, el entorno de VeriFactu de la empresa (Pruebas o Producción); una BD de pruebas solo admite Pruebas.
+- 2026-12-02 08:53 · Derived from contabilidad/plantillas-asiento/mantenimiento: entrada «Plantillas de asiento» con vista propia en el área «Contabilidad e IVA».
+- 2026-12-02 19:51 · Derived from contabilidad/cuenta-contable/mantenimiento: entrada «Plan de cuentas» en Contabilidad e IVA, la primera del área, con su vista propia de árbol y ficha.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: contrato, servicio, proveedores y pantalla, con pruebas sin BD (validación, búsqueda, permisos, solo consulta) y contra Access (series y conceptos). Pendiente: probar la pantalla en el equipo del propietario; Correo, VeriFactu y Ubicación de datos llegan con sus nodos.

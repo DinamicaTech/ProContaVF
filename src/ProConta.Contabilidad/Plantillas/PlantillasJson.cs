@@ -48,7 +48,8 @@ public static class PlantillasJson
         Texto(e, "motivoPropuesto"),
         e.TryGetProperty("ejemplo", out var ej) ? ej.GetRawText() : null,
         e.TryGetProperty("orden", out var or) ? or.GetInt32() : 0,
-        Clase(Texto(e, "clase"), Tipo(Texto(e, "tipo"))));
+        Clase(Texto(e, "clase"), Tipo(Texto(e, "tipo"))),
+        Texto(e, "claveSerie"));
 
     /// <summary>
     /// Lee el ejemplo de una plantilla: ejercicio y trimestre activo, cuentas de la empresa (113, 570), nombres de cuentas, asiento de
