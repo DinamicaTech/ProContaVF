@@ -543,8 +543,40 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             await h.Anotar(esEmpleado ? "Empleado" : esSocio ? "Socio" : deCliente ? "Cliente" : "Proveedor", idRol.Value, "MODIFICACION", $"{campo} {cuentas.IdSociedad}",
                 await DescribirIdentidadAsync(s, actual), await DescribirIdentidadAsync(s, deseada));
         }
+        return await GuardarPagoClienteAsync(s, t, cuentas, h);
+    }
+
+    /// <summary>
+    /// Forma y día de pago por defecto del cliente en la sociedad (terceros/roles 2026-12-02 08:47): van en la fila CLIENTE de
+    /// CuentasClientesSociedad, así que necesitan la cuenta de cliente. Solo cambian aquí, a mano; las facturas no los tocan.
+    /// </summary>
+    private static async Task<Error?> GuardarPagoClienteAsync(ISesionDatos s, Tercero t, CuentasRolesFicha cuentas, Historial h)
+    {
+        var (forma, dia) = (cuentas.FormaPagoCliente, cuentas.DiaPagoCliente);
+        var antes = await ServicioRoles.PagoClienteAsync(s, t.IdTercero, cuentas.IdSociedad);
+        if (antes.Forma == forma && antes.Dia == dia) return null;
+        if (dia is < 1 or > 31)
+            return new Error("Roles.DiaPagoNoValido", $"El día de pago por defecto del cliente tiene que estar entre 1 y 31; has puesto {dia}.", null,
+                "Es el día del mes en que vence el cobro de sus facturas.", "Corrígelo en Roles › Cliente o déjalo vacío.");
+        if (t.Roles.Cliente?.IdCliente is not int idCliente)
+            return forma is null && dia is null ? null : new Error("Roles.PagoSinRol", "No puedo guardar la forma de pago por defecto porque el tercero no tiene el rol Cliente.",
+                null, "La forma y el día de pago por defecto son del rol Cliente.", "Activa el rol Cliente en la pestaña Roles o deja vacíos la forma y el día de pago.");
+        var filas = await s.EjecutarAsync("UPDATE CuentasClientesSociedad SET IdFormaPagoDefecto = ?, DiaPagoDefecto = ? WHERE IdCliente = ? AND IdSociedad = ? AND Clase = ?",
+            forma, dia, idCliente, cuentas.IdSociedad, ServicioRoles.TextoClase(ClaseCuentaRol.Cliente));
+        if (filas == 0)
+            return forma is null && dia is null ? null : new Error("Roles.PagoSinCuenta",
+                "No puedo guardar la forma de pago por defecto del cliente porque no tiene cuenta de cliente en esta empresa.", null,
+                "La forma y el día de pago por defecto se guardan junto a su cuenta de cliente de la empresa.",
+                "Pulsa «Auto» en la cuenta de cliente (o elige una) y vuelve a guardar, o deja vacíos la forma y el día de pago.");
+        if (antes.Forma != forma)
+            await h.Anotar("Cliente", idCliente, "MODIFICACION", $"FormaPagoDefecto {cuentas.IdSociedad}", await DescribirFormaPagoAsync(s, antes.Forma), await DescribirFormaPagoAsync(s, forma));
+        if (antes.Dia != dia)
+            await h.Anotar("Cliente", idCliente, "MODIFICACION", $"DiaPagoDefecto {cuentas.IdSociedad}", antes.Dia?.ToString(System.Globalization.CultureInfo.InvariantCulture), dia?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return null;
     }
+
+    private static async Task<string?> DescribirFormaPagoAsync(ISesionDatos s, byte? forma) =>
+        forma is byte id ? await s.ConsultarPrimeroAsync("SELECT Descripcion FROM FormasPago WHERE Id = ?", f => f.Texto("Descripcion"), id) ?? $"Forma de pago {id}" : null;
 
     /// <summary>Código y nombre de la cuenta más reciente de una identidad (solo lectura de contabilidad, para el historial).</summary>
     private static async Task<string?> DescribirIdentidadAsync(ISesionDatos s, int? identidad) =>

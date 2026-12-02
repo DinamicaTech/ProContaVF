@@ -74,6 +74,8 @@ public static class CambiosFicha
 
         Rol(cambios, "Cliente", original.Roles.Cliente?.Activo, actual.Roles.Cliente?.Activo);
         Campo(PestanaFicha.Roles, "Cliente · Notas", original.Roles.Cliente?.Notas, actual.Roles.Cliente?.Notas);
+        if (original.CuentasRoles?.FormaPagoCliente != actual.CuentasRoles?.FormaPagoCliente) cambios.Add(new(PestanaFicha.Roles, "Cliente · Forma de pago por defecto"));
+        if (original.CuentasRoles?.DiaPagoCliente != actual.CuentasRoles?.DiaPagoCliente) cambios.Add(new(PestanaFicha.Roles, "Cliente · Día de pago"));
         Rol(cambios, "Proveedor", original.Roles.Proveedor?.Activo, actual.Roles.Proveedor?.Activo);
         Campo(PestanaFicha.Roles, "Proveedor · Notas", original.Roles.Proveedor?.Notas, actual.Roles.Proveedor?.Notas);
         Rol(cambios, "Contacto", original.Roles.Contacto?.Activo, actual.Roles.Contacto?.Activo);

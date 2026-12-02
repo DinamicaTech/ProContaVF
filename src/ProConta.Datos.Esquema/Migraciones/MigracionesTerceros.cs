@@ -6,6 +6,29 @@ namespace ProConta.Datos.Esquema.Migraciones;
 /// <summary>Migraciones pedidas por los nodos de terceros (docs/datos/esquema.md, Requirements).</summary>
 public static class MigracionesTerceros
 {
+    /// <summary>
+    /// Forma y día de pago por defecto del cliente en cada empresa (terceros/roles 2026-12-02 08:47): columnas de la fila CLIENTE de
+    /// CuentasClientesSociedad, que se fijan a mano en la ficha (Roles › Cliente). Facturación las propone antes que las de la última factura
+    /// del cliente y las del ejercicio. Solo estructura: los clientes existentes empiezan sin ellas.
+    /// </summary>
+    public static Migracion FormaPagoCliente { get; } = new(
+        "20261202_0900_FORMA_PAGO_CLIENTE", 261202090,
+        "Forma y día de pago por defecto del cliente en cada empresa (CuentasClientesSociedad).",
+        "terceros/roles",
+        new AnadirColumna("CuentasClientesSociedad", "IdFormaPagoDefecto", "BYTE"),
+        new PasoPersonalizado("Relacionar CuentasClientesSociedad.IdFormaPagoDefecto con FormasPago",
+            "ALTER TABLE CuentasClientesSociedad ADD CONSTRAINT FK_CCS_FormaPagoDefecto FOREIGN KEY (IdFormaPagoDefecto) REFERENCES FormasPago (Id)",
+            (_, e) => Task.FromResult(MigracionesOrganizacion.TieneRelacion(e, "CuentasClientesSociedad", "FK_CCS_FormaPagoDefecto")),
+            (s, _) => s.EjecutarAsync("ALTER TABLE CuentasClientesSociedad ADD CONSTRAINT FK_CCS_FormaPagoDefecto FOREIGN KEY (IdFormaPagoDefecto) REFERENCES FormasPago (Id)")),
+        new AnadirColumna("CuentasClientesSociedad", "DiaPagoDefecto", "BYTE"))
+    {
+        Descripciones =
+        [
+            new("CuentasClientesSociedad", "IdFormaPagoDefecto", "Forma de pago por defecto del cliente en la empresa (solo en la fila CLIENTE): la fija el operador en la ficha y se propone en sus facturas nuevas antes que la de su última factura y la del ejercicio."),
+            new("CuentasClientesSociedad", "DiaPagoDefecto", "Día de pago por defecto del cliente en la empresa (1 a 31, solo en la fila CLIENTE): se propone en sus facturas nuevas antes que el de su última factura."),
+        ],
+    };
+
     /// <summary>Versión de fila de la ficha del tercero, para la concurrencia optimista (las filas existentes empiezan en 0).</summary>
     public static Migracion VersionTercero { get; } = new(
         "20261031_1905_TERCEROS_VERSION", 261031003,
