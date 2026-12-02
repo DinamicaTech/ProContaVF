@@ -151,7 +151,7 @@ public sealed class BuscadorCuentasVM : ModeloVista
     {
         var c = (cuenta ?? "").Trim();
         if (c.Length < 3 || BuscadorCuentas.EsSubcuenta(c) || !c.All(char.IsAsciiDigit))
-            return Resultado<string>.Fallo(new Error("Cuentas.CuentaNoValida", "Elige la cuenta (de 3 a 6 cifras) en la que va la subcuenta.", null, null, "Por ejemplo, 629 o 6299."));
+            return Resultado<string>.Fallo(new Error("Cuentas.CuentaNoValida", "Elige la cuenta (de 3 a 6 cifras) en la que va la subcuenta.", null, null, "Por ejemplo, 629 o 6299. Si no está en la lista, escribe su código o pulsa «Nueva cuenta…»."));
         if (!_soloGrupos && Limite is { } ampliado && !ampliado.Any(g => c.StartsWith(g, StringComparison.Ordinal) || g.StartsWith(c, StringComparison.Ordinal)))
             return Resultado<string>.Fallo(new Error("Cuentas.FueraDeGrupo", $"La cuenta {c} no se puede usar aquí.", null, null,
                 $"Elige una cuenta que empiece por {string.Join(", ", ampliado)}."));

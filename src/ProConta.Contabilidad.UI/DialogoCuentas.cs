@@ -283,6 +283,18 @@ public static class DialogoCuentas
         }
         string CodigoCuenta() => (cuenta.SelectedItem as Opcion<CuentaContable>)?.Valor?.Codigo ?? "";
 
+        // Lo que el operador escribe en el desplegable: al salir del campo el filtro lo cambia por el texto de la cuenta elegida,
+        // así que se guarda antes. Si es un código de 3 a 6 cifras que no está en el plan, «Siguiente» pasa a «Nueva cuenta»
+        // con ese código (prueba del propietario 2026-12-02: escribía 4759, pulsaba Siguiente y el texto se borraba).
+        var escrito = "";
+        cuenta.PreviewLostKeyboardFocus += (_, e) =>
+        {
+            var dentro = e.NewFocus is Visual v && v.IsDescendantOf(cuenta)
+                || e.NewFocus is ComboBoxItem it && ItemsControl.ItemsControlFromItemContainer(it) == cuenta;
+            if (!dentro) escrito = cuenta.Text ?? "";
+        };
+        cuenta.SelectionChanged += (_, _) => { if (cuenta.IsKeyboardFocusWithin) escrito = ""; };
+
         CuentaContable? creada = null;
         var paso = 1;
         var ocupado = false;
@@ -309,6 +321,20 @@ public static class DialogoCuentas
                 }
                 if (paso == 1)
                 {
+                    var tecleado = (cuenta.IsKeyboardFocusWithin ? cuenta.Text ?? "" : escrito).Trim();
+                    if (tecleado.Length >= 3 && tecleado.Length < BuscadorCuentas.LongitudSubcuenta && tecleado.All(char.IsAsciiDigit) && tecleado != CodigoCuenta())
+                    {
+                        if (padres.FirstOrDefault(p => p.Valor!.Codigo.Trim() == tecleado) is { } existente)
+                            cuenta.SelectedItem = existente;
+                        else
+                        {
+                            codigoNueva.Text = tecleado;
+                            escrito = "";
+                            paso = 3;
+                            IrAPaso(3);
+                            return;
+                        }
+                    }
                     var r = await vm.SiguienteCodigoAsync(CodigoCuenta());
                     if (!r.EsCorrecto) { Mostrar(r.Errores[0]); return; }
                     codigo.Text = r.Valor;
