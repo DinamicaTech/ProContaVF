@@ -61,7 +61,7 @@ public sealed class OpcionTipo(BuscadorTercerosVM buscador, string clave, string
 /// rol, perfil e inactivos, y resultados con roles, coincidencia y población. También sirve, en modo selección, para
 /// elegir un tercero en una ventana modal (relaciones).
 /// </summary>
-public sealed class BuscadorTercerosVM : Observable, IPestanaTrabajo
+public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
 {
     private readonly ServiciosTerceros _s;
     private readonly ModuloTerceros? _modulo;
@@ -93,6 +93,9 @@ public sealed class BuscadorTercerosVM : Observable, IPestanaTrabajo
         NuevoCommand = new ComandoDelegado(p => _modulo?.NuevaFicha(p as string));
         QuitarFiltrosCommand = new ComandoDelegado(QuitarFiltros, () => HayFiltros);
         ReintentarCommand = new ComandoDelegado(() => _ = BuscarAsync());
+        EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
+        FusionarCommand = new ComandoDelegado(() => _ = FusionarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
+        if (!modoSeleccion) _ = ComprobarPermisoAsync();
     }
 
     public bool ModoSeleccion { get; }

@@ -1,0 +1,377 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>ProConta Terceros Compras Ventas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: maqueta de una pantalla de escritorio para validar antes de programar
+   IDEA la ficha de terceros de ProContaVF tal como es, con sus pestañas Ventas y Compras ya rellenas
+   PICTURE las propias listas (programadas arriba, emitidas abajo; facturas recibidas) con su resumen y barras por mes
+   COLOUR tokens de las maquetas de ProContaVF: marino, papel cálido, naranja de acento
+   TYPE IBM Plex Sans + IBM Plex Mono (como la aplicación)
+   LAYOUT barra de demo, cabecera de la ficha, pestañas, resumen + gráfico, listas a todo el ancho; en móvil todo apilado */
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#DCE8F6;--gris:#EEF0F3;--s1:#2a78d6;--s0:#C9D3E0;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:2px 9px;font-size:12.5px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.dtabs{display:flex;gap:2px;background:var(--bg);padding-top:6px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.dtabs span{flex:none;padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap}
+.dtabs span.on{background:var(--card);color:var(--ink);font-weight:600;border:1px solid var(--ln3);border-bottom-color:var(--card);margin-bottom:-1px}
+.ficha{background:var(--card)}
+.fcab{display:flex;gap:12px;align-items:center;padding-block:12px;flex-wrap:wrap}
+.avt{width:34px;height:34px;border-radius:7px;background:var(--navy);color:#fff;display:grid;place-items:center;font:600 13px var(--f-ui)}
+.fcab h1{font:600 17px var(--f-ui);margin:0}
+.fcab .meta{font:12px var(--f-mono);color:var(--mut)}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.tipo{background:var(--ln2);color:var(--txt2)}
+.pill.rol{background:var(--greenb);color:var(--green);border:1px solid #BFDCCB}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.err{background:var(--redb);color:var(--red)}.pill.gr{background:var(--gris);color:var(--mut)}.pill.az{background:var(--blueb);color:var(--blue)}
+.ftabs{display:flex;gap:4px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.ftabs button{flex:none;border:0;background:none;padding:8px 10px;cursor:pointer;font-size:13.5px;color:var(--txt2);border-bottom:2px solid transparent;white-space:nowrap}
+.ftabs button.on{color:var(--ink);font-weight:600;border-bottom-color:var(--or2)}
+.ftabs button.otra{color:var(--mut)}
+.cuerpo{padding-block:12px;display:flex;flex-direction:column;gap:12px}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.lnk{border:0;background:none;color:var(--blue);cursor:pointer;padding:0;text-decoration:underline;font-size:13px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:4px 9px;font-size:13px;width:220px;max-width:100%}
+.lbl{font-size:12.5px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi{padding:10px 14px;border-right:1px solid var(--ln2)}
+.kpi:nth-child(2n){border-right:0}.kpi:nth-child(-n+2){border-bottom:1px solid var(--ln2)}
+.kpi .t{font-size:12px;color:var(--mut)}
+.kpi .v{font:600 19px var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .s{font-size:12px;color:var(--mut)}
+.up{color:var(--green)}.dn{color:var(--red)}
+.graf{padding:10px 14px 8px}
+.graf .t{font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.ley{display:inline-flex;align-items:center;gap:5px}.ley i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:120px;align-items:end;margin-top:8px}
+.mes{display:flex;gap:1px;align-items:end;height:100%;position:relative}
+.mes i{flex:1;border-radius:2px 2px 0 0;display:block}
+.mes i.a{background:var(--s0)}.mes i.b{background:var(--s1)}
+.meses{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mut);text-align:center;margin-top:3px}
+.ptit{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.ptit h2{font:600 14px var(--f-ui);margin:0}
+.filtro{background:var(--blueb);color:var(--blue);border-radius:6px;padding:2px 8px;font-size:12.5px;display:inline-flex;gap:8px;align-items:center}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;user-select:none}
+th{font-weight:600;font-size:12px;color:var(--mut);text-align:left;padding:6px 9px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2);position:sticky;top:0}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c{font-family:var(--f-mono);font-size:12.5px;color:var(--txt2)}
+td.d{white-space:normal;min-width:220px}
+tbody tr{cursor:default}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel{background:var(--selb)}
+tbody tr.borr td{color:var(--mut);font-style:italic}
+tbody tr.borr td .pill{font-style:normal}
+.scroll{max-height:380px;overflow:auto}
+.scroll.corto{max-height:170px}
+.pie{display:flex;gap:16px;flex-wrap:wrap;padding:7px 12px;font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 9px 9px}
+.pie b{color:var(--ink);font-variant-numeric:tabular-nums}
+.pie .ay{margin-left:auto}
+.aviso{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--ambb);border:1px solid #F2CFA8;color:var(--amb);border-radius:9px;padding:8px 12px;font-size:13px}
+.vacio{padding:42px 16px;text-align:center;color:var(--mut)}
+.vacio h3{font:600 16px var(--f-ui);color:var(--ink);margin:0 0 6px}
+.vacio p{max-width:560px;margin:0 auto 12px}
+.fpie{display:flex;gap:10px;align-items:center;padding-block:9px;background:#FBF6EA;border-top:1px solid var(--ln3)}
+.fpie .btn[disabled]{opacity:.5}
+.menu{position:fixed;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;z-index:30;min-width:250px}
+.menu button{display:flex;justify-content:space-between;gap:20px;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13px}
+.menu button:hover{background:var(--selb)}
+.menu button[disabled]{color:#A4A8B2;cursor:default;background:none}
+.menu button kbd{font:11.5px var(--f-mono);color:var(--mut)}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:4px 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;font-size:13.5px;z-index:60;max-width:calc(100% - 32px)}
+.preg{padding:14px 16px}
+.preg h2{font:600 16px var(--f-ui);margin:0 0 8px}
+.preg ol{margin:0;padding-left:20px;display:grid;gap:7px;max-width:980px}
+.preg li b{font-weight:600}
+.ver{font:12px var(--f-mono);color:var(--mut)}
+@media(max-width:820px){.res{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="demo pad">
+  <b>MAQUETA v1 · 01/12/2026</b>
+  <span>Ficha de ejemplo:</span>
+  <button id="dCli" aria-pressed="true">Cliente con programadas</button>
+  <button id="dPro" aria-pressed="false">Proveedor mensual</button>
+  <span style="margin-left:auto">Datos inventados · clic derecho en las filas para las acciones</span>
+</div>
+<div class="top pad"><span class="logo">ProConta</span><span class="ctx">Inmuebles Ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="ctx">Trimestre activo 4T</span><span class="op">ronald</span></div>
+<div class="dtabs pad"><span>Inicio</span><span>Terceros</span><span class="on" id="dtNom">MARINA ROVIRA CASALS</span></div>
+
+<div class="ficha">
+  <div class="fcab pad" id="fcab"></div>
+  <div class="ftabs pad" id="ftabs"></div>
+</div>
+<main class="cuerpo pad" id="cuerpo"></main>
+<div class="fpie pad"><button class="btn pri" disabled>✓ Guardar</button><button class="btn" disabled>Descartar</button><span class="lbl">Sin cambios pendientes · Ventas y Compras solo consultan: lo que se cambia se cambia en la factura</span></div>
+
+<section class="preg card pad" style="margin:14px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))">
+  <h2>Lo que necesito que decidas para la v1</h2>
+  <ol>
+    <li><b>Sociedad.</b> Las dos pestañas enseñan solo las facturas de la sociedad activa, como Nóminas. Recomiendo que sí.</li>
+    <li><b>Periodo.</b> Por defecto el ejercicio de trabajo y el anterior (como la pestaña Contabilidad), con «2026», «2025» y «Todos». El resumen compara siempre el ejercicio de trabajo con el mismo periodo del anterior.</li>
+    <li><b>Cobro.</b> La columna «Cobro» sale de la conciliación N43: Cobrada (conciliada o remesa cobrada), Devuelta (devolución sin volver a cobrar) o Pendiente. ¿Te sirve así, o prefieres no enseñarla hasta que haya vencimientos en los apuntes?</li>
+    <li><b>Acciones.</b> El clic derecho ofrece las mismas acciones que Facturas y Facturas recibidas (son las mismas pantallas, filtradas por el tercero). Doble clic abre la factura en su pestaña.</li>
+    <li><b>Botones de la cabecera.</b> En Ventas, «Nueva factura» y «Nueva programada» con el cliente ya puesto; en las dos, «Ver en Facturas…» abre la lista completa filtrada por el tercero. En Compras no hay «Nueva» (las facturas entran por su PDF).</li>
+    <li><b>Pestaña sin rol.</b> Si el tercero no es cliente (o proveedor/acreedor) y no tiene facturas, la pestaña sigue visible con un aviso y un botón a Roles. ¿O prefieres ocultarla, como Nóminas?</li>
+    <li><b>Huéspedes.</b> Las facturas a nombre de huéspedes que comparten la 430 de Airbnb o Booking se ven en la ficha de cada huésped, no en la de la plataforma (en la plataforma sí se ven en Contabilidad). Recomiendo que sí.</li>
+    <li><b>Fuera de esta v1:</b> las ventas por facturar (reservas) del cliente. Se podrían añadir después como tercera lista en Ventas.</li>
+  </ol>
+</section>
+<div id="menu" class="menu" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+{
+const eur=v=>v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'})+' €';
+const f2=d=>String(d).padStart(2,'0');
+const fecha=(y,m,d)=>`${f2(d)}/${f2(m)}/${y}`;
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- datos inventados ---------- */
+const prog=[
+ {id:'PRG-0031',desc:'Alquiler Av. del Mar 12, 2º 1ª',per:'Mensual',prox:'05/12/2026',tot:954,est:'Activa'},
+ {id:'PRG-0044',desc:'Suministros agua y luz Av. del Mar 12',per:'Trimestral',prox:'05/01/2027',tot:138.40,est:'Activa'},
+ {id:'PRG-0019',desc:'Plaza de parking P-14',per:'Mensual',prox:'—',tot:72.60,est:'Finalizada 30/06/2025'},
+];
+let emit=[],num=380,asi=8400;
+for(let y=2025;y<=2026;y++)for(let m=1;m<=12;m++){
+  if(y===2026&&m>11)break;
+  emit.push({y,m,d:5,ser:'A',desc:'Alquiler '+MES[m-1]+' '+y+' · Av. del Mar 12, 2º 1ª',base:954,tot:954,org:'PRG-0031'});
+  if(y===2025&&m<=6)emit.push({y,m,d:5,desc:'Plaza de parking P-14 · '+MES[m-1]+' '+y,base:60,tot:72.60,org:'PRG-0019'});
+  if([1,4,7,10].includes(m)&&!(y===2025&&m===1))emit.push({y,m,d:5,desc:'Suministros agua y luz '+['1T','2T','3T','4T'][[4,7,10,1].indexOf(m)]+' '+(m===1?y-1:y),base:114.38,tot:138.40,org:'PRG-0044'});
+}
+emit.push({y:2026,m:3,d:18,desc:'Reparación persiana repercutida',base:85,tot:102.85,org:'Manual'});
+emit.sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d);
+emit.forEach(f=>{num++;asi+=7;f.num=`A${f.y%100}/${f2(Math.floor(num/10))}${num%10}`;f.fecha=fecha(f.y,f.m,f.d);f.est='Validada';f.asi=String(asi);f.cob='Cobrada'});
+const fin=(y,m)=>emit.filter(f=>f.y===y&&f.m===m);
+fin(2026,9).filter(f=>f.org==='PRG-0031').forEach(f=>f.cob='Devuelta');
+fin(2026,11).forEach(f=>f.cob='Pendiente');
+const rect=emit.find(f=>f.desc.startsWith('Reparación'));
+rect.est='Rectificada';
+emit.push({y:2026,m:3,d:20,fecha:'20/03/2026',num:'R26/0007',desc:'Rectifica a '+rect.num+' · importe mal repercutido',base:-85,tot:-102.85,org:'Manual',est:'Rectificativa',asi:String(asi+=3),cob:'—'});
+emit.push({y:2026,m:12,d:1,fecha:'01/12/2026',num:'',desc:'Reposición de llaves y mando del garaje',base:38,tot:45.98,org:'Manual',est:'Borrador',asi:'',cob:''});
+emit.sort((a,b)=>(b.y-a.y)||(b.m-a.m)||(b.d-a.d));
+
+const CEN={a:'Av. del Mar 12',o:'Oficina Gran Vía'};
+const estac=[1.35,1.25,1.05,.9,.8,.95,1.15,1.2,.95,.85,1.0,1.3];
+let comp=[],nf=2240,as2=8100;
+for(let y=2025;y<=2026;y++)for(let m=1;m<=12;m++){
+  if(y===2026&&m>10)break;
+  const k=(y===2026?1.07:1);
+  [['a',62],['o',41]].forEach(([c,b])=>{
+    const base=Math.round(b*estac[m-1]*k*100+((m*7+y)%13))/100, iva=Math.round(base*21)/100;
+    nf+=3;as2+=9;
+    comp.push({y,m,d:c==='a'?3:4,fecha:fecha(y,m,c==='a'?3:4),num:`FE${y}-${String(nf).padStart(6,'0')}`,desc:'Luz '+MES[m-1]+' '+y+' · '+CEN[c],cta:'6280001',cen:CEN[c],base,iva,ret:0,tot:Math.round((base+iva)*100)/100,est:'Contabilizada',asi:String(as2)});
+  });
+}
+comp.sort((a,b)=>(b.y-a.y)||(b.m-a.m)||(b.d-a.d));
+comp.filter(f=>f.y===2026&&f.m===10).forEach((f,i)=>{if(i===0){f.est='Por revisar';f.asi=''}});
+comp.push({y:2026,m:2,d:12,fecha:'12/02/2026',num:'FE2026-R00031',desc:'Abono por lectura estimada · '+CEN.a,cta:'6280001',cen:CEN.a,base:-18.4,iva:-3.86,ret:0,tot:-22.26,est:'Contabilizada',asi:'8650',rel:true});
+comp.sort((a,b)=>(b.y-a.y)||(b.m-a.m)||(b.d-a.d));
+
+const FICHAS={
+ cli:{nom:'MARINA ROVIRA CASALS',ini:'MR',tipo:'Particular',meta:'IdTercero 213 · NIF 00000000T · C/ Mayor 4, 3º · BADALONA',roles:['Cliente 13 · 4300013'],tab:'Ventas',cli:true,pro:false},
+ pro:{nom:'ELÉCTRICA DEL LITORAL, SAU',ini:'EL',tipo:'Sociedad',meta:'IdTercero 57 · NIF A00000000 · Pg. de la Energía 1 · BARCELONA',roles:['Proveedor 8 · 4000008','Facturas: mensual'],tab:'Compras',cli:false,pro:true},
+};
+const PEST=['Identidad','Contacto','Roles','Perfiles','Ventas','Compras','Contabilidad','Notas','Documentos','Historial'];
+let ficha='cli',tab='Ventas',per='ambos',busV='',busC='',filtroProg=null;
+const sel={prog:new Set(),emit:new Set(),comp:new Set()},anc={};
+
+/* ---------- utilidades de pintado ---------- */
+const enPer=r=>per==='todos'||(per==='ambos'?r.y>=2025:String(r.y)===per);
+const pillEst=e=>({Validada:'ok',Contabilizada:'ok',Borrador:'gr','Por revisar':'av',Rectificada:'gr',Rectificativa:'az',Activa:'ok'}[e]||'gr');
+const pillCob=c=>({Cobrada:'ok',Pendiente:'av',Devuelta:'err'}[c]||'');
+function porMes(rows){const a=Array(12).fill(0),b=Array(12).fill(0);rows.forEach(r=>{if(r.y===2025)a[r.m-1]+=r.base;if(r.y===2026)b[r.m-1]+=r.base});return[a,b]}
+function grafico(rows,titulo){
+  const [a,b]=porMes(rows),mx=Math.max(...a,...b,1);
+  return `<div class="card graf"><div class="t"><span>${titulo}</span><span class="ley"><i style="background:var(--s0)"></i>2025</span><span class="ley"><i style="background:var(--s1)"></i>2026</span></div>
+  <div class="barras">${a.map((v,i)=>`<div class="mes" title="${MES[i]}: 2025 ${eur(v)} · 2026 ${b[i]?eur(b[i]):'—'}"><i class="a" style="height:${v/mx*100}%"></i><i class="b" style="height:${b[i]/mx*100}%"></i></div>`).join('')}</div>
+  <div class="meses">${MES.map(m=>`<span>${m[0].toUpperCase()}</span>`).join('')}</div></div>`;
+}
+function kpis(list){return `<div class="card kpis">${list.map(k=>`<div class="kpi" title="${esc(k.tip)}"><div class="t">${k.t}</div><div class="v">${k.v}</div><div class="s">${k.s}</div></div>`).join('')}</div>`}
+const barraPeriodo=(bus,id)=>`<div class="barra">
+  <span class="lbl">Ejercicios</span>
+  <div class="seg" id="segPer">${[['ambos','2025 y 2026'],['2026','2026'],['2025','2025'],['todos','Todos']].map(([k,t])=>`<button data-per="${k}" aria-pressed="${per===k}" title="${k==='todos'?'Todas las facturas de la sociedad activa, de todos los ejercicios':'Facturas con fecha en '+t}">${t}</button>`).join('')}</div>
+  <input class="inp" id="${id}" placeholder="Buscar número, descripción, importe…" value="${esc(bus)}" title="Filtra las listas por número, descripción o importe">`;
+
+function cabecera(){
+  const F=FICHAS[ficha];
+  document.getElementById('dtNom').textContent=F.nom;
+  document.getElementById('fcab').innerHTML=`<div class="avt">${F.ini}</div><div><h1>${F.nom} <span class="pill tipo">${F.tipo}</span></h1><div class="meta">${F.meta}</div></div>${F.roles.map(r=>`<span class="pill rol">${r}</span>`).join('')}`;
+  document.getElementById('ftabs').innerHTML=PEST.map(p=>`<button class="${p===tab?'on':''} ${['Ventas','Compras'].includes(p)?'':'otra'}" data-tab="${p}" title="${p==='Ventas'?'Facturas programadas y emitidas del cliente en la sociedad activa':p==='Compras'?'Facturas recibidas del proveedor o acreedor en la sociedad activa':'Pestaña existente (no forma parte de esta maqueta)'}">${p}</button>`).join('');
+}
+
+/* ---------- Ventas ---------- */
+function ventas(){
+  const F=FICHAS[ficha];
+  if(!F.cli)return vacio('Este tercero no es cliente','No tiene el rol Cliente ni facturas emitidas en Inmuebles Ejemplo, S.L. Para facturarle, dale el rol Cliente en la pestaña Roles (se crea su 430 automáticamente).','Ir a Roles');
+  const q=busV.toLowerCase();
+  const filasE=emit.filter(enPer).filter(f=>!filtroProg||f.org===filtroProg).filter(f=>!q||(f.num+' '+f.desc+' '+eur(f.tot)).toLowerCase().includes(q));
+  const val=emit.filter(f=>f.est!=='Borrador');
+  const y26=val.filter(f=>f.y===2026&&f.m<=11),y25=val.filter(f=>f.y===2025&&f.m<=11);
+  const s26=y26.reduce((s,f)=>s+f.base,0),s25=y25.reduce((s,f)=>s+f.base,0),pc=(s26/s25-1)*100;
+  const pend=val.filter(f=>f.cob==='Pendiente'||f.cob==='Devuelta');
+  const totPend=pend.reduce((s,f)=>s+f.tot,0);
+  return `${barraPeriodo(busV,'busV')}
+    <span class="sp"></span>
+    <button class="btn" data-acc="Abriría Facturación › Facturas con el filtro de este cliente">Ver en Facturas…</button>
+    <button class="btn" data-acc="Abriría una factura programada nueva con este cliente ya puesto">Nueva programada</button>
+    <button class="btn pri" data-acc="Abriría una factura nueva (borrador) con este cliente ya puesto">Nueva factura</button></div>
+  <div class="res">
+   ${kpis([
+    {t:'Facturado 2026',v:eur(s26),s:`<span class="${pc>=0?'up':'dn'}">${pc>=0?'▲':'▼'} ${Math.abs(pc).toFixed(1).replace('.',',')} %</span> frente a ene–nov 2025`,tip:'Suma de bases de las facturas validadas del ejercicio de trabajo, comparada con el mismo periodo del anterior'},
+    {t:'Pendiente de cobro',v:eur(totPend),s:`${pend.length} facturas · 1 devuelta`,tip:'Facturas validadas sin cobro conciliado, o devueltas y no vueltas a cobrar'},
+    {t:'Programadas activas',v:'2',s:'próxima 05/12/2026 · 954,00 €',tip:'Programaciones activas del cliente y la próxima factura que generarán'},
+    {t:'Borradores',v:'1',s:'sin validar',tip:'Facturas en borrador de este cliente'}])}
+   ${grafico(val,'Base facturada por mes')}
+  </div>
+  <div class="card">
+    <div class="ptit"><h2>Facturas programadas</h2><span class="lbl">${prog.length} programaciones · clic en una para ver solo las facturas que ha generado</span></div>
+    <div class="tw scroll corto"><table data-t="prog"><thead><tr><th>Código</th><th>Descripción</th><th>Periodicidad</th><th>Próxima</th><th class="n">Total</th><th class="n">Generadas</th><th>Estado</th></tr></thead><tbody>
+    ${prog.map((p,i)=>`<tr data-i="${i}" class="${sel.prog.has(i)?'sel':''}"><td class="c">${p.id}</td><td class="d">${esc(p.desc)}</td><td>${p.per}</td><td>${p.prox}</td><td class="n">${eur(p.tot)}</td><td class="n">${emit.filter(f=>f.org===p.id).length}</td><td><span class="pill ${p.est==='Activa'?'ok':'gr'}">${p.est}</span></td></tr>`).join('')}
+    </tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="ptit"><h2>Facturas emitidas</h2>${filtroProg?`<span class="filtro">Solo las generadas por ${filtroProg} <button class="lnk" id="quitaProg" title="Vuelve a todas las facturas del cliente">Ver todas</button></span>`:'<span class="lbl">Más recientes primero</span>'}</div>
+    <div class="tw scroll"><table data-t="emit"><thead><tr><th>Número</th><th>Fecha</th><th>Descripción</th><th class="n">Base</th><th class="n">Total</th><th>Estado</th><th>Cobro</th><th>Asiento</th><th>Origen</th></tr></thead><tbody>
+    ${filasE.map(f=>{const i=emit.indexOf(f);return `<tr data-i="${i}" class="${sel.emit.has(i)?'sel':''} ${f.est==='Borrador'?'borr':''}"><td class="c">${f.num||'(borrador)'}</td><td>${f.fecha}</td><td class="d">${esc(f.desc)}</td><td class="n">${eur(f.base)}</td><td class="n">${eur(f.tot)}</td><td><span class="pill ${pillEst(f.est)}">${f.est}</span></td><td>${f.cob&&f.cob!=='—'?`<span class="pill ${pillCob(f.cob)}">${f.cob}</span>`:f.cob}</td><td class="c">${f.asi}</td><td class="c">${f.org}</td></tr>`}).join('')}
+    </tbody></table></div>
+    ${pie('emit',filasE)}
+  </div>`;
+}
+
+/* ---------- Compras ---------- */
+function compras(){
+  const F=FICHAS[ficha];
+  if(!F.pro)return vacio('Este tercero no es proveedor ni acreedor','No tiene el rol Proveedor ni facturas recibidas en Inmuebles Ejemplo, S.L. Si te ha enviado una factura, dale el rol en la pestaña Roles o dale de alta desde Facturas recibidas.','Ir a Roles');
+  const q=busC.toLowerCase();
+  const filas=comp.filter(enPer).filter(f=>!q||(f.num+' '+f.desc+' '+f.cen+' '+eur(f.tot)).toLowerCase().includes(q));
+  const y26=comp.filter(f=>f.y===2026&&f.m<=10),y25=comp.filter(f=>f.y===2025&&f.m<=10);
+  const s26=y26.reduce((s,f)=>s+f.base,0),s25=y25.reduce((s,f)=>s+f.base,0),pc=(s26/s25-1)*100;
+  const iva=y26.reduce((s,f)=>s+f.iva,0);
+  return `<div class="aviso"><span>Falta la factura de <b>noviembre 2026</b>: este proveedor factura cada mes y la última es del ${comp.find(f=>f.y===2026&&f.m===10).fecha} (${eur(comp.find(f=>f.y===2026&&f.m===10).tot)}).</span> <span class="sp"></span><button class="lnk" data-acc="Abriría Compras › Facturas recurrentes pendientes con este proveedor">Ver en Facturas recurrentes pendientes</button></div>
+  ${barraPeriodo(busC,'busC')}
+    <span class="sp"></span>
+    <button class="btn" data-acc="Abriría Compras › Facturas recibidas con el filtro de este proveedor">Ver en Facturas recibidas…</button></div>
+  <div class="res">
+   ${kpis([
+    {t:'Gasto 2026 (base)',v:eur(s26),s:`<span class="${pc>0?'dn':'up'}">${pc>=0?'▲':'▼'} ${Math.abs(pc).toFixed(1).replace('.',',')} %</span> frente a ene–oct 2025`,tip:'Suma de bases de las facturas recibidas del ejercicio de trabajo, comparada con el mismo periodo del anterior'},
+    {t:'IVA soportado 2026',v:eur(iva),s:'21 % en todas',tip:'IVA de las facturas recibidas del ejercicio de trabajo'},
+    {t:'Media mensual',v:eur(s26/10),s:'2 centros de coste',tip:'Gasto del ejercicio dividido por los meses transcurridos con factura'},
+    {t:'Sin contabilizar',v:'1',s:'por revisar',tip:'Facturas recibidas que aún no tienen asiento'}])}
+   ${grafico(comp,'Base recibida por mes')}
+  </div>
+  <div class="card">
+    <div class="ptit"><h2>Facturas recibidas</h2><span class="lbl">Más recientes primero · doble clic abre la factura en Facturas recibidas</span></div>
+    <div class="tw scroll"><table data-t="comp"><thead><tr><th>Fecha</th><th>Número</th><th>Descripción</th><th>Cuenta</th><th>Centro de coste</th><th class="n">Base</th><th class="n">IVA</th><th class="n">Retención</th><th class="n">Total</th><th>Estado</th><th>Asiento</th></tr></thead><tbody>
+    ${filas.map(f=>{const i=comp.indexOf(f);return `<tr data-i="${i}" class="${sel.comp.has(i)?'sel':''}"><td>${f.fecha}</td><td class="c">${f.num}</td><td class="d">${esc(f.desc)}</td><td class="c">${f.cta}</td><td>${f.cen}</td><td class="n">${eur(f.base)}</td><td class="n">${eur(f.iva)}</td><td class="n">${f.ret?eur(f.ret):''}</td><td class="n">${eur(f.tot)}</td><td><span class="pill ${pillEst(f.est)}">${f.est}</span></td><td class="c">${f.asi}</td></tr>`}).join('')}
+    </tbody></table></div>
+    ${pie('comp',filas)}
+  </div>`;
+}
+function pie(t,filas){
+  const s=[...sel[t]].map(i=>(t==='emit'?emit:comp)[i]).filter(f=>filas.includes(f));
+  const sum=(a,k)=>a.reduce((x,f)=>x+f[k],0);
+  return `<div class="pie"><span>${filas.length} facturas</span><span>Base <b>${eur(sum(filas,'base'))}</b></span><span>Total <b>${eur(sum(filas,'tot'))}</b></span>${s.length>1?`<span>Seleccionadas ${s.length}: base <b>${eur(sum(s,'base'))}</b> · total <b>${eur(sum(s,'tot'))}</b></span>`:''}<span class="ay">Clic, Ctrl+clic, Mayús+clic, Ctrl+A · clic derecho: acciones</span></div>`;
+}
+const vacio=(t,m,b)=>`<div class="card vacio"><h3>${t}</h3><p>${m}</p><button class="btn" data-acc="Iría a la pestaña Roles de esta ficha">${b}</button></div>`;
+
+function pintar(){
+  cabecera();
+  const c=document.getElementById('cuerpo');
+  c.innerHTML=tab==='Ventas'?ventas():tab==='Compras'?compras():`<div class="card vacio"><h3>Pestaña ${tab}</h3><p>Ya existe en el programa y no cambia; esta maqueta solo trata Ventas y Compras.</p></div>`;
+}
+
+/* ---------- interacción ---------- */
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2600)};
+const menu=document.getElementById('menu');
+function abrirMenu(x,y,t){
+  const n=sel[t].size,uno=n===1;
+  const rows=t==='prog'?prog:t==='emit'?emit:comp;
+  const s=[...sel[t]].map(i=>rows[i]);
+  let items;
+  if(t==='prog')items=[['Abrir','Intro',uno],['Ver sus facturas','',uno],['-'],[n>1?`Generar ahora (${n})`:'Generar ahora','',s.every(p=>p.est==='Activa')],[n>1?`Pausar (${n})`:'Pausar','',s.every(p=>p.est==='Activa')],[n>1?`Duplicar (${n})`:'Duplicar','',true]];
+  else if(t==='emit'){const borr=s.filter(f=>f.est==='Borrador').length;items=[['Abrir','Intro',uno],['Programar…','',uno],['Rectificar…','',uno&&s[0].est==='Validada'],['-'],[`Validar${borr>1?` (${borr})`:''}`,'F9',borr>0],[`Duplicar${n>1?` (${n})`:''}`,'',true],[`Eliminar${borr>1?` (${borr})`:''}`,'Supr',borr===n],['-'],[`Ver el PDF${n>1?` (${n})`:''}`,'',true],[`Enviar por correo…${n>1?` (${n})`:''}`,'',s.every(f=>f.est!=='Borrador')],['Ver el asiento','',uno&&!!s[0].asi]];}
+  else items=[['Abrir','Intro',uno],['Abrir el PDF','',uno],['Abrir la carpeta','',uno],['Ver relacionadas','',uno],['-'],['Ver el asiento','',uno&&!!s[0].asi]];
+  items.push(['-'],['Copiar','Ctrl+C',true]);
+  menu.innerHTML=items.map(i=>i[0]==='-'?'<hr>':`<button ${i[2]?'':'disabled'} data-m="${esc(i[0])}"><span>${esc(i[0])}</span><kbd>${i[1]}</kbd></button>`).join('');
+  menu.hidden=false;
+  const r=menu.getBoundingClientRect();
+  menu.style.left=Math.min(x,innerWidth-r.width-8)+'px';menu.style.top=Math.min(y,innerHeight-r.height-8)+'px';
+  menu.dataset.t=t;
+}
+function elegir(t,i,e){
+  const ord=[...document.querySelectorAll(`table[data-t=${t}] tbody tr`)].map(r=>+r.dataset.i);
+  if(e.shiftKey&&anc[t]!=null){const a=ord.indexOf(anc[t]),b=ord.indexOf(i);if(!(e.ctrlKey||e.metaKey))sel[t].clear();ord.slice(Math.min(a,b),Math.max(a,b)+1).forEach(k=>sel[t].add(k))}
+  else if(e.ctrlKey||e.metaKey){sel[t].has(i)?sel[t].delete(i):sel[t].add(i);anc[t]=i}
+  else{sel[t].clear();sel[t].add(i);anc[t]=i}
+  if(t==='prog'){const k=[...sel.prog];filtroProg=k.length===1?prog[k[0]].id:null;sel.emit.clear()}
+}
+document.addEventListener('click',e=>{
+  if(!menu.hidden&&!menu.contains(e.target)){menu.hidden=true}
+  const mb=e.target.closest('#menu button');
+  if(mb&&!mb.disabled){menu.hidden=true;const t=menu.dataset.t;
+    if(mb.dataset.m==='Ver sus facturas'){filtroProg=prog[[...sel.prog][0]].id;pintar();return}
+    toast(`«${mb.dataset.m}» sobre ${sel[t].size} ${t==='prog'?'programación(es)':'factura(s)'}: hace lo mismo que en ${t==='comp'?'Facturas recibidas':t==='prog'?'Facturas programadas':'Facturas'}`);return}
+  const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;pintar();return}
+  const pb=e.target.closest('[data-per]');if(pb){per=pb.dataset.per;pintar();return}
+  const ac=e.target.closest('[data-acc]');if(ac){if(ac.textContent==='Ir a Roles'){toast(ac.dataset.acc)}else toast(ac.dataset.acc);return}
+  if(e.target.id==='quitaProg'){filtroProg=null;sel.prog.clear();pintar();return}
+  const tr=e.target.closest('tbody tr');
+  if(tr){const t=tr.closest('table').dataset.t;elegir(t,+tr.dataset.i,e);pintar()}
+});
+document.addEventListener('dblclick',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;const t=tr.closest('table').dataset.t;
+  if(t==='prog'){toast('Abriría la programada en su pestaña de Facturas programadas');return}
+  toast(t==='emit'?'Abriría la factura en su pestaña (editor de facturas)':'Abriría la factura en Facturas recibidas, con su PDF al lado')});
+document.addEventListener('contextmenu',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;e.preventDefault();
+  const t=tr.closest('table').dataset.t,i=+tr.dataset.i;
+  if(!sel[t].has(i)){elegir(t,i,{});pintar()}
+  abrirMenu(e.clientX,e.clientY,t)});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')menu.hidden=true;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&!e.target.matches('input')){
+    const t=tab==='Compras'?'comp':'emit';e.preventDefault();
+    document.querySelectorAll(`table[data-t=${t}] tbody tr`).forEach(r=>sel[t].add(+r.dataset.i));pintar()}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='busV'||e.target.id==='busC'){if(e.target.id==='busV')busV=e.target.value;else busC=e.target.value;
+    const id=e.target.id,pos=e.target.selectionStart;pintar();const n=document.getElementById(id);n.focus();n.setSelectionRange(pos,pos)}
+});
+const demo=k=>{ficha=k;tab=FICHAS[k].tab;filtroProg=null;Object.values(sel).forEach(s=>s.clear());
+  document.getElementById('dCli').setAttribute('aria-pressed',k==='cli');document.getElementById('dPro').setAttribute('aria-pressed',k==='pro');pintar()};
+document.getElementById('dCli').onclick=()=>demo('cli');
+document.getElementById('dPro').onclick=()=>demo('pro');
+pintar();
+}
+</script>

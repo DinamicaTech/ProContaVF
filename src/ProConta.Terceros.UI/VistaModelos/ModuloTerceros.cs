@@ -56,6 +56,18 @@ public sealed class ModuloTerceros
     public Func<int, Task<object?>>? NominasEmbebidas { get; set; }
 
     /// <summary>
+    /// Pestaña Ventas (terceros/pantallas 2026-12-01): crea su contenido para el tercero (su Id y su nombre) si es cliente, o null (la
+    /// pestaña lo explica con un aviso y el acceso a Roles). Lo conecta el contenedor con facturación.
+    /// </summary>
+    public Func<int, string, Task<object?>>? VentasEmbebidas { get; set; }
+
+    /// <summary>
+    /// Pestaña Compras (terceros/pantallas 2026-12-01): crea su contenido para el tercero si es proveedor o acreedor de la sociedad de
+    /// trabajo, o null (aviso y acceso a Roles). Lo conecta el contenedor con compras.
+    /// </summary>
+    public Func<int, string, Task<object?>>? ComprasEmbebidas { get; set; }
+
+    /// <summary>
     /// Pestaña Documentos (documentos 2026-11-18): crea el panel del gestor documental para un tercero (su Id y su nombre). Lo conecta el
     /// contenedor; sin él, la pestaña dice que no está disponible.
     /// </summary>
@@ -141,4 +153,34 @@ public sealed class ModuloTerceros
     }
 
     internal void Avisar(string texto) => _anfitrion.Avisar(texto);
+
+    /// <summary>Eliminar y fusionar fichas (terceros/tercero 2026-11-30); null, el menú contextual no lo ofrece.</summary>
+    internal BajasFusionesTerceros? BajasFusiones => _s.BajasFusiones;
+
+    /// <summary>
+    /// ¿Puede el operador eliminar y fusionar terceros? Lo conecta el contenedor con el permiso «Eliminar y fusionar terceros»; null, sí
+    /// (el servicio lo vuelve a comprobar al hacerlo).
+    /// </summary>
+    public Func<Task<bool>>? PuedeEliminarOFusionar { get; set; }
+
+    /// <summary>Títulos de las fichas abiertas de esos terceros que tienen cambios sin guardar.</summary>
+    internal IReadOnlyList<string> FichasConCambios(IReadOnlyCollection<int> ids) =>
+        _fichas.Where(f => ids.Contains(f.Clave) && f.TieneCambios).Select(f => f.Titulo).ToList();
+
+    /// <summary>Cierra las fichas abiertas de esos terceros (sin cambios: comprobado antes) para que nadie edite una ficha eliminada.</summary>
+    internal void CerrarFichas(IReadOnlyCollection<int> ids)
+    {
+        foreach (var f in _fichas.Where(f => ids.Contains(f.Clave)).ToList())
+        {
+            _anfitrion.Cerrar(f);
+            _fichas.Remove(f);
+        }
+    }
+
+    /// <summary>Se han eliminado o fusionado fichas: el buscador vuelve a leerlas.</summary>
+    internal void TercerosCambiados()
+    {
+        _s.Buscador.Invalidar();
+        _buscador?.Refrescar();
+    }
 }

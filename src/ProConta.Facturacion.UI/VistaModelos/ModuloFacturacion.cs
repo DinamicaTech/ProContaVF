@@ -206,6 +206,57 @@ public sealed class ModuloFacturacion
         _ = editor.CargarAsync(idFactura);
     }
 
+    /// <summary>Abre un borrador nuevo sin guardar con el cliente ya puesto (desde la ficha del tercero).</summary>
+    public void NuevaFactura(int idCliente)
+    {
+        var editor = new EditorFacturaVM(this);
+        _editores.Add(editor);
+        _anfitrion.Abrir(editor);
+        _ = editor.NuevaAsync(idCliente: idCliente);
+    }
+
+    /// <summary>Abre una programada nueva sin guardar con el cliente ya puesto (desde la ficha del tercero).</summary>
+    public void NuevaProgramada(int idCliente)
+    {
+        var editor = new EditorFacturaVM(this);
+        _editores.Add(editor);
+        _anfitrion.Abrir(editor);
+        _ = editor.NuevaProgramadaAsync(idCliente: idCliente);
+    }
+
+    /// <summary>
+    /// «Ver en Facturas…» de la ficha del tercero: abre Facturas con solo las facturas del cliente en el ejercicio de trabajo.
+    /// </summary>
+    internal async Task VerFacturasDeClienteAsync(int idCliente, string nombre)
+    {
+        var filas = await _s.Consulta.ListarAsync(_s.Trabajo.IdSociedadEjercicio, idCliente);
+        VerFacturasCreadas($"Solo las facturas de {nombre} en {_s.Trabajo.Ejercicio}: {ProConta.UI.Base.Formato.Formatos.Plural(filas.Count, "factura", "facturas")}",
+            filas.Select(f => f.IdFactura).ToHashSet());
+    }
+
+    // ---------- pestaña Ventas de la ficha del tercero (terceros/pantallas 2026-12-01) ----------
+
+    private readonly List<WeakReference<VentasTerceroVM>> _ventasTerceros = [];
+
+    /// <summary>
+    /// Contenido de la pestaña Ventas de la ficha de un tercero: sus programadas y sus facturas en la sociedad de trabajo, con
+    /// las acciones de Facturas y Facturas programadas. Se refresca cuando cambia una factura o una programada.
+    /// </summary>
+    public async Task<object?> CrearVentasTerceroAsync(int idTercero, string nombre)
+    {
+        if (await VentasTerceroVM.CrearAsync(this, idTercero, nombre) is not { } vm) return null;
+        _ventasTerceros.RemoveAll(w => !w.TryGetTarget(out _));
+        _ventasTerceros.Add(new WeakReference<VentasTerceroVM>(vm));
+        return new Vistas.VistaVentasTercero { DataContext = vm };
+    }
+
+    private void RefrescarVentasTerceros()
+    {
+        foreach (var w in _ventasTerceros.ToList())
+            if (w.TryGetTarget(out var vm)) _ = vm.RecargarAsync();
+            else _ventasTerceros.Remove(w);
+    }
+
     /// <summary>Abre un borrador nuevo sin guardar.</summary>
     public void NuevaFactura()
     {
@@ -260,12 +311,17 @@ public sealed class ModuloFacturacion
     internal void FacturaCambiada(int? idActiva = null)
     {
         _ = _listado?.CargarAsync(idActiva);
+        RefrescarVentasTerceros();
         // Borrar o validar un borrador cambia el estado de sus ventas por facturar.
         if (_ventas is { TieneCambios: false } v) _ = v.CargarAsync();
     }
 
     /// <summary>El editor guardó o borró una programada: su listado se refresca si está abierto.</summary>
-    internal void ProgramadaCambiada(int? idProgramada = null) => _ = _programadas?.CargarAsync(idProgramada);
+    internal void ProgramadaCambiada(int? idProgramada = null)
+    {
+        _ = _programadas?.CargarAsync(idProgramada);
+        RefrescarVentasTerceros();
+    }
 
     internal void VolverAlListado()
     {
