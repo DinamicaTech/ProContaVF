@@ -4,7 +4,7 @@ using System.Windows.Data;
 
 namespace ProConta.Contabilidad.UI.CentrosCoste;
 
-/// <summary>Vista de Datos maestros › Centros de coste; toda la lógica está en <see cref="CentrosCosteVM"/>.</summary>
+/// <summary>Vista de Parámetros y tablas › Contabilidad e IVA › Centros de coste; toda la lógica está en <see cref="CentrosCosteVM"/>.</summary>
 public partial class PantallaCentrosCoste : UserControl
 {
     public PantallaCentrosCoste() => InitializeComponent();

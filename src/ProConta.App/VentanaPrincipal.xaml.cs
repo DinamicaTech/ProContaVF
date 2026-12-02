@@ -108,7 +108,6 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.ReinicioCuadre.ModuloReinicioCuadre _reinicioCuadre;
     private readonly ProConta.Contabilidad.UI.Centimos.ModuloCentimos _centimos;
     private readonly ProConta.Activos.UI.ModuloActivos _activos;
-    private readonly ProConta.Contabilidad.UI.CentrosCoste.ModuloCentrosCoste _centrosCoste;
     private readonly ProConta.Documentos.UI.ModuloDocumentos _documentos;
     private readonly ProConta.Documentos.ServicioDocumentos _servicioDocumentos;
     private readonly ModuloFacturacion _facturacion;
@@ -427,11 +426,21 @@ public partial class VentanaPrincipal : Window
         if (proveedoresOrganizacion.OfType<ProveedorTablaAccess>().FirstOrDefault(p => p.Clave == "ejercicios") is { } ejerciciosMantenimiento)
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
+        // Centros de coste (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): Parámetros y tablas › Contabilidad e IVA, con el árbol y la
+        // ficha como vista propia y su permiso propio; «Ver sus activos» abre Activos filtrado por el centro.
+        var centrosCoste = new ProConta.Contabilidad.UI.CentrosCoste.ProveedorCentrosCoste(
+            new ProConta.Contabilidad.UI.CentrosCoste.ContextoCentrosCoste(
+                new ProConta.Contabilidad.CentrosCoste.MantenimientoCentrosCosteAccess(bd, () => autorizador.PuedeAsync(Acciones.CentrosCoste)),
+                contexto.Contexto.IdSociedad, contexto.RazonSocial, Avisar)
+            {
+                AbrirActivos = (id, texto) => _activos.AbrirListado(id, texto),
+            },
+            new ProConta.Contabilidad.UI.CentrosCoste.DialogosCentrosCoste(() => this));
         var mantenimiento = new ServicioMantenimiento(
             new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
-                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd) }),
+                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
         var contextoMantenimiento = new ContextoMantenimiento(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador));
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,
@@ -761,16 +770,6 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Activos.UI.Vistas.DialogosActivos(() => this));
         var abrirActivos = new ComandoDelegado(() => _activos.AbrirListado());
-        // Centros de coste (contabilidad/centros-coste/mantenimiento 2026-11-30 10:16): árbol y ficha en Datos maestros, con permiso propio; «Ver sus activos» abre Activos filtrado.
-        _centrosCoste = new ProConta.Contabilidad.UI.CentrosCoste.ModuloCentrosCoste(
-            new ProConta.Contabilidad.UI.CentrosCoste.ContextoCentrosCoste(
-                new ProConta.Contabilidad.CentrosCoste.MantenimientoCentrosCosteAccess(bd, () => autorizador.PuedeAsync(Acciones.CentrosCoste)),
-                contexto.Contexto.IdSociedad, contexto.RazonSocial, Avisar)
-            {
-                AbrirActivos = (id, texto) => _activos.AbrirListado(id, texto),
-            },
-            _area, new ProConta.Contabilidad.UI.CentrosCoste.DialogosCentrosCoste(() => this));
-        var abrirCentrosCoste = new ComandoDelegado(() => _centrosCoste.Abrir());
         // Informes (contabilidad/balances e informes/excel): cada opción genera el libro Excel con su tabla dinámica y lo abre.
         _balances = new ProConta.Contabilidad.Balances.GeneradorBalances(bd);
         _razonSocial = contexto.RazonSocial;
@@ -788,14 +787,11 @@ public partial class VentanaPrincipal : Window
         var opciones = new[]
         {
             new OpcionNavegacion("Inicio", Icono("layout"), true, false, "Página de inicio", irAInicio),
-            new OpcionNavegacion("Datos maestros", Icono("user"), true, false, "Terceros (clientes, proveedores, contactos…), activos de la sociedad (inmuebles, vehículos, instalaciones…), centros de coste y documentos", abrirTerceros),
+            new OpcionNavegacion("Datos maestros", Icono("user"), true, false, "Terceros (clientes, proveedores, contactos…), activos de la sociedad (inmuebles, vehículos, instalaciones…) y documentos", abrirTerceros),
             new OpcionNavegacion("Terceros", null, true, false, "Buscador y fichas de terceros (clientes, proveedores, contactos…)", abrirTerceros, EsHija: true),
             new OpcionNavegacion("Activos", null, true, false,
                 "Inmuebles, vehículos, instalaciones y aplicaciones de la sociedad: listado con sus cifras del año, ficha con su cuenta de resultados, subcuentas y amortización, y alta paso a paso",
                 abrirActivos, EsHija: true),
-            new OpcionNavegacion("Centros de coste", null, true, false,
-                "Árbol de centros de coste de la sociedad: crear, editar, mover a otro padre (con recodificación), dar de baja, reactivar y eliminar; actividad de IVA propia o heredada y dónde se usa cada centro",
-                abrirCentrosCoste, EsHija: true),
             new OpcionNavegacion("Documentos", null, true, false,
                 "Gestor documental de la sociedad: añade ficheros (o arrástralos) a «Por clasificar», revisa lo que el programa propone (tipo, fecha, título y vínculo), " +
                 "archívalos de una vez y vincúlalos a modelos, ejercicios, terceros, activos, facturas o asientos; vista previa, versiones y búsqueda",

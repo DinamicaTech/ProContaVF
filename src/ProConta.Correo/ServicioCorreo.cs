@@ -141,6 +141,14 @@ public sealed class ServicioCorreo
             foreach (var a in adjuntos)
                 await s.EjecutarAsync("INSERT INTO AdjuntosMensajeCorreo (IdMensajeCorreo, Ordinal, Nombre, TipoContenido, TamanoBytes, Huella, RutaRelativa) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     nuevo, a.Ordinal, a.Nombre, Recortar(a.Tipo, 100), (int)Math.Min(int.MaxValue, a.Tamano), a.Huella, a.Ruta);
+            // Con varios orígenes se guardan todos, también el primero, que además va en el propio mensaje.
+            if (m.OrigenesAdicionales.Count > 0)
+            {
+                var todos = new List<OrigenMensaje>();
+                if (m.TipoOrigen is { } tipo && m.IdOrigen is int idOrigen) todos.Add(new OrigenMensaje(tipo, idOrigen, m.ReferenciaOrigen));
+                todos.AddRange(m.OrigenesAdicionales);
+                await InsertarOrigenesAsync(s, nuevo, todos);
+            }
             return nuevo;
         });
         if (adjuntos.Count > 0 && destino.Raiz is { } raizAdjuntos)
@@ -381,6 +389,7 @@ public sealed class ServicioCorreo
                 foreach (var a in d.Adjuntos)
                     await s.EjecutarAsync("INSERT INTO AdjuntosMensajeCorreo (IdMensajeCorreo, Ordinal, Nombre, TipoContenido, TamanoBytes, Huella, RutaRelativa) VALUES (?, ?, ?, ?, ?, ?, ?)",
                         n, (short)a.Ordinal, a.Nombre, a.TipoContenido, a.TamanoBytes, a.Huella, a.RutaRelativa);
+                await InsertarOrigenesAsync(s, n, await OrigenesAsync(s, id));
                 return n;
             });
             nuevos.Add(nuevo);
@@ -401,6 +410,20 @@ public sealed class ServicioCorreo
         return hechos;
     }
 
+    // ---------- orígenes ----------
+
+    private static async Task InsertarOrigenesAsync(ISesionDatos s, int idMensaje, IEnumerable<OrigenMensaje> origenes)
+    {
+        foreach (var o in origenes.DistinctBy(o => (o.Tipo, o.Id)))
+            await s.EjecutarAsync("INSERT INTO OrigenesMensajeCorreo (IdMensajeCorreo, TipoOrigen, IdOrigen, ReferenciaOrigen) VALUES (?, ?, ?, ?)",
+                idMensaje, Recortar(o.Tipo, 20), o.Id, Recortar(o.Referencia, 150));
+    }
+
+    /// <summary>Todos los orígenes guardados de un mensaje (vacío si solo tiene el suyo).</summary>
+    private static Task<IReadOnlyList<OrigenMensaje>> OrigenesAsync(ISesionDatos s, int idMensaje) =>
+        s.ConsultarAsync("SELECT TipoOrigen, IdOrigen, ReferenciaOrigen FROM OrigenesMensajeCorreo WHERE IdMensajeCorreo = ? ORDER BY IdOrigenMensajeCorreo",
+            f => new OrigenMensaje(f.Texto("TipoOrigen") ?? "", f.Entero("IdOrigen"), f.Texto("ReferenciaOrigen")), idMensaje);
+
     // ---------- consultas ----------
 
     public async Task<EstadoMensaje?> EstadoAsync(int id)
@@ -420,7 +443,12 @@ public sealed class ServicioCorreo
             if (filtro.IdSociedadEjercicio is int se) { condiciones.Add("m.IdSociedadEjercicio = ?"); parametros.Add(se); }
             if (filtro.Desde is DateTime desde) { condiciones.Add("m.FechaCreacion >= ?"); parametros.Add(desde.Date); }
         }
-        if (filtro.TipoOrigen is { } tipo && filtro.IdOrigen is int origen) { condiciones.Add("m.TipoOrigen = ? AND m.IdOrigen = ?"); parametros.Add(tipo); parametros.Add(origen); }
+        if (filtro.TipoOrigen is { } tipo && filtro.IdOrigen is int origen)
+        {
+            // El origen del mensaje o cualquiera de sus otros orígenes (un correo con varias facturas).
+            condiciones.Add("((m.TipoOrigen = ? AND m.IdOrigen = ?) OR m.IdMensajeCorreo IN (SELECT o.IdMensajeCorreo FROM OrigenesMensajeCorreo AS o WHERE o.TipoOrigen = ? AND o.IdOrigen = ?))");
+            parametros.AddRange([tipo, origen, tipo, origen]);
+        }
         var donde = condiciones.Count == 0 ? "" : " WHERE " + string.Join(" AND ", condiciones);
         var filas = await _bd.EjecutarAsync(s => s.ConsultarAsync(
             $"SELECT TOP {Math.Clamp(filtro.Maximo, 1, 5000)} m.IdMensajeCorreo, m.IdLoteCorreo, m.FechaCreacion, m.FechaAceptacion, m.Estado, m.Asunto, m.TipoOrigen, m.IdOrigen, m.ReferenciaOrigen, " +

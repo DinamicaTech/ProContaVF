@@ -72,8 +72,10 @@
                   ToolTip="Vuelve a leer los centros de coste y dónde se usan (F5). Si la ficha tiene cambios sin guardar, pregunta antes" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Centros de coste" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
-          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="Centros de coste" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0"
+                     Visibility="{Binding EnParametros, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0"
+                     Visibility="{Binding EnParametros, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
           <TextBlock Text="{Binding Recuento}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
         </StackPanel>
       </DockPanel>

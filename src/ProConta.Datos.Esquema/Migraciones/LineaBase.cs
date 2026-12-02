@@ -139,6 +139,7 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.BienesInversion,
         MigracionesCentrosCoste.CodigoUnico,
         MigracionesTerceros.FormaPagoCliente,
+        MigracionesCorreo.VariosOrigenes,
         MigracionesActivos.BajaActivos,
     ];
 
