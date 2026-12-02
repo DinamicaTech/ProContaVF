@@ -24,3 +24,4 @@ Entrega 2 de 4 de VeriFactu, hecha en código y pendiente de la validación del 
 
 ## Hand-over
 - 2026-11-30 18:10 · Hecho en código (rama claude/project-thread-nc5vil). Pendiente: compilar y pasar las pruebas en el equipo del propietario, la prueba contra el entorno de pruebas de la AEAT (`VeriFactuAeatPruebasTests`) y la validación del propietario con la copia ProConta-verifactu-01.
+- 2026-12-02 08:50 · Entorno de pruebas de la AEAT (`VeriFactuAeatPruebasTests`, certificado del propietario): aceptados dos altas (CSV A-LECBENFCB7M2R6 y A-4VXR2QHD8HLG6W), la consulta de la primera («Correcto»), una rectificativa R1 (A-MGJ9D7DK7A5AHF) y una R4 de una factura emitida sin VeriFactu (A-XXEMYKRBD5N8KJ). Cadena en C:\Docs\ProContaVF-validacion\verifactu\PRUEBAS. Falta la validación del propietario en pantalla con ProConta-verifactu-01.
