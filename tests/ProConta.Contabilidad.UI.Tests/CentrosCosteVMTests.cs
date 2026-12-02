@@ -4,6 +4,7 @@ using ProConta.Contabilidad.UI.CentrosCoste;
 namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>Árbol y diálogos de Parámetros y tablas › Contabilidad e IVA › Centros de coste sin BD (contabilidad/centros-coste/mantenimiento).</summary>
+[Trait("Area", "Contabilidad")]
 public class CentrosCosteVMTests
 {
     private static CentroCosteFicha C(int id, int? padre, string codigo, string nombre, int? actividad = null, bool activo = true, UsoCentroCoste? uso = null) =>
@@ -80,6 +81,7 @@ public class CentrosCosteVMTests
 /// Centros de coste dentro de Parámetros y tablas (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): entrada de Contabilidad e IVA
 /// tras Actividades (IVA), con vista propia y sin «Nuevo…» ni «Eliminar» genéricos.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public class ProveedorCentrosCosteTests
 {
     private sealed class ProveedorFalso(string clave, string categoria) : ProConta.Mantenimiento.ProveedorBase

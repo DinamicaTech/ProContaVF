@@ -46,6 +46,7 @@ Pantalla Configuración › Parámetros y tablas › Contabilidad e IVA › Cent
 - 2026-12-02 08:48 · Centros de coste no debería ir en Configuración ?
 - 2026-12-02 19:37 · Prefiero tenerlo dentro del menú de configuración
 - 2026-12-02 19:42 · No, dentro de la pantalla genérica de mantenimiento de tablas. En un principio, esa pantalla admite pantallas personalizadas, no?
+- 2026-12-02 19:56 · Ok, ya puedes fusionar
 
 ## Hand-over
 - 2026-11-30 11:25 · Hecho: servicio, migración (esquema 92), permiso, pantalla, navegación y pruebas (sin BD: ArbolCentrosCosteTests y CentrosCosteVMTests; con Access: MantenimientoCentrosCosteAccessTests y CodigoCentroCosteUnicoAccessTests). Aceptación hecha en C:\Docs\ProContaVF-validacion\ProConta-centros-01.accdb (copia de ProConta-cuentas-02): 5 BANCOS creado, La Caixa movido de 1/LaCaixa a 5/51 y visto en Activos como «51 La Caixa»; capturas en C:\Docs\ProContaVF-validacion\centros-coste. Los apuntes del banco de La Caixa llevan el centro 108, no el de La Caixa, así que el Mayor se comprobó cambiando y deshaciendo el código de 108 (se vio 109 · Gastos de personal en el Mayor de 6490005). Pendiente: validación del propietario; la batería completa de pruebas la lanza él.
