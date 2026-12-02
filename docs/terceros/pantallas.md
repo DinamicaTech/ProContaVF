@@ -53,6 +53,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 20:15 · Sin el rol Cliente (Ventas) o Proveedor (Compras) la pestaña sigue visible con un aviso que explica cómo verla y el botón «Ir a Roles» (propietario 2026-12-01 20:00, «Mejor aviso»). El contenedor conecta `ModuloTerceros.VentasEmbebidas` y `ComprasEmbebidas`, que crean facturación y compras.
 - 2026-12-01 21:08 · Fusionado e instalado en producción con el OK del propietario (PR #234).
 - 2026-12-01 21:45 · Corregido: la pestaña Ventas salía vacía en producción porque Access asignaba en otro orden los parámetros de la consulta por cliente y sociedad; ahora los ejercicios de la sociedad van como lista y solo queda el parámetro del cliente (PR #235, prueba Access nueva). Las facturas migradas del ERP no llevan su programada, así que elegir una programada antigua deja la lista vacía.
+- 2026-12-02 08:18 · Validado por el propietario: probó en producción las pestañas Ventas (con el arreglo de la PR #235) y Compras de la ficha y dio el OK («Ok, ahora sí. Validado.»).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-05, 09, 11, 15: comportamiento del domicilio, pastilla de destinatarios, búsqueda modal, pestaña Ventas
