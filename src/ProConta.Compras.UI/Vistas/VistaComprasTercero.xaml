@@ -1,0 +1,157 @@
+<UserControl x:Class="ProConta.Compras.UI.Vistas.VistaComprasTercero"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Pestaña Compras de la ficha del tercero (terceros/pantallas 2026-12-01, maqueta v1 validada): resumen del gasto, aviso de
+       facturas periódicas que faltan y facturas recibidas del proveedor en la sociedad de trabajo. Solo consulta. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Etiqueta.Cifra" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+        <Setter Property="Margin" Value="0,0,0,2" />
+      </Style>
+      <Style x:Key="Tarjeta.Cifra" TargetType="Border" BasedOn="{StaticResource Tarjeta}">
+        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="Margin" Value="0,0,10,10" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel Margin="12,10">
+    <!-- Cabecera: ejercicios, búsqueda y acción general -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Button DockPanel.Dock="Right" Content="Ver en Facturas recibidas…" Command="{Binding VerEnRecibidasCommand}"
+              ToolTip="Abre Compras › Facturas recibidas buscando las facturas de este proveedor" />
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="Ejercicios" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <ItemsControl ItemsSource="{Binding Ejercicios}" VerticalAlignment="Center">
+          <ItemsControl.Template>
+            <ControlTemplate><Border Style="{StaticResource Segmentado}"><ItemsPresenter /></Border></ControlTemplate>
+          </ItemsControl.Template>
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding Texto}" IsChecked="{Binding Marcada}" GroupName="EjerciciosComprasTercero" ToolTip="{Binding Ayuda}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid Width="300" VerticalAlignment="Center" Margin="12,0,0,0">
+          <TextBox Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0"
+                   ToolTip="Busca en las facturas por número, fichero, cuenta, centro e importes" AutomationProperties.Name="Buscar facturas del proveedor" />
+          <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+        </Grid>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Facturas periódicas que faltan -->
+    <pc:Nota DockPanel.Dock="Top" Tipo="Aviso" Margin="0,0,0,10" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Ver en Facturas recurrentes pendientes" Command="{Binding VerRecurrentesCommand}" Style="{StaticResource Boton.Enlace}" Margin="12,0,0,0"
+                VerticalAlignment="Center" ToolTip="Abre Compras › Facturas recurrentes pendientes, donde se puede descartar el aviso" />
+        <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </pc:Nota>
+
+    <!-- Resumen y base recibida por mes -->
+    <Grid DockPanel.Dock="Top">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <UniformGrid Columns="2">
+        <Border Style="{StaticResource Tarjeta.Cifra}" ToolTip="Suma de bases de las facturas recibidas del ejercicio de trabajo, comparada con el mismo periodo del ejercicio anterior">
+          <StackPanel>
+            <TextBlock Text="{Binding TituloGasto}" Style="{StaticResource Etiqueta.Cifra}" />
+            <TextBlock Text="{Binding Gasto}" Style="{StaticResource Texto.Titulo}" />
+            <TextBlock Text="{Binding Comparacion}" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Tarjeta.Cifra}" ToolTip="Suma de cuotas de IVA de las facturas recibidas del ejercicio de trabajo">
+          <StackPanel>
+            <TextBlock Text="{Binding TituloIva}" Style="{StaticResource Etiqueta.Cifra}" />
+            <TextBlock Text="{Binding Iva}" Style="{StaticResource Texto.Titulo}" />
+            <TextBlock Text="Cuota de las facturas recibidas" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Tarjeta.Cifra}" ToolTip="Gasto del ejercicio de trabajo dividido entre los meses transcurridos (o doce si el ejercicio ya terminó)">
+          <StackPanel>
+            <TextBlock Text="Media mensual" Style="{StaticResource Etiqueta.Cifra}" />
+            <TextBlock Text="{Binding MediaMensual}" Style="{StaticResource Texto.Titulo}" />
+            <TextBlock Text="{Binding DetalleMedia}" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Tarjeta.Cifra}" ToolTip="Facturas recibidas de este proveedor que aún no tienen asiento">
+          <StackPanel>
+            <TextBlock Text="Sin contabilizar" Style="{StaticResource Etiqueta.Cifra}" />
+            <TextBlock Text="{Binding SinContabilizar}" Style="{StaticResource Texto.Titulo}" />
+            <TextBlock Text="Pendientes de exportar" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+      <Border Grid.Column="1" Style="{StaticResource Tarjeta.Cifra}" Margin="0,0,0,10">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="Base recibida por mes" Style="{StaticResource Etiqueta.Cifra}" Margin="0,0,14,0" />
+            <Rectangle Width="10" Height="10" Fill="#2a78d6" Margin="0,0,5,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding LeyendaActual}" Style="{StaticResource Texto.Apagado}" Margin="0,0,12,0" />
+            <Rectangle Width="10" Height="10" Fill="#eb6834" Margin="0,0,5,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding LeyendaAnterior}" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <pc:GraficoBarras Datos="{Binding Grafico}" Height="150" />
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- Facturas recibidas -->
+    <Border Style="{StaticResource Tarjeta}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="12,8">
+          <TextBlock DockPanel.Dock="Right" Text="Doble clic o Intro: abrir en Facturas recibidas · clic derecho: acciones" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+          <TextBlock Text="Facturas recibidas" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
+        </DockPanel>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+          <TextBlock Text="{Binding Pie}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </Border>
+        <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
+          <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="terceros.ficha.compras" TituloExportacion="Facturas recibidas del proveedor"
+                            IsReadOnly="True" SelectionMode="Extended" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown"
+                            SelectionChanged="Tabla_SelectionChanged" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
+                            AutomationProperties.Name="Facturas recibidas del proveedor">
+            <pc:TablaProConta.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}"
+                          ToolTip="Abre la factura en Compras › Facturas recibidas, donde se cambia, se exporta o se separa (solo con una seleccionada)" />
+                <Separator />
+                <MenuItem Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
+                <MenuItem Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
+                <MenuItem Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
+                <Separator />
+                <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas del proveedor" />
+              </ContextMenu>
+            </pc:TablaProConta.ContextMenu>
+            <pc:TablaProConta.Columns>
+              <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="92" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fecha" pc:TablaProConta.SiempreVisible="True" />
+              <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="130" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero" />
+              <DataGridTextColumn Header="Fichero" Binding="{Binding Fichero}" Width="*" MinWidth="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fichero" />
+              <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="90" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="cuenta" />
+              <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="centro" />
+              <DataGridTextColumn Header="Base" Binding="{Binding Base}" SortMemberPath="BaseOrden" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="base" />
+              <DataGridTextColumn Header="IVA" Binding="{Binding Iva}" SortMemberPath="IvaOrden" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="iva" />
+              <DataGridTextColumn Header="Retención" Binding="{Binding Retencion}" SortMemberPath="RetencionOrden" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="retencion" pc:TablaProConta.OcultaDeFabrica="True" />
+              <DataGridTextColumn Header="Total" Binding="{Binding Total}" SortMemberPath="TotalOrden" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
+              <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+              <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="asiento" />
+            </pc:TablaProConta.Columns>
+          </pc:TablaProConta>
+        </pc:VistaEstado>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>
