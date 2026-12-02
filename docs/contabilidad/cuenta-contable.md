@@ -59,7 +59,7 @@ Ente CuentaContable: identidad permanente (IdentidadesContables) y cuenta por ej
 
 - 2026-11-30 18:30 · Estoy intentando crear una subcuenta 4759000 (tasas turísticas), pero no me deja porque no existe la cuenta 4759 .... que tampoco sé como crearla
 - 2026-11-30 18:32 · Ok, adelante
-- 2026-12-02 08:41 · Con esta versión no me funciona, cuando escribo 4759 y doy siguiente, se borra el contenido y no hace nada más
+- 2026-12-02 08:41 · Con esta versión no me funciona, cuando escribo 4759 y dos siguiente, se borra el contenido y no hace nada más
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: contrato, alta y caché de saldos, con pruebas (mismo código en dos ejercicios, código reservado, padre de otro ejercicio, código no válido, saldo reconstruido igual a los apuntes). Pendiente: recodificación, sustitución y fusión con trazabilidad (faltan las tablas de fusiones, revisiones y auditoría de cuentas de los manifiestos antiguos), copia de cuentas entre ejercicios y aplicación de plan (la usará contabilidad/procesos al abrir ejercicio), saldos por periodo (0 a 14).
