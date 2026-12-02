@@ -53,6 +53,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 20:15 · Sin el rol Cliente (Ventas) o Proveedor (Compras) la pestaña sigue visible con un aviso que explica cómo verla y el botón «Ir a Roles» (propietario 2026-12-01 20:00, «Mejor aviso»). El contenedor conecta `ModuloTerceros.VentasEmbebidas` y `ComprasEmbebidas`, que crean facturación y compras.
 - 2026-12-01 21:08 · Fusionado e instalado en producción con el OK del propietario (PR #234).
 - 2026-12-01 21:45 · Corregido: la pestaña Ventas salía vacía en producción porque Access asignaba en otro orden los parámetros de la consulta por cliente y sociedad; ahora los ejercicios de la sociedad van como lista y solo queda el parámetro del cliente (PR #235, prueba Access nueva). Las facturas migradas del ERP no llevan su programada, así que elegir una programada antigua deja la lista vacía.
+- 2026-12-02 08:18 · Validado por el propietario (pestañas Ventas y Compras, PR #234 y #235).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-05, 09, 11, 15: comportamiento del domicilio, pastilla de destinatarios, búsqueda modal, pestaña Ventas
@@ -98,6 +99,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 21:08 · ok, fusiona y pasa a producción
 - 2026-12-01 21:33 · Facturas de venta no me aparecen, por ejemplo, Marta Amat
 - 2026-12-01 21:37 · Ok, cuando acabes fusiona y a producción
+- 2026-12-02 08:18 · Ok, ahora sí. Validado.
 
 ## Hand-over
 - 2026-11-01 10:46 · Hecho: buscador, ficha completa con sus diez pestañas, motores y pruebas (147 sin BD y 204 con Access, todas superadas), compilado en `C:\Docs\Codigo\ProContaVF-build` con la BD de prueba `capturas-terceros\prueba-terceros.accdb` (operador «capturas» sin contraseña) y capturas a 2560×1440 en la misma carpeta. Pendiente: validación del propietario (cuadros de mensaje, arrastre de perfiles y foco tras el CP, que solo se comprueban a mano); la BD real está en la versión 1 del esquema y necesita el ActualizadorEsquema (con `--origen-formas-pago`) antes de abrirla con esta versión; Ventas, Compras, Contabilidad y Documentos llegan con sus áreas.
