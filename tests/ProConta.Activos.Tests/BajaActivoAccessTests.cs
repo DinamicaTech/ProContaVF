@@ -30,7 +30,7 @@ public sealed class BajaActivoAccessTests : IDisposable
     private ServicioActivos Servicio => new(Bd, Cuentas);
 
     private async Task<decimal> SaldoAsync(string cuenta) => Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync(
-        "SELECT SUM(p.ImporteDebe) - SUM(p.ImporteHaber) FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio = ? AND p.CuentaContable = ?",
+        "SELECT SUM(IIF(p.ImporteDebe IS NULL, 0, p.ImporteDebe)) - SUM(IIF(p.ImporteHaber IS NULL, 0, p.ImporteHaber)) FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio = ? AND p.CuentaContable = ?",
         _ctx.IdSociedadEjercicio, cuenta)) is { } v and not DBNull ? v : 0m, CultureInfo.InvariantCulture);
 
     /// <summary>Sociedad T01 con 2026; plantilla de vivienda con valor (2210), amortización acumulada (2820) y gasto (6820); un piso comprado el 1/7/2026 por 200.000.</summary>
@@ -106,7 +106,7 @@ public sealed class BajaActivoAccessTests : IDisposable
         var deshecha = await Servicio.DeshacerBajaAsync("T01", id, "Fecha equivocada", _actor);
         Assert.True(deshecha.EsCorrecto, deshecha.Error?.ToString());
         Assert.Equal(2, deshecha.Valor);
-        Assert.Equal(DBNull.Value, await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaBaja FROM Activos WHERE IdActivo = ?", id)));
+        Assert.Null(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaBaja FROM Activos WHERE IdActivo = ?", id)));
         Assert.Equal(200_000m, await SaldoAsync("2210001"));
         Assert.Equal(0m, await SaldoAsync("6710000"));
         Assert.Empty(await Servicio.AsientosBajaAsync("T01", id));
@@ -124,6 +124,6 @@ public sealed class BajaActivoAccessTests : IDisposable
 
         var r = await Servicio.DarDeBajaAsync(_ctx, id, entrada, vista, _actor);
         Assert.Equal("Activos.BajaCambiada", r.Error!.Codigo);
-        Assert.Equal(DBNull.Value, await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaBaja FROM Activos WHERE IdActivo = ?", id)));
+        Assert.Null(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaBaja FROM Activos WHERE IdActivo = ?", id)));
     }
 }
