@@ -369,6 +369,7 @@ public sealed class AsientoManualVM : ModeloVista
         _entorno = new EntornoSociedad(fuente.Contexto);
         Centros = [new OpcionCentroVM(null)];
         AplicarCommand = new ComandoDelegado(Aplicar, () => PuedeAplicar);
+        EditarPlantillaCommand = new ComandoDelegado(() => { if (_plantilla?.Plantilla is { IdPlantilla: > 0 } p) EditarPlantillaPedida?.Invoke(p.IdPlantilla); }, () => PuedeEditarPlantilla);
         GuardarCommand = new ComandoDelegado(() => _ = GuardarAsync(), () => PuedeGuardar);
         CancelarCommand = new ComandoDelegado(() => Cancelado?.Invoke());
         AnadirLineaCommand = new ComandoDelegado(p => AnadirLinea(p as BloqueAsientoVM ?? Bloques.FirstOrDefault()), _ => !SoloLectura && !LineasFijas);
@@ -444,6 +445,22 @@ public sealed class AsientoManualVM : ModeloVista
 
     public bool HayPlantilla => _plantilla?.Plantilla is not null;
     public string DescripcionPlantilla => _plantilla?.Ayuda ?? "";
+
+    /// <summary>
+    /// «Editar esta plantilla…» (contabilidad/plantillas-asiento/mantenimiento 2026-12-02 08:44, punto 1): pide abrir Parámetros y tablas ›
+    /// Plantillas de asiento con la plantilla elegida. Lo conecta <see cref="ModuloAsientos"/>; sin conexión, el botón no se ve.
+    /// </summary>
+    public event Action<int>? EditarPlantillaPedida;
+    public ICommand EditarPlantillaCommand { get; }
+    public bool PuedeEditarPlantilla => _plantilla?.Plantilla is { IdPlantilla: > 0 } && EditarPlantillaPedida is not null;
+
+    /// <summary>Elige la plantilla de ese id si se ofrece aquí («Probar en el asiento manual…» del mantenimiento); false si no se ofrece.</summary>
+    public bool ElegirPlantilla(int idPlantilla)
+    {
+        if (Plantillas.FirstOrDefault(o => o.Plantilla?.IdPlantilla == idPlantilla) is not { } opcion) return false;
+        Plantilla = opcion;
+        return true;
+    }
     public ObservableCollection<DatoPlantillaVM> Datos { get; } = [];
     public bool HayDatos => Datos.Count > 0;
 
@@ -715,7 +732,7 @@ public sealed class AsientoManualVM : ModeloVista
 
     private async Task ElegirPlantillaAsync()
     {
-        Avisar(nameof(HayPlantilla), nameof(DescripcionPlantilla));
+        Avisar(nameof(HayPlantilla), nameof(DescripcionPlantilla), nameof(PuedeEditarPlantilla));
         Datos.Clear();
         VistaPrevia = [];
         ErrorVistaPrevia = null;

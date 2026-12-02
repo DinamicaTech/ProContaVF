@@ -14,6 +14,10 @@
     <ProjectReference Include="..\ProConta.Mantenimiento\ProConta.Mantenimiento.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Catálogo de plantillas de serie, el mismo fichero que siembra la migración: «Volver a la versión de serie» y «está cambiada» lo leen de aquí. -->
+    <EmbeddedResource Include="..\ProConta.Datos.Esquema\Semillas\PlantillasAsientoCatalogo.json" Link="Plantillas\PlantillasAsientoCatalogo.json" LogicalName="ProConta.Contabilidad.Plantillas.PlantillasAsientoCatalogo.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="ProConta.Contabilidad.Tests" />
   </ItemGroup>
 </Project>

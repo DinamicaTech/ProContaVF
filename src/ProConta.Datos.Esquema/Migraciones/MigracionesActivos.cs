@@ -180,7 +180,7 @@ public static class MigracionesActivos
     /// beneficios (771), que «Auto» propone en Parámetros y tablas › Ejercicios. Solo estructura, sin datos.
     /// </summary>
     public static Migracion BajaActivos { get; } = new(
-        "20261202_1950_ACTIVOS_BAJA", 261202195,
+        "20261202_2010_ACTIVOS_BAJA", 261202201,
         "Cuentas del ejercicio para el resultado de la baja o venta de activos (pérdidas 671 y beneficios 771).",
         "activos",
         new AnadirColumna("SociedadesEjercicios", "CuentaPerdidasInmovilizado", "TEXT(10)"),

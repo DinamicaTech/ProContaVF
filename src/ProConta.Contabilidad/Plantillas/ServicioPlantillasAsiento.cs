@@ -16,7 +16,7 @@ namespace ProConta.Contabilidad.Plantillas;
 public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos motor, ICatalogoCuentas cuentas)
 {
     private const string Columnas =
-        "IdPlantillaAsiento, Nombre, Descripcion, Tipo, IdSociedad, Origen, ClaveProceso, ReglaFecha, AgruparPorCuenta, Activa, MotivoPropuesto, Ejemplo, Orden, Clase";
+        "IdPlantillaAsiento, Nombre, Descripcion, Tipo, IdSociedad, Origen, ClaveProceso, ReglaFecha, AgruparPorCuenta, Activa, MotivoPropuesto, Ejemplo, Orden, Clase, ClaveSerie";
 
     public ServicioPlantillasAsiento(IBaseDatos bd) : this(bd, new MotorAsientosAccess(bd), new CatalogoCuentasAccess(bd)) { }
 
@@ -214,12 +214,13 @@ public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos moto
             new OpcionesAltaManual(propuesta.IdAsientoOrigen, PuntearApuntes: propuesta.IdApunteOrigen is int id ? [id] : null));
     }
 
-    private static async Task<PlantillaAsiento?> CargarAsync(ISesionDatos s, int id)
+    internal static async Task<PlantillaAsiento?> CargarAsync(ISesionDatos s, int id)
     {
         var p = await s.ConsultarPrimeroAsync($"SELECT {Columnas} FROM PlantillasAsiento WHERE IdPlantillaAsiento = ?", f => new PlantillaAsiento(
             f.Entero("IdPlantillaAsiento"), f.Texto("Nombre") ?? "", f.Texto("Descripcion") ?? "", PlantillasJson.Tipo(f.Texto("Tipo")), PlantillasJson.Origen(f.Texto("Origen")),
             [], [], f.Texto("IdSociedad"), f.Texto("ClaveProceso"), PlantillasJson.Regla(f.Texto("ReglaFecha")), f.Logico("AgruparPorCuenta"), f.Logico("Activa"),
-            f.Texto("MotivoPropuesto"), f.Texto("Ejemplo"), f.Entero("Orden"), PlantillasJson.Clase(f.Texto("Clase"), PlantillasJson.Tipo(f.Texto("Tipo")))), id);
+            f.Texto("MotivoPropuesto"), f.Texto("Ejemplo"), f.Entero("Orden"), PlantillasJson.Clase(f.Texto("Clase"), PlantillasJson.Tipo(f.Texto("Tipo"))),
+            f.Texto("ClaveSerie")), id);
         if (p is null) return null;
         var datos = await s.ConsultarAsync(
             "SELECT Orden, Nombre, Etiqueta, Tipo, ValorPropuesto, FiltroCuenta, Ayuda, Obligatorio FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ? ORDER BY Orden",

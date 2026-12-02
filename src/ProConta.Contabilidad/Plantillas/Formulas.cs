@@ -101,6 +101,45 @@ public static class Formula
         catch (ErrorFormula e) { return e; }
     }
 
+    /// <summary>Funciones que entienden las fórmulas.</summary>
+    public static IReadOnlyList<string> Funciones { get; } = ["Redondear", "Abs", "Si", "Subcuenta", "UltimaUsada"];
+
+    private static readonly HashSet<string> _palabras = new(StringComparer.OrdinalIgnoreCase) { "Y", "O", "No", "Verdadero", "Falso" };
+
+    /// <summary>
+    /// Nombres que usa la fórmula (campos del origen, datos de entrada y cuentas de la empresa) con su posición, sin las funciones ni las
+    /// palabras del lenguaje (Y, O, No, Verdadero, Falso) ni lo que va entre comillas. Si la fórmula no se puede leer, ninguno.
+    /// </summary>
+    public static IReadOnlyList<(string Nombre, int Inicio)> Nombres(string? formula)
+    {
+        if (string.IsNullOrWhiteSpace(formula)) return [];
+        List<Simbolo> simbolos;
+        try { simbolos = Simbolos(formula); }
+        catch (ErrorFormula) { return []; }
+        var r = new List<(string, int)>();
+        for (var i = 0; i < simbolos.Count; i++)
+        {
+            var s = simbolos[i];
+            if (s.Tipo != Tipo.Nombre || _palabras.Contains(s.Texto)) continue;
+            if (i + 1 < simbolos.Count && simbolos[i + 1].Tipo == Tipo.AbreParentesis) continue;
+            r.Add((s.Texto, s.Inicio));
+        }
+        return r;
+    }
+
+    /// <summary>
+    /// Cambia el nombre <paramref name="viejo"/> por <paramref name="nuevo"/> donde la fórmula lo usa como nombre (no dentro de un texto entre
+    /// comillas ni como parte de otro nombre), sin distinguir mayúsculas. Devuelve la fórmula y cuántas veces lo ha cambiado.
+    /// </summary>
+    public static (string Formula, int Cambios) Renombrar(string? formula, string viejo, string nuevo)
+    {
+        if (string.IsNullOrEmpty(formula) || string.IsNullOrWhiteSpace(viejo)) return (formula ?? "", 0);
+        var usos = Nombres(formula).Where(n => string.Equals(n.Nombre, viejo, StringComparison.OrdinalIgnoreCase)).OrderByDescending(n => n.Inicio).ToList();
+        var texto = formula;
+        foreach (var (nombre, inicio) in usos) texto = texto[..inicio] + nuevo + texto[(inicio + nombre.Length)..];
+        return (texto, usos.Count);
+    }
+
     private static Nodo Analizar(string formula)
     {
         lock (_bloqueo)
@@ -114,7 +153,7 @@ public static class Formula
 
     private enum Tipo { Numero, Texto, Nombre, Operador, AbreParentesis, CierraParentesis, PuntoYComa, Fin }
 
-    private readonly record struct Simbolo(Tipo Tipo, string Texto, decimal Numero = 0m);
+    private readonly record struct Simbolo(Tipo Tipo, string Texto, decimal Numero = 0m, int Inicio = 0);
 
     private static List<Simbolo> Simbolos(string f)
     {
@@ -159,7 +198,7 @@ public static class Formula
             {
                 var inicio = i;
                 while (i < f.Length && (char.IsLetterOrDigit(f[i]) || f[i] == '_' || (f[i] == '.' && i + 1 < f.Length && char.IsLetter(f[i + 1])))) i++;
-                lista.Add(new Simbolo(Tipo.Nombre, f[inicio..i]));
+                lista.Add(new Simbolo(Tipo.Nombre, f[inicio..i], 0m, inicio));
                 continue;
             }
             switch (c)

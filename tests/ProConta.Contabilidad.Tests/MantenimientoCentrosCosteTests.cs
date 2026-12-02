@@ -121,6 +121,7 @@ public class ArbolCentrosCosteTests
 /// <summary>Operaciones del mantenimiento contra una copia de la BD con datos inventados.</summary>
 [Trait("Area", "Contabilidad")]
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
