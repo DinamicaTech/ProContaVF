@@ -164,7 +164,7 @@ public static class MigracionesContabilidad
     /// su contenido de las versiones 43 y 44 (el propietario ya puede cambiarlas o eliminar las que no haya usado).
     /// </summary>
     public static Migracion ClaveSeriePlantillas { get; } = new(
-        "20261202_0930_CLAVE_SERIE_PLANTILLAS", 261202093,
+        "20261202_2000_CLAVE_SERIE_PLANTILLAS", 261202200,
         "Clave de serie de las plantillas de asiento: reconoce las que vienen con el programa aunque se cambien en su mantenimiento.",
         "contabilidad/plantillas-asiento/mantenimiento",
         new AnadirColumna("PlantillasAsiento", "ClaveSerie", "TEXT(50)"),

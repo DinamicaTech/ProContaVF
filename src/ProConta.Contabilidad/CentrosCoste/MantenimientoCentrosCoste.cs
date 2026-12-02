@@ -17,8 +17,8 @@ public sealed record UsoCentroCoste(
     /// <summary>Lo usa algo: entonces no se puede eliminar, solo dar de baja.</summary>
     public bool Usado => Apuntes + Activos + Conceptos + Subcuentas + Proveedores + FacturasCompra + FacturasVenta + Programadas + MovimientosBanco + TextosClave + ApuntesBorrados > 0;
 
-    /// <summary>Subcuentas, conceptos y proveedores que lo proponen por defecto (se sustituyen al darlo de baja).</summary>
-    public int PorDefecto => Subcuentas + Conceptos + Proveedores;
+    /// <summary>Subcuentas, conceptos, proveedores y textos clave de compras que lo proponen (se sustituyen al darlo de baja).</summary>
+    public int PorDefecto => Subcuentas + Conceptos + Proveedores + TextosClave;
 
     public UsoCentroCoste Sumar(UsoCentroCoste o) => new(Apuntes + o.Apuntes, Activos + o.Activos, ActivosEnUso + o.ActivosEnUso, Conceptos + o.Conceptos,
         Subcuentas + o.Subcuentas, Proveedores + o.Proveedores, FacturasCompra + o.FacturasCompra, FacturasVenta + o.FacturasVenta, Programadas + o.Programadas,
@@ -45,7 +45,7 @@ public sealed record AltaCentro(string Codigo, string Nombre, int? IdPadre, bool
 /// <summary>Lo que se puede cambiar en la ficha de un centro (el padre se cambia moviéndolo).</summary>
 public sealed record CambiosCentro(string Codigo, string Nombre, int? IdActividad, bool EsImputable);
 
-/// <summary>Resultado de dar de baja: cuántos centros (con sus hijos) y cuántas subcuentas, conceptos y proveedores cambian de centro por defecto.</summary>
+/// <summary>Resultado de dar de baja: cuántos centros (con sus hijos) y cuántas subcuentas, conceptos, proveedores y textos clave cambian de centro.</summary>
 public sealed record BajaCentros(int Centros, int Sustituciones);
 
 /// <summary>
@@ -242,6 +242,9 @@ public sealed class MantenimientoCentrosCosteAccess(IBaseDatos bd, Func<Task<boo
             sustituciones += await s.EjecutarAsync($"UPDATE CuentasContables SET IdCentroCostePredeterminado = ? WHERE IdCentroCostePredeterminado IN ({lista})", idSustituto);
             sustituciones += await s.EjecutarAsync($"UPDATE Conceptos SET IdCentroCoste = ? WHERE IdCentroCoste IN ({lista})", idSustituto);
             sustituciones += await s.EjecutarAsync($"UPDATE CuentasProveedoresSociedad SET IdCentroCosteDefecto = ? WHERE IdCentroCosteDefecto IN ({lista})", idSustituto);
+            // Textos clave de compras (contabilidad/centros-coste/mantenimiento 2026-11-30 18:04): igual que los demás. Con «Dejarlo vacío», uno que
+            // solo asignaba el centro se queda sin asignar nada: sigue en su lista para completarlo o eliminarlo.
+            sustituciones += await s.EjecutarAsync($"UPDATE TextosClaveCompra SET IdCentroCoste = ? WHERE IdCentroCoste IN ({lista})", idSustituto);
             var bajas = await s.EjecutarAsync($"UPDATE CentrosCoste SET EstaActivo = False WHERE IdCentroCoste IN ({lista}) AND EstaActivo = True");
             return Resultado<BajaCentros>.Correcto(new BajaCentros(bajas, sustituciones));
         });

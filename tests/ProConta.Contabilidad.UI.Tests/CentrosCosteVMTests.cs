@@ -3,7 +3,7 @@ using ProConta.Contabilidad.UI.CentrosCoste;
 
 namespace ProConta.Contabilidad.UI.Tests;
 
-/// <summary>Árbol y diálogos de Datos maestros › Centros de coste sin BD (contabilidad/centros-coste/mantenimiento).</summary>
+/// <summary>Árbol y diálogos de Parámetros y tablas › Contabilidad e IVA › Centros de coste sin BD (contabilidad/centros-coste/mantenimiento).</summary>
 [Trait("Area", "Contabilidad")]
 public class CentrosCosteVMTests
 {
@@ -68,10 +68,49 @@ public class CentrosCosteVMTests
         Assert.False(baja.PuedeAceptar);
         Assert.Contains("43 · Banco Norte", baja.TextoBloqueo);
         Assert.Contains("43, 431", baja.TextoHijos);
-        var sinActivos = new ArbolVista([C(2, null, "43", "Banco Norte", uso: new UsoCentroCoste(Subcuentas: 2)), C(5, null, "5", "Bancos")], []);
+        var sinActivos = new ArbolVista([C(2, null, "43", "Banco Norte", uso: new UsoCentroCoste(Subcuentas: 2, TextosClave: 1)), C(5, null, "5", "Bancos")], []);
         var b2 = new BajaCentrosVM(Ctx(), sinActivos, [2]);
         Assert.True(b2.HaySustitucion);
         Assert.Equal(["Dejarlo vacío", "5 · Bancos"], b2.Sustitutos.Select(s => s.Texto));
-        Assert.Contains("2 subcuentas", b2.TextoSustitucion);
+        Assert.Equal(3, b2.PorDefecto);
+        Assert.Contains("2 subcuentas y 1 texto clave de compras", b2.TextoSustitucion);
+    }
+}
+
+/// <summary>
+/// Centros de coste dentro de Parámetros y tablas (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): entrada de Contabilidad e IVA
+/// tras Actividades (IVA), con vista propia y sin «Nuevo…» ni «Eliminar» genéricos.
+/// </summary>
+[Trait("Area", "Contabilidad")]
+public class ProveedorCentrosCosteTests
+{
+    private sealed class ProveedorFalso(string clave, string categoria) : ProConta.Mantenimiento.ProveedorBase
+    {
+        public override string Clave => clave;
+        public override string Titulo => clave;
+        public override string Categoria => categoria;
+        public override string Finalidad => "";
+        public override ProConta.Mantenimiento.AmbitoMantenimiento Ambito => ProConta.Mantenimiento.AmbitoMantenimiento.Compartido;
+        public override string NombreRegistro => clave;
+        public override IReadOnlyList<ProConta.Mantenimiento.CampoMantenimiento> Campos => [];
+        public override IReadOnlyList<ProConta.Mantenimiento.ColumnaLista> Columnas => [];
+        public override Task<IReadOnlyList<ProConta.Mantenimiento.RegistroMantenimiento>> ListarAsync(ProConta.Mantenimiento.ContextoMantenimiento contexto) =>
+            Task.FromResult<IReadOnlyList<ProConta.Mantenimiento.RegistroMantenimiento>>([]);
+        public override Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Mantenimiento.RegistroMantenimiento>> GuardarAsync(
+            ProConta.Mantenimiento.RegistroMantenimiento registro, ProConta.Mantenimiento.ContextoMantenimiento contexto) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void SaleEnContabilidadEIvaTrasActividadesConVistaPropia()
+    {
+        var centros = new ProveedorCentrosCoste(new ContextoCentrosCoste(null!, "T01", "Sociedad sintética", _ => { }), null!);
+        var s = new ProConta.Mantenimiento.ServicioMantenimiento(
+            [new ProveedorFalso("cuentasfiscales", "Contabilidad e IVA"), centros, new ProveedorFalso("actividades", "Contabilidad e IVA")], () => Task.FromResult(true));
+        Assert.Equal(["actividades", "centroscoste", "cuentasfiscales"],
+            s.Navegacion().Single(n => n.Categoria == "Contabilidad e IVA").Proveedores.Select(p => p.Clave));
+        Assert.Equal("Contabilidad e IVA", s.Buscar("centros de coste").First(r => r.Proveedor.Clave == "centroscoste").Ruta);
+        Assert.IsAssignableFrom<ProConta.Mantenimiento.UI.IProveedorConVistaPropia>(centros);
+        Assert.False(centros.PermiteAlta);
+        Assert.False(centros.PermiteBaja);
     }
 }
