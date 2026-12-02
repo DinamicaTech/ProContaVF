@@ -251,7 +251,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
         var idAnterior = Actual?.Id;
         _filas.Clear();
         foreach (var r in resumenes)
-            _filas.Add(conservar is not null && conservar.Id == r.Plantilla.IdPlantilla && conservar.Id != 0 ? conservar : new FilaPlantillaVM(r.Plantilla, r.Usos, r.Cambiada));
+            _filas.Add(conservar is not null && conservar.Id == r.Plantilla.IdPlantilla && conservar.Id != 0 ? conservar : new FilaPlantillaVM(r.Plantilla, r.Usos, r.Cambiada, empresa: _contexto.RazonSocial));
         if (conservar is { EsNueva: true }) _filas.Add(conservar);
         Filas.Refresh();
         Avisar(nameof(Recuento));
@@ -408,7 +408,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
 
     private void Anadir(PlantillaAsiento p)
     {
-        var fila = new FilaPlantillaVM(p, 0, false, nueva: true);
+        var fila = new FilaPlantillaVM(p, 0, false, nueva: true, empresa: _contexto.RazonSocial);
         _filas.Add(fila);
         Ficha = null;
         _seleccion = [];

@@ -14,19 +14,21 @@ public sealed record OpcionPlantillaCampo<T>(T Valor, string Texto, string Ayuda
 
 /// <summary>
 /// Una plantilla en la lista del mantenimiento (maqueta v2): su grupo (Guías, Correcciones, De sistema), lo que necesita, los asientos hechos con
-/// ella y su etiqueta (de serie, cambiada, propia, sistema), y «sin guardar» mientras su ficha tiene cambios.
+/// ella, la empresa si es de una sola, y su etiqueta (de serie, cambiada, propia, sistema), y «sin guardar» mientras su ficha tiene cambios.
 /// </summary>
 public sealed class FilaPlantillaVM : ModeloVista
 {
     private PlantillaAsiento _plantilla;
     private bool _sinGuardar;
+    private readonly string? _empresa;
 
-    internal FilaPlantillaVM(PlantillaAsiento plantilla, int usos, bool cambiada, bool nueva = false)
+    internal FilaPlantillaVM(PlantillaAsiento plantilla, int usos, bool cambiada, bool nueva = false, string? empresa = null)
     {
         _plantilla = plantilla;
         Usos = usos;
         Cambiada = cambiada;
         EsNueva = nueva;
+        _empresa = empresa;
     }
 
     /// <summary>La plantilla guardada (o, en una nueva, la de partida).</summary>
@@ -46,6 +48,7 @@ public sealed class FilaPlantillaVM : ModeloVista
 
     public string Subtitulo =>
         (EsSistema ? $"Proceso «{_plantilla.ClaveProceso}»" : _plantilla.Clase == ClasePlantilla.Guia ? "Sin origen" : $"Sobre {AyudaFormulas.TextoOrigen(_plantilla.Origen).ToLowerInvariant()}") +
+        (_plantilla.IdSociedad is null ? "" : " · " + (string.IsNullOrWhiteSpace(_empresa) ? $"empresa {_plantilla.IdSociedad}" : _empresa)) +
         " · " + Formatos.Plural(Usos, "asiento", "asientos") + (Activa ? "" : " · desactivada");
 
     /// <summary>sistema, de serie, cambiada o propia.</summary>

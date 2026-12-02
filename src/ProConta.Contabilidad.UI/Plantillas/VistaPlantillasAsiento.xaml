@@ -56,6 +56,14 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="{StaticResource Pincel.Linea2}" />
     </Style>
+    <!-- Número de línea: dos o tres cifras sin partir. -->
+    <Style x:Key="Texto.Posicion" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="4,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <Style x:Key="Fila.Plantilla" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
       <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
       <Style.Triggers>
@@ -163,7 +171,7 @@
       </Grid.ColumnDefinitions>
 
       <!-- Lista agrupada: Guías, Correcciones, De sistema -->
-      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Extended" CanUserSortColumns="False"
+      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" IsReadOnly="True" RowHeight="NaN" AutoGenerateColumns="False" SelectionMode="Extended" CanUserSortColumns="False"
                         HeadersVisibility="None" RowStyle="{StaticResource Fila.Plantilla}" TituloExportacion="Plantillas de asiento" AutomationProperties.Name="Plantillas de asiento"
                         SelectionChanged="Tabla_SelectionChanged" PreviewKeyDown="Tabla_PreviewKeyDown" ContextMenuOpening="Tabla_ContextMenuOpening">
         <pc:TablaProConta.ContextMenu>
@@ -241,7 +249,7 @@
           <!-- ===== General ===== -->
           <TabItem ToolTip="Nombre, clase, origen, empresa y descripción">
             <TabItem.Header><TextBlock Text="{Binding TituloGeneral}" /></TabItem.Header>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <Grid Margin="8" IsEnabled="{Binding Editable}">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" MinWidth="220" />
@@ -299,7 +307,7 @@
                 </StackPanel>
                 <StackPanel Grid.Row="3" Grid.ColumnSpan="5">
                   <TextBlock Text="Descripción para el usuario" Style="{StaticResource Etiqueta}" />
-                  <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Multilinea}" MinHeight="90" MaxWidth="760" HorizontalAlignment="Stretch"
+                  <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Multilinea}" Height="140" HorizontalAlignment="Stretch" Margin="0,0,0,4"
                            AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                            ToolTip="Lo que verás al elegirla: qué hace, cuándo usarla y qué no hace" />
                 </StackPanel>
@@ -310,7 +318,7 @@
           <!-- ===== Datos de entrada ===== -->
           <TabItem ToolTip="Lo que se pide al usar la plantilla">
             <TabItem.Header><TextBlock Text="{Binding TituloDatos}" /></TabItem.Header>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="8">
                 <TextBlock Style="{StaticResource Nota}" Text="Lo que se pide al usar la plantilla. Su nombre es el que usan las fórmulas (al cambiarlo, cambia también en todas las fórmulas); la etiqueta, lo que ves al rellenarlo. Clic derecho en una fila para moverla o quitarla." />
                 <DataGrid x:Name="TablaDatos" ItemsSource="{Binding Datos}" SelectedItem="{Binding DatoSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
@@ -382,7 +390,7 @@
           <!-- ===== Líneas ===== -->
           <TabItem ToolTip="Los apuntes de los asientos que propone, con fórmulas">
             <TabItem.Header><TextBlock Text="{Binding TituloLineas}" /></TabItem.Header>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="8">
                 <TextBlock Style="{StaticResource Nota}" Text="Cada línea es un apunte del asiento propuesto. Cuenta, importe, concepto, centro y condición son fórmulas; una línea con importe 0 o condición falsa no se crea y un importe negativo cambia de lado. Clic derecho en una fila para moverla, pasarla a otro asiento o quitarla." />
                 <DataGrid x:Name="TablaLineas" ItemsSource="{Binding VistaLineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
@@ -401,7 +409,7 @@
                     </GroupStyle>
                   </DataGrid.GroupStyle>
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="#" Binding="{Binding Posicion}" IsReadOnly="True" Width="28" ElementStyle="{StaticResource Texto.Apagado}" />
+                    <DataGridTextColumn Header="#" Binding="{Binding Posicion}" IsReadOnly="True" Width="Auto" MinWidth="34" ElementStyle="{StaticResource Texto.Posicion}" />
                     <DataGridTemplateColumn Width="Auto" MinWidth="150">
                       <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" ToolTip="Código entre comillas, un campo, un dato o una cuenta con «?»" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
@@ -469,7 +477,7 @@
           <!-- ===== Ejemplo ===== -->
           <TabItem ToolTip="Datos ficticios con los que se calcula la vista previa">
             <TabItem.Header><TextBlock Text="{Binding TituloEjemplo}" /></TabItem.Header>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="8" IsEnabled="{Binding Editable}">
                 <TextBlock Style="{StaticResource Nota}" Text="Datos ficticios con los que se calcula la vista previa. No se graban en la contabilidad." />
 
@@ -608,7 +616,7 @@
         <GridSplitter Grid.Row="3" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para cambiar el alto de la vista previa" />
 
         <!-- Vista previa, siempre visible -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}, ConverterParameter=invertir}">
           <StackPanel>
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Vista previa con el ejemplo" Style="{StaticResource Texto.Seccion}" />
@@ -716,7 +724,7 @@
           </StackPanel>
         </ScrollViewer>
         <!-- De sistema: solo la descripción -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}}">
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}}">
           <TextBlock Text="{Binding Original.Descripcion}" TextWrapping="Wrap" />
         </ScrollViewer>
       </Grid>

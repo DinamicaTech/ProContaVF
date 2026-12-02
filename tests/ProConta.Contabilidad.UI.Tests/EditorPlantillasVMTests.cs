@@ -103,6 +103,19 @@ public sealed class EditorPlantillasVMTests
     }
 
     [Fact]
+    public async Task LaDeUnaSolaEmpresaLlevaSuNombreEnLaSegundaLinea()
+    {
+        var nomina = _almacen.Plantillas.Values.Single(p => p.ClaveSerie == "nomina");
+        _almacen.Plantillas[50] = nomina with { IdPlantilla = 50, ClaveSerie = null, IdSociedad = "T01" };
+        var vm = Editor();
+        await vm.CargarAsync(soloLectura: false);
+        var filas = vm.Todas.Where(f => f.EsSistema).ToList();
+        Assert.Equal(2, filas.Count);
+        Assert.DoesNotContain("Sociedad sintética", filas.Single(f => f.Plantilla.IdSociedad is null).Subtitulo);
+        Assert.Equal("Proceso «nominas» · Sociedad sintética · 0 asientos", filas.Single(f => f.Plantilla.IdSociedad == "T01").Subtitulo);
+    }
+
+    [Fact]
     public async Task AlCambiarDePlantillaConCambiosPreguntaYSeguirEditandoSeQuedaEnElla()
     {
         var vm = Editor();
