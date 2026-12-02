@@ -382,7 +382,7 @@ public sealed class FichaAccessTests : IDisposable
         Assert.True(r.EsCorrecto, r.Error?.ToString());
         // B ya tiene filas en DatosContacto, así que el actualizador da la migración por hecha (comprobación de la PR #227, que
         // mantiene el arranque de producción): el traslado se lanza aquí a mano para comprobar que no duplica ni pasa lo raro.
-        await bd.EjecutarAsync(s => MigracionesTerceros.ContactoFichaAntigua.Pasos[0].AplicarAsync(s, ContextoMigracion.Vacio));
+        await bd.EjecutarAsync(async s => { await MigracionesTerceros.ContactoFichaAntigua.Pasos[0].AplicarAsync(s, ContextoMigracion.Vacio); return true; });
 
         async Task<string[]> Datos(int id) => (await bd.EjecutarAsync(s => s.ConsultarAsync(
             "SELECT Tipo, Valor, Etiqueta, EnvioFacturas FROM DatosContacto WHERE IdTercero = ? ORDER BY IdDatoContacto", f => $"{f.Texto("Tipo")}|{f.Texto("Valor")}|{f.Texto("Etiqueta")}|{f.Logico("EnvioFacturas")}", id))).ToArray();
