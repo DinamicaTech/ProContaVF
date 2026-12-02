@@ -94,6 +94,7 @@ Documentos de un asiento (`DocumentosOrigenAsiento`, `IDocumentosOrigenAsiento`)
 - 2026-11-30 09:55 · La opción A
 - 2026-11-30 09:55 · Podemos incluir en este desarrollo poder saltar directamente a la línea N43 vinculada ? (en caso de movimientos bancarios)
 - 2026-11-30 09:56 · Ok, adelante
+- 2026-12-02 19:56 · Derived from contabilidad/cuenta-contable/mantenimiento: pasar todos los apuntes de una subcuenta a otro código (nuevo o de otra subcuenta, al fusionar) en el ejercicio de trabajo y los posteriores abiertos, con su línea en el registro de cambios, sin marcar los automáticos como modificados a mano y con la regla de los trimestres cerrados (misma cuenta de 3 cifras, nunca cuentas fiscales).
 
 ## Hand-over
 - 2026-10-31 19:15 · Hecho: motor, migración y 10 pruebas (reglas y cuadre sin BD; desequilibrado no persiste, alta y modificación con motivo, revisión, registro y saldos, conflicto de versión, ejercicio cerrado, cuentas y centros no válidos, lote regenerado sin duplicar y atómico, automático rechaza edición manual, cambio de cuenta masivo con un IdLote, borrado). Pendiente: anulación y rectificación (las ofrecerá contabilidad/plantillas-asiento sobre este motor), relaciones entre asientos (RelacionesAsientos), periodos protegidos además del ejercicio cerrado, la vía interna de cierre y reapertura (contabilidad/procesos) y la consulta del mayor (contabilidad/mayor).

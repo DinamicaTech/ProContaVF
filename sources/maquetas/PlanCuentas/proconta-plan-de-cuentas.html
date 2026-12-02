@@ -1,0 +1,532 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>ProConta Plan de cuentas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: maqueta de una pantalla de escritorio de ProContaVF
+   IDEA el plan de cuentas del ejercicio tal como lo verá el programa, en árbol, con su ficha al lado
+   PICTURE la tabla en árbol (código, nombre, descripción, centro, saldo, apuntes, último apunte, estado)
+   COLOUR los tokens de las demás maquetas de sources/maquetas (fondo crema, azul marino, naranja de acento)
+   TYPE IBM Plex Sans + IBM Plex Mono para códigos e importes
+   LAYOUT árbol a la izquierda y ficha a la derecha; en el móvil, ficha debajo */
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#CFE0F5;--gris:#EEF0F3;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+main{padding-block:16px;display:flex;flex-direction:column;gap:14px}
+.miga{color:var(--mut);font-size:12.5px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-ui);margin:0}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.peligro{background:var(--red);color:#fff;border-color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.mini{padding:3px 9px;font-size:12.5px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13.5px;max-width:100%}
+.inp[readonly]{background:var(--ln2);color:var(--txt2)}
+.inp.cod{font-family:var(--f-mono)}
+textarea.inp{resize:vertical;min-height:54px;width:100%}
+label.l{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--txt2);cursor:pointer}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--ln)}
+.hint{color:var(--mut);font-size:12.5px}
+.split{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.split>.arbol{flex:1 1 640px}
+.split>.ficha{flex:0 1 360px;position:sticky;top:10px}
+.tw{overflow-x:auto;max-height:640px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th[data-k]{cursor:pointer}
+th[data-k]:hover{color:var(--ink)}
+th .fl{color:var(--or2)}
+th{font-weight:600;font-size:12px;color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2);position:sticky;top:0;z-index:1}
+td{padding:5px 10px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.n{font-family:var(--f-mono);font-size:12.5px}
+td.nom{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+td.desc{max-width:190px;overflow:hidden;text-overflow:ellipsis;color:var(--txt2)}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.ag td{font-weight:500}
+tbody tr.ag td.nom{color:var(--ink)}
+tbody tr.g1 td{background:var(--ln2);font-weight:600}
+tbody tr.sel td{background:var(--selb)}
+tbody tr.baja td{color:var(--mut)}
+tbody tr.nuevo td{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:var(--ambb)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){tbody tr.nuevo td{animation:none}}
+.cod{font-family:var(--f-mono);font-size:12.5px;color:var(--txt2)}
+.tg{display:inline-block;width:18px;border:0;background:none;padding:0;cursor:pointer;color:var(--mut);font-size:11px}
+.neg{color:var(--red)}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.baja{background:var(--gris);color:var(--mut)}.pill.ag{background:var(--ln2);color:var(--txt2)}.pill.sub{background:var(--blueb);color:var(--blue)}
+.pill.ok{background:var(--greenb);color:var(--green)}
+.ficha header{padding:12px 16px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha h2{font:600 17px var(--f-ui);margin:0}
+.ficha .cuerpo{padding:8px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.campo{display:flex;flex-direction:column;gap:3px}
+.campo>span{font-size:12px;color:var(--mut)}
+.fila{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.uso{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:13px;margin:0}
+.uso dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:12.5px}
+.uso dt{color:var(--txt2)}
+.sec{font-size:12px;color:var(--mut);font-weight:600;margin:4px 0 -4px}
+.usan{margin:0;padding-left:18px;font-size:13px;color:var(--txt2)}
+.pie{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 10px 10px;align-items:center;flex-wrap:wrap}
+.aviso{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.aviso.amb{background:var(--ambb);color:var(--amb)}
+.aviso.err{background:var(--redb);color:var(--red)}
+.aviso.ok{background:var(--greenb);color:var(--green)}
+.aviso .btn{margin-top:6px}
+.menu{position:fixed;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;z-index:30;min-width:260px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover{background:var(--blueb)}
+.menu button[disabled]{color:var(--mut);cursor:default;background:none}
+.menu button small{display:block;color:var(--mut);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:4px 0}
+.velo{position:fixed;inset:0;background:rgba(20,33,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,5vh) 16px;z-index:40;overflow:auto}
+.dlg{background:var(--card);border-radius:12px;width:min(640px,100%);display:flex;flex-direction:column}
+.dlg>header{padding:14px 18px 4px}
+.dlg h2{font:600 18px var(--f-ui);margin:0}
+.dlg .cuerpo{padding:8px 18px 14px;display:flex;flex-direction:column;gap:12px}
+.dlg .cuerpo>p{margin:0;color:var(--txt2)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px}
+.res{border:1px solid var(--ln3);border-radius:8px;overflow:auto;max-height:340px}
+.res table td{white-space:normal;vertical-align:top}
+.res .si{color:var(--green);font-weight:600}.res .no{color:var(--red);font-weight:600}.res .parc{color:var(--amb);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;font-size:13.5px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.preg{padding:14px 16px}
+.preg h2{font:600 16px var(--f-ui);margin:0 0 6px}
+.preg ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:90ch}
+.preg em{font-style:normal;background:var(--greenb);color:var(--green);border-radius:4px;padding:0 5px;font-size:12px}
+.marco{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
+.nav{padding:8px;font-size:13px;position:sticky;top:10px}
+.nav input{width:100%;margin-bottom:6px}
+.nav details{border-bottom:1px solid var(--ln2)}
+.nav summary{cursor:pointer;padding:6px 6px;font-weight:600;color:var(--txt2);list-style:none}
+.nav summary::before{content:'▸ ';color:var(--mut)}
+.nav details[open] summary::before{content:'▾ '}
+.nav a{display:block;padding:4px 8px 4px 20px;border-radius:5px;color:var(--ink);text-decoration:none}
+.nav a:hover{background:var(--bg2)}
+.nav a.on{background:var(--selb);font-weight:600}
+.cont{display:flex;flex-direction:column;gap:14px}
+@media (max-width:980px){.marco{grid-template-columns:minmax(0,1fr)}.nav{position:static}}
+@media (max-width:760px){.split>.ficha{position:static}.tw{max-height:none}}
+</style>
+
+<div class="demo pad"><b>MAQUETA v4 · 02/12/2026</b><span>Datos ficticios. Clic elige, Ctrl+clic añade, Mayús+clic un tramo, Ctrl+A todas; clic derecho (o Mayús+F10) para las acciones, Supr para eliminar. Prueba: «Solo subcuentas» y ordena por «Último apunte»; o clic derecho en 6280011 › «Cambiar código…» y escribe 6280002 para fusionarlas.</span>
+  <button id="demoReset" title="Vuelve a dejar el plan como al abrir la maqueta">Empezar de nuevo</button>
+</div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx" style="background:var(--navy2)">Parámetros y tablas</span><span class="ctx">Inversiones Ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador: Ronald</span></div>
+
+<main class="pad">
+  <div class="miga">Configuración › Parámetros y tablas › Contabilidad e IVA › Plan de cuentas</div>
+  <div class="marco">
+  <nav class="card nav" aria-label="Parámetros y tablas">
+    <input class="inp" placeholder="Buscar tabla o parámetro" title="Busca entre las entradas de Parámetros y tablas por su nombre o por lo que contienen">
+    <details><summary>General</summary><a href="#">Configuración general</a><a href="#">Atajos de teclado</a></details>
+    <details><summary>Empresa</summary><a href="#">Empresas</a><a href="#">Ejercicios</a><a href="#">Cargos de la sociedad</a></details>
+    <details open><summary>Contabilidad e IVA</summary><a href="#" class="on" aria-current="page" title="Vista propia: el plan de cuentas del ejercicio de trabajo en árbol, con su ficha">Plan de cuentas</a><a href="#">Tipos de IVA</a><a href="#">Tipos de retención</a><a href="#">Actividades (IVA)</a><a href="#">Cuentas fiscales del trimestre</a></details>
+    <details><summary>Cobros y pagos</summary><a href="#">Formas de pago</a></details>
+    <details><summary>Facturación</summary><a href="#">Series</a><a href="#">Conceptos</a><a href="#">Reglas de venta</a></details>
+    <details><summary>Compras</summary><a href="#">Reconocimiento de facturas</a><a href="#">Textos clave</a></details>
+    <details><summary>Activos</summary><a href="#">Tipos de activo</a></details>
+    <details><summary>Modelos tributarios</summary><a href="#">Empleados (190)</a></details>
+    <details><summary>Documentos</summary><a href="#">Tipos de documento</a></details>
+    <details><summary>Correo</summary><a href="#">Cuenta de correo</a></details>
+    <details><summary>Integraciones</summary><a href="#">Avaibook</a><a href="#">AWS</a></details>
+  </nav>
+  <div class="cont">
+  <div class="ph">
+    <h1>Plan de cuentas</h1><span class="hint" id="cuenta"></span>
+    <span class="sp"></span>
+    <button class="btn pri" id="bNueva" title="Da de alta una cuenta en el ejercicio de trabajo: de 3 a 6 cifras es de agrupación (no recibe apuntes); de 7 o más es una subcuenta">Nueva cuenta…</button>
+  </div>
+  <div class="split">
+    <div class="card arbol">
+      <div class="filtros">
+        <input class="inp" id="fBuscar" placeholder="Buscar por código, nombre o descripción" title="Escribe parte del código, del nombre o de la descripción («628.1» busca 6280001…); se ven también las cuentas de las que cuelgan para no perder el sitio en el árbol" style="width:270px">
+        <div class="seg" id="fEstado" title="Activas: las que se pueden elegir en apuntes y facturas. De baja: las que ya no reciben apuntes nuevos pero conservan su historia"></div>
+        <label class="l" title="Enseña solo las subcuentas, en lista plana; pulsa un título de columna para ordenar (por ejemplo, «Último apunte» para ver las más antiguas)"><input type="checkbox" id="fSub"> Solo subcuentas</label>
+        <label class="l" title="Deja solo las subcuentas con saldo actual distinto de cero en el ejercicio de trabajo"><input type="checkbox" id="fSaldo"> Solo con saldo</label>
+        <label class="l" title="Deja solo las subcuentas sin apuntes desde hace 5 años, sin saldo y que no usa ningún tercero, activo ni parámetro: las que «Eliminar…» puede borrar"><input type="checkbox" id="fLimpiar"> Se pueden eliminar</label>
+        <span class="sp"></span>
+        <button class="btn mini" id="bExp" title="Despliega todas las ramas del árbol">Desplegar todo</button>
+        <button class="btn mini" id="bPleg" title="Deja a la vista solo los grupos (1 cifra)">Plegar todo</button>
+      </div>
+      <div class="tw" id="tw"><table id="t">
+        <thead><tr><th data-k="c">Código</th><th data-k="n">Nombre</th><th data-k="d">Descripción</th><th data-k="cc" title="Centro de coste que se pone en el apunte cuando el documento no trae ninguno">Centro de coste</th><th data-k="s" class="n" title="Saldo actual en el ejercicio de trabajo (deudor positivo). En las de agrupación, la suma de lo que cuelga">Saldo</th><th data-k="ap" class="n" title="Apuntes en el ejercicio de trabajo">Apuntes 2026</th><th data-k="ult" title="Fecha del último apunte en cualquier ejercicio">Último apunte</th><th data-k="est">Estado</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+    <div class="card ficha" id="ficha"></div>
+  </div>
+  </div></div>
+
+  <div class="card preg">
+    <h2>Decidido el 02/12/2026</h2>
+    <ol>
+      <li><b>Dónde va.</b> Parámetros y tablas › Contabilidad e IVA › «Plan de cuentas», con vista propia; usa el permiso de editar Parámetros y tablas.</li>
+      <li><b>A qué ejercicios afecta un cambio.</b> Nombre, descripción y centro de coste cambian en el ejercicio de trabajo y en los posteriores que existan; los anteriores conservan lo que tenían.</li>
+      <li><b>Un solo estado «De baja»</b> (une las marcas inactiva y bloqueada), con «Dar de baja» y «Reactivar»; solo con saldo cero y si no la usa ningún tercero, activo ni parámetro.</li>
+      <li><b>Eliminar.</b> Sin apuntes ni saldo en los últimos 5 años y sin uso. Se borra del ejercicio de trabajo y de los posteriores; los anteriores no se tocan. Una de agrupación, solo si no cuelga nada de ella.</li>
+      <li><b>Cambiar el código, también con apuntes.</b> Desde el ejercicio de trabajo cambian a la vez apuntes, líneas de facturas, líneas N43 y palabras clave; lo que la usa por su identidad la sigue. Los ejercicios cerrados y los anteriores se quedan con el código antiguo, que queda reservado para esta cuenta. Con apuntes en trimestres cerrados, solo a otra subcuenta de la misma cuenta de 3 cifras, y nunca en una cuenta fiscal (como al reclasificar en un trimestre cerrado). Si el código nuevo ya existe, se enseñan las dos subcuentas y se propone fusionarlas (mismo proceso: todo pasa a la que se queda y la otra se borra de 2026 y posteriores). Se elige qué descripción se conserva; nombre y centro, los de la que se queda.</li>
+      <li><b>Filtro «Solo subcuentas»</b>: lista plana que se ordena pulsando el título de cada columna (por ejemplo, «Último apunte» para ver las más antiguas).</li>
+</ol>
+  </div>
+</main>
+
+<div class="menu" id="menu" hidden role="menu"></div>
+<div class="velo" id="velo" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const HOY='2026-12-02', LIMITE='2021-12-02', EJ=2026, PRIMER_EJ=2018;
+const CENTROS=['1 · General','21 · Viviendas','22 · Locales','3 · Turístico','4 · T-Innova'];
+const INICIAL=[
+ ['1','Financiación básica'],['10','Capital'],['100','Capital social'],
+ {c:'1000000',n:'Capital social',si:-3000,s:-3000,ap:0,ult:'2018-01-01',usos:[]},
+ ['11','Reservas'],['113','Reservas voluntarias'],
+ {c:'1130000',n:'Reservas voluntarias',si:-48210.55,s:-48210.55,ap:0,ult:'2025-06-30'},
+ ['12','Resultados pendientes de aplicación'],['129','Resultado del ejercicio'],
+ {c:'1290000',n:'Resultado del ejercicio',si:-12480.3,s:0,ap:3,ult:'2026-06-30',usos:['Parámetro del ejercicio 2026: cuenta de resultados']},
+ ['2','Activo no corriente'],['21','Inmovilizaciones materiales'],['211','Construcciones'],
+ {c:'2110001',n:'Local Calle Ejemplo 10',d:'Local alquilado a terceros',cc:'22 · Locales',si:95000,s:95000,ap:0,ult:'2019-03-15',usos:['Activo: Local Calle Ejemplo 10']},
+ ['217','Equipos para procesos de información'],
+ {c:'2170001',n:'Portátil oficina',cc:'4 · T-Innova',si:1290,s:1290,ap:0,ult:'2024-02-10',usos:['Activo: Portátil oficina']},
+ {c:'2170002',n:'Impresora antigua',d:'Dada de baja como activo en 2019',si:0,s:0,ap:0,ult:'2019-05-20',baja:true},
+ ['4','Acreedores y deudores por operaciones comerciales'],['40','Proveedores'],['400','Proveedores'],
+ {c:'4000001',n:'Suministros Ejemplo, S.A.',si:-210.4,s:-388.12,ap:18,ult:'2026-11-28',usos:['Tercero: Suministros Ejemplo, S.A. (proveedor)']},
+ {c:'4000014',n:'Papelería Muestra',si:0,s:0,ap:0,ult:'2017-11-03'},
+ ['41','Acreedores varios'],['410','Acreedores por prestaciones de servicios'],
+ {c:'4100001',n:'Gestoría Modelo, S.L.',d:'Cuota mensual y modelos',cc:'1 · General',si:-181.5,s:-181.5,ap:22,ult:'2026-11-30',usos:['Tercero: Gestoría Modelo, S.L. (acreedor)']},
+ {c:'4100023',n:'Fontanería Antigua',si:0,s:0,ap:0,ult:'2020-04-14'},
+ {c:'4100031',n:'Cerrajería Rápida',si:0,s:0,ap:0,ult:null},
+ ['43','Clientes'],['430','Clientes'],
+ {c:'4300001',n:'Cliente Uno',si:850,s:1210,ap:24,ult:'2026-12-01',usos:['Tercero: Cliente Uno (cliente)']},
+ {c:'4300017',n:'Cliente Diecisiete',si:0,s:0,ap:6,ult:'2026-03-31',usos:['Tercero: Cliente Diecisiete (cliente)']},
+ ['47','Administraciones públicas'],['472','Hacienda Pública, IVA soportado'],
+ {c:'4720021',n:'IVA soportado 21 %',d:'Actividad General (prorrata)',si:0,s:612.4,ap:85,ult:'2026-11-30',usos:['Actividad General: cuenta de IVA soportado al 21 %']},
+ ['475','Hacienda Pública, acreedora por conceptos fiscales'],['4751','H.P. acreedora por retenciones practicadas'],
+ {c:'4751000',n:'Retenciones profesionales',d:'Modelo 111',si:-75,s:-90,ap:12,ult:'2026-10-20',usos:['Parámetro del ejercicio 2026: retenciones del modelo 111']},
+ {c:'4751005',n:'Tasa turística',d:'Cobrada a huéspedes',cc:'3 · Turístico',si:-38,s:-64.2,ap:9,ult:'2026-09-30'},
+ {g:true,c:'4759',n:'Otras',d:'Creada desde «Crear subcuenta» el 30/11/2026'},
+ {c:'4759000',n:'Tasas turísticas',cc:'3 · Turístico',si:0,s:0,ap:0,ult:null},
+ ['5','Cuentas financieras'],['57','Tesorería'],['572','Bancos e instituciones de crédito c/c vista'],
+ {c:'5720001',n:'Banco Norte c/c',d:'Cuenta principal',si:18420.33,s:22105.91,ap:212,ult:'2026-12-01',usos:['Activo: cuenta corriente Banco Norte','Norma 43: cuenta del extracto']},
+ {c:'5720002',n:'Banco Sur c/c',d:'Cancelada en 2022',si:0,s:0,ap:0,ult:'2022-06-30',baja:true},
+ ['6','Compras y gastos'],['62','Servicios exteriores'],['621','Arrendamientos y cánones'],
+ {c:'6210000',n:'Arrendamientos',cc:'1 · General',si:0,s:3600,ap:11,ult:'2026-11-05'},
+ ['628','Suministros'],
+ {c:'6280001',n:'Electricidad',d:'Contadores de las viviendas',cc:'21 · Viviendas',si:0,s:1843.27,ap:22,ult:'2026-11-18'},
+ {c:'6280002',n:'Agua',cc:'21 · Viviendas',si:0,s:412.9,ap:11,ult:'2026-11-10'},
+ {c:'6280009',n:'Gas',d:'Caldera antigua',si:0,s:0,ap:0,ult:'2020-12-15',baja:true},
+ {c:'6280011',n:'Fibra local',cc:'22 · Locales',si:0,s:0,ap:0,ult:'2023-02-28'},
+ ['629','Otros servicios'],
+ {c:'6290000',n:'Otros servicios',si:0,s:722.15,ap:30,ult:'2026-11-27'},
+ {g:true,c:'6299',n:'Otros servicios no deducibles'},
+ {c:'6299001',n:'Viajes no deducibles',si:0,s:96.4,ap:3,ult:'2026-07-12'},
+ {c:'6299002',n:'Atenciones a clientes',si:0,s:0,ap:0,ult:null},
+ ['7','Ventas e ingresos'],['70','Ventas de mercaderías, de producción propia, de servicios'],['705','Prestaciones de servicios'],
+ {c:'7050001',n:'Alquiler de viviendas',cc:'21 · Viviendas',si:0,s:-24600,ap:48,ult:'2026-12-01',usos:['Concepto de facturación: Alquiler mensual']},
+ {c:'7050002',n:'Alquiler turístico',cc:'3 · Turístico',si:0,s:-15230.8,ap:96,ult:'2026-11-30',usos:['Regla de venta: Avaibook']},
+ {c:'7050003',n:'Servicios de consultoría',cc:'4 · T-Innova',si:0,s:0,ap:0,ult:null}
+];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=v=>v?v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'}):'';
+const fec=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+let C,sel,ancla,plegadas,filtro,editando,nuevos,orden;
+function cargar(){
+  C=INICIAL.map(x=>Array.isArray(x)?{c:x[0],n:x[1],g:true}:{d:'',cc:'',si:0,s:0,ap:0,ult:null,usos:[],baja:false,...x,g:!!x.g||x.c.length<7,usos:[...(x.usos||[])]});
+  C.forEach(a=>{if(a.g){a.d=a.d||'';a.cc='';a.usos=a.usos||[];a.baja=false}});
+  sel=new Set(['6280001']);ancla='6280001';plegadas=new Set(['1','2']);filtro={q:'',est:'act',saldo:false,limpiar:false,sub:false};orden={k:'c',dir:1};editando=null;nuevos=new Set();
+}
+const by=c=>C.find(a=>a.c===c);
+const padre=c=>{let p=null;C.forEach(a=>{if(a.c!==c&&c.startsWith(a.c)&&(!p||a.c.length>p.c.length))p=a});return p};
+const hijos=c=>C.filter(a=>{const p=padre(a.c);return p&&p.c===c});
+const desc=c=>C.filter(a=>a.c!==c&&a.c.startsWith(c)&&!a.g);
+const nivel=a=>{let n=0,p=padre(a.c);while(p){n++;p=padre(p.c)}return n};
+const saldoDe=a=>a.g?desc(a.c).reduce((t,x)=>t+x.s,0):a.s;
+const apDe=a=>a.g?desc(a.c).reduce((t,x)=>t+x.ap,0):a.ap;
+const ultDe=a=>a.g?desc(a.c).map(x=>x.ult).filter(Boolean).sort().pop()||null:a.ult;
+function puedeBorrar(a){
+  if(a.g){const h=hijos(a.c);return h.length?{ok:false,txt:`Cuelgan de ella ${h.length} cuenta${h.length>1?'s':''} (${h.slice(0,3).map(x=>x.c).join(', ')}${h.length>3?'…':''}). Elimínalas antes.`}:{ok:true,tipo:'todo',txt:`No cuelga nada de ella: se borra de ${EJ} y de los ejercicios posteriores; los anteriores no se tocan.`}}
+  if(a.usos.length)return{ok:false,txt:'La usa '+a.usos.join('; ')+'.',arreglo:a.usos[0].startsWith('Tercero')?'Quita el rol en la ficha del tercero: la subcuenta se borra sola al guardar.':'Cámbiala allí por otra y vuelve a intentarlo.'};
+  if(a.ult&&a.ult>=LIMITE)return{ok:false,txt:`Tiene apuntes en los últimos 5 años (el último, el ${fec(a.ult)}${a.ap?'; '+a.ap+' en 2026':''}).`,arreglo:'Puedes darla de baja: deja de salir en los buscadores y conserva su historia.',baja:true};
+  if(a.si||a.s)return{ok:false,txt:`Tiene saldo (${eur(a.s||a.si)} €).`,arreglo:'Déjala a cero con un asiento antes de eliminarla.'};
+  if(!a.ult)return{ok:true,tipo:'todo',txt:`No ha tenido nunca apuntes: se borra de ${EJ} y de los ejercicios posteriores. Si no está en ningún ejercicio anterior, su código queda libre.`};
+  return{ok:true,tipo:'parc',txt:`Su último apunte es del ${fec(a.ult)}: se borra de ${EJ} y de los ejercicios posteriores; en los anteriores no se toca y conserva su historia y su código.`};
+}
+function puedeBaja(a){
+  if(a.g)return{ok:false,txt:'Las de agrupación no se dan de baja.'};
+  if(a.s)return{ok:false,txt:`Tiene saldo (${eur(a.s)} €): déjala a cero antes.`};
+  if(a.usos.length)return{ok:false,txt:'La usa '+a.usos.join('; ')+'.'};
+  return{ok:true};
+}
+function coincide(a){
+  const q=filtro.q.trim().toLowerCase();
+  if(q){const n=q.normalize('NFD').replace(/\p{Diacritic}/gu,'');const t=(a.n+' '+a.d).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
+    let ok=a.c.startsWith(q)||t.includes(n);
+    if(!ok&&q.includes('.')){const [p,r]=q.split('.');ok=a.c.length>=7&&a.c.startsWith(p)&&a.c.endsWith(r)&&/^0*$/.test(a.c.slice(p.length,a.c.length-r.length))}
+    if(!ok)return false}
+  if(a.g)return !filtro.sub&&!q&&!filtro.saldo&&!filtro.limpiar&&filtro.est!=='baja';
+  if(filtro.est==='act'&&a.baja)return false;
+  if(filtro.est==='baja'&&!a.baja)return false;
+  if(filtro.saldo&&!a.s)return false;
+  if(filtro.limpiar&&!puedeBorrar(a).ok)return false;
+  return true;
+}
+const CLAVES={c:a=>a.c,n:a=>a.n.toLowerCase(),d:a=>(a.d||'').toLowerCase(),cc:a=>a.cc,s:a=>a.s,ap:a=>a.ap,ult:a=>a.ult||'0000',est:a=>a.baja?1:0};
+function visibles(){
+  if(filtro.sub){const f=CLAVES[orden.k];return C.filter(a=>!a.g&&coincide(a)).sort((x,y)=>{const u=f(x),v=f(y);return (u<v?-1:u>v?1:x.c<y.c?-1:1)*orden.dir})}
+  const ord=[...C].sort((x,y)=>x.c<y.c?-1:1);
+  const keep=new Set();
+  ord.forEach(a=>{if(coincide(a)){keep.add(a.c);let p=padre(a.c);while(p){keep.add(p.c);p=padre(p.c)}}});
+  const busca=filtro.q||filtro.saldo||filtro.limpiar||filtro.est==='baja';
+  return ord.filter(a=>{if(!keep.has(a.c))return false;if(busca)return true;let p=padre(a.c);while(p){if(plegadas.has(p.c))return false;p=padre(p.c)}return true});
+}
+function pintar(){
+  const v=visibles();
+  const tb=$('#t tbody');
+  tb.innerHTML=v.map(a=>{const nv=nivel(a),h=a.g&&hijos(a.c).length,s=saldoDe(a),ap=apDe(a),u=ultDe(a);
+    const cls=[a.g?'ag':'',a.c.length===1?'g1':'',sel.has(a.c)?'sel':'',a.baja?'baja':'',nuevos.has(a.c)?'nuevo':''].join(' ');
+    return `<tr data-c="${esc(a.c)}" class="${cls}" aria-selected="${sel.has(a.c)}">
+      <td><span style="display:inline-block;width:${filtro.sub?0:nv*16}px"></span>${h&&!filtro.sub?`<button class="tg" data-tg="${esc(a.c)}" title="${plegadas.has(a.c)?'Despliega':'Pliega'} lo que cuelga de ${esc(a.c)}">${plegadas.has(a.c)&&!filtro.q?'▸':'▾'}</button>`:'<span class="tg"></span>'}<span class="cod">${esc(a.c)}</span></td>
+      <td class="nom" title="${esc(a.n)}">${esc(a.n)}</td><td class="desc" title="${esc(a.d)}">${esc(a.d)}</td><td>${esc(a.cc)}</td>
+      <td class="n ${s<0?'neg':''}">${eur(s)}</td><td class="n">${ap||''}</td><td class="cod">${fec(u)}</td>
+      <td>${a.g?'<span class="pill ag">Agrupación</span>':a.baja?'<span class="pill baja">De baja</span>':''}</td></tr>`}).join('')||`<tr><td colspan="8" class="hint" style="padding:18px">Ninguna cuenta cumple los filtros. ${filtro.limpiar?'No hay subcuentas que se puedan eliminar con este filtro: quita «Se pueden eliminar» o cambia el estado.':'Quita algún filtro o cambia la búsqueda.'}</td></tr>`;
+  nuevos.clear();
+  document.querySelectorAll('#t th[data-k]').forEach(th=>{const k=th.dataset.k;th.innerHTML=th.textContent.replace(/ [▲▼]$/,'')+(filtro.sub&&orden.k===k?` <span class="fl">${orden.dir>0?'▲':'▼'}</span>`:'');th.title=th.title.replace(/ Pulsa.*$/,'')+(filtro.sub?' Pulsa para ordenar por esta columna; otra vez, al revés':' Pulsa para ver solo subcuentas ordenadas por esta columna')});
+  const subs=C.filter(a=>!a.g);
+  $('#cuenta').textContent=`${C.length} cuentas · ${subs.length} subcuentas · ${subs.filter(a=>a.baja).length} de baja`;
+  ficha();
+}
+function ficha(){
+  const f=$('#ficha');
+  if(sel.size!==1){
+    const arr=[...sel].map(by).filter(Boolean);
+    f.innerHTML=sel.size?`<header><h2>${sel.size} cuentas elegidas</h2></header><div class="cuerpo"><p class="hint" style="margin:0">Clic derecho para darlas de baja o eliminarlas a la vez. Saldo conjunto de las subcuentas: <b>${eur(arr.filter(a=>!a.g).reduce((t,a)=>t+a.s,0))||'0,00'} €</b>.</p></div>`:`<div class="cuerpo"><p class="hint" style="margin:0">Elige una cuenta para ver y cambiar su ficha.</p></div>`;
+    return;
+  }
+  const a=by([...sel][0]);if(!a)return;
+  const e=editando&&editando.c===a.c?editando:{c:a.c,n:a.n,d:a.d,cc:a.cc};editando=e;
+  const p=padre(a.c),b=puedeBorrar(a),sucio=e.n!==a.n||e.d!==a.d||e.cc!==a.cc;
+  const nuncaAp=!a.g;
+  f.innerHTML=`<header><h2><span class="cod" style="font-size:15px">${esc(a.c)}</span> ${esc(a.n)}</h2>
+    ${a.g?'<span class="pill ag">Agrupación · no recibe apuntes</span>':'<span class="pill sub">Subcuenta</span>'}${a.baja?'<span class="pill baja">De baja</span>':''}</header>
+  <div class="cuerpo">
+    <div class="fila" style="gap:14px">
+      <label class="campo"><span>Código</span><span class="fila"><input class="inp cod" readonly value="${esc(a.c)}" size="${a.c.length+2}" title="El código no se escribe aquí: usa «Cambiar código…»">
+      <button class="btn mini" id="fCod" ${nuncaAp?'':'disabled'} title="${nuncaAp?'Cambia el código desde el ejercicio de trabajo, con sus apuntes, facturas y líneas N43':'Las de agrupación no cambian de código: su código decide qué cuelga de ella'}">Cambiar código…</button></span></label>
+      <div class="campo"><span>Cuelga de</span><span style="padding-top:5px">${p?`<span class="cod">${esc(p.c)}</span> ${esc(p.n)}`:'—'}</span></div>
+    </div>
+    <label class="campo"><span>Nombre</span><input class="inp" id="eN" maxlength="150" value="${esc(e.n)}" title="Nombre de la cuenta, hasta 150 caracteres. Es el que sale en el Mayor, el Diario y los buscadores"></label>
+    <label class="campo"><span>Descripción</span><textarea class="inp" id="eD" maxlength="255" title="Opcional, hasta 255 caracteres. Los buscadores también buscan en ella">${esc(e.d)}</textarea></label>
+    ${a.g?'':`<label class="campo"><span>Centro de coste por defecto</span><select class="inp" id="eC" style="width:auto" title="Se pone en el apunte cuando el documento no trae ninguno"><option value="">Sin centro de coste</option>${CENTROS.map(c=>`<option ${c===e.cc?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`}
+    ${sucio?'<div class="aviso">Al guardar, el cambio se aplica a 2026 y a los ejercicios posteriores que existan. Los anteriores conservan lo que tenían.</div>':''}
+    <div class="sec">Uso en 2026</div>
+    <dl class="uso"><dt>Saldo inicial</dt><dd>${eur(a.g?desc(a.c).reduce((t,x)=>t+x.si,0):a.si)||'0,00'}</dd><dt>Saldo actual</dt><dd>${eur(saldoDe(a))||'0,00'}</dd><dt>Apuntes</dt><dd>${apDe(a)}</dd><dt>Último apunte</dt><dd>${fec(ultDe(a))||'nunca'}</dd>${a.g?`<dt>Cuentas que cuelgan</dt><dd>${hijos(a.c).length}</dd>`:''}</dl>
+    ${a.usos.length?`<div class="sec">La usan</div><ul class="usan">${a.usos.map(u=>`<li>${esc(u)}</li>`).join('')}</ul>`:''}
+    <div class="aviso ${b.ok?'ok':'amb'}"><b>${b.ok?'Se puede eliminar.':'No se puede eliminar.'}</b> ${esc(b.txt)}${b.arreglo?' '+esc(b.arreglo):''}</div>
+  </div>
+  <div class="pie"><span class="hint" style="margin-right:auto">${sucio?'Cambios sin guardar':''}</span>
+    <button class="btn" id="fCan" ${sucio?'':'disabled'} title="Deja la ficha como estaba">Cancelar</button>
+    <button class="btn pri" id="fGua" ${sucio&&e.n.trim()?'':'disabled'} title="${e.n.trim()?'Guarda nombre, descripción y centro de coste':'El nombre no puede quedar vacío'}">Guardar</button></div>`;
+  const on=(id,ev,fn)=>{const x=$(id);if(x)x.addEventListener(ev,fn)};
+  const upd=()=>{const s=e.n!==a.n||e.d!==a.d||e.cc!==a.cc;$('#fCan').disabled=!s;$('#fGua').disabled=!(s&&e.n.trim());$('.pie .hint').textContent=s?'Cambios sin guardar':''};
+  on('#eN','input',ev=>{e.n=ev.target.value;upd()});on('#eD','input',ev=>{e.d=ev.target.value;upd()});on('#eC','change',ev=>{e.cc=ev.target.value;upd()});
+  on('#eN','blur',()=>ficha());on('#eD','blur',()=>ficha());
+  on('#fCan','click',()=>{editando=null;ficha()});
+  on('#fGua','click',()=>{a.n=e.n.trim();a.d=e.d.trim();a.cc=e.cc;editando=null;nuevos.add(a.c);pintar();toast(`Guardada la ${a.c} en 2026 y 2027.`)});
+  on('#fCod','click',()=>dlgCodigo(a));
+}
+function toast(t){const x=$('#toast');x.textContent=t;x.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>x.hidden=true,3800)}
+// selección estándar de Windows
+$('#t tbody').addEventListener('mousedown',ev=>{
+  const tg=ev.target.closest('[data-tg]');if(tg&&!filtro.sub){const c=tg.dataset.tg;plegadas.has(c)?plegadas.delete(c):plegadas.add(c);pintar();return}
+  const tr=ev.target.closest('tr[data-c]');if(!tr)return;const c=tr.dataset.c;
+  if(ev.button===2&&sel.has(c))return;
+  const v=visibles().map(a=>a.c);
+  if(ev.shiftKey&&ancla){const i=v.indexOf(ancla),j=v.indexOf(c);if(!ev.ctrlKey)sel.clear();v.slice(Math.min(i,j),Math.max(i,j)+1).forEach(x=>sel.add(x))}
+  else if(ev.ctrlKey||ev.metaKey){sel.has(c)?sel.delete(c):sel.add(c);ancla=c}
+  else{sel=new Set([c]);ancla=c}
+  editando=null;pintar();
+});
+$('#t tbody').addEventListener('dblclick',ev=>{const tr=ev.target.closest('tr[data-c]');if(!tr)return;const a=by(tr.dataset.c);if(a.g&&hijos(a.c).length){plegadas.has(a.c)?plegadas.delete(a.c):plegadas.add(a.c);pintar()}else{const n=$('#eN');if(n)n.focus()}});
+$('#t tbody').addEventListener('contextmenu',ev=>{const tr=ev.target.closest('tr[data-c]');if(!tr)return;ev.preventDefault();menu(ev.clientX,ev.clientY)});
+document.addEventListener('keydown',ev=>{
+  if(!$('#velo').hidden){if(ev.key==='Escape')cerrarDlg();return}
+  if(ev.key==='Escape'){$('#menu').hidden=true;return}
+  const enCampo=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(enCampo)return;
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();sel=new Set(visibles().map(a=>a.c));pintar()}
+  else if(ev.key==='Delete'&&sel.size){dlgEliminar()}
+  else if(ev.key==='F10'&&ev.shiftKey&&sel.size){ev.preventDefault();const r=$('#t tbody tr.sel')?.getBoundingClientRect();menu(r?r.left+80:100,r?r.bottom:100)}
+  else if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){const v=visibles().map(a=>a.c);let i=v.indexOf(ancla);i=Math.max(0,Math.min(v.length-1,i+(ev.key==='ArrowDown'?1:-1)));sel=new Set([v[i]]);ancla=v[i];ev.preventDefault();pintar();$('#t tbody tr.sel')?.scrollIntoView({block:'nearest'})}
+});
+document.addEventListener('mousedown',ev=>{if(!ev.target.closest('#menu'))$('#menu').hidden=true});
+function menu(x,y){
+  const arr=[...sel].map(by).filter(Boolean),uno=arr.length===1?arr[0]:null,m=$('#menu');
+  const subs=arr.filter(a=>!a.g),bajas=subs.filter(a=>a.baja),altas=subs.filter(a=>!a.baja);
+  const it=[];
+  if(uno&&uno.g)it.push(['sub','Nueva subcuenta aquí…',`Da de alta en la ${uno.c} la siguiente subcuenta libre`]);
+  if(uno&&!uno.g)it.push(['mayor','Abrir el Mayor','Abre el Mayor de esta subcuenta en el ejercicio de trabajo']);
+  if(uno&&!uno.g)it.push(['cod','Cambiar código…','Pasa a otro código con sus apuntes, facturas y líneas N43 desde 2026']);
+  if(it.length)it.push(['-']);
+  if(altas.length)it.push(['baja',altas.length>1?`Dar de baja (${altas.length})`:'Dar de baja','Deja de salir en los buscadores y no recibe apuntes nuevos; conserva su historia']);
+  if(bajas.length)it.push(['alta',bajas.length>1?`Reactivar (${bajas.length})`:'Reactivar','Vuelve a salir en los buscadores y a admitir apuntes']);
+  it.push(['-']);
+  it.push(['del',arr.length>1?`Eliminar (${arr.length})…`:'Eliminar…','Solo sin apuntes ni saldo en los últimos 5 años y sin uso; antes enseña qué se borra']);
+  m.innerHTML=it.map(i=>i[0]==='-'?'<hr>':`<button role="menuitem" data-a="${i[0]}" ${i[3]?'disabled':''} title="${esc(i[2])}">${esc(i[1])}<small>${esc(i[2])}</small></button>`).join('').replace(/^<hr>|<hr>(?=<hr>)/g,'');
+  m.hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+}
+$('#menu').addEventListener('click',ev=>{const b=ev.target.closest('button[data-a]');if(!b||b.disabled)return;$('#menu').hidden=true;const a=b.dataset.a,arr=[...sel].map(by);
+  if(a==='sub')dlgNueva(siguiente(arr[0].c));
+  else if(a==='mayor')toast(`Abriría el Mayor de ${arr[0].c} en una pestaña nueva.`);
+  else if(a==='cod')dlgCodigo(arr[0]);
+  else if(a==='baja')dlgBaja(arr.filter(x=>!x.g&&!x.baja));
+  else if(a==='alta'){const r=arr.filter(x=>x.baja);r.forEach(x=>{x.baja=false;nuevos.add(x.c)});pintar();toast(`Reactivada${r.length>1?'s '+r.length+' subcuentas':' la '+r[0].c}.`)}
+  else if(a==='del')dlgEliminar();
+});
+function siguiente(c){
+  const hs=hijos(c).filter(a=>!a.g).map(a=>a.c);
+  const len=7;let n=hs.length?Math.max(...hs.map(Number))+1:Number(c.padEnd(len-1,'0')+'1');
+  while(by(String(n)))n++;return String(n);
+}
+// diálogos
+function abrirDlg(html){const v=$('#velo');v.innerHTML=`<div class="dlg" role="dialog" aria-modal="true">${html}</div>`;v.hidden=false;const f=v.querySelector('input,select,button.pri');if(f)f.focus()}
+function cerrarDlg(){$('#velo').hidden=true;$('#velo').innerHTML=''}
+$('#velo').addEventListener('mousedown',ev=>{if(ev.target.id==='velo')cerrarDlg()});
+function dlgNueva(cod=''){
+  abrirDlg(`<header><h2>Nueva cuenta</h2></header><div class="cuerpo">
+    <p>Se da de alta en el ejercicio 2026; el 2027 la hereda al crearse. El tipo lo decide el código: de 3 a 6 cifras es de agrupación; de 7 o más, subcuenta.</p>
+    <div class="grid2"><label class="campo"><span>Código</span><input class="inp cod" id="nC" inputmode="numeric" maxlength="12" value="${esc(cod)}" style="width:150px" title="Solo cifras. Escribe 4759 para una cuenta de agrupación o 4759000 para una subcuenta"></label>
+    <div class="campo"><span>Tipo y cuenta de la que cuelga</span><span id="nInfo" style="padding-top:5px" class="hint"></span></div></div>
+    <div id="nErr"></div>
+    <label class="campo"><span>Nombre</span><input class="inp" id="nN" maxlength="150" title="Hasta 150 caracteres"></label>
+    <label class="campo"><span>Descripción (opcional)</span><textarea class="inp" id="nD" maxlength="255"></textarea></label>
+    <label class="campo" id="nCcW"><span>Centro de coste por defecto (opcional)</span><select class="inp" id="nCc" style="width:auto"><option value="">Sin centro de coste</option>${CENTROS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+  </div><div class="pie"><button class="btn" id="dCan">Cancelar</button><button class="btn pri" id="dOk" disabled>Dar de alta</button></div>`);
+  const chk=()=>{
+    const c=$('#nC').value.replace(/\D/g,'');if(c!==$('#nC').value)$('#nC').value=c;
+    const n=$('#nN').value.trim();let err='',info='';
+    const p=c?padre(c):null,sub=c.length>=7;
+    $('#nCcW').hidden=!sub;
+    if(!c)info='Escribe el código';
+    else if(c.length<3)err='Los códigos de 1 y 2 cifras son los grupos y subgrupos del plan general y ya están. Escribe al menos 3 cifras.';
+    else if(by(c)){const x=by(c);err=`Ya existe: <span class="cod">${esc(c)}</span> ${esc(x.n)}. <button class="btn mini" id="irA">Ir a ella</button>`}
+    else if(sub&&(!p||p.c.length<3))err=`No existe ninguna cuenta de 3 a 6 cifras de la que cuelgue. Da de alta antes la ${esc(c.slice(0,3))}. <button class="btn mini" id="fix3">Crear la ${esc(c.slice(0,3))} primero</button>`;
+    else info=`${sub?'Subcuenta':'Agrupación (no recibe apuntes)'} · cuelga de ${p?`<span class="cod">${esc(p.c)}</span> ${esc(p.n)}`:'ninguna'}`;
+    $('#nInfo').innerHTML=info;$('#nErr').innerHTML=err?`<div class="aviso err">${err}</div>`:'';
+    $('#dOk').disabled=!!err||!c||!n;$('#dOk').title=!c?'Falta el código':err?'Corrige el código':!n?'Falta el nombre':'Da de alta la cuenta en 2026';
+    const ir=$('#irA');if(ir)ir.onclick=()=>{cerrarDlg();elegir(c)};
+    const f3=$('#fix3');if(f3)f3.onclick=()=>{$('#nC').value=c.slice(0,3);chk()};
+  };
+  ['#nC','#nN'].forEach(i=>$(i).addEventListener('input',chk));chk();
+  if(cod)$('#nN').focus();
+  $('#dCan').onclick=cerrarDlg;
+  $('#dOk').onclick=()=>{const c=$('#nC').value,sub=c.length>=7;
+    C.push({c,n:$('#nN').value.trim(),d:$('#nD').value.trim(),cc:sub?$('#nCc').value:'',si:0,s:0,ap:0,ult:null,usos:[],baja:false,g:!sub});
+    cerrarDlg();elegir(c);toast(`Dada de alta la ${c} en 2026.`)};
+}
+function elegir(c){let p=padre(c);while(p){plegadas.delete(p.c);p=padre(p.c)}filtro.q='';$('#fBuscar').value='';sel=new Set([c]);ancla=c;editando=null;nuevos.add(c);pintar();$('#t tbody tr.sel')?.scrollIntoView({block:'nearest'})}
+const FISCAL=c=>/^(472|473|477|4751)/.test(c);
+function dlgCodigo(a){
+  const conAp=!!a.ult, ap=a.ap, fact=Math.round(ap*0.6), n43=Math.round(ap*0.3), cerrados=ap>3;
+  abrirDlg(`<header><h2>Cambiar el código o fusionar la ${esc(a.c)} ${esc(a.n)}</h2></header><div class="cuerpo">
+    <p>${conAp?`El código cambia en ${EJ} y en los ejercicios posteriores, con todo lo que la lleva. Los ejercicios cerrados y los anteriores conservan el código antiguo, que queda reservado para esta misma cuenta.`:'No ha tenido nunca apuntes: el código cambia en todos los ejercicios y el antiguo queda libre.'}</p>
+    <label class="campo"><span>Código nuevo</span><input class="inp cod" id="cC" value="${esc(a.c)}" maxlength="12" style="width:150px" title="Solo cifras, 7 o más. Si ya existe, se proponen fusionar las dos"></label><div id="cInfo"></div>
+    ${conAp?`<div class="sec">Qué cambia en ${EJ}</div><dl class="uso"><dt>Apuntes</dt><dd>${ap}</dd><dt>Líneas de facturas de venta y compra</dt><dd>${fact}</dd><dt>Líneas N43 imputadas y palabras clave</dt><dd>${n43}</dd><dt>Terceros, activos y parámetros que la usan</dt><dd>${a.usos.length}</dd></dl>
+    <p class="hint" style="margin:0">Cada apunte queda en el registro de cambios con el motivo «Cambio de código: ${esc(a.c)} → nuevo». Los asientos automáticos no quedan como «modificados a mano».</p>`:''}
+  </div><div class="pie"><button class="btn" id="dCan">Cancelar</button><button class="btn pri" id="dOk" disabled>Cambiar código</button></div>`);
+  let fusion=null;
+  const chk=()=>{const c=$('#cC').value.replace(/\D/g,'');$('#cC').value=c;let m='',ok=false;fusion=null;const p=c.length>=7?padre(c):null;
+    if(c===a.c)m='';else if(c.length<7)m='<div class="aviso err">Una subcuenta tiene 7 cifras o más.</div>';
+    else if(by(c)&&by(c).g)m=`<div class="aviso err">La ${esc(c)} es una cuenta de agrupación y no recibe apuntes. Elige una subcuenta.</div>`;
+    else if(by(c)){const b=by(c);fusion=b;
+      const bloq=conAp&&cerrados&&(FISCAL(a.c)||c.slice(0,3)!==a.c.slice(0,3));
+      const fila=(t,x,y)=>`<tr><td>${t}</td><td>${x}</td><td>${y}</td></tr>`;
+      m=`<div class="aviso amb"><b>La ${esc(c)} ya existe.</b> Puedes fusionarlas: todo lo de la ${esc(a.c)} pasa a la ${esc(c)} desde ${EJ}, y la ${esc(a.c)} se borra de ${EJ} y posteriores (en los ejercicios anteriores no se toca).</div>
+      <div class="res"><table><thead><tr><th></th><th>Se va: ${esc(a.c)}</th><th>Se queda: ${esc(c)}</th></tr></thead><tbody>
+      ${fila('Nombre',esc(a.n),esc(b.n))}${fila('Descripción',esc(a.d),esc(b.d))}${fila('Centro de coste',esc(a.cc),esc(b.cc))}
+      ${fila('Saldo actual',eur(a.s)||'0,00',eur(b.s)||'0,00')}${fila('Apuntes 2026',a.ap,b.ap)}${fila('Último apunte',fec(a.ult)||'nunca',fec(b.ult)||'nunca')}
+      ${fila('La usan',esc(a.usos.join('; '))||'—',esc(b.usos.join('; '))||'—')}
+      ${fila('<b>Después</b>','',`<b>saldo ${eur(a.s+b.s)||'0,00'} · ${a.ap+b.ap} apuntes</b>`)}</tbody></table></div>
+      <div class="campo"><span>Descripción que se conserva</span><span class="fila" style="gap:14px">
+        <label class="l" title="La ${esc(c)} se queda con la descripción de la ${esc(a.c)}"><input type="radio" name="fDesc" value="va" ${!b.d&&a.d?'checked':''}> La de la ${esc(a.c)}${a.d?': «'+esc(a.d)+'»':' (vacía)'}</label>
+        <label class="l" title="La ${esc(c)} mantiene su descripción"><input type="radio" name="fDesc" value="queda" ${!b.d&&a.d?'':'checked'}> La de la ${esc(c)}${b.d?': «'+esc(b.d)+'»':' (vacía)'}</label></span></div>
+      <p class="hint" style="margin:0">Se quedan el nombre y el centro de coste de la ${esc(c)}. Los terceros, activos y parámetros que usaban la ${esc(a.c)} pasan a usar la ${esc(c)}.</p>
+      ${bloq?`<div class="aviso err">No se pueden fusionar: la ${esc(a.c)} tiene apuntes en trimestres cerrados de ${EJ} y ${FISCAL(a.c)?'es una cuenta fiscal':'la '+esc(c)+' es de otra cuenta de 3 cifras'}.</div>`:''}`;
+      ok=!bloq}
+    else if(!p)m=`<div class="aviso err">No existe ninguna cuenta de la que cuelgue. Da de alta antes la ${esc(c.slice(0,3))} con «Nueva cuenta…».</div>`;
+    else if(conAp&&cerrados&&FISCAL(a.c))m=`<div class="aviso err">Es una cuenta fiscal con apuntes en trimestres cerrados de ${EJ} (1T–3T): cambiarle el código alteraría lo ya presentado. Hazlo al empezar el ejercicio siguiente.</div>`;
+    else if(conAp&&cerrados&&c.slice(0,3)!==a.c.slice(0,3))m=`<div class="aviso err">Tiene apuntes en trimestres cerrados de ${EJ} (1T–3T): solo puede pasar a otra subcuenta de la misma cuenta de 3 cifras (${esc(a.c.slice(0,3))}…). Para llevarla a otra cuenta, reclasifica el saldo con un asiento en el trimestre activo.</div>`;
+    else{ok=true;m=`<div class="aviso">Pasará a colgar de <span class="cod">${esc(p.c)}</span> ${esc(p.n)}.</div>`}
+    $('#cInfo').innerHTML=m;$('#dOk').disabled=!ok;$('#dOk').textContent=fusion?'Fusionar':'Cambiar código';$('#dOk').className=fusion?'btn peligro':'btn pri'};
+  $('#cC').addEventListener('input',chk);$('#cC').select();
+  $('#dCan').onclick=cerrarDlg;$('#dOk').onclick=()=>{if(fusion){const b=fusion;if(document.querySelector('input[name=fDesc]:checked')?.value==='va')b.d=a.d;b.s+=a.s;b.si+=a.si;b.ap+=a.ap;b.ult=[a.ult,b.ult].filter(Boolean).sort().pop()||null;b.usos=[...b.usos,...a.usos];const v=a.c;C=C.filter(x=>x!==a);cerrarDlg();elegir(b.c);toast(`La ${v} se ha fusionado en la ${b.c} desde ${EJ}.`);return}const v=a.c;a.c=$('#cC').value;cerrarDlg();elegir(a.c);toast(conAp?`La ${v} es ahora la ${a.c} desde ${EJ}: ${ap} apuntes, ${fact} líneas de factura y ${n43} líneas N43 cambiados.`:`La ${v} es ahora la ${a.c} en todos los ejercicios.`)};
+}
+function dlgBaja(arr){
+  const r=arr.map(a=>({a,p:puedeBaja(a)})),ok=r.filter(x=>x.p.ok);
+  abrirDlg(`<header><h2>Dar de baja ${arr.length>1?arr.length+' subcuentas':'la '+esc(arr[0].c)}</h2></header><div class="cuerpo">
+    <p>Una subcuenta de baja deja de salir en los buscadores y no admite apuntes nuevos en 2026 ni en los ejercicios siguientes. Conserva sus apuntes y se puede reactivar.</p>
+    <div class="res"><table><thead><tr><th>Subcuenta</th><th>Resultado</th></tr></thead><tbody>${r.map(x=>`<tr><td><span class="cod">${esc(x.a.c)}</span> ${esc(x.a.n)}</td><td>${x.p.ok?'<span class="si">Se da de baja</span>':'<span class="no">No</span> · '+esc(x.p.txt)}</td></tr>`).join('')}</tbody></table></div>
+  </div><div class="pie"><button class="btn" id="dCan">Cancelar</button><button class="btn pri" id="dOk" ${ok.length?'':'disabled'}>${ok.length===arr.length?'Dar de baja':(ok.length===1?'Dar de baja la que se puede':`Dar de baja las ${ok.length} que se pueden`)}</button></div>`);
+  $('#dCan').onclick=cerrarDlg;$('#dOk').onclick=()=>{ok.forEach(x=>{x.a.baja=true;nuevos.add(x.a.c)});cerrarDlg();pintar();toast(`${ok.length} subcuenta${ok.length>1?'s':''} de baja. Las ves con el filtro «De baja» o «Todas».`)};
+}
+function dlgEliminar(){
+  const arr=[...sel].map(by).filter(Boolean);if(!arr.length)return;
+  // las de agrupación se evalúan después de sus hijas elegidas
+  const r=arr.map(a=>{let p=puedeBorrar(a);if(a.g&&!p.ok){const resto=hijos(a.c).filter(h=>!(sel.has(h.c)&&puedeBorrar(h).ok));if(!resto.length)p={ok:true,tipo:'todo',txt:'Se borra después de las que cuelgan de ella.'}}return{a,p}});
+  const ok=r.filter(x=>x.p.ok),bajas=r.filter(x=>!x.p.ok&&x.p.baja&&puedeBaja(x.a).ok&&!x.a.baja);
+  abrirDlg(`<header><h2>Eliminar ${arr.length>1?arr.length+' cuentas':'la '+esc(arr[0].c)}</h2></header><div class="cuerpo">
+    <p>Solo se elimina una subcuenta sin apuntes ni saldo inicial desde el ${fec(LIMITE)} (5 años) y que no usa ningún tercero, activo ni parámetro. Se borra de 2026 y de los ejercicios posteriores; los anteriores no se tocan.</p>
+    <div class="res"><table><thead><tr><th>Cuenta</th><th>Resultado</th></tr></thead><tbody>${r.map(x=>`<tr><td><span class="cod">${esc(x.a.c)}</span> ${esc(x.a.n)}</td><td>${x.p.ok?`<span class="si">${'Se borra'}</span> · ${esc(x.p.txt)}`:`<span class="no">No</span> · ${esc(x.p.txt)}${x.p.arreglo?' '+esc(x.p.arreglo):''}`}</td></tr>`).join('')}</tbody></table></div>
+    ${bajas.length?`<div class="aviso amb">${bajas.length===1?'Una de ellas tiene':bajas.length+' tienen'} apuntes recientes. <button class="btn mini" id="dBaja">Dar de baja ${bajas.length===1?'esa':'esas '+bajas.length}</button></div>`:''}
+    ${ok.length?'<p class="hint" style="margin:0">No se puede deshacer.</p>':''}
+  </div><div class="pie"><button class="btn" id="dCan">${ok.length?'Cancelar':'Cerrar'}</button>${ok.length?`<button class="btn peligro" id="dOk">${ok.length===arr.length?'Eliminar':(ok.length===1?'Eliminar la que se puede':`Eliminar las ${ok.length} que se pueden`)}</button>`:''}</div>`);
+  $('#dCan').onclick=cerrarDlg;
+  if($('#dBaja'))$('#dBaja').onclick=()=>{bajas.forEach(x=>{x.a.baja=true;nuevos.add(x.a.c)});cerrarDlg();pintar();toast(`${bajas.length} de baja.`)};
+  if($('#dOk'))$('#dOk').onclick=()=>{const del=new Set(ok.map(x=>x.a.c));C=C.filter(a=>!del.has(a.c));sel=new Set();editando=null;cerrarDlg();pintar();
+    toast(`Eliminada${ok.length>1?'s '+ok.length+' cuentas':' la '+ok[0].a.c}${r.length>ok.length?'; '+(r.length-ok.length)+' se conservan':''}.`)};
+}
+// filtros y cabecera
+$('#t thead').addEventListener('click',ev=>{const th=ev.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;
+  if(!filtro.sub){filtro.sub=true;$('#fSub').checked=true;orden={k,dir:k==='ult'?1:1}}else orden=orden.k===k?{k,dir:-orden.dir}:{k,dir:1};pintar()});
+$('#fSub').addEventListener('change',ev=>{filtro.sub=ev.target.checked;pintar()});
+const est=[['act','Activas'],['baja','De baja'],['todas','Todas']];
+function pintarSeg(){$('#fEstado').innerHTML=est.map(([k,t])=>`<button data-k="${k}" aria-pressed="${filtro.est===k}">${t}</button>`).join('')}
+$('#fEstado').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;filtro.est=b.dataset.k;pintarSeg();pintar()});
+$('#fBuscar').addEventListener('input',ev=>{filtro.q=ev.target.value;pintar()});
+$('#fSaldo').addEventListener('change',ev=>{filtro.saldo=ev.target.checked;pintar()});
+$('#fLimpiar').addEventListener('change',ev=>{filtro.limpiar=ev.target.checked;if(filtro.limpiar&&filtro.est==='act'){filtro.est='todas';pintarSeg()}pintar()});
+$('#bExp').onclick=()=>{plegadas.clear();pintar()};
+$('#bPleg').onclick=()=>{plegadas=new Set(C.filter(a=>a.c.length===1).map(a=>a.c));pintar()};
+$('#bNueva').onclick=()=>dlgNueva('');
+$('#demoReset').onclick=()=>{cargar();$('#fBuscar').value='';$('#fSaldo').checked=false;$('#fSub').checked=false;$('#fLimpiar').checked=false;pintarSeg();pintar();toast('Plan como al abrir la maqueta.')};
+cargar();pintarSeg();pintar();
+}
+</script>
