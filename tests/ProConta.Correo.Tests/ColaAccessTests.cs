@@ -344,6 +344,23 @@ public sealed class ColaAccessTests : IDisposable
         Assert.Equal(2, (await _servicio.ListarAsync(new FiltroRegistro(TipoOrigen: "Factura", IdOrigen: 7))).Count);
     }
 
+    [Fact]
+    public async Task Un_correo_con_varias_facturas_se_encuentra_desde_cada_una_y_al_reenviarlo()
+    {
+        await CrearCuentaAsync();
+        var conjunto = Mensaje("cliente@example.invalid") with { OrigenesAdicionales = [new OrigenMensaje("Factura", 8, "F-8"), new OrigenMensaje("Factura", 9, "F-9")] };
+        var r = await _servicio.EncolarAsync(conjunto, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
+        await EncolarAsync();
+        Assert.Equal(2, (await _servicio.ListarAsync(new FiltroRegistro(TipoOrigen: "Factura", IdOrigen: 7))).Count);
+        Assert.Equal(r.Valor, Assert.Single(await _servicio.ListarAsync(new FiltroRegistro(TipoOrigen: "Factura", IdOrigen: 9))).IdMensaje);
+        Assert.Empty(await _servicio.ListarAsync(new FiltroRegistro(TipoOrigen: "Factura", IdOrigen: 10)));
+
+        await _servicio.EnviarAhoraAsync(r.Valor);
+        var reenvio = Assert.Single(await _servicio.ReenviarAsync([r.Valor], _actor));
+        Assert.Contains(await _servicio.ListarAsync(new FiltroRegistro(TipoOrigen: "Factura", IdOrigen: 8)), f => f.IdMensaje == reenvio);
+    }
+
     public void Dispose()
     {
         _copia.Dispose();
