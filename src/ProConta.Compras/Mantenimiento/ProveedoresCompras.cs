@@ -478,7 +478,7 @@ public sealed record CertificadoEquipo(string Huella, string Titular, string? Ni
 /// Certificado de cada empresa (VeriFactuConfiguracion.CertificateThumbprint, compras/pantallas 2026-11-07), arriba en su ficha
 /// de Parámetros y tablas › Empresas (plataforma/mantenimiento 2026-11-29): se elige en un desplegable entre los instalados en
 /// Windows con clave privada y sin caducar, y se guarda su huella. Lo usan la consulta del NIF en la AEAT (alta de proveedores),
-/// la presentación de modelos y, más adelante, VeriFactu. Cada equipo que lo use debe tenerlo instalado; con el mismo
+/// la presentación de modelos y VeriFactu. Junto a él va el entorno de VeriFactu de la empresa (facturacion/verifactu 2026-11-30 10:26). Cada equipo que lo use debe tenerlo instalado; con el mismo
 /// certificado, la huella es la misma.
 /// </summary>
 public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, string? antes = null, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
@@ -497,7 +497,7 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         new("Huella", "Certificado digital", TipoCampo.Lista)
         {
             Grupo = grupo, NuevaFila = true, Opciones = _opciones, Ancho = "l", Sinonimos = Sinonimos,
-            Ayuda = "Certificado con el que esta empresa consulta la AEAT, presenta los modelos y, más adelante, envía a VeriFactu. Salen los instalados en Windows " +
+            Ayuda = "Certificado con el que esta empresa consulta la AEAT, presenta los modelos y envía a VeriFactu. Salen los instalados en Windows " +
                 "(del equipo o de tu usuario) con clave privada y sin caducar. Si no sale, instálalo en este equipo (doble clic en el .pfx) y vuelve a abrir esta pantalla. " +
                 "Para comprobarlo, guarda y pulsa «Probar el certificado con la AEAT».",
         },
@@ -506,12 +506,21 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             Grupo = grupo, SoloLectura = true, Ancho = "l", Sinonimos = ["huella"], AccionJunto = "probaraeat",
             Ayuda = "Huella del certificado que usa ahora la empresa, para comprobar cuál es. Cambia al guardar otro en «Certificado digital».",
         },
+        new("Entorno", "Entorno de VeriFactu", TipoCampo.Lista)
+        {
+            Grupo = grupo, NuevaFila = true, Ancho = "m", Sinonimos = ["verifactu", "entorno", "pruebas", "producción", "aeat"],
+            Opciones = [new("PRUEBAS", "Pruebas (no tiene validez fiscal)"), new("PRODUCCION", "Producción (facturas reales)")],
+            Ayuda = "A qué entorno de la AEAT envía esta empresa sus facturas cuando VeriFactu está activado en Configuración general. " +
+                "En una copia de pruebas de la base de datos siempre se envía a Pruebas, elijas lo que elijas. En la base de datos real, " +
+                "una empresa en Pruebas no puede enviar: pásala a Producción cuando vaya a emitir de verdad.",
+        },
     ];
 
     public async Task CompletarAsync(IReadOnlyList<RegistroMantenimiento> registros, ContextoMantenimiento contexto)
     {
         var instalados = (certificados ?? AlmacenCertificados.CertificadosEquipo)();
         var guardadas = await HuellasAsync();
+        var entornos = await EntornosAsync();
         var opciones = new List<OpcionCampo> { new(null, "Sin certificado") };
         opciones.AddRange(instalados.Select(x => new OpcionCampo(x.Huella, x.Texto)));
         foreach (var h in guardadas.Values.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
@@ -523,6 +532,7 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             var huella = r.Clave is not null && guardadas.TryGetValue(Convert.ToString(r.Clave, CultureInfo.InvariantCulture)!, out var g) ? g : null;
             r["Huella"] = huella is null ? null : opciones.FirstOrDefault(o => string.Equals(o.Valor as string, huella, StringComparison.OrdinalIgnoreCase))?.Valor;
             r["HuellaGuardada"] = huella;
+            r["Entorno"] = r.Clave is not null && entornos.TryGetValue(Convert.ToString(r.Clave, CultureInfo.InvariantCulture)!, out var e) ? e : "PRUEBAS";
         }
     }
 
@@ -537,30 +547,50 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             return r;
         });
 
+    /// <summary>Entorno de VeriFactu de cada sociedad con fila en VeriFactuConfiguracion: PRODUCCION o PRUEBAS (el vacío cuenta como pruebas).</summary>
+    private Task<Dictionary<string, string>> EntornosAsync() =>
+        bd.EjecutarAsync(async s =>
+        {
+            var filas = await s.ConsultarAsync("SELECT IdSociedad, Entorno FROM VeriFactuConfiguracion",
+                f => (Id: f.Texto("IdSociedad") ?? "", Entorno: f.Texto("Entorno")));
+            var r = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, entorno) in filas) r[id] = Entorno(entorno);
+            return r;
+        });
+
+    private static string Entorno(string? valor) => string.Equals(valor?.Trim(), "PRODUCCION", StringComparison.OrdinalIgnoreCase) ? "PRODUCCION" : "PRUEBAS";
+
     public async Task<Resultado> GuardarAsync(object clave, RegistroMantenimiento registro, ContextoMantenimiento contexto)
     {
         var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
         var huella = registro.Texto("Huella");
+        var entorno = Entorno(registro.Texto("Entorno"));
         var actual = (await HuellasAsync()).TryGetValue(id, out var h) ? (Existe: true, Huella: h) : (Existe: false, Huella: null);
-        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && (actual.Existe || huella is null)) return Resultado.Correcto();
+        var entornoActual = (await EntornosAsync()).TryGetValue(id, out var ea) ? ea : "PRUEBAS";
+        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && entorno == entornoActual && (actual.Existe || huella is null)) return Resultado.Correcto();
         try
         {
             await bd.EjecutarAsync(async s =>
             {
                 // El número de serie se quita: manda la huella elegida aquí.
-                if (actual.Existe) await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
+                if (actual.Existe)
+                {
+                    if (!string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase))
+                        await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
+                    await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", entorno, id);
+                }
                 else
                 {
                     // La clave de la maestra no siempre es autonumérica: la siguiente libre vale en los dos casos.
                     var siguiente = Convert.ToInt32(await s.EscalarAsync("SELECT IIf(MAX(IdVeriFactuConfiguracion) Is Null, 0, MAX(IdVeriFactuConfiguracion)) + 1 FROM VeriFactuConfiguracion"), CultureInfo.InvariantCulture);
-                    await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint) VALUES (?, ?, ?)", siguiente, id, huella);
+                    await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)", siguiente, id, huella, entorno);
                 }
                 return true;
             });
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado.Fallo(new Error("Certificado.Guardar", $"Los datos de la empresa se han guardado, pero el certificado no: {ex.Message}. Vuelve a elegirlo y guarda otra vez.", Titulo));
+            return Resultado.Fallo(new Error("Certificado.Guardar", $"Los datos de la empresa se han guardado, pero el certificado y el entorno de VeriFactu no: {ex.Message}. Vuelve a elegirlo y guarda otra vez.", Titulo));
         }
         return Resultado.Correcto();
     }

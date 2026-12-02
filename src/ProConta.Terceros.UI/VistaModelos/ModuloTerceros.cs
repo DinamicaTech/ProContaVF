@@ -56,6 +56,18 @@ public sealed class ModuloTerceros
     public Func<int, Task<object?>>? NominasEmbebidas { get; set; }
 
     /// <summary>
+    /// Pestaña Ventas (terceros/pantallas 2026-12-01): crea su contenido para el tercero (su Id y su nombre) si es cliente, o null (la
+    /// pestaña lo explica con un aviso y el acceso a Roles). Lo conecta el contenedor con facturación.
+    /// </summary>
+    public Func<int, string, Task<object?>>? VentasEmbebidas { get; set; }
+
+    /// <summary>
+    /// Pestaña Compras (terceros/pantallas 2026-12-01): crea su contenido para el tercero si es proveedor o acreedor de la sociedad de
+    /// trabajo, o null (aviso y acceso a Roles). Lo conecta el contenedor con compras.
+    /// </summary>
+    public Func<int, string, Task<object?>>? ComprasEmbebidas { get; set; }
+
+    /// <summary>
     /// Pestaña Documentos (documentos 2026-11-18): crea el panel del gestor documental para un tercero (su Id y su nombre). Lo conecta el
     /// contenedor; sin él, la pestaña dice que no está disponible.
     /// </summary>

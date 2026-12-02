@@ -270,7 +270,9 @@ public partial class VentanaPrincipal : Window
         _puedeVerModelos = () => autorizador.PuedeAsync(Acciones.ModelosVer);
         _ = RefrescarTrimestreAsync();
         var contabilizador = new ContabilizadorVentas(bd, new MotorAsientosAccess(bd), cuentas, roles, sociedades);
-        var facturas = new ServicioFacturas(bd, sociedades, new RepositorioTercerosAccess(bd), roles, cuentas, contabilizador, autorizador);
+        // VeriFactu (facturacion/verifactu): solo actúa con el parámetro general «Activar VeriFactu»; desactivado se valida sin VeriFactu.
+        var facturas = new ServicioFacturas(bd, sociedades, new RepositorioTercerosAccess(bd), roles, cuentas, contabilizador, autorizador,
+            veriFactu: new ProConta.Facturacion.VeriFactu.ServicioVeriFactu(bd, new ProConta.Facturacion.VeriFactu.ClienteAeatBiblioteca()));
         var apoyo = new ApoyoEditorFacturas(bd, roles);
         var serviciosFacturacion = new ServiciosFacturacion(facturas, new ConsultaFacturas(bd), new CatalogoConceptos(bd, cuentas), apoyo, new CatalogoFormasPagoAccess(bd),
             new LectorConfiguracionEjercicio(bd), contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), new CatalogoCentrosCosteAccess(bd),
@@ -316,6 +318,9 @@ public partial class VentanaPrincipal : Window
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
             new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
+        // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
+        _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
+        _terceros.ComprasEmbebidas = _compras.CrearComprasTerceroAsync;
         // «Ver la factura» de un asiento de compra: el PDF registrado de la factura (contabilidad/asientos 2026-11-30).
         _enlacesOrigen.VerFacturaCompra = id => VerPdfFacturaCompraAsync(serviciosCompras.Facturas, id);
 
