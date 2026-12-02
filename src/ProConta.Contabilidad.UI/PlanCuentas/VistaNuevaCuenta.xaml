@@ -1,0 +1,41 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.PlanCuentas.VistaNuevaCuenta"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Diálogo «Nueva cuenta…» / «Nueva subcuenta aquí…»: DataContext = NuevaCuentaVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <StackPanel Width="500">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" />
+    <Grid Margin="0,12,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="140" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0">
+        <TextBlock Text="Código" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,3" />
+        <TextBox x:Name="CodigoNuevo" Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Mono}" MaxLength="30"
+                 AutomationProperties.Name="Código de la cuenta nueva" ToolTip="Solo cifras: 4759 para una cuenta de agrupación, 4759000 para una subcuenta" />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Text="Tipo y cuenta de la que cuelga" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,3" />
+        <TextBlock Text="{Binding InfoCodigo}" TextWrapping="Wrap" Margin="0,4,0,0" />
+      </StackPanel>
+    </Grid>
+    <pc:Nota Tipo="Error" Margin="0,8,0,0" Visibility="{Binding HayErrorCodigo, Converter={StaticResource Visible}}"><TextBlock Text="{Binding ErrorCodigo}" TextWrapping="Wrap" /></pc:Nota>
+    <TextBlock Text="Nombre" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+    <TextBox x:Name="NombreNuevo" Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" MaxLength="150" AutomationProperties.Name="Nombre de la cuenta nueva"
+             ToolTip="Nombre que se verá en el Mayor, el Diario y los buscadores" />
+    <TextBlock Text="Descripción (opcional)" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+    <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" TextWrapping="Wrap" MinHeight="40" AutomationProperties.Name="Descripción de la cuenta nueva"
+             ToolTip="Para qué es la cuenta o qué se apunta en ella" />
+    <StackPanel Visibility="{Binding EsSubcuenta, Converter={StaticResource Visible}}">
+      <TextBlock Text="Centro de coste por defecto (opcional)" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+      <ComboBox ItemsSource="{Binding Centros}" SelectedItem="{Binding Centro}" DisplayMemberPath="Texto" AutomationProperties.Name="Centro de coste por defecto"
+                ToolTip="Centro que propondrán los apuntes de esta subcuenta" />
+    </StackPanel>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayError, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></pc:Nota>
+  </StackPanel>
+</UserControl>

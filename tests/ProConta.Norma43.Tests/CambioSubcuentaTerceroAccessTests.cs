@@ -231,4 +231,31 @@ public sealed class CambioSubcuentaTerceroAccessTests : IDisposable
         Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM CuentasContables WHERE Codigo = '4000001'"));
         Assert.Contains(r.Textos, t => t.StartsWith("He borrado la 4000001", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// Plan de cuentas (contabilidad/cuenta-contable/mantenimiento): fusionar una subcuenta en otra pasa sus apuntes, el tercero que la usa y los movimientos
+    /// N43 imputados a ella; la antigua desaparece con su identidad y su código queda libre.
+    /// </summary>
+    [Fact]
+    public async Task Fusionar_desde_el_plan_de_cuentas_pasa_apuntes_tercero_e_imputaciones_N43()
+    {
+        var lineas = await PrepararAsync(M(3, 2, 121m, false, "COBRO CLIENTE INVENTADO"));
+        var cliente = await ClienteAsync("CLIENTE INVENTADO", "4300001");
+        var asiento = await ManualAsync(new DateTime(2026, 3, 2), ("5720001", 121m, 0m), ("4300001", 0m, 121m));
+        await ImputarAsync(lineas[0], "4300001", 121m);
+        var plan = new MantenimientoPlanCuentasAccess(Bd, new CatalogoCuentasAccess(Bd), new MotorAsientosAccess(Bd, reloj: Reloj), banco: Banco, reloj: Reloj);
+
+        var propuesta = await plan.ProponerCambioCodigoAsync(_ctx, _identidades["4300001"], "4300002");
+        Assert.True(propuesta.EsCorrecto, propuesta.Error?.ToString());
+        Assert.Equal(TipoCambioCodigo.Fusion, propuesta.Valor.Tipo);
+        Assert.Equal((1, 1), (propuesta.Valor.Apuntes, propuesta.Valor.ImputacionesN43));
+        var r = await plan.CambiarCodigoAsync(_ctx, propuesta.Valor, false, _actor);
+        Assert.True(r.Completo, string.Join(" ", r.Textos));
+
+        Assert.Equal(["5720001", "4300002"], await CuentasAsync(asiento));
+        Assert.Equal([lineas[0]], await ImputadasAsync("4300002"));
+        Assert.Equal(_identidades["4300002"], await ContarAsync("SELECT IdIdentidadContable FROM CuentasClientesSociedad WHERE IdCliente = ?", cliente));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM IdentidadesContables WHERE IdIdentidadContable = ?", _identidades["4300001"]));
+        Assert.Equal(-121m, await Bd.EjecutarAsync(async s => Convert.ToDecimal(await s.EscalarAsync("SELECT SaldoActual FROM CuentasContables WHERE IdSociedadEjercicio = 9001 AND Codigo = '4300002'"), CultureInfo.InvariantCulture)));
+    }
 }

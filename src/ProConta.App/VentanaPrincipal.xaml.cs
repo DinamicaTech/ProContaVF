@@ -436,11 +436,21 @@ public partial class VentanaPrincipal : Window
                 AbrirActivos = (id, texto) => _activos.AbrirListado(id, texto),
             },
             new ProConta.Contabilidad.UI.CentrosCoste.DialogosCentrosCoste(() => this));
+        // Plan de cuentas (contabilidad/cuenta-contable/mantenimiento 2026-12-02 19:51): Parámetros y tablas › Contabilidad e IVA, árbol y ficha como vista
+        // propia sobre el ejercicio de trabajo; cambiar código y fusionar pasan los apuntes con el motor y las imputaciones N43 con Norma 43.
+        var planCuentas = new ProConta.Contabilidad.UI.PlanCuentas.ProveedorPlanCuentas(
+            new ProConta.Contabilidad.UI.PlanCuentas.ContextoPlanCuentas(
+                new MantenimientoPlanCuentasAccess(bd, cuentas, new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd), asientosBanco),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
+            },
+            new ProConta.Contabilidad.UI.PlanCuentas.DialogosPlanCuentas(() => this));
         var mantenimiento = new ServicioMantenimiento(
             new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
-                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste }),
+                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
         var contextoMantenimiento = new ContextoMantenimiento(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador));
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,

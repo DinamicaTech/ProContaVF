@@ -153,6 +153,18 @@ public interface IMotorAsientos
         Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no pasa apuntes de un tercero a otra subcuenta.", contexto.ToString())));
 
     /// <summary>
+    /// Pasa todos los apuntes del ejercicio de <paramref name="cuentaAntigua"/> a <paramref name="cuentaNueva"/> en una operación (contabilidad/cuenta-contable/
+    /// mantenimiento 2026-12-02 19:56: cambiar el código de una subcuenta o fusionarla con otra). Mismas reglas que <see cref="PasarApuntesDeTerceroAsync"/>
+    /// (ejercicio cerrado, trimestre cerrado salvo otra subcuenta de la misma cuenta de tres cifras sin efecto fiscal, registro de cambios y sin marcar los
+    /// automáticos como corregidos a mano), pero también en la 572 y las líneas de IVA de un automático: la subcuenta cambia entera, con su origen.
+    /// <paramref name="antes"/> corre en la misma transacción antes de resolver la cuenta nueva (renombrar la cuenta del ejercicio) y <paramref name="despues"/>
+    /// después de pasar los apuntes (las demás tablas con la subcuenta).
+    /// </summary>
+    Task<Resultado<Guid>> SustituirCuentaAsync(ContextoSociedadEjercicio contexto, string cuentaAntigua, string cuentaNueva, Actor actor, string motivo,
+        Func<ISesionDatos, Task<Resultado>>? antes = null, Func<ISesionDatos, Task<Resultado>>? despues = null) =>
+        Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no sustituye subcuentas.", contexto.ToString())));
+
+    /// <summary>
     /// Puntea o despuntea apuntes desde el Mayor (contabilidad/mayor 2026-11-11 20:05), también de asientos automáticos y de
     /// periodos cerrados: el punteo no cambia la contabilidad, así que no cambia la versión del asiento. Cada cambio va al
     /// registro de cambios con un IdLote común; se conserva al guardar o regenerar el asiento.
@@ -505,13 +517,35 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         Func<ISesionDatos, Task<Resultado>>? despues = null) =>
         CambiarCuentaAsync(contexto, idsApunte, nuevaCuenta, actor, motivo, marcarCorregido: false, despues);
 
+    public Task<Resultado<Guid>> SustituirCuentaAsync(ContextoSociedadEjercicio contexto, string cuentaAntigua, string cuentaNueva, Actor actor, string motivo,
+        Func<ISesionDatos, Task<Resultado>>? antes = null, Func<ISesionDatos, Task<Resultado>>? despues = null) =>
+        CambiarCuentaAsync(contexto, [], cuentaNueva, actor, motivo, marcarCorregido: false, despues, async s =>
+        {
+            if (antes is not null)
+            {
+                var hecho = await antes(s);
+                if (!hecho.EsCorrecto) return Resultado<IReadOnlyCollection<int>>.Fallo(hecho.Errores);
+            }
+            var ids = await s.ConsultarAsync(
+                "SELECT ap.IdApunte FROM Apuntes AS ap INNER JOIN Asientos AS a ON ap.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio = ? AND ap.CuentaContable = ?",
+                f => f.Entero("IdApunte"), contexto.IdSociedadEjercicio, (cuentaAntigua ?? "").Trim());
+            return Resultado<IReadOnlyCollection<int>>.Correcto(ids.ToList());
+        });
+
+    /// <param name="sustitucion">Con valor, es <see cref="SustituirCuentaAsync"/>: da los apuntes (después de su «antes») y la 572 y las líneas de IVA de un automático sí se pasan.</param>
     private Task<Resultado<Guid>> CambiarCuentaAsync(ContextoSociedadEjercicio contexto, IReadOnlyCollection<int> idsApunte, string nuevaCuenta, Actor actor, string motivo,
-        bool marcarCorregido, Func<ISesionDatos, Task<Resultado>>? despues) =>
+        bool marcarCorregido, Func<ISesionDatos, Task<Resultado>>? despues, Func<ISesionDatos, Task<Resultado<IReadOnlyCollection<int>>>>? sustitucion = null) =>
         bd.EnTransaccionAsync(async s =>
         {
             if (string.IsNullOrWhiteSpace(motivo)) return Resultado<Guid>.Fallo(SinMotivo("Cambio de cuenta"));
             var abierto = await ComprobarEjercicioAbiertoAsync(s, contexto);
             if (!abierto.EsCorrecto) return Resultado<Guid>.Fallo(abierto.Errores);
+            if (sustitucion is not null)
+            {
+                var apuntes = await sustitucion(s);
+                if (!apuntes.EsCorrecto) return Resultado<Guid>.Fallo(apuntes.Errores);
+                idsApunte = apuntes.Valor;
+            }
             var cuenta = await ResolverCuentaAsync(s, contexto, nuevaCuenta);
             if (!cuenta.EsCorrecto) return Resultado<Guid>.Fallo(cuenta.Errores);
 
@@ -530,7 +564,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                     return Resultado<Guid>.Fallo(new Error("Asientos.ApunteNoEncontrado", $"El apunte {idApunte} no existe en este ejercicio.", $"Apunte {idApunte}",
                         "Se ha borrado o es de otro ejercicio.", "Vuelve a cargar los apuntes."));
                 if (fila.Cuenta == cuenta.Valor.Codigo) continue;
-                if (fila.Automatico)
+                if (fila.Automatico && sustitucion is null)
                 {
                     // Corrección de un automático (contabilidad/diario 2026-11-14 21:50): ni la 572 ni, con libro de IVA, las líneas de IVA.
                     if (!libroIva.TryGetValue(fila.IdAsiento, out var conLibro)) libroIva[fila.IdAsiento] = conLibro = await TieneLibroIvaAsync(s, fila.IdAsiento);

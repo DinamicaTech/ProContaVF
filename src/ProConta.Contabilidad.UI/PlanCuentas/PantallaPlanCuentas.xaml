@@ -1,0 +1,252 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.PlanCuentas.PantallaPlanCuentas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:cc="clr-namespace:ProConta.Contabilidad.UI.CentrosCoste"
+             Background="White">
+  <!-- Parámetros y tablas › Contabilidad e IVA › Plan de cuentas (contabilidad/cuenta-contable/mantenimiento, maqueta v4): DataContext = PlanCuentasVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <cc:IgualConverter x:Key="Igual" />
+    <ContextMenu x:Key="Menu.Cuentas">
+      <MenuItem Header="Nueva subcuenta aquí…" InputGestureText="{pc:Tecla PlanCuentas.NuevaSubcuenta}" Command="{Binding NuevaSubcuentaCommand}" ToolTipService.ShowOnDisabled="True"
+                Visibility="{Binding VerNuevaSubcuenta, Converter={StaticResource Visible}}"
+                ToolTip="Da de alta en esta cuenta de agrupación la siguiente subcuenta libre (puedes cambiar el código antes de crearla)" />
+      <MenuItem Header="{Binding TextoMayor}" InputGestureText="{pc:Tecla PlanCuentas.Mayor}" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el Mayor de las subcuentas seleccionadas en una pestaña nueva" />
+      <MenuItem Header="Cambiar código…" InputGestureText="{pc:Tecla PlanCuentas.CambiarCodigo}" Command="{Binding CambiarCodigoCommand}" ToolTipService.ShowOnDisabled="True"
+                Visibility="{Binding VerDeUnaSubcuenta, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaCambiarCodigo}" />
+      <Separator />
+      <MenuItem Header="{Binding TextoBaja}" InputGestureText="{pc:Tecla PlanCuentas.Baja}" Command="{Binding BajaCommand}" ToolTipService.ShowOnDisabled="True"
+                Visibility="{Binding VerBaja, Converter={StaticResource Visible}}"
+                ToolTip="Deja de salir en los buscadores y no admite apuntes nuevos desde el ejercicio de trabajo; conserva su historia. Solo con saldo cero y si no la usa ningún tercero, activo ni parámetro" />
+      <MenuItem Header="{Binding TextoReactivar}" InputGestureText="{pc:Tecla PlanCuentas.Reactivar}" Command="{Binding ReactivarCommand}" ToolTipService.ShowOnDisabled="True"
+                Visibility="{Binding VerReactivar, Converter={StaticResource Visible}}"
+                ToolTip="Vuelve a salir en los buscadores y a admitir apuntes desde el ejercicio de trabajo (quita la baja y el bloqueo)" />
+      <Separator />
+      <MenuItem Header="{Binding TextoEliminar}" InputGestureText="{pc:Tecla PlanCuentas.Eliminar}" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Solo sin apuntes ni saldo en los últimos 5 años y sin uso; antes enseña qué se borra y qué no, y por qué" />
+    </ContextMenu>
+    <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Agrupacion}" Value="True"><Setter Property="FontWeight" Value="Medium" /></DataTrigger>
+        <DataTrigger Binding="{Binding Grupo}" Value="True">
+          <Setter Property="FontWeight" Value="SemiBold" />
+          <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding DeBaja}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Pastilla" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Pincel.Linea2}" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radio.Pastilla}" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="PlanCuentas.Nueva" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="PlanCuentas.NuevaSubcuenta" Command="{Binding NuevaSubcuentaCommand}" />
+    <pc:Atajo Id="PlanCuentas.Mayor" Command="{Binding MayorCommand}" />
+    <pc:Atajo Id="PlanCuentas.CambiarCodigo" Command="{Binding CambiarCodigoCommand}" />
+    <pc:Atajo Id="PlanCuentas.Baja" Command="{Binding BajaCommand}" />
+    <pc:Atajo Id="PlanCuentas.Reactivar" Command="{Binding ReactivarCommand}" />
+    <pc:Atajo Id="PlanCuentas.Eliminar" Command="{Binding EliminarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Nueva cuenta…" Style="{StaticResource Boton.Primario}" Command="{Binding NuevaCommand}" Margin="0,0,8,0" VerticalAlignment="Center" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="{pc:Tecla PlanCuentas.Nueva, Texto='Da de alta una cuenta en el ejercicio de trabajo: de 3 a 6 cifras, de agrupación; de 7 o más, subcuenta'}" />
+          <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a leer el plan, los saldos y quién usa cada cuenta (F5). Si la ficha tiene cambios sin guardar, pregunta antes" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Plan de cuentas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0"
+                     Visibility="{Binding EnParametros, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Recuento}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding AvisoSoloLectura}" Foreground="{StaticResource Pincel.Aviso}" VerticalAlignment="Center"
+                     Visibility="{Binding SoloLectura, Converter={StaticResource Visible}}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
+      <Grid Margin="14,10,14,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="640" />
+          <ColumnDefinition Width="14" />
+          <ColumnDefinition Width="370" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Árbol -->
+        <DockPanel Grid.Column="0">
+          <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=250}" Width="210" Margin="0,0,12,4" VerticalAlignment="Center"
+                     ToolTip="Escribe el principio del código, parte del nombre o de la descripción (sin importar los acentos), o 628.1 para la 6280001; se ven también las cuentas de las que cuelgan"
+                     AutomationProperties.Name="Buscar cuentas" />
+            <Border Style="{StaticResource Segmentado}" Margin="0,0,12,4" VerticalAlignment="Center"
+                    ToolTip="Activas: las que reciben apuntes. De baja: las inactivas o bloqueadas, que conservan su historia">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segmento}" Content="Activas" GroupName="EstadoCuentas" IsChecked="{Binding FiltroEstado, Converter={StaticResource Igual}, ConverterParameter=Activas}"
+                             ToolTip="Las subcuentas que salen en los buscadores y admiten apuntes" />
+                <RadioButton Style="{StaticResource Segmento}" Content="De baja" GroupName="EstadoCuentas" IsChecked="{Binding FiltroEstado, Converter={StaticResource Igual}, ConverterParameter='De baja'}"
+                             ToolTip="Las subcuentas dadas de baja (con las cuentas de las que cuelgan, para ver dónde están)" />
+                <RadioButton Style="{StaticResource Segmento}" Content="Todas" GroupName="EstadoCuentas" IsChecked="{Binding FiltroEstado, Converter={StaticResource Igual}, ConverterParameter=Todas}"
+                             ToolTip="Activas y de baja" />
+              </StackPanel>
+            </Border>
+            <CheckBox Content="Solo subcuentas" IsChecked="{Binding SoloSubcuentas}" Margin="0,0,12,4" VerticalAlignment="Center"
+                      ToolTip="Lista plana de subcuentas que se ordena pulsando el título de cada columna (por ejemplo, «Último apunte» para ver las más antiguas)" />
+            <CheckBox Content="Solo con saldo" IsChecked="{Binding SoloConSaldo}" Margin="0,0,12,4" VerticalAlignment="Center"
+                      ToolTip="Solo las subcuentas con saldo distinto de cero en el ejercicio de trabajo" />
+            <CheckBox Content="Se pueden eliminar" IsChecked="{Binding SePuedenEliminar}" Margin="0,0,12,4" VerticalAlignment="Center"
+                      ToolTip="Solo las subcuentas sin apuntes ni saldo en los últimos 5 años y que no usa nadie: las que se pueden borrar para limpiar el plan" />
+            <Button Content="Desplegar todo" Style="{StaticResource Boton.Pequeno}" Command="{Binding DesplegarCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                    ToolTip="Despliega todas las ramas del árbol" ToolTipService.ShowOnDisabled="True" />
+            <Button Content="Plegar todo" Style="{StaticResource Boton.Pequeno}" Command="{Binding PlegarCommand}" Margin="0,0,8,4" VerticalAlignment="Center"
+                    ToolTip="Deja a la vista solo los grupos del plan" ToolTipService.ShowOnDisabled="True" />
+          </WrapPanel>
+          <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Texto.Apagado}" Margin="0,6,0,0" TextWrapping="Wrap"
+                     Text="Ctrl o Mayús + clic: varias · Clic derecho: acciones sobre lo seleccionado · ▼ ▶ pliegan y despliegan una rama" />
+          <Grid>
+            <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="plan-cuentas.arbol" TituloExportacion="Plan de cuentas"
+                              IsReadOnly="True" pc:SeleccionMarcada.Activa="True" CanUserSortColumns="{Binding SoloSubcuentas}" AutomationProperties.Name="Plan de cuentas"
+                              HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Cuentas}" RowStyle="{StaticResource Fila}">
+              <pc:TablaProConta.Columns>
+                <DataGridTemplateColumn Header="Código" Width="150" SortMemberPath="Codigo" pc:TablaProConta.Clave="codigo" pc:TablaProConta.RutaExportar="Codigo" pc:TablaProConta.SiempreVisible="True"
+                                        pc:TablaProConta.Ayuda="Código de la cuenta. La sangría es su nivel en el árbol: cuelga de la de código más largo que empieza igual">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Margin="{Binding Sangria}" VerticalAlignment="Center">
+                        <Button Content="{Binding Flecha}" Width="18" Padding="0" BorderThickness="0" Background="Transparent" Foreground="{StaticResource Pincel.Apagado}"
+                                FontSize="10" Cursor="Hand" Focusable="False" ToolTip="{Binding AyudaFlecha}"
+                                Visibility="{Binding TieneHijas, Converter={StaticResource Visible}}"
+                                Command="{Binding DataContext.AlternarCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        <Border Width="18" Visibility="{Binding TieneHijas, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                        <TextBlock Text="{Binding Codigo}" Style="{StaticResource Texto.Celda.Mono}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="nombre" />
+                <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="descripcion"
+                                    pc:TablaProConta.Ayuda="Descripción larga de la cuenta (opcional); se busca también por ella" />
+                <DataGridTextColumn Header="Centro de coste" Binding="{Binding CentroCoste}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="centro"
+                                    pc:TablaProConta.Ayuda="Centro de coste que proponen sus apuntes por defecto" />
+                <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo}" SortMemberPath="SaldoOrden" Width="125" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                    HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="saldo"
+                                    pc:TablaProConta.Ayuda="Saldo actual en el ejercicio de trabajo (Debe − Haber); en las de agrupación, la suma de las que cuelgan" />
+                <DataGridTextColumn x:Name="ColumnaApuntes" Header="Apuntes" Binding="{Binding Apuntes}" SortMemberPath="ApuntesOrden" Width="115"
+                                    ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="apuntes"
+                                    pc:TablaProConta.Ayuda="Apuntes en el ejercicio de trabajo" />
+                <DataGridTextColumn Header="Último apunte" Binding="{Binding Ultimo}" SortMemberPath="UltimoClave" Width="110" ElementStyle="{StaticResource Texto.Celda.Mono}"
+                                    pc:TablaProConta.Clave="ultimo" pc:TablaProConta.Ayuda="Fecha del último apunte en cualquier ejercicio: la que decide si se puede eliminar (5 años)" />
+                <DataGridTemplateColumn Header="Estado" Width="100" SortMemberPath="Estado" pc:TablaProConta.Clave="estado" pc:TablaProConta.RutaExportar="Estado">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Border Style="{StaticResource Pastilla}" Visibility="{Binding Estado, Converter={StaticResource Visible}}" VerticalAlignment="Center"
+                              ToolTip="Agrupación: no recibe apuntes. De baja: no sale en los buscadores ni admite apuntes nuevos; conserva su historia">
+                        <TextBlock Text="{Binding Estado}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Texto2}" />
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+            <TextBlock Text="{Binding TextoSinResultados}" Style="{StaticResource Texto.Apagado}" Margin="12,40,12,0" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" Visibility="{Binding SinResultados, Converter={StaticResource Visible}}" />
+          </Grid>
+        </DockPanel>
+
+        <!-- Ficha de la cuenta elegida -->
+        <Border Grid.Column="2" Style="{StaticResource Tarjeta}" VerticalAlignment="Stretch" Padding="0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="16,12,16,4">
+              <TextBlock Text="{Binding TituloFicha}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TituloFicha}" />
+              <TextBlock Text="{Binding TipoFicha}" Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayFicha, Converter={StaticResource Visible}}" />
+            </StackPanel>
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}" Visibility="{Binding HayFicha, Converter={StaticResource Visible}}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button Content="Cancelar" Style="{StaticResource Boton}" Command="{Binding CancelarCommand}" Margin="0,0,8,0" MinWidth="80"
+                          ToolTip="Descarta los cambios y deja la ficha como estaba" />
+                  <Button Content="Guardar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarCommand}" MinWidth="80" ToolTipService.ShowOnDisabled="True"
+                          ToolTip="Guarda nombre, descripción y centro de coste en el ejercicio de trabajo y en los posteriores (Ctrl+G). No se deja mientras haya un aviso en rojo" />
+                </StackPanel>
+                <TextBlock Text="{Binding PieFicha}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <TextBlock Text="{Binding TextoSinFicha}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="16,4,16,12"
+                       Visibility="{Binding SinFicha, Converter={StaticResource Visible}}" DockPanel.Dock="Top" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HayFicha, Converter={StaticResource Visible}}">
+              <StackPanel Margin="16,6,16,12">
+                <TextBlock Text="Código" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,3" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Cambiar código…" Style="{StaticResource Boton.Pequeno}" Command="{Binding CambiarCodigoCommand}" Margin="6,0,0,0"
+                          ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaCambiarCodigo}" Visibility="{Binding FichaSubcuenta, Converter={StaticResource Visible}}" />
+                  <TextBox Text="{Binding CodigoFicha, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource Campo.Mono}" Background="{StaticResource Pincel.Fondo}"
+                           AutomationProperties.Name="Código de la cuenta"
+                           ToolTip="El código no se escribe aquí: «Cambiar código…» enseña antes todo lo que cambia (apuntes, facturas, N43…) y, si ya existe, propone fusionarlas" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Texto.Apagado}" Margin="0,4,0,0" TextWrapping="Wrap">
+                  <Run Text="Cuelga de " /><Run Text="{Binding PadreFicha, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Text="Nombre" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+                <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" MaxLength="150" IsReadOnly="{Binding SoloLectura}" AutomationProperties.Name="Nombre de la cuenta"
+                         ToolTip="Nombre que se ve en el Mayor, el Diario y los buscadores. Cambia en el ejercicio de trabajo y en los posteriores" />
+                <TextBlock Text="Descripción" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+                <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" IsReadOnly="{Binding SoloLectura}" TextWrapping="Wrap" AcceptsReturn="False"
+                         MinHeight="44" VerticalContentAlignment="Top" AutomationProperties.Name="Descripción de la cuenta"
+                         ToolTip="Texto largo opcional: para qué es la cuenta o qué se apunta en ella. Se busca también por él" />
+                <StackPanel Visibility="{Binding FichaSubcuenta, Converter={StaticResource Visible}}">
+                  <TextBlock Text="Centro de coste por defecto" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+                  <ComboBox ItemsSource="{Binding OpcionesCentro}" SelectedItem="{Binding CentroFicha}" DisplayMemberPath="Texto" IsEnabled="{Binding Editable}"
+                            AutomationProperties.Name="Centro de coste por defecto"
+                            ToolTip="Centro que proponen los apuntes nuevos de esta subcuenta. Lo ya grabado no cambia" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding AvisosFicha}" Margin="0,10,0,0" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <pc:Nota Tipo="{Binding Tipo}" Margin="0,0,0,6"><TextBlock Text="{Binding Texto}" TextWrapping="Wrap" /></pc:Nota>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Plan.Trabajo.Ejercicio, StringFormat='Uso en {0}'}" Style="{StaticResource Texto.Apagado}" Margin="0,8,0,4" />
+                <ItemsControl ItemsSource="{Binding Uso}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="0,1" ToolTip="{Binding Ayuda}" Background="Transparent">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Valor}" FontFamily="{StaticResource Fuente.Mono}" />
+                        <TextBlock Text="{Binding Que}" Foreground="{StaticResource Pincel.Texto2}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Visibility="{Binding HayUsos, Converter={StaticResource Visible}}">
+                  <TextBlock Text="La usan" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,4" />
+                  <ItemsControl ItemsSource="{Binding LaUsan}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" Foreground="{StaticResource Pincel.Texto2}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <pc:Nota Tipo="{Binding TipoEliminacion}" Margin="0,10,0,0">
+                  <TextBlock Text="{Binding TextoEliminacion}" TextWrapping="Wrap" />
+                </pc:Nota>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

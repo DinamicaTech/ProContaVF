@@ -55,6 +55,8 @@ public static class OrganizacionParametros
         new("ejercicios", "Empresa"),
         new("cargossociedad", "Empresa"),
 
+        // Plan de cuentas (contabilidad/cuenta-contable/mantenimiento 2026-12-02 19:51): vista propia con el árbol y la ficha, la primera del área.
+        new("plancuentas", "Contabilidad e IVA"),
         new("iva", "Contabilidad e IVA", EnTabla: true),
         new("tiposretencion", "Contabilidad e IVA", EnTabla: true),
         new("actividades", "Contabilidad e IVA")
