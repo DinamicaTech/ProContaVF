@@ -756,6 +756,8 @@ public partial class VentanaPrincipal : Window
                         ? new ProConta.Activos.Subcuentas.SubcuentaElegida(c.IdIdentidadContable, c.Codigo.Trim(), c.Nombre.Trim()) : null,
                 // Análisis de los activos financieros (activos/activos-financieros 2026-11-23): histórico de Yahoo, precio del día de EODHD y cambio del BCE.
                 Cartera = new ProConta.Activos.Gestion.ServicioCarteraFinanciera(bd, servicioActivos, cotizaciones, clienteYahoo, cambiosDivisa),
+                // Baja o venta de activos (activos 2026-12-02): sus asientos quedan a nombre del operador.
+                Operador = new Actor(sesion.NombreOperador),
             },
             _area, new ProConta.Activos.UI.Vistas.DialogosActivos(() => this));
         var abrirActivos = new ComandoDelegado(() => _activos.AbrirListado());

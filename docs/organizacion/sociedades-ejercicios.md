@@ -55,6 +55,8 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 - 2026-11-28 12:25 · Cambio de ejercicio sin salir (plataforma/contenedor 2026-11-28 12:25): se elige con las mismas listas y reglas que en el acceso (`ServicioAcceso.ListarSociedadesAsync`, `ListarEjerciciosAsync` y `CompletarAsync`); el ejercicio elegido queda como propuesto para el próximo arranque.
 
 - 2026-11-29 14:10 · Ficha de Parámetros y tablas › Empresas, apartado Identificación, en cuatro filas (propietario 2026-11-29 13:56): Código, CIF, Razón social (antes «Nombre»), CNAE y Valor nominal de la participación; Domicilio fiscal, Código postal, Población, Provincia y Teléfono; Certificado digital y Huella del certificado, con el botón «Probar el certificado con la AEAT» al lado (facturacion/verifactu 2026-11-29 13:50); e IBAN de domiciliación.
+- 2026-12-02 20:30 · Cuentas «Pérdidas» y «Beneficios» de la baja o venta de activos (activos 2026-12-02 20:30): en la pestaña Compras y ventas, grupo «Baja o venta de activos», con «Auto» (6710000 y 7710000; grupos 67 y 77). Como las demás, siempre asignadas: la baja se detiene si falta la que necesita.
+
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 3 RF-ARQ-04: propietario de Sociedades/SociedadesEjercicios
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 5 RF-SEG-03: Sociedad y SociedadEjercicio son entidades distintas
@@ -100,6 +102,8 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 - 2026-11-29 13:56 · Domicilio fiscal
 - 2026-11-29 13:56 · Certificado digital
 - 2026-11-29 13:56 · IBAN
+
+- 2026-12-02 20:30 · Derived from activos: cuentas del ejercicio para el resultado de la baja o venta de activos, pérdidas (671) y beneficios (771), con «Auto».
 
 ## Hand-over
 - 2026-10-31 18:55 · Hecho: contrato y servicio sobre Access, migración de EjercicioCerrado y pruebas (contexto válido e inválido, ejercicio cerrado). Pendiente: apertura de ejercicio nuevo y cierre/reapertura (contabilidad/procesos), unicidad (IdSociedad, Ejercicio) y unicidad del NIF de sociedad (la maestra tiene dos sociedades con el mismo NIF, una de pruebas), y la regla de propagación de la razón social a los ejercicios.

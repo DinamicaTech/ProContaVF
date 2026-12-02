@@ -139,6 +139,7 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.BienesInversion,
         MigracionesCentrosCoste.CodigoUnico,
         MigracionesTerceros.FormaPagoCliente,
+        MigracionesActivos.BajaActivos,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

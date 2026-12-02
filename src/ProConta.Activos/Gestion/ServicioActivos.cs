@@ -16,7 +16,7 @@ namespace ProConta.Activos.Gestion;
 /// transacción, apertura por centro de coste, cuenta de resultados por activo y ejercicio, tabla de amortización y la regla de bloqueo del tipo.
 /// Los cálculos son los de <see cref="CalculoCuentaResultados"/>, <see cref="TablaAmortizacionActivo"/> y <see cref="ReglasFichaActivo"/>; la
 /// amortización prevista sale del proceso (<see cref="ServicioAmortizacion.PrevistaAnualAsync"/>) y los gastos generales, del Impuesto sobre
-/// Sociedades (<see cref="ServicioImpuestoSociedades.GastosGeneralesAsync"/>). Ninguna operación graba asientos.
+/// Sociedades (<see cref="ServicioImpuestoSociedades.GastosGeneralesAsync"/>). Solo la baja graba asientos (ServicioActivos.Baja.cs).
 /// </summary>
 public sealed partial class ServicioActivos
 {
@@ -25,6 +25,7 @@ public sealed partial class ServicioActivos
     private readonly Func<Task<bool>>? _puede;
     private readonly ServicioAmortizacion _amortizacion;
     private readonly ServicioImpuestoSociedades _impuesto;
+    private readonly IMotorAsientos _motor;
 
     public ServicioActivos(IBaseDatos bd, ICatalogoCuentas cuentas, Func<Task<bool>>? puede = null)
     {
@@ -33,6 +34,7 @@ public sealed partial class ServicioActivos
         _puede = puede;
         Generador = new GeneradorSubcuentasActivo(bd, cuentas);
         var motor = new MotorAsientosAccess(bd);
+        _motor = motor;
         _amortizacion = new ServicioAmortizacion(bd, motor);
         _impuesto = new ServicioImpuestoSociedades(bd, motor, cuentas);
     }

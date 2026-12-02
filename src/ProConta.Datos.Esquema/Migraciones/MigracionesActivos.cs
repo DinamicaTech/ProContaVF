@@ -175,6 +175,24 @@ public static class MigracionesActivos
     /// </list>
     /// No cambia datos existentes.
     /// </summary>
+    /// <summary>
+    /// Baja o venta de activos (activos 2026-12-02): las dos cuentas generales del resultado de la baja en cada ejercicio, la de pérdidas (671) y la de
+    /// beneficios (771), que «Auto» propone en Parámetros y tablas › Ejercicios. Solo estructura, sin datos.
+    /// </summary>
+    public static Migracion BajaActivos { get; } = new(
+        "20261202_1900_ACTIVOS_BAJA", 261202190,
+        "Cuentas del ejercicio para el resultado de la baja o venta de activos (pérdidas 671 y beneficios 771).",
+        "activos",
+        new AnadirColumna("SociedadesEjercicios", "CuentaPerdidasInmovilizado", "TEXT(10)"),
+        new AnadirColumna("SociedadesEjercicios", "CuentaBeneficiosInmovilizado", "TEXT(10)"))
+    {
+        Descripciones =
+        [
+            new("SociedadesEjercicios", "CuentaPerdidasInmovilizado", "Cuenta de las pérdidas en la baja o venta de un activo (671): recibe al Debe lo que falta para cuadrar el asiento de baja."),
+            new("SociedadesEjercicios", "CuentaBeneficiosInmovilizado", "Cuenta de los beneficios en la venta de un activo (771): recibe al Haber lo que sobra en el asiento de baja."),
+        ],
+    };
+
     public static Migracion CuentaCorriente { get; } = new(
         "20261128_2010_ACTIVOS_CUENTA_CORRIENTE", 261128201,
         "Activos: tipo «Cuenta corriente» con su plantilla de subcuentas, subcuentas existentes asignadas a mano y líneas de plantilla que no se crean.",

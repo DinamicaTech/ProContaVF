@@ -94,6 +94,17 @@ public static class CuentasEjercicio
             "Esta cuenta al Haber por la diferencia.",
             ["7"], "7590000", "Ingresos por servicios diversos", Sinonimos: ["redondeo", "centimos", "759"]),
 
+        new("CuentaPerdidasInmovilizado", "compras", "Baja o venta de activos", "Pérdidas",
+            "Pérdidas procedentes del inmovilizado: lo que se pierde al vender un activo por menos de lo que vale en libros, o al retirarlo sin venderlo.",
+            "En Datos maestros › Activos, «Dar de baja o vender…»: el asiento de baja cancela el activo, el terreno y la amortización acumulada.",
+            "Amortización acumulada (28) al Debe, activo y terreno al Haber, el precio de venta al Debe y esta cuenta al Debe por lo que falta para cuadrar.",
+            ["67"], "6710000", "Pérdidas procedentes del inmovilizado material", Sinonimos: ["671", "baja", "venta", "inmovilizado", "perdidas"]),
+        new("CuentaBeneficiosInmovilizado", "compras", "Baja o venta de activos", "Beneficios",
+            "Beneficios procedentes del inmovilizado: lo que se gana al vender un activo por más de lo que vale en libros.",
+            "En Datos maestros › Activos, «Dar de baja o vender…», cuando el precio de venta supera el valor en libros.",
+            "Amortización acumulada (28) al Debe, activo y terreno al Haber, el precio de venta al Debe y esta cuenta al Haber por lo que sobra.",
+            ["77"], "7710000", "Beneficios procedentes del inmovilizado material", Sinonimos: ["771", "baja", "venta", "inmovilizado", "beneficios"]),
+
         // ---------- IVA ----------
         new("CuentaHaciendaAcreedoraIva", "iva", "Liquidación", "A ingresar",
             "Hacienda acreedora por IVA: lo que sale a pagar en cada trimestre.",
