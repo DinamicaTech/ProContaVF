@@ -505,6 +505,12 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
                 await s.EjecutarAsync($"UPDATE {tabla} SET {columna} = ? WHERE {clave} = ?", buena, f.Id);
                 continue;
             }
+            if (tabla == "CuentasClientesSociedad")
+                // Forma y día de pago por defecto del cliente (terceros/roles 2026-12-02): la buena conserva los suyos; si no tiene ninguno, toma los de la repetida.
+                await s.EjecutarAsync(
+                    "UPDATE CuentasClientesSociedad AS b INNER JOIN CuentasClientesSociedad AS r ON b.IdSociedad = r.IdSociedad AND b.Clase = r.Clase " +
+                    "SET b.IdFormaPagoDefecto = r.IdFormaPagoDefecto, b.DiaPagoDefecto = r.DiaPagoDefecto " +
+                    $"WHERE b.{columna} = ? AND r.{clave} = ? AND b.IdFormaPagoDefecto Is Null AND b.DiaPagoDefecto Is Null", buena, f.Id);
             await s.EjecutarAsync($"DELETE FROM {tabla} WHERE {clave} = ?", f.Id);
             if (suya != f.Identidad && clase(f.Clase) is { } c && CambioSubcuentaTercero.SeTraslada(c))
                 cambios.Add(new SubcuentaCambiada(c, buena, f.Sociedad, f.Identidad, suya.Value));

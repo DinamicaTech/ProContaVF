@@ -138,6 +138,7 @@ public static class CatalogoMigraciones
         MigracionesSeguridad.PoliticaContrasenas,
         MigracionesContabilidad.BienesInversion,
         MigracionesCentrosCoste.CodigoUnico,
+        MigracionesTerceros.FormaPagoCliente,
         MigracionesCorreo.VariosOrigenes,
     ];
 

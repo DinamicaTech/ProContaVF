@@ -648,6 +648,18 @@
                       <Button Content="Mandato SEPA…" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.print}" Margin="8,0,0,0" VerticalAlignment="Center"
                               Command="{Binding MandatoSepaCommand}" ToolTip="{Binding AyudaMandatoSepa}" ToolTipService.ShowOnDisabled="True" />
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                      <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Forma de pago por defecto" Style="{StaticResource Etiqueta.Campo}" />
+                        <ComboBox ItemsSource="{Binding FormasPagoCliente}" SelectedValuePath="Valor" DisplayMemberPath="Texto" SelectedValue="{Binding FormaPagoCliente}"
+                                  Width="240" HorizontalAlignment="Left" AutomationProperties.Name="Forma de pago por defecto" ToolTip="{Binding AyudaFormaPagoCliente}" />
+                      </StackPanel>
+                      <StackPanel>
+                        <TextBlock Text="Día de pago" Style="{StaticResource Etiqueta.Campo}" />
+                        <ComboBox ItemsSource="{Binding DiasPagoCliente}" SelectedValuePath="Valor" DisplayMemberPath="Texto" SelectedValue="{Binding DiaPagoCliente}"
+                                  Width="70" HorizontalAlignment="Left" AutomationProperties.Name="Día de pago" ToolTip="{Binding AyudaDiaPagoCliente}" />
+                      </StackPanel>
+                    </StackPanel>
                     <TextBlock Text="Notas del cliente" Style="{StaticResource Etiqueta.Campo}" />
                     <TextBox Text="{Binding NotasCliente, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Multilinea}" Width="760" Height="64" HorizontalAlignment="Left"
                              ToolTip="Observaciones del rol Cliente (se guardan con la ficha)" />

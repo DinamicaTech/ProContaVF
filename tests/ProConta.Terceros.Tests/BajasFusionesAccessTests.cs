@@ -196,6 +196,31 @@ public sealed class BajasFusionesAccessTests : IDisposable
         Assert.Equal(0, await Contar("SELECT COUNT(*) FROM (SELECT IdAsiento FROM Apuntes WHERE IdAsiento = ? GROUP BY IdAsiento HAVING SUM(IIF(ImporteDebe IS NULL, 0, ImporteDebe)) <> SUM(IIF(ImporteHaber IS NULL, 0, ImporteHaber)))", asiento));
     }
 
+    /// <summary>Forma y día de pago por defecto del cliente (terceros/roles 2026-12-02): la buena conserva los suyos; sin ninguno, toma los de la repetida.</summary>
+    [Fact]
+    public async Task FusionarConservaLaFormaDePagoDeLaBuenaOTomaLaDeLaRepetida()
+    {
+        await PrepararAsync();
+        var (forma1, forma2) = await Bd.EjecutarAsync(async s => (Convert.ToByte(await s.EscalarAsync("SELECT MIN(Id) FROM FormasPago"), CultureInfo.InvariantCulture),
+            Convert.ToByte(await s.EscalarAsync("SELECT MAX(Id) FROM FormasPago"), CultureInfo.InvariantCulture)));
+        Task Pago(int cliente, byte forma, byte dia) => Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "UPDATE CuentasClientesSociedad SET IdFormaPagoDefecto = ?, DiaPagoDefecto = ? WHERE IdCliente = ?", forma, dia, cliente));
+
+        var buena = await TerceroAsync("Cliente inventado", "4300002");
+        var repetida = await TerceroAsync("Cliente inventado (repetido)", "4300003");
+        await Pago(repetida, forma2, 5);
+        Assert.True((await Servicio().FusionarAsync(buena, [repetida], _actor, _ctx)).EsCorrecto);
+        Assert.Equal(forma2, await Contar("SELECT IdFormaPagoDefecto FROM CuentasClientesSociedad WHERE IdCliente = ?", buena));
+        Assert.Equal(5, await Contar("SELECT DiaPagoDefecto FROM CuentasClientesSociedad WHERE IdCliente = ?", buena));
+
+        var otra = await TerceroAsync("Cliente inventado (otra vez)", "4300001");
+        await Pago(buena, forma1, 10);
+        await Pago(otra, forma2, 25);
+        Assert.True((await Servicio().FusionarAsync(buena, [otra], _actor, _ctx)).EsCorrecto);
+        Assert.Equal(forma1, await Contar("SELECT IdFormaPagoDefecto FROM CuentasClientesSociedad WHERE IdCliente = ?", buena));
+        Assert.Equal(10, await Contar("SELECT DiaPagoDefecto FROM CuentasClientesSociedad WHERE IdCliente = ?", buena));
+    }
+
     [Fact]
     public async Task ElRolQueSoloTieneLaRepetidaPasaEntero()
     {

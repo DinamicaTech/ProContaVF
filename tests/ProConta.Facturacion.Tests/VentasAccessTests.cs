@@ -105,6 +105,49 @@ public sealed class VentasAccessTests : IDisposable
         return r.Venta!;
     }
 
+    /// <summary>
+    /// Forma y día de pago por defecto del cliente (terceros/roles 2026-12-02 08:47): «Facturar todo» propone los de la ficha del cliente de
+    /// la regla antes que los de su última factura y los del ejercicio; sin ficha, vuelve a los de la última factura.
+    /// </summary>
+    [Fact]
+    public async Task FacturarTodoProponeLaFormaDePagoDeLaFichaDelCliente()
+    {
+        await PrepararAsync();
+        var (ficha, otra) = await Bd.EjecutarAsync(async s => (Convert.ToByte(await s.EscalarAsync("SELECT MIN(Id) FROM FormasPago")), Convert.ToByte(await s.EscalarAsync("SELECT MAX(Id) FROM FormasPago"))));
+        Assert.NotEqual(ficha, otra);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET FormaPagoDefecto = ? WHERE IdSociedadEjercicio = 9001", otra));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasClientesSociedad SET IdFormaPagoDefecto = ?, DiaPagoDefecto = 20 WHERE IdCliente = ? AND Clase = 'CLIENTE'", ficha, _idPlataforma));
+        var servicio = Servicio();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await VentaAsync(servicio, airbnb, new DateTime(2026, 1, 2), 500m);
+
+        var propuesta = await Facturas().PropuestaClienteAsync(_idPlataforma, "T01");
+        Assert.Equal((ficha, (byte?)20), (propuesta!.FormaDePago!.Value, propuesta.DiaDePago));
+        var r = await servicio.FacturarAsync("T01", _actor, hasta: new DateTime(2026, 1, 31));
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        var f = (await Facturas().ObtenerAsync(Assert.Single(r.Valor.Facturas).IdFactura))!;
+        Assert.Equal((byte?)ficha, f.FormaDePago);
+        Assert.Equal((byte?)20, f.DiaDePago);
+
+        // Sin forma ni día en la ficha, los de su última factura numerada.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET NumeroFactura = 1, FormaDePago = ?, DiaDePago = 7 WHERE IdFactura = ?", otra, f.IdFactura));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasClientesSociedad SET IdFormaPagoDefecto = NULL, DiaPagoDefecto = NULL WHERE IdCliente = ?", _idPlataforma));
+        propuesta = await Facturas().PropuestaClienteAsync(_idPlataforma, "T01");
+        Assert.Equal((otra, (byte?)7), (propuesta!.FormaDePago!.Value, propuesta.DiaDePago));
+    }
+
+    [Theory]
+    [InlineData(1, 20, 2, 7, 1, 20)]       // la ficha manda
+    [InlineData(1, null, 2, 7, 1, null)]   // forma de la ficha sin día: el día no se toma de otra forma
+    [InlineData(null, 15, 2, 7, 2, 15)]    // solo día en la ficha: forma de la última factura
+    [InlineData(null, null, 2, 7, 2, 7)]   // sin ficha: la última factura
+    [InlineData(null, null, null, null, null, null)]
+    public void PagoPropuestoPrefiereLaFichaDelCliente(int? formaFicha, int? diaFicha, int? formaUltima, int? diaUltima, int? forma, int? dia)
+    {
+        static byte? B(int? v) => v is int x ? (byte)x : null;
+        Assert.Equal((B(forma), B(dia)), ServicioFacturas.PagoPropuesto((B(formaFicha), B(diaFicha)), (B(formaUltima), B(diaUltima))));
+    }
+
     [Fact]
     public async Task CreaLosOrigenesHabitualesUnaSolaVez()
     {
