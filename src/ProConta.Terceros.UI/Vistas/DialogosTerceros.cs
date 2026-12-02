@@ -46,6 +46,35 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
         return dialogo.ShowDialog() == true ? elegido : null;
     }
 
+    /// <summary>Al fusionar, la ficha que se queda: una opción por ficha con el resumen de sus usos y la recomendada marcada.</summary>
+    public int? ElegirFichaBuena(string titulo, string mensaje, IReadOnlyList<(string Titulo, string Detalle)> fichas, int recomendada)
+    {
+        var dialogo = new DialogoProConta { Title = titulo, Owner = Propietario, Width = 760 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = mensaje, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        var opciones = new List<RadioButton>();
+        for (var i = 0; i < fichas.Count; i++)
+        {
+            var contenido = new StackPanel();
+            contenido.Children.Add(new TextBlock { Text = fichas[i].Titulo + (i == recomendada ? "  (propuesta)" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            contenido.Children.Add(new TextBlock { Text = fichas[i].Detalle, TextWrapping = TextWrapping.Wrap, Style = (Style)dialogo.FindResource("Texto.Apagado") });
+            var r = new RadioButton { Content = contenido, GroupName = "FichaBuena", IsChecked = i == recomendada, Margin = new Thickness(0, 0, 0, 10),
+                ToolTip = "Esta ficha se queda: conserva su nombre, NIF y domicilio, y recibe todo lo de las demás" };
+            opciones.Add(r);
+            panel.Children.Add(r);
+        }
+        dialogo.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520 };
+        var seguir = new Button { Content = "Seguir", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Muestra lo que pasará a la ficha elegida antes de fusionar" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No fusiona nada" };
+        seguir.Click += (_, _) => dialogo.DialogResult = true;
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, seguir } };
+        if (dialogo.ShowDialog() != true) return null;
+        var elegida = opciones.FindIndex(o => o.IsChecked == true);
+        return elegida < 0 ? null : elegida;
+    }
+
     public (string Nombre, string? Descripcion)? PedirPerfilNuevo(string? nombrePropuesto)
     {
         var dialogo = new DialogoProConta { Title = "Nuevo perfil", Owner = Propietario, Width = 560 };
