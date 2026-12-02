@@ -9,7 +9,10 @@ using ProConta.Terceros.Contactos;
 namespace ProConta.Facturacion.Documentos;
 
 /// <summary>Mensaje preparado para una factura y, si no se han podido elegir destinatarios, por qué (el compositor lo muestra).</summary>
-public sealed record CorreoFacturaPreparado(MensajeNuevo Mensaje, Error? AvisoDestinatarios);
+public sealed record CorreoFacturaPreparado(MensajeNuevo Mensaje, Error? AvisoDestinatarios, FacturaEnCorreo? Factura = null);
+
+/// <summary>Lo que el correo conjunto de varias facturas cuenta de cada una.</summary>
+public sealed record FacturaEnCorreo(int IdFactura, string Numero, DateTime? Fecha, decimal Importe, string Empresa);
 
 /// <summary>
 /// Prepara el correo de una factura validada (facturacion/pantallas 2026-11-10 19:40): su PDF archivado como adjunto, los
@@ -82,6 +85,39 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
             CuerpoTexto = plantilla.EsHtml ? null : cuerpo,
             Adjuntos = [adjunto],
         };
-        return Resultado<CorreoFacturaPreparado>.Correcto(new CorreoFacturaPreparado(mensaje, aviso));
+        return Resultado<CorreoFacturaPreparado>.Correcto(new CorreoFacturaPreparado(mensaje, aviso,
+            new FacturaEnCorreo(idFactura, f.NumeroFactura!, f.FechaFactura, f.Totales.ImporteTotal.Valor, empresa)));
+    }
+
+    /// <summary>
+    /// Un solo correo para varias facturas (facturacion/pantallas 2026-12-02 19:34): solo si todas tienen destinatarios, sin
+    /// avisos, y van exactamente a los mismos emails desde el mismo ejercicio; si no, null y se envían una a una como siempre.
+    /// Lleva todos los PDF, el asunto en plural y la lista de facturas con su fecha e importe; el registro lo enlaza con todas.
+    /// </summary>
+    public static MensajeNuevo? Conjunto(IReadOnlyList<CorreoFacturaPreparado> preparados)
+    {
+        if (preparados.Count < 2 || preparados.Any(p => p.AvisoDestinatarios is not null || p.Factura is null || p.Mensaje.Destinatarios.Count == 0)) return null;
+        static string Clave(MensajeNuevo m) => string.Join(";", m.Destinatarios
+            .Select(d => $"{d.Tipo}:{d.Direccion.Trim().ToLowerInvariant()}").Distinct().Order(StringComparer.Ordinal));
+        var primero = preparados[0];
+        if (preparados.Any(p => Clave(p.Mensaje) != Clave(primero.Mensaje) || p.Mensaje.IdSociedadEjercicio != primero.Mensaje.IdSociedadEjercicio)) return null;
+
+        var facturas = preparados.Select(p => p.Factura!).ToList();
+        var empresa = facturas[0].Empresa;
+        string Linea(FacturaEnCorreo x) =>
+            $"{x.Numero}{(x.Fecha is DateTime d ? " del " + d.ToString("dd/MM/yyyy", Es) : "")}, por un importe de {x.Importe.ToString("#,##0.00", Es)} €";
+        var total = facturas.Sum(x => x.Importe).ToString("#,##0.00", Es) + " €";
+        static string H(string t) => System.Net.WebUtility.HtmlEncode(t);
+        var html = "<p>Hola:</p><p>Te enviamos adjuntas las facturas siguientes:</p><ul>" + string.Concat(facturas.Select(x => $"<li>{H(Linea(x))}</li>")) +
+                   $"</ul><p>Total: {H(total)}.</p><p>Un saludo,<br>{H(empresa)}</p>";
+        return primero.Mensaje with
+        {
+            Asunto = $"Facturas {string.Join(", ", facturas.Select(x => x.Numero))} de {empresa}",
+            CuerpoHtml = html,
+            CuerpoTexto = null,
+            ReferenciaOrigen = "Facturas " + string.Join(", ", facturas.Select(x => x.Numero)),
+            OrigenesAdicionales = preparados.Skip(1).Select(p => new OrigenMensaje(p.Mensaje.TipoOrigen ?? "Factura", p.Factura!.IdFactura, p.Mensaje.ReferenciaOrigen)).ToList(),
+            Adjuntos = preparados.SelectMany(p => p.Mensaje.Adjuntos).ToList(),
+        };
     }
 }

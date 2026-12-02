@@ -90,12 +90,20 @@ public sealed record MensajeNuevo
     public int? IdOrigen { get; init; }
     /// <summary>Texto con que se reconoce el origen en el registro (número de factura, nombre del tercero).</summary>
     public string? ReferenciaOrigen { get; init; }
+    /// <summary>
+    /// Otros orígenes del mismo mensaje (varias facturas en un correo, facturacion/pantallas 2026-12-02 19:34): el registro filtrado
+    /// por cualquiera de ellos encuentra el mensaje.
+    /// </summary>
+    public IReadOnlyList<OrigenMensaje> OrigenesAdicionales { get; init; } = [];
     public IReadOnlyList<Destinatario> Destinatarios { get; init; } = [];
     public string Asunto { get; init; } = "";
     public string? CuerpoHtml { get; init; }
     public string? CuerpoTexto { get; init; }
     public IReadOnlyList<AdjuntoNuevo> Adjuntos { get; init; } = [];
 }
+
+/// <summary>Un origen funcional de un mensaje: tipo («Factura»), su identificador y el texto con que se reconoce.</summary>
+public sealed record OrigenMensaje(string Tipo, int Id, string? Referencia);
 
 /// <summary>Tipos de correo de TiposCorreo que usa el programa.</summary>
 public static class TiposCorreo
