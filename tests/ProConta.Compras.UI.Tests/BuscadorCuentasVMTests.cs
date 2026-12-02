@@ -33,7 +33,7 @@ public sealed class BuscadorCuentasVMTests
         public Task<Resultado<CuentaContable>> AltaAsync(ContextoSociedadEjercicio contexto, AltaCuenta alta)
         {
             if (string.IsNullOrWhiteSpace(alta.Nombre)) return Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NombreNoValido", "Falta el nombre de la cuenta.")));
-            var c = C(Cuentas.Count + 1, alta.Codigo, alta.Nombre) with
+            var c = C(Cuentas.Count + 1, alta.Codigo, alta.Nombre, alta.EsImputable) with
             {
                 IdCuentaPadre = alta.IdCuentaPadre, Descripcion = alta.Descripcion, IdCentroCostePredeterminado = alta.IdCentroCostePredeterminado,
             };
@@ -141,6 +141,39 @@ public sealed class BuscadorCuentasVMTests
         Assert.Equal((1, "Agua de la oficina", 3), (creada.Valor.IdCuentaPadre, creada.Valor.Descripcion, creada.Valor.IdCentroCostePredeterminado!.Value));
         Assert.Equal("6290002", vm.Seleccionada?.Codigo);
         Assert.Equal(["6290002"], vm.Resultados.Select(c => c.Codigo));
+    }
+
+    [Fact]
+    public async Task Nueva_cuenta_da_de_alta_la_cuenta_que_falta_en_el_plan_y_despues_su_subcuenta()
+    {
+        // La 4759 no existe: se crea como cuenta de agrupación y después la 4759000 cuelga de ella (contabilidad/cuenta-contable 2026-11-30).
+        var plan = new PlanFalso();
+        plan.Cuentas.Add(C(20, "4758", "H.P. acreedora por subvenciones", imputable: false));
+        plan.Cuentas.Add(C(21, "47", "Administraciones públicas", imputable: false));
+        var vm = new BuscadorCuentasVM(plan, Ctx, ["4"], "4759");
+        await vm.CargarAsync();
+        Assert.Equal("4759", vm.CuentaNuevaPropuesta);
+        Assert.DoesNotContain(vm.CuentasPadre, c => c.Codigo == "4759");
+
+        Assert.Equal("Cuentas.CuentaNoValida", (await vm.CrearCuentaAsync("47", "Corta")).Errores[0].Codigo);
+        Assert.Equal("Cuentas.CuentaNoValida", (await vm.CrearCuentaAsync("4759000", "Subcuenta")).Errores[0].Codigo);
+        Assert.Equal("Cuentas.FueraDeGrupo", (await vm.CrearCuentaAsync("6299", "Otro grupo")).Errores[0].Codigo);
+        Assert.Equal("Cuentas.Repetida", (await vm.CrearCuentaAsync("4758", "Repetida")).Errores[0].Codigo);
+        Assert.False((await vm.CrearCuentaAsync("4759", " ")).EsCorrecto);
+
+        var cuenta = await vm.CrearCuentaAsync("4759", "H.P. acreedora por tasas turísticas", "Tasa turística de los pisos");
+        Assert.True(cuenta.EsCorrecto);
+        Assert.Equal((false, 21, "Tasa turística de los pisos"), (cuenta.Valor.EsImputable, cuenta.Valor.IdCuentaPadre!.Value, cuenta.Valor.Descripcion));
+        Assert.Contains(vm.CuentasPadre, c => c.Codigo == "4759");
+        Assert.Equal("", vm.CuentaNuevaPropuesta);
+        Assert.DoesNotContain(vm.Resultados, c => c.Codigo == "4759");   // no admite apuntes: no sale en la lista de subcuentas
+
+        // Sin subcuentas propone la 4759001, como cualquier cuenta vacía; el código es editable y se escribe la 4759000.
+        Assert.Equal("4759001", (await vm.SiguienteCodigoAsync("4759")).Valor);
+        var subcuenta = await vm.CrearAsync("4759", "4759000", "Tasas turísticas");
+        Assert.True(subcuenta.EsCorrecto);
+        Assert.Equal(cuenta.Valor.IdCuentaContable, subcuenta.Valor.IdCuentaPadre);
+        Assert.Equal("4759000", vm.Seleccionada?.Codigo);
     }
 
     /// <summary>Centros de la sociedad: uno activo e imputable y otro inactivo.</summary>
