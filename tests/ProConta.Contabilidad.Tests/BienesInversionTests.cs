@@ -7,6 +7,7 @@ namespace ProConta.Contabilidad.Tests;
 /// Regularización de los bienes de inversión por la prorrata (contabilidad/procesos/regularizacion-bienes-inversion), sin BD: el cálculo de
 /// cada bien, el asiento del 31/12 (cuadrado) y la casilla 43 del 303 del 4T y la 63 del 390. Datos inventados.
 /// </summary>
+[Trait("Area", "Contabilidad")]
 public sealed class BienesInversionTests
 {
     private static BienInversion Bien(decimal cuota, decimal inicial, int ano = 2023, bool inmueble = false, int? centro = 7, bool esBien = true, int id = 1) =>

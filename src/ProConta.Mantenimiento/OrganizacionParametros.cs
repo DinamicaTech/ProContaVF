@@ -70,6 +70,7 @@ public static class OrganizacionParametros
         // Centros de coste (contabilidad/centros-coste/mantenimiento 2026-12-02 19:42): vista propia con el árbol y la ficha, junto a Actividades.
         new("centroscoste", "Contabilidad e IVA"),
         new("cuentasfiscales", "Contabilidad e IVA"),
+        new("plantillasasiento", "Contabilidad e IVA"),
 
         new("formaspago", "Cobros y pagos", EnTabla: true),
 

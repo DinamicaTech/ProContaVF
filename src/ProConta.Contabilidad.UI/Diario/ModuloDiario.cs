@@ -86,6 +86,13 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
         if (_pestana is not null) _ = _pestana.Modelo.CargarAsync();
     }
 
+    /// <summary>Abre el Diario con solo los asientos hechos con una plantilla (mantenimiento de plantillas › «Ver los asientos hechos con ella»).</summary>
+    public void AbrirConPlantilla(string nombrePlantilla)
+    {
+        Abrir();
+        if (_pestana is not null) _pestana.Modelo.PlantillaFiltro = nombrePlantilla;
+    }
+
     public void Abrir()
     {
         if (_pestana is not null)
