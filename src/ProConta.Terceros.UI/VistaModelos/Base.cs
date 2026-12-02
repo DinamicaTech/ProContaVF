@@ -85,7 +85,8 @@ public sealed record ServiciosTerceros(
     ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null,
     CambioSubcuentaTercero? CambioSubcuenta = null,
     LectorAcreedorSepa? AcreedorSepa = null,
-    ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste? CentrosCoste = null);
+    ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste? CentrosCoste = null,
+    BajasFusionesTerceros? BajasFusiones = null);
 
 /// <summary>Diálogos que piden una decisión al operador (en pruebas se sustituyen por respuestas fijas).</summary>
 public interface IDialogos
@@ -101,4 +102,10 @@ public interface IDialogos
 
     /// <summary>Buscador de subcuentas del ejercicio de trabajo, filtrado por <paramref name="grupos"/>; null si se cancela.</summary>
     CuentaContable? ElegirCuenta(string titulo, IReadOnlyList<string> grupos) => null;
+
+    /// <summary>
+    /// Al fusionar, elige la ficha que se queda entre <paramref name="fichas"/> (título y resumen de sus usos), con
+    /// <paramref name="recomendada"/> marcada; devuelve su índice o null si se cancela.
+    /// </summary>
+    int? ElegirFichaBuena(string titulo, string mensaje, IReadOnlyList<(string Titulo, string Detalle)> fichas, int recomendada) => null;
 }

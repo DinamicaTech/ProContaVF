@@ -54,6 +54,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         DescartarCommand = new ComandoDelegado(PreguntarDescartar, () => TieneCambios && !Guardando);
         VerCambiosCommand = new ComandoDelegado(() => VerCambios = !VerCambios, () => TieneCambios);
         IrARolCommand = new ComandoDelegado(p => { PestanaActiva = (int)PestanaFicha.Roles; RolEnfocado?.Invoke(this, p as string ?? ""); });
+        IrARolClienteCommand = new ComandoDelegado(() => IrARolCommand.Execute("cliente"));
+        IrARolProveedorCommand = new ComandoDelegado(() => IrARolCommand.Execute("proveedor"));
         IrAErrorCommand = new ComandoDelegado(p => { if (p is ErrorResumen e) IrAError(e.Error); });
         ElegirTipoCommand = new ComandoDelegado(p => TipoPersonaTexto = p as string ?? "");
         AnadirDomicilioCommand = new ComandoDelegado(AnadirDomicilio);
@@ -107,6 +109,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         {
             Geografia ??= await Servicios.Geografia();
             _catalogoPerfiles = await Servicios.Perfiles.ListarAsync();
+            await CargarFormasPagoAsync();
             var t = await Servicios.Repositorio.ObtenerAsync(idTercero);
             if (t is null)
             {
@@ -134,6 +137,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     {
         Geografia ??= await Servicios.Geografia();
         _catalogoPerfiles = await Servicios.Perfiles.ListarAsync();
+        await CargarFormasPagoAsync();
         var t = new Tercero
         {
             TipoPersona = rol == "contacto" ? TipoPersona.Fisica : TipoPersona.Juridica,
@@ -175,6 +179,9 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         Estado = EstadoVista.Contenido;
         _ = ActualizarNominasAsync();
         ActualizarDocumentos();
+        OlvidarVentasYCompras();
+        if (PestanaActiva == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
+        if (PestanaActiva == (int)PestanaFicha.Compras) _ = ActualizarComprasAsync();
         if (_historialCargado) await CargarHistorialAsync();
     }
 
@@ -266,6 +273,90 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         _nominas = vista;
         Avisar(nameof(NominasEmpleado), nameof(HayNominas));
         if (_nominas is null && PestanaActiva == (int)PestanaFicha.Nominas) PestanaActiva = (int)PestanaFicha.Identidad;
+    }
+
+    // ---------- pestañas Ventas y Compras (terceros/pantallas 2026-12-01): se leen al abrirlas, no al abrir la ficha ----------
+    private object? _ventas;
+    private object? _compras;
+    private int? _ventasDe;
+    private int? _comprasDe;
+    private bool _leyendoVentas;
+    private bool _leyendoCompras;
+
+    /// <summary>Contenido de la pestaña Ventas (lo crea facturación); null si el tercero no es cliente o aún no se ha leído.</summary>
+    public object? VentasCliente => _ventas;
+    public bool HayVentas => _ventas is not null;
+    public EstadoVista EstadoSinVentas => _leyendoVentas ? EstadoVista.Cargando : EstadoVista.Vacio;
+    public string TituloSinVentas => _leyendoVentas ? "Leyendo las ventas…"
+        : T.EsNuevo ? "Guarda la ficha para ver sus ventas"
+        : _modulo?.VentasEmbebidas is null ? "Ventas no está disponible en este puesto"
+        : T.Roles.EsCliente ? "Guarda la ficha para ver sus ventas" : "Este tercero no es cliente";
+    public string MensajeSinVentas => _leyendoVentas || T.EsNuevo || _modulo?.VentasEmbebidas is null || T.Roles.EsCliente ? ""
+        : "Sus facturas emitidas y programadas aparecen aquí cuando tiene el rol Cliente. Dáselo en la pestaña Roles y guarda la ficha.";
+    public string? AccionSinVentas => _leyendoVentas || T.EsNuevo || _modulo?.VentasEmbebidas is null || T.Roles.EsCliente ? null : "Ir a Roles";
+    public ICommand IrARolClienteCommand { get; }
+
+    /// <summary>Contenido de la pestaña Compras (lo crea compras); null si el tercero no es proveedor ni acreedor o aún no se ha leído.</summary>
+    public object? ComprasProveedor => _compras;
+    public bool HayCompras => _compras is not null;
+    public EstadoVista EstadoSinCompras => _leyendoCompras ? EstadoVista.Cargando : EstadoVista.Vacio;
+    public string TituloSinCompras => _leyendoCompras ? "Leyendo las compras…"
+        : T.EsNuevo ? "Guarda la ficha para ver sus compras"
+        : _modulo?.ComprasEmbebidas is null ? "Compras no está disponible en este puesto"
+        : T.Roles.EsProveedor ? $"Este tercero no es proveedor de {NombreSociedad}" : "Este tercero no es proveedor ni acreedor";
+    public string MensajeSinCompras => _leyendoCompras || T.EsNuevo || _modulo?.ComprasEmbebidas is null ? ""
+        : "Sus facturas recibidas aparecen aquí cuando tiene el rol Proveedor (como proveedor o como acreedor). Dáselo en la pestaña Roles y guarda la ficha.";
+    public string? AccionSinCompras => _leyendoCompras || T.EsNuevo || _modulo?.ComprasEmbebidas is null ? null : "Ir a Roles";
+    public ICommand IrARolProveedorCommand { get; }
+
+    /// <summary>Otra ficha o la misma recién guardada: las pestañas Ventas y Compras se vuelven a leer al abrirlas.</summary>
+    private void OlvidarVentasYCompras()
+    {
+        _ventas = _compras = null;
+        _ventasDe = _comprasDe = null;
+        AvisarVentas();
+        AvisarCompras();
+    }
+
+    private void AvisarVentas() => Avisar(nameof(VentasCliente), nameof(HayVentas), nameof(EstadoSinVentas), nameof(TituloSinVentas), nameof(MensajeSinVentas), nameof(AccionSinVentas));
+    private void AvisarCompras() => Avisar(nameof(ComprasProveedor), nameof(HayCompras), nameof(EstadoSinCompras), nameof(TituloSinCompras), nameof(MensajeSinCompras), nameof(AccionSinCompras));
+
+    private string NombreTercero => string.IsNullOrWhiteSpace(T.NombreCalculado()) ? $"Tercero {T.IdTercero}" : T.NombreCalculado();
+
+    private async Task ActualizarVentasAsync()
+    {
+        if (_modulo?.VentasEmbebidas is not { } crear || T.EsNuevo || _leyendoVentas || _ventasDe == T.IdTercero) { AvisarVentas(); return; }
+        var id = T.IdTercero;
+        _leyendoVentas = true;
+        AvisarVentas();
+        object? vista;
+        try { vista = await crear(id, NombreTercero); }
+        catch { vista = null; }
+        _leyendoVentas = false;
+        if (T.IdTercero == id)
+        {
+            _ventas = vista;
+            _ventasDe = id;
+        }
+        AvisarVentas();
+    }
+
+    private async Task ActualizarComprasAsync()
+    {
+        if (_modulo?.ComprasEmbebidas is not { } crear || T.EsNuevo || _leyendoCompras || _comprasDe == T.IdTercero) { AvisarCompras(); return; }
+        var id = T.IdTercero;
+        _leyendoCompras = true;
+        AvisarCompras();
+        object? vista;
+        try { vista = await crear(id, NombreTercero); }
+        catch { vista = null; }
+        _leyendoCompras = false;
+        if (T.IdTercero == id)
+        {
+            _compras = vista;
+            _comprasDe = id;
+        }
+        AvisarCompras();
     }
 
     /// <summary>Rehace las partes editables a partir de la copia de trabajo.</summary>
@@ -381,6 +472,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         {
             if (!Fijar(ref _pestana, value)) return;
             if (value == (int)PestanaFicha.Historial && !_historialCargado) _ = CargarHistorialAsync();
+            if (value == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
+            if (value == (int)PestanaFicha.Compras) _ = ActualizarComprasAsync();
         }
     }
 
@@ -889,6 +982,66 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             CambiadoAqui(nameof(PeriodicidadFacturas));
         }
     }
+    private IReadOnlyList<Opcion> _formasPago = [new("", "Sin forma por defecto")];
+
+    /// <summary>Opciones de «Forma de pago por defecto» del rol Cliente: "" es sin forma propia (se propone la de su última factura o la del ejercicio).</summary>
+    public IReadOnlyList<Opcion> FormasPagoCliente
+    {
+        get => T.CuentasRoles?.FormaPagoCliente is byte fp && _formasPago.All(o => o.Valor != Valor(fp))
+            ? [.. _formasPago, new Opcion(Valor(fp), $"Forma de pago {fp}")] : _formasPago;
+    }
+
+    private async Task CargarFormasPagoAsync() =>
+        _formasPago = [new("", "Sin forma por defecto"), .. (await Servicios.Roles.FormasPagoAsync()).Select(f => new Opcion(Valor(f.Id), f.Descripcion))];
+
+    private static string Valor(byte b) => b.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Forma de pago por defecto del cliente en la empresa de trabajo (terceros/roles 2026-12-02 08:47): solo cambia aquí; facturación la propone
+    /// en sus facturas nuevas antes que la de su última factura y la del ejercicio.
+    /// </summary>
+    public string FormaPagoCliente
+    {
+        get => T.CuentasRoles?.FormaPagoCliente is byte fp ? Valor(fp) : "";
+        set
+        {
+            if (T.Roles.Cliente is null) return;
+            byte? nuevo = byte.TryParse(value, out var b) ? b : null;
+            T.CuentasRoles ??= new CuentasRolesFicha(Servicios.Contexto.IdSociedad);
+            if (nuevo == T.CuentasRoles.FormaPagoCliente) return;
+            T.CuentasRoles.FormaPagoCliente = nuevo;
+            Avisar();
+            CambiadoAqui(nameof(FormaPagoCliente));
+        }
+    }
+
+    /// <summary>Opciones de «Día de pago» del rol Cliente: "" sin día, y del 1 al 31.</summary>
+    public static IReadOnlyList<Opcion> DiasPagoCliente { get; } =
+        [new("", "—"), .. Enumerable.Range(1, 31).Select(d => new Opcion(Valor((byte)d), Valor((byte)d)))];
+
+    /// <summary>Día de pago por defecto del cliente en la empresa de trabajo (1 a 31; "" sin día).</summary>
+    public string DiaPagoCliente
+    {
+        get => T.CuentasRoles?.DiaPagoCliente is byte d ? Valor(d) : "";
+        set
+        {
+            if (T.Roles.Cliente is null) return;
+            byte? nuevo = byte.TryParse(value, out var b) && b is >= 1 and <= 31 ? b : null;
+            T.CuentasRoles ??= new CuentasRolesFicha(Servicios.Contexto.IdSociedad);
+            if (nuevo == T.CuentasRoles.DiaPagoCliente) return;
+            T.CuentasRoles.DiaPagoCliente = nuevo;
+            Avisar();
+            CambiadoAqui(nameof(DiaPagoCliente));
+        }
+    }
+
+    public string AyudaFormaPagoCliente =>
+        $"Forma de pago que se propone en las facturas nuevas de este cliente en {Servicios.NombreSociedad} (factura manual, programada, «Facturar todo» y reservas), " +
+        "antes que la de su última factura y la del ejercicio. Solo cambia aquí: validar una factura con otra forma no la toca.";
+
+    public string AyudaDiaPagoCliente =>
+        $"Día del mes en que vence el cobro, que se propone en las facturas nuevas de este cliente en {Servicios.NombreSociedad}, antes que el de su última factura. Vacío: sin día propio.";
+
     public string? Cargo { get => T.Roles.Contacto?.Cargo; set { if (T.Roles.Contacto is { } c && value != c.Cargo) { c.Cargo = value; Avisar(); CambiadoAqui(nameof(Cargo)); } } }
     public string? Departamento { get => T.Roles.Contacto?.Departamento; set { if (T.Roles.Contacto is { } c && value != c.Departamento) { c.Departamento = value; Avisar(); CambiadoAqui(nameof(Departamento)); } } }
     public string? NotasContacto { get => T.Roles.Contacto?.Notas; set { if (T.Roles.Contacto is { } c && value != c.Notas) { c.Notas = value; Avisar(); CambiadoAqui(nameof(NotasContacto)); } } }
@@ -946,7 +1099,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     private void AvisarRoles()
     {
         Avisar(nameof(ClienteActivo), nameof(ProveedorActivo), nameof(ContactoActivo), nameof(IdCliente), nameof(IdProveedor), nameof(IdContacto),
-            nameof(EstadoCliente), nameof(EstadoProveedor), nameof(EstadoContacto), nameof(NotasCliente), nameof(IbanCliente), nameof(NotasProveedor), nameof(PeriodicidadFacturas), nameof(Cargo), nameof(Departamento),
+            nameof(EstadoCliente), nameof(EstadoProveedor), nameof(EstadoContacto), nameof(NotasCliente), nameof(IbanCliente), nameof(FormasPagoCliente), nameof(FormaPagoCliente), nameof(DiaPagoCliente), nameof(NotasProveedor), nameof(PeriodicidadFacturas), nameof(Cargo), nameof(Departamento),
             nameof(NotasContacto), nameof(Insignias), nameof(EmpleadoActivo), nameof(IdEmpleado), nameof(EstadoEmpleado), nameof(CodigoTrabajador),
             nameof(SocioActivo), nameof(IdSocio), nameof(EstadoSocio), nameof(ParticipacionSocio), nameof(AdministradorEmpleado), nameof(CargoAdministrador),
             nameof(NacionalidadEmpleado), nameof(ProfesionEmpleado), nameof(EstadoCivilEmpleado), nameof(ParticipacionesSocio), nameof(NumeracionParticipacionesSocio),

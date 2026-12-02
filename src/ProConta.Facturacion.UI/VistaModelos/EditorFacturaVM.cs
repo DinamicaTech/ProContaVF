@@ -622,24 +622,33 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     // ---------- carga ----------
 
-    /// <summary>Borrador nuevo sin guardar; con <paramref name="buscarCliente"/>, abre el buscador de cliente en cuanto está listo.</summary>
-    public async Task NuevaAsync(bool buscarCliente = false)
+    /// <summary>
+    /// Borrador nuevo sin guardar; con <paramref name="buscarCliente"/>, abre el buscador de cliente en cuanto está listo; con
+    /// <paramref name="idCliente"/>, ya con ese cliente (desde la ficha del tercero, terceros/pantallas 2026-12-01).
+    /// </summary>
+    public async Task NuevaAsync(bool buscarCliente = false, int? idCliente = null)
     {
         _p = null;
         await PrepararAsync();
         var r = await _s.Facturas.NuevoBorradorAsync(_s.Trabajo);
         if (!r.EsCorrecto) { FalloCarga(r.Errores); return; }
         await MostrarAsync(r.Valor);
-        if (buscarCliente && EditableCliente && ErrorCarga is null) await BuscarClienteAsync();
+        if (ErrorCarga is not null || !EditableCliente) return;
+        if (idCliente is int c && await _s.Apoyo.ClienteAsync(c) is { } cliente) await PonerClienteAsync(cliente);
+        else if (buscarCliente) await BuscarClienteAsync();
     }
 
-    /// <summary>Programada nueva sin guardar; con <paramref name="desdeFactura"/>, con el contenido de esa factura («Programar…»).</summary>
-    public async Task NuevaProgramadaAsync(int? desdeFactura = null)
+    /// <summary>
+    /// Programada nueva sin guardar; con <paramref name="desdeFactura"/>, con el contenido de esa factura («Programar…»); con
+    /// <paramref name="idCliente"/>, ya con ese cliente.
+    /// </summary>
+    public async Task NuevaProgramadaAsync(int? desdeFactura = null, int? idCliente = null)
     {
         await PrepararAsync();
         var r = desdeFactura is int id ? await _s.Programadas.DesdeFacturaAsync(id, _s.Trabajo) : await _s.Programadas.NuevaAsync(_s.Trabajo);
         if (!r.EsCorrecto) { FalloCarga(r.Errores); return; }
         await MostrarProgramadaAsync(r.Valor);
+        if (idCliente is int c && ErrorCarga is null && EditableCliente && await _s.Apoyo.ClienteAsync(c) is { } cliente) await PonerClienteAsync(cliente);
     }
 
     public async Task CargarProgramadaAsync(int idProgramada)
@@ -702,8 +711,19 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         Cargando = false;
     }
 
+    /// <summary>
+    /// La forma y el día de pago de la factura son aún los propuestos (los del ejercicio en una nueva, o los del cliente elegido) y no los ha
+    /// tocado el operador si siguen siendo <see cref="_formaPropuesta"/> y <see cref="_diaPropuesto"/>; solo en facturas y programadas nuevas.
+    /// </summary>
+    private bool _pagoPropuesto;
+    private byte? _formaPropuesta;
+    private byte? _diaPropuesto;
+
     private async Task MostrarAsync(FacturaVenta f)
     {
+        _pagoPropuesto = (_p?.EsNueva ?? f.EsNueva) && f.IdCliente is null;
+        _formaPropuesta = f.FormaDePago;
+        _diaPropuesto = f.DiaDePago;
         _f = f.Clonar();
         _p?.CambiarPlantilla(_f);
         _idClienteCongelado = f.IdCliente;
@@ -769,15 +789,25 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     {
         var elegido = _modulo.Dialogos.ElegirCliente();
         if (elegido is null) return;
+        await PonerClienteAsync(elegido);
+    }
+
+    private async Task PonerClienteAsync(ClienteElegible elegido)
+    {
         _cliente = elegido;
         _f.IdCliente = elegido.IdCliente;
         await CargarCuentasAsync();
         if (await _s.Facturas.PropuestaClienteAsync(elegido.IdCliente, _s.Trabajo.IdSociedad) is { } p)
         {
             if (p.TipoRetencion is decimal r && _f.TipoRetencion == 0m) { _f.TipoRetencion = r; _retencion = Texto.Porcentaje(r); }
-            if (p.FormaDePago is byte fp && _f.FormaDePago is null) _f.FormaDePago = fp;
-            if (p.DiaDePago is byte dp && _f.DiaDePago is null) { _f.DiaDePago = dp; _diaPago = dp.ToString(CultureInfo.InvariantCulture); }
+            // La forma y el día del cliente (ficha › última factura) sustituyen a los propuestos (los del ejercicio o los del cliente anterior),
+            // pero no a los que el operador ya ha cambiado a mano en esta factura (terceros/roles 2026-12-02 08:47).
+            if (p.FormaDePago is byte fp && (_f.FormaDePago is null || (_pagoPropuesto && _f.FormaDePago == _formaPropuesta))) _f.FormaDePago = fp;
+            if (p.DiaDePago is byte dp && (_f.DiaDePago is null || (_pagoPropuesto && _f.DiaDePago == _diaPropuesto)))
+            { _f.DiaDePago = dp; _diaPago = dp.ToString(CultureInfo.InvariantCulture); }
         }
+        _formaPropuesta = _f.FormaDePago;
+        _diaPropuesto = _f.DiaDePago;
         QuitarError("Cliente");
         Avisar(nameof(HayCliente), nameof(NombreCliente), nameof(NifCliente), nameof(DomicilioCliente), nameof(TextoBuscarCliente), nameof(CuentaCliente),
             nameof(FaltaCuentaCliente), nameof(CuentaRetencion), nameof(FaltaCuentaRetencion), nameof(Retencion), nameof(DiaPago), nameof(FormaPago), nameof(TextoRetencion),

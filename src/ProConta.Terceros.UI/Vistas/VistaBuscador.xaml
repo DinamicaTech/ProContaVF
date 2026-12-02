@@ -8,12 +8,24 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Recursos.xaml" />
       </ResourceDictionary.MergedDictionaries>
+      <!-- Acciones sobre las fichas seleccionadas (terceros/pantallas 2026-11-30): solo en la pestaña Terceros, no al elegir un tercero. -->
+      <ContextMenu x:Key="Menu.Terceros" Opened="Menu_Opened">
+        <MenuItem Header="Abrir la ficha" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Abre la ficha del tercero seleccionado en su pestaña (también con doble clic o Intro)" />
+        <Separator />
+        <MenuItem Header="Fusionar…" Command="{Binding FusionarCommand}" InputGestureText="{pc:Tecla BuscadorTerceros.Fusionar}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Fichas repetidas del mismo tercero: eliges la que se queda y las demás le pasan sus facturas, apuntes, contactos y documentos, y se eliminan. Con una sola seleccionada, eliges después la otra" />
+        <MenuItem Header="Eliminar…" Command="{Binding EliminarCommand}" InputGestureText="{pc:Tecla BuscadorTerceros.Eliminar}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Elimina las fichas seleccionadas que nada usa (sin facturas, apuntes, subcuentas con apuntes ni otros usos); de las que están en uso explica por qué y ofrece fusionarlas o desactivarlas" />
+      </ContextMenu>
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="Terceros.BuscarTercero" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
     <pc:Atajo Id="BuscadorTerceros.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
+    <pc:Atajo Id="BuscadorTerceros.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="BuscadorTerceros.Fusionar" Command="{Binding FusionarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -110,7 +122,8 @@
 
     <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
       <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Seleccionada}" ClavePreferencias="terceros.buscador" TituloExportacion="Terceros"
-                        IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown"
+                        IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" ContextMenu="{StaticResource Menu.Terceros}" SelectionChanged="Tabla_SelectionChanged"
+                        MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown"
                         AutomationProperties.Name="Resultados de la búsqueda de terceros">
         <pc:TablaProConta.Columns>
           <DataGridTemplateColumn Header="Tercero" SortMemberPath="Nombre" Width="440" pc:TablaProConta.Clave="nombre" pc:TablaProConta.SiempreVisible="True" pc:TablaProConta.RutaExportar="Nombre">

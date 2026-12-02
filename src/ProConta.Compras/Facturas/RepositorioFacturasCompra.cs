@@ -191,15 +191,29 @@ internal static class RepositorioFacturasCompra
     /// Facturas de compra del ejercicio de la empresa para la lista de la pantalla, con el nombre del proveedor. Las del ERP
     /// sin IdSociedadEjercicio se reconocen por su sociedad y su año.
     /// </summary>
-    public static async Task<IReadOnlyList<FilaFacturaCompra>> ListarAsync(ISesionDatos s, ContextoSociedadEjercicio ctx)
+    public static Task<IReadOnlyList<FilaFacturaCompra>> ListarAsync(ISesionDatos s, ContextoSociedadEjercicio ctx) => ListarAsync(s, ctx, null, null);
+
+    /// <summary>
+    /// Como <see cref="ListarAsync(ISesionDatos, ContextoSociedadEjercicio)"/>, pero solo las de unos proveedores (o, sin proveedor
+    /// grabado, las de su NIF): la pestaña Compras de la ficha del tercero (terceros/pantallas 2026-12-01).
+    /// </summary>
+    public static async Task<IReadOnlyList<FilaFacturaCompra>> ListarAsync(ISesionDatos s, ContextoSociedadEjercicio ctx, IReadOnlyList<int>? idsProveedor, string? nif)
     {
+        var filtro = "";
+        var parametros = new List<object?> { ctx.IdSociedadEjercicio, ctx.IdSociedad, ctx.Ejercicio.ToString(CultureInfo.InvariantCulture) };
+        if (idsProveedor is not null)
+        {
+            var ids = idsProveedor.Count == 0 ? "0" : string.Join(", ", idsProveedor.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+            filtro = string.IsNullOrWhiteSpace(nif) ? $" AND fc.IdProveedor IN ({ids})" : $" AND (fc.IdProveedor IN ({ids}) OR (fc.IdProveedor Is Null AND fc.NIF = ?))";
+            if (!string.IsNullOrWhiteSpace(nif)) parametros.Add(nif.Trim());
+        }
         var filas = await s.ConsultarAsync(
             "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteBI, fc.ImporteIVA, fc.ImporteTotal, fc.ImporteRetencion, " +
             "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
             "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConfianzaImportacion, " +
             "fc.RequiereRevisionImportacion, fc.FechaHoraRegistro, fc.ASIAPU, fc.IdAsientoContable, fc.LOGImportacion, fc.Version, fc.OrigenDocumento, fc.FechaHoraExportacion, t.Nombre AS NombreTercero, t.RazonSocial, t.NombreComercial, fc.NombreProveedorAeat " +
             "FROM (FacturasCompra AS fc LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
-            "WHERE fc.IdSociedadEjercicio = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ? AND fc.Ejercicio = ?)",
+            "WHERE (fc.IdSociedadEjercicio = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ? AND fc.Ejercicio = ?))" + filtro,
             r => new FilaFacturaCompra
             {
                 IdRegistro = r.Entero("IdRegistro"),
@@ -234,7 +248,7 @@ internal static class RepositorioFacturasCompra
                 OrigenDocumento = r.Texto("OrigenDocumento")?.Trim(),
                 FechaHoraExportacion = r.FechaNula("FechaHoraExportacion")
             },
-            ctx.IdSociedadEjercicio, ctx.IdSociedad, ctx.Ejercicio.ToString(CultureInfo.InvariantCulture));
+            parametros.ToArray());
         return filas;
     }
 
