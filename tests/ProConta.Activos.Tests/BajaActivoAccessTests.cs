@@ -43,9 +43,12 @@ public sealed class BajaActivoAccessTests : IDisposable
             Assert.True((await Cuentas.AltaAsync(_ctx, new AltaCuenta(codigo, nombre, EsImputable: false))).EsCorrecto);
         foreach (var (codigo, nombre) in new[] { ("5720001", "Banco sintético"), ("4300001", "Cliente sintético"), ("6710000", "Pérdidas"), ("7710000", "Beneficios") })
             Assert.True((await Cuentas.AltaSubcuentaAsync(_ctx, codigo, nombre)).EsCorrecto);
-        var vivienda = 0;
+        int vivienda = 0, centro = 0;
         await Bd.EjecutarAsync(async s =>
         {
+            await s.EjecutarAsync("INSERT INTO CentrosCoste (IdSociedad, IdCentroCostePadre, Codigo, Nombre, EsImputable, EstaActivo, Orden, Nivel, RutaJerarquica, RutaOrden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "T01", null, "300", "Piso Roble", true, true, (short)1, (byte)1, "300", "0300");
+            centro = await s.UltimoIdAsync();
             vivienda = Convert.ToInt32(await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = 'VIVIENDA'"), CultureInfo.InvariantCulture);
             async Task Linea(string nombre, string rol, string prefijo, short orden)
             {
@@ -60,7 +63,7 @@ public sealed class BajaActivoAccessTests : IDisposable
         });
         var alta = await Servicio.AltaAsync(_ctx, new AltaActivo(new DatosActivo
         {
-            Codigo = "PisoRoble", Nombre = "Piso Calle del Roble 14", NombreCorto = "Roble 14", IdTipoActivo = vivienda, CodigoTipo = TiposActivoPgc.Vivienda,
+            Codigo = "PisoRoble", IdCentroCoste = centro, Nombre = "Piso Calle del Roble 14", NombreCorto = "Roble 14", IdTipoActivo = vivienda, CodigoTipo = TiposActivoPgc.Vivienda,
             FechaCompra = new DateTime(2026, 7, 1), Coste = 200_000m,
             Inmueble = new DatosInmueble("1234567DF1234A0001AA", 60_000m, 40_000m, 0.4m, 900m, new DateTime(2026, 8, 1), 50m),
             SeAmortiza = true, InicioAmortizacion = new DateTime(2026, 7, 1), BaseAmortizable = 80_000m, PorcentajeAnual = 0.03m,
