@@ -366,7 +366,12 @@ public static class DialogoCuentas
         atras.Click += (_, _) => { paso = 1; IrAPaso(1); };
         nueva.Click += (_, _) =>
         {
-            if (codigoNueva.Text.Length == 0) codigoNueva.Text = vm.CuentaNuevaPropuesta;
+            // Propone lo escrito en el desplegable si es un código de 3 a 6 cifras; si no, lo escrito en el buscador.
+            var tecleado = escrito.Trim();
+            if (tecleado.Length >= 3 && tecleado.Length < BuscadorCuentas.LongitudSubcuenta && tecleado.All(char.IsAsciiDigit)
+                && !padres.Any(p => p.Valor!.Codigo.Trim() == tecleado))
+                codigoNueva.Text = tecleado;
+            else if (codigoNueva.Text.Length == 0) codigoNueva.Text = vm.CuentaNuevaPropuesta;
             paso = 3;
             IrAPaso(3);
         };
