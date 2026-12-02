@@ -32,6 +32,7 @@ public sealed class CatalogoFormasPagoAccess(IBaseDatos bd) : ICatalogoFormasPag
         ("FormasPagoSociedad", "IdFormaPago", "empresas (subcuenta de la forma de pago)"),
         ("FacturasCompra", "IdFormaPago", "facturas de compra"),
         ("CuentasProveedoresSociedad", "IdFormaPagoDefecto", "proveedores (forma de pago por defecto)"),
+        ("CuentasClientesSociedad", "IdFormaPagoDefecto", "clientes (forma de pago por defecto)"),
     ];
 
     public Task<IReadOnlyList<FormaPago>> ListarAsync() =>
