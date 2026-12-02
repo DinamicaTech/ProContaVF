@@ -4,6 +4,7 @@ using ProConta.Contabilidad.UI.CentrosCoste;
 namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>Árbol y diálogos de Datos maestros › Centros de coste sin BD (contabilidad/centros-coste/mantenimiento).</summary>
+[Trait("Area", "Contabilidad")]
 public class CentrosCosteVMTests
 {
     private static CentroCosteFicha C(int id, int? padre, string codigo, string nombre, int? actividad = null, bool activo = true, UsoCentroCoste? uso = null) =>

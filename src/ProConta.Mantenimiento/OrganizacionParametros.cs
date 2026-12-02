@@ -68,6 +68,7 @@ public static class OrganizacionParametros
             ],
         },
         new("cuentasfiscales", "Contabilidad e IVA"),
+        new("plantillasasiento", "Contabilidad e IVA"),
 
         new("formaspago", "Cobros y pagos", EnTabla: true),
 

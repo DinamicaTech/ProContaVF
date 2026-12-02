@@ -1,0 +1,725 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.Plantillas.VistaPlantillasAsiento"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             x:Name="Raiz" Background="White">
+  <!-- Parámetros y tablas › Contabilidad e IVA › «Plantillas de asiento» (contabilidad/plantillas-asiento/mantenimiento 2026-12-02 08:44,
+       maqueta v2 en sources/maquetas/PlantillasAsiento). -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Etiqueta" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+      <Setter Property="Margin" Value="0,8,0,3" />
+    </Style>
+    <Style x:Key="Nota" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- Campo de fórmula: letra de código, borde rojo si su Tag lleva un error. -->
+    <Style x:Key="Formula" TargetType="TextBox" BasedOn="{StaticResource Campo.Mono}">
+      <Setter Property="Uid" Value="formula" />
+      <Setter Property="BorderBrush" Value="{StaticResource Pincel.RojoError}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Margin" Value="1" />
+      <Style.Triggers>
+        <Trigger Property="Tag" Value="{x:Null}">
+          <Setter Property="BorderBrush" Value="{StaticResource Pincel.CampoBorde}" />
+          <Setter Property="BorderThickness" Value="1" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Texto" TargetType="TextBox" BasedOn="{StaticResource Campo}">
+      <Setter Property="BorderBrush" Value="{StaticResource Pincel.RojoError}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Margin" Value="1" />
+      <Style.Triggers>
+        <Trigger Property="Tag" Value="{x:Null}">
+          <Setter Property="BorderBrush" Value="{StaticResource Pincel.CampoBorde}" />
+          <Setter Property="BorderThickness" Value="1" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Chip" TargetType="Button" BasedOn="{StaticResource Boton.Pequeno}">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="FontFamily" Value="{StaticResource Fuente.Mono}" />
+      <Setter Property="Content" Value="{Binding Texto}" />
+      <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+    </Style>
+    <Style x:Key="Etiqueta.Lista" TargetType="Border">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="7,0" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Pincel.Linea2}" />
+    </Style>
+    <Style x:Key="Fila.Plantilla" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Inactiva}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Ayuda de fórmulas: un clic inserta en la fórmula donde está el cursor. -->
+    <DataTemplate x:Key="AyudaFormulas">
+      <Border Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,10,0,0">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Nota}" Margin="0,0,0,6" Text="Un clic inserta en la fórmula donde está el cursor. Los textos van entre comillas; una cuenta, también (&quot;5700000&quot;)." />
+          <DockPanel Visibility="{Binding CamposOrigen.Count, Converter={StaticResource Visible}}">
+            <TextBlock DockPanel.Dock="Left" Width="120" Style="{StaticResource Nota}" FontWeight="SemiBold" Text="Del origen" ToolTip="{Binding TextoCamposOrigen}" />
+            <ItemsControl ItemsSource="{Binding CamposOrigen}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Chip}" Click="Chip_Click" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+          <DockPanel Visibility="{Binding AyudaDatos.Count, Converter={StaticResource Visible}}">
+            <TextBlock DockPanel.Dock="Left" Width="120" Style="{StaticResource Nota}" FontWeight="SemiBold" Text="Datos de entrada" ToolTip="Los datos que pide la plantilla, por su nombre" />
+            <ItemsControl ItemsSource="{Binding AyudaDatos}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Chip}" Click="Chip_Click" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Width="120" Style="{StaticResource Nota}" FontWeight="SemiBold" Text="De la empresa" ToolTip="Cuentas y datos de la empresa de trabajo" />
+            <ItemsControl ItemsSource="{Binding AyudaEmpresa}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Chip}" Click="Chip_Click" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Width="120" Style="{StaticResource Nota}" FontWeight="SemiBold" Text="Funciones" />
+            <ItemsControl ItemsSource="{Binding Funciones}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Chip}" Click="Chip_Click" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Width="120" Style="{StaticResource Nota}" FontWeight="SemiBold" Text="Operadores" />
+            <ItemsControl ItemsSource="{Binding Operadores}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Button Style="{StaticResource Chip}" Click="Chip_Click" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="ParametrosYTablas.Nuevo" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="ParametrosYTablas.Descartar" Command="{Binding CancelarCommand}" />
+    <pc:Atajo Id="Contenedor.Guardar" Command="{Binding GuardarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: búsqueda, Activas / Todas y «Nueva plantilla…» -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Nueva plantilla…" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
+                Command="{Binding NuevaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla ParametrosYTablas.Nuevo, Texto='Crea una guía (asiento manual) o una corrección (Mayor), en blanco o como copia de otra'}" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}" Width="240" Style="{StaticResource Campo}" AutomationProperties.Name="Buscar plantilla"
+                   ToolTip="Busca por nombre o descripción" />
+          <Border Style="{StaticResource Segmentado}" Margin="10,0,0,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segmento}" Content="Activas" GroupName="EstadoPlantillas" IsChecked="{Binding SoloActivas}" ToolTip="Solo las que se ofrecen" />
+              <RadioButton Style="{StaticResource Segmento}" Content="Todas" GroupName="EstadoPlantillas" IsChecked="{Binding VerTodas}" ToolTip="También las desactivadas" />
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{Binding Recuento}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie: estado, Cancelar y Guardar -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" Command="{Binding GuardarCommand}" ToolTipService.ShowOnDisabled="True"
+                AutomationProperties.Name="Guardar la plantilla"
+                ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda la plantilla; se ofrecerá donde le toca según su clase. Con errores no se guarda: están en la vista previa'}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Guardar" />
+            <TextBlock Text="{pc:Tecla Contenedor.Guardar}" Margin="8,0,0,0" Opacity="0.75" FontFamily="{StaticResource Fuente.Mono}" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding CancelarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla ParametrosYTablas.Descartar, Texto='Descarta los cambios y vuelve a la versión guardada (una plantilla nueva sin guardar desaparece)'}" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{Binding TextoCambios}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+          <TextBlock Foreground="{StaticResource Pincel.RojoError}" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Ficha.EstadoVistaPrevia}"
+                     Visibility="{Binding Ficha.NumeroErrores, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="360" MinWidth="260" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" MinWidth="520" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Lista agrupada: Guías, Correcciones, De sistema -->
+      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Extended" CanUserSortColumns="False"
+                        HeadersVisibility="None" RowStyle="{StaticResource Fila.Plantilla}" TituloExportacion="Plantillas de asiento" AutomationProperties.Name="Plantillas de asiento"
+                        SelectionChanged="Tabla_SelectionChanged" PreviewKeyDown="Tabla_PreviewKeyDown" ContextMenuOpening="Tabla_ContextMenuOpening">
+        <pc:TablaProConta.ContextMenu>
+          <ContextMenu />
+        </pc:TablaProConta.ContextMenu>
+        <pc:TablaProConta.GroupStyle>
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" />
+                    <TextBlock Foreground="{StaticResource Pincel.Apagado}" Margin="8,0,0,0" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center">
+                      <Run Text="(" /><Run Text="{Binding ItemCount, Mode=OneWay}" /><Run Text=")" />
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </pc:TablaProConta.GroupStyle>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Plantilla" Width="*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel Margin="4,3">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource Etiqueta.Lista}" Background="{StaticResource Pincel.AzulSuave}" ToolTip="Con cambios sin guardar"
+                            Visibility="{Binding SinGuardar, Converter={StaticResource Visible}}">
+                      <TextBlock Text="sin guardar" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Azul}" />
+                    </Border>
+                    <Border DockPanel.Dock="Right" Style="{StaticResource Etiqueta.Lista}" ToolTip="{Binding AyudaEtiqueta}">
+                      <TextBlock Text="{Binding Etiqueta}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Apagado}" />
+                    </Border>
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Nota}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </pc:TablaProConta>
+
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para cambiar el ancho de la lista" />
+
+      <!-- Sin selección o con varias -->
+      <TextBlock Grid.Column="2" Margin="24" Style="{StaticResource Nota}" FontSize="{StaticResource Letra.Normal}"
+                 Text="Elige una plantilla de la lista o crea una con «Nueva plantilla…»." Visibility="{Binding NadaElegido, Converter={StaticResource Visible}}" />
+      <TextBlock Grid.Column="2" Margin="24" Style="{StaticResource Nota}" FontSize="{StaticResource Letra.Normal}"
+                 Text="{Binding TextoVarias}" Visibility="{Binding HayVarias, Converter={StaticResource Visible}}" />
+
+      <!-- Ficha -->
+      <Grid Grid.Column="2" DataContext="{Binding Ficha}" Visibility="{Binding Converter={StaticResource Visible}}">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" MinHeight="160" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="260" MinHeight="90" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="16,10,16,4">
+          <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Style="{StaticResource Nota}">
+            <Run Text="Se ofrece en:" FontWeight="SemiBold" /> <Run Text="{Binding SeOfreceEn, Mode=OneWay}" />
+          </TextBlock>
+          <TextBlock Style="{StaticResource Nota}" Foreground="{StaticResource Pincel.Azul}" Text="{Binding Aviso}" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}" />
+        </StackPanel>
+        <Border Grid.Row="1" Margin="16,0,16,6" Padding="10,6" CornerRadius="6" Background="{StaticResource Pincel.AmbarSuave}"
+                Visibility="{Binding SoloLectura, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding TextoSoloLectura}" TextWrapping="Wrap" />
+        </Border>
+
+        <TabControl Grid.Row="2" Margin="12,0,12,0" SelectedIndex="{Binding IndicePestana}">
+          <!-- ===== General ===== -->
+          <TabItem ToolTip="Nombre, clase, origen, empresa y descripción">
+            <TabItem.Header><TextBlock Text="{Binding TituloGeneral}" /></TabItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <Grid Margin="8" IsEnabled="{Binding Editable}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" MinWidth="220" />
+                  <ColumnDefinition Width="16" />
+                  <ColumnDefinition Width="Auto" MinWidth="180" />
+                  <ColumnDefinition Width="16" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.ColumnSpan="3">
+                  <TextBlock Text="Nombre" Style="{StaticResource Etiqueta}" />
+                  <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorNombre}" MaxLength="100" Width="420" HorizontalAlignment="Left"
+                           ToolTip="{Binding ErrorNombre, TargetNullValue='Cómo aparece en las listas del asiento manual o del asistente de corrección'}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="Empresa" Style="{StaticResource Etiqueta}" />
+                  <ComboBox ItemsSource="{Binding Empresas}" SelectedItem="{Binding Empresa}" Width="240" HorizontalAlignment="Left" ToolTip="En qué empresas se ofrece: todas o solo la de trabajo" />
+                </StackPanel>
+                <StackPanel Grid.Row="1">
+                  <TextBlock Text="Clase" Style="{StaticResource Etiqueta}" />
+                  <ComboBox ItemsSource="{Binding Clases}" SelectedItem="{Binding Clase}" Width="200" HorizontalAlignment="Left"
+                            ToolTip="Guía: para el asiento manual, sin origen. Corrección: para el asistente de corrección del Mayor, parte de un asiento, un apunte o una subcuenta" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2">
+                  <TextBlock Text="Origen" Style="{StaticResource Etiqueta}" />
+                  <ComboBox ItemsSource="{Binding Origenes}" SelectedItem="{Binding Origen}" Width="160" HorizontalAlignment="Left" IsEnabled="{Binding PuedeElegirOrigen}"
+                            ToolTipService.ShowOnDisabled="True" Tag="{Binding ErrorOrigen}"
+                            ToolTip="{Binding ErrorOrigen, TargetNullValue='Lo que hay que seleccionar en el Mayor para que se ofrezca (una guía no tiene origen)'}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="4">
+                  <TextBlock Text="Fecha de los asientos" Style="{StaticResource Etiqueta}" />
+                  <ComboBox ItemsSource="{Binding ReglasFecha}" SelectedItem="{Binding ReglaFecha}" Width="200" HorizontalAlignment="Left"
+                            ToolTip="{Binding ErrorReglaFecha, TargetNullValue='Fecha que se propone; siempre se puede cambiar antes de grabar. «Fecha del origen» solo con asiento o apunte de origen'}" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Visibility="{Binding EsGuia, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+                  <TextBlock Text="Motivo propuesto" Style="{StaticResource Etiqueta}" />
+                  <TextBox Text="{Binding MotivoPropuesto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorMotivo}" MaxLength="255" Width="420" HorizontalAlignment="Left"
+                           ToolTip="{Binding ErrorMotivo, TargetNullValue='Texto inicial del motivo obligatorio de la corrección (p. ej. Pasamos el pago a caja)'}" />
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                  <StackPanel>
+                    <TextBlock Text="Orden en la lista" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding Orden, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Numero}" Width="70" HorizontalAlignment="Left"
+                             ToolTip="Las plantillas se listan de menor a mayor dentro de su grupo" />
+                  </StackPanel>
+                  <StackPanel Margin="16,0,0,0" VerticalAlignment="Bottom">
+                    <CheckBox Content="Agrupar líneas por cuenta" IsChecked="{Binding AgruparPorCuenta}" Margin="0,0,0,4" ToolTip="Suma las líneas de una misma cuenta en un solo apunte" />
+                    <CheckBox Content="Activa" IsChecked="{Binding Activa}" ToolTip="Una plantilla desactivada no se ofrece; los asientos hechos con ella la conservan" />
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.ColumnSpan="5">
+                  <TextBlock Text="Descripción para el usuario" Style="{StaticResource Etiqueta}" />
+                  <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Multilinea}" MinHeight="90" MaxWidth="760" HorizontalAlignment="Stretch"
+                           AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                           ToolTip="Lo que verás al elegirla: qué hace, cuándo usarla y qué no hace" />
+                </StackPanel>
+              </Grid>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- ===== Datos de entrada ===== -->
+          <TabItem ToolTip="Lo que se pide al usar la plantilla">
+            <TabItem.Header><TextBlock Text="{Binding TituloDatos}" /></TabItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="8">
+                <TextBlock Style="{StaticResource Nota}" Text="Lo que se pide al usar la plantilla. Su nombre es el que usan las fórmulas (al cambiarlo, cambia también en todas las fórmulas); la etiqueta, lo que ves al rellenarlo. Clic derecho en una fila para moverla o quitarla." />
+                <DataGrid x:Name="TablaDatos" ItemsSource="{Binding Datos}" SelectedItem="{Binding DatoSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                          CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
+                          PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaDatos_ContextMenuOpening" AutomationProperties.Name="Datos de entrada">
+                  <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
+                  <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="Auto" MinWidth="140">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Nombre" ToolTip="Nombre para las fórmulas: letras, números y «_», sin espacios" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Nombre, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Formula}" Uid="" Tag="{Binding ErrorNombre}" MinWidth="130" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorNombre, TargetNullValue='Nombre para las fórmulas, sin espacios. Al salir del campo, cambia también en todas las fórmulas'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto" MinWidth="170">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Etiqueta" ToolTip="Lo que ve quien rellena el dato" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Etiqueta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorEtiqueta}" MinWidth="160" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorEtiqueta, TargetNullValue='Lo que ve quien rellena el dato (p. ej. Importe del pago)'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Tipo" ToolTip="Importe, cuenta (con buscador), texto o fecha" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo, UpdateSourceTrigger=PropertyChanged}" Width="96" IsEnabled="{Binding Editable}"
+                                  ToolTip="{Binding Tipo.Ayuda}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto" MinWidth="130">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Valor propuesto" ToolTip="Fórmula con el valor inicial; vacío, sin valor" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding ValorPropuesto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorValorPropuesto}" MinWidth="120" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorValorPropuesto, TargetNullValue='Fórmula con el valor inicial (p. ej. Importe, o UltimaUsada() en una cuenta); vacío, sin valor'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Filtro" ToolTip="Solo cuentas: principio del código de las que admite y ofrece el buscador" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding FiltroCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorFiltroCuenta}" Width="70"
+                                 IsEnabled="{Binding EsCuenta}" IsReadOnly="{Binding SoloLectura}" ToolTipService.ShowOnDisabled="True"
+                                 ToolTip="{Binding ErrorFiltroCuenta, TargetNullValue='Solo en datos de tipo cuenta: principio del código (p. ej. 551)'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Oblig." ToolTip="Si hay que rellenarlo para proponer el asiento" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <CheckBox IsChecked="{Binding Obligatorio, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  IsEnabled="{Binding Editable}" ToolTip="Marcado: no se puede dejar vacío" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="180">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Ayuda" ToolTip="Explicación que verá quien lo rellena" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Ayuda, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="170" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="Explicación que verá quien lo rellena (tooltip del campo)" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource Nota}" Margin="0,6,0,0" Text="Sin datos de entrada: la plantilla no pide nada." Visibility="{Binding Datos.Count, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding Editable, Converter={StaticResource Visible}}">
+                  <Button Content="Añadir dato" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirDatoCommand}" ToolTip="Añade un dato de entrada al final" />
+                </StackPanel>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AyudaFormulas}" Focusable="False" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- ===== Líneas ===== -->
+          <TabItem ToolTip="Los apuntes de los asientos que propone, con fórmulas">
+            <TabItem.Header><TextBlock Text="{Binding TituloLineas}" /></TabItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="8">
+                <TextBlock Style="{StaticResource Nota}" Text="Cada línea es un apunte del asiento propuesto. Cuenta, importe, concepto, centro y condición son fórmulas; una línea con importe 0 o condición falsa no se crea y un importe negativo cambia de lado. Clic derecho en una fila para moverla, pasarla a otro asiento o quitarla." />
+                <DataGrid x:Name="TablaLineas" ItemsSource="{Binding VistaLineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                          CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
+                          PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaLineas_ContextMenuOpening" AutomationProperties.Name="Líneas de la plantilla">
+                  <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
+                  <DataGrid.GroupStyle>
+                    <GroupStyle>
+                      <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                          <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,4" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" />
+                          </Border>
+                        </DataTemplate>
+                      </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                  </DataGrid.GroupStyle>
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="#" Binding="{Binding Posicion}" IsReadOnly="True" Width="28" ElementStyle="{StaticResource Texto.Apagado}" />
+                    <DataGridTemplateColumn Width="Auto" MinWidth="150">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" ToolTip="Código entre comillas, un campo, un dato o una cuenta con «?»" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCuenta}" MinWidth="140" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorCuenta, TargetNullValue='Fórmula de la cuenta: &quot;5700000&quot;, Cuenta, CuentaTesoreria, un dato o &quot;572?&quot;'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Lado" ToolTip="Debe o Haber fijo; Por signo; Mismo o Contrario respecto al apunte de origen" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <ComboBox ItemsSource="{Binding OpcionesLado}" SelectedValuePath="Valor" SelectedValue="{Binding Lado, UpdateSourceTrigger=PropertyChanged}" Width="104"
+                                  IsEnabled="{Binding Editable}"
+                                  ToolTip="{Binding ErrorLado, TargetNullValue='Debe/Haber fijo; Por signo: positivo al Haber; Mismo/Contrario: respecto al lado del apunte o del saldo de origen'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto" MinWidth="130">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Importe" ToolTip="Fórmula del importe" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Importe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorImporte}" MinWidth="120" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorImporte, TargetNullValue='Fórmula del importe: un número, Importe, un dato o una operación (Importe * 0,21)'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="200">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Concepto" ToolTip="Fórmula del concepto del apunte" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorConcepto}" MinWidth="190" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorConcepto, TargetNullValue='Fórmula del concepto: &quot;Pago: &quot; &amp; Concepto'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Centro" ToolTip="Fórmula del centro de coste (opcional)" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Centro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCentro}" Width="80" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorCentro, TargetNullValue='Fórmula del centro de coste (p. ej. Centro); vacío, sin centro'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto" MinWidth="110">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Condición" ToolTip="Si está vacía, la línea se crea siempre" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <TextBox Text="{Binding Condicion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCondicion}" MinWidth="100" IsReadOnly="{Binding SoloLectura}"
+                                 ToolTip="{Binding ErrorCondicion, TargetNullValue='Si da falso, la línea no se crea (p. ej. Importe &lt;&gt; 0); vacía, siempre'}" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="Auto" x:Name="ColumnaPorCada">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Por cada apunte" ToolTip="Repite la línea por cada apunte del asiento de origen, con los campos de ese apunte" /></DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                        <CheckBox IsChecked="{Binding PorCadaApunte, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  IsEnabled="{Binding Editable}"
+                                  ToolTip="Repite la línea por cada apunte del asiento de origen (anular, rehacer); solo en plantillas que parten de un asiento o un apunte" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding Editable, Converter={StaticResource Visible}}">
+                  <Button Content="Añadir línea" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirLineaCommand}"
+                          ToolTip="Añade una línea al final del asiento de la línea elegida" />
+                  <Button Content="Añadir asiento" Style="{StaticResource Boton.Pequeno}" Margin="6,0,0,0" Command="{Binding AnadirAsientoCommand}"
+                          ToolTip="Añade un asiento más a la propuesta, con una línea al Debe y otra al Haber" />
+                </StackPanel>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AyudaFormulas}" Focusable="False" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- ===== Ejemplo ===== -->
+          <TabItem ToolTip="Datos ficticios con los que se calcula la vista previa">
+            <TabItem.Header><TextBlock Text="{Binding TituloEjemplo}" /></TabItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="8" IsEnabled="{Binding Editable}">
+                <TextBlock Style="{StaticResource Nota}" Text="Datos ficticios con los que se calcula la vista previa. No se graban en la contabilidad." />
+
+                <!-- Asiento de origen -->
+                <StackPanel Visibility="{Binding TieneAsientoEjemplo, Converter={StaticResource Visible}}">
+                  <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                      <TextBlock Text="Fecha del asiento de origen" Style="{StaticResource Etiqueta}" />
+                      <TextBox Text="{Binding FechaAsientoEjemplo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="100" HorizontalAlignment="Left" ToolTip="dd/mm/aaaa" />
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0">
+                      <TextBlock Text="Descripción" Style="{StaticResource Etiqueta}" />
+                      <TextBox Text="{Binding DescripcionAsientoEjemplo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="320" ToolTip="Descripción del asiento de ejemplo" />
+                    </StackPanel>
+                    <Button Content="Copiar de un asiento real…" Margin="12,0,0,1" VerticalAlignment="Bottom" Command="{Binding CopiarDeAsientoRealCommand}"
+                            ToolTip="Trae un asiento de la contabilidad como ejemplo; lo puedes retocar. No cambia la contabilidad" />
+                  </StackPanel>
+                  <DataGrid x:Name="TablaApuntes" ItemsSource="{Binding ApuntesEjemplo}" SelectedItem="{Binding ApunteEjemploSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False"
+                            CanUserDeleteRows="False" CanUserSortColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
+                            PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaApuntes_ContextMenuOpening" AutomationProperties.Name="Apuntes del asiento de ejemplo">
+                    <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Width="Auto">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Origen" ToolTip="El apunte que se tendría seleccionado en el Mayor" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <RadioButton IsChecked="{Binding EsOrigen, UpdateSourceTrigger=PropertyChanged}" GroupName="{Binding DataContext.IdPlantilla, ElementName=TablaApuntes}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" ToolTip="Usar este apunte como el seleccionado en el Mayor" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="Auto">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Margin="1" Width="96" ToolTip="Subcuenta del apunte" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="Auto" MinWidth="170">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Nombre" ToolTip="Nombre ficticio de la cuenta" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding NombreCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="160" ToolTip="Nombre ficticio de la cuenta" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="Auto">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Debe" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding Debe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1" Width="92" ToolTip="Importe al Debe" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="Auto">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Haber" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding Haber, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1" Width="92" ToolTip="Importe al Haber" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="*" MinWidth="160">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Concepto" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="150" ToolTip="Concepto del apunte" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Width="Auto">
+                        <DataGridTemplateColumn.Header><TextBlock Text="Documento" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                          <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" Width="90" ToolTip="Número de documento del apunte" />
+                        </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button Content="Añadir apunte" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirApunteEjemploCommand}"
+                            ToolTip="Añade un apunte al asiento de ejemplo" />
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Subcuenta de origen -->
+                <StackPanel Orientation="Horizontal" Visibility="{Binding TieneSubcuentaEjemplo, Converter={StaticResource Visible}}">
+                  <StackPanel>
+                    <TextBlock Text="Subcuenta" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding Subcuenta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Width="100" ToolTip="Subcuenta de ejemplo" />
+                  </StackPanel>
+                  <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Nombre" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding NombreSubcuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="220" ToolTip="Nombre ficticio de la subcuenta" />
+                  </StackPanel>
+                  <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Saldo en el ejercicio" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding Saldo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Width="110" ToolTip="Debe − Haber; negativo si es acreedor" />
+                  </StackPanel>
+                  <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="Saldo de apertura" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding SaldoApertura, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Width="110" ToolTip="Saldo inicial y asientos de apertura, con signo" />
+                  </StackPanel>
+                </StackPanel>
+
+                <Border Margin="0,8,0,0" Padding="10,6" CornerRadius="6" Background="{StaticResource Pincel.Fondo2}" Visibility="{Binding SinOrigenEjemplo, Converter={StaticResource Visible}}">
+                  <TextBlock TextWrapping="Wrap" Text="Una guía no parte de nada: el ejemplo son solo los valores de sus datos de entrada." />
+                </Border>
+
+                <!-- Empresa del ejemplo -->
+                <StackPanel Orientation="Horizontal">
+                  <StackPanel>
+                    <TextBlock Text="Ejercicio" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding EjercicioEjemplo, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Numero}" Width="64" ToolTip="Año del ejercicio del ejemplo (Ejercicio en las fórmulas)" />
+                  </StackPanel>
+                  <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="CuentaCuadres" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding CuentaCuadres, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Width="96" ToolTip="Cuenta 113 de cuadres del ejemplo" />
+                  </StackPanel>
+                  <StackPanel Margin="12,0,0,0">
+                    <TextBlock Text="CuentaTesoreria" Style="{StaticResource Etiqueta}" />
+                    <TextBox Text="{Binding CuentaTesoreria, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Width="96" ToolTip="Cuenta 570 de tesorería del ejemplo" />
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Valores de los datos de entrada -->
+                <StackPanel Visibility="{Binding HayValoresDatos, Converter={StaticResource Visible}}">
+                  <TextBlock Text="Valores de los datos de entrada" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,0" />
+                  <ItemsControl ItemsSource="{Binding ValoresDatos}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                          <TextBlock Text="{Binding Etiqueta}" Width="200" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Ayuda}" />
+                          <TextBox Text="{Binding Valor, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Mono}" Width="160" ToolTip="{Binding Ayuda}" />
+                          <TextBox Text="{Binding NombreCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="200" Margin="6,0,0,0"
+                                   Visibility="{Binding EsCuenta, Converter={StaticResource Visible}}" ToolTip="Nombre ficticio de la cuenta" />
+                          <TextBlock Text="{Binding Propuesto}" Style="{StaticResource Nota}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
+
+        <GridSplitter Grid.Row="3" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para cambiar el alto de la vista previa" />
+
+        <!-- Vista previa, siempre visible -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Vista previa con el ejemplo" Style="{StaticResource Texto.Seccion}" />
+              <TextBlock Text=" · se recalcula al escribir" Style="{StaticResource Nota}" VerticalAlignment="Center" />
+              <TextBlock Text="  calculando…" Style="{StaticResource Nota}" VerticalAlignment="Center" Visibility="{Binding Comprobando, Converter={StaticResource Visible}}" />
+              <TextBlock Text="{Binding EstadoVistaPrevia}" Margin="12,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding EstadoCorrecto}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Problemas}" Margin="0,6,0,0" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Pequeno}" Content="{Binding TextoArreglo}" Command="{Binding ArreglarCommand}" ToolTip="{Binding AyudaArreglo}"
+                            Margin="8,0,0,0" Visibility="{Binding TieneArreglo, Converter={StaticResource Visible}}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Ir" Command="{Binding IrCommand}" ToolTip="Lleva a la pestaña y a la fila del problema" Margin="8,0,0,0" />
+                    <TextBlock TextWrapping="Wrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding EsAviso}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                      <Run Text="{Binding Donde, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding Mensaje, Mode=OneWay}" />
+                    </TextBlock>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding AsientosPrevios}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding TextoFecha}" Margin="10,0,0,0" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Text="{Binding Descripcion}" Margin="10,0,0,0" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Text="{Binding TextoCuadra}" Margin="10,0,0,0" FontWeight="SemiBold">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Cuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </StackPanel>
+                    <Grid Margin="0,4,0,0" Grid.IsSharedSizeScope="True">
+                      <ItemsControl ItemsSource="{Binding Lineas}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="60" />
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Text="{Binding Cuenta}" FontFamily="{StaticResource Fuente.Mono}" />
+                              <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <TextBlock Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" MaxWidth="170" />
+                                <Border Style="{StaticResource Etiqueta.Lista}" Background="{StaticResource Pincel.AmbarSuave}" Visibility="{Binding SeCrea, Converter={StaticResource Visible}}"
+                                        ToolTip="La subcuenta no existe: se creará al grabar">
+                                  <TextBlock Text="se creará" FontSize="{StaticResource Letra.Mini}" Foreground="{StaticResource Pincel.Ambar}" />
+                                </Border>
+                              </StackPanel>
+                              <TextBlock Grid.Column="2" Text="{Binding TextoDebe}" TextAlignment="Right" FontFamily="{StaticResource Fuente.Mono}" />
+                              <TextBlock Grid.Column="3" Text="{Binding TextoHaber}" TextAlignment="Right" FontFamily="{StaticResource Fuente.Mono}" />
+                              <TextBlock Grid.Column="4" Text="{Binding Concepto}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="5" Text="{Binding Centro}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="240" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Grid.Column="1" Text="Total" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="2" Text="{Binding TextoTotalDebe}" TextAlignment="Right" FontWeight="SemiBold" FontFamily="{StaticResource Fuente.Mono}" />
+                      <TextBlock Grid.Column="3" Text="{Binding TextoTotalHaber}" TextAlignment="Right" FontWeight="SemiBold" FontFamily="{StaticResource Fuente.Mono}" />
+                    </Grid>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding CuentasNuevas}" Style="{StaticResource Nota}" Margin="0,6,0,0" Visibility="{Binding CuentasNuevas, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </ScrollViewer>
+        <!-- De sistema: solo la descripción -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding Original.Descripcion}" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -7,6 +7,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Reglas del árbol de centros de coste sin BD (contabilidad/centros-coste/mantenimiento 2026-11-30 10:16).</summary>
+[Trait("Area", "Contabilidad")]
 public class ArbolCentrosCosteTests
 {
     private static CentroCosteFicha C(int id, int? padre, string codigo, string nombre = "Centro", bool activo = true) =>
@@ -119,6 +120,7 @@ public class ArbolCentrosCosteTests
 
 /// <summary>Operaciones del mantenimiento contra una copia de la BD con datos inventados.</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -62,6 +62,10 @@
               <Button Content="{Binding TextoAplicar}" Command="{Binding AplicarCommand}" Style="{StaticResource Boton}" VerticalAlignment="Bottom" Margin="12,0,0,0"
                       pc:Iconos.Icono="{StaticResource Icono.wand}" ToolTip="{Binding AyudaAplicar}" ToolTipService.ShowOnDisabled="True"
                       Visibility="{Binding HayPlantilla, Converter={StaticResource Visible}}" />
+              <Button Content="Editar esta plantilla…" Command="{Binding EditarPlantillaCommand}" Style="{StaticResource Boton}" VerticalAlignment="Bottom" Margin="8,0,0,0"
+                      pc:Iconos.Icono="{StaticResource Icono.edit}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="Abre Configuración › Parámetros y tablas › Plantillas de asiento con esta plantilla elegida, para cambiar sus datos, líneas o ejemplo"
+                      Visibility="{Binding PuedeEditarPlantilla, Converter={StaticResource Visible}}" />
             </StackPanel>
             <TextBlock Text="{Binding DescripcionPlantilla}" TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left"
                        Visibility="{Binding HayPlantilla, Converter={StaticResource Visible}}" />

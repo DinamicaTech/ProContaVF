@@ -6,6 +6,7 @@ namespace ProConta.Datos.Tests;
 
 /// <summary>Código de centro de coste único en la sociedad (contabilidad/centros-coste/mantenimiento 2026-11-30, propietario 10:22).</summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Datos")]
 public sealed class CodigoCentroCosteUnicoAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

@@ -156,6 +156,38 @@ public static class MigracionesContabilidad
         ],
     };
 
+    /// <summary>
+    /// Clave de serie de las plantillas de asiento (contabilidad/plantillas-asiento/mantenimiento 2026-12-02 08:44): cada plantilla que viene con
+    /// el programa lleva una clave fija (PlantillasAsiento.ClaveSerie, única cuando no está vacía) para reconocerla aunque el propietario le cambie
+    /// el nombre en el mantenimiento. La migración la pone por nombre a las ocho plantillas comunes del catálogo. Desde aquí, la siembra solo añade
+    /// las de serie cuya clave no está y nunca cambia una existente; por eso deja de exigir que las plantillas del catálogo sigan con su nombre y
+    /// su contenido de las versiones 43 y 44 (el propietario ya puede cambiarlas o eliminar las que no haya usado).
+    /// </summary>
+    public static Migracion ClaveSeriePlantillas { get; } = new(
+        "20261202_0930_CLAVE_SERIE_PLANTILLAS", 261202093,
+        "Clave de serie de las plantillas de asiento: reconoce las que vienen con el programa aunque se cambien en su mantenimiento.",
+        "contabilidad/plantillas-asiento/mantenimiento",
+        new AnadirColumna("PlantillasAsiento", "ClaveSerie", "TEXT(50)"),
+        new PasoPersonalizado(
+            "Poner su clave de serie a las plantillas de asiento que vienen con el programa",
+            "UPDATE PlantillasAsiento SET ClaveSerie <- Semillas/PlantillasAsientoCatalogo.json (las comunes del catálogo, por nombre); INSERT las de serie que falten por clave; " +
+            SemillaPlantillasAsiento.HuellaCatalogo,
+            SemillaPlantillasAsiento.ClavesSerieAsignadasAsync,
+            async (s, _) => await SemillaPlantillasAsiento.AsignarClavesSerieAsync(s)),
+        new CrearIndice("PlantillasAsiento", "UX_PlantillasAsiento_ClaveSerie",
+            "CREATE UNIQUE INDEX UX_PlantillasAsiento_ClaveSerie ON PlantillasAsiento (ClaveSerie) WITH IGNORE NULL"))
+    {
+        Retira =
+        [
+            ("20261112_1230_PLANTILLAS_ASIENTO", "Dar de alta el catálogo inicial de plantillas de asiento"),
+            ("20261112_2015_CLASES_PLANTILLAS_ASIENTO", "Poner al día el catálogo de plantillas de asiento (clases, orígenes y guía de cobro dudoso)"),
+        ],
+        Descripciones =
+        [
+            new("PlantillasAsiento", "ClaveSerie", "Clave fija de una plantilla que viene con el programa (p. ej. anular-asiento); vacía en las creadas por el usuario. Sirve para «Volver a la versión de serie» y para que la siembra no la duplique ni la pise."),
+        ],
+    };
+
     private static PasoPersonalizado RelacionPlantillaAsiento()
     {
         const string sql = "ALTER TABLE Asientos ADD CONSTRAINT FK_Asientos_PlantillaAsiento FOREIGN KEY (IdPlantillaAsiento) REFERENCES PlantillasAsiento (IdPlantillaAsiento)";
