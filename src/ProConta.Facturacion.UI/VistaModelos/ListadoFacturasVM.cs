@@ -12,7 +12,7 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Facturacion.UI.VistaModelos;
 
 /// <summary>Fila del listado: la factura y sus líneas desplegables.</summary>
-public sealed class FilaFacturaVM(FilaFactura datos, Func<int, Task<FacturaVenta?>> cargar) : ModeloVista
+public sealed class FilaFacturaVM(FilaFactura datos, Func<int, Task<FacturaVenta?>> cargar, SituacionCobro cobro = SituacionCobro.NoAplica) : ModeloVista
 {
     private bool _desplegada;
     private IReadOnlyList<LineaDetalle> _lineas = [];
@@ -51,6 +51,13 @@ public sealed class FilaFacturaVM(FilaFactura datos, Func<int, Task<FacturaVenta
     public string Estado => Datos.TextoEstado;
     public string VeriFactu => Datos.TextoVeriFactu;
     public string Origen => Datos.Origen;
+
+    /// <summary>Situación de cobro según la conciliación bancaria (solo en la pestaña Ventas de la ficha del tercero).</summary>
+    public SituacionCobro SituacionCobro { get; } = cobro;
+    public string Cobro => CobroFactura.Texto(SituacionCobro);
+
+    /// <summary>Clave de la columna Programada (código de la programada) para la pestaña Ventas del tercero.</summary>
+    public string Programada => Datos.IdFacturaProgramada is int p ? FacturaProgramada.RotuloDe(p) : "";
     public string Asiento => Datos.EsBorrador ? "" : Datos.IdAsientoContable is null ? "Sin asiento" : "Contabilizada";
     public bool SinAsiento => !Datos.EsBorrador && Datos.IdAsientoContable is null;
     public bool ConAsiento => !Datos.EsBorrador && Datos.IdAsientoContable is not null;
@@ -92,10 +99,20 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     private IReadOnlySet<int> _programadasConEnvio = new HashSet<int>();
     private IReadOnlyList<FilaFacturaVM> _seleccion = [];
     private bool _veriFactuActivo;
+    private readonly FuenteVentasTercero? _tercero;
+    private Func<FilaFactura, bool>? _periodo;
 
-    internal ListadoFacturasVM(ModuloFacturacion modulo)
+    internal ListadoFacturasVM(ModuloFacturacion modulo) : this(modulo, null) { }
+
+    /// <summary>
+    /// Con <paramref name="tercero"/>, las facturas de un cliente en todos los ejercicios para la pestaña Ventas de su ficha
+    /// (terceros/pantallas 2026-12-01): mismas acciones, pero sin detalle ni fila activa por defecto (las acciones actúan
+    /// solo sobre lo seleccionado).
+    /// </summary>
+    internal ListadoFacturasVM(ModuloFacturacion modulo, FuenteVentasTercero? tercero)
     {
         _modulo = modulo;
+        _tercero = tercero;
         _s = modulo.Servicios;
         OpcionesEstado =
         [
@@ -110,7 +127,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         _filtroOrigen = OpcionesOrigen[0];
         _filtroSerie = OpcionesSerie[0];
 
-        NuevaCommand = new ComandoDelegado(_modulo.NuevaFactura, () => _puedeEditar);
+        NuevaCommand = new ComandoDelegado(() => { if (_tercero is { IdCliente: int c }) _modulo.NuevaFactura(c); else _modulo.NuevaFactura(); },
+            () => _puedeEditar && (_tercero is null || _tercero.IdCliente is not null));
         AbrirCommand = new ComandoDelegado(() => { if (Ambito.Count == 1) _modulo.AbrirFactura(Ambito[0].Datos.IdFactura); }, () => Ambito.Count == 1);
         ValidarCommand = new ComandoDelegado(() => _ = ValidarAsync(), () => _puedeValidar && Ambito.Any(f => f.Datos.EsBorrador));
         ContabilizarCommand = new ComandoDelegado(() => _ = ContabilizarAsync(), () => _puedeValidar && Ambito.Any(f => f.SinAsiento));
@@ -150,7 +168,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
     public string TituloEstado => Estado switch
     {
-        EstadoVista.Vacio => _todas.Count == 0 ? "Aún no hay facturas en este ejercicio" : "Ninguna factura cumple los filtros",
+        EstadoVista.Vacio => _todas.Count == 0 ? (_tercero is null ? "Aún no hay facturas en este ejercicio" : "Este cliente aún no tiene facturas") : "Ninguna factura cumple los filtros",
         EstadoVista.Error => "No he podido leer las facturas",
         EstadoVista.Cargando => "Leyendo facturas…",
         _ => ""
@@ -244,6 +262,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     {
         var d = f.Datos;
         if (_filtroProgramada is int p && d.IdFacturaProgramada != p) return false;
+        if (_periodo is not null && !_periodo(d)) return false;
         if (_conjunto is not null && !_conjunto.Contains(d.IdFactura)) return false;
         if (_vistaRapida == 1 && !d.EsBorrador) return false;
         if (_vistaRapida == 2 && !f.SinAsiento) return false;
@@ -262,9 +281,10 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         var id = _activa?.Datos.IdFactura;
         Filas.Clear();
         foreach (var f in _todas.Where(Cumple)) Filas.Add(f);
-        Activa = Filas.FirstOrDefault(f => f.Datos.IdFactura == id) ?? Filas.FirstOrDefault();
+        Activa = _tercero is not null ? null : Filas.FirstOrDefault(f => f.Datos.IdFactura == id) ?? Filas.FirstOrDefault();
         Estado = _todas.Count == 0 || Filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
-        MensajeEstado = _todas.Count == 0 ? "Crea la primera con «Nueva factura»." : "Cambia o quita los filtros para ver más facturas.";
+        MensajeEstado = _todas.Count == 0 ? "Crea la primera con «Nueva factura»."
+            : _tercero is not null ? "Elige otros ejercicios o quita el filtro para ver más facturas." : "Cambia o quita los filtros para ver más facturas.";
         Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoVistaBorradores), nameof(TextoVistaSinAsiento));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -282,6 +302,13 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         _conjunto = null;
         _rotuloConjunto = null;
         Avisar(nameof(FiltroProgramada), nameof(HayFiltroProgramada));
+        Filtrar();
+    }
+
+    /// <summary>Filtro de ejercicios de la pestaña Ventas del tercero (null, todos); los borradores sin fecha siempre se ven.</summary>
+    internal void FiltrarPorPeriodo(Func<FilaFactura, bool>? periodo)
+    {
+        _periodo = periodo;
         Filtrar();
     }
 
@@ -310,7 +337,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         {
             if (!Fijar(ref _activa, value)) return;
             Avisar(nameof(HayActiva), nameof(AvisoSeleccion), nameof(TextoPdf), nameof(TextoRegenerarPdf), nameof(TextoEnviarCorreo));
-            _ = CargarDetalleAsync(value);
+            if (_tercero is null) _ = CargarDetalleAsync(value);
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -326,7 +353,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     }
 
     /// <summary>Ámbito de las acciones: las seleccionadas (nunca hay filas seleccionadas que no se vean) o, si no hay, la activa.</summary>
-    public IReadOnlyList<FilaFacturaVM> Ambito => _seleccion.Count > 0 ? _seleccion : _activa is null ? [] : [_activa];
+    public IReadOnlyList<FilaFacturaVM> Ambito => _seleccion.Count > 0 || _tercero is not null ? _seleccion : _activa is null ? [] : [_activa];
 
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
     public string TextoValidar => ConCuenta("Validar…", Ambito.Count(f => f.Datos.EsBorrador));
@@ -351,7 +378,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         get
         {
             var total = Filas.Sum(f => f.Total);
-            var texto = $"{Formatos.Plural(Filas.Count, "factura", "facturas")} · total {Formatos.Importe(total)}";
+            var texto = $"{Formatos.Plural(Filas.Count, "factura", "facturas")} · base {Formatos.Importe(Filas.Sum(f => f.Base))} · total {Formatos.Importe(total)}";
             if (Filas.Count != _todas.Count) texto += $" (de {Formatos.Recuento(_todas.Count)})";
             return _seleccion.Count > 1 ? $"{texto} · {_seleccion.Count} seleccionadas · {Formatos.Importe(_seleccion.Sum(f => f.Total))}" : texto;
         }
@@ -422,13 +449,16 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
             _puedeValidar = await _s.Facturas.PuedeAsync(Acciones.FacturasValidar);
             _puedeRectificar = await _s.Facturas.PuedeAsync(Acciones.FacturasRectificar);
             VeriFactuActivo = await _s.Facturas.VeriFactuActivoAsync();
-            var filas = await _s.Consulta.ListarAsync(_s.Trabajo.IdSociedadEjercicio);
+            IReadOnlyList<FilaFactura> filas;
+            IReadOnlyDictionary<int, SituacionCobro> cobros = new Dictionary<int, SituacionCobro>();
+            if (_tercero is not null) (filas, cobros) = await _tercero.LeerAsync();
+            else filas = await _s.Consulta.ListarAsync(_s.Trabajo.IdSociedadEjercicio);
             // Programadas que piden enviar la factura por correo: al validar sus borradores se ofrece enviarlos en el mismo paso.
             var conEnvio = (await _s.Programadas.ListarAsync(_s.Trabajo.IdSociedad)).Where(p => p.EnviarPorEmail).Select(p => p.IdFacturaProgramada).ToHashSet();
             if (carga != _cargas) return;
             _programadasConEnvio = conEnvio;
             var activa = idActiva ?? _activa?.Datos.IdFactura;
-            _todas = filas.Select(f => new FilaFacturaVM(f, _s.Facturas.ObtenerAsync)).ToList();
+            _todas = filas.Select(f => new FilaFacturaVM(f, _s.Facturas.ObtenerAsync, cobros.GetValueOrDefault(f.IdFactura))).ToList();
             var seriePrevia = _filtroSerie.Valor;
             OpcionesSerie.Clear();
             OpcionesSerie.Add(new("Todas las series", null));
@@ -437,7 +467,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
             Avisar(nameof(FiltroSerie));
             _activa = null;
             Filtrar();
-            if (activa is int id && Filas.FirstOrDefault(f => f.Datos.IdFactura == id) is { } fila) Activa = fila;
+            if (_tercero is not null) _tercero.Leidas?.Invoke();
+            else if (activa is int id && Filas.FirstOrDefault(f => f.Datos.IdFactura == id) is { } fila) Activa = fila;
             else _ = CargarDetalleAsync(_activa);
         }
         catch (Exception ex)
@@ -688,7 +719,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
             if (r.EsCorrecto) { hechos.Add(r.Valor); numeros.Add(f.Numero); }
             else problemas.Add($"{f.Numero}: {string.Join(" ", r.Errores.Select(e => e.Mensaje + (e.AccionCorrectora is { } a ? " " + a : "")))}");
         }
-        _ = CargarDetalleAsync(_activa);
+        if (_tercero is null) _ = CargarDetalleAsync(_activa);
         if (hechos.Count == 1 && problemas.Count == 0) { _modulo.Dialogos.AbrirArchivo(hechos[0].Ruta); return; }
         var carpeta = hechos.Where(h => !h.EsProforma).Select(h => System.IO.Path.GetDirectoryName(h.Ruta)).FirstOrDefault();
         Informar($"{Formatos.Plural(hechos.Count, "PDF listo", "PDF listos")}" + (carpeta is null ? "" : $" en {carpeta}"), numeros, problemas);
@@ -696,8 +727,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
 
     private async Task RectificarAsync()
     {
-        if (_activa is null) return;
-        var fila = _activa;
+        if (Ambito is not [var fila]) return;
         var tipos = ReglasFactura.TiposRectificativa(fila.Datos.TipoFactura);
         var eleccion = _modulo.Dialogos.PedirMotivoRectificacion(fila.Numero,
                 $"Se crea un borrador rectificativo en la serie de rectificativas con las mismas líneas y las cantidades en negativo. Mientras sea borrador, {fila.Numero} queda en «Rectificación pendiente»; al validarlo pasa a «Rectificada». Si eliminas el borrador, vuelve a «Validada».", tipos);

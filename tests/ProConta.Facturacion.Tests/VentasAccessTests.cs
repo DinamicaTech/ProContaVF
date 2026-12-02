@@ -477,6 +477,9 @@ public sealed class VentasAccessTests : IDisposable
         Assert.Equal(identidadPlataforma, await IdentidadClienteAsync(ventas[2].IdCliente!.Value));
         Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email IN ('ana@ejemplo.test', 'luis@ejemplo.test') AND NIF IS NULL"));
         Assert.Equal("+34 600 000 001", await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT Telefono FROM Terceros WHERE Email = 'ana@ejemplo.test'")));
+        // También en su lista de contactos, para que la migración del contacto de la ficha antigua no parezca a medias.
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM DatosContacto WHERE Tipo = 'EMAIL' AND Valor = 'ana@ejemplo.test'"));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM DatosContacto WHERE Tipo = 'TELEFONO' AND Valor = '+34 600 000 001'"));
         // Repetir la importación no da de alta a nadie más.
         await importador.AplicarAsync("T01", reservas, _actor);
         Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email IN ('ana@ejemplo.test', 'luis@ejemplo.test')"));
@@ -492,10 +495,14 @@ public sealed class VentasAccessTests : IDisposable
 
         // Un borrador completo de antes de ese cambio, con el huésped aún sin NIF, pasa a simplificada en la siguiente importación o facturación.
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET AlFacturar = 'BORRADOR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var forma = Convert.ToInt32(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT MAX(Id) FROM FormasPago")));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET IdCliente = ?, FormaDePago = ?, DiaDePago = 7 WHERE ImporteTotal = 300", _idPlataforma, forma));
         var h4 = Reserva("H4", "Airbnb", new DateTime(2026, 2, 2), 5, 800m) with { TravellerName = "Luis Sintético", TravellerEmail = "luis@ejemplo.test" };
         await importador.AplicarAsync("T01", [h4], _actor);
         var b4 = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
         Assert.False(b4.Validada);
+        // Paga la plataforma: forma y día de pago de la última factura del cliente de la regla (2026-11-30 18:45).
+        Assert.Equal((byte?)7, (await Facturas().ObtenerAsync(b4.IdFactura))!.DiaDePago);
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET TipoFactura = 'F1' WHERE IdFactura = ?", b4.IdFactura));
         await servicio.AsegurarClientesHuespedAsync("T01", _actor);
         Assert.Equal("F2", (await Facturas().ObtenerAsync(b4.IdFactura))!.TipoFactura);
@@ -513,5 +520,13 @@ public sealed class VentasAccessTests : IDisposable
         var v6 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H6");
         Assert.Equal(ventas[0].IdCliente, v6.IdCliente);
         Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Terceros WHERE Nombre = 'Ana Sintética'"));
+
+        // Con solo el nombre de pila y sin email no se identifica a nadie: cada reserva tiene su ficha (2026-11-30 18:04).
+        var h7 = Reserva("H7", "Airbnb", new DateTime(2026, 4, 10), 2, 200m) with { TravellerName = "Marta", TravellerEmail = null };
+        var h8 = Reserva("H8", "Airbnb", new DateTime(2026, 4, 20), 2, 200m) with { TravellerName = "Marta", TravellerEmail = null };
+        await importador.AplicarAsync("T01", [h7, h8], _actor);
+        var martas = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "H7" or "H8").ToList();
+        Assert.Equal(2, martas.Select(v => v.IdCliente).Distinct().Count());
+        Assert.All(martas, v => Assert.NotNull(v.IdCliente));
     }
 }

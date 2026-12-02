@@ -13,6 +13,8 @@ public static class OperativasSinTecla
     [
         // Buscador de terceros
         new("BuscadorTerceros.QuitarFiltros", "Quitar búsqueda y filtros", "Vacía la búsqueda y quita todos los filtros", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Buscador de terceros", Ruta = "Datos maestros › Terceros", Donde = "Botón de la pantalla" },
+        new("BuscadorTerceros.Eliminar", "Eliminar…", "Elimina las fichas seleccionadas que nada usa (sin facturas, apuntes ni otros usos); de las demás explica por qué no", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Buscador de terceros", Ruta = "Datos maestros › Terceros", Donde = "Menú contextual" },
+        new("BuscadorTerceros.Fusionar", "Fusionar…", "Fusiona fichas repetidas del mismo tercero: eliges la que se queda y las demás le pasan todo lo suyo y se eliminan", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Buscador de terceros", Ruta = "Datos maestros › Terceros", Donde = "Menú contextual" },
         // Terceros
         new("Terceros.VerCambios", "Ver cuáles", "Muestra la lista de cambios pendientes de guardar", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Terceros", Ruta = "Datos maestros › Terceros", Donde = "Botón de la pantalla" },
         new("Terceros.AnadirDomicilio", "Añadir domicilio", "Añade un domicilio adicional con su finalidad (envío, almacén…)", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Terceros", Ruta = "Datos maestros › Terceros", Donde = "Botón de la pantalla" },

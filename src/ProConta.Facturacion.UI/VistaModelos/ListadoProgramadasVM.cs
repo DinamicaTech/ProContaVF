@@ -64,17 +64,32 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     private OpcionFiltro _filtroEstado;
     private bool _puedeEditar;
     private int _cargas;
+    private readonly FuenteProgramadasTercero? _tercero;
 
-    internal ListadoProgramadasVM(ModuloFacturacion modulo)
+    internal ListadoProgramadasVM(ModuloFacturacion modulo) : this(modulo, null) { }
+
+    /// <summary>
+    /// Con <paramref name="tercero"/>, las programadas de un cliente para la pestaña Ventas de su ficha (terceros/pantallas
+    /// 2026-12-01): todas, sin filtro de estado ni fila activa por defecto; «Generadas» cuenta las de todos los ejercicios y
+    /// «Ver sus facturas» filtra la lista de facturas de la misma pestaña.
+    /// </summary>
+    internal ListadoProgramadasVM(ModuloFacturacion modulo, FuenteProgramadasTercero? tercero)
     {
         _modulo = modulo;
         _s = modulo.Servicios;
+        _tercero = tercero;
         OpcionesEstado = [new("Todos los estados", null), new("Activas", "Activa"), new("Activas vencidas", Vencidas), new("Pausadas", "Pausada"), new("Finalizadas", "Finalizada")];
-        _filtroEstado = OpcionesEstado[1];
+        _filtroEstado = tercero is null ? OpcionesEstado[1] : OpcionesEstado[0];
 
-        NuevaCommand = new ComandoDelegado(_modulo.NuevaProgramada, () => _puedeEditar);
+        NuevaCommand = new ComandoDelegado(() => { if (_tercero is { IdCliente: int c }) _modulo.NuevaProgramada(c); else _modulo.NuevaProgramada(); },
+            () => _puedeEditar && (_tercero is null || _tercero.IdCliente is not null));
         AbrirCommand = new ComandoDelegado(() => { if (Ambito.Count == 1) _modulo.AbrirProgramada(Ambito[0].Id); }, () => Ambito.Count == 1);
-        VerFacturasCommand = new ComandoDelegado(() => { if (Ambito.Count == 1) _modulo.VerFacturasDeProgramada(Ambito[0].Id); }, () => Ambito.Count == 1);
+        VerFacturasCommand = new ComandoDelegado(() =>
+        {
+            if (Ambito.Count != 1) return;
+            if (_tercero is not null) _tercero.VerFacturas(Ambito[0].Id);
+            else _modulo.VerFacturasDeProgramada(Ambito[0].Id);
+        }, () => Ambito.Count == 1);
         PausarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(false), () => _puedeEditar && APausar.Count > 0);
         ReanudarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(true), () => _puedeEditar && AReanudar.Count > 0);
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
@@ -104,7 +119,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
     public string TituloEstado => Estado switch
     {
-        EstadoVista.Vacio => _todas.Count == 0 ? "Aún no hay facturas programadas en esta sociedad" : _filtroEstado.Valor == Vencidas && _texto.Length == 0 ? "No hay programadas vencidas: hoy no toca facturar ninguna" : HayFiltros ? "Ninguna programada cumple los filtros" : "No hay programadas activas",
+        EstadoVista.Vacio => _todas.Count == 0 ? (_tercero is null ? "Aún no hay facturas programadas en esta sociedad" : "Este cliente no tiene facturas programadas") : _filtroEstado.Valor == Vencidas && _texto.Length == 0 ? "No hay programadas vencidas: hoy no toca facturar ninguna" : HayFiltros ? "Ninguna programada cumple los filtros" : "No hay programadas activas",
         EstadoVista.Error => "No he podido leer las facturas programadas",
         EstadoVista.Cargando => "Leyendo facturas programadas…",
         _ => ""
@@ -156,7 +171,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         var id = _activa?.Id;
         Filas.Clear();
         foreach (var p in _todas.Where(p => p.Contiene(_texto) && CumpleEstado(p))) Filas.Add(p);
-        Activa = Filas.FirstOrDefault(p => p.Id == id) ?? Filas.FirstOrDefault();
+        Activa = _tercero is not null ? null : Filas.FirstOrDefault(p => p.Id == id) ?? Filas.FirstOrDefault();
         Estado = Filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
         MensajeEstado = _todas.Count == 0 ? "Crea la primera con «Nueva programada», o con «Programar…» desde una factura." : HayFiltros ? "Cambia o quita los filtros para ver más programadas." : "Las demás están pausadas o finalizadas.";
         Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoGenerarVencidas));
@@ -184,11 +199,15 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaProgramadaVM> seleccion)
     {
         _seleccion = seleccion;
+        SeleccionCambiada?.Invoke(seleccion);
         Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoGenerarSeleccionadas));
         CommandManager.InvalidateRequerySuggested();
     }
 
-    private IReadOnlyList<FilaProgramadaVM> Ambito => _seleccion.Count > 0 ? _seleccion : _activa is null ? [] : [_activa];
+    /// <summary>Avisa de cada cambio de selección (la pestaña Ventas del tercero filtra con ella sus facturas).</summary>
+    internal event Action<IReadOnlyList<FilaProgramadaVM>>? SeleccionCambiada;
+
+    private IReadOnlyList<FilaProgramadaVM> Ambito => _seleccion.Count > 0 || _tercero is not null ? _seleccion : _activa is null ? [] : [_activa];
     private List<FilaProgramadaVM> APausar => Ambito.Where(f => f.Datos.Activa && !f.Datos.Finalizada).ToList();
     private List<FilaProgramadaVM> AReanudar => Ambito.Where(f => !f.Datos.Activa && !f.Datos.Finalizada).ToList();
     private List<FilaProgramadaVM> AGenerar => Ambito.Where(f => f.Datos.Activa && !f.Datos.Finalizada).ToList();
@@ -322,7 +341,8 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         {
             _puedeEditar = await _s.Facturas.PuedeAsync(Acciones.FacturasEditar);
             var programadas = await _s.Programadas.ListarAsync(_s.Trabajo.IdSociedad);
-            var generadas = await _s.Programadas.GeneradasEnEjercicioAsync(_s.Trabajo.IdSociedadEjercicio);
+            if (_tercero is not null) programadas = programadas.Where(p => _tercero.IdCliente is int c && p.Plantilla.IdCliente == c).ToList();
+            var generadas = _tercero is not null ? await _tercero.GeneradasAsync() : await _s.Programadas.GeneradasEnEjercicioAsync(_s.Trabajo.IdSociedadEjercicio);
             var clientes = await _s.Programadas.NombresClientesAsync();
             if (carga != _cargas) return;
             var activa = idActiva ?? _activa?.Id;
@@ -339,7 +359,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
             }
             _activa = null;
             Filas.Clear();
-            Activa = conservada;
+            Activa = _tercero is null ? conservada : null;
             Filtrar();
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)

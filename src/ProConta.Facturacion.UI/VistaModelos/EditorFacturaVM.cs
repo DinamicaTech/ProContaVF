@@ -639,24 +639,33 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     // ---------- carga ----------
 
-    /// <summary>Borrador nuevo sin guardar; con <paramref name="buscarCliente"/>, abre el buscador de cliente en cuanto está listo.</summary>
-    public async Task NuevaAsync(bool buscarCliente = false)
+    /// <summary>
+    /// Borrador nuevo sin guardar; con <paramref name="buscarCliente"/>, abre el buscador de cliente en cuanto está listo; con
+    /// <paramref name="idCliente"/>, ya con ese cliente (desde la ficha del tercero, terceros/pantallas 2026-12-01).
+    /// </summary>
+    public async Task NuevaAsync(bool buscarCliente = false, int? idCliente = null)
     {
         _p = null;
         await PrepararAsync();
         var r = await _s.Facturas.NuevoBorradorAsync(_s.Trabajo);
         if (!r.EsCorrecto) { FalloCarga(r.Errores); return; }
         await MostrarAsync(r.Valor);
-        if (buscarCliente && EditableCliente && ErrorCarga is null) await BuscarClienteAsync();
+        if (ErrorCarga is not null || !EditableCliente) return;
+        if (idCliente is int c && await _s.Apoyo.ClienteAsync(c) is { } cliente) await PonerClienteAsync(cliente);
+        else if (buscarCliente) await BuscarClienteAsync();
     }
 
-    /// <summary>Programada nueva sin guardar; con <paramref name="desdeFactura"/>, con el contenido de esa factura («Programar…»).</summary>
-    public async Task NuevaProgramadaAsync(int? desdeFactura = null)
+    /// <summary>
+    /// Programada nueva sin guardar; con <paramref name="desdeFactura"/>, con el contenido de esa factura («Programar…»); con
+    /// <paramref name="idCliente"/>, ya con ese cliente.
+    /// </summary>
+    public async Task NuevaProgramadaAsync(int? desdeFactura = null, int? idCliente = null)
     {
         await PrepararAsync();
         var r = desdeFactura is int id ? await _s.Programadas.DesdeFacturaAsync(id, _s.Trabajo) : await _s.Programadas.NuevaAsync(_s.Trabajo);
         if (!r.EsCorrecto) { FalloCarga(r.Errores); return; }
         await MostrarProgramadaAsync(r.Valor);
+        if (idCliente is int c && ErrorCarga is null && EditableCliente && await _s.Apoyo.ClienteAsync(c) is { } cliente) await PonerClienteAsync(cliente);
     }
 
     public async Task CargarProgramadaAsync(int idProgramada)
@@ -791,6 +800,11 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     {
         var elegido = _modulo.Dialogos.ElegirCliente();
         if (elegido is null) return;
+        await PonerClienteAsync(elegido);
+    }
+
+    private async Task PonerClienteAsync(ClienteElegible elegido)
+    {
         _cliente = elegido;
         _f.IdCliente = elegido.IdCliente;
         await CargarCuentasAsync();
