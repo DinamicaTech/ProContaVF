@@ -112,7 +112,11 @@ public sealed class ServicioFacturas
         });
     }
 
-    /// <summary>Lo que se propone al elegir cliente: retención, forma y día de pago de su última factura en la sociedad.</summary>
+    /// <summary>
+    /// Lo que se propone al elegir cliente: la retención de su última factura numerada en la sociedad y la forma y el día de pago por
+    /// defecto de su ficha en la sociedad (terceros/roles 2026-12-02 08:47) o, lo que no tenga, los de esa última factura (ver
+    /// <see cref="PagoPropuesto"/>). Sin nada, la factura se queda con la forma de pago del ejercicio.
+    /// </summary>
     public Task<PropuestaCliente?> PropuestaClienteAsync(int idCliente, string idSociedad) =>
         _bd.EjecutarAsync(async s =>
         {
@@ -127,8 +131,20 @@ public sealed class ServicioFacturas
                     Forma: f.EsNulo("FormaDePago") ? (byte?)null : (byte)f.Entero("FormaDePago"),
                     Dia: f.EsNulo("DiaDePago") ? (byte?)null : (byte)f.Entero("DiaDePago")),
                 idCliente, idSociedad);
-            return (PropuestaCliente?)new PropuestaCliente(idCliente, cliente.Nombre, cliente.Nif, ultima.Retencion, ultima.Forma, ultima.Dia);
+            var ficha = await s.ConsultarPrimeroAsync(
+                "SELECT IdFormaPagoDefecto, DiaPagoDefecto FROM CuentasClientesSociedad WHERE IdCliente = ? AND IdSociedad = ? AND Clase = 'CLIENTE'",
+                f => (Forma: f.EnteroNulo("IdFormaPagoDefecto") is int fp ? (byte?)fp : null, Dia: f.EnteroNulo("DiaPagoDefecto") is int d ? (byte?)d : null),
+                idCliente, idSociedad);
+            var (forma, dia) = PagoPropuesto(ficha, (ultima.Forma, ultima.Dia));
+            return (PropuestaCliente?)new PropuestaCliente(idCliente, cliente.Nombre, cliente.Nif, ultima.Retencion, forma, dia);
         });
+
+    /// <summary>
+    /// Forma y día de pago propuestos: cada uno, el de la ficha del cliente y, si no lo tiene, el de su última factura; salvo que la ficha
+    /// tenga forma de pago y no día: entonces el día queda vacío, para no juntar su forma con el día de otra.
+    /// </summary>
+    public static (byte? Forma, byte? Dia) PagoPropuesto((byte? Forma, byte? Dia) ficha, (byte? Forma, byte? Dia) ultimaFactura) =>
+        (ficha.Forma ?? ultimaFactura.Forma, ficha.Forma is not null ? ficha.Dia : ficha.Dia ?? ultimaFactura.Dia);
 
     /// <summary>
     /// Guarda un borrador (alta o modificación) con concurrencia optimista. No valida ni numera: un borrador puede estar

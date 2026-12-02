@@ -182,6 +182,15 @@ public sealed class CuentasRolesFicha(string idSociedad)
     public int? Dividendos { get; set; }
     public int? RetencionDividendos { get; set; }
 
+    /// <summary>
+    /// Forma de pago por defecto del cliente en la sociedad (CuentasClientesSociedad.IdFormaPagoDefecto de la fila CLIENTE, terceros/roles
+    /// 2026-12-02 08:47): solo cambia a mano en la ficha; facturación la propone antes que la de la última factura y la del ejercicio.
+    /// </summary>
+    public byte? FormaPagoCliente { get; set; }
+
+    /// <summary>Día de pago por defecto del cliente en la sociedad (1 a 31; CuentasClientesSociedad.DiaPagoDefecto de la fila CLIENTE).</summary>
+    public byte? DiaPagoCliente { get; set; }
+
     public int? De(ClaseCuentaRol clase) => clase switch
     {
         ClaseCuentaRol.Cliente => Cliente,
@@ -318,6 +327,9 @@ public sealed class ServicioRoles(IBaseDatos bd, ICatalogoCuentas cuentas)
             r.Fijar(clase, await s.ConsultarPrimeroAsync(
                 "SELECT ccs.IdIdentidadContable FROM CuentasClientesSociedad AS ccs INNER JOIN Clientes AS c ON ccs.IdCliente = c.IdCliente WHERE c.IdTercero = ? AND ccs.IdSociedad = ? AND ccs.Clase = ?",
                 f => (int?)f.Entero("IdIdentidadContable"), idTercero, idSociedad, TextoClase(clase)));
+        var pago = await PagoClienteAsync(s, idTercero, idSociedad);
+        r.FormaPagoCliente = pago.Forma;
+        r.DiaPagoCliente = pago.Dia;
         foreach (var (clase, texto) in new[] { (ClaseCuentaRol.Proveedor, "PROVEEDOR"), (ClaseCuentaRol.Acreedor, "ACREEDOR") })
             r.Fijar(clase, await s.ConsultarPrimeroAsync(
                 "SELECT cps.IdIdentidadContable FROM CuentasProveedoresSociedad AS cps INNER JOIN Proveedores AS p ON cps.IdProveedor = p.IdProveedor WHERE p.IdTercero = ? AND cps.IdSociedad = ? AND cps.Clase = ?",
@@ -332,6 +344,19 @@ public sealed class ServicioRoles(IBaseDatos bd, ICatalogoCuentas cuentas)
         r.RetencionDividendos = socio.Retencion;
         return r;
     }
+
+    /// <summary>Formas de pago que se pueden elegir como forma por defecto del cliente (tabla FormasPago), por descripción.</summary>
+    public Task<IReadOnlyList<(byte Id, string Descripcion)>> FormasPagoAsync() =>
+        bd.EjecutarAsync(s => s.ConsultarAsync("SELECT Id, Descripcion FROM FormasPago ORDER BY Descripcion",
+            f => ((byte)f.Entero("Id"), f.Texto("Descripcion") ?? "")));
+
+    /// <summary>Forma y día de pago por defecto del cliente del tercero en la sociedad (fila CLIENTE de CuentasClientesSociedad).</summary>
+    internal static async Task<(byte? Forma, byte? Dia)> PagoClienteAsync(ISesionDatos s, int idTercero, string idSociedad) =>
+        await s.ConsultarPrimeroAsync(
+            "SELECT ccs.IdFormaPagoDefecto, ccs.DiaPagoDefecto FROM CuentasClientesSociedad AS ccs INNER JOIN Clientes AS c ON ccs.IdCliente = c.IdCliente " +
+            "WHERE c.IdTercero = ? AND ccs.IdSociedad = ? AND ccs.Clase = ?",
+            f => (Forma: f.EnteroNulo("IdFormaPagoDefecto") is int fp ? (byte?)fp : null, Dia: f.EnteroNulo("DiaPagoDefecto") is int d ? (byte?)d : null),
+            idTercero, idSociedad, TextoClase(ClaseCuentaRol.Cliente));
 
     /// <summary>El rol Socio del tercero en la sociedad (null si nunca lo ha tenido allí).</summary>
     public Task<RolSocio?> SocioAsync(int idTercero, string idSociedad) => bd.EjecutarAsync(s => SocioAsync(s, idTercero, idSociedad));
