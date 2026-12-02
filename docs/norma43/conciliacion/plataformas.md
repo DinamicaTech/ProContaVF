@@ -1,13 +1,13 @@
 ---
 title: Conciliar los cobros de las plataformas
-status: draft
 depends_on: [norma43/conciliacion, norma43/pantallas, norma43/remesas, norma43/busqueda-por-importe, facturacion/reservas, facturacion/reservas/compensacion-comision]
 threads:
   - 2026-11-25 15:17 · Conciliar cobros de Airbnb y Booking | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GNqgirvjjf1a5GhY6oDXcPF
 ---
 ## Summary
 Desde la pantalla de líneas N43, el botón de cabecera «Conciliar plataformas…» cruza los abonos de Airbnb, Booking y demás plataformas de los ejercicios marcados con las facturas validadas de sus reservas (una factura por reserva, facturacion/reservas) y concilia los cruces que el operador deja marcados, incluidos los pagos a trozos y los que agrupan varias reservas. La N43 no lleva el código de la reserva: el cruce es por importe y fechas. «Quitar el cobro de la reserva» (menú contextual) lo deshace.
-Hecho, pendiente de validar por el propietario (2026-11-25): `ReglasCobrosPlataformas` (cruce sin BD) y `ServicioCobrosPlataformasN43` (proponer, conciliar y deshacer) en src/ProConta.Norma43/Plataformas; diálogo `DialogosLineasN43.ConciliarPlataformas` con `CobrosPlataformasN43VM`; migración `20261125_1600_COBROS_PLATAFORMAS_N43` (esquema 86: tabla CobrosParcialesN43 y plazos de cobro en OrigenesVenta); pruebas CobrosPlataformasN43Tests y CobrosPlataformasN43AccessTests. Con los cobros de enero a septiembre de 2026 de la copia pruebas-main-02 contra las ventas (antes de facturarlas como nominales), cruzan las 21 transferencias de Booking y 63 de las 79 de Airbnb; las 16 restantes son reservas cuyo cobro no es total menos comisión (modificadas o con ajustes de Airbnb) y quedan para conciliar a mano.
+Hecho el 2026-11-25 (PR #171): `ReglasCobrosPlataformas` (cruce sin BD) y `ServicioCobrosPlataformasN43` (proponer, conciliar y deshacer) en src/ProConta.Norma43/Plataformas; diálogo `DialogosLineasN43.ConciliarPlataformas` con `CobrosPlataformasN43VM`; migración `20261125_1600_COBROS_PLATAFORMAS_N43` (esquema 86: tabla CobrosParcialesN43 y plazos de cobro en OrigenesVenta); pruebas CobrosPlataformasN43Tests y CobrosPlataformasN43AccessTests. Con los cobros de enero a septiembre de 2026 de la copia pruebas-main-02 contra las ventas (antes de facturarlas como nominales), cruzan las 21 transferencias de Booking y 63 de las 79 de Airbnb; las 16 restantes son reservas cuyo cobro no es total menos comisión (modificadas o con ajustes de Airbnb) y quedan para conciliar a mano.
+Validado por el propietario el 2026-12-02.
 **Aceptación:** con datos de prueba, un cobro de Booking de dos reservas y una reserva de Airbnb pagada en tres transferencias quedan conciliados contra sus facturas; la diferencia con el total de cada factura (comisión y cargo de pago) cuadra con la compensación de la factura de compra de la plataforma; lo que no cruza queda para conciliar a mano, con su motivo.
 
 ## Decisions
@@ -19,6 +19,7 @@ Hecho, pendiente de validar por el propietario (2026-11-25): `ReglasCobrosPlataf
 - 2026-11-25 15:21 · Enlace (propietario P1 a): los cobros se reparten por orden (facturas por entrada, cobros por fecha); el cobro que completa una factura va en Facturas.LineaN43 (con CobrosFacturasN43, como «Buscar por importe…») y cada trozo que no la completa va en la tabla nueva CobrosParcialesN43 (IdFactura, LineaN43, Importe; sin relación con Facturas porque esa tabla ya tiene los 32 índices que admite Access). La rejilla, las facturas enlazadas de la conciliación y la actualización de textos leen también los trozos. A cada línea sin contabilizar se le pone la 430 del cliente de sus facturas (la de la plataforma, que comparten los huéspedes) con origen PLATAFORMA; el asiento lo sigue haciendo la conciliación de la línea y la comisión la cuadra la compensación 410/430 (facturacion/reservas/compensacion-comision).
 - 2026-11-25 15:21 · Alcance (propietario P2): todo 2026; el propietario volverá a emitir las facturas de 2026 como nominales. El periodo es el de los ejercicios marcados en la pantalla (reservas con entrada desde 90 días antes).
 - 2026-11-25 15:21 · Deshacer («Quitar el cobro de la reserva»): quita el cobro de las facturas de reservas de plataforma de las líneas seleccionadas y de todo su cruce (los demás trozos de la misma factura y las demás facturas del mismo cobro), todo o nada; no toca la cuenta de las líneas ni sus asientos, ni los recibos de remesas.
+- 2026-12-02 08:48 · Validado por el propietario («Ok, probado.», PR #171): pasa a estable.
 
 ## Requirements
 - 2026-11-25 13:53 · ¿Puedes revisar si hay alguna forma fácil de casar las reservas con las líneas N43?
