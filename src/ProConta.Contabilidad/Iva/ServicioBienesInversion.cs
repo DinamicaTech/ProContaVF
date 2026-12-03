@@ -562,6 +562,8 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
                 [config.AjustesNegativos] = "Ajustes negativos en IVA de activo corriente",
                 [config.AjustesPositivos] = "Ajustes positivos en IVA de activo corriente",
             };
+            // La 472 de la compra puede no existir aún en el ejercicio de la venta (la compra es de un año anterior): se da de alta como las demás.
+            nombres.TryAdd(cuentaIva, "Hacienda Pública, IVA soportado");
             var centro = b.IdCentroCoste is int ic ? await bd.EjecutarAsync(async s => await s.ConsultarPrimeroAsync("SELECT Codigo, Nombre FROM CentrosCoste WHERE IdCentroCoste = ?",
                 f => $"{(f.Texto("Codigo") ?? "").Trim()} · {(f.Texto("Nombre") ?? "").Trim()}".Trim(' ', '·'), ic)) : null;
             var lineas = CalculoBienesInversion.LineasVenta(reg, cuentaIva, config, centro);
