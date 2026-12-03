@@ -1,5 +1,6 @@
 ﻿using ProConta.Activos.Gestion;
 using ProConta.Activos.Subcuentas;
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Contenedor;
@@ -210,7 +211,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
         ActivosDeCentro r;
         try { r = await contexto.Servicio.ActivosDeCentroAsync(contexto.Trabajo, textoCentro); }
-        catch (Exception ex) { dialogos.Error("No he podido buscar el activo", $"{ex.Message} Vuelve a intentarlo o abre Datos maestros › Activos."); return; }
+        catch (Exception ex) { dialogos.MostrarErrores("No he podido buscar el activo", [FalloActivos.Explicar(ex, "Activos.BuscarCentro", $"No he podido buscar el activo del centro de coste «{textoCentro}».", "Vuelve a intentarlo o búscalo tú en Datos maestros › Activos.")]); return; }
         switch (r.Activos.Count)
         {
             case 1:
@@ -241,7 +242,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
     {
         IReadOnlyList<OperacionSubcuenta> propuesta;
         try { propuesta = await contexto.Servicio.ProponerSubcuentasAsync(contexto.Trabajo, ids); }
-        catch (Exception ex) { dialogos.Error("No he podido preparar la propuesta de subcuentas", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return false; }
+        catch (Exception ex) { dialogos.MostrarErrores("No he podido preparar la propuesta de subcuentas", [FalloActivos.Explicar(ex, "Activos.PropuestaSubcuentas", "No he podido leer las subcuentas que le faltan al activo.", "Pulsa Actualizar (F5) y vuelve a pulsar «Generar las que falten…».")]); return false; }
         if (!sinPreguntar && ids.Count == 1 && propuesta.Any(o => o.Accion == AccionSubcuenta.Crear))
             return await FormularioSubcuentasAsync(ids.First(), titulo, propuesta);
         propuesta = propuesta.Where(o => !o.Omitida).ToList();
@@ -262,13 +263,14 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         try
         {
             var r = await contexto.Servicio.GenerarSubcuentasAsync(contexto.Trabajo, ids);
-            if (!r.EsCorrecto) { dialogos.Error("No se han generado las subcuentas", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return false; }
+            if (!r.EsCorrecto) { dialogos.MostrarErrores("No se han generado las subcuentas", r.Errores); return false; }
             InformarGeneracion(r.Valor);
             return true;
         }
         catch (Exception ex)
         {
-            dialogos.Error("No se han generado las subcuentas", $"{ex.Message} Lo hecho hasta el fallo se conserva; pulsa «Generar las que falten…» otra vez para terminar.");
+            dialogos.MostrarErrores("No se han generado las subcuentas", [FalloActivos.Explicar(ex, "Activos.GenerarSubcuentas", "No he podido terminar de generar las subcuentas.",
+                "Lo hecho hasta el fallo se conserva: pulsa «Generar las que falten…» otra vez para terminar.")]);
             return true;
         }
     }
@@ -281,13 +283,14 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         try
         {
             var r = await contexto.Servicio.GenerarSubcuentasAsync(contexto.Trabajo, [idActivo], vm.Decisiones());
-            if (!r.EsCorrecto) { dialogos.Error("No se han generado las subcuentas", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return false; }
+            if (!r.EsCorrecto) { dialogos.MostrarErrores("No se han generado las subcuentas", r.Errores); return false; }
             InformarGeneracion(r.Valor);
             return true;
         }
         catch (Exception ex)
         {
-            dialogos.Error("No se han generado las subcuentas", $"{ex.Message} Lo hecho hasta el fallo se conserva; pulsa «Generar las que falten…» en la ficha para terminar.");
+            dialogos.MostrarErrores("No se han generado las subcuentas", [FalloActivos.Explicar(ex, "Activos.GenerarSubcuentas", "No he podido terminar de generar las subcuentas del activo.",
+                "Lo hecho hasta el fallo se conserva: pulsa «Generar las que falten…» en el apartado Subcuentas de la ficha para terminar.")]);
             return true;
         }
     }
@@ -319,7 +322,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
         Financieros.InversionDeActivo? inversion;
         try { inversion = await contexto.Servicio.InversionAsync(idActivo); }
-        catch (Exception ex) { dialogos.Error("No he podido leer el activo", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return; }
+        catch (Exception ex) { dialogos.MostrarErrores("No he podido leer el activo", [FalloActivos.Explicar(ex, "Activos.LeerInversion", $"No he podido leer las participaciones del activo {codigo}.", "Pulsa Actualizar (F5) y vuelve a intentarlo.")]); return; }
         if (inversion is null)
         {
             dialogos.Error("No es un activo financiero", $"El activo {codigo} no tiene ISIN, así que no se le pueden anotar {(esVenta ? "ventas" : "compras")} de participaciones. " +
@@ -328,7 +331,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         }
         if (esVenta && inversion.Participaciones <= 0m)
         {
-            dialogos.Error("No le quedan participaciones", $"El activo {codigo} no tiene participaciones que vender.");
+            dialogos.Error("No le quedan participaciones", $"El activo {codigo} no tiene participaciones que vender. Si crees que le quedan, revisa sus compras y ventas en la pestaña Operaciones de su ficha.");
             return;
         }
         var vm = new NuevaCompraVM(contexto, idActivo, codigo, inversion, esVenta);
@@ -348,8 +351,8 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
         Resultado<Baja.DatosBajaActivo> datos;
         try { datos = await contexto.Servicio.DatosBajaAsync(contexto.Trabajo, idActivo); }
-        catch (Exception ex) { dialogos.Error("No he podido preparar la baja", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return; }
-        if (!datos.EsCorrecto) { dialogos.Error("No se puede dar de baja", string.Join(Environment.NewLine, datos.Errores.Select(e => e.TextoOperador()))); return; }
+        catch (Exception ex) { dialogos.MostrarErrores("No he podido preparar la baja", [FalloActivos.Explicar(ex, "Activos.PrepararBaja", "No he podido leer los datos del activo para proponer la baja.", "Pulsa Actualizar (F5) y vuelve a pulsar «Dar de baja o vender…».")]); return; }
+        if (!datos.EsCorrecto) { dialogos.MostrarErrores("No se puede dar de baja", datos.Errores); return; }
         var vm = new BajaActivoVM(contexto, datos.Valor);
         if (!dialogos.DarDeBaja(vm) || vm.Grabado is not { } e) return;
         contexto.Avisar(e.Precio > 0m ? $"Venta de {vm.Codigo} contabilizada; el activo pasa a inactivo." : $"{vm.Codigo} dado de baja; pasa a inactivo.");
@@ -375,7 +378,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
         IReadOnlyList<int> asientos;
         try { asientos = await contexto.Servicio.AsientosBajaAsync(contexto.Trabajo.IdSociedad, idActivo); }
-        catch (Exception ex) { dialogos.Error("No he podido leer la baja", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return; }
+        catch (Exception ex) { dialogos.MostrarErrores("No he podido leer la baja", [FalloActivos.Explicar(ex, "Activos.LeerBaja", $"No he podido leer los asientos de la baja de {codigo}.", "Pulsa Actualizar (F5) y vuelve a pulsar «Deshacer la baja…».")]); return; }
         var explicacion = asientos.Count == 0
             ? $"{codigo} no tiene asientos de baja de este proceso (se dio de baja antes o fuera de él): solo se le quita la fecha de baja y vuelve a estar en uso."
             : $"Se borran los {asientos.Count} asientos de la baja de {codigo} (quedan en los asientos borrados con este motivo), se le quita la fecha de baja y vuelve a estar en uso. " +
@@ -384,9 +387,9 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         try
         {
             var r = await contexto.Servicio.DeshacerBajaAsync(contexto.Trabajo.IdSociedad, idActivo, motivo, contexto.Operador);
-            if (!r.EsCorrecto) { dialogos.Error("No se ha deshecho la baja", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { dialogos.MostrarErrores("No se ha deshecho la baja", r.Errores); return; }
         }
-        catch (Exception ex) { dialogos.Error("No se ha deshecho la baja", $"{ex.Message} No se ha cambiado nada; vuelve a intentarlo."); return; }
+        catch (Exception ex) { dialogos.MostrarErrores("No se ha deshecho la baja", [FalloActivos.Explicar(ex, "Activos.DeshacerBaja", $"No he podido deshacer la baja de {codigo}; no se ha cambiado nada.", "Vuelve a pulsar «Deshacer la baja…».")]); return; }
         contexto.Avisar($"Baja de {codigo} deshecha: vuelve a estar en uso.");
         Cambiado();
         if (_fichas.FirstOrDefault(f => f.IdActivo == idActivo) is { } ficha) _ = ficha.CargarAsync();
@@ -395,4 +398,30 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
     internal void SinPermiso() => dialogos.Error("Sin permiso para los activos",
         "No tienes permiso para ver ni modificar los activos: la acción «Activos» tiene grupos asignados (o, sin grupos, la de editar Parámetros y tablas) y el tuyo no está entre ellos. " +
         "Pídeselo a quien administra los permisos.");
+}
+
+/// <summary>
+/// Errores de la pantalla de activos cuando falla una lectura o una grabación (regla «Mensajes de error»): el texto técnico va al detalle
+/// copiable y el operador ve qué no se ha hecho, por qué suele pasar y qué hacer.
+/// </summary>
+internal static class FalloActivos
+{
+    /// <summary>Causa habitual de un fallo inesperado al leer o grabar en la BD.</summary>
+    public const string CausaBd = "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que la carpeta donde está no esté disponible ahora.";
+
+    /// <summary>Qué hacer si el fallo se repite (con el aviso común, que tiene «Copiar»).</summary>
+    public const string SiSeRepite = " Si se repite, pulsa «Copiar» en el aviso y envíaselo a quien te da soporte.";
+
+    public static ProConta.Nucleo.Resultados.Error Explicar(Exception ex, string codigo, string mensaje, string accion) =>
+        ErrorDeExcepcion.Explicar(ex, codigo, mensaje, CausaBd, accion + SiSeRepite);
+
+    /// <summary>Lo mismo en una línea, para un recuadro de errores o una barra de estado (sin texto técnico).</summary>
+    public static string Texto(Exception ex, string mensaje, string accion) =>
+        ErrorDeExcepcion.Texto(ex, mensaje, CausaBd, accion + " Si se repite, avisa a quien te da soporte.");
+
+    /// <summary>En una línea, un fallo al pedir cotizaciones o precios por internet (Yahoo Finance, EODHD o el Banco Central Europeo).</summary>
+    public static string TextoCotizaciones(Exception ex, string mensaje, string accion) =>
+        ErrorDeExcepcion.Texto(ex, mensaje,
+            "No he podido hablar con el proveedor de cotizaciones (Yahoo Finance o EODHD) o no he entendido lo que ha devuelto; suele ser la conexión a internet.",
+            accion);
 }

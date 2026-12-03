@@ -59,8 +59,9 @@ public sealed class ClienteYahooFinance(HttpClient http)
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return Resultado<string>.Fallo(new Error("Yahoo.SinConexion", "No he podido conectar con Yahoo Finance.", null, ex.Message,
-                "Comprueba la conexión a internet y vuelve a intentarlo; si no, escribe el precio a mano."));
+            return Resultado<string>.Fallo(new Error("Yahoo.SinConexion", "No he podido conectar con Yahoo Finance.", null,
+                ex is TaskCanceledException ? "No ha respondido a tiempo." : "No hay conexión a internet o el servicio no está disponible.",
+                "Comprueba la conexión a internet y vuelve a intentarlo; si no, escribe el precio a mano.", DetalleTecnico: ex.Message));
         }
     }
 

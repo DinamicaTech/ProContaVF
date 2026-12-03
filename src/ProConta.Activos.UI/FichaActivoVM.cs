@@ -225,7 +225,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el activo: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FalloActivos.Texto(ex, "No he podido leer el activo.", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
         finally { Ocupado = false; }
     }
@@ -331,7 +331,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Error("No he podido leer este apartado", $"{ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.");
+            _modulo.Dialogos.MostrarErrores("No he podido leer este apartado", [FalloActivos.Explicar(ex, "Activos.LeerApartado", "No he podido leer este apartado de la ficha del activo.", "Pulsa Actualizar (F5) para volver a intentarlo.")]);
         }
     }
 
@@ -513,7 +513,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             Revalidar();
             Cambio();
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido leer los centros de coste", $"{ex.Message} Vuelve a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No he podido leer los centros de coste", [FalloActivos.Explicar(ex, "Activos.LeerCentros", "No he podido leer los centros de coste de la sociedad.", "Vuelve a pulsar el botón para elegir el centro.")]); }
     }
 
     public async Task<bool> GuardarAsync()
@@ -533,10 +533,10 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         try
         {
             var cambio = await _modulo.Contexto.Servicio.ProponerCambioTipoAsync(_modulo.Contexto.Trabajo, d);
-            if (!cambio.EsCorrecto) return Fallo("No se puede guardar", cambio.Errores.Select(e => e.TextoOperador()));
+            if (!cambio.EsCorrecto) return Fallo("No se puede guardar", cambio.Errores);
             if (cambio.Valor is { HayAlgo: true } c && !ConfirmarCambio(c, d)) return false;
             var r = await _modulo.Contexto.Servicio.GuardarAsync(_modulo.Contexto.Trabajo, d, _ficha.Version);
-            if (!r.EsCorrecto) return Fallo("No se ha guardado el activo", r.Errores.Select(e => e.TextoOperador()));
+            if (!r.EsCorrecto) return Fallo("No se ha guardado el activo", r.Errores);
             GuardadoFallido = false;
             _modulo.Contexto.Avisar($"Activo {d.Codigo} guardado.");
             if (r.Valor.Count > 0)
@@ -551,15 +551,15 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         }
         catch (Exception ex)
         {
-            return Fallo("No se ha guardado el activo", [$"{ex.Message} Tus cambios siguen en la ficha: vuelve a pulsar Guardar."]);
+            return Fallo("No se ha guardado el activo", [FalloActivos.Explicar(ex, "Activos.Guardar", "No he podido guardar el activo; tus cambios siguen en la ficha.", "Vuelve a pulsar Guardar.")]);
         }
         finally { Ocupado = false; }
     }
 
-    private bool Fallo(string titulo, IEnumerable<string> errores)
+    private bool Fallo(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores)
     {
         GuardadoFallido = true;
-        _modulo.Dialogos.Error(titulo, string.Join(Environment.NewLine + Environment.NewLine, errores));
+        _modulo.Dialogos.MostrarErrores(titulo, errores);
         return false;
     }
 
@@ -585,7 +585,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             if (cuentas.Count == 0) { _modulo.Dialogos.Error("Sin subcuentas", "Este activo no tiene subcuentas en el ejercicio de trabajo. Ve a Subcuentas › «Generar las que falten…»."); return; }
             abrir(cuentas, ejercicios);
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido abrir el Mayor", $"{ex.Message} Vuelve a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No he podido abrir el Mayor", [FalloActivos.Explicar(ex, "Activos.AbrirMayor", "No he podido leer las subcuentas del activo para abrir su Mayor.", "Vuelve a intentarlo.")]); }
     }
 
     // ================= Cuenta de resultados =================
@@ -623,7 +623,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     {
         if (_ficha is null) return;
         try { await CargarCuentaAsync(); }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido calcular la cuenta de resultados", $"{ex.Message} Pulsa Actualizar (F5) para volver a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No he podido calcular la cuenta de resultados", [FalloActivos.Explicar(ex, "Activos.CuentaResultados", "No he podido leer los apuntes del activo para su cuenta de resultados.", "Pulsa Actualizar (F5) para volver a intentarlo.")]); }
     }
 
     private async Task CargarCuentaAsync()
@@ -726,7 +726,15 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
                 $"Cuenta de resultados de {Nombre} ({Codigo}) · {c.Ejercicio}" + (_generales ? " · con su parte de gastos generales" : ""));
             _modulo.Dialogos.AbrirFichero(ruta);
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido guardar el Excel", $"{ex.Message} Si el fichero está abierto en Excel, ciérralo y vuelve a intentarlo."); }
+        catch (Exception ex)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido guardar el Excel", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Activos.ExportarExcel",
+                $"No he podido guardar la cuenta de resultados en {ruta}.",
+                ex is UnauthorizedAccessException ? "No tienes permiso para escribir en esa carpeta."
+                    : ex is System.IO.IOException ? "El fichero está abierto en Excel o la carpeta no está disponible." : "No he podido escribir el fichero.",
+                ex is UnauthorizedAccessException ? "Vuelve a exportar y guárdalo en otra carpeta (por ejemplo, Documentos)."
+                    : "Si el fichero está abierto en Excel, ciérralo y vuelve a exportar; si no, guárdalo en otra carpeta.")]);
+        }
     }
 
     // ================= Subcuentas =================

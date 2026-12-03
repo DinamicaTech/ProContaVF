@@ -73,7 +73,7 @@ public sealed class NuevaCompraVM : ModeloVista
             IdOperacion = r.Valor;
             Guardada?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex) { Errores = $"· No se ha guardado la {(EsVenta ? "venta" : "compra")}: {ex.Message} No se ha grabado nada; vuelve a pulsar «{TextoGuardar}»."; }
+        catch (Exception ex) { Errores = "· " + FalloActivos.Texto(ex, $"No se ha guardado la {(EsVenta ? "venta" : "compra")}; no se ha grabado nada.", $"Vuelve a pulsar «{TextoGuardar}»."); }
         finally { Ocupado = false; }
     }
 }

@@ -26,7 +26,7 @@ public sealed class ServicioCotizaciones(ClienteYahooFinance yahoo, ClienteEodhd
     public async Task<Resultado<BusquedaIsin>> BuscarPorIsinAsync(string isin, CancellationToken cancelacion = default)
     {
         isin = Isin.Normalizar(isin);
-        if (Isin.Error(isin) is { } error) return Resultado<BusquedaIsin>.Fallo(new Error("Isin.NoValido", error));
+        if (Isin.Error(isin) is { } error) return Resultado<BusquedaIsin>.Fallo(new Error("Isin.NoValido", error, isin, null, "Corrige el ISIN en su campo y vuelve a pulsar «Buscar»."));
 
         // 1. Yahoo. Por ISIN solo da uno o dos listados (a veces uno regional sin precios), así que se vuelve a buscar por el nombre largo que
         //    devuelve y se añaden los listados con exactamente ese nombre (la clase de distribución, con otro nombre, no entra). La moneda sale del
