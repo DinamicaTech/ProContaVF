@@ -170,4 +170,89 @@ public sealed class BienesInversionAccessTests : IDisposable
         var b = (await servicio.BienesAsync("T01")).Single();
         Assert.Equal((false, "Prueba", 12.5m, true), (b.EsBienInversion, b.Motivo, b.PorcentajeInicial, b.EsInmueble));
     }
+
+    [Fact]
+    public async Task LaVentaGrabaSuRegularizacionUnicaEnSuTrimestreYSePuedeDeshacer()
+    {
+        // venta-bien-inversion: 1.282,89 € de IVA deducidos al 14 % (179,60 €), comprado en 2023 y vendido sujeto el 20/05/2026: quedan 2026 y
+        // 2027: (1.282,89 − 179,60) × 2 / 5 = 441,32 a favor, contra la 4720021 de la compra, en el 303 del 2T.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var turismo = (await servicio.CandidatasAsync(_ctx)).Single(x => x.NumeroFactura == "F23-0412");
+        Assert.True((await servicio.AltaAsync(_ctx, [turismo], _actor)).EsCorrecto);
+        Assert.True((await servicio.GrabarAsync(_ctx, _actor)).EsCorrecto);
+        var id = (await servicio.BienesAsync("T01")).Single().Id;
+
+        var r = await servicio.RegistrarVentaAsync("T01", id, new DateTime(2026, 5, 20), TipoTransmisionBienInversion.VentaSujeta, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
+        Assert.Equal((2, 441.32m, 2), (r.Valor.Regularizacion.AnosQueQuedan, r.Valor.Regularizacion.Importe, r.Valor.Regularizacion.Trimestre));
+        Assert.NotNull(r.Valor.IdAsiento);
+        // El bien ya no entra en la regularización anual de 2026: su asiento del 31/12 se ha borrado.
+        Assert.Equal(0, Convert.ToInt32(await LeerAsync("SELECT COUNT(*) FROM Asientos WHERE CodigoProceso = ?", CalculoBienesInversion.CodigoProceso), CultureInfo.InvariantCulture));
+        Assert.Equal(441.32m, Convert.ToDecimal(await LeerAsync("SELECT ImporteDebe FROM Apuntes WHERE IdAsiento = ? AND CuentaContable = '4720021'", r.Valor.IdAsiento), CultureInfo.InvariantCulture));
+        Assert.Equal(441.32m, Convert.ToDecimal(await LeerAsync("SELECT ImporteHaber FROM Apuntes WHERE IdAsiento = ? AND CuentaContable = '6391000'", r.Valor.IdAsiento), CultureInfo.InvariantCulture));
+        Assert.Equal(new DateTime(2026, 5, 20), Convert.ToDateTime(await LeerAsync("SELECT FechaContable FROM Asientos WHERE IdAsiento = ?", r.Valor.IdAsiento), CultureInfo.InvariantCulture));
+        Assert.Equal(1, Convert.ToInt32(await LeerAsync("SELECT COUNT(*) FROM RegularizacionesBienesInversion WHERE EsVenta = True AND Importe = 441.32"), CultureInfo.InvariantCulture));
+
+        var (_, _, _, iva) = await new LectorLineasIva(Bd).CalcularAsync(_ctx);
+        var c43 = iva.Modelo303.Linea(Calculo303.ClaveRegularizacionBienesInversion);
+        Assert.Equal((441.32m, 0m), (c43.En(2).Cuota, c43.En(4).Cuota));
+
+        var libro = await servicio.LibroAsync(_ctx);
+        var b = libro.Bienes.Single();
+        Assert.Equal((EstadoBienInversion.Transmitido, TipoTransmisionBienInversion.VentaSujeta), (b.Estado, b.Bien.Transmision!.Value));
+        Assert.Equal(441.32m, libro.Ventas[id].Importe);
+        Assert.Equal("BienesInversion.YaTransmitido", (await servicio.RegistrarVentaAsync("T01", id, new DateTime(2026, 6, 1), TipoTransmisionBienInversion.VentaExenta, _actor)).Error!.Codigo);
+        Assert.Equal("BienesInversion.Transmitido", (await servicio.CambiarAnoInicioAsync(id, 2024, _actor)).Error!.Codigo);
+
+        var d = await servicio.DeshacerVentaAsync("T01", id, "Prueba", _actor);
+        Assert.True(d.EsCorrecto, d.Error?.TextoOperador());
+        Assert.Equal(0, Convert.ToInt32(await LeerAsync("SELECT COUNT(*) FROM Asientos WHERE CodigoProceso = ?", CalculoBienesInversion.CodigoProcesoVenta), CultureInfo.InvariantCulture));
+        Assert.Equal(0, Convert.ToInt32(await LeerAsync("SELECT COUNT(*) FROM RegularizacionesBienesInversion"), CultureInfo.InvariantCulture));
+        var vuelta = (await servicio.BienesAsync("T01")).Single();
+        Assert.Null(vuelta.FechaTransmision);
+        Assert.Null(vuelta.Transmision);
+
+        // Exenta en el 4T: −179,60 × 2 / 5 = −71,84, en contra, contra la 6341.
+        var e = await servicio.RegistrarVentaAsync("T01", id, new DateTime(2026, 11, 3), TipoTransmisionBienInversion.VentaExenta, _actor);
+        Assert.True(e.EsCorrecto, e.Error?.TextoOperador());
+        Assert.Equal(-71.84m, e.Valor.Regularizacion.Importe);
+        Assert.Equal(71.84m, Convert.ToDecimal(await LeerAsync("SELECT ImporteDebe FROM Apuntes WHERE IdAsiento = ? AND CuentaContable = '6341000'", e.Valor.IdAsiento), CultureInfo.InvariantCulture));
+        var (_, _, _, iva4) = await new LectorLineasIva(Bd).CalcularAsync(_ctx);
+        Assert.Equal(-71.84m, iva4.Modelo303.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(4).Cuota);
+        // La 4729 no lleva la venta: la liquidación del 4T no se queja de la prorrata.
+        var liquidacion = await new ServicioLiquidacionIva(Bd, new MotorAsientosAccess(Bd), new CatalogoCuentasAccess(Bd)).ProponerAsync(_ctx, 4);
+        Assert.NotEqual("LiquidacionIva.ProrrataSinRegularizar", liquidacion.Error?.Codigo);
+    }
+
+    [Fact]
+    public async Task LaBajaSinVentaSoloSacaElBienDelLibroYElAnoDeInicioNoCambiaConAnosGrabados()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var turismo = (await servicio.CandidatasAsync(_ctx)).Single(x => x.NumeroFactura == "F23-0412");
+        Assert.True((await servicio.AltaAsync(_ctx, [turismo], _actor)).EsCorrecto);
+        var id = (await servicio.BienesAsync("T01")).Single().Id;
+
+        // Año de inicio de uso: con 2026 grabado no se cambia (P3 a); deshecho, sí.
+        Assert.True((await servicio.GrabarAsync(_ctx, _actor)).EsCorrecto);
+        var bloqueado = await servicio.CambiarAnoInicioAsync(id, 2024, _actor);
+        Assert.Equal("BienesInversion.ConRegularizaciones", bloqueado.Error!.Codigo);
+        Assert.Contains("2026", bloqueado.Error.Mensaje);
+        Assert.Equal("BienesInversion.AnoInicio", (await servicio.CambiarAnoInicioAsync(id, 2022, _actor)).Error!.Codigo);
+        Assert.True((await servicio.DeshacerAsync(_ctx, _actor, "Prueba")).EsCorrecto);
+        Assert.True((await servicio.CambiarAnoInicioAsync(id, 2024, _actor)).EsCorrecto);
+        var libro = await servicio.LibroAsync(_ctx);
+        Assert.Equal((2024, 2028, 3), (libro.Bienes.Single().Bien.AnoInicioUso, libro.Bienes.Single().Bien.UltimoAno, libro.Bienes.Single().AnoDelPeriodo));
+
+        // Baja sin venta (P4 a): sin asiento, el bien sale del libro.
+        var r = await servicio.RegistrarVentaAsync("T01", id, new DateTime(2026, 7, 1), TipoTransmisionBienInversion.SinVenta, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
+        Assert.Null(r.Valor.IdAsiento);
+        Assert.Equal(0, Convert.ToInt32(await LeerAsync("SELECT COUNT(*) FROM Asientos WHERE CodigoProceso = ?", CalculoBienesInversion.CodigoProcesoVenta), CultureInfo.InvariantCulture));
+        Assert.Equal(EstadoBienInversion.Transmitido, (await servicio.LibroAsync(_ctx)).Bienes.Single().Estado);
+        Assert.True((await servicio.DeshacerVentaAsync("T01", id, "Prueba", _actor)).EsCorrecto);
+        Assert.Null((await servicio.BienesAsync("T01")).Single().FechaTransmision);
+    }
 }
+

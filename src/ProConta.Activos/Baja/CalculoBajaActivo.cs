@@ -83,7 +83,7 @@ public static class CalculoBajaActivo
 
     /// <summary>Los bienes de inversión del activo que aún están en su periodo de regularización el año de la baja y no han salido del libro.</summary>
     public static IReadOnlyList<BienInversion> BienesEnPeriodo(IEnumerable<BienInversion> bienes, DateTime fecha) =>
-        bienes.Where(b => b.EsBienInversion && b.FechaTransmision is null && fecha.Year >= b.AnoInicioUso && fecha.Year <= b.UltimoAno).OrderBy(b => b.FechaCompra).ToList();
+        bienes.Where(b => b.EsBienInversion && b.FechaTransmision is null && fecha.Year >= b.AnoCompra && fecha.Year <= b.UltimoAno).OrderBy(b => b.FechaCompra).ToList();
 
     public static PropuestaBaja Proponer(DatosBajaActivo d, EntradaBaja e)
     {

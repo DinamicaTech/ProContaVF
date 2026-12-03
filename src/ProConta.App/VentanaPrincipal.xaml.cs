@@ -781,6 +781,8 @@ public partial class VentanaPrincipal : Window
             {
                 AbrirMayor = (cuentasMayor, anios) => { if (anios.Count == 0) _mayor.Abrir(cuentasMayor); else _mayor.Abrir(cuentasMayor, anios); },
                 AbrirAmortizacion = () => _amortizacion.Abrir(),
+                // Baja con venta de un activo con bienes de inversión en periodo: su regularización única del IVA (venta-bien-inversion).
+                RegistrarVentaBienInversion = t => _bienesInversion.RegistrarVentaDeActivo(t),
                 AbrirFacturaCompra = id => _compras.AbrirFactura(id),
                 AbrirFacturaVenta = id => _facturacion.AbrirFactura(id),
                 AbrirProgramada = id => _facturacion.AbrirProgramada(id),

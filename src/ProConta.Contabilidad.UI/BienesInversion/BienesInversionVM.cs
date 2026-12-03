@@ -33,6 +33,13 @@ public interface IDialogosBienesInversion : IDialogosBase
     decimal? PedirPorcentaje(string titulo, string explicacion, decimal actual);
     /// <summary>Elige un activo de la sociedad. Null: cancelado; 0: quitar el activo.</summary>
     int? ElegirActivo(IReadOnlyList<ActivoBienInversion> activos, int? actual);
+    /// <summary>Pide el año de inicio de uso de un bien, entre <paramref name="minimo"/> y <paramref name="maximo"/>. Null: cancelado.</summary>
+    int? PedirAno(string titulo, string explicacion, int actual, int minimo, int maximo);
+    /// <summary>
+    /// «Registrar la venta…»: la fecha y si la venta está sujeta, exenta o no hay venta, con la regularización que sale en vivo
+    /// (<paramref name="calcular"/>). Null: cancelado.
+    /// </summary>
+    (DateTime Fecha, TipoTransmisionBienInversion Tipo)? RegistrarVenta(PropuestaVentaBien propuesta, Func<DateTime, TipoTransmisionBienInversion, RegularizacionVenta> calcular);
 }
 
 /// <summary>Fila del libro.</summary>
@@ -63,7 +70,13 @@ public sealed class FilaBienInversionVM(RegularizacionBien r, string? activo, de
     public string Estado => Datos.Estado switch
     {
         EstadoBienInversion.NoEsBien => "No es bien de inversión",
-        EstadoBienInversion.FueraDePeriodo => "Periodo terminado",
+        EstadoBienInversion.FueraDePeriodo => Bien.AnoInicioUso > Datos.Ejercicio ? "Aún sin usar" : "Periodo terminado",
+        EstadoBienInversion.Transmitido => Bien.Transmision switch
+        {
+            TipoTransmisionBienInversion.VentaSujeta => "Vendido (sujeta)",
+            TipoTransmisionBienInversion.VentaExenta => "Vendido (exenta)",
+            _ => "De baja sin venta",
+        },
         EstadoBienInversion.AnoDeCompra => "Año de compra",
         EstadoBienInversion.SinDefinitiva => "Falta la definitiva",
         EstadoBienInversion.Regulariza => Datos.Importe > 0m ? "Regulariza a favor" : "Regulariza en contra",
@@ -82,14 +95,24 @@ public sealed class FilaBienInversionVM(RegularizacionBien r, string? activo, de
     public string AyudaEstado => Datos.Estado switch
     {
         EstadoBienInversion.NoEsBien => Bien.Motivo ?? "Marcada como «no es bien de inversión»: no se regulariza.",
-        EstadoBienInversion.FueraDePeriodo => $"Su periodo de regularización fue de {Bien.AnoInicioUso} a {Bien.UltimoAno}: ya no se regulariza.",
-        EstadoBienInversion.AnoDeCompra => "Este año se dedujo con su prorrata: la regularización empieza el año que viene.",
+        EstadoBienInversion.FueraDePeriodo => Bien.AnoInicioUso > Datos.Ejercicio
+            ? $"Se empezó a usar en {Bien.AnoInicioUso}: hasta entonces no se regulariza."
+            : $"Su periodo de regularización fue de {Bien.AnoInicioUso} a {Bien.UltimoAno}: ya no se regulariza.",
+        EstadoBienInversion.Transmitido => Bien.Transmision is TipoTransmisionBienInversion.VentaSujeta or TipoTransmisionBienInversion.VentaExenta
+            ? $"Vendido el {Formatos.Fecha(Bien.FechaTransmision!.Value)}: la venta lleva su regularización única (art. 110 LIVA) y ya no tiene regularización anual."
+            : $"Dado de baja sin venta el {Formatos.Fecha(Bien.FechaTransmision!.Value)}: sale del libro sin regularizar.",
+        EstadoBienInversion.AnoDeCompra => Bien.AnoInicioUso > Bien.AnoCompra
+            ? $"Este año se dedujo con su prorrata. Empieza a usarse en {Bien.AnoInicioUso}: la regularización empieza ese año."
+            : "Este año se dedujo con su prorrata: la regularización empieza el año que viene.",
         EstadoBienInversion.SinDefinitiva => "El ejercicio no tiene la prorrata definitiva fijada: fíjala en Prorrata de IVA.",
         EstadoBienInversion.Regulariza => $"La definitiva se aparta más de 10 puntos del {Inicial} del año de compra: (IVA × % del año − deducido) / {Bien.Anos}.",
         _ => "La definitiva se aparta 10 puntos o menos del % del año de compra: no se regulariza.",
     };
 
     public bool EsBien => Bien.EsBienInversion;
+
+    /// <summary>Sigue en el libro: ni vendido ni dado de baja.</summary>
+    public bool EnLibro => Bien.FechaTransmision is null;
 
     private static string Porcentaje(decimal v) => v.ToString("0.##", Formatos.Cultura) + " %";
 }
@@ -142,7 +165,9 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
             () => !_ocupado && Una is { EsBien: true });
         NoEsBienCommand = new ComandoDelegado(() => _ = NoEsBienAsync(), () => !_ocupado && _seleccion.Count > 0 && _seleccion.All(f => f.EsBien));
         EsBienCommand = new ComandoDelegado(() => _ = EsBienAsync(), () => !_ocupado && _seleccion.Count > 0 && _seleccion.All(f => !f.EsBien));
-        VentaCommand = new ComandoDelegado(() => { }, () => false);
+        VentaCommand = new ComandoDelegado(() => _ = RegistrarVentaAsync(Una!, null), () => !_ocupado && Una is { EsBien: true, EnLibro: true });
+        DeshacerVentaCommand = new ComandoDelegado(() => _ = DeshacerVentaAsync(), () => !_ocupado && Una is { EnLibro: false, Bien.Transmision: not null });
+        AnoInicioCommand = new ComandoDelegado(() => _ = CambiarAnoInicioAsync(), () => !_ocupado && Una is { EsBien: true, EnLibro: true });
     }
 
     // ---------- pestaña ----------
@@ -173,6 +198,8 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
     public ICommand NoEsBienCommand { get; }
     public ICommand EsBienCommand { get; }
     public ICommand VentaCommand { get; }
+    public ICommand DeshacerVentaCommand { get; }
+    public ICommand AnoInicioCommand { get; }
 
     // ---------- estado ----------
     public string Subtitulo => $"Libro registro y regularización por la prorrata · {_ctx.RazonSocial} · {_ctx.Trabajo.Ejercicio}";
@@ -225,13 +252,18 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         {
             if (Una is not { EsBien: true } f || _libro is null) return [];
             var r = new List<FilaAnoBienVM>();
-            for (var ano = f.Bien.AnoInicioUso; ano <= f.Bien.UltimoAno; ano++)
+            for (var ano = Math.Min(f.Bien.AnoCompra, f.Bien.AnoInicioUso); ano <= f.Bien.UltimoAno; ano++)
             {
                 decimal? pct = ano == _libro.Ejercicio ? _libro.Definitiva : _libro.Prorratas.TryGetValue(ano, out var p) ? p : null;
                 var calc = CalculoBienesInversion.Calcular(f.Bien, ano, pct);
                 decimal? grabado = _libro.Regularizado.TryGetValue(f.Id, out var porAno) && porAno.TryGetValue(ano, out var g) ? g : null;
+                var venta = _libro.Ventas.TryGetValue(f.Id, out var v) && v.Ano == ano ? v : null;
                 var estado = calc.Estado switch
                 {
+                    EstadoBienInversion.Transmitido when venta is not null => $"Venta: regularización única de los años que quedan ({f.Bien.FechaTransmision:dd/MM/yyyy})",
+                    EstadoBienInversion.Transmitido when f.Bien.FechaTransmision?.Year == ano => $"{(f.Bien.Transmision is null or TipoTransmisionBienInversion.SinVenta ? "Baja sin venta" : "Vendido")} el {f.Bien.FechaTransmision:dd/MM/yyyy}",
+                    EstadoBienInversion.Transmitido => "Ya no se regulariza",
+                    EstadoBienInversion.FueraDePeriodo => "Antes de empezar a usarlo",
                     EstadoBienInversion.AnoDeCompra => $"Año de compra · se deduce el {f.Inicial}",
                     EstadoBienInversion.SinDefinitiva => ano > _libro.Ejercicio ? "Por venir" : "Sin la definitiva",
                     EstadoBienInversion.Regulariza when grabado is not null => "Regularizada",
@@ -241,7 +273,7 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
                 };
                 r.Add(new FilaAnoBienVM(ano.ToString(Formatos.Cultura), pct is decimal x ? x.ToString("0.##", Formatos.Cultura) + " %" : "—",
                     calc.Puntos is decimal pt && calc.Estado != EstadoBienInversion.AnoDeCompra ? (pt > 0 ? "+" : "") + pt.ToString("0.##", Formatos.Cultura) : "—",
-                    grabado is decimal gr ? Formatos.Importe(gr) : calc.Estado == EstadoBienInversion.Regulariza ? Formatos.Importe(calc.Importe) : "—",
+                    venta is not null ? Formatos.Importe(venta.Importe) : grabado is decimal gr ? Formatos.Importe(gr) : calc.Estado == EstadoBienInversion.Regulariza ? Formatos.Importe(calc.Importe) : "—",
                     estado, ano == _libro.Ejercicio));
             }
             return r;
@@ -466,6 +498,97 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) { _dialogos.MostrarErrores("No se ha guardado el cambio", [FallosLectura.Grabar(ex, "BienesInversion.Cambiar", "No he podido guardar el cambio en el bien de inversión.")]); return false; }
         finally { Ocupado = false; }
+    }
+
+    private async Task CambiarAnoInicioAsync()
+    {
+        if (Una is not { } f) return;
+        var b = f.Bien;
+        if (_dialogos.PedirAno($"Año de inicio de uso: {f.Descripcion}",
+                $"Año en que se empezó a usar el bien (comprado en {b.AnoCompra}). Si es el de compra, ese año se deduce con su prorrata y se regularizan los {b.Anos - 1} siguientes. " +
+                $"Si es posterior, el periodo empieza ese año y se regularizan los {b.Anos} años desde él (art. 107 LIVA).",
+                b.AnoInicioUso, b.AnoCompra, b.AnoCompra + 10) is not int ano || ano == b.AnoInicioUso) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _ctx.Servicio.CambiarAnoInicioAsync(f.Id, ano, _ctx.Actor);
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha cambiado el año de inicio de uso", r.Errores); return; }
+            _ctx.Avisar($"Año de inicio de uso: {ano}. Periodo de regularización hasta {ano + b.Anos - 1}.");
+        }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha cambiado el año de inicio de uso", [FallosLectura.Grabar(ex, "BienesInversion.AnoInicio", "No he podido guardar el año de inicio de uso del bien.")]); }
+        finally { Ocupado = false; }
+        await CargarAsync();
+    }
+
+    /// <summary>
+    /// «Registrar la venta…» de un bien (venta-bien-inversion): propone la fecha y el tipo (de la baja de su activo y su factura de venta, o de
+    /// <paramref name="desdeBaja"/> cuando lo lanza la baja de activos), pide confirmarlos con la regularización a la vista y la graba.
+    /// Devuelve false si el operador cancela.
+    /// </summary>
+    public async Task<bool> RegistrarVentaAsync(FilaBienInversionVM? fila, TransmisionBienInversion? desdeBaja, int? idBien = null)
+    {
+        var id = fila?.Id ?? idBien;
+        if (id is not int idB) return false;
+        PropuestaVentaBien? propuesta;
+        try { propuesta = await _ctx.Servicio.PropuestaVentaAsync(idB); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido preparar la venta", [FallosLectura.Grabar(ex, "BienesInversion.PropuestaVenta", "No he podido leer el bien para proponer su venta.", "Pulsa Actualizar y vuelve a pulsar «Registrar la venta…».")]); return false; }
+        if (propuesta is null) { _dialogos.Error("El bien ya no está en el libro", "Pulsa Actualizar."); return false; }
+        if (desdeBaja is not null)
+            propuesta = propuesta with { Fecha = desdeBaja.Fecha.Date, Tipo = desdeBaja.Tipo, Origen = "La fecha y el tipo son los que indicaste al dar de baja el activo." };
+        var b = propuesta.Bien;
+        if (_dialogos.RegistrarVenta(propuesta, (fecha, tipo) => CalculoBienesInversion.CalcularVenta(b, fecha, tipo)) is not { } elegido) return false;
+        Ocupado = true;
+        try
+        {
+            var r = await _ctx.Servicio.RegistrarVentaAsync(_ctx.Trabajo.IdSociedad, idB, elegido.Fecha, elegido.Tipo, _ctx.Actor);
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha registrado la venta", r.Errores); return true; }
+            var v = r.Valor;
+            var texto = elegido.Tipo == TipoTransmisionBienInversion.SinVenta
+                ? $"{b.Descripcion}: baja sin venta registrada; sale del libro sin regularizar."
+                : v.IdAsiento is int a
+                    ? $"Venta de {b.Descripcion} registrada: {Formatos.Importe(Math.Abs(v.Regularizacion.Importe))} {(v.Regularizacion.Importe > 0m ? "a favor" : "en contra")} en el asiento {a}, casilla 43 del 303 del {v.Regularizacion.Trimestre}T."
+                    : $"Venta de {b.Descripcion} registrada, sin regularización.";
+            if (v.Avisos.Count > 0)
+                _dialogos.Preguntar("Venta registrada", texto, v.Avisos, new OpcionMensaje("Entendido", "Cierra este aviso", Principal: true));
+            else _ctx.Avisar(texto);
+        }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha registrado la venta", [FallosLectura.Grabar(ex, "BienesInversion.Venta", "No he podido grabar la regularización de la venta del bien.")]); }
+        finally { Ocupado = false; }
+        await CargarAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Enganche con la baja de activos (activos 2026-12-02): por cada bien del activo que la baja dejó pendiente, «Registrar la venta…» con la
+    /// fecha y el tipo de la baja.
+    /// </summary>
+    public async Task RegistrarVentasDeActivoAsync(TransmisionBienInversion t)
+    {
+        IReadOnlyList<BienInversion> pendientes;
+        try { pendientes = await _ctx.Servicio.PendientesDeVentaAsync(_ctx.Trabajo.IdSociedad, t.IdActivo); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido leer los bienes de inversión del activo", [FallosLectura.Grabar(ex, "BienesInversion.PendientesVenta", "No he podido leer los bienes de inversión del activo dado de baja.", "Abre Bienes de inversión, elige el bien y pulsa «Registrar la venta…».")]); return; }
+        foreach (var b in pendientes)
+            if (!await RegistrarVentaAsync(null, t, b.Id)) break;
+    }
+
+    private async Task DeshacerVentaAsync()
+    {
+        if (Una is not { } f) return;
+        var motivo = _dialogos.PedirMotivo($"Deshacer la venta de {f.Descripcion}",
+            "Se borra el asiento de su regularización única (queda en los asientos borrados con este motivo) y el bien vuelve al libro. Si el trimestre de la venta ya está liquidado, hay que repetir su liquidación.");
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _ctx.Servicio.DeshacerVentaAsync(_ctx.Trabajo.IdSociedad, f.Id, motivo, _ctx.Actor);
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho la venta", r.Errores); return; }
+            var texto = $"Deshecha la venta de {f.Descripcion}: vuelve al libro.";
+            if (r.Valor.Count > 0) _dialogos.Preguntar("Venta deshecha", texto, r.Valor, new OpcionMensaje("Entendido", "Cierra este aviso", Principal: true));
+            else _ctx.Avisar(texto);
+        }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha deshecho la venta", [FallosLectura.Grabar(ex, "BienesInversion.DeshacerVenta", "No he podido borrar el asiento de la venta del bien.")]); }
+        finally { Ocupado = false; }
+        await CargarAsync();
     }
 
     private async Task VerAsync(int? id)

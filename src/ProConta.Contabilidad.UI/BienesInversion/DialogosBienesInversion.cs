@@ -191,6 +191,105 @@ public sealed class DialogosBienesInversion(Func<Window?> propietario) : IDialog
         d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         return d.ShowDialog() == true && lista.SelectedItem is ComboBoxItem { Tag: int elegido } ? elegido : null;
     }
+    public int? PedirAno(string titulo, string explicacion, int actual, int minimo, int maximo)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 540, SizeToContent = SizeToContent.Height };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var fila = new StackPanel { Orientation = Orientation.Horizontal };
+        fila.Children.Add(new TextBlock { Text = "Año de inicio de uso", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var caja = new TextBox { Width = 60, TextAlignment = TextAlignment.Right, Text = actual.ToString(CultureInfo.InvariantCulture), MaxLength = 4,
+            ToolTip = $"Un año de {minimo} a {maximo}" };
+        if (d.TryFindResource("Campo") is Style campo) caja.Style = campo;
+        fila.Children.Add(caja);
+        panel.Children.Add(fila);
+        var aviso = new TextBlock { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        panel.Children.Add(aviso);
+        d.Content = panel;
+        int? valor = null;
+        var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el año y recalcula el periodo del bien" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (int.TryParse(caja.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && v >= minimo && v <= maximo) { valor = v; d.DialogResult = true; }
+            else aviso.Text = $"Escribe un año de {minimo} a {maximo}.";
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { caja.Focus(); caja.SelectAll(); };
+        return d.ShowDialog() == true ? valor : null;
+    }
+
+    public (DateTime Fecha, TipoTransmisionBienInversion Tipo)? RegistrarVenta(PropuestaVentaBien propuesta, Func<DateTime, TipoTransmisionBienInversion, RegularizacionVenta> calcular)
+    {
+        var b = propuesta.Bien;
+        var d = new DialogoProConta { Title = $"Registrar la venta: {b.Descripcion}", Owner = propietario(), Width = 620, SizeToContent = SizeToContent.Height };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{(b.EsInmueble ? "Inmueble" : "Bien")} comprado el {Formatos.Fecha(b.FechaCompra)} con {Formatos.Importe(b.Cuota)} de IVA, deducido al " +
+                   $"{b.PorcentajeInicial.ToString("0.##", Formatos.Cultura)} % ({Formatos.Importe(b.Deducido)}). Periodo de regularización de {b.AnoInicioUso} a {b.UltimoAno}. " +
+                   "Si se vende dentro del periodo, su IVA se regulariza de una vez por los años que quedan, contando el de la venta (art. 110 LIVA), en el 303 del trimestre de la venta.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+        });
+        if (!string.IsNullOrWhiteSpace(propuesta.Origen))
+            panel.Children.Add(new TextBlock { Text = propuesta.Origen, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 10) });
+        var filaFecha = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        filaFecha.Children.Add(new TextBlock { Text = "Fecha de la venta o baja", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var fecha = new DatePicker { SelectedDate = propuesta.Fecha, Width = 130, ToolTip = "La de la factura de venta (o la de la baja). Decide el ejercicio y el trimestre del 303 en que se declara" };
+        filaFecha.Children.Add(fecha);
+        panel.Children.Add(filaFecha);
+        RadioButton Opcion(string texto, string ayuda) => new() { Content = texto, GroupName = "tipoVenta", Margin = new Thickness(0, 2, 0, 2), ToolTip = ayuda };
+        var sujeta = Opcion("Venta sujeta y no exenta de IVA", "La factura de venta lleva IVA: se regulariza como si el bien se usara al 100 % en operaciones con derecho a deducir los años que quedan");
+        var exenta = Opcion("Venta exenta de IVA", "La factura de venta no lleva IVA (por ejemplo, la segunda entrega de un inmueble): se regulariza al 0 % los años que quedan");
+        var sinVenta = Opcion("Baja sin venta (desguace, robo…)", "No hay entrega: el bien sale del libro sin regularizar (el art. 110 solo regulariza las ventas)");
+        sujeta.IsChecked = propuesta.Tipo == TipoTransmisionBienInversion.VentaSujeta;
+        exenta.IsChecked = propuesta.Tipo == TipoTransmisionBienInversion.VentaExenta;
+        sinVenta.IsChecked = propuesta.Tipo == TipoTransmisionBienInversion.SinVenta;
+        panel.Children.Add(sujeta);
+        panel.Children.Add(exenta);
+        panel.Children.Add(sinVenta);
+        var resultado = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.SemiBold };
+        panel.Children.Add(resultado);
+        var aviso = new TextBlock { Foreground = Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        panel.Children.Add(aviso);
+        d.Content = panel;
+
+        TipoTransmisionBienInversion? Tipo() => sujeta.IsChecked == true ? TipoTransmisionBienInversion.VentaSujeta
+            : exenta.IsChecked == true ? TipoTransmisionBienInversion.VentaExenta
+            : sinVenta.IsChecked == true ? TipoTransmisionBienInversion.SinVenta : null;
+        void Recalcular()
+        {
+            aviso.Text = "";
+            if (fecha.SelectedDate is not DateTime f || Tipo() is not { } t) { resultado.Text = "Elige la fecha y si la venta está sujeta, exenta o no hay venta."; return; }
+            if (t == TipoTransmisionBienInversion.SinVenta) { resultado.Text = "El bien sale del libro sin regularizar: no hay asiento."; return; }
+            var r = calcular(f, t);
+            resultado.Text = r.AnosQueQuedan == 0
+                ? $"La venta es posterior al último año del periodo ({b.UltimoAno}): no hay regularización, el bien solo sale del libro."
+                : $"({Formatos.Importe(b.Cuota)} × {r.Porcentaje.ToString("0", Formatos.Cultura)} % − {Formatos.Importe(b.Deducido)}) × {r.AnosQueQuedan} / {b.Anos} = " +
+                  $"{Formatos.Importe(r.Importe)} {(r.Importe > 0m ? "a favor" : r.Importe < 0m ? "en contra" : "")}. Va al 303 del {r.Trimestre}T de {f.Year}, casilla 43, " +
+                  "en un asiento en la fecha de la venta contra la 472 de la compra.";
+        }
+        fecha.SelectedDateChanged += (_, _) => Recalcular();
+        foreach (var o in new[] { sujeta, exenta, sinVenta }) o.Checked += (_, _) => Recalcular();
+        Recalcular();
+
+        (DateTime, TipoTransmisionBienInversion)? valor = null;
+        var aceptar = new Button { Content = "Registrar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Graba la regularización de la venta (o la baja sin venta) y saca el bien del libro" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No registra nada: el bien sigue en el libro" };
+        aceptar.Click += (_, _) =>
+        {
+            if (fecha.SelectedDate is not DateTime f) { aviso.Text = "Escribe la fecha de la venta o de la baja."; return; }
+            if (Tipo() is not { } t) { aviso.Text = "Elige si la venta está sujeta y no exenta, si está exenta o si es una baja sin venta."; return; }
+            if (f.Date < b.FechaCompra.Date) { aviso.Text = $"La fecha es anterior a la compra ({Formatos.Fecha(b.FechaCompra)})."; return; }
+            valor = (f.Date, t);
+            d.DialogResult = true;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        return d.ShowDialog() == true ? valor : null;
+    }
 }
 
 /// <summary>Bienes de inversión dentro del contenedor (contabilidad/procesos/regularizacion-bienes-inversion): una sola pestaña por sesión.</summary>
@@ -210,6 +309,16 @@ public sealed class ModuloBienesInversion(ContextoBienesInversion contexto, IAnf
         _vm = new BienesInversionVM(contexto, dialogos, () => _vm = null);
         anfitrion.Abrir(_vm);
         _ = _vm.CargarAsync();
+    }
+
+    /// <summary>
+    /// Enganche con la baja de activos (venta-bien-inversion): abre la pantalla y lanza «Registrar la venta…» de cada bien del activo que la baja
+    /// dejó pendiente, con la fecha y el tipo de la baja.
+    /// </summary>
+    public void RegistrarVentaDeActivo(TransmisionBienInversion t)
+    {
+        Abrir();
+        _ = _vm!.RegistrarVentasDeActivoAsync(t);
     }
 
     /// <summary>Si la pantalla está abierta, la vuelve a cargar (después de cambiar la prorrata definitiva).</summary>

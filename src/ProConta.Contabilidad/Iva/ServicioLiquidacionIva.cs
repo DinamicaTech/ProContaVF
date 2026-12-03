@@ -129,7 +129,8 @@ public sealed class ServicioLiquidacionIva(IBaseDatos bd, IMotorAsientos motor, 
             // El 303 del 4T deduce la regularización de la prorrata y la liquidación salda la 4729: tienen que coincidir
             // (contabilidad/procesos/prorrata). Si no, la diferencia caería en el ajuste sin explicación.
             // La 4729 lleva también la regularización de los bienes de inversión (casilla 43), que el 303 toma de su propio asiento.
-            var bienes = r303.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(4).Cuota;
+            // Las ventas de bienes del 4T (venta-bien-inversion) también van a la casilla 43, pero contra la 472, no contra la 4729.
+            var bienes = r303.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(4).Cuota - (await new LectorLineasIva(bd).VentasBienesInversionAsync(ctx, c))[3];
             var regularizacion = r303.Linea(Calculo303.ClaveRegularizacionProrrata).En(4).Cuota;
             var en4729 = saldos.Where(s => CalculoLiquidacionIva.EsRegularizacionProrrata(s.Cuenta)).Sum(s => s.Saldo) - bienes;
             if (regularizacion != en4729)

@@ -206,6 +206,16 @@ public sealed partial class ServicioActivos
         var ejercicio = await _bd.EjecutarAsync(async s => await s.ConsultarAsync("SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ? AND Ejercicio = ?",
             f => f.Entero("IdSociedadEjercicio"), idSociedad, baja.Year));
         var tieneBienes = await _bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteTabla("BienesInversion")));
+        // Con la venta de algún bien de inversión ya registrada (contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion), la baja
+        // no se deshace: primero hay que deshacer esa venta, que lleva su propio asiento de regularización del IVA.
+        var vendidos = tieneBienes && await _bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteColumna("BienesInversion", "TipoTransmision")))
+            ? await _bd.EjecutarAsync(async s => await s.ConsultarAsync(
+                "SELECT Descripcion FROM BienesInversion WHERE IdActivo = ? AND TipoTransmision IN ('SUJETA', 'EXENTA')", f => (f.Texto("Descripcion") ?? "").Trim(), idActivo))
+            : [];
+        if (vendidos.Count > 0)
+            return Resultado<int>.Fallo(new Error("Activos.BienesVendidos", $"La venta de {string.Join(", ", vendidos)} ya tiene registrada su regularización del IVA.", registro,
+                "La baja con venta de un activo lanza la regularización única del IVA de sus bienes de inversión, que tiene su propio asiento.",
+                "Abre Contabilidad › Fin de ejercicio › Bienes de inversión, elige el bien (filtro «Todos») y pulsa «Deshacer la venta…» en su menú contextual; después vuelve a deshacer la baja."));
 
         async Task<Resultado> Quitar(ISesionDatos s, IReadOnlyList<int> _)
         {

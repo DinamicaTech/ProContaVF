@@ -113,6 +113,24 @@ public sealed class BajaActivoAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task La_baja_no_se_deshace_si_un_bien_de_inversion_del_activo_tiene_su_venta_registrada()
+    {
+        // contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion: la venta del bien lleva su propio asiento de regularización.
+        var id = await PrepararAsync();
+        var datos = await Servicio.DatosBajaAsync(_ctx, id);
+        var entrada = new EntradaBaja(new DateTime(2026, 10, 15), 190_000m, "4300001", null, null);
+        var r = await Servicio.DarDeBajaAsync(_ctx, id, entrada, CalculoBajaActivo.Proponer(datos.Valor, entrada), _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO BienesInversion (IdSociedad, FechaCompra, CuentaContable, Descripcion, IdActivo, EsInmueble, AnoInicioUso, BaseImponible, " +
+            "CuotaSoportada, PorcentajeInicial, EsBienInversion, FechaTransmision, TipoTransmision, Operador, FechaHoraAlta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "T01", new DateTime(2024, 3, 1), "2210001", "Reforma sintética", id, true, (short)2024, 20_000m, 4_200m, 14m, true, new DateTime(2026, 10, 15), "SUJETA",
+            "operador.prueba", new DateTime(2026, 3, 1)));
+        var deshecha = await Servicio.DeshacerBajaAsync("T01", id, "Fecha equivocada", _actor);
+        Assert.Equal("Activos.BienesVendidos", deshecha.Error!.Codigo);
+        Assert.Equal(new DateTime(2026, 10, 15), await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaBaja FROM Activos WHERE IdActivo = ?", id)));
+    }
+
+    [Fact]
     public async Task Si_la_propuesta_cambia_mientras_se_revisa_no_se_graba()
     {
         var id = await PrepararAsync();

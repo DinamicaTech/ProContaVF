@@ -100,7 +100,8 @@ public sealed class LectorLineasIva(IBaseDatos bd)
         var provisional = await ProrrataProvisionalAsync(ctx, cancelacion);
         var definitiva = await ProrrataDefinitivaAsync(ctx, cancelacion);
         var bienes = await RegularizacionBienesInversionAsync(ctx, cancelacion);
-        return (lineas, provisional, definitiva, CalculoIvaEjercicio.Calcular(lineas, provisional, definitiva, bienes));
+        var ventas = await VentasBienesInversionAsync(ctx, cancelacion);
+        return (lineas, provisional, definitiva, CalculoIvaEjercicio.Calcular(lineas, provisional, definitiva, bienes, ventas));
     }
 
     /// <summary>
@@ -117,4 +118,23 @@ public sealed class LectorLineasIva(IBaseDatos bd)
                 ctx.IdSociedadEjercicio, Asientos.OpcionesLote.MotorLiquidacionIva, CalculoBienesInversion.CodigoProceso, ctx.Ejercicio.ToString(CultureInfo.InvariantCulture));
             return filas.Where(x => CalculoLiquidacionIva.EsRegularizacionProrrata(x.Cuenta)).Sum(x => x.Debe - x.Haber);
         }, cancelacion);
+
+    /// <summary>
+    /// Regularizaciones únicas de las ventas de bienes de inversión del ejercicio por trimestre (venta-bien-inversion): lo que sus lotes llevan
+    /// en las 472 (Debe − Haber, sin la 4729), positivo a favor, en el trimestre de la fecha de cada asiento. Cuatro importes, del 1T al 4T.
+    /// </summary>
+    public Task<IReadOnlyList<decimal>> VentasBienesInversionAsync(ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync<IReadOnlyList<decimal>>(async s =>
+        {
+            var filas = await s.ConsultarAsync(
+                "SELECT a.FechaContable, p.CuentaContable, p.ImporteDebe, p.ImporteHaber FROM Asientos AS a INNER JOIN Apuntes AS p ON p.IdAsiento = a.IdAsiento " +
+                "WHERE a.IdSociedadEjercicio = ? AND a.MotorPropietario = ? AND a.CodigoProceso = ? AND p.CuentaContable LIKE '472%'",
+                f => (Fecha: f.Fecha("FechaContable"), Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Debe: f.DecimalNulo("ImporteDebe") ?? 0m, Haber: f.DecimalNulo("ImporteHaber") ?? 0m),
+                ctx.IdSociedadEjercicio, Asientos.OpcionesLote.MotorLiquidacionIva, CalculoBienesInversion.CodigoProcesoVenta);
+            var r = new decimal[4];
+            foreach (var x in filas.Where(x => !CalculoLiquidacionIva.EsRegularizacionProrrata(x.Cuenta)))
+                r[(x.Fecha.Month - 1) / 3] += x.Debe - x.Haber;
+            return r;
+        }, cancelacion);
+
 }
