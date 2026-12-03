@@ -171,6 +171,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("CuentaReservasDividendos", "reservas para dividendos"), ("CuentaResultadoEjercicio", "resultado del ejercicio"),
         ("CuentaResultadosNegativos", "resultados negativos"), ("CuentaRetencionAlquileres", "retenciones de alquileres"),
         ("CuentaRetencionServicios", "retenciones de servicios profesionales"), ("CuentaSuplido", "suplidos"),
+        ("CuentaPerdidasInmovilizado", "pérdidas procedentes del inmovilizado"), ("CuentaBeneficiosInmovilizado", "beneficios procedentes del inmovilizado"),
     ];
 
     /// <summary>
