@@ -89,11 +89,8 @@ public sealed record ServiciosTerceros(
     BajasFusionesTerceros? BajasFusiones = null);
 
 /// <summary>Diálogos que piden una decisión al operador (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogos
+public interface IDialogos : IDialogosBase
 {
-    /// <summary>Devuelve el índice de la opción elegida.</summary>
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     /// <summary>Buscador de terceros en una ventana modal; null si se cancela.</summary>
     TerceroEncontrado? ElegirTercero(string titulo, string explicacion, FiltroTerceros filtro);
 

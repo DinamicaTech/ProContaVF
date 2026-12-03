@@ -34,10 +34,8 @@ public sealed record ServiciosCompras(
     ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
-public interface IDialogosCompras
+public interface IDialogosCompras : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     /// <summary>Abre un fichero o una carpeta con el programa predeterminado de Windows; si no puede, lo explica.</summary>
     void Abrir(string ruta);
 

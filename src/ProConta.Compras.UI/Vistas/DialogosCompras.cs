@@ -13,6 +13,9 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(ventana(), titulo, mensaje, detalles, opciones);
 
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(ventana(), titulo, errores, explicacion, opciones);
+
     public void Abrir(string ruta)
     {
         try

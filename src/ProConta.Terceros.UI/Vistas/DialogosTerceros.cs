@@ -19,6 +19,9 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(Propietario, titulo, mensaje, detalles, opciones);
 
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(Propietario, titulo, errores, explicacion, opciones);
+
     /// <summary>Buscador de terceros en una ventana: reutiliza el de la pestaña Terceros en modo selección.</summary>
     public TerceroEncontrado? ElegirTercero(string titulo, string explicacion, FiltroTerceros filtro)
     {

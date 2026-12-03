@@ -1198,12 +1198,9 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     // ---------- errores ----------
 
-    private void MostrarErrores(string titulo, IReadOnlyList<Error> errores, string? explicacion = null)
-    {
-        var detalles = errores.Select(e => e.Mensaje + (e.AccionCorrectora is { } a ? " " + a : "")).ToList();
-        _modulo.Dialogos.Preguntar(titulo, explicacion ?? (detalles.Count == 1 ? detalles[0] : "Revisa lo siguiente:"), detalles.Count == 1 && explicacion is null ? null : detalles,
-            new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
-    }
+    /// <summary>Errores que bloquean, con el aviso comÃºn: mensaje, registro, causa, quÃ© hacer y detalle tÃ©cnico de cada uno.</summary>
+    private void MostrarErrores(string titulo, IReadOnlyList<Error> errores, string? explicacion = null) =>
+        _modulo.Dialogos.MostrarErrores(titulo, errores, explicacion);
 
     /// <summary>Pinta las incidencias en sus campos y en el resumen, con la acción que las corrige si la hay.</summary>
     private void MostrarIncidencias(IReadOnlyList<Incidencia> incidencias)

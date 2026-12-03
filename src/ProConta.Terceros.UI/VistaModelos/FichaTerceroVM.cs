@@ -1586,8 +1586,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     internal void AvisoEstado(string texto) => _modulo?.Avisar(texto);
 
     internal void MostrarError(string titulo, Error error) =>
-        Dialogos.Preguntar(titulo, error.Mensaje, new[] { error.Causa, error.AccionCorrectora }.OfType<string>().ToList(),
-            new OpcionMensaje("Volver a la ficha", "Cierra este aviso", Principal: true, Cancelar: true));
+        Dialogos.MostrarErrores(titulo, [error], null, new OpcionMensaje("Volver a la ficha", "Cierra este aviso", Principal: true, Cancelar: true));
 
     public static string Iniciales(string nombre)
     {

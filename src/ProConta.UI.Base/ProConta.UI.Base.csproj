@@ -21,6 +21,10 @@
     <None Include="Fonts\IBMPlexSans-Regular.ttf;Fonts\IBMPlexSans-SemiBold.ttf" Link="Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- El aviso común de errores pinta el Error de Nucleo (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida). -->
+    <ProjectReference Include="..\ProConta.Nucleo\ProConta.Nucleo.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="ProConta.UI.Base.Tests" />
   </ItemGroup>
 </Project>
