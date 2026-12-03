@@ -28,7 +28,7 @@ internal static partial class TraductorErroresAccess
     /// <param name="esquema">Estructura de la BD, para saber cuánto cabe en cada campo; null si no se puede leer.</param>
     public static ExcepcionDatos Traducir(OleDbException ex, string ruta, string? sql, IReadOnlyList<object?>? parametros = null, Func<EsquemaFisico?>? esquema = null)
     {
-        var traducida = Traducir(CodigoAccess(ex), ex.Message, ex, ruta, sql, parametros, esquema);
+        var traducida = Traducir(CodigoAccess(ex), ex.Message, ex, ruta, sql, parametros, esquema); // texto técnico: es lo que traduce
         if (traducida.Error.Codigo == CodigoSinTraducir) ErroresDatosSinTraducir.Avisar(traducida);
         return traducida;
     }
