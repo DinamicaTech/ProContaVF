@@ -24,10 +24,14 @@ internal sealed class SesionAccess(OleDbConnection conexion, OleDbTransaction? t
         }
         catch (OleDbException ex)
         {
-            throw TraductorErroresAccess.Traducir(ex, conexion.DataSource, sql);
+            throw Traducir(ex, sql, parametros);
         }
         return filas;
     }
+
+    /// <summary>Traduce el error con los valores y la estructura de la BD, para poder nombrar el campo que no admite el dato.</summary>
+    private ExcepcionDatos Traducir(OleDbException ex, string sql, object?[] parametros) =>
+        TraductorErroresAccess.Traducir(ex, conexion.DataSource, sql, parametros, () => LectorEsquemaAccess.Leer(conexion, transaccion));
 
     public async Task<T?> ConsultarPrimeroAsync<T>(string sql, Func<IFilaDatos, T> mapear, params object?[] parametros)
     {
@@ -45,7 +49,7 @@ internal sealed class SesionAccess(OleDbConnection conexion, OleDbTransaction? t
         }
         catch (OleDbException ex)
         {
-            throw TraductorErroresAccess.Traducir(ex, conexion.DataSource, sql);
+            throw Traducir(ex, sql, parametros);
         }
     }
 
@@ -58,7 +62,7 @@ internal sealed class SesionAccess(OleDbConnection conexion, OleDbTransaction? t
         }
         catch (OleDbException ex)
         {
-            throw TraductorErroresAccess.Traducir(ex, conexion.DataSource, sql);
+            throw Traducir(ex, sql, parametros);
         }
     }
 

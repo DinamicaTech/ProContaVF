@@ -30,3 +30,9 @@ public sealed class BaseDatosNoDisponibleException(Error error, Exception? inter
 
 /// <summary>Otro operador cambió o borró la ficha después de leerla (concurrencia optimista).</summary>
 public sealed class ConflictoConcurrenciaException(Error error) : ExcepcionDatos(error);
+
+/// <summary>
+/// La BD rechaza un dato que se quería guardar: falta uno obligatorio, un texto vacío o demasiado largo, un valor que no cumple
+/// su regla o no es del tipo del campo (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida).
+/// </summary>
+public sealed class DatoRechazadoException(Error error, Exception? interna = null) : ExcepcionDatos(error, interna);
