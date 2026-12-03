@@ -657,4 +657,35 @@ public sealed class FacturasAccessTests : IDisposable
         otra.Descripcion = "Cambio 2";
         Assert.False((await servicio.GuardarBorradorAsync(otra, _actor)).EsCorrecto);
     }
+
+    [Fact]
+    public async Task Un_borrador_minimo_se_guarda_con_los_datos_opcionales_vacios_y_la_validacion_los_sigue_pidiendo()
+    {
+        // Contraejemplo de usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: la BD no admitía la descripción
+        // general vacía y el borrador no se guardaba. Un borrador mínimo es cliente + una línea, con lo demás vacío.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var f = (await servicio.NuevoBorradorAsync(_ctx)).Valor;
+        f.IdCliente = _idCliente;
+        f.Descripcion = "";
+        f.NotasInternas = "";
+        f.DescripcionAbreviada = "";
+        f.AnadirLinea(new LineaFacturaVenta());
+        var r = await servicio.GuardarBorradorAsync(f, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+
+        var leida = (await servicio.ObtenerAsync(r.Valor.IdFactura))!;
+        Assert.Equal("", leida.Descripcion);
+        Assert.Null(leida.NotasInternas);
+        Assert.Equal("", Assert.Single(leida.Lineas).Nombre);
+
+        // Se vuelve a guardar igual (modificación) sin error.
+        var otra = await servicio.GuardarBorradorAsync(leida, _actor);
+        Assert.True(otra.EsCorrecto, otra.Error?.ToString());
+
+        // La validación sigue exigiendo la descripción general.
+        var v = await servicio.ValidarAsync(otra.Valor.IdFactura, otra.Valor.Version, _actor);
+        Assert.Null(v.Factura);
+        Assert.Contains(v.Incidencias, i => i.Codigo == "Facturas.SinDescripcion");
+    }
 }

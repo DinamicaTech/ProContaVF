@@ -59,7 +59,7 @@ internal static class RepositorioFacturas
         FechaHoraEmision = r.FechaNula("FechaHoraEmision"),
         FormaDePago = r.EsNulo("FormaDePago") ? null : (byte)r.Entero("FormaDePago"),
         DiaDePago = r.EsNulo("DiaDePago") ? null : (byte)r.Entero("DiaDePago"),
-        Descripcion = r.Texto("Descripcion") ?? "",
+        Descripcion = SinTextoObligatorio(r.Texto("Descripcion")),
         DescripcionAbreviada = r.Texto("DescripcionAbreviada"),
         NotasInternas = r.Texto("NotasInternas"),
         TipoRetencion = r.EsNulo("TipoRetencion") ? 0m : Redondear(r.Doble("TipoRetencion")),
@@ -123,6 +123,17 @@ internal static class RepositorioFacturas
 
     private static object? Nulo(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 
+    /// <summary>
+    /// Texto de una columna que la BD exige y no admite vacía (Facturas.Descripcion, LineasFactura.Descripcion), pero que un
+    /// borrador puede tener vacío: se guarda un espacio, que <see cref="SinTextoObligatorio"/> vuelve a dejar vacío al leer. La
+    /// validación lo sigue exigiendo (ReglasFactura), así que una factura validada nunca lo lleva vacío
+    /// (facturacion/factura-venta 2026-12-03).
+    /// </summary>
+    internal static string TextoObligatorio(string? texto) => string.IsNullOrWhiteSpace(texto) ? " " : texto;
+
+    /// <summary>El espacio de <see cref="TextoObligatorio"/> se lee como vacío.</summary>
+    internal static string SinTextoObligatorio(string? texto) => string.IsNullOrWhiteSpace(texto) ? "" : texto;
+
     /// <summary>Inserta la factura nueva con sus líneas y devuelve su IdFactura.</summary>
     public static async Task<int> InsertarAsync(ISesionDatos s, FacturaVenta f)
     {
@@ -134,7 +145,7 @@ internal static class RepositorioFacturas
             "PoblacionCliente, ProvinciaCliente, EmailCliente, SinVeriFactu, Version, MotivoRectificacion, DescripcionAbreviada) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             f.IdSociedadEjercicio, f.IdSerie, f.IdCliente, f.IdContrato, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.FechaCreacion,
-            f.FormaDePago, f.DiaDePago, f.Descripcion ?? "", Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal,
+            f.FormaDePago, f.DiaDePago, TextoObligatorio(f.Descripcion), Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal,
             f.TipoFactura, f.TipoRectificativa, (byte)f.Estado, f.IdFacturaRectificada, f.Historial,
             Nulo(f.Cliente.Nif), Nulo(f.Cliente.Nombre), Nulo(f.Cliente.RazonSocial), Nulo(f.Cliente.Pais), f.Cliente.TipoIdentificacion,
             Nulo(f.Cliente.Direccion), Nulo(f.Cliente.CodigoPostal), Nulo(f.Cliente.Poblacion), Nulo(f.Cliente.Provincia), Nulo(f.Cliente.Email), f.SinVeriFactu, 0, Nulo(f.MotivoRectificacion), ReglasFactura.Abreviada(f.DescripcionAbreviada));
@@ -155,7 +166,7 @@ internal static class RepositorioFacturas
             "Historial = ?, MotivoRectificacion = ?, DescripcionAbreviada = ?, Version = Version + 1 WHERE IdFactura = ? AND Version = ? AND EstadoFactura = ?",
             f.Rotulo,
             f.IdSerie, f.IdCliente, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.FormaDePago, f.DiaDePago,
-            f.Descripcion ?? "", Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal, f.TipoFactura,
+            TextoObligatorio(f.Descripcion), Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal, f.TipoFactura,
             f.Historial, Nulo(f.MotivoRectificacion), ReglasFactura.Abreviada(f.DescripcionAbreviada), f.IdFactura, f.Version, (byte)EstadoFactura.Borrador);
         f.Version++;
         await s.EjecutarAsync("DELETE FROM LineasFactura WHERE IdFactura = ?", f.IdFactura);
@@ -176,7 +187,7 @@ internal static class RepositorioFacturas
             "ProvinciaCliente = ?, EmailCliente = ?, Historial = ?, MotivoRectificacion = ?, DescripcionAbreviada = ?, Version = Version + 1 WHERE IdFactura = ? AND Version = ? AND EstadoFactura = ?",
             f.Rotulo,
             f.IdCliente, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.FormaDePago, f.DiaDePago,
-            f.Descripcion ?? "", Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal, f.TipoFactura,
+            TextoObligatorio(f.Descripcion), Nulo(f.NotasInternas), t.BaseImponible, t.Iva, t.ImporteBruto, (float)f.TipoRetencion, t.Retencion, t.ImporteTotal, f.TipoFactura,
             Nulo(f.Cliente.Nif), Nulo(f.Cliente.Nombre), Nulo(f.Cliente.RazonSocial), Nulo(f.Cliente.Pais), f.Cliente.TipoIdentificacion, Nulo(f.Cliente.Direccion),
             Nulo(f.Cliente.CodigoPostal), Nulo(f.Cliente.Poblacion), Nulo(f.Cliente.Provincia), Nulo(f.Cliente.Email),
             f.Historial, Nulo(f.MotivoRectificacion), ReglasFactura.Abreviada(f.DescripcionAbreviada), f.IdFactura, f.Version, (byte)EstadoFactura.Validada);
@@ -204,7 +215,7 @@ internal static class RepositorioFacturas
                 "DescuentoImporte, BaseImponible, Impuesto, ClaveRegimen, CalificacionOperacion, CausaExencion, TipoIVA, CuotaIVA, TipoRecargoEquivalencia, " +
                 "CuotaRecargoEquivalencia, EsSuplido, ImporteTotal, CuentaContable, IdDepartamento, IdCentroCoste, IdActivo) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                f.IdFactura, (short)l.NumeroLinea, l.IdConcepto, l.Nombre.Trim(), string.IsNullOrWhiteSpace(l.Descripcion) ? " " : l.Descripcion, Nulo(l.NotasInternas), l.Fecha,
+                f.IdFactura, (short)l.NumeroLinea, l.IdConcepto, Nulo(l.Nombre), TextoObligatorio(l.Descripcion), Nulo(l.NotasInternas), l.Fecha,
                 (double)l.Cantidad, l.PrecioUnitario, (double)l.DescuentoPorcentaje, l.DescuentoImporte, l.BaseImponible, l.Impuesto, l.ClaveRegimen, l.CalificacionOperacion,
                 Nulo(l.CausaExencion), (double)l.TipoIva, l.CuotaIva, (double)l.TipoRecargo, l.CuotaRecargo, l.EsSuplido, l.ImporteTotal, Nulo(l.CuentaContable),
                 l.IdDepartamento, l.IdCentroCoste, l.IdActivo);

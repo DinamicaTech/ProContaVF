@@ -1198,7 +1198,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     // ---------- errores ----------
 
-    /// <summary>Errores que bloquean, con el aviso comÃºn: mensaje, registro, causa, quÃ© hacer y detalle tÃ©cnico de cada uno.</summary>
+    /// <summary>Errores que bloquean, con el aviso común: mensaje, registro, causa, qué hacer y detalle técnico de cada uno.</summary>
     private void MostrarErrores(string titulo, IReadOnlyList<Error> errores, string? explicacion = null) =>
         _modulo.Dialogos.MostrarErrores(titulo, errores, explicacion);
 

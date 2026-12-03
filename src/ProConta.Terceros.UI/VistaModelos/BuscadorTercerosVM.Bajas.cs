@@ -48,7 +48,7 @@ public sealed partial class BuscadorTercerosVM
 
     private void MostrarError(string titulo, string texto) => _dialogos?.Preguntar(titulo, texto, null, Cerrar);
 
-    /// <summary>Error que bloquea, con el aviso comÃºn: mensaje, causa, quÃ© hacer y detalle tÃ©cnico.</summary>
+    /// <summary>Error que bloquea, con el aviso común: mensaje, causa, qué hacer y detalle técnico.</summary>
     private void MostrarError(string titulo, Nucleo.Resultados.Error error) => _dialogos?.MostrarErrores(titulo, [error], null, Cerrar);
 
     private bool ComprobarFichasSinCambios(IReadOnlyCollection<int> ids, string accion)
