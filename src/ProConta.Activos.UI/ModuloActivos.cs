@@ -1,6 +1,7 @@
 ﻿using ProConta.Activos.Gestion;
 using ProConta.Activos.Subcuentas;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
 
@@ -38,6 +39,16 @@ public sealed record ContextoActivos(ServicioActivos Servicio, ContextoSociedadE
 
     /// <summary>Cartera financiera con sus cotizaciones al día, para la pantalla de análisis (activos/activos-financieros); null si no está disponible.</summary>
     public ServicioCarteraFinanciera? Cartera { get; init; }
+
+    /// <summary>Operador que graba (la baja de un activo deja sus asientos a su nombre).</summary>
+    public Nucleo.Auditoria.Actor Operador { get; init; } = new("ProConta");
+
+    /// <summary>
+    /// Enganche con la regularización única del IVA de los bienes de inversión (contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion):
+    /// tras grabar la venta de un activo con bienes en periodo, abre «Registrar la venta…» con los datos de la baja. Null mientras no exista: el bien se
+    /// queda en el libro, sin fecha de transmisión, con un aviso.
+    /// </summary>
+    public Action<Contabilidad.Iva.TransmisionBienInversion>? RegistrarVentaBienInversion { get; init; }
 }
 
 /// <summary>Apartado de la ficha.</summary>
@@ -78,6 +89,12 @@ public interface IDialogosActivos
 
     /// <summary>Pide un importe en euros con una explicación; null si se cancela.</summary>
     decimal? PedirImporte(string titulo, string explicacion, decimal actual);
+
+    /// <summary>«Dar de baja o vender…» de un activo; true si se ha grabado.</summary>
+    bool DarDeBaja(BajaActivoVM baja);
+
+    /// <summary>Pide el motivo de una acción con una explicación y el texto del botón que la hace; null si se cancela.</summary>
+    string? PedirMotivo(string titulo, string explicacion, string textoAceptar);
 }
 
 /// <summary>
@@ -323,6 +340,59 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
         contexto.Avisar(esVenta ? $"Venta anotada en {codigo}." : $"Compra anotada en {codigo}.");
         Cambiado();
         if (_fichas.FirstOrDefault(f => f.IdActivo == idActivo) is { } ficha) _ = ficha.RecargarTrasCompraAsync();
+    }
+
+    /// <summary>
+    /// «Dar de baja o vender…» de un activo físico (activos 2026-12-02): el diálogo con la propuesta y, al grabar, el aviso de los bienes de inversión
+    /// que se han vendido (los abre en «Registrar la venta…» si está disponible).
+    /// </summary>
+    internal async Task DarDeBajaAsync(int idActivo)
+    {
+        if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
+        Resultado<Baja.DatosBajaActivo> datos;
+        try { datos = await contexto.Servicio.DatosBajaAsync(contexto.Trabajo, idActivo); }
+        catch (Exception ex) { dialogos.Error("No he podido preparar la baja", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return; }
+        if (!datos.EsCorrecto) { dialogos.Error("No se puede dar de baja", string.Join(Environment.NewLine, datos.Errores.Select(e => e.TextoOperador()))); return; }
+        var vm = new BajaActivoVM(contexto, datos.Valor);
+        if (!dialogos.DarDeBaja(vm) || vm.Grabado is not { } e) return;
+        contexto.Avisar(e.Precio > 0m ? $"Venta de {vm.Codigo} contabilizada; el activo pasa a inactivo." : $"{vm.Codigo} dado de baja; pasa a inactivo.");
+        Cambiado();
+        if (_fichas.FirstOrDefault(f => f.IdActivo == idActivo) is { } ficha) _ = ficha.CargarAsync();
+        if (vm.Propuesta.BienesEnPeriodo.Count > 0 && e.Iva is { } iva && iva != Contabilidad.Iva.TipoTransmisionBienInversion.SinVenta)
+        {
+            var transmision = new Contabilidad.Iva.TransmisionBienInversion(idActivo, e.Fecha, iva, e.IdFactura);
+            if (contexto.RegistrarVentaBienInversion is { } registrar) registrar(transmision);
+            else
+                dialogos.Preguntar("Falta regularizar el IVA",
+                    $"{vm.Codigo} tiene bienes de inversión en su periodo de regularización. La baja está grabada, pero su regularización única del IVA " +
+                    "(art. 110 LIVA) todavía no se puede hacer desde el programa: el bien sigue en el libro de bienes de inversión, sin fecha de transmisión, " +
+                    "hasta que lo regularice «Registrar la venta…».",
+                    vm.Propuesta.BienesEnPeriodo.Select(b => $"{b.Descripcion} · compra {ProConta.UI.Base.Formato.Formatos.Fecha(b.FechaCompra)}").ToList(),
+                    new OpcionMensaje("Entendido", "Cierra este aviso", Principal: true));
+        }
+    }
+
+    /// <summary>«Deshacer la baja…»: con motivo, borra los asientos de la baja y el activo vuelve a estar en uso.</summary>
+    internal async Task DeshacerBajaAsync(int idActivo, string codigo)
+    {
+        if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return; }
+        IReadOnlyList<int> asientos;
+        try { asientos = await contexto.Servicio.AsientosBajaAsync(contexto.Trabajo.IdSociedad, idActivo); }
+        catch (Exception ex) { dialogos.Error("No he podido leer la baja", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); return; }
+        var explicacion = asientos.Count == 0
+            ? $"{codigo} no tiene asientos de baja de este proceso (se dio de baja antes o fuera de él): solo se le quita la fecha de baja y vuelve a estar en uso."
+            : $"Se borran los {asientos.Count} asientos de la baja de {codigo} (quedan en los asientos borrados con este motivo), se le quita la fecha de baja y vuelve a estar en uso. " +
+              "Si sus bienes de inversión salieron del libro sin venta, vuelven a él.";
+        if (dialogos.PedirMotivo($"Deshacer la baja de {codigo}", explicacion, "Deshacer la baja") is not { } motivo) return;
+        try
+        {
+            var r = await contexto.Servicio.DeshacerBajaAsync(contexto.Trabajo.IdSociedad, idActivo, motivo, contexto.Operador);
+            if (!r.EsCorrecto) { dialogos.Error("No se ha deshecho la baja", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+        }
+        catch (Exception ex) { dialogos.Error("No se ha deshecho la baja", $"{ex.Message} No se ha cambiado nada; vuelve a intentarlo."); return; }
+        contexto.Avisar($"Baja de {codigo} deshecha: vuelve a estar en uso.");
+        Cambiado();
+        if (_fichas.FirstOrDefault(f => f.IdActivo == idActivo) is { } ficha) _ = ficha.CargarAsync();
     }
 
     internal void SinPermiso() => dialogos.Error("Sin permiso para los activos",

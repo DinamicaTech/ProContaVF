@@ -187,6 +187,11 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
             p => !_ocupado && Unico(p) is { Propio: true, Datos.DeBaja: false } f && TiposActivoPgc.EsInversion(f.Datos.CodigoTipo));
         VenderCommand = new ComandoDelegado(p => { if (Unico(p) is { } f) _ = _modulo.VenderAsync(f.Id, f.Codigo); },
             p => !_ocupado && Unico(p) is { Propio: true, Datos.DeBaja: false } f && TiposActivoPgc.EsInversion(f.Datos.CodigoTipo));
+        // Baja o venta de un activo físico (activos 2026-12-02); los financieros se venden con «Vender…».
+        DarDeBajaCommand = new ComandoDelegado(p => { if (Unico(p) is { } f) _ = _modulo.DarDeBajaAsync(f.Id); },
+            p => !_ocupado && Unico(p) is { Datos.DeBaja: false } f && !f.EsFinanciero);
+        DeshacerBajaCommand = new ComandoDelegado(p => { if (Unico(p) is { } f) _ = _modulo.DeshacerBajaAsync(f.Id, f.Codigo); },
+            p => !_ocupado && Unico(p) is { Datos.DeBaja: true } f && !f.EsFinanciero);
         QuitarCentroCommand = new ComandoDelegado(() => FiltrarCentro(null, null));
         AnalisisFinancieroCommand = new ComandoDelegado(() => _modulo.AbrirCartera(), () => _modulo.Contexto.Cartera is not null);
         MarcarTodosCommand = new ComandoDelegado(() => MarcarTodos(!TodosMarcados));
@@ -214,6 +219,8 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
     public ICommand GenerarMarcadosCommand { get; }
     public ICommand NuevaCompraCommand { get; }
     public ICommand VenderCommand { get; }
+    public ICommand DarDeBajaCommand { get; }
+    public ICommand DeshacerBajaCommand { get; }
     public ICommand QuitarCentroCommand { get; }
     public ICommand AnalisisFinancieroCommand { get; }
     public ICommand MarcarTodosCommand { get; }
@@ -293,6 +300,8 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
     // ---------- menú contextual: solo lo que vale para lo marcado ----------
     public bool VerMenuCuenta => Marcadas.Count == 0 || Marcadas.All(f => !f.EsFinanciero);
     public bool VerMenuInversion => Marcadas is { Count: 1 } m && m[0].EsFinanciero;
+    public bool VerMenuBaja => Marcadas is { Count: 1 } m && !m[0].EsFinanciero && !m[0].Datos.DeBaja;
+    public bool VerMenuDeshacerBaja => Marcadas is { Count: 1 } m && !m[0].EsFinanciero && m[0].Datos.DeBaja;
 
     private bool _posicionesLeidas;
 
@@ -412,7 +421,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
     private void AlMarcar()
     {
         if (_marcando) return;
-        Avisar(nameof(Recuento), nameof(TodosMarcados), nameof(VerMenuCuenta), nameof(VerMenuInversion));
+        Avisar(nameof(Recuento), nameof(TodosMarcados), nameof(VerMenuCuenta), nameof(VerMenuInversion), nameof(VerMenuBaja), nameof(VerMenuDeshacerBaja));
         CommandManager.InvalidateRequerySuggested();
     }
 
