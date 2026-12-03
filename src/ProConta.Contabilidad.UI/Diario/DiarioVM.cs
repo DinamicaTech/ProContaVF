@@ -206,7 +206,7 @@ public sealed class DiarioVM : ModeloVista
     };
     public string MensajeEstado => Estado switch
     {
-        EstadoVista.Error => _error + " Pulsa F5 para volver a leerlo.",
+        EstadoVista.Error => _error,
         EstadoVista.Vacio when _datos.Asientos.Count == 0 => $"El ejercicio {EjercicioTrabajo} aún no tiene asientos contabilizados. Crea el primero con «+ Nuevo asiento».",
         EstadoVista.Vacio => $"No hay apuntes {TextoPeriodo()} con los filtros puestos. Quita alguno o amplía el periodo.",
         _ => "",
@@ -267,7 +267,7 @@ public sealed class DiarioVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _error = $"La base de datos ha respondido: {ex.Message}";
+            _error = FallosLectura.Leer(ex, "leer el diario", "F5");
             _datos = DatosDiario.Vacio;
         }
         finally { _cargando = false; }
@@ -744,24 +744,23 @@ public sealed class DiarioVM : ModeloVista
         if (asientos.Count == 0 || !AccionEliminar.Habilitada) return;
         if (_dialogos.ConfirmarBorrado(asientos) is not { } motivo) return;
         var borrados = 0;
-        var errores = new List<string>();
+        var errores = new List<Error>();
         foreach (var a in asientos)
         {
             try
             {
                 var r = await _ctx.Motor.EliminarManualAsync(a.IdAsiento, a.Version, _ctx.Actor, motivo);
                 if (r.EsCorrecto) borrados++;
-                else errores.Add($"Asiento {a.IdAsiento}: " + string.Join(" ", r.Errores.Select(e => e.TextoOperador())));
+                else errores.AddRange(r.Errores.Select(e => e with { Mensaje = $"Asiento {a.IdAsiento}: {e.Mensaje}" }));
             }
             catch (Exception ex)
             {
-                errores.Add($"Asiento {a.IdAsiento}: " + (ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : $"la base de datos ha respondido: {ex.Message}"));
+                errores.Add(FallosLectura.Grabar(ex, "Diario.Eliminar", $"Asiento {a.IdAsiento}: no lo he podido eliminar.", "Pulsa F5 para ver qué asientos quedan y vuelve a eliminar los que falten. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte."));
             }
         }
         await CargarAsync();
         if (errores.Count > 0)
-            _dialogos.Error(borrados == 0 ? "No he eliminado ningún asiento" : $"He eliminado {Formatos.Plural(borrados, "asiento", "asientos")}, pero no todos",
-                string.Join(Environment.NewLine + Environment.NewLine, errores));
+            _dialogos.MostrarErrores(borrados == 0 ? "No he eliminado ningún asiento" : $"He eliminado {Formatos.Plural(borrados, "asiento", "asientos")}, pero no todos", errores);
         if (borrados > 0) _ctx.Avisar($"{Formatos.Plural(borrados, "asiento eliminado", "asientos eliminados")}: su copia está en «Asientos borrados…»");
     }
 
@@ -774,19 +773,19 @@ public sealed class DiarioVM : ModeloVista
             var r = await cambio();
             if (!r.EsCorrecto)
             {
-                _dialogos.Error(titulo, string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores(titulo, r.Errores);
                 return false;
             }
         }
         catch (Datos.Persistencia.ExcepcionDatos ex)
         {
-            _dialogos.Error(titulo, ex.Error.TextoOperador() + " No se ha guardado nada.");
+            _dialogos.MostrarErrores(titulo, [ex.Error with { Mensaje = $"{ex.Error.Mensaje} No se ha guardado nada." }]);
             if (recargar) await CargarAsync();
             return false;
         }
         catch (Exception ex)
         {
-            _dialogos.Error(titulo, $"La base de datos ha respondido: {ex.Message} No se ha guardado nada. Vuelve a leer el diario (F5) y repite el cambio.");
+            _dialogos.MostrarErrores(titulo, [FallosLectura.Grabar(ex, "Diario.Cambio", "No he podido guardar el cambio en la base de datos: no se ha guardado nada.", "Vuelve a leer el diario (F5) y repite el cambio. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
             return false;
         }
         if (recargar) await CargarAsync();
@@ -874,7 +873,7 @@ public sealed class DiarioVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _historial = [new CambioFichaDiario(DateTime.Now, "", "No he podido leer el historial", ex.Message)];
+            _historial = [new CambioFichaDiario(DateTime.Now, "", "No he podido leer el historial", FallosLectura.Leer(ex, "leer los cambios de este asiento", "F5"))];
         }
         Avisar(nameof(Historial), nameof(HayHistorial));
     }
@@ -980,7 +979,7 @@ public sealed class DiarioVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido leer los asientos borrados", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No he podido leer los asientos borrados", [FallosLectura.Grabar(ex, "Diario.Borrados", "No he podido leer las copias de los asientos borrados.", "Vuelve a pulsar «Asientos borrados…» en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
     }
 
@@ -1036,10 +1035,8 @@ public sealed class DiarioVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido generar el fichero",
-                ex is System.IO.IOException or UnauthorizedAccessException
-                    ? $"No he podido escribir {ruta}: {ex.Message} Si el fichero está abierto en otro programa, ciérralo y vuelve a exportar, o elige otra carpeta."
-                    : ex.Message);
+            _dialogos.MostrarErrores("No he podido generar el fichero",
+                [FallosLectura.ErrorFichero(ex, "Diario.Exportar", "No he podido exportar el diario.", "vuelve a exportar, o elige otra carpeta", ruta)]);
             return;
         }
         _ctx.Avisar($"Diario exportado a {System.IO.Path.GetFileName(ruta)} ({Formatos.Plural(n, "apunte", "apuntes")})");

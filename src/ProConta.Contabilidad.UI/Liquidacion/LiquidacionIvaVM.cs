@@ -257,7 +257,7 @@ public sealed class LiquidacionIvaVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las liquidaciones del IVA: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer las liquidaciones del IVA");
         }
     }
 
@@ -289,7 +289,7 @@ public sealed class LiquidacionIvaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            ErrorPropuesta = $"No he podido calcular la propuesta: {ex.Message}";
+            ErrorPropuesta = FallosLectura.Leer(ex, "calcular la propuesta");
         }
         finally { Ocupado = false; }
     }
@@ -340,7 +340,7 @@ public sealed class LiquidacionIvaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha grabado la liquidación", ex.Message);
+            _dialogos.MostrarErrores("No se ha grabado la liquidación", [FallosLectura.Grabar(ex, "LiquidacionIva.Grabar", "No he podido grabar el asiento de la liquidación del IVA.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync(fila.Trimestre);
@@ -362,7 +362,7 @@ public sealed class LiquidacionIvaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho la liquidación", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho la liquidación", [FallosLectura.Grabar(ex, "LiquidacionIva.Deshacer", "No he podido borrar el asiento de la liquidación del IVA.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync(fila.Trimestre);

@@ -265,7 +265,7 @@ public sealed class AmortizacionVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer la amortización de los activos: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer la amortización de los activos");
         }
         finally { Ocupado = false; }
     }
@@ -313,7 +313,7 @@ public sealed class AmortizacionVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, p.Periodo, Excluidos(), string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha grabado la amortización", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha grabado la amortización", r.Errores);
                 return;
             }
             _ctx.Avisar(r.Valor is int id
@@ -323,7 +323,7 @@ public sealed class AmortizacionVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha grabado la amortización", ex.Message);
+            _dialogos.MostrarErrores("No se ha grabado la amortización", [FallosLectura.Grabar(ex, "Amortizacion.Grabar", "No he podido grabar los asientos de amortización.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -340,13 +340,13 @@ public sealed class AmortizacionVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, periodo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho la amortización", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho la amortización", r.Errores); return; }
             _ctx.Avisar($"Deshecha la amortización de {periodo.Nombre}: {Formatos.Plural(r.Valor, "asiento borrado", "asientos borrados")}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho la amortización", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho la amortización", [FallosLectura.Grabar(ex, "Amortizacion.Deshacer", "No he podido borrar los asientos de amortización del periodo.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

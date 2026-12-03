@@ -49,7 +49,7 @@ public abstract class DialogoPlanVM : ModeloVista
         }
         catch (Exception ex)
         {
-            Error = $"No he podido grabar: {ex.Message} Vuelve a intentarlo; si se repite, cierra el diálogo y pulsa Actualizar (F5).";
+            Error = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido grabar.", FallosLectura.CausaBd, "Vuelve a pulsar Aceptar en un momento; si se repite, cierra el diálogo y pulsa Actualizar (F5).");
             return false;
         }
         finally { Ocupado = false; }
@@ -284,7 +284,7 @@ public sealed class CambioCodigoVM : DialogoPlanVM
         {
             if (version != _version) return;
             Propuesta = null;
-            Aviso = $"No he podido calcular qué cambia: {ex.Message} Vuelve a escribir el código o cierra y pulsa Actualizar (F5).";
+            Aviso = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido calcular qué cambia.", FallosLectura.CausaBd, "Vuelve a escribir el código, o cierra y pulsa Actualizar (F5).");
         }
     }
 
@@ -294,7 +294,7 @@ public sealed class CambioCodigoVM : DialogoPlanVM
         Resultado = r;
         // Si no se ha hecho nada, el diálogo sigue abierto con el motivo; si se ha hecho en parte, se cierra y la pantalla lo cuenta.
         return !r.AlgoHecho
-            ? ProConta.Nucleo.Resultados.Resultado.Fallo(new Error("Cuentas.CambioNoHecho", string.Join(" ", r.Textos)))
+            ? ProConta.Nucleo.Resultados.Resultado.Fallo(new Error("Cuentas.CambioNoHecho", string.Join(" ", r.Textos), null, null, "Corrige lo que se indica y vuelve a pulsar Aceptar, o cierra el diálogo: no se ha cambiado nada."))
             : ProConta.Nucleo.Resultados.Resultado.Correcto();
     }
 }

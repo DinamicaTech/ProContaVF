@@ -38,7 +38,7 @@ public sealed class ProveedorPlantillasAsiento(IAlmacenPlantillas almacen, IDial
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) => Task.FromResult<IReadOnlyList<RegistroMantenimiento>>([]);
 
     public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("Plantillas.VistaPropia", "Las plantillas de asiento se guardan desde su propia pantalla.")));
+        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("Plantillas.VistaPropia", "No he guardado la plantilla por esta vía.", null, "Las plantillas de asiento se guardan desde su propia pantalla, no desde el formulario genérico.", "Haz el cambio en Parámetros y tablas › Contabilidad e IVA › Plantillas de asiento y guárdalo allí.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento contexto, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar)
     {

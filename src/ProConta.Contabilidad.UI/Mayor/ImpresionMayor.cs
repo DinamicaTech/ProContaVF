@@ -28,7 +28,8 @@ public static class ImpresionMayor
         }
         catch (Exception ex) when (ex is PrintQueueException or PrintSystemException or InvalidOperationException)
         {
-            avisar($"No he podido imprimir: {ex.Message} Comprueba que la impresora está encendida y conectada, o elige «Microsoft Print to PDF» para guardarlo en un PDF.");
+            avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido imprimir.", "La impresora no ha aceptado el trabajo: puede estar apagada, desconectada o con la cola detenida.",
+                "Comprueba que la impresora está encendida y conectada y vuelve a imprimir, o elige «Microsoft Print to PDF» para guardarlo en un PDF."));
         }
     }
 

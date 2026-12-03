@@ -346,7 +346,7 @@ public sealed class MayorVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido abrir el asiento", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo en un momento.");
+            _dialogos.MostrarErrores("No he podido abrir el asiento", [FallosLectura.Grabar(ex, "Mayor.AbrirAsiento", "No he podido leer el asiento para abrirlo.", "Vuelve a abrirlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
     }
 
@@ -433,7 +433,7 @@ public sealed class MayorVM : ModeloVista
         {
             Estado = EstadoVista.Error;
             TituloEstado = "No he podido cargar el mayor";
-            MensajeEstado = $"La base de datos ha respondido: {ex.Message} Si estaba ocupada (otro operador haciendo una copia o una importación), espera un momento y reintenta; si sigue fallando, comprueba la conexión a la carpeta de datos.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los apuntes del mayor", "Reintentar");
             AccionEstado = "Reintentar";
             ComandoEstado = new ComandoDelegado(() => _ = Ejecutar(() => _sesion.CargarAsync()));
         }
@@ -613,7 +613,7 @@ public sealed class MayorVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido abrir el asiento", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo en un momento.");
+            _dialogos.MostrarErrores("No he podido abrir el asiento", [FallosLectura.Grabar(ex, "Mayor.AbrirAsiento", "No he podido leer el asiento para abrirlo.", "Vuelve a abrirlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
     }
 
@@ -626,7 +626,7 @@ public sealed class MayorVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido leer el historial", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo en un momento.");
+            _dialogos.MostrarErrores("No he podido leer el historial", [FallosLectura.Grabar(ex, "Mayor.Historial", "No he podido leer los cambios de este apunte.", "Vuelve a pedir el historial en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
     }
 
@@ -792,7 +792,7 @@ public sealed class MayorVM : ModeloVista
             _avisar(resultado.Value.Cuadrada ? $"{cuenta} cuadrada en {_sesion.Trabajo.Ejercicio}." : $"Cuadre de {cuenta} guardado.");
             AvisarCuadre();
         }
-        catch (Exception ex) { _dialogos.Error("No he podido guardar el cuadre", $"La base de datos ha respondido: {ex.Message} Vuelve a intentarlo en un momento."); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido guardar el cuadre", [FallosLectura.Grabar(ex, "Mayor.Cuadre", "No he podido guardar el cuadre de la cuenta.", "Vuelve a guardarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); }
     }
 
     private void AvisarCuadre() => Avisar(nameof(TextoCuadre), nameof(AyudaCuadre), nameof(ColorCuadre), nameof(PuedeEditarCuadre));
@@ -805,13 +805,13 @@ public sealed class MayorVM : ModeloVista
             var r = await cambio();
             if (!r.EsCorrecto)
             {
-                _dialogos.Error(titulo, string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores(titulo, r.Errores);
                 return false;
             }
         }
         catch (Exception ex)
         {
-            _dialogos.Error(titulo, $"La base de datos ha respondido: {ex.Message} No se ha guardado nada. Vuelve a cargar la vista (F5) y repite el cambio.");
+            _dialogos.MostrarErrores(titulo, [FallosLectura.Grabar(ex, "Mayor.Cambio", "No he podido guardar el cambio en la base de datos: no se ha guardado nada.", "Vuelve a cargar la vista (F5) y repite el cambio. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
             return false;
         }
         if (!recargar) return true;

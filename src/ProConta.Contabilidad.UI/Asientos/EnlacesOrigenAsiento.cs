@@ -23,7 +23,7 @@ public sealed class EnlacesOrigenAsiento(IDocumentosOrigenAsiento documentos, Ac
     public async Task ActualizarAsync()
     {
         try { _mapa = await documentos.TodosAsync(); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { avisar($"No he podido leer qué asientos tienen factura o línea N43: {ex.Message}"); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { avisar(FallosLectura.Leer(ex, "leer qué asientos tienen factura o línea N43 (las opciones «Ver la factura» y «Ver la línea N43» pueden salir desactivadas sin motivo)")); }
     }
 
     public DocumentosAsiento De(int idAsiento) => _mapa.TryGetValue(idAsiento, out var d) ? d : DocumentosAsiento.Ninguno;
@@ -109,7 +109,7 @@ public sealed class EnlacesOrigenAsiento(IDocumentosOrigenAsiento documentos, Ac
         try { return await documentos.DeAsync(idAsiento); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            avisar($"No he podido leer los documentos del asiento {idAsiento}: {ex.Message}. Vuelve a intentarlo en un momento.");
+            avisar(FallosLectura.Leer(ex, $"leer la factura o la línea N43 del asiento {idAsiento}", "otra vez la opción en un momento"));
             return null;
         }
     }

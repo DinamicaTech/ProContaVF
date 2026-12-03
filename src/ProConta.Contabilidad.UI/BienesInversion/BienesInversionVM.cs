@@ -315,7 +315,7 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el libro de bienes de inversión: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer el libro de bienes de inversión");
         }
     }
 
@@ -346,7 +346,7 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         Ocupado = true;
         IReadOnlyList<CandidataBienInversion> candidatas;
         try { candidatas = await _ctx.Servicio.CandidatasAsync(_ctx.Trabajo); }
-        catch (Exception ex) { _dialogos.Error("No he podido buscar las compras del grupo 2", ex.Message); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido buscar las compras del grupo 2", [FallosLectura.Grabar(ex, "BienesInversion.Candidatas", "No he podido buscar las compras del grupo 2 que pueden ser bienes de inversión.", "Vuelve a pulsar «Revisar compras del grupo 2» en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); return; }
         finally { Ocupado = false; }
         if (candidatas.Count == 0)
         {
@@ -360,10 +360,10 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.AltaAsync(_ctx.Trabajo, elegidas, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se han pasado las compras al libro", Textos(r.Errores)); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se han pasado las compras al libro", r.Errores); return; }
             _ctx.Avisar($"{Formatos.Plural(r.Valor, "compra pasada", "compras pasadas")} al libro de bienes de inversión.");
         }
-        catch (Exception ex) { _dialogos.Error("No se han pasado las compras al libro", ex.Message); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se han pasado las compras al libro", [FallosLectura.Grabar(ex, "BienesInversion.Alta", "No he podido pasar las compras elegidas al libro de bienes de inversión.")]); }
         finally { Ocupado = false; }
         await CargarAsync();
     }
@@ -382,10 +382,10 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.GrabarAsync(_ctx.Trabajo, _ctx.Actor, l);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha grabado la regularización", Textos(r.Errores)); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha grabado la regularización", r.Errores); return; }
             _ctx.Avisar(r.Valor is int id ? $"Regularización de los bienes de inversión grabada en el asiento {id}. Ahora liquida (o repite) el IVA del 4T." : "Borrado el asiento de la regularización de los bienes de inversión.");
         }
-        catch (Exception ex) { _dialogos.Error("No se ha grabado la regularización", ex.Message); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha grabado la regularización", [FallosLectura.Grabar(ex, "BienesInversion.Grabar", "No he podido grabar el asiento de la regularización de los bienes de inversión.")]); }
         finally { Ocupado = false; }
         await CargarAsync();
     }
@@ -399,10 +399,10 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, _ctx.Actor, motivo);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho la regularización", Textos(r.Errores)); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho la regularización", r.Errores); return; }
             _ctx.Avisar($"Deshecha la regularización de los bienes de inversión de {_ctx.Trabajo.Ejercicio}.");
         }
-        catch (Exception ex) { _dialogos.Error("No se ha deshecho la regularización", ex.Message); }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha deshecho la regularización", [FallosLectura.Grabar(ex, "BienesInversion.Deshacer", "No he podido borrar el asiento de la regularización de los bienes de inversión.")]); }
         finally { Ocupado = false; }
         await CargarAsync();
     }
@@ -461,10 +461,10 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.CambiarAsync(f.Id, cambio, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha guardado el cambio", Textos(r.Errores)); return false; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha guardado el cambio", r.Errores); return false; }
             return true;
         }
-        catch (Exception ex) { _dialogos.Error("No se ha guardado el cambio", ex.Message); return false; }
+        catch (Exception ex) { _dialogos.MostrarErrores("No se ha guardado el cambio", [FallosLectura.Grabar(ex, "BienesInversion.Cambiar", "No he podido guardar el cambio en el bien de inversión.")]); return false; }
         finally { Ocupado = false; }
     }
 
@@ -472,6 +472,4 @@ public sealed class BienesInversionVM : ModeloVista, IPestanaTrabajo
     {
         if (id is int i && _ctx.VerAsiento is { } ver) await ver(i);
     }
-
-    private static string Textos(IEnumerable<Nucleo.Resultados.Error> errores) => string.Join(Environment.NewLine + Environment.NewLine, errores.Select(e => e.TextoOperador()));
 }

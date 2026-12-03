@@ -191,7 +191,7 @@ public sealed class CuentasAnualesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _ctx.Avisar($"No he podido guardar el apartado {a.Apartado.Encabezado} de la memoria: {ex.Message} El texto sigue en pantalla: vuelve a pulsar «Guardar el apartado».");
+            _ctx.Avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido guardar el apartado {a.Apartado.Encabezado} de la memoria.", FallosLectura.CausaBd, "El texto sigue en pantalla: vuelve a pulsar «Guardar el apartado» en un momento. Si se repite, copia el texto a otro sitio para no perderlo y avisa a quien te da soporte."));
             return false;
         }
         finally
@@ -300,7 +300,7 @@ public sealed class CuentasAnualesVM : ModeloVista, IPestanaTrabajo
         {
             _cargandoEjercicios = false;
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los ejercicios de la sociedad: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los ejercicios de la sociedad");
         }
     }
 
@@ -325,7 +325,7 @@ public sealed class CuentasAnualesVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido calcular las cuentas anuales de {e.Ejercicio}: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, $"calcular las cuentas anuales de {e.Ejercicio}");
         }
         finally
         {
@@ -376,7 +376,7 @@ public sealed class CuentasAnualesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _ctx.Avisar($"No he podido generar los ficheros para D2: {ex.Message}");
+            _ctx.Avisar(FallosLectura.Fichero(ex, "generar los ficheros para D2 (DEPOSITO.XBRL y MEMORIA.PDF)", "vuelve a pulsar «Ficheros para D2…»"));
         }
         finally
         {
@@ -395,7 +395,7 @@ public sealed class CuentasAnualesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _ctx.Avisar($"No he podido generar el PDF de las cuentas anuales: {ex.Message}");
+            _ctx.Avisar(FallosLectura.Fichero(ex, "generar el PDF de las cuentas anuales", "vuelve a pulsar «Generar PDF…»"));
         }
         finally
         {

@@ -35,7 +35,7 @@ public sealed class ProveedorPlanCuentas(ContextoPlanCuentas contexto, IDialogos
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) => Task.FromResult<IReadOnlyList<RegistroMantenimiento>>([]);
 
     public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("PlanCuentas.VistaPropia", "El plan de cuentas se guarda desde su propia ficha.")));
+        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("PlanCuentas.VistaPropia", "No he guardado la cuenta por esta vía.", null, "El plan de cuentas se guarda desde su propia pantalla, no desde el formulario genérico.", "Haz el cambio en Parámetros y tablas › Contabilidad e IVA › Plan de cuentas y guárdalo allí.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento mantenimiento, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
         new EditorPlanCuentasVM(new PlanCuentasVM(

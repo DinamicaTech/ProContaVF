@@ -220,7 +220,7 @@ public sealed class RegularizacionProrrataVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer la prorrata del ejercicio: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer la prorrata del ejercicio");
         }
     }
 
@@ -241,7 +241,7 @@ public sealed class RegularizacionProrrataVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            ErrorPropuesta = $"No he podido calcular la propuesta: {ex.Message}";
+            ErrorPropuesta = FallosLectura.Leer(ex, "calcular la propuesta");
         }
         finally { Ocupado = false; }
     }
@@ -263,7 +263,7 @@ public sealed class RegularizacionProrrataVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, p.Definitiva, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha grabado la regularización", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha grabado la regularización", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -276,7 +276,7 @@ public sealed class RegularizacionProrrataVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha grabado la regularización", ex.Message);
+            _dialogos.MostrarErrores("No se ha grabado la regularización", [FallosLectura.Grabar(ex, "Prorrata.Grabar", "No he podido grabar el asiento de la regularización de la prorrata.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -291,13 +291,13 @@ public sealed class RegularizacionProrrataVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho la regularización", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho la regularización", r.Errores); return; }
             _ctx.Avisar($"Deshecha la regularización de la prorrata de {_ctx.Trabajo.Ejercicio}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho la regularización", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho la regularización", [FallosLectura.Grabar(ex, "Prorrata.Deshacer", "No he podido borrar el asiento de la regularización de la prorrata.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

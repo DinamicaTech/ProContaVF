@@ -284,7 +284,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los repartos de dividendos: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los repartos de dividendos");
         }
     }
 
@@ -329,7 +329,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido abrir el reparto", ex.Message);
+            _dialogos.MostrarErrores("No he podido abrir el reparto", [FallosLectura.Grabar(ex, "Dividendos.Abrir", "No he podido leer los datos del reparto de dividendos.", "Pulsa Actualizar (F5) y vuelve a abrirlo. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
             return;
         }
         finally
@@ -389,7 +389,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            if (version == _version) ErrorPropuesta = $"No he podido calcular la propuesta: {ex.Message}";
+            if (version == _version) ErrorPropuesta = FallosLectura.Leer(ex, "calcular la propuesta");
         }
     }
 
@@ -412,7 +412,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, fecha, netos, _idReparto, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha grabado el reparto", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha grabado el reparto", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -422,7 +422,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha grabado el reparto", ex.Message);
+            _dialogos.MostrarErrores("No se ha grabado el reparto", [FallosLectura.Grabar(ex, "Dividendos.Grabar", "No he podido grabar el reparto de dividendos y sus asientos.")]);
             return;
         }
         finally { Ocupado = false; }
@@ -448,7 +448,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await actas.DatosAsync(_ctx.Trabajo, idReparto, hora);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha generado el acta", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha generado el acta", r.Errores); return; }
             var datos = r.Valor;
             if (datos.Avisos.Count > 0 && _dialogos.Preguntar("Acta del reparto de dividendos", "Faltan datos en las fichas para que el acta salga completa:", datos.Avisos,
                     new OpcionMensaje("Generar igualmente", "Genera el acta con lo que hay", Principal: true), new OpcionMensaje("Cancelar", "Completa antes las fichas", Cancelar: true)) != 0)
@@ -461,7 +461,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha generado el acta", ex.Message + " Si el PDF está abierto, ciérralo y vuelve a generarla.");
+            _dialogos.MostrarErrores("No se ha generado el acta", [FallosLectura.ErrorFichero(ex, "Dividendos.Acta", "No he podido generar o guardar el PDF del acta del reparto.", "vuelve a generarla")]);
         }
         finally { Ocupado = false; }
     }
@@ -482,12 +482,12 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, fila.IdReparto, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho el reparto", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho el reparto", r.Errores); return; }
             _ctx.Avisar($"Deshecho el reparto de dividendos del {fila.Fecha}.");
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho el reparto", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho el reparto", [FallosLectura.Grabar(ex, "Dividendos.Deshacer", "No he podido deshacer el reparto de dividendos (borrar sus asientos).")]);
         }
         finally { Ocupado = false; }
         CerrarFicha();

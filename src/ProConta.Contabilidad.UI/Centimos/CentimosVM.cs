@@ -210,7 +210,7 @@ public sealed class CentimosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los céntimos residuales: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los céntimos residuales");
         }
         finally { Ocupado = false; }
     }
@@ -256,7 +256,7 @@ public sealed class CentimosVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, Excluidas(), string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se han saldado los céntimos residuales", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se han saldado los céntimos residuales", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -268,7 +268,7 @@ public sealed class CentimosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se han saldado los céntimos residuales", ex.Message);
+            _dialogos.MostrarErrores("No se han saldado los céntimos residuales", [FallosLectura.Grabar(ex, "Centimos.Grabar", "No he podido grabar el asiento que salda los céntimos residuales.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -283,13 +283,13 @@ public sealed class CentimosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se han deshecho los céntimos residuales", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se han deshecho los céntimos residuales", r.Errores); return; }
             _ctx.Avisar($"Deshechos los céntimos residuales de {_ctx.Trabajo.Ejercicio}: {Formatos.Plural(r.Valor, "asiento borrado", "asientos borrados")}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se han deshecho los céntimos residuales", ex.Message);
+            _dialogos.MostrarErrores("No se han deshecho los céntimos residuales", [FallosLectura.Grabar(ex, "Centimos.Deshacer", "No he podido borrar el asiento de los céntimos residuales.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

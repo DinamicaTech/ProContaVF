@@ -117,7 +117,7 @@ public sealed class RecalcularSaldosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido comparar los saldos con los apuntes: {ex.Message} Pulsa Comparar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "comparar los saldos con los apuntes", "Comparar (F5)");
         }
         finally { Ocupado = false; }
     }
@@ -137,8 +137,8 @@ public sealed class RecalcularSaldosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido recalcular los saldos: {ex.Message} No se pierde nada: los apuntes no se tocan. Pulsa Comparar (F5) y vuelve a intentarlo; " +
-                "si se repite, cierra las demás pantallas o programas que tengan abierta la base de datos.";
+            MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido recalcular los saldos. No se pierde nada: los apuntes no se tocan.", FallosLectura.CausaBd,
+                "Pulsa Comparar (F5) y vuelve a intentarlo; si se repite, cierra las demás pantallas o programas que tengan abierta la base de datos.");
         }
         finally { Ocupado = false; }
     }
