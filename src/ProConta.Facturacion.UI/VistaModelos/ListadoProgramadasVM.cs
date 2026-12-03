@@ -473,12 +473,12 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
                 {
                     var detalle = lejanas.Select(x => $"{x.Programada.Rotulo} · {x.Cliente} · " +
                         (x.Vencimientos.Count == 1 ? $"vence el {Formatos.Fecha(x.Vencimientos[0])}" : $"vencimientos del {string.Join(", ", x.Vencimientos.Select(d => Formatos.Fecha(d)))}")).ToList();
-                    var opcion = _modulo.Dialogos.Preguntar("Hay vencimientos a más de 15 días",
+                    var confirmacion = _modulo.Dialogos.Preguntar("Hay vencimientos a más de 15 días",
                         $"{Formatos.Plural(lejanas.Count, "programada seleccionada tiene", "programadas seleccionadas tienen")} el vencimiento a más de {ServicioProgramadas.DiasAvisoVencimientoLejano} días de hoy. " +
                         "Si las emites ahora, sus facturas salen con la fecha que toca hoy y el periodo de ese vencimiento.", detalle,
                         new OpcionMensaje("Cancelar", "No emite nada; puedes quitar esas programadas de la selección", Cancelar: true),
                         new OpcionMensaje("Emitir igualmente", "Emite todas las seleccionadas, también las que vencen más adelante", Principal: true));
-                    if (opcion != 1) return;
+                    if (confirmacion != 1) return;
                 }
             }
             var r = seleccionadas
