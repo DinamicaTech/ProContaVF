@@ -266,7 +266,7 @@ public sealed class ServicioProgramadas
     {
         var completa = ReglasProgramada.ValidarParaActivar(p);
         if (completa.Count > 0) return string.Join(" ", completa.Select(i => i.Mensaje));
-        var fecha = vencimientos[0] > hoy ? vencimientos[0] : hoy;
+        var fecha = hoy; // la factura se expide siempre hoy (facturacion/programadas 2026-12-03 09:19)
         var ejercicio = ejercicios.FirstOrDefault(e => e.Ejercicio == fecha.Year);
         if (ejercicio is null) return $"La sociedad no tiene el ejercicio {fecha.Year}, que es donde va la factura del {fecha:dd/MM/yyyy}. Créalo en Parámetros y tablas › Ejercicios.";
         if (ejercicio.Cerrado) return $"El ejercicio {fecha.Year} está cerrado y no admite facturas nuevas.";
@@ -354,9 +354,9 @@ public sealed class ServicioProgramadas
             if (completa.Count > 0) { incidencias.Add($"{p.Rotulo}: {string.Join(" ", completa.Select(i => i.Mensaje))}"); return; }
 
             var vencimiento = p.Emision(indice)!.Value;
-            var hoy = _reloj.Ahora.Date;
-            // La factura se expide en la fecha del vencimiento o, si ya pasó, hoy; va al ejercicio de esa fecha.
-            var fecha = vencimiento > hoy ? vencimiento : hoy;
+            // La factura se expide siempre hoy, aunque el vencimiento sea anterior o posterior (generar por adelantado): una fecha futura
+            // bloquearía la validación de las facturas de fechas anteriores de la serie. Va al ejercicio de hoy (facturacion/programadas 2026-12-03 09:19).
+            var fecha = _reloj.Ahora.Date;
             var ejercicio = ejercicios.FirstOrDefault(e => e.Ejercicio == fecha.Year);
             if (ejercicio is null)
             {

@@ -430,8 +430,8 @@ public sealed class ServicioFacturas
 
         var (serie, ultimaFecha) = await _bd.EjecutarAsync(async s =>
             (await RepositorioFacturas.SerieAsync(s, f.IdSerie), await RepositorioFacturas.UltimaFechaSerieAsync(s, f.IdSerie, f.IdFactura)));
-        var fecha = borradorNumerado && f.FechaFactura is { } fija ? fija.Date
-            : conVeriFactu ? FechaEmisionVeriFactu(f.FechaFactura) : (f.FechaFactura ?? _reloj.Ahora).Date;
+        // Una factura ya numerada conserva su fecha; la que se va a numerar, la de hoy si la suya es futura (como hará ValidarAsync).
+        var fecha = numerada && f.FechaFactura is { } fija ? fija.Date : FechaEmision(f.FechaFactura);
         var conFecha = f.Clonar();
         conFecha.FechaFactura = fecha;
         if (numerada)
@@ -543,10 +543,10 @@ public sealed class ServicioFacturas
                             serie is { Agotada: true } ? "La serie ha llegado al final de su rango." : "Otras validaciones de la misma serie la tenían ocupada.",
                             "Vuelve a validar en unos segundos."));
                     actual.NumeroFactura = ReglasFactura.ComponerNumero(serie, numero.Value, await RepositorioFacturas.UltimoNumeroEmitidoAsync(s, serie.IdSerie));
-                    actual.FechaFactura = paso is PasoFiscalVeriFactu ? FechaEmisionVeriFactu(actual.FechaFactura) : (actual.FechaFactura ?? ahora).Date;
+                    actual.FechaFactura = FechaEmision(actual.FechaFactura);
                 }
                 if (fechaPrevista is { } fp && fp.Date != actual.FechaFactura)
-                    actual.Anotar(ahora, actor.Nombre, $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: con VeriFactu la AEAT no admite facturas con fecha futura");
+                    actual.Anotar(ahora, actor.Nombre, $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie");
                 actual.FechaHoraEmision = ahora;
                 actual.Cliente = cliente;
                 actual.NifEmisor = config?.NifEmisor;
@@ -609,10 +609,11 @@ public sealed class ServicioFacturas
     }
 
     /// <summary>
-    /// Fecha con que se emite una factura con VeriFactu activado: la suya, o la de hoy si es futura o no tiene (facturacion/verifactu
-    /// 2026-11-30 17:40). La AEAT no admite fecha de expedición posterior al día del envío; una programada del día 1 validada antes se emite hoy.
+    /// Fecha con que se emite (numera) una factura, con o sin VeriFactu: la suya, o la de hoy si es futura o no tiene (facturacion/factura-venta
+    /// 2026-12-03 09:19, que extiende la regla de facturacion/verifactu 2026-11-30 17:40). Una factura con fecha futura bloquearía la
+    /// validación de las de fechas anteriores de la serie, y la AEAT no admite fecha de expedición posterior al envío.
     /// </summary>
-    private DateTime FechaEmisionVeriFactu(DateTime? fecha)
+    private DateTime FechaEmision(DateTime? fecha)
     {
         var hoy = _reloj.Ahora.Date;
         return fecha is { } d && d.Date <= hoy ? d.Date : hoy;

@@ -191,6 +191,26 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task GenerarPorAdelantadoExpideConLaFechaDeHoy()
+    {
+        // facturacion/programadas 2026-12-03 09:19: la factura se expide siempre hoy, también la de un vencimiento futuro.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+
+        var r = await servicio.GenerarAsync(_ctx, new DateTime(2026, 3, 31), [p.IdFacturaProgramada], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        Assert.Equal(3, r.Valor.Facturas.Count);
+        var fechas = await Bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT FechaProgramadaOrigen, FechaFactura, FechaFinValidez FROM Facturas WHERE IdFacturaProgramada = ? ORDER BY FechaProgramadaOrigen",
+            f => (Origen: f.Fecha("FechaProgramadaOrigen"), Fecha: f.Fecha("FechaFactura"), Fin: f.Fecha("FechaFinValidez")), p.IdFacturaProgramada));
+        Assert.Equal(new DateTime(2026, 3, 31), fechas[2].Origen);
+        Assert.Equal(new DateTime(2026, 3, 31), fechas[2].Fin); // el periodo sigue siendo el del vencimiento
+        Assert.All(fechas, f => Assert.Equal(new DateTime(2026, 3, 10), f.Fecha));
+    }
+
+    [Fact]
     public async Task ElActivoDeLasLineasSeGuardaYPasaALasFacturasGeneradas()
     {
         // activos 2026-11-17 20:35: la línea de la programada guarda su activo y las facturas generadas lo copian.
