@@ -1,13 +1,12 @@
 ---
 title: Venta de un bien de inversión en su periodo
-status: draft
 depends_on: [contabilidad/procesos/regularizacion-bienes-inversion, activos]
 threads:
   - 2026-12-03 18:05 · Proponer la venta de un bien de inversión | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GKXsDcS527PV7uUZ4KjZKe3
 ---
 ## Summary
 Regularización única del IVA de un bien de inversión que se vende o se da de baja dentro de su periodo de regularización (art. 110 LIVA): por los años que le quedan, contando el de la venta, con un 100 % si la venta está sujeta y no exenta o un 0 % si está exenta, en un asiento en la fecha de la venta contra la 472 de la compra, que va a la casilla 43 del 303 de ese trimestre; una baja sin venta solo saca el bien del libro. Se registra con «Registrar la venta…» del libro de bienes de inversión, y la baja con venta de un activo (activos) lo lanza por cada bien suyo en periodo. También el año de inicio de uso distinto del de compra («Cambiar el año de inicio de uso…», art. 107).
-Código: `CalculoBienesInversion.CalcularVenta` y `LineasVenta` (src/ProConta.Contabilidad/Iva/RegularizacionBienesInversion.cs), `ServicioBienesInversion.RegistrarVentaAsync`, `DeshacerVentaAsync` y `CambiarAnoInicioAsync`, `LectorLineasIva.VentasBienesInversionAsync` (casilla 43 por trimestre) y la pantalla `src/ProConta.Contabilidad.UI/BienesInversion`; esquema 97. Programado el 2026-12-03, pendiente de la validación del propietario.
+Código: `CalculoBienesInversion.CalcularVenta` y `LineasVenta` (src/ProConta.Contabilidad/Iva/RegularizacionBienesInversion.cs), `ServicioBienesInversion.RegistrarVentaAsync`, `DeshacerVentaAsync` y `CambiarAnoInicioAsync`, `LectorLineasIva.VentasBienesInversionAsync` (casilla 43 por trimestre) y la pantalla `src/ProConta.Contabilidad.UI/BienesInversion`; esquema 97. Programado y validado el 2026-12-03.
 **Aceptación:** al vender dentro del periodo un bien del libro, el programa calcula la regularización única de los años que le quedan, la lleva al 303 del trimestre de la venta y al libro, y el bien deja de regularizarse en los años siguientes.
 
 ## Decisions
@@ -19,6 +18,7 @@ Código: `CalculoBienesInversion.CalcularVenta` y `LineasVenta` (src/ProConta.Co
 - 2026-12-03 18:05 · Año de inicio de uso (art. 107 LIVA): si el bien empieza a usarse un año posterior al de compra, su periodo empieza ese año y se regularizan los 5 (o 10) años, también el primero; el año de compra y los anteriores al de inicio no se regularizan. Si coincide con el de compra, como hasta ahora: el año de compra no se regulariza y se regularizan los 4 (o 9) siguientes. Se cambia con «Cambiar el año de inicio de uso…» del menú contextual del libro (de uno en uno), con un año entre el de compra y el de compra más 10.
 - 2026-12-03 18:05 · Asiento y declaración: en la fecha de la venta, lote propio por bien (motor de la liquidación del IVA, proceso VENTA_BIEN_INVERSION, clave el bien), que se puede grabar aunque el trimestre esté liquidado: a favor, la 472 de la compra al Debe y la 6391 al Haber; en contra, la 6341 al Debe y la 472 al Haber, con el centro de coste de la compra. Va a la casilla 43 del 303 del trimestre de la venta (y, por tanto, a la 63 del 390). Lo regularizado queda en RegularizacionesBienesInversion marcado como venta. Si la regularización anual de ese año ya estaba grabada, se rehace sin el bien. Si el trimestre ya está liquidado, avisa: hay que repetir la liquidación y presentar una complementaria. «Deshacer la venta…» (con motivo) borra el asiento y devuelve el bien al libro; la salida sin venta que puso la baja de un activo se deshace deshaciendo la baja en Activos, y la baja no se deja deshacer mientras sus bienes tengan una venta registrada.
 - 2026-12-03 18:05 · Esquema 97 (20261203_1800_VENTA_BIENES_INVERSION): BienesInversion.TipoTransmision (SUJETA, EXENTA o SIN_VENTA; vacía con fecha de transmisión, la salida sin venta que puso la baja de un activo) y RegularizacionesBienesInversion.EsVenta (sí/no, no por defecto).
+- 2026-12-03 19:09 · Validado por el propietario (2026-12-03 19:09): lo prueba y da el OK para fusionar la PR #249.
 
 ## Requirements
 - 2026-11-30 10:55 · Ok al borrador de venta de un activo.
@@ -29,3 +29,4 @@ Código: `CalculoBienesInversion.CalcularVenta` y `LineasVenta` (src/ProConta.Co
 - 2026-11-30 18:16 · P3. a
 - 2026-11-30 18:16 · P4. a
 - 2026-12-03 18:01 · adelante
+- 2026-12-03 19:09 · Ok, perfecto. Ya puedes fusionar.
