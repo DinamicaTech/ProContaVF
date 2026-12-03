@@ -193,15 +193,20 @@ public sealed class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Cont
         return dialogo.ShowDialog() == true ? codigo.Text.Trim() : null;
     }
 
-    public string? PedirMotivoRectificacion(string numero, string explicacion)
+    public (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos)
     {
         var dialogo = new DialogoProConta { Title = $"Rectificar {numero}", Owner = Propietario, Width = 620 };
         var motivo = new TextBox { Style = (Style)dialogo.FindResource("Campo.Multilinea"), MinHeight = 64, MaxLength = ReglasFactura.LongitudMotivo,
             ToolTip = "Por qué se anula la factura original. Queda en la rectificativa y en el historial de las dos facturas." };
         var aviso = new TextBlock { Text = "Escribe el motivo para crear la rectificativa.", Foreground = (Brush)dialogo.FindResource("Pincel.RojoError"),
             Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
+        var tipo = new ComboBox { Width = 460, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = tipos.Select(t => t.Texto).ToList(), SelectedIndex = 0,
+            IsEnabled = tipos.Count > 1, Margin = new Thickness(0, 0, 0, 12),
+            ToolTip = "Tipo de rectificativa que se comunica a la AEAT: R1 a R3 según el artículo 80 de la Ley del IVA; R4 para el resto de causas. La de una factura simplificada es siempre R5." };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        panel.Children.Add(new TextBlock { Text = "Tipo de rectificativa", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(tipo);
         panel.Children.Add(new TextBlock { Text = "Motivo de la rectificación", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
         panel.Children.Add(motivo);
         panel.Children.Add(aviso);
@@ -217,7 +222,7 @@ public sealed class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Cont
         cancelar.Click += (_, _) => dialogo.DialogResult = false;
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         dialogo.Loaded += (_, _) => motivo.Focus();
-        return dialogo.ShowDialog() == true ? motivo.Text.Trim() : null;
+        return dialogo.ShowDialog() == true ? (motivo.Text.Trim(), tipos[Math.Max(0, tipo.SelectedIndex)].Codigo) : null;
     }
 
     /// <summary>Fila del diálogo «Generar programadas»: la programada, sus vencimientos y su marca.</summary>

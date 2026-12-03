@@ -204,6 +204,16 @@ internal sealed class AeatSimulada : IClienteAeatVeriFactu
         Llamadas.Add(("REENVIO", registro, xmlOriginal));
         return Respuestas.Count > 0 ? Respuestas.Dequeue() : Aceptada("CSV" + Llamadas.Count);
     }
+
+    /// <summary>Respuestas encoladas de la consulta de registros propios; si no queda ninguna, la AEAT no tiene la factura.</summary>
+    public Queue<RespuestaConsultaVeriFactu> Consultas { get; } = new();
+    public List<ConsultaFacturaVeriFactu> Consultadas { get; } = [];
+
+    public RespuestaConsultaVeriFactu Consultar(ConsultaFacturaVeriFactu consulta, ConfiguracionEnvioVeriFactu configuracion)
+    {
+        Consultadas.Add(consulta);
+        return Consultas.Count > 0 ? Consultas.Dequeue() : new RespuestaConsultaVeriFactu(SituacionConsultaVeriFactu.NoEncontrada);
+    }
 }
 
 /// <summary>Validar con VeriFactu activado contra una copia de pruebas y una AEAT simulada: nada sale a la red.</summary>
@@ -258,7 +268,7 @@ public sealed class VeriFactuAccessTests : IDisposable
         await DatosSinteticos.TiposIvaAsync(Bd, 21m, 10m, 0m);
         await Bd.EjecutarAsync(async s =>
         {
-            foreach (var (tipo, descripcion, rect) in new[] { ("F1", "Factura", false), ("R4", "Rectificativa (resto)", true) })
+            foreach (var (tipo, descripcion, rect) in new[] { ("F1", "Factura", false), ("R1", "Rectificativa (art. 80.1, 2 y 6)", true), ("R4", "Rectificativa (resto)", true) })
                 if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", tipo)) == 0)
                     await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", tipo, descripcion, rect);
             foreach (var (id, nombre) in new[] { ((byte)0, "Pendiente de validar"), ((byte)1, "Validada"), ((byte)2, "Rectificada"), ((byte)3, "Borrador"), ((byte)4, "Rectificación pendiente") })
@@ -266,6 +276,8 @@ public sealed class VeriFactuAccessTests : IDisposable
                     await s.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", id, nombre, id == 3, id == 2);
             await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 9001, "Facturas 2026", 1, 99999, "F2026", false, true);
+            await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Rectificativas 2026", 1, 99999, "R2026", true, false);
 
             // VeriFactu activado, con carpeta de datos, identificación del sistema y la empresa con certificado.
             if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
@@ -463,6 +475,230 @@ public sealed class VeriFactuAccessTests : IDisposable
         Assert.Equal(Path.Combine(_carpeta, "PRUEBAS"), copia.Configuracion.CarpetaDatos);
     }
 
+
+    // ---------- entrega 2: volver a borrador, rectificativas y programadas (facturacion/verifactu/recuperacion-rectificativas) ----------
+
+    private static RespuestaAeatVeriFactu Rechazo(string xml = "<alta rechazada/>") =>
+        new() { EstadoEnvioBiblioteca = "Incorrecto", CodigoError = "1100", DescripcionError = "Valor incorrecto.", XmlSolicitud = xml };
+
+    private static RespuestaAeatVeriFactu Dudosa(string xml = "<alta dudosa/>") =>
+        new() { FalloComunicacion = true, DescripcionError = "Se agotó el tiempo de espera", XmlSolicitud = xml, Huella = "H1" };
+
+    /// <summary>Caso 13 (rechazada): la AEAT no la tiene, vuelve a borrador con su número y su fecha, se corrige y se valida con un alta nueva.</summary>
+    [Fact]
+    public async Task Una_pendiente_rechazada_vuelve_a_borrador_con_su_numero_y_se_valida_de_nuevo()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(Rechazo());
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+        Assert.True(v.PendienteAeat);
+        var fecha = v.Factura!.FechaFactura;
+
+        var r = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(DesenlaceVolverABorrador.Borrador, r.Valor.Desenlace);
+        var borrador = (await servicio.ObtenerAsync(b.IdFactura))!;
+        Assert.Equal(EstadoFactura.Borrador, borrador.Estado);
+        Assert.Equal("F20260001", borrador.NumeroFactura);
+        Assert.Equal(fecha, borrador.FechaFactura);
+        Assert.Contains(borrador.LineasHistorial, h => h.Contains("Vuelve a borrador con su número F20260001") && h.Contains("rechazó"));
+        var consulta = Assert.Single(_aeat.Consultadas);
+        Assert.Equal("F20260001", consulta.NumeroFactura);
+        // No se puede eliminar (dejaría un hueco), ni cambiar su fecha o su serie.
+        Assert.Equal("Facturas.NoEsBorrador", (await servicio.EliminarBorradorAsync(b.IdFactura, borrador.Version, _actor)).Error!.Codigo);
+        borrador.FechaFactura = new DateTime(2026, 3, 1);
+        borrador.Lineas[0].PrecioUnitario = 1100m;
+        borrador.Lineas[0].Recalcular();
+        var guardado = await servicio.GuardarBorradorAsync(borrador, _actor);
+        Assert.True(guardado.EsCorrecto, guardado.Error?.ToString());
+        Assert.Equal(fecha, guardado.Valor.FechaFactura);
+        Assert.Equal(1331m, guardado.Valor.Totales.ImporteTotal);
+
+        var otra = await servicio.ValidarAsync(b.IdFactura, guardado.Valor.Version, _actor);
+
+        Assert.True(otra.Contabilizada, string.Join(" | ", otra.Incidencias.Select(i => i.Mensaje)) + otra.VeriFactu?.Resultado.Mensaje);
+        Assert.Equal("F20260001", otra.Factura!.NumeroFactura);
+        Assert.Equal(["ALTA", "ALTA"], _aeat.Llamadas.Select(l => l.Tipo));
+        Assert.Equal(1331m, _aeat.Llamadas[1].Registro.ImporteTotal);
+        // La serie no ha gastado otro número: la siguiente es la 0002.
+        var siguiente = await BorradorAsync(servicio);
+        Assert.Equal("F20260002", (await servicio.ValidarAsync(siguiente.IdFactura, siguiente.Version, _actor)).Factura!.NumeroFactura);
+        await Invariantes.EnBaseDeDatosAsync(Bd, servicio);
+    }
+
+    /// <summary>Caso 13 (no encontrada antes y después de 5 minutos): tras un envío dudoso hay que esperar; luego vuelve y se valida con un alta nueva, no un reenvío.</summary>
+    [Fact]
+    public async Task Tras_un_envio_dudoso_solo_vuelve_a_borrador_pasados_5_minutos()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(Dudosa());
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).PendienteAeat);
+
+        _reloj.Ahora = _reloj.Ahora.AddMinutes(3);
+        var antes = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+        Assert.Equal(DesenlaceVolverABorrador.Esperar, antes.Valor.Desenlace);
+        Assert.Contains("10:05", antes.Valor.Mensaje);
+        Assert.Equal(EstadoFactura.PendienteValidar, (await servicio.ObtenerAsync(b.IdFactura))!.Estado);
+
+        _reloj.Ahora = _reloj.Ahora.AddMinutes(3);
+        var despues = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+        Assert.Equal(DesenlaceVolverABorrador.Borrador, despues.Valor.Desenlace);
+        Assert.Equal(2, _aeat.Consultadas.Count);
+
+        var borrador = (await servicio.ObtenerAsync(b.IdFactura))!;
+        var v = await servicio.ValidarAsync(b.IdFactura, borrador.Version, _actor);
+        Assert.True(v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + v.VeriFactu?.Resultado.Mensaje);
+        // El intento dudoso es de antes de volver a borrador: no se reenvía su XML, se da un alta nueva.
+        Assert.Equal(["ALTA", "ALTA"], _aeat.Llamadas.Select(l => l.Tipo));
+        Assert.Equal(["1 ENVIANDO/COMUNICACION_DUDOSA <alta dudosa/>", "2 RESPONDIDO/ACEPTADO <alta csv=\"CSV2\"/>"], await EnviosAsync(b.IdFactura));
+    }
+
+    /// <summary>Caso 13 (encontrada) y 12: si la AEAT la tiene aceptada, queda validada con su asiento y no vuelve a borrador ni se reenvía.</summary>
+    [Fact]
+    public async Task Si_la_AEAT_ya_la_tiene_queda_validada_y_no_vuelve_a_borrador()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(Dudosa());
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).PendienteAeat);
+        _aeat.Consultas.Enqueue(new RespuestaConsultaVeriFactu(SituacionConsultaVeriFactu.Encontrada, "Correcto"));
+
+        var r = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+
+        Assert.Equal(DesenlaceVolverABorrador.Validada, r.Valor.Desenlace);
+        var f = (await servicio.ObtenerAsync(b.IdFactura))!;
+        Assert.Equal(EstadoFactura.Validada, f.Estado);
+        Assert.NotNull(f.IdAsientoContable);
+        Assert.Contains(f.LineasHistorial, h => h.Contains("ya la tenía aceptada"));
+        Assert.Equal(["1 RESPONDIDO/ACEPTADO <alta dudosa/>"], await EnviosAsync(b.IdFactura));
+        // Enviar otra vez no transmite nada.
+        Assert.Contains((await servicio.EnviarAVeriFactuAsync(b.IdFactura, _actor)).Incidencias, i => i.Codigo == "Facturas.NoPendiente");
+        Assert.Single(_aeat.Llamadas);
+    }
+
+    /// <summary>Caso 13 (sin respuesta) y 12 (duplicado de uno anulado): sigue pendiente, sin tocar nada.</summary>
+    [Theory]
+    [InlineData(SituacionConsultaVeriFactu.NoDisponible, null)]
+    [InlineData(SituacionConsultaVeriFactu.Encontrada, "Anulado")]
+    public async Task Sin_respuesta_de_la_AEAT_o_con_el_registro_anulado_sigue_pendiente(SituacionConsultaVeriFactu situacion, string? estado)
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(Rechazo());
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).PendienteAeat);
+        _aeat.Consultas.Enqueue(new RespuestaConsultaVeriFactu(situacion, estado, "Sin conexión"));
+
+        var r = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+
+        Assert.Equal(DesenlaceVolverABorrador.SiguePendiente, r.Valor.Desenlace);
+        var f = (await servicio.ObtenerAsync(b.IdFactura))!;
+        Assert.Equal(EstadoFactura.PendienteValidar, f.Estado);
+        Assert.Null(f.IdAsientoContable);
+    }
+
+    /// <summary>Si nunca llegó a transmitirse (error previo al envío), la AEAT no puede tenerla: vuelve sin consultar.</summary>
+    [Fact]
+    public async Task Una_pendiente_que_nunca_salio_vuelve_a_borrador_sin_consultar()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { FalloPrevio = true, CodigoError = "VALIDACION", DescripcionError = "Falta un dato." });
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).PendienteAeat);
+
+        var r = await servicio.VolverABorradorAsync(b.IdFactura, _actor);
+
+        Assert.Equal(DesenlaceVolverABorrador.Borrador, r.Valor.Desenlace);
+        Assert.Empty(_aeat.Consultadas);
+    }
+
+    /// <summary>Caso 8: rectificativa R1 con la factura rectificada informada; la original pasa a Rectificada solo con la aceptación.</summary>
+    [Fact]
+    public async Task Una_rectificativa_R1_se_envia_con_la_original_y_la_deja_rectificada()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        var original = (await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).Factura!;
+
+        var rect = await servicio.CrearRectificativaAsync(original.IdFactura, "Devolución de la fianza mal facturada", _ctx, _actor, "R1");
+        Assert.True(rect.EsCorrecto, rect.Error?.ToString());
+        Assert.Equal("R1", rect.Valor.TipoFactura);
+        // La R5 es solo para rectificar simplificadas: no se acepta y se queda R1.
+        rect.Valor.TipoFactura = "R5";
+        var guardada = await servicio.GuardarBorradorAsync(rect.Valor, _actor);
+        Assert.Equal("R1", guardada.Valor.TipoFactura);
+        _aeat.Respuestas.Enqueue(Rechazo());
+        var pendiente = await servicio.ValidarAsync(guardada.Valor.IdFactura, guardada.Valor.Version, _actor);
+        Assert.True(pendiente.PendienteAeat);
+        Assert.Equal(EstadoFactura.RectificacionPendiente, (await servicio.ObtenerAsync(original.IdFactura))!.Estado);
+
+        // Vuelve a borrador: la original sigue pendiente de rectificar y la rectificativa no se puede eliminar.
+        Assert.Equal(DesenlaceVolverABorrador.Borrador, (await servicio.VolverABorradorAsync(guardada.Valor.IdFactura, _actor)).Valor.Desenlace);
+        Assert.Equal(EstadoFactura.RectificacionPendiente, (await servicio.ObtenerAsync(original.IdFactura))!.Estado);
+        var borrador = (await servicio.ObtenerAsync(guardada.Valor.IdFactura))!;
+        Assert.False((await servicio.EliminarBorradorAsync(borrador.IdFactura, borrador.Version, _actor)).EsCorrecto);
+
+        var v = await servicio.ValidarAsync(borrador.IdFactura, borrador.Version, _actor);
+
+        Assert.True(v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + v.VeriFactu?.Resultado.Mensaje);
+        var registro = _aeat.Llamadas[^1].Registro;
+        Assert.Equal("R1", registro.TipoFactura);
+        Assert.Equal("I", registro.TipoRectificativa);
+        var rectificada = Assert.Single(registro.Rectificadas);
+        Assert.Equal(("F20260001", original.FechaFactura!.Value.Date), (rectificada.NumeroFactura, rectificada.FechaExpedicion));
+        Assert.Equal(-1210m, registro.ImporteTotal);
+        Assert.Equal(EstadoFactura.Rectificada, (await servicio.ObtenerAsync(original.IdFactura))!.Estado);
+        await Invariantes.EnBaseDeDatosAsync(Bd, servicio);
+    }
+
+    /// <summary>Caso 15: programadas en lote con validación; un rechazo no detiene el lote y la pendiente no cuenta como validada (ni sale por correo).</summary>
+    [Fact]
+    public async Task En_un_lote_de_programadas_un_rechazo_no_detiene_a_las_demas()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET Nombre = ?, CuentaSuplido = ? WHERE IdSociedadEjercicio = ?", "Sociedad sintética SL (2026)", "5550001", 9001));
+        var facturas = Servicio();
+        var programadas = new ProConta.Facturacion.Programadas.ServicioProgramadas(Bd, new ServicioSociedadesAccess(Bd), facturas, reloj: _reloj);
+        var p = (await programadas.NuevaAsync(_ctx)).Valor;
+        p.FechaInicio = new DateTime(2026, 1, 1);
+        p.DiaEmision = 31;
+        p.AlGenerar = ProConta.Facturacion.Programadas.AlGenerar.Validar;
+        p.EnviarPorEmail = true;
+        p.Plantilla.IdCliente = _idCliente;
+        p.Plantilla.Descripcion = "Alquiler mensual del local %FECHAINICIO% - %FECHAFIN%";
+        p.Plantilla.FechaInicioValidez = new DateTime(2026, 1, 1);
+        p.Plantilla.FechaFinValidez = new DateTime(2026, 1, 31);
+        var l = new LineaFacturaVenta { Nombre = "Renta", PrecioUnitario = 1000m, CuentaContable = "7520001" };
+        l.Recalcular();
+        p.Plantilla.AnadirLinea(l);
+        var guardada = await programadas.GuardarAsync(p, _actor);
+        Assert.True(guardada.Guardada, string.Join(" | ", guardada.Incidencias.Select(i => i.Mensaje)));
+        _aeat.Respuestas.Enqueue(Rechazo());
+
+        var lote = (await programadas.GenerarAsync(_ctx, _reloj.Ahora.Date, [guardada.Programada!.IdFacturaProgramada], _actor)).Valor;
+
+        Assert.Equal(2, lote.Facturas.Count);
+        var (rechazada, aceptada) = (lote.Facturas[0], lote.Facturas[1]);
+        Assert.False(rechazada.Validada);
+        Assert.True(rechazada.PendienteAeat);
+        Assert.Equal("F20260001", rechazada.Rotulo);
+        Assert.True(aceptada.Validada);
+        Assert.False(aceptada.PendienteAeat);
+        var incidencia = Assert.Single(lote.Incidencias);
+        Assert.Contains("pendiente de validar", incidencia);
+        Assert.DoesNotContain("borrador", incidencia);
+        Assert.Equal(EstadoFactura.PendienteValidar, (await facturas.ObtenerAsync(rechazada.IdFactura))!.Estado);
+        Assert.Equal(EstadoFactura.Validada, (await facturas.ObtenerAsync(aceptada.IdFactura))!.Estado);
+    }
+
     [Fact]
     public async Task El_turno_de_envio_es_de_uno_en_uno()
     {
@@ -518,13 +754,16 @@ public sealed class VeriFactuAeatPruebasTests(ITestOutputHelper salida) : IDispo
         var serie = "VF" + _reloj.Ahora.ToString("yyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
         await bd.EjecutarAsync(async s =>
         {
-            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", "F1")) == 0)
-                await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", "F1", "Factura", false);
+            foreach (var (tipo, descripcion, rect) in new[] { ("F1", "Factura", false), ("R1", "Rectificativa (art. 80.1, 2 y 6)", true), ("R4", "Rectificativa (resto)", true) })
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", tipo)) == 0)
+                    await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", tipo, descripcion, rect);
             foreach (var (id, nombre) in new[] { ((byte)0, "Pendiente de validar"), ((byte)1, "Validada"), ((byte)2, "Rectificada"), ((byte)3, "Borrador"), ((byte)4, "Rectificación pendiente") })
                 if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM EstadosFactura WHERE IdEstado = ?", id)) == 0)
                     await s.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", id, nombre, id == 3, id == 2);
             await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 9001, "Pruebas VeriFactu", 1, 99999, serie, false, true);
+            await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Rectificativas de pruebas", 1, 99999, "R" + serie, true, false);
             if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
                 await s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, VeriFactuActivo) VALUES (?, ?)", (byte)1, true);
             await s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?, RutaDatosVeriFactu = ?, SistemaInformaticoNombreRazon = ?, SistemaInformaticoNIF = ?, " +
@@ -557,6 +796,7 @@ public sealed class VeriFactuAeatPruebasTests(ITestOutputHelper salida) : IDispo
         var servicio = new ServicioFacturas(bd, sociedades, new RepositorioTercerosAccess(bd, _reloj), roles, cuentas,
             new ContabilizadorVentas(bd, new MotorAsientosAccess(bd, reloj: _reloj), cuentas, roles, sociedades, _reloj), reloj: _reloj,
             veriFactu: new ServicioVeriFactu(bd, new ClienteAeatBiblioteca(), reloj: _reloj));
+        var aceptadas = new List<FacturaVenta>();
 
         // Caso 1: un tipo de IVA. Caso 2-3: dos tipos y un suplido (fuera del registro).
         var lineas = new[]
@@ -582,7 +822,37 @@ public sealed class VeriFactuAeatPruebasTests(ITestOutputHelper salida) : IDispo
             salida.WriteLine($"{v.Factura?.NumeroFactura}: {envio?.Resultado.Estado} · CSV {envio?.Csv} · huella {envio?.Huella} · {envio?.UrlValidacion} · {envio?.Resultado.Mensaje} {string.Join(" ", v.Incidencias.Select(i => i.Mensaje))}");
             Assert.True(v.Contabilizada, $"{envio?.Resultado.Mensaje} {string.Join(" ", v.Incidencias.Select(i => i.Mensaje))}");
             Assert.False(string.IsNullOrEmpty(envio!.Csv));
+            aceptadas.Add(v.Factura!);
         }
+
+        // Entrega 2 (facturacion/verifactu/recuperacion-rectificativas). Consulta de registros propios: la AEAT tiene la primera aceptada.
+        var consulta = await new ServicioVeriFactu(bd, new ClienteAeatBiblioteca(), reloj: _reloj).ConsultarAsync(aceptadas[0], null);
+        salida.WriteLine($"Consulta de {aceptadas[0].NumeroFactura}: {consulta.Situacion} {consulta.EstadoRegistro} {consulta.Detalle}");
+        Assert.True(consulta.Aceptada, $"{consulta.Situacion} {consulta.EstadoRegistro} {consulta.Detalle}");
+
+        // Caso 8 con R1: rectificativa de la primera, con la factura rectificada informada.
+        var rect = await servicio.CrearRectificativaAsync(aceptadas[0].IdFactura, "Prueba de rectificativa R1 en el entorno de pruebas", ctx, _actor, "R1");
+        Assert.True(rect.EsCorrecto, rect.Error?.ToString());
+        var vr = await servicio.ValidarAsync(rect.Valor.IdFactura, rect.Valor.Version, _actor, aceptarAvisos: true);
+        salida.WriteLine($"{vr.Factura?.NumeroFactura} (R1 de {aceptadas[0].NumeroFactura}): {vr.VeriFactu?.Resultado.Estado} · CSV {vr.VeriFactu?.Csv} · {vr.VeriFactu?.Resultado.Mensaje} {string.Join(" ", vr.Incidencias.Select(i => i.Mensaje))}");
+        Assert.True(vr.Contabilizada, $"{vr.VeriFactu?.Resultado.Mensaje} {string.Join(" ", vr.Incidencias.Select(i => i.Mensaje))}");
+
+        // Rectificativa (R4) de una factura emitida sin VeriFactu: la AEAT no tiene la original, pero se informa igual.
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?", false));
+        var sin = (await servicio.NuevoBorradorAsync(ctx)).Valor;
+        sin.IdCliente = idCliente;
+        sin.Descripcion = "Factura emitida sin VeriFactu para rectificarla con VeriFactu";
+        var ls = new LineaFacturaVenta { Nombre = "Servicio", PrecioUnitario = 100m, TipoIva = 21m, CuentaContable = "7520001" };
+        ls.Recalcular();
+        sin.AnadirLinea(ls);
+        var bs = (await servicio.GuardarBorradorAsync(sin, _actor)).Valor;
+        var vs = await servicio.ValidarAsync(bs.IdFactura, bs.Version, _actor);
+        Assert.True(vs.Contabilizada && vs.Factura!.SinVeriFactu, string.Join(" ", vs.Incidencias.Select(i => i.Mensaje)));
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?", true));
+        var rs = (await servicio.CrearRectificativaAsync(bs.IdFactura, "Prueba de rectificativa de una factura sin VeriFactu", ctx, _actor)).Valor;
+        var vrs = await servicio.ValidarAsync(rs.IdFactura, rs.Version, _actor, aceptarAvisos: true);
+        salida.WriteLine($"{vrs.Factura?.NumeroFactura} (R4 de {vs.Factura.NumeroFactura}, sin VeriFactu): {vrs.VeriFactu?.Resultado.Estado} · CSV {vrs.VeriFactu?.Csv} · {vrs.VeriFactu?.Resultado.Mensaje} {string.Join(" ", vrs.Incidencias.Select(i => i.Mensaje))}");
+        Assert.True(vrs.Contabilizada, $"{vrs.VeriFactu?.Resultado.Mensaje} {string.Join(" ", vrs.Incidencias.Select(i => i.Mensaje))}");
         salida.WriteLine($"Cadena de pruebas en {estado.Configuracion.CarpetaDatos}");
     }
 }

@@ -150,4 +150,15 @@ public static class ReglasFactura
         formaPago.Contains("transf", StringComparison.OrdinalIgnoreCase) || formaPago.Contains("trasf", StringComparison.OrdinalIgnoreCase);
 
     public static string TipoRectificativaDe(string tipoOriginal) => tipoOriginal == "F2" ? "R5" : "R4";
+
+    /// <summary>
+    /// Tipos de rectificativa de la AEAT que se pueden elegir según la factura original (facturacion/verifactu/recuperacion-rectificativas,
+    /// propietario 2026-11-30 18:00): la de una simplificada es siempre R5; las demás, R1 a R4, con R4 por defecto (el primero de la lista).
+    /// </summary>
+    public static IReadOnlyList<(string Codigo, string Texto)> TiposRectificativa(string tipoOriginal) => tipoOriginal == "F2"
+        ? [("R5", "R5 · Rectificativa de factura simplificada")]
+        : [("R4", "R4 · Resto de causas"),
+           ("R1", "R1 · Error en derecho, devolución o descuento (art. 80.1, 2 y 6)"),
+           ("R2", "R2 · Concurso del cliente (art. 80.3)"),
+           ("R3", "R3 · Crédito incobrable (art. 80.4)")];
 }
