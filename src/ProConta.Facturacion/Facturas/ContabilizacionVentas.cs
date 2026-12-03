@@ -367,7 +367,7 @@ public sealed class ContabilizadorVentas(IBaseDatos bd, IMotorAsientos motor, IC
                 "Un borrador no tiene número ni asiento.", "Valida antes la factura."));
         var ejercicio = await sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
         if (ejercicio is null)
-            return Resultado<int>.Fallo(new Error("Contabilizacion.SinEjercicio", "No encuentro el ejercicio de la factura.", registro));
+            return Resultado<int>.Fallo(new Error("Contabilizacion.SinEjercicio", "No encuentro el ejercicio de la factura.", registro, "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
         var contexto = ejercicio.Contexto;
         if (f.FechaFactura is DateTime ff && ff.Year < contexto.Ejercicio)
             return Resultado<int>.Fallo(new Error("Contabilizacion.EjercicioAnterior",
@@ -452,7 +452,7 @@ public sealed class ContabilizadorVentas(IBaseDatos bd, IMotorAsientos motor, IC
         if (estado.Vigente is not int vigente)
             return Resultado<string>.Fallo(new Error("Deshacer.NoExportada", "La factura no está exportada a contabilidad.", registro, null, "No hay nada que deshacer."));
         var ejercicio = await sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
-        if (ejercicio is null) return Resultado<string>.Fallo(new Error("Contabilizacion.SinEjercicio", "No encuentro el ejercicio de la factura.", registro));
+        if (ejercicio is null) return Resultado<string>.Fallo(new Error("Contabilizacion.SinEjercicio", "No encuentro el ejercicio de la factura.", registro, "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
         var contexto = ejercicio.Contexto;
         var activo = TrimestreContable.Activo(await new ServicioTrimestreActivo(bd, _reloj).ObtenerAsync(contexto.IdSociedadEjercicio), contexto.Ejercicio, _reloj.Ahora);
         var cerrado = await LoteCerradoAsync(f, contexto, estado, activo);

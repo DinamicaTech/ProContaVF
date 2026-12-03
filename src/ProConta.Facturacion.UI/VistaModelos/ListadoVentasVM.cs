@@ -527,7 +527,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+            MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
+                : ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las ventas por facturar.", "Ha fallado algo inesperado al leerlas.", "Pulsa «Reintentar»; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
         }
     }
@@ -653,7 +654,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            Aviso("No se ha podido facturar", $"Ha fallado la facturación de ventas: {ex.Message} Lo que ya se hubiera creado está guardado; actualiza la lista y vuelve a intentarlo.", [ex.ToString()]);
+            _modulo.Dialogos.MostrarErrores("No se ha podido facturar", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Ventas.FacturacionFallida", "Ha fallado la facturación de ventas.",
+                "Ha fallado algo inesperado a mitad del proceso; lo que ya se hubiera creado está guardado.",
+                "Actualiza la lista de Ventas por facturar y vuelve a «Facturar todo» con las que sigan pendientes; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
     }
 
@@ -706,7 +709,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            Aviso("No se ha podido importar", $"Ha fallado la importación de Avaibook: {ex.Message} Vuelve a intentarlo; lo importado ya está guardado y no se duplica.", [ex.ToString()]);
+            _modulo.Dialogos.MostrarErrores("No se ha podido importar", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Avaibook.ImportacionFallida", "Ha fallado la importación de Avaibook.",
+                ex is System.Net.Http.HttpRequestException or TaskCanceledException ? "No hay conexión con Avaibook o no ha contestado a tiempo." : "Ha fallado algo inesperado a mitad de la importación.",
+                "Vuelve a intentarlo: lo importado ya está guardado y no se duplica. Si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
     }
 

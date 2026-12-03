@@ -187,9 +187,10 @@ public sealed class ServicioVentas
                     return await RepositorioVentas.InsertarAsync(s, v);
                 }
                 var actual = await RepositorioVentas.CargarAsync(s, v.IdVentaPorFacturar)
-                    ?? throw new ConflictoConcurrenciaException(new Error("Ventas.NoExiste", "La venta ya no existe: otro operador la ha borrado.", v.Rotulo));
+                    ?? throw new ConflictoConcurrenciaException(new Error("Ventas.NoExiste", "La venta ya no existe: otro operador la ha borrado.", v.Rotulo, null, "Actualiza la lista de Ventas por facturar; si hay que registrarla, dala de alta de nuevo."));
                 if (!actual.EsEditable)
-                    throw new ConflictoConcurrenciaException(new Error("Ventas.NoEditable", $"La venta está {VentaPorFacturar.TextoEstado(actual.Estado).ToLowerInvariant()} y ya no se edita.", v.Rotulo));
+                    throw new ConflictoConcurrenciaException(new Error("Ventas.NoEditable", $"La venta está {VentaPorFacturar.TextoEstado(actual.Estado).ToLowerInvariant()} y ya no se edita.", v.Rotulo,
+                        "Otro operador la ha facturado o anulado mientras la tenías abierta.", "Actualiza la lista de Ventas por facturar; si está en un borrador y hay que cambiarla, borra antes ese borrador (vuelve a pendiente)."));
                 await RepositorioVentas.ActualizarAsync(s, v);
                 return v.IdVentaPorFacturar;
             });
@@ -447,7 +448,8 @@ public sealed class ServicioVentas
         if (ejercicio is null)
             return Resultado<ResultadoFacturarVentas>.Fallo(new Error("Ventas.SinEjercicio", $"La sociedad no tiene el ejercicio {hoy.Year}, que es donde van las facturas de hoy.", null, null, "Créalo en Parámetros y tablas › Ejercicios."));
         if (ejercicio.Cerrado)
-            return Resultado<ResultadoFacturarVentas>.Fallo(new Error("Ventas.EjercicioCerrado", $"El ejercicio {hoy.Year} está cerrado y no admite facturas nuevas."));
+            return Resultado<ResultadoFacturarVentas>.Fallo(new Error("Ventas.EjercicioCerrado", $"El ejercicio {hoy.Year} está cerrado y no admite facturas nuevas.", null,
+                "Las facturas de las ventas se crean con la fecha de hoy, y un ejercicio cerrado solo se puede consultar.", "Si hay que facturar en él, reabre el ejercicio con el proceso contable autorizado y vuelve a «Facturar todo»."));
 
         var huespedes = await AsegurarClientesHuespedAsync(idSociedad, actor);
         if (huespedes.Altas > 0 || huespedes.Ventas > 0) (d, _) = await DatosAsync(idSociedad);
@@ -498,7 +500,7 @@ public sealed class ServicioVentas
                     var id = await RepositorioFacturas.InsertarAsync(s, f);
                     foreach (var v in g.Ventas)
                         if (!await RepositorioVentas.EnlazarFacturaAsync(s, v.IdVentaPorFacturar, v.Version, id, ahora))
-                            throw new ConflictoConcurrenciaException(new Error("Ventas.Conflicto", $"{v.Rotulo} ha cambiado o ya está facturada.", v.Rotulo));
+                            throw new ConflictoConcurrenciaException(new Error("Ventas.Conflicto", $"{v.Rotulo} ha cambiado o ya está facturada.", v.Rotulo, "Otro operador la ha cambiado o facturado a la vez; no se ha creado la factura de su grupo.", "Actualiza la lista de Ventas por facturar y vuelve a «Facturar todo» si sigue pendiente."));
                     return id;
                 });
                 var rotulo = FacturaVenta.RotuloBorrador(idFactura);

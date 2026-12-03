@@ -81,13 +81,15 @@ public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return Resultado<IReadOnlyList<ReservaAvaibook>>.Fallo(new Error("Avaibook.SinConexion", "No he podido conectar con Avaibook.", null, ex.Message,
-                "Comprueba la conexión a Internet y vuelve a intentarlo."));
+            return Resultado<IReadOnlyList<ReservaAvaibook>>.Fallo(new Error("Avaibook.SinConexion", "No he podido conectar con Avaibook.", null,
+                ex is TaskCanceledException ? "Avaibook no ha contestado a tiempo." : "No hay conexión a Internet o Avaibook no está disponible ahora.",
+                "Comprueba la conexión a Internet y vuelve a intentarlo en unos minutos.", ErrorDeExcepcion.Tecnico(ex)));
         }
         catch (JsonException ex)
         {
-            return Resultado<IReadOnlyList<ReservaAvaibook>>.Fallo(new Error("Avaibook.RespuestaNoValida", "La respuesta de Avaibook no tiene el formato esperado.", null, ex.Message,
-                "Avísanos: puede que Avaibook haya cambiado su API."));
+            return Resultado<IReadOnlyList<ReservaAvaibook>>.Fallo(new Error("Avaibook.RespuestaNoValida", "La respuesta de Avaibook no tiene el formato esperado.", null,
+                "Puede que Avaibook haya cambiado la forma en que entrega las reservas.",
+                "No se ha importado nada. Pulsa «Copiar» en este aviso y envíaselo a quien te da soporte.", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

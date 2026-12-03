@@ -343,6 +343,19 @@ public sealed class ModuloFacturacion
     /// «Enviar por correo…» del listado (facturacion/pantallas 2026-12-02 19:34): si varias facturas van todas a los mismos emails,
     /// abre un solo correo con todos los PDF; si no, se envían una a una como siempre. Las programadas no agrupan.
     /// </param>
+    /// <summary>Error explicado para un fallo inesperado al enviar facturas por correo (el texto técnico va al detalle).</summary>
+    internal static ProConta.Nucleo.Resultados.Error ErrorEnvioCorreo(Exception ex, string mensaje) =>
+        ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Correo.EnvioFallido", mensaje,
+            ex switch
+            {
+                System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException or TaskCanceledException or TimeoutException =>
+                    "No hay conexión con el servidor de correo o no ha contestado a tiempo.",
+                System.IO.IOException => "No he podido leer el PDF de alguna factura: está abierto en otro programa o se ha movido.",
+                UnauthorizedAccessException => "No tienes permiso para leer el PDF de alguna factura en la carpeta de documentos.",
+                _ => "Ha fallado algo inesperado al preparar o enviar el correo.",
+            },
+            "Lo que ya se hubiera enviado consta en Correo › Correo enviado: revísalo antes de repetir. Si se repite, prueba la cuenta en Configuración › Parámetros y tablas › Correo › Cuenta de correo.");
+
     internal async Task EnviarPorCorreoAsync(IReadOnlyList<(int IdFactura, string Rotulo)> facturas, string descripcionLote, bool agrupar = false)
     {
         if (Correo is null || CorreoFacturas is null || facturas.Count == 0) return;
@@ -361,8 +374,7 @@ public sealed class ModuloFacturacion
             var r = await CorreoFacturas.PrepararAsync(facturas[0].IdFactura, _s.Actor);
             if (!r.EsCorrecto)
             {
-                _dialogos.Preguntar($"No puedo preparar el correo de {facturas[0].Rotulo}", r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : ""), null,
-                    new ProConta.UI.Base.Controles.OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+                _dialogos.MostrarErrores($"No puedo preparar el correo de {facturas[0].Rotulo}", r.Errores);
                 return;
             }
             var aviso = r.Valor.AvisoDestinatarios is { } e ? e.Mensaje + (e.AccionCorrectora is { } c ? " " + c : "") : null;

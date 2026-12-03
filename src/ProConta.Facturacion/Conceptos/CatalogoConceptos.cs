@@ -97,7 +97,8 @@ public sealed class CatalogoConceptos(IBaseDatos bd, ICatalogoCuentas cuentas)
         if (nombre.Length > LongitudNombre)
             return Resultado<Concepto>.Fallo(new Error("Conceptos.NombreLargo", $"El nombre tiene más de {LongitudNombre} caracteres.", registro, null, "Acórtalo."));
         if (concepto.TipoIva is < 0m or > 100m)
-            return Resultado<Concepto>.Fallo(new Error("Conceptos.IvaFueraDeRango", "El IVA debe estar entre 0 y 100 %.", registro));
+            return Resultado<Concepto>.Fallo(new Error("Conceptos.IvaFueraDeRango", "El IVA debe estar entre 0 y 100 %.", registro, null,
+                "Corrige el tipo de IVA del concepto: un porcentaje entre 0 y 100 (por ejemplo, 21 o 10)."));
         int? identidad = concepto.IdIdentidadContable;
         if (string.IsNullOrWhiteSpace(codigoCuenta)) identidad = null;
         else if (!(concepto.CuentaVenta == codigoCuenta.Trim() && identidad is not null))
@@ -150,7 +151,8 @@ public sealed class CatalogoConceptos(IBaseDatos bd, ICatalogoCuentas cuentas)
     public async Task<Resultado<Concepto>> DuplicarAsync(int idConcepto, ContextoSociedadEjercicio contexto)
     {
         var c = await ObtenerAsync(idConcepto, contexto);
-        if (c is null) return Resultado<Concepto>.Fallo(new Error("Conceptos.NoExiste", "El concepto ya no existe.", $"Concepto {idConcepto}"));
+        if (c is null) return Resultado<Concepto>.Fallo(new Error("Conceptos.NoExiste", "El concepto ya no existe.", $"Concepto {idConcepto}",
+            "Otro operador lo ha borrado.", "Actualiza la lista de Conceptos."));
         var existentes = (await ListarAsync(contexto)).Select(x => x.Nombre).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         var nombre = $"{c.Nombre} (copia)";
         for (var i = 2; existentes.Contains(nombre); i++) nombre = $"{c.Nombre} (copia {i})";

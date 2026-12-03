@@ -162,7 +162,7 @@ public sealed class ServicioFacturas
         if (!factura.EsBorrador)
             return Resultado<FacturaVenta>.Fallo(NoEsBorrador(factura, "cambiar"));
         var ejercicio = await _sociedades.ObtenerEjercicioAsync(factura.IdSociedadEjercicio);
-        if (ejercicio is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", factura.Rotulo));
+        if (ejercicio is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", factura.Rotulo, "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
         var abierto = await _sociedades.ComprobarEjercicioAbiertoAsync(ejercicio.Contexto);
         if (!abierto.EsCorrecto) return Resultado<FacturaVenta>.Fallo(abierto.Errores);
         var serie = await _bd.EjecutarAsync(s => RepositorioFacturas.SerieAsync(s, factura.IdSerie));
@@ -284,7 +284,7 @@ public sealed class ServicioFacturas
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<FacturaVenta>("editar facturas", factura.Rotulo);
         var actual = await ObtenerAsync(factura.IdFactura);
-        if (actual is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", factura.Rotulo));
+        if (actual is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", factura.Rotulo, "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         if (actual.Version != factura.Version)
             return Resultado<FacturaVenta>.Fallo(new Error("Facturas.Conflicto", "Otro operador ha cambiado esta factura después de abrirla.", factura.Rotulo, null, "Vuelve a abrirla y repite el cambio."));
         if (!await SePuedeModificarAsync(actual))
@@ -309,7 +309,7 @@ public sealed class ServicioFacturas
 
         var errores = (await ComprobarAsync(f)).Where(i => !i.EsAviso).ToList();
         if (errores.Count > 0)
-            return Resultado<FacturaVenta>.Fallo(errores.Select(i => new Error(i.Codigo, i.Mensaje, f.Rotulo)));
+            return Resultado<FacturaVenta>.Fallo(errores.Select(i => new Error(i.Codigo, i.Mensaje, f.Rotulo, null, i.Accion ?? "Corrígelo en la factura y vuelve a guardarla.")));
 
         var regenerar = actual.IdAsientoContable is not null && AsientoVenta.Huella(actual) != AsientoVenta.Huella(f);
         f.Anotar(_reloj.Ahora, actor.Nombre, regenerar ? "Modificada después de validar; asiento regenerado" : "Modificada después de validar");
@@ -351,7 +351,7 @@ public sealed class ServicioFacturas
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasValidar)) return SinPermiso<string>("deshacer la exportación contable", FacturaVenta.RotuloBorrador(idFactura));
         var f = await ObtenerAsync(idFactura);
-        if (f is null) return Resultado<string>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (f is null) return Resultado<string>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         if (await EnviadaAVeriFactuAsync(f))
             return Resultado<string>.Fallo(new Error("Facturas.EnviadaVeriFactu", "Esta factura ya se ha enviado a VeriFactu, así que no se puede deshacer su exportación.", f.Rotulo, null,
                 "Corrígela con una rectificativa."));
@@ -756,7 +756,7 @@ public sealed class ServicioFacturas
                 if (actual is null || actual.Estado != EstadoFactura.PendienteValidar) return false;
                 actual.Anotar(ahora, actor.Nombre, nota);
                 if (!await RepositorioFacturas.CambiarEstadoAsync(s, idFactura, EstadoFactura.PendienteValidar, EstadoFactura.Validada, actual.Historial))
-                    throw new ConflictoConcurrenciaException(new Error("Facturas.Conflicto", "Otro operador ha cambiado la factura mientras se enviaba.", actual.Rotulo));
+                    throw new ConflictoConcurrenciaException(new Error("Facturas.Conflicto", "Otro operador ha cambiado la factura mientras se enviaba.", actual.Rotulo, "La ha validado, devuelto a borrador o cambiado a la vez que tú.", "Actualiza el listado de Facturas y comprueba su estado antes de repetir."));
                 if (actual.IdFacturaRectificada is int idOrig)
                 {
                     var orig = await RepositorioFacturas.CargarAsync(s, idOrig);
@@ -803,11 +803,11 @@ public sealed class ServicioFacturas
         if (!await _autorizador.PuedeAsync(Acciones.FacturasValidar))
             return SinPermiso<ResultadoVolverABorrador>("volver a borrador facturas pendientes de validar", FacturaVenta.RotuloBorrador(idFactura));
         var f = await ObtenerAsync(idFactura);
-        if (f is null) return Resultado<ResultadoVolverABorrador>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (f is null) return Resultado<ResultadoVolverABorrador>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         if (f.Estado != EstadoFactura.PendienteValidar || f.NumeroFactura is null)
             return Resultado<ResultadoVolverABorrador>.Fallo(new Error("Facturas.NoPendiente",
                 $"Solo vuelve a borrador una factura pendiente de validar, y {f.Rotulo} está {TextosEstado.Texto(f.Estado).ToLowerInvariant()}.", f.Rotulo, null,
-                f.Estado == EstadoFactura.Validada ? "Si hay que corregirla, crea una rectificativa." : null));
+                f.Estado == EstadoFactura.Validada ? "Si hay que corregirla, crea una rectificativa." : "Actualiza el listado de Facturas y comprueba su estado: un borrador ya se puede cambiar."));
         var numero = f.NumeroFactura;
         string motivo;
         var transmitido = _veriFactu is null ? null : await _veriFactu.UltimoTransmitidoAsync(idFactura, f.FechaHoraEmision);
@@ -879,7 +879,7 @@ public sealed class ServicioFacturas
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasValidar)) return SinPermiso<int>("contabilizar facturas", FacturaVenta.RotuloBorrador(idFactura));
         var f = await ObtenerAsync(idFactura);
-        if (f is null) return Resultado<int>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (f is null) return Resultado<int>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         return await _contabilizador.ContabilizarAsync(f, actor, avisar: avisar);
     }
 
@@ -894,7 +894,7 @@ public sealed class ServicioFacturas
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<FacturaVenta>("crear facturas", FacturaVenta.RotuloBorrador(idFactura));
         var origen = await ObtenerAsync(idFactura);
-        if (origen is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (origen is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         var nuevo = await NuevoBorradorAsync(trabajo);
         if (!nuevo.EsCorrecto) return nuevo;
         var f = nuevo.Valor;
@@ -929,11 +929,11 @@ public sealed class ServicioFacturas
         if (motivo.Length > ReglasFactura.LongitudMotivo)
             return Resultado<FacturaVenta>.Fallo(new Error("Facturas.MotivoLargo", $"El motivo tiene más de {ReglasFactura.LongitudMotivo} caracteres.", FacturaVenta.RotuloBorrador(idFactura), null, "Acórtalo."));
         var original = await ObtenerAsync(idFactura);
-        if (original is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (original is null) return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado de Facturas (Ventas › Facturas)."));
         if (original.Estado != EstadoFactura.Validada || original.EsRectificativa)
             return Resultado<FacturaVenta>.Fallo(new Error("Facturas.NoRectificable",
                 original.EsRectificativa ? "Una rectificativa no se rectifica." : $"Solo se rectifica una factura validada y esta está {TextosEstado.Texto(original.Estado).ToLowerInvariant()}.",
-                original.Rotulo, null, original.Estado == EstadoFactura.RectificacionPendiente ? "Abre el borrador de su rectificativa en el listado." : null));
+                original.Rotulo, null, original.Estado == EstadoFactura.RectificacionPendiente ? "Abre el borrador de su rectificativa en el listado." : "Actualiza el listado de Facturas y comprueba su estado: solo se rectifica una factura validada que no sea rectificativa."));
         var abierto = await _sociedades.ComprobarEjercicioAbiertoAsync(trabajo);
         if (!abierto.EsCorrecto) return Resultado<FacturaVenta>.Fallo(abierto.Errores);
         var serie = await _bd.EjecutarAsync(s => RepositorioFacturas.SerieRectificativaAsync(s, trabajo.IdSociedadEjercicio, trabajo.Ejercicio));
@@ -999,14 +999,14 @@ public sealed class ServicioFacturas
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<CuentaContable>("cambiar cuentas de clientes", $"Cliente {idCliente}");
         var tercero = await TerceroDeClienteAsync(idCliente);
-        if (tercero is null) return Resultado<CuentaContable>.Fallo(new Error("Facturas.ClienteNoExiste", "El cliente no existe.", $"Cliente {idCliente}"));
+        if (tercero is null) return Resultado<CuentaContable>.Fallo(new Error("Facturas.ClienteNoExiste", "El cliente de la factura ya no existe.", $"Cliente {idCliente}", "Otro operador ha borrado el tercero o le ha quitado el rol de cliente.", "Búscalo en Datos maestros › Terceros; si ya no está, elige otro cliente en la factura."));
         var actuales = await _roles.CuentasAsync(tercero.IdTercero, contexto);
         var rol = actuales.De(clase);
         Resultado<CuentaContable> cuenta;
         if (string.IsNullOrWhiteSpace(codigo) && rol is { ExisteEnEjercicio: false })
             cuenta = await _cuentas.AltaEnEjercicioAsync(contexto, rol.IdIdentidadContable);
         else if (string.IsNullOrWhiteSpace(codigo))
-            return Resultado<CuentaContable>.Fallo(new Error("Facturas.SinCodigo", "Escribe el código de la cuenta.", tercero.Nombre));
+            return Resultado<CuentaContable>.Fallo(new Error("Facturas.SinCodigo", "Falta el código de la cuenta.", tercero.Nombre, "Para asignar una cuenta al cliente hay que decir cuál.", "Escribe el código de la subcuenta en el cuadro de la cuenta y vuelve a aceptar."));
         else
         {
             var existente = await _cuentas.ResolverAsync(contexto, codigo);

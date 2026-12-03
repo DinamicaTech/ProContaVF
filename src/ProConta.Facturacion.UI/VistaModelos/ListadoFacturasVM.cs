@@ -474,7 +474,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex.Message;
+            MensajeEstado = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las facturas del ejercicio.",
+                "La base de datos no está disponible ahora o ha fallado algo inesperado al leerla.", "Pulsa «Reintentar»; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
         }
     }
@@ -551,8 +552,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Preguntar("No se ha podido enviar", $"Ha fallado el envío por correo: {ex.Message} Lo que ya se hubiera enviado consta en Correo › Correo enviado; revísalo antes de repetir.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar", [ModuloFacturacion.ErrorEnvioCorreo(ex, "Ha fallado el envío por correo.")]);
         }
     }
     public ICommand VerTodasCommand { get; }
@@ -619,8 +619,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Preguntar("No se ha podido enviar", $"Las facturas están validadas, pero ha fallado el envío por correo: {ex.Message} Lo que ya se hubiera enviado consta en Correo › Correo enviado; revísalo antes de repetir.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar", [ModuloFacturacion.ErrorEnvioCorreo(ex, "Las facturas están validadas, pero ha fallado el envío por correo.")]);
         }
     }
 
@@ -762,8 +761,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     }
 
     private void Error(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
-        _modulo.Dialogos.Preguntar(titulo, errores.Count == 1 ? errores[0].Mensaje + (errores[0].AccionCorrectora is { } a ? " " + a : "") : "Revisa lo siguiente:",
-            errores.Count == 1 ? null : errores.Select(e => e.Mensaje).ToList(), new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        _modulo.Dialogos.MostrarErrores(titulo, errores);
 }
 
 /// <summary>Línea del desplegable de detalle (solo lectura).</summary>
