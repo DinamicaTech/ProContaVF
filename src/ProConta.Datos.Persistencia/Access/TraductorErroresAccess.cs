@@ -316,24 +316,3 @@ internal static partial class TraductorErroresAccess
     [GeneratedRegex(@"^\s*UPDATE\s+\[?([\p{L}\p{N}_]+)\]?\s+SET\s+(.*?)(?:\s+WHERE\s+.*)?$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex UpdateSql();
 }
-
-/// <summary>
-/// Punto de enganche de los errores de la BD que el traductor no sabe explicar («Datos.Fallo»): la App y el conector se
-/// suscriben al arrancar y los guardan en el registro de errores con su SQL (plataforma/registro-errores). Los errores que sí
-/// se traducen no llegan aquí. Un suscriptor que falla no interrumpe nada.
-/// </summary>
-public static class ErroresDatosSinTraducir
-{
-    public static event Action<ExcepcionDatos>? Ocurrido;
-
-    internal static void Avisar(ExcepcionDatos error)
-    {
-        var suscriptores = Ocurrido;
-        if (suscriptores is null) return;
-        foreach (var s in suscriptores.GetInvocationList().Cast<Action<ExcepcionDatos>>())
-        {
-            try { s(error); }
-            catch (Exception) { /* Registrar nunca debe tapar el error original. */ }
-        }
-    }
-}

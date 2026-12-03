@@ -26,6 +26,8 @@ internal static class ErroresInesperados
     public static void Instalar(Application app, string[] argumentos)
     {
         Registro.Purgar();
+        // Los errores de la BD que el traductor no sabe explicar quedan guardados con su SQL; el operador sigue viendo su aviso.
+        Registro.EscucharErroresDatos();
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
