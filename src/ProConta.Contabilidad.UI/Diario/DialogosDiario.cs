@@ -17,6 +17,9 @@ namespace ProConta.Contabilidad.UI.Diario;
 /// <summary>Diálogos de la pantalla Diario con <see cref="DialogoProConta"/>; los de texto y motivo son los mismos del Mayor.</summary>
 public sealed class DialogosDiario(ICatalogoCuentas cuentas, ICatalogoCentrosCoste centros, Func<Window?> propietario) : IDialogosDiario
 {
+    public void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores);
+
     private readonly Mayor.DialogosMayor _comunes = new(propietario);
 
     public void Error(string titulo, string mensaje) => _comunes.Error(titulo, mensaje);

@@ -47,6 +47,9 @@ public sealed class CompraRevisarVM(CandidataBienInversion c) : ModeloVista
 /// <summary>Diálogos de la pantalla Bienes de inversión.</summary>
 public sealed class DialogosBienesInversion(Func<Window?> propietario) : IDialogosBienesInversion
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     private readonly Mayor.DialogosMayor _comunes = new(propietario);
 
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>

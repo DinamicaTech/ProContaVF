@@ -42,9 +42,8 @@ public sealed record EleccionTrabajador(CandidatoEmpleado? Candidato, bool Alta)
 public sealed record CambioReemplazo(string Trabajador, string Campo, decimal Antes, decimal Ahora);
 
 /// <summary>Diálogos de la pantalla Nóminas (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosNominas
+public interface IDialogosNominas : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     /// <summary>Elige el Excel de la gestoría; null si se cancela.</summary>
     string? ElegirFichero(string titulo);
     /// <summary>Pide el campo de cada columna sin alias (o ignorarla); null si se cancela.</summary>

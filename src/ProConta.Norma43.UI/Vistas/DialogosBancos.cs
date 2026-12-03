@@ -9,6 +9,9 @@ namespace ProConta.Norma43.UI.Vistas;
 /// <summary>Diálogos de la pantalla Bancos sobre la ventana activa de la aplicación.</summary>
 public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(Activa(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(Activa(), titulo, mensaje, detalles, opciones);
 

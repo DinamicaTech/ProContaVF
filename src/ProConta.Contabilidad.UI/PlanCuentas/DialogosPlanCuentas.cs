@@ -7,6 +7,9 @@ namespace ProConta.Contabilidad.UI.PlanCuentas;
 /// <summary>Diálogos WPF de la pantalla del plan de cuentas (con el aspecto común de DialogoProConta).</summary>
 public sealed class DialogosPlanCuentas(Func<Window?> propietario) : IDialogosPlanCuentas
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     public bool Nueva(NuevaCuentaVM nueva)
     {
         var vista = new VistaNuevaCuenta { DataContext = nueva };

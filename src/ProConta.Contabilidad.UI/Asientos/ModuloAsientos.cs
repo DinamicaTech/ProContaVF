@@ -57,6 +57,9 @@ public sealed class PestanaAsientoManual : IPestanaTrabajo
 /// <summary>Diálogos de la pantalla de asiento manual: el buscador común de cuentas (con «Crear subcuenta») y los avisos de error.</summary>
 public sealed class DialogosAsiento(ICatalogoCuentas cuentas, ICatalogoCentrosCoste centros, ContextoSociedadEjercicio contexto, Func<Window?> propietario) : IDialogosAsiento
 {
+    public void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores);
+
     public (string Codigo, string Nombre)? ElegirCuenta(string? texto, IReadOnlyList<string> grupos, string titulo)
     {
         var vm = new BuscadorCuentasVM(cuentas, contexto, grupos, texto, centros);

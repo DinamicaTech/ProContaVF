@@ -23,9 +23,8 @@ public sealed record ContextoBienesInversion(ServicioBienesInversion Servicio, C
 }
 
 /// <summary>Diálogos de la pantalla (para poder probar el VM sin ventanas).</summary>
-public interface IDialogosBienesInversion
+public interface IDialogosBienesInversion : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     string? PedirMotivo(string titulo, string explicacion);
     void Error(string titulo, string mensaje);
     /// <summary>«Revisar compras del grupo 2…»: el operador decide, compra a compra, si pasa al libro y cómo. Null: cancelado.</summary>

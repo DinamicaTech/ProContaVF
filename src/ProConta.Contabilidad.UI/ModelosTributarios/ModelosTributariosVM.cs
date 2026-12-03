@@ -61,6 +61,13 @@ public interface IDialogosModelosTributarios
     string? GuardarComo(string carpeta, string nombre);
     void Informar(string titulo, string mensaje, IReadOnlyList<string>? detalles = null);
     void Error(string titulo, string mensaje);
+
+    /// <summary>
+    /// Aviso común de errores (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida): cada error con su causa, «Qué hacer»
+    /// y su detalle técnico copiable. En pruebas cae en <see cref="Error"/> con el texto completo de cada error.
+    /// </summary>
+    void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        Error(titulo, string.Join(Environment.NewLine, errores.Select(e => e.TextoOperador())));
 }
 
 /// <summary>Lo leído de un PDF justificante para rellenar el diálogo: los datos, o el error que enseñar; y un resumen de lo leído.</summary>

@@ -27,6 +27,13 @@ public interface IDialogosMayor
     void VerHistorial(FilaMayor fila, IReadOnlyList<CambioApunteMayor> cambios);
     void Error(string titulo, string mensaje);
 
+    /// <summary>
+    /// Aviso común de errores (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida): cada error con su causa, «Qué hacer»
+    /// y su detalle técnico copiable. En pruebas cae en <see cref="Error"/> con el texto completo de cada error.
+    /// </summary>
+    void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        Error(titulo, string.Join(Environment.NewLine, errores.Select(e => e.TextoOperador())));
+
     /// <summary>Pide un texto (número de factura, concepto o comentario) y, si <paramref name="pideMotivo"/>, el motivo. Null si se cancela.</summary>
     (string Valor, string Motivo)? PedirTexto(string titulo, string explicacion, string etiqueta, string? inicial, int longitud, bool pideMotivo, bool valorObligatorio);
 

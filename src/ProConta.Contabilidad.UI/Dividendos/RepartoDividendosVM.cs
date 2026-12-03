@@ -29,9 +29,8 @@ public sealed record ContextoRepartoDividendos(ServicioDividendos Servicio, Cont
 }
 
 /// <summary>Diálogos de la pantalla (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosRepartoDividendos
+public interface IDialogosRepartoDividendos : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     string? PedirMotivo(string titulo, string explicacion);
     void Error(string titulo, string mensaje);
 

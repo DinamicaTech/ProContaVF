@@ -8,6 +8,9 @@ namespace ProConta.Documentos.UI.Vistas;
 /// <summary>Diálogos del gestor documental con <see cref="DialogoProConta"/> y <see cref="ServicioMensajes"/>.</summary>
 public sealed class DialogosDocumentos(Func<Window?> propietario) : IDialogosDocumentos
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(propietario(), titulo, mensaje, detalles, opciones);
 

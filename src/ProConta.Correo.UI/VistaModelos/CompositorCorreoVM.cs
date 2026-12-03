@@ -10,10 +10,8 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Correo.UI.VistaModelos;
 
 /// <summary>Diálogos y ficheros del correo, en la vista, para que los modelos se prueben sin ventanas.</summary>
-public interface IDialogosCorreo
+public interface IDialogosCorreo : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     /// <summary>Elige ficheros para adjuntar; vacío si se cancela.</summary>
     IReadOnlyList<string> ElegirFicheros();
 

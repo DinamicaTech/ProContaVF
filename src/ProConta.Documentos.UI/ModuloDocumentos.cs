@@ -24,11 +24,8 @@ public sealed record ContextoDocumentos(ServicioDocumentos Servicio, string IdSo
 }
 
 /// <summary>Diálogos del gestor documental (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosDocumentos
+public interface IDialogosDocumentos : IDialogosBase
 {
-    /// <summary>Devuelve el índice de la opción elegida.</summary>
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     void Error(string titulo, string mensaje, IReadOnlyList<string>? detalles = null);
 
     /// <summary>Elige uno o varios ficheros; null si se cancela.</summary>

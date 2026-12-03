@@ -59,11 +59,8 @@ public sealed record ContextoActivos(ServicioActivos Servicio, ContextoSociedadE
 public enum ApartadoFicha { Cotizacion, Lotes, Operaciones, Proyeccion, Datos, CuentaResultados, Facturas, Ventas, Subcuentas, Amortizacion, Documentos }
 
 /// <summary>Diálogos de la pantalla de activos (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosActivos
+public interface IDialogosActivos : IDialogosBase
 {
-    /// <summary>Devuelve el índice de la opción elegida.</summary>
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     void Error(string titulo, string mensaje);
 
     /// <summary>Elige un centro de coste de la lista; null si se cancela.</summary>

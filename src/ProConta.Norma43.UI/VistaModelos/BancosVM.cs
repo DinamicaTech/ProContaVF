@@ -34,9 +34,8 @@ public sealed class AltaCuentaVM(CuentaDesconocida cuenta, IReadOnlyList<CuentaC
 }
 
 /// <summary>Diálogos de la pantalla Bancos (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosBancos
+public interface IDialogosBancos : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     /// <summary>Elige un fichero Norma 43; null si se cancela.</summary>
     string? ElegirFichero();
     /// <summary>Pide un texto obligatorio; null si se cancela.</summary>

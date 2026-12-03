@@ -28,9 +28,8 @@ public sealed record ContextoLiquidacionIva(ServicioLiquidacionIva Servicio, Con
 }
 
 /// <summary>Diálogos de la pantalla (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosLiquidacionIva
+public interface IDialogosLiquidacionIva : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     string? PedirMotivo(string titulo, string explicacion);
     void Error(string titulo, string mensaje);
 }

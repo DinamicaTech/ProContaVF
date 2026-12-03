@@ -16,6 +16,9 @@ namespace ProConta.Contabilidad.UI.Mayor;
 /// </summary>
 public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
 {
+    public void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores);
+
     public string? ElegirCuenta(SelectorCuentasVM vm, string titulo)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 1200, Height = 680, MinWidth = 640, MinHeight = 360, SizeToContent = SizeToContent.Manual, Redimensionable = true };

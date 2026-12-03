@@ -38,9 +38,8 @@ public sealed record CuentaElegidaN43(int IdIdentidadContable, string Codigo, st
 }
 
 /// <summary>Diálogos de la pantalla de líneas N43 (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosLineasN43
+public interface IDialogosLineasN43 : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     /// <summary>Pide un motivo obligatorio; null si se cancela.</summary>
     string? PedirMotivo(string titulo, string explicacion, string textoBoton);
     /// <summary>Buscador de subcuentas del ejercicio indicado; null si se cancela.</summary>
