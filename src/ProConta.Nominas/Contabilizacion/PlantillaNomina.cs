@@ -65,7 +65,7 @@ public static partial class PlantillaNomina
             var linea = new LineaPlantilla(1, a.Orden + 1, FormulaAcceso(a.FormulaCuenta) ?? "", lado, FormulaAcceso(a.FormulaImporte) ?? "",
                 FormulaAcceso(a.FormulaDescripcion), Condicion: FormulaAcceso(a.Condicion));
             var mal = new[] { ("cuenta", linea.Cuenta), ("importe", linea.Importe), ("descripción", linea.Concepto), ("condición", linea.Condicion) }
-                .Select(x => (x.Item1, Error: string.IsNullOrWhiteSpace(x.Item2) && x.Item1 is "cuenta" or "importe" ? "está vacía" : Formula.Validar(x.Item2)?.Message))
+                .Select(x => (x.Item1, Error: string.IsNullOrWhiteSpace(x.Item2) && x.Item1 is "cuenta" or "importe" ? "está vacía" : Formula.Validar(x.Item2) is { } f ? $"la fórmula «{f.Formula}» no es válida: {f.Causa} {f.Accion}" : null))
                 .Where(x => x.Error is not null).ToList();
             if (mal.Count > 0) { errores.AddRange(mal.Select(m => $"Línea {a.Orden}, {m.Item1}: {m.Error}")); continue; }
             lineas.Add(linea);

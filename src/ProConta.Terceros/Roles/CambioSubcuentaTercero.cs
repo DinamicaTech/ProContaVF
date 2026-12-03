@@ -142,7 +142,9 @@ public sealed class CambioSubcuentaTercero(IBaseDatos bd, ICatalogoCuentas cuent
     public async Task<Resultado<PropuestaCambioSubcuenta>> ProponerAsync(SubcuentaCambiada c)
     {
         if (!SeTraslada(c.Clase))
-            return Resultado<PropuestaCambioSubcuenta>.Fallo(new Error("CambioSubcuenta.ClaseNoAdmitida", $"La {ServicioRoles.Describir(c.Clase)} no se traslada.", null));
+            return Resultado<PropuestaCambioSubcuenta>.Fallo(new Error("CambioSubcuenta.ClaseNoAdmitida", $"Los apuntes de la {ServicioRoles.Describir(c.Clase)} no se pasan a otra subcuenta.", null,
+                "Solo se trasladan las subcuentas de cliente, proveedor, acreedor y retenciones; las demás se tratan al quitar el rol.",
+                "Si hay que mover sus apuntes, hazlo con un asiento de reclasificación en Asientos."));
         var ultimaAntigua = await cuentas.UltimaCuentaDeIdentidadAsync(c.IdIdentidadAntigua);
         var ultimaNueva = await cuentas.UltimaCuentaDeIdentidadAsync(c.IdIdentidadNueva);
         if (ultimaNueva is null)

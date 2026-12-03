@@ -305,7 +305,8 @@ public sealed class NominasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las nóminas: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las nóminas.", "Es posible que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                "Pulsa Actualizar (F5) para volver a intentarlo; si sigue, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.");
         }
     }
 
@@ -351,7 +352,8 @@ public sealed class NominasVM : ModeloVista, IPestanaTrabajo
             }
             catch (Exception ex)
             {
-                MensajeEstado = $"No he podido leer las nóminas del periodo: {ex.Message}";
+                MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las nóminas del periodo.", "Es posible que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                    "Pulsa Actualizar (F5) para volver a intentarlo.");
             }
         Avisar(nameof(PieDetalle), nameof(TotalBruto), nameof(TotalNeto), nameof(TotalIrpf), nameof(TotalCoste));
     }
@@ -658,11 +660,14 @@ public sealed class NominasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Informar("No he podido leer el fichero", $"{ex.Message} Comprueba que el fichero existe y que no lo tiene abierto Excel, y vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No he podido leer el fichero", [Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Nominas.Fichero", "No he podido leer el fichero de nóminas.",
+                ex is UnauthorizedAccessException ? "No tienes permiso para abrir ese fichero o su carpeta." : "El fichero no existe, la carpeta no está disponible o lo tiene abierto Excel.",
+                "Comprueba que el fichero existe y ciérralo en Excel si lo tienes abierto, y vuelve a intentarlo.")]);
         }
         catch (Exception ex)
         {
-            Informar(tituloError, $"{ex.Message} Actualiza (F5) y vuelve a intentarlo.");
+            _dialogos.MostrarErrores(tituloError, [Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Nominas.Operacion", "No he podido terminar la operación.",
+                "Es posible que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.", "Actualiza (F5) para ver cómo ha quedado y vuelve a intentarlo; si sigue, pulsa «Copiar» y pásaselo a quien te da soporte.")]);
         }
         finally
         {
@@ -675,6 +680,5 @@ public sealed class NominasVM : ModeloVista, IPestanaTrabajo
         _dialogos.Preguntar(titulo, mensaje, detalles, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
 
     private void Fallo(string titulo, IReadOnlyList<Error> errores, string? extra = null) =>
-        Informar(titulo, string.Join(" ", errores.Take(1).Select(e => e.TextoOperador())) + (extra is null ? "" : " " + extra),
-            errores.Count > 1 ? errores.Skip(1).Select(e => e.TextoOperador()).ToList() : null);
+        _dialogos.MostrarErrores(titulo, errores, extra);
 }

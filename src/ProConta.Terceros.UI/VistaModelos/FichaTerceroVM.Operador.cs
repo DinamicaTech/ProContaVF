@@ -104,7 +104,8 @@ public sealed partial class FichaTerceroVM
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            AvisoEstado($"No he podido pasar el operador a esta ficha ({ex.Message}). Vuelve a intentarlo.");
+            AvisoEstado(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido pasar el operador a esta ficha.", "Es posible que la base de datos no esté disponible en este momento (red o disco).",
+                "Vuelve a pulsar «Pasar aquí un operador…» dentro de un momento."));
         }
     }
 
@@ -134,7 +135,8 @@ public sealed partial class FichaTerceroVM
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _puedeOperadores = false;
-            AvisoEstado($"No he podido leer si es operador de ProContaVF ({ex.Message}): el rol no se muestra en esta ficha.");
+            AvisoEstado(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer si es operador de ProContaVF: el rol no se muestra en esta ficha.", "Es posible que la base de datos no esté disponible en este momento (red o disco).",
+                "Cierra la ficha y vuelve a abrirla para verlo."));
         }
         AvisarOperador();
     }
@@ -195,7 +197,7 @@ public sealed partial class FichaTerceroVM
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Resultado.Fallo(new Error("Seguridad.OperadorNoComprobado", $"No he podido comprobar el rol de operador ({ex.Message}).", null, null,
+            return Resultado.Fallo(Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Seguridad.OperadorNoComprobado", "No he podido comprobar el rol de operador.", "Es posible que la base de datos no esté disponible en este momento (red o disco).",
                 "Vuelve a pulsar Guardar; si sigue fallando, desactiva el cambio del rol y guarda el resto."));
         }
     }
@@ -219,7 +221,8 @@ public sealed partial class FichaTerceroVM
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return $"No he guardado el rol de operador ({ex.Message}). El cambio sigue pendiente en la pestaña Roles: vuelve a pulsar Guardar.";
+            return Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he guardado el rol de operador; el cambio sigue pendiente en la pestaña Roles.", "Es posible que la base de datos no esté disponible en este momento (red o disco).",
+                "Vuelve a pulsar Guardar.");
         }
         finally
         {
@@ -246,7 +249,8 @@ public sealed partial class FichaTerceroVM
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            AvisoEstado($"No he podido cambiar la contraseña ({ex.Message}). Vuelve a intentarlo.");
+            AvisoEstado(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido cambiar la contraseña.", "Es posible que la base de datos no esté disponible en este momento (red o disco).",
+                "Vuelve a pulsar «Contraseña…» dentro de un momento."));
         }
     }
 }

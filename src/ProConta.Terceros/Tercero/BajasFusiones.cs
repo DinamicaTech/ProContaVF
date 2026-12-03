@@ -192,10 +192,13 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             var r = await bd.EnTransaccionAsync(async s =>
             {
                 var d = await DiagnosticarAsync(s, id);
-                if (d is null) return Resultado.Fallo(new Error("Terceros.NoExiste", $"El tercero {id} ya no existe.", $"Tercero {id}", "Otra persona lo ha eliminado o fusionado."));
+                if (d is null) return Resultado.Fallo(new Error("Terceros.NoExiste", $"El tercero {id} ya no existe.", $"Tercero {id}", "Otra persona lo ha eliminado o fusionado.",
+                    "Actualiza la lista de terceros: si ya no aparece, no hace falta hacer nada más."));
                 nombre = d.Value.Diagnostico.Nombre;
                 if (!d.Value.Diagnostico.SePuedeEliminar)
-                    return Resultado.Fallo(new Error("Terceros.EnUso", $"{nombre} no se puede eliminar: {string.Join(" ", d.Value.Diagnostico.Impedimentos)}", $"Tercero {id}"));
+                    return Resultado.Fallo(new Error("Terceros.EnUso", $"{nombre} no se puede eliminar.", $"Tercero {id}",
+                        string.Join(" ", d.Value.Diagnostico.Impedimentos),
+                        "Si ya no lo usas, desmarca «Ficha activa» en su ficha para que no se ofrezca más; si está repetido, únelo a la ficha buena con «Fusionar…»."));
                 subcuentas = d.Value.Subcuentas.Where(x => !x.Compartida).ToList();
                 await BorrarFichaAsync(s, id, d.Value.Roles);
                 await RepositorioTercerosAccess.HistorialAsync(s, id, Guid.NewGuid().ToString(), _reloj.Ahora, actor, "Tercero", id, "BAJA", "Nombre", nombre, null);
@@ -320,8 +323,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         var propuesta = await ProponerFusionAsync(buena, repetidas);
         if (!propuesta.EsCorrecto) return Resultado<ResultadoFusion>.Fallo(propuesta.Errores);
         if (!propuesta.Valor.SePuedeFusionar)
-            return Resultado<ResultadoFusion>.Fallo(new Error("Terceros.FusionImposible", "No puedo fusionar estas fichas: " + string.Join(" ", propuesta.Valor.Impedimentos),
-                $"Tercero {buena}"));
+            return Resultado<ResultadoFusion>.Fallo(new Error("Terceros.FusionImposible", "No puedo fusionar estas fichas.", $"Tercero {buena}",
+                string.Join(" ", propuesta.Valor.Impedimentos), "Resuelve lo que dice la causa en las fichas afectadas y vuelve a pulsar «Fusionar…»."));
         var textos = new List<string>();
         var hechas = new List<int>();
         var cambios = new List<SubcuentaCambiada>();
@@ -333,7 +336,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             {
                 var rp = await ProponerAsync(s, buena, [id]);
                 if (!rp.EsCorrecto) return Resultado.Fallo(rp.Errores);
-                if (!rp.Valor.SePuedeFusionar) return Resultado.Fallo(new Error("Terceros.FusionImposible", string.Join(" ", rp.Valor.Impedimentos), $"Tercero {id}"));
+                if (!rp.Valor.SePuedeFusionar) return Resultado.Fallo(new Error("Terceros.FusionImposible", "No puedo fusionar esta ficha.", $"Tercero {id}",
+                    string.Join(" ", rp.Valor.Impedimentos), "Resuelve lo que dice la causa en las fichas afectadas y vuelve a pulsar «Fusionar…»."));
                 nombre = rp.Valor.Repetidas[0].Nombre;
                 await FusionarUnaAsync(s, buena, id, actor, pendientes, rp.Valor.Repetidas[0]);
                 return Resultado.Correcto();
@@ -345,7 +349,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         }
         foreach (var c in cambios)
             textos.AddRange(await PasarApuntesAsync(c, propuesta.Valor.Buena.Nombre, actor, trabajo));
-        if (hechas.Count == 0) return Resultado<ResultadoFusion>.Fallo(new Error("Terceros.FusionFallida", string.Join(" ", textos), $"Tercero {buena}"));
+        if (hechas.Count == 0) return Resultado<ResultadoFusion>.Fallo(new Error("Terceros.FusionFallida", "No he fusionado ninguna ficha.", $"Tercero {buena}",
+            string.Join(" ", textos), "Resuelve lo que dice la causa de cada ficha y vuelve a pulsar «Fusionar…»; no se ha cambiado nada."));
         return Resultado<ResultadoFusion>.Correcto(new ResultadoFusion(buena, hechas, textos));
     }
 

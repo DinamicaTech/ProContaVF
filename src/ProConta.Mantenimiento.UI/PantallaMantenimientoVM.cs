@@ -477,8 +477,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
-            _avisar($"No he podido leer «{proveedor.Titulo}»: {MensajeEstado}");
+            MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido leer «{proveedor.Titulo}».",
+                "Es posible que la base de datos no esté disponible (red o disco) o que otro programa la tenga bloqueada.", "Comprueba que llegas a la carpeta de la base de datos y vuelve a abrir la pantalla; si sigue, pulsa «Copiar» y pásaselo a quien te da soporte.");
+            _avisar(MensajeEstado);
         }
         Avisar(nameof(TieneCambios), nameof(TextoCambios));
         return true;
@@ -681,7 +682,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+            MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido leer la lista de «{proveedor.Titulo}».",
+                "Es posible que la base de datos no esté disponible (red o disco) o que otro programa la tenga bloqueada.", "Comprueba que llegas a la carpeta de la base de datos y vuelve a abrir la pantalla; si sigue, pulsa «Copiar» y pásaselo a quien te da soporte.");
         }
     }
 
@@ -742,7 +744,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
             catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
             {
                 if (editando != _edicion) return;
-                _avisar($"No he podido leer «{hija.Titulo}»: {(ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message)}");
+                _avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido leer «{hija.Titulo}».", "Es posible que la base de datos no esté disponible (red o disco) o que otro programa la tenga bloqueada.", "Comprueba que llegas a la carpeta de la base de datos y vuelve a abrir la pantalla; si sigue, pulsa «Copiar» y pásaselo a quien te da soporte."));
                 continue;
             }
             Hijas.Add(tabla);
@@ -845,7 +847,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         try { plan = await Cuentas!.SubcuentasAsync(ctx); }
         catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
-            _preguntar("Auto", $"No he podido leer el plan de cuentas del ejercicio {ctx.Trabajo.Ejercicio}: {ex.Message}", null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
+            _preguntar("Auto", Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido leer el plan de cuentas del ejercicio {ctx.Trabajo.Ejercicio}.",
+                "Es posible que la base de datos no esté disponible (red o disco) o que otro programa la tenga bloqueada.",
+                "Vuelve a pulsar «Auto» dentro de un momento; si sigue, elige las cuentas a mano con el buscador de cada campo."), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
             return;
         }
         var propuesta = AsignacionAutomatica.Proponer(campos.Where(c => c.EsCuenta && !c.SoloLectura).Select(c => c.Definicion), _edicion, plan);
@@ -1088,6 +1092,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         AlCambiarTabla();
     }
 
+    /// <summary>Aviso común de errores (mensaje, registro, causa, «Qué hacer» y detalle copiable) con el «preguntar» de la pantalla.</summary>
+    private void MostrarAviso(string titulo, IReadOnlyList<Error> errores)
+    {
+        var (mensaje, detalles) = AvisoErrores.ComoTexto(errores);
+        _preguntar(titulo, mensaje, detalles, AvisoErrores.Opciones(null));
+    }
+
     private void MostrarErrores(IReadOnlyList<Error> errores, string? general)
     {
         var campos = _proveedor!.Campos.Select(c => c.Clave).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1135,7 +1146,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         var r = await _servicio.EliminarAsync(_proveedor, _edicion, _contexto);
         if (!r.EsCorrecto)
         {
-            _preguntar("No se ha borrado", r.Error!.TextoOperador(), r.Errores.Skip(1).Select(e => e.TextoOperador()).ToList(), [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
+            MostrarAviso("No se ha borrado", r.Errores);
             return;
         }
         _avisar($"Hecho: he borrado «{titulo}».");
@@ -1174,7 +1185,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
             var p = await _servicio.ProponerAsync(_proveedor, clave, registro, _contexto);
             if (!p.EsCorrecto)
             {
-                _preguntar(accion.Texto, p.Error!.TextoOperador(), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
+                MostrarAviso(accion.Texto, p.Errores);
                 return;
             }
             if (p.Valor.NadaQueHacer)
@@ -1191,7 +1202,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         if (esPrueba) Avisar(nameof(Conexion));
         if (!r.EsCorrecto)
         {
-            _preguntar(accion.Texto, r.Error!.TextoOperador(), null, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
+            MostrarAviso(accion.Texto, r.Errores);
             return;
         }
         if (r.Valor.ClaveAbrir is not null)

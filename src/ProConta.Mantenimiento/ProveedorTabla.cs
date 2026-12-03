@@ -213,7 +213,9 @@ public class ProveedorTablaAccess : ProveedorBase
             });
             var guardado = (await ListarAsync(contexto)).FirstOrDefault(r => MismaClave(r.Clave, clave));
             return guardado is null
-                ? Resultado<RegistroMantenimiento>.Fallo(new Error("Mantenimiento.NoVisible", $"He guardado el {NombreRegistro}, pero no está en la lista de esta empresa o ejercicio."))
+                ? Resultado<RegistroMantenimiento>.Fallo(new Error("Mantenimiento.NoVisible", $"He guardado el {NombreRegistro}, pero no está en la lista de esta empresa o ejercicio.", null,
+                    "Lo guardado pertenece a otra empresa o ejercicio, o no cumple el filtro de esta lista.",
+                    "Cambia la empresa o el ejercicio de trabajo en la barra superior y búscalo allí; si no aparece, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte."))
                 : Resultado<RegistroMantenimiento>.Correcto(guardado);
         }
         catch (ExcepcionDatos ex)

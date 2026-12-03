@@ -216,13 +216,13 @@ public sealed class ComplementoUnoAUno(IProveedorMantenimiento extra, string gru
         foreach (var k in _propios) fila[k] = registro[k];
         foreach (var c in extra.Campos) if (!fila.Valores.ContainsKey(c.Clave)) fila[c.Clave] = registro[c.Clave];
         var errores = extra.Validar(fila);
-        if (errores.Count > 0) return Resultado.Fallo(errores.Select(e => new Error("Mantenimiento.Campo", e.Mensaje, e.Campo)));
+        if (errores.Count > 0) return Resultado.Fallo(errores.Select(ServicioMantenimiento.ErrorDeCampo));
         var r = await extra.GuardarAsync(fila, contexto);
         return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
     }
 
     public Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<ResultadoAccion>.Fallo(new Error("Mantenimiento.AccionDesconocida", $"La acción «{accion}» no existe.")));
+        Task.FromResult(Resultado<ResultadoAccion>.Fallo(ServicioMantenimiento.AccionDesconocida(accion, extra.Titulo)));
 
     private static bool Igual(object? a, object? b) =>
         a is not null && b is not null && string.Equals(Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture)?.Trim(),

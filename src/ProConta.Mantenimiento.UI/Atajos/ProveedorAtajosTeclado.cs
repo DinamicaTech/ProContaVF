@@ -32,7 +32,8 @@ public sealed class ProveedorAtajosTeclado(IAlmacenAtajos almacen, CatalogoAtajo
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) => Task.FromResult<IReadOnlyList<RegistroMantenimiento>>([]);
 
     public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("Atajos.VistaPropia", "Los atajos se guardan desde su propia pantalla.")));
+        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("Atajos.VistaPropia", "Los atajos no se guardan desde esta lista.", null,
+            "Los atajos de teclado tienen su propio editor.", "Cámbialos y guárdalos en el editor de atajos que se abre en esta misma pantalla.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento contexto, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
         new EditorAtajosVM(catalogo ?? CatalogoAtajos.Actual, almacen, avisar, preguntar);

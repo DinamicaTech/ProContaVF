@@ -422,8 +422,8 @@ public sealed class InicioVM : ModeloVista
     private void MostrarError(Exception ex)
     {
         TituloEstado = "No he podido calcular los indicadores";
-        MensajeEstado = $"La lectura de la base de datos ha fallado: {ex.Message}. Comprueba que la base de datos está accesible (la ruta está en la barra de estado) " +
-                        "y pulsa «Reintentar». Si sigue fallando, copia este texto y envíaselo a soporte.";
+        MensajeEstado = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "La lectura de la base de datos ha fallado.", "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+            "Comprueba que la base de datos está accesible (la ruta está en la barra de estado) y pulsa «Reintentar». Si sigue fallando, copia este texto y envíaselo a quien te da soporte.");
         Estado = EstadoVista.Error;
     }
 
@@ -442,7 +442,8 @@ public sealed class InicioVM : ModeloVista
         try { bancos = await _servicio.BancosAsync(_ctx.IdSociedad, _ctx.Ejercicio); }
         catch (Exception ex)
         {
-            _ctx.Avisar($"No he podido leer las cuentas bancarias para marcar las de inversión: {ex.Message}. Pulsa «Actualizar» y vuelve a intentarlo.");
+            _ctx.Avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las cuentas bancarias para marcar las de inversión.", "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                "Pulsa «Actualizar» y vuelve a abrir «Personalizar…»."));
             bancos = [];
         }
         var cuentas = bancos.Where(b => b.CuentaContable is { Length: > 0 }).GroupBy(b => b.CuentaContable!, StringComparer.Ordinal)
