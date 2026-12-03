@@ -285,6 +285,40 @@ public sealed class ServicioProgramadas
         return null;
     }
 
+    /// <summary>Días a partir de los cuales un vencimiento futuro emitido por selección pide confirmación (facturacion/programadas 2026-12-03 19:35).</summary>
+    public const int DiasAvisoVencimientoLejano = 15;
+
+    /// <summary>
+    /// Hasta qué fecha se emite una programada elegida por selección (facturacion/programadas 2026-12-03 19:35): lo vencido
+    /// hasta hoy o, si no tiene nada vencido, su próximo vencimiento aunque sea futuro. Null si ya no le quedan vencimientos.
+    /// </summary>
+    public static DateTime? HastaSeleccion(FacturaProgramada p, DateTime hoy)
+    {
+        if (!p.ExisteVencimiento(p.FacturasGeneradas)) return null;
+        var proximo = p.Emision(p.FacturasGeneradas)!.Value.Date;
+        return proximo > hoy.Date ? proximo : hoy.Date;
+    }
+
+    /// <summary>
+    /// Vencimientos de las programadas elegidas que «Generar las seleccionadas» emitirá con más de
+    /// <see cref="DiasAvisoVencimientoLejano"/> días de adelanto, para avisar antes de emitirlas.
+    /// </summary>
+    public async Task<IReadOnlyList<ProgramadaPendiente>> VencimientosLejanosAsync(IReadOnlyList<int> ids)
+    {
+        var hoy = _reloj.Ahora.Date;
+        var limite = hoy.AddDays(DiasAvisoVencimientoLejano);
+        var nombres = await NombresClientesAsync();
+        var r = new List<ProgramadaPendiente>();
+        foreach (var id in ids.Distinct())
+        {
+            if (await ObtenerAsync(id) is not { Activa: true } p || HastaSeleccion(p, hoy) is not { } hasta) continue;
+            var lejanos = Vencimientos(p, hasta).Where(d => d > limite).ToList();
+            if (lejanos.Count > 0)
+                r.Add(new ProgramadaPendiente(p, p.Plantilla.IdCliente is int c && nombres.TryGetValue(c, out var n) ? n : "Sin cliente", lejanos));
+        }
+        return r.OrderBy(x => x.Vencimientos[0]).ToList();
+    }
+
     private static IReadOnlyList<DateTime> Vencimientos(FacturaProgramada p, DateTime hasta)
     {
         var r = new List<DateTime>();
@@ -299,7 +333,24 @@ public sealed class ServicioProgramadas
     /// anota como incidencia y el lote sigue con las demás. Las programadas que validan pasan después cada factura por
     /// la validación normal (número, instantánea, paso fiscal y asiento); si no se puede validar, queda en borrador.
     /// </summary>
-    public async Task<Resultado<ResultadoLote>> GenerarAsync(ContextoSociedadEjercicio contexto, DateTime hasta, IReadOnlyList<int> ids, Actor actor)
+    public Task<Resultado<ResultadoLote>> GenerarAsync(ContextoSociedadEjercicio contexto, DateTime hasta, IReadOnlyList<int> ids, Actor actor) =>
+        GenerarLoteAsync(contexto, hasta, _ => hasta, ids, actor);
+
+    /// <summary>
+    /// «Generar las seleccionadas» (facturacion/programadas 2026-12-03 19:35): emite sin más pasos las programadas elegidas,
+    /// cada una con lo vencido hasta hoy o, si no tiene nada vencido, con su próximo vencimiento aunque sea futuro
+    /// (<see cref="HastaSeleccion"/>). Por lo demás es el mismo lote que <see cref="GenerarAsync"/>.
+    /// </summary>
+    public async Task<Resultado<ResultadoLote>> GenerarSeleccionadasAsync(ContextoSociedadEjercicio contexto, IReadOnlyList<int> ids, Actor actor)
+    {
+        var hoy = _reloj.Ahora.Date;
+        var hastaLote = hoy;
+        foreach (var id in ids.Distinct())
+            if (await ObtenerAsync(id) is { } p && HastaSeleccion(p, hoy) is { } h && h > hastaLote) hastaLote = h;
+        return await GenerarLoteAsync(contexto, hastaLote, p => HastaSeleccion(p, hoy) ?? hoy, ids, actor);
+    }
+
+    private async Task<Resultado<ResultadoLote>> GenerarLoteAsync(ContextoSociedadEjercicio contexto, DateTime hasta, Func<FacturaProgramada, DateTime> hastaDe, IReadOnlyList<int> ids, Actor actor)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<ResultadoLote>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para generar facturas programadas.", null, null, "Pídeselo a quien administra los permisos."));
@@ -325,7 +376,7 @@ public sealed class ServicioProgramadas
         {
             try
             {
-                await GenerarProgramadaAsync(id, hasta, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias);
+                await GenerarProgramadaAsync(id, hastaDe, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias);
             }
             catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
             {
@@ -348,15 +399,18 @@ public sealed class ServicioProgramadas
         return Resultado<ResultadoLote>.Correcto(new ResultadoLote(idLote, generadas, incidencias));
     }
 
-    private async Task GenerarProgramadaAsync(int id, DateTime hasta, int idLote, int destino, IReadOnlyList<SociedadEjercicio> ejercicios, bool veriFactu, Actor actor,
+    private async Task GenerarProgramadaAsync(int id, Func<FacturaProgramada, DateTime> hastaDe, int idLote, int destino, IReadOnlyList<SociedadEjercicio> ejercicios, bool veriFactu, Actor actor,
         List<FacturaGenerada> generadas, List<string> incidencias)
     {
+        var hasta = DateTime.MinValue;
         for (var n = 0; n < MaximoPorProgramada; n++)
         {
             var p = await ObtenerAsync(id);
             if (p is null) { incidencias.Add($"{FacturaProgramada.RotuloDe(id)}: ya no existe."); return; }
             if (n == 0 && !p.Activa) { incidencias.Add($"{p.Rotulo}: está pausada; reanúdala para generarla."); return; }
             if (!p.Activa) return;
+            // El límite de cada programada se fija con su estado al empezar, para que emitir un vencimiento futuro no arrastre los siguientes.
+            if (n == 0) hasta = hastaDe(p);
             var indice = p.FacturasGeneradas;
             if (!p.ExisteVencimiento(indice) || p.Emision(indice)!.Value > hasta.Date)
             {
