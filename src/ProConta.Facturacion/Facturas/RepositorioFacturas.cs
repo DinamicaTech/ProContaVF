@@ -282,6 +282,24 @@ internal static class RepositorioFacturas
             normales.Count == 0 ? "Crea la serie en Configuración › Parámetros y tablas › Series de facturación." : "Marca una como predeterminada en Configuración › Parámetros y tablas › Series de facturación."));
     }
 
+    /// <summary>
+    /// Serie con la que va una factura a otro ejercicio (programadas, borrador que se valida en el ejercicio de trabajo): la suya si
+    /// ya es del ejercicio de destino; si no, la del destino del mismo tipo y prefijo o, si no hay, la normal o la rectificativa del destino.
+    /// </summary>
+    public static async Task<Resultado<Serie>> SerieDestinoAsync(ISesionDatos s, int idSerie, int idSociedadEjercicioDestino, int ejercicioDestino, bool rectificativa = false)
+    {
+        var propia = await SerieAsync(s, idSerie);
+        if (propia is not null && propia.IdSociedadEjercicio == idSociedadEjercicioDestino && propia.EsRectificativa == rectificativa) return Resultado<Serie>.Correcto(propia);
+        var series = (await SeriesAsync(s, idSociedadEjercicioDestino)).Where(x => x.EsRectificativa == rectificativa).ToList();
+        if (propia is not null && series.FirstOrDefault(x => x.Prefijo.Trim() == propia.Prefijo.Trim()) is { } igual) return Resultado<Serie>.Correcto(igual);
+        return rectificativa ? await SerieRectificativaAsync(s, idSociedadEjercicioDestino, ejercicioDestino) : await SerieNormalAsync(s, idSociedadEjercicioDestino, ejercicioDestino);
+    }
+
+    /// <summary>Pasa un borrador sin número a otro ejercicio y serie (se valida en el ejercicio de trabajo).</summary>
+    public static Task CambiarEjercicioBorradorAsync(ISesionDatos s, int idFactura, int idSociedadEjercicio, int idSerie) =>
+        s.EjecutarAsync("UPDATE Facturas SET IdSociedadEjercicio = ?, IdSerie = ? WHERE IdFactura = ? AND NumeroFactura IS NULL AND EstadoFactura = ?",
+            idSociedadEjercicio, idSerie, idFactura, (byte)EstadoFactura.Borrador);
+
     /// <summary>La serie rectificativa del ejercicio (debe haber una).</summary>
     public static async Task<Resultado<Serie>> SerieRectificativaAsync(ISesionDatos s, int idSociedadEjercicio, int ejercicio)
     {

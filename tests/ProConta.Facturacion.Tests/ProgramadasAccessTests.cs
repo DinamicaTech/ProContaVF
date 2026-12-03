@@ -191,6 +191,26 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task GenerarPorAdelantadoExpideConLaFechaDeHoy()
+    {
+        // facturacion/programadas 2026-12-03 09:19: la factura se expide siempre hoy, también la de un vencimiento futuro.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+
+        var r = await servicio.GenerarAsync(_ctx, new DateTime(2026, 3, 31), [p.IdFacturaProgramada], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        Assert.Equal(3, r.Valor.Facturas.Count);
+        var fechas = await Bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT FechaProgramadaOrigen, FechaFactura, FechaFinValidez FROM Facturas WHERE IdFacturaProgramada = ? ORDER BY FechaProgramadaOrigen",
+            f => (Origen: f.Fecha("FechaProgramadaOrigen"), Fecha: f.Fecha("FechaFactura"), Fin: f.Fecha("FechaFinValidez")), p.IdFacturaProgramada));
+        Assert.Equal(new DateTime(2026, 3, 31), fechas[2].Origen);
+        Assert.Equal(new DateTime(2026, 3, 31), fechas[2].Fin); // el periodo sigue siendo el del vencimiento
+        Assert.All(fechas, f => Assert.Equal(new DateTime(2026, 3, 10), f.Fecha));
+    }
+
+    [Fact]
     public async Task ElActivoDeLasLineasSeGuardaYPasaALasFacturasGeneradas()
     {
         // activos 2026-11-17 20:35: la línea de la programada guarda su activo y las facturas generadas lo copian.
@@ -288,25 +308,126 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task ElVencimientoDeOtroAnioVaASuEjercicioOSeInforma()
+    public async Task ConElEjercicioAnteriorActivoVanAlTreintaYUnoDeDiciembreYConElDeHoyAHoy()
     {
+        // facturacion/programadas 2026-12-03 13:51: manda el ejercicio de trabajo. Caso 3: E anterior al año de hoy → 31/12/E en su serie;
+        // caso 1: E = año de hoy → hoy.
         await PrepararAsync();
         var servicio = Servicio();
         var p = await ProgramadaAsync(servicio);
         _reloj.Ahora = new DateTime(2027, 1, 5, 9, 0, 0);
+        var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
 
-        // Sin el ejercicio 2027, las de 2026 se generan (con fecha de hoy van a 2027: se informa) y nada queda a medias.
-        var r = await servicio.GenerarAsync(_ctx, new DateTime(2026, 12, 31), [p.IdFacturaProgramada], _actor);
-        Assert.Empty(r.Valor.Facturas);
-        Assert.Contains(r.Valor.Incidencias, i => i.Contains("no tiene el ejercicio 2027"));
-        Assert.Equal(0, (await servicio.ObtenerAsync(p.IdFacturaProgramada))!.FacturasGeneradas);
+        // Con 2026 activo, aunque hoy sea 2027: a 2026 y su serie, con fecha 31/12/2026.
+        var r = await servicio.GenerarAsync(_ctx, new DateTime(2026, 2, 28), [p.IdFacturaProgramada], _actor);
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        Assert.Equal(2, r.Valor.Facturas.Count);
+        Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Facturas AS f INNER JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie " +
+            "WHERE f.IdFacturaProgramada = ? AND f.IdSociedadEjercicio = 9001 AND s.Prefijo = 'F2026' AND f.FechaFactura = ?", p.IdFacturaProgramada, new DateTime(2026, 12, 31)));
+
+        // Con 2027 activo y sin crearlo todavía, el diálogo ya lo dice.
+        var pendiente = Assert.Single(await servicio.PendientesAsync("T01", new DateTime(2026, 12, 31), 2027));
+        Assert.Contains("no tiene el ejercicio 2027", pendiente.Problema);
 
         await EjercicioAsync(9002, 2027);
-        r = await Servicio().GenerarAsync(_ctx, new DateTime(2027, 1, 5), [p.IdFacturaProgramada], _actor);
+        r = await Servicio().GenerarAsync(ctx2027, new DateTime(2026, 12, 31), [p.IdFacturaProgramada], _actor);
         Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
-        Assert.Equal(12, r.Valor.Facturas.Count);
-        Assert.Equal(12, await Contar("SELECT COUNT(*) FROM Facturas WHERE IdFacturaProgramada = ? AND IdSociedadEjercicio = 9002", p.IdFacturaProgramada));
-        Assert.Equal(12, await Contar("SELECT COUNT(*) FROM Facturas AS f INNER JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie WHERE f.IdFacturaProgramada = ? AND s.Prefijo = 'F2027'", p.IdFacturaProgramada));
+        Assert.Equal(10, r.Valor.Facturas.Count);
+        Assert.Equal(10, await Contar("SELECT COUNT(*) FROM Facturas AS f INNER JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie " +
+            "WHERE f.IdFacturaProgramada = ? AND f.IdSociedadEjercicio = 9002 AND s.Prefijo = 'F2027' AND f.FechaFactura = ?", p.IdFacturaProgramada, new DateTime(2027, 1, 5)));
+    }
+
+    [Fact]
+    public async Task ConElEjercicioSiguienteActivoVanAlPrimeroDeEneroEnSuSerie()
+    {
+        // facturacion/programadas 2026-12-03 13:51, caso 2: el 10/03/2026 con 2027 activo, la factura es de 2027 (su serie) con la primera
+        // fecha posible: 01/01/2027 o la de la última de la serie.
+        await PrepararAsync();
+        await EjercicioAsync(9002, 2027);
+        var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio, AlGenerar.Validar);
+
+        Assert.True(Assert.Single(await servicio.PendientesAsync("T01", _reloj.Ahora.Date, 2027)).Generable);
+        var r = await servicio.GenerarAsync(ctx2027, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor);
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        Assert.Equal(2, r.Valor.Facturas.Count);
+        Assert.All(r.Valor.Facturas, f => Assert.True(f.Validada));
+        var facturas = await Bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT NumeroFactura, FechaFactura, IdSociedadEjercicio FROM Facturas WHERE IdFacturaProgramada = ? ORDER BY NumeroFactura",
+            f => (Numero: f.Texto("NumeroFactura"), Fecha: f.Fecha("FechaFactura"), Ejercicio: f.Entero("IdSociedadEjercicio")), p.IdFacturaProgramada));
+        Assert.Equal(["F20270001", "F20270002"], facturas.Select(f => f.Numero));
+        Assert.All(facturas, f => Assert.Equal(new DateTime(2027, 1, 1), f.Fecha));
+        Assert.All(facturas, f => Assert.Equal(9002, f.Ejercicio));
+    }
+
+    [Fact]
+    public async Task UnBorradorDeOtroEjercicioSeValidaEnElDeTrabajoConAviso()
+    {
+        // facturacion/factura-venta 2026-12-03 13:51: el borrador de 2026 validado con 2027 activo pasa a 2027 y a su serie, con aviso.
+        await PrepararAsync();
+        await EjercicioAsync(9002, 2027);
+        var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
+        var facturas = Facturas();
+        var b = (await facturas.NuevoBorradorAsync(_ctx)).Valor;
+        b.IdCliente = _idCliente;
+        b.Descripcion = "Alquiler del local";
+        b.FechaFactura = new DateTime(2026, 3, 10);
+        var l = new LineaFacturaVenta { Nombre = "Renta", PrecioUnitario = 1000m, CuentaContable = "7520001" };
+        l.Recalcular();
+        b.AnadirLinea(l);
+        b = (await facturas.GuardarBorradorAsync(b, _actor)).Valor;
+
+        var sinAceptar = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, trabajo: ctx2027);
+        Assert.False(sinAceptar.Validada);
+        var aviso = Assert.Single(sinAceptar.Incidencias);
+        Assert.Equal("Facturas.CambiaDeEjercicio", aviso.Codigo);
+        Assert.True(aviso.EsAviso);
+        Assert.Equal(9001, (await facturas.ObtenerAsync(b.IdFactura))!.IdSociedadEjercicio);
+
+        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, aceptarAvisos: true, trabajo: ctx2027);
+        Assert.True(v.Validada && v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + string.Join(" ", (v.ErrorContabilizacion ?? []).Select(e => e.Mensaje)));
+        Assert.Equal(9002, v.Factura!.IdSociedadEjercicio);
+        Assert.Equal("F20270001", v.Factura.NumeroFactura);
+        Assert.Equal(new DateTime(2027, 1, 1), v.Factura.FechaFactura);
+        Assert.Contains(v.Factura.LineasHistorial, h => h.Contains("Pasa del ejercicio 2026 al 2027"));
+        Assert.Equal(new DateTime(2027, 1, 1), (DateTime)await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT FechaContable FROM Asientos WHERE IdAsiento = ?", v.Factura.IdAsientoContable)));
+    }
+
+    [Fact]
+    public async Task ConVeriFactuSoloSeEmiteEnElEjercicioDelAnioDeHoy()
+    {
+        // facturacion/verifactu 2026-12-03 13:51: con VeriFactu la fecha es siempre la de hoy y no se valida ni genera en otro ejercicio.
+        await PrepararAsync();
+        await EjercicioAsync(9002, 2027);
+        await Bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
+                await s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, VeriFactuActivo) VALUES (?, ?)", (byte)1, true);
+            await s.EjecutarAsync("UPDATE Configuracion SET VeriFactuActivo = ?", true);
+            return 0;
+        });
+        var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+        var pendiente = Assert.Single(await servicio.PendientesAsync("T01", _reloj.Ahora.Date, 2027));
+        Assert.Contains("Cambia al ejercicio 2026", pendiente.Problema);
+        var r = await servicio.GenerarAsync(ctx2027, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor);
+        Assert.Empty(r.Valor.Facturas);
+        Assert.Contains(r.Valor.Incidencias, i => i.Contains("Con VeriFactu activado"));
+
+        var facturas = Facturas();
+        var b = (await facturas.NuevoBorradorAsync(ctx2027)).Valor;
+        b.IdCliente = _idCliente;
+        b.Descripcion = "Alquiler del local";
+        var l = new LineaFacturaVenta { Nombre = "Renta", PrecioUnitario = 1000m, CuentaContable = "7520001" };
+        l.Recalcular();
+        b.AnadirLinea(l);
+        b = (await facturas.GuardarBorradorAsync(b, _actor)).Valor;
+        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, aceptarAvisos: true, trabajo: ctx2027);
+        Assert.False(v.Validada);
+        Assert.Contains(v.Incidencias, i => i.Codigo == "Facturas.VeriFactuOtroEjercicio" && i.Mensaje.Contains("Cambia al ejercicio 2026"));
+        Assert.DoesNotContain(v.Incidencias, i => i.Codigo == "Facturas.FechaFueraDeEjercicio");
     }
 
     [Fact]

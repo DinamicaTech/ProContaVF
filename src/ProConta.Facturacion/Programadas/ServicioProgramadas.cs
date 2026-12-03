@@ -240,36 +240,48 @@ public sealed class ServicioProgramadas
 
     /// <summary>
     /// Programadas activas de la sociedad con vencimientos hasta <paramref name="hasta"/> (incluido), con esos
-    /// vencimientos (como mucho <see cref="MaximoPorProgramada"/> cada una).
+    /// vencimientos (como mucho <see cref="MaximoPorProgramada"/> cada una). Se comprueban contra el ejercicio de trabajo
+    /// <paramref name="ejercicioTrabajo"/> (el del año de hoy si no se da), que es donde se generarán.
     /// </summary>
-    public async Task<IReadOnlyList<ProgramadaPendiente>> PendientesAsync(string idSociedad, DateTime hasta)
+    public async Task<IReadOnlyList<ProgramadaPendiente>> PendientesAsync(string idSociedad, DateTime hasta, int? ejercicioTrabajo = null)
     {
         var lista = await ListarAsync(idSociedad);
         var nombres = await NombresClientesAsync();
         var ejercicios = await _sociedades.ListarEjerciciosAsync(idSociedad);
         var hoy = _reloj.Ahora.Date;
+        var destino = ejercicioTrabajo ?? hoy.Year;
+        var veriFactu = await _facturas.VeriFactuActivoAsync();
         return lista.Where(p => p.Activa)
             .Select(p => (Programada: p, Vencimientos: Vencimientos(p, hasta)))
             .Where(x => x.Vencimientos.Count > 0)
             .Select(x => new ProgramadaPendiente(x.Programada, x.Programada.Plantilla.IdCliente is int c && nombres.TryGetValue(c, out var n) ? n : "Sin cliente", x.Vencimientos,
-                ProblemaPrevio(x.Programada, x.Vencimientos, ejercicios, hoy)))
+                ProblemaPrevio(x.Programada, ejercicios, hoy, destino, veriFactu)))
             .OrderBy(x => x.Vencimientos[0]).ThenBy(x => x.Programada.IdFacturaProgramada)
             .ToList();
     }
 
     /// <summary>
     /// Lo que ya se sabe, antes de generar, que impedirá la primera factura de una programada (facturacion/pantallas
-    /// 2026-11-15): está incompleta, o su ejercicio no existe o está cerrado. Son las mismas comprobaciones que hace
-    /// el lote, para enseñarlas en el diálogo en lugar de después.
+    /// 2026-11-15): está incompleta, o el ejercicio de trabajo no existe, está cerrado o, con VeriFactu, no es el del año
+    /// de hoy. Son las mismas comprobaciones que hace el lote, para enseñarlas en el diálogo en lugar de después.
     /// </summary>
-    private static string? ProblemaPrevio(FacturaProgramada p, IReadOnlyList<DateTime> vencimientos, IReadOnlyList<SociedadEjercicio> ejercicios, DateTime hoy)
+    private static string? ProblemaPrevio(FacturaProgramada p, IReadOnlyList<SociedadEjercicio> ejercicios, DateTime hoy, int destino, bool veriFactu)
     {
         var completa = ReglasProgramada.ValidarParaActivar(p);
         if (completa.Count > 0) return string.Join(" ", completa.Select(i => i.Mensaje));
-        var fecha = vencimientos[0] > hoy ? vencimientos[0] : hoy;
-        var ejercicio = ejercicios.FirstOrDefault(e => e.Ejercicio == fecha.Year);
-        if (ejercicio is null) return $"La sociedad no tiene el ejercicio {fecha.Year}, que es donde va la factura del {fecha:dd/MM/yyyy}. Créalo en Parámetros y tablas › Ejercicios.";
-        if (ejercicio.Cerrado) return $"El ejercicio {fecha.Year} está cerrado y no admite facturas nuevas.";
+        return ProblemaEjercicio(ejercicios, hoy, destino, veriFactu);
+    }
+
+    /// <summary>
+    /// Por qué no se pueden generar facturas en el ejercicio de trabajo (facturacion/programadas 2026-12-03 13:51), o null:
+    /// no existe, está cerrado o, con VeriFactu, no es el del año de hoy.
+    /// </summary>
+    private static string? ProblemaEjercicio(IReadOnlyList<SociedadEjercicio> ejercicios, DateTime hoy, int destino, bool veriFactu)
+    {
+        if (veriFactu && FechaEmisionFactura.ProblemaVeriFactu(hoy, destino) is { } otro) return otro;
+        var ejercicio = ejercicios.FirstOrDefault(e => e.Ejercicio == destino);
+        if (ejercicio is null) return $"La sociedad no tiene el ejercicio {destino}, el de trabajo, que es donde van las facturas. Créalo en Parámetros y tablas › Ejercicios y vuelve a generar.";
+        if (ejercicio.Cerrado) return $"El ejercicio {destino} está cerrado y no admite facturas nuevas. Cambia al ejercicio en curso y genera allí.";
         return null;
     }
 
@@ -294,6 +306,7 @@ public sealed class ServicioProgramadas
         if (ids.Count == 0)
             return Resultado<ResultadoLote>.Fallo(new Error("Programadas.SinSeleccion", "No hay ninguna programada elegida.", null, null, "Marca las programadas que quieres generar."));
         var ejercicios = await _sociedades.ListarEjerciciosAsync(contexto.IdSociedad);
+        var veriFactu = await _facturas.VeriFactuActivoAsync();
         var inicio = _reloj.Ahora;
         int idLote;
         try
@@ -312,7 +325,7 @@ public sealed class ServicioProgramadas
         {
             try
             {
-                await GenerarProgramadaAsync(id, hasta, idLote, contexto.IdSociedad, ejercicios, actor, generadas, incidencias);
+                await GenerarProgramadaAsync(id, hasta, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias);
             }
             catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
             {
@@ -335,7 +348,7 @@ public sealed class ServicioProgramadas
         return Resultado<ResultadoLote>.Correcto(new ResultadoLote(idLote, generadas, incidencias));
     }
 
-    private async Task GenerarProgramadaAsync(int id, DateTime hasta, int idLote, string idSociedad, IReadOnlyList<SociedadEjercicio> ejercicios, Actor actor,
+    private async Task GenerarProgramadaAsync(int id, DateTime hasta, int idLote, int destino, IReadOnlyList<SociedadEjercicio> ejercicios, bool veriFactu, Actor actor,
         List<FacturaGenerada> generadas, List<string> incidencias)
     {
         for (var n = 0; n < MaximoPorProgramada; n++)
@@ -354,28 +367,23 @@ public sealed class ServicioProgramadas
             if (completa.Count > 0) { incidencias.Add($"{p.Rotulo}: {string.Join(" ", completa.Select(i => i.Mensaje))}"); return; }
 
             var vencimiento = p.Emision(indice)!.Value;
-            var hoy = _reloj.Ahora.Date;
-            // La factura se expide en la fecha del vencimiento o, si ya pasó, hoy; va al ejercicio de esa fecha.
-            var fecha = vencimiento > hoy ? vencimiento : hoy;
-            var ejercicio = ejercicios.FirstOrDefault(e => e.Ejercicio == fecha.Year);
-            if (ejercicio is null)
+            // La factura va al ejercicio de trabajo con la fecha que le toca en él (FechaEmisionFactura), nunca la del vencimiento: hoy si es
+            // el del año en curso; una fecha futura bloquearía la validación de las de fechas anteriores (facturacion/programadas 2026-12-03 13:51).
+            if (ProblemaEjercicio(ejercicios, _reloj.Ahora.Date, destino, veriFactu) is { } problema)
             {
-                incidencias.Add($"{p.Rotulo}: la sociedad no tiene el ejercicio {fecha.Year}, que es donde va la factura del {fecha:dd/MM/yyyy}. Créalo en Parámetros y tablas › Ejercicios y vuelve a generar.");
+                incidencias.Add($"{p.Rotulo}: {problema}");
                 return;
             }
-            if (ejercicio.Cerrado)
-            {
-                incidencias.Add($"{p.Rotulo}: el ejercicio {fecha.Year} está cerrado y no admite facturas nuevas.");
-                return;
-            }
+            var ejercicio = ejercicios.First(e => e.Ejercicio == destino);
 
             Resultado<FacturaVenta> resultado;
             try
             {
                 resultado = await _bd.EnTransaccionAsync(async s =>
                 {
-                    var serie = await SerieDestinoAsync(s, p.Plantilla.IdSerie, ejercicio);
+                    var serie = await RepositorioFacturas.SerieDestinoAsync(s, p.Plantilla.IdSerie, ejercicio.IdSociedadEjercicio, ejercicio.Ejercicio);
                     if (!serie.EsCorrecto) return Resultado<FacturaVenta>.Fallo(serie.Errores);
+                    var fecha = FechaEmisionFactura.Calcular(_reloj.Ahora, destino, null, await RepositorioFacturas.UltimaFechaSerieAsync(s, serie.Valor.IdSerie), veriFactu);
                     var (desde, hastaPeriodo) = p.Periodo(indice);
                     var plantilla = p.Plantilla;
                     var ahora = _reloj.Ahora;
@@ -450,18 +458,5 @@ public sealed class ServicioProgramadas
             }
             generadas.Add(new FacturaGenerada(creada.IdFactura, p.Rotulo, vencimiento, creada.Rotulo, validada, p.EnviarPorEmail, creada.Estado == EstadoFactura.PendienteValidar));
         }
-    }
-
-    /// <summary>
-    /// Serie con la que va la factura: la de la programada si es del ejercicio de destino; si no, la serie normal del
-    /// ejercicio de destino con el mismo prefijo o, si no hay, su predeterminada.
-    /// </summary>
-    private static async Task<Resultado<Serie>> SerieDestinoAsync(ISesionDatos s, int idSerie, SociedadEjercicio destino)
-    {
-        var propia = await RepositorioFacturas.SerieAsync(s, idSerie);
-        if (propia is not null && propia.IdSociedadEjercicio == destino.IdSociedadEjercicio && !propia.EsRectificativa) return Resultado<Serie>.Correcto(propia);
-        var series = (await RepositorioFacturas.SeriesAsync(s, destino.IdSociedadEjercicio)).Where(x => !x.EsRectificativa).ToList();
-        if (propia is not null && series.FirstOrDefault(x => x.Prefijo.Trim() == propia.Prefijo.Trim()) is { } igual) return Resultado<Serie>.Correcto(igual);
-        return await RepositorioFacturas.SerieNormalAsync(s, destino.IdSociedadEjercicio, destino.Ejercicio);
     }
 }

@@ -595,7 +595,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         }
         foreach (var b in borradores)
         {
-            var r = await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor);
+            var r = await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, trabajo: _s.Trabajo);
             if (r.SoloAvisos && r.Incidencias.All(i => i.Codigo == Incidencia.ImporteCero)) { ceros.Add(b); continue; }
             Hecho(b, r);
         }
@@ -605,7 +605,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
                 new OpcionMensaje("No validarlos", "Los deja como borradores", Cancelar: true),
                 new OpcionMensaje("Validar con total cero", "Los numera igualmente", Principal: true)) == 1)
             foreach (var b in ceros)
-                Hecho(b, await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, aceptarAvisos: true));
+                Hecho(b, await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo));
         else
             problemas.AddRange(ceros.Select(c => $"{c.Numero}: no validado (total cero)."));
 

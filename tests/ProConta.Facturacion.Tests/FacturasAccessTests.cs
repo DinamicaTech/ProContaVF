@@ -492,6 +492,29 @@ public sealed class FacturasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task SinVeriFactuUnBorradorConFechaFuturaSeValidaConLaDeHoy()
+    {
+        // facturacion/factura-venta 2026-12-03 09:19: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        b.FechaFactura = new DateTime(2026, 3, 15);
+        b = (await servicio.GuardarBorradorAsync(b, _actor)).Valor;
+        Assert.Empty((await servicio.ComprobarAsync(b)).Where(i => i.Codigo.Contains("Fecha")));
+
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+        Assert.True(v.Validada && v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)));
+        Assert.Equal(new DateTime(2026, 3, 10), v.Factura!.FechaFactura);
+        Assert.Contains(v.Factura.LineasHistorial, h => h.Contains("Fecha de factura cambiada del 15/03/2026 a hoy, 10/03/2026"));
+
+        // Un borrador de hoy, creado después, ya se puede validar: no lo bloquea la fecha futura.
+        var b2 = await BorradorAsync(servicio);
+        b2.FechaFactura = new DateTime(2026, 3, 10);
+        b2 = (await servicio.GuardarBorradorAsync(b2, _actor)).Valor;
+        Assert.True((await servicio.ValidarAsync(b2.IdFactura, b2.Version, _actor)).Validada);
+    }
+
+    [Fact]
     public async Task ImporteCeroPideConfirmacion()
     {
         await PrepararAsync();
