@@ -122,6 +122,24 @@ public interface IClienteAeatVeriFactu
     /// nueva. <paramref name="xmlOriginal"/> es el XML guardado en VeriFactuEnvios, por si falta en la carpeta de la biblioteca.
     /// </summary>
     RespuestaAeatVeriFactu Reenviar(RegistroAltaVeriFactu registro, string? xmlOriginal, ConfiguracionEnvioVeriFactu configuracion);
+
+    /// <summary>
+    /// Consulta de registros propios (solo lectura): busca en la AEAT la factura por NIF del emisor y número, en el periodo de imputación
+    /// (año y mes de la fecha de operación comunicada o, si no, de la de expedición). No toca la cadena de huellas.
+    /// </summary>
+    RespuestaConsultaVeriFactu Consultar(ConsultaFacturaVeriFactu consulta, ConfiguracionEnvioVeriFactu configuracion);
+}
+
+/// <summary>Qué factura se busca en la AEAT antes de volver a borrador una pendiente (facturacion/verifactu/recuperacion-rectificativas).</summary>
+public sealed record ConsultaFacturaVeriFactu(string NifEmisor, string NombreEmisor, string NumeroFactura, DateTime FechaExpedicion, DateTime FechaPeriodo);
+
+/// <summary>Lo que dice la AEAT de una factura: la tiene (con su estado), no la tiene, o no se ha podido saber.</summary>
+public enum SituacionConsultaVeriFactu { Encontrada, NoEncontrada, NoDisponible }
+
+public sealed record RespuestaConsultaVeriFactu(SituacionConsultaVeriFactu Situacion, string? EstadoRegistro = null, string? Detalle = null)
+{
+    /// <summary>La AEAT la tiene aceptada (Correcto o AceptadoConErrores): la factura es válida y no puede volver a borrador.</summary>
+    public bool Aceptada => Situacion == SituacionConsultaVeriFactu.Encontrada && ClasificadorVeriFactu.EsAceptado(EstadoRegistro);
 }
 
 /// <summary>Resultado clasificado de un intento, con lo que se guarda en VeriFactuRespuestas.</summary>

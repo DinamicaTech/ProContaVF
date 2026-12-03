@@ -126,6 +126,8 @@
               <MenuItem InputGestureText="{pc:Tecla Facturas.VerCorreo}" Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
               <MenuItem Header="{Binding TextoEnviarVeriFactu}" Command="{Binding EnviarVeriFactuCommand}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}"
                         ToolTip="Envía a la AEAT las facturas seleccionadas que están numeradas y pendientes de validar: tras una comunicación dudosa reenvía el mismo registro, sin crear otro; las aceptadas pasan a Validada y se contabilizan" />
+              <MenuItem Header="Volver a borrador…" Command="{Binding VolverABorradorCommand}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}"
+                        ToolTip="Pregunta a la AEAT si ya tiene la factura pendiente seleccionada y, si no la tiene, la deja en borrador con su número y su fecha para corregirla (solo con una seleccionada)" />
               <Separator />
               <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas" />
             </ContextMenu>

@@ -25,7 +25,7 @@ public sealed record ResultadoVenta(VentaPorFacturar? Venta, IReadOnlyList<Incid
 }
 
 /// <summary>Factura creada por «Facturar todo».</summary>
-public sealed record FacturaDeVentas(int IdFactura, string Rotulo, string Cliente, string Descripcion, int Ventas, decimal Total, bool Validada);
+public sealed record FacturaDeVentas(int IdFactura, string Rotulo, string Cliente, string Descripcion, int Ventas, decimal Total, bool Validada, bool PendienteAeat = false);
 
 /// <summary>Resultado de «Facturar todo»: las facturas creadas y lo que no se ha podido facturar (no detiene a los demás grupos).</summary>
 public sealed record ResultadoFacturarVentas(IReadOnlyList<FacturaDeVentas> Facturas, IReadOnlyList<string> Incidencias)
@@ -503,12 +503,20 @@ public sealed class ServicioVentas
                 });
                 var rotulo = FacturaVenta.RotuloBorrador(idFactura);
                 var validada = false;
+                var pendienteAeat = false;
                 if (validar ?? g.Validar)
                 {
                     var leida = await _facturas.ObtenerAsync(idFactura);
                     var r = await _facturas.ValidarAsync(idFactura, leida!.Version, actor, aceptarAvisos: true);
-                    validada = r.Validada;
-                    if (r.Validada)
+                    // Con VeriFactu, numerada sin aceptar por la AEAT: sigue pendiente de validar y no cuenta como validada.
+                    validada = r.Validada && !r.PendienteAeat;
+                    if (r.PendienteAeat)
+                    {
+                        pendienteAeat = true;
+                        rotulo = r.Factura!.NumeroFactura ?? rotulo;
+                        incidencias.Add($"{rotulo} ({g.Descripcion}): {r.MotivoPendiente}");
+                    }
+                    else if (r.Validada)
                     {
                         rotulo = r.Factura!.NumeroFactura ?? rotulo;
                         if (!r.Contabilizada)
@@ -517,7 +525,7 @@ public sealed class ServicioVentas
                     else
                         incidencias.Add($"{rotulo} ({g.Descripcion}) creado pero no validado; queda como borrador. {string.Join(" ", r.Incidencias.Select(i => i.Mensaje))}");
                 }
-                creadas.Add(new FacturaDeVentas(idFactura, rotulo, g.Cliente, g.Descripcion, g.Ventas.Count, g.Total, validada));
+                creadas.Add(new FacturaDeVentas(idFactura, rotulo, g.Cliente, g.Descripcion, g.Ventas.Count, g.Total, validada, pendienteAeat));
             }
             catch (ExcepcionDatos ex)
             {

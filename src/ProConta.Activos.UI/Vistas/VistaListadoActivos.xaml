@@ -43,6 +43,12 @@
                 ToolTip="Anota otra compra de participaciones del activo financiero seleccionado: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo (solo con un activo financiero seleccionado)" />
       <MenuItem InputGestureText="{pc:Tecla Activos.Vender}" Header="Vender…" Command="{Binding VenderCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuInversion, Converter={StaticResource Visible}}"
                 ToolTip="Anota una venta de participaciones del activo financiero seleccionado: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, pasa a inactivo" />
+      <Separator Visibility="{Binding VerMenuBaja, Converter={StaticResource Visible}}" />
+      <MenuItem Header="Dar de baja o vender…" Command="{Binding DarDeBajaCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuBaja, Converter={StaticResource Visible}}"
+                ToolTip="Da de baja el activo seleccionado en una fecha, vendido o no: contabiliza la amortización que falte hasta ese día y la baja (activo, terreno y amortización acumulada a cero, resultado a 671 o 771) y lo pasa a inactivo (solo con un activo seleccionado que no sea financiero)" />
+      <Separator Visibility="{Binding VerMenuDeshacerBaja, Converter={StaticResource Visible}}" />
+      <MenuItem Header="Deshacer la baja…" Command="{Binding DeshacerBajaCommand}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding VerMenuDeshacerBaja, Converter={StaticResource Visible}}"
+                ToolTip="Borra, con motivo, los asientos de la baja del activo seleccionado y le quita la fecha de baja: vuelve a estar en uso (solo con un activo de baja seleccionado que no sea financiero)" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla Activos.GenerarMarcados}" Header="Generar las subcuentas que les falten…" Command="{Binding GenerarMarcadosCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Propone las subcuentas de la plantilla de su tipo que les faltan (o con otro nombre) y las crea al confirmar. No vale para ajenos ni activos de baja" />

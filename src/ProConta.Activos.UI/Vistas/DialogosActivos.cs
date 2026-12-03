@@ -75,6 +75,49 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
     }
 
     /// <summary>Un importe en euros con su explicación; Aceptar solo si se lee como importe mayor que cero.</summary>
+    /// <summary>«Dar de baja o vender…»: el formulario con la propuesta; Cancelar y «Grabar la baja».</summary>
+    public bool DarDeBaja(BajaActivoVM baja)
+    {
+        var d = new DialogoProConta { Title = baja.Titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };
+        d.Content = new VistaBajaActivo { DataContext = baja };
+        var grabar = new Button { Content = "Grabar la baja", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            Command = baja.GrabarCommand,
+            ToolTip = baja.SoloFecha ? "Pone la fecha de baja al activo, que pasa a inactivo. No graba asientos"
+                : "Graba los asientos que se ven (amortización hasta la fecha y baja) y pasa el activo a inactivo. Se puede deshacer con «Deshacer la baja…»" };
+        ToolTipService.SetShowOnDisabled(grabar, true);
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin grabar nada" };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, grabar } };
+        baja.Grabada += (_, _) => d.DialogResult = true;
+        return d.ShowDialog() == true;
+    }
+
+    public string? PedirMotivo(string titulo, string explicacion, string textoAceptar)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 520 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = "Motivo", Margin = new Thickness(0, 0, 0, 3) });
+        var caja = new TextBox { MaxLength = 200, ToolTip = "Por qué se hace (queda registrado con los asientos borrados), por ejemplo «Fecha de baja equivocada»" };
+        panel.Children.Add(caja);
+        var error = new TextBlock { Text = "Escribe el motivo.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed,
+            Foreground = (System.Windows.Media.Brush)d.FindResource("Pincel.RojoSaldo") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        string? motivo = null;
+        var aceptar = new Button { Content = textoAceptar, Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = explicacion };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (!string.IsNullOrWhiteSpace(caja.Text)) { motivo = caja.Text.Trim(); d.DialogResult = true; return; }
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => caja.Focus();
+        return d.ShowDialog() == true ? motivo : null;
+    }
+
     public decimal? PedirImporte(string titulo, string explicacion, decimal actual)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };

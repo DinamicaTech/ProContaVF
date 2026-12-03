@@ -59,8 +59,8 @@ public interface IDialogosFacturacion
     /// <summary>Pide la cuenta (existente o nueva) para el rol Cliente; null si se cancela.</summary>
     string? PedirCuenta(ClaseCuentaRol clase, string nombreCliente, string propuesta, string razonSocial);
 
-    /// <summary>Explica la rectificación y pide su motivo (obligatorio); null si se cancela.</summary>
-    string? PedirMotivoRectificacion(string numero, string explicacion);
+    /// <summary>Explica la rectificación y pide su tipo y su motivo (obligatorio; el primero de <paramref name="tipos"/> va elegido); null si se cancela.</summary>
+    (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos);
 
     /// <summary>
     /// Elige hasta qué fecha generar y qué programadas con vencimientos hasta entonces; al abrir están marcadas todas o,

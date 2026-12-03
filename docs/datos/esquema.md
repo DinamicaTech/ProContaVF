@@ -116,6 +116,8 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-12-02 08:53 · Derivado de contabilidad/plantillas-asiento/mantenimiento: columna PlantillasAsiento.ClaveSerie (texto corto, vacía en las del propietario, única cuando no está vacía) con migración que la rellena en las plantillas de serie existentes por su nombre de serie.
 - 2026-12-02 09:40 · Esquema 95 (`MigracionesContabilidad.ClaveSeriePlantillas`, 20261202_2000_CLAVE_SERIE_PLANTILLAS, pedida por contabilidad/plantillas-asiento/mantenimiento): columna PlantillasAsiento.ClaveSerie (texto 50, nula en las propias) con índice único UX_PlantillasAsiento_ClaveSerie. Las ocho plantillas de serie reciben su clave por su nombre de la semilla; si una falta (borrada o renombrada por el usuario) se añade de nuevo con su clave y la renombrada queda como propia, sin clave. Idempotente. Retira los pasos de siembra del catálogo de las migraciones 20261112_1230 y 20261112_2015 (ya no se exige que las plantillas de serie conserven su nombre y contenido). Va detrás de la 94 (20261202_1940_CORREO_VARIOS_ORIGENES).
 
+- 2026-12-02 20:30 · Esquema 96 (`MigracionesActivos.BajaActivos`, 20261202_2010_ACTIVOS_BAJA, orden 261202201, activos): columnas SociedadesEjercicios.CuentaPerdidasInmovilizado y CuentaBeneficiosInmovilizado (TEXT(10)), sin datos. Va detrás de la 95 (20261202_2000_CLAVE_SERIE_PLANTILLAS).
+
 ## Requirements
 - 2026-10-28 12:28 · es importante que haya un nodo especializado en mantener la estructura de la base de datos para poder actualizar el modelo cuando se actualice una instalación en producción, por lo tanto, cualquier nodo que quiera modificar la estructura de la Base de Datos ha de comunicarlo o pasar a través del nodo de mantenimiento de estructura de BD.
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 25 RF-ESQ-01..06: evolución reproducible con versiones, diagnóstico, respaldo, maestra limpia separada de actualización e importación
@@ -195,6 +197,8 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: esquema 91 (migración 20261130_1000_BIENES_INVERSION) con las tablas BienesInversion y RegularizacionesBienesInversion.
 - 2026-11-30 10:16 · Derived from contabilidad/centros-coste/mantenimiento: índice único IdSociedad + Codigo en CentrosCoste (el código de un centro no se repite en la sociedad).
 - 2026-12-02 08:53 · Derived from contabilidad/plantillas-asiento/mantenimiento: PlantillasAsiento.ClaveSerie para identificar las plantillas de serie.
+
+- 2026-12-02 20:30 · Derived from activos: esquema 96 (migración 20261202_2010_ACTIVOS_BAJA) con las cuentas de pérdidas y beneficios de la baja de activos en SociedadesEjercicios.
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: diagnóstico, actualizador con copia verificada, comprobación previa y parámetros, registro de intentos, migraciones idempotentes (catálogo en la versión 7), diccionario en `diccionario/`, copia sin datos y la maestra 0.24 del desarrollo anterior registrada como referencia estructural. Pendiente: «crear la maestra desde cero» se cubre con `copia-estructura` (estructura de la versión 1 sin datos), no con DDL desde cero; script de instalación en el servidor (plataforma/entrega); descripciones de campo que faltan en la maestra actual (se pueden tomar de la referencia 0.24).
