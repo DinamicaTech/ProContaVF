@@ -127,6 +127,8 @@ public sealed class MantenimientoAccessTests : IDisposable
             "CuentaIVAInversionSujetoPasivoSoportado", "CuentaIVAImportacion", "CuentaRedondeoGastos", "CuentaRedondeoIngresos", "CarpetaFacturasCompra",
             // Cuentas de la liquidación del IVA (contabilidad/procesos/liquidacion-iva, esquema 56).
             "CuentaHaciendaAcreedoraIva", "CuentaHaciendaDeudoraIva", "CuentaAjustesNegativosIva", "CuentaAjustesPositivosIva",
+            // Cuenta de beneficios por la venta de un activo (activos/baja-venta, esquema 96).
+            "CuentaBeneficiosInmovilizado",
             // Prorrata definitiva y cuenta de su regularización (contabilidad/procesos/prorrata, esquema 63).
             "PorcentajeProrrataDefinitiva", "CuentaRegularizacionProrrata",
             // Retención y reservas de los dividendos (contabilidad/procesos/aplicacion-resultado, esquema 62).
