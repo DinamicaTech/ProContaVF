@@ -37,7 +37,8 @@ public partial class VentanaPrincipal
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
-            Avisar($"No he podido comprobar si el ejercicio {_ejercicioTrabajo.Ejercicio} es el actual: {ex.Message}");
+            Avisar(ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido comprobar si el ejercicio {_ejercicioTrabajo.Ejercicio} es el actual.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Puedes seguir trabajando; para comprobarlo, pulsa la sociedad y el ejercicio en la cabecera y vuelve a elegirlo."));
         }
     }
 
@@ -109,7 +110,8 @@ public partial class VentanaPrincipal
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
-            Avisar($"No he podido cambiar de ejercicio: {ex.Message}");
+            Avisar(ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido cambiar de ejercicio; sigues en el de antes.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Vuelve a pulsar el botón para ir al ejercicio actual."));
         }
         finally
         {

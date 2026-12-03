@@ -66,8 +66,18 @@ public partial class VentanaPrincipal
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Informar("No he podido configurar Claude Desktop", $"No he podido guardar la configuración de Claude Desktop: {ex.Message}",
-                [estado.RutaConfiguracion, "Comprueba que el fichero no está abierto en otro programa y vuelve a intentarlo."]);
+            ServicioMensajes.MostrarErrores(this, "No he podido configurar Claude Desktop", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Claude.Configurar",
+                "No he podido guardar la configuración de Claude Desktop; no he cambiado nada.",
+                ex switch
+                {
+                    UnauthorizedAccessException => "No tienes permiso para escribir en ese fichero.",
+                    System.Text.Json.JsonException => "El fichero de configuración de Claude Desktop está mal escrito y no lo entiendo.",
+                    _ => "El fichero de configuración está abierto en otro programa o su carpeta no está disponible.",
+                },
+                ex is System.Text.Json.JsonException
+                    ? "Revisa ese fichero (o cámbiale el nombre para que Claude Desktop cree uno nuevo) y vuelve a pulsar IA › Abrir Claude."
+                    : "Cierra el programa que lo tenga abierto y vuelve a pulsar IA › Abrir Claude.",
+                estado.RutaConfiguracion)]);
             return;
         }
         if (ConectorClaudeDesktop.ClaudeAbierto())
@@ -96,6 +106,6 @@ public partial class VentanaPrincipal
     private void AbrirEnBlocDeNotas(string ruta)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", $"\"{ruta}\"") { UseShellExecute = true })?.Dispose(); }
-        catch (System.ComponentModel.Win32Exception ex) { Avisar($"No he podido abrir {ruta}: {ex.Message}"); }
+        catch (System.ComponentModel.Win32Exception) { Avisar($"No he podido abrir {ruta} con el Bloc de notas: Windows no lo ha podido arrancar. Ábrelo tú desde el Explorador de Windows."); }
     }
 }

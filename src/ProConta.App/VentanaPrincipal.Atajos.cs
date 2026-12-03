@@ -76,7 +76,8 @@ public partial class VentanaPrincipal
         }
         catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
         {
-            Avisar($"No he podido leer los atajos de teclado cambiados ({ex.Message}): de momento valen las teclas por defecto. Ábrelos en Parámetros y tablas › General › Atajos de teclado para volver a intentarlo.");
+            Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los atajos de teclado cambiados: de momento valen las teclas por defecto.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Ábrelos en Parámetros y tablas › General › Atajos de teclado para volver a intentarlo."));
         }
     }
 
