@@ -1,6 +1,5 @@
 ---
 title: Recuperación y rectificativas en VeriFactu
-status: draft
 depends_on: [facturacion/verifactu, facturacion/factura-venta, facturacion/programadas, facturacion/pantallas, facturacion/reservas]
 threads:
   - 2026-11-30 17:57 · VeriFactu: volver a borrador y rectificativas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GPK667c74kuqyTv1Ahg29wG
@@ -15,6 +14,7 @@ Entrega 2 de 4 de VeriFactu, hecha en código y pendiente de la validación del 
 - 2026-11-30 18:00 · Una pendiente que vuelve a borrador conserva su número y su fecha (propietario 2026-11-30 18:00, P1): su serie y su fecha no se cambian, se corrige el resto (en una rectificativa, solo lo que ya se podía) y no se puede eliminar, para no dejar huecos en la serie. Al validarla de nuevo no se reserva otro número; se registra con un alta nueva (los intentos anteriores a la nueva emisión no cuentan para decidir un reenvío técnico). Si es rectificativa, su original sigue en «Rectificación pendiente» mientras tanto.
 - 2026-11-30 18:00 · Tipo de rectificativa (propietario 2026-11-30 18:00, P2): al rectificar se elige R1 (error fundado en derecho, devoluciones, descuentos o anulaciones; art. 80.Uno, Dos y Seis de la Ley del IVA), R2 (concurso del cliente, art. 80.Tres), R3 (créditos incobrables, art. 80.Cuatro) o R4 (resto), con R4 por defecto; la de una simplificada es siempre R5. Se puede cambiar entre R1 y R4 mientras es borrador. Siempre por diferencias (I), con la factura rectificada informada: no hay rectificativas por sustitución porque la rectificativa anula la original completa (1:1) y después se emite otra.
 - 2026-11-30 18:00 · En los lotes que validan (programadas y ventas por facturar), una factura que queda numerada y pendiente de la AEAT no cuenta como validada: sale en las incidencias con el motivo, el resumen la cuenta aparte («pendiente de la AEAT», no «borrador») y no se envía por correo; el lote sigue con las demás. Las facturas se validan una a una, cada envío con su turno.
+- 2026-12-03 19:31 · Validado por el propietario (probado en pantalla con ProConta-verifactu-01, incluido volver a borrador tras un envío sin conexión).
 
 ## Requirements
 - 2026-11-30 10:26 · draft: Con VeriFactu activado, permitir volver a borrador una factura pendiente de validar solo después de consultar sus registros en la AEAT (encontrada, sin respuesta, rechazada, no encontrada antes y después de 5 minutos), validar las programadas en lote sin que un rechazo detenga el lote, y enviar las rectificativas R1–R5 con la factura rectificada informada (y el importe rectificado en las de sustitución); borrar el borrador de una rectificativa devuelve la original a Validada. Hecho cuando pasan los casos 8, 12, 13 y 15 de «Lo que necesita el corte» del nodo facturacion/verifactu con la AEAT simulada.
