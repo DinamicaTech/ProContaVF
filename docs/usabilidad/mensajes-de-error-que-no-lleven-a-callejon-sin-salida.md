@@ -1,7 +1,6 @@
 ---
 title: Mensajes de error que no lleven a callejón sin salida
 depends_on: [datos/persistencia, plataforma/registro-errores, facturacion/factura-venta, plataforma/ui-base, facturacion/pantallas, compras/pantallas, activos, plataforma/contenedor, contabilidad/pantallas, norma43/pantallas, terceros/pantallas, plataforma/mantenimiento, nominas/pantallas, pantalla-de-inicio, correo/pantallas, documentos, implantacion, datos/esquema, plataforma/configuracion, plataforma/conector-claude, organizacion/sociedades-ejercicios, informes]
-status: draft
 threads:
   - 2026-12-03 08:40 · Hacer útiles los mensajes de error | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G6Y8uvJAmoGhUGrTL6Q33Fw
 ---
@@ -33,6 +32,7 @@ Lo central y el contraejemplo están hechos en el hilo «Hacer útiles los mensa
   - Se marcan «// texto técnico:» y no se cambian los sitios que no ve el operador: filtros de excepciones, la respuesta literal del servidor SMTP y la descripción de VeriFactu que se guardan como evidencia, el registro de errores, la consola de soporte y la muestra de estilos.
   - Queda sin tocar, a propósito: validaciones de campo (siguen en su campo, con «qué hacer» en el resumen); avisos hechos a mano que ya dicen qué hacer y siguen como cuadro simple (p. ej. «Sin subcuentas» en Activos, «La AEAT no valida…» en Modelos); «Conciliar plataformas» en Líneas N43 y «Mirar el buzón ahora», que mezclan errores con avisos de texto; en barras de estado y listas de incidencias el texto técnico ya no se ve ni se puede copiar (no tienen detalle).
   - Sin cambio de esquema ni de cuándo se produce un error; los códigos de Error no cambian.
+- 2026-12-03 16:06 · Validado por el propietario («Ok, perfecto, Fusiona y actualiza producción», PR #248): el nodo deja de ser borrador.
 
 ## Requirements
 - 2026-12-03 07:55 · Los mensajes de error tienen que ser explicativos y ofreciendo suficiente información al usuario para saber cómo resolverlo. El contra-ejemplo es este mensaje que no me deja guardar un borrador de factura por no tener descripción.
@@ -44,3 +44,4 @@ Lo central y el contraejemplo están hechos en el hilo «Hacer útiles los mensa
 - 2026-12-03 13:44 · Ok, según el inventario aún hay bastantes mensajes poco 'friendly', no ?
 - 2026-12-03 13:53 · Bueno, mi idea es no tener que ir abriendo manualmente diferentes hilos y tener que ir haciendo su seguimiento ...
 - 2026-12-03 13:55 · answer: ¿hago aquí toda la revisión de mensajes, sin que abras más hilos? → La opción B (aquí, con una sola PR al final)
+- 2026-12-03 16:06 · Ok, perfecto, Fusiona y actualiza producción.
