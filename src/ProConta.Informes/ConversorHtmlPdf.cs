@@ -90,7 +90,7 @@ public sealed class ConversorHtmlPdf
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            throw new ErrorMotorPdf($"No he podido generar el PDF: el componente WebView2 de Microsoft Edge no ha arrancado ({ex.Message}). " +
+            throw new ErrorMotorPdf($"No he podido generar el PDF: el componente WebView2 de Microsoft Edge, que dibuja los PDF, no ha arrancado. " +
                 "Cierra y vuelve a abrir el programa; si se repite, reinstala WebView2 desde " + UrlInstalador + ".", ex);
         }
     }

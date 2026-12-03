@@ -30,7 +30,7 @@ public static class LectorExcelNominas
         catch (Exception ex) when (ex is ExcelDataReader.Exceptions.ExcelReaderException or InvalidDataException or IOException or NotSupportedException
                                    or ArgumentException or IndexOutOfRangeException)
         {
-            return ([], $"No puedo leer el fichero como Excel ({ex.Message}). Guárdalo desde Excel como .xls o .xlsx y vuelve a importarlo.");
+            return ([], "No puedo leer el fichero como Excel: está dañado o no es un libro de Excel. Guárdalo desde Excel como .xls o .xlsx y vuelve a importarlo.");
         }
     }
 

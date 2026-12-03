@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Remesas;
 using ProConta.UI.Base.Formato;
 using ProConta.UI.Base.Modelos;
@@ -139,7 +140,7 @@ public sealed class DevolucionN43VM : ModeloVista
         }
         catch (Exception ex)
         {
-            Error = $"No he podido leer los recibos de esa remesa: {ex.Message} Cierra y vuelve a abrir el diálogo.";
+            Error = ErrorDeExcepcion.Texto(ex, "No he podido leer los recibos de esa remesa.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Cierra y vuelve a abrir el diálogo.");
         }
     }
 

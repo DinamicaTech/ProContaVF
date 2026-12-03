@@ -139,7 +139,7 @@ public static class DialogoCuentas
             busqueda.Focus();
             busqueda.CaretIndex = busqueda.Text.Length;
             try { await vm.CargarAsync(); }
-            catch (Exception ex) { estado.Text = "No he podido leer el plan de cuentas: " + ex.Message; }
+            catch (Exception ex) { estado.Text = FallosLectura.Leer(ex, "leer el plan de cuentas", "Cancelar y vuelve a abrir el buscador"); }
         };
         try
         {
@@ -355,7 +355,7 @@ public static class DialogoCuentas
             }
             catch (Exception ex)
             {
-                Mostrar(new Error("Cuentas.Fallo", "No he podido crear la subcuenta: " + ex.Message));
+                Mostrar(FallosLectura.Grabar(ex, "Cuentas.Fallo", "No he podido crear la subcuenta: no se ha dado de alta nada.", "Vuelve a pulsar «Crear» en un momento. Si se repite, cierra el buscador y créala en Parámetros y tablas › Contabilidad e IVA › Plan de cuentas."));
             }
             finally
             {

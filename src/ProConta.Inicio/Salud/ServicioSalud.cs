@@ -67,7 +67,7 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                resultado = new ResultadoRevision(r.Clave, r.Nombre, r.Nodo, HallazgosSalud.De(ElementoError(r, ex)), reloj.Elapsed, ex.Message);
+                resultado = new ResultadoRevision(r.Clave, r.Nombre, r.Nodo, HallazgosSalud.De(ElementoError(r, ex)), reloj.Elapsed, ex.Message); // texto técnico: marca la revisión fallida y va al detalle del conector
             }
             finally
             {
@@ -96,7 +96,7 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ErrorHistorico = ex.Message;
+            ErrorHistorico = ex.Message; // texto técnico: solo marca el fallo; Inicio no lo enseña
             return new Dictionary<string, int>();
         }
     }
@@ -104,7 +104,7 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
     /// <summary>Una revisión que falla sale como aviso con la causa, sin tapar a las demás.</summary>
     internal static ElementoSalud ElementoError(IRevisionSalud r, Exception ex) =>
         new($"error-{r.Clave}", TipoSalud.Aviso, GravedadSalud.Aviso, $"No he podido comprobar «{r.Nombre}»",
-            $"La lectura ha fallado: {ex.Message}", null, DestinoSalud.SinPantalla("ninguna pantalla"), r.Nodo,
+            ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : "La lectura de la base de datos ha fallado: puede que no esté disponible en este momento (red o disco).", null, DestinoSalud.SinPantalla("ninguna pantalla"), r.Nodo,
             $"La revisión «{r.Nombre}» ({r.Nodo}) ha dado un error al leer la base de datos; las demás revisiones no se ven afectadas.",
             "Pulsa «Actualizar» para repetir la revisión. Si sigue fallando, copia este texto (clic derecho › Copiar el texto) y envíaselo a soporte.");
 }

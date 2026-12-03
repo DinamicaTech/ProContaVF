@@ -477,7 +477,7 @@ public sealed class InicioVMTests
         var vm = new InicioVM(new ServicioInicio(new FuenteQueFalla()), new ContextoInicio("T01", 2026, "S", _ => { }), new DialogosFijos(null), null, new PreferenciasEnMemoria());
         await vm.IniciarAsync();
         Assert.Equal(ProConta.UI.Base.Controles.EstadoVista.Error, vm.Estado);
-        Assert.Contains("BD no disponible", vm.MensajeEstado);
+        Assert.DoesNotContain("BD no disponible", vm.MensajeEstado);          // el texto técnico no se enseña
         Assert.Contains("Reintentar", vm.MensajeEstado);
         Assert.True(vm.ReintentarCommand.CanExecute(null));
     }

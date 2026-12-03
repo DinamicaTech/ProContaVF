@@ -13,7 +13,7 @@ public sealed record ContextoPlanCuentas(IMantenimientoPlanCuentas Servicio, Con
 }
 
 /// <summary>Diálogos de la pantalla (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosPlanCuentas
+public interface IDialogosPlanCuentas : IDialogosBase
 {
     /// <summary>«Nueva cuenta…» y «Nueva subcuenta aquí…»: true si se ha dado de alta (el VM guarda la cuenta).</summary>
     bool Nueva(NuevaCuentaVM nueva);
@@ -24,8 +24,6 @@ public interface IDialogosPlanCuentas
     /// <summary>«Dar de baja…» y «Eliminar…»: true si se ha hecho (el VM guarda el resultado).</summary>
     bool Evaluacion(EvaluacionCuentasVM evaluacion);
 
-    /// <summary>Devuelve el índice de la opción elegida.</summary>
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
 
     void Error(string titulo, string mensaje, IReadOnlyList<string>? detalles = null);
 }

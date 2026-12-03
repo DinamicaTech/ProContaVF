@@ -323,7 +323,7 @@ public sealed partial class ServicioActivos
         if (!await PuedeAsync()) return Fallo(SinPermiso(registro));
         var repetido = await CodigoRepetidoAsync(ctx.IdSociedad, d.Codigo, d.IdActivo);
         if (ReglasFichaActivo.Validar(d, repetido) is { Count: > 0 } errores)
-            return Resultado<IReadOnlyList<string>>.Fallo(errores.Select(e => new Error("Activos.DatoNoValido", e.Texto, registro, null, null, e.Campo)));
+            return Resultado<IReadOnlyList<string>>.Fallo(errores.Select(e => new Error("Activos.DatoNoValido", e.Texto, registro, null, "Corrígelo en la ficha del activo y vuelve a pulsar Guardar.", e.Campo)));
         var cambio = await ProponerCambioTipoAsync(ctx, d);
         if (!cambio.EsCorrecto) return Resultado<IReadOnlyList<string>>.Fallo(cambio.Errores);
         var limpio = Normalizar(d);
@@ -448,7 +448,7 @@ public sealed partial class ServicioActivos
         var paraValidar = nuevoCentro ? d with { IdCentroCoste = -1 } : d;
         var repetido = await CodigoRepetidoAsync(ctx.IdSociedad, d.Codigo, 0);
         if (ReglasFichaActivo.Validar(paraValidar, repetido) is { Count: > 0 } errores)
-            return Resultado<int>.Fallo(errores.Select(e => new Error("Activos.DatoNoValido", e.Texto, registro, null, null, e.Campo)));
+            return Resultado<int>.Fallo(errores.Select(e => new Error("Activos.DatoNoValido", e.Texto, registro, null, "Corrígelo en el alta y vuelve a pulsar «Crear el activo».", e.Campo)));
         if (await ValidarAltaInversionAsync(ctx, alta, d, registro) is { } errorInversion) return Resultado<int>.Fallo(errorInversion);
         try
         {

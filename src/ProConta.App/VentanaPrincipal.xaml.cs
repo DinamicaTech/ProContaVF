@@ -250,7 +250,7 @@ public partial class VentanaPrincipal : Window
         _terceros.AbrirFichero = ruta =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Mandato guardado en {ruta} (no he podido abrirlo: {ex.Message})"); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Mandato guardado en {ruta}, pero Windows no lo ha podido abrir (no hay un visor de PDF asociado). Ábrelo desde el Explorador de Windows."); }
         };
         // Asiento manual (contabilidad/pantallas y contabilidad/plantillas-asiento): nuevo, asistente de corrección y modificar, desde el menú y el Mayor.
         _asientos = new ProConta.Contabilidad.UI.Asientos.ModuloAsientos(
@@ -345,7 +345,12 @@ public partial class VentanaPrincipal : Window
                         _compras.AbrirRecibidas();
                         return null;
                     }
-                    catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { return $"{ex.Message} Copia el PDF a mano a {carpeta.Valor}."; }
+                    catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                    {
+                        return ErrorDeExcepcion.Texto(ex, "No he podido copiar el PDF a la carpeta de Compras.",
+                            ex is UnauthorizedAccessException ? "No tienes permiso para escribir en esa carpeta." : "El PDF está abierto en otro programa o la carpeta de Compras no está disponible.",
+                            $"Cierra el PDF si lo tienes abierto y vuelve a intentarlo, o cópialo a mano a {carpeta.Valor}.");
+                    }
                 },
             },
             _area, new ProConta.Documentos.UI.Vistas.DialogosDocumentos(() => this));
@@ -503,7 +508,7 @@ public partial class VentanaPrincipal : Window
             AbrirFichero = ruta =>
             {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true }); }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta} (no he podido abrirlo: {ex.Message})"); }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta}, pero Windows no lo ha podido abrir (no hay un programa asociado a ese tipo de fichero). Ábrelo desde el Explorador de Windows."); }
             },
             PorQueNoAbrirOrigen = asiento => OrigenDelDiario(asiento) is null ? PorQueNoSeAbreElOrigen(asiento) : null,
             AbrirOrigen = asiento => OrigenDelDiario(asiento)?.Invoke(),
@@ -539,7 +544,7 @@ public partial class VentanaPrincipal : Window
                 AbrirFichero = ruta =>
                 {
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
-                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta} (no he podido abrirlo: {ex.Message})"); }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta}, pero Windows no lo ha podido abrir (no hay un programa asociado a ese tipo de fichero). Ábrelo desde el Explorador de Windows."); }
                 },
                 Copiar = texto => { try { Clipboard.SetText(texto); } catch (System.Runtime.InteropServices.ExternalException) { Avisar("No he podido copiar al portapapeles: vuelve a intentarlo."); } },
                 AbrirDocumentos = AbrirDocumentosModelo,
@@ -618,7 +623,7 @@ public partial class VentanaPrincipal : Window
         Action<string> abrirFichero = ruta =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta} (no he podido abrirlo: {ex.Message})"); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta}, pero Windows no lo ha podido abrir (no hay un programa asociado a ese tipo de fichero). Ábrelo desde el Explorador de Windows."); }
         };
         _dividendos = new ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos(
             new ProConta.Contabilidad.UI.Dividendos.ContextoRepartoDividendos(servicioDividendos, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
@@ -1091,7 +1096,8 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
-            Avisar($"No he podido cambiar de ejercicio: {ex.Message}");
+            Avisar(ErrorDeExcepcion.Texto(ex, "No he podido cambiar de ejercicio; sigues en el de antes.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Vuelve a pulsar la sociedad y el ejercicio en la cabecera."));
         }
         finally
         {
@@ -1139,7 +1145,7 @@ public partial class VentanaPrincipal : Window
         catch (Exception ex)
         {
             TextoTrimestre.Text = "Trimestre activo: ¿?";
-            TextoTrimestre.ToolTip = $"No he podido leer el trimestre activo: {ex.Message}";
+            TextoTrimestre.ToolTip = ErrorDeExcepcion.Texto(ex, "No he podido leer el trimestre activo.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.", "Vuelve a elegir el ejercicio en la cabecera para leerlo otra vez.");
             return null;
         }
     }
@@ -1152,7 +1158,7 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex)
         {
-            Avisar($"No he podido cambiar el trimestre activo: {ex.Message}");
+            Avisar(ErrorDeExcepcion.Texto(ex, "No he podido cambiar el trimestre activo; sigue el de antes.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.", "Vuelve a pulsar «Trimestre activo» en la cabecera."));
         }
     }
 
@@ -1226,7 +1232,7 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex)
         {
-            Avisar($"No he podido comprobar el trimestre activo: {ex.Message}");
+            Avisar(ErrorDeExcepcion.Texto(ex, "No he podido comprobar el trimestre activo.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.", "Pulsa «Trimestre activo» en la cabecera para revisarlo."));
         }
     }
 
@@ -1294,12 +1300,15 @@ public partial class VentanaPrincipal : Window
         try { r = await pdf.ObtenerAsync(idFactura, actor); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            r = Resultado<PdfFactura>.Fallo(new Error("Facturas.Pdf", $"No he podido preparar el PDF: {ex.Message}", null, null, "Vuelve a intentarlo en un momento."));
+            r = Resultado<PdfFactura>.Fallo(ErrorDeExcepcion.Explicar(ex, "Facturas.Pdf", "No he podido preparar el PDF de la factura.",
+                "Ha fallado al crearlo o al guardarlo en la carpeta de documentos (puede estar abierto en otro programa o no estar disponible).",
+                "Vuelve a intentarlo en un momento, o abre la factura en Ventas › Facturas y pulsa «PDF»."));
         }
         finally { Cursor = anterior; }
         if (r.EsCorrecto) { AbrirPdf(r.Valor.Ruta, () => _facturacion.AbrirFactura(idFactura)); return; }
-        OfrecerAbrirFactura("No he podido abrir el PDF de la factura", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador())),
-            "Abre la factura en Ventas › Facturas", () => _facturacion.AbrirFactura(idFactura));
+        if (ServicioMensajes.MostrarErrores(this, "No he podido abrir el PDF de la factura", r.Errores, null,
+                new OpcionMensaje("Abrir la factura", "Abre la factura en Ventas › Facturas", Principal: true), new OpcionMensaje("Cerrar", "No hace nada más", Cancelar: true)) == 0)
+            _facturacion.AbrirFactura(idFactura);
     }
 
     /// <summary>
@@ -1342,7 +1351,7 @@ public partial class VentanaPrincipal : Window
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            OfrecerAbrirFactura("No he podido abrir el PDF", $"El PDF está en {ruta}, pero Windows no lo ha podido abrir: {ex.Message} Comprueba que tienes un visor de PDF instalado.",
+            OfrecerAbrirFactura("No he podido abrir el PDF", $"El PDF está en {ruta}, pero Windows no lo ha podido abrir: no hay un visor de PDF asociado. Instala uno (o elige el navegador para abrir los PDF) y vuelve a intentarlo.",
                 "Abre la factura en su pantalla", abrirFactura);
         }
     }
@@ -1381,8 +1390,18 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex)
         {
-            ServicioMensajes.Preguntar(this, $"No he podido generar el {nombre}", ex.Message,
-                ex is InvalidOperationException ? null : [$"Detalle técnico: {ex.GetType().Name}"],
+            var error = ErrorDeExcepcion.Explicar(ex, "Balances.Generar", $"No he podido generar el {nombre} del ejercicio {_ejercicioTrabajo.Ejercicio}.",
+                ex switch
+                {
+                    System.IO.IOException => "Hay abierto en Excel un balance con el mismo nombre o la carpeta Documentos › ProContaVF › Informes no está disponible.",
+                    UnauthorizedAccessException => "No tienes permiso para escribir en la carpeta Documentos › ProContaVF › Informes.",
+                    InvalidOperationException => "Falta en la base de datos algo que el balance necesita (el detalle técnico dice qué).",
+                    _ => "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                },
+                ex is System.IO.IOException or UnauthorizedAccessException
+                    ? "Cierra el balance que tengas abierto en Excel y vuelve a generarlo."
+                    : "Vuelve a generarlo; si se repite, pulsa «Copiar» y envíaselo a quien te da soporte.");
+            ServicioMensajes.MostrarErrores(this, $"No he podido generar el {nombre}", [error], null,
                 new OpcionMensaje("Cerrar", "Vuelve a la pantalla anterior", Principal: true, Cancelar: true));
         }
         finally
@@ -1814,7 +1833,8 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex)
         {
-            Avisar($"No he podido rehacer la regularización de los bienes de inversión: {ex.Message} Ábrela en Bienes de inversión y vuelve a grabarla.");
+            Avisar(ErrorDeExcepcion.Texto(ex, "No he podido rehacer la regularización de los bienes de inversión con la prorrata nueva.", "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Ábrela en Bienes de inversión y vuelve a grabarla."));
         }
     }
 
@@ -1876,13 +1896,14 @@ public partial class VentanaPrincipal : Window
         catch (Exception ex)
         {
             var bloqueado = ex is System.IO.IOException;
-            var detalles = new List<string>();
-            if (bloqueado && ruta is not null) detalles.Add($"Fichero: {ruta}");
-            if (ex is not InvalidOperationException and not System.IO.IOException) detalles.Add($"Detalle técnico: {ex.GetType().Name}");
-            var mensaje = bloqueado
-                ? $"No he podido escribir el libro: {ex.Message} Si tienes abierto en Excel otro informe con el mismo nombre, ciérralo y pulsa «Reintentar»."
-                : ex.Message;
-            var eleccion = ServicioMensajes.Preguntar(this, "No he podido generar el informe para la gestoría", mensaje, detalles,
+            var error = ErrorDeExcepcion.Explicar(ex, "Gestoria.Generar", $"No he podido generar el informe para la gestoría del {trimestre}T de {ejercicio}.",
+                bloqueado ? "No he podido escribir el libro de Excel: hay abierto otro informe con el mismo nombre o la carpeta no está disponible."
+                    : ex is InvalidOperationException ? "Falta en la base de datos algo que el informe necesita (el detalle técnico dice qué)."
+                    : "La base de datos no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                bloqueado ? "Si tienes abierto en Excel otro informe con el mismo nombre, ciérralo y pulsa «Reintentar»."
+                    : "Pulsa «Reintentar»; si se repite, pulsa «Copiar» y envíaselo a quien te da soporte.",
+                bloqueado ? ruta : null);
+            var eleccion = ServicioMensajes.MostrarErrores(this, "No he podido generar el informe para la gestoría", [error], null,
                 new OpcionMensaje("Reintentar", "Vuelve a generar el informe del mismo trimestre", Principal: true),
                 new OpcionMensaje("Cerrar", "Vuelve a la pantalla anterior", Cancelar: true));
             if (eleccion == 0) { _generandoGestoria = false; Cursor = anterior; await GenerarInformeGestoriaAsync(trimestre); return; }

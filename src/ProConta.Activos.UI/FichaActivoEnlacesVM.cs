@@ -87,7 +87,7 @@ public sealed partial class FichaActivoVM
             if (_apartado == ApartadoFicha.Facturas) await CargarComprasAsync();
             else if (_apartado == ApartadoFicha.Ventas) await CargarVentasAsync();
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido leer este apartado", $"{ex.Message} Pulsa Actualizar (F5) para volver a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No he podido leer este apartado", [FalloActivos.Explicar(ex, "Activos.LeerApartado", "No he podido leer las facturas o ventas enlazadas con el activo.", "Pulsa Actualizar (F5) para volver a intentarlo.")]); }
     }
 
     private async Task CargarComprasAsync()

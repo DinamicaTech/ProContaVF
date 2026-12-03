@@ -536,7 +536,9 @@ public sealed class EditorReglasVentaVM : ModeloVista, IEditorMantenimiento
             }
             catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
             {
-                r = (null, ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message);
+                r = (null, ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
+                    : ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "no he podido guardarla.", "Ha fallado algo inesperado al grabarla.",
+                        "Revisa sus datos y vuelve a pulsar «Guardar»; si se repite, avisa a quien te da soporte."));
             }
             if (r.Registro is null)
             {

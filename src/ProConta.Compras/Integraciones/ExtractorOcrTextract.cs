@@ -43,7 +43,9 @@ public sealed class ExtractorOcrTextract(IAmazonTextract cliente) : IExtractorOc
         }
         catch (Exception ex) when (ex is AmazonClientException or IOException or UnauthorizedAccessException)
         {
-            return (null, $"No he podido leer el perfil de AWS «{perfil}»: {ex.Message}");
+            return (null, ex is IOException or UnauthorizedAccessException
+                ? $"No he podido leer el perfil de AWS «{perfil}» de este equipo: el fichero de credenciales de AWS está abierto o no tienes permiso para leerlo."
+                : $"No he podido leer el perfil de AWS «{perfil}» de este equipo: sus datos no son válidos.");
         }
     }
 
@@ -79,13 +81,34 @@ public sealed class ExtractorOcrTextract(IAmazonTextract cliente) : IExtractorOc
         }
         catch (Exception ex) when (ex is InvalidOperationException or AmazonClientException or AmazonServiceException or IOException or ArgumentException)
         {
-            var motivo = (ex.InnerException as AmazonServiceException)?.Message ?? ex.Message;
-            return (false, $"El OCR no funciona con {origen}: {motivo}");
+            return (false, $"El OCR no funciona con {origen}: {MotivoFallo(ex)}");
         }
         finally
         {
             try { File.Delete(ruta); } catch (IOException) { }
         }
+    }
+
+    /// <summary>Por qué ha fallado la prueba del OCR, con palabras del operador (el texto técnico de Amazon no se enseña).</summary>
+    private static string MotivoFallo(Exception ex)
+    {
+        var servicio = ex as AmazonServiceException ?? ex.InnerException as AmazonServiceException;
+        var codigo = servicio?.ErrorCode ?? "";
+        if (codigo is "UnrecognizedClientException" or "InvalidSignatureException" or "InvalidClientTokenId" or "SignatureDoesNotMatch")
+            return "Amazon no reconoce las claves (la clave de acceso o la secreta no son correctas).";
+        if (codigo is "AccessDeniedException" or "AccessDenied")
+            return "las claves son correctas, pero el usuario de AWS no tiene permiso para usar Textract.";
+        if (codigo is "SubscriptionRequiredException")
+            return "la cuenta de AWS no tiene activado Textract.";
+        if (servicio is not null)
+            return "Amazon Textract ha rechazado la petición.";
+        return ex switch
+        {
+            AmazonClientException => "no hay conexión con Amazon (sin internet o la región no es válida).",
+            IOException => "no he podido escribir la página de prueba en la carpeta temporal de este equipo.",
+            ArgumentException => "la región guardada no es válida.",
+            _ => "Amazon Textract no ha respondido como se esperaba.",
+        };
     }
 
     public async Task<DocumentoFacturaExtraido> ExtraerAsync(string rutaPdf, CancellationToken cancelacion)
@@ -106,7 +129,7 @@ public sealed class ExtractorOcrTextract(IAmazonTextract cliente) : IExtractorOc
             }
             catch (AmazonServiceException ex)
             {
-                throw new InvalidOperationException($"El OCR (Amazon Textract) no ha podido leer la página {n}: {ex.Message}", ex);
+                throw new InvalidOperationException($"El OCR (Amazon Textract) no ha podido leer la página {n}.", ex);
             }
             paginas.Add(Pagina(n, pagina.Width, pagina.Height, respuesta.Blocks ?? []));
         }

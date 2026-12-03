@@ -13,6 +13,9 @@ namespace ProConta.Nominas.UI.Vistas;
 /// <summary>Diálogos de la pantalla Nóminas sobre la ventana activa de la aplicación (maqueta nominas/pantallas).</summary>
 public sealed class DialogosNominas(Func<Window?> ventana) : IDialogosNominas
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(Activa(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(Activa(), titulo, mensaje, detalles, opciones);
 

@@ -17,6 +17,9 @@ namespace ProConta.Norma43.UI.Vistas;
 /// <summary>Diálogos de la pantalla de líneas N43 sobre la ventana activa de la aplicación.</summary>
 public sealed partial class DialogosLineasN43(ICatalogoCuentas cuentas, Func<Window?> ventana, ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste? centros = null) : IDialogosLineasN43
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(Activa(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(Activa(), titulo, mensaje, detalles, opciones);
 

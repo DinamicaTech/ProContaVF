@@ -95,7 +95,7 @@ public sealed partial class ServicioRemesasN43
                 "Si hay que repetirla, usa antes «Deshacer explosión».")
             : l.EsCargo ? new Error("Remesas.NoEsAbono", "Una remesa de recibos es un abono del banco y este movimiento es un cargo.", l.Rotulo, null,
                 "Si es un recibo devuelto, usa «Conciliar facturas devueltas…».")
-            : l.EjercicioCerrado ? new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", null)
+            : l.EjercicioCerrado ? new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
     }
 
@@ -194,7 +194,7 @@ public sealed partial class ServicioRemesasN43
         return l.EsRecibo ? new Error("Remesas.EsRecibo", "Este movimiento ya es un recibo de una devolución explotada.", l.Rotulo, null, "Elige la línea de la devolución del banco.")
             : l.Explotada ? new Error("Remesas.YaExplotada", "Esta devolución ya está conciliada con sus facturas.", l.Rotulo, null, "Si hay que repetirla, usa antes «Deshacer explosión».")
             : !l.EsCargo ? new Error("Remesas.NoEsCargo", "Un recibo devuelto es un cargo del banco y este movimiento es un abono.", l.Rotulo, null, "Si es una remesa, usa «Explotar remesa…».")
-            : l.EjercicioCerrado ? new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", null)
+            : l.EjercicioCerrado ? new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
     }
 
@@ -268,7 +268,7 @@ public sealed partial class ServicioRemesasN43
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (await LineaAsync(idSociedad, idLinea) is not { } l) return ResultadoRemesaN43.Fallo(NoExiste(idLinea));
-        if (l.EjercicioCerrado) return ResultadoRemesaN43.Fallo(new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", null));
+        if (l.EjercicioCerrado) return ResultadoRemesaN43.Fallo(new Error("Remesas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio."));
         return await _bd.EnTransaccionAsync(async s =>
         {
             if (l.IdExtractoDesglose is int idExtracto)

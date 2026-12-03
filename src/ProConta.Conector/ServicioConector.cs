@@ -148,7 +148,8 @@ public sealed class ServicioConector
         }
         catch (InvalidOperationException ex)
         {
-            return Resultado<IReadOnlyList<AvisoConector>>.Fallo(new Error("Conector.SinEjercicio", ex.Message, idSociedad, null, "Consulta las sociedades y sus ejercicios con «sociedades»."));
+            return Resultado<IReadOnlyList<AvisoConector>>.Fallo(new Error("Conector.SinEjercicio", $"No he podido revisar los avisos de la sociedad {idSociedad} en {ejercicio}.", idSociedad,
+                $"La sociedad no tiene dado de alta el ejercicio {ejercicio}.", "Consulta las sociedades y sus ejercicios con «sociedades».", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

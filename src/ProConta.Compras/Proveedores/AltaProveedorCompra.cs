@@ -150,7 +150,7 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         try { r = await vies.ConsultarAsync(pais, numero, cancelacion); }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancelacion.IsCancellationRequested)
         {
-            return ResultadoNifAeat.SinConsultar($"No he podido consultar el VIES: {ex.Message}");
+            return ResultadoNifAeat.SinConsultar(MotivoSinConsultar(ex, "el VIES"));
         }
         if (!r.Consultado) return ResultadoNifAeat.SinConsultar(r.Motivo ?? "No he podido consultar el VIES.");
         if (!r.Valido) return new ResultadoNifAeat(true, false, null, $"El NIF-IVA {pais}{numero} no está dado de alta en el VIES.", Vies: false);
@@ -175,6 +175,16 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         return r.EsCorrecto ? Resultado<bool>.Correcto(true) : Resultado<bool>.Fallo(r.Errores);
     }
 
+    /// <summary>Por qué no se ha podido consultar <paramref name="servicio"/>, con palabras del operador (el texto técnico no se enseña).</summary>
+    private static string MotivoSinConsultar(Exception ex, string servicio) => ex switch
+    {
+        HttpRequestException or TaskCanceledException or OperationCanceledException =>
+            $"No he podido consultar {servicio}: no hay conexión a internet o no ha respondido a tiempo. Comprueba el NIF con la factura o vuelve a intentarlo más tarde.",
+        System.Security.Cryptography.CryptographicException =>
+            $"No he podido consultar {servicio} con el certificado de la empresa. Revisa el certificado en Configuración › Parámetros y tablas › Empresas (campo «Certificado digital») y vuelve a intentarlo.",
+        _ => $"No he podido consultar {servicio}. Comprueba el NIF con la factura y vuelve a intentarlo más tarde.",
+    };
+
     /// <summary>NIF de la factura comprobado en la AEAT; sin certificado o sin servicio, sin consultar.</summary>
     public async Task<ResultadoNifAeat> ConsultarAsync(ContextoSociedadEjercicio ctx, string nif, string? nombre, CancellationToken cancelacion = default)
     {
@@ -188,7 +198,7 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancelacion.IsCancellationRequested)
         {
-            return ResultadoNifAeat.SinConsultar($"No he podido consultar la AEAT: {ex.Message}");
+            return ResultadoNifAeat.SinConsultar(MotivoSinConsultar(ex, "la AEAT"));
         }
     }
 

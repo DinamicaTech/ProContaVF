@@ -102,7 +102,7 @@ public sealed class ServicioLiquidacionIva(IBaseDatos bd, IMotorAsientos motor, 
         if (await bd.EjecutarAsync(s => CuentasEjercicio.FaltanAsync(s, ctx.IdSociedadEjercicio, "CuentaHaciendaAcreedoraIva", "CuentaHaciendaDeudoraIva", "CuentaAjustesNegativosIva", "CuentaAjustesPositivosIva")) is { } faltaCuenta)
             return Resultado<PropuestaLiquidacionIva>.Fallo(faltaCuenta);
         if (trimestre is < 1 or > 4)
-            return Resultado<PropuestaLiquidacionIva>.Fallo(new Error("LiquidacionIva.Trimestre", "El trimestre va de 1 a 4.", $"Trimestre {trimestre}"));
+            return Resultado<PropuestaLiquidacionIva>.Fallo(new Error("LiquidacionIva.Trimestre", "El trimestre va de 1 a 4.", $"Trimestre {trimestre}", null, "Elige un trimestre del 1 al 4 y vuelve a calcularla."));
         var fin = CalculoLiquidacionIva.FinTrimestre(ctx.Ejercicio, trimestre);
         if (Hoy <= fin)
             return Resultado<PropuestaLiquidacionIva>.Fallo(new Error("LiquidacionIva.EnCurso",
@@ -186,7 +186,7 @@ public sealed class ServicioLiquidacionIva(IBaseDatos bd, IMotorAsientos motor, 
                 "Alguien ha contabilizado o cambiado apuntes de IVA del trimestre mientras la revisabas.", "Vuelve a calcularla y revísala antes de confirmar."));
         if (p.Lineas.Count == 0)
             return Fallo(new Error("LiquidacionIva.Vacia", "No hay nada que liquidar en el trimestre.", registro,
-                "Las 472 y 477 están a cero y el 303 da cero.", null));
+                "Las 472 y 477 están a cero y el 303 da cero.", "No hace falta contabilizar la liquidación de este trimestre."));
         var activo = await TrimestreActivoAsync(ctx);
         var cerrado = activo is int a && trimestre < a;
         var repetir = (await GuardadasAsync(ctx)).Any(g => g.Trimestre == trimestre);

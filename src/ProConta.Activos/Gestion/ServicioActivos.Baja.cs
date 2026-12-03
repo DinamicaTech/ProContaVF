@@ -145,7 +145,7 @@ public sealed partial class ServicioActivos
         var registro = $"Baja del activo {d.Codigo}";
         var p = CalculoBajaActivo.Proponer(d, entrada);
         if (!p.Valida)
-            return Resultado<IReadOnlyList<int>>.Fallo(p.Errores.Select(e => new Error("Activos.BajaNoValida", e, registro)).ToList());
+            return Resultado<IReadOnlyList<int>>.Fallo(p.Errores.Select(e => new Error("Activos.BajaNoValida", e, registro, null, "Corrige ese dato en la ventana de la baja y vuelve a pulsar «Grabar la baja».")).ToList());
         if (!vista.Igual(p))
             return Resultado<IReadOnlyList<int>>.Fallo(new Error("Activos.BajaCambiada", "La propuesta ha cambiado desde que la abriste.", registro,
                 "Alguien ha contabilizado en las subcuentas del activo o ha cambiado su plan mientras la revisabas.", "Cierra la baja, ábrela otra vez y revísala."));

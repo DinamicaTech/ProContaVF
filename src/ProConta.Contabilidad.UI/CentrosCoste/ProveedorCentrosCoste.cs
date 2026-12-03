@@ -35,7 +35,7 @@ public sealed class ProveedorCentrosCoste(ContextoCentrosCoste contexto, IDialog
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) => Task.FromResult<IReadOnlyList<RegistroMantenimiento>>([]);
 
     public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("CentrosCoste.VistaPropia", "Los centros de coste se guardan desde su propia ficha.")));
+        Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("CentrosCoste.VistaPropia", "No he guardado el centro de coste por esta vía.", null, "Los centros de coste se guardan desde su propia pantalla, no desde el formulario genérico.", "Haz el cambio en Parámetros y tablas › Contabilidad e IVA › Centros de coste y guárdalo allí con Ctrl+G.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento mantenimiento, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
         new EditorCentrosCosteVM(new CentrosCosteVM(

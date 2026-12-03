@@ -80,7 +80,8 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
                 var (identidad, error) = cuenta(l);
                 if (identidad is not int idIdentidad)
                 {
-                    rechazadas[id] = new Error("Lineas.SinCuentaPuente", error ?? "No hay cuenta que asignar.", l.Rotulo, null, null);
+                    rechazadas[id] = new Error("Lineas.SinCuentaPuente", error ?? "No hay cuenta que asignar.", l.Rotulo, null,
+                        $"Comprueba en el Plan de cuentas que la cuenta existe en el ejercicio {l.Ejercicio} (si es un traspaso, la {CuentaPuentePredeterminada}) y vuelve a intentarlo.");
                     continue;
                 }
                 var existe = await s.EscalarAsync("SELECT COUNT(*) FROM CuentasContables WHERE IdSociedadEjercicio = ? AND IdIdentidadContable = ?",

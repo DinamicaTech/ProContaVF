@@ -143,7 +143,8 @@ public static class SelectorEntorno
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Resultado.Fallo(new Error("Configuracion.PruebasNoGuardada", "La copia de pruebas está hecha, pero no he podido apuntarla en la configuración de este puesto.",
-                almacen.Ruta, ex.Message, "Comprueba los permisos de tu perfil de Windows y vuelve a actualizar la copia de pruebas; hasta entonces no saldrá la elección de entorno."));
+                almacen.Ruta, ex is UnauthorizedAccessException ? "Tu usuario de Windows no tiene permiso para escribir la configuración de este puesto." : "El fichero de configuración está abierto en otro programa o tu perfil de Windows no está disponible.",
+                "Comprueba los permisos de tu perfil de Windows y vuelve a actualizar la copia de pruebas; hasta entonces no saldrá la elección de entorno.", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

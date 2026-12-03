@@ -212,7 +212,7 @@ public sealed class SaludVM : ModeloVista
                 Cargando = false;
                 var hora = informe.Hora;
                 TextoPie = $"Revisada {(hora.Date == DateTime.Today ? "hoy" : $"el {hora:dd/MM/yyyy}")} a las {hora:HH:mm} · {informe.Revisiones.Count} comprobaciones en {informe.Duracion.TotalSeconds.ToString("0.0", Es)} s" +
-                            (_servicio.ErrorHistorico is { } eh ? $" · sin tendencia «desde el lunes»: no he podido guardar el histórico ({eh}); pulsa «Actualizar» para reintentarlo" : "");
+                            (_servicio.ErrorHistorico is { } eh ? $" · sin tendencia «desde el lunes»: no he podido guardar el histórico (puede que la base de datos no estuviera disponible); pulsa «Actualizar» para reintentarlo" : "");
                 Construir();
             }
             Avisar(nameof(Informe));
@@ -220,8 +220,8 @@ public sealed class SaludVM : ModeloVista
         catch (Exception ex) when (mia == _carga)
         {
             Cargando = false;
-            Error = $"No he podido revisar la salud de la contabilidad: {ex.Message}. Comprueba que la base de datos está accesible y pulsa «Reintentar» (o «Actualizar»). " +
-                    "Los indicadores no se ven afectados.";
+            Error = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido revisar la salud de la contabilidad; los indicadores no se ven afectados.", "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                "Comprueba que la base de datos está accesible y pulsa «Reintentar» (o «Actualizar»).");
         }
     }
 

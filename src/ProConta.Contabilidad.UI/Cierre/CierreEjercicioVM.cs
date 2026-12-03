@@ -293,7 +293,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer la situación del ejercicio: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer la situación del ejercicio");
             return;
         }
         finally { Ocupado = false; }
@@ -313,7 +313,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            ErrorPropuesta = $"No he podido calcular la propuesta: {ex.Message}";
+            ErrorPropuesta = FallosLectura.Leer(ex, "calcular la propuesta");
         }
         finally { Ocupado = false; }
     }
@@ -335,7 +335,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha cerrado el ejercicio", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha cerrado el ejercicio", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -347,7 +347,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha cerrado el ejercicio", ex.Message);
+            _dialogos.MostrarErrores("No se ha cerrado el ejercicio", [FallosLectura.Grabar(ex, "Cierre.Cerrar", "No he podido grabar los asientos de cierre del ejercicio.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -366,13 +366,13 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.ReabrirAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha reabierto el ejercicio", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha reabierto el ejercicio", r.Errores); return; }
             _ctx.Avisar($"Ejercicio {Ejercicio} reabierto" + (r.Valor > 0 ? $": {Formatos.Plural(r.Valor, "asiento borrado", "asientos borrados")}." : "."));
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha reabierto el ejercicio", ex.Message);
+            _dialogos.MostrarErrores("No se ha reabierto el ejercicio", [FallosLectura.Grabar(ex, "Cierre.Reabrir", "No he podido reabrir el ejercicio (borrar sus asientos de cierre).")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -383,7 +383,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         var nuevo = _ctx.Servicio.NuevoEjercicio;
         PrevisionNuevoEjercicio prevision;
         try { prevision = await nuevo.PrevisionAsync(_ctx.Trabajo); }
-        catch (Exception ex) { _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", ex.Message); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", [FallosLectura.Grabar(ex, "Ejercicio.Crear", $"No he podido crear el ejercicio {Ejercicio + 1}.")]); return; }
         var detalles = AccionCrearEjercicio.Detalle(prevision, Ejercicio);
         if (_dialogos.Preguntar($"Crear el ejercicio {prevision.Ejercicio}", $"Se copia de {Ejercicio}. Repetirlo no duplica nada: solo añade lo que falte.", detalles,
                 new OpcionMensaje($"Crear {prevision.Ejercicio}", "Crea el ejercicio con lo que se lista", Principal: true), new OpcionMensaje("Cancelar", "No crea nada", Cancelar: true)) != 0)
@@ -392,7 +392,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await nuevo.CrearSiguienteAsync(_ctx.Trabajo);
-            if (!r.EsCorrecto) { _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", r.Errores); return; }
             var c = r.Valor;
             _ctx.Avisar($"Ejercicio {c.Ejercicio.Ejercicio} {(c.Creado ? "creado" : "completado")}: {Formatos.Plural(c.CuentasCopiadas, "cuenta copiada", "cuentas copiadas")}, " +
                 $"{Formatos.Plural(c.SeriesCopiadas, "serie", "series")}" + (c.OtrasTablas.Count > 0 ? $" y {string.Join(", ", c.OtrasTablas)}." : "."));
@@ -400,7 +400,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", ex.Message);
+            _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", [FallosLectura.Grabar(ex, "Ejercicio.Crear", $"No he podido crear el ejercicio {Ejercicio + 1}.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

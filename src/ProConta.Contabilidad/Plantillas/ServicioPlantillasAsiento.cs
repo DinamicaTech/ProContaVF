@@ -150,7 +150,8 @@ public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos moto
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return Resultado<PropuestaPlantilla>.Fallo(new Error("Plantillas.EjemploNoValido", $"El ejemplo de la plantilla «{plantilla.Nombre}» no se puede leer.",
-                plantilla.ToString(), ex.Message, "Corrige el ejemplo en el mantenimiento de plantillas."));
+                plantilla.ToString(), "Algún valor del ejemplo no tiene el tipo esperado (un importe o un número escrito como texto, una fecha mal escrita) o le falta la lista de apuntes.",
+                "Corrige el ejemplo en el mantenimiento de plantillas, pestaña Ejemplo.", DetalleTecnico: ex.Message));
         }
         var origen = ejemplo.Origen is OrigenProceso p && plantilla.ClaveProceso is { } clave ? p with { ClaveProceso = clave } : ejemplo.Origen;
         return MotorPlantillas.Proponer(plantilla, origen, ejemplo.Datos, ejemplo.Entorno);

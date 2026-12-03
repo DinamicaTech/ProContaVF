@@ -321,7 +321,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             _posicionesLeidas = false;
-            _modulo.Contexto.Avisar($"No he podido leer el valor de los activos financieros: {ex.Message}");
+            _modulo.Contexto.Avisar(FalloActivos.Texto(ex, "No he podido leer el valor de los activos financieros.", "Pulsa Actualizar (F5) para volver a intentarlo."));
         }
     }
     public string TotalIngresos => Formatos.Importe(Propios.Where(f => !f.EsFinanciero).Sum(f => f.Datos.Ingresos));
@@ -388,7 +388,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los activos: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FalloActivos.Texto(ex, "No he podido leer los activos.", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
         finally { Ocupado = false; }
     }
@@ -462,7 +462,7 @@ public sealed class ListadoActivosVM : ModeloVista, IPestanaTrabajo
             }
             _modulo.Contexto.AbrirMayor?.Invoke(cuentas, []);
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No he podido abrir el Mayor", $"{ex.Message} Vuelve a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No he podido abrir el Mayor", [FalloActivos.Explicar(ex, "Activos.AbrirMayor", "No he podido leer las subcuentas de los activos para abrir su Mayor.", "Vuelve a pulsar «Ver el Mayor de sus subcuentas».")]); }
     }
 
     private async Task GenerarAsync(IReadOnlyList<FilaActivoVM> filas, string titulo)

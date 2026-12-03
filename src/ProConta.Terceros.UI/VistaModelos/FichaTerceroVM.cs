@@ -730,9 +730,13 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         }
         catch (Exception ex)
         {
-            Dialogos.Preguntar("No he podido generar el mandato",
-                $"{ex.Message} La ficha no ha cambiado: vuelve a pulsar «Mandato SEPA…» cuando lo hayas resuelto.",
-                null, new OpcionMensaje("Entendido", "Cierra este mensaje", Principal: true, Cancelar: true));
+            MostrarError("No he podido generar el mandato", ErrorDeExcepcion.Explicar(ex, "Terceros.MandatoSepa",
+                "No he podido generar el PDF del mandato SEPA. La ficha no ha cambiado.",
+                ex is IOException or UnauthorizedAccessException
+                    ? "No he podido escribir el PDF en la carpeta temporal: puede que un mandato anterior con el mismo nombre siga abierto en otro programa."
+                    : "Ha fallado la creación del PDF con los datos del mandato.",
+                "Cierra el PDF del mandato si lo tienes abierto y vuelve a pulsar «Mandato SEPA…». Si sigue fallando, pulsa «Copiar» y pásaselo a quien te da soporte.",
+                Titulo));
         }
     }
 
@@ -752,7 +756,10 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         }
         catch (Exception ex)
         {
-            _modulo.Avisar($"No he podido abrir el compositor de correo: {ex.Message}");
+            MostrarError("No he podido abrir el correo", ErrorDeExcepcion.Explicar(ex, "Terceros.AbrirCorreo",
+                $"No he podido abrir el compositor de correo para {d.Valor.Trim()}.",
+                "Puede que la cuenta de correo del ejercicio de trabajo falte o no esté bien configurada.",
+                "Revisa la cuenta en Configuración › Parámetros y tablas › Correo › Cuenta de correo y vuelve a pulsar el botón de enviar email junto a la dirección."));
         }
     }
 
@@ -1181,12 +1188,14 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                r = Nucleo.Resultados.Resultado<PropuestaCambioSubcuenta>.Fallo(new Nucleo.Resultados.Error("CambioSubcuenta.Lectura", ex.Message, null));
+                r = Nucleo.Resultados.Resultado<PropuestaCambioSubcuenta>.Fallo(ErrorDeExcepcion.Explicar(ex, "CambioSubcuenta.Lectura",
+                    "No he podido leer lo contabilizado en la subcuenta anterior.", "Es posible que la base de datos no esté disponible en este momento.",
+                    "Vuelve a pulsar Guardar dentro de un momento, o guarda sin pasar los apuntes."));
             }
             if (!r.EsCorrecto)
             {
-                var o = Dialogos.Preguntar($"No he podido revisar la {describir}",
-                    $"No he podido calcular qué apuntes pasarían a la subcuenta nueva: {r.Error!.Mensaje} {r.Error.AccionCorrectora}".TrimEnd(), null,
+                var o = Dialogos.MostrarErrores($"No he podido revisar la {describir}", r.Errores,
+                    "No he podido calcular qué apuntes pasarían a la subcuenta nueva.",
                     new OpcionMensaje("Volver a la ficha", "No guarda: puedes revisar la subcuenta o volver a intentarlo", Principal: true, Cancelar: true),
                     new OpcionMensaje("Guardar sin pasar los apuntes", "La subcuenta nueva solo vale para lo que se contabilice desde ahora"));
                 if (o != 1) return null;
@@ -1219,7 +1228,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                textos.Add($"He guardado la ficha, pero no he podido pasar los apuntes de la {p.CodigoAntiguo} a la {p.CodigoNuevo} ({ex.Message}). " +
+                textos.Add($"He guardado la ficha, pero no he podido pasar los apuntes de la {p.CodigoAntiguo} a la {p.CodigoNuevo} " +
+                    "(puede que la base de datos no estuviera disponible en ese momento). " +
                     $"Para repetirlo, vuelve a poner la {p.CodigoAntiguo} en el rol, guarda, pon la {p.CodigoNuevo} y guarda otra vez.");
             }
         }
@@ -1516,7 +1526,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    subcuentas.Add($"No he podido actualizar el nombre en sus asientos de banco ({ex.Message}): hazlo desde Líneas N43 con «Actualizar textos del asiento».");
+                    subcuentas.Add("No he podido actualizar el nombre en sus asientos de banco (puede que la base de datos no estuviera disponible en ese momento): " +
+                        "hazlo desde Líneas N43 con «Actualizar textos del asiento».");
                 }
             }
             _rolNuevo = null;

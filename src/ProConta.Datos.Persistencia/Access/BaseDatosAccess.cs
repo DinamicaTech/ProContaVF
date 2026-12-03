@@ -168,7 +168,7 @@ public sealed class BaseDatosAccess : IBaseDatos
             conexion.Dispose();
             throw TraductorErroresAccess.Traducir(ex, Ruta, null);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains(Proveedor, StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException ex) when (ex.Message.Contains(Proveedor, StringComparison.OrdinalIgnoreCase)) // texto técnico: solo reconoce la excepción
         {
             conexion.Dispose();
             throw new BaseDatosNoDisponibleException(new Error(
@@ -177,7 +177,7 @@ public sealed class BaseDatosAccess : IBaseDatos
                 Ruta,
                 $"El proveedor {Proveedor} no está instalado o no es de 64 bits.",
                 "Instala «Microsoft Access Database Engine» de 64 bits en el servidor (se instala una sola vez).",
-                ex.Message), ex);
+                ex.Message), ex); // texto técnico: va al detalle
         }
     }
 }

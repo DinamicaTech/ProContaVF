@@ -169,7 +169,8 @@ public sealed class ServicioPdfFacturas
         var rotulo = FacturaVenta.RotuloBorrador(idFactura);
         if (f is null) return Resultado<PdfFactura>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", rotulo, "Otro operador la ha borrado.", "Actualiza el listado."));
         var ejercicio = await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
-        if (ejercicio is null) return Resultado<PdfFactura>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", f.Rotulo));
+        if (ejercicio is null) return Resultado<PdfFactura>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", f.Rotulo,
+            "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
 
         try
         {
@@ -177,7 +178,8 @@ public sealed class ServicioPdfFacturas
                 "SELECT Nombre, CIF, DireccionFiscal, CodigoPostalFiscal, PoblacionFiscal, ProvinciaFiscal, RutaDocumentos, Telefono, Logo FROM Sociedades WHERE IdSociedad = ?",
                 r => (Nombre: r.Texto("Nombre") ?? "", Nif: r.Texto("CIF") ?? "", Domicilio: new DomicilioEmisor(r.Texto("DireccionFiscal"), r.Texto("CodigoPostalFiscal"), r.Texto("PoblacionFiscal"), r.Texto("ProvinciaFiscal")),
                     Raiz: r.Texto("RutaDocumentos"), Telefono: r.Texto("Telefono"), Logo: r.Texto("Logo")), ejercicio.IdSociedad));
-            if (soc == default) return Resultado<PdfFactura>.Fallo(new Error("Facturas.SinSociedad", "La sociedad de la factura no existe.", f.Rotulo));
+            if (soc == default) return Resultado<PdfFactura>.Fallo(new Error("Facturas.SinSociedad", "La sociedad de la factura no existe.", f.Rotulo,
+                "No encuentro la empresa del ejercicio de la factura, y de ella salen el emisor y la carpeta del PDF.", "Comprueba la empresa en Configuración › Parámetros y tablas › Empresas; si falta, avisa a quien te da soporte con «Copiar»."));
 
             var proforma = f.NumeroFactura is null;
             string? relativa = null;
@@ -233,13 +235,22 @@ public sealed class ServicioPdfFacturas
         }
         catch (ErrorMotorPdf ex)
         {
-            return Resultado<PdfFactura>.Fallo(new Error("Facturas.PdfSinMotor", ex.Message, f.Rotulo,
-                "El PDF se genera con el componente WebView2 de Microsoft Edge, y en este equipo falta o no ha arrancado.", "Instala WebView2 desde " + ConversorHtmlPdf.UrlInstalador + " y vuelve a generar el PDF. La factura no cambia."));
+            return Resultado<PdfFactura>.Fallo(new Error("Facturas.PdfSinMotor", $"No he podido generar el PDF de {f.Rotulo}.", f.Rotulo,
+                "El PDF se genera con el componente WebView2 de Microsoft Edge, y en este equipo falta o no ha arrancado.",
+                "Cierra y vuelve a abrir el programa; si se repite, instala (o reinstala) WebView2 desde " + ConversorHtmlPdf.UrlInstalador + " y vuelve a generar el PDF. La factura no cambia.",
+                ErrorDeExcepcion.Tecnico(ex)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException)
         {
-            return Resultado<PdfFactura>.Fallo(new Error("Facturas.PdfNoGuardado", $"No he podido crear el PDF de {f.Rotulo}: {ex.Message}", f.Rotulo,
-                "La carpeta no existe, no se puede escribir en ella o el PDF está abierto en otro programa.", "Comprueba la carpeta de documentos de la empresa, cierra el PDF si está abierto y repite. La factura no cambia."));
+            return Resultado<PdfFactura>.Fallo(ErrorDeExcepcion.Explicar(ex, "Facturas.PdfNoGuardado", $"No he podido guardar el PDF de {f.Rotulo}.",
+                ex switch
+                {
+                    UnauthorizedAccessException => "No tienes permiso para escribir en la carpeta de documentos de la empresa.",
+                    DirectoryNotFoundException or FileNotFoundException => "La carpeta de documentos de la empresa no existe o no está disponible (por ejemplo, una unidad de red desconectada).",
+                    _ => "El PDF está abierto en otro programa que lo bloquea, o la carpeta de documentos no está disponible.",
+                },
+                "Cierra el PDF si lo tienes abierto, comprueba la carpeta de documentos en Configuración › Parámetros y tablas › Empresas (grupo «Rutas y bases de datos») y repite. La factura no cambia.",
+                f.Rotulo));
         }
     }
 

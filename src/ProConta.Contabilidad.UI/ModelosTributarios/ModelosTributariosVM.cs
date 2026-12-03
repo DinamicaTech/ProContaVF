@@ -61,6 +61,13 @@ public interface IDialogosModelosTributarios
     string? GuardarComo(string carpeta, string nombre);
     void Informar(string titulo, string mensaje, IReadOnlyList<string>? detalles = null);
     void Error(string titulo, string mensaje);
+
+    /// <summary>
+    /// Aviso común de errores (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida): cada error con su causa, «Qué hacer»
+    /// y su detalle técnico copiable. En pruebas cae en <see cref="Error"/> con el texto completo de cada error.
+    /// </summary>
+    void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        Error(titulo, string.Join(Environment.NewLine, errores.Select(e => e.TextoOperador())));
 }
 
 /// <summary>Lo leído de un PDF justificante para rellenar el diálogo: los datos, o el error que enseñar; y un resumen de lo leído.</summary>
@@ -299,10 +306,11 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
                     try { calculados = await _ctx.Servicio.PeriodosAsync(_ctx.Trabajo, def.Id); }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        errores.Add($"{def.Id}: {ex.Message}");
+                        errores.Add(def.Id);
+                        var motivo = FallosLectura.Leer(ex, $"calcular el {def.Id}");
                         calculados = [.. _periodos[def.Id].Select(p => p with
                         {
-                            Calculando = false, Bloqueos = [$"No he podido calcular el {def.Id}: {ex.Message}"], SoloConsulta = $"El programa no ha podido calcularlo ({ex.Message}).",
+                            Calculando = false, Bloqueos = [motivo], SoloConsulta = "El programa no ha podido calcularlo: pulsa Actualizar (F5) para volver a intentarlo.",
                         })];
                     }
                     var copia = new Dictionary<string, IReadOnlyList<PeriodoModelo>>(_periodos) { [def.Id] = calculados };
@@ -319,12 +327,12 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
                 _elegidos = true;
                 Pintar(_seleccion?.Id ?? modelo, periodo);
             }
-            if (errores.Count > 0) _ctx.Avisar("No he podido calcular algún modelo: " + string.Join(" · ", errores));
+            if (errores.Count > 0) _ctx.Avisar($"No he podido calcular {(errores.Count == 1 ? "el modelo" : "los modelos")} {string.Join(", ", errores)}: el motivo sale en cada periodo. Pulsa Actualizar (F5) para volver a intentarlo.");
         }
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido calcular los modelos: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "calcular los modelos");
         }
         finally { Calculando = false; Ocupado = false; }
         if (consultaDelDia && Estado == EstadoVista.Contenido && await _ctx.Servicio.TocaConsultaDelDiaAsync(_ctx.Trabajo.IdSociedad))
@@ -573,7 +581,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.RegistrarExternaAsync(_ctx.Trabajo, fila.Id, fila.Datos.Periodo, d.Fecha, d.Justificante, d.Csv, _ctx.Actor.Nombre);
-            if (!r.EsCorrecto) { _dialogos.Error($"No se ha registrado el {fila.Id} del {fila.Periodo}", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se ha registrado el {fila.Id} del {fila.Periodo}", r.Errores); return; }
             _ctx.Avisar($"{fila.Id} {fila.Periodo} registrado como presentado: justificante {r.Valor.Justificante}.");
         }
         finally { Ocupado = false; }
@@ -606,16 +614,16 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
             if (manual is { } m)
             {
                 var r = await _ctx.Servicio.RegistrarExternaAsync(_ctx.Trabajo, fila.Id, fila.Datos.Periodo, m.Fecha, m.Justificante, m.Csv, _ctx.Actor.Nombre);
-                if (!r.EsCorrecto) { _dialogos.Error($"No se ha registrado el {fila.Id} del {fila.Periodo}", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+                if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se ha registrado el {fila.Id} del {fila.Periodo}", r.Errores); return; }
                 _ctx.Avisar($"{fila.Id} {fila.Periodo} registrado como presentado: justificante {r.Valor.Justificante}.");
             }
             else
             {
                 byte[] bytes;
                 try { bytes = await File.ReadAllBytesAsync(pdf!); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _dialogos.Error("No he podido leer el PDF", $"{ex.Message} Comprueba que no esté abierto en otro programa y vuelve a intentarlo."); return; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _dialogos.MostrarErrores("No he podido leer el PDF", [FallosLectura.ErrorFichero(ex, "Modelos.LeerPdf", "No he podido leer el PDF del justificante.", "vuelve a registrarlo", pdf)]); return; }
                 var r = await _ctx.Servicio.RegistrarJustificanteAsync(_ctx.Trabajo, fila.Id, fila.Datos.Periodo, bytes, _ctx.Actor.Nombre, archivar: true);
-                if (!r.EsCorrecto) { _dialogos.Error($"No se ha registrado el justificante del {fila.Id} del {fila.Periodo}", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+                if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se ha registrado el justificante del {fila.Id} del {fila.Periodo}", r.Errores); return; }
                 var aviso = r.Valor.Aviso is { } av ? " " + av : "";
                 if (r.Valor.Diferencias is { Count: > 0 })
                     _dialogos.Informar($"El {fila.Id} del {fila.Periodo} presentado no coincide con lo calculado",
@@ -633,7 +641,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
     {
         byte[] bytes;
         try { bytes = File.ReadAllBytes(ruta); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(null, null, null, $"No he podido leer el PDF: {ex.Message}", null); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(null, null, null, FallosLectura.Fichero(ex, "leer el PDF", "vuelve a elegirlo"), null); }
         if (LectorJustificanteAeat.Leer(bytes) is not { } j)
             return new(null, null, null, "Ese PDF no es un justificante de presentación de la AEAT (no tiene la hoja con el CSV y el número de justificante). Elige el justificante.", null);
         if (ServicioModelosTributarios.ErrorJustificante(j, fila.Id, fila.Datos.Ejercicio, fila.Datos.Periodo, null) is { } e)
@@ -654,7 +662,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
             var d = await _ctx.Servicio.Modelo(fila.Id).DetalleAsync(_ctx.Trabajo, fila.Datos.Periodo);
             _abrirDetalle?.Invoke(d, $"{fila.Id} {fila.Periodo}");
         }
-        catch (Exception ex) { _dialogos.Error($"No he podido calcular el {fila.Id}", ex.Message); }
+        catch (Exception ex) { _dialogos.MostrarErrores($"No he podido calcular el {fila.Id}", [FallosLectura.Grabar(ex, "Modelos.Casillas", $"No he podido calcular las casillas del {fila.Id} del {fila.Periodo}.", "Pulsa Actualizar (F5) y vuelve a abrir las casillas. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); }
         finally { Ocupado = false; }
     }
 
@@ -662,7 +670,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
     {
         var r = await _ctx.Servicio.Modelo(fila.Id).GenerarAsync(_ctx.Trabajo, fila.Datos.Periodo, complementaria);
         if (r.EsCorrecto) return r.Valor;
-        _dialogos.Error($"No se puede {accion} el {fila.Id} del {fila.Periodo}", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+        _dialogos.MostrarErrores($"No se puede {accion} el {fila.Id} del {fila.Periodo}", r.Errores);
         return null;
     }
 
@@ -696,8 +704,8 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No he podido obtener el borrador", $"{ex.Message}{Environment.NewLine}{Environment.NewLine}El borrador lo genera la AEAT al validar el fichero: comprueba la conexión a internet " +
-                (EsPruebas ? "(el entorno de pruebas solo funciona los días laborables de 8:00 a 15:00) " : "") + "y vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No he podido obtener el borrador", [ErrorAeat(ex, "Modelos.Borrador", $"No he podido obtener el borrador del {fila.Id} del {fila.Periodo}: lo genera la AEAT al validar el fichero.",
+                "Comprueba la conexión a internet " + (EsPruebas ? "(el entorno de pruebas solo funciona los días laborables de 8:00 a 15:00) " : "") + "y vuelve a pedir el borrador. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
         finally { Ocupado = false; }
     }
@@ -720,7 +728,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
             await File.WriteAllTextAsync(ruta, g.Fichero, Encoding.Latin1);
             _ctx.Avisar($"Fichero del {fila.Id} del {fila.Periodo} guardado en {ruta}.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _dialogos.Error("No he podido guardar el fichero", ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _dialogos.MostrarErrores("No he podido guardar el fichero", [FallosLectura.ErrorFichero(ex, "Modelos.GuardarFichero", $"No he podido guardar el fichero del {fila.Id} del {fila.Periodo}.", "vuelve a generarlo, o elige otra carpeta")]); }
         finally { Ocupado = false; }
     }
 
@@ -741,7 +749,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
                 hechos.Add(ruta);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { fallos.Add(ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { fallos.Add(FallosLectura.Fichero(ex, "guardar los ficheros que faltan en la carpeta «Modelos AEAT» del ejercicio", "vuelve a generarlos")); }
         finally { Ocupado = false; }
         _dialogos.Informar("Ficheros de los modelos", $"He guardado {hechos.Count} fichero{(hechos.Count == 1 ? "" : "s")}" + (fallos.Count > 0 ? $" y {fallos.Count} no se han podido generar." : "."),
             [.. hechos, .. fallos]);
@@ -794,7 +802,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
             }
             if (!p.EsCorrecto)
             {
-                _dialogos.Error($"No se ha presentado el {titulo}", string.Join(Environment.NewLine + Environment.NewLine, p.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores($"No se ha presentado el {titulo}", p.Errores);
                 return;
             }
             var gu = p.Valor.Guardada;
@@ -811,7 +819,8 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error($"No se ha presentado el {titulo}", $"{ex.Message}{Environment.NewLine}{Environment.NewLine}Antes de repetirlo pulsa «Consultar a la AEAT»: si la AEAT llegó a recibirlo, saldrá como presentado.");
+            _dialogos.MostrarErrores($"No se ha presentado el {titulo}", [ErrorAeat(ex, "Modelos.Presentar", $"No he podido terminar la presentación del {titulo}: no sé si la AEAT llegó a recibirlo.",
+                "Antes de repetirlo pulsa «Consultar a la AEAT»: si la AEAT llegó a recibirlo, saldrá como presentado. Si no sale, comprueba la conexión a internet y vuelve a presentarlo. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync(fila.Id, fila.Datos.Periodo);
@@ -824,7 +833,7 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.Presentacion.ArchivarJustificanteAsync(_ctx.Trabajo, u);
-            if (!r.EsCorrecto) { _dialogos.Error($"No se puede abrir el justificante del {fila.Id} del {fila.Periodo}", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se puede abrir el justificante del {fila.Id} del {fila.Periodo}", [r.Error!]); return; }
             _ctx.AbrirFichero?.Invoke(r.Valor);
         }
         finally { Ocupado = false; }
@@ -867,8 +876,8 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
             else if (!automatica || r.Nuevas.Count > 0) _ctx.Avisar(texto + (r.SinConsulta.Count > 0 && !automatica ? $" Las informativas ({string.Join(", ", r.SinConsulta)}) no tienen consulta en la AEAT: sale lo presentado desde el programa." : ""));
             if (r.Nuevas.Count > 0) { Ocupado = false; await CargarAsync(); }
         }
-        catch (Exception ex) when (!automatica) { _dialogos.Error("No he podido consultar a la AEAT", ex.Message); }
-        catch (Exception ex) { _ctx.Avisar($"No he podido hacer la consulta del día a la AEAT: {ex.Message}"); }
+        catch (Exception ex) when (!automatica) { _dialogos.MostrarErrores("No he podido consultar a la AEAT", [ErrorAeat(ex, "Modelos.Consultar", "No he podido consultar a la AEAT lo presentado.", "Comprueba la conexión a internet y vuelve a pulsar «Consultar a la AEAT». Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); }
+        catch (Exception ex) { _ctx.Avisar(ErrorAeat(ex, "Modelos.ConsultaDelDia", "No he podido hacer la consulta del día a la AEAT.", "Pulsa «Consultar a la AEAT» cuando tengas conexión.").TextoOperador()); }
         finally { Ocupado = false; }
         await TextoUltimaConsultaAsync();
     }
@@ -886,4 +895,15 @@ public sealed class ModelosTributariosVM : ModeloVista, IPestanaTrabajo
 
     /// <summary>Si la sociedad ha elegido sus modelos (si no, salen los que tienen datos o presentaciones).</summary>
     public bool ModelosElegidos => _elegidos;
+
+    /// <summary>Error explicado de una comunicación con la AEAT, con la causa según la excepción (sin conexión, tiempo agotado, certificado).</summary>
+    private static Nucleo.Resultados.Error ErrorAeat(Exception ex, string codigo, string mensaje, string accion) =>
+        Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, codigo, mensaje, ex switch
+        {
+            System.Net.Http.HttpRequestException => "No hay conexión con la AEAT: falla internet o la Sede no responde en este momento.",
+            TaskCanceledException or TimeoutException => "La AEAT ha tardado demasiado en responder.",
+            System.Security.Authentication.AuthenticationException or System.Security.Cryptography.CryptographicException =>
+                "No he podido usar el certificado electrónico para identificarme ante la AEAT (caducado, sin permiso o no instalado en este equipo).",
+            _ => "La comunicación con la AEAT ha fallado.",
+        }, accion);
 }

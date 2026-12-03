@@ -136,7 +136,7 @@ public sealed class FormularioCompraVM : ModeloVista
         }
         catch (Exception ex)
         {
-            if (peticion == _peticion) { ErrorPrecio = $"No he podido consultar el precio: {ex.Message} Puedes escribirlo a mano."; Origen = ""; }
+            if (peticion == _peticion) { ErrorPrecio = FalloActivos.TextoCotizaciones(ex, "No he podido consultar el precio.", "Comprueba la conexión a internet y vuelve a pulsar «Consultar precio», o escríbelo a mano."); Origen = ""; }
         }
         finally { if (peticion == _peticion) Consultando = false; }
     }

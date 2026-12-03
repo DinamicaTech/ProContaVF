@@ -241,6 +241,7 @@ public sealed partial class ServicioDocumentos
     private static string Carpeta(string raiz, string subcarpeta) =>
         Path.IsPathFullyQualified(subcarpeta) ? subcarpeta : Path.Combine(raiz, RutasDocumentos.SubcarpetaLimpia(subcarpeta));
 
-    private static Error NoGuardado(SolicitudDocumento s, Exception ex) => new("Documentos.NoGuardado", $"No he podido guardar «{s.Titulo}» en la carpeta de documentos: {ex.Message}",
-        s.Titulo, null, "Comprueba que la carpeta de documentos de la empresa está accesible y que tienes permiso de escritura, y vuelve a intentarlo.");
+    private static Error NoGuardado(SolicitudDocumento s, Exception ex) => ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Documentos.NoGuardado",
+        $"No he podido guardar «{s.Titulo}» en la carpeta de documentos.", CausaFichero(ex),
+        "Comprueba que la carpeta de documentos de la empresa está accesible y que tienes permiso de escritura, y vuelve a intentarlo.", s.Titulo);
 }

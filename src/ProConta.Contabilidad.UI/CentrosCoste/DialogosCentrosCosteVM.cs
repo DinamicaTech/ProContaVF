@@ -49,7 +49,7 @@ public abstract class DialogoCentrosVM : ModeloVista
         }
         catch (Exception ex)
         {
-            Error = $"No he podido grabar: {ex.Message} No se ha cambiado nada. Vuelve a intentarlo; si se repite, cierra y pulsa Actualizar.";
+            Error = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido grabar: no se ha cambiado nada.", FallosLectura.CausaBd, "Vuelve a pulsar Aceptar en un momento; si se repite, cierra y pulsa Actualizar (F5).");
             return false;
         }
         finally { Ocupado = false; }

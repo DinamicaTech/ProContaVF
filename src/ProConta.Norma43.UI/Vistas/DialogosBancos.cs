@@ -9,6 +9,9 @@ namespace ProConta.Norma43.UI.Vistas;
 /// <summary>Diálogos de la pantalla Bancos sobre la ventana activa de la aplicación.</summary>
 public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(Activa(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(Activa(), titulo, mensaje, detalles, opciones);
 
@@ -31,8 +34,11 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         }
         catch (Exception ex)
         {
-            Preguntar("No he podido abrir el fichero", $"Windows no ha podido abrir {System.IO.Path.GetFileName(ruta)}: {ex.Message}", [ruta],
-                new OpcionMensaje("Entendido", "Ábrelo desde el Explorador de Windows con el Bloc de notas", Principal: true, Cancelar: true));
+            MostrarErrores("No he podido abrir el fichero", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "N43.NoSeAbre",
+                $"Windows no ha podido abrir {System.IO.Path.GetFileName(ruta)} con el Bloc de notas.",
+                "El fichero ya no está en su carpeta, la carpeta no está disponible o el Bloc de notas no se puede usar en este equipo.",
+                "Ábrelo desde el Explorador de Windows con el Bloc de notas.", ruta)],
+                null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
         }
     }
 

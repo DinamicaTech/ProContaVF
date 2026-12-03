@@ -23,6 +23,11 @@ public sealed class RepartoDividendosVMTests
         public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) => 0;
         public string? PedirMotivo(string titulo, string explicacion) => "Prueba";
         public void Error(string titulo, string mensaje) => Errores.Add($"{titulo}: {mensaje}");
+        public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones)
+        {
+            Errores.AddRange(errores.Select(e => $"{titulo}: {e.TextoOperador()}"));
+            return 0;
+        }
     }
 
     private sealed class RelojFijo(DateTime ahora) : IReloj { public DateTime Ahora => ahora; }

@@ -544,7 +544,9 @@ public class DiarioVMTests
         Seleccionar(vm2, Cabecera(vm2, 14));
         vm2.AccionEliminar.Comando.Execute(null);
         await Task.Yield();
-        Assert.Contains("Asiento 14: Otra persona ha modificado este asiento.", Assert.Single(dialogos2.Errores));
+        var error = Assert.Single(dialogos2.Errores);
+        Assert.Contains("Asiento 14: no lo he podido eliminar.", error);
+        Assert.Contains("Causa: Otra persona ha modificado este asiento.", error);
         Assert.StartsWith("No he eliminado ningún asiento", dialogos2.Errores[0]);
     }
 
@@ -581,7 +583,8 @@ public class DiarioVMTests
         fuente.Falla = true;
         await vm.CargarAsync();
         Assert.Equal(ProConta.UI.Base.Controles.EstadoVista.Error, vm.Estado);
-        Assert.Contains("fichero bloqueado", vm.MensajeEstado);
+        Assert.Contains("No he podido leer el diario", vm.MensajeEstado);
+        Assert.DoesNotContain("fichero bloqueado", vm.MensajeEstado);            // el texto técnico no se enseña
         Assert.Contains("F5", vm.MensajeEstado);
     }
 

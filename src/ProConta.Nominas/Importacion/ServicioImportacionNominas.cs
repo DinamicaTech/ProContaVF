@@ -210,7 +210,9 @@ public sealed class ServicioImportacionNominas(IBaseDatos bd, IReloj? reloj = nu
                 return Resultado.Fallo(new Error("Nominas.ImportacionInexistente", "La importación no existe en la sociedad y el ejercicio de trabajo.", registro, null,
                     "Actualiza la pantalla (F5) o cambia a la sociedad y el ejercicio de la importación."));
             if (imp.Estado is EstadoContabilizada or EstadoReemplazada or EstadoDeshecha)
-                return Resultado.Fallo(new Error("Nominas.ImportacionCerrada", $"La importación está {imp.Estado!.ToLowerInvariant()}: sus trabajadores ya no se cambian.", registro));
+                return Resultado.Fallo(new Error("Nominas.ImportacionCerrada", $"La importación está {imp.Estado!.ToLowerInvariant()}: sus trabajadores ya no se cambian.", registro,
+                    "Solo se asignan trabajadores en una importación pendiente o con incidencias.",
+                    "Actualiza la pantalla (F5). Si hay que corregirla, usa «Deshacer la contabilización…» o «Reemplazar con otro fichero…»."));
             var empleadoAqui = Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM EmpleadosSociedad WHERE IdEmpleado = ? AND IdSociedad = ?", idEmpleado, ctx.IdSociedad),
                 CultureInfo.InvariantCulture);
             if (empleadoAqui == 0)

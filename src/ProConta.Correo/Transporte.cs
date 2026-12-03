@@ -125,7 +125,7 @@ public sealed class TransporteSmtpMailKit : ITransporteSmtp
         catch (SmtpCommandException ex)
         {
             var codigo = (int)ex.StatusCode;
-            var respuesta = Sanear($"{codigo} {ex.Message}");
+            var respuesta = Sanear($"{codigo} {ex.Message}"); // texto técnico: respuesta literal del servidor, se guarda como evidencia del intento
             var transitorio = codigo is >= 400 and < 500;
             // Rechazo explícito del servidor: consta que no se ha enviado, aunque fuera en la fase del contenido.
             return Fallo(transitorio ? ClaseResultado.FalloTransitorio : ClaseResultado.FalloDefinitivo, cliente.ContenidoEnviado ? "Contenido" : fase, respuesta,
@@ -186,7 +186,7 @@ public sealed class TransporteSmtpMailKit : ITransporteSmtp
 
     private static ResultadoTransmision Fallo(ClaseResultado clase, string fase, string? respuesta, string explicacion, MensajeTransmision m, ClienteSmtpConEvidencia cliente, Exception? ex = null) =>
         new(clase, fase, respuesta, explicacion, Completar(cliente.Resultados, m, clase == ClaseResultado.FalloDefinitivo || clase == ClaseResultado.FalloTransitorio),
-            ex is null ? null : $"{ex.GetType().Name}: {Sanear(ex.Message)}");
+            ex is null ? null : $"{ex.GetType().Name}: {Sanear(ex.Message)}"); // texto técnico: va al campo DetalleTecnico del intento
 
     /// <summary>
     /// Un resultado por dirección del mensaje. Las que el servidor no llegó a contestar quedan sin resultado, salvo que conste

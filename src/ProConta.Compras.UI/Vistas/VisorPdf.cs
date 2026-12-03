@@ -89,8 +89,8 @@ public sealed class VisorPdf : ContentControl
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException or IOException)
         {
-            _aviso.Text = $"No puedo mostrar el PDF: falta el componente WebView2 de Microsoft Edge o no se ha podido iniciar ({ex.Message}). " +
-                          "Puedes abrir el PDF con «Abrir el PDF» del menú contextual.";
+            _aviso.Text = "No puedo mostrar el PDF: falta el componente WebView2 de Microsoft Edge o no se ha podido iniciar. " +
+                          "Puedes abrir el PDF con «Abrir el PDF» del menú contextual; para verlo aquí, pide a quien te da soporte que instale «Microsoft Edge WebView2 Runtime» en este equipo.";
         }
     }
 

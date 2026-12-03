@@ -10,6 +10,9 @@ namespace ProConta.Activos.UI.Vistas;
 /// <summary>Diálogos de la pantalla de activos con <see cref="DialogoProConta"/> y <see cref="ServicioMensajes"/>.</summary>
 public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivos
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(propietario(), titulo, mensaje, detalles, opciones);
 
@@ -28,7 +31,9 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Error("Excel guardado", $"Lo he guardado en {ruta}, pero no he podido abrirlo: {ex.Message} Ábrelo desde el Explorador.");
+            MostrarErrores("Excel guardado", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Activos.AbrirExcel",
+                $"Lo he guardado en {ruta}, pero Windows no lo ha podido abrir.", "No hay ningún programa asociado a los ficheros de Excel o no se ha podido arrancar.",
+                "Ábrelo desde el Explorador de Windows, en esa carpeta.")]);
         }
     }
 
@@ -37,7 +42,9 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Error("No he podido abrir el navegador", $"{ex.Message} Copia esta dirección en el navegador: {url}");
+            MostrarErrores("No he podido abrir el navegador", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Activos.AbrirNavegador",
+                "No he podido abrir la página en el navegador.", "Windows no tiene un navegador predeterminado o no se ha podido arrancar.",
+                $"Copia esta dirección y pégala en el navegador: {url}")]);
         }
     }
 

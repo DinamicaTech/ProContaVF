@@ -257,7 +257,8 @@ public sealed class ProveedorConceptos(CatalogoConceptos catalogo) : ProveedorBa
 
     public override async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento r, ContextoMantenimiento c)
     {
-        if (r.Clave is null) return Resultado<ResultadoAccion>.Fallo(new Error("Conceptos.SinGuardar", "Guarda antes el concepto."));
+        if (r.Clave is null) return Resultado<ResultadoAccion>.Fallo(new Error("Conceptos.SinGuardar", "Guarda antes el concepto.", null,
+            "Es un concepto nuevo y aún no está guardado, así que no hay nada sobre lo que actuar.", "Pulsa «Guardar» y vuelve a elegir la acción."));
         var id = Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture);
         switch (accion)
         {

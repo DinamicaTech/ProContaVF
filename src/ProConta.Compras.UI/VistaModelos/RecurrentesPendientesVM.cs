@@ -136,7 +136,8 @@ public sealed class RecurrentesPendientesVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las facturas de compra: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las facturas de compra.", "No he podido comunicarme con la base de datos (la red o el servidor no responden) o ha fallado algo inesperado.",
+                "Pulsa Actualizar (F5) para volver a intentarlo; si se repite, avisa a quien te da soporte.");
         }
         finally { Ocupado = false; }
     }
@@ -199,8 +200,9 @@ public sealed class RecurrentesPendientesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Preguntar("No he podido descartarlas", $"{ex.Message}", ["Pulsa Actualizar (F5) y vuelve a intentarlo."],
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            _modulo.Dialogos.MostrarErrores("No he podido descartarlas", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Recurrentes.DescartarFallo",
+                "No he podido descartar los periodos marcados: siguen como pendientes.", "No he podido comunicarme con la base de datos (la red o el servidor no responden) o ha fallado algo inesperado.",
+                "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -218,8 +220,9 @@ public sealed class RecurrentesPendientesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Preguntar("No he podido deshacer el descarte", $"{ex.Message}", ["Pulsa Actualizar (F5) y vuelve a intentarlo."],
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            _modulo.Dialogos.MostrarErrores("No he podido deshacer el descarte", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Recurrentes.DeshacerFallo",
+                "No he podido deshacer el descarte de los periodos marcados: siguen descartados.", "No he podido comunicarme con la base de datos (la red o el servidor no responden) o ha fallado algo inesperado.",
+                "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

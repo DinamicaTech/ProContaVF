@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using ProConta.Datos.Persistencia;
 using ProConta.Implantacion.ContaSol;
 using ProConta.Nucleo.Auditoria;
 using ProConta.UI.Base.Atajos;
@@ -376,7 +377,8 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            MostrarPrimera($"No he podido leer la ubicación guardada de ContaSol: {ex.Message}. Elígela otra vez.");
+            MostrarPrimera(ErrorDeExcepcion.Texto(ex, "No he podido leer la ubicación guardada de ContaSol.",
+                "La carpeta guardada ya no está disponible o la base de datos de ProContaVF no ha respondido.", "Elige otra vez dónde está contasol.exe."));
         }
     }
 
@@ -444,7 +446,9 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _errorTexto.Text = $"No he podido guardar la ubicación en la BD: {ex.Message}. Comprueba que la BD no está abierta en solo lectura y vuelve a pulsar «Usar esta ubicación».";
+            _errorTexto.Text = ErrorDeExcepcion.Texto(ex, "No he podido guardar la ubicación de ContaSol en la base de datos.",
+                "La base de datos está abierta en solo lectura, otro programa la tiene ocupada o su carpeta no está disponible.",
+                "Comprueba que la base de datos no está en solo lectura y vuelve a pulsar «Usar esta ubicación».");
             _errorUbicacion.Visibility = Visibility.Visible;
             return;
         }
@@ -540,7 +544,7 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _empresaResumen.Text = $"No he podido leer lo importado de esta empresa en ProContaVF: {ex.Message}. Pulsa «Volver a leer».";
+            _empresaResumen.Text = ErrorDeExcepcion.Texto(ex, "No he podido leer lo importado de esta empresa en ProContaVF.", "La base de datos de ProContaVF no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.", "Pulsa «Volver a leer».");
             return;
         }
         if (carga != _cargaEmpresa) return;
@@ -702,7 +706,8 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _avisar($"No he podido abrir el Explorador: {ex.Message}. La BD está en {fila.Fichero.Ruta}.");
+            _avisar(ErrorDeExcepcion.Texto(ex, "No he podido abrir el Explorador de Windows.", "Windows no lo ha podido arrancar.",
+                $"Ábrelo tú y ve a {fila.Fichero.Ruta}."));
         }
     }
 
@@ -723,7 +728,8 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _incidenciasTitulo.Text += $" · no he podido leerlas: {ex.Message}";
+            _incidenciasTitulo.Text += " · " + ErrorDeExcepcion.Texto(ex, "No he podido leer las incidencias.", "La base de datos de ProContaVF no ha respondido: puede que otro programa la tenga ocupada o que su carpeta no esté disponible ahora.",
+                "Vuelve a elegir «Ver incidencias».");
         }
     }
 
@@ -780,7 +786,11 @@ internal sealed class PestanaImportarContaSol : IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _avance.Text = $"Se ha detenido por un error: {ex.Message}";
+            var error = ErrorDeExcepcion.Explicar(ex, "ContaSol.Detenida", "La importación de ContaSol se ha detenido por un error.",
+                "No he podido leer un dato de ContaSol o grabarlo en ProContaVF.",
+                "Lo grabado se conserva y la siguiente importación sigue sin duplicar: vuelve a importar. Si se repite, pulsa «Copiar» y envíaselo a quien te da soporte.");
+            _avance.Text = error.Mensaje + " " + error.AccionCorrectora;
+            ServicioMensajes.MostrarErrores(_ventana(), "Importar ContaSol", [error]);
         }
         finally
         {

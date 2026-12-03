@@ -90,8 +90,9 @@ public sealed class Servicio390(IBaseDatos bd, ServicioPresentacionAeat presenta
         try { fichero = Fichero390.Generar(d, ProgramaAeat.Actual); }
         catch (ArgumentOutOfRangeException ex)
         {
-            return Resultado<(Declaracion390, DeclaracionAeat)>.Fallo(new Error("Modelo390.Fichero", $"No se puede escribir el fichero del 390 de {ctx.Ejercicio}.", registro, ex.Message,
-                "Revisa la casilla que se indica: el diseño de la AEAT no admite ese importe."));
+            return Resultado<(Declaracion390, DeclaracionAeat)>.Fallo(new Error("Modelo390.Fichero", $"No se puede escribir el fichero del 390 de {ctx.Ejercicio}.", registro,
+                "Una casilla tiene un importe que el diseño de la AEAT no admite (un negativo donde no cabe o un importe demasiado largo); el detalle dice cuál.",
+                "Revisa en la contabilidad la casilla que indica el detalle (pulsa «Copiar» para verlo) y vuelve a generarlo.", DetalleTecnico: ex.Message));
         }
         var resumen = new List<(string, string)>
         {

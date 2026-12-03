@@ -32,8 +32,10 @@ public sealed class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Cont
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
         {
-            Preguntar("No he podido abrir el PDF", $"El fichero está guardado en {ruta}, pero Windows no lo ha podido abrir: {ex.Message} Ábrelo desde esa carpeta o instala un visor de PDF.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            MostrarErrores("No he podido abrir el PDF", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Facturas.PdfNoAbierto",
+                $"El PDF está guardado en {ruta}, pero Windows no lo ha podido abrir.",
+                "No hay ningún programa para abrir PDF en este equipo, o el fichero se ha movido o está bloqueado.",
+                "Ábrelo desde esa carpeta; si Windows no sabe con qué abrirlo, instala un visor de PDF.", ruta)]);
         }
     }
 

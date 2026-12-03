@@ -810,7 +810,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el Impuesto sobre Sociedades del ejercicio: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer el Impuesto sobre Sociedades del ejercicio");
         }
     }
 
@@ -833,7 +833,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         {
             _datos = null;
             Propuesta = null;
-            ErrorPropuesta = $"No he podido leer la contabilidad del ejercicio: {ex.Message}";
+            ErrorPropuesta = FallosLectura.Leer(ex, "leer la contabilidad del ejercicio");
         }
         finally { Ocupado = false; }
     }
@@ -850,7 +850,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             _rutaFichero = null;
-            _ctx.Avisar($"No he podido leer el fichero guardado de los datos de Hacienda: {ex.Message}");
+            _ctx.Avisar(FallosLectura.Fichero(ex, "leer el fichero guardado de los datos de Hacienda (puedes seguir trabajando sin él)", "vuelve a importarlo con «Importar de Hacienda…»"));
         }
         Avisar(nameof(HayFichero), nameof(TextoFichero));
         CommandManager.InvalidateRequerySuggested();
@@ -986,7 +986,13 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
     private async Task AbrirSedeAsync()
     {
         try { _ctx.AbrirEnlace?.Invoke(await _ctx.Servicio.UrlDatosFiscalesAsync()); }
-        catch (Exception ex) { _dialogos.Error("No he podido abrir la Sede de la AEAT", ex.Message); }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No he podido abrir la Sede de la AEAT", [Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "ImpuestoSociedades.AbrirSede",
+                "No he podido abrir en el navegador la página de la Sede de la AEAT con los datos fiscales.",
+                "No he podido leer la dirección guardada o el navegador no se ha abierto.",
+                "Vuelve a pulsar «Abrir la Sede» en un momento. Si se repite, abre tú el navegador y entra en la Sede electrónica de la AEAT; revisa también la dirección en Parámetros y tablas, campo «Datos fiscales del IS (AEAT)» (vacío usa la de siempre).")]);
+        }
     }
 
     /// <summary>
@@ -1003,7 +1009,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ImportarDatosFiscalesAsync(_ctx.Trabajo, contenido, datos);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se han importado los datos de Hacienda", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se han importado los datos de Hacienda", r.Errores);
                 return;
             }
             var d = r.Valor;
@@ -1015,7 +1021,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
                 _rutaFichero = copia ?? _rutaFichero;
                 guardado = copia is null ? " No se ha guardado copia del fichero: la empresa no tiene carpeta de documentos (Parámetros y tablas › Empresas)." : $" Copia guardada en {copia}.";
             }
-            catch (Exception ex) { guardado = $" No he podido guardar la copia del fichero: {ex.Message}"; }
+            catch (Exception ex) { guardado = " " + FallosLectura.Fichero(ex, "guardar la copia del fichero en la carpeta de documentos (los datos sí se han importado)", "vuelve a importarlo cuando quieras guardar la copia"); }
             Avisar(nameof(HayFichero), nameof(TextoFichero));
             Recalcular();
             var noCuadran = _propuesta?.FilasContraste.Count(f => f.Hacienda is not null && f.Diferencia != 0m) ?? 0;
@@ -1026,7 +1032,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se han importado los datos de Hacienda", ex.Message);
+            _dialogos.MostrarErrores("No se han importado los datos de Hacienda", [FallosLectura.ErrorFichero(ex, "ImpuestoSociedades.ImportarFichero", "No he podido leer el fichero de los datos fiscales de Hacienda.", "vuelve a pulsar «Importar de Hacienda…»", ruta)]);
         }
         finally { Ocupado = false; }
     }
@@ -1048,7 +1054,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, p.Entrada, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha contabilizado el impuesto", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha contabilizado el impuesto", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -1064,7 +1070,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha contabilizado el impuesto", ex.Message);
+            _dialogos.MostrarErrores("No se ha contabilizado el impuesto", [FallosLectura.Grabar(ex, "ImpuestoSociedades.Contabilizar", "No he podido grabar el asiento del Impuesto sobre Sociedades.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -1079,13 +1085,13 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho el impuesto", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho el impuesto", r.Errores); return; }
             _ctx.Avisar($"Deshecho el Impuesto sobre Sociedades de {_ctx.Trabajo.Ejercicio}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho el impuesto", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho el impuesto", [FallosLectura.Grabar(ex, "ImpuestoSociedades.Deshacer", "No he podido borrar el asiento del Impuesto sobre Sociedades.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

@@ -114,7 +114,8 @@ public sealed class BloquesFase4VM : ModeloVista
             HayOcupacion = true;
             DatosOcupacion = null;
             FilasOcupacion.Clear();
-            ErrorOcupacion = $"No he podido calcular la ocupación: {ex.Message}. Pulsa «Actualizar» para reintentarlo; el resto de Inicio no se ve afectado.";
+            ErrorOcupacion = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido calcular la ocupación; el resto de Inicio no se ve afectado.", "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                "Pulsa «Actualizar» para reintentarlo.");
         }
     }
 
@@ -130,7 +131,7 @@ public sealed class BloquesFase4VM : ModeloVista
         catch (Exception ex) when (mia == _carga)
         {
             Agenda.Clear();
-            SinAgenda = $"No he podido leer la agenda: {ex.Message}. Pulsa «Actualizar» para reintentarlo.";
+            SinAgenda = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer la agenda.", "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.", "Pulsa «Actualizar» para reintentarlo.");
         }
         finally
         {
@@ -148,7 +149,9 @@ public sealed class BloquesFase4VM : ModeloVista
         catch (Exception ex) when (mia == _carga)
         {
             Certificado = new EstadoCertificado(SemaforoCertificado.Gris, "Certificado: no se ha podido leer",
-                $"No he podido leer el certificado de la empresa: {ex.Message}. Pulsa «Actualizar» para reintentarlo, o clic para abrir Configuración › Parámetros y tablas › Empresas › «Certificado digital».", null);
+                Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer el certificado de la empresa.",
+                    "Puede que la base de datos no esté disponible en este momento o que el certificado guardado no se pueda abrir.",
+                    "Pulsa «Actualizar» para reintentarlo, o haz clic para abrir Configuración › Parámetros y tablas › Empresas › «Certificado digital»."), null);
         }
     }
 

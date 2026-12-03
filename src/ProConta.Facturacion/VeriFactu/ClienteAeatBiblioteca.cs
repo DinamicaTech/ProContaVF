@@ -95,7 +95,7 @@ public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
                 return Respuesta(entrada, endpoint, reloj.ElapsedMilliseconds) with
                 {
                     FalloComunicacion = true, CodigoError = ex.InnerException?.GetType().Name ?? ex.GetType().Name,
-                    DescripcionError = (ex.InnerException ?? ex).Message, RespuestaCompleta = entrada?.Response ?? ex.ToString(),
+                    DescripcionError = (ex.InnerException ?? ex).Message, RespuestaCompleta = entrada?.Response ?? ex.ToString(), // texto técnico: se guarda en VeriFactuRespuestas como respuesta de la AEAT
                 };
             }
             catch (Exception ex)
@@ -104,7 +104,7 @@ public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
                 return new RespuestaAeatVeriFactu
                 {
                     Endpoint = endpoint, FalloPrevio = true, CodigoError = (ex.InnerException ?? ex).GetType().Name,
-                    DescripcionError = (ex.InnerException ?? ex).Message, RespuestaCompleta = ex.ToString(), TiempoEsperaMs = reloj.ElapsedMilliseconds,
+                    DescripcionError = (ex.InnerException ?? ex).Message, RespuestaCompleta = ex.ToString(), TiempoEsperaMs = reloj.ElapsedMilliseconds, // texto técnico: se guarda en VeriFactuRespuestas como respuesta de la AEAT
                 };
             }
         }

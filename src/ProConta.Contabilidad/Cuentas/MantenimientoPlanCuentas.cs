@@ -612,7 +612,8 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         var ok = EvaluarBaja(plan, identidades).Where(e => e.SePuede).Select(e => e.IdIdentidadContable).ToList();
         if (ok.Count == 0)
             return Resultado<int>.Fallo(new Error("Cuentas.NadaQueDarDeBaja", "Ninguna de las cuentas elegidas se puede dar de baja.", null,
-                string.Join(" ", EvaluarBaja(plan, identidades).Select(e => $"{e.Codigo}: {e.TextoCompleto}")), null));
+                string.Join(" ", EvaluarBaja(plan, identidades).Select(e => $"{e.Codigo}: {e.TextoCompleto}")),
+                "Resuelve en cada cuenta lo que se indica (saldo a cero, quitarla de quien la usa) y vuelve a darla de baja."));
         return await MarcarAsync(trabajo, ok, "UPDATE CuentasContables SET EstaActiva = False WHERE IdCuentaContable = ?");
     }
 
@@ -704,7 +705,8 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             return await bd.EnTransaccionAsync(async s =>
             {
                 var lista = await CuentasDesdeAsync(s, trabajo, idIdentidad);
-                if (lista.Count == 0) return Resultado<string>.Fallo(new Error("Cuentas.NoExiste", "La cuenta ya no existe en el ejercicio de trabajo.", $"Identidad {idIdentidad}"));
+                if (lista.Count == 0) return Resultado<string>.Fallo(new Error("Cuentas.NoExiste", "La cuenta ya no existe en el ejercicio de trabajo.", $"Identidad {idIdentidad}",
+                    "Otra persona la ha borrado mientras la tenías en pantalla.", "Pulsa Actualizar (F5) en el Plan de cuentas: si ya no aparece, no hay nada que borrar."));
                 var codigo = lista[0].Codigo;
                 foreach (var (id, e, cod) in lista)
                 {
@@ -1062,11 +1064,13 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             }
             catch (IntegridadReferencialException ex)
             {
-                r = Resultado.Fallo(new Error("Cuentas.EnUso", $"No he podido quitar la {antigua} de {e.Anio}: la usa otro registro.", $"Cuenta {antigua}", ex.Error.Mensaje, null));
+                r = Resultado.Fallo(new Error("Cuentas.EnUso", $"No he podido quitar la {antigua} de {e.Anio}: la usa otro registro.", $"Cuenta {antigua}", ex.Error.Mensaje,
+                    "Mira en la ficha de la cuenta, en «La usan», qué registro la tiene; cámbiala allí por otra y vuelve a intentarlo."));
             }
             catch (UnicidadException ex)
             {
-                r = Resultado.Fallo(new Error("Cuentas.Repetida", $"No he podido pasar la {antigua} a la {nuevo} en {e.Anio}: quedaría un registro repetido.", $"Cuenta {antigua}", ex.Message, null));
+                r = Resultado.Fallo(new Error("Cuentas.Repetida", $"No he podido pasar la {antigua} a la {nuevo} en {e.Anio}: quedaría un registro repetido.", $"Cuenta {antigua}", ex.Error.Mensaje,
+                    $"Comprueba en el Plan de cuentas si la {nuevo} ya existe en {e.Anio}: si existe, elige otro código o une las dos con «Fusionar».", ErrorDeExcepcion.Tecnico(ex)));
             }
             if (!r.EsCorrecto)
             {
@@ -1159,7 +1163,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         }
         catch (Exception ex) when (ex is IntegridadReferencialException or UnicidadException)
         {
-            textos.Add($"La {origen.Codigo} se conserva como identidad porque la usa otro registro ({ex.Message}); ya no está en el plan desde {trabajo.Ejercicio}.");
+            textos.Add($"La {origen.Codigo} se conserva como identidad porque la usa otro registro ({((ExcepcionDatos)ex).Error.Mensaje}); ya no está en el plan desde {trabajo.Ejercicio}.");
         }
         textos.Add("Los terceros, activos y parámetros que la usaban usan ahora la " + nuevo + (reimputadas > 0 ? $"; {Plural(reimputadas, "movimiento N43 queda imputado", "movimientos N43 quedan imputados")} a ella." : "."));
         if (quedanLineas > 0) textos.Add($"{Plural(quedanLineas, "movimiento N43 sigue imputado", "movimientos N43 siguen imputados")} a la {origen.Codigo} porque su asiento es de un ejercicio que no se ha cambiado.");

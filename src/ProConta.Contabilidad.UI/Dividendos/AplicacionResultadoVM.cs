@@ -252,7 +252,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer la aplicación del resultado: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer la aplicación del resultado");
         }
     }
 
@@ -282,7 +282,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            ErrorPropuesta = $"No he podido calcular la propuesta: {ex.Message}";
+            ErrorPropuesta = FallosLectura.Leer(ex, "calcular la propuesta");
         }
         finally { Ocupado = false; }
     }
@@ -304,7 +304,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, fecha, Importes(), string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se ha grabado la aplicación del resultado", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se ha grabado la aplicación del resultado", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -314,7 +314,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha grabado la aplicación del resultado", ex.Message);
+            _dialogos.MostrarErrores("No se ha grabado la aplicación del resultado", [FallosLectura.Grabar(ex, "AplicacionResultado.Grabar", "No he podido grabar el asiento de la aplicación del resultado.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -329,13 +329,13 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se ha deshecho la aplicación", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha deshecho la aplicación", r.Errores); return; }
             _ctx.Avisar($"Deshecha la aplicación del resultado de {EjercicioResultado}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha deshecho la aplicación", ex.Message);
+            _dialogos.MostrarErrores("No se ha deshecho la aplicación", [FallosLectura.Grabar(ex, "AplicacionResultado.Deshacer", "No he podido borrar el asiento de la aplicación del resultado.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

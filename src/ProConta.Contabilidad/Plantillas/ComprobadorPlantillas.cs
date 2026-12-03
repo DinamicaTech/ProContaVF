@@ -174,7 +174,7 @@ public static class ComprobadorPlantillas
         try { ejemplo = PlantillasJson.LeerEjemplo(editable.Json(p.Origen, p.Datos.Select(d => d.Nombre))); }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            Error($"El ejemplo no se puede leer: {ex.Message}. Revísalo en la pestaña Ejemplo.");
+            Error("El ejemplo no se puede leer: algún valor no tiene el tipo esperado (un importe o un número escrito como texto, una fecha mal escrita) o le falta la lista de apuntes. Revísalo en la pestaña Ejemplo.");
             return (null, null);
         }
 

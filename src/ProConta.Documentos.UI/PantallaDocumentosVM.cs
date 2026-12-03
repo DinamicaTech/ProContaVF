@@ -234,7 +234,8 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los documentos: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer los documentos.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Comprueba la conexión con la carpeta de datos y pulsa Actualizar (F5).");
         }
         finally { Ocupado = false; }
     }
@@ -326,12 +327,16 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _modulo.Contexto.Servicio.ActualizarAsync(f.Id, f.Tipo, f.Titulo, f.Fecha, f.Datos.Notas);
-            if (!r.EsCorrecto) { _modulo.Dialogos.Error("No se ha guardado el cambio", r.Error!.TextoOperador()); await CargarAsync(); return; }
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha guardado el cambio", [r.Error!]); await CargarAsync(); return; }
             if (await _modulo.Contexto.Servicio.LeerAsync(f.Id) is { } d) f.Actualizar(d);
             Avisar(nameof(NumeroListos), nameof(TextoArchivarListos), nameof(Recuento));
             CommandManager.InvalidateRequerySuggested();
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No se ha guardado el cambio", $"{ex.Message} Pulsa Actualizar (F5) y vuelve a intentarlo."); }
+        catch (Exception ex)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha guardado el cambio", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Documentos.CambioNoGuardado", $"No he podido guardar el cambio de «{f.Titulo}».",
+                "Suele pasar si otro puesto ha cambiado el documento a la vez o la base de datos no estaba disponible.", "Pulsa Actualizar (F5) y vuelve a hacer el cambio.", f.Titulo)]);
+        }
     }
 
     private async Task ArchivarAsync(IReadOnlyList<FilaDocumentoVM> filas)
@@ -342,7 +347,7 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _modulo.Contexto.Servicio.ArchivarAsync(filas.Select(f => f.Id).ToList());
-            if (!r.EsCorrecto) { _modulo.Dialogos.Error("No se ha archivado", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha archivado", [r.Error!]); return; }
             var v = r.Valor;
             var quedan = _bandeja.Count - v.Archivados;
             _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(v.Archivados, "documento archivado", "documentos archivados")} en la carpeta de documentos." +

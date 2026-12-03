@@ -43,9 +43,9 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
             : $"Elige el tipo y la fecha: el documento se archiva en su carpeta y sigue vinculado a {string.Join(", ", fila.Datos.Vinculos.Select(v => v.Etiqueta))}.";
         if (Dlg.Clasificar(tipos, fila.Tipo, fila.Fecha, fila.Datos.Titulo, explicacion) is not { } c) return false;
         var r = await Ctx.Servicio.ActualizarAsync(fila.Id, c.Tipo, c.Titulo, c.Fecha, fila.Datos.Notas);
-        if (!r.EsCorrecto) { Dlg.Error("No se ha guardado", r.Error!.TextoOperador()); return false; }
+        if (!r.EsCorrecto) { Dlg.MostrarErrores("No se ha guardado", [r.Error!]); return false; }
         var a = await Ctx.Servicio.ArchivarAsync([fila.Id]);
-        if (!a.EsCorrecto) { Dlg.Error("No se ha archivado", a.Error!.TextoOperador()); return false; }
+        if (!a.EsCorrecto) { Dlg.MostrarErrores("No se ha archivado", [a.Error!]); return false; }
         var problemas = a.Valor.NoListos.Concat(a.Valor.Errores).ToList();
         if (await Ctx.Servicio.LeerAsync(fila.Id) is { } d) fila.Actualizar(d);
         modulo.Cambiado(origen);
@@ -79,7 +79,7 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
         _ = vm.BuscarAsync();
         if (!Dlg.Vincular(vm)) return false;
         var r = await Ctx.Servicio.VincularAsync(filas.Select(f => f.Id).ToList(), vm.Vinculos, reemplazar: uno);
-        if (!r.EsCorrecto) { Dlg.Error("No se han guardado los vínculos", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return false; }
+        if (!r.EsCorrecto) { Dlg.MostrarErrores("No se han guardado los vínculos", r.Errores); return false; }
         foreach (var f in filas)
             if (await Ctx.Servicio.LeerAsync(f.Id) is { } d) f.Actualizar(d);
         Ctx.Avisar(uno ? $"Vínculos de «{filas[0].Datos.Titulo}» guardados." : $"Vínculos añadidos a {filas.Count} documentos.");
@@ -91,7 +91,7 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
     {
         if (!await Ctx.Servicio.PuedeAsync()) { modulo.SinPermiso(); return false; }
         var r = await Ctx.Servicio.DesvincularAsync(fila.Id, vinculo);
-        if (!r.EsCorrecto) { Dlg.Error("No se ha desvinculado", r.Error!.TextoOperador()); return false; }
+        if (!r.EsCorrecto) { Dlg.MostrarErrores("No se ha desvinculado", [r.Error!]); return false; }
         if (await Ctx.Servicio.LeerAsync(fila.Id) is { } d) fila.Actualizar(d);
         Ctx.Avisar($"«{fila.Datos.Titulo}» desvinculado de {vinculo.Etiqueta}. El fichero sigue en la carpeta de documentos.");
         modulo.Cambiado(origen);
@@ -107,7 +107,7 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
             "Versión firmada");
         if (motivo is null) return false;
         var r = await Ctx.Servicio.NuevaVersionAsync(fila.Id, ruta, motivo);
-        if (!r.EsCorrecto) { Dlg.Error("No se ha guardado la versión", r.Error!.TextoOperador()); return false; }
+        if (!r.EsCorrecto) { Dlg.MostrarErrores("No se ha guardado la versión", [r.Error!]); return false; }
         if (await Ctx.Servicio.LeerAsync(fila.Id) is { } d) fila.Actualizar(d);
         Ctx.Avisar($"Versión {r.Valor.NumeroVersion} de «{fila.Datos.Titulo}» guardada.");
         modulo.Cambiado(origen);
@@ -152,7 +152,7 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0)
             return false;
         var r = await Ctx.Servicio.EliminarAsync(eliminables.Select(f => f.Id).ToList(), quitarVinculos: true);
-        if (!r.EsCorrecto) Dlg.Error("No se han eliminado todos", r.Error!.TextoOperador());
+        if (!r.EsCorrecto) Dlg.MostrarErrores("No se han eliminado todos", [r.Error!]);
         else Ctx.Avisar(ModuloDocumentos.Plural(r.Valor, "documento eliminado", "documentos eliminados") + ". Sus ficheros están en la papelera de Windows.");
         modulo.Cambiado(origen);
         return true;

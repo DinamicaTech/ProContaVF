@@ -225,7 +225,8 @@ public interface ISelectorCuentas
 
     /// <summary>Da de alta una subcuenta en el ejercicio de <paramref name="contexto"/> (la usa «Auto»).</summary>
     Task<Resultado> CrearSubcuentaAsync(ContextoMantenimiento contexto, string codigo, string nombre) =>
-        Task.FromResult(Resultado.Fallo(new Error("Mantenimiento.SinAltaCuentas", "Este buscador no da de alta subcuentas.", $"Cuenta {codigo}")));
+        Task.FromResult(Resultado.Fallo(new Error("Mantenimiento.SinAltaCuentas", $"No he podido dar de alta la subcuenta {codigo} desde aquí.", $"Cuenta {codigo}",
+            "Este buscador solo elige subcuentas que ya existen.", "Dala de alta en Plan de cuentas y vuelve a elegirla.")));
 }
 
 /// <summary>Subcuenta del plan del ejercicio.</summary>
@@ -384,10 +385,11 @@ public abstract class ProveedorBase : IProveedorMantenimiento
     public abstract Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto);
 
     public virtual Task<Resultado> EliminarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado.Fallo(new Error("Mantenimiento.SinBaja", $"Este mantenimiento no permite borrar un {NombreRegistro}.")));
+        Task.FromResult(Resultado.Fallo(new Error("Mantenimiento.SinBaja", $"Este mantenimiento no permite borrar un {NombreRegistro}.", TituloRegistro(registro),
+            "Sus registros no se borran desde aquí.", "Descarta el borrado. Si lo que quieres es que no se use más, mira si tiene la casilla «Activo» y desmárcala.")));
 
     public virtual Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        Task.FromResult(Resultado<ResultadoAccion>.Fallo(new Error("Mantenimiento.AccionDesconocida", $"La acción «{accion}» no existe en {Titulo}.")));
+        Task.FromResult(Resultado<ResultadoAccion>.Fallo(ServicioMantenimiento.AccionDesconocida(accion, Titulo)));
 
     public virtual Task<Resultado<ResultadoAccion>> ProponerAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
         Task.FromResult(Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"¿Ejecuto «{Acciones.FirstOrDefault(a => a.Clave == accion)?.Texto ?? accion}»?")));

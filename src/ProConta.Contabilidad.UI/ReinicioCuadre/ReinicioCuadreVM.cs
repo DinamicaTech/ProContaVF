@@ -134,7 +134,7 @@ public sealed class ReinicioCuadreVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los saldos y los cuadres del Mayor: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los saldos y los cuadres del Mayor");
         }
         finally { Ocupado = false; }
     }
@@ -161,7 +161,7 @@ public sealed class ReinicioCuadreVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se ha reiniciado el cuadre", $"{ex.Message} No se ha grabado nada: pulsa Actualizar (F5) y vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No se ha reiniciado el cuadre", [FallosLectura.Grabar(ex, "ReinicioCuadre.Grabar", "No he podido reiniciar el cuadre del Mayor: no se ha grabado nada.", "Pulsa Actualizar (F5) y vuelve a intentarlo. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

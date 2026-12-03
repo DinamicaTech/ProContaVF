@@ -85,7 +85,7 @@ public sealed class AjustesCobroFacturas(ServicioFacturas facturas, ServicioProg
     {
         var plan = await PlanAsync(idFactura, cobrado);
         var original = await facturas.ObtenerAsync(idFactura);
-        if (plan is null || original is null) return Resultado<SustitucionCobro>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (plan is null || original is null) return Resultado<SustitucionCobro>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado mientras se ajustaba el cobro.", "Búscala en Ventas › Facturas; si sigue haciendo falta, haz el ajuste a mano y enlázala al recibo con «Buscar por importe»."));
         if (!plan.PuedeSustituir)
             return Resultado<SustitucionCobro>.Fallo(new Error("Ajustes.SinSustitucion", $"No se puede asumir la diferencia de {plan.Numero}.", plan.Numero, plan.MotivoSinSustitucion,
                 "Rectifícala desde Facturas y emite la nueva; después enlázalas al recibo con «Buscar por importe»."));
@@ -132,7 +132,7 @@ public sealed class AjustesCobroFacturas(ServicioFacturas facturas, ServicioProg
     {
         var plan = await PlanAsync(idFactura, cobrado);
         var original = await facturas.ObtenerAsync(idFactura);
-        if (plan is null || original is null) return Resultado<FacturaVenta>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (plan is null || original is null) return Resultado<FacturaVenta>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado mientras se ajustaba el cobro.", "Búscala en Ventas › Facturas; si sigue haciendo falta, haz el ajuste a mano y enlázala al recibo con «Buscar por importe»."));
         if (plan.LineaDiferencia is not { } linea)
             return Resultado<FacturaVenta>.Fallo(new Error("Ajustes.SinDiferencia", $"No se puede emitir la factura de diferencia de {plan.Numero}.", plan.Numero, plan.MotivoSinDiferencia,
                 "Emítela a mano desde Facturas y enlázala al recibo con «Buscar por importe»."));
@@ -167,7 +167,7 @@ public sealed class AjustesCobroFacturas(ServicioFacturas facturas, ServicioProg
     public async Task<Resultado<string>> ActualizarProgramadaAsync(int idFactura, decimal cobrado, Actor actor)
     {
         var plan = await PlanAsync(idFactura, cobrado);
-        if (plan is null) return Resultado<string>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura)));
+        if (plan is null) return Resultado<string>.Fallo(new Error("Ajustes.FacturaNoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado mientras se ajustaba el cobro.", "Búscala en Ventas › Facturas; si sigue haciendo falta, haz el ajuste a mano y enlázala al recibo con «Buscar por importe»."));
         if (!plan.PuedeProgramada || await programadas.ObtenerAsync(plan.IdProgramada!.Value) is not { } p)
             return Resultado<string>.Fallo(new Error("Ajustes.SinProgramada", $"No se actualiza la programada de {plan.Numero}.", plan.Numero, plan.MotivoSinProgramada, "Revísala en Facturas programadas."));
         var linea = p.Plantilla.Lineas.Single(x => !x.EsSuplido);

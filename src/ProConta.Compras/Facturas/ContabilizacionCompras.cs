@@ -202,7 +202,9 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             return Fallo(SinAsientoErp(registro));
 
         var config = await ConfiguracionAsync(ctx.IdSociedadEjercicio);
-        if (config is null) return Fallo(new Error("Exportar.SinEjercicio", "No encuentro la configuración del ejercicio.", registro));
+        if (config is null) return Fallo(new Error("Exportar.SinEjercicio", $"No encuentro el ejercicio {ctx.Ejercicio} de esta empresa.", registro,
+            "La factura apunta a un ejercicio que ya no está dado de alta (o se ha borrado mientras la tenías abierta).",
+            "Comprueba el ejercicio en Configuración › Parámetros y tablas › Ejercicios, cambia al ejercicio correcto y vuelve a exportar."));
         var tipoGeneral = config.TipoGeneralEfectivo;
 
         var porCrear = new List<(string Codigo, string Nombre)>();
@@ -460,7 +462,8 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var fecha = TrimestreContable.FechaAsiento(f.Fecha!.Value, ejercicio, activo);
         var propuesta = AsientoCompra.Construir(f, f.Ejercicio, cuentasCompra, fecha, opciones.MotivoAjuste);
         if (propuesta is null)
-            return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.NecesitaMotivo", AsientoCompra.ExplicarDescuadre(f), registro));
+            return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.NecesitaMotivo", "El asiento no cuadra con el total de la factura.", registro,
+                AsientoCompra.ExplicarDescuadre(f), "Corrige las bases, las cuotas o el total en la ficha; si la diferencia es correcta, expórtala sola y escribe el motivo del ajuste."));
 
         var estado = prep.Estado!;
         var cerrado = LoteCerrado(estado, config, ejercicio, hoy);
@@ -535,9 +538,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var registro = f.Rotulo;
         var estado = await EstadoAsync(f.IdRegistro);
         if (estado.IdAsiento is not int actual)
-            return Resultado<ResultadoExportacionCompra>.Fallo(estado.DelErp ? SinAsientoErp(registro) : new Error("Deshacer.NoExportada", "La factura no está exportada.", registro));
+            return Resultado<ResultadoExportacionCompra>.Fallo(estado.DelErp ? SinAsientoErp(registro) : new Error("Deshacer.NoExportada", "La factura no está exportada: no hay nada que deshacer.", registro,
+                "No tiene asiento en Contabilidad (quizá otro operador ya ha deshecho la exportación).", "Pulsa Actualizar (F5) para ver su estado."));
         var config = await ConfiguracionAsync(f.Ejercicio.IdSociedadEjercicio);
-        if (config is null) return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.SinEjercicio", "No encuentro la configuración del ejercicio.", registro));
+        if (config is null) return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.SinEjercicio", $"No encuentro el ejercicio {f.Ejercicio.Ejercicio} de esta empresa.", registro,
+            "La factura apunta a un ejercicio que ya no está dado de alta (o se ha borrado mientras la tenías abierta).",
+            "Comprueba el ejercicio en Configuración › Parámetros y tablas › Ejercicios, cambia al ejercicio correcto y vuelve a intentarlo."));
         var hoy = _reloj.Ahora.Date;
         var ejercicio = f.Ejercicio.Ejercicio;
         var activo = TrimestreContable.Activo(config.TrimestreActivo, ejercicio, hoy);

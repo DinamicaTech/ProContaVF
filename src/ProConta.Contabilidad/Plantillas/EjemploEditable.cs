@@ -81,7 +81,7 @@ public sealed class EjemploEditable
         }
         catch (JsonException ex)
         {
-            return new EjemploEditable(new JsonObject(), ex.Message);
+            return new EjemploEditable(new JsonObject(), ex.LineNumber is long linea ? $"está mal escrito hacia la línea {linea + 1}" : "está mal escrito");
         }
     }
 

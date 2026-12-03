@@ -33,9 +33,9 @@ public sealed partial class ServicioActivos
             return new Error("Inversiones.Ajeno", "Un activo financiero no puede ser ajeno a la sociedad: sus compras son de la sociedad.", registro, null, "Desmarca «No es de la sociedad».");
         if (alta.Instrumento is not { } i || alta.Compra is not { } c)
             return new Error("Inversiones.FaltaIsin", "Falta el ISIN o la compra del activo financiero.", registro, null, "Escribe el ISIN, busca sus datos y escribe la compra.");
-        if (Isin.Error(i.Isin) is { } errorIsin) return new Error("Inversiones.IsinNoValido", errorIsin, registro);
+        if (Isin.Error(i.Isin) is { } errorIsin) return new Error("Inversiones.IsinNoValido", errorIsin, registro, null, "Corrige el ISIN en el alta y vuelve a pulsar «Buscar».");
         if (string.IsNullOrWhiteSpace(i.Nombre)) return new Error("Inversiones.SinNombre", "Falta el nombre del instrumento.", registro, null, "Escríbelo o búscalo por su ISIN.");
-        if (c.Validar(DateTime.Today) is { Count: > 0 } errores) return new Error("Inversiones.DatoNoValido", string.Join(" ", errores), registro);
+        if (c.Validar(DateTime.Today) is { Count: > 0 } errores) return new Error("Inversiones.DatoNoValido", string.Join(" ", errores), registro, null, "Corrige la compra en el alta y vuelve a pulsar «Crear el activo».");
         if (await ActivoConIsinAsync(ctx.IdSociedad, i.Isin) is { } otro)
             return new Error("Inversiones.IsinRepetido", $"El ISIN {Isin.Normalizar(i.Isin)} ya es el del activo {otro.Codigo}.", registro, null,
                 $"Para sumarle participaciones, cierra el alta y usa «Nueva compra…» en el menú contextual del activo {otro.Codigo}.");
@@ -116,7 +116,7 @@ public sealed partial class ServicioActivos
         var registro = $"Activo {idActivo}";
         if (!await PuedeAsync()) return Resultado<int>.Fallo(SinPermiso(registro));
         if (compra.Validar(DateTime.Today) is { Count: > 0 } errores)
-            return Resultado<int>.Fallo(errores.Select(e => new Error("Inversiones.DatoNoValido", e, registro)));
+            return Resultado<int>.Fallo(errores.Select(e => new Error("Inversiones.DatoNoValido", e, registro, null, "Corrige ese dato en el formulario y vuelve a guardar.")));
         return await _bd.EnTransaccionAsync(async s =>
         {
             var activo = await s.ConsultarPrimeroAsync("SELECT a.Codigo, a.FechaBaja, ai.IdInstrumentoFinanciero FROM Activos AS a INNER JOIN ActivosInversiones AS ai ON a.IdActivo = ai.IdActivo " +
@@ -126,7 +126,8 @@ public sealed partial class ServicioActivos
                 return Resultado<int>.Fallo(new Error("Inversiones.NoEsFinanciero", "Este activo no es un activo financiero (no tiene ISIN): no se le pueden añadir compras.", registro, null,
                     "Elige un activo de tipo «Inversión financiera»."));
             if (activo.Baja is not null)
-                return Resultado<int>.Fallo(new Error("Inversiones.DeBaja", $"El activo {activo.Codigo} está de baja: no se le pueden añadir compras.", $"Activo {activo.Codigo}"));
+                return Resultado<int>.Fallo(new Error("Inversiones.DeBaja", $"El activo {activo.Codigo} está de baja: no se le pueden añadir compras.", $"Activo {activo.Codigo}",
+                    "Un activo de baja ya no admite movimientos.", "Si la baja no es correcta, usa «Deshacer la baja…» en el menú contextual del listado de activos y vuelve a anotar la compra."));
             var id = await InsertarCompraAsync(s, idActivo, activo.Instrumento, compra);
             await RecalcularInversionAsync(s, idActivo, cambiarVersion: true);
             return Resultado<int>.Correcto(id);
@@ -144,7 +145,8 @@ public sealed partial class ServicioActivos
         if (importeTotalEur <= 0m)
             return Resultado<bool>.Fallo(new Error("Inversiones.CosteNoValido", "El importe total debe ser mayor que cero.", registro, null, "Escribe el importe que te ha confirmado el bróker."));
         if (decimal.Round(importeTotalEur, 2) != importeTotalEur)
-            return Resultado<bool>.Fallo(new Error("Inversiones.CosteNoValido", "El importe total va en euros con dos decimales como mucho.", registro));
+            return Resultado<bool>.Fallo(new Error("Inversiones.CosteNoValido", "El importe total va en euros con dos decimales como mucho.", registro, null,
+                "Escribe el importe con dos decimales como mucho, tal como te lo ha confirmado el bróker."));
         return await _bd.EnTransaccionAsync(async s =>
         {
             var op = await s.ConsultarPrimeroAsync("SELECT o.IdActivo, o.Tipo, o.LineaN43 FROM OperacionesInversion AS o INNER JOIN Activos AS a ON o.IdActivo = a.IdActivo " +
@@ -173,7 +175,7 @@ public sealed partial class ServicioActivos
         var registro = $"Activo {idActivo}";
         if (!await PuedeAsync()) return Resultado<int>.Fallo(SinPermiso(registro));
         if (venta.Validar(DateTime.Today, esVenta: true) is { Count: > 0 } errores)
-            return Resultado<int>.Fallo(errores.Select(e => new Error("Inversiones.DatoNoValido", e, registro)));
+            return Resultado<int>.Fallo(errores.Select(e => new Error("Inversiones.DatoNoValido", e, registro, null, "Corrige ese dato en el formulario y vuelve a guardar.")));
         return await _bd.EnTransaccionAsync(async s =>
         {
             var activo = await s.ConsultarPrimeroAsync("SELECT a.Codigo, a.FechaBaja, ai.IdInstrumentoFinanciero FROM Activos AS a INNER JOIN ActivosInversiones AS ai ON a.IdActivo = ai.IdActivo " +
@@ -184,7 +186,8 @@ public sealed partial class ServicioActivos
                     registro, null, "Elige un activo de tipo «Inversión financiera»."));
             if (activo.Baja is not null)
                 return Resultado<int>.Fallo(new Error("Inversiones.Inactivo", $"El activo {activo.Codigo} está inactivo desde el {activo.Baja:dd/MM/yyyy}: ya no tiene participaciones que vender.",
-                    $"Activo {activo.Codigo}"));
+                    $"Activo {activo.Codigo}", "Pasó a inactivo al venderse todas sus participaciones.",
+                    "Si esa venta no es correcta, corrígela en la pestaña Operaciones de la ficha del activo; si lo es, no queda nada que vender."));
             var ops = await MovimientosAsync(s, idActivo);
             var antes = CosteMedioInversion.Calcular(ops.Where(o => o.Fecha.Date <= venta.Fecha.Date)).Participaciones;
             var despues = CosteMedioInversion.Calcular([.. ops, new MovimientoCoste(int.MaxValue, OperacionDeInversion.TipoVenta, venta.Fecha, venta.Participaciones, venta.ImporteTotalEur)]);

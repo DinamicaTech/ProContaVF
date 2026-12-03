@@ -279,7 +279,9 @@ public sealed class ServicioRecepcionCorreo
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                avisos?.Add($"No he podido leer el buzón de {cuenta.Direccion}: {ex.Message}");
+                avisos?.Add(ErrorDeExcepcion.Texto(ex, $"No he podido leer el buzón de {cuenta.Direccion}.",
+                    "Suele pasar si no hay conexión a internet, el servidor de correo no responde o ha cambiado la contraseña o el servidor POP3 de la cuenta.",
+                    "Comprueba la conexión y prueba la cuenta en Configuración › Parámetros y tablas › Correo › Cuenta de correo («Probar recepción»)."));
             }
         }
         return cambios;
@@ -439,7 +441,9 @@ public sealed class ServicioRecepcionCorreo
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    return (EstadoAdjuntoRecibido.Error, null, null, $"No he podido procesar la factura: {ex.Message}");
+                    return (EstadoAdjuntoRecibido.Error, null, null, ErrorDeExcepcion.Texto(ex, $"No he podido procesar la factura «{a.Nombre}».",
+                        "Suele pasar si el PDF está dañado o protegido, o si la base de datos no estaba disponible en ese momento.",
+                        "Vuelve a procesarlo desde Correo › Correo recibido (menú contextual «Volver a procesar»); si sigue igual, regístrala desde Compras › Facturas recibidas."));
                 }
             case TipoAdjuntoRecibido.Norma43:
                 if (_extractos is null) return (EstadoAdjuntoRecibido.MotorPendiente, null, null, "Extracto Norma 43: la importación de extractos no está disponible en esta sesión; el fichero se conserva hasta entonces.");
@@ -451,7 +455,9 @@ public sealed class ServicioRecepcionCorreo
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    return (EstadoAdjuntoRecibido.Error, null, null, $"No he podido importar el extracto: {ex.Message}");
+                    return (EstadoAdjuntoRecibido.Error, null, null, ErrorDeExcepcion.Texto(ex, $"No he podido importar el extracto «{a.Nombre}».",
+                        "Suele pasar si el fichero no es un Norma 43 completo o la base de datos no estaba disponible en ese momento.",
+                        "Vuelve a procesarlo desde Correo › Correo recibido (menú contextual «Volver a procesar»); si sigue igual, impórtalo desde Bancos."));
                 }
             case TipoAdjuntoRecibido.Nomina:
                 if (_nominas is null) return (EstadoAdjuntoRecibido.MotorPendiente, null, null, "Fichero de nóminas: la importación de nóminas no está disponible en esta sesión; el fichero se conserva hasta entonces.");
@@ -463,7 +469,9 @@ public sealed class ServicioRecepcionCorreo
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    return (EstadoAdjuntoRecibido.Error, null, null, $"No he podido importar las nóminas: {ex.Message}");
+                    return (EstadoAdjuntoRecibido.Error, null, null, ErrorDeExcepcion.Texto(ex, $"No he podido importar las nóminas «{a.Nombre}».",
+                        "Suele pasar si el fichero de nóminas no tiene el formato esperado o la base de datos no estaba disponible en ese momento.",
+                        "Vuelve a procesarlo desde Correo › Correo recibido (menú contextual «Volver a procesar»); si sigue igual, impórtalo desde Nóminas."));
                 }
             default:
                 return (EstadoAdjuntoRecibido.NoReconocido, null, null, "No es un documento que ProContaVF procese.");

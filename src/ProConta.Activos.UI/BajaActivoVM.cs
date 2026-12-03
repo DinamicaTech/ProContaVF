@@ -186,7 +186,7 @@ public sealed class BajaActivoVM : ModeloVista
             Grabado = entrada;
             Grabada?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex) { Errores = $"· No se ha grabado la baja: {ex.Message} No se ha cambiado nada; vuelve a pulsar «Grabar la baja»."; }
+        catch (Exception ex) { Errores = "· " + FalloActivos.Texto(ex, "No se ha grabado la baja; no se ha cambiado nada.", "Vuelve a pulsar «Grabar la baja»."); }
         finally { Ocupado = false; }
     }
 }

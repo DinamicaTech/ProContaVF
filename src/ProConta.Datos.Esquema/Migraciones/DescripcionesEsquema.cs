@@ -36,7 +36,7 @@ internal static class EscritorDescripciones
         }
         catch (Exception ex) when (ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or System.Reflection.TargetInvocationException)
         {
-            return ex.Message;
+            return ex.Message; // texto técnico: motivo que el ActualizadorEsquema anota como aviso para quien da soporte
         }
         finally
         {
@@ -83,7 +83,7 @@ internal static class EscritorDescripciones
         }
         catch (Exception ex) when (ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or System.Reflection.TargetInvocationException)
         {
-            return (escritas, ex.Message);
+            return (escritas, ex.Message); // texto técnico: motivo que el ActualizadorEsquema anota como aviso para quien da soporte
         }
         finally
         {

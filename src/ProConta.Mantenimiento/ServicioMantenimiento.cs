@@ -98,14 +98,14 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         foreach (var r in borradas)
         {
             if (await Bloqueo(p, r, "borrar") is Error e) fallos.Add(new(r, [e]));
-            else if (!p.PermiteBaja) fallos.Add(new(r, [new Error("Mantenimiento.SinBaja", $"En {p.Titulo} no se borran registros.")]));
+            else if (!p.PermiteBaja) fallos.Add(new(r, [SinBaja(p)]));
         }
         foreach (var r in cambiadas)
         {
             if (await Bloqueo(p, r, r.EsNuevo ? "crear" : "cambiar") is Error e) { fallos.Add(new(r, [e])); continue; }
-            if (r.EsNuevo && !p.PermiteAlta) { fallos.Add(new(r, [new Error("Mantenimiento.SinAlta", $"En {p.Titulo} no se crean registros.")])); continue; }
+            if (r.EsNuevo && !p.PermiteAlta) { fallos.Add(new(r, [SinAlta(p)])); continue; }
             var errores = p.Validar(r).Where(x => campoIgnorado is null || !string.Equals(x.Campo, campoIgnorado, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (errores.Count > 0) fallos.Add(new(r, errores.Select(x => new Error("Mantenimiento.Campo", x.Mensaje, x.Campo)).ToList()));
+            if (errores.Count > 0) fallos.Add(new(r, errores.Select(ErrorDeCampo).ToList()));
         }
         if (fallos.Count > 0 || soloValidar) return new ResultadoFilas(0, 0, fallos, [], Validado: fallos.Count == 0);
         var borradasOk = 0;
@@ -154,10 +154,10 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
         var bloqueo = await Bloqueo(p, r, r.EsNuevo ? "crear" : "cambiar");
         if (bloqueo is not null) return Resultado<RegistroMantenimiento>.Fallo(bloqueo);
         // Un parámetro único (fila sola) que aún no existe se crea al guardarlo por primera vez.
-        if (r.EsNuevo && !p.PermiteAlta && p.Cardinalidad != Cardinalidad.Unico) return Resultado<RegistroMantenimiento>.Fallo(new Error("Mantenimiento.SinAlta", $"En {p.Titulo} no se crean registros."));
+        if (r.EsNuevo && !p.PermiteAlta && p.Cardinalidad != Cardinalidad.Unico) return Resultado<RegistroMantenimiento>.Fallo(SinAlta(p));
         var errores = p.Validar(r);
         if (errores.Count > 0)
-            return Resultado<RegistroMantenimiento>.Fallo(errores.Select(e => new Error("Mantenimiento.Campo", e.Mensaje, e.Campo)));
+            return Resultado<RegistroMantenimiento>.Fallo(errores.Select(ErrorDeCampo));
         var guardado = await p.GuardarAsync(r, c);
         // Con otros datos, la última prueba de la conexión ya no dice nada de lo guardado.
         if (guardado.EsCorrecto) OlvidarPrueba(p, c);
@@ -168,14 +168,14 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
     {
         var bloqueo = await Bloqueo(p, r, "borrar");
         if (bloqueo is not null) return Resultado.Fallo(bloqueo);
-        if (!p.PermiteBaja) return Resultado.Fallo(new Error("Mantenimiento.SinBaja", $"En {p.Titulo} no se borran registros."));
+        if (!p.PermiteBaja) return Resultado.Fallo(SinBaja(p));
         return await p.EliminarAsync(r, c);
     }
 
     public async Task<Resultado<ResultadoAccion>> EjecutarAsync(IProveedorMantenimiento p, string accion, RegistroMantenimiento r, ContextoMantenimiento c)
     {
         var a = p.Acciones.FirstOrDefault(x => x.Clave == accion);
-        if (a is null) return Resultado<ResultadoAccion>.Fallo(new Error("Mantenimiento.AccionDesconocida", $"La acción «{accion}» no existe en {p.Titulo}."));
+        if (a is null) return Resultado<ResultadoAccion>.Fallo(AccionDesconocida(accion, p.Titulo));
         if (a.Modifica && await Bloqueo(p, r, a.Texto.ToLowerInvariant()) is Error e) return Resultado<ResultadoAccion>.Fallo(e);
         var resultado = await p.EjecutarAsync(accion, r, c);
         if (p is IConEstadoConexion conexion && accion == conexion.AccionProbar)
@@ -222,20 +222,44 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
     public async Task<Resultado<ResultadoAccion>> ProponerAsync(IProveedorMantenimiento p, string accion, RegistroMantenimiento r, ContextoMantenimiento c)
     {
         var a = p.Acciones.FirstOrDefault(x => x.Clave == accion);
-        if (a is null) return Resultado<ResultadoAccion>.Fallo(new Error("Mantenimiento.AccionDesconocida", $"La acción «{accion}» no existe en {p.Titulo}."));
+        if (a is null) return Resultado<ResultadoAccion>.Fallo(AccionDesconocida(accion, p.Titulo));
         if (a.Modifica && await Bloqueo(p, r, a.Texto.ToLowerInvariant()) is Error e) return Resultado<ResultadoAccion>.Fallo(e);
         return await p.ProponerAsync(accion, r, c);
     }
 
     private async Task<Error?> Bloqueo(IProveedorMantenimiento p, RegistroMantenimiento r, string verbo)
     {
-        if (p.MotivoSoloConsulta is string m) return new Error("Mantenimiento.SoloConsulta", m, p.Titulo);
+        if (p.MotivoSoloConsulta is string m)
+            return new Error("Mantenimiento.SoloConsulta", $"«{p.Titulo}» es de solo consulta: aquí no se puede {verbo}.", p.Titulo, m,
+                "No hace falta cambiar nada en esta pantalla. Si crees que debe cambiarse, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.");
         if (!await puedeEditar())
             return new Error("Seguridad.SinPermiso", $"No tienes permiso para {verbo} en los mantenimientos: tu perfil es de consulta.", p.Titulo,
-                null, "Pídeselo a quien administra los permisos.");
-        if (r.MotivoSoloLectura is string ml && verbo != "crear") return new Error("Mantenimiento.SoloLectura", ml, p.TituloRegistro(r));
+                "Tu usuario está en un grupo que solo puede consultar.",
+                "Pide a quien administra los permisos que te dé el de edición en Configuración › Grupos y permisos.");
+        if (r.MotivoSoloLectura is string ml && verbo != "crear")
+            return new Error("Mantenimiento.SoloLectura", $"«{p.TituloRegistro(r)}» no se puede {verbo}.", p.TituloRegistro(r), ml,
+                "Déjalo como está; si hay que corregirlo, hazlo donde indica la causa.");
         return null;
     }
+
+    /// <summary>Error de un campo que no pasa la validación: el texto va al campo (borde rojo y ayuda) y, entero, al resumen.</summary>
+    public static Error ErrorDeCampo(ErrorCampo e) =>
+        new("Mantenimiento.Campo", e.Mensaje, e.Campo, null, "Corrige el campo marcado en rojo y vuelve a guardar.");
+
+    public static Error SinAlta(IProveedorMantenimiento p) =>
+        new("Mantenimiento.SinAlta", $"En «{p.Titulo}» no se crean registros.", p.Titulo,
+            "Este mantenimiento solo deja cambiar los registros que ya existen.",
+            "Quita la fila nueva (o descarta los cambios) y cambia uno de los registros de la lista.");
+
+    public static Error SinBaja(IProveedorMantenimiento p) =>
+        new("Mantenimiento.SinBaja", $"En «{p.Titulo}» no se borran registros.", p.Titulo,
+            "Este mantenimiento no deja borrar sus registros.",
+            "Descarta el borrado. Si lo que quieres es que no se use más, mira si tiene la casilla «Activo» y desmárcala.");
+
+    public static Error AccionDesconocida(string accion, string titulo) =>
+        new("Mantenimiento.AccionDesconocida", $"No encuentro la acción «{accion}» en «{titulo}».", titulo,
+            "La pantalla ha pedido una acción que este mantenimiento no tiene; es un fallo del programa, no de tus datos.",
+            "Cierra y vuelve a abrir la pantalla. Si sigue pasando, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.");
 
     public static string Plano(string? texto)
     {

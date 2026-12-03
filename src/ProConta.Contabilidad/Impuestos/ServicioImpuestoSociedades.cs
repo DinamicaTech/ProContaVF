@@ -88,7 +88,8 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
             return Resultado<PropuestaImpuestoSociedades>.Fallo(faltaCuenta);
         entrada ??= (await GuardadoAsync(ctx))?.Entrada ?? EntradaImpuestoSociedades.Vacia;
         if (CalculoImpuestoSociedades.Validar(entrada) is { } error)
-            return Resultado<PropuestaImpuestoSociedades>.Fallo(new Error("ImpuestoSociedades.Entrada", error, CalculoImpuestoSociedades.Descripcion(ctx.Ejercicio)));
+            return Resultado<PropuestaImpuestoSociedades>.Fallo(new Error("ImpuestoSociedades.Entrada", error, CalculoImpuestoSociedades.Descripcion(ctx.Ejercicio), null,
+                "Corrige ese dato en la pantalla Impuesto sobre Sociedades y vuelve a calcularlo."));
         return Resultado<PropuestaImpuestoSociedades>.Correcto(Calcular(ctx, await DatosAsync(ctx, c), entrada));
     }
 

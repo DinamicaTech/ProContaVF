@@ -8,6 +8,9 @@ namespace ProConta.Contabilidad.UI.CentrosCoste;
 /// <summary>Diálogos WPF de la pantalla de centros de coste (con el aspecto común de DialogoProConta).</summary>
 public sealed class DialogosCentrosCoste(Func<Window?> propietario) : IDialogosCentrosCoste
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     public bool Nuevo(NuevoCentroVM nuevo)
     {
         var vista = new VistaNuevoCentro { DataContext = nuevo };

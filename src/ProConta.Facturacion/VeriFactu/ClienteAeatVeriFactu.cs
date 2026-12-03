@@ -157,7 +157,7 @@ public static class ClasificadorVeriFactu
             return new(EstadoEnvioVeriFactu.ErrorPrevioEnvio, null, false, null, r.DescripcionError ?? "No se ha podido preparar el envío.");
         if (r.FalloComunicacion)
             return new(EstadoEnvioVeriFactu.ComunicacionDudosa, null, false, null,
-                $"No hay respuesta clara de la AEAT ({r.DescripcionError ?? "sin detalle"}). Puede que la haya recibido: al reintentar se reenvía el mismo registro, sin crear otro.");
+                "No hay respuesta clara de la AEAT: la conexión se ha cortado o ha tardado demasiado. Puede que la haya recibido: al reintentar se reenvía el mismo registro, sin crear otro.");
         var (estado, duplicado, estadoDuplicado, codigo, descripcion) = Analizar(r.RespuestaCompleta);
         estado ??= r.EstadoEnvioBiblioteca;
         codigo ??= r.CodigoError;

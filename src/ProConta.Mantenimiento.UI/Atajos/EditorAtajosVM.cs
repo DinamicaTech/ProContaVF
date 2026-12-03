@@ -164,7 +164,9 @@ public sealed class EditorAtajosVM : ModeloVista, IEditorMantenimiento
         }
         catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException or ArgumentException)
         {
-            _avisar($"No he podido guardar los atajos: {(ex is Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message)} Vuelve a pulsar Guardar; si sigue fallando, cierra y abre la pantalla.");
+            _avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido guardar los atajos.",
+                "Es posible que el fichero o la base de datos donde se guardan no esté disponible en este momento.",
+                "Vuelve a pulsar Guardar; si sigue fallando, cierra y abre la pantalla."));
             return false;
         }
         _catalogo.Aplicar(diferencias);

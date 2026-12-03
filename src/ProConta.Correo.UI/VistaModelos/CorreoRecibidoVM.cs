@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
+using ProConta.Datos.Persistencia;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
@@ -132,7 +133,8 @@ public sealed class CorreoRecibidoVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el correo recibido: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer el correo recibido.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Comprueba la conexión con la carpeta de datos y pulsa Actualizar (F5).");
         }
     }
 
@@ -158,7 +160,8 @@ public sealed class CorreoRecibidoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            MensajeEstado = $"No he podido leer el detalle: {ex.Message}";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer el detalle de este mensaje.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Pulsa Actualizar (F5) y vuelve a seleccionarlo.");
         }
     }
 
@@ -177,8 +180,9 @@ public sealed class CorreoRecibidoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Preguntar("No he podido leer el buzón", $"{ex.Message} Vuelve a intentarlo; si sigue igual, prueba la cuenta en Parámetros y tablas › Cuenta de correo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No he podido leer el buzón", [ErrorDeExcepcion.Explicar(ex, "Correo.BuzonIlegible", "No he podido mirar el buzón ahora.",
+                "Suele pasar si no hay conexión a internet, el servidor de correo no responde o la base de datos no está disponible.",
+                "Vuelve a intentarlo; si sigue igual, prueba la cuenta en Configuración › Parámetros y tablas › Correo › Cuenta de correo («Probar recepción»).")]);
         }
         finally
         {
@@ -199,7 +203,8 @@ public sealed class CorreoRecibidoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Preguntar("No se ha podido procesar", $"{ex.Message} Actualiza (F5) y vuelve a intentarlo.", null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No se ha podido procesar", [ErrorDeExcepcion.Explicar(ex, "Correo.NoReprocesado", "No he podido volver a procesar el mensaje.",
+                "Suele pasar si otro puesto lo estaba procesando a la vez o la base de datos no estaba disponible.", "Pulsa Actualizar (F5) y vuelve a intentarlo.", f.Asunto)]);
         }
         finally
         {

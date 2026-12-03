@@ -92,7 +92,7 @@ public sealed partial class FichaActivoVM
         catch (Exception ex)
         {
             EstadoCotizaciones = "";
-            AvisosCotizaciones = [$"No he podido actualizar las cotizaciones: {ex.Message} Se ven las guardadas; pulsa Actualizar (F5) para volver a intentarlo."];
+            AvisosCotizaciones = [FalloActivos.TextoCotizaciones(ex, "No he podido actualizar las cotizaciones; se ven las guardadas.", "Comprueba la conexión a internet y pulsa Actualizar (F5) para volver a intentarlo.")];
         }
     }
 

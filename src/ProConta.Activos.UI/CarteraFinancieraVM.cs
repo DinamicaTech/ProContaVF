@@ -299,9 +299,9 @@ public sealed class CarteraFinancieraVM : ModeloVista, IPestanaTrabajo
             if (_cartera is null)
             {
                 Estado = EstadoVista.Error;
-                MensajeEstado = $"No he podido leer los activos financieros: {ex.Message} Pulsa «Actualizar cotizaciones» para volver a intentarlo.";
+                MensajeEstado = FalloActivos.Texto(ex, "No he podido leer los activos financieros.", "Pulsa «Actualizar cotizaciones» para volver a intentarlo.");
             }
-            else Avisos = [$"No he podido actualizar las cotizaciones: {ex.Message} Se ven las guardadas; vuelve a pulsar «Actualizar cotizaciones»."];
+            else Avisos = [FalloActivos.TextoCotizaciones(ex, "No he podido actualizar las cotizaciones; se ven las guardadas.", "Comprueba la conexión a internet y vuelve a pulsar «Actualizar cotizaciones».")];
             EstadoCotizaciones = "";
         }
         finally { Ocupado = false; }

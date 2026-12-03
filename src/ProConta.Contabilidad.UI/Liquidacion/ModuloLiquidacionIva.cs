@@ -7,6 +7,9 @@ namespace ProConta.Contabilidad.UI.Liquidacion;
 /// <summary>Diálogos de la pantalla con los mensajes comunes; el motivo y el error, los mismos del Mayor.</summary>
 public sealed class DialogosLiquidacionIva(Func<Window?> propietario) : IDialogosLiquidacionIva
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     private readonly Mayor.DialogosMayor _comunes = new(propietario);
 
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>

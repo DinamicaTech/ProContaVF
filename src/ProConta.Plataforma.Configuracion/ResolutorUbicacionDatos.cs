@@ -59,12 +59,14 @@ public sealed class ResolutorUbicacionDatos(IAlmacenConfiguracionLocal almacen, 
         catch (InvalidDataException ex)
         {
             return Fallo("Configuracion.Danada", "No puedo leer la configuración local de este puesto.", almacen.Ruta,
-                $"El fichero está dañado: {ex.Message}", "Vuelve a elegir la base de datos; se guardará una configuración nueva.");
+                "El fichero de configuración está dañado (incompleto o editado a mano).", "Vuelve a elegir la base de datos; se guardará una configuración nueva.",
+                ProConta.Datos.Persistencia.ErrorDeExcepcion.Tecnico(ex));
         }
         catch (IOException ex)
         {
             return Fallo("Configuracion.Ilegible", "No puedo leer la configuración local de este puesto.", almacen.Ruta,
-                ex.Message, "Comprueba los permisos de tu perfil de Windows y vuelve a abrir el programa.");
+                "El fichero está abierto en otro programa o tu perfil de Windows no está disponible.", "Comprueba los permisos de tu perfil de Windows y vuelve a abrir el programa.",
+                ProConta.Datos.Persistencia.ErrorDeExcepcion.Tecnico(ex));
         }
 
         if (!string.IsNullOrWhiteSpace(local?.RutaBaseDatos))
@@ -93,7 +95,8 @@ public sealed class ResolutorUbicacionDatos(IAlmacenConfiguracionLocal almacen, 
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Resultado.Fallo(new Error("Configuracion.NoGuardada", "No he podido guardar la ubicación elegida.", almacen.Ruta,
-                ex.Message, "Comprueba los permisos de tu perfil de Windows; la configuración anterior sigue intacta."));
+                ex is UnauthorizedAccessException ? "Tu usuario de Windows no tiene permiso para escribir la configuración de este puesto." : "El fichero de configuración está abierto en otro programa o tu perfil de Windows no está disponible.",
+                "Comprueba los permisos de tu perfil de Windows; la configuración anterior sigue intacta.", ProConta.Datos.Persistencia.ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 
@@ -125,6 +128,6 @@ public sealed class ResolutorUbicacionDatos(IAlmacenConfiguracionLocal almacen, 
 
     private static string Normalizar(string ruta) => Path.GetFullPath(ruta.Trim().Trim('"'));
 
-    private static Resultado<UbicacionDatos> Fallo(string codigo, string mensaje, string? registro, string causa, string accion) =>
-        Resultado<UbicacionDatos>.Fallo(new Error(codigo, mensaje, registro, causa, accion));
+    private static Resultado<UbicacionDatos> Fallo(string codigo, string mensaje, string? registro, string causa, string accion, string? detalleTecnico = null) =>
+        Resultado<UbicacionDatos>.Fallo(new Error(codigo, mensaje, registro, causa, accion, detalleTecnico));
 }

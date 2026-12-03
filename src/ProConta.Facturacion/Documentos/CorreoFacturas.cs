@@ -31,7 +31,8 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
             return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Correo.FacturaBorrador", $"{f.Rotulo} es un borrador: solo se envían facturas validadas.", f.Rotulo, null,
                 "Valídala con «Validar…» y vuelve a enviarla."));
         var ejercicio = await sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
-        if (ejercicio is null) return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", f.Rotulo));
+        if (ejercicio is null) return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", f.Rotulo,
+            "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
 
         var documento = await pdf.ObtenerAsync(idFactura, actor);
         if (!documento.EsCorrecto) return Resultado<CorreoFacturaPreparado>.Fallo(documento.Errores);
@@ -42,8 +43,9 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Correo.PdfNoLeido", $"No he podido leer el PDF de {f.Rotulo}: {ex.Message}", f.Rotulo,
-                "Está abierto en otro programa que lo bloquea o se ha movido.", "Ciérralo y vuelve a enviar; si se ha movido, usa «Regenerar PDF»."));
+            return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Correo.PdfNoLeido", $"No he podido leer el PDF de {f.Rotulo} para adjuntarlo.", f.Rotulo,
+                ex is UnauthorizedAccessException ? "No tienes permiso para leer la carpeta de documentos de la empresa." : "Está abierto en otro programa que lo bloquea o se ha movido.",
+                "Ciérralo y vuelve a enviar; si se ha movido, usa «Regenerar PDF».", ProConta.Datos.Persistencia.ErrorDeExcepcion.Tecnico(ex)));
         }
 
         var destinatarios = new List<Destinatario>();

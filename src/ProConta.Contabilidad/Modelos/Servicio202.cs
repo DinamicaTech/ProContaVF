@@ -92,7 +92,7 @@ public sealed class Servicio202(IBaseDatos bd, ServicioPresentacionAeat presenta
     {
         var registro = $"Modelo 202 {periodo}P {ctx.Ejercicio}";
         if (periodo is < 1 or > 3)
-            return Resultado<(Declaracion202, DeclaracionAeat)>.Fallo(new Error("Modelo202.Periodo", "El periodo va de 1 a 3 (abril, octubre y diciembre).", registro));
+            return Resultado<(Declaracion202, DeclaracionAeat)>.Fallo(new Error("Modelo202.Periodo", "El periodo va de 1 a 3 (abril, octubre y diciembre).", registro, null, "Elige el periodo 1P, 2P o 3P."));
         var (desde, hasta) = Modelo202.Plazo(ctx.Ejercicio, periodo);
         if (Hoy < desde)
             return Resultado<(Declaracion202, DeclaracionAeat)>.Fallo(new Error("Modelo202.EnCurso", $"El plazo del {periodo}P de {ctx.Ejercicio} aún no ha empezado.", registro,

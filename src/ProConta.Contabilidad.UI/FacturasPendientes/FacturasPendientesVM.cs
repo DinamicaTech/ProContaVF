@@ -260,7 +260,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las facturas pendientes de recibir: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer las facturas pendientes de recibir");
         }
         finally { Ocupado = false; }
     }
@@ -316,7 +316,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
             var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, p.Ajustes, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
             if (!r.EsCorrecto)
             {
-                _dialogos.Error("No se han grabado las facturas pendientes de recibir", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+                _dialogos.MostrarErrores("No se han grabado las facturas pendientes de recibir", r.Errores);
                 return;
             }
             var c = r.Valor;
@@ -328,7 +328,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se han grabado las facturas pendientes de recibir", ex.Message);
+            _dialogos.MostrarErrores("No se han grabado las facturas pendientes de recibir", [FallosLectura.Grabar(ex, "FacturasPendientes.Grabar", "No he podido grabar el asiento de las facturas pendientes de recibir.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -343,13 +343,13 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.DeshacerAsync(_ctx.Trabajo, motivo, _ctx.Actor);
-            if (!r.EsCorrecto) { _dialogos.Error("No se han deshecho las facturas pendientes de recibir", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se han deshecho las facturas pendientes de recibir", r.Errores); return; }
             _ctx.Avisar($"Deshechas las facturas pendientes de recibir de {Ejercicio}: {Formatos.Plural(r.Valor, "asiento borrado", "asientos borrados")}.");
             _ctx.Cambiada?.Invoke();
         }
         catch (Exception ex)
         {
-            _dialogos.Error("No se han deshecho las facturas pendientes de recibir", ex.Message);
+            _dialogos.MostrarErrores("No se han deshecho las facturas pendientes de recibir", [FallosLectura.Grabar(ex, "FacturasPendientes.Deshacer", "No he podido borrar los asientos de las facturas pendientes de recibir.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();
@@ -360,7 +360,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         var nuevo = _ctx.NuevoEjercicio;
         PrevisionNuevoEjercicio prevision;
         try { prevision = await nuevo.PrevisionAsync(_ctx.Trabajo); }
-        catch (Exception ex) { _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", ex.Message); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", [FallosLectura.Grabar(ex, "Ejercicio.Crear", $"No he podido crear el ejercicio {Ejercicio + 1}.")]); return; }
         if (_dialogos.Preguntar($"Crear el ejercicio {prevision.Ejercicio}", $"Se copia de {Ejercicio}. Repetirlo no duplica nada: solo añade lo que falte.",
                 AccionCrearEjercicio.Detalle(prevision, Ejercicio),
                 new OpcionMensaje($"Crear {prevision.Ejercicio}", "Crea el ejercicio con lo que se lista", Principal: true), new OpcionMensaje("Cancelar", "No crea nada", Cancelar: true)) != 0)
@@ -369,7 +369,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await nuevo.CrearSiguienteAsync(_ctx.Trabajo);
-            if (!r.EsCorrecto) { _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", string.Join(Environment.NewLine + Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", r.Errores); return; }
             var c = r.Valor;
             _ctx.Avisar($"Ejercicio {c.Ejercicio.Ejercicio} {(c.Creado ? "creado" : "completado")}: {Formatos.Plural(c.CuentasCopiadas, "cuenta copiada", "cuentas copiadas")} y " +
                 $"{Formatos.Plural(c.SeriesCopiadas, "serie", "series")}.");
@@ -377,7 +377,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Error($"No se ha creado el ejercicio {Ejercicio + 1}", ex.Message);
+            _dialogos.MostrarErrores($"No se ha creado el ejercicio {Ejercicio + 1}", [FallosLectura.Grabar(ex, "Ejercicio.Crear", $"No he podido crear el ejercicio {Ejercicio + 1}.")]);
         }
         finally { Ocupado = false; }
         await CargarAsync();

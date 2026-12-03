@@ -24,11 +24,8 @@ public sealed record ContextoDocumentos(ServicioDocumentos Servicio, string IdSo
 }
 
 /// <summary>Diálogos del gestor documental (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosDocumentos
+public interface IDialogosDocumentos : IDialogosBase
 {
-    /// <summary>Devuelve el índice de la opción elegida.</summary>
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     void Error(string titulo, string mensaje, IReadOnlyList<string>? detalles = null);
 
     /// <summary>Elige uno o varios ficheros; null si se cancela.</summary>
@@ -129,7 +126,7 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
         var r = await contexto.Servicio.AnadirABandejaAsync(contexto.IdSociedad, rutas, mover, destino is null ? null : [destino], archivarSiListo: destino is not null);
         if (!r.EsCorrecto)
         {
-            dialogos.Error("No he podido añadir los documentos", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador())));
+            dialogos.MostrarErrores("No he podido añadir los documentos", r.Errores);
             return [];
         }
         var v = r.Valor;
@@ -147,7 +144,8 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
                 if (contexto.TrasAnadir is { } tras)
                 {
                     try { await tras(destino, [.. docs.Where(d => v.Anadidos.Contains(d.IdDocumento))]); }
-                    catch (Exception ex) when (ex is not OutOfMemoryException) { contexto.Avisar($"Documentos añadidos, pero no he podido terminar de procesarlos: {ex.Message}"); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { contexto.Avisar(ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "Documentos añadidos, pero no he podido terminar de procesarlos (los justificantes de la AEAT no se han registrado).",
+                        "Suele pasar si el PDF no se puede leer o la base de datos no estaba disponible en ese momento.", "Los documentos están guardados: ábrelos en Documentos y, si es un justificante, regístralo desde su pantalla.")); }
                 }
             }
         }

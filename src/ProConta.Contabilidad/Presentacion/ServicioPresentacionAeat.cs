@@ -136,7 +136,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         try { validacion = await ValidarAsync(d, cancelacion); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            validacion = new ValidacionAeat(null, [], [$"No he podido conectar con el servicio de validación de la AEAT: {ex.Message} Comprueba la conexión a internet y vuelve a intentarlo."]);
+            validacion = new ValidacionAeat(null, [], [$"No he podido conectar con el servicio de validación de la AEAT: {CausaConexion(ex)} Comprueba la conexión a internet y vuelve a intentarlo."]);
         }
         foreach (var e in validacion.Errores) bloqueos.Add($"La AEAT rechaza el fichero: {e}");
         if (d.FormaPago == 'I' && DeclaracionAeat.ErrorNrc(d.Nrc) is { } nrc) bloqueos.Add(nrc);
@@ -162,7 +162,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
-                bloqueos.Add($"No he podido comprobar en la AEAT si el {d.Modelo} del {d.Periodo} ya está presentado ({ex.Message}). " +
+                bloqueos.Add($"No he podido comprobar en la AEAT si el {d.Modelo} del {d.Periodo} ya está presentado: {CausaConexion(ex)} " +
                     (entorno == EntornoAeat.Pruebas ? "El entorno de pruebas de la AEAT solo funciona los días laborables de 8:00 a 15:00." : "Comprueba la conexión a internet y vuelve a intentarlo."));
             }
         }
@@ -214,7 +214,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
-                return Fallo($"No he podido conectar con la AEAT ({ex.Message}).",
+                return Fallo($"No he podido conectar con la AEAT: {CausaConexion(ex)}",
                     "No consta que se haya presentado, pero si la conexión se cortó después de enviar, la AEAT podría haberlo recibido.",
                     "Antes de repetirlo, pulsa «Actualizar» en la pantalla del modelo: consulta en la AEAT lo presentado. " +
                     (entorno == EntornoAeat.Pruebas ? "El entorno de pruebas solo funciona los días laborables de 8:00 a 15:00." : ""));
@@ -245,8 +245,10 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
             // La AEAT ya la tiene: que el operador no la pierda.
             var copia = await CopiaDeSeguridadAsync(d, r, fecha);
             return Resultado<PresentacionHecha>.Fallo(new Error("Presentacion.NoGuardada",
-                $"El {d.Modelo} se ha presentado (CSV {r.Csv}, justificante {r.Justificante}), pero no he podido guardarlo en la base de datos.", registro, ex.Message,
-                $"Guarda estos datos. La respuesta de la AEAT está en {copia}.", r.Json));
+                $"El {d.Modelo} se ha presentado (CSV {r.Csv}, justificante {r.Justificante}), pero no he podido guardarlo en la base de datos.", registro,
+                "La base de datos no ha aceptado el registro de la presentación (conexión perdida o base de datos bloqueada); la AEAT sí la tiene.",
+                $"No la vuelvas a presentar: pulsa «Consultar a la AEAT» en Modelos tributarios para que quede guardada. Mientras, guarda el CSV y el justificante; la respuesta de la AEAT está en {copia}.",
+                r.Json + Environment.NewLine + ErrorDeExcepcion.Tecnico(ex)));
         }
         guardada = guardada with { Id = id };
         if (!string.IsNullOrWhiteSpace(r.UrlPdf))
@@ -260,7 +262,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
             {
-                propios.Add($"Presentado, pero no he podido descargar o archivar el PDF justificante ({ex.Message}). Se puede volver a intentar con «Abrir el justificante».");
+                propios.Add($"Presentado, pero no he podido descargar o archivar el PDF justificante: {CausaPdf(ex)} Se puede volver a intentar con «Abrir el justificante».");
             }
         }
         else propios.Add("La AEAT no ha dado la dirección del PDF justificante" + (entorno == EntornoAeat.Pruebas ? " (en el entorno de pruebas puede no estar disponible)." : "."));
@@ -285,10 +287,23 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
         {
-            return Resultado<string>.Fallo(new Error("Presentacion.SinPdf", "No he podido descargar el PDF justificante.", $"Justificante {p.Justificante}", ex.Message,
-                $"Vuelve a intentarlo o descárgalo en la Sede de la AEAT con el CSV {p.Csv}."));
+            return Resultado<string>.Fallo(new Error("Presentacion.SinPdf", "No he podido descargar el PDF justificante.", $"Justificante {p.Justificante}", CausaPdf(ex),
+                $"Vuelve a intentarlo con «Abrir el justificante» o descárgalo en la Sede de la AEAT con el CSV {p.Csv}.", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
+
+    /// <summary>Por qué no se ha podido hablar con la AEAT, con palabras del operador (el texto técnico va al detalle).</summary>
+    private static string CausaConexion(Exception ex) => ex is TaskCanceledException
+        ? "La AEAT ha tardado demasiado en responder."
+        : "No hay conexión con la sede de la AEAT (sin internet, un cortafuegos o la sede fuera de servicio).";
+
+    /// <summary>Por qué no se ha podido descargar o archivar el PDF justificante.</summary>
+    private static string CausaPdf(Exception ex) => ex switch
+    {
+        UnauthorizedAccessException => "No tengo permiso para escribir en la carpeta de documentos.",
+        IOException => "La carpeta de documentos no está disponible o el fichero está abierto en otro programa.",
+        _ => CausaConexion(ex),
+    };
 
     // ---------- consulta de lo presentado (pantalla de modelos) ----------
 
@@ -316,8 +331,9 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return Resultado<(IReadOnlyList<DeclaracionPresentadaAeat>, EntornoAeat)>.Fallo(new Error("Presentacion.Consulta", $"No he podido consultar a la AEAT el {modelo}.", registro, ex.Message,
-                entorno == EntornoAeat.Pruebas ? "El entorno de pruebas de la AEAT solo funciona los días laborables de 8:00 a 15:00." : "Comprueba la conexión a internet y vuelve a intentarlo."));
+            return Resultado<(IReadOnlyList<DeclaracionPresentadaAeat>, EntornoAeat)>.Fallo(new Error("Presentacion.Consulta", $"No he podido consultar a la AEAT el {modelo}.", registro, CausaConexion(ex),
+                entorno == EntornoAeat.Pruebas ? "El entorno de pruebas de la AEAT solo funciona los días laborables de 8:00 a 15:00." : "Comprueba la conexión a internet y vuelve a intentarlo.",
+                ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

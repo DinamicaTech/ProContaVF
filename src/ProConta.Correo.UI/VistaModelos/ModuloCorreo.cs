@@ -1,4 +1,5 @@
 using System.Windows;
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.UI.Base.Contenedor;
@@ -123,7 +124,8 @@ public sealed class ModuloCorreo : IEnvioCorreoInteractivo
             }
             catch (Exception ex)
             {
-                noPreparados.Add($"{p.Referencia}: no he podido prepararlo ({ex.Message}).");
+                noPreparados.Add($"{p.Referencia}: " + ErrorDeExcepcion.Texto(ex, "no he podido prepararlo (el documento o su PDF).",
+                    "Suele pasar si el documento ha cambiado o la carpeta de documentos no está disponible.", "Ábrelo, comprueba que se ve bien y envíalo de nuevo desde su pantalla."));
             }
         }
         hechos = 0;

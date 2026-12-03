@@ -209,7 +209,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los centros de coste: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los centros de coste");
         }
         finally { Ocupado = false; }
     }
@@ -430,7 +430,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
             if (!r.EsCorrecto)
             {
                 GuardadoFallido = true;
-                _dialogos.Error("No he podido guardar el centro", r.Error!.TextoOperador());
+                _dialogos.MostrarErrores("No he podido guardar el centro", [r.Error!]);
                 return false;
             }
             _ctx.Avisar($"Centro {_codigo.Trim()} guardado.");
@@ -438,7 +438,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             GuardadoFallido = true;
-            _dialogos.Error("No he podido guardar el centro", $"{ex.Message} No se ha cambiado nada. Vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No he podido guardar el centro", [FallosLectura.Grabar(ex, "CentrosCoste.Guardar", "No he podido guardar el centro de coste: no se ha cambiado nada.", "Vuelve a guardarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
             return false;
         }
         finally { Ocupado = false; }
@@ -512,10 +512,10 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.ReactivarAsync(_ctx.IdSociedad, ids);
-            if (!r.EsCorrecto) { _dialogos.Error("No he podido reactivar", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No he podido reactivar", [r.Error!]); return; }
             _ctx.Avisar(r.Valor > ids.Count ? $"{Formatos.Plural(r.Valor, "centro reactivado", "centros reactivados")}: también sus padres, que estaban de baja." : $"{Formatos.Plural(r.Valor, "centro reactivado", "centros reactivados")}.");
         }
-        catch (Exception ex) { _dialogos.Error("No he podido reactivar", $"{ex.Message} Vuelve a intentarlo."); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido reactivar", [FallosLectura.Grabar(ex, "CentrosCoste.Reactivar", "No he podido reactivar el centro de coste.", "Vuelve a intentarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); return; }
         await RecargarYSeleccionar(ids, null);
     }
 
@@ -531,9 +531,9 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         try
         {
             var e = await _ctx.Servicio.EliminarAsync(_ctx.IdSociedad, c.IdCentroCoste);
-            if (!e.EsCorrecto) { _dialogos.Error("No he podido eliminar el centro", e.Error!.TextoOperador()); return; }
+            if (!e.EsCorrecto) { _dialogos.MostrarErrores("No he podido eliminar el centro", [e.Error!]); return; }
         }
-        catch (Exception ex) { _dialogos.Error("No he podido eliminar el centro", $"{ex.Message} No se ha borrado nada. Vuelve a intentarlo."); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido eliminar el centro", [FallosLectura.Grabar(ex, "CentrosCoste.Eliminar", "No he podido eliminar el centro de coste: no se ha borrado nada.", "Vuelve a intentarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); return; }
         _ctx.Avisar($"Centro {c.Codigo} eliminado.");
         _ficha = null;
         _marcados.Clear();

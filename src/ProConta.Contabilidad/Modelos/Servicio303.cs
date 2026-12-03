@@ -115,7 +115,7 @@ public sealed class Servicio303(IBaseDatos bd, ServicioPresentacionAeat presenta
         CancellationToken c = default)
     {
         var registro = $"Modelo 303 {trimestre}T {ctx.Ejercicio}";
-        if (trimestre is < 1 or > 4) return Resultado<(Declaracion303, DeclaracionAeat)>.Fallo(new Error("Modelo303.Trimestre", "El trimestre va de 1 a 4.", registro));
+        if (trimestre is < 1 or > 4) return Resultado<(Declaracion303, DeclaracionAeat)>.Fallo(new Error("Modelo303.Trimestre", "El trimestre va de 1 a 4.", registro, null, "Elige un trimestre del 1T al 4T."));
         var fin = CalculoLiquidacionIva.FinTrimestre(ctx.Ejercicio, trimestre);
         if (Hoy <= fin)
             return Resultado<(Declaracion303, DeclaracionAeat)>.Fallo(new Error("Modelo303.EnCurso", $"El {trimestre}T de {ctx.Ejercicio} aún no ha terminado.", registro,

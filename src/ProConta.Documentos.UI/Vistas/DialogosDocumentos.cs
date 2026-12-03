@@ -8,6 +8,9 @@ namespace ProConta.Documentos.UI.Vistas;
 /// <summary>Diálogos del gestor documental con <see cref="DialogoProConta"/> y <see cref="ServicioMensajes"/>.</summary>
 public sealed class DialogosDocumentos(Func<Window?> propietario) : IDialogosDocumentos
 {
+    public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores, explicacion, opciones);
+
     public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) =>
         ServicioMensajes.Preguntar(propietario(), titulo, mensaje, detalles, opciones);
 
@@ -168,7 +171,8 @@ public sealed class DialogosDocumentos(Func<Window?> propietario) : IDialogosDoc
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Error("No se ha podido abrir", $"No he podido abrir {ruta}: {ex.Message} Puede que no haya ningún programa para este tipo de fichero; ábrelo desde el Explorador con «Mostrar en la carpeta».");
+            MostrarErrores("No se ha podido abrir", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Documentos.NoAbierto", $"No he podido abrir {System.IO.Path.GetFileName(ruta)}.",
+                "Puede que no haya ningún programa para este tipo de fichero, o que el fichero ya no esté en su carpeta.", "Ábrelo desde el Explorador con «Mostrar en la carpeta».", ruta)]);
         }
     }
 
@@ -177,7 +181,8 @@ public sealed class DialogosDocumentos(Func<Window?> propietario) : IDialogosDoc
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{ruta}\"") { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Error("No se ha podido abrir la carpeta", $"{ex.Message} El fichero está en {ruta}.");
+            MostrarErrores("No se ha podido abrir la carpeta", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Documentos.CarpetaNoAbierta", "No he podido abrir la carpeta del fichero en el Explorador.",
+                "Puede que la carpeta de documentos no esté disponible en este momento.", $"Ábrela tú desde el Explorador de Windows: el fichero está en {ruta}.", ruta)]);
         }
     }
 }

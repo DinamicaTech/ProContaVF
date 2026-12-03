@@ -97,7 +97,8 @@ public sealed class Servicio193(IBaseDatos bd, ServicioTgvi? tgvi = null, IReloj
         var d = await CalcularAsync(ctx, c);
         if (d.Perceptores.Count == 0)
             return Resultado<(Declaracion193, DeclaracionInformativa)>.Fallo(new Error("Modelo193.SinDividendos", $"No hay dividendos con retención en {ctx.Ejercicio}.", registro,
-                "El 193 resume las retenciones de los dividendos del año; sin repartos no se presenta."));
+                "El 193 resume las retenciones de los dividendos del año; sin repartos no se presenta.",
+                "No hace falta presentarlo. Si hubo un reparto, regístralo en Reparto de dividendos y vuelve a calcularlo."));
         if (!d.Valida)
             return Resultado<(Declaracion193, DeclaracionInformativa)>.Fallo(new Error("Modelo193.Errores", $"El 193 de {ctx.Ejercicio} no se puede presentar todavía.", registro,
                 string.Join(" ", d.Errores), "Completa los datos que se indican y vuelve a intentarlo."));

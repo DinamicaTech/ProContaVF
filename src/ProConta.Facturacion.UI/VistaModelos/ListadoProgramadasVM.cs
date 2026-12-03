@@ -365,7 +365,8 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+            MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
+                : ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las facturas programadas.", "Ha fallado algo inesperado al leerlas.", "Pulsa «Reintentar»; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
         }
     }
@@ -492,8 +493,9 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             // Un fallo inesperado no se pierde en silencio: se explica y se puede repetir.
-            _modulo.Dialogos.Preguntar("No se ha podido generar", $"Ha fallado la generación de programadas: {ex.Message} Lo que ya se hubiera creado está guardado; actualiza el listado y vuelve a intentarlo.", [ex.ToString()],
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _modulo.Dialogos.MostrarErrores("No se ha podido generar", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Programadas.GeneracionFallida", "Ha fallado la generación de programadas.",
+                "Ha fallado algo inesperado a mitad del lote; lo que ya se hubiera creado está guardado.",
+                "Actualiza el listado de Facturas programadas y vuelve a generar las que falten; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
     }
 

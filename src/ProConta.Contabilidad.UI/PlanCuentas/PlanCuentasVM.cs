@@ -299,7 +299,7 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el plan de cuentas: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer el plan de cuentas");
         }
         finally { Ocupado = false; }
     }
@@ -553,7 +553,7 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
             if (!r.EsCorrecto)
             {
                 GuardadoFallido = true;
-                _dialogos.Error("No he podido guardar la cuenta", r.Error!.TextoOperador());
+                _dialogos.MostrarErrores("No he podido guardar la cuenta", [r.Error!]);
                 return false;
             }
             _ctx.Avisar($"Guardada la {c.Codigo} en {_arbol?.Plan.AlcanceTexto ?? _ctx.Trabajo.Ejercicio.ToString(CultureInfo.InvariantCulture)}.");
@@ -561,7 +561,7 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             GuardadoFallido = true;
-            _dialogos.Error("No he podido guardar la cuenta", $"{ex.Message} No se ha cambiado nada. Vuelve a intentarlo.");
+            _dialogos.MostrarErrores("No he podido guardar la cuenta", [FallosLectura.Grabar(ex, "PlanCuentas.Guardar", "No he podido guardar la cuenta: no se ha cambiado nada.", "Vuelve a guardarla en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
             return false;
         }
         finally { Ocupado = false; }
@@ -657,10 +657,10 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
         try
         {
             var r = await _ctx.Servicio.ReactivarAsync(_ctx.Trabajo, ids);
-            if (!r.EsCorrecto) { _dialogos.Error("No he podido reactivar", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No he podido reactivar", [r.Error!]); return; }
             _ctx.Avisar($"{Formatos.Plural(r.Valor, "subcuenta reactivada", "subcuentas reactivadas")} en {_arbol?.Plan.AlcanceTexto}.");
         }
-        catch (Exception ex) { _dialogos.Error("No he podido reactivar", $"{ex.Message} Vuelve a intentarlo."); return; }
+        catch (Exception ex) { _dialogos.MostrarErrores("No he podido reactivar", [FallosLectura.Grabar(ex, "PlanCuentas.Reactivar", "No he podido reactivar la cuenta.", "Vuelve a intentarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]); return; }
         await RecargarYSeleccionar(ids);
     }
 

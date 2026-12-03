@@ -713,7 +713,9 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         }
         catch (Exception ex)
         {
-            ErrorCarga = $"No he podido leer los datos de facturación: {ex.Message}";
+            ErrorCarga = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer los datos de facturación (series, tipos de IVA, formas de pago…).",
+                "La base de datos no está disponible ahora o ha fallado algo inesperado al leerla.",
+                "Cierra la factura y vuelve a abrirla; si se repite, avisa a quien te da soporte.");
         }
     }
 
@@ -913,8 +915,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         var guardado = await _s.Conceptos.GuardarAsync(concepto, elegida.Codigo, _s.Trabajo);
         if (guardado.EsCorrecto) _modulo.Avisar($"Cuenta {elegida.Codigo} guardada en el concepto «{concepto.Nombre}».");
         else
-            _modulo.Dialogos.Preguntar("No he podido guardar la cuenta en el concepto", string.Join(" ", guardado.Errores.Select(e => e.Mensaje)), null,
-                new OpcionMensaje("Entendido", "La línea conserva la cuenta elegida", Principal: true, Cancelar: true));
+            MostrarErrores("No he podido guardar la cuenta en el concepto", guardado.Errores, "La línea conserva la cuenta elegida.");
     }
 
     internal void MoverLinea(LineaFacturaVM l, int desplazamiento)
@@ -1017,7 +1018,9 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         }
         catch (Exception ex)
         {
-            return $"{aviso} No he podido actualizar los asientos de banco enlazados ({ex.Message}): hazlo desde Líneas N43 con «Actualizar textos del asiento».";
+            return $"{aviso} " + ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido actualizar los asientos de banco enlazados.",
+                "La factura sí está guardada; lo que falla es rehacer el texto de sus asientos de banco.",
+                "Hazlo desde Líneas N43 con «Actualizar textos del asiento».");
         }
     }
 
@@ -1126,8 +1129,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.Preguntar("No se ha podido enviar", $"Ha fallado el envío por correo: {ex.Message} Lo que ya se hubiera enviado consta en Correo › Correo enviado; revísalo antes de repetir.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            MostrarErrores("No se ha podido enviar", [ModuloFacturacion.ErrorEnvioCorreo(ex, "Ha fallado el envío por correo.")]);
         }
     }
 
@@ -1137,7 +1139,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         if (_p is not null)
         {
             var d = await _s.Programadas.DuplicarAsync(_p.IdFacturaProgramada, _s.Actor);
-            if (!d.Guardada) { MostrarErrores("No se ha duplicado", d.Incidencias.Select(i => new Error(i.Codigo, i.Mensaje)).ToList()); return; }
+            if (!d.Guardada) { MostrarErrores("No se ha duplicado", d.Incidencias.Select(i => new Error(i.Codigo, i.Mensaje, _p.Rotulo, null, i.Accion ?? "Corrige la programada original y vuelve a duplicarla.")).ToList()); return; }
             _modulo.ProgramadaCambiada(d.Programada!.IdFacturaProgramada);
             _modulo.AbrirProgramada(d.Programada.IdFacturaProgramada);
             _modulo.Avisar($"Creada {d.Programada.Rotulo} a partir de {_p.Rotulo}, pausada y sin facturas generadas: revísala y reanúdala.");

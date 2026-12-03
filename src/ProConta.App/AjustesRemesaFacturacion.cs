@@ -35,7 +35,7 @@ public sealed class AjustesRemesaFacturacion(AjustesCobroFacturas ajustes, IBase
         foreach (var a in elegidos)
         {
             var plan = await ajustes.PlanAsync(a.IdFactura, a.Cobrado);
-            if (plan is null) { fallos.Add($"La factura {a.IdFactura} ya no existe."); continue; }
+            if (plan is null) { fallos.Add($"La factura {a.IdFactura} ya no existe: puede que otro puesto la haya eliminado. Pulsa Actualizar (F5) en Líneas N43 y vuelve a elegir los ajustes."); continue; }
             if (a.ActualizarProgramada)
             {
                 var p = await ajustes.ActualizarProgramadaAsync(a.IdFactura, a.Cobrado, actor);

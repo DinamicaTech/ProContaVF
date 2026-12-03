@@ -30,7 +30,8 @@ public sealed class ClienteBce(HttpClient http)
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             return Resultado<IReadOnlyList<(DateTime, decimal)>>.Fallo(new Error("Bce.SinConexion", "No he podido conectar con el Banco Central Europeo para el cambio de divisa.", null,
-                ex.Message, "Comprueba la conexión a internet y vuelve a intentarlo; si no, escribe el precio en euros a mano."));
+                ex is TaskCanceledException ? "No ha respondido a tiempo." : "No hay conexión a internet o el servicio no está disponible.", "Comprueba la conexión a internet y vuelve a intentarlo; si no, escribe el precio en euros a mano.",
+                DetalleTecnico: ex.Message));
         }
     }
 

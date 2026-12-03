@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
+using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Importacion;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
@@ -34,9 +35,8 @@ public sealed class AltaCuentaVM(CuentaDesconocida cuenta, IReadOnlyList<CuentaC
 }
 
 /// <summary>Diálogos de la pantalla Bancos (en pruebas se sustituyen por respuestas fijas).</summary>
-public interface IDialogosBancos
+public interface IDialogosBancos : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
     /// <summary>Elige un fichero Norma 43; null si se cancela.</summary>
     string? ElegirFichero();
     /// <summary>Pide un texto obligatorio; null si se cancela.</summary>
@@ -213,7 +213,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las cuentas bancarias: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer las cuentas bancarias.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
     }
 
@@ -233,7 +233,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            MensajeEstado = $"No he podido leer los extractos de la cuenta: {ex.Message}";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer los extractos de la cuenta.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
         Avisar(nameof(SinLotes));
     }
@@ -248,7 +248,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            MensajeEstado = $"No he podido leer las incidencias del lote: {ex.Message}";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer las incidencias del lote.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
     }
 
@@ -299,13 +299,14 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _dialogos.Preguntar("No he podido leer el fichero", $"{ex.Message} Comprueba que el fichero existe y que no lo tiene abierto otro programa, y vuelve a importarlo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No he podido leer el fichero", [ErrorDeExcepcion.Explicar(ex, "N43.FicheroIlegible", $"No he podido leer «{Path.GetFileName(ruta)}».",
+                ex is UnauthorizedAccessException ? "No tengo permiso para leer ese fichero o su carpeta." : "El fichero no existe, la carpeta no está disponible o lo tiene abierto otro programa.",
+                "Comprueba que el fichero existe y ciérralo en el otro programa, y vuelve a importarlo con «Importar N43…».")]);
         }
         catch (Exception ex)
         {
-            _dialogos.Preguntar("No se ha podido importar", $"{ex.Message} No se ha guardado nada. Actualiza (F5) y vuelve a intentarlo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No se ha podido importar", [ErrorDeExcepcion.Explicar(ex, "N43.ImportacionFallida", $"No he podido importar «{Path.GetFileName(ruta)}»: no se ha guardado nada.",
+                "La base de datos no ha aceptado la importación (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) y vuelve a importarlo; si sigue, copia el aviso y pásalo a quien te da soporte.")]);
         }
         finally
         {
@@ -348,12 +349,12 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
                 _contexto.Avisar($"Lote «{lote.Fichero}» revertido. Para recuperarlo, vuelve a importar el mismo fichero.");
             }
             else
-                _dialogos.Preguntar("No se puede revertir", r.Error!.TextoOperador(), null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+                _dialogos.MostrarErrores("No se puede revertir", [r.Error!], null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
         }
         catch (Exception ex)
         {
-            _dialogos.Preguntar("No se ha podido revertir", $"{ex.Message} No se ha cambiado nada. Actualiza (F5) y vuelve a intentarlo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No se ha podido revertir", [ErrorDeExcepcion.Explicar(ex, "N43.ReversionFallida", $"No he podido revertir «{lote.Fichero}»: no se ha cambiado nada.",
+                "La base de datos no ha aceptado el cambio (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) y vuelve a intentarlo; si sigue, copia el aviso y pásalo a quien te da soporte.")]);
         }
         finally
         {

@@ -78,6 +78,9 @@ public partial class PantallaCasillasModelo : UserControl
 /// </summary>
 public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDialogosModelosTributarios
 {
+    public void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
+        ServicioMensajes.MostrarErrores(propietario(), titulo, errores);
+
     public bool Conformidad(ConformidadPresentacion c, Action verPdf)
     {
         var dlg = new DialogoProConta

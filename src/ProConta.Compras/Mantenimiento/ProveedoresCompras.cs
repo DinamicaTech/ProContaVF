@@ -590,7 +590,9 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado.Fallo(new Error("Certificado.Guardar", $"Los datos de la empresa se han guardado, pero el certificado y el entorno de VeriFactu no: {ex.Message}. Vuelve a elegirlo y guarda otra vez.", Titulo));
+            return Resultado.Fallo(ErrorDeExcepcion.Explicar(ex, "Certificado.Guardar", "Los datos de la empresa se han guardado, pero el certificado y el entorno de VeriFactu no.",
+                "No he podido escribir la configuración de VeriFactu de esta empresa en la base de datos.",
+                "Vuelve a elegir el certificado y el entorno y guarda otra vez; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.", Titulo));
         }
         return Resultado.Correcto();
     }
@@ -598,11 +600,13 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
     public async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c)
     {
         if (registro.Clave is not { } clave)
-            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinGuardar", "Guarda antes la empresa y su certificado.", Titulo));
+            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinGuardar", "No puedo probar el certificado de una empresa que aún no está guardada.", Titulo,
+                "La prueba usa el certificado guardado de la empresa.", "Guarda antes la empresa y su certificado y vuelve a pulsar «Probar el certificado con la AEAT»."));
         var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
         var nif = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT CIF FROM Sociedades WHERE IdSociedad = ?", id)) as string;
         if (string.IsNullOrWhiteSpace(nif))
-            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinNif", "La empresa no tiene NIF: escríbelo en «CIF», guarda y vuelve a probar.", Titulo));
+            return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinNif", "La empresa no tiene NIF.", Titulo,
+                "La prueba consulta en la AEAT el NIF de la empresa con su certificado.", "Escríbelo en el campo «CIF» de la empresa, guarda y vuelve a probar."));
         Proveedores.ResultadoNifAeat r;
         try
         {
@@ -611,13 +615,15 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException)
         {
-            r = Proveedores.ResultadoNifAeat.SinConsultar($"No he podido conectar con la AEAT: {ex.Message}");
+            r = Proveedores.ResultadoNifAeat.SinConsultar(ex is System.Security.Cryptography.CryptographicException
+                ? "No he podido usar el certificado elegido para conectar con la AEAT."
+                : "No he podido conectar con la AEAT: no hay conexión a internet o la AEAT no ha respondido a tiempo.");
         }
         if (r.Identificado) return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La AEAT responde con este certificado: el NIF {nif.Trim()} es de {r.RazonSocial}."));
         return r.Consultado
             ? Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La AEAT responde con este certificado, pero no identifica el NIF {nif.Trim()}: {r.Motivo}"))
             : Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinAeat", r.Motivo ?? "No he podido consultar la AEAT.", Titulo, null,
-                "Comprueba que el certificado elegido está instalado en este equipo con su clave privada y que no ha caducado."));
+                "Comprueba que hay conexión a internet y que el certificado elegido está instalado en este equipo con su clave privada y no ha caducado; luego vuelve a probar."));
     }
 }
 

@@ -329,7 +329,7 @@ public sealed class ServicioProgramadas
             }
             catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
             {
-                incidencias.Add($"{FacturaProgramada.RotuloDe(id)}: {(ex is ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message)}");
+                incidencias.Add($"{FacturaProgramada.RotuloDe(id)}: {(ex is ExcepcionDatos d ? d.Error.TextoOperador() : ErrorDeExcepcion.Texto(ex, "No he podido generar su factura.", "Ha fallado algo inesperado al crearla; las demás programadas siguen su curso.", "Actualiza la lista de Facturas programadas y vuelve a generar esta; si se repite, avisa a quien te da soporte."))}");
             }
         }
 
@@ -428,7 +428,8 @@ public sealed class ServicioProgramadas
             }
             catch (UnicidadException)
             {
-                resultado = Resultado<FacturaVenta>.Fallo(new Error("Programadas.Duplicada", $"ya existe la factura del vencimiento del {vencimiento:dd/MM/yyyy}; no se crea otra."));
+                resultado = Resultado<FacturaVenta>.Fallo(new Error("Programadas.Duplicada", $"ya existe la factura del vencimiento del {vencimiento:dd/MM/yyyy}; no se crea otra.", null, null,
+                    "No hace falta hacer nada: esa factura ya está en Ventas › Facturas."));
             }
 
             if (!resultado.EsCorrecto)

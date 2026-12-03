@@ -115,7 +115,8 @@ public sealed class VistaPrevia : ContentControl
         catch (Exception ex)
         {
             _iniciando = false;
-            _aviso.Text = $"No puedo enseñar la vista previa ({ex.Message}). Ábrelo con «Abrir».";
+            _aviso.Text = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No puedo enseñar la vista previa.", "Suele pasar si en este equipo falta el componente de Windows que muestra los PDF (WebView2) o el fichero no está disponible.",
+                "Ábrelo con «Abrir».");
         }
     }
 }

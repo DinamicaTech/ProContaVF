@@ -245,7 +245,7 @@ public sealed class AltaActivoVM : ModeloVista
             Elegida = r.Valor.Propuesta;
             if (r.Valor.Propuesta is null) { Compra.Referencia = null; Avisar(nameof(TextoElegida)); }
         }
-        catch (Exception ex) { Errores = $"· No he podido buscar el ISIN: {ex.Message} Vuelve a pulsar «Buscar»."; }
+        catch (Exception ex) { Errores = "· " + FalloActivos.TextoCotizaciones(ex, "No he podido buscar el ISIN.", "Comprueba la conexión a internet y vuelve a pulsar «Buscar»; si no, escribe tú el nombre y los datos del instrumento."); }
         finally { Buscando = false; }
     }
 
@@ -406,7 +406,7 @@ public sealed class AltaActivoVM : ModeloVista
             IdCreado = r.Valor;
             Creado?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex) { Errores = $"No se ha creado el activo: {ex.Message} No se ha grabado nada; vuelve a pulsar «Crear el activo»."; }
+        catch (Exception ex) { Errores = FalloActivos.Texto(ex, "No se ha creado el activo; no se ha grabado nada.", "Vuelve a pulsar «Crear el activo»."); }
         finally { Ocupado = false; }
     }
 

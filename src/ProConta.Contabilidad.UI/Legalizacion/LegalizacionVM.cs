@@ -191,7 +191,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         {
             _cargandoEjercicios = false;
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los ejercicios de la sociedad: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, "leer los ejercicios de la sociedad");
         }
     }
 
@@ -214,7 +214,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido reunir los libros de {e.Ejercicio}: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = FallosLectura.Leer(ex, $"reunir los libros de {e.Ejercicio}");
         }
         finally
         {
@@ -249,7 +249,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _ctx.Avisar($"No he podido generar los libros: {ex.Message} Vuelve a pulsar «Generar los libros».");
+            _ctx.Avisar(FallosLectura.Fichero(ex, "generar los libros", "vuelve a pulsar «Generar los libros»"));
         }
         finally
         {

@@ -92,12 +92,12 @@ public sealed partial class FichaActivoVM
         try
         {
             var r = await _modulo.Contexto.Servicio.CambiarCosteLoteAsync(_modulo.Contexto.Trabajo, o.IdOperacion, v);
-            if (!r.EsCorrecto) { _modulo.Dialogos.Error("No se ha cambiado el coste", string.Join(Environment.NewLine, r.Errores.Select(e => e.TextoOperador()))); return; }
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha cambiado el coste", r.Errores); return; }
             _modulo.Contexto.Avisar($"{(o.EsCompra ? "Coste del lote" : "Importe de la venta")} del {Formatos.Fecha(o.Fecha)}: {Formatos.Importe(v)}.");
             _modulo.Cambiado();
             await RecargarTrasCompraAsync();
         }
-        catch (Exception ex) { _modulo.Dialogos.Error("No se ha cambiado el coste", $"{ex.Message} No se ha grabado nada; vuelve a intentarlo."); }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No se ha cambiado el coste", [FalloActivos.Explicar(ex, "Activos.CambiarCoste", "No he podido cambiar el importe de la operación; no se ha grabado nada.", "Vuelve a cambiarlo.")]); }
     }
 
     /// <summary>Tras una compra o un cambio de coste: vuelve a leer la ficha (coste y fecha de compra) y las operaciones, sin tocar lo que se esté editando.</summary>
