@@ -17,6 +17,7 @@ namespace ProConta.Contabilidad.Tests;
 /// se rehace o se borra al cambiar la definitiva. Datos sintéticos.
 /// </summary>
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class BienesInversionAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();

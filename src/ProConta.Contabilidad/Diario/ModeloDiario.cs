@@ -166,13 +166,16 @@ public sealed record FiltroDiario
     public string? Origen { get; init; }
     public bool? Punteado { get; init; }
     public int? IdCentroCoste { get; init; }
+    /// <summary>Nombre de la plantilla con que se hizo el asiento («Ver los asientos hechos con ella» del mantenimiento de plantillas).</summary>
+    public string? Plantilla { get; init; }
 
     /// <summary>True si algún filtro actúa sobre los apuntes (en la vista por asiento, el resto del asiento se ve apagado).</summary>
     public bool FiltraApuntes => !string.IsNullOrWhiteSpace(Texto) || !string.IsNullOrWhiteSpace(Cuenta) || Punteado is not null || IdCentroCoste is not null;
 
     public bool CoincideAsiento(AsientoDiario a) =>
         (Desde is not { } d || a.Fecha.Date >= d.Date) && (Hasta is not { } h || a.Fecha.Date <= h.Date)
-        && (string.IsNullOrWhiteSpace(Origen) || string.Equals(a.Origen, Origen, StringComparison.Ordinal));
+        && (string.IsNullOrWhiteSpace(Origen) || string.Equals(a.Origen, Origen, StringComparison.Ordinal))
+        && (string.IsNullOrWhiteSpace(Plantilla) || string.Equals(a.Plantilla, Plantilla, StringComparison.Ordinal));
 
     public bool CoincideApunte(ApunteDiario l)
     {

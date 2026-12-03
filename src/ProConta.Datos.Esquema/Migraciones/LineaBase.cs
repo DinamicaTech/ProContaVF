@@ -138,6 +138,10 @@ public static class CatalogoMigraciones
         MigracionesSeguridad.PoliticaContrasenas,
         MigracionesContabilidad.BienesInversion,
         MigracionesCentrosCoste.CodigoUnico,
+        MigracionesTerceros.FormaPagoCliente,
+        MigracionesCorreo.VariosOrigenes,
+        MigracionesContabilidad.ClaveSeriePlantillas,
+        MigracionesActivos.BajaActivos,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

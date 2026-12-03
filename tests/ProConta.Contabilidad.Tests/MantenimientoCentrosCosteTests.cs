@@ -7,6 +7,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Contabilidad.Tests;
 
 /// <summary>Reglas del árbol de centros de coste sin BD (contabilidad/centros-coste/mantenimiento 2026-11-30 10:16).</summary>
+[Trait("Area", "Contabilidad")]
 public class ArbolCentrosCosteTests
 {
     private static CentroCosteFicha C(int id, int? padre, string codigo, string nombre = "Centro", bool activo = true) =>
@@ -109,16 +110,18 @@ public class ArbolCentrosCosteTests
     public void ElUsoDiceSiSePuedeEliminarYQueSustituyeLaBaja()
     {
         Assert.False(UsoCentroCoste.Ninguno.Usado);
-        var u = new UsoCentroCoste(Apuntes: 1200, Subcuentas: 2, Conceptos: 1, Proveedores: 1);
+        var u = new UsoCentroCoste(Apuntes: 1200, Subcuentas: 2, Conceptos: 1, Proveedores: 1, TextosClave: 3);
         Assert.True(u.Usado);
-        Assert.Equal(4, u.PorDefecto);
-        Assert.Equal("1.200 apuntes, 1 concepto, 2 subcuentas, 1 proveedor", MantenimientoCentrosCosteAccess.DescribirUso(u));
+        Assert.Equal(7, u.PorDefecto);
+        Assert.Equal("1.200 apuntes, 1 concepto, 2 subcuentas, 1 proveedor, 3 textos clave de compras", MantenimientoCentrosCosteAccess.DescribirUso(u));
         Assert.True(new UsoCentroCoste(ApuntesBorrados: 1).Usado);
     }
 }
 
 /// <summary>Operaciones del mantenimiento contra una copia de la BD con datos inventados.</summary>
+[Trait("Area", "Contabilidad")]
 [Trait("Categoria", "Access")]
+[Trait("Area", "Contabilidad")]
 public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
@@ -237,7 +240,8 @@ public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
         Assert.Contains("PISO-", bloqueada.Error.Mensaje);
         Assert.True((await LeerAsync())["Banco Norte"].EstaActivo); // no ha cambiado nada
 
-        // Con el activo de baja ya se puede; la subcuenta que proponía 431 pasa a proponer 44.
+        // Con el activo de baja ya se puede; la subcuenta y el texto clave de compras que proponían 431 pasan a proponer 44.
+        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, Texto, IdCentroCoste) VALUES ('T01', 'DEPOSITO SINTETICO', ?)", ids["431"]));
         await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("UPDATE Activos SET FechaBaja = ? WHERE IdActivo = ?", new DateTime(2025, 12, 31), activo));
         var cuentas = new CatalogoCuentasAccess(_copia.Bd());
         var sub = await cuentas.AltaAsync(_c2026, new AltaCuenta("5720001", "Banco sintético"));
@@ -247,11 +251,13 @@ public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
         Assert.Equal("CentrosCoste.SustitutoNoValido", (await Servicio().DarDeBajaAsync("T01", [ids["43"]], ids["431"])).Error!.Codigo);
         var baja = await Servicio().DarDeBajaAsync("T01", [ids["43"]], ids["44"]);
         Assert.True(baja.EsCorrecto, baja.Error?.ToString());
-        Assert.Equal(new BajaCentros(2, 1), baja.Valor);
+        Assert.Equal(new BajaCentros(2, 2), baja.Valor);
         var c = await LeerAsync();
         Assert.False(c["Banco Norte"].EstaActivo);
         Assert.False(c["Depósito"].EstaActivo);
         Assert.Equal(1, c["Banco Sur"].Uso.Subcuentas);
+        Assert.Equal(1, c["Banco Sur"].Uso.TextosClave);
+        Assert.Equal(0, c["Depósito"].Uso.TextosClave);
         Assert.Equal("CentrosCoste.NoImputable", (await Servicio().ComprobarImputableAsync("T01", ids["431"])).Error!.Codigo);
 
         // Reactivar el hijo reactiva también su padre.

@@ -109,6 +109,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         {
             Geografia ??= await Servicios.Geografia();
             _catalogoPerfiles = await Servicios.Perfiles.ListarAsync();
+            await CargarFormasPagoAsync();
             var t = await Servicios.Repositorio.ObtenerAsync(idTercero);
             if (t is null)
             {
@@ -136,6 +137,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     {
         Geografia ??= await Servicios.Geografia();
         _catalogoPerfiles = await Servicios.Perfiles.ListarAsync();
+        await CargarFormasPagoAsync();
         var t = new Tercero
         {
             TipoPersona = rol == "contacto" ? TipoPersona.Fisica : TipoPersona.Juridica,
@@ -980,6 +982,66 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             CambiadoAqui(nameof(PeriodicidadFacturas));
         }
     }
+    private IReadOnlyList<Opcion> _formasPago = [new("", "Sin forma por defecto")];
+
+    /// <summary>Opciones de «Forma de pago por defecto» del rol Cliente: "" es sin forma propia (se propone la de su última factura o la del ejercicio).</summary>
+    public IReadOnlyList<Opcion> FormasPagoCliente
+    {
+        get => T.CuentasRoles?.FormaPagoCliente is byte fp && _formasPago.All(o => o.Valor != Valor(fp))
+            ? [.. _formasPago, new Opcion(Valor(fp), $"Forma de pago {fp}")] : _formasPago;
+    }
+
+    private async Task CargarFormasPagoAsync() =>
+        _formasPago = [new("", "Sin forma por defecto"), .. (await Servicios.Roles.FormasPagoAsync()).Select(f => new Opcion(Valor(f.Id), f.Descripcion))];
+
+    private static string Valor(byte b) => b.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Forma de pago por defecto del cliente en la empresa de trabajo (terceros/roles 2026-12-02 08:47): solo cambia aquí; facturación la propone
+    /// en sus facturas nuevas antes que la de su última factura y la del ejercicio.
+    /// </summary>
+    public string FormaPagoCliente
+    {
+        get => T.CuentasRoles?.FormaPagoCliente is byte fp ? Valor(fp) : "";
+        set
+        {
+            if (T.Roles.Cliente is null) return;
+            byte? nuevo = byte.TryParse(value, out var b) ? b : null;
+            T.CuentasRoles ??= new CuentasRolesFicha(Servicios.Contexto.IdSociedad);
+            if (nuevo == T.CuentasRoles.FormaPagoCliente) return;
+            T.CuentasRoles.FormaPagoCliente = nuevo;
+            Avisar();
+            CambiadoAqui(nameof(FormaPagoCliente));
+        }
+    }
+
+    /// <summary>Opciones de «Día de pago» del rol Cliente: "" sin día, y del 1 al 31.</summary>
+    public static IReadOnlyList<Opcion> DiasPagoCliente { get; } =
+        [new("", "—"), .. Enumerable.Range(1, 31).Select(d => new Opcion(Valor((byte)d), Valor((byte)d)))];
+
+    /// <summary>Día de pago por defecto del cliente en la empresa de trabajo (1 a 31; "" sin día).</summary>
+    public string DiaPagoCliente
+    {
+        get => T.CuentasRoles?.DiaPagoCliente is byte d ? Valor(d) : "";
+        set
+        {
+            if (T.Roles.Cliente is null) return;
+            byte? nuevo = byte.TryParse(value, out var b) && b is >= 1 and <= 31 ? b : null;
+            T.CuentasRoles ??= new CuentasRolesFicha(Servicios.Contexto.IdSociedad);
+            if (nuevo == T.CuentasRoles.DiaPagoCliente) return;
+            T.CuentasRoles.DiaPagoCliente = nuevo;
+            Avisar();
+            CambiadoAqui(nameof(DiaPagoCliente));
+        }
+    }
+
+    public string AyudaFormaPagoCliente =>
+        $"Forma de pago que se propone en las facturas nuevas de este cliente en {Servicios.NombreSociedad} (factura manual, programada, «Facturar todo» y reservas), " +
+        "antes que la de su última factura y la del ejercicio. Solo cambia aquí: validar una factura con otra forma no la toca.";
+
+    public string AyudaDiaPagoCliente =>
+        $"Día del mes en que vence el cobro, que se propone en las facturas nuevas de este cliente en {Servicios.NombreSociedad}, antes que el de su última factura. Vacío: sin día propio.";
+
     public string? Cargo { get => T.Roles.Contacto?.Cargo; set { if (T.Roles.Contacto is { } c && value != c.Cargo) { c.Cargo = value; Avisar(); CambiadoAqui(nameof(Cargo)); } } }
     public string? Departamento { get => T.Roles.Contacto?.Departamento; set { if (T.Roles.Contacto is { } c && value != c.Departamento) { c.Departamento = value; Avisar(); CambiadoAqui(nameof(Departamento)); } } }
     public string? NotasContacto { get => T.Roles.Contacto?.Notas; set { if (T.Roles.Contacto is { } c && value != c.Notas) { c.Notas = value; Avisar(); CambiadoAqui(nameof(NotasContacto)); } } }
@@ -1037,7 +1099,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     private void AvisarRoles()
     {
         Avisar(nameof(ClienteActivo), nameof(ProveedorActivo), nameof(ContactoActivo), nameof(IdCliente), nameof(IdProveedor), nameof(IdContacto),
-            nameof(EstadoCliente), nameof(EstadoProveedor), nameof(EstadoContacto), nameof(NotasCliente), nameof(IbanCliente), nameof(NotasProveedor), nameof(PeriodicidadFacturas), nameof(Cargo), nameof(Departamento),
+            nameof(EstadoCliente), nameof(EstadoProveedor), nameof(EstadoContacto), nameof(NotasCliente), nameof(IbanCliente), nameof(FormasPagoCliente), nameof(FormaPagoCliente), nameof(DiaPagoCliente), nameof(NotasProveedor), nameof(PeriodicidadFacturas), nameof(Cargo), nameof(Departamento),
             nameof(NotasContacto), nameof(Insignias), nameof(EmpleadoActivo), nameof(IdEmpleado), nameof(EstadoEmpleado), nameof(CodigoTrabajador),
             nameof(SocioActivo), nameof(IdSocio), nameof(EstadoSocio), nameof(ParticipacionSocio), nameof(AdministradorEmpleado), nameof(CargoAdministrador),
             nameof(NacionalidadEmpleado), nameof(ProfesionEmpleado), nameof(EstadoCivilEmpleado), nameof(ParticipacionesSocio), nameof(NumeracionParticipacionesSocio),

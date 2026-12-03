@@ -241,7 +241,7 @@ public sealed class MoverCentrosVM : DialogoCentrosVM
 
 /// <summary>
 /// «Dar de baja…»: los centros con todos sus hijos. No se deja si un activo en uso lleva alguno (ofrece ver sus activos); si alguno es el centro por defecto
-/// de subcuentas, conceptos o proveedores, se elige por cuál se sustituye o «Dejarlo vacío».
+/// de subcuentas, conceptos, proveedores o textos clave de compras, se elige por cuál se sustituye o «Dejarlo vacío».
 /// </summary>
 public sealed class BajaCentrosVM : DialogoCentrosVM
 {
@@ -266,7 +266,8 @@ public sealed class BajaCentrosVM : DialogoCentrosVM
         Sustitutos = arbol.EnOrden().Select(x => x.Centro).Where(c => c.EstaActivo && c.EsImputable && !conjunto.Contains(c.IdCentroCoste))
             .Select(c => new OpcionSustituto(c.IdCentroCoste, ArbolVista.Texto(c))).Prepend(new OpcionSustituto(null, "Dejarlo vacío")).ToList();
         _sustituto = Sustitutos[0];
-        var partes = new[] { (uso.Subcuentas, "subcuenta", "subcuentas"), (uso.Conceptos, "concepto de factura", "conceptos de factura"), (uso.Proveedores, "proveedor", "proveedores") }
+        var partes = new[] { (uso.Subcuentas, "subcuenta", "subcuentas"), (uso.Conceptos, "concepto de factura", "conceptos de factura"), (uso.Proveedores, "proveedor", "proveedores"),
+                (uso.TextosClave, "texto clave de compras", "textos clave de compras") }
             .Where(p => p.Item1 > 0).Select(p => Formatos.Plural(p.Item1, p.Item2, p.Item3)).ToList();
         TextoSustitucion = PorDefecto == 0 ? ""
             : $"Es el centro por defecto de {(partes.Count == 1 ? partes[0] : string.Join(", ", partes.Take(partes.Count - 1)) + " y " + partes[^1])}, que lo proponen al escribir. Sustituirlo por:";

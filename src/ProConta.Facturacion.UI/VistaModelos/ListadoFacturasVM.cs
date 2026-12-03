@@ -547,7 +547,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         var validadas = Ambito.Where(f => !f.Datos.EsBorrador).Select(f => (f.Datos.IdFactura, f.Numero)).ToList();
         try
         {
-            await _modulo.EnviarPorCorreoAsync(validadas, $"Envío de {validadas.Count} facturas");
+            await _modulo.EnviarPorCorreoAsync(validadas, $"Envío de {validadas.Count} facturas", agrupar: true);
         }
         catch (Exception ex)
         {

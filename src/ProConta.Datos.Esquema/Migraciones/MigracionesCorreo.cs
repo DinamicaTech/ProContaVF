@@ -102,4 +102,33 @@ public static class MigracionesCorreo
             "Direccion TEXT(254) NOT NULL, Nombre TEXT(150), PuedeImportar YESNO NOT NULL, PuedePedirInformes YESNO NOT NULL, Activo YESNO NOT NULL)"),
         new CrearIndice("RemitentesAutorizadosCorreo", "UX_Remitentes_EjercicioDireccion",
             "CREATE UNIQUE INDEX UX_Remitentes_EjercicioDireccion ON RemitentesAutorizadosCorreo (IdSociedadEjercicio, Direccion)"));
+
+    /// <summary>
+    /// Un correo con varias facturas (facturacion/pantallas 2026-12-02 19:34): al enviar a la vez varias facturas que van todas a los
+    /// mismos emails sale un solo mensaje con todos los PDF. El primer origen sigue en MensajesCorreo; esta tabla guarda todos, para
+    /// que «Ver correo» de cada factura encuentre el mensaje conjunto.
+    /// </summary>
+    public static Migracion VariosOrigenes { get; } = new(
+        "20261202_1940_CORREO_VARIOS_ORIGENES", 261202194,
+        "Orígenes de un correo: un mensaje puede enlazar con varias facturas.",
+        "correo/envio",
+        new CrearTabla("OrigenesMensajeCorreo",
+            "CREATE TABLE OrigenesMensajeCorreo (IdOrigenMensajeCorreo COUNTER CONSTRAINT PK_OrigenesMensajeCorreo PRIMARY KEY, " +
+            "IdMensajeCorreo LONG NOT NULL CONSTRAINT FK_OrigenesMensaje_Mensaje REFERENCES MensajesCorreo (IdMensajeCorreo), " +
+            "TipoOrigen TEXT(20) NOT NULL, IdOrigen LONG NOT NULL, ReferenciaOrigen TEXT(150))"),
+        new CrearIndice("OrigenesMensajeCorreo", "IX_OrigenesMensaje_Origen",
+            "CREATE INDEX IX_OrigenesMensaje_Origen ON OrigenesMensajeCorreo (TipoOrigen, IdOrigen)"),
+        new CrearIndice("OrigenesMensajeCorreo", "IX_OrigenesMensaje_Mensaje",
+            "CREATE INDEX IX_OrigenesMensaje_Mensaje ON OrigenesMensajeCorreo (IdMensajeCorreo)"))
+    {
+        Descripciones =
+        [
+            new("OrigenesMensajeCorreo", null, "Todo lo que originó un correo cuando son varias cosas (varias facturas en un mismo mensaje); el primero también está en MensajesCorreo."),
+            new("OrigenesMensajeCorreo", "IdOrigenMensajeCorreo", "Identificador autonumérico."),
+            new("OrigenesMensajeCorreo", "IdMensajeCorreo", "Mensaje de correo (MensajesCorreo)."),
+            new("OrigenesMensajeCorreo", "TipoOrigen", "Qué lo originó («Factura»…), para encontrar el correo desde ese registro."),
+            new("OrigenesMensajeCorreo", "IdOrigen", "Identificador del registro que lo originó."),
+            new("OrigenesMensajeCorreo", "ReferenciaOrigen", "Texto con que se reconoce (número de factura)."),
+        ],
+    };
 }

@@ -729,8 +729,19 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         Cargando = false;
     }
 
+    /// <summary>
+    /// La forma y el día de pago de la factura son aún los propuestos (los del ejercicio en una nueva, o los del cliente elegido) y no los ha
+    /// tocado el operador si siguen siendo <see cref="_formaPropuesta"/> y <see cref="_diaPropuesto"/>; solo en facturas y programadas nuevas.
+    /// </summary>
+    private bool _pagoPropuesto;
+    private byte? _formaPropuesta;
+    private byte? _diaPropuesto;
+
     private async Task MostrarAsync(FacturaVenta f)
     {
+        _pagoPropuesto = (_p?.EsNueva ?? f.EsNueva) && f.IdCliente is null;
+        _formaPropuesta = f.FormaDePago;
+        _diaPropuesto = f.DiaDePago;
         _f = f.Clonar();
         // Una rectificativa elige entre los tipos de rectificativa (R1 a R4, o R5 si rectifica una simplificada); las demás, entre los que no lo son.
         Rellenar(TiposFactura, _f.EsRectificativa
@@ -811,9 +822,14 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         if (await _s.Facturas.PropuestaClienteAsync(elegido.IdCliente, _s.Trabajo.IdSociedad) is { } p)
         {
             if (p.TipoRetencion is decimal r && _f.TipoRetencion == 0m) { _f.TipoRetencion = r; _retencion = Texto.Porcentaje(r); }
-            if (p.FormaDePago is byte fp && _f.FormaDePago is null) _f.FormaDePago = fp;
-            if (p.DiaDePago is byte dp && _f.DiaDePago is null) { _f.DiaDePago = dp; _diaPago = dp.ToString(CultureInfo.InvariantCulture); }
+            // La forma y el día del cliente (ficha › última factura) sustituyen a los propuestos (los del ejercicio o los del cliente anterior),
+            // pero no a los que el operador ya ha cambiado a mano en esta factura (terceros/roles 2026-12-02 08:47).
+            if (p.FormaDePago is byte fp && (_f.FormaDePago is null || (_pagoPropuesto && _f.FormaDePago == _formaPropuesta))) _f.FormaDePago = fp;
+            if (p.DiaDePago is byte dp && (_f.DiaDePago is null || (_pagoPropuesto && _f.DiaDePago == _diaPropuesto)))
+            { _f.DiaDePago = dp; _diaPago = dp.ToString(CultureInfo.InvariantCulture); }
         }
+        _formaPropuesta = _f.FormaDePago;
+        _diaPropuesto = _f.DiaDePago;
         QuitarError("Cliente");
         Avisar(nameof(HayCliente), nameof(NombreCliente), nameof(NifCliente), nameof(DomicilioCliente), nameof(TextoBuscarCliente), nameof(CuentaCliente),
             nameof(FaltaCuentaCliente), nameof(CuentaRetencion), nameof(FaltaCuentaRetencion), nameof(Retencion), nameof(DiaPago), nameof(FormaPago), nameof(TextoRetencion),

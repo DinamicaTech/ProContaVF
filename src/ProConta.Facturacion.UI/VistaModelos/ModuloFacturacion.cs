@@ -341,9 +341,23 @@ public sealed class ModuloFacturacion
     /// Envía por correo facturas validadas (facturacion/pantallas 2026-11-10 19:40): con una abre el compositor con su PDF, la
     /// plantilla y los destinatarios del cliente; con varias, las envía en un lote sin abrir ventanas y muestra el resumen.
     /// </summary>
-    internal async Task EnviarPorCorreoAsync(IReadOnlyList<(int IdFactura, string Rotulo)> facturas, string descripcionLote)
+    /// <param name="agrupar">
+    /// «Enviar por correo…» del listado (facturacion/pantallas 2026-12-02 19:34): si varias facturas van todas a los mismos emails,
+    /// abre un solo correo con todos los PDF; si no, se envían una a una como siempre. Las programadas no agrupan.
+    /// </param>
+    internal async Task EnviarPorCorreoAsync(IReadOnlyList<(int IdFactura, string Rotulo)> facturas, string descripcionLote, bool agrupar = false)
     {
         if (Correo is null || CorreoFacturas is null || facturas.Count == 0) return;
+        var preparadas = new Dictionary<int, ProConta.Nucleo.Resultados.Resultado<CorreoFacturaPreparado>>();
+        if (agrupar && facturas.Count > 1)
+        {
+            foreach (var f in facturas) preparadas[f.IdFactura] = await CorreoFacturas.PrepararAsync(f.IdFactura, _s.Actor);
+            if (preparadas.Values.All(r => r.EsCorrecto) && PreparadorCorreoFacturas.Conjunto(facturas.Select(f => preparadas[f.IdFactura].Valor).ToList()) is { } conjunto)
+            {
+                await Correo.ComponerAsync(conjunto);
+                return;
+            }
+        }
         if (facturas.Count == 1)
         {
             var r = await CorreoFacturas.PrepararAsync(facturas[0].IdFactura, _s.Actor);
@@ -359,7 +373,7 @@ public sealed class ModuloFacturacion
         }
         var lote = facturas.Select(f => new ProConta.Correo.PreparacionLote(f.Rotulo, async () =>
         {
-            var r = await CorreoFacturas.PrepararAsync(f.IdFactura, _s.Actor);
+            var r = preparadas.TryGetValue(f.IdFactura, out var yaPreparada) ? yaPreparada : await CorreoFacturas.PrepararAsync(f.IdFactura, _s.Actor);
             if (!r.EsCorrecto) return ProConta.Nucleo.Resultados.Resultado<ProConta.Correo.MensajeNuevo>.Fallo(r.Errores);
             // En un lote no hay compositor: sin destinatarios elegibles, la factura queda sin enviar con su motivo.
             if (r.Valor.AvisoDestinatarios is { } aviso && r.Valor.Mensaje.Destinatarios.Count == 0)

@@ -1,0 +1,745 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>ProConta Plantillas de asiento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: maqueta de una pantalla de escritorio de ProContaVF
+   IDEA el mantenimiento tal como lo verá el programa: lista de plantillas y su ficha, con la vista previa calculada en vivo
+   PICTURE la vista previa del asiento que genera la plantilla con su ejemplo, recalculada a cada tecla
+   COLOUR los tokens de las demás maquetas de sources/maquetas (fondo crema, azul marino, naranja de acento)
+   TYPE IBM Plex Sans + IBM Plex Mono para cuentas y fórmulas
+   LAYOUT lista a la izquierda, ficha a la derecha con pestañas y la vista previa debajo; en el móvil, todo en una columna */
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#CFE0F5;--gris:#EEF0F3;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+main{padding-block:16px;display:flex;flex-direction:column;gap:14px}
+.miga{color:var(--mut);font-size:12.5px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-ui);margin:0}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.pri:hover{background:var(--navy2)}
+.btn.peligro{background:var(--red);color:#fff;border-color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.mini{padding:3px 9px;font-size:12.5px}
+.btn.link{border:0;background:none;color:var(--blue);padding:2px 4px;text-decoration:underline;font-weight:500}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13.5px;max-width:100%}
+.inp[readonly],.inp:disabled{background:var(--ln2);color:var(--txt2)}
+.inp.f{font-family:var(--f-mono);font-size:12.5px}
+.inp.mal{border-color:var(--red);background:var(--redb)}
+textarea.inp{resize:vertical;width:100%;line-height:1.45}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.hint{color:var(--mut);font-size:12.5px}
+.split{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:14px;align-items:start}
+.lista{position:sticky;top:10px}
+.lista .filtros{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--ln)}
+.lista .filtros .inp{flex:1 1 140px}
+.grupo{font:600 12px var(--f-ui);color:var(--mut);padding:10px 12px 4px;display:flex;justify-content:space-between}
+.pl{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px;cursor:default;user-select:none;border-top:1px solid var(--ln2)}
+.pl:hover{background:var(--bg2)}
+.pl.sel{background:var(--selb)}
+.pl .n{font-weight:500;display:flex;gap:6px;align-items:center}
+.pl .s{font-size:12px;color:var(--mut)}
+.pl.inactiva .n{color:var(--mut);text-decoration:line-through}
+.pill{display:inline-block;border-radius:20px;padding:1px 8px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill.sis{background:var(--gris);color:var(--mut)}
+.pill.serie{background:var(--ln2);color:var(--txt2)}
+.pill.propia{background:var(--greenb);color:var(--green)}
+.pill.cambio{background:var(--ambb);color:var(--amb)}
+.ficha header{padding:12px 16px 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ficha h2{font:600 18px var(--f-ui);margin:0}
+.tabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid var(--ln3);flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:7px 12px;border-radius:7px 7px 0 0;cursor:pointer;color:var(--txt2);font-size:13.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--or2)}
+.tabs .cnt{font-size:11.5px;color:var(--mut);margin-left:4px}
+.tabs .err{color:var(--red)}
+.cuerpo{padding:12px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px}
+.campo{display:flex;flex-direction:column;gap:3px}
+.campo>span{font-size:12px;color:var(--mut)}
+.campo.ancho{grid-column:1/-1}
+.campo.doble{grid-column:span 2}
+label.chk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;font-size:12px;color:var(--mut);text-align:left;padding:6px 6px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2)}
+td{padding:4px 6px;border-bottom:1px solid var(--ln2);white-space:nowrap;vertical-align:middle}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td .inp{width:100%;padding:4px 7px}
+tr.lsel td{background:var(--selb)}
+tr.cab td{background:var(--ln2);font-weight:600;font-size:12.5px;color:var(--txt2)}
+.cod{font-family:var(--f-mono);font-size:12.5px}
+.nueva{color:var(--amb);font-size:11.5px}
+.ayudaF{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--ln3);border-radius:8px;padding:8px 10px;background:var(--bg2)}
+.ayudaF .fila{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ayudaF .t{font-size:12px;color:var(--mut);width:118px;flex:none}
+.chip{border:1px solid var(--inb);background:var(--card);border-radius:5px;padding:1px 7px;font:12px var(--f-mono);cursor:pointer}
+.chip:hover{background:var(--blueb);border-color:var(--blue)}
+.chip.dato{border-color:#BFD6C9;background:var(--greenb)}
+.pv{border-top:1px solid var(--ln);padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(var(--bg2),var(--card) 60px)}
+.pv h3{font:600 15px var(--f-ui);margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.asi{border:1px solid var(--ln3);border-radius:8px;overflow:hidden;background:var(--card)}
+.asi .ah{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 10px;background:var(--ln2);font-size:13px}
+.asi .ah b{font-weight:600}
+.cuadra{margin-left:auto;font-size:12px;font-weight:600;border-radius:20px;padding:1px 9px}
+.cuadra.ok{background:var(--greenb);color:var(--green)}
+.cuadra.no{background:var(--redb);color:var(--red)}
+.asi tfoot td{font-weight:600;border-bottom:0}
+.errs{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.errs li{background:var(--redb);color:var(--red);border-radius:7px;padding:7px 10px;font-size:13px}
+.errs li.av{background:var(--ambb);color:var(--amb)}
+.errs li b{font-weight:600}
+.aviso{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.aviso.amb{background:var(--ambb);color:var(--amb)}
+.donde{font-size:12.5px;color:var(--txt2);background:var(--card);border:1px solid var(--ln3);border-radius:8px;padding:8px 10px}
+.pie{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 10px 10px;align-items:center;flex-wrap:wrap}
+.pie .estado{margin-right:auto;font-size:12.5px;color:var(--mut)}
+.pie .estado.sucio{color:var(--amb);font-weight:500}
+.menu{position:fixed;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;z-index:30;min-width:250px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.menu button:hover{background:var(--blueb)}
+.menu button[disabled]{color:var(--mut);cursor:default;background:none}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:4px 0}
+.velo{position:fixed;inset:0;background:rgba(20,33,58,.45);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,5vh) 16px;z-index:40;overflow:auto}
+.dlg{background:var(--card);border-radius:12px;width:min(560px,100%);display:flex;flex-direction:column}
+.dlg>header{padding:14px 18px 4px}
+.dlg h2{font:600 18px var(--f-ui);margin:0}
+.dlg .cuerpo{padding:8px 18px 14px}
+.dlg .cuerpo>p{margin:0;color:var(--txt2)}
+.opc{border:1px solid var(--ln3);border-radius:8px;max-height:240px;overflow:auto;padding:4px}
+.opc label{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border-radius:5px;cursor:pointer;font-size:13.5px}
+.opc label:hover{background:var(--bg2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;font-size:13.5px;z-index:60;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.preg{padding:14px 16px}
+.preg h2{font:600 16px var(--f-ui);margin:0 0 6px}
+.preg ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:90ch}
+.preg em{font-style:normal;background:var(--greenb);color:var(--green);border-radius:4px;padding:0 5px;font-size:12px}
+.vacio{padding:30px 16px;text-align:center;color:var(--mut)}
+@media (max-width:820px){.split{grid-template-columns:minmax(0,1fr)}.lista{position:static}.campo.doble{grid-column:1/-1}}
+</style>
+
+<div class="demo pad"><b>MAQUETA v2 · 02/12/2026</b><span>Datos ficticios; la vista previa se calcula de verdad con el ejemplo. Prueba: en «Pago por tesorería», pestaña Líneas, cambia <span class="cod">CuentaTesoreria</span> por <span class="cod">CuentaTesoreri</span>, o clic derecho sobre una plantilla → Duplicar.</span>
+  <button id="demoReset" title="Vuelve a dejar las plantillas como al abrir la maqueta">Empezar de nuevo</button>
+</div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Inversiones Ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador: Ronald</span></div>
+
+<main class="pad">
+  <div class="miga">Configuración › Parámetros y tablas › Contabilidad e IVA › Plantillas de asiento</div>
+  <div class="ph">
+    <h1>Plantillas de asiento</h1><span class="hint" id="cuenta"></span>
+    <span class="sp"></span>
+    <button class="btn pri" id="bNueva" title="Crea una guía o una corrección nueva, en blanco o a partir de una copia de otra plantilla">Nueva plantilla…</button>
+  </div>
+
+  <div class="split">
+    <section class="card lista" aria-label="Plantillas">
+      <div class="filtros">
+        <input class="inp" id="busca" placeholder="Buscar por nombre o descripción" title="Filtra la lista por cualquier palabra del nombre o de la descripción">
+        <div class="seg" role="group" aria-label="Estado" id="segEstado">
+          <button aria-pressed="true" data-v="act" title="Solo las plantillas activas, las que se ofrecen">Activas</button>
+          <button aria-pressed="false" data-v="todas" title="También las desactivadas">Todas</button>
+        </div>
+      </div>
+      <div id="listaPl" tabindex="0" aria-label="Lista de plantillas: clic elige, Ctrl+clic añade, Mayús+clic un tramo, clic derecho para las acciones"></div>
+    </section>
+
+    <section class="card ficha" id="ficha" aria-live="polite"></section>
+  </div>
+
+  <section class="card preg">
+    <h2>Decidido por Ronald (02/12/2026)</h2>
+    <ol>
+      <li><b>Dónde vive.</b> En <i>Configuración › Parámetros y tablas</i>, área «Contabilidad e IVA», como entrada con vista propia (igual que Reglas de venta y Atajos de teclado): dentro de la configuración, pero con su lista, su ficha y su vista previa. Desde el asiento manual y el asistente de corrección, «Editar esta plantilla…» abre aquí la elegida. <em>Decidido</em></li>
+      <li><b>Plantillas de serie</b> (las seis correcciones y la guía de cobro dudoso): se editan como las propias; una migración futura nunca pisa una que hayas cambiado, y el contextual tiene «Volver a la versión de serie». <em>Decidido</em></li>
+      <li><b>Clases que puedes crear:</b> solo Guía (sin origen) y Corrección (de asiento, de apunte o de subcuenta). Las de sistema (Nómina, Norma 43, comisión de plataforma) se ven pero no se editan aquí; los asistentes siguen en el Creative lab. <em>Decidido</em></li>
+      <li><b>Fórmulas como texto</b>, con la ayuda de campos y funciones al lado (un clic inserta en la fórmula donde estás), validación al teclear y sugerencia cuando un nombre está mal escrito. Sin constructor visual. <em>Decidido</em></li>
+      <li><b>Ejemplo:</b> se escribe a mano (datos ficticios), y «Copiar de un asiento real…» trae uno de la contabilidad para retocarlo; ese ejemplo queda solo en la BD. <em>Decidido</em></li>
+      <li><b>Guardar</b> se bloquea si hay un error de fórmula, un dato repetido o un asiento del ejemplo que no cuadra; los avisos (un dato que no se usa) no bloquean. <em>Decidido</em></li>
+      <li><b>Borrar:</b> «Eliminar» solo si ningún asiento se hizo con ella; si se usó, solo «Desactivar» (deja de ofrecerse y los asientos conservan su enlace). <em>Decidido</em></li>
+      <li><b>Renombrar un dato de entrada</b> cambia también su nombre en todas las fórmulas de la plantilla, y lo avisa. <em>Decidido</em></li>
+    </ol>
+  </section>
+</main>
+
+<div id="capa"></div>
+
+<script>
+{
+const ORIGENES={NINGUNO:'Ninguno',ASIENTO:'Asiento',APUNTE:'Apunte',SUBCUENTA:'Subcuenta',PROCESO:'Proceso'};
+const CLASES={GUIA:'Guía',CORRECCION:'Corrección',PROCESO:'Proceso'};
+const LADOS={D:'Debe',H:'Haber',SIGNO:'Por signo (+ al Haber)',MISMO:'Mismo que el origen',CONTRARIO:'Contrario al origen'};
+const REGLAS={TRIMESTRE_ACTIVO:'Trimestre activo (o la del origen si es posterior)',FECHA_ORIGEN:'Fecha del origen'};
+const TIPOS={IMPORTE:'Importe',CUENTA:'Cuenta',TEXTO:'Texto',FECHA:'Fecha'};
+const EMPRESA={CuentaCuadres:'1130000',CuentaTesoreria:'5700000',Ejercicio:2026};
+const NOMBRES_EMP={'1130000':'Reservas voluntarias (cuadres)','5700000':'Caja'};
+const CAMPOS_ORIGEN={
+  NINGUNO:[],
+  ASIENTO:['Cuenta','NombreCuenta','Lado','Importe','Debe','Haber','Concepto','Documento','Fecha','Centro','EsApunteOrigen','DescripcionAsiento'],
+  APUNTE:['Cuenta','NombreCuenta','Lado','Importe','Debe','Haber','Concepto','Documento','Fecha','Centro','DescripcionAsiento'],
+  SUBCUENTA:['Cuenta','NombreCuenta','Saldo','SaldoApertura','Lado','Importe','Concepto'],
+  PROCESO:[]};
+const AYUDA_CAMPO={Cuenta:'Subcuenta del apunte (o de la subcuenta) de origen',NombreCuenta:'Nombre de esa subcuenta',Lado:'D o H: el lado del apunte, o el del saldo',Importe:'Importe del apunte, o el saldo sin signo',Debe:'Debe del apunte',Haber:'Haber del apunte',Concepto:'Concepto del apunte (o la descripción del asiento si no tiene)',Documento:'Documento del apunte',Fecha:'Fecha del asiento de origen',Centro:'Centro de coste del apunte',EsApunteOrigen:'Verdadero en la repetición del apunte elegido (líneas «por cada apunte»)',DescripcionAsiento:'Descripción del asiento de origen',Saldo:'Saldo de la subcuenta en el ejercicio (Debe − Haber, con signo)',SaldoApertura:'Saldo de apertura de la subcuenta',CuentaCuadres:'Cuenta 113 de cuadres de la empresa (Parámetros › Empresas)',CuentaTesoreria:'Cuenta 570 de tesorería de la empresa (Parámetros › Empresas)',Ejercicio:'Año del ejercicio activo'};
+const FUNCS=[['Si( ; ; )','Si(condición; si es verdad; si no)'],['Redondear( )','Redondea a 2 decimales, la mitad hacia arriba'],['Abs( )','Valor sin signo'],['Subcuenta( ; )','Subcuenta(prefijo; cuenta): el prefijo con los últimos dígitos de la cuenta'],['UltimaUsada()','Solo en el valor propuesto de un dato de tipo cuenta: la última subcuenta usada con esta plantilla']];
+const OPS=[['&','Une textos'],['+',''],['-',''],['*',''],['/',''],['=',''],['<>','Distinto'],[' Y ',''],[' O ',''],['No ','']];
+
+const apunteFra=[{cuenta:'6280001',debe:100,documento:'F-77'},{cuenta:'4720021',debe:21,documento:'F-77'},{cuenta:'4000001',haber:121,documento:'F-77'}];
+const asCaldera={fecha:'2026-02-10',descripcion:'Reparación de la caldera (ejemplo)',apuntes:[{cuenta:'6220001',debe:242,concepto:'Reparación caldera Ejemplo, S.L.',documento:'F-2026-015'},{cuenta:'5720001',haber:242,concepto:'Reparación caldera Ejemplo, S.L.',documento:'F-2026-015'}]};
+const L=(asiento,cuenta,lado,importe,concepto,extra)=>Object.assign({asiento,cuenta,lado,importe,concepto,centro:'',condicion:'',porCada:false},extra||{});
+const D=(nombre,etiqueta,tipo,propuesto,filtro,ayuda)=>({nombre,etiqueta,tipo,propuesto:propuesto||'',filtro:filtro||'',ayuda:ayuda||'',oblig:true});
+const SEMILLA=[
+ {id:1,nombre:'Anular asiento',clase:'CORRECCION',origen:'ASIENTO',tipo:'USUARIO',serie:true,usos:4,orden:1,
+  descripcion:'Deja sin efecto un asiento sin borrarlo: genera otro con los mismos apuntes y el Debe y el Haber intercambiados. No vale para asientos de facturas (se corrigen desde la factura) ni para asientos automáticos.',
+  datos:[],lineas:[L(1,'Cuenta','CONTRARIO','Importe','"Anulación: " & Concepto',{centro:'Centro',porCada:true})],
+  ejemplo:{cuentas:{'6220001':'Reparaciones y conservación','5720001':'Banco Ejemplo'},asiento:asCaldera,apunte:1,datos:{}}},
+ {id:2,nombre:'Anular y rehacer con otra cuenta',clase:'CORRECCION',origen:'ASIENTO',tipo:'USUARIO',serie:true,usos:2,orden:2,
+  descripcion:'Corrige un asiento hecho con una cuenta equivocada sin tocarlo: lo anula (Debe y Haber intercambiados) y lo vuelve a hacer igual, pero con la cuenta nueva en lugar de la del apunte. Genera dos asientos.',
+  datos:[D('NuevaCuenta','Nueva cuenta','CUENTA','','','Cuenta que sustituye a la del apunte en el asiento rehecho.')],
+  lineas:[L(1,'Cuenta','CONTRARIO','Importe','"Anulación: " & Concepto',{centro:'Centro',porCada:true}),L(2,'Si(EsApunteOrigen; NuevaCuenta; Cuenta)','MISMO','Importe','"Rehecho: " & Concepto',{centro:'Centro',porCada:true})],
+  ejemplo:{cuentas:{'6220001':'Reparaciones y conservación','6290001':'Otros servicios','5720001':'Banco Ejemplo'},asiento:asCaldera,apunte:1,datos:{NuevaCuenta:'6290001'}}},
+ {id:3,nombre:'Pasar saldo a otra cuenta',clase:'CORRECCION',origen:'SUBCUENTA',tipo:'USUARIO',serie:true,usos:7,orden:3,
+  descripcion:'Pasa el saldo de una subcuenta a otra cuenta: la subcuenta va al lado contrario de su saldo y la cuenta nueva al mismo lado. Se propone el saldo de la subcuenta en el ejercicio.',
+  datos:[D('NuevaCuenta','Nueva cuenta','CUENTA','','','Cuenta que recibe el saldo.'),D('ImporteTraspaso','Importe a traspasar','IMPORTE','Importe','','Se propone el saldo de la subcuenta en el ejercicio.')],
+  lineas:[L(1,'Cuenta','CONTRARIO','ImporteTraspaso','"Traspaso de saldo: " & Concepto'),L(1,'NuevaCuenta','MISMO','ImporteTraspaso','"Traspaso de saldo: " & Concepto')],
+  ejemplo:{cuentas:{'4300001':'Cliente Ejemplo A','4300002':'Cliente Ejemplo B'},subcuenta:{cuenta:'4300001',saldo:500,saldoApertura:500},datos:{NuevaCuenta:'4300002'}}},
+ {id:4,nombre:'Ajustar saldo inicial contra la 113',clase:'CORRECCION',origen:'SUBCUENTA',tipo:'USUARIO',serie:true,usos:12,orden:4,
+  descripcion:'Para un saldo inicial que debería ser 0 y no sabemos por qué no lo es: lleva el saldo de apertura de la subcuenta contra la cuenta 113 de cuadres de la empresa.',
+  datos:[D('ImporteAjuste','Importe del ajuste','IMPORTE','SaldoApertura','','Se propone el saldo de apertura de la subcuenta.')],
+  lineas:[L(1,'Cuenta','SIGNO','ImporteAjuste','"Regularización saldo inicial"'),L(1,'CuentaCuadres','D','ImporteAjuste','"Regularización saldo inicial cliente " & Cuenta')],
+  ejemplo:{cuentas:{'4300003':'Cliente Ejemplo C'},subcuenta:{cuenta:'4300003',saldo:150,saldoApertura:150},datos:{}}},
+ {id:5,nombre:'Pago por tesorería',clase:'CORRECCION',origen:'APUNTE',tipo:'USUARIO',serie:true,usos:9,orden:5,motivo:'Pasamos pago a caja/tesorería',
+  descripcion:'Paga (o cobra) por caja el importe del apunte: la cuenta del apunte va al lado contrario y la cuenta 570 de tesorería de la empresa al mismo lado.',
+  datos:[D('ImportePago','Importe del pago','IMPORTE','Importe','','Se propone el importe del apunte.')],
+  lineas:[L(1,'Cuenta','CONTRARIO','ImportePago','"Pago por tesorería: " & Concepto'),L(1,'CuentaTesoreria','MISMO','ImportePago','"Pago por tesorería: " & Concepto')],
+  ejemplo:{cuentas:{'6280001':'Suministros','4720021':'IVA soportado 21 %','4000001':'Suministros Ejemplo, S.A.'},asiento:{fecha:'2026-05-06',descripcion:'Factura F-77 Suministros Ejemplo, S.A. (ejemplo)',apuntes:apunteFra},apunte:3,datos:{}}},
+ {id:6,nombre:'Pago por un socio',clase:'CORRECCION',origen:'APUNTE',tipo:'USUARIO',serie:true,usos:3,orden:6,motivo:'Pasamos pago deuda con socios',
+  descripcion:'La deuda del apunte la ha pagado un socio de su bolsillo: la cuenta del apunte va al lado contrario y la subcuenta 551 del socio al mismo lado.',
+  datos:[D('CuentaSocio','Cuenta del socio','CUENTA','UltimaUsada()','551','Subcuenta 551 del socio que ha pagado; el buscador solo ofrece las 551.'),D('ImportePago','Importe del pago','IMPORTE','Importe','','Se propone el importe del apunte.')],
+  lineas:[L(1,'Cuenta','CONTRARIO','ImportePago','"Pago por un socio: " & Concepto'),L(1,'CuentaSocio','MISMO','ImportePago','"Pagado por socio: " & Concepto')],
+  ejemplo:{cuentas:{'6280001':'Suministros','4720021':'IVA soportado 21 %','4000001':'Suministros Ejemplo, S.A.','5510001':'Socio Ejemplo, cuenta corriente'},asiento:{fecha:'2026-05-06',descripcion:'Factura F-77 Suministros Ejemplo, S.A. (ejemplo)',apuntes:apunteFra},apunte:3,datos:{},ultima:{CuentaSocio:'5510001'}}},
+ {id:7,nombre:'Pasar un cliente de cobro dudoso a incobrable',clase:'GUIA',origen:'NINGUNO',tipo:'USUARIO',serie:true,usos:0,orden:20,
+  descripcion:'Guía de dos asientos, en dos momentos distintos. 1) Cuando el cobro se ve dudoso: la deuda pasa de la 430 a la 436 y se dota el deterioro (694 contra 490). 2) Cuando es incobrable: pérdida (650) contra la 436 y reversión del deterioro (490 contra 794). En la rejilla quitas el asiento que aún no toca.',
+  datos:[D('CuentaCliente','Subcuenta del cliente (430)','CUENTA','','430'),D('CuentaDudoso','Subcuenta de dudoso cobro (436)','CUENTA','','436'),D('CuentaDeterioro','Gasto por deterioro (694)','CUENTA','UltimaUsada()','694'),D('CuentaCorreccion','Deterioro de créditos (490)','CUENTA','UltimaUsada()','490'),D('CuentaPerdida','Pérdida por incobrable (650)','CUENTA','UltimaUsada()','650'),D('CuentaReversion','Reversión del deterioro (794)','CUENTA','UltimaUsada()','794'),D('ImporteCredito','Importe pendiente del cliente','IMPORTE','','','Lo que debe el cliente, IVA incluido.')],
+  lineas:[L(1,'CuentaDudoso','D','ImporteCredito','"Cliente de dudoso cobro"'),L(1,'CuentaCliente','H','ImporteCredito','"Cliente de dudoso cobro"'),L(1,'CuentaDeterioro','D','ImporteCredito','"Deterioro por cliente de dudoso cobro"'),L(1,'CuentaCorreccion','H','ImporteCredito','"Deterioro por cliente de dudoso cobro"'),L(2,'CuentaPerdida','D','ImporteCredito','"Crédito incobrable"'),L(2,'CuentaDudoso','H','ImporteCredito','"Crédito incobrable"'),L(2,'CuentaCorreccion','D','ImporteCredito','"Reversión del deterioro"'),L(2,'CuentaReversion','H','ImporteCredito','"Reversión del deterioro"')],
+  ejemplo:{cuentas:{'4300001':'Cliente Ejemplo, S.L.','4360001':'Cliente Ejemplo, S.L. (dudoso cobro)','6940000':'Pérdidas por deterioro de créditos comerciales','4900000':'Deterioro de valor de créditos comerciales','6500000':'Pérdidas de créditos comerciales incobrables','7940000':'Reversión del deterioro de créditos comerciales'},datos:{CuentaCliente:'4300001',CuentaDudoso:'4360001',CuentaDeterioro:'6940000',CuentaCorreccion:'4900000',CuentaPerdida:'6500000',CuentaReversion:'7940000',ImporteCredito:'1210'}}},
+ {id:8,nombre:'Cuota de préstamo',clase:'GUIA',origen:'NINGUNO',tipo:'USUARIO',serie:false,usos:0,orden:21,creada:'30/11/2026',
+  descripcion:'Pago mensual de un préstamo: la parte de capital reduce la deuda (520 o 170), los intereses son gasto (662) y el total sale del banco. El cuadro de amortización del banco te da el capital y los intereses de cada cuota.',
+  datos:[D('CuentaPrestamo','Deuda del préstamo (520)','CUENTA','UltimaUsada()','520','Subcuenta de la deuda a corto plazo del préstamo.'),D('CuentaIntereses','Intereses (662)','CUENTA','UltimaUsada()','662'),D('CuentaBanco','Banco (572)','CUENTA','UltimaUsada()','572'),D('Cuota','Cuota total','IMPORTE','','','Lo que carga el banco.'),D('Intereses','Intereses de la cuota','IMPORTE','','','Del cuadro de amortización.')],
+  lineas:[L(1,'CuentaPrestamo','D','Redondear(Cuota - Intereses)','"Cuota préstamo: capital"'),L(1,'CuentaIntereses','D','Intereses','"Cuota préstamo: intereses"'),L(1,'CuentaBanco','H','Cuota','"Cuota préstamo"')],
+  ejemplo:{cuentas:{'5200001':'Préstamo Banco Ejemplo','6620000':'Intereses de deudas','5720001':'Banco Ejemplo'},datos:{CuentaPrestamo:'5200001',CuentaIntereses:'6620000',CuentaBanco:'5720001',Cuota:'612.40',Intereses:'48.75'}}},
+ {id:9,nombre:'Nómina',clase:'PROCESO',origen:'PROCESO',tipo:'SISTEMA',clave:'nominas',usos:96,orden:90,
+  descripcion:'La ejecuta la contabilización de nóminas, un asiento por trabajador. Sus 14 líneas las carga la migración del ERP para cada empresa.',datos:[],lineas:[],ejemplo:{cuentas:{},datos:{}}},
+ {id:10,nombre:'Movimiento bancario (Norma 43)',clase:'PROCESO',origen:'PROCESO',tipo:'SISTEMA',clave:'norma43',usos:418,orden:91,
+  descripcion:'La ejecuta la conciliación bancaria: el banco al Haber y la contrapartida al Debe por el importe de cada imputación de la línea N43.',datos:[],lineas:[],ejemplo:{cuentas:{},datos:{}}},
+ {id:11,nombre:'Compensación de comisión de plataforma',clase:'PROCESO',origen:'PROCESO',tipo:'SISTEMA',clave:'comision-plataforma',usos:31,orden:92,
+  descripcion:'La ejecuta la exportación de compras: compensa la 410 de la plataforma contra su 430.',datos:[],lineas:[],ejemplo:{cuentas:{},datos:{}}}
+];
+const ASIENTOS_REALES=[
+ {n:'2026/1184 · 14/10/2026',descripcion:'Recibo luz Octubre Cádiz 3',apuntes:[{cuenta:'6280002',debe:84.3,concepto:'Recibo luz octubre',documento:'R-1014'},{cuenta:'4720021',debe:17.7,concepto:'Recibo luz octubre',documento:'R-1014'},{cuenta:'4000007',haber:102,concepto:'Recibo luz octubre',documento:'R-1014'}],cuentas:{'6280002':'Suministros Cádiz 3','4720021':'IVA soportado 21 %','4000007':'Eléctrica Ejemplo'}},
+ {n:'2026/1203 · 21/10/2026',descripcion:'Seguro hogar Av. Castelldefels 133',apuntes:[{cuenta:'6250001',debe:312.55,concepto:'Póliza anual',documento:'P-2026'},{cuenta:'4100003',haber:312.55,concepto:'Póliza anual',documento:'P-2026'}],cuentas:{'6250001':'Primas de seguros','4100003':'Aseguradora Ejemplo'}},
+ {n:'2026/1260 · 03/11/2026',descripcion:'Material de oficina',apuntes:[{cuenta:'6290001',debe:45.9,concepto:'Papelería',documento:'T-883'},{cuenta:'4720021',debe:9.64,concepto:'Papelería',documento:'T-883'},{cuenta:'5720001',haber:55.54,concepto:'Papelería',documento:'T-883'}],cuentas:{'6290001':'Otros servicios','4720021':'IVA soportado 21 %','5720001':'Banco Ejemplo'}}
+];
+
+const clon=o=>JSON.parse(JSON.stringify(o));
+let st, selIds, ancla, actual, borrador, sucio, pestana, lineaSel, ultimoInput;
+function inicio(){st={pls:clon(SEMILLA),filtro:'act',busca:'',sig:100};selIds=new Set([5]);ancla=5;cargar(5);pestana='lineas';}
+
+/* ---------- Fórmulas: evaluador propio, como Formula.cs ---------- */
+class ErrF extends Error{constructor(m,sug){super(m);this.sug=sug}}
+function tokens(s){
+  const t=[];let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(/\s/.test(c)){i++;continue}
+    if(c==='"'){let j=i+1,v='';for(;;){if(j>=s.length)throw new ErrF('Falta cerrar las comillas del texto.');if(s[j]==='"'){if(s[j+1]==='"'){v+='"';j+=2;continue}break}v+=s[j++]}t.push({k:'str',v});i=j+1;continue}
+    let m=/^\d+(?:[.,]\d+)?\?/.exec(s.slice(i));if(m){t.push({k:'acc',v:m[0]});i+=m[0].length;continue}
+    m=/^\d+(?:[.,]\d+)?/.exec(s.slice(i));if(m){t.push({k:'num',v:m[0]});i+=m[0].length;continue}
+    m=/^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*/.exec(s.slice(i));if(m){t.push({k:'id',v:m[0]});i+=m[0].length;continue}
+    m=/^(<=|>=|<>|[=<>+\-*\/&();×÷])/.exec(s.slice(i));if(m){t.push({k:'op',v:m[0]==='×'?'*':m[0]==='÷'?'/':m[0]});i+=m[0].length;continue}
+    throw new ErrF('El carácter «'+c+'» no se entiende.');
+  }
+  return t;
+}
+function compilar(src){
+  const t=tokens(src);let p=0;
+  const ve=()=>t[p],kw=w=>t[p]&&t[p].k==='id'&&t[p].v.toLowerCase()===w,op=o=>t[p]&&t[p].k==='op'&&t[p].v===o;
+  const espera=o=>{if(!op(o))throw new ErrF(t[p]?'Se esperaba «'+o+'» y hay «'+t[p].v+'».':'Falta «'+o+'» al final.');p++};
+  function O(){let a=Y();while(kw('o')){p++;const x=a,b=Y();a=e=>log(x(e))||log(b(e))}return a}
+  function Y(){let a=No();while(kw('y')){p++;const x=a,b=No();a=e=>log(x(e))&&log(b(e))}return a}
+  function No(){if(kw('no')){p++;const a=No();return e=>!log(a(e))}return Cmp()}
+  function Cmp(){const a=Cat();const o=ve();if(o&&o.k==='op'&&['=','<>','<','>','<=','>='].includes(o.v)){p++;const b=Cat();return e=>{const x=a(e),y=b(e);const n=typeof x==='number'||typeof y==='number';const X=n?num(x):String(x).toLowerCase(),Yv=n?num(y):String(y).toLowerCase();return{'=':X===Yv,'<>':X!==Yv,'<':X<Yv,'>':X>Yv,'<=':X<=Yv,'>=':X>=Yv}[o.v]}}return a}
+  function Cat(){let a=Add();while(op('&')){p++;const x=a,b=Add();a=e=>txt(x(e))+txt(b(e))}return a}
+  function Add(){let a=Mul();while(op('+')||op('-')){const o=t[p++].v,x=a,b=Mul();a=o==='+'?e=>num(x(e))+num(b(e)):e=>num(x(e))-num(b(e))}return a}
+  function Mul(){let a=Un();while(op('*')||op('/')){const o=t[p++].v,x=a,b=Un();a=o==='*'?e=>num(x(e))*num(b(e)):e=>{const d=num(b(e));if(d===0)throw new ErrF('División por cero.');return num(x(e))/d}}return a}
+  function Un(){if(op('-')){p++;const a=Un();return e=>-num(a(e))}return Pri()}
+  function Pri(){
+    const k=ve();if(!k)throw new ErrF('La fórmula está incompleta.');
+    if(k.k==='num'){p++;const v=k.v.replace(',','.');return()=>/^\d{5,}$/.test(k.v)?k.v:Number(v)}
+    if(k.k==='acc'){p++;return()=>({acc:k.v.slice(0,-1)})}
+    if(k.k==='str'){p++;return()=>k.v}
+    if(op('(')){p++;const a=O();espera(')');return a}
+    if(k.k==='id'){
+      p++;const nom=k.v;
+      if(op('(')){p++;const args=[];if(!op(')')){args.push(O());while(op(';')){p++;args.push(O())}}espera(')');return funcion(nom,args)}
+      const l=nom.toLowerCase();if(l==='verdadero')return()=>true;if(l==='falso')return()=>false;
+      return e=>campo(e,nom);
+    }
+    throw new ErrF('Sobra «'+k.v+'».');
+  }
+  const f=O();if(p<t.length)throw new ErrF('Sobra «'+t[p].v+'» después de la fórmula.');return f;
+}
+function funcion(nom,a){
+  const n={si:3,redondear:1,abs:1,subcuenta:2,ultimausada:0}[nom.toLowerCase()];
+  if(n===undefined)throw new ErrF('«'+nom+'» no es una función. Las que hay: Si, Redondear, Abs, Subcuenta y UltimaUsada.',parecido(nom,['Si','Redondear','Abs','Subcuenta','UltimaUsada']));
+  if(a.length!==n)throw new ErrF(nom+' lleva '+(n===0?'los paréntesis vacíos':n+' argumento'+(n>1?'s separados por «;»':''))+'.');
+  switch(nom.toLowerCase()){
+    case 'si':return e=>log(a[0](e))?a[1](e):a[2](e);
+    case 'redondear':return e=>Math.round((num(a[0](e))+Number.EPSILON)*100)/100;
+    case 'abs':return e=>Math.abs(num(a[0](e)));
+    case 'subcuenta':return e=>{const pre=txt(a[0](e)),c=txt(a[1](e));return pre+c.slice(-(7-pre.length))};
+    case 'ultimausada':return e=>e.__ultima||'';
+  }
+}
+function campo(e,nom){
+  const k=Object.keys(e).find(x=>!x.startsWith('__')&&x.toLowerCase()===nom.toLowerCase());
+  if(k!==undefined)return e[k];
+  throw new ErrF('«'+nom+'» no es un campo del origen ni un dato de entrada de la plantilla.',parecido(nom,Object.keys(e).filter(x=>!x.startsWith('__'))));
+}
+function parecido(n,lista){
+  const d=(a,b)=>{a=a.toLowerCase();b=b.toLowerCase();const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let pr=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const tmp=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=tmp}}return m[b.length]};
+  let mej=null,md=99;for(const x of lista){const v=d(n,x);if(v<md){md=v;mej=x}}
+  return md<=Math.max(2,Math.floor(n.length/4))?mej:null;
+}
+const num=v=>{if(typeof v==='number')return v;if(typeof v==='boolean')throw new ErrF('Se esperaba un importe y hay un sí/no.');const s=String(v&&v.acc!==undefined?v.acc:v).trim().replace(',','.');if(s!==''&&!isNaN(Number(s)))return Number(s);throw new ErrF('Se esperaba un importe y hay el texto «'+s+'».')};
+const txt=v=>typeof v==='number'?v.toFixed(2).replace('.',','):typeof v==='boolean'?(v?'Sí':'No'):v&&v.acc!==undefined?v.acc+'?':String(v);
+const log=v=>{if(typeof v==='boolean')return v;throw new ErrF('Se esperaba una condición (verdadero o falso).')};
+const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fEs=s=>s?s.split('-').reverse().join('/'):'';
+
+/* ---------- Proponer: lo que hará MotorPlantillas.Proponer ---------- */
+function nombreCuenta(p,c){return (p.ejemplo.cuentas||{})[c]||NOMBRES_EMP[c]||''}
+function camposApunte(p,ap,i,origenIdx){
+  const as=p.ejemplo.asiento;const lado=(ap.debe||0)?'D':'H';
+  return {Cuenta:ap.cuenta,NombreCuenta:nombreCuenta(p,ap.cuenta),Lado:lado,Importe:Math.abs((ap.debe||0)-(ap.haber||0)),Debe:ap.debe||0,Haber:ap.haber||0,Concepto:ap.concepto||as.descripcion,Documento:ap.documento||'',Fecha:fEs(as.fecha),Centro:ap.centro||'',EsApunteOrigen:i===origenIdx,DescripcionAsiento:as.descripcion};
+}
+function entornoOrigen(p){
+  const o=p.origen,ej=p.ejemplo;
+  if(o==='ASIENTO'||o==='APUNTE'){if(!ej.asiento||!ej.asiento.apuntes.length)return null;const i=Math.min(Math.max((ej.apunte||1)-1,0),ej.asiento.apuntes.length-1);const c=camposApunte(p,ej.asiento.apuntes[i],i,i);if(o==='APUNTE')delete c.EsApunteOrigen;return c}
+  if(o==='SUBCUENTA'){const s=ej.subcuenta||{cuenta:'',saldo:0,saldoApertura:0};return{Cuenta:s.cuenta,NombreCuenta:nombreCuenta(p,s.cuenta),Saldo:+s.saldo||0,SaldoApertura:+s.saldoApertura||0,Lado:(+s.saldo||0)>=0?'D':'H',Importe:Math.abs(+s.saldo||0),Concepto:nombreCuenta(p,s.cuenta)}}
+  return {};
+}
+function proponer(p){
+  const errores=[],avisos=[];const asientos=new Map();
+  const err=(donde,e,arreglo)=>errores.push({donde,msg:e.message,sug:e.sug,arreglo});
+  const base=entornoOrigen(p);
+  if(base===null){errores.push({donde:'Ejemplo',msg:'El ejemplo no tiene asiento de origen. Rellénalo en la pestaña Ejemplo o usa «Copiar de un asiento real…».'});return{asientos:[],errores,avisos}}
+  const env=Object.assign({},EMPRESA,base);
+  const vistos=new Set();
+  p.datos.forEach((d,i)=>{
+    const donde='Dato «'+(d.nombre||'(sin nombre)')+'»';
+    if(!/^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*$/.test(d.nombre||'')){errores.push({donde,msg:'El nombre solo admite letras, números y «_», sin espacios, y empieza por letra (p. ej. ImportePago).'});return}
+    if(vistos.has(d.nombre.toLowerCase()))errores.push({donde,msg:'Hay dos datos con el mismo nombre: cambia uno.'});
+    if(Object.keys(EMPRESA).concat(CAMPOS_ORIGEN[p.origen]).some(x=>x.toLowerCase()===d.nombre.toLowerCase()))errores.push({donde,msg:'«'+d.nombre+'» ya es un campo del origen o de la empresa: usa otro nombre.'});
+    vistos.add(d.nombre.toLowerCase());
+    let v=(p.ejemplo.datos||{})[d.nombre];
+    if((v===undefined||v==='')&&d.propuesto){try{v=compilar(d.propuesto)(Object.assign({__ultima:(p.ejemplo.ultima||{})[d.nombre]||''},env))}catch(e){err(donde+' · valor propuesto',e,e.sug&&{i,campo:'propuesto',de:d.propuesto,a:d.propuesto.replace(new RegExp('\\b'+(e.message.match(/«(.+?)»/)||[])[1]+'\\b'),e.sug)})}}
+    if(v===undefined||v===''){if(d.oblig)avisos.push({donde,msg:'El ejemplo no le da valor: la vista previa lo toma como vacío. Ponle uno en la pestaña Ejemplo.'});v=d.tipo==='IMPORTE'?0:''}
+    env[d.nombre]=d.tipo==='IMPORTE'?(isNaN(+String(v).replace(',','.'))?v:+String(v).replace(',','.')):v;
+  });
+  const usados=new Set();
+  p.lineas.forEach((l,ix)=>{
+    const ord=p.lineas.filter((x,j)=>x.asiento===l.asiento&&j<=ix).length;
+    const donde='Asiento '+l.asiento+', línea '+ord;
+    ['cuenta','importe','concepto','centro','condicion'].forEach(c=>{(l[c]||'').replace(/"[^"]*"/g,'').replace(/[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*/g,m=>{usados.add(m.toLowerCase());return m})});
+    if(!l.cuenta){errores.push({donde,msg:'Falta la cuenta.'});return}
+    if(!l.importe){errores.push({donde,msg:'Falta el importe.'});return}
+    if((l.lado==='MISMO'||l.lado==='CONTRARIO')&&p.origen==='NINGUNO'){errores.push({donde,msg:'«'+LADOS[l.lado]+'» necesita un origen; una guía no tiene: usa Debe, Haber o Por signo.'});return}
+    if(l.porCada&&p.origen!=='ASIENTO'){errores.push({donde,msg:'«Por cada apunte» solo vale en correcciones de asiento.'});return}
+    let fuentes=[null];
+    if(l.porCada){const ej=p.ejemplo,o=Math.max((ej.apunte||1)-1,0);fuentes=ej.asiento.apuntes.map((ap,i)=>camposApunte(p,ap,i,o))}
+    for(const f of fuentes){
+      const e=Object.assign({},env,f||{});
+      const ev=(c)=>{try{return compilar(l[c])(e)}catch(x){x.campo=c;throw x}};
+      try{
+        if(l.condicion&&!log(ev('condicion')))continue;
+        let cuenta=ev('cuenta'),imp=num(ev('importe'));
+        const concepto=l.concepto?txt(ev('concepto')):'',centro=l.centro?txt(ev('centro')):'';
+        let alDebe;
+        if(l.lado==='D')alDebe=true;else if(l.lado==='H'||l.lado==='SIGNO')alDebe=false;else{const ld=e.Lado==='D';alDebe=l.lado==='MISMO'?ld:!ld}
+        if(imp<0){imp=-imp;alDebe=!alDebe}
+        imp=Math.round(imp*100)/100;if(imp===0)continue;
+        if(!asientos.has(l.asiento))asientos.set(l.asiento,[]);
+        const lista=asientos.get(l.asiento);
+        let nueva=false;
+        if(cuenta&&cuenta.acc!==undefined){const pre=cuenta.acc,prim=(lista[0]||{}).cuenta||'';cuenta=pre+prim.slice(-(7-pre.length));nueva=!nombreCuenta(p,cuenta)}
+        cuenta=txt(cuenta);
+        if(!/^\d{3,10}$/.test(cuenta))throw Object.assign(new ErrF('La cuenta sale «'+cuenta+'», que no es un número de cuenta.'),{campo:'cuenta'});
+        lista.push({cuenta,nombre:nombreCuenta(p,cuenta)||(nueva?'(se creará)':''),debe:alDebe?imp:0,haber:alDebe?0:imp,concepto,centro,nueva});
+      }catch(x){
+        const nomC={cuenta:'Cuenta',importe:'Importe',concepto:'Concepto',centro:'Centro',condicion:'Condición'}[x.campo]||'';
+        const mal=(x.message.match(/«(.+?)»/)||[])[1];
+        err(donde+(nomC?' · '+nomC:''),x,x.sug&&mal&&x.campo&&{ix,campo:x.campo,de:l[x.campo],a:l[x.campo].replace(new RegExp('\\b'+mal+'\\b'),x.sug)});
+        break;
+      }
+    }
+  });
+  p.datos.forEach(d=>{if(d.nombre&&!usados.has(d.nombre.toLowerCase()))avisos.push({donde:'Dato «'+d.nombre+'»',msg:'No lo usa ninguna línea: se pedirá pero no cambia el asiento.'})});
+  const fOrigen=p.ejemplo.asiento?p.ejemplo.asiento.fecha:null;
+  const fTrim='2026-04-01';
+  const fecha=p.reglaFecha==='FECHA_ORIGEN'&&fOrigen?fOrigen:(fOrigen&&fOrigen>fTrim?fOrigen:fTrim);
+  const lista=[...asientos.entries()].sort((a,b)=>a[0]-b[0]).map(([n,ls])=>{
+    if(p.agrupar){const m=new Map();ls.forEach(x=>{const k=x.cuenta;const y=m.get(k)||Object.assign({},x,{debe:0,haber:0});y.debe+=x.debe;y.haber+=x.haber;m.set(k,y)});ls=[...m.values()].map(y=>{const s=y.debe-y.haber;return Object.assign(y,{debe:s>0?s:0,haber:s<0?-s:0})}).filter(y=>y.debe||y.haber)}
+    const d=ls.reduce((s,x)=>s+x.debe,0),h=ls.reduce((s,x)=>s+x.haber,0);
+    if(Math.abs(d-h)>0.004&&!errores.some(e=>e.donde.startsWith('Asiento '+n+',')))errores.push({donde:'Asiento '+n,msg:'No cuadra con el ejemplo: Debe '+eur(d)+' y Haber '+eur(h)+' (diferencia '+eur(Math.abs(d-h))+'). Revisa los lados o los importes de sus líneas.'});
+    return{n,fecha,lineas:ls,d,h};
+  });
+  return{asientos:lista,errores,avisos};
+}
+
+/* ---------- Estado de la ficha ---------- */
+function pl(id){return st.pls.find(x=>x.id===id)}
+function cargar(id){actual=id;borrador=id?clon(pl(id)):null;if(borrador){borrador.reglaFecha=borrador.reglaFecha||'TRIMESTRE_ACTIVO';borrador.sociedad=borrador.sociedad||'Todas';borrador.activa=borrador.activa!==false}sucio=false;lineaSel=null}
+function tocar(){if(!sucio){sucio=true;pintarPie();pintarLista()}}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const ficha=$('#ficha');
+
+/* ---------- Lista ---------- */
+function visibles(){
+  const b=st.busca.toLowerCase();
+  return st.pls.filter(p=>(st.filtro==='todas'||p.activa!==false)&&(!b||(p.nombre+' '+p.descripcion).toLowerCase().includes(b))).sort((a,b)=>a.orden-b.orden);
+}
+function pintarLista(){
+  const v=visibles();
+  const grupos=[['Guías',p=>p.clase==='GUIA','Se ofrecen en el asiento manual'],['Correcciones',p=>p.clase==='CORRECCION','Se ofrecen en el asistente de corrección del Mayor'],['De sistema',p=>p.tipo==='SISTEMA','Solo las ejecuta su proceso']];
+  $('#listaPl').innerHTML=grupos.map(([t,f,ay])=>{const ps=v.filter(f);if(!ps.length)return'';return`<div class="grupo" title="${ay}"><span>${t}</span><span>${ps.length}</span></div>`+ps.map(p=>{
+    const sub=p.tipo==='SISTEMA'?'Proceso «'+p.clave+'»':p.clase==='GUIA'?'Sin origen':'Sobre '+ORIGENES[p.origen].toLowerCase();
+    const et=p.tipo==='SISTEMA'?'<span class="pill sis">sistema</span>':p.serie?(p.cambiada?'<span class="pill cambio" title="Plantilla de serie que has cambiado">cambiada</span>':'<span class="pill serie" title="Viene con el programa">de serie</span>'):'<span class="pill propia" title="Creada por ti">propia</span>';
+    const mod=(p.id===actual&&sucio)?' <span class="pill cambio">sin guardar</span>':'';
+    return`<button class="pl${selIds.has(p.id)?' sel':''}${p.activa===false?' inactiva':''}" data-id="${p.id}" title="${esc(p.descripcion)}"><span class="n">${esc(p.nombre)}</span><span class="s">${sub} · ${p.usos} asiento${p.usos===1?'':'s'} ${et}${mod}</span></button>`}).join('')}).join('')||'<div class="vacio">Ninguna plantilla coincide con la búsqueda.</div>';
+  $('#cuenta').textContent=st.pls.filter(p=>p.tipo!=='SISTEMA').length+' plantillas de usuario y '+st.pls.filter(p=>p.tipo==='SISTEMA').length+' de sistema';
+}
+
+/* ---------- Ficha ---------- */
+function pintarFicha(){
+  if(selIds.size>1){ficha.innerHTML=`<div class="vacio"><b>${selIds.size} plantillas seleccionadas.</b><br>Clic derecho para activarlas, desactivarlas o eliminarlas juntas.</div>`;return}
+  if(!borrador){ficha.innerHTML='<div class="vacio">Elige una plantilla de la lista o crea una con «Nueva plantilla…».</div>';return}
+  const p=borrador,sis=p.tipo==='SISTEMA';
+  const r=sis?null:proponer(p);
+  const nErr=r?r.errores.length:0;
+  const errEn=k=>r?r.errores.filter(e=>k==='lineas'?/^Asiento \d+,/.test(e.donde):k==='datos'?/^Dato/.test(e.donde):k==='ejemplo'?/^Ejemplo/.test(e.donde):false).length:0;
+  const tab=(k,t,c)=>`<button role="tab" aria-selected="${pestana===k}" data-tab="${k}">${t}${c!=null?`<span class="cnt">${c}</span>`:''}${errEn(k)?`<span class="cnt err">· ${errEn(k)} error${errEn(k)>1?'es':''}</span>`:''}</button>`;
+  const donde=p.clase==='GUIA'?'Contabilidad › Asiento manual, en la lista de guías; «Usar como base» pide los datos de entrada.':p.clase==='CORRECCION'?{ASIENTO:'Mayor › Asistente de corrección…, con cualquier apunte del asiento seleccionado.',APUNTE:'Mayor › Asistente de corrección…, con un apunte seleccionado.',SUBCUENTA:'Mayor › Asistente de corrección…, con una o varias filas de una sola subcuenta.'}[p.origen]:'Solo su proceso («'+p.clave+'»).';
+  ficha.innerHTML=`
+  <header><h2>${esc(p.nombre||'Plantilla sin nombre')}</h2><span class="hint">${CLASES[p.clase]}${p.clase==='CORRECCION'?' de '+ORIGENES[p.origen].toLowerCase():''}${p.creada?' · creada el '+p.creada:''}</span></header>
+  ${sis?`<div class="cuerpo"><div class="aviso">Plantilla de sistema: solo la ejecuta su proceso (clave «${esc(p.clave)}») y no se edita aquí. Si quieres un asiento parecido para hacerlo a mano, crea una guía nueva.</div><p style="margin:0">${esc(p.descripcion)}</p><div class="donde">Usada en ${p.usos} asientos. <button class="btn link" data-acc="verAsientos">Ver esos asientos en el Diario</button></div></div>`:`
+  <div class="tabs" role="tablist">${tab('general','General')}${tab('datos','Datos de entrada',p.datos.length)}${tab('lineas','Líneas',p.lineas.length)}${tab('ejemplo','Ejemplo')}</div>
+  <div class="cuerpo" id="cuerpoTab">${({general:tabGeneral,datos:tabDatos,lineas:tabLineas,ejemplo:tabEjemplo})[pestana](p)}</div>
+  <div class="pv" id="pv">${vistaPrevia(p,r,donde)}</div>`}
+  <div class="pie" id="pie"></div>`;
+  pintarPie(r);
+}
+function pintarPie(r){
+  const pie=$('#pie');if(!pie||!borrador)return;
+  const sis=borrador.tipo==='SISTEMA';
+  r=r||(sis?null:proponer(borrador));
+  const n=r?r.errores.length:0;
+  pie.innerHTML=sis?'<span class="estado">Solo lectura</span>':`<span class="estado${sucio?' sucio':''}">${sucio?'Cambios sin guardar':'Sin cambios'}${n?` · <span style="color:var(--red)">${n} error${n>1?'es':''} por corregir</span>`:''}</span>
+   <button class="btn" id="bCancelar" ${sucio?'':'disabled'} title="Descarta los cambios y vuelve a la versión guardada">Cancelar</button>
+   <button class="btn pri" id="bGuardar" ${sucio&&!n?'':'disabled'} title="${n?'Corrige antes los errores de la vista previa':'Guarda la plantilla; se ofrecerá donde le toca según su clase'}">Guardar</button>`;
+}
+function tabGeneral(p){
+  const orig=p.clase==='GUIA'?'<option value="NINGUNO">Ninguno (guía)</option>':['ASIENTO','APUNTE','SUBCUENTA'].map(o=>`<option value="${o}" ${p.origen===o?'selected':''}>${ORIGENES[o]}</option>`).join('');
+  return`<div class="campos">
+   <label class="campo doble"><span>Nombre</span><input class="inp" id="g_nombre" value="${esc(p.nombre)}" maxlength="80" title="Cómo aparece en las listas del asiento manual o del asistente de corrección"></label>
+   <label class="campo"><span>Clase</span><select class="inp" id="g_clase" title="Guía: explicación y asiento de ejemplo para el asiento manual. Corrección: parte de un asiento, un apunte o una subcuenta del Mayor."><option value="GUIA" ${p.clase==='GUIA'?'selected':''}>Guía</option><option value="CORRECCION" ${p.clase==='CORRECCION'?'selected':''}>Corrección</option></select></label>
+   <label class="campo"><span>Origen</span><select class="inp" id="g_origen" ${p.clase==='GUIA'?'disabled':''} title="Lo que hay que seleccionar en el Mayor para que se ofrezca">${orig}</select></label>
+   <label class="campo"><span>Empresa</span><select class="inp" id="g_soc" title="En qué empresas se ofrece"><option ${p.sociedad==='Todas'?'selected':''}>Todas</option><option ${p.sociedad!=='Todas'?'selected':''}>Inversiones Ejemplo, S.L.</option></select></label>
+   <label class="campo doble"><span>Fecha de los asientos</span><select class="inp" id="g_fecha" title="Fecha que se propone; siempre se puede cambiar antes de grabar">${Object.entries(REGLAS).map(([k,v])=>`<option value="${k}" ${p.reglaFecha===k?'selected':''} ${k==='FECHA_ORIGEN'&&p.origen!=='ASIENTO'&&p.origen!=='APUNTE'?'disabled':''}>${v}</option>`).join('')}</select></label>
+   ${p.clase==='CORRECCION'?`<label class="campo doble"><span>Motivo propuesto</span><input class="inp" id="g_motivo" value="${esc(p.motivo||'')}" placeholder="p. ej. Pasamos pago a caja/tesorería" title="Texto inicial del motivo obligatorio de la corrección"></label>`:''}
+   <label class="campo"><span>Orden en la lista</span><input class="inp" id="g_orden" type="number" min="1" value="${p.orden}" style="width:90px" title="Las plantillas se listan de menor a mayor"></label>
+   <div class="campo"><span>&nbsp;</span><label class="chk" title="Suma las líneas de una misma cuenta en un solo apunte"><input type="checkbox" id="g_agrupar" ${p.agrupar?'checked':''}> Agrupar líneas por cuenta</label></div>
+   <div class="campo"><span>&nbsp;</span><label class="chk" title="Una plantilla desactivada no se ofrece; los asientos hechos con ella la conservan"><input type="checkbox" id="g_activa" ${p.activa!==false?'checked':''}> Activa</label></div>
+   <label class="campo ancho"><span>Descripción para el usuario <span class="hint" id="g_cnt">${(p.descripcion||'').length} caracteres</span></span><textarea class="inp" id="g_desc" rows="4" title="Lo que verás al elegirla: qué hace, cuándo usarla y qué no hace">${esc(p.descripcion)}</textarea></label>
+  </div>
+  <div class="hint">Usada en ${p.usos} asiento${p.usos===1?'':'s'}${p.usos?' · <button class="btn link" data-acc="verAsientos">verlos en el Diario</button>':''}.</div>`;
+}
+function tabDatos(p){
+  return`<p class="hint" style="margin:0">Lo que se pide al usar la plantilla. Su <b>nombre</b> es el que usan las fórmulas; la <b>etiqueta</b>, lo que ves al rellenarlo. Clic derecho en una fila para moverla o quitarla.</p>
+  <div class="tw"><table><thead><tr><th>Nombre</th><th>Etiqueta</th><th>Tipo</th><th title="Fórmula con el valor inicial; vacío = sin valor">Valor propuesto</th><th title="Solo cuentas: prefijo que filtra el buscador">Filtro</th><th title="Si se puede dejar vacío">Oblig.</th><th>Ayuda</th></tr></thead><tbody>
+  ${p.datos.map((d,i)=>`<tr data-dato="${i}" class="${lineaSel==='d'+i?'lsel':''}">
+   <td><input class="inp f" data-d="nombre" value="${esc(d.nombre)}" style="min-width:130px" title="Nombre para las fórmulas, sin espacios"></td>
+   <td><input class="inp" data-d="etiqueta" value="${esc(d.etiqueta)}" style="min-width:180px"></td>
+   <td><select class="inp" data-d="tipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${d.tipo===k?'selected':''}>${v}</option>`).join('')}</select></td>
+   <td><input class="inp f fx" data-d="propuesto" value="${esc(d.propuesto)}" style="min-width:120px"></td>
+   <td><input class="inp f" data-d="filtro" value="${esc(d.filtro)}" style="width:64px" ${d.tipo==='CUENTA'?'':'disabled'}></td>
+   <td style="text-align:center"><input type="checkbox" data-d="oblig" ${d.oblig?'checked':''}></td>
+   <td><input class="inp" data-d="ayuda" value="${esc(d.ayuda)}" style="min-width:200px"></td></tr>`).join('')||'<tr><td colspan="7" class="hint">Sin datos de entrada: la plantilla no pide nada.</td></tr>'}
+  </tbody></table></div>
+  <div><button class="btn mini" data-acc="nuevoDato" title="Añade un dato de entrada al final">Añadir dato</button></div>
+  ${ayudaFormulas(p)}`;
+}
+function tabLineas(p){
+  const ns=[...new Set(p.lineas.map(l=>l.asiento))].sort((a,b)=>a-b);if(!ns.length)ns.push(1);
+  const pc=p.origen==='ASIENTO';
+  return`<p class="hint" style="margin:0">Cada línea es un apunte del asiento propuesto. Cuenta, importe, concepto, centro y condición son fórmulas; una línea con importe 0 o condición falsa no se crea y un importe negativo cambia de lado. Clic derecho en una fila para moverla, pasarla a otro asiento o quitarla.</p>
+  <div class="tw"><table><thead><tr><th>#</th><th>Cuenta</th><th>Lado</th><th>Importe</th><th>Concepto</th><th>Centro</th><th title="Si está vacía, la línea se crea siempre">Condición</th>${pc?'<th title="Repite la línea por cada apunte del asiento de origen, con los campos de ese apunte">Por cada apunte</th>':''}</tr></thead><tbody>
+  ${ns.map(n=>{const ls=p.lineas.map((l,i)=>[l,i]).filter(([l])=>l.asiento===n);return`<tr class="cab"><td colspan="${pc?8:7}">Asiento ${n} <button class="btn mini" data-acc="nuevaLinea" data-as="${n}" style="margin-left:8px" title="Añade una línea al final de este asiento">Añadir línea</button></td></tr>`+ls.map(([l,i],k)=>`<tr data-linea="${i}" class="${lineaSel===i?'lsel':''}">
+    <td class="hint">${k+1}</td>
+    <td><input class="inp f fx" data-l="cuenta" value="${esc(l.cuenta)}" style="min-width:150px"></td>
+    <td><select class="inp" data-l="lado" title="D/H fijo; Por signo: positivo al Haber; Mismo/Contrario: respecto al lado del apunte o del saldo de origen">${Object.entries(LADOS).map(([k2,v])=>`<option value="${k2}" ${l.lado===k2?'selected':''} ${(k2==='MISMO'||k2==='CONTRARIO')&&p.origen==='NINGUNO'?'disabled':''}>${v}</option>`).join('')}</select></td>
+    <td><input class="inp f fx" data-l="importe" value="${esc(l.importe)}" style="min-width:130px"></td>
+    <td><input class="inp f fx" data-l="concepto" value="${esc(l.concepto)}" style="min-width:230px"></td>
+    <td><input class="inp f fx" data-l="centro" value="${esc(l.centro)}" style="width:80px"></td>
+    <td><input class="inp f fx" data-l="condicion" value="${esc(l.condicion)}" style="min-width:110px"></td>
+    ${pc?`<td style="text-align:center"><input type="checkbox" data-l="porCada" ${l.porCada?'checked':''}></td>`:''}</tr>`).join('')}).join('')}
+  </tbody></table></div>
+  <div><button class="btn mini" data-acc="nuevoAsiento" title="Añade un asiento más a la propuesta, con una línea vacía">Añadir asiento</button></div>
+  ${ayudaFormulas(p)}`;
+}
+function ayudaFormulas(p){
+  const ch=(v,t,c)=>`<button class="chip${c?' '+c:''}" data-ins="${esc(v)}" title="${esc(t||'')}">${esc(v.trim())}</button>`;
+  const o=CAMPOS_ORIGEN[p.origen];
+  return`<div class="ayudaF" aria-label="Campos y funciones"><div class="hint">Un clic inserta en la fórmula donde está el cursor.</div>
+   ${o.length?`<div class="fila"><span class="t">Del origen (${ORIGENES[p.origen].toLowerCase()})</span>${o.map(c=>ch(c,AYUDA_CAMPO[c])).join('')}</div>`:''}
+   ${p.datos.length?`<div class="fila"><span class="t">Datos de entrada</span>${p.datos.filter(d=>d.nombre).map(d=>ch(d.nombre,d.etiqueta,'dato')).join('')}</div>`:''}
+   <div class="fila"><span class="t">De la empresa</span>${Object.keys(EMPRESA).map(c=>ch(c,AYUDA_CAMPO[c])).join('')}</div>
+   <div class="fila"><span class="t">Funciones</span>${FUNCS.map(([f,t])=>ch(f,t)).join('')}</div>
+   <div class="fila"><span class="t">Operadores</span>${OPS.map(([f,t])=>ch(f,t)).join('')}${ch('"texto"','Un texto va entre comillas')}${ch('572?','Cuenta con «?»: se completa con los últimos dígitos de la primera cuenta de su asiento y se crea si no existe')}</div></div>`;
+}
+function tabEjemplo(p){
+  const ej=p.ejemplo;let h='<p class="hint" style="margin:0">Datos ficticios con los que se calcula la vista previa. No se graban en la contabilidad.</p>';
+  if(p.origen==='ASIENTO'||p.origen==='APUNTE'){
+    const as=ej.asiento||(ej.asiento={fecha:'2026-05-06',descripcion:'',apuntes:[]});
+    h+=`<div class="campos"><label class="campo"><span>Fecha del asiento de origen</span><input class="inp" type="date" data-e="fecha" value="${as.fecha}"></label><label class="campo doble"><span>Descripción</span><input class="inp" data-e="descripcion" value="${esc(as.descripcion)}"></label><div class="campo"><span>&nbsp;</span><button class="btn" data-acc="copiarReal" title="Trae un asiento de la contabilidad como ejemplo; lo puedes retocar">Copiar de un asiento real…</button></div></div>
+    <div class="tw"><table><thead><tr><th title="El apunte que el usuario tendría seleccionado en el Mayor">Origen</th><th>Cuenta</th><th>Nombre</th><th class="n">Debe</th><th class="n">Haber</th><th>Concepto</th><th>Documento</th></tr></thead><tbody>
+    ${as.apuntes.map((a,i)=>`<tr data-ap="${i}"><td style="text-align:center"><input type="radio" name="apo" data-a="origen" ${(ej.apunte||1)===i+1?'checked':''} title="Usar este apunte como el seleccionado"></td><td><input class="inp f" data-a="cuenta" value="${a.cuenta}" style="width:96px"></td><td><input class="inp" data-a="nombre" value="${esc(ej.cuentas[a.cuenta]||'')}" style="min-width:170px"></td><td><input class="inp f" data-a="debe" value="${a.debe?eur(a.debe):''}" style="width:90px;text-align:right"></td><td><input class="inp f" data-a="haber" value="${a.haber?eur(a.haber):''}" style="width:90px;text-align:right"></td><td><input class="inp" data-a="concepto" value="${esc(a.concepto||'')}" style="min-width:160px"></td><td><input class="inp" data-a="documento" value="${esc(a.documento||'')}" style="width:96px"></td></tr>`).join('')}
+    </tbody></table></div><div><button class="btn mini" data-acc="nuevoApunte">Añadir apunte</button></div>`;
+  }else if(p.origen==='SUBCUENTA'){
+    const s=ej.subcuenta||(ej.subcuenta={cuenta:'',saldo:0,saldoApertura:0});
+    h+=`<div class="campos"><label class="campo"><span>Subcuenta</span><input class="inp f" data-s="cuenta" value="${s.cuenta}"></label><label class="campo doble"><span>Nombre</span><input class="inp" data-s="nombre" value="${esc(ej.cuentas[s.cuenta]||'')}"></label><label class="campo"><span title="Debe − Haber; negativo si es acreedor">Saldo en el ejercicio</span><input class="inp f" data-s="saldo" value="${s.saldo}"></label><label class="campo"><span>Saldo de apertura</span><input class="inp f" data-s="saldoApertura" value="${s.saldoApertura}"></label></div>`;
+  }else h+='<div class="aviso">Una guía no parte de nada: el ejemplo son solo los valores de sus datos de entrada.</div>';
+  if(p.datos.length){
+    h+=`<h3 style="font:600 14px var(--f-ui);margin:4px 0 0">Valores de los datos de entrada</h3><div class="campos">${p.datos.map(d=>{const v=(ej.datos||{})[d.nombre]||'';const prop=d.propuesto&&!v;return`<label class="campo"><span>${esc(d.etiqueta||d.nombre)}</span><span style="display:flex;gap:6px"><input class="inp f" data-x="${esc(d.nombre)}" value="${esc(v)}" placeholder="${prop?'propuesto: '+esc(d.propuesto):''}" style="flex:1" title="${esc(d.ayuda)}">${d.tipo==='CUENTA'?`<input class="inp" data-xn="${esc(d.nombre)}" value="${esc(ej.cuentas[v]||'')}" placeholder="nombre" style="flex:1.4" title="Nombre ficticio de la cuenta">`:''}</span></label>`}).join('')}</div>`;
+  }
+  return h;
+}
+function vistaPrevia(p,r,donde){
+  const tabla=a=>`<div class="asi"><div class="ah"><b>Asiento ${a.n}</b><span>${fEs(a.fecha)}</span><span class="hint">${esc((a.lineas[0]||{}).concepto||'')}</span><span class="cuadra ${Math.abs(a.d-a.h)<0.005?'ok':'no'}">${Math.abs(a.d-a.h)<0.005?'Cuadra':'No cuadra'}</span></div>
+   <div class="tw"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th class="n">Debe</th><th class="n">Haber</th><th>Concepto</th>${a.lineas.some(l=>l.centro)?'<th>Centro</th>':''}</tr></thead><tbody>
+   ${a.lineas.map(l=>`<tr><td class="cod">${l.cuenta}</td><td>${esc(l.nombre)}${l.nueva?' <span class="nueva">se creará</span>':''}</td><td class="n">${l.debe?eur(l.debe):''}</td><td class="n">${l.haber?eur(l.haber):''}</td><td>${esc(l.concepto)}</td>${a.lineas.some(x=>x.centro)?`<td>${esc(l.centro)}</td>`:''}</tr>`).join('')}
+   </tbody><tfoot><tr><td></td><td>Total</td><td class="n">${eur(a.d)}</td><td class="n">${eur(a.h)}</td><td colspan="2"></td></tr></tfoot></table></div></div>`;
+  const li=(e,c)=>`<li class="${c||''}"><b>${esc(e.donde)}:</b> ${esc(e.msg)}${e.arreglo?` <button class="btn mini" data-fix='${esc(JSON.stringify(e.arreglo))}' title="Cambia la fórmula a «${esc(e.arreglo.a)}»">Cambiar a «${esc(e.sug)}»</button>`:''}</li>`;
+  return`<h3>Vista previa con el ejemplo <span class="hint" style="font-weight:400">· se recalcula al escribir</span></h3>
+  <div class="donde"><b>Se ofrece en:</b> ${donde}</div>
+  ${r.errores.length||r.avisos.length?`<ul class="errs">${r.errores.map(e=>li(e)).join('')}${r.avisos.map(e=>li(e,'av')).join('')}</ul>`:''}
+  ${r.asientos.map(tabla).join('')||(r.errores.length?'':'<div class="hint">Con este ejemplo la plantilla no genera ningún apunte (todas las líneas dan 0 o su condición es falsa).</div>')}`;
+}
+function refrescarPv(){
+  if(!borrador||borrador.tipo==='SISTEMA')return;
+  const r=proponer(borrador);
+  const pv=$('#pv');if(pv)pv.innerHTML=vistaPrevia(borrador,r,pv.querySelector('.donde').innerHTML.replace(/^<b>Se ofrece en:<\/b> /,''));
+  document.querySelectorAll('.tabs button').forEach(b=>{const k=b.dataset.tab;const n=r.errores.filter(e=>k==='lineas'?/^Asiento \d+,/.test(e.donde):k==='datos'?/^Dato/.test(e.donde):k==='ejemplo'?/^Ejemplo/.test(e.donde):false).length;let s=b.querySelector('.err');if(n){if(!s){s=document.createElement('span');s.className='cnt err';b.appendChild(s)}s.textContent='· '+n+' error'+(n>1?'es':'')}else if(s)s.remove()});
+  marcarMalos(r);pintarPie(r);
+}
+function marcarMalos(r){
+  document.querySelectorAll('#cuerpoTab .inp.mal').forEach(x=>x.classList.remove('mal'));
+  r.errores.forEach(e=>{const m=/^Asiento (\d+), línea (\d+)(?: · (\w+))?/.exec(e.donde);if(m){const c={Cuenta:'cuenta',Importe:'importe',Concepto:'concepto',Centro:'centro','Condición':'condicion'}[m[3]]||'cuenta';const ls=borrador.lineas.map((l,i)=>[l,i]).filter(([l])=>l.asiento===+m[1]);const ix=(ls[+m[2]-1]||[])[1];const el=document.querySelector(`tr[data-linea="${ix}"] [data-l="${c}"]`);if(el)el.classList.add('mal')}
+   const d=/^Dato «(.+?)»/.exec(e.donde);if(d){const i=borrador.datos.findIndex(x=>x.nombre===d[1]);const el=document.querySelector(`tr[data-dato="${i}"] [data-d="${/propuesto/.test(e.donde)?'propuesto':'nombre'}"]`);if(el)el.classList.add('mal')}});
+}
+
+/* ---------- Eventos de la ficha ---------- */
+ficha.addEventListener('input',ev=>{
+  const t=ev.target,p=borrador;if(!p)return;
+  if(t.id==='g_nombre'){p.nombre=t.value;ficha.querySelector('h2').textContent=t.value||'Plantilla sin nombre'}
+  else if(t.id==='g_desc'){p.descripcion=t.value;$('#g_cnt').textContent=t.value.length+' caracteres'}
+  else if(t.id==='g_motivo')p.motivo=t.value;
+  else if(t.id==='g_orden')p.orden=+t.value||1;
+  else if(t.dataset.l){const l=p.lineas[+t.closest('tr').dataset.linea];l[t.dataset.l]=t.type==='checkbox'?t.checked:t.value}
+  else if(t.dataset.d){const i=+t.closest('tr').dataset.dato,d=p.datos[i];if(t.dataset.d==='nombre'){const viejo=d.nombre;d.nombre=t.value;renombrar(viejo,t.value)}else d[t.dataset.d]=t.type==='checkbox'?t.checked:t.value}
+  else if(t.dataset.e)p.ejemplo.asiento[t.dataset.e]=t.value;
+  else if(t.dataset.a){const i=+t.closest('tr').dataset.ap,a=p.ejemplo.asiento.apuntes[i];const k=t.dataset.a;
+    if(k==='origen')p.ejemplo.apunte=i+1;else if(k==='nombre')p.ejemplo.cuentas[a.cuenta]=t.value;else if(k==='debe'||k==='haber')a[k]=+t.value.replace(/\./g,'').replace(',','.')||0;else if(k==='cuenta'){const n=p.ejemplo.cuentas[a.cuenta];a.cuenta=t.value;if(n&&!p.ejemplo.cuentas[t.value])p.ejemplo.cuentas[t.value]=n}else a[k]=t.value}
+  else if(t.dataset.s){const s=p.ejemplo.subcuenta,k=t.dataset.s;if(k==='nombre')p.ejemplo.cuentas[s.cuenta]=t.value;else if(k==='cuenta')s.cuenta=t.value;else s[k]=+t.value.replace(',','.')||0}
+  else if(t.dataset.x!==undefined){p.ejemplo.datos=p.ejemplo.datos||{};p.ejemplo.datos[t.dataset.x]=t.value}
+  else if(t.dataset.xn!==undefined){const v=(p.ejemplo.datos||{})[t.dataset.xn];if(v)p.ejemplo.cuentas[v]=t.value}
+  tocar();refrescarPv();
+});
+ficha.addEventListener('change',ev=>{
+  const t=ev.target,p=borrador;if(!p)return;
+  if(t.id==='g_clase'){p.clase=t.value;p.origen=t.value==='GUIA'?'NINGUNO':(p.origen==='NINGUNO'?'APUNTE':p.origen);if(p.origen==='APUNTE'&&!p.ejemplo.asiento)p.ejemplo.asiento=clon(SEMILLA[4].ejemplo.asiento),p.ejemplo.apunte=3;tocar();pintarFicha();return}
+  if(t.id==='g_origen'){p.origen=t.value;if((t.value==='ASIENTO'||t.value==='APUNTE')&&!p.ejemplo.asiento){p.ejemplo.asiento=clon(SEMILLA[4].ejemplo.asiento);p.ejemplo.apunte=3;Object.assign(p.ejemplo.cuentas,SEMILLA[4].ejemplo.cuentas)}if(t.value==='SUBCUENTA'&&!p.ejemplo.subcuenta){p.ejemplo.subcuenta={cuenta:'4300001',saldo:500,saldoApertura:0};p.ejemplo.cuentas['4300001']='Cliente Ejemplo A'}tocar();pintarFicha();return}
+  if(t.id==='g_fecha')p.reglaFecha=t.value;
+  else if(t.id==='g_soc')p.sociedad=t.value;
+  else if(t.id==='g_agrupar')p.agrupar=t.checked;
+  else if(t.id==='g_activa')p.activa=t.checked;
+  else if(t.dataset.l==='lado'){p.lineas[+t.closest('tr').dataset.linea].lado=t.value}
+  else if(t.dataset.d==='tipo'){p.datos[+t.closest('tr').dataset.dato].tipo=t.value;tocar();pintarFicha();return}
+  else return;
+  tocar();refrescarPv();
+});
+function renombrar(viejo,nuevo){
+  if(!viejo||!nuevo||!/^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*$/.test(nuevo))return;
+  const re=new RegExp('(^|[^\\w"])'+viejo+'(?![\\w])','g');let n=0;
+  borrador.lineas.forEach(l=>['cuenta','importe','concepto','centro','condicion'].forEach(c=>{const v=(l[c]||'').replace(re,(m,a)=>{n++;return a+nuevo});l[c]=v}));
+  borrador.datos.forEach(d=>{d.propuesto=(d.propuesto||'').replace(re,(m,a)=>{n++;return a+nuevo})});
+  if(borrador.ejemplo.datos&&viejo in borrador.ejemplo.datos){borrador.ejemplo.datos[nuevo]=borrador.ejemplo.datos[viejo];delete borrador.ejemplo.datos[viejo]}
+  clearTimeout(renombrar.t);if(n)renombrar.t=setTimeout(()=>toast('«'+viejo+'» → «'+nuevo+'» cambiado también en '+n+' fórmula'+(n>1?'s':'')+'.'),700);
+}
+ficha.addEventListener('focusin',ev=>{if(ev.target.classList.contains('fx'))ultimoInput=ev.target});
+ficha.addEventListener('mousedown',ev=>{if(ev.target.closest('.chip'))ev.preventDefault()});
+ficha.addEventListener('click',ev=>{
+  const t=ev.target,p=borrador;
+  const tb=t.closest('[data-tab]');if(tb){pestana=tb.dataset.tab;pintarFicha();return}
+  const ch=t.closest('.chip');if(ch){if(!ultimoInput||!document.body.contains(ultimoInput)){toast('Pon antes el cursor en una fórmula.');return}const i=ultimoInput,v=ch.dataset.ins,a=i.selectionStart??i.value.length,b=i.selectionEnd??a;i.value=i.value.slice(0,a)+v+i.value.slice(b);const pos=a+(v.indexOf('(')>=0&&v.indexOf(')')>v.indexOf('(')+1?v.indexOf('(')+1:v.length);i.focus();i.setSelectionRange(pos,pos);i.dispatchEvent(new Event('input',{bubbles:true}));return}
+  const fx=t.closest('[data-fix]');if(fx){const a=JSON.parse(fx.dataset.fix);if(a.ix!==undefined)p.lineas[a.ix][a.campo]=a.a;else p.datos[a.i][a.campo]=a.a;tocar();pintarFicha();toast('Fórmula cambiada a «'+a.a+'».');return}
+  const tr=t.closest('tr[data-linea],tr[data-dato]');if(tr&&t.tagName!=='INPUT'&&t.tagName!=='SELECT'){lineaSel=tr.dataset.linea!==undefined?+tr.dataset.linea:'d'+tr.dataset.dato;document.querySelectorAll('tr.lsel').forEach(x=>x.classList.remove('lsel'));tr.classList.add('lsel')}
+  const acc=t.closest('[data-acc]');if(!acc)return;
+  switch(acc.dataset.acc){
+    case 'nuevaLinea':p.lineas.push(L(+acc.dataset.as,'','D','','""'));tocar();pintarFicha();break;
+    case 'nuevoAsiento':{const n=Math.max(0,...p.lineas.map(l=>l.asiento))+1;p.lineas.push(L(n,'','D','','""'));tocar();pintarFicha();break}
+    case 'nuevoDato':{let k=p.datos.length+1;while(p.datos.some(d=>d.nombre==='Dato'+k))k++;p.datos.push(D('Dato'+k,'Dato '+k,'IMPORTE'));tocar();pintarFicha();break}
+    case 'nuevoApunte':p.ejemplo.asiento.apuntes.push({cuenta:'',debe:0,haber:0});tocar();pintarFicha();break;
+    case 'copiarReal':dlgReal();break;
+    case 'verAsientos':toast('Abre el Diario filtrado por los asientos hechos con «'+p.nombre+'».');break;
+  }
+});
+ficha.addEventListener('contextmenu',ev=>{
+  const tr=ev.target.closest('tr[data-linea],tr[data-dato]');if(!tr)return;ev.preventDefault();
+  const p=borrador;
+  if(tr.dataset.linea!==undefined){
+    const i=+tr.dataset.linea,l=p.lineas[i];lineaSel=i;document.querySelectorAll('tr.lsel').forEach(x=>x.classList.remove('lsel'));tr.classList.add('lsel');
+    const ns=[...new Set(p.lineas.map(x=>x.asiento))].filter(n=>n!==l.asiento);
+    const hermanas=p.lineas.map((x,j)=>[x,j]).filter(([x])=>x.asiento===l.asiento).map(([,j])=>j);const pos=hermanas.indexOf(i);
+    menu(ev,[['Insertar línea encima',()=>{p.lineas.splice(i,0,L(l.asiento,'','D','','""'))}],['Duplicar la línea',()=>{p.lineas.splice(i+1,0,clon(l))}],null,
+      ['Subir',pos>0?()=>{const j=hermanas[pos-1];[p.lineas[i],p.lineas[j]]=[p.lineas[j],p.lineas[i]]}:null],['Bajar',pos<hermanas.length-1?()=>{const j=hermanas[pos+1];[p.lineas[i],p.lineas[j]]=[p.lineas[j],p.lineas[i]]}:null],
+      ...ns.map(n=>['Pasar al asiento '+n,()=>{l.asiento=n}]),['Pasar a un asiento nuevo',()=>{l.asiento=Math.max(...p.lineas.map(x=>x.asiento))+1}],null,
+      ['Quitar la línea',()=>{p.lineas.splice(i,1)}]].map(x=>x&&[x[0],x[1]&&(()=>{x[1]();renumerar(p);tocar();pintarFicha()})]));
+  }else{
+    const i=+tr.dataset.dato;
+    menu(ev,[['Subir',i>0?()=>{[p.datos[i-1],p.datos[i]]=[p.datos[i],p.datos[i-1]]}:null],['Bajar',i<p.datos.length-1?()=>{[p.datos[i+1],p.datos[i]]=[p.datos[i],p.datos[i+1]]}:null],null,['Quitar el dato',()=>{p.datos.splice(i,1)}]].map(x=>x&&[x[0],x[1]&&(()=>{x[1]();tocar();pintarFicha()})]));
+  }
+});
+function renumerar(p){const ns=[...new Set(p.lineas.map(l=>l.asiento))].sort((a,b)=>a-b);p.lineas.forEach(l=>l.asiento=ns.indexOf(l.asiento)+1);p.lineas.sort((a,b)=>a.asiento-b.asiento)}
+
+/* ---------- Pie: Guardar y Cancelar ---------- */
+document.addEventListener('click',ev=>{
+  if(ev.target.id==='bGuardar'){const i=st.pls.findIndex(x=>x.id===actual);const antes=st.pls[i];borrador.cambiada=!!antes.serie;st.pls[i]=clon(borrador);sucio=false;pintarLista();pintarFicha();toast('«'+borrador.nombre+'» guardada. '+(borrador.activa===false?'Está desactivada: no se ofrece.':borrador.clase==='GUIA'?'Ya sale en el asiento manual.':'Ya sale en el asistente de corrección del Mayor.'))}
+  if(ev.target.id==='bCancelar'){cargar(actual);pintarLista();pintarFicha();toast('Cambios descartados.')}
+});
+
+/* ---------- Selección y menú de la lista ---------- */
+const lista=$('#listaPl');
+function elegir(id,e){
+  const v=visibles().map(p=>p.id);
+  if(e&&e.shiftKey&&ancla!=null){const a=v.indexOf(ancla),b=v.indexOf(id);selIds=new Set(v.slice(Math.min(a,b),Math.max(a,b)+1))}
+  else if(e&&(e.ctrlKey||e.metaKey)){selIds.has(id)?selIds.delete(id):selIds.add(id);ancla=id}
+  else{selIds=new Set([id]);ancla=id}
+  if(selIds.size===1){const u=[...selIds][0];if(u!==actual){cargar(u);if(borrador&&borrador.tipo!=='SISTEMA'&&pestana==='general'&&false)pestana='general'}}
+  pintarLista();pintarFicha();
+}
+function conCambios(siga){
+  if(!sucio){siga();return}
+  dialogo('Cambios sin guardar','<p>«'+esc(borrador.nombre)+'» tiene cambios sin guardar.</p>',[['Seguir editando',null],['Descartar',()=>{sucio=false;siga()}],['Guardar',proponer(borrador).errores.length?null:()=>{$('#bGuardar').click();siga()},'pri']]);
+}
+lista.addEventListener('click',ev=>{const b=ev.target.closest('.pl');if(!b)return;const id=+b.dataset.id;if(id===actual&&!ev.ctrlKey&&!ev.shiftKey&&!ev.metaKey&&selIds.size===1)return;conCambios(()=>elegir(id,ev))});
+lista.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selIds=new Set(visibles().map(p=>p.id));pintarLista();pintarFicha()}});
+lista.addEventListener('contextmenu',ev=>{
+  const b=ev.target.closest('.pl');if(!b)return;ev.preventDefault();const id=+b.dataset.id;
+  if(!selIds.has(id)){conCambios(()=>elegir(id,null));if(sucio)return}
+  const sel=[...selIds].map(pl),uno=sel.length===1?sel[0]:null,usr=sel.filter(p=>p.tipo!=='SISTEMA');
+  const op=[];
+  if(uno){
+    if(uno.tipo!=='SISTEMA')op.push(['Duplicar…',()=>dlgNueva(uno.id)]);
+    if(uno.clase==='GUIA')op.push(['Probar en el asiento manual…',()=>toast('Abre Contabilidad › Asiento manual con «'+uno.nombre+'» elegida.')]);
+    op.push(['Ver los asientos hechos con ella ('+uno.usos+')',uno.usos?()=>toast('Abre el Diario filtrado por «'+uno.nombre+'».'):null]);
+    if(uno.serie&&uno.cambiada)op.push(['Volver a la versión de serie…',()=>dialogo('Volver a la versión de serie','<p>Se pierden tus cambios en «'+esc(uno.nombre)+'» y queda como viene con el programa.</p>',[['Cancelar',null],['Volver a la de serie',()=>{const i=st.pls.findIndex(x=>x.id===uno.id);st.pls[i]=clon(SEMILLA.find(x=>x.id===uno.id));cargar(uno.id);pintarLista();pintarFicha();toast('«'+uno.nombre+'» vuelve a la versión de serie.')},'pri']])]);
+    op.push(null);
+  }
+  if(usr.length){
+    const act=usr.filter(p=>p.activa!==false),ina=usr.filter(p=>p.activa===false);
+    if(act.length)op.push(['Desactivar'+(act.length>1?' ('+act.length+')':''),()=>{act.forEach(p=>p.activa=false);if(borrador&&act.some(p=>p.id===actual))borrador.activa=false;pintarLista();pintarFicha();toast(act.length+' plantilla'+(act.length>1?'s desactivadas':' desactivada')+': ya no se ofrece'+(act.length>1?'n':'')+'.')}]);
+    if(ina.length)op.push(['Activar'+(ina.length>1?' ('+ina.length+')':''),()=>{ina.forEach(p=>p.activa=true);if(borrador&&ina.some(p=>p.id===actual))borrador.activa=true;pintarLista();pintarFicha()}]);
+    const usadas=usr.filter(p=>p.usos>0);
+    op.push(['Eliminar…'+(usadas.length?' (usada en asientos: desactívala)':''),usadas.length?null:()=>dialogo('Eliminar','<p>Se eliminará'+(usr.length>1?'n '+usr.length+' plantillas':' «'+esc(usr[0].nombre)+'»')+'. Ningún asiento se hizo con '+(usr.length>1?'ellas':'ella')+'.</p>',[['Cancelar',null],['Eliminar',()=>{st.pls=st.pls.filter(p=>!usr.includes(p));selIds=new Set();cargar(null);pintarLista();pintarFicha();toast('Eliminada'+(usr.length>1?'s':'')+'.')},'peligro']])]);
+  }
+  if(op[op.length-1]===null)op.pop();
+  menu(ev,op);
+});
+
+/* ---------- Menú, diálogos y avisos ---------- */
+const capa=$('#capa');
+function cerrar(){capa.innerHTML=''}
+function menu(ev,ops){
+  capa.innerHTML=`<div class="menu" role="menu">${ops.map((o,i)=>o?`<button role="menuitem" data-i="${i}" ${o[1]?'':'disabled'}>${esc(o[0])}</button>`:'<hr>').join('')}</div>`;
+  const m=capa.firstChild;m.style.left=Math.min(ev.clientX,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(ev.clientY,innerHeight-m.offsetHeight-8)+'px';
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;cerrar();ops[+b.dataset.i][1]()});
+}
+document.addEventListener('mousedown',e=>{if(capa.firstChild&&capa.firstChild.classList.contains('menu')&&!e.target.closest('.menu'))cerrar()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrar()});
+function dialogo(tit,html,bts,alAbrir){
+  capa.innerHTML=`<div class="velo"><div class="dlg" role="dialog" aria-label="${esc(tit)}"><header><h2>${esc(tit)}</h2></header><div class="cuerpo" style="display:flex;flex-direction:column;gap:12px">${html}</div><div class="pie">${bts.map((b,i)=>`<button class="btn ${b[2]||''}" data-b="${i}" ${b[1]===null&&i>0?'disabled':''}>${esc(b[0])}</button>`).join('')}</div></div></div>`;
+  capa.querySelector('.pie').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const f=bts[+b.dataset.b][1];if(f&&f()===false)return;cerrar()});
+  if(alAbrir)alAbrir(capa.querySelector('.dlg'));
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+
+function dlgNueva(base){
+  const cands=st.pls.filter(p=>p.tipo!=='SISTEMA');
+  dialogo(base?'Duplicar plantilla':'Nueva plantilla',`
+   <label class="campo"><span>Nombre</span><input class="inp" id="n_nombre" value="${base?esc(pl(base).nombre)+' (copia)':''}" placeholder="p. ej. Pago con la tarjeta de la empresa"></label>
+   <div class="campos"><label class="campo"><span>Clase</span><select class="inp" id="n_clase"><option value="GUIA">Guía (asiento manual)</option><option value="CORRECCION">Corrección (Mayor)</option></select></label>
+   <label class="campo"><span>Origen</span><select class="inp" id="n_origen"></select></label></div>
+   <label class="campo"><span>Partir de</span><select class="inp" id="n_base"><option value="">En blanco</option>${cands.map(p=>`<option value="${p.id}" ${p.id===base?'selected':''}>Copia de «${esc(p.nombre)}»</option>`).join('')}</select></label>
+   <p class="hint">La copia se lleva la descripción, los datos, las líneas y el ejemplo; la editas después.</p><p class="hint" id="n_err" style="color:var(--red)"></p>`,
+   [['Cancelar',null],['Crear',()=>{
+     const nom=$('#n_nombre').value.trim();if(!nom){$('#n_err').textContent='Ponle un nombre: es lo que verás en las listas.';return false}
+     if(st.pls.some(p=>p.nombre.toLowerCase()===nom.toLowerCase())){$('#n_err').textContent='Ya hay una plantilla «'+nom+'». Usa otro nombre.';return false}
+     const b=$('#n_base').value;const clase=$('#n_clase').value,origen=clase==='GUIA'?'NINGUNO':$('#n_origen').value;
+     const n=b?clon(pl(+b)):{descripcion:'',datos:[],lineas:[L(1,'','D','','""'),L(1,'','H','','""')],ejemplo:{cuentas:{},datos:{}}};
+     Object.assign(n,{id:st.sig++,nombre:nom,clase,origen,tipo:'USUARIO',serie:false,cambiada:false,usos:0,activa:true,creada:'30/11/2026',orden:Math.max(...st.pls.filter(p=>p.tipo!=='SISTEMA').map(p=>p.orden))+1});
+     if(origen==='NINGUNO')n.lineas.forEach(l=>{if(l.lado==='MISMO')l.lado='D';if(l.lado==='CONTRARIO')l.lado='H';l.porCada=false});
+     if((origen==='ASIENTO'||origen==='APUNTE')&&!n.ejemplo.asiento){n.ejemplo.asiento=clon(SEMILLA[4].ejemplo.asiento);n.ejemplo.apunte=3;Object.assign(n.ejemplo.cuentas,SEMILLA[4].ejemplo.cuentas)}
+     if(origen==='SUBCUENTA'&&!n.ejemplo.subcuenta){n.ejemplo.subcuenta={cuenta:'4300001',saldo:500,saldoApertura:0};n.ejemplo.cuentas['4300001']='Cliente Ejemplo A'}
+     st.pls.push(n);selIds=new Set([n.id]);ancla=n.id;cargar(n.id);sucio=true;pestana=b?'lineas':'general';pintarLista();pintarFicha();toast('Creada. Revisa la vista previa y pulsa Guardar.');
+   },'pri']],
+   d=>{const cl=d.querySelector('#n_clase'),or=d.querySelector('#n_origen'),bs=d.querySelector('#n_base');
+     const pon=()=>{or.innerHTML=cl.value==='GUIA'?'<option value="NINGUNO">Ninguno</option>':['ASIENTO','APUNTE','SUBCUENTA'].map(o=>`<option value="${o}">${ORIGENES[o]}</option>`).join('');or.disabled=cl.value==='GUIA'};
+     const deBase=()=>{const p=pl(+bs.value);if(p){cl.value=p.clase;pon();if(p.clase!=='GUIA')or.value=p.origen}};
+     cl.onchange=pon;bs.onchange=deBase;pon();deBase();d.querySelector('#n_nombre').focus()});
+}
+function dlgReal(){
+  dialogo('Copiar de un asiento real',`<p>Elige un asiento del ejercicio 2026; se copia como ejemplo y lo puedes retocar. Busca por número, fecha o descripción.</p><input class="inp" placeholder="Buscar asiento" title="Busca en el Diario del ejercicio activo"><div class="opc">${ASIENTOS_REALES.map((a,i)=>`<label><input type="radio" name="ar" value="${i}" ${i?'':'checked'}><span><b>${esc(a.n)}</b><br><span class="hint">${esc(a.descripcion)} · ${a.apuntes.length} apuntes</span></span></label>`).join('')}</div>`,
+   [['Cancelar',null],['Copiar como ejemplo',()=>{const a=ASIENTOS_REALES[+capa.querySelector('input[name=ar]:checked').value];const p=borrador;const [num,f]=a.n.split(' · ');p.ejemplo.asiento={fecha:f.split('/').reverse().join('-'),descripcion:a.descripcion,apuntes:clon(a.apuntes)};p.ejemplo.apunte=a.apuntes.length;Object.assign(p.ejemplo.cuentas,a.cuentas);tocar();pintarFicha();toast('Ejemplo copiado del asiento '+num+'.')},'pri']]);
+}
+
+/* ---------- Cabecera y filtros ---------- */
+$('#bNueva').onclick=()=>conCambios(()=>dlgNueva(null));
+$('#busca').oninput=e=>{st.busca=e.target.value;pintarLista()};
+$('#segEstado').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.filtro=b.dataset.v;document.querySelectorAll('#segEstado button').forEach(x=>x.setAttribute('aria-pressed',x===b));pintarLista()};
+$('#demoReset').onclick=()=>{inicio();$('#busca').value='';pintarLista();pintarFicha();toast('Maqueta reiniciada.')};
+
+inicio();pintarLista();pintarFicha();
+}
+</script>

@@ -68,7 +68,7 @@ public static class DuenosTablas
         Asignar("correo", "correo", "ConfiguracionCorreo", "PlantillasCorreo", "TiposCorreo", "EnviosCorreo",
             "ConfiguracionMailDispatcher", "ProcesamientosMailDispatcher", "AdjuntosMailDispatcher");
         Asignar("correo", "correo/envio", "CuentasCorreo", "LotesCorreo", "MensajesCorreo", "DestinatariosMensajeCorreo", "AdjuntosMensajeCorreo",
-            "IntentosMensajeCorreo", "TurnosCorreo");
+            "IntentosMensajeCorreo", "TurnosCorreo", "OrigenesMensajeCorreo");
         Asignar("correo", "correo/recepcion", "MensajesRecibidosCorreo", "AdjuntosRecibidosCorreo", "RemitentesAutorizadosCorreo");
         Asignar("nominas", "nominas", "AliasCamposNomina", "ImportacionesNomina", "Nominas");
         Asignar("implantacion", "implantacion/importador-contasol", "ImportacionesContaSol", "FasesImportacionContaSol",
