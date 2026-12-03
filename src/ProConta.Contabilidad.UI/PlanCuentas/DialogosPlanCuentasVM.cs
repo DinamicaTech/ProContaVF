@@ -166,19 +166,38 @@ public sealed class CambioCodigoVM : DialogoPlanVM
 
     public CambioCodigoVM(ContextoPlanCuentas ctx, PlanDeCuentas plan, CuentaDelPlan origen) : base(ctx, plan)
     {
-        Origen = origen;
+        _origen = origen;
         _codigo = origen.Codigo;
+        IntercambiarCommand = new ComandoDelegado(() => _ = IntercambiarAsync(), () => ModoFusion && !Ocupado && _propuesta?.Destino is not null);
     }
 
-    public CuentaDelPlan Origen { get; }
-    public string Titulo => $"Cambiar el código o fusionar la {Origen.Texto}";
-    public string Explicacion => Origen.UltimoApunte is null
+    /// <summary>«Fusionar…» con dos subcuentas seleccionadas (2026-12-03 07:38): sin escribir el código; se elige cuál se queda.</summary>
+    public CambioCodigoVM(ContextoPlanCuentas ctx, PlanDeCuentas plan, CuentaDelPlan seVa, CuentaDelPlan seQueda) : this(ctx, plan, seVa)
+    {
+        ModoFusion = true;
+        _codigo = seQueda.Codigo;
+    }
+
+    private CuentaDelPlan _origen;
+    public CuentaDelPlan Origen { get => _origen; private set { _origen = value; Avisar(nameof(Origen), nameof(Titulo), nameof(Explicacion), nameof(TextoDatosVa)); } }
+    /// <summary>Abierto con «Fusionar…»: no se escribe el código, se elige cuál de las dos se queda.</summary>
+    public bool ModoFusion { get; }
+    public bool ConCodigo => !ModoFusion;
+    public ICommand IntercambiarCommand { get; }
+    public string TextoIntercambiar => _propuesta?.Destino is { } q ? $"Que se quede la {Origen.Codigo} (se va la {q.Codigo})" : "";
+    public string Titulo => ModoFusion && _propuesta?.Destino is { } q ? $"Fusionar la {Origen.Codigo} y la {q.Codigo}"
+        : ModoFusion ? "Fusionar dos subcuentas" : $"Cambiar el código o fusionar la {Origen.Texto}";
+    public string Explicacion => ModoFusion
+        ? $"Todo lo de la que se va pasa a la que se queda, en {Plan.AlcanceTexto} que estén abiertos, y la que se va se borra de ellos. Los ejercicios cerrados y " +
+          "los anteriores no se tocan. Por defecto se queda la que tiene más apuntes; puedes cambiarlo."
+        : Origen.UltimoApunte is null
         ? "No ha tenido nunca apuntes: el código cambia en todos los ejercicios y el antiguo queda libre."
         : $"El código cambia en {Plan.AlcanceTexto} que estén abiertos, con todo lo que la lleva. Los ejercicios cerrados y los anteriores conservan el código antiguo, " +
           "que queda reservado para esta misma cuenta.";
     public string Codigo { get => _codigo; set { if (Fijar(ref _codigo, new string((value ?? "").Where(char.IsAsciiDigit).ToArray()))) _ = ProponerAsync(); } }
     public PropuestaCambioCodigo? Propuesta { get => _propuesta; private set { _propuesta = value; Avisar(nameof(Propuesta), nameof(EsFusion), nameof(HayResumen), nameof(Resumen),
-        nameof(Comparacion), nameof(TextoBloqueo), nameof(HayBloqueo), nameof(TextoAceptar), nameof(TextoDescripcionVa), nameof(TextoDescripcionQueda), nameof(TextoQueda)); Recalcular(); } }
+        nameof(Comparacion), nameof(TextoBloqueo), nameof(HayBloqueo), nameof(TextoAceptar), nameof(TextoDatosVa), nameof(TextoDatosQueda), nameof(TextoQueda),
+        nameof(Titulo), nameof(TextoIntercambiar)); Recalcular(); } }
     /// <summary>Por qué aún no se puede (código no válido, agrupación…): lo dice el servicio con su «qué hacer».</summary>
     public string Aviso { get => _aviso; private set { if (Fijar(ref _aviso, value)) Avisar(nameof(HayAviso)); } }
     public bool HayAviso => _aviso.Length > 0;
@@ -186,13 +205,17 @@ public sealed class CambioCodigoVM : DialogoPlanVM
     public bool HayBloqueo => _propuesta?.Bloqueo is not null;
     public string TextoBloqueo => _propuesta?.Bloqueo ?? "";
     public string TextoAceptar => EsFusion ? "Fusionar" : "Cambiar código";
-    public bool DescripcionDeLaQueSeVa { get => _deLaQueSeVa; set { if (Fijar(ref _deLaQueSeVa, value)) Avisar(nameof(DescripcionDeLaQueSeQueda)); } }
-    public bool DescripcionDeLaQueSeQueda { get => !_deLaQueSeVa; set => DescripcionDeLaQueSeVa = !value; }
-    public string TextoDescripcionVa => $"La de la {Origen.Codigo}{(Origen.Descripcion is { } d ? $": «{d}»" : " (vacía)")}";
-    public string TextoDescripcionQueda => _propuesta?.Destino is { } q ? $"La de la {q.Codigo}{(q.Descripcion is { } d ? $": «{d}»" : " (vacía)")}" : "";
-    public string TextoQueda => _propuesta?.Destino is { } q
-        ? $"Se quedan el nombre y el centro de coste de la {q.Codigo}. Los terceros, activos, parámetros y movimientos N43 que usaban la {Origen.Codigo} pasan a usar la {q.Codigo}."
-        : "";
+    /// <summary>«Datos que se conservan» (2026-12-03 07:38 y 07:48): nombre, descripción y centro de coste de la elegida, juntos.</summary>
+    public bool DatosDeLaQueSeVa { get => _deLaQueSeVa; set { if (Fijar(ref _deLaQueSeVa, value)) Avisar(nameof(DatosDeLaQueSeQueda), nameof(TextoQueda)); } }
+    public bool DatosDeLaQueSeQueda { get => !_deLaQueSeVa; set => DatosDeLaQueSeVa = !value; }
+    public string TextoDatosVa => Datos(Origen);
+    public string TextoDatosQueda => _propuesta?.Destino is { } q ? Datos(q) : "";
+    private static string Datos(CuentaDelPlan c) =>
+        $"Los de la {c.Codigo}: «{c.Nombre}»{(c.Descripcion is { } d ? $", «{d}»" : ", sin descripción")}{(c.CentroCoste is { } cc ? $", {cc}" : "")}";
+    public string TextoQueda => _propuesta?.Destino is not { } q ? "" :
+        $"La {q.Codigo} se queda con el nombre, la descripción y el centro de coste elegidos; si la elegida no tiene centro de coste, toma el de la otra" +
+        (MantenimientoPlanCuentasAccess.DatosQueSeConservan(Origen, q, _deLaQueSeVa).IdCentroCoste is null ? " (ninguna tiene)" : "") +
+        $". Los terceros, activos, parámetros, plantillas y movimientos N43 que usaban la {Origen.Codigo} pasan a usar la {q.Codigo}.";
     public ResultadoCambioCodigo? Resultado { get; private set; }
 
     public bool HayResumen => _propuesta is not null && !HayBloqueo;
@@ -230,6 +253,17 @@ public sealed class CambioCodigoVM : DialogoPlanVM
     private static string Ejercicios(PropuestaCambioCodigo p) => p.Ejercicios.Count == 0 ? "ningún ejercicio abierto" : string.Join(", ", p.Ejercicios);
 
     public override bool PuedeAceptar => _propuesta is { SePuede: true } p && p.CodigoNuevo == _codigo;
+
+    /// <summary>«Fusionar…»: cambia cuál se queda y vuelve a pedir la propuesta.</summary>
+    public async Task IntercambiarAsync()
+    {
+        if (_propuesta?.Destino is not { } q) return;
+        var va = Origen;
+        Origen = q;
+        _codigo = va.Codigo;
+        Avisar(nameof(Codigo));
+        await ProponerAsync();
+    }
 
     /// <summary>Pide al servicio la propuesta para el código escrito (la última que se escribe es la que vale).</summary>
     public async Task ProponerAsync()

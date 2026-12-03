@@ -155,6 +155,7 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
         NuevaSubcuentaCommand = new ComandoDelegado(() => _ = NuevaAsync(NuevaCuentaVM.SiguienteSubcuenta(_arbol!.Plan, Unica!.Codigo)), () => PuedeEscribir && Unica is { EsSubcuenta: false, Codigo.Length: >= 3 });
         MayorCommand = new ComandoDelegado(AbrirMayor, () => _ctx.AbrirMayor is not null && Seleccion.Any(c => c.EsSubcuenta));
         CambiarCodigoCommand = new ComandoDelegado(() => _ = CambiarCodigoAsync(), () => PuedeEscribir && Unica is { EsSubcuenta: true });
+        FusionarCommand = new ComandoDelegado(() => _ = FusionarAsync(), () => PuedeEscribir && VerFusionar);
         BajaCommand = new ComandoDelegado(() => _ = BajaAsync(Seleccion.Where(c => c.EsSubcuenta && !c.DeBaja).Select(c => c.IdIdentidadContable).ToList()),
             () => PuedeEscribir && Seleccion.Any(c => c.EsSubcuenta && !c.DeBaja));
         ReactivarCommand = new ComandoDelegado(() => _ = ReactivarAsync(), () => PuedeEscribir && Seleccion.Any(c => c.EsSubcuenta && c.DeBaja));
@@ -191,6 +192,8 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
     public ICommand NuevaSubcuentaCommand { get; }
     public ICommand MayorCommand { get; }
     public ICommand CambiarCodigoCommand { get; }
+    /// <summary>«Fusionar…» con exactamente dos subcuentas seleccionadas (2026-12-03 07:38).</summary>
+    public ICommand FusionarCommand { get; }
     public ICommand BajaCommand { get; }
     public ICommand ReactivarCommand { get; }
     public ICommand EliminarCommand { get; }
@@ -252,6 +255,8 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
     // Textos del menú contextual según lo seleccionado.
     public bool VerNuevaSubcuenta => Unica is { EsSubcuenta: false };
     public bool VerDeUnaSubcuenta => Unica is { EsSubcuenta: true };
+    /// <summary>Exactamente dos seleccionadas y las dos subcuentas: no se fusionan más de dos a la vez.</summary>
+    public bool VerFusionar => _marcadas.Count == 2 && Seleccion is [{ EsSubcuenta: true }, { EsSubcuenta: true }];
     public string TextoMayor => Seleccion.Count(c => c.EsSubcuenta) > 1 ? $"Abrir el Mayor ({Seleccion.Count(c => c.EsSubcuenta)})" : "Abrir el Mayor";
     public bool VerBaja => Seleccion.Any(c => c.EsSubcuenta && !c.DeBaja);
     public bool VerReactivar => Seleccion.Any(c => c.EsSubcuenta && c.DeBaja);
@@ -395,7 +400,7 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
 
     private void AvisarSeleccion()
     {
-        Avisar(nameof(Recuento), nameof(Unica), nameof(VerNuevaSubcuenta), nameof(VerDeUnaSubcuenta), nameof(TextoMayor), nameof(VerBaja), nameof(VerReactivar), nameof(TextoBaja),
+        Avisar(nameof(Recuento), nameof(Unica), nameof(VerNuevaSubcuenta), nameof(VerDeUnaSubcuenta), nameof(VerFusionar), nameof(TextoMayor), nameof(VerBaja), nameof(VerReactivar), nameof(TextoBaja),
             nameof(TextoReactivar), nameof(TextoEliminar));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -593,7 +598,29 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
     {
         if (_arbol is null || Unica is not { EsSubcuenta: true } c) return;
         if (TieneCambios && !PreguntarCambios("Cambiar código")) return;
-        var vm = new CambioCodigoVM(_ctx, _arbol.Plan, c);
+        await CambiarCodigoAsync(new CambioCodigoVM(_ctx, _arbol.Plan, c));
+    }
+
+    /// <summary>
+    /// «Fusionar…» con dos subcuentas (2026-12-03 07:48, 1a): el diálogo de la fusión con las dos; por defecto se queda la que tiene más apuntes en el
+    /// ejercicio de trabajo (a igualdad, la de código más bajo) y se puede cambiar cuál se queda.
+    /// </summary>
+    private async Task FusionarAsync()
+    {
+        if (_arbol is null || !VerFusionar) return;
+        if (TieneCambios && !PreguntarCambios("Fusionar")) return;
+        var (seVa, seQueda) = QueSeQueda(Seleccion[0], Seleccion[1]);
+        var vm = new CambioCodigoVM(_ctx, _arbol.Plan, seVa, seQueda);
+        await vm.ProponerAsync();
+        await CambiarCodigoAsync(vm);
+    }
+
+    /// <summary>Se queda la de más apuntes en el ejercicio de trabajo; a igualdad, la de código más bajo.</summary>
+    public static (CuentaDelPlan SeVa, CuentaDelPlan SeQueda) QueSeQueda(CuentaDelPlan a, CuentaDelPlan b) =>
+        a.Apuntes > b.Apuntes || (a.Apuntes == b.Apuntes && string.CompareOrdinal(a.Codigo, b.Codigo) < 0) ? (b, a) : (a, b);
+
+    private async Task CambiarCodigoAsync(CambioCodigoVM vm)
+    {
         if (!_dialogos.CambiarCodigo(vm) || vm.Resultado is not { } r) return;
         var nuevo = vm.Propuesta?.CodigoNuevo;
         if (r.Completo) _ctx.Avisar(r.Textos.Count > 0 ? r.Textos[0] : "Hecho.");

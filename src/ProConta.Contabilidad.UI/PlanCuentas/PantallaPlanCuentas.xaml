@@ -16,6 +16,9 @@
                 ToolTip="Abre el Mayor de las subcuentas seleccionadas en una pestaña nueva" />
       <MenuItem Header="Cambiar código…" InputGestureText="{pc:Tecla PlanCuentas.CambiarCodigo}" Command="{Binding CambiarCodigoCommand}" ToolTipService.ShowOnDisabled="True"
                 Visibility="{Binding VerDeUnaSubcuenta, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaCambiarCodigo}" />
+      <MenuItem Header="Fusionar…" InputGestureText="{pc:Tecla PlanCuentas.Fusionar}" Command="{Binding FusionarCommand}" ToolTipService.ShowOnDisabled="True"
+                Visibility="{Binding VerFusionar, Converter={StaticResource Visible}}"
+                ToolTip="Fusiona las dos subcuentas seleccionadas: eliges cuál se queda y qué datos conserva; todo lo de la otra pasa a ella" />
       <Separator />
       <MenuItem Header="{Binding TextoBaja}" InputGestureText="{pc:Tecla PlanCuentas.Baja}" Command="{Binding BajaCommand}" ToolTipService.ShowOnDisabled="True"
                 Visibility="{Binding VerBaja, Converter={StaticResource Visible}}"
@@ -51,6 +54,7 @@
     <pc:Atajo Id="PlanCuentas.NuevaSubcuenta" Command="{Binding NuevaSubcuentaCommand}" />
     <pc:Atajo Id="PlanCuentas.Mayor" Command="{Binding MayorCommand}" />
     <pc:Atajo Id="PlanCuentas.CambiarCodigo" Command="{Binding CambiarCodigoCommand}" />
+    <pc:Atajo Id="PlanCuentas.Fusionar" Command="{Binding FusionarCommand}" />
     <pc:Atajo Id="PlanCuentas.Baja" Command="{Binding BajaCommand}" />
     <pc:Atajo Id="PlanCuentas.Reactivar" Command="{Binding ReactivarCommand}" />
     <pc:Atajo Id="PlanCuentas.Eliminar" Command="{Binding EliminarCommand}" />

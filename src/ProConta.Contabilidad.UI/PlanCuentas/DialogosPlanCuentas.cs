@@ -17,10 +17,11 @@ public sealed class DialogosPlanCuentas(Func<Window?> propietario) : IDialogosPl
     public bool CambiarCodigo(CambioCodigoVM cambio)
     {
         var vista = new VistaCambioCodigo { DataContext = cambio };
-        vista.Loaded += (_, _) => { vista.CodigoNuevo.Focus(); vista.CodigoNuevo.SelectAll(); };
-        return Mostrar(cambio, cambio.Titulo, vista, cambio.TextoAceptar, "Cambia el código (o fusiona) con todo lo que la lleva, ejercicio a ejercicio", "Cierra sin cambiar nada",
+        vista.Loaded += (_, _) => { if (cambio.ModoFusion) return; vista.CodigoNuevo.Focus(); vista.CodigoNuevo.SelectAll(); };
+        return Mostrar(cambio, cambio.Titulo, vista, cambio.TextoAceptar, "Cambia el código (o fusiona) con todo lo que la lleva, ejercicio a ejercicio", "Cierra sin cambiar nada", peligro: cambio.EsFusion,
             ajustar: (d, boton) => cambio.PropertyChanged += (_, e) =>
             {
+                if (e.PropertyName is nameof(CambioCodigoVM.Titulo)) d.Title = cambio.Titulo;
                 if (e.PropertyName is nameof(CambioCodigoVM.TextoAceptar) or nameof(CambioCodigoVM.EsFusion))
                 {
                     boton.Content = cambio.TextoAceptar;

@@ -48,26 +48,83 @@ public class PlanCuentasVMTests
         public IReadOnlyList<EvaluacionCuenta> EvaluarEliminacion(PlanDeCuentas p, IReadOnlyCollection<int> identidades) =>
             p.Cuentas.Where(c => identidades.Contains(c.IdIdentidadContable)).Select(c => MantenimientoPlanCuentasAccess.EvaluarEliminacion(p, c, new HashSet<string>())).ToList();
         public Task<IReadOnlyList<EvaluacionCuenta>> EliminarAsync(ContextoSociedadEjercicio trabajo, IReadOnlyCollection<int> identidades) => throw new NotImplementedException();
-        public Task<Resultado<PropuestaCambioCodigo>> ProponerCambioCodigoAsync(ContextoSociedadEjercicio trabajo, int idIdentidadContable, string codigoNuevo) => throw new NotImplementedException();
-        public Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool descripcionDeLaQueSeVa, Actor actor) =>
+        public Task<Resultado<PropuestaCambioCodigo>> ProponerCambioCodigoAsync(ContextoSociedadEjercicio trabajo, int idIdentidadContable, string codigoNuevo)
+        {
+            var origen = plan.Cuentas.Single(c => c.IdIdentidadContable == idIdentidadContable);
+            var destino = plan.PorCodigo(codigoNuevo);
+            return Task.FromResult(Resultado<PropuestaCambioCodigo>.Correcto(new PropuestaCambioCodigo(destino is null ? TipoCambioCodigo.ConApuntes : TipoCambioCodigo.Fusion,
+                origen, codigoNuevo, destino, null, origen.Apuntes, 0, 0, 0, [2026], [], null)));
+        }
+        public Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool datosDeLaQueSeVa, Actor actor) =>
             throw new NotImplementedException();
     }
 
     private sealed class DialogosFalsos : IDialogosPlanCuentas
     {
         public bool Nueva(NuevaCuentaVM nueva) => false;
-        public bool CambiarCodigo(CambioCodigoVM cambio) => false;
+        public CambioCodigoVM? UltimoCambio { get; private set; }
+        public bool CambiarCodigo(CambioCodigoVM cambio) { UltimoCambio = cambio; return false; }
         public bool Evaluacion(EvaluacionCuentasVM evaluacion) => false;
         public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) => 2;
         public void Error(string titulo, string mensaje, IReadOnlyList<string>? detalles = null) { }
     }
 
-    private static (PlanCuentasVM Vm, ServicioFalso Servicio, PlanDeCuentas Plan) Crear()
+    private static (PlanCuentasVM Vm, ServicioFalso Servicio, PlanDeCuentas Plan) Crear() => Crear(new DialogosFalsos());
+
+    private static (PlanCuentasVM Vm, ServicioFalso Servicio, PlanDeCuentas Plan) Crear(DialogosFalsos dialogos)
     {
         var plan = Plan();
         var servicio = new ServicioFalso(plan);
-        var vm = new PlanCuentasVM(new ContextoPlanCuentas(servicio, Trabajo, "Sociedad sintética", new Actor("prueba"), _ => { }), new DialogosFalsos());
+        var vm = new PlanCuentasVM(new ContextoPlanCuentas(servicio, Trabajo, "Sociedad sintética", new Actor("prueba"), _ => { }), dialogos);
         return (vm, servicio, plan);
+    }
+
+    [Fact]
+    public async Task FusionarSoloSaleConDosSubcuentasYPorDefectoSeQuedaLaDeMasApuntes()
+    {
+        var dialogos = new DialogosFalsos();
+        var (vm, _, plan) = Crear(dialogos);
+        await vm.CargarAsync(soloLectura: false);
+        vm.DesplegarCommand.Execute(null);
+        int Id(string codigo) => plan.PorCodigo(codigo)!.IdIdentidadContable;
+
+        vm.Seleccionar([Id("6280002")]);
+        Assert.False(vm.VerFusionar);
+        vm.Seleccionar([Id("6280002"), Id("6280001"), Id("6290001")]);
+        Assert.False(vm.VerFusionar); // nunca más de dos a la vez
+        vm.Seleccionar([Id("628"), Id("6280001")]);
+        Assert.False(vm.VerFusionar); // una agrupación no se fusiona
+        vm.Seleccionar([Id("6280002"), Id("6280001")]);
+        Assert.True(vm.VerFusionar);
+        Assert.True(vm.FusionarCommand.CanExecute(null));
+
+        vm.FusionarCommand.Execute(null);
+        await Task.Delay(50);
+        var cambio = dialogos.UltimoCambio!;
+        Assert.True(cambio.ModoFusion);
+        Assert.True(cambio.EsFusion);
+        Assert.Equal(("6280002", "6280001"), (cambio.Origen.Codigo, cambio.Propuesta!.CodigoNuevo)); // la 6280001 tiene 3 apuntes
+        Assert.Equal("Fusionar la 6280002 y la 6280001", cambio.Titulo);
+        Assert.Contains("Contrato de la nave", cambio.TextoDatosQueda);
+
+        await cambio.IntercambiarAsync();
+        Assert.Equal(("6280001", "6280002"), (cambio.Origen.Codigo, cambio.Propuesta!.CodigoNuevo));
+        Assert.Equal("Fusionar la 6280001 y la 6280002", cambio.Titulo);
+    }
+
+    [Fact]
+    public void LosDatosQueSeConservanVanJuntosYElCentroSeHeredaSiFalta()
+    {
+        CuentaDelPlan Con(string codigo, string nombre, string? descripcion, int? centro) =>
+            C(codigo, nombre, descripcion: descripcion) with { IdCentroCoste = centro };
+        var va = Con("6280002", "Agua", "Suministro de agua", 7);
+        var queda = Con("6280001", "Electricidad", null, null);
+        Assert.Equal(("Electricidad", (string?)null, (int?)7), MantenimientoPlanCuentasAccess.DatosQueSeConservan(va, queda, deLaQueSeVa: false));
+        Assert.Equal(("Agua", "Suministro de agua", (int?)7), MantenimientoPlanCuentasAccess.DatosQueSeConservan(va, queda, deLaQueSeVa: true));
+        var quedaConCentro = queda with { IdCentroCoste = 3 };
+        Assert.Equal(3, MantenimientoPlanCuentasAccess.DatosQueSeConservan(va, quedaConCentro, deLaQueSeVa: false).IdCentroCoste);
+        Assert.Equal(7, MantenimientoPlanCuentasAccess.DatosQueSeConservan(va, quedaConCentro, deLaQueSeVa: true).IdCentroCoste);
+        Assert.Equal(3, MantenimientoPlanCuentasAccess.DatosQueSeConservan(va with { IdCentroCoste = null }, quedaConCentro, deLaQueSeVa: true).IdCentroCoste);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Datos.Persistencia;
@@ -125,8 +126,11 @@ public interface IMantenimientoPlanCuentas
 
     Task<Resultado<PropuestaCambioCodigo>> ProponerCambioCodigoAsync(ContextoSociedadEjercicio trabajo, int idIdentidadContable, string codigoNuevo);
 
-    /// <param name="descripcionDeLaQueSeVa">En una fusión, la subcuenta que se queda toma la descripción de la que se va.</param>
-    Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool descripcionDeLaQueSeVa, Actor actor);
+    /// <param name="datosDeLaQueSeVa">
+    /// En una fusión, la que se queda toma el nombre, la descripción y el centro de coste de la que se va (si no, conserva los suyos). El centro de coste
+    /// se hereda de la otra si el elegido está vacío (2026-12-03 07:48).
+    /// </param>
+    Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool datosDeLaQueSeVa, Actor actor);
 }
 
 /// <summary>
@@ -148,7 +152,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     private readonly IAsientosBancoEnlazados _banco = banco ?? SinAsientosBanco.Instancia;
 
     /// <summary>Cuentas de los parámetros del ejercicio (SociedadesEjercicios), con el texto con que se enseñan en «La usan».</summary>
-    internal static readonly IReadOnlyList<(string Columna, string Texto)> ParametrosEjercicio =
+    public static readonly IReadOnlyList<(string Columna, string Texto)> ParametrosEjercicio =
     [
         ("CuentaAjustesNegativosIva", "ajustes negativos de IVA"), ("CuentaAjustesPositivosIva", "ajustes positivos de IVA"),
         ("CuentaCreditoPerdidasIS", "crédito por pérdidas (IS)"), ("CuentaFacturasPendientesRecibir", "facturas pendientes de recibir"),
@@ -173,11 +177,12 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     /// Tablas que guardan una subcuenta por su código en registros de un ejercicio: (tabla, columna, filtro del ejercicio con «{E}» en lugar de su id: Access enlaza mal los parámetros de una subconsulta). Se sustituyen
     /// al cambiar el código en ese ejercicio. Los apuntes van aparte, por el motor; ApuntesBorrados no se toca (es historia).
     /// </summary>
-    internal static readonly IReadOnlyList<(string Tabla, string Columna, string FiltroEjercicio)> CodigoPorEjercicio =
+    public static readonly IReadOnlyList<(string Tabla, string Columna, string FiltroEjercicio)> CodigoPorEjercicio =
     [
         ("LineasFactura", "CuentaContable", "IdFactura IN (SELECT IdFactura FROM Facturas WHERE IdSociedadEjercicio = {E})"),
         ("FacturasCompra", "CuentaContableProveedor", "IdSociedadEjercicio = {E}"),
         ("FacturasCompra", "CuentaFormaPago", "IdSociedadEjercicio = {E}"),
+        ("FacturasCompra", "ConceptoGasto", "IdSociedadEjercicio = {E}"),
         ("CentimosResidualesExclusiones", "CuentaContable", "IdSociedadEjercicio = {E}"),
         ("CuadresCuentas", "CuentaContable", "IdSociedadEjercicio = {E}"),
         ("FacturasPendientesAjustes", "CuentaProveedor", "IdSociedadEjercicio = {E}"),
@@ -195,7 +200,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     ];
 
     /// <summary>Tablas que guardan una subcuenta por su código para toda la sociedad (lo que se usará desde ahora): (tabla, columna, filtro con un «?» para la sociedad y «{EJS}» para la lista de sus ejercicios).</summary>
-    internal static readonly IReadOnlyList<(string Tabla, string Columna, string FiltroSociedad)> CodigoPorSociedad =
+    public static readonly IReadOnlyList<(string Tabla, string Columna, string FiltroSociedad)> CodigoPorSociedad =
     [
         ("LineasFacturasProgramadas", "CuentaContable",
             "IdFacturaProgramada IN (SELECT IdFacturaProgramada FROM FacturasProgramadas WHERE IdSociedadEjercicio IN ({EJS}))"),
@@ -204,13 +209,14 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("Sociedades", "Cuenta570Tesoreria", "IdSociedad = ?"),
         ("ConfiguracionesContables", "CuentaGastosRedondeo", "IdSociedad = ?"),
         ("ConfiguracionesContables", "CuentaIngresosRedondeo", "IdSociedad = ?"),
+        ("BienesInversion", "CuentaContable", "IdSociedad = ?"),
     ];
 
     /// <summary>
     /// Tablas que guardan una subcuenta por su identidad (la siguen sola al cambiar el código; al fusionar, pasan a la que se queda). Las imputaciones N43
     /// y las palabras clave bancarias van aparte, por Norma 43 (<see cref="IAsientosBancoEnlazados.ReimputarAsync"/>).
     /// </summary>
-    internal static readonly IReadOnlyList<(string Tabla, string Columna)> PorIdentidad =
+    public static readonly IReadOnlyList<(string Tabla, string Columna)> PorIdentidad =
     [
         ("CuentasClientesSociedad", "IdIdentidadContable"), ("CuentasProveedoresSociedad", "IdIdentidadContable"), ("CuentasProveedoresSociedad", "IdIdentidadGastoDefecto"),
         ("EmpleadosSociedad", "IdIdentidadContable"), ("SociosSociedad", "IdIdentidadDividendos"), ("SociosSociedad", "IdIdentidadRetencion"),
@@ -221,11 +227,92 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     ];
 
     /// <summary>Tablas que apuntan a la cuenta de un ejercicio (IdCuentaContable): al fusionar, pasan a la cuenta que se queda en ese ejercicio.</summary>
-    internal static readonly IReadOnlyList<(string Tabla, string Columna)> PorCuentaDeEjercicio =
+    public static readonly IReadOnlyList<(string Tabla, string Columna)> PorCuentaDeEjercicio =
     [
         ("Bancos", "IdCuentaContable"), ("DesglosesIVARepercutido", "IdCuentaIVARepercutido"), ("DesglosesIVASoportado", "IdCuentaIVARepercutido"),
         ("DesglosesIVASoportado", "IdCuentaIVASoportado"), ("CuentasContables", "IdCuentaPadre"),
     ];
+
+    /// <summary>
+    /// Fórmulas de las plantillas de asiento de la sociedad (2026-12-03 07:48, 4a): el código se sustituye solo donde está escrito tal cual, entero
+    /// (no un prefijo, ni parte de otro código, ni un patrón con «?»). Las plantillas sin sociedad (del sistema) no se tocan: las comparten todas.
+    /// (tabla, columna, consulta de las filas de la sociedad con su clave y el texto, con un «?» para la sociedad).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Tabla, string Columna, string Clave, string Consulta)> CodigoEnFormulas =
+    [
+        ("PlantillasAsientoLineas", "FormulaCuenta", "IdPlantillaAsientoLinea",
+            "SELECT l.IdPlantillaAsientoLinea AS Clave, l.FormulaCuenta AS Texto FROM PlantillasAsientoLineas AS l INNER JOIN PlantillasAsiento AS p ON l.IdPlantillaAsiento = p.IdPlantillaAsiento WHERE p.IdSociedad = ?"),
+        ("PlantillasAsientoLineas", "Condicion", "IdPlantillaAsientoLinea",
+            "SELECT l.IdPlantillaAsientoLinea AS Clave, l.Condicion AS Texto FROM PlantillasAsientoLineas AS l INNER JOIN PlantillasAsiento AS p ON l.IdPlantillaAsiento = p.IdPlantillaAsiento WHERE p.IdSociedad = ?"),
+        ("PlantillasAsientoDatos", "ValorPropuesto", "IdPlantillaAsientoDato",
+            "SELECT d.IdPlantillaAsientoDato AS Clave, d.ValorPropuesto AS Texto FROM PlantillasAsientoDatos AS d INNER JOIN PlantillasAsiento AS p ON d.IdPlantillaAsiento = p.IdPlantillaAsiento WHERE p.IdSociedad = ? AND d.Tipo = 'CUENTA'"),
+    ];
+
+    /// <summary>Columnas con una subcuenta que se cambian por otro camino (el motor, Norma 43, la propia cuenta): (tabla, columna, cómo).</summary>
+    public static readonly IReadOnlyList<(string Tabla, string Columna, string Como)> PropagacionAparte =
+    [
+        ("Apuntes", "CuentaContable", "el motor de asientos (SustituirCuentaAsync), con el registro de cambios y las reglas de trimestre cerrado"),
+        ("CuentasContables", "Codigo", "es la propia cuenta del plan: cambia de código o, al fusionar, se borra"),
+        ("CuentasContables", "IdIdentidadContable", "es la propia cuenta del plan: al fusionar se borra la de la que se va"),
+        ("CodigosContablesReservados", "Codigo", "reservas de código: el nuevo se reserva y el antiguo se libera si ya no lo usa ningún ejercicio"),
+        ("CodigosContablesReservados", "IdIdentidadContable", "reservas de código: al fusionar se borran las de la que se va"),
+        ("ImputacionesLineaExtractoBancario", "IdIdentidadContable", "Norma 43 (IAsientosBancoEnlazados.ReimputarAsync), solo los movimientos cuyo asiento se ha pasado"),
+        ("PalabrasClaveBancarias", "IdIdentidadContable", "Norma 43 (IAsientosBancoEnlazados.ReimputarAsync)"),
+    ];
+
+    /// <summary>
+    /// Columnas con una subcuenta (o que lo parecen por su nombre) que no se cambian, con el motivo (project rule «Campos de subcuenta», 2026-12-03 07:49).
+    /// Toda columna nueva con una subcuenta va en una de las listas de propagación de arriba o aquí; lo comprueba PropagacionSubcuentasTests.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Tabla, string Columna, string Motivo)> Excluidas =
+    [
+        ("ApuntesBorrados", "CuentaContable", "historia de apuntes borrados: se conserva como se borró"),
+        ("Clientes", "CuentaContable", "campo heredado del ERP, ya no se usa (la subcuenta del cliente está en CuentasClientesSociedad)"),
+        ("ConceptosN43", "PrefijoCuenta", "principio de código, no una subcuenta"),
+        ("PlantillasCuentasActivo", "PrefijoCuenta", "principio de código, no una subcuenta"),
+        ("PlantillasAsientoDatos", "FiltroCuenta", "principio de código de las cuentas que admite un dato, no una subcuenta"),
+        ("ReglasCuentasBalance", "CuentaDesde", "rango de códigos del modelo de balance, no una subcuenta"),
+        ("ReglasCuentasBalance", "CuentaHasta", "rango de códigos del modelo de balance, no una subcuenta"),
+        ("ReglasCuentasBalance", "PrefijoCuenta", "principio de código, no una subcuenta"),
+        ("CuentasPlanContable", "Codigo", "plan contable modelo, común a todas las sociedades"),
+        ("CuentasContablesLegacy", "Codigo", "tabla heredada, sin uso"),
+        ("IdentidadesContables", "IdIdentidadContable", "clave de la propia identidad"),
+        ("CuentasContables", "IdCuentaContable", "clave de la propia cuenta"),
+        ("CuentasPlanContable", "IdCuentaPlanContable", "plan contable modelo, común a todas las sociedades"),
+        ("CuentasPlanContable", "IdCuentaPadre", "plan contable modelo, común a todas las sociedades"),
+        ("CuentasActivo", "IdCuentaActivo", "clave de la fila, no una subcuenta (la subcuenta es IdIdentidadContable)"),
+        ("CuentasClientesSociedad", "IdCuentaClienteSociedad", "clave de la fila, no una subcuenta (la subcuenta es IdIdentidadContable)"),
+        ("CuentasProveedoresSociedad", "IdCuentaProveedorSociedad", "clave de la fila, no una subcuenta (la subcuenta es IdIdentidadContable)"),
+        ("CuentasAnualesMemoria", "IdCuentasAnualesMemoria", "clave de la memoria de las cuentas anuales, no una subcuenta"),
+        ("CuentasBancarias", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("CuentasBancarias", "Cuenta", "número de la cuenta bancaria, no una subcuenta"),
+        ("ConfiguracionesContablesCuentaBancaria", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("ExtractosBancarios", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("ExtractosBancarios", "Cuenta", "número de la cuenta bancaria del extracto, no una subcuenta"),
+        ("FormasPagoSociedad", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("CuentasCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
+        ("MensajesCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
+        ("MensajesRecibidosCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
+        ("Actividades", "SerieCuentaIva", "principio de código de la 472 de la actividad (4 cifras, p. ej. 4728), no una subcuenta"),
+        ("PlantillasCuentasActivo", "RolCuenta", "papel de la cuenta en la plantilla del activo (texto fijo), no una subcuenta"),
+    ];
+
+    /// <summary>Todas las columnas que cambiar el código o fusionar actualiza.</summary>
+    public static IReadOnlyCollection<(string Tabla, string Columna)> ColumnasPropagadas() =>
+        CodigoPorEjercicio.Select(c => (c.Tabla, c.Columna))
+            .Concat(CodigoPorSociedad.Select(c => (c.Tabla, c.Columna)))
+            .Concat(PorIdentidad).Concat(PorCuentaDeEjercicio)
+            .Concat(CodigoEnFormulas.Select(c => (c.Tabla, c.Columna)))
+            .Concat(PropagacionAparte.Select(c => (c.Tabla, c.Columna)))
+            .Distinct().ToList();
+
+    /// <summary>Sustituye el código <paramref name="antigua"/> por <paramref name="nueva"/> donde está escrito entero en una fórmula: no un prefijo, ni parte de otro número, ni un patrón con «?».</summary>
+    public static string SustituirCodigoEnFormula(string formula, string antigua, string nueva) =>
+        Regex.Replace(formula, $@"(?<![0-9?*#]){Regex.Escape(antigua)}(?![0-9?*#])", nueva.Replace("$", "$$", StringComparison.Ordinal), RegexOptions.CultureInvariant);
+
+    /// <summary>Códigos escritos enteros en una fórmula (cifras sueltas de 5 o más, sin «?»).</summary>
+    internal static IEnumerable<string> CodigosEnFormula(string formula) =>
+        Regex.Matches(formula, "(?<![0-9?*#])[0-9]{5,}(?![0-9?*#])", RegexOptions.CultureInvariant).Select(m => m.Value);
 
     // ---------------------------------------------------------------- lectura
 
@@ -378,6 +465,19 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             f => ((f.Texto("CuentaGastosRedondeo") ?? "").Trim(), (f.Texto("CuentaIngresosRedondeo") ?? "").Trim()), soc);
         if (porCodigo.TryGetValue(redondeo.Item1 ?? "", out var g)) Anadir(g, "Parámetro de la empresa: redondeo (gastos)");
         if (porCodigo.TryGetValue(redondeo.Item2 ?? "", out var i2)) Anadir(i2, "Parámetro de la empresa: redondeo (ingresos)");
+        foreach (var f in await s.ConsultarAsync("SELECT CuentaContable, Descripcion FROM BienesInversion WHERE IdSociedad = ?",
+                     f => (Codigo: (f.Texto("CuentaContable") ?? "").Trim(), Texto: (f.Texto("Descripcion") ?? "").Trim()), soc))
+            if (porCodigo.TryGetValue(f.Codigo, out var bien)) Anadir(bien, $"Bien de inversión: {f.Texto}");
+        foreach (var f in await s.ConsultarAsync(
+                     "SELECT p.Nombre, l.FormulaCuenta, l.Condicion FROM PlantillasAsientoLineas AS l INNER JOIN PlantillasAsiento AS p ON l.IdPlantillaAsiento = p.IdPlantillaAsiento WHERE p.IdSociedad = ?",
+                     f => (Nombre: Nombre(f), Texto: $"{f.Texto("FormulaCuenta")} {f.Texto("Condicion")}"), soc))
+            foreach (var cod in CodigosEnFormula(f.Texto))
+                if (porCodigo.TryGetValue(cod, out var pl)) Anadir(pl, $"Plantilla de asiento: {f.Nombre}");
+        foreach (var f in await s.ConsultarAsync(
+                     "SELECT p.Nombre, d.ValorPropuesto FROM PlantillasAsientoDatos AS d INNER JOIN PlantillasAsiento AS p ON d.IdPlantillaAsiento = p.IdPlantillaAsiento WHERE p.IdSociedad = ? AND d.Tipo = 'CUENTA'",
+                     f => (Nombre: Nombre(f), Texto: f.Texto("ValorPropuesto") ?? ""), soc))
+            foreach (var cod in CodigosEnFormula(f.Texto))
+                if (porCodigo.TryGetValue(cod, out var pd)) Anadir(pd, $"Plantilla de asiento: {f.Nombre}");
         _ = ejercicios;
         return r;
     }
@@ -757,7 +857,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         return null;
     }
 
-    public async Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool descripcionDeLaQueSeVa, Actor actor)
+    public async Task<ResultadoCambioCodigo> CambiarCodigoAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo propuesta, bool datosDeLaQueSeVa, Actor actor)
     {
         // Se vuelve a calcular con los datos de ahora: entre la propuesta y la confirmación ha podido cambiar algo.
         var fresca = await ProponerCambioCodigoAsync(trabajo, propuesta.Origen.IdIdentidadContable, propuesta.CodigoNuevo);
@@ -768,7 +868,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         return p.Tipo switch
         {
             TipoCambioCodigo.SinApuntes => await SinApuntesAsync(trabajo, p),
-            _ => await SustituirAsync(trabajo, p, descripcionDeLaQueSeVa, actor),
+            _ => await SustituirAsync(trabajo, p, datosDeLaQueSeVa, actor),
         };
     }
 
@@ -794,7 +894,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     /// <summary>Recuento de lo sustituido en las demás tablas, para el aviso.</summary>
     private sealed class Recuento
     {
-        public int LineasFactura, Programadas, FacturasCompra, Parametros, Otros;
+        public int LineasFactura, Programadas, FacturasCompra, Parametros, Plantillas, Otros;
 
         public void Sumar(string tabla, int n)
         {
@@ -805,6 +905,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
                 case "LineasFacturasProgramadas": Programadas += n; break;
                 case "FacturasCompra": FacturasCompra += n; break;
                 case "SociedadesEjercicios" or "Sociedades" or "ConfiguracionesContables": Parametros += n; break;
+                case "Plantillas": Plantillas += n; break;
                 default: Otros += n; break;
             }
         }
@@ -816,7 +917,8 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             if (Programadas > 0) partes.Add(Plural(Programadas, "línea de factura programada", "líneas de facturas programadas"));
             if (FacturasCompra > 0) partes.Add(Plural(FacturasCompra, "cuenta de factura de compra", "cuentas de facturas de compra"));
             if (Parametros > 0) partes.Add(Plural(Parametros, "parámetro", "parámetros"));
-            if (Otros > 0) partes.Add(Plural(Otros, "registro más (cuadres, céntimos, IS, dividendos, conceptos…)", "registros más (cuadres, céntimos, IS, dividendos, conceptos…)"));
+            if (Plantillas > 0) partes.Add(Plural(Plantillas, "fórmula de plantilla de asiento", "fórmulas de plantillas de asiento"));
+            if (Otros > 0) partes.Add(Plural(Otros, "registro más (cuadres, céntimos, IS, dividendos, conceptos, bienes de inversión…)", "registros más (cuadres, céntimos, IS, dividendos, conceptos, bienes de inversión…)"));
             return partes.Count == 0 ? null : Unir(partes);
         }
     }
@@ -847,6 +949,15 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             if (filtro.Contains('?')) parametros.Add(idSociedad);
             cambios.Sumar(tabla, await s.EjecutarAsync($"UPDATE {tabla} SET {columna} = ? WHERE {filtro} AND {columna} = ?", [.. parametros, antigua]));
         }
+        foreach (var (tabla, columna, clave, consulta) in CodigoEnFormulas)
+        {
+            var filas = await s.ConsultarAsync(consulta, f => (Clave: f.Entero("Clave"), Texto: f.Texto("Texto") ?? ""), idSociedad);
+            foreach (var (id, texto) in filas.Where(f => f.Texto.Contains(antigua, StringComparison.Ordinal)))
+            {
+                var nuevo = SustituirCodigoEnFormula(texto, antigua, nueva);
+                if (nuevo != texto) cambios.Sumar("Plantillas", await s.EjecutarAsync($"UPDATE {tabla} SET {columna} = ? WHERE {clave} = ?", nuevo, id));
+            }
+        }
     }
 
     private static async Task<int?> PadreAsync(ISesionDatos s, int idEjercicio, string codigo)
@@ -871,7 +982,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     /// (con el motor si tiene apuntes): la cuenta pasa al código nuevo (o se funde en la que se queda) con sus apuntes y todo lo que la guarda por su código.
     /// Al final, en la fusión, lo que la usaba por su identidad pasa a la que se queda; los ejercicios cerrados y anteriores conservan el código antiguo.
     /// </summary>
-    private async Task<ResultadoCambioCodigo> SustituirAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo p, bool descripcionDeLaQueSeVa, Actor actor)
+    private async Task<ResultadoCambioCodigo> SustituirAsync(ContextoSociedadEjercicio trabajo, PropuestaCambioCodigo p, bool datosDeLaQueSeVa, Actor actor)
     {
         var fusion = p.Tipo == TipoCambioCodigo.Fusion;
         var origen = p.Origen;
@@ -975,7 +1086,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
             else
                 textos.Insert(0, $"La {origen.Codigo} es ahora la {nuevo} en {anios}: {Plural(apuntesPasados, "apunte cambiado", "apuntes cambiados")}.");
             if (cambios.Texto() is { } t) textos.Insert(1, $"También he cambiado {t}.");
-            var final = await TerminarAsync(trabajo, origen, nuevo, idJ, hechos, descripcionDeLaQueSeVa);
+            var final = await TerminarAsync(trabajo, origen, p.Destino, nuevo, idJ, hechos, datosDeLaQueSeVa);
             textos.AddRange(final);
             if (lista.Any(l => l.Ejercicio.Cerrado))
                 textos.Add($"Los ejercicios cerrados ({Unir(lista.Where(l => l.Ejercicio.Cerrado).Select(l => l.Ejercicio.Anio.ToString(Inv)).ToList())}) conservan la {origen.Codigo}.");
@@ -984,7 +1095,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
     }
 
     /// <summary>Lo que se hace una vez pasados los ejercicios: reservas de código y, en la fusión, la identidad, la descripción y las imputaciones N43.</summary>
-    private async Task<IReadOnlyList<string>> TerminarAsync(ContextoSociedadEjercicio trabajo, CuentaDelPlan origen, string nuevo, int? idJ, IReadOnlyList<int> hechos, bool descripcionDeLaQueSeVa)
+    private async Task<IReadOnlyList<string>> TerminarAsync(ContextoSociedadEjercicio trabajo, CuentaDelPlan origen, CuentaDelPlan? destino, string nuevo, int? idJ, IReadOnlyList<int> hechos, bool datosDeLaQueSeVa)
     {
         var textos = new List<string>();
         var idI = origen.IdIdentidadContable;
@@ -1025,9 +1136,13 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
                 reimputadas = await _banco.ReimputarAsync(s, lineas, idI, idJ.Value, palabrasClave: true);
                 foreach (var (tabla, columna) in PorIdentidad)
                     await s.EjecutarAsync($"UPDATE {tabla} SET {columna} = ? WHERE {columna} = ?", idJ.Value, idI);
-                if (descripcionDeLaQueSeVa)
+                if (destino is not null)
+                {
+                    var (nombre, descripcion, centro) = DatosQueSeConservan(origen, destino, datosDeLaQueSeVa);
                     foreach (var (id, _, _) in await CuentasDesdeAsync(s, trabajo, idJ.Value))
-                        await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = ? WHERE IdCuentaContable = ?", origen.Descripcion, id);
+                        await s.EjecutarAsync("UPDATE CuentasContables SET Nombre = ?, Descripcion = ?, IdCentroCostePredeterminado = ? WHERE IdCuentaContable = ?",
+                            nombre, descripcion, centro, id);
+                }
                 return true;
             });
             if (await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM CuentasContables WHERE IdIdentidadContable = ?", idI)) is { } n && Convert.ToInt32(n, Inv) == 0)
@@ -1049,6 +1164,16 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         if (quedanLineas > 0) textos.Add($"{Plural(quedanLineas, "movimiento N43 sigue imputado", "movimientos N43 siguen imputados")} a la {origen.Codigo} porque su asiento es de un ejercicio que no se ha cambiado.");
         textos.Add(borrada ? $"La {origen.Codigo} ya no está en ningún ejercicio y su código queda libre." : $"La {origen.Codigo} se conserva en los ejercicios anteriores con su historia.");
         return textos;
+    }
+
+    /// <summary>
+    /// Nombre, descripción y centro de coste de la que se queda tras fusionar (2026-12-03 07:48, 2a): los de la elegida, juntos; si la elegida no tiene centro
+    /// de coste y la otra sí, se hereda el de la otra.
+    /// </summary>
+    public static (string Nombre, string? Descripcion, int? IdCentroCoste) DatosQueSeConservan(CuentaDelPlan seVa, CuentaDelPlan seQueda, bool deLaQueSeVa)
+    {
+        var (elegida, otra) = deLaQueSeVa ? (seVa, seQueda) : (seQueda, seVa);
+        return (elegida.Nombre, elegida.Descripcion, elegida.IdCentroCoste ?? otra.IdCentroCoste);
     }
 
     // ---------------------------------------------------------------- utilidades

@@ -308,7 +308,7 @@ public sealed class MantenimientoPlanCuentasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task FusionarSumaSaldosConservaLaDescripcionElegidaYPasaLoQueLaUsaba()
+    public async Task FusionarSumaSaldosConservaLosDatosElegidosYPasaLoQueLaUsaba()
     {
         await PrepararAsync();
         var vieja = await CuentaAsync("6280006", "Teléfono", true, _e2025, _e2026, _e2027);
@@ -331,33 +331,120 @@ public sealed class MantenimientoPlanCuentasAccessTests : IDisposable
         Assert.Equal(TipoCambioCodigo.Fusion, propuesta.Valor.Tipo);
         Assert.Equal(queda, propuesta.Valor.Destino!.IdIdentidadContable);
 
-        var r = await servicio.CambiarCodigoAsync(_e2026, propuesta.Valor, descripcionDeLaQueSeVa: true, _actor);
+        var r = await servicio.CambiarCodigoAsync(_e2026, propuesta.Valor, datosDeLaQueSeVa: true, _actor);
         Assert.True(r.Completo, string.Join(" ", r.Textos));
 
         Assert.Equal([9201], (await CuentasDeAsync(vieja)).Select(c => c.Ejercicio));
         Assert.Equal(100m, await Escalar<decimal>("SELECT SaldoActual FROM CuentasContables WHERE IdSociedadEjercicio = 9202 AND Codigo = '6280007'"));
         Assert.Equal(10m, await Escalar<decimal>("SELECT SaldoActual FROM CuentasContables WHERE IdSociedadEjercicio = 9203 AND Codigo = '6280007'"));
-        Assert.All(await CuentasDeAsync(queda), c => Assert.Equal(("Telefonía e internet", "Línea fija de la oficina"), (c.Nombre, c.Descripcion)));
+        Assert.All(await CuentasDeAsync(queda), c => Assert.Equal(("Teléfono", "Línea fija de la oficina"), (c.Nombre, c.Descripcion)));
         Assert.Equal(queda, await Escalar<int>("SELECT IdIdentidadContable FROM TextosClaveCompra WHERE Texto = 'TELEFONICA'"));
         Assert.Equal(1, await Escalar<int>("SELECT COUNT(*) FROM Apuntes WHERE CuentaContable = '6280006'")); // el de 2025
         foreach (var e in new[] { 9201, 9202, 9203 }) await CuadraAsync(e);
     }
 
     [Fact]
-    public async Task FusionarSinElegirLaDescripcionConservaLaDeLaQueSeQueda()
+    public async Task FusionarConLosDatosDeLaQueSeQuedaHeredaElCentroDeCosteSiNoTiene()
     {
         await PrepararAsync();
         var vieja = await CuentaAsync("6280008", "Correos", true, _e2026);
         var queda = await CuentaAsync("6280009", "Mensajería y correos", true, _e2026);
-        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Envíos' WHERE IdIdentidadContable = ?", queda));
+        var centro = await CentroAsync("910");
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Envíos' WHERE IdIdentidadContable = ?", queda);
+            await s.EjecutarAsync("UPDATE CuentasContables SET IdCentroCostePredeterminado = ? WHERE IdIdentidadContable = ?", centro, vieja);
+            return 0;
+        });
         await AsientoAsync(_e2026, new(2026, 5, 1), "Sellos", Apunte.AlDebe("6280008", 5m), Apunte.AlHaber("5720001", 5m));
         var servicio = Servicio();
         var propuesta = await servicio.ProponerCambioCodigoAsync(_e2026, vieja, "6280009");
         var r = await servicio.CambiarCodigoAsync(_e2026, propuesta.Valor, false, _actor);
         Assert.True(r.Completo, string.Join(" ", r.Textos));
-        Assert.Equal("Envíos", (await CuentasDeAsync(queda)).Single().Descripcion);
+        Assert.Equal(("Mensajería y correos", "Envíos"), (await CuentasDeAsync(queda)).Select(c => (c.Nombre, c.Descripcion)).Single());
+        Assert.Equal(centro, await Escalar<int>("SELECT IdCentroCostePredeterminado FROM CuentasContables WHERE IdIdentidadContable = ?", queda));
         Assert.Empty(await CuentasDeAsync(vieja));
         Assert.Equal(0, await Escalar<int>("SELECT COUNT(*) FROM IdentidadesContables WHERE IdIdentidadContable = ?", vieja));
         Assert.Equal(5m, await Escalar<decimal>("SELECT SaldoActual FROM CuentasContables WHERE IdSociedadEjercicio = 9202 AND Codigo = '6280009'"));
     }
+    private Task<int> CentroAsync(string codigo) => Bd.EjecutarAsync(async s =>
+    {
+        await s.EjecutarAsync("INSERT INTO CentrosCoste (IdSociedad, Codigo, Nombre, EsImputable, EstaActivo, Orden, Nivel, RutaJerarquica, RutaOrden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            Sociedad, codigo, $"Centro {codigo}", true, true, (short)1, (byte)1, codigo, codigo);
+        return await s.UltimoIdAsync();
+    });
+
+    /// <summary>Plantilla de asiento con una línea (fórmula de cuenta y condición) y un dato de tipo cuenta; sin sociedad es del sistema.</summary>
+    private Task<int> PlantillaAsync(string? sociedad, string nombre, string formulaCuenta, string? condicion, string? valorPropuesto) => Bd.EjecutarAsync(async s =>
+    {
+        await s.EjecutarAsync("INSERT INTO PlantillasAsiento (Nombre, Tipo, Clase, IdSociedad, Origen, ReglaFecha, AgruparPorCuenta, Activa, Orden) VALUES (?, 'USUARIO', 'GUIA', ?, 'NINGUNO', 'TRIMESTRE_ACTIVO', False, True, 99)",
+            nombre, (object?)sociedad ?? DBNull.Value);
+        var id = await s.UltimoIdAsync();
+        await s.EjecutarAsync("INSERT INTO PlantillasAsientoLineas (IdPlantillaAsiento, NumeroAsiento, Orden, PorCadaApunte, FormulaCuenta, Lado, FormulaImporte, Condicion) VALUES (?, 1, 1, False, ?, 'DEBE', 'Importe', ?)",
+            id, formulaCuenta, (object?)condicion ?? DBNull.Value);
+        await s.EjecutarAsync("INSERT INTO PlantillasAsientoDatos (IdPlantillaAsiento, Orden, Nombre, Etiqueta, Tipo, ValorPropuesto, Obligatorio) VALUES (?, 1, 'Cuenta', 'Cuenta', 'CUENTA', ?, False)",
+            id, (object?)valorPropuesto ?? DBNull.Value);
+        return id;
+    });
+
+    private Task<string> FormulaAsync(int plantilla) => Escalar<string>("SELECT FormulaCuenta FROM PlantillasAsientoLineas WHERE IdPlantillaAsiento = ?", plantilla);
+
+    [Fact]
+    public async Task CambiarCodigoCambiaElGastoDeLasComprasLosBienesDeInversionYLasFormulasDePlantillas()
+    {
+        await PrepararAsync();
+        var id = await CuentaAsync("6290009", "Mantenimiento web", true, _e2025, _e2026, _e2027);
+        await AsientoAsync(_e2026, new(2026, 3, 1), "Web marzo", Apunte.AlDebe("6290009", 80m), Apunte.AlHaber("5720001", 80m));
+        await Bd.EjecutarAsync(async s =>
+        {
+            foreach (var (ej, idEj) in new[] { ("2025", 9201), ("2026", 9202) })
+                await s.EjecutarAsync(
+                    "INSERT INTO FacturasCompra (Sociedad, Ejercicio, IdSociedadEjercicio, CuentaContableProveedor, NumeroFactura, Fecha, ImporteBI, ImporteIVA, ImporteTotal, ConceptoGasto, " +
+                    "Concepto, Pagada, Exportada, Duplicada, InversionSujetoPasivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    Sociedad, ej, idEj, "4000001", $"W-{ej}", new DateTime(int.Parse(ej, System.Globalization.CultureInfo.InvariantCulture), 3, 1), 80m, 0m, 80m, "6290009",
+                    $"Web {ej}", false, false, false, false);
+            await s.EjecutarAsync("INSERT INTO BienesInversion (IdSociedad, FechaCompra, CuentaContable, Descripcion, EsInmueble, AnoInicioUso, BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, " +
+                "Operador, FechaHoraAlta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Sociedad, new DateTime(2026, 3, 1), "6290009", "Servidor sintético", false, (short)2026, 80m, 0m, 100m, true,
+                "operador.prueba", new DateTime(2026, 3, 1));
+            return 0;
+        });
+        var propia = await PlantillaAsync(Sociedad, "Web propia", "\"6290009\"", "Cuenta = \"6290009\"", "6290009");
+        var patron = await PlantillaAsync(Sociedad, "Web patrón", "\"629000?\"", null, null);
+        var otroCodigo = await PlantillaAsync(Sociedad, "Web larga", "\"62900091\"", null, "16290009");
+        var sistema = await PlantillaAsync(null, "Web del sistema", "\"6290009\"", null, null);
+        var servicio = Servicio();
+
+        var plan = await servicio.LeerAsync(_e2026);
+        Assert.Contains("Bien de inversión: Servidor sintético", plan.PorCodigo("6290009")!.Usos);
+        Assert.Contains("Plantilla de asiento: Web propia", plan.PorCodigo("6290009")!.Usos);
+        Assert.DoesNotContain("Plantilla de asiento: Web patrón", plan.PorCodigo("6290009")!.Usos);
+
+        var propuesta = await servicio.ProponerCambioCodigoAsync(_e2026, id, "6290010");
+        Assert.Equal(TipoCambioCodigo.ConApuntes, propuesta.Valor.Tipo);
+        var r = await servicio.CambiarCodigoAsync(_e2026, propuesta.Valor, false, _actor);
+        Assert.True(r.Completo, string.Join(" ", r.Textos));
+
+        Assert.Equal("6290009", await Escalar<string>("SELECT ConceptoGasto FROM FacturasCompra WHERE NumeroFactura = 'W-2025'"));
+        Assert.Equal("6290010", await Escalar<string>("SELECT ConceptoGasto FROM FacturasCompra WHERE NumeroFactura = 'W-2026'"));
+        Assert.Equal("6290010", await Escalar<string>("SELECT CuentaContable FROM BienesInversion WHERE Descripcion = 'Servidor sintético'"));
+        Assert.Equal("\"6290010\"", await FormulaAsync(propia));
+        Assert.Equal("Cuenta = \"6290010\"", await Escalar<string>("SELECT Condicion FROM PlantillasAsientoLineas WHERE IdPlantillaAsiento = ?", propia));
+        Assert.Equal("6290010", await Escalar<string>("SELECT ValorPropuesto FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ?", propia));
+        Assert.Equal("\"629000?\"", await FormulaAsync(patron));
+        Assert.Equal("\"62900091\"", await FormulaAsync(otroCodigo));
+        Assert.Equal("16290009", await Escalar<string>("SELECT ValorPropuesto FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ?", otroCodigo));
+        Assert.Equal("\"6290009\"", await FormulaAsync(sistema));
+        Assert.Contains(r.Textos, x => x.Contains("fórmulas de plantillas de asiento", StringComparison.Ordinal) || x.Contains("fórmula de plantilla", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("\"6290009\"", "\"6290010\"")]
+    [InlineData("Si(Importe > 0; \"6290009\"; Cuenta)", "Si(Importe > 0; \"6290010\"; Cuenta)")]
+    [InlineData("6290009", "6290010")]
+    [InlineData("\"629000?\"", "\"629000?\"")]
+    [InlineData("\"62900091\"", "\"62900091\"")]
+    [InlineData("\"16290009\"", "\"16290009\"")]
+    [InlineData("\"6290009?\"", "\"6290009?\"")]
+    public void SustituyeSoloElCodigoEnteroEnUnaFormula(string formula, string esperada) =>
+        Assert.Equal(esperada, MantenimientoPlanCuentasAccess.SustituirCodigoEnFormula(formula, "6290009", "6290010"));
 }

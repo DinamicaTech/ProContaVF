@@ -8,8 +8,8 @@
   </UserControl.Resources>
   <StackPanel Width="620">
     <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" />
-    <TextBlock Text="Código nuevo" Style="{StaticResource Texto.Apagado}" Margin="0,12,0,3" />
-    <TextBox x:Name="CodigoNuevo" Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged, Delay=350}" Style="{StaticResource Campo.Mono}" Width="160" HorizontalAlignment="Left" MaxLength="30"
+    <TextBlock Text="Código nuevo" Style="{StaticResource Texto.Apagado}" Margin="0,12,0,3" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}" />
+    <TextBox x:Name="CodigoNuevo" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}" Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged, Delay=350}" Style="{StaticResource Campo.Mono}" Width="160" HorizontalAlignment="Left" MaxLength="30"
              AutomationProperties.Name="Código nuevo"
              ToolTip="Escribe el código completo de la subcuenta. Si ya existe, se enseñan las dos para fusionarlas" />
     <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" /></pc:Nota>
@@ -17,7 +17,10 @@
 
     <!-- Fusión: las dos lado a lado -->
     <StackPanel Visibility="{Binding EsFusion, Converter={StaticResource Visible}}" Margin="0,10,0,0">
-      <TextBlock TextWrapping="Wrap">
+      <Button Content="{Binding TextoIntercambiar}" Command="{Binding IntercambiarCommand}" Style="{StaticResource Boton.Pequeno}" HorizontalAlignment="Left" Margin="0,0,0,8"
+              Visibility="{Binding ModoFusion, Converter={StaticResource Visible}}" AutomationProperties.Name="Cambiar cuál se queda"
+              ToolTip="Cambia cuál de las dos se queda: la otra se va y todo lo suyo pasa a esta" />
+      <TextBlock TextWrapping="Wrap" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}">
         <Run Text="{Binding Propuesta.CodigoNuevo, Mode=OneWay, StringFormat='La {0} ya existe. Puedes fusionarlas: todo lo de la '}" /><Run Text="{Binding Origen.Codigo, Mode=OneWay}" /><Run Text=" pasa a la que se queda y se borra del ejercicio de trabajo y los posteriores (en los anteriores no se toca)." />
       </TextBlock>
       <Grid Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
@@ -53,11 +56,15 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Grid>
-      <TextBlock Text="Descripción que se conserva" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
-      <RadioButton GroupName="Descripcion" Content="{Binding TextoDescripcionVa}" IsChecked="{Binding DescripcionDeLaQueSeVa}" Margin="0,2"
-                   ToolTip="La que se queda tomará la descripción de la que se va" />
-      <RadioButton GroupName="Descripcion" Content="{Binding TextoDescripcionQueda}" IsChecked="{Binding DescripcionDeLaQueSeQueda}" Margin="0,2"
-                   ToolTip="La que se queda conserva su descripción" />
+      <TextBlock Text="Datos que se conservan" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+      <RadioButton GroupName="Datos" IsChecked="{Binding DatosDeLaQueSeVa}" Margin="0,2"
+                   ToolTip="La que se queda tomará el nombre, la descripción y el centro de coste de la que se va">
+        <TextBlock Text="{Binding TextoDatosVa}" TextWrapping="Wrap" MaxWidth="590" />
+      </RadioButton>
+      <RadioButton GroupName="Datos" IsChecked="{Binding DatosDeLaQueSeQueda}" Margin="0,2"
+                   ToolTip="La que se queda conserva su nombre, su descripción y su centro de coste">
+        <TextBlock Text="{Binding TextoDatosQueda}" TextWrapping="Wrap" MaxWidth="590" />
+      </RadioButton>
       <TextBlock Text="{Binding TextoQueda}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" Margin="0,6,0,0" />
     </StackPanel>
 
