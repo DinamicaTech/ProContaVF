@@ -457,7 +457,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     {
         try
         {
-            var eleccion = _modulo.Dialogos.ElegirProgramadasAGenerar(DateTime.Today, h => _s.Programadas.PendientesAsync(_s.Trabajo.IdSociedad, h), soloMarcadas);
+            var eleccion = _modulo.Dialogos.ElegirProgramadasAGenerar(DateTime.Today, h => _s.Programadas.PendientesAsync(_s.Trabajo.IdSociedad, h, _s.Trabajo.Ejercicio), soloMarcadas);
             if (eleccion is not { } e) return;
             var r = await _s.Programadas.GenerarAsync(_s.Trabajo, e.Hasta, e.Ids, _s.Actor);
             if (!r.EsCorrecto) { Error("No se ha generado el lote", r.Errores.Select(x => x.Mensaje + (x.AccionCorrectora is { } a ? " " + a : "")).ToList()); return; }

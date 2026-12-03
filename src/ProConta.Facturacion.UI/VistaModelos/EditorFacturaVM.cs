@@ -1042,7 +1042,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     {
         if (TieneCambios && !await GuardarAsync()) return;
         // Primero se comprueba todo, para mostrar todos los problemas a la vez sin numerar nada.
-        var previas = await _s.Facturas.ComprobarAsync(_f);
+        var previas = await _s.Facturas.ComprobarAsync(_f, _s.Trabajo);
         if (previas.Any(i => !i.EsAviso)) { MostrarIncidencias(previas); return; }
         var serie = Serie?.Prefijo.Trim() ?? "";
         var fecha = _f.FechaFactura is { } d ? Formatos.Fecha(d) : Formatos.Fecha(DateTime.Today);
@@ -1052,7 +1052,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
             new OpcionMensaje("Cancelar", "Vuelve al borrador sin validar", Cancelar: true),
             new OpcionMensaje(avisos.Count > 0 ? "Validar con total cero" : "Validar", "Numera la factura y genera el asiento", Principal: true));
         if (opcion != 1) return;
-        var r = await _s.Facturas.ValidarAsync(_f.IdFactura, _f.Version, _s.Actor, aceptarAvisos: true);
+        var r = await _s.Facturas.ValidarAsync(_f.IdFactura, _f.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo);
         if (!r.Validada) { MostrarIncidencias(r.Incidencias); return; }
         await MostrarResultadoAsync(r);
     }

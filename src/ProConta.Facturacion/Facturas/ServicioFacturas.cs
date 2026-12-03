@@ -393,12 +393,39 @@ public sealed class ServicioFacturas
     // ---------- validación ----------
 
     /// <summary>
-    /// Todas las incidencias que impedirían validar el borrador, sin cambiar nada: reglas de la factura, ejercicio,
-    /// serie, cliente y cuentas del asiento.
+    /// La factura se numera en el ejercicio de trabajo, no en el de su fecha (facturacion/factura-venta 2026-12-03 13:51): un borrador sin
+    /// número de otro ejercicio de la misma sociedad se pasa al de trabajo, con la serie del mismo prefijo o la predeterminada. Devuelve la
+    /// factura como quedará y el aviso de que cambia de ejercicio, o un error si el de trabajo no tiene serie para ella.
     /// </summary>
-    public async Task<IReadOnlyList<Incidencia>> ComprobarAsync(FacturaVenta f)
+    private async Task<(FacturaVenta Factura, Incidencia? Cambio)> EnEjercicioDeTrabajoAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo)
+    {
+        if (trabajo is null || f.NumeroFactura is not null || !f.EsBorrador || f.IdSociedadEjercicio == trabajo.IdSociedadEjercicio) return (f, null);
+        var origen = await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
+        if (origen is null || origen.IdSociedad != trabajo.IdSociedad) return (f, null);
+        var serie = await _bd.EjecutarAsync(s => RepositorioFacturas.SerieDestinoAsync(s, f.IdSerie, trabajo.IdSociedadEjercicio, trabajo.Ejercicio, f.EsRectificativa));
+        if (!serie.EsCorrecto)
+            return (f, new("Facturas.SinSerieEjercicioTrabajo", $"El borrador es del ejercicio {origen.Ejercicio} y se valida en el de trabajo, {trabajo.Ejercicio}, pero {serie.Error!.Mensaje.TrimEnd('.')}. " +
+                (serie.Error.AccionCorrectora ?? "Crea la serie en Configuración › Parámetros y tablas › Series de facturación."), "IdSerie"));
+        var movida = f.Clonar();
+        movida.IdSociedadEjercicio = trabajo.IdSociedadEjercicio;
+        movida.IdSerie = serie.Valor.IdSerie;
+        return (movida, new("Facturas.CambiaDeEjercicio",
+            $"El borrador es del ejercicio {origen.Ejercicio} y estás trabajando en el {trabajo.Ejercicio}: se validará en el ejercicio {trabajo.Ejercicio}, con su serie {serie.Valor.Prefijo.Trim()}. " +
+            $"Si debe ir a {origen.Ejercicio}, cambia a ese ejercicio y valídala allí.", "IdSerie", EsAviso: true));
+    }
+
+    /// <summary>
+    /// Todas las incidencias que impedirían validar el borrador, sin cambiar nada: reglas de la factura, ejercicio,
+    /// serie, cliente y cuentas del asiento. Con <paramref name="trabajo"/>, un borrador de otro ejercicio se comprueba como
+    /// quedará al validarlo: en el ejercicio de trabajo y su serie, con un aviso (facturacion/factura-venta 2026-12-03 13:51).
+    /// </summary>
+    public async Task<IReadOnlyList<Incidencia>> ComprobarAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo = null)
     {
         var r = new List<Incidencia>();
+        var (movida, cambio) = await EnEjercicioDeTrabajoAsync(f, trabajo);
+        if (cambio is not null) r.Add(cambio);
+        if (cambio is { EsAviso: false }) return r;
+        f = movida;
         var ejercicio = await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
         if (ejercicio is null)
         {
@@ -430,8 +457,11 @@ public sealed class ServicioFacturas
 
         var (serie, ultimaFecha) = await _bd.EjecutarAsync(async s =>
             (await RepositorioFacturas.SerieAsync(s, f.IdSerie), await RepositorioFacturas.UltimaFechaSerieAsync(s, f.IdSerie, f.IdFactura)));
-        // Una factura ya numerada conserva su fecha; la que se va a numerar, la de hoy si la suya es futura (como hará ValidarAsync).
-        var fecha = numerada && f.FechaFactura is { } fija ? fija.Date : FechaEmision(f.FechaFactura);
+        // Una factura ya numerada conserva su fecha; la que se va a numerar, la que le tocará al validarla (como hará ValidarAsync).
+        var fecha = numerada && f.FechaFactura is { } fija ? fija.Date
+            : FechaEmisionFactura.Calcular(_reloj.Ahora, ejercicio.Ejercicio, f.FechaFactura, ultimaFecha, await VeriFactuActivoAsync());
+        if (!numerada && await VeriFactuActivoAsync() && FechaEmisionFactura.ProblemaVeriFactu(_reloj.Ahora, ejercicio.Ejercicio) is { } otroEjercicio)
+            r.Add(new("Facturas.VeriFactuOtroEjercicio", otroEjercicio));
         var conFecha = f.Clonar();
         conFecha.FechaFactura = fecha;
         if (numerada)
@@ -445,7 +475,7 @@ public sealed class ServicioFacturas
         }
         r.AddRange(ReglasFactura.ValidarParaEmision(conFecha, ultimaFecha));
 
-        if (fecha.Year != ejercicio.Ejercicio)
+        if (fecha.Year != ejercicio.Ejercicio && !r.Any(i => i.Codigo == "Facturas.VeriFactuOtroEjercicio"))
             r.Add(new("Facturas.FechaFueraDeEjercicio", $"La fecha de factura ({fecha:dd/MM/yyyy}) no es del ejercicio {ejercicio.Ejercicio}. Usa una fecha de {ejercicio.Ejercicio} o crea la factura en el ejercicio que corresponde.", "FechaFactura"));
         if (serie is null || serie.IdSociedadEjercicio != f.IdSociedadEjercicio)
             r.Add(new("Facturas.SerieNoValida", "La serie de la factura no es de su ejercicio. Elige otra en la cabecera.", "IdSerie"));
@@ -492,7 +522,7 @@ public sealed class ServicioFacturas
     /// transacción, reserva el número de la serie, congela emisor y cliente, y aplica el paso fiscal; si es una
     /// rectificativa, su original pasa a Rectificada en la misma transacción. Por último genera el asiento.
     /// </summary>
-    public async Task<ResultadoValidacion> ValidarAsync(int idFactura, int versionLeida, Actor actor, bool aceptarAvisos = false)
+    public async Task<ResultadoValidacion> ValidarAsync(int idFactura, int versionLeida, Actor actor, bool aceptarAvisos = false, ContextoSociedadEjercicio? trabajo = null)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasValidar))
             return new ResultadoValidacion(null, [new("Seguridad.SinPermiso", "No tienes permiso para validar facturas. Pídeselo a quien administra los permisos.")]);
@@ -501,9 +531,13 @@ public sealed class ServicioFacturas
         if (f.Version != versionLeida)
             return new ResultadoValidacion(null, [new("Facturas.Conflicto", "Otro operador ha cambiado este borrador después de abrirlo. Vuelve a abrirlo y repite la validación.")]);
 
-        var incidencias = await ComprobarAsync(f);
+        var incidencias = await ComprobarAsync(f, trabajo);
         if (incidencias.Any(i => !i.EsAviso) || (incidencias.Count > 0 && !aceptarAvisos))
             return new ResultadoValidacion(null, incidencias);
+        // Un borrador de otro ejercicio se valida en el de trabajo, con su serie (el aviso ya se ha aceptado).
+        var origenEjercicio = f.IdSociedadEjercicio;
+        f = (await EnEjercicioDeTrabajoAsync(f, trabajo)).Factura;
+        var ejercicioOrigen = f.IdSociedadEjercicio != origenEjercicio ? (await _sociedades.ObtenerEjercicioAsync(origenEjercicio))?.Ejercicio : null;
 
         var ejercicio = (await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio))!;
         var config = await new LectorConfiguracionEjercicio(_bd).ObtenerAsync(f.IdSociedadEjercicio);
@@ -528,6 +562,13 @@ public sealed class ServicioFacturas
                 var renumerar = actual.NumeroFactura is null;
                 var ahora = _reloj.Ahora;
                 var fechaPrevista = actual.FechaFactura;
+                if (renumerar && f.IdSociedadEjercicio != origenEjercicio)
+                {
+                    await RepositorioFacturas.CambiarEjercicioBorradorAsync(s, actual.IdFactura, f.IdSociedadEjercicio, f.IdSerie);
+                    actual.IdSociedadEjercicio = f.IdSociedadEjercicio;
+                    actual.IdSerie = f.IdSerie;
+                    actual.Anotar(ahora, actor.Nombre, $"Pasa del ejercicio {ejercicioOrigen} al {ejercicio.Ejercicio}, el de trabajo, para validarla en él");
+                }
                 if (renumerar)
                 {
                     int? numero = null;
@@ -543,10 +584,13 @@ public sealed class ServicioFacturas
                             serie is { Agotada: true } ? "La serie ha llegado al final de su rango." : "Otras validaciones de la misma serie la tenían ocupada.",
                             "Vuelve a validar en unos segundos."));
                     actual.NumeroFactura = ReglasFactura.ComponerNumero(serie, numero.Value, await RepositorioFacturas.UltimoNumeroEmitidoAsync(s, serie.IdSerie));
-                    actual.FechaFactura = FechaEmision(actual.FechaFactura);
+                    var ultima = await RepositorioFacturas.UltimaFechaSerieAsync(s, serie.IdSerie, actual.IdFactura);
+                    actual.FechaFactura = FechaEmisionFactura.Calcular(ahora, ejercicio.Ejercicio, actual.FechaFactura, ultima, paso is PasoFiscalVeriFactu);
                 }
                 if (fechaPrevista is { } fp && fp.Date != actual.FechaFactura)
-                    actual.Anotar(ahora, actor.Nombre, $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie");
+                    actual.Anotar(ahora, actor.Nombre, actual.FechaFactura == ahora.Date
+                        ? $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie"
+                        : $"Fecha de factura cambiada del {fp:dd/MM/yyyy} al {actual.FechaFactura:dd/MM/yyyy}: la que le toca en el ejercicio de trabajo {ejercicio.Ejercicio}");
                 actual.FechaHoraEmision = ahora;
                 actual.Cliente = cliente;
                 actual.NifEmisor = config?.NifEmisor;
@@ -606,17 +650,6 @@ public sealed class ServicioFacturas
         try { final = await ObtenerAsync(validada.IdFactura) ?? validada; }
         catch (ExcepcionDatos) { final = validada; }
         return new ResultadoValidacion(final, incidencias, errorAsiento);
-    }
-
-    /// <summary>
-    /// Fecha con que se emite (numera) una factura, con o sin VeriFactu: la suya, o la de hoy si es futura o no tiene (facturacion/factura-venta
-    /// 2026-12-03 09:19, que extiende la regla de facturacion/verifactu 2026-11-30 17:40). Una factura con fecha futura bloquearía la
-    /// validación de las de fechas anteriores de la serie, y la AEAT no admite fecha de expedición posterior al envío.
-    /// </summary>
-    private DateTime FechaEmision(DateTime? fecha)
-    {
-        var hoy = _reloj.Ahora.Date;
-        return fecha is { } d && d.Date <= hoy ? d.Date : hoy;
     }
 
     /// <summary>
