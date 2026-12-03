@@ -31,6 +31,9 @@ public sealed record LibroBienesInversion(
     IReadOnlyDictionary<int, decimal> Prorratas, IReadOnlyList<LineaRegularizacionProrrata> Lineas, int? IdAsiento, decimal Grabada,
     IReadOnlyDictionary<int, string> Activos, IReadOnlyDictionary<int, string> Centros)
 {
+    /// <summary>La venta grabada de cada bien vendido (venta-bien-inversion): bien → venta.</summary>
+    public IReadOnlyDictionary<int, VentaBienGrabada> Ventas { get; init; } = new Dictionary<int, VentaBienGrabada>();
+
     /// <summary>Regularización calculada ahora (casilla 43): positiva a favor.</summary>
     public decimal Calculada => Bienes.Where(b => b.Estado == EstadoBienInversion.Regulariza).Sum(b => b.Importe);
 
@@ -40,6 +43,15 @@ public sealed record LibroBienesInversion(
     public decimal TotalDebe => Lineas.Sum(l => l.Debe);
     public decimal TotalHaber => Lineas.Sum(l => l.Haber);
 }
+
+/// <summary>La regularización única grabada de un bien vendido: su año, importe y asiento (null si salió a cero).</summary>
+public sealed record VentaBienGrabada(int Ano, decimal Importe, int? IdAsiento);
+
+/// <summary>Lo que propone «Registrar la venta…» para un bien: la fecha y el tipo (null: lo elige el operador) y de dónde salen.</summary>
+public sealed record PropuestaVentaBien(BienInversion Bien, DateTime? Fecha, TipoTransmisionBienInversion? Tipo, string? Origen);
+
+/// <summary>Lo que ha hecho «Registrar la venta…»: la regularización, su asiento (null sin importe) y los avisos para el operador.</summary>
+public sealed record VentaBienRegistrada(RegularizacionVenta Regularizacion, int? IdAsiento, IReadOnlyList<string> Avisos);
 
 /// <summary>Lo que cambia el operador en un bien del libro (null: no cambia).</summary>
 public sealed record CambioBienInversion(bool? EsBien = null, string? Motivo = null, decimal? PorcentajeInicial = null, string? Descripcion = null, bool? EsInmueble = null,
@@ -55,6 +67,25 @@ public sealed record CambioBienInversion(bool? EsBien = null, string? Motivo = n
 public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor, ICatalogoCuentas cuentas, Func<Task<bool>>? puede = null)
 {
     public static IdentidadLote Lote(int ejercicio) => new(OpcionesLote.MotorLiquidacionIva, CalculoBienesInversion.CodigoProceso, ejercicio.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Lote del asiento de la venta de un bien (venta-bien-inversion): uno por bien, en el ejercicio de la venta.</summary>
+    public static IdentidadLote LoteVenta(int idBien) => new(OpcionesLote.MotorLiquidacionIva, CalculoBienesInversion.CodigoProcesoVenta, idBien.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Valor de BienesInversion.TipoTransmision para cada tipo (esquema 97).</summary>
+    public static string Codigo(TipoTransmisionBienInversion tipo) => tipo switch
+    {
+        TipoTransmisionBienInversion.VentaSujeta => "SUJETA",
+        TipoTransmisionBienInversion.VentaExenta => "EXENTA",
+        _ => "SIN_VENTA",
+    };
+
+    public static TipoTransmisionBienInversion? Tipo(string? codigo) => codigo?.Trim() switch
+    {
+        "SUJETA" => TipoTransmisionBienInversion.VentaSujeta,
+        "EXENTA" => TipoTransmisionBienInversion.VentaExenta,
+        "SIN_VENTA" => TipoTransmisionBienInversion.SinVenta,
+        _ => null,
+    };
 
     private const string Registro = "Bienes de inversión";
 
@@ -77,19 +108,39 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
         var lineas = CalculoBienesInversion.Lineas(ctx.Ejercicio, regs, await CuentasAsync(ctx), centros);
         var regularizado = await RegularizadoAsync(ctx.IdSociedad);
         var (id, grabada) = await GrabadaAsync(ctx);
-        return new LibroBienesInversion(ctx.Ejercicio, definitiva, regs, regularizado, prorratas, lineas, id, grabada, activos, centros);
+        return new LibroBienesInversion(ctx.Ejercicio, definitiva, regs, regularizado, prorratas, lineas, id, grabada, activos, centros) { Ventas = await VentasAsync(ctx.IdSociedad) };
     }
 
     /// <summary>Los bienes del libro de la sociedad, del más reciente al más antiguo.</summary>
     public Task<IReadOnlyList<BienInversion>> BienesAsync(string idSociedad) => bd.EjecutarAsync<IReadOnlyList<BienInversion>>(async s =>
         await s.ConsultarAsync(
             "SELECT IdBienInversion, FechaCompra, Proveedor, NumeroFactura, CuentaContable, IdCentroCoste, Descripcion, IdActivo, EsInmueble, AnoInicioUso, " +
-            "BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, MotivoExclusion, FechaTransmision, IdAsientoCompra FROM BienesInversion WHERE IdSociedad = ? " +
+            "BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, MotivoExclusion, FechaTransmision, TipoTransmision, IdAsientoCompra FROM BienesInversion WHERE IdSociedad = ? " +
             "ORDER BY FechaCompra DESC, IdBienInversion DESC",
-            f => new BienInversion(f.Entero("IdBienInversion"), f.Fecha("FechaCompra"), (f.Texto("Proveedor") ?? "").Trim(), f.Texto("NumeroFactura")?.Trim(),
-                f.Texto("CuentaContable")?.Trim(), f.EnteroNulo("IdCentroCoste"), (f.Texto("Descripcion") ?? "").Trim(), f.EnteroNulo("IdActivo"), f.Logico("EsInmueble"),
-                f.Entero("AnoInicioUso"), f.DecimalNulo("BaseImponible") ?? 0m, f.DecimalNulo("CuotaSoportada") ?? 0m, f.DecimalNulo("PorcentajeInicial") ?? 0m,
-                f.Logico("EsBienInversion"), f.Texto("MotivoExclusion")?.Trim(), f.FechaNula("FechaTransmision")) { IdAsientoCompra = f.EnteroNulo("IdAsientoCompra") }, idSociedad));
+            Leer, idSociedad));
+
+    /// <summary>Un bien del libro por su id; null si no existe.</summary>
+    public async Task<BienInversion?> BienAsync(int idBien) => (await bd.EjecutarAsync<IReadOnlyList<BienInversion>>(async s =>
+        await s.ConsultarAsync(
+            "SELECT IdBienInversion, FechaCompra, Proveedor, NumeroFactura, CuentaContable, IdCentroCoste, Descripcion, IdActivo, EsInmueble, AnoInicioUso, " +
+            "BaseImponible, CuotaSoportada, PorcentajeInicial, EsBienInversion, MotivoExclusion, FechaTransmision, TipoTransmision, IdAsientoCompra FROM BienesInversion WHERE IdBienInversion = ?",
+            Leer, idBien))).FirstOrDefault();
+
+    private static BienInversion Leer(IFilaDatos f) =>
+        new(f.Entero("IdBienInversion"), f.Fecha("FechaCompra"), (f.Texto("Proveedor") ?? "").Trim(), f.Texto("NumeroFactura")?.Trim(),
+            f.Texto("CuentaContable")?.Trim(), f.EnteroNulo("IdCentroCoste"), (f.Texto("Descripcion") ?? "").Trim(), f.EnteroNulo("IdActivo"), f.Logico("EsInmueble"),
+            f.Entero("AnoInicioUso"), f.DecimalNulo("BaseImponible") ?? 0m, f.DecimalNulo("CuotaSoportada") ?? 0m, f.DecimalNulo("PorcentajeInicial") ?? 0m,
+            f.Logico("EsBienInversion"), f.Texto("MotivoExclusion")?.Trim(), f.FechaNula("FechaTransmision"))
+        { IdAsientoCompra = f.EnteroNulo("IdAsientoCompra"), Transmision = Tipo(f.Texto("TipoTransmision")) };
+
+    /// <summary>La venta grabada de cada bien vendido de la sociedad: bien → venta.</summary>
+    public Task<IReadOnlyDictionary<int, VentaBienGrabada>> VentasAsync(string idSociedad) => bd.EjecutarAsync<IReadOnlyDictionary<int, VentaBienGrabada>>(async s =>
+        (await s.ConsultarAsync(
+            "SELECT r.IdBienInversion, e.Ejercicio, r.Importe, r.IdAsiento FROM RegularizacionesBienesInversion AS r INNER JOIN SociedadesEjercicios AS e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio " +
+            "WHERE e.IdSociedad = ? AND r.EsVenta = True",
+            f => (Bien: f.Entero("IdBienInversion"), Venta: new VentaBienGrabada(int.TryParse((f.Texto("Ejercicio") ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var a) ? a : 0,
+                f.DecimalNulo("Importe") ?? 0m, f.EnteroNulo("IdAsiento"))), idSociedad))
+        .GroupBy(x => x.Bien).ToDictionary(g => g.Key, g => g.First().Venta));
 
     /// <summary>
     /// Prorrata definitiva de cada año de la sociedad, en porcentaje: la fijada en el ejercicio o, sin ella, la «prorrata del año anterior»
@@ -298,9 +349,9 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
         var regs = libro.Bienes.Where(r => r.Estado == EstadoBienInversion.Regulariza).ToList();
         async Task Guardar(ISesionDatos s, int? idAsiento)
         {
-            await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdSociedadEjercicio = ?", ctx.IdSociedadEjercicio);
+            await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdSociedadEjercicio = ? AND EsVenta = False", ctx.IdSociedadEjercicio);
             foreach (var r in regs)
-                await s.EjecutarAsync("INSERT INTO RegularizacionesBienesInversion (IdBienInversion, IdSociedadEjercicio, PorcentajeDefinitivo, Importe, IdAsiento) VALUES (?, ?, ?, ?, ?)",
+                await s.EjecutarAsync("INSERT INTO RegularizacionesBienesInversion (IdBienInversion, IdSociedadEjercicio, PorcentajeDefinitivo, Importe, IdAsiento, EsVenta) VALUES (?, ?, ?, ?, ?, False)",
                     r.Bien.Id, ctx.IdSociedadEjercicio, definitiva, r.Importe, idAsiento);
         }
         if (libro.Lineas.Count == 0)
@@ -365,7 +416,7 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
     public async Task<Resultado<int>> DeshacerAsync(ContextoSociedadEjercicio ctx, Actor actor, string motivo)
     {
         if (puede is not null && !await puede()) return SinPermiso<int>();
-        async Task Quitar(ISesionDatos s) => await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdSociedadEjercicio = ?", ctx.IdSociedadEjercicio);
+        async Task Quitar(ISesionDatos s) => await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdSociedadEjercicio = ? AND EsVenta = False", ctx.IdSociedadEjercicio);
         var (id, _) = await GrabadaAsync(ctx);
         if (id is null)
         {
@@ -374,6 +425,228 @@ public sealed class ServicioBienesInversion(IBaseDatos bd, IMotorAsientos motor,
         }
         return await motor.EliminarLoteAsync(ctx, Lote(ctx.Ejercicio), actor, $"Deshacer la {CalculoBienesInversion.Descripcion(ctx.Ejercicio).ToLowerInvariant()}: {motivo.Trim()}",
             new TrabajoLote(Despues: async (s, _) => { await Quitar(s); return Resultado.Correcto(); }), new OpcionesLote(TrimestreLiquidado: 4));
+    }
+
+    // ---------- año de inicio de uso ----------
+
+    /// <summary>
+    /// «Cambiar el año de inicio de uso…» (venta-bien-inversion, art. 107 LIVA): entre el de compra y el de compra más 10. No se deja mientras el
+    /// bien tenga regularizaciones anuales grabadas (P3 a): el error dice qué años hay que deshacer antes. Tampoco en un bien vendido.
+    /// </summary>
+    public async Task<Resultado> CambiarAnoInicioAsync(int idBien, int ano, Actor actor)
+    {
+        if (puede is not null && !await puede()) return Resultado.Fallo(SinPermisoError());
+        if (await BienAsync(idBien) is not { } b)
+            return Resultado.Fallo(new Error("BienesInversion.NoExiste", "El bien ya no está en el libro.", Registro, null, "Pulsa Actualizar."));
+        var registro = $"Bien de inversión {b.Descripcion}";
+        if (ano < b.AnoCompra || ano > b.AnoCompra + 10)
+            return Resultado.Fallo(new Error("BienesInversion.AnoInicio", $"El año de inicio de uso tiene que estar entre {b.AnoCompra} (el de compra) y {b.AnoCompra + 10}.", registro,
+                "El periodo de regularización empieza el año en que el bien se empieza a usar, que no puede ser anterior a la compra.", $"Escribe un año de {b.AnoCompra} a {b.AnoCompra + 10}."));
+        if (b.FechaTransmision is DateTime t)
+            return Resultado.Fallo(new Error("BienesInversion.Transmitido", "El bien ya salió del libro: no se le cambia el año de inicio de uso.", registro,
+                $"Se vendió o se dio de baja el {t:dd/MM/yyyy}.", "Si hay que cambiarlo, deshaz antes la venta («Deshacer la venta…») o la baja de su activo."));
+        var grabados = (await RegularizadoAnualAsync(idBien)).OrderBy(x => x).ToList();
+        if (grabados.Count > 0)
+            return Resultado.Fallo(new Error("BienesInversion.ConRegularizaciones",
+                $"El bien tiene regularizaciones grabadas en {string.Join(", ", grabados)}: cambiar el año de inicio cambiaría lo ya declarado.", registro,
+                "El año de inicio de uso decide qué años se regularizan, y esos asientos se calcularon con el año que tiene ahora.",
+                $"Cambia al ejercicio {(grabados.Count == 1 ? grabados[0].ToString(CultureInfo.InvariantCulture) : "de cada uno de esos años")}, pulsa «Deshacer…» en el asiento de esta pantalla, cambia aquí el año y vuelve a grabarlos."));
+        await bd.EjecutarAsync(async s => await s.EjecutarAsync("UPDATE BienesInversion SET AnoInicioUso = ?, Operador = ? WHERE IdBienInversion = ?", (short)ano, actor.ToString(), idBien));
+        return Resultado.Correcto();
+    }
+
+    /// <summary>Los años con regularización anual (no de venta) grabada de un bien.</summary>
+    private Task<IReadOnlyList<int>> RegularizadoAnualAsync(int idBien) => bd.EjecutarAsync<IReadOnlyList<int>>(async s =>
+        await s.ConsultarAsync(
+            "SELECT e.Ejercicio FROM RegularizacionesBienesInversion AS r INNER JOIN SociedadesEjercicios AS e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio " +
+            "WHERE r.IdBienInversion = ? AND r.EsVenta = False",
+            f => int.TryParse((f.Texto("Ejercicio") ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var a) ? a : 0, idBien));
+
+    // ---------- venta dentro del periodo ----------
+
+    /// <summary>
+    /// Lo que propone «Registrar la venta…» para un bien: si su activo está de baja, la fecha de la baja; y, si hay una factura de venta con una
+    /// línea del activo en esa fecha, venta sujeta si lleva IVA o exenta si no. Sin activo de baja, sin propuesta.
+    /// </summary>
+    public async Task<PropuestaVentaBien?> PropuestaVentaAsync(int idBien)
+    {
+        if (await BienAsync(idBien) is not { } b) return null;
+        if (b.IdActivo is not int idActivo) return new PropuestaVentaBien(b, null, null, null);
+        var baja = await bd.EjecutarAsync(async s => s.LeerEsquema().ExisteColumna("Activos", "FechaBaja")
+            ? await s.ConsultarPrimeroAsync("SELECT Codigo, FechaBaja FROM Activos WHERE IdActivo = ?", f => (Codigo: (f.Texto("Codigo") ?? "").Trim(), Fecha: f.FechaNula("FechaBaja")), idActivo)
+            : default);
+        if (baja.Fecha is not DateTime fecha) return new PropuestaVentaBien(b, null, null, null);
+        var cuota = await bd.EjecutarAsync(async s => s.LeerEsquema().ExisteColumna("LineasFactura", "IdActivo")
+            ? await s.EscalarAsync("SELECT SUM(l.CuotaIVA) FROM LineasFactura AS l INNER JOIN Facturas AS f ON l.IdFactura = f.IdFactura WHERE l.IdActivo = ? AND f.FechaFactura = ?",
+                idActivo, fecha.Date)
+            : null);
+        TipoTransmisionBienInversion? tipo = cuota is null or DBNull ? null
+            : Convert.ToDecimal(cuota, CultureInfo.InvariantCulture) != 0m ? TipoTransmisionBienInversion.VentaSujeta : TipoTransmisionBienInversion.VentaExenta;
+        return new PropuestaVentaBien(b, fecha.Date, tipo, tipo is null
+            ? $"La fecha es la de la baja de {baja.Codigo}."
+            : $"La fecha es la de la baja de {baja.Codigo}, y su factura de venta de ese día {(tipo == TipoTransmisionBienInversion.VentaSujeta ? "lleva IVA" : "no lleva IVA")}.");
+    }
+
+    /// <summary>
+    /// Los bienes de un activo que la baja dejó pendientes de «Registrar la venta…» (en el libro, bien de inversión y sin fecha de transmisión),
+    /// para el enganche desde la baja de activos.
+    /// </summary>
+    public async Task<IReadOnlyList<BienInversion>> PendientesDeVentaAsync(string idSociedad, int idActivo) =>
+        (await BienesAsync(idSociedad)).Where(b => b.IdActivo == idActivo && b.EsBienInversion && b.FechaTransmision is null).OrderBy(b => b.FechaCompra).ToList();
+
+    /// <summary>
+    /// «Registrar la venta…» (venta-bien-inversion, art. 110 LIVA): calcula la regularización única de los años que le quedan al bien y la graba
+    /// en la fecha de la venta como lote propio (contra la 472 de la compra, P2 a), lo anota en RegularizacionesBienesInversion como venta y pone
+    /// la fecha y el tipo de transmisión al bien. Una baja sin venta solo saca el bien del libro (P4 a). Después rehace la regularización anual de
+    /// ese año si ya estaba grabada (el bien ya no entra en ella) y avisa si el trimestre de la venta ya estaba liquidado.
+    /// </summary>
+    public async Task<Resultado<VentaBienRegistrada>> RegistrarVentaAsync(string idSociedad, int idBien, DateTime fecha, TipoTransmisionBienInversion tipo, Actor actor)
+    {
+        if (puede is not null && !await puede()) return SinPermiso<VentaBienRegistrada>();
+        fecha = fecha.Date;
+        if (await BienAsync(idBien) is not { } b)
+            return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.NoExiste", "El bien ya no está en el libro.", Registro, null, "Pulsa Actualizar."));
+        var registro = CalculoBienesInversion.DescripcionVenta(b);
+        if (!b.EsBienInversion)
+            return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.NoEsBien", "Está marcado como «no es bien de inversión»: su venta no se regulariza.", registro,
+                b.Motivo, "Si sí es un bien de inversión, márcalo con «Es un bien de inversión» y vuelve a registrar la venta."));
+        if (b.FechaTransmision is DateTime ya)
+            return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.YaTransmitido", $"El bien ya salió del libro el {ya:dd/MM/yyyy}.", registro,
+                b.Transmision is null ? "Lo sacó del libro, sin venta, la baja de su activo." : "Ya tiene registrada su venta o baja.",
+                b.Transmision is null ? "Si en realidad se vendió, deshaz la baja del activo en Activos y vuelve a darlo de baja indicando la venta." : "Si hay que cambiarla, pulsa antes «Deshacer la venta…»."));
+        if (fecha < b.FechaCompra.Date)
+            return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.FechaVenta", $"La fecha de la venta ({fecha:dd/MM/yyyy}) es anterior a la compra ({b.FechaCompra:dd/MM/yyyy}).", registro,
+                null, "Escribe la fecha de la factura de venta."));
+        var ejercicio = await bd.EjecutarAsync(async s => await s.ConsultarAsync("SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ? AND Ejercicio = ?",
+            f => f.Entero("IdSociedadEjercicio"), idSociedad, fecha.Year.ToString(CultureInfo.InvariantCulture)));
+        if (ejercicio.Count == 0)
+            return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.SinEjercicio", $"La sociedad no tiene el ejercicio {fecha.Year}.", registro,
+                "El asiento de la regularización va en el ejercicio de la venta.", $"Crea el ejercicio {fecha.Year} en Parámetros y tablas › Ejercicios, o revisa la fecha."));
+        var ctx = new ContextoSociedadEjercicio(idSociedad, ejercicio[0], fecha.Year);
+        var reg = CalculoBienesInversion.CalcularVenta(b, fecha, tipo);
+        var avisos = new List<string>();
+        if (tipo != TipoTransmisionBienInversion.SinVenta && reg.AnosQueQuedan == 0)
+            avisos.Add($"La venta es posterior al último año de su periodo ({b.UltimoAno}): no hay regularización, el bien solo sale del libro.");
+
+        async Task<Resultado> Marcar(ISesionDatos s, int? idAsiento)
+        {
+            var n = await s.EjecutarAsync("UPDATE BienesInversion SET FechaTransmision = ?, TipoTransmision = ?, Operador = ? WHERE IdBienInversion = ? AND FechaTransmision IS NULL",
+                fecha, Codigo(tipo), actor.ToString(), idBien);
+            if (n != 1)
+                return Resultado.Fallo(new Error("BienesInversion.Cambiado", "Alguien ha registrado la venta o la baja del bien mientras la revisabas.", registro, null, "Pulsa Actualizar."));
+            // El año de la venta el bien ya no entra en la regularización anual: su fila (si la había) la sustituye la de la venta.
+            await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdBienInversion = ? AND IdSociedadEjercicio = ?", idBien, ctx.IdSociedadEjercicio);
+            if (tipo != TipoTransmisionBienInversion.SinVenta && reg.AnosQueQuedan > 0)
+                await s.EjecutarAsync("INSERT INTO RegularizacionesBienesInversion (IdBienInversion, IdSociedadEjercicio, PorcentajeDefinitivo, Importe, IdAsiento, EsVenta) VALUES (?, ?, ?, ?, ?, True)",
+                    idBien, ctx.IdSociedadEjercicio, reg.Porcentaje, reg.Importe, idAsiento);
+            return Resultado.Correcto();
+        }
+
+        int? idAsientoVenta = null;
+        if (reg.Importe == 0m)
+        {
+            var r0 = await bd.EnTransaccionAsync(async s => await Marcar(s, null));
+            if (!r0.EsCorrecto) return Resultado<VentaBienRegistrada>.Fallo(r0.Errores);
+        }
+        else
+        {
+            if (await bd.EjecutarAsync(s => CuentasEjercicio.FaltanAsync(s, ctx.IdSociedadEjercicio, "CuentaAjustesNegativosIva", "CuentaAjustesPositivosIva")) is { } falta)
+                return Resultado<VentaBienRegistrada>.Fallo(falta);
+            if (await CuentaIvaCompraAsync(b) is not { } cuentaIva)
+                return Resultado<VentaBienRegistrada>.Fallo(new Error("BienesInversion.SinCuentaIva", "No encuentro la cuenta 472 en la que se dedujo el IVA de la compra.", registro,
+                    b.IdAsientoCompra is null ? "El bien no tiene el asiento de su compra." : $"El asiento de la compra ({b.IdAsientoCompra}) no tiene ningún cargo a una 472 que no sea la 4729.",
+                    "Abre el asiento de la compra («Ver el asiento de la compra») y comprueba que lleva su IVA soportado en una 472; si la compra se contabilizó de otra forma, la regularización hay que hacerla a mano."));
+            var config = await CuentasAsync(ctx);
+            var nombres = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [config.AjustesNegativos] = "Ajustes negativos en IVA de activo corriente",
+                [config.AjustesPositivos] = "Ajustes positivos en IVA de activo corriente",
+            };
+            var centro = b.IdCentroCoste is int ic ? await bd.EjecutarAsync(async s => await s.ConsultarPrimeroAsync("SELECT Codigo, Nombre FROM CentrosCoste WHERE IdCentroCoste = ?",
+                f => $"{(f.Texto("Codigo") ?? "").Trim()} · {(f.Texto("Nombre") ?? "").Trim()}".Trim(' ', '·'), ic)) : null;
+            var lineas = CalculoBienesInversion.LineasVenta(reg, cuentaIva, config, centro);
+            foreach (var codigo in lineas.Select(l => l.Cuenta).Distinct(StringComparer.Ordinal))
+            {
+                if ((await cuentas.ResolverAsync(ctx, codigo)).EsCorrecto || !nombres.TryGetValue(codigo, out var nombre)) continue;
+                var alta = await cuentas.AltaSubcuentaAsync(ctx, codigo, nombre);
+                if (!alta.EsCorrecto) return Resultado<VentaBienRegistrada>.Fallo(alta.Errores);
+            }
+            var asiento = new Asiento(ctx, fecha, registro) { Notas = CalculoBienesInversion.NotasVenta(reg) };
+            foreach (var l in lineas)
+            {
+                var ap = l.Debe != 0m ? Apunte.AlDebe(l.Cuenta, l.Debe, l.Concepto) : Apunte.AlHaber(l.Cuenta, l.Haber, l.Concepto);
+                ap.IdCentroCoste = l.IdCentroCoste;
+                ap.GeneradoAutomaticamente = true;
+                ap.MotivoGeneracion = "Regularización del IVA por la venta de un bien de inversión";
+                asiento.Apuntes.Add(ap);
+            }
+            var grabado = await motor.ReemplazarLoteAsync(ctx, LoteVenta(idBien), [asiento], actor, registro,
+                new TrabajoLote(Despues: async (s, ids) => await Marcar(s, ids.Count > 0 ? ids[0] : null)), new OpcionesLote(TrimestreLiquidado: reg.Trimestre));
+            if (!grabado.EsCorrecto) return Resultado<VentaBienRegistrada>.Fallo(grabado.Errores);
+            idAsientoVenta = grabado.Valor.Count > 0 ? grabado.Valor[0] : null;
+            if (await TrimestreLiquidadoAsync(ctx, reg.Trimestre))
+                avisos.Add($"El {reg.Trimestre}T de {fecha.Year} ya está liquidado: repite su liquidación en Contabilidad › Liquidación de IVA y presenta una complementaria del 303 con la casilla 43.");
+        }
+        if (await RehacerSiGrabadoAsync(ctx, actor) is { } rehecho) avisos.Add(rehecho);
+        return Resultado<VentaBienRegistrada>.Correcto(new VentaBienRegistrada(reg, idAsientoVenta, avisos));
+    }
+
+    /// <summary>
+    /// «Deshacer la venta…»: con motivo, borra el asiento de la venta (queda en los borrados) y lo anotado, y el bien vuelve al libro. La salida
+    /// sin venta que puso la baja de un activo no se deshace aquí, sino deshaciendo la baja. Después rehace la regularización anual del año si ya
+    /// estaba grabada (el bien vuelve a entrar en ella).
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<string>>> DeshacerVentaAsync(string idSociedad, int idBien, string motivo, Actor actor)
+    {
+        if (puede is not null && !await puede()) return SinPermiso<IReadOnlyList<string>>();
+        if (await BienAsync(idBien) is not { } b)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("BienesInversion.NoExiste", "El bien ya no está en el libro.", Registro, null, "Pulsa Actualizar."));
+        var registro = CalculoBienesInversion.DescripcionVenta(b);
+        if (b.FechaTransmision is not DateTime fecha)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("BienesInversion.SinVenta", "El bien no tiene registrada ninguna venta.", registro, null, "Pulsa Actualizar."));
+        if (b.Transmision is null)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("BienesInversion.DeLaBaja", "Lo sacó del libro la baja de su activo.", registro,
+                "La baja sin venta de un activo saca sus bienes del libro sin regularizar.", "Deshaz la baja del activo en Datos maestros › Activos («Deshacer la baja…»): el bien vuelve al libro."));
+        if (string.IsNullOrWhiteSpace(motivo))
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("BienesInversion.SinMotivo", "Hay que escribir el motivo.", registro, "Deshacer la venta borra su asiento y queda registrado con su motivo.", "Escribe el motivo."));
+        var ejercicio = await bd.EjecutarAsync(async s => await s.ConsultarAsync("SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ? AND Ejercicio = ?",
+            f => f.Entero("IdSociedadEjercicio"), idSociedad, fecha.Year.ToString(CultureInfo.InvariantCulture)));
+        async Task<Resultado> Quitar(ISesionDatos s, IReadOnlyList<int> _)
+        {
+            await s.EjecutarAsync("DELETE FROM RegularizacionesBienesInversion WHERE IdBienInversion = ? AND EsVenta = True", idBien);
+            await s.EjecutarAsync("UPDATE BienesInversion SET FechaTransmision = NULL, TipoTransmision = NULL, Operador = ? WHERE IdBienInversion = ?", actor.ToString(), idBien);
+            return Resultado.Correcto();
+        }
+        var avisos = new List<string>();
+        if (ejercicio.Count == 0)
+        {
+            var q = await bd.EnTransaccionAsync(async s => await Quitar(s, []));
+            return q.EsCorrecto ? Resultado<IReadOnlyList<string>>.Correcto(avisos) : Resultado<IReadOnlyList<string>>.Fallo(q.Errores);
+        }
+        var ctx = new ContextoSociedadEjercicio(idSociedad, ejercicio[0], fecha.Year);
+        var trimestre = (fecha.Month - 1) / 3 + 1;
+        var r = await motor.EliminarLoteAsync(ctx, LoteVenta(idBien), actor, $"Deshacer la {registro.ToLowerInvariant()}: {motivo.Trim()}",
+            new TrabajoLote(Despues: Quitar), new OpcionesLote(TrimestreLiquidado: trimestre));
+        if (!r.EsCorrecto) return Resultado<IReadOnlyList<string>>.Fallo(r.Errores);
+        if (r.Valor > 0 && await TrimestreLiquidadoAsync(ctx, trimestre))
+            avisos.Add($"El {trimestre}T de {fecha.Year} ya está liquidado: repite su liquidación y, si ya presentaste el 303 con la venta, corrígelo con una complementaria.");
+        if (await RehacerSiGrabadoAsync(ctx, actor) is { } rehecho) avisos.Add(rehecho);
+        return Resultado<IReadOnlyList<string>>.Correcto(avisos);
+    }
+
+    /// <summary>La 472 (sin la 4729) en la que se dedujo el IVA de la compra: la de mayor cargo en su asiento.</summary>
+    private async Task<string?> CuentaIvaCompraAsync(BienInversion b) => b.IdAsientoCompra is not int id ? null : (await bd.EjecutarAsync(async s =>
+        await s.ConsultarAsync("SELECT CuentaContable, ImporteDebe FROM Apuntes WHERE IdAsiento = ? AND CuentaContable LIKE '472%' AND ImporteDebe > 0",
+            f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Debe: f.DecimalNulo("ImporteDebe") ?? 0m), id)))
+        .Where(x => !CalculoLiquidacionIva.EsRegularizacionProrrata(x.Cuenta)).OrderByDescending(x => x.Debe).Select(x => x.Cuenta).FirstOrDefault();
+
+    /// <summary>Si el trimestre del ejercicio tiene ya su asiento de liquidación del IVA.</summary>
+    private Task<bool> TrimestreLiquidadoAsync(ContextoSociedadEjercicio ctx, int trimestre)
+    {
+        var lote = ServicioLiquidacionIva.Lote(ctx.Ejercicio, trimestre);
+        return bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync(
+            "SELECT COUNT(*) FROM Asientos WHERE IdSociedadEjercicio = ? AND MotorPropietario = ? AND CodigoProceso = ? AND ClaveEjecucion = ?",
+            ctx.IdSociedadEjercicio, lote.MotorPropietario, lote.CodigoProceso, lote.ClaveEjecucion), CultureInfo.InvariantCulture) > 0);
     }
 
     private static Error SinPermisoError() => new("BienesInversion.SinPermiso", "No tienes permiso para regularizar los bienes de inversión.", Registro,

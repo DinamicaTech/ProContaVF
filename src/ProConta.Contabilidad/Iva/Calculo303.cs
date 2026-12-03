@@ -129,8 +129,13 @@ public static class Calculo303
     /// negativa en contra. Va en la casilla 44 del 4T; 0 mientras no haya prorrata definitiva.</param>
     /// <param name="regularizacionBienesInversion">Regularización anual de los bienes de inversión grabada en el asiento del 31/12
     /// (contabilidad/procesos/regularizacion-bienes-inversion): positiva a favor, negativa en contra. Va en la casilla 43 del 4T.</param>
-    public static Resultado303 Calcular(IReadOnlyList<LineaIva> lineas, decimal prorrataProvisional, decimal regularizacionProrrata = 0m, decimal regularizacionBienesInversion = 0m)
+    /// <param name="ventasBienesInversion">Regularizaciones únicas de las ventas de bienes de inversión de cada trimestre (cuatro importes, del 1T
+    /// al 4T), grabadas en sus asientos (contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion). Van en la casilla 43 de su
+    /// trimestre, sumadas a la anual en el 4T. Null: ninguna.</param>
+    public static Resultado303 Calcular(IReadOnlyList<LineaIva> lineas, decimal prorrataProvisional, decimal regularizacionProrrata = 0m, decimal regularizacionBienesInversion = 0m,
+        IReadOnlyList<decimal>? ventasBienesInversion = null)
     {
+        decimal Venta(int t) => ventasBienesInversion is { Count: 4 } v ? v[t - 1] : 0m;
         CifraIva[] Sumar(Func<LineaIva, bool> filtro, Func<LineaIva, bool>? filtroBase = null) =>
             Enumerable.Range(1, 4).Select(t =>
             {
@@ -188,8 +193,9 @@ public static class Calculo303
             Deducible(ClaveIntracomunitariasInversion, "Adquisiciones intracomunitarias · bienes de inversión", "Casillas 38 y 39." + notaProrrata,
                 l => EsIntracomunitaria(l) && l.BienInversion),
             new(ClaveRegularizacionBienesInversion, "Regularización de los bienes de inversión",
-                "Solo en el 4T: lo regularizado en el asiento del 31/12 de los bienes de inversión cuya prorrata definitiva se aparta más de 10 puntos de la del año de compra, casilla 43 (Contabilidad › Bienes de inversión).",
-                [CifraIva.Cero, CifraIva.Cero, CifraIva.Cero, new CifraIva(0m, regularizacionBienesInversion)], ConBase: false),
+                "Casilla 43: en el 4T, lo regularizado en el asiento del 31/12 de los bienes de inversión cuya prorrata definitiva se aparta más de 10 puntos de la del año de compra; " +
+                "y, en el trimestre de cada venta de un bien dentro de su periodo, su regularización única (Contabilidad › Bienes de inversión).",
+                [new CifraIva(0m, Venta(1)), new CifraIva(0m, Venta(2)), new CifraIva(0m, Venta(3)), new CifraIva(0m, regularizacionBienesInversion + Venta(4))], ConBase: false),
             new(ClaveRegularizacionProrrata, "Regularización por la prorrata definitiva",
                 "Solo en el 4T: cuota sujeta a prorrata del año × (definitiva − provisional), casilla 44. 0 mientras el ejercicio no tenga la prorrata definitiva (Contabilidad › Prorrata de IVA).",
                 [CifraIva.Cero, CifraIva.Cero, CifraIva.Cero, new CifraIva(0m, regularizacionProrrata)], ConBase: false),
@@ -303,11 +309,13 @@ public static class CalculoIvaEjercicio
     /// <param name="provisional">Prorrata provisional en tanto por uno (null: no informada, se usa 100 %).</param>
     /// <param name="definitiva">Prorrata definitiva fijada en tanto por uno (null: no fijada, sin regularización en el 303).</param>
     /// <param name="bienesInversion">Regularización de los bienes de inversión grabada el 31/12 (casilla 43 del 4T); 0 sin asiento.</param>
-    public static IvaEjercicio Calcular(IReadOnlyList<LineaIva> lineas, decimal? provisional, decimal? definitiva, decimal bienesInversion = 0m)
+    /// <param name="ventasBienesInversion">Regularizaciones únicas de las ventas de bienes de inversión por trimestre (casilla 43 de cada uno).</param>
+    public static IvaEjercicio Calcular(IReadOnlyList<LineaIva> lineas, decimal? provisional, decimal? definitiva, decimal bienesInversion = 0m,
+        IReadOnlyList<decimal>? ventasBienesInversion = null)
     {
-        var base303 = Calculo303.Calcular(lineas, provisional ?? 1m, 0m, bienesInversion);
+        var base303 = Calculo303.Calcular(lineas, provisional ?? 1m, 0m, bienesInversion, ventasBienesInversion);
         var prorrata = CalculoProrrata.Calcular(lineas, provisional, base303, definitiva);
-        var r303 = definitiva is null ? base303 : Calculo303.Calcular(lineas, provisional ?? 1m, prorrata.Regularizacion(0), bienesInversion);
+        var r303 = definitiva is null ? base303 : Calculo303.Calcular(lineas, provisional ?? 1m, prorrata.Regularizacion(0), bienesInversion, ventasBienesInversion);
         return new IvaEjercicio(r303, prorrata);
     }
 }

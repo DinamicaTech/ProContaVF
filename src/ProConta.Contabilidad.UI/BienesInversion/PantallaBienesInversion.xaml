@@ -39,14 +39,18 @@
                 ToolTip="La prorrata con la que se dedujo su IVA el año de compra (casilla 118 del 390 de ese año); la regularización compara con ella" />
       <MenuItem Header="Inmueble (10 años) / bien (5 años)" Command="{Binding InmuebleCommand}" InputGestureText="{pc:Tecla BienesInversion.Inmueble}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Cambia el periodo de regularización: 10 años los inmuebles y 5 los demás bienes" />
+      <MenuItem Header="Cambiar el año de inicio de uso…" Command="{Binding AnoInicioCommand}" InputGestureText="{pc:Tecla BienesInversion.AnoInicio}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="El año en que se empezó a usar el bien. Si es posterior al de compra, el periodo empieza ese año y se regularizan sus 5 o 10 años (art. 107 LIVA). Con uno elegido, sin regularizaciones grabadas" />
       <Separator />
       <MenuItem Header="No es un bien de inversión…" Command="{Binding NoEsBienCommand}" InputGestureText="{pc:Tecla BienesInversion.NoEsBien}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Se queda en el libro con el motivo (un servicio, menos de 3.005,06 €…) y no se regulariza. Con uno o varios" />
       <MenuItem Header="Es un bien de inversión" Command="{Binding EsBienCommand}" InputGestureText="{pc:Tecla BienesInversion.EsBien}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Vuelve a contar en la regularización la compra que se marcó como «no es bien de inversión». Con una o varias" />
       <Separator />
-      <MenuItem Header="Registrar la venta…" Command="{Binding VentaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Pendiente: cuando exista la baja o venta de activos, la venta dentro del periodo tendrá su regularización única en el trimestre de la venta" />
+      <MenuItem Header="Registrar la venta…" Command="{Binding VentaCommand}" InputGestureText="{pc:Tecla BienesInversion.Venta}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Venta o baja del bien: calcula su regularización única de los años que le quedan (al 100 % si la venta está sujeta, al 0 % si está exenta, art. 110 LIVA) y la graba en la fecha de la venta, para el 303 de ese trimestre. Con uno elegido que siga en el libro" />
+      <MenuItem Header="Deshacer la venta…" Command="{Binding DeshacerVentaCommand}" InputGestureText="{pc:Tecla BienesInversion.DeshacerVenta}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Borra, con motivo, el asiento de la regularización de la venta y el bien vuelve al libro. Con uno elegido que tenga su venta registrada aquí" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
@@ -63,6 +67,9 @@
     <pc:Atajo Id="BienesInversion.Inmueble" Command="{Binding InmuebleCommand}" />
     <pc:Atajo Id="BienesInversion.NoEsBien" Command="{Binding NoEsBienCommand}" />
     <pc:Atajo Id="BienesInversion.EsBien" Command="{Binding EsBienCommand}" />
+    <pc:Atajo Id="BienesInversion.AnoInicio" Command="{Binding AnoInicioCommand}" />
+    <pc:Atajo Id="BienesInversion.Venta" Command="{Binding VentaCommand}" />
+    <pc:Atajo Id="BienesInversion.DeshacerVenta" Command="{Binding DeshacerVentaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -122,8 +129,8 @@
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
             <RadioButton Content="En periodo" GroupName="filtro" IsChecked="True" Command="{Binding FiltroCommand}" CommandParameter="periodo" Margin="0,0,12,0" VerticalAlignment="Center"
                          ToolTip="Bienes que aún están en su periodo de regularización: 5 años, o 10 si es un inmueble" />
-            <RadioButton Content="Periodo terminado" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="fuera" Margin="0,0,12,0" VerticalAlignment="Center"
-                         ToolTip="Bienes cuyo periodo ya terminó: se conservan en el libro" />
+            <RadioButton Content="Terminados o vendidos" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="fuera" Margin="0,0,12,0" VerticalAlignment="Center"
+                         ToolTip="Bienes cuyo periodo ya terminó y bienes vendidos o dados de baja: se conservan en el libro" />
             <RadioButton Content="No son bienes" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="no" Margin="0,0,12,0" VerticalAlignment="Center"
                          ToolTip="Compras del grupo 2 marcadas como «no es bien de inversión», con su motivo" />
             <RadioButton Content="Todos" GroupName="filtro" Command="{Binding FiltroCommand}" CommandParameter="todos" VerticalAlignment="Center" ToolTip="Todo el libro" />

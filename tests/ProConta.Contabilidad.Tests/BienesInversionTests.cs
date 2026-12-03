@@ -65,7 +65,10 @@ public sealed class BienesInversionTests
         Assert.Equal(EstadoBienInversion.SinDefinitiva, CalculoBienesInversion.Calcular(b, 2024, null).Estado);
         Assert.Equal(EstadoBienInversion.NoEsBien, CalculoBienesInversion.Calcular(Bien(2100m, 15m, esBien: false), 2025, 40m).Estado);
         var vendido = b with { FechaTransmision = new DateTime(2023, 6, 1) };
-        Assert.Equal(EstadoBienInversion.FueraDePeriodo, CalculoBienesInversion.Calcular(vendido, 2024, 40m).Estado);
+        Assert.Equal(EstadoBienInversion.Transmitido, CalculoBienesInversion.Calcular(vendido, 2024, 40m).Estado);
+        // El año de la venta tampoco tiene regularización anual: la lleva la regularización única de la venta.
+        Assert.Equal(EstadoBienInversion.Transmitido, CalculoBienesInversion.Calcular(vendido, 2023, 40m).Estado);
+        Assert.Equal(EstadoBienInversion.Regulariza, CalculoBienesInversion.Calcular(vendido, 2022, 40m).Estado);
     }
 
     [Fact]
@@ -113,4 +116,85 @@ public sealed class BienesInversionTests
         Assert.Equal(d.Casilla(45), new[] { 29, 31, 33, 35, 37, 39, 41, 42, 43, 44 }.Sum(d.Casilla));
         Assert.Equal(r.TotalDeducible(4), d.Casilla(45));
     }
+
+    // ---------- venta dentro del periodo (venta-bien-inversion) ----------
+
+    [Fact]
+    public void LaVentaSujetaRegularizaAl100LosAnosQueQuedan()
+    {
+        // Criterio de aceptación: 2.100 € de IVA deducidos al 15 % (315 €), comprado en 2023 y vendido en 2026: quedan 2026 y 2027.
+        var r = CalculoBienesInversion.CalcularVenta(Bien(2100m, 15m), new DateTime(2026, 5, 20), TipoTransmisionBienInversion.VentaSujeta);
+        Assert.Equal((2, 100m, 714.00m, 2), (r.AnosQueQuedan, r.Porcentaje, r.Importe, r.Trimestre));
+    }
+
+    [Fact]
+    public void LaVentaExentaRegularizaAl0LosAnosQueQuedan()
+    {
+        var r = CalculoBienesInversion.CalcularVenta(Bien(2100m, 15m), new DateTime(2026, 11, 3), TipoTransmisionBienInversion.VentaExenta);
+        Assert.Equal((2, 0m, -126.00m, 4), (r.AnosQueQuedan, r.Porcentaje, r.Importe, r.Trimestre));
+        // Un inmueble comprado en 2023 y vendido exento en 2026: quedan 2026 a 2032, 7 de 10.
+        var inmueble = CalculoBienesInversion.CalcularVenta(Bien(2100m, 15m, inmueble: true), new DateTime(2026, 3, 1), TipoTransmisionBienInversion.VentaExenta);
+        Assert.Equal((7, -220.50m), (inmueble.AnosQueQuedan, inmueble.Importe));
+    }
+
+    [Fact]
+    public void LaVentaElAnoDeCompraCuentaLosCuatroSiguientesYFueraDelPeriodoNoRegulariza()
+    {
+        var b = Bien(2100m, 15m);
+        // El año de compra se dedujo con su prorrata: quedan los 4 siguientes.
+        Assert.Equal(4, CalculoBienesInversion.CalcularVenta(b, new DateTime(2023, 9, 1), TipoTransmisionBienInversion.VentaSujeta).AnosQueQuedan);
+        Assert.Equal(1, CalculoBienesInversion.CalcularVenta(b, new DateTime(2027, 9, 1), TipoTransmisionBienInversion.VentaSujeta).AnosQueQuedan);
+        var tarde = CalculoBienesInversion.CalcularVenta(b, new DateTime(2028, 1, 10), TipoTransmisionBienInversion.VentaSujeta);
+        Assert.Equal((0, 0m), (tarde.AnosQueQuedan, tarde.Importe));
+        var baja = CalculoBienesInversion.CalcularVenta(b, new DateTime(2025, 1, 10), TipoTransmisionBienInversion.SinVenta);
+        Assert.Equal((0, 0m), (baja.AnosQueQuedan, baja.Importe));
+    }
+
+    [Fact]
+    public void ElAsientoDeLaVentaVaContraLa472YCuadra()
+    {
+        var aFavor = CalculoBienesInversion.CalcularVenta(Bien(2100m, 15m), new DateTime(2026, 5, 20), TipoTransmisionBienInversion.VentaSujeta);
+        var lineas = CalculoBienesInversion.LineasVenta(aFavor, "4720021", CuentasRegularizacionProrrata.Defecto);
+        Assert.Equal(lineas.Sum(l => l.Debe), lineas.Sum(l => l.Haber));
+        Assert.Equal(714.00m, lineas.Single(l => l.Cuenta == "4720021").Debe);
+        Assert.Equal((714.00m, 7), (lineas.Single(l => l.Cuenta == "6391000").Haber, lineas.Single(l => l.Cuenta == "6391000").IdCentroCoste!.Value));
+        var enContra = CalculoBienesInversion.CalcularVenta(Bien(2100m, 15m), new DateTime(2026, 5, 20), TipoTransmisionBienInversion.VentaExenta);
+        var l2 = CalculoBienesInversion.LineasVenta(enContra, "4720021", CuentasRegularizacionProrrata.Defecto);
+        Assert.Equal(l2.Sum(l => l.Debe), l2.Sum(l => l.Haber));
+        Assert.Equal(126.00m, l2.Single(l => l.Cuenta == "6341000").Debe);
+        Assert.Equal(126.00m, l2.Single(l => l.Cuenta == "4720021").Haber);
+        Assert.DoesNotContain(l2, l => l.Cuenta.StartsWith("4729", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UnAnoDeInicioPosteriorRegularizaLosCincoAnosDesdeEl()
+    {
+        // Comprado en 2023, empieza a usarse en 2025: periodo 2025 a 2029, y 2025 también se regulariza (art. 107 LIVA).
+        var b = Bien(2100m, 15m) with { AnoInicioUso = 2025 };
+        Assert.Equal((2025, 2029), (b.PrimerAnoRegularizable, b.UltimoAno));
+        Assert.Equal(EstadoBienInversion.AnoDeCompra, CalculoBienesInversion.Calcular(b, 2023, 30m).Estado);
+        Assert.Equal(EstadoBienInversion.FueraDePeriodo, CalculoBienesInversion.Calcular(b, 2024, 30m).Estado);
+        Assert.Equal((EstadoBienInversion.Regulariza, 63.00m), (CalculoBienesInversion.Calcular(b, 2025, 30m).Estado, CalculoBienesInversion.Calcular(b, 2025, 30m).Importe));
+        Assert.Equal(EstadoBienInversion.Regulariza, CalculoBienesInversion.Calcular(b, 2029, 30m).Estado);
+        Assert.Equal(EstadoBienInversion.FueraDePeriodo, CalculoBienesInversion.Calcular(b, 2030, 30m).Estado);
+        // Vendido sujeto en 2026: quedan 2026 a 2029.
+        Assert.Equal(4, CalculoBienesInversion.CalcularVenta(b, new DateTime(2026, 2, 1), TipoTransmisionBienInversion.VentaSujeta).AnosQueQuedan);
+        // Comprado y empezado a usar el mismo año: como siempre, 2024 a 2027.
+        var normal = Bien(2100m, 15m);
+        Assert.Equal((2024, 2027), (normal.PrimerAnoRegularizable, normal.UltimoAno));
+    }
+
+    [Fact]
+    public void LasVentasVanALaCasilla43DeSuTrimestre()
+    {
+        var iva = CalculoIvaEjercicio.Calcular([], 0.15m, 0.20m, 214.36m, [0m, 714.00m, 0m, -126.00m]);
+        var r = iva.Modelo303;
+        var linea = r.Linea(Calculo303.ClaveRegularizacionBienesInversion);
+        Assert.Equal((0m, 714.00m, 0m, 88.36m), (linea.En(1).Cuota, linea.En(2).Cuota, linea.En(3).Cuota, linea.En(4).Cuota));
+        var t2 = Modelo303.Calcular(r, 2026, 2, new Declarante303("B00000000", "SOCIEDAD INVENTADA SL", null), 0m);
+        Assert.Equal(714.00m, t2.Casilla(43));
+        Assert.Equal(t2.Casilla(45), new[] { 29, 31, 33, 35, 37, 39, 41, 42, 43, 44 }.Sum(t2.Casilla));
+        Assert.Equal(r.TotalDeducible(2), t2.Casilla(45));
+    }
 }
+

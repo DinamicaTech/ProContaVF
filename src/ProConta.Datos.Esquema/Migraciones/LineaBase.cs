@@ -142,6 +142,7 @@ public static class CatalogoMigraciones
         MigracionesCorreo.VariosOrigenes,
         MigracionesContabilidad.ClaveSeriePlantillas,
         MigracionesActivos.BajaActivos,
+        MigracionesContabilidad.VentaBienesInversion,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -826,22 +826,40 @@ public static class MigracionesContabilidad
             new("BienesInversion", "Descripcion", "Qué es el bien (por defecto, la cuenta de inmovilizado y el proveedor)."),
             new("BienesInversion", "IdActivo", "Activo de la pantalla Activos al que pertenece, si lo tiene."),
             new("BienesInversion", "EsInmueble", "Es un inmueble: se regulariza durante 10 años en vez de 5 (art. 107 LIVA)."),
-            new("BienesInversion", "AnoInicioUso", "Año en que se empezó a usar el bien, el primero de su periodo de regularización (el de la compra)."),
+            new("BienesInversion", "AnoInicioUso", "Año en que se empezó a usar el bien, el primero de su periodo de regularización: el de compra o uno posterior (entonces se regularizan los 5 o 10 años desde él, art. 107 LIVA)."),
             new("BienesInversion", "BaseImponible", "Base imponible de la compra."),
             new("BienesInversion", "CuotaSoportada", "IVA soportado de la compra."),
             new("BienesInversion", "PorcentajeInicial", "Prorrata con la que se dedujo el IVA el año de compra, en porcentaje (14 = 14 %): la definitiva de ese año, corregible."),
             new("BienesInversion", "EsBienInversion", "Falso si el operador la marcó como «no es bien de inversión» (un servicio, menos de 3.005,06 €…): no se regulariza."),
             new("BienesInversion", "MotivoExclusion", "Por qué no es un bien de inversión, cuando no lo es."),
-            new("BienesInversion", "FechaTransmision", "Fecha de venta o baja del bien dentro de su periodo (pendiente: la regularización única de la venta aún no se calcula)."),
+            new("BienesInversion", "FechaTransmision", "Fecha de venta o baja del bien: desde ese año ya no tiene regularización anual (la venta lleva su regularización única, art. 110 LIVA)."),
             new("BienesInversion", "Operador", "Operador que lo dio de alta o lo cambió por última vez."),
             new("BienesInversion", "FechaHoraAlta", "Fecha y hora del alta en el libro."),
-            new("RegularizacionesBienesInversion", null, "Lo regularizado de cada bien de inversión en el asiento del 31/12 de un ejercicio (casilla 43 del 303 del 4T)."),
+            new("RegularizacionesBienesInversion", null, "Lo regularizado de cada bien de inversión en el asiento del 31/12 de un ejercicio (casilla 43 del 303 del 4T) o en el de su venta (casilla 43 del trimestre de la venta)."),
             new("RegularizacionesBienesInversion", "IdRegularizacionBienInversion", "Identificador de la regularización."),
             new("RegularizacionesBienesInversion", "IdBienInversion", "Bien regularizado."),
             new("RegularizacionesBienesInversion", "IdSociedadEjercicio", "Ejercicio de la regularización (sin relación declarada: SociedadesEjercicios ya tiene el máximo de índices de Access)."),
-            new("RegularizacionesBienesInversion", "PorcentajeDefinitivo", "Prorrata definitiva del ejercicio con la que se regularizó, en porcentaje."),
+            new("RegularizacionesBienesInversion", "PorcentajeDefinitivo", "Prorrata definitiva del ejercicio con la que se regularizó, en porcentaje; en una venta, 100 (sujeta) o 0 (exenta)."),
             new("RegularizacionesBienesInversion", "Importe", "Regularización del bien: positiva a favor (más IVA deducible), negativa en contra."),
             new("RegularizacionesBienesInversion", "IdAsiento", "Asiento de la regularización del ejercicio."),
+        ],
+    };
+
+    /// <summary>
+    /// Venta de un bien de inversión dentro de su periodo (contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion, esquema 97):
+    /// cómo salió cada bien del libro y la marca de la regularización única de la venta. Solo estructura, sin datos.
+    /// </summary>
+    public static Migracion VentaBienesInversion { get; } = new(
+        "20261203_1800_VENTA_BIENES_INVERSION", 261203180,
+        "Libro de bienes de inversión: tipo de salida del bien (venta sujeta, exenta o sin venta) y regularizaciones únicas de las ventas.",
+        "contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion",
+        new AnadirColumna("BienesInversion", "TipoTransmision", "TEXT(10)"),
+        new AnadirColumnaObligatoria("RegularizacionesBienesInversion", "EsVenta", "YESNO", "False"))
+    {
+        Descripciones =
+        [
+            new("BienesInversion", "TipoTransmision", "Cómo salió del libro: SUJETA (venta sujeta y no exenta, regulariza al 100 %), EXENTA (al 0 %) o SIN_VENTA (baja sin venta, sin regularizar). Vacía con fecha de transmisión: la baja sin venta de su activo."),
+            new("RegularizacionesBienesInversion", "EsVenta", "Sí: regularización única de la venta del bien en su asiento propio (casilla 43 del 303 del trimestre de la venta). No: regularización anual del asiento del 31/12."),
         ],
     };
 }
