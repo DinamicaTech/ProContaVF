@@ -21,7 +21,8 @@ public partial class App : Application
         {
             Registrar(ev.Exception);
             ev.Handled = true;
-            MessageBox.Show(ev.Exception.Message, "Error en la muestra", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ev.Exception.Message, // texto técnico: la muestra de estilos es para desarrollo, no la usa el operador
+                "Error en la muestra", MessageBoxButton.OK, MessageBoxImage.Error);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, ev) => Registrar(ev.ExceptionObject as Exception);
         var a = e.Args;

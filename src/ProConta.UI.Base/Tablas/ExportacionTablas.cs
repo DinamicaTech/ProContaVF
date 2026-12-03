@@ -94,8 +94,11 @@ public static class ExportacionTablas
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Avisar(tabla, "No se ha podido guardar " + Path.GetFileName(ruta) + ": " + ex.Message + " Comprueba que la carpeta " + Path.GetDirectoryName(ruta) +
-                          " existe y se puede escribir en ella, o que el libro no está abierto en Excel, y vuelve a intentarlo.");
+            var causa = ex is UnauthorizedAccessException
+                ? "Windows no deja escribir en esa carpeta o el fichero es de solo lectura."
+                : "el libro está abierto en Excel u otro programa, o la carpeta no está disponible.";
+            Avisar(tabla, "No se ha podido guardar " + Path.GetFileName(ruta) + ": " + causa + " Cierra el libro si está abierto en Excel, comprueba que la carpeta " +
+                          Path.GetDirectoryName(ruta) + " existe y se puede escribir en ella, y vuelve a exportar.");
             return null;
         }
     }
