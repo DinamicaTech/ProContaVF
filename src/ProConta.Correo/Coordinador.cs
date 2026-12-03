@@ -65,7 +65,9 @@ public sealed class CoordinadorCorreo : IAsyncDisposable
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
             {
-                if (!_avisadoFallo) _avisar?.Invoke($"No he podido procesar la cola de correo: {ex.Message}. Lo vuelvo a intentar cada minuto.");
+                if (!_avisadoFallo) _avisar?.Invoke(ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido procesar la cola de correo; lo vuelvo a intentar cada minuto.",
+                    "Suele pasar si la base de datos o la carpeta de documentos no están disponibles en este momento (red o disco).",
+                    "No tienes que hacer nada si se resuelve solo; si el aviso se repite, comprueba la conexión con la carpeta de datos y mira Correo › Correo enviado."));
                 _avisadoFallo = true;
             }
             try { await Task.Delay(_periodo, _fin.Token); } catch (OperationCanceledException) { return; }

@@ -254,7 +254,7 @@ public sealed class RegistroErrores
         var e = error;
         while (e is AggregateException { InnerExceptions.Count: 1 } a) e = a.InnerExceptions[0];
         while (e.InnerException is not null && e is System.Reflection.TargetInvocationException or TypeInitializationException) e = e.InnerException;
-        return $"{e.GetType().Name}: {e.Message}";
+        return $"{e.GetType().Name}: {e.Message}"; // texto técnico: resumen que va al fichero del registro de errores
     }
 
     /// <summary>Fecha corta para los avisos al operador.</summary>

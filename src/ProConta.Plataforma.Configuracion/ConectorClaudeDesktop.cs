@@ -64,7 +64,7 @@ public sealed class ConectorClaudeDesktop(string? rutaConfiguracion = null, stri
         }
         catch (JsonException ex)
         {
-            return new(EstadoConectorClaude.ConfiguracionInvalida, RutaConfiguracion, null, null, ex.Message);
+            return new(EstadoConectorClaude.ConfiguracionInvalida, RutaConfiguracion, null, null, ex.Message); // texto técnico: va al campo Detalle (línea y posición del error del JSON, para corregirlo)
         }
         if (raiz["mcpServers"]?[Servidor] is not JsonObject entrada)
             return new(EstadoConectorClaude.SinConector, RutaConfiguracion, null, null);

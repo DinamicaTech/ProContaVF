@@ -171,7 +171,7 @@ public sealed class ActualizadorEsquema
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            return (0, ex.Message);
+            return (0, ex.Message); // texto técnico: motivo para el comando «descripciones» de la consola de soporte
         }
         finally
         {
@@ -216,7 +216,8 @@ public sealed class ActualizadorEsquema
         }
         catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException or ArgumentException)
         {
-            var mensaje = ex is ExcepcionDatos datos ? datos.Error.Causa ?? datos.Error.Mensaje : ex.Message;
+            var mensaje = ex is ExcepcionDatos datos ? datos.Error.Causa ?? datos.Error.Mensaje : ex.Message; // texto técnico: va a LogMigracionesEsquema.DescripcionError
+            var causa = ex is ExcepcionDatos datosOperador ? datosOperador.Error.Causa ?? datosOperador.Error.Mensaje : "el cambio no se ha podido aplicar sobre los datos de esta BD.";
             try
             {
                 await bd.EjecutarAsync(s => s.EjecutarAsync(
@@ -230,7 +231,7 @@ public sealed class ActualizadorEsquema
             return Resultado.Fallo(new Error("Esquema.MigracionFallida",
                 $"No he podido terminar el cambio de estructura {migracion.Id}.",
                 bd.Ruta,
-                $"Falló el paso «{pasoActual}»: {mensaje}",
+                $"Falló el paso «{pasoActual}»: {causa}",
                 $"La BD ha quedado a medias. Restaura la copia de seguridad {copia} sobre la BD y avisa al responsable antes de repetir la actualización.",
                 ex.ToString()));
         }
@@ -255,13 +256,14 @@ public sealed class ActualizadorEsquema
         {
             return Resultado<string>.Fallo(new Error("Esquema.SinCopia",
                 "No he podido hacer la copia de seguridad, así que no cambio nada.", carpetaCopias,
-                ex.Message, "Comprueba que la carpeta de copias existe, tiene espacio y permiso de escritura, y que nadie tiene abierta la BD.", ex.ToString()));
+                "La carpeta de copias no existe o no está disponible, no tiene espacio, o alguien tiene abierta la BD.",
+                "Comprueba que la carpeta de copias existe, tiene espacio y permiso de escritura, y que nadie tiene abierta la BD.", ex.ToString()));
         }
         catch (UnauthorizedAccessException ex)
         {
             return Resultado<string>.Fallo(new Error("Esquema.SinCopia",
                 "No tengo permiso para hacer la copia de seguridad, así que no cambio nada.", carpetaCopias,
-                ex.Message, "Usa una carpeta de copias en la que tengas permiso de escritura.", ex.ToString()));
+                "Tu usuario de Windows no puede escribir en la carpeta de copias o leer la BD.", "Usa una carpeta de copias en la que tengas permiso de escritura.", ex.ToString()));
         }
     }
 

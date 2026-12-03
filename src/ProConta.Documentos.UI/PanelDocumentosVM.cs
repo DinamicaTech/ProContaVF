@@ -76,7 +76,8 @@ public sealed class PanelDocumentosVM : ModeloVista
         {
             Cargado = true;
             Filas = [];
-            Mensaje = $"No he podido leer los documentos: {ex.Message}";
+            Mensaje = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer los documentos.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Cierra y vuelve a abrir la ficha para intentarlo de nuevo.");
         }
     }
 
@@ -109,7 +110,7 @@ public sealed class PanelDocumentosVM : ModeloVista
         var elegido = _modulo.Dialogos.ElegirDocumentos($"Vincular a {Destino.Etiqueta}", "Busca por título, tipo o vínculo y marca los que quieras vincular aquí. Siguen también en sus otros vínculos.", libres);
         if (elegido is not { Count: > 0 }) return;
         var r = await _modulo.Contexto.Servicio.VincularAsync(elegido, [Destino], reemplazar: false);
-        if (!r.EsCorrecto) { _modulo.Dialogos.Error("No se ha vinculado", r.Error!.TextoOperador()); return; }
+        if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha vinculado", [r.Error!]); return; }
         _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(elegido.Count, "documento vinculado", "documentos vinculados")} a {Destino.Etiqueta}.");
         _modulo.Cambiado(this);
         await CargarAsync();

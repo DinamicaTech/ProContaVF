@@ -122,7 +122,9 @@ internal sealed partial class EjecucionErp(MigradorErp m, OrigenErp o, OpcionesM
         catch (Exception ex)
         {
             _r.Estado = EstadosImportacion.Fallida;
-            Anotar("migracion", null, null, null, "Erp.Fallo", Severidad.Bloqueante, $"La migración se ha detenido: {ex.Message}");
+            Anotar("migracion", null, null, null, "Erp.Fallo", Severidad.Bloqueante, ErrorDeExcepcion.Texto(ex, "La migración se ha detenido; lo grabado se conserva.",
+                "Suele pasar si la base de datos de ProContaVF o la del ERP dejan de estar disponibles a mitad de la migración.",
+                "Vuelve a ejecutar la migración: sustituye lo grabado sin duplicar."), ErrorDeExcepcion.Tecnico(ex));
         }
         _r.Fin = Ahora;
         _r.IdMigracion = _idMigracion;
@@ -143,7 +145,9 @@ internal sealed partial class EjecucionErp(MigradorErp m, OrigenErp o, OpcionesM
         catch (Exception ex)
         {
             // Una fase que falla se registra y la migración sigue con las demás (lo que dependa de ella saldrá en las incidencias).
-            Anotar(fase, null, null, null, "Erp.FaseDetenida", Severidad.Bloqueante, $"La fase «{fase}» se ha detenido por un error: {ex.Message}", ex.ToString());
+            Anotar(fase, null, null, null, "Erp.FaseDetenida", Severidad.Bloqueante, ErrorDeExcepcion.Texto(ex, $"La fase «{fase}» se ha detenido; las demás fases siguen.",
+                "Algún dato del ERP de esta fase no se ha podido grabar (lo que dependa de ella sale en las demás incidencias).",
+                "Revisa las incidencias de esta fase y vuelve a ejecutar la migración; si se repite, pasa este resumen a quien te da soporte."), ex.ToString());
         }
         await GrabarMapasAsync();
         _r.Tiempos.Add((fase, DateTime.Now - inicio));

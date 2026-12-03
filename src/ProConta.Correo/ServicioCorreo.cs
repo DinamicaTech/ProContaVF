@@ -123,8 +123,9 @@ public sealed class ServicioCorreo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Resultado<int>.Fallo(new Error("Correo.AdjuntoNoGuardado", $"No he podido guardar la copia de los adjuntos en {destino.Raiz}: {ex.Message}", registro,
-                "La carpeta de documentos de la empresa no existe o no se puede escribir en ella.", "Comprueba la carpeta en Parámetros y tablas › Empresas y vuelve a enviar. No se ha enviado nada."));
+            return Resultado<int>.Fallo(new Error("Correo.AdjuntoNoGuardado", $"No he podido guardar la copia de los adjuntos en {destino.Raiz}.", registro,
+                ex is UnauthorizedAccessException ? "No tienes permiso para escribir en la carpeta de documentos de la empresa." : "La carpeta de documentos de la empresa no existe, no está disponible o un fichero está abierto en otro programa.",
+                "Comprueba la carpeta en Configuración › Parámetros y tablas › Empresas y vuelve a enviar. No se ha enviado nada.", DetalleTecnico: ErrorDeExcepcion.Tecnico(ex)));
         }
 
         var id = await _bd.EnTransaccionAsync(async s =>
@@ -261,7 +262,9 @@ public sealed class ServicioCorreo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            resultado = new ResultadoTransmision(ClaseResultado.FalloTransitorio, "Preparación", null, $"No he podido preparar el mensaje: {ex.Message}", [], ex.GetType().Name);
+            resultado = new ResultadoTransmision(ClaseResultado.FalloTransitorio, "Preparación", null, ErrorDeExcepcion.Texto(ex, "No he podido preparar el mensaje; no se ha enviado.",
+                "Suele pasar si la base de datos o la carpeta de los adjuntos no estaban disponibles en ese momento.", "Lo vuelvo a intentar en la siguiente pasada de la cola; si sigue igual, reintenta el envío desde Correo › Correo enviado."),
+                [], ErrorDeExcepcion.Tecnico(ex));
         }
         return await RegistrarAsync(id, numero, resultado, desviadoA);
     }

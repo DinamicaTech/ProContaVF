@@ -90,7 +90,7 @@ public sealed class LectorContaSol
         catch (ExcepcionDatos ex)
         {
             return Resultado<OrigenContaSol>.Fallo(new Error("ContaSol.NoSeAbre", $"No he podido leer la BD de ContaSol {Path.GetFileName(ruta)}.", ruta,
-                ex.Message, "Comprueba que el fichero no está dañado y que ContaSol no lo tiene abierto en exclusiva."));
+                ex.Error.Causa ?? ex.Error.Mensaje, "Comprueba que el fichero no está dañado y que ContaSol no lo tiene abierto en exclusiva.", DetalleTecnico: ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

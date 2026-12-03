@@ -14,6 +14,14 @@ namespace ProConta.Documentos;
 /// </summary>
 public sealed partial class ServicioDocumentos
 {
+    /// <summary>Por qué no se ha podido escribir o mover un fichero de documentos, con las palabras del operador.</summary>
+    internal static string CausaFichero(Exception ex) => ex switch
+    {
+        UnauthorizedAccessException => "No tienes permiso para escribir en la carpeta de documentos de la empresa.",
+        IOException => "El fichero está abierto en otro programa, o la carpeta de documentos no está disponible o no tiene espacio.",
+        _ => "La base de datos no estaba disponible o el documento ha cambiado a la vez en otro puesto.",
+    };
+
     private readonly IBaseDatos _bd;
     private readonly string _operador;
     private readonly IReloj _reloj;
@@ -198,7 +206,8 @@ public sealed partial class ServicioDocumentos
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Data.Common.DbException)
             {
                 if (copia is not null) try { File.Delete(copia); } catch (IOException) { }
-                errores.Add($"«{nombre}» no se ha añadido: {ex.Message} Comprueba que el fichero no está abierto en otro programa y que tienes permiso en la carpeta de documentos.");
+                errores.Add(ErrorDeExcepcion.Texto(ex, $"«{nombre}» no se ha añadido.", CausaFichero(ex),
+                    "Cierra el fichero si está abierto en otro programa, comprueba que tienes permiso en la carpeta de documentos y vuelve a añadirlo."));
             }
         }
         if (archivarSiListo && anadidos.Count > 0)
@@ -359,7 +368,7 @@ public sealed partial class ServicioDocumentos
             {
                 if (destino is not null && File.Exists(destino) && !File.Exists(origen)) try { File.Move(destino, origen); } catch (IOException) { }
                 else if (destino is not null && File.Exists(destino) && ProConta.Nucleo.Ficheros.EntornoFicheros.Protegida(origen)) try { File.Delete(destino); } catch (IOException) { }
-                errores.Add($"«{d.Titulo}» no se ha archivado: {ex.Message} Comprueba que el fichero no está abierto y vuelve a intentarlo.");
+                errores.Add(ErrorDeExcepcion.Texto(ex, $"«{d.Titulo}» no se ha archivado.", CausaFichero(ex), "Cierra el fichero si está abierto en otro programa y vuelve a archivarlo."));
             }
         }
         return Resultado<ResultadoArchivar>.Correcto(new ResultadoArchivar(archivados, noListos, errores));
@@ -417,8 +426,8 @@ public sealed partial class ServicioDocumentos
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException or InvalidOperationException)
         {
             if (destino is not null) try { File.Delete(destino); } catch (IOException) { }
-            return Resultado<DocumentoGuardado>.Fallo(new Error("Documentos.NoGuardado", $"No he podido guardar la versión nueva: {ex.Message}", registro, null,
-                "Comprueba que el fichero no está abierto en otro programa y que tienes permiso en la carpeta de documentos."));
+            return Resultado<DocumentoGuardado>.Fallo(ErrorDeExcepcion.Explicar(ex, "Documentos.NoGuardado", "No he podido guardar la versión nueva.", CausaFichero(ex),
+                "Cierra el fichero si está abierto en otro programa, comprueba que tienes permiso en la carpeta de documentos y vuelve a intentarlo.", registro));
         }
     }
 

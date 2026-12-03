@@ -88,8 +88,9 @@ public sealed class LectorErp
         }
         catch (OleDbException ex)
         {
-            return Resultado<OrigenErp>.Fallo(new Error("Erp.NoSeAbre", $"No he podido leer la BD del ERP {Path.GetFileName(ruta)}.", ruta, ex.Message,
-                "Comprueba que el fichero no está dañado y que el ERP no lo tiene abierto en exclusiva."));
+            return Resultado<OrigenErp>.Fallo(new Error("Erp.NoSeAbre", $"No he podido leer la BD del ERP {Path.GetFileName(ruta)}.", ruta,
+                "El fichero está dañado, el ERP lo tiene abierto en exclusiva o falta en este equipo el controlador de Access.",
+                "Comprueba que el fichero no está dañado y que el ERP no lo tiene abierto en exclusiva.", DetalleTecnico: ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 
@@ -197,7 +198,8 @@ public sealed class LectorErp
         }
         var lineas = texto.TrimStart('﻿').Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
         if (lineas.Length == 0)
-            return Resultado<IReadOnlyList<DireccionErp>>.Fallo(new Error("Erp.DireccionesVacio", "El fichero de direcciones está vacío.", ruta));
+            return Resultado<IReadOnlyList<DireccionErp>>.Fallo(new Error("Erp.DireccionesVacio", "El fichero de direcciones está vacío.", ruta,
+                "No tiene ni la cabecera ni ninguna dirección.", "Exporta de nuevo Direcciones.csv desde el ERP (cabecera IdPersona;Direccion;CP;Poblaciones.Nombre;Provincias.Nombre;Paises.Nombre) o migra sin fichero de direcciones."));
         var cabecera = lineas[0].Split(';').Select(c => c.Trim()).ToList();
         int Col(params string[] nombres) => cabecera.FindIndex(c => nombres.Any(n => c.Equals(n, StringComparison.OrdinalIgnoreCase)));
         int id = Col("IdPersona"), dir = Col("Direccion"), cp = Col("CP", "CodigoPostal"), pob = Col("Poblaciones.Nombre", "Poblacion"),

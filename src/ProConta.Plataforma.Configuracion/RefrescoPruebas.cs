@@ -143,8 +143,8 @@ public sealed class RefrescoPruebas(Func<DateTime>? ahora = null)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return FalloInforme("Pruebas.SinCopiaBd", "No he podido copiar la base de datos de producción.", plan.BdProduccion, ex.Message,
-                "Comprueba el espacio libre del disco y que tienes permiso de escritura en la carpeta de pruebas, y vuelve a intentarlo.");
+            return FalloInforme("Pruebas.SinCopiaBd", "No he podido copiar la base de datos de producción.", plan.BdProduccion, Causa(ex),
+                "Comprueba el espacio libre del disco y que tienes permiso de escritura en la carpeta de pruebas, y vuelve a intentarlo.", ErrorDeExcepcion.Tecnico(ex));
         }
 
         int rutas, cancelados;
@@ -182,8 +182,9 @@ public sealed class RefrescoPruebas(Func<DateTime>? ahora = null)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             BorrarSinFallar(nueva);
-            return FalloInforme("Pruebas.SinCopiaCarpetas", "No he podido terminar de copiar las carpetas de producción.", plan.CarpetaPruebas, ex.Message,
-                "La BD de pruebas anterior sigue como estaba (sus carpetas pueden haber quedado a medias). Cierra lo que tenga abiertos esos ficheros y vuelve a actualizar la copia.");
+            return FalloInforme("Pruebas.SinCopiaCarpetas", "No he podido terminar de copiar las carpetas de producción.", plan.CarpetaPruebas,
+                ex is OperationCanceledException ? "Has cancelado la copia." : Causa(ex),
+                "La BD de pruebas anterior sigue como estaba (sus carpetas pueden haber quedado a medias). Cierra lo que tenga abiertos esos ficheros y vuelve a actualizar la copia.", ErrorDeExcepcion.Tecnico(ex));
         }
 
         string? anterior = null;
@@ -201,8 +202,8 @@ public sealed class RefrescoPruebas(Func<DateTime>? ahora = null)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return FalloInforme("Pruebas.SinSustituir", "He preparado la copia nueva, pero no he podido ponerla en lugar de la anterior.", plan.BdPruebas, ex.Message,
-                $"Cierra lo que tenga abierta la BD de pruebas y vuelve a intentarlo. La copia nueva está en {nueva}.");
+            return FalloInforme("Pruebas.SinSustituir", "He preparado la copia nueva, pero no he podido ponerla en lugar de la anterior.", plan.BdPruebas, Causa(ex),
+                $"Cierra lo que tenga abierta la BD de pruebas y vuelve a intentarlo. La copia nueva está en {nueva}.", ErrorDeExcepcion.Tecnico(ex));
         }
         return Resultado<InformeRefresco>.Correcto(new(plan.BdPruebas, fecha, copiados, borrados, rutas, conservadas, cancelados, anterior));
     }
@@ -413,6 +414,11 @@ public sealed class RefrescoPruebas(Func<DateTime>? ahora = null)
     private static Resultado<PlanRefresco> Fallo(string codigo, string mensaje, string? registro, string causa, string accion) =>
         Resultado<PlanRefresco>.Fallo(new Error(codigo, mensaje, registro, causa, accion));
 
-    private static Resultado<InformeRefresco> FalloInforme(string codigo, string mensaje, string? registro, string causa, string accion) =>
-        Resultado<InformeRefresco>.Fallo(new Error(codigo, mensaje, registro, causa, accion));
+    private static Resultado<InformeRefresco> FalloInforme(string codigo, string mensaje, string? registro, string causa, string accion, string? detalleTecnico = null) =>
+        Resultado<InformeRefresco>.Fallo(new Error(codigo, mensaje, registro, causa, accion, detalleTecnico));
+
+    /// <summary>Por qué no se ha podido copiar o mover un fichero, con las palabras del operador.</summary>
+    private static string Causa(Exception ex) => ex is UnauthorizedAccessException
+        ? "Tu usuario de Windows no tiene permiso en esa carpeta."
+        : "Un fichero está abierto en otro programa (o en otra sesión de ProContaVF), la carpeta no está disponible o el disco no tiene espacio.";
 }

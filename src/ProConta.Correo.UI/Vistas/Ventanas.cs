@@ -114,8 +114,9 @@ public sealed class DialogosCorreo(Func<Window?> ventana) : IDialogosCorreo
         }
         catch (Exception ex)
         {
-            Preguntar("No he podido abrir el fichero", $"Windows no ha podido abrir {System.IO.Path.GetFileName(ruta)}: {ex.Message}", [ruta],
-                new OpcionMensaje("Entendido", "Comprueba que hay un programa asociado a ese tipo de fichero", Principal: true, Cancelar: true));
+            MostrarErrores("No he podido abrir el fichero", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Correo.FicheroNoAbierto", $"Windows no ha podido abrir {System.IO.Path.GetFileName(ruta)}.",
+                "Suele pasar si no hay ningún programa asociado a ese tipo de fichero o el fichero ya no está en su carpeta.",
+                "Instala o asocia un programa para ese tipo de fichero en Windows, o ábrelo desde el Explorador.", ruta)]);
         }
     }
 

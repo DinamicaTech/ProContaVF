@@ -2,7 +2,9 @@ using System.IO;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Modelos;
@@ -189,8 +191,12 @@ public sealed class CompositorCorreoVM : ModeloVista
         {
             Fase = IdMensaje is null ? FaseCompositor.Rechazado : FaseCompositor.EnCola;
             Resultado = IdMensaje is null
-                ? $"No he podido guardar el mensaje: {ex.Message} No se ha enviado nada; vuelve a intentarlo."
-                : $"El mensaje está guardado en la cola, pero no he podido enviarlo ahora: {ex.Message} Se enviará en la siguiente pasada de la cola.";
+                ? ErrorDeExcepcion.Texto(ex, "No he podido guardar el mensaje; no se ha enviado nada.",
+                    "Suele pasar si la base de datos o la carpeta de documentos de la empresa no están disponibles en este momento.",
+                    "Comprueba la conexión con la carpeta de datos y vuelve a pulsar Enviar; lo escrito se conserva.")
+                : ErrorDeExcepcion.Texto(ex, "El mensaje está guardado en la cola, pero no he podido enviarlo ahora.",
+                    "Suele pasar si no hay conexión o el servidor de correo no responde.",
+                    "No tienes que hacer nada: se enviará en la siguiente pasada de la cola y lo verás en Correo › Correo enviado.");
         }
     }
 
@@ -247,8 +253,9 @@ public sealed class CompositorCorreoVM : ModeloVista
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _dialogos.Preguntar("No he podido adjuntar el fichero", $"No he podido leer {ruta}: {ex.Message}", null,
-                    new OpcionMensaje("Entendido", "Comprueba que el fichero no esté abierto en otro programa que lo bloquee y vuelve a adjuntarlo", Principal: true, Cancelar: true));
+                _dialogos.MostrarErrores("No he podido adjuntar el fichero", [ErrorDeExcepcion.Explicar(ex, "Correo.AdjuntoIlegible", $"No he podido leer {Path.GetFileName(ruta)}.",
+                    ex is UnauthorizedAccessException ? "No tienes permiso para leer ese fichero o su carpeta." : "El fichero está abierto en otro programa que lo bloquea, o la carpeta no está disponible.",
+                    "Cierra el fichero en el otro programa (o cópialo a una carpeta tuya) y vuelve a adjuntarlo.", ruta)]);
             }
         }
         Avisar(nameof(TotalAdjuntos));

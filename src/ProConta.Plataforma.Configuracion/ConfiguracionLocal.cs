@@ -70,7 +70,7 @@ public sealed class AlmacenConfiguracionLocalJson : IAlmacenConfiguracionLocal
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException(ex.Message, ex);
+            throw new InvalidDataException(ex.Message, ex); // texto técnico: se relanza; quien la captura la explica y deja esto en el detalle
         }
     }
 

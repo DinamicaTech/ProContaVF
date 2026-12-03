@@ -260,8 +260,13 @@ public sealed class ImportadorContaSol(IBaseDatos bd, IMotorAsientos motor, ICat
             catch (Exception ex)
             {
                 Anotar("importacion", null, null, null, "ContaSol.Fallo", Severidad.Bloqueante, _idImportacion == 0
-                    ? $"No he podido preparar la importación de este ejercicio (empresa, ejercicio o registro de la importación): {ex.Message}. No se ha grabado nada."
-                    : $"La importación se ha detenido por un error: {ex.Message}. Lo grabado hasta ahora se conserva; corrige la causa y vuelve a importar este ejercicio, que sigue sin duplicar.");
+                    ? ErrorDeExcepcion.Texto(ex, "No he podido preparar la importación de este ejercicio (empresa, ejercicio o registro de la importación). No se ha grabado nada.",
+                        "Suele pasar si la base de datos de ProContaVF no está disponible o la empresa o el ejercicio de destino no se pueden crear.",
+                        "Comprueba la empresa y el ejercicio en Configuración › Parámetros y tablas y vuelve a importar; si sigue igual, avisa a quien te da soporte.")
+                    : ErrorDeExcepcion.Texto(ex, "La importación se ha detenido. Lo grabado hasta ahora se conserva.",
+                        "Suele pasar si la base de datos de ProContaVF o la de ContaSol dejan de estar disponibles a mitad de la importación.",
+                        "Vuelve a importar este ejercicio: sigue desde donde se quedó sin duplicar."),
+                    ErrorDeExcepcion.Tecnico(ex));
             }
             var resumen = new ResumenEjercicio(plan.Ejercicio, plan.Origen.Ruta, _idImportacion, estado, plan.Centros.Count, plan.Cuentas.Count, _grabados, _sinCambios, _borrados,
                 plan.Apuntes, plan.Registros.Count, _terceros, _incidencias);

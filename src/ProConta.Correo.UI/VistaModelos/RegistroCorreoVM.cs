@@ -1,6 +1,7 @@
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using ProConta.Datos.Persistencia;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
@@ -219,7 +220,8 @@ public sealed class RegistroCorreoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            MensajeEstado = $"No he podido leer el detalle del mensaje: {ex.Message}";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer el detalle del mensaje.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Pulsa Actualizar (F5) y vuelve a seleccionarlo.");
         }
     }
 
@@ -238,7 +240,8 @@ public sealed class RegistroCorreoVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer el registro de correo: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer el registro de correo.", "Suele pasar si la base de datos no está disponible en este momento (red o disco).",
+                "Comprueba la conexión con la carpeta de datos y pulsa Actualizar (F5).");
         }
     }
 
@@ -352,8 +355,8 @@ public sealed class RegistroCorreoVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _dialogos.Preguntar("No se ha podido completar", $"{ex.Message} Actualiza el registro (F5) y vuelve a intentarlo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores("No se ha podido completar", [ErrorDeExcepcion.Explicar(ex, "Correo.AccionNoCompletada", "No he podido completar la acción sobre los mensajes seleccionados.",
+                "Suele pasar si otro puesto ha cambiado esos mensajes a la vez o la base de datos no estaba disponible.", "Actualiza el registro (F5), comprueba su estado y vuelve a intentarlo.")]);
         }
     }
 
