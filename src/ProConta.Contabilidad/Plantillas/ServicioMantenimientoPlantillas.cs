@@ -194,7 +194,8 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
             Lineas = Renumerar(p.Lineas),
         };
         var comprobacion = ComprobadorPlantillas.Comprobar(p);
-        var errores = comprobacion.Errores.Select(e => new Error("Plantillas.NoValida", e.ToString(), p.ToString())).ToList();
+        var errores = comprobacion.Errores.Select(e => new Error("Plantillas.NoValida", e.ToString(), p.ToString(), null,
+            $"Corrígelo en la pestaña {(e.Pestana == PestanaPlantilla.Lineas ? "Líneas" : e.Pestana.ToString())} de la plantilla y vuelve a guardar.")).ToList();
         var repetida = await bd.EjecutarAsync(s => s.EscalarAsync(
             "SELECT TOP 1 IdPlantillaAsiento FROM PlantillasAsiento WHERE Nombre = ? AND IdPlantillaAsiento <> ? AND (IdSociedad IS NULL OR ? IS NULL OR IdSociedad = ?)",
             p.Nombre, p.IdPlantilla, p.IdSociedad, p.IdSociedad));

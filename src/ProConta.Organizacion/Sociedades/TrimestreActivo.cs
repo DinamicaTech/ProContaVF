@@ -52,7 +52,8 @@ public sealed class ServicioTrimestreActivo(IBaseDatos bd, IReloj? reloj = null)
         var actual = await ObtenerAsync(idSociedadEjercicio);
         if (!PuedeReactivar(actual, ejercicio, Hoy))
             return Resultado<int>.Fallo(new Error("Trimestre.NoReactivable", "Ya no se puede reactivar el trimestre anterior.", "Trimestre activo",
-                "Solo se reactiva el anterior cuando el trimestre natural de hoy + 10 días es el activo.", null));
+                "Solo se reactiva el anterior cuando el trimestre natural de hoy + 10 días es el activo.",
+                "El plazo para volver al trimestre anterior ya ha pasado: registra la corrección con fecha del trimestre activo. Si de verdad hay que volver al anterior, pulsa «Copiar» y consúltalo con quien te da soporte."));
         var nuevo = actual!.Value - 1;
         await Fijar(idSociedadEjercicio, nuevo);
         return Resultado<int>.Correcto(nuevo);

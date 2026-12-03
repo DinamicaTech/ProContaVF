@@ -67,8 +67,9 @@ public sealed class Servicio200(IBaseDatos bd, ServicioPresentacionAeat presenta
         try { fichero = Fichero200.Generar(d, ProgramaAeat.Actual); }
         catch (ArgumentOutOfRangeException ex)
         {
-            return Resultado<(Declaracion200, DeclaracionAeat)>.Fallo(new Error("Modelo200.Fichero", "El fichero del 200 no se puede generar.", registro, ex.Message,
-                "Revisa la contabilidad del ejercicio y el cálculo del Impuesto sobre Sociedades."));
+            return Resultado<(Declaracion200, DeclaracionAeat)>.Fallo(new Error("Modelo200.Fichero", "El fichero del 200 no se puede generar.", registro,
+                "Una casilla tiene un importe que el diseño de la AEAT no admite (un negativo donde no cabe o un importe demasiado largo); el detalle dice cuál.",
+                "Revisa en la contabilidad del ejercicio y en el cálculo del Impuesto sobre Sociedades la casilla que indica el detalle (pulsa «Copiar» para verlo).", DetalleTecnico: ex.Message));
         }
         var resumen = new List<(string, string)>
         {

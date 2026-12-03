@@ -180,7 +180,8 @@ public sealed class Servicio349(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
                 string.Join(" ", d.Errores), "Corrige lo que se indica y vuelve a intentarlo."));
         PresentacionGuardada? anterior = null;
         if (sustitutiva && (anterior = await AnteriorAsync(ctx, Modelo, d.Periodo, c)) is null)
-            return Resultado<(Declaracion349, DeclaracionInformativa)>.Fallo(new Error("Modelo349.SinAnterior", $"No consta presentado el 349 del {trimestre}T desde el programa.", registro));
+            return Resultado<(Declaracion349, DeclaracionInformativa)>.Fallo(new Error("Modelo349.SinAnterior", $"No consta presentado el 349 del {trimestre}T desde el programa.", registro, null,
+                "La sustitutiva necesita la declaración anterior. Si se presentó fuera del programa, regístrala en Modelos tributarios con «Registrar presentado fuera del programa…» del menú del periodo; si no se ha presentado, presenta la normal."));
         var persona = await ContactoAsync(ctx, contacto);
         if (persona.TelefonoNumerico == 0)
             return Resultado<(Declaracion349, DeclaracionInformativa)>.Fallo(SinTelefono(registro));
@@ -277,7 +278,8 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
                 string.Join(" ", d.Errores), "Corrige lo que se indica y vuelve a intentarlo."));
         PresentacionGuardada? anterior = null;
         if (sustitutiva && (anterior = await AnteriorAsync(ctx, Modelo, "0A", c)) is null)
-            return Resultado<(Declaracion347, DeclaracionInformativa)>.Fallo(new Error("Modelo347.SinAnterior", $"No consta presentado el 347 de {ctx.Ejercicio} desde el programa.", registro));
+            return Resultado<(Declaracion347, DeclaracionInformativa)>.Fallo(new Error("Modelo347.SinAnterior", $"No consta presentado el 347 de {ctx.Ejercicio} desde el programa.", registro, null,
+                "La sustitutiva necesita la declaración anterior. Si se presentó fuera del programa, regístrala en Modelos tributarios con «Registrar presentado fuera del programa…» del menú del periodo; si no se ha presentado, presenta la normal."));
         var persona = await ContactoAsync(ctx, contacto);
         if (persona.TelefonoNumerico == 0)
             return Resultado<(Declaracion347, DeclaracionInformativa)>.Fallo(SinTelefono(registro));

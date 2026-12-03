@@ -77,7 +77,8 @@ public interface ICatalogoCuentas
     /// existen, al usarlas por primera vez (propietario 2026-11-07 11:59).
     /// </summary>
     Task<Resultado<CuentaContable>> AltaSubcuentaAsync(ContextoSociedadEjercicio contexto, string codigo, string nombre) =>
-        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no da de alta subcuentas.", $"Cuenta {codigo}")));
+        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no da de alta subcuentas.", $"Cuenta {codigo}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Como <see cref="AltaSubcuentaAsync(ContextoSociedadEjercicio, string, string)"/>, pero si el código ya se usó en otro ejercicio de la
@@ -93,7 +94,8 @@ public interface ICatalogoCuentas
     /// usar (propietario 2026-11-07 11:59). Mueve la reserva del código y cuelga la cuenta de su nuevo padre.
     /// </summary>
     Task<Resultado<CuentaContable>> CambiarCodigoSinApuntesAsync(ContextoSociedadEjercicio contexto, int idIdentidadContable, string nuevoCodigo) =>
-        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no cambia códigos.", $"Cuenta {nuevoCodigo}")));
+        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no cambia códigos.", $"Cuenta {nuevoCodigo}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Alta de una subcuenta con todos sus datos (nombre, descripción, centro de coste predeterminado…) colgada, si
@@ -101,11 +103,13 @@ public interface ICatalogoCuentas
     /// (subcuentas generadas por plantilla de activos, activos 2026-11-12 11:45).
     /// </summary>
     Task<Resultado<CuentaContable>> AltaSubcuentaAsync(ContextoSociedadEjercicio contexto, AltaCuenta alta) =>
-        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no da de alta subcuentas.", $"Cuenta {alta.Codigo}")));
+        Task.FromResult(Resultado<CuentaContable>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no da de alta subcuentas.", $"Cuenta {alta.Codigo}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>Cambia el nombre de una cuenta de un ejercicio (no toca las de otros ejercicios de su identidad).</summary>
     Task<Resultado> CambiarNombreAsync(int idCuentaContable, string nombre) =>
-        Task.FromResult(Resultado.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no cambia nombres.", $"Cuenta {idCuentaContable}")));
+        Task.FromResult(Resultado.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no cambia nombres.", $"Cuenta {idCuentaContable}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Borra una cuenta que nunca ha tenido apuntes (cuenta-contable 2026-11-12 11:45): sus cuentas en todos los ejercicios,
@@ -114,7 +118,8 @@ public interface ICatalogoCuentas
     /// subcuenta de un activo); si otra tabla sigue usando la identidad, no se borra nada y se explica.
     /// </summary>
     Task<Resultado> EliminarSinApuntesAsync(ContextoSociedadEjercicio contexto, int idIdentidadContable, Func<ISesionDatos, Task>? liberarUsos = null) =>
-        Task.FromResult(Resultado.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no borra cuentas.", $"Identidad {idIdentidadContable}")));
+        Task.FromResult(Resultado.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no borra cuentas.", $"Identidad {idIdentidadContable}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Borra una subcuenta sin movimientos desde <paramref name="desde"/> (la de un rol que se quita, terceros/roles 2026-11-16):
@@ -126,7 +131,8 @@ public interface ICatalogoCuentas
     /// </summary>
     Task<Resultado<BorradoCuenta>> EliminarSinMovimientosDesdeAsync(ContextoSociedadEjercicio contexto, int idIdentidadContable, DateTime desde,
         Func<ISesionDatos, bool, Task>? liberarUsos = null) =>
-        Task.FromResult(Resultado<BorradoCuenta>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no borra cuentas.", $"Identidad {idIdentidadContable}")));
+        Task.FromResult(Resultado<BorradoCuenta>.Fallo(new Error("Cuentas.NoDisponible", "Este catálogo no borra cuentas.", $"Identidad {idIdentidadContable}", null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 }
 
 /// <summary>Resultado de <see cref="ICatalogoCuentas.EliminarSinMovimientosDesdeAsync"/>: qué cuenta y en qué ejercicios se ha borrado.</summary>
@@ -293,7 +299,8 @@ public sealed class CatalogoCuentasAccess(IBaseDatos bd) : ICatalogoCuentas
                 $"Debe tener entre 1 y {ReglasCuenta.LongitudMaximaNombre} caracteres.", "Escribe un nombre más corto."));
         var filas = await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasContables SET Nombre = ? WHERE IdCuentaContable = ?", limpio, idCuentaContable));
         return filas > 0 ? Resultado.Correcto()
-            : Resultado.Fallo(new Error("Cuentas.NoExiste", "La cuenta que hay que renombrar no existe.", $"Cuenta {idCuentaContable}"));
+            : Resultado.Fallo(new Error("Cuentas.NoExiste", "La cuenta que hay que renombrar no existe.", $"Cuenta {idCuentaContable}",
+                "Otra persona la ha borrado o cambiado mientras la editabas.", "Pulsa Actualizar (F5) en el Plan de cuentas y vuelve a buscarla."));
     }
 
     public async Task<Resultado> EliminarSinApuntesAsync(ContextoSociedadEjercicio contexto, int idIdentidadContable, Func<ISesionDatos, Task>? liberarUsos = null)
@@ -345,7 +352,8 @@ public sealed class CatalogoCuentasAccess(IBaseDatos bd) : ICatalogoCuentas
                         Inicial: f.Decimal("SaldoInicial"), Anio: int.TryParse(f.Texto("Ejercicio"), System.Globalization.NumberStyles.Integer, inv, out var anio) ? anio : 0),
                     idIdentidadContable);
                 if (cuentas.Count == 0)
-                    return Resultado<BorradoCuenta>.Fallo(new Error("Cuentas.NoExiste", "La cuenta que hay que borrar no existe.", $"Identidad {idIdentidadContable}"));
+                    return Resultado<BorradoCuenta>.Fallo(new Error("Cuentas.NoExiste", "La cuenta que hay que borrar no existe.", $"Identidad {idIdentidadContable}",
+                        "Otra persona la ha borrado mientras la tenías en pantalla.", "Pulsa Actualizar (F5) en el Plan de cuentas: si ya no aparece, no hay nada que borrar."));
                 var codigo = cuentas[0].Codigo;
                 var nombre = cuentas[0].Nombre;
                 var registro = $"Cuenta {codigo}";

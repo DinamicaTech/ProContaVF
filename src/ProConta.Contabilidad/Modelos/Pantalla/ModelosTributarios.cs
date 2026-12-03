@@ -1,6 +1,7 @@
 using System.Globalization;
 using ProConta.Contabilidad.Impuestos;
 using ProConta.Contabilidad.Presentacion;
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
@@ -250,7 +251,11 @@ public sealed class Modelo200Tributario(Servicio200 s, ServicioPresentacionAeat 
                 if (r.EsCorrecto) { calculado = r.Valor.Declaracion.Resultado; bloqueos.AddRange(r.Valor.Declaracion.Errores); avisos.AddRange(r.Valor.Declaracion.Avisos); }
                 else bloqueos.Add(r.Error!.TextoOperador());
             }
-            catch (Exception ex) when (ex is not OperationCanceledException) { bloqueos.Add($"No he podido calcular el 200: {ex.Message}"); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                bloqueos.Add(ErrorDeExcepcion.Texto(ex, "No he podido calcular el 200.", "Falla la lectura de la contabilidad del ejercicio (conexión con la base de datos o un dato que no se puede leer).",
+                    "Pulsa Actualizar (F5) para volver a intentarlo; si sigue, copia el aviso y pásalo a quien te da soporte."));
+            }
         }
         var estado = !terminado ? Estado303.EnCurso : ultima is null ? Estado303.SinPresentar
             : calculado is decimal v && ultima.DistintoDe(v) ? Estado303.Desactualizado : Estado303.Presentado;
@@ -465,7 +470,8 @@ public sealed class ServicioModelosTributarios
     {
         var registro = $"Modelo {modelo} {periodo} {ctx.Ejercicio}";
         if (!DefinicionModelo.De(modelo).Informativa)
-            return Resultado<PresentacionGuardada>.Fallo(new Error("Modelos.NoInformativa", $"El {modelo} se consulta a la AEAT: usa «Consultar a la AEAT».", registro));
+            return Resultado<PresentacionGuardada>.Fallo(new Error("Modelos.NoInformativa", $"El {modelo} no se registra a mano: se consulta a la AEAT.", registro,
+                "Solo las informativas de TGVI Online se registran a mano, porque la AEAT no deja consultarlas.", "Pulsa «Consultar a la AEAT» en Modelos tributarios: trae lo presentado fuera del programa."));
         if (ErrorPresentacionExterna(fecha, justificante, csv, Hoy) is { } e)
             return Resultado<PresentacionGuardada>.Fallo(new Error("Modelos.DatosPresentacion", e, registro, null, "Corrige el dato y vuelve a intentarlo."));
         var j = justificante.Trim();
@@ -535,7 +541,7 @@ public sealed class ServicioModelosTributarios
                     g.EsPruebas ? EntornoAeat.Pruebas : EntornoAeat.Produccion, g.FechaHora, g.Id, pdf, c);
                 g = g with { RutaPdf = ruta };
             }
-            catch (IOException ex) { aviso = $"El PDF no se ha guardado en los documentos ({ex.Message}): arrástralo a los documentos del periodo."; }
+            catch (IOException) { aviso = "El PDF no se ha guardado en los documentos: la carpeta de documentos no está disponible o el fichero está abierto en otro programa. Arrástralo a los documentos del periodo (menú del periodo › Documentos…)."; }
         }
         IReadOnlyList<DiferenciaCasilla>? dif = null;
         try

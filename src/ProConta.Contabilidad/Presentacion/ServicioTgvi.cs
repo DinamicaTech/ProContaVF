@@ -147,7 +147,7 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            bloqueos.Add($"No he podido conectar con TGVI Online ({ex.Message}). " +
+            bloqueos.Add($"No he podido conectar con TGVI Online: {CausaConexion(ex)} " +
                 (entorno == EntornoAeat.Pruebas ? "El entorno de pruebas de la AEAT solo funciona los días laborables de 8:00 a 15:00." : "Comprueba la conexión a internet y vuelve a intentarlo."));
         }
         return new BorradorTgvi(d, entorno, idEnvio, ok, ko, errores, avisosAeat, vista, titular, bloqueos, avisos);
@@ -179,7 +179,7 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return Fallo($"No he podido conectar con TGVI Online ({ex.Message}).", "No consta que se haya presentado, pero si la conexión se cortó después de enviar, la AEAT podría haberlo recibido.",
+            return Fallo($"No he podido conectar con TGVI Online: {CausaConexion(ex)}", "No consta que se haya presentado, pero si la conexión se cortó después de enviar, la AEAT podría haberlo recibido.",
                 "Antes de repetirlo, consulta lo presentado en la Sede.");
         }
         if (r is null) return Fallo("El certificado no tiene NIF de titular.", null, "Elige otro certificado en Parámetros y tablas.");
@@ -199,8 +199,10 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         catch (Exception ex)
         {
             return Resultado<PresentacionHecha>.Fallo(new Error("Presentacion.NoGuardada",
-                $"El {d.Modelo} se ha presentado (CSV {r.Csv}, expediente {r.Expediente}), pero no he podido guardarlo en la base de datos.", d.Titulo, ex.Message,
-                $"Apunta el CSV {r.Csv}: el justificante se descarga en la Sede con él.", r.Json));
+                $"El {d.Modelo} se ha presentado (CSV {r.Csv}, expediente {r.Expediente}), pero no he podido guardarlo en la base de datos.", d.Titulo,
+                "La base de datos no ha aceptado el registro de la presentación (conexión perdida o base de datos bloqueada); la AEAT sí la tiene.",
+                $"No la vuelvas a presentar. Apunta el CSV {r.Csv} y regístrala en Modelos tributarios con «Registrar presentado fuera del programa…» del menú del periodo; el justificante se descarga en la Sede con el CSV.",
+                r.Json + Environment.NewLine + ErrorDeExcepcion.Tecnico(ex)));
         }
         guardada = guardada with { Id = id };
         var propios = new List<string>();
@@ -213,7 +215,7 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
         {
-            propios.Add($"Presentado, pero no he podido descargar o archivar el PDF justificante ({ex.Message}). Se puede descargar en la Sede con el CSV {r.Csv}.");
+            propios.Add($"Presentado, pero no he podido descargar o archivar el PDF justificante: {CausaPdf(ex)} Se puede descargar en la Sede con el CSV {r.Csv}.");
         }
         return Resultado<PresentacionHecha>.Correcto(new PresentacionHecha(guardada, [.. avisos, .. propios]));
     }
@@ -222,10 +224,12 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
     public async Task<Resultado<string>> ErroneosAsync(ContextoSociedadEjercicio ctx, BorradorTgvi b, CancellationToken c = default)
     {
         using var cert = await CertificadoAsync(ctx.IdSociedad);
-        if (cert is null || b.IdEnvio is null) return Resultado<string>.Fallo(new Error("Presentacion.SinEnvio", "No hay envío validado o certificado.", b.Declaracion.Titulo));
+        if (cert is null || b.IdEnvio is null) return Resultado<string>.Fallo(new Error("Presentacion.SinEnvio", "No puedo pedir a la AEAT los registros erróneos: no hay un envío validado o la sociedad no tiene certificado en este equipo.", b.Declaracion.Titulo,
+            null, "Vuelve a validar la declaración; si falta el certificado, elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital»."));
         var r = await cliente.RecuperarAsync(b.Entorno, cert, "RecuperarErroneos", b.IdEnvio, c);
         return r.Correcta ? Resultado<string>.Correcto(r.Texto)
-            : Resultado<string>.Fallo(new Error("Presentacion.SinErroneos", $"La AEAT no ha dado los registros erróneos ({r.Codigo}).", b.Declaracion.Titulo, r.Mensaje));
+            : Resultado<string>.Fallo(new Error("Presentacion.SinErroneos", $"La AEAT no ha dado los registros erróneos ({r.Codigo}).", b.Declaracion.Titulo, r.Mensaje,
+                "Vuelve a validar la declaración y repítelo; si sigue igual, descárgalos en TGVI Online desde la Sede de la AEAT."));
     }
 
     /// <summary>Da de baja en la AEAT una declaración informativa presentada (para presentar después una sustitutiva). Queda anotado en sus avisos.</summary>
@@ -234,20 +238,36 @@ public sealed class ServicioTgvi(IBaseDatos bd, IClienteTgvi cliente, Func<strin
         var registro = $"Modelo {p.Modelo} {p.Periodo} {p.Ejercicio}";
         var entorno = await EntornoAsync(c);
         if (ServiciosAeat.Codigo(entorno) != p.Entorno)
-            return Resultado<string>.Fallo(new Error("Presentacion.Entorno", "La presentación es de otro entorno que el de esta base de datos.", registro));
+            return Resultado<string>.Fallo(new Error("Presentacion.Entorno", "La presentación es de otro entorno que el de esta base de datos.", registro,
+                "Se presentó en el entorno de pruebas de la AEAT y esta base de datos trabaja con el real, o al revés.", "Dala de baja desde la base de datos con la que se presentó, o directamente en la Sede."));
         if (string.IsNullOrWhiteSpace(p.Expediente))
             return Resultado<string>.Fallo(new Error("Presentacion.SinExpediente", "La presentación no tiene expediente: no se puede dar de baja desde el programa.", registro, null, "Dala de baja en la Sede."));
         using var cert = await CertificadoAsync(ctx.IdSociedad);
-        if (cert is null) return Resultado<string>.Fallo(new Error("Presentacion.SinCertificado", "La sociedad no tiene certificado en este equipo.", registro));
+        if (cert is null) return Resultado<string>.Fallo(new Error("Presentacion.SinCertificado", "La sociedad no tiene certificado en este equipo.", registro, null,
+            "Elígelo en Configuración › Parámetros y tablas › Empresas › «Certificado digital» (el mismo de VeriFactu)."));
         var nif = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT CIF FROM Sociedades WHERE IdSociedad = ?", ctx.IdSociedad)) as string ?? "";
         var (firNif, firNombre) = TitularCertificado.De(cert).Firmantes.First();
         var r = await cliente.BajaAsync(entorno, cert, p.Modelo, p.Ejercicio.ToString(CultureInfo.InvariantCulture), p.Periodo, nif.Trim(), p.Expediente, firNif, firNombre, c);
         if (!r.Correcta)
-            return Resultado<string>.Fallo(new Error("Presentacion.BajaRechazada", $"La AEAT no ha dado de baja la declaración ({r.Codigo}).", registro, r.Mensaje));
+            return Resultado<string>.Fallo(new Error("Presentacion.BajaRechazada", $"La AEAT no ha dado de baja la declaración ({r.Codigo}).", registro, r.Mensaje,
+                "Corrige lo que indica la AEAT y vuelve a intentarlo, o dala de baja en la Sede."));
         var nota = $"Dada de baja el {_reloj.Ahora:dd/MM/yyyy HH:mm} por {actor}, expediente de la baja {r.Expediente}.";
         await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PresentacionesAeat SET Avisos = ? WHERE IdPresentacionAeat = ?", string.IsNullOrEmpty(p.Avisos) ? nota : p.Avisos + Environment.NewLine + nota, p.Id));
         return Resultado<string>.Correcto(r.Expediente ?? "");
     }
+
+    /// <summary>Por qué no se ha podido hablar con TGVI Online, con palabras del operador (el texto técnico va al detalle).</summary>
+    private static string CausaConexion(Exception ex) => ex is TaskCanceledException
+        ? "La AEAT ha tardado demasiado en responder."
+        : "No hay conexión con la sede de la AEAT (sin internet, un cortafuegos o la sede fuera de servicio).";
+
+    /// <summary>Por qué no se ha podido descargar o archivar el PDF justificante.</summary>
+    private static string CausaPdf(Exception ex) => ex switch
+    {
+        UnauthorizedAccessException => "No tengo permiso para escribir en la carpeta de documentos.",
+        IOException => "La carpeta de documentos no está disponible o el fichero está abierto en otro programa.",
+        _ => CausaConexion(ex),
+    };
 
     private Task<int> GuardarAsync(PresentacionGuardada p, DeclaracionInformativa d, BorradorTgvi b, string respuesta) => bd.EjecutarAsync(async s =>
     {

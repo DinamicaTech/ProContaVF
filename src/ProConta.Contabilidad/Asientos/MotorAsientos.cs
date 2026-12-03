@@ -150,7 +150,8 @@ public interface IMotorAsientos
     /// </summary>
     Task<Resultado<Guid>> PasarApuntesDeTerceroAsync(ContextoSociedadEjercicio contexto, IReadOnlyCollection<int> idsApunte, string nuevaCuenta, Actor actor, string motivo,
         Func<ISesionDatos, Task<Resultado>>? despues = null) =>
-        Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no pasa apuntes de un tercero a otra subcuenta.", contexto.ToString())));
+        Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no pasa apuntes de un tercero a otra subcuenta.", contexto.ToString(), null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Pasa todos los apuntes del ejercicio de <paramref name="cuentaAntigua"/> a <paramref name="cuentaNueva"/> en una operación (contabilidad/cuenta-contable/
@@ -162,7 +163,8 @@ public interface IMotorAsientos
     /// </summary>
     Task<Resultado<Guid>> SustituirCuentaAsync(ContextoSociedadEjercicio contexto, string cuentaAntigua, string cuentaNueva, Actor actor, string motivo,
         Func<ISesionDatos, Task<Resultado>>? antes = null, Func<ISesionDatos, Task<Resultado>>? despues = null) =>
-        Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no sustituye subcuentas.", contexto.ToString())));
+        Task.FromResult(Resultado<Guid>.Fallo(new Error("Asientos.NoDisponible", "Este motor no sustituye subcuentas.", contexto.ToString(), null,
+            "Es un fallo del programa, no de tus datos: copia este aviso y pásalo a quien te da soporte.")));
 
     /// <summary>
     /// Puntea o despuntea apuntes desde el Mayor (contabilidad/mayor 2026-11-11 20:05), también de asientos automáticos y de

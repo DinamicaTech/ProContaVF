@@ -380,7 +380,8 @@ public sealed class ServicioResumenRetenciones(IBaseDatos bd, ServicioTgvi tgvi,
         var d = await Calcular180Async(ctx, c);
         if (d.Arrendadores.Count == 0)
             return Resultado<(Declaracion180, DeclaracionInformativa)>.Fallo(new Error("Modelo180.SinAlquileres", $"No hay alquileres con retención en {ctx.Ejercicio}.", registro,
-                "El 180 resume las retenciones de los alquileres que paga la empresa; sin ellos no se presenta."));
+                "El 180 resume las retenciones de los alquileres que paga la empresa; sin ellos no se presenta.",
+                "No hace falta presentarlo. Si pagaste alquileres con retención, revisa que sus facturas de compra lleven la retención y vuelve a calcularlo."));
         if (!d.Valida)
             return Resultado<(Declaracion180, DeclaracionInformativa)>.Fallo(new Error("Modelo180.Errores", $"El 180 de {ctx.Ejercicio} no se puede presentar todavía.", registro,
                 string.Join(" ", d.Errores), "Completa los datos que se indican y vuelve a intentarlo."));

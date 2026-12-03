@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Asignacion;
 using ProConta.Norma43.Busqueda;
 using ProConta.Norma43.Conciliacion;
@@ -449,7 +450,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer los ejercicios de la sociedad: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer los ejercicios de la sociedad.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
             return;
         }
         await CargarAsync();
@@ -479,7 +480,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = $"No he podido leer las líneas bancarias: {ex.Message} Pulsa Actualizar (F5) para volver a intentarlo.";
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer las líneas bancarias.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
         }
     }
 
@@ -651,8 +652,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         try { await trabajo(); }
         catch (Exception ex)
         {
-            _dialogos.Preguntar($"No se ha podido {queHacia}", $"La base de datos ha respondido: {ex.Message} No se ha cambiado nada que no se haya confirmado. Actualiza (F5) y vuelve a intentarlo.", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            _dialogos.MostrarErrores($"No se ha podido {queHacia}", [ErrorDeExcepcion.Explicar(ex, "N43.AccionFallida", $"No he podido {queHacia}: no se ha cambiado nada que no se haya confirmado.",
+                "La base de datos no ha aceptado el cambio (conexión perdida, base de datos ocupada u otra persona cambiando las mismas líneas).",
+                "Pulsa Actualizar (F5) y vuelve a intentarlo; si sigue, copia el aviso y pásalo a quien te da soporte.")]);
         }
         finally
         {
@@ -684,10 +686,10 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     private void InformarRechazos(string titulo, IReadOnlyDictionary<int, IReadOnlyList<Error>> rechazadas, int hechas, string queSiHizo)
     {
         if (rechazadas.Count == 0) return;
-        var detalles = rechazadas.SelectMany(r => r.Value.Select(e => e.TextoOperador())).Distinct().Take(40).ToList();
-        _dialogos.Preguntar(titulo,
+        var errores = rechazadas.SelectMany(r => r.Value).DistinctBy(e => e.TextoOperador()).Take(40).ToList();
+        _dialogos.MostrarErrores(titulo, errores,
             (hechas > 0 ? $"{queSiHizo}. " : "") + $"{Formatos.Plural(rechazadas.Count, "línea no se ha podido tratar", "líneas no se han podido tratar")}: cada aviso dice por qué y cómo resolverlo.",
-            detalles, new OpcionMensaje("Entendido", "Cierra el aviso; las líneas que fallaron siguen como estaban", Principal: true, Cancelar: true));
+            new OpcionMensaje("Entendido", "Cierra el aviso; las líneas que fallaron siguen como estaban", Principal: true, Cancelar: true));
     }
 
     public Task AsignarCuentaAsync() => Ejecutar(async () =>
@@ -1087,7 +1089,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     }
 
     private void Informar(string titulo, Error e) =>
-        _dialogos.Preguntar(titulo, e.TextoOperador(), null, new OpcionMensaje("Entendido", "Cierra el aviso; no se ha cambiado nada", Principal: true, Cancelar: true));
+        _dialogos.MostrarErrores(titulo, [e], null, new OpcionMensaje("Entendido", "Cierra el aviso; no se ha cambiado nada", Principal: true, Cancelar: true));
 
     private static string FiltroMinuscula(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 
@@ -1227,7 +1229,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         var r = await _servicio.TraspasoAsync(_contexto.Trabajo.IdSociedad, cargo.Id, abono.Id, _contexto.Actor);
         await RefrescarLineasAsync([cargo.Id, abono.Id]);
         if (r.Rechazadas.Count > 0)
-            _dialogos.Preguntar("No se ha registrado el traspaso", r.Rechazadas.Values.First().TextoOperador(), null,
+            _dialogos.MostrarErrores("No se ha registrado el traspaso", [r.Rechazadas.Values.First()], null,
                 new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
         else _contexto.Avisar("Traspaso registrado: las dos líneas van a la cuenta puente. Contabilízalas con Ctrl+E.");
     }, "registrar el traspaso");

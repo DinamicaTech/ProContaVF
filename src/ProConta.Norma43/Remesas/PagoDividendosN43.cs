@@ -40,7 +40,7 @@ public sealed partial class ServicioRemesasN43
             : !l.EsCargo ? new Error("Dividendos.NoEsCargo", "Un pago de dividendos es un cargo del banco y este movimiento es un abono.", l.Rotulo, null, "Elige el cargo con que se pagaron.")
             : l.IdAsiento is not null ? new Error("Dividendos.Contabilizada", "El movimiento ya está contabilizado.", l.Rotulo, "El pago cambia su cuenta.",
                 "Deshaz antes su asiento («Deshacer el asiento…») si lo generó ProContaVF, y vuelve a intentarlo.")
-            : l.EjercicioCerrado ? new Error("Dividendos.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", null)
+            : l.EjercicioCerrado ? new Error("Dividendos.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
     }
 
@@ -88,7 +88,8 @@ public sealed partial class ServicioRemesasN43
                     return ResultadoRemesaN43.Fallo(new Error("Dividendos.SocioNoActivo", "Uno de los socios ya no es socio activo de la sociedad.", l.Rotulo,
                         "Se le ha quitado el rol mientras tenías el diálogo abierto.", "Vuelve a abrir «Pago de dividendos…»."));
                 if (so.Error is { } e)
-                    return ResultadoRemesaN43.Fallo(new Error("Dividendos.SinCuenta526", e, l.Rotulo, "Cada pago va a la 526 del socio que lo cobra.", null));
+                    return ResultadoRemesaN43.Fallo(new Error("Dividendos.SinCuenta526", e, l.Rotulo, "Cada pago va a la 526 del socio que lo cobra.",
+                        "Créala desde la ficha del socio (Terceros, pestaña Roles › Socio) y vuelve a abrir «Pago de dividendos…»."));
                 preparados.Add((so, p.Importe));
             }
             await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", l.Id);

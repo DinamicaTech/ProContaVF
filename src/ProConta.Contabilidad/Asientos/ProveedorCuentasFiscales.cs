@@ -94,5 +94,6 @@ public sealed class ProveedorCuentasFiscales(IBaseDatos bd) : ProveedorBase
 
     public override Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
         Task.FromResult(Resultado<RegistroMantenimiento>.Fallo(new Error("CuentasFiscales.SoloConsulta",
-            "Las cuentas fiscales del trimestre no se cambian desde aquí: " + MotivoSoloConsulta, registro.Texto("Prefijo"))));
+            "Las cuentas fiscales del trimestre no se cambian desde aquí: " + MotivoSoloConsulta, registro.Texto("Prefijo"), null,
+            "No hace falta guardar nada: la lista es solo de consulta. Si crees que falta o sobra una cuenta, copia este aviso y pásalo a quien te da soporte.")));
 }

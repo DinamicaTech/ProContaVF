@@ -50,7 +50,7 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
             : l.Explotada ? new Error("ActivoN43.Explotada", "Este movimiento está desglosado.", l.Rotulo, null, "Usa antes «Deshacer explosión» si hay que repetirlo.")
             : l.IdAsiento is not null ? new Error("ActivoN43.Contabilizada", "El movimiento ya está contabilizado.", l.Rotulo, $"«{que}» genera su asiento.",
                 "Deshaz antes su asiento («Deshacer el asiento…») si lo generó ProContaVF, y vuelve a intentarlo.")
-            : l.EjercicioCerrado ? new Error("ActivoN43.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", null)
+            : l.EjercicioCerrado ? new Error("ActivoN43.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
     }
 
@@ -91,7 +91,8 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
                 return Resultado<string>.Fallo(new Error("ActivoN43.YaConciliada", $"Esa operación de {op.CodigoActivo} ya está conciliada con otro movimiento.", l.Rotulo, null,
                     "Vuelve a abrir el diálogo: ya no aparece entre las pendientes."));
             if (op.EsCompra != l.EsCargo)
-                return Resultado<string>.Fallo(new Error("ActivoN43.SentidoCambiado", l.EsCargo ? "Un cargo del banco solo se concilia con una compra." : "Un abono del banco solo se concilia con una venta.", l.Rotulo));
+                return Resultado<string>.Fallo(new Error("ActivoN43.SentidoCambiado", l.EsCargo ? "Un cargo del banco solo se concilia con una compra." : "Un abono del banco solo se concilia con una venta.", l.Rotulo,
+                    "La operación elegida ha cambiado de sentido mientras tenías el diálogo abierto.", "Vuelve a abrir el diálogo y elige una operación del mismo sentido que el movimiento."));
             var idEj = await s.EscalarAsync("SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ? AND Ejercicio = ?", idSociedad, l.Ejercicio);
             if (idEj is null or DBNull)
                 return Resultado<string>.Fallo(new Error("ActivoN43.SinEjercicio", $"La sociedad no tiene el ejercicio {l.Ejercicio}.", l.Rotulo, null,
