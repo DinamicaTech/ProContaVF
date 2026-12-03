@@ -1,0 +1,61 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.PlanCuentas.VistaEvaluacionCuentas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Diálogos «Dar de baja…» y «Eliminar…»: DataContext = EvaluacionCuentasVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <StackPanel Width="640">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" />
+    <Grid Margin="0,10,0,2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="0" Text="Cuenta" Style="{StaticResource Texto.Apagado}" />
+      <TextBlock Grid.Column="1" Text="Resultado" Style="{StaticResource Texto.Apagado}" />
+    </Grid>
+    <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding Filas}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,4">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="200" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                  <TextBlock Text="{Binding Codigo}" FontFamily="{StaticResource Fuente.Mono}" />
+                  <TextBlock Text="{Binding Nombre}" Foreground="{StaticResource Pincel.Texto2}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Nombre}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" TextWrapping="Wrap">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding SePuede}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                  <Run Text="{Binding Resultado, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Texto, Mode=OneWay}" Foreground="{StaticResource Pincel.Tinta}" />
+                </TextBlock>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <pc:Nota Tipo="Info" Margin="0,10,0,0" Visibility="{Binding HaySugeridas, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="{Binding TextoSugeridas}" TextWrapping="Wrap" />
+        <Button Content="{Binding TextoBotonBaja}" Style="{StaticResource Boton.Pequeno}" Command="{Binding DarDeBajaCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                ToolTip="Cierra este diálogo y abre «Dar de baja» con esas subcuentas: dejan de salir en los buscadores y conservan su historia" />
+      </StackPanel>
+    </pc:Nota>
+    <TextBlock Text="{Binding Irreversible}" Foreground="{StaticResource Pincel.Rojo}" FontWeight="SemiBold" Margin="0,10,0,0"
+               Visibility="{Binding Irreversible, Converter={StaticResource Visible}}" />
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayError, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></pc:Nota>
+  </StackPanel>
+</UserControl>

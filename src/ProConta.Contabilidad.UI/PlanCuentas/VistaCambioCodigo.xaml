@@ -1,0 +1,89 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.PlanCuentas.VistaCambioCodigo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Diálogo «Cambiar código…» y fusión: DataContext = CambioCodigoVM -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <StackPanel Width="620">
+    <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" />
+    <TextBlock Text="Código nuevo" Style="{StaticResource Texto.Apagado}" Margin="0,12,0,3" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}" />
+    <TextBox x:Name="CodigoNuevo" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}" Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged, Delay=350}" Style="{StaticResource Campo.Mono}" Width="160" HorizontalAlignment="Left" MaxLength="30"
+             AutomationProperties.Name="Código nuevo"
+             ToolTip="Escribe el código completo de la subcuenta. Si ya existe, se enseñan las dos para fusionarlas" />
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" /></pc:Nota>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayBloqueo, Converter={StaticResource Visible}}"><TextBlock Text="{Binding TextoBloqueo}" TextWrapping="Wrap" /></pc:Nota>
+
+    <!-- Fusión: las dos lado a lado -->
+    <StackPanel Visibility="{Binding EsFusion, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+      <Button Content="{Binding TextoIntercambiar}" Command="{Binding IntercambiarCommand}" Style="{StaticResource Boton.Pequeno}" HorizontalAlignment="Left" Margin="0,0,0,8"
+              Visibility="{Binding ModoFusion, Converter={StaticResource Visible}}" AutomationProperties.Name="Cambiar cuál se queda"
+              ToolTip="Cambia cuál de las dos se queda: la otra se va y todo lo suyo pasa a esta" />
+      <TextBlock TextWrapping="Wrap" Visibility="{Binding ConCodigo, Converter={StaticResource Visible}}">
+        <Run Text="{Binding Propuesta.CodigoNuevo, Mode=OneWay, StringFormat='La {0} ya existe. Puedes fusionarlas: todo lo de la '}" /><Run Text="{Binding Origen.Codigo, Mode=OneWay}" /><Run Text=" pasa a la que se queda y se borra del ejercicio de trabajo y los posteriores (en los anteriores no se toca)." />
+      </TextBlock>
+      <Grid Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="140" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="1" Style="{StaticResource Texto.Apagado}" Text="{Binding Origen.Codigo, StringFormat='Se va: {0}'}" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="2" Style="{StaticResource Texto.Apagado}" Text="{Binding Propuesta.CodigoNuevo, StringFormat='Se queda: {0}'}" FontWeight="SemiBold" />
+        </Grid>
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Comparacion}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,3">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="{Binding Dato}" Foreground="{StaticResource Pincel.Texto2}" />
+                  <TextBlock Grid.Column="1" Text="{Binding SeVa}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding SeQueda}" TextWrapping="Wrap" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+      <TextBlock Text="Datos que se conservan" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+      <RadioButton GroupName="Datos" IsChecked="{Binding DatosDeLaQueSeVa}" Margin="0,2"
+                   ToolTip="La que se queda tomará el nombre, la descripción y el centro de coste de la que se va">
+        <TextBlock Text="{Binding TextoDatosVa}" TextWrapping="Wrap" MaxWidth="590" />
+      </RadioButton>
+      <RadioButton GroupName="Datos" IsChecked="{Binding DatosDeLaQueSeQueda}" Margin="0,2"
+                   ToolTip="La que se queda conserva su nombre, su descripción y su centro de coste">
+        <TextBlock Text="{Binding TextoDatosQueda}" TextWrapping="Wrap" MaxWidth="590" />
+      </RadioButton>
+      <TextBlock Text="{Binding TextoQueda}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" Margin="0,6,0,0" />
+    </StackPanel>
+
+    <!-- Qué cambia -->
+    <StackPanel Visibility="{Binding HayResumen, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+      <TextBlock Text="Qué cambia" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,3" />
+      <ItemsControl ItemsSource="{Binding Resumen}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="0,1">
+              <TextBlock DockPanel.Dock="Left" Width="260" Text="{Binding Dato}" Foreground="{StaticResource Pincel.Texto2}" />
+              <TextBlock Text="{Binding SeVa}" TextWrapping="Wrap" />
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" Margin="0,6,0,0"
+                 Text="Cada apunte queda en el registro de cambios con el motivo del cambio de código. Los asientos automáticos no quedan como «modificados a mano»." />
+    </StackPanel>
+    <pc:Nota Tipo="Error" Margin="0,10,0,0" Visibility="{Binding HayError, Converter={StaticResource Visible}}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></pc:Nota>
+  </StackPanel>
+</UserControl>
