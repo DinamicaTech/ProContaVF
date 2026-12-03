@@ -13,4 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ProConta.Nucleo\ProConta.Nucleo.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProConta.Datos.Tests" />
+  </ItemGroup>
 </Project>

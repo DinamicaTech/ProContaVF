@@ -48,6 +48,9 @@ public sealed partial class BuscadorTercerosVM
 
     private void MostrarError(string titulo, string texto) => _dialogos?.Preguntar(titulo, texto, null, Cerrar);
 
+    /// <summary>Error que bloquea, con el aviso común: mensaje, causa, qué hacer y detalle técnico.</summary>
+    private void MostrarError(string titulo, Nucleo.Resultados.Error error) => _dialogos?.MostrarErrores(titulo, [error], null, Cerrar);
+
     private bool ComprobarFichasSinCambios(IReadOnlyCollection<int> ids, string accion)
     {
         var conCambios = _modulo!.FichasConCambios(ids);
@@ -68,7 +71,7 @@ public sealed partial class BuscadorTercerosVM
         if (!ComprobarFichasSinCambios(ids, "eliminar")) return;
         IReadOnlyList<DiagnosticoTercero> diags;
         try { diags = await Task.Run(() => servicio.DiagnosticarAsync(ids)); }
-        catch (ExcepcionDatos ex) { MostrarError("No he podido revisar las fichas", ex.Error.TextoOperador()); return; }
+        catch (ExcepcionDatos ex) { MostrarError("No he podido revisar las fichas", ex.Error); return; }
         var si = diags.Where(d => d.SePuedeEliminar).ToList();
         var no = diags.Where(d => !d.SePuedeEliminar).ToList();
         var motivos = no.Select(d => $"{d.Nombre} (Id {d.IdTercero}): {string.Join(" ", d.Impedimentos)}").ToList();
@@ -108,12 +111,12 @@ public sealed partial class BuscadorTercerosVM
         try
         {
             var r = await Task.Run(() => servicio.EliminarAsync(aEliminar, _s.Actor));
-            if (!r.EsCorrecto) { MostrarError("No he eliminado las fichas", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { MostrarError("No he eliminado las fichas", r.Error!); return; }
             _modulo.TercerosCambiados();
             if (r.Valor.Eliminadas.Count == aEliminar.Count && r.Valor.Textos.Count <= 1) _modulo.Avisar(string.Join(" ", r.Valor.Textos));
             else _dialogos.Preguntar("Terceros eliminados", $"He eliminado {Fichas(r.Valor.Eliminadas.Count)}.", r.Valor.Textos, Cerrar);
         }
-        catch (ExcepcionDatos ex) { MostrarError("No he eliminado las fichas", ex.Error.TextoOperador()); }
+        catch (ExcepcionDatos ex) { MostrarError("No he eliminado las fichas", ex.Error); }
     }
 
     private static string Fichas(int n) => n == 1 ? "1 ficha" : $"{n} fichas";
@@ -172,7 +175,7 @@ public sealed partial class BuscadorTercerosVM
             var buena = diags[indice];
             var repetidas = diags.Where(d => d.IdTercero != buena.IdTercero).Select(d => d.IdTercero).ToList();
             var p = await Task.Run(() => servicio.ProponerFusionAsync(buena.IdTercero, repetidas));
-            if (!p.EsCorrecto) { MostrarError("No se pueden fusionar", p.Error!.TextoOperador()); return; }
+            if (!p.EsCorrecto) { MostrarError("No se pueden fusionar", p.Error!); return; }
             if (!p.Valor.SePuedeFusionar)
             {
                 var o = _dialogos.Preguntar("No se pueden fusionar todavía", "Antes hay que resolver esto en las fichas:", p.Valor.Impedimentos,
@@ -187,7 +190,7 @@ public sealed partial class BuscadorTercerosVM
             _modulo.CerrarFichas(ids);
             var r = await Task.Run(() => servicio.FusionarAsync(buena.IdTercero, repetidas, _s.Actor, _s.Contexto));
             _modulo.TercerosCambiados();
-            if (!r.EsCorrecto) { MostrarError("No he fusionado las fichas", r.Error!.TextoOperador()); return; }
+            if (!r.EsCorrecto) { MostrarError("No he fusionado las fichas", r.Error!); return; }
             var fin = _dialogos.Preguntar("Fichas fusionadas", $"{buena.Nombre} tiene ya todo lo de las otras fichas.", r.Valor.Textos,
                 new OpcionMensaje("Abrir la ficha", $"Abre la ficha de {buena.Nombre}", Principal: true), Cerrar);
             if (fin == 0) _modulo.AbrirFicha(buena.IdTercero);
@@ -195,7 +198,7 @@ public sealed partial class BuscadorTercerosVM
         catch (ExcepcionDatos ex)
         {
             _modulo.TercerosCambiados();
-            MostrarError("No he fusionado las fichas", ex.Error.TextoOperador());
+            MostrarError("No he fusionado las fichas", ex.Error);
         }
     }
 }

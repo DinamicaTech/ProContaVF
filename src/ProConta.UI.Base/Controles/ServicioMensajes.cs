@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ProConta.Nucleo.Resultados;
 
 namespace ProConta.UI.Base.Controles;
 
@@ -20,8 +21,7 @@ public static class ServicioMensajes
 {
     public static int Preguntar(Window? propietario, string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones)
     {
-        var dialogo = new DialogoProConta { Title = titulo, Owner = propietario ?? Application.Current?.MainWindow, Width = 640 };
-        if (dialogo.Owner is null) dialogo.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var dialogo = Nuevo(propietario, titulo);
         var cuerpo = new StackPanel();
         cuerpo.Children.Add(new TextBlock { Text = mensaje, TextWrapping = TextWrapping.Wrap, LineHeight = 20 });
         if (detalles is { Count: > 0 })
@@ -37,19 +37,48 @@ public static class ServicioMensajes
                 BorderThickness = new Thickness(1), BorderBrush = (Brush)dialogo.FindResource("Pincel.Linea"), Background = (Brush)dialogo.FindResource("Pincel.Fondo")
             });
         }
-        dialogo.Content = cuerpo;
+        // Un aviso con detalles se puede copiar entero (también lo que no cabe en la lista), para pegarlo en un correo o una nota.
+        return Mostrar(dialogo, cuerpo, detalles is { Count: > 0 } ? TextoCopiable(titulo, mensaje, detalles) : null, opciones);
+    }
 
+    /// <summary>
+    /// Aviso común de errores (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida): cada error con su mensaje, el
+    /// registro afectado, la causa y «Qué hacer», y el desplegable «Detalle técnico» con «Copiar el detalle» cuando lo tiene;
+    /// «Copiar» lleva todo el aviso al portapapeles. Sin opciones, un «Entendido». Devuelve el índice de la opción elegida.
+    /// Los errores de validación de un campo no van aquí: se señalan en su campo (borde rojo, tooltip y resumen).
+    /// </summary>
+    public static int MostrarErrores(Window? propietario, string titulo, IReadOnlyList<Error> errores, string? explicacion = null, params OpcionMensaje[] opciones)
+    {
+        var dialogo = Nuevo(propietario, titulo);
+        var cuerpo = AvisoErrores.Cuerpo(dialogo, errores, explicacion);
+        var desplazable = new ScrollViewer
+        {
+            Content = cuerpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            MaxHeight = SystemParameters.WorkArea.Height * 0.6,
+        };
+        return Mostrar(dialogo, desplazable, AvisoErrores.TextoCopiable(titulo, errores, explicacion), AvisoErrores.Opciones(opciones));
+    }
+
+    private static DialogoProConta Nuevo(Window? propietario, string titulo)
+    {
+        var dialogo = new DialogoProConta { Title = titulo, Owner = propietario ?? Application.Current?.MainWindow, Width = 640 };
+        if (dialogo.Owner is null) dialogo.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        return dialogo;
+    }
+
+    private static int Mostrar(DialogoProConta dialogo, UIElement cuerpo, string? copiable, OpcionMensaje[] opciones)
+    {
+        dialogo.Content = cuerpo;
         var elegida = Array.FindIndex(opciones, o => o.Cancelar);
         var botones = new StackPanel { Orientation = Orientation.Horizontal };
-        if (detalles is { Count: > 0 })
+        if (copiable is not null)
         {
-            // Un aviso con detalles se puede copiar entero (también lo que no cabe en la lista), para pegarlo en un correo o una nota.
-            var copiar = new Button { Content = "Copiar", ToolTip = "Copia al portapapeles el título, el mensaje y todos los detalles", Style = (Style)dialogo.FindResource("Boton.Enlace"), Margin = new Thickness(0, 0, 8, 0) };
+            var copiar = new Button { Content = "Copiar", ToolTip = "Copia al portapapeles el aviso entero, para pegarlo en un correo o una nota", Style = (Style)dialogo.FindResource("Boton.Enlace"), Margin = new Thickness(0, 0, 8, 0) };
             copiar.Click += (_, _) =>
             {
                 try
                 {
-                    Clipboard.SetText(TextoCopiable(titulo, mensaje, detalles));
+                    Clipboard.SetText(copiable);
                     copiar.Content = "Copiado";
                 }
                 catch (System.Runtime.InteropServices.ExternalException)

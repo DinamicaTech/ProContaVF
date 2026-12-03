@@ -1003,9 +1003,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     {
         TextoOcupado = "";
         ErrorFicha = string.Join(" ", errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje));
-        _modulo.Dialogos.Preguntar(titulo, errores.Count == 1 ? errores[0].Mensaje : $"Hay {errores.Count} cosas que corregir:",
-            errores.Count == 1 ? (errores[0].AccionCorrectora is { } a ? [a] : null) : [.. errores.Select(e => e.AccionCorrectora is { } x ? $"{e.Mensaje} {x}" : e.Mensaje)],
-            new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+        _modulo.Dialogos.MostrarErrores(titulo, errores, errores.Count == 1 ? null : $"Hay {errores.Count} cosas que corregir:");
     }
 
     /// <summary>Tras exportar o deshacer: la lista (la factura cambia de pestaña) y la ficha, con su asiento.</summary>
@@ -1166,7 +1164,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             if (!r.EsCorrecto)
             {
                 var e = r.Error!;
-                _modulo.Dialogos.Preguntar("No he podido separar las facturas", e.Mensaje, e.AccionCorrectora is { } a ? [a] : null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+                _modulo.Dialogos.MostrarErrores("No he podido separar las facturas", [e]);
                 return;
             }
             var segunda = r.Valor;
@@ -1283,7 +1281,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             {
                 var e = resultado.Error!;
                 if (!silencioso || e.Codigo != "Compras.SinCarpetaDocumentos")
-                    _modulo.Dialogos.Preguntar("No he podido buscar los PDF nuevos", e.Mensaje, e.AccionCorrectora is { } a ? [a] : null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+                    _modulo.Dialogos.MostrarErrores("No he podido buscar los PDF nuevos", [e]);
                 return;
             }
             var registrados = resultado.Valor.Count(r => r.Registrada);

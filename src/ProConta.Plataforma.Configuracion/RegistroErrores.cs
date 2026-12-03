@@ -88,6 +88,40 @@ public sealed class RegistroErrores
         return Escribir(Formatear(ahora, contexto, donde, Resumen(error), error.ToString()), Ruta(ahora));
     }
 
+    /// <summary>Texto de cabecera de los errores de la BD que el traductor no sabe explicar.</summary>
+    public const string TipoErrorDatos = "error de la base de datos sin traducir";
+
+    /// <summary>
+    /// Guarda un error de la BD que el traductor no sabe explicar («Datos.Fallo», plataforma/registro-errores 2026-12-03), con el
+    /// texto de Access y su SQL. El operador ya ha visto su aviso traducido: esto no cambia lo que ve. Devuelve la ruta o null.
+    /// </summary>
+    public string? RegistrarErrorDatos(ProConta.Datos.Persistencia.ExcepcionDatos error, string donde = "Base de datos (error sin traducir)")
+    {
+        ContextoError contexto;
+        try { contexto = Contexto(); }
+        catch (Exception ex) { contexto = new ContextoError("ProContaVF", "?", Pantalla: $"(no se pudo leer el contexto: {ex.GetType().Name})"); }
+        var ahora = _ahora();
+        var resumen = error.Error.DetalleTecnico is { Length: > 0 } d ? d.Split(" | SQL: ")[0] : error.Error.Mensaje;
+        var detalle = (error.Error.DetalleTecnico ?? "") + Environment.NewLine + Environment.NewLine + error;
+        return Escribir(Formatear(ahora, contexto, donde, resumen, detalle, TipoErrorDatos), Ruta(ahora));
+    }
+
+    /// <summary>
+    /// Escucha los errores de la BD sin traducir (<see cref="ProConta.Datos.Persistencia.ErroresDatosSinTraducir"/>) y los guarda
+    /// en este registro. La App y el conector lo llaman al arrancar; al liberar el resultado se deja de escuchar.
+    /// </summary>
+    public IDisposable EscucharErroresDatos()
+    {
+        void Guardar(ProConta.Datos.Persistencia.ExcepcionDatos e) => RegistrarErrorDatos(e);
+        ProConta.Datos.Persistencia.ErroresDatosSinTraducir.Ocurrido += Guardar;
+        return new Suscripcion(() => ProConta.Datos.Persistencia.ErroresDatosSinTraducir.Ocurrido -= Guardar);
+    }
+
+    private sealed class Suscripcion(Action quitar) : IDisposable
+    {
+        public void Dispose() => quitar();
+    }
+
     /// <summary>
     /// Añade un error que no llega como excepción (un cierre brusco que Windows anotó en su visor de eventos, registro-errores
     /// 2026-11-28) con su fecha y hora reales, en el fichero del mes de esa fecha. Devuelve la ruta, o null si no se pudo escribir.
@@ -191,10 +225,10 @@ public sealed class RegistroErrores
     public static string Formatear(DateTime fecha, ContextoError c, string donde, Exception error) =>
         Formatear(fecha, c, donde, Resumen(error), error.ToString());
 
-    private static string Formatear(DateTime fecha, ContextoError c, string donde, string resumen, string detalle)
+    private static string Formatear(DateTime fecha, ContextoError c, string donde, string resumen, string detalle, string tipo = "error inesperado")
     {
         var sb = new StringBuilder();
-        sb.Append("==== ").Append(fecha.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(" · ").Append(c.Programa).AppendLine(" · error inesperado");
+        sb.Append("==== ").Append(fecha.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(" · ").Append(c.Programa).Append(" · ").AppendLine(tipo);
         void Linea(string etiqueta, string? valor)
         {
             if (!string.IsNullOrWhiteSpace(valor)) sb.Append(etiqueta).Append(": ").AppendLine(valor);

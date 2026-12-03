@@ -19,6 +19,8 @@ var version = typeof(ServicioConector).Assembly.GetCustomAttribute<AssemblyInfor
 string? entornoRegistro = null;
 var registro = new RegistroErrores(() => new ContextoError("Conector de Claude Desktop", version, entornoRegistro, Valor("--bd"), Valor("--operador") ?? Environment.UserName));
 registro.Purgar();
+// Los errores de la BD que el traductor no sabe explicar quedan guardados con su SQL (la herramienta sigue devolviendo su texto).
+registro.EscucharErroresDatos();
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 {
     if (e.ExceptionObject is not Exception ex) return;

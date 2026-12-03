@@ -34,10 +34,8 @@ public sealed record ServiciosFacturacion(
 public sealed record EleccionConcepto(Concepto? Concepto);
 
 /// <summary>Diálogos de facturación (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
-public interface IDialogosFacturacion
+public interface IDialogosFacturacion : IDialogosBase
 {
-    int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones);
-
     /// <summary>Abre un fichero con el programa predeterminado de Windows (el visor de PDF); si no puede, lo explica.</summary>
     void AbrirArchivo(string ruta);
 
