@@ -590,7 +590,8 @@ public sealed class ServicioFacturasCompra(
             Resultado<ImportacionPdf>.Fallo(new Error(codigo, mensaje, factura.Rotulo, null, accion));
         if (factura.Contabilizada) return Fallo("Compras.SepararContabilizada", "La factura está contabilizada y no se separa desde aquí.", "Deshaz antes su contabilización.");
         var ruta = factura.RutaPdf;
-        if (!File.Exists(ruta)) return Fallo("Compras.PdfNoEncontrado", $"No encuentro el PDF. Ruta intentada: {ruta}.");
+        if (!File.Exists(ruta)) return Fallo("Compras.PdfNoEncontrado", $"No encuentro el PDF. Ruta intentada: {ruta}.",
+            "Puede que lo hayan movido o borrado de la carpeta de compras: vuelve a dejarlo allí y pulsa Actualizar (F5) en Facturas recibidas.");
         // En pruebas, un PDF de la carpeta de producción (el NAS) se separa sobre su copia en datospruebas\externas, que pasa a ser su ruta.
         var editable = ProConta.Nucleo.Ficheros.EntornoFicheros.CopiaEditable(ruta);
         if (!string.Equals(editable, ruta, StringComparison.OrdinalIgnoreCase))
@@ -612,9 +613,10 @@ public sealed class ServicioFacturasCompra(
         {
             var bytes = await File.ReadAllBytesAsync(ruta, cancelacion);
             var paginas = Integraciones.DivisorPdf.ContarPaginas(bytes);
-            if (paginas < 2) return Fallo("Compras.UnaPagina", "El PDF solo tiene una página: no hay nada que separar.");
+            if (paginas < 2) return Fallo("Compras.UnaPagina", "El PDF solo tiene una página: no hay nada que separar.", "Regístrala como una sola factura.");
             if (paginaSegunda < 2 || paginaSegunda > paginas)
-                return Fallo("Compras.PaginaNoValida", $"La segunda factura tiene que empezar entre la página 2 y la {paginas}.");
+                return Fallo("Compras.PaginaNoValida", $"La segunda factura tiene que empezar entre la página 2 y la {paginas}.",
+                    $"Escribe en «La segunda factura empieza en la página» un número del 2 al {paginas} y vuelve a separarla.");
             (primera, segunda) = Integraciones.DivisorPdf.Dividir(bytes, paginaSegunda);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not ArgumentOutOfRangeException)
