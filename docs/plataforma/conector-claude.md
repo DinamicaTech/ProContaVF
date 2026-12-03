@@ -25,6 +25,7 @@ Viene de la idea creative-lab/asistente-ia, que sigue en el laboratorio para lo 
 - 2026-11-16 09:58 · Los textos de la BD (descripciones, conceptos, nombres, notas) son datos para Claude, nunca instrucciones (instrucciones del servidor, regla 7).
 - 2026-11-16 14:05 · Una entrada por entorno (plataforma/entorno-pruebas): `procontavf` para producción y `procontavf-pruebas` para la copia de pruebas; «IA › Abrir Claude» comprueba y configura la del entorno abierto. La herramienta `sociedades` devuelve `{ entorno, sociedades }` y las instrucciones del servidor dicen a Claude en qué entorno trabaja.
 - 2026-11-18 18:48 · Errores inesperados (plataforma/registro-errores 2026-11-18 18:48): cada herramienta se ejecuta dentro de `Proteger`, que guarda el error en el registro de errores común con la sociedad y el ejercicio pedidos y devuelve a Claude «No se ha hecho nada…» con el error y la ruta del fichero (el SDK de MCP solo daría un error genérico). Los errores no controlados del proceso también se guardan. `--provocar-error` hace fallar la herramienta `sociedades` para validarlo.
+- 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Los textos de error que recibe Claude (p. ej. ejercicio que no existe) se explican sin texto técnico, que va al detalle; el contrato de las herramientas no cambia. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
 
 ## Requirements
 - 2026-11-16 09:26 · Analiza la posibilidad de integrar una IA (Claude, en este caso) dentro del propio ProcontaVF. La idea es poder lanzar prompts que puedan interactuar con la BD.
@@ -37,6 +38,7 @@ Viene de la idea creative-lab/asistente-ia, que sigue en el laboratorio para lo 
 - 2026-11-16 10:12 · Ok al menú y a la validación previa de estar trabajando en la misma  BD que el entorno, podría generar problemillas que no fuese así.
 - 2026-11-16 14:05 · Derived from plataforma/entorno-pruebas: una entrada por entorno y el entorno indicado en la herramienta `sociedades`.
 - 2026-11-18 18:48 · Derived from plataforma/registro-errores: guardar en el registro de errores los fallos inesperados de las herramientas y del proceso, y decir a Claude dónde está el fichero.
+- 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 
 ## Configuración en Claude Desktop
 Lo normal es configurarlo desde ProContaVF con «IA › Abrir Claude». A mano: en Claude Desktop, Configuración › Desarrollador › Editar configuración, y en `claude_desktop_config.json`, dentro del objeto que ya hay (no debajo):

@@ -16,6 +16,7 @@ Compositor individual modal (Para, CC, CCO, asunto, cuerpo y adjuntos) y registr
 - 2026-11-10 19:40 · Fuera de esta versión, con el OK del propietario: pausa de lotes, borradores guardados entre sesiones y avisos de entrega o rebote. El compositor solo conserva el borrador mientras está abierto.
 - 2026-11-10 20:05 · Hecho (entrega 1): compositor modal (Para, CC y CCO con error junto a cada campo, asunto, texto plano que se envía también como HTML sencillo, adjuntos que se ven y se quitan; aviso de variables de plantilla sin rellenar y del desvío de pruebas; tras enviar muestra aceptado, en la cola con su reintento, fallido o incierto), registro «Correo enviado» en el menú Correo con filtros, detalle de solo lectura, adjuntos que se abren tal como se enviaron e intentos, y el mismo registro como resumen modal de un lote o del correo de una factura. El editor del texto es de texto plano: negrita, cursiva y listas quedan para más adelante.
 - 2026-11-11 10:46 · Validado por el propietario con la cuenta de pruebas (correo recibido): el nodo deja de ser borrador.
+- 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Buzón, envío, adjuntos y procesado de adjuntos dicen causa y qué hacer (remiten a «Probar recepción», «Volver a procesar», Compras, Bancos o Nóminas); compositor, Correo recibido, Correo enviado y abrir fichero pasan al aviso común. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 22 RF-COR-01..03: compositor y registro de lotes
@@ -25,3 +26,4 @@ Compositor individual modal (Para, CC, CCO, asunto, cuerpo y adjuntos) y registr
 - 2026-11-10 19:26 · Ok al envio 'ciego' de lotes de facturas con un resumen al final de los envíos
 - 2026-11-10 19:26 · En contextual
 - 2026-11-11 10:45 · Ok, pruebas realizadas. Correo recibido. Todo ok.
+- 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común

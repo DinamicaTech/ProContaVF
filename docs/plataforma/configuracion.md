@@ -19,6 +19,7 @@ Resolutor único de la ubicación de datos y de la ruta exacta de la BD (CFG-GLO
 - 2026-11-01 09:31 · Validado por el propietario (desarrollos base).
 - 2026-11-16 14:05 · Al arrancar, `ComprobadorArranque` abre la BD en solo lectura y usa el diagnóstico de datos/esquema: solo una BD actualizada es compatible; más nueva, parcial o ajena se rechaza con su motivo; si solo le faltan migraciones del catálogo, ofrece «Actualizar ahora», que aplica el ActualizadorEsquema con su copia previa en `copias-esquema` junto a la BD y después entra (petición del propietario, plataforma/entorno-pruebas). Nunca crea una BD.
 - 2026-11-16 14:05 · La configuración local guarda también la copia de pruebas del puesto (`Pruebas`: su BD, la BD de producción de la que sale y la última dirección de desvío). Con ella, `SelectorEntorno` decide antes del acceso si se pregunta el entorno, y `--entorno produccion|pruebas` lo fija sin preguntar (plataforma/entorno-pruebas).
+- 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Ubicación de datos, entorno y refresco del entorno de pruebas dicen causa según el fallo y qué hacer, con el texto técnico en el detalle. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 4 RF-CFG-01..05: resolutor único, precedencia de fuentes, configuración fuera de Access, comprobación de esquema al arrancar
@@ -28,6 +29,7 @@ Resolutor único de la ubicación de datos y de la ruta exacta de la BD (CFG-GLO
 - 2026-10-31 17:53 · Derived from architecture: el resolutor de la ubicación de datos con la configuración local en el perfil del usuario de Windows y la comprobación de compatibilidad del esquema al arrancar (lógica, sin pantalla).
 - 2026-11-01 09:30 · Derived from seguridad/acceso: recordar en cada puesto el último operador que entró.
 - 2026-11-16 14:05 · Derived from plataforma/entorno-pruebas: los entornos Producción y Pruebas con su BD en `configuracion.json`, y el arranque que ofrece actualizar el esquema con copia previa.
+- 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: resolutor, configuración local (ubicación y último operador) y comprobación de arranque, con 12 pruebas. Pendiente: el modo desatendido y la parametrización de subcuentas de Norma 43 (decisión 2026-10-29 16:58), que se hará con su nodo.
