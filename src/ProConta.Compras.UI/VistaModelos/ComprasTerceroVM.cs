@@ -199,7 +199,8 @@ public sealed class ComprasTerceroVM : ModeloVista
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or IOException)
         {
             Estado = EstadoVista.Error;
-            MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+            MensajeEstado = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las compras de este tercero.", "No he podido comunicarme con la base de datos (la red o el servidor no responden) o ha fallado algo inesperado.",
+                "Pulsa Actualizar (F5) para volver a intentarlo; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
         }
         Avisar(nameof(Aviso), nameof(HayAviso));

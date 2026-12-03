@@ -79,7 +79,7 @@ public static class Program
             {
                 r = await servicio.ReconocerAsync(pdf, contexto);
             }
-            catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+            catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; } // texto técnico: informe de la herramienta de regresión, no llega al operador
             lineas.Add(new Linea(rel, fila, r, error, rutaMotor));
         }
         Escribir(salida, lineas);

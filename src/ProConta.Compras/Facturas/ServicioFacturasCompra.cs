@@ -317,6 +317,29 @@ public sealed class ServicioFacturasCompra(
             return true;
         }, cancelacion);
 
+    /// <summary>
+    /// Por qué no se ha podido leer un PDF y qué hacer, según el tipo de fallo (regla «Mensajes de error»): el texto técnico
+    /// va al detalle copiable, nunca al mensaje.
+    /// </summary>
+    public static (string Causa, string Accion) CausaLecturaPdf(Exception ex) => ex switch
+    {
+        FileNotFoundException or DirectoryNotFoundException =>
+            ("El fichero ya no está en la carpeta (lo han movido o borrado) o la carpeta compartida no está conectada.",
+             "Comprueba que el PDF sigue en la carpeta de compras y que la carpeta está conectada, y vuelve a buscar los PDF nuevos."),
+        UnauthorizedAccessException =>
+            ("No tienes permiso para leer el fichero o su carpeta.",
+             "Pide permiso de lectura sobre la carpeta de compras a quien administra el equipo o la red, y vuelve a intentarlo."),
+        IOException =>
+            ("El PDF está abierto en otro programa o la carpeta compartida no está disponible.",
+             "Cierra el PDF si lo tienes abierto, comprueba que la carpeta de compras está conectada y vuelve a intentarlo."),
+        InvalidOperationException { InnerException: Amazon.Runtime.AmazonServiceException } or Amazon.Runtime.AmazonClientException or HttpRequestException or TaskCanceledException =>
+            ("El reconocimiento (OCR de Amazon Textract) no ha respondido: no hay conexión a internet o las claves de AWS no son válidas.",
+             "Comprueba la conexión a internet y prueba las claves con «Probar la conexión» en Parámetros y tablas › Integraciones › «AWS»; luego vuelve a intentarlo."),
+        _ =>
+            ("El fichero no es un PDF válido o está dañado.",
+             "Ábrelo con un visor de PDF; si no se abre, pide al proveedor otra copia y sustituye el fichero en la carpeta de compras."),
+    };
+
     private static bool MismoNif(string a, string b)
     {
         static string Compacto(string t) => new(t.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
@@ -333,8 +356,8 @@ public sealed class ServicioFacturasCompra(
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
         {
-            return new ImportacionPdf(rutaPdf, null, new Error("Compras.PdfIlegible", $"No he podido leer el PDF: {ex.Message}", Path.GetFileName(rutaPdf),
-                null, "Comprueba que el fichero se abre con un visor de PDF y que la carpeta compartida esté conectada.", ex.GetType().Name));
+            var (causa, accion) = CausaLecturaPdf(ex);
+            return new ImportacionPdf(rutaPdf, null, ErrorDeExcepcion.Explicar(ex, "Compras.PdfIlegible", "No he podido leer el PDF.", causa, accion, Path.GetFileName(rutaPdf)));
         }
         factura.OrigenDocumento ??= EnRaiz(rutaPdf) ? OrigenesDocumento.Raiz : OrigenesDocumento.Carpeta;
         var registrada = await RegistrarAsync(factura, cancelacion);
@@ -596,7 +619,8 @@ public sealed class ServicioFacturasCompra(
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not ArgumentOutOfRangeException)
         {
-            return Fallo("Compras.PdfIlegible", $"No he podido partir el PDF: {ex.Message}");
+            var (causa, accion) = CausaLecturaPdf(ex);
+            return Resultado<ImportacionPdf>.Fallo(ErrorDeExcepcion.Explicar(ex, "Compras.PdfIlegible", "No he podido partir el PDF en dos facturas.", causa, accion, factura.Rotulo));
         }
 
         var bak = Path.ChangeExtension(ruta, ".BAK");
@@ -615,7 +639,9 @@ public sealed class ServicioFacturasCompra(
             if (!File.Exists(ruta) && File.Exists(bak)) File.Move(bak, ruta);
             if (File.Exists(temporal)) File.Delete(temporal);
             if (File.Exists(ruta2)) File.Delete(ruta2);
-            return Fallo("Compras.SepararCarpeta", $"No he podido escribir en la carpeta: {ex.Message}", "Comprueba que el PDF no esté abierto en otro programa y vuelve a intentarlo.");
+            return Resultado<ImportacionPdf>.Fallo(ErrorDeExcepcion.Explicar(ex, "Compras.SepararCarpeta", "No he podido guardar las dos facturas separadas en la carpeta: la he dejado como estaba.",
+                ex is UnauthorizedAccessException ? "No tienes permiso para escribir en la carpeta de compras." : "El PDF está abierto en otro programa o la carpeta compartida no está disponible.",
+                "Cierra el PDF si lo tienes abierto, comprueba que la carpeta de compras está conectada y vuelve a separar.", factura.Rotulo));
         }
 
         // La primera parte sigue en el mismo registro con su nueva lectura; la imputación y las notas se conservan.

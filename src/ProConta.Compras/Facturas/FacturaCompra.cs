@@ -234,7 +234,8 @@ public sealed class FacturaCompra
         if (Ejercicio.IdSociedadEjercicio <= 0)
             errores.Add(new Error("Compras.SinEjercicio", "No sé en qué ejercicio registrar la factura de compra.", Rotulo, null, "Elige la empresa y el ejercicio."));
         if (Desgloses.Select(d => d.Orden).Distinct().Count() != Desgloses.Count)
-            errores.Add(new Error("Compras.DesgloseRepetido", "La factura tiene dos desgloses de IVA con el mismo orden.", Rotulo));
+            errores.Add(new Error("Compras.DesgloseRepetido", "La factura tiene dos líneas de desglose de IVA repetidas.", Rotulo,
+                "Dos líneas del desglose de IVA tienen el mismo número de orden.", "Quita una de las líneas repetidas del desglose de IVA en la ficha y vuelve a guardar."));
         if (Divisa.Length != 3 || !Divisa.All(char.IsAsciiLetterUpper))
             errores.Add(new Error("Compras.Divisa", $"La moneda «{Divisa}» no es un código ISO de tres letras.", Rotulo, null, "Escribe el código, por ejemplo USD."));
         if (IdRegistroFacturaRectificada is { } rect && rect == IdRegistro && IdRegistro != 0)
@@ -246,7 +247,7 @@ public sealed class FacturaCompra
         if (CuentaGasto is { Length: > 10 })
             errores.Add(new Error("Compras.CuentaGasto", $"La cuenta de gasto «{CuentaGasto}» es demasiado larga.", Rotulo, null, "Elige una cuenta del plan."));
         if (PorcentajeRetencion is < 0 or > 100)
-            errores.Add(new Error("Compras.Retencion", "El porcentaje de retención debe estar entre 0 y 100.", Rotulo));
+            errores.Add(new Error("Compras.Retencion", "El porcentaje de retención debe estar entre 0 y 100.", Rotulo, null, "Corrige el porcentaje de retención en la ficha (por ejemplo 15 o 19)."));
         if (RutaPdf.Length > 255)
             errores.Add(new Error("Compras.RutaLarga", "La ruta del PDF pasa de 255 caracteres y no cabe en la ficha.", Rotulo, null, "Acorta el nombre del fichero o de la carpeta."));
         return errores.Count == 0 ? Resultado.Correcto() : Resultado.Fallo(errores);

@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ProConta.Compras.Facturas;
 using ProConta.Contabilidad.CentrosCoste;
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
@@ -215,7 +216,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _modulo.Avisar($"No he podido leer los proveedores o las cuentas: {ex.Message}");
+            _modulo.Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los proveedores o las cuentas: la ficha no podrá proponerlos.", CausaBd, ReintentarSinCopiar));
         }
         await CargarAsync();
         if (!Prueba && _puedeEditar) await BuscarPdfNuevosAsync(silencioso: true);
@@ -227,7 +228,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private async Task RefrescarAsync()
     {
         try { _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { _modulo.Avisar($"No he podido leer los proveedores: {ex.Message}"); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _modulo.Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los proveedores.", CausaBd, ReintentarSinCopiar)); }
         await CargarAsync();
     }
 
@@ -244,7 +245,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            MensajeEstado = ex.Message;
+            MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer las facturas recibidas.", CausaBd, ReintentarSinCopiar);
             Estado = EstadoVista.Error;
             return;
         }
@@ -472,7 +473,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (carga == _cargaFicha) ErrorFicha = ex.Message;
+            if (carga == _cargaFicha) ErrorFicha = ErrorDeExcepcion.Texto(ex, "No he podido abrir la factura.", CausaBd, "Vuelve a elegirla en la lista o pulsa Actualizar (F5); si se repite, avisa a quien te da soporte.");
         }
     }
 
@@ -818,7 +819,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ErrorFicha = $"No he podido exportar la factura: {ex.Message}";
+            MostrarErrores("No he podido exportar la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.ExportarFallo", "No he podido exportar la factura: no se ha grabado ningún asiento.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", f.Rotulo)]);
         }
         finally
         {
@@ -848,7 +849,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            pendientes.Add($"Me he parado por un error: {ex.Message}");
+            pendientes.Add("Me he parado por un error: " + ErrorDeExcepcion.Texto(ex, "no he podido seguir exportando.", CausaBd, "Pulsa Actualizar (F5) y vuelve a exportar las que quedan."));
         }
         finally
         {
@@ -897,7 +898,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ErrorFicha = $"No he podido deshacer la exportación: {ex.Message}";
+            MostrarErrores("No he podido deshacer la exportación", [ErrorDeExcepcion.Explicar(ex, "Compras.DeshacerFallo", "No he podido deshacer la exportación de la factura.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", f.Rotulo)]);
         }
         finally
         {
@@ -918,7 +919,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         try { comprobadas = await _s.Facturas.ComprobarEliminarAsync(filas.Select(f => f.IdRegistro).ToList()); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _modulo.Dialogos.Preguntar("No he podido eliminar", $"No he podido comprobar las facturas: {ex.Message}", null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            _modulo.Dialogos.MostrarErrores("No he podido eliminar", [ErrorDeExcepcion.Explicar(ex, "Compras.EliminarComprobar", "No he podido comprobar si las facturas se pueden eliminar: no he eliminado ninguna.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.")]);
             return;
         }
         // Sin el contabilizador no se puede deshacer la exportación: esas se quedan.
@@ -984,7 +985,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            problemas.Add($"Me he parado por un error: {ex.Message}");
+            problemas.Add("Me he parado por un error: " + ErrorDeExcepcion.Texto(ex, "no he podido seguir eliminando.", CausaBd, "Pulsa Actualizar (F5) y vuelve a eliminar las que quedan."));
         }
         finally
         {
@@ -998,6 +999,10 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         await CargarAsync(null, posicion);
         _modulo.FacturaCambiada(this);
     }
+
+    /// <summary>Causa habitual de un fallo inesperado al leer o grabar (regla «Mensajes de error»: el texto técnico va al detalle).</summary>
+    private const string CausaBd = "No he podido comunicarme con la base de datos (la red o el servidor no responden) o ha fallado algo inesperado.";
+    private const string ReintentarSinCopiar = "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, avisa a quien te da soporte.";
 
     private void MostrarErrores(string titulo, IReadOnlyList<Error> errores)
     {
@@ -1038,7 +1043,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (carga == _cargaFicha) AsientoFicha = new AsientoFacturaVM("Asiento", $"No he podido leer el asiento: {ex.Message}", []);
+            if (carga == _cargaFicha) AsientoFicha = new AsientoFacturaVM("Asiento", ErrorDeExcepcion.Texto(ex, "No he podido leer el asiento de esta factura.", CausaBd, "Vuelve a abrir la factura o búscalo en Contabilidad › Diario."), []);
         }
     }
 
@@ -1056,7 +1061,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (carga == _cargaFicha) AsientoFicha = new AsientoFacturaVM("Propuesta de asiento", $"No he podido calcularla: {ex.Message}", []);
+            if (carga == _cargaFicha) AsientoFicha = new AsientoFacturaVM("Propuesta de asiento", ErrorDeExcepcion.Texto(ex, "No he podido calcular la propuesta de asiento.", CausaBd, "Guarda la factura o vuelve a abrirla para recalcularla."), []);
         }
     }
 
@@ -1132,7 +1137,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ErrorFicha = $"No he podido aprender de la factura: {ex.Message}";
+            MostrarErrores("No he podido aprender de la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.EnsenarFallo", "No he podido guardar dónde están los campos de esta factura.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", _ficha?.Factura.Rotulo)]);
         }
         finally
         {
@@ -1174,7 +1179,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _modulo.Dialogos.Preguntar("No he podido separar las facturas", ex.Message, null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            var (causa, accion) = ServicioFacturasCompra.CausaLecturaPdf(ex);
+            _modulo.Dialogos.MostrarErrores("No he podido separar las facturas", [ErrorDeExcepcion.Explicar(ex, "Compras.SepararFallo", "No he podido separar las facturas del PDF.", causa, accion, fila.Fichero)]);
         }
         finally
         {
@@ -1195,7 +1201,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            r = Resultado.Fallo(new Error("Compras.Guardar", $"No he podido guardar la factura: {ex.Message}", f.Rotulo));
+            r = Resultado.Fallo(ErrorDeExcepcion.Explicar(ex, "Compras.Guardar", "No he podido guardar la factura.", CausaBd,
+                "Vuelve a pulsar Guardar; si se repite, pulsa Cancelar para volver a lo guardado y avisa a quien te da soporte.", f.Rotulo));
         }
         if (!r.EsCorrecto)
         {
@@ -1231,7 +1238,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return $"No he podido actualizar el asiento de banco enlazado ({ex.Message}): hazlo desde Líneas N43 con «Actualizar textos del asiento».";
+            return ErrorDeExcepcion.Texto(ex, "No he podido actualizar el asiento de banco enlazado.", CausaBd, "Hazlo desde Líneas N43 con «Actualizar textos del asiento».");
         }
     }
 
@@ -1302,7 +1309,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _modulo.Dialogos.Preguntar("No he podido buscar los PDF nuevos", ex.Message, null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            var (causa, accion) = ServicioFacturasCompra.CausaLecturaPdf(ex);
+            _modulo.Dialogos.MostrarErrores("No he podido buscar los PDF nuevos", [ErrorDeExcepcion.Explicar(ex, "Compras.BuscarPdfFallo", "No he podido terminar de buscar los PDF nuevos: los que falten se buscarán la próxima vez.", causa, accion)]);
         }
         finally
         {
@@ -1342,7 +1350,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            ErrorFicha = $"No he podido leer el PDF: {ex.Message}";
+            var (causa, accion) = ServicioFacturasCompra.CausaLecturaPdf(ex);
+            ErrorFicha = ErrorDeExcepcion.Texto(ex, "No he podido leer el PDF.", causa, accion);
         }
         finally
         {
@@ -1369,7 +1378,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (carga == _cargaFicha) ErrorFicha = $"No he podido leer el PDF: {ex.Message}";
+            if (carga == _cargaFicha) ErrorFicha = ErrorDeExcepcion.Texto(ex, "No he podido leer el PDF.", ServicioFacturasCompra.CausaLecturaPdf(ex).Causa, ServicioFacturasCompra.CausaLecturaPdf(ex).Accion);
         }
         finally
         {

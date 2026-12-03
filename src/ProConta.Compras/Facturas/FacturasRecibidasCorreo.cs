@@ -44,7 +44,7 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
             catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
             {
                 return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
-                    $"No he podido leer el PDF ({ex.Message}). Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas recibidas.", []);
+                    $"No he podido leer el PDF. {ServicioFacturasCompra.CausaLecturaPdf(ex).Causa} Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas recibidas.", []);
             }
             leida.OrigenDocumento = OrigenesDocumento.Email;
             var registrada = await facturas.RegistrarAsync(leida, cancelacion);

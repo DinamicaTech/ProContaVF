@@ -24,8 +24,11 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.FileNotFoundException)
         {
-            ServicioMensajes.Preguntar(ventana(), "No he podido abrirlo", $"Windows no ha podido abrir {ruta}: {ex.Message}", null,
-                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            ServicioMensajes.MostrarErrores(ventana(), "No he podido abrirlo", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Compras.AbrirFichero",
+                "Windows no ha podido abrir el fichero.", ex is System.IO.FileNotFoundException
+                    ? "El fichero ya no está en esa ruta (lo han movido o borrado) o la carpeta compartida no está conectada."
+                    : "No hay ningún programa asociado a este tipo de fichero, o el que hay no ha podido abrirlo.",
+                "Comprueba que la carpeta está conectada y que el fichero sigue ahí; si es un PDF, instala o elige en Windows un visor de PDF y vuelve a intentarlo.", ruta)]);
         }
     }
 
