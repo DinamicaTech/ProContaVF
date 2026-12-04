@@ -113,6 +113,8 @@ public sealed partial class GeneradorPdfFastReport
         if (string.IsNullOrWhiteSpace(datos.QrUrl)) Ocultar("EtQr", "Qr", "QrVeriFactu", "QrLeyenda");
         else
         {
+            // El código de barras no evalúa «[Factura.QrUrl]» en su texto (sale literal en el QR): se le pone la URL aquí.
+            if (Objeto<FastReport.Barcode.BarcodeObject>("Qr") is { } qr) qr.Text = datos.QrUrl;
             var ancho = FastReport.Utils.Units.Millimeters;
             if (Objeto<TextObject>("CajaCliente") is { } caja) caja.Width = 74 * ancho;
             foreach (var n in new[] { "ClienteNombre", "ClienteDatos" }) if (Objeto<TextObject>(n) is { } t) t.Width = 66 * ancho;
