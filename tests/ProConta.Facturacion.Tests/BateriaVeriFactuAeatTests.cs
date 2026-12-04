@@ -83,6 +83,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
     private IBaseDatos _bd = null!;
     private ContextoSociedadEjercicio _ctx = null!;
     private int _idCliente, _idMostrador;
+    private string _serie = "";
     private AeatConTrampas _aeat = null!;
 
     public void Dispose() => _copia.Dispose();
@@ -117,15 +118,21 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
             return (bien, $"{e.Resultado}; huella anterior {(anterior is null ? "(primera de la cadena)" : e.HuellaAnterior == anterior ? "= la del último registro" : "DISTINTA de la del último registro")}; URL {e.Url}", v.Factura.NumeroFactura, e.Csv);
         });
 
-        await CasoAsync("2", "Varios tipos de IVA, recargo de equivalencia y retención", "ACEPTADO; desglose agrupado por tipo; la retención no va en el registro ni resta del total", async () =>
+        await CasoAsync("2", "Varios tipos de IVA y retención; recargo de equivalencia", "ACEPTADO; desglose agrupado por tipo; la retención no va en el registro ni resta del total; con recargo, error antes de enviar (aún no se contabiliza)", async () =>
         {
-            var lineas = new[] { Linea(500m), Linea(300m), Linea(200m, 10m), Linea(100m, recargo: 5.2m) };
-            var v = await EmitirAsync(servicio, "Caso 2: varios tipos, recargo y retención", lineas, f => f.TipoRetencion = 15m);
+            var lineas = new[] { Linea(500m), Linea(300m), Linea(200m, 10m) };
+            var v = await EmitirAsync(servicio, "Caso 2: varios tipos y retención", lineas, f => f.TipoRetencion = 15m);
             var e = await EnvioAsync(v.Factura!.IdFactura);
             var desgloses = Regex.Matches(e.Xml ?? "", "<[^>]*DetalleDesglose>").Count;
-            var esperado = lineas.Sum(l => l.BaseImponible.Valor + l.CuotaIva.Valor + l.CuotaRecargo.Valor);
-            var bien = e.Resultado == "ACEPTADO" && desgloses == 3 && Total(e.Xml) == esperado;
-            return (bien, $"{e.Resultado}; {desgloses} líneas de desglose; ImporteTotal {Total(e.Xml)} (bases + cuotas + recargo = {esperado}, sin restar la retención)", v.Factura.NumeroFactura, e.Csv);
+            var esperado = lineas.Sum(l => l.BaseImponible.Valor + l.CuotaIva.Valor);
+            // El recargo de equivalencia aún no se contabiliza: la validación lo frena antes de numerar y no se envía nada.
+            var b = await BorradorAsync(servicio, "Caso 2: con recargo (no debe salir)", [Linea(100m, recargo: 5.2m)]);
+            var r = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+            var frenada = r.Factura is null && r.Incidencias.Any(i => i.Codigo == "Contabilizacion.RecargoNoAdmitido") && (await IntentosAsync(b.IdFactura)) == 0;
+            await servicio.EliminarBorradorAsync(b.IdFactura, (await servicio.ObtenerAsync(b.IdFactura))!.Version, _actor);
+            var bien = e.Resultado == "ACEPTADO" && desgloses == 2 && Total(e.Xml) == esperado && frenada;
+            return (bien, $"{e.Resultado}; {desgloses} líneas de desglose; ImporteTotal {Total(e.Xml)} (bases + cuotas = {esperado}, sin restar la retención del 15 %); " +
+                $"con recargo {(frenada ? "frenada antes de numerar, nada enviado" : "NO frenada")}", v.Factura.NumeroFactura, e.Csv);
         });
 
         await CasoAsync("3", "Factura con suplidos", "ACEPTADO; el suplido no va en el desglose ni en el total del registro, sí en el de la factura", async () =>
@@ -359,8 +366,8 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         return sb.ToString();
     }
 
-    private static int Correlativo(string numero) =>
-        int.Parse(new string(numero.Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray()), CultureInfo.InvariantCulture);
+    /// <summary>Contador de la factura: lo que sigue al prefijo de la serie (el prefijo también lleva cifras, BT + fecha y hora).</summary>
+    private long Correlativo(string numero) => long.Parse(numero[_serie.Length..], CultureInfo.InvariantCulture);
 
     private static decimal? Total(string? xml) =>
         Regex.Match(xml ?? "", "<[^>]*ImporteTotal>([-0-9.]+)<") is { Success: true } m ? decimal.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
@@ -441,7 +448,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         await DatosSinteticos.TiposIvaAsync(_bd, 21m, 10m, 0m);
         await _bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaSuplido = ? WHERE IdSociedadEjercicio = ?", "5550001", 9001));
         // Serie única por ejecución: la AEAT de pruebas guarda todo lo recibido y un número repetido sería un duplicado.
-        var serie = "BT" + _reloj.Ahora.ToString("yyMMddHHmm", CultureInfo.InvariantCulture);
+        var serie = _serie = "BT" + _reloj.Ahora.ToString("yyMMddHHmm", CultureInfo.InvariantCulture);
         await _bd.EjecutarAsync(async s =>
         {
             foreach (var (tipo, descripcion, rect) in new[] { ("F1", "Factura", false), ("F2", "Factura simplificada", false), ("R1", "Rectificativa (art. 80.1, 2 y 6)", true),
@@ -479,6 +486,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         Assert.True(t.EsCorrecto, t.Error?.ToString());
         _idCliente = (await roles.AsegurarClienteAsync(t.Valor!.IdTercero)).Valor;
         Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, _idCliente, "T01", (await cuentas.ResolverAsync(_ctx, "4300001")).Valor!.IdIdentidadContable)).EsCorrecto);
+        Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Retencion, _idCliente, "T01", (await cuentas.ResolverAsync(_ctx, "4730000")).Valor!.IdIdentidadContable)).EsCorrecto);
         var m = await repositorio.GuardarAsync(new Tercero { TipoPersona = TipoPersona.Fisica, NombrePersona = "Cliente de mostrador", Pais = "724" }, _actor);
         Assert.True(m.EsCorrecto, m.Error?.ToString());
         _idMostrador = (await roles.AsegurarClienteAsync(m.Valor!.IdTercero)).Valor;
