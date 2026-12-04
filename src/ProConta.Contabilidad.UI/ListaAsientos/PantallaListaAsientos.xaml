@@ -236,27 +236,23 @@
       <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
                     ToolTip="Arrastra para repartir el alto entre la lista y el asiento elegido" />
 
-      <!-- Detalle del asiento elegido, a todo el ancho -->
+      <!-- Detalle del asiento elegido: bloques de ancho fijo pegados a la izquierda (hasta 1.300 px), que bajan si no caben -->
       <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource Pincel.Fondo}">
         <StackPanel Margin="16,10">
           <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}}"
                      Text="Elige un asiento para ver aquí sus datos, sus apuntes y sus cambios. Con Ctrl o Mayús eliges varios y ves el resumen por tipo." />
-          <DockPanel Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}, ConverterParameter=invertir}">
-            <Border DockPanel.Dock="Right" Background="{StaticResource Pincel.AzulSuave}" CornerRadius="9" Padding="9,1" VerticalAlignment="Center"
+          <WrapPanel Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}, ConverterParameter=invertir}" MaxWidth="1300" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" MaxWidth="900"
+                       ToolTip="{Binding TituloDetalle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <Border Background="{StaticResource Pincel.AzulSuave}" CornerRadius="9" Padding="9,1" VerticalAlignment="Center"
                     Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}">
               <TextBlock Text="{Binding ChipsDetalle}" Foreground="{StaticResource Pincel.Azul}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" />
             </Border>
-            <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" />
-          </DockPanel>
+          </WrapPanel>
 
           <!-- Un asiento: datos, apuntes y cambios en tres columnas -->
-          <Grid Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}" Margin="0,6,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="3*" MinWidth="260" />
-              <ColumnDefinition Width="4*" MinWidth="320" />
-              <ColumnDefinition Width="3*" MinWidth="240" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Margin="0,0,16,0">
+          <WrapPanel Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}" Margin="0,6,0,0" MaxWidth="1364" HorizontalAlignment="Left">
+            <StackPanel Width="340" Margin="0,0,32,8">
               <TextBlock Text="DATOS" Style="{StaticResource Titulo.Bloque}" />
               <ItemsControl ItemsSource="{Binding DatosDetalle}">
                 <ItemsControl.ItemTemplate>
@@ -270,7 +266,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+            <StackPanel Width="560" Margin="0,0,32,8">
               <TextBlock Text="APUNTES" Style="{StaticResource Titulo.Bloque}" />
               <ItemsControl ItemsSource="{Binding ApuntesDetalle}">
                 <ItemsControl.ItemTemplate>
@@ -281,7 +277,7 @@
                           <ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="92" /><ColumnDefinition Width="92" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Cuenta}" Style="{StaticResource Texto.Mono}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" Margin="4,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" Margin="4,0" ToolTip="{Binding Nombre}" />
                         <TextBlock Grid.Column="2" Text="{Binding Debe}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="3" Text="{Binding Haber}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
                       </Grid>
@@ -298,7 +294,7 @@
                 <TextBlock Grid.Column="3" Text="{Binding TotalHaberDetalle}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Right" />
               </Grid>
             </StackPanel>
-            <StackPanel Grid.Column="2">
+            <StackPanel Width="400" Margin="0,0,0,8">
               <TextBlock Text="CAMBIOS" Style="{StaticResource Titulo.Bloque}" />
               <TextBlock Text="Sin cambios registrados." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayHistorial, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
               <ItemsControl ItemsSource="{Binding Historial}">
@@ -315,7 +311,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-          </Grid>
+          </WrapPanel>
 
           <!-- Varios asientos: resumen por tipo -->
           <StackPanel Visibility="{Binding DetalleVarios, Converter={StaticResource Visible}}" MaxWidth="620" HorizontalAlignment="Left">
