@@ -673,7 +673,7 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirImpuestoSociedades = new ComandoDelegado(() => _impuestoSociedades.Abrir());
-        // Reparto de dividendos (contabilidad/procesos/aplicacion-resultado): reservas a la 526 de cada socio con su retención, como lote regenerable,
+        // Reparto de dividendos (contabilidad/procesos/aplicacion-resultado): un asiento por socio, de reservas a su 526 con su retención, como lote regenerable,
         // y el acta de la junta en PDF (motor de informes, HTML › PDF con WebView2) en la carpeta de documentos de la empresa.
         var servicioDividendos = new ProConta.Contabilidad.Dividendos.ServicioDividendos(bd, new MotorAsientosAccess(bd), cuentas, () => autorizador.PuedeAsync(Acciones.Dividendos));
         Action<string> abrirFichero = ruta =>
@@ -685,6 +685,8 @@ public partial class VentanaPrincipal : Window
             new ProConta.Contabilidad.UI.Dividendos.ContextoRepartoDividendos(servicioDividendos, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
             {
                 VerAsiento = id => _mayor.VerAsientoAsync(id),
+                // Un asiento por socio (2026-12-04 18:10): «Ver el asiento» abre el Diario con solo los asientos del reparto.
+                VerAsientos = ids => _diario.AbrirEnAsientosAsync(ids, contexto.Contexto.Ejercicio),
                 AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
                 Actas = new ProConta.Contabilidad.Dividendos.ServicioActaDividendos(bd, servicioDividendos),
                 HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),

@@ -183,7 +183,7 @@ public sealed record FiltroDiario
     public DateTime? Desde { get; init; }
     public DateTime? Hasta { get; init; }
     /// <summary>Texto que debe contener el apunte (descripción del asiento, concepto, documento, cuenta, su nombre o el importe); «#125» es solo el asiento 125
-    /// y «125» a secas, el asiento 125 completo más los apuntes cuyo texto o importe contengan 125.</summary>
+    /// («#125,126» o «#125 126», solo esos asientos) y «125» a secas, el asiento 125 completo más los apuntes cuyo texto o importe contengan 125.</summary>
     public string? Texto { get; init; }
     /// <summary>Subcuenta exacta o principio del código.</summary>
     public string? Cuenta { get; init; }
@@ -209,7 +209,8 @@ public sealed record FiltroDiario
         if (string.IsNullOrWhiteSpace(Texto)) return true;
         var q = Texto.Trim();
         var numeroAsiento = l.Asiento.IdAsiento.ToString(CultureInfo.InvariantCulture);
-        if (q[0] == '#') return string.Equals(numeroAsiento, q[1..].Trim(), StringComparison.Ordinal);
+        if (q[0] == '#')
+            return q[1..].Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries).Any(n => string.Equals(numeroAsiento, n.Replace(".", "").Trim(), StringComparison.Ordinal));
         // Un número entero a secas es el número de asiento y, además, el texto o el importe que lo contenga (contabilidad/diario 2026-12-04).
         if (EsNumeroAsiento(q) && string.Equals(numeroAsiento, q.TrimStart('0'), StringComparison.Ordinal)) return true;
         var donde = TextoDiario.Plano(string.Join(" ", l.Asiento.Descripcion, l.ConceptoPropio, l.Documento, l.Cuenta, l.NombreCuenta,

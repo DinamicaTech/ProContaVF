@@ -18,6 +18,8 @@ public sealed record ContextoRepartoDividendos(ServicioDividendos Servicio, Cont
 {
     /// <summary>Muestra un asiento grabado.</summary>
     public Func<int, Task>? VerAsiento { get; init; }
+    /// <summary>Abre el Diario con solo esos asientos a la vista (los de un reparto, uno por socio).</summary>
+    public Func<IReadOnlyList<int>, Task>? VerAsientos { get; init; }
     /// <summary>Abre el Mayor de unas subcuentas.</summary>
     public Action<IReadOnlyList<string>>? AbrirMayor { get; init; }
     /// <summary>Lee los datos del acta de un reparto y dónde se guarda (null: sin acta).</summary>
@@ -70,7 +72,15 @@ public sealed class FilaRepartoDividendosVM(RepartoGuardado datos, ActaReparto? 
     public string Retencion => Formatos.Importe(Datos.Retencion);
     public string Bruto => Formatos.Importe(Datos.Bruto);
     public string PorcentajeRetencion => Datos.PorcentajeRetencion.ToString("0.##", Formatos.Cultura) + " %";
-    public string Asiento => Datos.IdAsiento?.ToString(CultureInfo.InvariantCulture) ?? "";
+    /// <summary>Números de todos los asientos del reparto, uno por socio: «1.204, 1.205».</summary>
+    public string Asiento => string.Join(", ", Datos.IdAsientos.Select(n => n.ToString("#,##0", Formatos.Cultura)));
+    public string AyudaAsiento => Datos.IdAsientos.Count switch
+    {
+        0 => "El reparto no tiene asientos grabados: corrígelo (doble clic) para volver a generarlos.",
+        1 when Datos.Socios.Count > 1 => $"Asiento {Asiento}, único para todos los socios (grabado antes de pasar a un asiento por socio). Al corregir el reparto se graba uno por socio.",
+        1 => $"Asiento {Asiento} del reparto. Clic derecho › «Ver el asiento».",
+        _ => $"Un asiento por socio: {Asiento}. Clic derecho › «Ver el asiento» los abre todos en el Diario.",
+    };
     public string Situacion => $"Confirmado el {Datos.FechaHora:dd/MM/yyyy HH:mm}" + (Datos.Operador is { } o ? $" por {o}" : "") + (Datos.Motivo is { } m ? $". Última corrección: {m}" : "");
 }
 
@@ -164,8 +174,16 @@ public sealed record OpcionSocioAnticipo(int? IdSocio, string Nombre)
     public override string ToString() => Nombre;
 }
 
-/// <summary>Línea del asiento propuesto.</summary>
-public sealed record FilaLineaDividendosVM(string Cuenta, string Concepto, string Debe, string Haber);
+/// <summary>Qué es una fila del asiento propuesto: el título de un asiento (uno por socio), una línea o el total de un asiento.</summary>
+public enum TipoFilaDividendos { Linea, Cabecera, Total }
+
+/// <summary>Fila del asiento propuesto, agrupado por socio: el título de cada asiento, sus líneas y su total.</summary>
+public sealed record FilaLineaDividendosVM(string Cuenta, string Concepto, string Debe, string Haber, TipoFilaDividendos Tipo = TipoFilaDividendos.Linea)
+{
+    public bool EsCabecera => Tipo == TipoFilaDividendos.Cabecera;
+    public bool EsTotal => Tipo == TipoFilaDividendos.Total;
+    public bool EsLinea => Tipo == TipoFilaDividendos.Linea;
+}
 
 /// <summary>
 /// Pantalla Contabilidad › Reparto de dividendos (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55): los repartos del ejercicio de
@@ -211,7 +229,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         RecalcularCommand = new ComandoDelegado(() => _ = ProponerAsync(), () => !_ocupado && _fichaAbierta);
         ConfirmarCommand = new ComandoDelegado(() => _ = ConfirmarAsync(), () => !_ocupado && PorQueNoConfirmar is null);
         DescartarCommand = new ComandoDelegado(() => _ = DescartarAsync(), () => !_ocupado && _fichaAbierta);
-        VerAsientoCommand = new ComandoDelegado(() => _ = VerAsientoAsync(), () => _seleccion?.Datos.IdAsiento is not null && _ctx.VerAsiento is not null);
+        VerAsientoCommand = new ComandoDelegado(() => _ = VerAsientoAsync(),
+            () => _seleccion?.Datos.IdAsientos is { Count: > 0 } ids && (_ctx.VerAsientos is not null || ids.Count == 1 && _ctx.VerAsiento is not null));
         MayorCommand = new ComandoDelegado(AbrirMayor, () => _ctx.AbrirMayor is not null && _seleccion is not null);
         DeshacerCommand = new ComandoDelegado(() => _ = DeshacerAsync(), () => !_ocupado && _seleccion is not null);
         GenerarActaCommand = new ComandoDelegado(() => { if (_seleccion is { } f) _ = GenerarActaAsync(f.IdReparto); },
@@ -419,7 +438,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         {
             _propuesta = value;
             foreach (var s in Socios) s.FijarResultado(value?.Socios.FirstOrDefault(r => r.IdSocio == s.IdSocio));
-            Avisar(nameof(Propuesta), nameof(Lineas), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen), nameof(PorQueNoConfirmar), nameof(AvisoParticipacion));
+            Avisar(nameof(Propuesta), nameof(Lineas), nameof(LineasAsiento), nameof(TituloTotales), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen), nameof(PorQueNoConfirmar), nameof(AvisoParticipacion));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -427,8 +446,31 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     public string? ErrorPropuesta { get => _errorPropuesta; private set { Fijar(ref _errorPropuesta, value); Avisar(nameof(HayErrorPropuesta), nameof(PorQueNoConfirmar)); } }
     public bool HayErrorPropuesta => _errorPropuesta is not null;
 
-    public IReadOnlyList<FilaLineaDividendosVM> Lineas => _propuesta?.Lineas.Select(l => new FilaLineaDividendosVM(l.Cuenta, l.Concepto,
-        Formatos.ImporteOVacio(l.Debe), Formatos.ImporteOVacio(l.Haber))).ToList() ?? [];
+    /// <summary>
+    /// El asiento propuesto agrupado por socio (2026-12-04 18:10): por cada asiento, una fila de título («Asiento 1 de 2 · Reparto de dividendos
+    /// 04/12/2026 Socia Uno»), sus líneas y su total; los totales generales van al pie.
+    /// </summary>
+    public IReadOnlyList<FilaLineaDividendosVM> Lineas
+    {
+        get
+        {
+            if (_propuesta is not { } p) return [];
+            var r = new List<FilaLineaDividendosVM>();
+            for (var i = 0; i < p.Asientos.Count; i++)
+            {
+                var a = p.Asientos[i];
+                r.Add(new("", $"Asiento {i + 1} de {p.Asientos.Count} · {a.Descripcion}", "", "", TipoFilaDividendos.Cabecera));
+                r.AddRange(a.Lineas.Select(l => new FilaLineaDividendosVM(l.Cuenta, l.Concepto, Formatos.ImporteOVacio(l.Debe), Formatos.ImporteOVacio(l.Haber))));
+                r.Add(new("", $"Total del asiento de {a.Socio}", Formatos.Importe(a.TotalDebe), Formatos.Importe(a.TotalHaber), TipoFilaDividendos.Total));
+            }
+            return r;
+        }
+    }
+
+    /// <summary>Solo las líneas de los asientos propuestos, sin títulos ni totales.</summary>
+    public IReadOnlyList<FilaLineaDividendosVM> LineasAsiento => Lineas.Where(l => l.EsLinea).ToList();
+
+    public string TituloTotales => _propuesta is { Asientos.Count: > 1 } p ? $"Total de los {p.Asientos.Count} asientos ·  Debe" : "Total Debe";
     public IReadOnlyList<string> Avisos => _propuesta?.Avisos ?? [];
     public bool HayAvisos => Avisos.Count > 0;
     public string TotalDebe => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalDebe);
@@ -629,9 +671,10 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         if (_propuesta is not { } p || LeerFecha() is not DateTime fecha) return;
         var detalles = new List<string> { Resumen };
         detalles.AddRange(p.Avisos);
-        if (_dialogos.Preguntar(TextoConfirmar, $"Se graba el asiento del {Formatos.Fecha(p.Fecha)} con {Formatos.Plural(p.Lineas.Count, "línea", "líneas")}, tal como se ve en la propuesta." +
-                (EsCorreccion ? " Sustituye el asiento actual del reparto." : ""), detalles,
-                new OpcionMensaje(TextoConfirmar, "Graba el asiento del reparto", Principal: true), new OpcionMensaje("Cancelar", "No graba nada", Cancelar: true)) != 0)
+        if (_dialogos.Preguntar(TextoConfirmar, $"Se graba{(p.Asientos.Count == 1 ? "" : "n")} {Formatos.Plural(p.Asientos.Count, "asiento", "asientos")} del {Formatos.Fecha(p.Fecha)}, uno por socio, " +
+                $"con {Formatos.Plural(p.Lineas.Count, "línea", "líneas")} en total, tal como se ve en la propuesta." +
+                (EsCorreccion ? " Sustituye todos los asientos actuales del reparto." : ""), detalles,
+                new OpcionMensaje(TextoConfirmar, "Graba los asientos del reparto, uno por socio", Principal: true), new OpcionMensaje("Cancelar", "No graba nada", Cancelar: true)) != 0)
             return;
         Ocupado = true;
         int? elegir = _idReparto;
@@ -646,7 +689,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             }
             var c = r.Valor;
             elegir = c.IdReparto;
-            _ctx.Avisar($"Reparto de dividendos {c.IdReparto} grabado: asiento {c.IdAsiento}, bruto {Formatos.Importe(p.Bruto)}." +
+            _ctx.Avisar($"Reparto de dividendos {c.IdReparto} grabado: {(c.IdAsientos.Count == 1 ? "asiento" : "asientos")} " +
+                $"{string.Join(", ", c.IdAsientos.Select(n => n.ToString("#,##0", Formatos.Cultura)))}, bruto {Formatos.Importe(p.Bruto)}." +
                 (c.CuentasCreadas.Count > 0 ? $" Cuentas creadas: {string.Join(", ", c.CuentasCreadas)}." : ""));
         }
         catch (Exception ex)
@@ -784,7 +828,10 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
 
     private async Task VerAsientoAsync()
     {
-        if (_seleccion?.Datos.IdAsiento is int id && _ctx.VerAsiento is { } ver) await ver(id);
+        if (_seleccion?.Datos.IdAsientos is not { Count: > 0 } ids) return;
+        // Un asiento: su ficha; varios (uno por socio): el Diario con solo esos asientos a la vista.
+        if (ids.Count == 1 && _ctx.VerAsiento is { } ver) await ver(ids[0]);
+        else if (_ctx.VerAsientos is { } todos) await todos(ids);
     }
 
     private void AbrirMayor()

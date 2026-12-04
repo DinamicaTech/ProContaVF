@@ -73,6 +73,8 @@ public class DiarioTests
     [InlineData("0014", new[] { 14 }, 2)]       // con ceros delante, también
     [InlineData("121", new[] { 10, 11, 121 }, 5)] // el asiento 121 completo y, además, los apuntes de 121,00 €
     [InlineData("#121", new[] { 121 }, 2)]      // con #, solo el asiento
+    [InlineData("#121,14", new[] { 14, 121 }, 4)] // con # y varios números, solo esos asientos (los de un reparto de dividendos)
+    [InlineData("#14 121", new[] { 14, 121 }, 4)]
     [InlineData("350", new[] { 14 }, 2)]        // sin asiento con ese número: solo el importe
     public void UnNumeroASecasBuscaElAsientoYTambienElTexto(string texto, int[] asientos, int apuntes)
     {

@@ -27,7 +27,9 @@ public sealed class PagosACuentaTests
         Assert.Equal((22000m, 8000m), (p.Socios[1].PagadoACuenta, p.Socios[1].Pendiente));
         Assert.Equal(88148.16m, p.TotalDebe);
         Assert.Equal(p.TotalDebe, p.TotalHaber);
-        Assert.Equal(74074.08m, p.Lineas[0].Debe);
+        // Un asiento por socio: cada uno saca su bruto de la cuenta de reservas.
+        Assert.Equal([37037.04m, 37037.04m], p.Asientos.Select(x => x.Lineas[0].Debe));
+        Assert.Equal(74074.08m, p.Lineas.Where(l => l.Cuenta == "1130000").Sum(l => l.Debe));
         Assert.Contains(p.Avisos, a => a.Contains("Socio Dos") && a.Contains("8.000,00") && a.Contains("Pago de dividendos"));
     }
 
@@ -93,8 +95,13 @@ public sealed class PagosACuentaTests
         Assert.Equal([24556.91m, 24556.90m], p.Socios.Select(s => s.AnticipoImputado));
         Assert.Contains(new LineaDividendos("5260001", 24556.91m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), p.Lineas);
         Assert.Contains(new LineaDividendos("5260002", 24556.90m, 0m, "Imputación del anticipo de la 5510001 Socio Dos"), p.Lineas);
-        var haber551 = Assert.Single(p.Lineas, l => l.Cuenta == "5510001");
-        Assert.Equal(new LineaDividendos("5510001", 0m, 49113.81m, "Imputación del anticipo de la 5510001"), haber551);
+        // Un asiento por socio (2026-12-04 18:10): cada uno lleva su parte del anticipo a la 551 y cuadra solo.
+        Assert.Equal(2, p.Asientos.Count);
+        Assert.Contains(new LineaDividendos("5510001", 0m, 24556.91m, "Imputación del anticipo de la 5510001 Socia Uno"), p.Asientos[0].Lineas);
+        Assert.Contains(new LineaDividendos("5510001", 0m, 24556.90m, "Imputación del anticipo de la 5510001 Socio Dos"), p.Asientos[1].Lineas);
+        Assert.DoesNotContain(p.Asientos[0].Lineas, l => l.Cuenta == "5260002");
+        Assert.All(p.Asientos, a => Assert.Equal(a.TotalDebe, a.TotalHaber));
+        Assert.Equal(49113.81m, p.Lineas.Where(l => l.Cuenta == "5510001").Sum(l => l.Haber));
         Assert.Equal(p.TotalDebe, p.TotalHaber);
         // La 526 de cada socio queda a cero: −bruto + retención + su parte = −neto + su parte.
         Assert.Equal(0m, p.Lineas.Where(l => l.Cuenta == "5260001").Sum(l => l.Debe - l.Haber));

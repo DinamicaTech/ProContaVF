@@ -12,7 +12,7 @@ namespace ProConta.Contabilidad.UI.Tests;
 
 /// <summary>
 /// Pantalla Contabilidad › Reparto de dividendos (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55): humo de la vista y, contra Access, la
-/// ficha de un reparto nuevo con el neto total repartido por participación y su confirmación. Datos sintéticos.
+/// ficha de un reparto nuevo con el neto total repartido por participación, agrupada en un asiento por socio, y su confirmación. Datos sintéticos.
 /// </summary>
 [Trait("Area", "Contabilidad")]
 public sealed class RepartoDividendosVMTests
@@ -77,7 +77,11 @@ public sealed class RepartoDividendosVMTests
         var servicio = new ServicioDividendos(bd, new MotorAsientosAccess(bd), cuentas, null, new RelojFijo(new DateTime(2026, 12, 15, 10, 0, 0)));
         var avisos = new List<string>();
         var dialogos = new Dialogos();
-        var vm = new RepartoDividendosVM(new ContextoRepartoDividendos(servicio, ctx, "Demo", new Actor("Prueba"), avisos.Add), dialogos);
+        var vistos = new List<int>();
+        var vm = new RepartoDividendosVM(new ContextoRepartoDividendos(servicio, ctx, "Demo", new Actor("Prueba"), avisos.Add)
+        {
+            VerAsientos = ids => { vistos.AddRange(ids); return Task.CompletedTask; },
+        }, dialogos);
         await vm.CargarAsync();
         Assert.False(vm.FichaAbierta);
         await vm.NuevoAsync();
@@ -89,7 +93,14 @@ public sealed class RepartoDividendosVMTests
         vm.RepartirCommand.Execute(null);
         await vm.ProponerAsync();
         Assert.Equal(["50.000,00", "50.000,00"], vm.Socios.Select(s => s.NetoTexto));
-        Assert.Equal(ProConta.UI.Base.Formato.Formatos.Importe(123456.80m), vm.Lineas[0].Debe);
+        // La ficha enseña un asiento por socio: título, sus líneas y su total (2026-12-04 18:10).
+        Assert.Equal(TipoFilaDividendos.Cabecera, vm.Lineas[0].Tipo);
+        Assert.Equal("Asiento 1 de 2 · Reparto de dividendos 15/12/2026 Socia Uno", vm.Lineas[0].Concepto);
+        Assert.Equal(ProConta.UI.Base.Formato.Formatos.Importe(61728.40m), vm.Lineas[1].Debe);
+        Assert.Equal(2, vm.Lineas.Count(l => l.EsCabecera));
+        Assert.All(vm.Lineas.Where(l => l.EsTotal), t => Assert.Equal(t.Debe, t.Haber));
+        Assert.Equal(8, vm.LineasAsiento.Count);
+        Assert.StartsWith("Total de los 2 asientos", vm.TituloTotales);
         Assert.Equal(vm.TotalDebe, vm.TotalHaber);
         Assert.Null(vm.PorQueNoConfirmar);
 
@@ -98,7 +109,17 @@ public sealed class RepartoDividendosVMTests
         Assert.Empty(dialogos.Errores);
         var fila = Assert.Single(vm.Repartos);
         Assert.Equal(ProConta.UI.Base.Formato.Formatos.Importe(123456.80m), fila.Bruto);
-        Assert.Contains(avisos, a => a.StartsWith("Reparto de dividendos", StringComparison.Ordinal));
+        Assert.Contains(avisos, a => a.StartsWith("Reparto de dividendos", StringComparison.Ordinal) && a.Contains("asientos"));
+        // La lista enseña los números de los dos asientos y «Ver el asiento» los abre todos en el Diario.
+        Assert.Equal(2, fila.Datos.IdAsientos.Count);
+        Assert.Equal(string.Join(", ", fila.Datos.IdAsientos.Select(n => n.ToString("#,##0", ProConta.UI.Base.Formato.Formatos.Cultura))), fila.Asiento);
+        Assert.Contains(", ", fila.Asiento);
+        Assert.Contains("Un asiento por socio", fila.AyudaAsiento);
+        vm.Seleccion = fila;
+        Assert.True(vm.VerAsientoCommand.CanExecute(null));
+        vm.VerAsientoCommand.Execute(null);
+        for (var i = 0; i < 50 && vistos.Count == 0; i++) await Task.Delay(50);
+        Assert.Equal(fila.Datos.IdAsientos, vistos);
     }
 
     [Fact]
@@ -165,7 +186,9 @@ public sealed class RepartoDividendosVMTests
         Assert.Equal([24556.91m, 24556.90m], vm.Socios.Select(s => s.Neto));
         Assert.Contains(vm.Lineas, l => l.Cuenta == "5260001" && l.Debe == ProConta.UI.Base.Formato.Formatos.Importe(24556.91m));
         Assert.Contains(vm.Lineas, l => l.Cuenta == "5260002" && l.Debe == ProConta.UI.Base.Formato.Formatos.Importe(24556.90m));
-        Assert.Contains(vm.Lineas, l => l.Cuenta == "5510001" && l.Haber == ProConta.UI.Base.Formato.Formatos.Importe(49113.81m));
+        // Un asiento por socio: cada uno lleva su parte del anticipo al Haber de la 5510001.
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5510001" && l.Haber == ProConta.UI.Base.Formato.Formatos.Importe(24556.91m));
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5510001" && l.Haber == ProConta.UI.Base.Formato.Formatos.Importe(24556.90m));
         Assert.Equal(vm.TotalDebe, vm.TotalHaber);
         Assert.Equal(0m, vm.Propuesta!.Pendiente);
         Assert.Null(vm.PorQueNoConfirmar);
