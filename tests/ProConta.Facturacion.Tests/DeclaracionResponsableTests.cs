@@ -51,7 +51,8 @@ public sealed class DeclaracionResponsableTests : IDisposable
         Assert.Contains("Calle Sintética 1", d.Direccion);
         Assert.True(d.SoloVeriFactu && d.MultiOt);
 
-        var html = ServicioDeclaracionResponsable.Html(d);
+        // Los datos van codificados en HTML (é → &#233;): se compara con el texto que se verá.
+        var html = System.Net.WebUtility.HtmlDecode(ServicioDeclaracionResponsable.Html(d));
         foreach (var texto in new[] { "Declaración responsable del sistema informático de facturación", "ProContaVF", "2.3.1", "B12345674", "Productor sintético SL",
             "S - Sí", "Real Decreto 1007/2023", "Orden HAC/1177/2024", "4 de diciembre de 2026", "Irene Solutions", d.VersionBiblioteca })
             Assert.Contains(texto, html);
