@@ -34,7 +34,12 @@ public sealed record CuentasCompra(
 public sealed record TramoLibroCompra(decimal TipoIva, decimal Base, decimal CuotaSoportada, decimal CuotaAutorrepercutida, string? CuentaSoportado, string? CuentaRepercutido,
     bool Deducible = true)
 {
-    public decimal CuotaDeducible => Deducible ? CuotaSoportada + CuotaAutorrepercutida : 0m;
+    /// <summary>
+    /// Cuota que se deduce. Un tramo autorrepercutido lleva la misma cuota como soportada y como autorrepercutida (como el libro
+    /// importado de ContaSol; revision-incidencias 2026-12-04), así que se cuenta una vez; los grabados antes, con la soportada a 0,
+    /// deducen la autorrepercutida.
+    /// </summary>
+    public decimal CuotaDeducible => Deducible ? (CuotaSoportada != 0m ? CuotaSoportada : CuotaAutorrepercutida) : 0m;
     public decimal PorcentajeDeducible => Deducible ? 100m : 0m;
     public TramoLibroCompra Negado() => this with { Base = -Base, CuotaSoportada = -CuotaSoportada, CuotaAutorrepercutida = -CuotaAutorrepercutida };
 }
@@ -149,7 +154,7 @@ public static class AsientoCompra
         }
         else
         {
-            var autorrepercute = f.InversionSujetoPasivo || f.Operacion == OperacionCompra.Intracomunitaria;
+            var autorrepercute = f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria;
             foreach (var (tipo, b, c) in Bases(f))
             {
                 if (autorrepercute)
@@ -166,11 +171,13 @@ public static class AsientoCompra
             {
                 var b = Bases(f).Sum(x => x.Base);
                 var cuota = Importe.RedondearValor(b * cuentas.TipoGeneral / 100m);
-                var texto = f.InversionSujetoPasivo ? "ISP" : "intracomunitario";
+                var texto = f.Operacion == OperacionCompra.Intracomunitaria ? "intracomunitario" : "ISP";
                 // El lado soportado va a su 472 aunque la actividad no lo deduzca (propietario 2026-11-24 18:27); el repercutido se declara igual.
                 Anadir(cuentas.AutoSoportado, cuota, true, Linea($"IVA soportado {Pct(cuentas.TipoGeneral)} ({texto})"));
                 Anadir(cuentas.AutoRepercutido, cuota, false, Linea($"IVA autorrepercutido {Pct(cuentas.TipoGeneral)} ({texto})"));
-                tramos.Add(new TramoLibroCompra(cuentas.TipoGeneral, b, 0m, cuota, cuentas.AutoSoportado, cuentas.AutoRepercutido,
+                // La cuota va al libro como soportada y como autorrepercutida (revision-incidencias 2026-12-04): con la soportada a 0, el
+                // 303 la dejaba fuera y el cuadre de Inicio no casaba el libro con la 472.
+                tramos.Add(new TramoLibroCompra(cuentas.TipoGeneral, b, cuota, cuota, cuentas.AutoSoportado, cuentas.AutoRepercutido,
                     Deducible: !cuentas.IvaNoDeducible));
             }
         }

@@ -261,11 +261,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         {
             importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
         }
-        else if (f.InversionSujetoPasivo)
-        {
-            autoS = await Cuenta(Serie(config.IspSoportado, "3" + Cola(config.IspSoportado, 2)), QueActividad("cuenta de IVA soportado por inversión del sujeto pasivo"));
-            autoR = await Cuenta(Serie477(config.IspRepercutido, "3" + Cola(config.IspRepercutido, 2)), QueActividad("cuenta de IVA repercutido por inversión del sujeto pasivo"));
-        }
+        // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
         else if (f.Operacion == OperacionCompra.Intracomunitaria)
         {
             var servicios = f.Producto == ProductoCompra.Servicios;
@@ -273,6 +269,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             autoS = await Cuenta(Serie(intra, Cola(intra)), QueActividad($"cuenta de IVA intracomunitario soportado de {(servicios ? "servicios" : "bienes")}"));
             var intraR = servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes;
             autoR = await Cuenta(Serie477(intraR, Cola(intraR)), QueActividad($"cuenta de IVA intracomunitario repercutido de {(servicios ? "servicios" : "bienes")}"));
+        }
+        else if (f.IspNacional)
+        {
+            autoS = await Cuenta(Serie(config.IspSoportado, "3" + Cola(config.IspSoportado, 2)), QueActividad("cuenta de IVA soportado por inversión del sujeto pasivo"));
+            autoR = await Cuenta(Serie477(config.IspRepercutido, "3" + Cola(config.IspRepercutido, 2)), QueActividad("cuenta de IVA repercutido por inversión del sujeto pasivo"));
         }
         else
         {
@@ -712,14 +713,15 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             "CuotaSoportadaTotal, CuotaDevengadaAutorrepercutidaTotal, CuotaDeducibleTotal, IncluidoModelo347, Estado, Descripcion, OperadorCreacion, FechaHoraCreacion, BienInversion) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             f.Ejercicio.IdSociedadEjercicio, f.IdProveedor, idAsiento, fecha, fecha, ahora, idPeriodo, Recortar(f.NumeroFactura, 100),
-            Recortar(nombreProveedor, 150), Recortar(nif, 30), pais, tipo, f.Producto == ProductoCompra.Servicios ? "SERVICIOS" : "BIENES", f.InversionSujetoPasivo,
+            Recortar(nombreProveedor, 150), Recortar(nif, 30), pais, tipo, f.Producto == ProductoCompra.Servicios ? "SERVICIOS" : "BIENES", f.IspNacional,
             libro.Total, libro.Base, libro.CuotaSoportada, libro.CuotaAutorrepercutida, libro.CuotaDeducible,
             // Modelo 347: nacionales sin retención (las que la llevan se declaran en el 190 o el 180).
             f.Operacion == OperacionCompra.Nacional && (f.ImporteRetencion ?? 0m) == 0m,
             anulacion ? "ANULACION" : "REGISTRADO", anulacion ? $"Anulación de la {f.Rotulo.ToLowerInvariant()}" : f.Concepto, actor.ToString(), ahora, libro.BienInversion);
         var idLibro = await s.UltimoIdAsync();
         var orden = 1;
-        var calificacion = f.InversionSujetoPasivo || f.Operacion == OperacionCompra.Intracomunitaria ? "S2" : "S1";
+        // La marca de ISP solo cuenta en una nacional (FacturaCompra.IspNacional): en el libro, una importación marcada no es ISP.
+        var calificacion = f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria ? "S2" : "S1";
         var clave = f.Operacion switch { OperacionCompra.Intracomunitaria => "09", OperacionCompra.Importacion => "13", _ => "01" };
         foreach (var t in libro.Tramos)
         {

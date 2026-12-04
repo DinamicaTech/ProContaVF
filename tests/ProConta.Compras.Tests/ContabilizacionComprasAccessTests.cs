@@ -215,6 +215,35 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_intracomunitaria_marcada_sin_IVA_usa_las_cuentas_intracomunitarias_y_entra_en_el_libro_con_su_cuota()
+    {
+        // revision-incidencias 2026-12-04 (asiento 12914): la marca de ISP no cambia las cuentas de una intracomunitaria, y la cuota
+        // autorrepercutida va al libro también como soportada para que el 303 y el cuadre de Inicio la recojan.
+        await EmpresaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAInversionSujetoPasivoSoportado = ?, " +
+            "CuentaIVAInversionSujetoPasivoRepercutido = ?, CuentaIVAIntracomunitarioSoportadoBienes = ?, CuentaIVAIntracomunitarioRepercutidoBienes = ? " +
+            "WHERE IdSociedadEjercicio = 9001", "4720321", "4770321", "4720121", "4770121"));
+        var (f, _) = await FacturaAsync(total: 150m);
+        f.Operacion = OperacionCompra.Intracomunitaria;
+        f.Producto = ProductoCompra.Bienes;
+        f.InversionSujetoPasivo = true;
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 150m, 0m));
+        f.CuotaIva = 0m;
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4720121" && a.Debe.Valor == 31.5m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4770121" && a.Haber.Valor == 31.5m);
+        Assert.DoesNotContain(asiento.Apuntes, a => a.CodigoCuenta.StartsWith("47203", StringComparison.Ordinal) || a.CodigoCuenta.StartsWith("47703", StringComparison.Ordinal));
+        var libro = await Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+            "SELECT CuotaSoportadaTotal, CuotaDevengadaAutorrepercutidaTotal, CuotaDeducibleTotal, InversionSujetoPasivo FROM IVASoportado WHERE IdAsiento = ?",
+            x => (x.Decimal("CuotaSoportadaTotal"), x.Decimal("CuotaDevengadaAutorrepercutidaTotal"), x.Decimal("CuotaDeducibleTotal"), x.Logico("InversionSujetoPasivo")),
+            r.Valor.IdAsiento));
+        Assert.Equal((31.5m, 31.5m, 31.5m, false), libro);
+    }
+
+    [Fact]
     public async Task Con_una_actividad_sin_iva_deducible_el_iva_va_a_su_472_y_el_libro_no_lo_deduce()
     {
         await EmpresaAsync();

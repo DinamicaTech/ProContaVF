@@ -170,7 +170,7 @@ public static class ClasificadorLineasIva
                 && Math.Abs(reg.Desgloses.Sum(d => d.Base)) >= CalculoBienesInversion.ImporteMinimo;
             foreach (var d in reg.Desgloses)
             {
-                var apunteIva = ApunteIva(reg.Apuntes, prefijoIva, d.Cuota);
+                var apunteIva = ApunteIva(reg.Apuntes, prefijoIva, d.Cuota != 0m ? d.Cuota : d.CuotaAutorrepercutida);
                 var idCentro = apunteIva?.IdCentroCoste
                     ?? reg.Apuntes.FirstOrDefault(a => a.IdCentroCoste is not null && a.Cuenta.Length > 0 && a.Cuenta[0] is '6' or '7' or '2')?.IdCentroCoste;
                 var actividad = idCentro is int id ? actividades.GetValueOrDefault(id) : null;
@@ -182,9 +182,12 @@ public static class ClasificadorLineasIva
                 var autorrepercutida = soportado && (operacion != OperacionIva.Nacional || isp)
                     ? (d.CuotaAutorrepercutida != 0m ? d.CuotaAutorrepercutida : d.Cuota)
                     : 0m;
+                // Compras grababa la cuota autorrepercutida con la soportada a 0 (revision-incidencias 2026-12-04): el 303 suma la cuota
+                // de la línea, así que esa factura quedaba fuera. Se toma la autorrepercutida.
+                var cuota = soportado && d.Cuota == 0m && autorrepercutida != 0m && operacion != OperacionIva.Importacion ? autorrepercutida : d.Cuota;
                 r.Add(new LineaIva(reg.FechaContable.Date, trimestre, reg.IdAsiento, reg.Sentido, operacion, isp, d.TipoIva,
                     centro?.Raiz, centro?.Nombre, actividad?.Nombre, deduccion, reg.Tercero, reg.Nif, reg.Factura,
-                    d.Base, d.Cuota, autorrepercutida, apunteIva?.Cuenta, aviso)
+                    d.Base, cuota, autorrepercutida, apunteIva?.Cuenta, aviso)
                 {
                     IdCentroCoste = idCentro,
                     BienInversion = soportado && bienInversion,
