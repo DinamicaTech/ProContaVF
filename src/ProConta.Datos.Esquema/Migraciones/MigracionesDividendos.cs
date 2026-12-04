@@ -201,7 +201,7 @@ public static class MigracionesDividendos
     /// = «Todos, por participación». Rellena los repartos ya grabados con el anticipo de un socio: ese socio lleva todo el importe.
     /// </summary>
     public static Migracion AnticipoPorParticipacion { get; } = new(
-        "20261204_1500_DIVIDENDOS_ANTICIPO_POR_PARTICIPACION", 261204150,
+        "20261204_1700_DIVIDENDOS_ANTICIPO_POR_PARTICIPACION", 261204170,
         "Reparto de dividendos: anticipo imputado a cada socio (también repartido por participación).",
         "contabilidad/procesos/aplicacion-resultado",
         new AnadirColumna("RepartosDividendosSocios", "AnticipoImputado", "CURRENCY"),

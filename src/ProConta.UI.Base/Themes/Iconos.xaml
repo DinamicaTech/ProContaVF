@@ -56,6 +56,7 @@
   <StreamGeometry x:Key="Icono.spin">M 12 3 a 9 9 0 1 0 9 9</StreamGeometry>
   <StreamGeometry x:Key="Icono.split">M 6 3 v 6 a 3 3 0 0 0 3 3 h 6 a 3 3 0 0 1 3 3 v 6 M 18 3 v 6 a 3 3 0 0 1 -3 3 M 3 6 l 3 -3 l 3 3 M 15 18 l 3 3 l 3 -3</StreamGeometry>
   <StreamGeometry x:Key="Icono.stack">M 3 4 h 18 v 16 H 3 z M 3 10 h 18</StreamGeometry>
+  <StreamGeometry x:Key="Icono.star">M 12 3 L 14.6 8.6 L 20.7 9.3 L 16.2 13.5 L 17.4 19.5 L 12 16.5 L 6.6 19.5 L 7.8 13.5 L 3.3 9.3 L 9.4 8.6 Z</StreamGeometry>
   <StreamGeometry x:Key="Icono.swap">M 7 4 L 3 8 l 4 4 M 3 8 h 14 M 17 12 l 4 4 l -4 4 M 21 16 H 7</StreamGeometry>
   <StreamGeometry x:Key="Icono.text">M 4 6 h 16 M 4 12 h 16 M 4 18 h 10</StreamGeometry>
   <StreamGeometry x:Key="Icono.trash">M 4 7 h 16 M 10 11 v 6 M 14 11 v 6 M 6 7 l 1 13 h 10 l 1 -13 M 9 7 V 4 h 6 v 3</StreamGeometry>

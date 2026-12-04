@@ -2,6 +2,24 @@
 
 # Diccionario de datos · plataforma
 
+## AccesosRapidos
+
+- Dueño funcional: `usabilidad/accesos-rapidos-personalizables`
+- Accesos rápidos de cada operador: las opciones del menú lateral que ha marcado con clic derecho para tenerlas como botones en la cabecera de la ventana principal.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdOperador | LONG | no |  | Operador al que pertenece el acceso. |
+| IdOpcion | TEXT(100) | no |  | Opción del menú lateral, por su título (por ejemplo «Líneas N43»). Si la opción ya no existe, el acceso no se muestra. |
+| Orden | LONG | no |  | Posición del acceso en la cabecera, de izquierda a derecha, empezando por 1 (Alt+1 abre el primero). |
+
+Índices:
+- FK_AccesosRapidos_Operador: IdOperador
+- PK_AccesosRapidos (clave primaria): IdOperador, IdOpcion
+
+Relaciones:
+- FK_AccesosRapidos_Operador: (IdOperador) → OperadoresSeguridad (IdOperador); borrado NO ACTION, actualización NO ACTION
+
 ## AliasCamposConfiguracion
 
 - Dueño funcional: `plataforma/mantenimiento`

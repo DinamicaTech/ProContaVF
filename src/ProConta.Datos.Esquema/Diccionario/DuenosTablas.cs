@@ -18,6 +18,7 @@ public static class DuenosTablas
         Asignar("plataforma", "plataforma/mantenimiento", "Configuracion", "AliasCamposConfiguracion");
         Asignar("plataforma", "plataforma/mantenimiento/conexion-aws", "ConexionesAws");
         Asignar("plataforma", "plataforma/atajos-de-teclado", "AtajosTeclado");
+        Asignar("plataforma", "usabilidad/accesos-rapidos-personalizables", "AccesosRapidos");
         Asignar("organizacion", "organizacion/sociedades-ejercicios", "Sociedades", "SociedadesEjercicios", "TiposRetencion");
         Asignar("organizacion", "organizacion/formas-pago", "FormasPago", "FormasPagoSociedad");
         Asignar("seguridad", "seguridad/permisos", "GruposOperadores", "OperadoresGrupos", "AccesoSociedadesGrupo", "RestriccionesReportsGrupo", "PermisosAccionesGrupo");
