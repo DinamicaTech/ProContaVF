@@ -76,8 +76,15 @@ public sealed partial class GeneradorPdfFastReport(string? carpetaPlantillas = n
     public byte[] Generar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
     {
         using var informe = Preparar(plantilla, datos, lineas, resumen);
-        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido);
+        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido, ImagenesOriginales(datos));
     }
+
+    /// <summary>
+    /// Las imágenes que el PDF lleva con su resolución original (facturacion/factura-venta 2026-12-04): el logo de la
+    /// empresa. La exportación HTML de FastReport lo rebajaría a 96 ppp al tamaño del hueco.
+    /// </summary>
+    public static IReadOnlyDictionary<string, byte[]> ImagenesOriginales(DatosFacturaPdf datos) =>
+        datos.Logo is { Length: > 0 } logo ? new Dictionary<string, byte[]> { ["Logo"] = logo } : new Dictionary<string, byte[]>();
 
     /// <summary>El informe de FastReport ya preparado y paginado, antes de pasarlo a PDF (las pruebas leen aquí lo que sale en cada objeto).</summary>
     public Report Preparar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
@@ -113,6 +120,7 @@ public sealed partial class GeneradorPdfFastReport
             using var flujo = new MemoryStream(logo);
             using var leida = System.Drawing.Image.FromStream(flujo);
             imagen.Image = new System.Drawing.Bitmap(leida);
+            ImagenesHtml.Marcar(imagen);
             Ocultar("LogoTexto");
         }
         else Ocultar("Logo");
@@ -136,10 +144,19 @@ public sealed partial class GeneradorPdfFastReport
 /// <summary>Motor PDF único de los informes: un informe de FastReport ya preparado › HTML › PDF con WebView2.</summary>
 public static class MotorPdf
 {
-    /// <summary>Exporta el informe preparado a una sola página HTML (capas e imágenes incrustadas) y la convierte en PDF.</summary>
-    public static byte[] Generar(Report informe, ConversorHtmlPdf conversor) => conversor.Convertir(Html(informe), Pagina(informe));
+    /// <summary>
+    /// Exporta el informe preparado a una sola página HTML (capas e imágenes incrustadas) y la convierte en PDF. Las imágenes
+    /// marcadas con <see cref="ImagenesHtml.Marcar"/> que vengan en <paramref name="imagenesOriginales"/> (por nombre de objeto)
+    /// van con su resolución original.
+    /// </summary>
+    public static byte[] Generar(Report informe, ConversorHtmlPdf conversor, IReadOnlyDictionary<string, byte[]>? imagenesOriginales = null) =>
+        conversor.Convertir(Html(informe, imagenesOriginales), Pagina(informe));
 
-    /// <summary>El HTML tal como lo exporta FastReport, con las imágenes incrustadas (sirve también de salida HTML).</summary>
+    /// <summary>El HTML exportado con las imágenes incrustadas y, si se dan, las marcadas con su resolución original (sirve también de salida HTML).</summary>
+    public static string Html(Report informe, IReadOnlyDictionary<string, byte[]>? imagenesOriginales) =>
+        ImagenesHtml.Sustituir(Html(informe), imagenesOriginales);
+
+    /// <summary>El HTML tal como lo exporta FastReport, con las imágenes incrustadas.</summary>
     public static string Html(Report informe)
     {
         using var html = new HTMLExport { SinglePage = true, Navigator = false, EmbedPictures = true, Layers = true, SubFolder = false, Wysiwyg = true, Print = false };

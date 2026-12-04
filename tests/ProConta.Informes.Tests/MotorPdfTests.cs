@@ -117,6 +117,53 @@ public sealed class MotorPdfTests
         Guardar("factura-logo-qr.pdf", con);
     }
 
+    /// <summary>
+    /// El logo va al PDF con su resolución original (facturacion/factura-venta 2026-12-04): la exportación HTML de FastReport
+    /// lo rebajaba a 96 ppp al tamaño del hueco (unos 280 píxeles de ancho para 74 mm).
+    /// </summary>
+    [Theory]
+    [InlineData(PlantillaFactura.Factura)]
+    [InlineData(PlantillaFactura.Proforma)]
+    public void ElLogoConservaSuResolucionOriginal(PlantillaFactura plantilla)
+    {
+        using var bitmap = new Bitmap(2400, 420);
+        using (var g = Graphics.FromImage(bitmap)) { g.Clear(Color.White); g.FillEllipse(Brushes.Orange, 20, 20, 380, 380); g.FillRectangle(Brushes.SteelBlue, 500, 100, 1800, 220); }
+        using var png = new MemoryStream();
+        bitmap.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+        var datos = new DatosFacturaPdf
+        {
+            Numero = Datos.Numero, Fecha = Datos.Fecha, EmisorNombre = Datos.EmisorNombre, EmisorNif = Datos.EmisorNif, EmisorDomicilio = Datos.EmisorDomicilio,
+            ClienteNombre = Datos.ClienteNombre, ClienteNif = Datos.ClienteNif, ClienteDomicilio = Datos.ClienteDomicilio, Total = Datos.Total, Logo = png.ToArray()
+        };
+        var generador = new GeneradorPdfFastReport();
+        using (var informe = generador.Preparar(plantilla, datos, Lineas(3), Resumen))
+        {
+            var html = MotorPdf.Html(informe, GeneradorPdfFastReport.ImagenesOriginales(datos));
+            Assert.Contains(Convert.ToBase64String(datos.Logo), html);
+            Assert.DoesNotContain("proconta-imagen-", html);
+            Assert.Contains("object-fit:contain", html);
+        }
+        var pdf = generador.Generar(plantilla, datos, Lineas(3), Resumen);
+        var anchos = Regex.Matches(Latin1(pdf), @"/Subtype\s*/Image[^>]*?/Width\s+(\d+)|/Width\s+(\d+)[^>]*?/Subtype\s*/Image")
+            .Select(m => int.Parse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)).ToList();
+        Assert.Contains(anchos, a => a >= 2000);
+        Guardar($"logo-resolucion-{plantilla}.pdf", pdf);
+    }
+
+    /// <summary>Sin la imagen original (o con un formato que no se reconoce), la capa se queda con la de FastReport y sin el enlace de marca.</summary>
+    [Fact]
+    public void SinImagenOriginalSeQuedaLaDeFastReport()
+    {
+        const string html = "<div><a  href=\"proconta-imagen-Logo|contain|center\"><div class=\"s1\" style=\"cursor:pointer;left:10px;top:0px;width:280px;height:50px;\">&nbsp;</div>\n</a></div>";
+        var sin = ImagenesHtml.Sustituir(html, null);
+        Assert.Equal("<div><div class=\"s1\" style=\"left:10px;top:0px;width:280px;height:50px;\">&nbsp;</div></div>", sin);
+        var raro = ImagenesHtml.Sustituir(html, new Dictionary<string, byte[]> { ["Logo"] = [1, 2, 3] });
+        Assert.Equal(sin, raro);
+        var con = ImagenesHtml.Sustituir(html, new Dictionary<string, byte[]> { ["Logo"] = [0xFF, 0xD8, 0xFF, 0xE0] });
+        Assert.Contains("style=\"left:10px;top:0px;width:280px;height:50px;background:none !important;\"><img alt=\"\" src=\"data:image/jpeg;base64,/9j/4A==\"", con);
+        Assert.DoesNotContain("<a ", con);
+    }
+
     /// <summary>El QR codifica la URL de la factura y no el texto «[Factura.QrUrl]» de la plantilla (factura y proforma).</summary>
     [Theory]
     [InlineData(PlantillaFactura.Factura)]
