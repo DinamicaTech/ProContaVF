@@ -127,6 +127,20 @@ public sealed class AsientoCompraTests
     }
 
     [Fact]
+    public void Importacion_sin_IVA_lleva_todo_al_gasto()
+    {
+        // revision-incidencias 2026-12-04 (propietario 14:50): la importación va por defecto sin IVA (marca «la factura no lleva IVA»).
+        var f = Factura(51.98m, (0m, 51.98m, 0m));
+        f.Operacion = OperacionCompra.Importacion;
+        f.InversionSujetoPasivo = true;
+        Assert.True(f.ImportacionSinIva);
+        var p = AsientoCompra.Construir(f, Ctx, Cuentas, Hoy)!;
+        Assert.Equal([("4100001", 0m, 51.98m), ("6290000", 51.98m, 0m)], Lineas(p.Asiento));
+        var t = Assert.Single(p.Libro.Tramos);
+        Assert.Equal((0m, 51.98m, 0m, 0m), (t.TipoIva, t.Base, t.CuotaSoportada, t.CuotaDeducible));
+    }
+
+    [Fact]
     public void Un_descuadre_de_hasta_tres_centimos_se_ajusta_a_la_cuenta_de_redondeo()
     {
         // 100 + 21,02 = 121,02 frente a un total de 121: sobra Debe → ingresos por redondeo.

@@ -61,6 +61,11 @@ public sealed class FacturaCompra
     /// lleva IVA, y se marca también en intracomunitarias e importaciones; la operación manda sobre la marca.
     /// </summary>
     public bool IspNacional => InversionSujetoPasivo && Operacion == OperacionCompra.Nacional;
+    /// <summary>
+    /// Importación sin IVA (revision-incidencias 2026-12-04, propietario 14:50): la marca «la factura no lleva IVA» en una importación; es la
+    /// opción por defecto. Sin la marca, el 21 % (tipo general) del importe va al IVA de importación.
+    /// </summary>
+    public bool ImportacionSinIva => InversionSujetoPasivo && Operacion == OperacionCompra.Importacion;
     public List<DesgloseFacturaCompra> Desgloses { get; } = [];
 
     public OperacionCompra Operacion { get; set; }

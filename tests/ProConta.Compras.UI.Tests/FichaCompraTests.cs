@@ -316,6 +316,12 @@ public sealed class FichaCompraTests
         var g = f.Construir();
         Assert.Equal((300m, 0m), (g.BaseImponible!.Value, g.CuotaIva!.Value));
         Assert.Equal([(0m, 300m, 0m)], g.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)));
+        // Por defecto, sin IVA de importación (revision-incidencias 2026-12-04); marcarlo quita la marca «sin IVA».
+        Assert.False(f.ConIvaImportacion);
+        Assert.True(g.ImportacionSinIva);
+        f.ConIvaImportacion = true;
+        Assert.False(f.Isp);
+        Assert.False(f.Construir().ImportacionSinIva);
     }
 
     [Fact]
