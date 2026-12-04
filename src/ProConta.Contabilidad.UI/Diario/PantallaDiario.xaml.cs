@@ -36,6 +36,7 @@ public partial class PantallaDiario : UserControl
             }
         };
         Tabla.Aviso += (_, texto) => Vm?.AvisarDesdeLaVista(texto);
+        Tabla.OrdenFilasCambiado += (_, _) => OrdenDeLasFlechas();
     }
 
     public ICommand EnfocarBusquedaCommand { get; }
@@ -45,13 +46,60 @@ public partial class PantallaDiario : UserControl
     private void AlCambiarModelo(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DiarioVM.Filas))
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, RestaurarSeleccion);
-        // La vista por asiento no se ordena: lleva los asientos por fecha y número, con sus apuntes debajo.
-        if (e.PropertyName == nameof(DiarioVM.PorAsiento) && Vm is { PorAsiento: true })
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { RestaurarSeleccion(); PonerFlechasPorAsiento(); });
+        // Al cambiar de vista se quita el orden: la lista vuelve a su orden y la vista por asiento, a fecha y número.
+        if (e.PropertyName == nameof(DiarioVM.PorAsiento))
         {
             Tabla.Items.SortDescriptions.Clear();
             foreach (var c in Tabla.Columns) c.SortDirection = null;
         }
+    }
+
+    // ---------- orden de la vista «Por asiento» (contabilidad/diario 2026-12-04) ----------
+    // La rejilla no ordena sus filas (cabecera de asiento, apuntes y totales del mes van juntos): lo hace el modelo con los asientos
+    // enteros. Solo «Asiento» y «Fecha»: clic, ascendente; otro clic, descendente; el tercero (lo resuelve la tabla común), de fábrica.
+
+    private void Tabla_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        if (Vm is not { PorAsiento: true } vm) return;
+        e.Handled = true;
+        var clave = TablaProConta.ClaveDe(e.Column);
+        if (clave is not (ColumnasDiario.Asiento or ColumnasDiario.Fecha))
+        {
+            vm.AvisarDesdeLaVista($"En la vista «Por asiento» solo se ordena por «Asiento» o por «Fecha». Para ordenar por «{e.Column.Header}», pasa a «Lista de apuntes».");
+            return;
+        }
+        var descendente = e.Column.SortDirection == ListSortDirection.Ascending;
+        vm.OrdenAsientos = (clave, descendente) switch
+        {
+            (ColumnasDiario.Asiento, false) => OrdenAsientosDiario.NumeroAscendente,
+            (ColumnasDiario.Asiento, true) => OrdenAsientosDiario.NumeroDescendente,
+            (_, false) => OrdenAsientosDiario.FechaAscendente,
+            _ => OrdenAsientosDiario.FechaDescendente,
+        };
+        PonerFlechasPorAsiento();
+    }
+
+    /// <summary>La tabla común quita el orden en el tercer clic: en la vista por asiento, vuelve el de fábrica.</summary>
+    private void OrdenDeLasFlechas()
+    {
+        if (Vm is { PorAsiento: true } vm && Tabla.Columns.All(c => c.SortDirection is null) && vm.OrdenAsientos != OrdenAsientosDiario.Fabrica)
+            vm.OrdenAsientos = OrdenAsientosDiario.Fabrica;
+    }
+
+    /// <summary>Pone la flecha de la columna por la que se ordena la vista por asiento (la rejilla la quita al cambiar las filas).</summary>
+    private void PonerFlechasPorAsiento()
+    {
+        if (Vm is not { PorAsiento: true } vm) return;
+        var (clave, direccion) = vm.OrdenAsientos switch
+        {
+            OrdenAsientosDiario.NumeroAscendente => (ColumnasDiario.Asiento, ListSortDirection.Ascending),
+            OrdenAsientosDiario.NumeroDescendente => (ColumnasDiario.Asiento, ListSortDirection.Descending),
+            OrdenAsientosDiario.FechaAscendente => (ColumnasDiario.Fecha, ListSortDirection.Ascending),
+            OrdenAsientosDiario.FechaDescendente => (ColumnasDiario.Fecha, ListSortDirection.Descending),
+            _ => ((string?)null, ListSortDirection.Ascending),
+        };
+        foreach (var c in Tabla.Columns) c.SortDirection = TablaProConta.ClaveDe(c) == clave ? direccion : null;
     }
 
     /// <summary>Vuelve a seleccionar en la rejilla las filas cuya clave está en la selección del modelo.</summary>
