@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Facturacion.Facturas;
 using ProConta.Nucleo.Identificacion;
 using ProConta.Nucleo.Importes;
@@ -259,6 +259,12 @@ public static class ReglasErp
 
     /// <summary>TipoRetencion de compras del ERP (1 servicios, 5 arrendamientos) → ClaseRetencion nueva (1 profesionales, 2 arrendamientos).</summary>
     public static byte? ClaseRetencionCompra(int? tipo) => tipo switch { 1 => 1, 5 => 2, _ => null };
+
+    /// <summary>
+    /// TipoOperacion de compras del ERP (0 nacional, 1 importación, 2 intracomunitaria) → OperacionCompra de ProContaVF (0 nacional,
+    /// 1 intracomunitaria, 2 importación): los códigos 1 y 2 van al revés (revision-incidencias 2026-12-04). Otro código queda tal cual.
+    /// </summary>
+    public static int OperacionCompra(int? tipoErp) => tipoErp switch { null => 0, 1 => 2, 2 => 1, var t => t.Value };
 
     /// <summary>Importe de Norma 43 (14 cifras con dos decimales implícitos).</summary>
     public static decimal? ImporteN43(string? texto) =>

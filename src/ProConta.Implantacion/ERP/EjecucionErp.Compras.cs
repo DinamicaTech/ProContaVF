@@ -110,7 +110,7 @@ internal sealed partial class EjecucionErp
                     Anotar(Fase4, "FacturasCompra", clave, "TipoRetencion", "Erp.RetencionDesconocida", Severidad.Advertencia, $"Tipo de retención {x} desconocido en la factura de compra {idErp}: queda sin clase.");
             }
             if (valores.ContainsKey("TipoProducto")) valores["TipoProducto"] = c.E("TipoProducto") is int tp and (1 or 2) ? tp : null;
-            if (valores.ContainsKey("TipoOperacion")) valores["TipoOperacion"] = c.E("TipoOperacion") ?? 0;
+            if (valores.ContainsKey("TipoOperacion")) valores["TipoOperacion"] = ReglasErp.OperacionCompra(c.E("TipoOperacion"));
             if (valores.ContainsKey("FechaVencimiento")) valores["FechaVencimiento"] = c.T("FechaVencimiento");
             var dolares = c.Dec("ImporteDolares");
             var fila = copiar.Select(col => valores[col]).Concat(new object?[]
