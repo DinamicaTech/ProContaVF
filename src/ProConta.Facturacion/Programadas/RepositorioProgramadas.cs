@@ -12,11 +12,12 @@ internal static class RepositorioProgramadas
     private const string Columnas =
         "p.IdFacturaProgramada, p.IdSociedadEjercicio, p.IdContrato, p.IdCliente, p.IdSerie, p.TipoFactura, p.FechaInicio, p.FechaFin, p.Periodicidad, p.DiaEmision, " +
         "p.ProximaFechaEmision, p.FechaUltimaGeneracion, p.FormaDePago, p.DiaDePago, p.TipoRetencion, p.Descripcion, p.DescripcionAbreviada, p.NotasInternas, p.Activa, p.FechaAlta, " +
-        "p.OperadorAlta, p.Historial, p.EnviarPorEmail, p.PeriodoDesde, p.PeriodoHasta, p.NumeroRepeticiones, p.FacturasGeneradas, p.AlGenerar, p.Version";
+        "p.OperadorAlta, p.Historial, p.EnviarPorEmail, p.PeriodoDesde, p.PeriodoHasta, p.NumeroRepeticiones, p.FacturasGeneradas, p.AlGenerar, p.Version, " +
+        "p.IndiceRevision, p.FechaProximaRevision, p.AvisoRevision";
 
     private const string ColumnasLinea =
         "IdFacturaProgramada, NumeroLinea, IdConcepto, Nombre, Descripcion, NotasInternas, Cantidad, PrecioUnitario, DescuentoPorcentaje, DescuentoImporte, Impuesto, " +
-        "ClaveRegimen, CalificacionOperacion, CausaExencion, TipoIVA, TipoRecargoEquivalencia, EsSuplido, CuentaContable, IdDepartamento, IdCentroCoste, IdActivo";
+        "ClaveRegimen, CalificacionOperacion, CausaExencion, TipoIVA, TipoRecargoEquivalencia, EsSuplido, CuentaContable, IdDepartamento, IdCentroCoste, IdActivo, RevisaIndice";
 
     public static async Task<FacturaProgramada?> CargarAsync(ISesionDatos s, int id)
     {
@@ -38,7 +39,7 @@ internal static class RepositorioProgramadas
         var lineas = await s.ConsultarAsync(
             "SELECT l.IdFacturaProgramada, l.NumeroLinea, l.IdConcepto, l.Nombre, l.Descripcion, l.NotasInternas, l.Cantidad, l.PrecioUnitario, l.DescuentoPorcentaje, " +
             "l.DescuentoImporte, l.Impuesto, l.ClaveRegimen, l.CalificacionOperacion, l.CausaExencion, l.TipoIVA, l.TipoRecargoEquivalencia, l.EsSuplido, l.CuentaContable, " +
-            "l.IdDepartamento, l.IdCentroCoste, l.IdActivo FROM (LineasFacturasProgramadas AS l INNER JOIN FacturasProgramadas AS p ON l.IdFacturaProgramada = p.IdFacturaProgramada) " +
+            "l.IdDepartamento, l.IdCentroCoste, l.IdActivo, l.RevisaIndice FROM (LineasFacturasProgramadas AS l INNER JOIN FacturasProgramadas AS p ON l.IdFacturaProgramada = p.IdFacturaProgramada) " +
             "INNER JOIN SociedadesEjercicios AS se ON p.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE se.IdSociedad = ? AND l.Activa = True ORDER BY l.IdFacturaProgramada, l.NumeroLinea",
             MapearLinea, idSociedad);
         foreach (var (id, l) in lineas)
@@ -67,7 +68,10 @@ internal static class RepositorioProgramadas
             NumeroRepeticiones = r.EnteroNulo("NumeroRepeticiones"),
             FacturasGeneradas = r.EnteroNulo("FacturasGeneradas") ?? 0,
             AlGenerar = string.Equals(r.Texto("AlGenerar")?.Trim(), "VALIDAR", StringComparison.OrdinalIgnoreCase) ? AlGenerar.Validar : AlGenerar.Borrador,
-            Version = r.EnteroNulo("Version") ?? 0
+            Version = r.EnteroNulo("Version") ?? 0,
+            IndiceRevision = r.Texto("IndiceRevision")?.Trim() is { Length: > 0 } ix ? ix : null,
+            FechaProximaRevision = r.FechaNula("FechaProximaRevision"),
+            AvisoRevision = r.Texto("AvisoRevision")?.Trim() is { Length: > 0 } av ? av : Revision.FormasAviso.Correo
         };
         p.Plantilla = new FacturaVenta
         {
@@ -112,7 +116,8 @@ internal static class RepositorioProgramadas
             CuentaContable = r.Texto("CuentaContable")?.Trim(),
             IdDepartamento = r.EnteroNulo("IdDepartamento"),
             IdCentroCoste = r.EnteroNulo("IdCentroCoste"),
-            IdActivo = r.EnteroNulo("IdActivo")
+            IdActivo = r.EnteroNulo("IdActivo"),
+            RevisaIndice = r.EsNulo("RevisaIndice") || r.Logico("RevisaIndice")
         };
         l.Recalcular();
         return (r.Entero("IdFacturaProgramada"), l);
@@ -127,14 +132,15 @@ internal static class RepositorioProgramadas
         [
             f.IdCliente, f.IdSerie, f.TipoFactura, p.FechaInicio!.Value.Date, p.FechaFin?.Date, p.Periodicidad.Codigo, p.DiaEmision, proxima, f.FormaDePago, f.DiaDePago,
             (float)f.TipoRetencion, Nulo(f.Descripcion), Nulo(f.NotasInternas), p.Activa, p.Historial, p.EnviarPorEmail, f.FechaInicioValidez?.Date, f.FechaFinValidez?.Date,
-            p.Limite, p.AlGenerar == AlGenerar.Validar ? "VALIDAR" : "BORRADOR", ReglasFactura.Abreviada(f.DescripcionAbreviada)
+            p.Limite, p.AlGenerar == AlGenerar.Validar ? "VALIDAR" : "BORRADOR", ReglasFactura.Abreviada(f.DescripcionAbreviada),
+            Nulo(p.IndiceRevision), p.FechaProximaRevision?.Date, p.AvisoRevision == Revision.FormasAviso.Mano ? Revision.FormasAviso.Mano : Revision.FormasAviso.Correo
         ];
     }
 
     private const string CamposCabecera =
         "IdCliente = ?, IdSerie = ?, TipoFactura = ?, FechaInicio = ?, FechaFin = ?, Periodicidad = ?, DiaEmision = ?, ProximaFechaEmision = ?, FormaDePago = ?, DiaDePago = ?, " +
         "TipoRetencion = ?, Descripcion = ?, NotasInternas = ?, Activa = ?, Historial = ?, EnviarPorEmail = ?, PeriodoDesde = ?, PeriodoHasta = ?, NumeroRepeticiones = ?, AlGenerar = ?, " +
-        "DescripcionAbreviada = ?";
+        "DescripcionAbreviada = ?, IndiceRevision = ?, FechaProximaRevision = ?, AvisoRevision = ?";
 
     /// <summary>Próxima fecha que se guarda (la columna es obligatoria): la calculada o, si ya no hay vencimientos, la última.</summary>
     private static DateTime Proxima(FacturaProgramada p) =>
@@ -145,8 +151,8 @@ internal static class RepositorioProgramadas
         var v = ValoresCabecera(p, Proxima(p));
         await s.EjecutarAsync(
             "INSERT INTO FacturasProgramadas (IdCliente, IdSerie, TipoFactura, FechaInicio, FechaFin, Periodicidad, DiaEmision, ProximaFechaEmision, FormaDePago, DiaDePago, " +
-            "TipoRetencion, Descripcion, NotasInternas, Activa, Historial, EnviarPorEmail, PeriodoDesde, PeriodoHasta, NumeroRepeticiones, AlGenerar, DescripcionAbreviada, " +
-            "IdSociedadEjercicio, IdContrato, FechaAlta, OperadorAlta, FacturasGeneradas, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "TipoRetencion, Descripcion, NotasInternas, Activa, Historial, EnviarPorEmail, PeriodoDesde, PeriodoHasta, NumeroRepeticiones, AlGenerar, DescripcionAbreviada, IndiceRevision, FechaProximaRevision, AvisoRevision, " +
+            "IdSociedadEjercicio, IdContrato, FechaAlta, OperadorAlta, FacturasGeneradas, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [.. v, p.IdSociedadEjercicio, p.IdContrato, p.FechaAlta, Nulo(p.OperadorAlta), p.FacturasGeneradas, 0]);
         p.IdFacturaProgramada = await s.UltimoIdAsync();
         p.Version = 0;
@@ -171,10 +177,10 @@ internal static class RepositorioProgramadas
             await s.EjecutarAsync(
                 "INSERT INTO LineasFacturasProgramadas (IdFacturaProgramada, NumeroLinea, IdConcepto, Nombre, Descripcion, NotasInternas, Cantidad, PrecioUnitario, " +
                 "DescuentoPorcentaje, DescuentoImporte, Impuesto, ClaveRegimen, CalificacionOperacion, CausaExencion, TipoIVA, TipoRecargoEquivalencia, EsSuplido, " +
-                "CuentaContable, IdDepartamento, IdCentroCoste, IdActivo, Activa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "CuentaContable, IdDepartamento, IdCentroCoste, IdActivo, Activa, RevisaIndice) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 p.IdFacturaProgramada, (short)l.NumeroLinea, l.IdConcepto, Nulo(l.Nombre), string.IsNullOrWhiteSpace(l.Descripcion) ? " " : l.Descripcion, Nulo(l.NotasInternas),
                 (double)l.Cantidad, l.PrecioUnitario, (double)l.DescuentoPorcentaje, l.DescuentoImporte, l.Impuesto, l.ClaveRegimen, l.CalificacionOperacion, Nulo(l.CausaExencion),
-                (double)l.TipoIva, (double)l.TipoRecargo, l.EsSuplido, Nulo(l.CuentaContable), l.IdDepartamento, l.IdCentroCoste, l.IdActivo, true);
+                (double)l.TipoIva, (double)l.TipoRecargo, l.EsSuplido, Nulo(l.CuentaContable), l.IdDepartamento, l.IdCentroCoste, l.IdActivo, true, l.RevisaIndice && !l.EsSuplido);
     }
 
     /// <summary>
@@ -195,6 +201,8 @@ internal static class RepositorioProgramadas
 
     public static async Task BorrarAsync(ISesionDatos s, FacturaProgramada p)
     {
+        // Sus revisiones IPC/IRAV (las líneas se borran en cascada): una programada sin facturas no tiene ninguna aplicada.
+        await s.EjecutarAsync("DELETE FROM RevisionesRenta WHERE IdFacturaProgramada = ?", p.IdFacturaProgramada);
         await s.EjecutarAsync("DELETE FROM LineasFacturasProgramadas WHERE IdFacturaProgramada = ?", p.IdFacturaProgramada);
         await s.ActualizarConVersionAsync("DELETE FROM FacturasProgramadas WHERE IdFacturaProgramada = ? AND Version = ?", p.Rotulo, p.IdFacturaProgramada, p.Version);
     }

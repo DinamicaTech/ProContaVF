@@ -331,6 +331,9 @@ Relaciones:
 | Version | LONG | no | 0 | Número de versión de la programación; sube en cada cambio y evita que dos personas se pisen al guardar a la vez. |
 | Periodicidad | TEXT(15) | no | 'MENSUAL' | Cada cuánto se factura: MENSUAL, BIMESTRAL, TRIMESTRAL, CUATRIMESTRAL, SEMESTRAL, ANUAL o PUNTUAL. |
 | DescripcionAbreviada | TEXT(120) | sí |  | Descripción corta que pasa a cada factura generada; admite %FECHAINICIO% y %FECHAFIN%, que se sustituyen por su periodo. |
+| IndiceRevision | TEXT(4) | sí |  | Índice con que se revisa la renta cada año: «IPC» (locales y pisos con contrato anterior al 26/05/2023), «IRAV» (pisos con contrato desde esa fecha) o vacío, sin revisión. |
+| FechaProximaRevision | DATETIME | sí |  | Día 1 del mes de la próxima revisión anual de la renta (un año desde la firma). Al aplicar o aplazar un año la revisión pasa al año siguiente. Vacío: sin revisión. |
+| AvisoRevision | TEXT(10) | no | 'CORREO' | Cómo se avisa al inquilino de la revisión: «CORREO» (correo con la plantilla «Aviso de revisión de renta») o «MANO» (WhatsApp, carta…: el programa da un texto corto para copiar). |
 
 Índices:
 - FK_Clientes_FacturasProgramadas: IdCliente
@@ -386,6 +389,22 @@ Relaciones:
 - IX_FacturasProgramadas_IdSociedad: IdSociedad
 - IX_FacturasProgramadas_ProximaFecha: Activa, ProximaFechaEmision
 - PK_FacturasProgramadas (clave primaria): IdFacturaProgramada
+
+## IndicesRevisionRenta
+
+- Dueño funcional: `facturacion/contratos`
+- Índices de revisión de rentas consultados al INE (IPC general, variación anual; IRAV) o escritos a mano, uno por índice y mes.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| Indice | TEXT(4) | no |  | IPC o IRAV. |
+| Mes | DATETIME | no |  | Día 1 del mes al que corresponde el dato. |
+| Porcentaje | CURRENCY | no |  | Variación anual en tanto por cien publicada por el INE. |
+| Serie | TEXT(20) | sí |  | Serie del INE de la que viene el dato (IPC290750, IRAV1) o «MANO» si se escribió a mano. |
+| FechaConsulta | DATETIME | no |  | Fecha y hora de la última consulta que devolvió el dato. |
+
+Índices:
+- PK_IndicesRevisionRenta (clave primaria): Indice, Mes
 
 ## LineasContrato
 
@@ -499,6 +518,7 @@ Relaciones:
 | IdCentroCoste | LONG | sí |  | Centro de coste analitico asociado. |
 | Activa | YESNO | no | True | Indica si la linea se copiara en nuevas facturas. |
 | IdActivo | LONG | sí |  | Activo al que corresponde la línea (opcional); las facturas que genera la programada lo copian. |
+| RevisaIndice | YESNO | no | True | Si la línea se actualiza con el índice en la revisión anual (marcada por defecto). Los suplidos nunca se revisan. |
 
 Índices:
 - FK_LineasFacturasProgramadas_Activo: IdActivo
@@ -588,6 +608,23 @@ Relaciones:
 - PK_OrigenesVenta (clave primaria): IdOrigenVenta
 - UX_OrigenesVenta_SociedadCodigo (único): IdSociedad, Codigo
 
+## PlantillasAvisoRevision
+
+- Dueño funcional: `facturacion/contratos`
+- Plantilla del aviso de revisión de renta de cada empresa (Parámetros y tablas › Facturación › «Aviso de revisión de renta»); sin fila, la del programa.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdSociedad | TEXT(3) | no |  | Empresa (Sociedades.IdSociedad). |
+| Asunto | TEXT(255) | no |  | Asunto del correo, con marcadores como %INMUEBLE%. |
+| Cuerpo | LONGTEXT | no |  | Texto del correo, con los marcadores %CLIENTE%, %INMUEBLE%, %INDICE%, %MESINDICE%, %PORCENTAJE%, %RENTAACTUAL%, %RENTANUEVA%, %FECHAEFECTO% y %EMPRESA%. |
+| TextoCorto | LONGTEXT | no |  | Texto corto para avisar a mano (WhatsApp, SMS…), con los mismos marcadores. |
+| FechaModificacion | DATETIME | sí |  | Fecha y hora del último cambio. |
+| OperadorModificacion | TEXT(30) | sí |  | Operador del último cambio. |
+
+Índices:
+- PK_PlantillasAvisoRevision (clave primaria): IdSociedad
+
 ## ReglasVenta
 
 - Dueño funcional: `facturacion/reservas`
@@ -625,6 +662,64 @@ Relaciones:
 - FK_ReglasVenta_Cliente: (IdCliente) → Clientes (IdCliente); borrado NO ACTION, actualización NO ACTION
 - FK_ReglasVenta_Concepto: (IdConcepto) → Conceptos (IdConcepto); borrado NO ACTION, actualización NO ACTION
 - FK_ReglasVenta_Origen: (IdOrigenVenta) → OrigenesVenta (IdOrigenVenta); borrado NO ACTION, actualización NO ACTION
+
+## RevisionesRenta
+
+- Dueño funcional: `facturacion/contratos`
+- Revisiones anuales IPC/IRAV de la renta: una por programada y anualidad (FechaRevision), con su porcentaje, su aviso al inquilino y la factura en la que se aplicó.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdRevisionRenta | COUNTER | no |  | Identificador de la revisión. |
+| IdFacturaProgramada | LONG | no |  | Programada cuya renta se revisa (FacturasProgramadas). |
+| FechaRevision | DATETIME | no |  | Anualidad: el día 1 del mes de revisión de la programada cuando se preparó. Con la programada, identifica la revisión (no se repite). |
+| FechaEfecto | DATETIME | no |  | Día 1 del mes desde el que rige la nueva renta: la primera factura cuyo periodo empieza en esa fecha o después la lleva. «Aplazar un mes» la mueve. |
+| Indice | TEXT(4) | no |  | Índice aplicado: IPC (variación anual del índice general) o IRAV, del INE. |
+| MesIndice | DATETIME | sí |  | Día 1 del mes al que corresponde el índice publicado por el INE que se aplica. Vacío si el porcentaje se escribió a mano sin índice. |
+| Porcentaje | CURRENCY | sí |  | Incremento en tanto por cien (negativo, baja la renta). Vacío mientras no se conoce el índice. |
+| PorcentajeManual | YESNO | no |  | Marcado si el porcentaje lo ha escrito el operador («Modificar incremento»): ya no se actualiza con el último índice del INE. |
+| Estado | TEXT(12) | no |  | POR_AVISAR (preparada), AVISADA, APLICADA (la nueva renta ya está en la programada) o APLAZADA (no se aplica esta anualidad). |
+| FormaAviso | TEXT(10) | no |  | Cómo se avisa al inquilino, copiado de la programada al prepararla: CORREO o MANO. |
+| FechaAviso | DATETIME | sí |  | Fecha y hora en que se avisó al inquilino (correo enviado o aviso a mano anotado). Vacío: sin aviso anotado; la revisión se aplica igual. |
+| MedioAviso | TEXT(60) | sí |  | Cómo se avisó: «Correo» o lo que anote el operador (WhatsApp, carta…). |
+| IdMensajeCorreo | LONG | sí |  | Correo del aviso (MensajesCorreo), si se envió por correo. |
+| IdFacturaAplicada | LONG | sí |  | Factura en cuya generación se aplicó la nueva renta (Facturas). |
+| FechaAplicacion | DATETIME | sí |  | Fecha y hora en que se aplicó la nueva renta a la programada. |
+| Historial | LONGTEXT | sí |  | Lo que ha pasado con la revisión (preparada, avisada, aplicada, aplazada, modificada), una línea por hecho con fecha y operador. |
+| FechaAlta | DATETIME | no |  | Fecha y hora en que se preparó la revisión. |
+| Operador | TEXT(30) | sí |  | Operador del último cambio (o «sistema» si la preparó el programa al abrirse). |
+| Version | LONG | no |  | Versión de la fila para la concurrencia optimista. |
+
+Índices:
+- FK_RevisionesRenta_Programada: IdFacturaProgramada
+- IX_RevisionesRenta_Estado: Estado
+- IX_RevisionesRenta_Factura: IdFacturaAplicada
+- PK_RevisionesRenta (clave primaria): IdRevisionRenta
+- UX_RevisionesRenta_ProgramadaFecha (único): IdFacturaProgramada, FechaRevision
+
+Relaciones:
+- FK_RevisionesRenta_Programada: (IdFacturaProgramada) → FacturasProgramadas (IdFacturaProgramada); borrado NO ACTION, actualización NO ACTION
+
+## RevisionesRentaLineas
+
+- Dueño funcional: `facturacion/contratos`
+- Precio de cada línea de la programada antes y después de una revisión IPC/IRAV, con la marca de si se revisa en esa revisión.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdRevisionRenta | LONG | no |  | Revisión a la que pertenece (RevisionesRenta). |
+| NumeroLinea | SHORT | no |  | Número de la línea en la programada (LineasFacturasProgramadas.NumeroLinea). |
+| Concepto | TEXT(255) | sí |  | Nombre de la línea cuando se preparó o aplicó la revisión, para el historial. |
+| Revisa | YESNO | no |  | Si la línea se actualiza en esta revisión (se puede desmarcar solo para esta vez). |
+| PrecioAnterior | CURRENCY | no |  | Precio unitario sin IVA antes de la revisión. |
+| PrecioNuevo | CURRENCY | no |  | Precio unitario sin IVA después: anterior × (1 + porcentaje/100), redondeado al céntimo (igual al anterior si no se revisa). |
+
+Índices:
+- FK_RevisionesRentaLineas_Revision: IdRevisionRenta
+- PK_RevisionesRentaLineas (clave primaria): IdRevisionRenta, NumeroLinea
+
+Relaciones:
+- FK_RevisionesRentaLineas_Revision: (IdRevisionRenta) → RevisionesRenta (IdRevisionRenta); borrado CASCADE, actualización NO ACTION
 
 ## SeriesFacturacion
 

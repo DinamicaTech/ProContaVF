@@ -1,0 +1,322 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaRevisionesRenta"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Una revisión por avisar con el plazo legal pasado se destaca -->
+      <Style x:Key="Texto.Celda.Plazo" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding FueraDePlazo}" Value="True">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Pincel.RojoSaldo}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Texto.Celda.Porcentaje" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Baja}" Value="True">
+            <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Revisiones.EnviarAvisos" Command="{Binding EnviarAvisosCommand}" />
+    <pc:Atajo Id="Revisiones.EnviarAviso" Command="{Binding EnviarSeleccionCommand}" />
+    <pc:Atajo Id="Revisiones.MarcarAvisada" Command="{Binding MarcarAvisadaCommand}" />
+    <pc:Atajo Id="Revisiones.AplazarAnio" Command="{Binding AplazarAnioCommand}" />
+    <pc:Atajo Id="Revisiones.AplazarMes" Command="{Binding AplazarMesCommand}" />
+    <pc:Atajo Id="Revisiones.Modificar" Command="{Binding ModificarCommand}" />
+    <pc:Atajo Id="Revisiones.CopiarTexto" Command="{Binding CopiarTextoCommand}" />
+    <pc:Atajo Id="Revisiones.ConsultarIne" Command="{Binding ConsultarIneCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título, búsqueda y la acción general: enviar todos los avisos por correo pendientes -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="{Binding TextoEnviarAvisos}" Command="{Binding EnviarAvisosCommand}" Style="{StaticResource Boton.Primario}"
+                  ToolTip="{pc:Tecla Revisiones.EnviarAvisos, Texto='Envía por correo el aviso de todas las revisiones por avisar que se avisan por correo, en un lote con resumen al final'}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+            <TextBlock Text="Revisiones IPC/IRAV" Style="{StaticResource Texto.TituloPantalla}" />
+            <TextBlock Text="Rentas que se revisan en los próximos 50 días y las ya tramitadas." Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <Grid Width="320" VerticalAlignment="Center">
+            <TextBox x:Name="CajaBusqueda" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0"
+                     ToolTip="Busca en cliente, inmueble, programada e índice (Ctrl+F)" AutomationProperties.Name="Buscar revisiones" />
+            <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+          </Grid>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Índices del INE -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <StackPanel>
+        <WrapPanel>
+          <TextBlock Text="{Binding TextoIpc}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0" ToolTip="Serie IPC290750 del INE: índice general nacional, variación anual. Es el último dato publicado (no el avance)" />
+          <TextBlock Text="{Binding TextoIrav}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,0" ToolTip="Serie IRAV1 del INE: Índice de Referencia de Arrendamientos de Vivienda, variación anual" />
+          <TextBlock Text="{Binding TextoConsulta}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <Button Content="Volver a consultar" Command="{Binding ConsultarIneCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Center"
+                  ToolTip="{pc:Tecla Revisiones.ConsultarIne, Texto='Pide ahora al INE el último IPC e IRAV publicados y recalcula las revisiones por avisar que no tienen el porcentaje escrito a mano'}" />
+        </WrapPanel>
+        <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding ErrorIne, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding ErrorIne}" TextWrapping="Wrap" />
+        </pc:Nota>
+      </StackPanel>
+    </Border>
+
+    <!-- Pie -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <TextBlock Text="Clic derecho: acciones · Ctrl o Mayús: seleccionar varias" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <Button Content="Exportar a Excel" pc:Iconos.Icono="{StaticResource Icono.xls}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Style="{StaticResource Boton.Pequeno}"
+                  ToolTip="Exporta todas las filas de la vista con las columnas visibles, en el mismo orden" />
+        </StackPanel>
+        <TextBlock Text="{Binding Pie}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Vistas -->
+      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo}">
+        <DockPanel Margin="8,10">
+          <TextBlock DockPanel.Dock="Top" Text="Revisiones" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,6" />
+          <ListBox ItemsSource="{Binding Vistas}" SelectedItem="{Binding VistaElegida}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Vistas de revisiones">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+                <Setter Property="Padding" Value="6,5" />
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Width="160">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Cuenta}" Style="{StaticResource Texto.Apagado}" />
+                  <TextBlock Text="{Binding Texto}" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*" MinHeight="160" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="380" MinHeight="160" />
+        </Grid.RowDefinitions>
+
+        <!-- Lista, con las acciones sobre las seleccionadas en el menú contextual -->
+        <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
+          <pc:VistaEstado.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="{Binding TextoEnviarSeleccion}" Command="{Binding EnviarSeleccionCommand}" InputGestureText="{pc:Tecla Revisiones.EnviarAviso}"
+                        ToolTip="Envía por correo el aviso de las seleccionadas que se avisan por correo y aún no se han aplicado; a las ya avisadas, otra vez" />
+              <MenuItem Header="{Binding TextoMarcarAvisada}" Command="{Binding MarcarAvisadaCommand}" InputGestureText="{pc:Tecla Revisiones.MarcarAvisada}"
+                        ToolTip="Deja constancia de que avisaste al inquilino por otro medio (WhatsApp, carta…). Es opcional: el incremento se aplica igual" />
+              <MenuItem Header="Copiar el texto" Command="{Binding CopiarTextoCommand}" InputGestureText="{pc:Tecla Revisiones.CopiarTexto}"
+                        ToolTip="Copia el texto del aviso de la revisión del detalle, para pegarlo en WhatsApp, un SMS o una carta" />
+              <Separator />
+              <MenuItem Header="{Binding TextoAplazarAnio}" Command="{Binding AplazarAnioCommand}" InputGestureText="{pc:Tecla Revisiones.AplazarAnio}"
+                        ToolTip="Este año no se revisa la renta: la próxima revisión pasa al año siguiente. Si ya estaba aplicada, la programada vuelve al precio anterior" />
+              <MenuItem Header="{Binding TextoAplazarMes}" Command="{Binding AplazarMesCommand}" InputGestureText="{pc:Tecla Revisiones.AplazarMes}"
+                        ToolTip="La renta nueva vale desde el mes siguiente; el año que viene se revisa en el mes de siempre" />
+              <MenuItem Header="{Binding TextoModificar}" Command="{Binding ModificarCommand}" InputGestureText="{pc:Tecla Revisiones.Modificar}"
+                        ToolTip="Cambia el porcentaje y recalcula la renta nueva; si ya estaba aplicada, cambia los precios de la programada" />
+              <Separator />
+              <MenuItem Header="Abrir la programada" Command="{Binding AbrirProgramadaCommand}" ToolTip="Abre la factura programada de la revisión (solo con una seleccionada)" />
+              <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las revisiones" />
+            </ContextMenu>
+          </pc:VistaEstado.ContextMenu>
+          <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="facturacion.revisionesrenta" TituloExportacion="Revisiones IPC/IRAV"
+                            IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Tabla_SelectionChanged" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
+                            AutomationProperties.Name="Revisiones IPC/IRAV">
+            <pc:TablaProConta.Columns>
+              <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" pc:TablaProConta.SiempreVisible="True" />
+              <DataGridTextColumn Header="Inmueble / descripción" Binding="{Binding Inmueble}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="inmueble" />
+              <DataGridTextColumn Header="Índice" Binding="{Binding Indice}" Width="60" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="indice" />
+              <DataGridTextColumn Header="Revisión" Binding="{Binding TextoRevision}" SortMemberPath="Revision" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="revision" />
+              <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" Width="70" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="aviso" />
+              <DataGridTextColumn Header="Avisar antes del" Binding="{Binding TextoAvisarAntes}" SortMemberPath="AvisarAntesDel" Width="110" ElementStyle="{StaticResource Texto.Celda.Plazo}" pc:TablaProConta.Clave="avisarantes" />
+              <DataGridTextColumn Header="Renta actual" Binding="{Binding TextoRentaActual}" SortMemberPath="RentaActual" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="rentaactual" />
+              <DataGridTextColumn Header="%" Binding="{Binding TextoPorcentaje}" SortMemberPath="Porcentaje" Width="75" ElementStyle="{StaticResource Texto.Celda.Porcentaje}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="porcentaje" />
+              <DataGridTextColumn Header="Renta nueva" Binding="{Binding TextoRentaNueva}" SortMemberPath="RentaNueva" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="rentanueva" />
+              <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="140" ElementStyle="{StaticResource Texto.Celda.Plazo}" pc:TablaProConta.Clave="estado" />
+            </pc:TablaProConta.Columns>
+          </pc:TablaProConta>
+        </pc:VistaEstado>
+
+        <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+                      ToolTip="Arrastra para repartir el alto entre la lista y el detalle" />
+
+        <!-- Detalle de la revisión activa -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource Pincel.Fondo}">
+          <StackPanel Margin="16,12">
+            <TextBlock Text="Elige una revisión para ver sus líneas y el aviso al inquilino." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+            <StackPanel Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+              <pc:Nota Tipo="Info" Margin="0,0,0,8" Visibility="{Binding AvisoSeleccion, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding AvisoSeleccion}" TextWrapping="Wrap" />
+              </pc:Nota>
+              <WrapPanel Margin="0,0,0,8">
+                <TextBlock Text="{Binding DetalleTitulo}" Style="{StaticResource Texto.Titulo}" Margin="0,0,10,0" />
+                <Border Style="{StaticResource Estado.Marco}" ToolTip="Por avisar, avisada, aplicada o aplazada" VerticalAlignment="Center">
+                  <Border Style="{StaticResource Estado.Segmento}">
+                    <TextBlock Text="{Binding DetalleEstado}" Style="{StaticResource Texto.Estado}" />
+                  </Border>
+                </Border>
+                <TextBlock Text="{Binding DetalleSubtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+              </WrapPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" MinWidth="420" />
+                  <ColumnDefinition Width="16" />
+                  <ColumnDefinition Width="*" MinWidth="320" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                  <Border Style="{StaticResource Tarjeta.Factura}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130" /><ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                      </Grid.RowDefinitions>
+                      <TextBlock Text="Índice" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Grid.Column="1" Text="{Binding DetalleIndice}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Grid.Row="1" Text="Aviso" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetalleAviso}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Row="2" Text="Fecha de efecto" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetalleEfecto}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Row="3" Text="Avisar antes del" Style="{StaticResource Texto.Apagado}" ToolTip="Por ley, el aviso va al menos 30 días antes de la fecha de efecto" />
+                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetalleAvisarAntes}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Row="4" Text="Se aplica en" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DetalleSeAplica}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Row="5" Text="Avisado" Style="{StaticResource Texto.Apagado}" Visibility="{Binding DetalleAvisado, Converter={StaticResource Visible}}" />
+                      <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DetalleAvisado}" TextWrapping="Wrap" Visibility="{Binding DetalleAvisado, Converter={StaticResource Visible}}" />
+                    </Grid>
+                  </Border>
+
+                  <Border Style="{StaticResource Tarjeta.Factura}">
+                    <StackPanel>
+                      <TextBlock Text="Líneas de la programada" Style="{StaticResource Etiqueta.Campo}" />
+                      <Grid Margin="0,2,0,4">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="56" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="95" /><ColumnDefinition Width="95" /><ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Revisa" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Column="1" Text="Concepto" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Column="2" Text="IVA" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Column="3" Text="Precio actual" Style="{StaticResource Texto.Apagado}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="4" Text="Precio nuevo" Style="{StaticResource Texto.Apagado}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="5" Text="Diferencia" Style="{StaticResource Texto.Apagado}" HorizontalAlignment="Right" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding DetalleLineas}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid Margin="0,2">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="56" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="95" /><ColumnDefinition Width="95" /><ColumnDefinition Width="90" />
+                              </Grid.ColumnDefinitions>
+                              <CheckBox IsChecked="{Binding Revisa}" IsEnabled="{Binding Editable}" ToolTip="{Binding AyudaRevisa}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Revisa" />
+                              <TextBlock Grid.Column="1" Text="{Binding Concepto}" TextWrapping="Wrap" />
+                              <TextBlock Grid.Column="2" Text="{Binding Iva}" />
+                              <TextBlock Grid.Column="3" Text="{Binding PrecioActual}" Style="{StaticResource Texto.Importe}" />
+                              <TextBlock Grid.Column="4" Text="{Binding PrecioNuevo}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" />
+                              <TextBlock Grid.Column="5" Text="{Binding Diferencia}" Style="{StaticResource Texto.Importe}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="56" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="95" /><ColumnDefinition Width="95" /><ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="Renta sin IVA (sin suplidos)" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="3" Text="{Binding DetalleTotalActual}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="4" Text="{Binding DetalleTotalNuevo}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="5" Text="{Binding DetalleTotalDiferencia}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" />
+                      </Grid>
+                      <TextBlock Text="Nuevo precio = precio sin IVA × (1 + índice), redondeado al céntimo en cada línea. Desmarcar una línea aquí solo vale para esta revisión; para siempre, desmárcala en la programada."
+                                 Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <pc:Nota Tipo="Aviso" Visibility="{Binding DetalleNota, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding DetalleNota}" TextWrapping="Wrap" />
+                  </pc:Nota>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                  <Border Style="{StaticResource Tarjeta.Factura}">
+                    <StackPanel>
+                      <StackPanel Visibility="{Binding EsCorreo, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Correo al inquilino" Style="{StaticResource Etiqueta.Campo}" />
+                        <Grid Margin="0,2,0,6">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="60" /><ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                          </Grid.RowDefinitions>
+                          <TextBlock Text="Para" Style="{StaticResource Texto.Apagado}" />
+                          <TextBlock Grid.Column="1" Text="{Binding CorreoPara}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Grid.Row="1" Text="Asunto" Style="{StaticResource Texto.Apagado}" />
+                          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CorreoAsunto}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Grid>
+                        <TextBox Text="{Binding CorreoCuerpo, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" AcceptsReturn="True" Height="Auto" MinHeight="0" MaxHeight="260" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Padding="0" AutomationProperties.Name="Texto del correo" />
+                      </StackPanel>
+                      <StackPanel Visibility="{Binding EsMano, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Texto para avisar a mano" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox Text="{Binding TextoCorto, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" AcceptsReturn="True" Height="Auto" MinHeight="0" MaxHeight="260" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Padding="0" AutomationProperties.Name="Texto para avisar a mano" />
+                      </StackPanel>
+                      <pc:Nota Tipo="Aviso" Margin="0,8,0,0" Visibility="{Binding ErrorTextos, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding ErrorTextos}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Copiar el texto" Command="{Binding CopiarTextoCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,10,0"
+                                ToolTip="{pc:Tecla Revisiones.CopiarTexto, Texto='Copia el texto del aviso para pegarlo en WhatsApp, un SMS o una carta'}" />
+                      </WrapPanel>
+                      <TextBlock Text="La plantilla se cambia en Configuración › Parámetros y tablas › Facturación › «Aviso de revisión de renta»."
+                                 Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource Tarjeta.Factura}">
+                    <StackPanel>
+                      <TextBlock Text="Historial" Style="{StaticResource Etiqueta.Campo}" />
+                      <ItemsControl ItemsSource="{Binding DetalleHistorial}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="{StaticResource Letra.Pequena}" TextWrapping="Wrap" Margin="0,1" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>

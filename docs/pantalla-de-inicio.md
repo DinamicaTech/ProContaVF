@@ -132,3 +132,4 @@ Es un borrador: el diseño está en la maqueta `sources/maquetas/Inicio/proconta
 - 2026-11-23 18:46 · Ok, puedes hacer que el nodo ya no esté como draft ? A falta de ampliar funcionalidades, ya lo doy por resuelto.
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 - 2026-12-04 14:50 · Derived from revision-incidencias: reconocer el asiento de la liquidación de IVA por su registro en LiquidacionesIva, aunque no toque la 4700 ni la 4750.
+- 2026-12-04 19:12 · Derived from facturacion/contratos: tarjeta de revisiones de renta IPC/IRAV por avisar en los próximos 50 días, con el día límite del aviso, que abre «Revisiones IPC/IRAV».
