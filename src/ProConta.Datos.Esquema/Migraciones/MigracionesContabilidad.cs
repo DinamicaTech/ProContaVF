@@ -911,7 +911,7 @@ public static class MigracionesContabilidad
     /// cuándo. No guarda subcuentas: la firma lleva cuentas de 3 o 4 cifras o grupos («6···»).
     /// </summary>
     public static Migracion FormasAsientoRevisadas { get; } = new(
-        "20261204_1900_FORMAS_ASIENTO_REVISADAS", 261204190,
+        "20261204_1945_FORMAS_ASIENTO_REVISADAS", 261204194,
         "Tabla FormasAsientoRevisadas: las formas de asiento revisadas o marcadas para revisar en el análisis por tipología.",
         "contabilidad/asientos/analisis-por-tipologia-de-asientos",
         new CrearTabla("FormasAsientoRevisadas",

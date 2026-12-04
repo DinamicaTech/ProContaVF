@@ -157,6 +157,15 @@ public sealed class FacturaProgramada
     public bool Activa { get; set; }
     public AlGenerar AlGenerar { get; set; } = AlGenerar.Borrador;
     public bool EnviarPorEmail { get; set; }
+
+    /// <summary>Índice de la revisión anual de la renta: «IPC», «IRAV» o null, sin revisión (facturacion/contratos 2026-12-04 19:12).</summary>
+    public string? IndiceRevision { get; set; }
+
+    /// <summary>Día 1 del mes de la próxima revisión anual (null, sin revisión). Al aplicarla o aplazarla un año pasa al año siguiente.</summary>
+    public DateTime? FechaProximaRevision { get; set; }
+
+    /// <summary>Cómo se avisa al inquilino de la revisión: «CORREO» o «MANO».</summary>
+    public string AvisoRevision { get; set; } = Revision.FormasAviso.Correo;
     public DateTime FechaAlta { get; internal set; }
     public string? OperadorAlta { get; internal set; }
     public string? Historial { get; internal set; }
