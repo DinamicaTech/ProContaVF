@@ -102,6 +102,14 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
         _pestana?.Modelo.MostrarAsiento(idAsiento, ejercicio);
     }
 
+    /// <summary>Abre el Diario con solo esos asientos a la vista (Reparto de dividendos › «Ver el asiento»: uno por socio).</summary>
+    public async Task AbrirEnAsientosAsync(IReadOnlyList<int> ids, int ejercicio)
+    {
+        Abrir();
+        await _carga;
+        _pestana?.Modelo.MostrarAsientos(ids, ejercicio);
+    }
+
     public void Abrir()
     {
         if (_pestana is not null)

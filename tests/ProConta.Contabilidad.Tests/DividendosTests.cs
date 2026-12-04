@@ -17,14 +17,22 @@ public sealed class DividendosTests
             [Socio(1, "Socia Uno", 50000m, "5260001", "4751011"), Socio(2, "Socio Dos", 50000m, "5260002", "4751012")]);
 
         Assert.All(p.Socios, s => { Assert.Equal(61728.40m, s.Bruto); Assert.Equal(11728.40m, s.Retencion); Assert.Equal(50000m, s.Neto); });
-        Assert.Equal(new LineaDividendos("1130000", 123456.80m, 0m, "Reparto de dividendos 15/12/2026"), p.Lineas[0]);
-        foreach (var (c526, c4751, nombre) in new[] { ("5260001", "4751011", "Socia Uno"), ("5260002", "4751012", "Socio Dos") })
+        // Un asiento por socio (2026-12-04 18:10), cada uno con su bruto desde la cuenta de reservas y cuadrado solo.
+        Assert.Equal(2, p.Asientos.Count);
+        foreach (var (asiento, c526, c4751, nombre) in new[] { (p.Asientos[0], "5260001", "4751011", "Socia Uno"), (p.Asientos[1], "5260002", "4751012", "Socio Dos") })
         {
-            Assert.Contains(new LineaDividendos(c526, 0m, 61728.40m, $"Reparto de dividendos 15/12/2026 {nombre}"), p.Lineas);
-            Assert.Contains(new LineaDividendos(c526, 11728.40m, 0m, $"Retención dividendos 15/12/2026 {nombre}"), p.Lineas);
-            Assert.Contains(new LineaDividendos(c4751, 0m, 11728.40m, $"Retención dividendos 15/12/2026 {nombre}"), p.Lineas);
+            Assert.Equal($"Reparto de dividendos 15/12/2026 {nombre}", asiento.Descripcion);
+            Assert.Equal(
+            [
+                new LineaDividendos("1130000", 61728.40m, 0m, $"Reparto de dividendos 15/12/2026 {nombre}"),
+                new LineaDividendos(c526, 0m, 61728.40m, $"Reparto de dividendos 15/12/2026 {nombre}"),
+                new LineaDividendos(c526, 11728.40m, 0m, $"Retención dividendos 15/12/2026 {nombre}"),
+                new LineaDividendos(c4751, 0m, 11728.40m, $"Retención dividendos 15/12/2026 {nombre}"),
+            ], asiento.Lineas);
+            Assert.Equal(asiento.TotalDebe, asiento.TotalHaber);
+            Assert.Equal(61728.40m + 11728.40m, asiento.TotalDebe);
         }
-        Assert.Equal(7, p.Lineas.Count);
+        Assert.Equal(8, p.Lineas.Count);
         // Invariante contable: Debe = Haber.
         Assert.Equal(p.TotalDebe, p.TotalHaber);
         Assert.Equal(123456.80m + 2 * 11728.40m, p.TotalDebe);
@@ -82,6 +90,7 @@ public sealed class DividendosTests
             [Socio(1, "Socia Uno", 300m, "5260001", "4751011"), Socio(2, "Socio Dos", 0m, "5260002", "4751012")]);
         Assert.Single(p.Socios);
         Assert.Equal([("1130001", 300m, 0m), ("5260001", 0m, 300m)], p.Lineas.Select(l => (l.Cuenta, l.Debe, l.Haber)));
+        Assert.Single(p.Asientos);
     }
 
     [Fact]
