@@ -190,9 +190,9 @@
               <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding HayAnticipo, Converter={StaticResource Visible}}">
                 <CheckBox Content="{Binding TextoAnticipo}" IsChecked="{Binding ImputarAnticipo}" VerticalAlignment="Center" ToolTip="{Binding AyudaAnticipo}" />
                 <TextBlock Text="{Binding SaldoAnticipo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="6,0,16,0" />
-                <TextBlock Text="Socio" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Socio a cuya 526 se imputa el anticipo; cuenta como pagado suyo" />
+                <TextBlock Text="Socio" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{Binding AyudaSocioAnticipo}" />
                 <ComboBox ItemsSource="{Binding SociosAnticipo}" SelectedItem="{Binding SocioAnticipo}" DisplayMemberPath="Nombre" Width="200" VerticalAlignment="Center"
-                          IsEnabled="{Binding ImputarAnticipo}" ToolTip="Socio a cuya 526 se imputa el anticipo; cuenta como pagado suyo" AutomationProperties.Name="Socio del anticipo" />
+                          IsEnabled="{Binding ImputarAnticipo}" ToolTip="{Binding AyudaSocioAnticipo}" AutomationProperties.Name="Socio del anticipo" />
                 <TextBlock Text="Importe" VerticalAlignment="Center" Margin="14,0,6,0" ToolTip="Lo que se imputa del anticipo, como mucho el saldo deudor de la cuenta a la fecha" />
                 <TextBox Text="{Binding ImporteAnticipoTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Width="110" VerticalAlignment="Center"
                          IsEnabled="{Binding ImputarAnticipo}" AutomationProperties.Name="Importe del anticipo"

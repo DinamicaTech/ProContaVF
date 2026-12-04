@@ -1,3 +1,4 @@
+using System.Globalization;
 namespace ProConta.Datos.Esquema.Migraciones;
 
 /// <summary>Migraciones pedidas por contabilidad/procesos/aplicacion-resultado (socios y reparto de dividendos).</summary>
@@ -191,6 +192,35 @@ public static class MigracionesDividendos
             new("RepartosDividendos", "IdSocioAnticipo", "Socio a cuya 526 se imputa el anticipo (Socios.IdSocio)."),
             new("RepartosDividendos", "ImporteAnticipo", "Importe del anticipo imputado: cuenta como pagado a cuenta de ese socio."),
             new("RepartosDividendosSocios", "PagadoACuenta", "Pagos a cuenta (y anticipo) que el reparto imputa al socio, como mucho su neto. Neto − PagadoACuenta es lo que quedó pendiente de pago en su 526."),
+        ],
+    };
+
+    /// <summary>
+    /// Anticipo repartido por participación (contabilidad/procesos/aplicacion-resultado 2026-12-04 14:25): la parte del anticipo de la cuenta de
+    /// anticipos que el reparto imputa a cada socio, en RepartosDividendosSocios.AnticipoImputado; RepartosDividendos.IdSocioAnticipo vacío con anticipo
+    /// = «Todos, por participación». Rellena los repartos ya grabados con el anticipo de un socio: ese socio lleva todo el importe.
+    /// </summary>
+    public static Migracion AnticipoPorParticipacion { get; } = new(
+        "20261204_1500_DIVIDENDOS_ANTICIPO_POR_PARTICIPACION", 261204150,
+        "Reparto de dividendos: anticipo imputado a cada socio (también repartido por participación).",
+        "contabilidad/procesos/aplicacion-resultado",
+        new AnadirColumna("RepartosDividendosSocios", "AnticipoImputado", "CURRENCY"),
+        new PasoPersonalizado(
+            "Rellenar el anticipo imputado de los repartos ya grabados con el anticipo de un socio",
+            "UPDATE RepartosDividendosSocios SET AnticipoImputado = RepartosDividendos.ImporteAnticipo WHERE IdSocio = IdSocioAnticipo",
+            async (s, e) => e.ExisteColumna("RepartosDividendosSocios", "AnticipoImputado") && e.ExisteColumna("RepartosDividendos", "IdSocioAnticipo") &&
+                Convert.ToInt32(await s.EscalarAsync(
+                    "SELECT COUNT(*) FROM RepartosDividendosSocios AS rs INNER JOIN RepartosDividendos AS r ON rs.IdRepartoDividendos = r.IdRepartoDividendos " +
+                    "WHERE r.IdSocioAnticipo = rs.IdSocio AND r.ImporteAnticipo IS NOT NULL AND rs.AnticipoImputado IS NULL"), CultureInfo.InvariantCulture) == 0,
+            (s, _) => s.EjecutarAsync(
+                "UPDATE RepartosDividendosSocios AS rs INNER JOIN RepartosDividendos AS r ON rs.IdRepartoDividendos = r.IdRepartoDividendos " +
+                "SET rs.AnticipoImputado = r.ImporteAnticipo WHERE r.IdSocioAnticipo = rs.IdSocio AND r.ImporteAnticipo IS NOT NULL AND rs.AnticipoImputado IS NULL")))
+    {
+        Descripciones =
+        [
+            new("RepartosDividendosSocios", "AnticipoImputado", "Parte del anticipo de la cuenta de anticipos de dividendos (551) que el reparto imputa al socio: va al Debe de su 526 y está incluida en PagadoACuenta. Vacío: ninguna."),
+            new("RepartosDividendos", "IdSocioAnticipo", "Socio a cuya 526 se imputa todo el anticipo (Socios.IdSocio). Vacío con anticipo: «Todos, por participación», repartido por el % de los socios del reparto (ver RepartosDividendosSocios.AnticipoImputado)."),
+            new("RepartosDividendos", "ImporteAnticipo", "Importe total del anticipo imputado en el reparto (al Haber de la cuenta de anticipos); cada socio lleva su parte en RepartosDividendosSocios.AnticipoImputado."),
         ],
     };
 

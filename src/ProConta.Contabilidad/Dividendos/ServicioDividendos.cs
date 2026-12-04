@@ -11,7 +11,7 @@ namespace ProConta.Contabilidad.Dividendos;
 
 /// <summary>Un socio del reparto guardado (tabla RepartosDividendosSocios).</summary>
 public sealed record SocioRepartoGuardado(int IdSocio, string Nombre, decimal? Participacion, decimal Neto, decimal Bruto, decimal Retencion, string CuentaDividendos, string CuentaRetencion,
-    decimal PagadoACuenta = 0m)
+    decimal PagadoACuenta = 0m, decimal AnticipoImputado = 0m)
 {
     /// <summary>Lo que quedó por pagarle al confirmar el reparto (neto − pagos a cuenta imputados).</summary>
     public decimal Pendiente => Neto - PagadoACuenta;
@@ -31,7 +31,7 @@ public sealed record RepartoGuardado(int IdReparto, DateTime Fecha, decimal Porc
     public decimal Pendiente => Socios.Sum(s => s.Pendiente);
 }
 
-/// <summary>Saldo deudor de la cuenta de anticipos de dividendos del ejercicio a la fecha, que el reparto puede imputar a un socio.</summary>
+/// <summary>Saldo deudor de la cuenta de anticipos de dividendos del ejercicio a la fecha, que el reparto puede imputar a un socio o a todos por participación.</summary>
 public sealed record AnticipoDisponible(string Cuenta, string Nombre, decimal Saldo);
 
 /// <summary>
@@ -155,8 +155,9 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
     /// con cargo a la 129). Al corregir un reparto se mantiene la cuenta con que se grabó.
     /// </remarks>
     /// <remarks>
-    /// <paramref name="anticipo"/>: anticipo de la cuenta de anticipos de dividendos del ejercicio que se imputa a un socio del reparto, hasta su
-    /// saldo deudor a la fecha (sin este reparto); cuenta como pagado de ese socio.
+    /// <paramref name="anticipo"/>: anticipo de la cuenta de anticipos de dividendos del ejercicio, hasta su saldo deudor a la fecha (sin este reparto),
+    /// que se imputa a un socio del reparto o, sin socio, a todos los del reparto por su participación (<see cref="CalculoDividendos.PartesAnticipo"/>); la
+    /// parte de cada socio cuenta como pagado suyo.
     /// </remarks>
     public async Task<Resultado<PropuestaDividendos>> ProponerAsync(ContextoSociedadEjercicio ctx, DateTime fecha, IReadOnlyList<NetoSocio> netos, int? idReparto = null,
         string? cuentaOrigen = null, AnticipoDividendos? anticipo = null)
@@ -176,6 +177,8 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             return Resultado<PropuestaDividendos>.Fallo(new Error("Dividendos.NetoNoValido", "Algún neto es negativo o tiene más de dos decimales.", registro, null, "Corrige el neto de ese socio."));
         var datos = await DatosAsync(ctx, fecha, idReparto);
         var socios = new List<SocioCalculoDividendos>();
+        var partes = CalculoDividendos.PartesAnticipo(anticipo, netos.Where(n => n.Neto != 0m)
+            .Select(n => (n.IdSocio, datos.Socios.FirstOrDefault(x => x.IdSocio == n.IdSocio)?.Participacion ?? 0m)).ToList());
         foreach (var n in netos.Where(n => n.Neto != 0m))
         {
             var s = datos.Socios.FirstOrDefault(x => x.IdSocio == n.IdSocio);
@@ -185,7 +188,7 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             if (s.Error is { } e)
                 return Resultado<PropuestaDividendos>.Fallo(new Error("Dividendos.SocioSinCuentas", e, registro, "Cada socio lleva su 526 y su 4751 en el asiento.", "Desmárcalo o créale las subcuentas."));
             socios.Add(new SocioCalculoDividendos(s.IdSocio, s.Nombre, s.Participacion, s.CuentaDividendos, s.CuentaRetencion, n.Neto,
-                s.Pagado + (anticipo is { } an && an.IdSocio == s.IdSocio ? an.Importe : 0m)));
+                s.Pagado + partes.GetValueOrDefault(s.IdSocio)));
         }
         if (anticipo is not null)
         {
@@ -199,9 +202,10 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
                 return Resultado<PropuestaDividendos>.Fallo(new Error("Dividendos.AnticipoNoValido",
                     $"El anticipo a imputar ({Euros(anticipo.Importe)}) no es válido: tiene que ser mayor que cero y como mucho el saldo de la {disponible.Cuenta} ({Euros(disponible.Saldo)}).",
                     registro, null, $"Escribe un importe entre 0,01 y {Euros(disponible.Saldo)}."));
-            if (!socios.Any(x => x.IdSocio == anticipo.IdSocio))
+            if (anticipo.IdSocio is int idAnticipo && !socios.Any(x => x.IdSocio == idAnticipo))
                 return Resultado<PropuestaDividendos>.Fallo(new Error("Dividendos.AnticipoSinSocio", "El socio del anticipo no está en el reparto o no tiene neto.", registro,
-                    "El anticipo se imputa a la 526 de un socio que cobra en este reparto.", "Elige como socio del anticipo uno de los marcados, o márcalo y dale su neto."));
+                    "El anticipo se imputa a la 526 de un socio que cobra en este reparto.",
+                    "Elige «Todos, por participación» o uno de los socios marcados como socio del anticipo, o márcalo y dale su neto."));
         }
         var origen = !string.IsNullOrWhiteSpace(cuentaOrigen) ? cuentaOrigen.Trim()
             : datos.Guardado is { CuentaReservas.Length: > 0 } g ? g.CuentaReservas : datos.Configuracion.CuentaReservas;
@@ -289,9 +293,10 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             await s.EjecutarAsync("DELETE FROM RepartosDividendosSocios WHERE IdRepartoDividendos = ?", id);
             foreach (var so in p.Socios)
                 await s.EjecutarAsync(
-                    "INSERT INTO RepartosDividendosSocios (IdRepartoDividendos, IdSocio, Participacion, Neto, Bruto, Retencion, CuentaDividendos, CuentaRetencion, PagadoACuenta) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    id, so.IdSocio, so.Participacion, so.Neto, so.Bruto, so.Retencion, so.CuentaDividendos, so.CuentaRetencion, so.PagadoACuenta);
+                    "INSERT INTO RepartosDividendosSocios (IdRepartoDividendos, IdSocio, Participacion, Neto, Bruto, Retencion, CuentaDividendos, CuentaRetencion, PagadoACuenta, " +
+                    "AnticipoImputado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    id, so.IdSocio, so.Participacion, so.Neto, so.Bruto, so.Retencion, so.CuentaDividendos, so.CuentaRetencion, so.PagadoACuenta,
+                    so.AnticipoImputado == 0m ? null : so.AnticipoImputado);
             return Resultado.Correcto();
         });
         Resultado<IReadOnlyList<int>> grabado;
@@ -345,18 +350,18 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             f => (Id: f.Entero("IdRepartoDividendos"), Fecha: f.Fecha("Fecha").Date, Pct: f.DecimalNulo("PorcentajeRetencion") ?? 0m, Reservas: (f.Texto("CuentaReservas") ?? "").Trim(),
                 Neto: f.DecimalNulo("Neto") ?? 0m, Bruto: f.DecimalNulo("Bruto") ?? 0m, Ret: f.DecimalNulo("Retencion") ?? 0m, Motivo: f.Texto("Motivo"), Asiento: f.EnteroNulo("IdAsiento"),
                 Operador: f.Texto("Operador"), FechaHora: f.Fecha("FechaHoraConfirmacion"),
-                Anticipo: f.Texto("CuentaAnticipo") is { Length: > 0 } ca && f.EnteroNulo("IdSocioAnticipo") is int sa && f.DecimalNulo("ImporteAnticipo") is decimal ia
-                    ? new AnticipoDividendos(ca.Trim(), sa, ia) : null), ctx.IdSociedadEjercicio);
+                Anticipo: f.Texto("CuentaAnticipo") is { Length: > 0 } ca && f.DecimalNulo("ImporteAnticipo") is decimal ia
+                    ? new AnticipoDividendos(ca.Trim(), f.EnteroNulo("IdSocioAnticipo"), ia) : null), ctx.IdSociedadEjercicio);
         var r = new List<RepartoGuardado>(repartos.Count);
         foreach (var x in repartos)
         {
             var socios = await s.ConsultarAsync(
-                "SELECT rs.IdSocio, t.Nombre, rs.Participacion, rs.Neto, rs.Bruto, rs.Retencion, rs.CuentaDividendos, rs.CuentaRetencion, rs.PagadoACuenta " +
+                "SELECT rs.IdSocio, t.Nombre, rs.Participacion, rs.Neto, rs.Bruto, rs.Retencion, rs.CuentaDividendos, rs.CuentaRetencion, rs.PagadoACuenta, rs.AnticipoImputado " +
                 "FROM (RepartosDividendosSocios AS rs INNER JOIN Socios AS so ON rs.IdSocio = so.IdSocio) INNER JOIN Terceros AS t ON so.IdTercero = t.IdTercero " +
                 "WHERE rs.IdRepartoDividendos = ? ORDER BY t.Nombre",
                 f => new SocioRepartoGuardado(f.Entero("IdSocio"), (f.Texto("Nombre") ?? "").Trim(), f.DecimalNulo("Participacion"), f.DecimalNulo("Neto") ?? 0m,
                     f.DecimalNulo("Bruto") ?? 0m, f.DecimalNulo("Retencion") ?? 0m, (f.Texto("CuentaDividendos") ?? "").Trim(), (f.Texto("CuentaRetencion") ?? "").Trim(),
-                    f.DecimalNulo("PagadoACuenta") ?? 0m), x.Id);
+                    f.DecimalNulo("PagadoACuenta") ?? 0m, f.DecimalNulo("AnticipoImputado") ?? 0m), x.Id);
             r.Add(new RepartoGuardado(x.Id, x.Fecha, x.Pct, x.Reservas, x.Neto, x.Bruto, x.Ret, x.Motivo, x.Asiento, x.Operador, x.FechaHora, socios) { Anticipo = x.Anticipo });
         }
         return r;

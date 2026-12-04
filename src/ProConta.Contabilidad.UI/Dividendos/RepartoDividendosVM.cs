@@ -94,11 +94,11 @@ public sealed class SocioRepartoVM : ModeloVista
     public int IdSocio => Datos.IdSocio;
     public string Nombre => Datos.Nombre;
     public string Participacion => Datos.Participacion.ToString("0.####", Formatos.Cultura) + " %";
-    /// <summary>Lo pagado a cuenta sin imputar, más el anticipo si este socio es el del anticipo.</summary>
+    /// <summary>Lo pagado a cuenta sin imputar, más su parte del anticipo que se imputa.</summary>
     public decimal PagadoTotal => Datos.Pagado + _padre.AnticipoDe(IdSocio);
     public string Pagado => Formatos.ImporteOVacio(PagadoTotal);
     public string AyudaPagado => _padre.AnticipoDe(IdSocio) is > 0m and var a
-        ? $"{Formatos.Importe(Datos.Pagado)} de pagos a cuenta sin imputar en su {Datos.CuentaDividendos} más {Formatos.Importe(a)} del anticipo que se imputa"
+        ? $"{Formatos.Importe(Datos.Pagado)} de pagos a cuenta sin imputar en su {Datos.CuentaDividendos} más {Formatos.Importe(a)} de su parte del anticipo que se imputa"
         : $"Pagos a cuenta sin imputar en su {Datos.CuentaDividendos} a la fecha (los de la lista de arriba)";
     public string Pendiente => Incluido && NetoValido ? Formatos.Importe(Neto - PagadoTotal) : "";
     public bool PendienteNegativo => Incluido && NetoValido && Neto - PagadoTotal < 0m;
@@ -156,6 +156,14 @@ public sealed class FilaPagoACuentaVM(PagoACuenta datos) : ModeloVista
     public string Ayuda => $"Asiento {Datos.IdAsiento} · {Datos.Concepto}: {Situacion}";
 }
 
+/// <summary>Opción del desplegable del anticipo: «Todos, por participación» (sin socio) o un socio.</summary>
+public sealed record OpcionSocioAnticipo(int? IdSocio, string Nombre)
+{
+    public const string TextoTodos = "Todos, por participación";
+    public static OpcionSocioAnticipo Todos { get; } = new(null, TextoTodos);
+    public override string ToString() => Nombre;
+}
+
 /// <summary>Línea del asiento propuesto.</summary>
 public sealed record FilaLineaDividendosVM(string Cuenta, string Concepto, string Debe, string Haber);
 
@@ -188,7 +196,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     private bool _ajustar = true;
     private bool _verImputados;
     private bool _imputarAnticipo;
-    private SocioRepartoVM? _socioAnticipo;
+    private OpcionSocioAnticipo _socioAnticipo = OpcionSocioAnticipo.Todos;
+    private IReadOnlyList<OpcionSocioAnticipo> _opcionesAnticipo = [OpcionSocioAnticipo.Todos];
     private string _importeAnticipoTexto = "";
 
     public RepartoDividendosVM(ContextoRepartoDividendos ctx, IDialogosRepartoDividendos dialogos, Action? alCerrar = null)
@@ -345,27 +354,44 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     public string TextoAnticipo => _datos?.Anticipo is { } a ? $"Imputar también el anticipo de la {a.Cuenta}" + (a.Nombre.Length > 0 ? $" {a.Nombre}" : "") : "";
     public string SaldoAnticipo => _datos?.Anticipo is { } a ? $"(saldo deudor {Formatos.Importe(a.Saldo)} a la fecha)" : "";
     public string AyudaAnticipo => _datos?.Anticipo is { } a
-        ? $"La {a.Cuenta} es la cuenta de anticipos de dividendos del ejercicio y tiene {Formatos.Importe(a.Saldo)} a la fecha del reparto. Imputarlo añade al asiento la 526 del socio al Debe y la {a.Cuenta} al Haber, y ese importe cuenta como pagado del socio."
+        ? $"La {a.Cuenta} es la cuenta de anticipos de dividendos del ejercicio y tiene {Formatos.Importe(a.Saldo)} a la fecha del reparto. Imputarlo añade al asiento la 526 de cada socio al Debe por su parte y la {a.Cuenta} al Haber por el total; la parte de cada socio cuenta como pagado suyo."
         : "";
     public bool ImputarAnticipo
     {
         get => _imputarAnticipo;
         set { if (Fijar(ref _imputarAnticipo, value)) AnticipoCambiado(); }
     }
-    public IEnumerable<SocioRepartoVM> SociosAnticipo => Socios.Where(s => s.Elegible);
-    public SocioRepartoVM? SocioAnticipo { get => _socioAnticipo; set { if (Fijar(ref _socioAnticipo, value) && _imputarAnticipo) AnticipoCambiado(); } }
+    /// <summary>«Todos, por participación» (la primera y la de por defecto) y los socios que pueden entrar en el reparto. La lista se crea al abrir la ficha.</summary>
+    public IReadOnlyList<OpcionSocioAnticipo> SociosAnticipo => _opcionesAnticipo;
+
+    /// <summary>
+    /// A quién se imputa el anticipo. El desplegable no puede dejarlo vacío: si al cambiar la lista WPF manda null (el elegido ya no está), se ignora y se
+    /// queda el que había.
+    /// </summary>
+    public OpcionSocioAnticipo SocioAnticipo
+    {
+        get => _socioAnticipo;
+        set { if (value is not null && Fijar(ref _socioAnticipo, value) && _imputarAnticipo) AnticipoCambiado(); }
+    }
+
+    public string AyudaSocioAnticipo => "A quién se imputa el anticipo: «Todos, por participación» lo reparte entre los socios marcados por su % (resto mayor al céntimo); " +
+        "un socio lo lleva entero. La parte de cada uno va al Debe de su 526 y cuenta como pagado suyo";
+
+    private bool AnticipoPorParticipacion => _imputarAnticipo && _socioAnticipo.IdSocio is null;
     public string ImporteAnticipoTexto
     {
         get => _importeAnticipoTexto;
         set { if (Fijar(ref _importeAnticipoTexto, value ?? "") && _imputarAnticipo) AnticipoCambiado(); }
     }
 
-    /// <summary>Lo que se imputa del anticipo a un socio (cero si no es el del anticipo o no se imputa).</summary>
+    /// <summary>Lo que se imputa del anticipo a un socio: todo si es el elegido; con «Todos, por participación», su parte entre los marcados; si no, cero.</summary>
     internal decimal AnticipoDe(int idSocio) =>
-        _imputarAnticipo && _socioAnticipo?.IdSocio == idSocio && Formatos.LeerImporte(_importeAnticipoTexto, out var v) && v > 0m ? v : 0m;
+        Anticipo() is { Importe: > 0m } a
+            ? CalculoDividendos.PartesAnticipo(a, Socios.Where(s => s.Incluido).Select(s => (s.IdSocio, s.Datos.Participacion)).ToList()).GetValueOrDefault(idSocio)
+            : 0m;
 
     private AnticipoDividendos? Anticipo() =>
-        _imputarAnticipo && _datos?.Anticipo is { } a && _socioAnticipo is { } s && Formatos.LeerImporte(_importeAnticipoTexto, out var v) ? new AnticipoDividendos(a.Cuenta, s.IdSocio, v) : null;
+        _imputarAnticipo && _datos?.Anticipo is { } a && Formatos.LeerImporte(_importeAnticipoTexto, out var v) ? new AnticipoDividendos(a.Cuenta, _socioAnticipo.IdSocio, v) : null;
 
     private void AnticipoCambiado()
     {
@@ -418,7 +444,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         !_fichaAbierta ? "Pulsa «Nuevo reparto…» o elige un reparto de la lista."
         : LeerFecha() is null ? $"Escribe la fecha del reparto (dd/mm/aaaa, dentro de {_ctx.Trabajo.Ejercicio})."
         : Socios.Any(s => s.Incluido && !s.NetoValido) ? "Hay un neto que no es un importe válido: escríbelo como 1.234,56."
-        : _imputarAnticipo && _socioAnticipo is null ? "Elige el socio al que se imputa el anticipo, o quita la marca del anticipo."
+        : _imputarAnticipo && _socioAnticipo.IdSocio is int ia0 && Socios.All(s => s.IdSocio != ia0 || !s.Incluido)
+            ? $"El socio del anticipo ({_socioAnticipo.Nombre}) no está marcado: márcalo, elige otro o «{OpcionSocioAnticipo.TextoTodos}», o quita la marca del anticipo."
         : _imputarAnticipo && !(Formatos.LeerImporte(_importeAnticipoTexto, out var ia) && ia > 0m) ? "Escribe el importe del anticipo que se imputa (como 1.234,56)."
         : _errorPropuesta is { } e ? e
         : _propuesta is null ? "Calculando la propuesta…"
@@ -493,10 +520,11 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             if (fecha is null) _motivo = "";
             Socios.Clear();
             foreach (var s in _datos.Socios) Socios.Add(new SocioRepartoVM(this, s));
-            // Anticipo: al corregir, el que se imputó; en uno nuevo, sin marcar, con el saldo y el primer socio.
+            // Anticipo: al corregir, el que se imputó; en uno nuevo, sin marcar, con el saldo y «Todos, por participación».
             var anticipoGuardado = guardado?.Anticipo;
             _imputarAnticipo = anticipoGuardado is not null && _datos.Anticipo is not null;
-            _socioAnticipo = Socios.FirstOrDefault(s => s.IdSocio == anticipoGuardado?.IdSocio) ?? Socios.FirstOrDefault(s => s.Elegible);
+            _opcionesAnticipo = [OpcionSocioAnticipo.Todos, .. Socios.Where(s => s.Elegible).Select(s => new OpcionSocioAnticipo(s.IdSocio, s.Nombre))];
+            _socioAnticipo = _opcionesAnticipo.FirstOrDefault(o => o.IdSocio is not null && o.IdSocio == anticipoGuardado?.IdSocio) ?? OpcionSocioAnticipo.Todos;
             _importeAnticipoTexto = anticipoGuardado is { } ag ? Formatos.Numero(ag.Importe) : _datos.Anticipo is { } ad ? Formatos.Numero(ad.Saldo) : "";
             if (fecha is null) _ajustar = guardado is null || guardado.Socios.Count < 2 ||
                 CalculoDividendos.GuardaLaParticipacion(guardado.Socios.Select(s => s.Neto).ToList(), guardado.Socios.Select(s => s.Participacion ?? 0m).ToList());
@@ -539,8 +567,10 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     internal void SociosCambiados(bool inclusion = false)
     {
         if (_cargandoFicha) return;
-        // Al marcar o desmarcar un socio con «Ajustar a la participación», se vuelve a ajustar entre los marcados.
-        if (inclusion && _ajustar) { AplicarModo(); return; }
+        // Al marcar o desmarcar un socio con «Ajustar a la participación», se vuelve a ajustar entre los marcados; con el anticipo por participación,
+        // cambia la parte de cada socio y su neto se vuelve a proponer también con «Solo lo pagado».
+        if (inclusion) foreach (var s in Socios) s.AvisarPagado();
+        if (inclusion && (_ajustar || AnticipoPorParticipacion)) { AplicarModo(); return; }
         Avisar(nameof(AvisoParticipacion), nameof(ResumenPagos));
         _netoTotalTexto = Formatos.Numero(Socios.Where(s => s.Incluido).Sum(s => s.Neto));
         Avisar(nameof(NetoTotalTexto), nameof(PorQueNoConfirmar));
