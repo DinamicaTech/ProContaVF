@@ -246,7 +246,6 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
         return (propia.Nombre, propia.Nif, (IReadOnlySet<string>)excluidas);
     });
 
-
     /// <summary>¿Es el número de factura del texto del banco el de la factura de compra? Se comparan sus cifras (3 o más): iguales o el de la factura termina en las del texto.</summary>
     internal static bool MismoNumero(string? delTexto, string? deLaFactura)
     {
@@ -254,6 +253,7 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
         var b = new string((deLaFactura ?? "").Where(char.IsAsciiDigit).ToArray());
         return a.Length >= 3 && b.Length >= 3 && (a == b || b.EndsWith(a, StringComparison.Ordinal) || a.EndsWith(b, StringComparison.Ordinal));
     }
+
     private static async Task<IReadOnlyList<TerceroFacturaBanco>> TercerosAsync(ISesionDatos s, string idSociedad)
     {
         var filas = await s.ConsultarAsync(

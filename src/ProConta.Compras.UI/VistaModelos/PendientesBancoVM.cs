@@ -63,7 +63,7 @@ public sealed class FilaPendienteBancoVM(FacturaPendienteBanco datos, bool recur
     public string SituacionTexto => ClasificacionFacturaBanco.Texto(Datos.Situacion) + (Recurrente ? " · recurrente" : "");
     public int Confianza => Datos.Clasificacion.Confianza;
     public string Pista => Datos.Clasificacion.Principal?.Texto ?? "";
-    public string EstaEn => Datos.En555 ? $"Asiento en la {Datos.Linea.Destinos.FirstOrDefault()?.Cuenta ?? "555"}" : "Sin contabilizar";
+    public string EstaEn => Datos.En555 ? $"{Datos.Linea.Destinos.FirstOrDefault()?.Cuenta ?? "555"}" : "Sin contabilizar";
 
     public string AyudaFila => $"{Emisor} · {Importe} el {Fecha}: {SituacionTexto} ({Confianza} de 100). " +
         (Recurrente ? "El proveedor sale también en Facturas recurrentes pendientes: no lo persigas dos veces. " : "") +
@@ -236,7 +236,8 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<PistaPendienteVM> DetallePistas => _seleccionada?.Datos.Clasificacion.Pistas.Select(p => new PistaPendienteVM(p)).ToList() ?? [];
     public string DetalleProveedor => _seleccionada is not { } f ? ""
         : f.Datos.Tercero is { } t ? t.Tercero.Nombre + (t.Tercero.Nif is { Length: > 0 } nif ? $" ({nif})" : "") + (t.PorNif ? " · por el NIF" : t.NombreExacto ? " · por el nombre exacto" : " · por el nombre")
-        : $"Ningún proveedor ni acreedor coincide: el banco dice «{f.Emisor}»" + (f.Datos.Lectura.NifAcreedor is { } n ? $" (NIF {n})" : "") + ". Clic derecho › «Dar de alta el proveedor…».";
+        : $"Ningún proveedor ni acreedor coincide: el banco dice «{f.Emisor}»" + (f.Datos.Lectura.NifAcreedor is { } n ? $" (NIF {n})" : "") + "."
+          + (f.Situacion == SituacionFacturaBanco.NoNecesita ? "" : " Clic derecho › «Dar de alta el proveedor…».");
     public string DetalleUltima => _seleccionada?.Datos.Ultima is { } u ? "Última factura: " + u.Texto : _seleccionada?.Datos.Tercero is not null ? "Sin facturas de compra registradas" : "";
     public string DetalleCorreo => _seleccionada?.Datos.Tercero?.Tercero.Email is { Length: > 0 } e ? "Correo: " + e : "";
     public bool DetalleRecurrente => _seleccionada?.Recurrente == true;

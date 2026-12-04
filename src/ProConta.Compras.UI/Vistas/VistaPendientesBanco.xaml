@@ -134,7 +134,7 @@
     </Border>
 
     <!-- Detalle -->
-    <Border DockPanel.Dock="Right" Width="360" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1,0,0,0" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+    <Border DockPanel.Dock="Right" Width="340" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1,0,0,0" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="12,10">
           <TextBlock Text="{Binding DetalleTitulo}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
@@ -142,7 +142,7 @@
 
           <TextBlock Text="Texto del banco" Style="{StaticResource Texto.Seccion}" Margin="0,4,0,4" />
           <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" CornerRadius="3">
-            <TextBox Text="{Binding DetalleTexto, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12"
+            <TextBox Text="{Binding DetalleTexto, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Height="Auto" Padding="0" FontFamily="Consolas" FontSize="12"
                      AutomationProperties.Name="Texto del banco" ToolTip="El texto completo del movimiento; se puede seleccionar y copiar" />
           </Border>
           <ItemsControl ItemsSource="{Binding DetalleResaltado}" Margin="0,6,0,0">
@@ -200,26 +200,26 @@
                           AutomationProperties.Name="Facturas pendientes desde el banco" HorizontalScrollBarVisibility="Auto"
                           ContextMenu="{StaticResource Menu.PendientesBanco}" RowStyle="{StaticResource Fila}">
           <pc:TablaProConta.Columns>
-            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="90" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="102" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
                                 pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de operación del cargo" />
             <DataGridTextColumn Header="Banco" Binding="{Binding Banco}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="banco"
                                 pc:TablaProConta.Ayuda="Cuenta bancaria del extracto" />
-            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="95" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo"
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo"
                                 pc:TablaProConta.Ayuda="Tipo de movimiento leído del código N43 y del texto: recibo, transferencia, tarjeta, cargo, reintegro…" />
-            <DataGridTextColumn Header="Emisor según el banco" Binding="{Binding Emisor}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="emisor"
+            <DataGridTextColumn Header="Emisor según el banco" Binding="{Binding Emisor}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="emisor"
                                 pc:TablaProConta.Ayuda="Quién cobra, leído del texto del banco (en PayPal, el del final del texto)" />
-            <DataGridTextColumn Header="Tercero" Binding="{Binding Tercero}" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tercero"
+            <DataGridTextColumn Header="Tercero" Binding="{Binding Tercero}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tercero"
                                 pc:TablaProConta.Ayuda="Proveedor o acreedor que coincide por NIF o nombre; vacío, ninguno" />
             <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" SortMemberPath="ImporteOrden" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" pc:TablaProConta.RutaExportar="ImporteOrden"
                                 pc:TablaProConta.Ayuda="Importe del cargo" />
-            <DataGridTextColumn Header="Situación" Binding="{Binding SituacionTexto}" Width="170" ElementStyle="{StaticResource Celda.Situacion}" pc:TablaProConta.Clave="situacion"
+            <DataGridTextColumn Header="Situación" Binding="{Binding SituacionTexto}" Width="200" ElementStyle="{StaticResource Celda.Situacion}" pc:TablaProConta.Clave="situacion"
                                 pc:TablaProConta.Ayuda="Falta factura, Probable, Factura encontrada sin enlazar o No necesita factura; «recurrente» si el proveedor sale en Facturas recurrentes pendientes" />
-            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
                                 pc:TablaProConta.Clave="confianza" pc:TablaProConta.Ayuda="Suma de los puntos de las pistas, de 0 a 100: 60 o más, falta factura; de 20 a 59, probable" />
-            <DataGridTextColumn Header="Pista principal" Binding="{Binding Pista}" Width="260" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pista"
+            <DataGridTextColumn Header="Pista principal" Binding="{Binding Pista}" Width="1.3*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pista"
                                 pc:TablaProConta.Ayuda="La pista que más pesa; todas, con sus puntos, en el detalle" />
-            <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
+            <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
                                 pc:TablaProConta.Ayuda="Sin contabilizar o aparcada con asiento en la 555 de partidas pendientes de su banco" />
           </pc:TablaProConta.Columns>
         </pc:TablaProConta>
