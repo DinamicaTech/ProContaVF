@@ -17,6 +17,9 @@ namespace ProConta.Compras.Facturas;
 public static class PlantillaCompensacionComision
 {
     public const string ClaveProceso = "comision-plataforma";
+
+    /// <summary>Los campos del registro que recibe la plantilla, para comprobarla en el mantenimiento.</summary>
+    public static IReadOnlyList<string> Campos { get; } = ["CuentaProveedor", "CuentaCliente", "Importe", "Concepto"];
     public const string Nombre = "Compensación de comisión de plataforma";
 
     public const string Descripcion =

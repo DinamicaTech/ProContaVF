@@ -74,8 +74,15 @@ public sealed record PlantillaAsiento(
     string? Ejemplo = null,
     int Orden = 0,
     ClasePlantilla Clase = ClasePlantilla.Correccion,
-    string? ClaveSerie = null)
+    string? ClaveSerie = null,
+    bool CambiadaAMano = false)
 {
+    /// <summary>
+    /// Plantilla de sistema que el administrador ha cambiado en el mantenimiento (PlantillasAsiento.CambiadaAMano): las cargas de su proceso
+    /// (p. ej. las líneas de la nómina desde el ERP) y del catálogo ya no la sustituyen.
+    /// </summary>
+    public bool ProtegidaDeCargas => Tipo == TipoPlantilla.Sistema && CambiadaAMano;
+
     /// <summary>Viene con el programa (tiene clave de serie): se puede devolver a su versión de serie.</summary>
     public bool EsDeSerie => !string.IsNullOrWhiteSpace(ClaveSerie);
 

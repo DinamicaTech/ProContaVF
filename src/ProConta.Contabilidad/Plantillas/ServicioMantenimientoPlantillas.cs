@@ -65,6 +65,9 @@ public sealed record AsientoParaEjemplo(int IdAsiento, DateTime Fecha, string De
 public interface IAlmacenPlantillas
 {
     Task<bool> PuedeEditarAsync();
+
+    /// <summary>El operador puede cambiar las plantillas de sistema: solo un administrador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04 19:31).</summary>
+    Task<bool> PuedeEditarSistemaAsync() => Task.FromResult(false);
     Task<IReadOnlyList<ResumenPlantilla>> ListarAsync(string idSociedad);
     Task<Resultado<PlantillaAsiento>> GuardarAsync(PlantillaAsiento p);
     Task<Resultado<int>> ActivarAsync(IReadOnlyList<int> ids, bool activa);
@@ -77,13 +80,18 @@ public interface IAlmacenPlantillas
 /// <summary>
 /// Mantenimiento de plantillas de asiento (contabilidad/plantillas-asiento/mantenimiento 2026-12-02 08:44): listar con sus usos, guardar con
 /// todas las comprobaciones, activar y desactivar, eliminar solo si ningún asiento la usa, volver a la versión de serie, y las operaciones sin BD
-/// de crear, duplicar y renombrar un dato. Las plantillas de sistema solo se leen. Escribir exige el permiso de Parámetros y tablas
-/// (MANTENIMIENTO.EDITAR), que comprueba <paramref name="puedeEditar"/>.
+/// de crear, duplicar y renombrar un dato. Escribir exige el permiso de Parámetros y tablas (MANTENIMIENTO.EDITAR), que comprueba
+/// <paramref name="puedeEditar"/>. Las plantillas de sistema solo las cambia un administrador (<paramref name="esAdministrador"/>; sin él, nadie),
+/// y nunca su tipo, su clase, su origen, su proceso ni su empresa, que las ligan al proceso que las ejecuta; tampoco se desactivan ni se eliminan.
 /// </summary>
-public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<bool>> puedeEditar, IMotorAsientos? motor = null) : IAlmacenPlantillas
+public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<bool>> puedeEditar, IMotorAsientos? motor = null, Func<Task<bool>>? esAdministrador = null)
+    : IAlmacenPlantillas
 {
     /// <summary>El operador puede cambiar las plantillas (MANTENIMIENTO.EDITAR).</summary>
     public Task<bool> PuedeEditarAsync() => puedeEditar();
+
+    /// <summary>El operador puede cambiar las plantillas de sistema: tiene MANTENIMIENTO.EDITAR y es administrador.</summary>
+    public async Task<bool> PuedeEditarSistemaAsync() => esAdministrador is not null && await puedeEditar() && await esAdministrador();
 
     private readonly IMotorAsientos _motor = motor ?? new MotorAsientosAccess(bd);
 
@@ -97,7 +105,7 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
         var lista = new List<ResumenPlantilla>();
         foreach (var id in ids)
             if (await ServicioPlantillasAsiento.CargarAsync(s, id) is { } p)
-                lista.Add(new ResumenPlantilla(p, usos.GetValueOrDefault(id), CatalogoSerie.EstaCambiada(p)));
+                lista.Add(new ResumenPlantilla(p, usos.GetValueOrDefault(id), CatalogoSerie.EstaCambiada(p) || p.ProtegidaDeCargas));
         return lista;
     });
 
@@ -184,7 +192,10 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
         if (p.IdPlantilla > 0 && guardada is null)
             return Resultado<PlantillaAsiento>.Fallo(new Error("Plantillas.NoEncontrada", $"La plantilla «{p.Nombre}» ya no existe.", p.ToString(),
                 "Otra persona la ha eliminado mientras la editabas.", "Vuelve a cargar la lista y créala de nuevo con «Nueva plantilla…» si la necesitas."));
-        if (p.Tipo == TipoPlantilla.Sistema || guardada?.Tipo == TipoPlantilla.Sistema) return Resultado<PlantillaAsiento>.Fallo(Sistema(guardada ?? p));
+        if (guardada?.Tipo == TipoPlantilla.Sistema) return await GuardarSistemaAsync(p, guardada);
+        if (p.Tipo == TipoPlantilla.Sistema)
+            return Resultado<PlantillaAsiento>.Fallo(new Error("Plantillas.SistemaNueva", "Las plantillas de sistema no se crean aquí.", p.ToString(),
+                "Las crea el programa para cada proceso (la nómina, los movimientos bancarios…).", "Crea una guía o una corrección con «Nueva plantilla…»."));
 
         p = p with
         {
@@ -232,6 +243,50 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
             return id;
         });
         return Resultado<PlantillaAsiento>.Correcto((await ObtenerAsync(id))!);
+    }
+
+    /// <summary>
+    /// Guarda una plantilla de sistema cambiada por el administrador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04 19:31): sus datos,
+    /// líneas, fórmulas, descripción, ejemplo y demás; nunca su tipo, clase, origen, proceso, empresa ni si está activa, que se toman de la
+    /// guardada. La comprueba igual que las demás y la marca como cambiada a mano, para que ninguna carga de su proceso ni del catálogo la pise.
+    /// </summary>
+    private async Task<Resultado<PlantillaAsiento>> GuardarSistemaAsync(PlantillaAsiento p, PlantillaAsiento guardada)
+    {
+        if (!await PuedeEditarSistemaAsync()) return Resultado<PlantillaAsiento>.Fallo(SoloAdministrador(guardada));
+        p = p with
+        {
+            Nombre = p.Nombre.Trim(), Tipo = TipoPlantilla.Sistema, Clase = guardada.Clase, Origen = guardada.Origen, ClaveProceso = guardada.ClaveProceso,
+            IdSociedad = guardada.IdSociedad, ClaveSerie = guardada.ClaveSerie, Activa = guardada.Activa, CambiadaAMano = true,
+            Datos = p.Datos.Select((d, i) => d with { Nombre = d.Nombre.Trim(), Etiqueta = string.IsNullOrWhiteSpace(d.Etiqueta) ? d.Nombre.Trim() : d.Etiqueta.Trim(), Orden = i + 1 }).ToList(),
+            Lineas = Renumerar(p.Lineas),
+        };
+        var comprobacion = ComprobadorPlantillas.Comprobar(p);
+        var errores = comprobacion.Errores.Select(e => new Error("Plantillas.NoValida", e.ToString(), p.ToString(), null,
+            $"Corrígelo en la pestaña {(e.Pestana == PestanaPlantilla.Lineas ? "Líneas" : e.Pestana.ToString())} de la plantilla y vuelve a guardar.")).ToList();
+        if (!string.Equals(p.Nombre, guardada.Nombre, StringComparison.Ordinal))
+        {
+            var repetida = await bd.EjecutarAsync(s => s.EscalarAsync(
+                "SELECT TOP 1 IdPlantillaAsiento FROM PlantillasAsiento WHERE Nombre = ? AND IdPlantillaAsiento <> ? AND (IdSociedad IS NULL OR ? IS NULL OR IdSociedad = ?)",
+                p.Nombre, p.IdPlantilla, p.IdSociedad, p.IdSociedad));
+            if (repetida is not null and not DBNull)
+                errores.Insert(0, new Error("Plantillas.NombreRepetido", $"Ya hay otra plantilla «{p.Nombre}».", p.ToString(),
+                    "Dos plantillas con el mismo nombre no se distinguirían en las listas.", "Ponle otro nombre en la pestaña General."));
+        }
+        if (errores.Count > 0) return Resultado<PlantillaAsiento>.Fallo(errores);
+        await bd.EnTransaccionAsync(async s =>
+        {
+            object Nulo(string? t) => string.IsNullOrWhiteSpace(t) ? DBNull.Value : t.Trim();
+            await s.EjecutarAsync(
+                "UPDATE PlantillasAsiento SET Nombre = ?, Descripcion = ?, ReglaFecha = ?, AgruparPorCuenta = ?, MotivoPropuesto = ?, Ejemplo = ?, Orden = ?, CambiadaAMano = ? " +
+                "WHERE IdPlantillaAsiento = ?",
+                p.Nombre, Nulo(p.Descripcion), PlantillasJson.Codigo(p.ReglaFecha), p.AgruparPorCuenta, Nulo(p.MotivoPropuesto), Nulo(p.Ejemplo), (short)p.Orden, true,
+                p.IdPlantilla);
+            await s.EjecutarAsync("DELETE FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ?", p.IdPlantilla);
+            await s.EjecutarAsync("DELETE FROM PlantillasAsientoLineas WHERE IdPlantillaAsiento = ?", p.IdPlantilla);
+            await InsertarDatosYLineasAsync(s, p.IdPlantilla, p);
+            return 0;
+        });
+        return Resultado<PlantillaAsiento>.Correcto((await ObtenerAsync(p.IdPlantilla))!);
     }
 
     /// <summary>Activa o desactiva las plantillas (las de sistema no se tocan). Desactivada, deja de ofrecerse; los asientos conservan su enlace.</summary>
@@ -293,7 +348,7 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
         if (CatalogoSerie.DeClave(p.ClaveSerie) is not { } serie)
             return Resultado<PlantillaAsiento>.Fallo(new Error("Plantillas.NoEsDeSerie", $"«{p.Nombre}» no viene con el programa: no tiene versión de serie.", p.ToString(),
                 "Solo las plantillas de serie (las que trae el programa) tienen una versión a la que volver.", "Si quieres deshacer tus cambios sin guardar, pulsa Cancelar."));
-        if (p.Tipo == TipoPlantilla.Sistema) return Resultado<PlantillaAsiento>.Fallo(Sistema(p));
+        if (p.Tipo == TipoPlantilla.Sistema && !await PuedeEditarSistemaAsync()) return Resultado<PlantillaAsiento>.Fallo(SoloAdministrador(p));
         var nombreOcupado = await bd.EjecutarAsync(s => s.EscalarAsync(
             "SELECT TOP 1 IdPlantillaAsiento FROM PlantillasAsiento WHERE Nombre = ? AND IdPlantillaAsiento <> ?", serie.Nombre, idPlantilla));
         if (nombreOcupado is not null and not DBNull)
@@ -303,10 +358,10 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
         {
             await s.EjecutarAsync(
                 "UPDATE PlantillasAsiento SET Nombre = ?, Descripcion = ?, Tipo = ?, Clase = ?, Origen = ?, ClaveProceso = ?, ReglaFecha = ?, AgruparPorCuenta = ?, " +
-                "MotivoPropuesto = ?, Ejemplo = ?, Orden = ? WHERE IdPlantillaAsiento = ?",
+                "MotivoPropuesto = ?, Ejemplo = ?, Orden = ?, CambiadaAMano = ? WHERE IdPlantillaAsiento = ?",
                 serie.Nombre, serie.Descripcion, PlantillasJson.Codigo(serie.Tipo), PlantillasJson.Codigo(serie.Clase), PlantillasJson.Codigo(serie.Origen),
                 (object?)serie.ClaveProceso ?? DBNull.Value, PlantillasJson.Codigo(serie.ReglaFecha), serie.AgruparPorCuenta, (object?)serie.MotivoPropuesto ?? DBNull.Value,
-                (object?)serie.Ejemplo ?? DBNull.Value, (short)serie.Orden, idPlantilla);
+                (object?)serie.Ejemplo ?? DBNull.Value, (short)serie.Orden, false, idPlantilla);
             await s.EjecutarAsync("DELETE FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ?", idPlantilla);
             await s.EjecutarAsync("DELETE FROM PlantillasAsientoLineas WHERE IdPlantillaAsiento = ?", idPlantilla);
             await InsertarDatosYLineasAsync(s, idPlantilla, serie);
@@ -360,8 +415,13 @@ public sealed class ServicioMantenimientoPlantillas(IBaseDatos bd, Func<Task<boo
             "Cambiar Parámetros y tablas exige el permiso MANTENIMIENTO.EDITAR.", "Pide a quien administra los operadores que te dé ese permiso, o que haga el cambio.");
 
     private static Error Sistema(PlantillaAsiento p) =>
-        new("Plantillas.Sistema", $"«{p.Nombre}» es una plantilla de sistema y no se cambia aquí.", p.ToString(),
-            $"Solo la ejecuta su proceso ({p.ClaveProceso}).", "Si quieres un asiento parecido para hacerlo a mano, crea una guía con «Nueva plantilla…».");
+        new("Plantillas.Sistema", $"«{p.Nombre}» es una plantilla de sistema: no se desactiva ni se elimina.", p.ToString(),
+            $"La necesita su proceso ({p.ClaveProceso}) para contabilizar.", "Si no quieres que contabilice algo, cambia sus líneas o sus condiciones (solo un administrador).");
+
+    private static Error SoloAdministrador(PlantillaAsiento p) =>
+        new("Plantillas.SoloAdministrador", $"«{p.Nombre}» es una plantilla de sistema: solo un administrador puede cambiarla.", p.ToString(),
+            $"La ejecuta su proceso ({p.ClaveProceso}) y un cambio afecta a todo lo que contabiliza.",
+            "Pide el cambio a un administrador (grupo Administradores, en Seguridad › Grupos y permisos).");
 
     /// <summary>Asientos numerados 1, 2… sin huecos y líneas en orden 1, 2… dentro de cada uno, conservando el orden en que vienen.</summary>
     public static IReadOnlyList<LineaPlantilla> Renumerar(IReadOnlyList<LineaPlantilla> lineas)

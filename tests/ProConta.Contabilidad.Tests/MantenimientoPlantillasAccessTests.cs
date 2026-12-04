@@ -17,11 +17,12 @@ public sealed class MantenimientoPlantillasAccessTests : IDisposable
     private readonly BdPruebas _copia = BdPruebas.Nueva();
     private readonly ContextoSociedadEjercicio _ctx = new("T01", 9001, 2025);
     private bool _puedeEditar = true;
+    private bool _esAdministrador;
 
     public void Dispose() => _copia.Dispose();
 
     private IBaseDatos Bd => _copia.Bd();
-    private ServicioMantenimientoPlantillas Servicio() => new(Bd, () => Task.FromResult(_puedeEditar));
+    private ServicioMantenimientoPlantillas Servicio() => new(Bd, () => Task.FromResult(_puedeEditar), esAdministrador: () => Task.FromResult(_esAdministrador));
 
     private async Task PrepararAsync()
     {
@@ -137,16 +138,100 @@ public sealed class MantenimientoPlantillasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task LaDeSistemaYSinPermisoNoSeCambian()
+    public async Task LaDeSistemaSoloLaCambiaUnAdministradorYSinPermisoNada()
     {
         await PrepararAsync();
         var nomina = (await Servicio().ListarAsync("T01")).First(r => r.Plantilla.Tipo == TipoPlantilla.Sistema).Plantilla;
-        Assert.Equal("Plantillas.Sistema", Assert.Single((await Servicio().GuardarAsync(nomina with { Descripcion = "x" })).Errores).Codigo);
+        Assert.False(await Servicio().PuedeEditarSistemaAsync());
+        var r = await Servicio().GuardarAsync(nomina with { Descripcion = "x" });
+        Assert.Equal("Plantillas.SoloAdministrador", Assert.Single(r.Errores).Codigo);
+        Assert.Contains("administrador", r.Errores[0].AccionCorrectora);
         Assert.False((await Servicio().EliminarAsync([nomina.IdPlantilla])).EsCorrecto);
+        Assert.NotEqual("x", (await Servicio().ObtenerAsync(nomina.IdPlantilla))!.Descripcion);
 
         _puedeEditar = false;
         var p = (await DeSerieAsync("anular-asiento")).Plantilla;
         Assert.Equal("Plantillas.SinPermiso", Assert.Single((await Servicio().GuardarAsync(p with { Descripcion = "x" })).Errores).Codigo);
         Assert.Equal("Plantillas.SinPermiso", Assert.Single((await Servicio().ActivarAsync([p.IdPlantilla], false)).Errores).Codigo);
+    }
+
+    private async Task<PlantillaAsiento> DeProcesoAsync(string clave) =>
+        (await Servicio().ListarAsync("T01")).Select(r => r.Plantilla).First(p => p.Tipo == TipoPlantilla.Sistema && p.ClaveProceso == clave);
+
+    /// <summary>
+    /// mantenimiento 2026-12-04 19:31: el administrador cambia libremente una plantilla de sistema (líneas, centros, condiciones, descripción),
+    /// pero su tipo, clase, origen, proceso, empresa y si está activa se quedan como estaban; queda marcada como cambiada a mano.
+    /// </summary>
+    [Fact]
+    public async Task ElAdministradorCambiaUnaDeSistemaSinTocarLoQueLaLigaASuProceso()
+    {
+        await PrepararAsync();
+        _esAdministrador = true;
+        Assert.True(await Servicio().PuedeEditarSistemaAsync());
+        var n43 = await DeProcesoAsync("norma43");
+        Assert.NotEmpty(n43.Lineas);
+        var lineas = n43.Lineas.Select((l, i) => i == 0 ? l with { Centro = "Centro", Concepto = "\"Banco: \" & Concepto" } : l).ToList();
+        var r = await Servicio().GuardarAsync(n43 with
+        {
+            Descripcion = "Criterio propio del cliente", Lineas = lineas,
+            Clase = ClasePlantilla.Guia, Origen = OrigenPlantilla.Ninguno, ClaveProceso = "otro", IdSociedad = "T01", Activa = false, Tipo = TipoPlantilla.Usuario,
+        });
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores));
+        var g = r.Valor!;
+        Assert.Equal((TipoPlantilla.Sistema, ClasePlantilla.Proceso, OrigenPlantilla.Proceso, "norma43", (string?)null, true),
+            (g.Tipo, g.Clase, g.Origen, g.ClaveProceso, g.IdSociedad, g.Activa));
+        Assert.Equal(("Criterio propio del cliente", "Centro", "\"Banco: \" & Concepto"), (g.Descripcion, g.Lineas[0].Centro, g.Lineas[0].Concepto));
+        Assert.True(g.CambiadaAMano);
+        Assert.True(g.ProtegidaDeCargas);
+        Assert.True((await Servicio().ListarAsync("T01")).Single(x => x.Plantilla.IdPlantilla == g.IdPlantilla).Cambiada);
+        // Sigue sin desactivarse ni eliminarse: la necesita su proceso.
+        Assert.Equal("Plantillas.Sistema", Assert.Single((await Servicio().ActivarAsync([g.IdPlantilla], false)).Errores).Codigo);
+        Assert.Equal("Plantillas.Sistema", Assert.Single((await Servicio().EliminarAsync([g.IdPlantilla])).Errores).Codigo);
+    }
+
+    [Fact]
+    public async Task UnaFormulaConUnCampoQueElProcesoNoDaNoSeGuardaYElErrorLoDice()
+    {
+        await PrepararAsync();
+        _esAdministrador = true;
+        CamposProcesos.Registrar("norma43", ["CuentaBanco", "NombreBanco", "Contrapartida", "NombreContrapartida", "Importe", "Sentido", "Concepto", "Centro", "Documento"]);
+        var n43 = await DeProcesoAsync("norma43");
+        var r = await Servicio().GuardarAsync(n43 with { Lineas = n43.Lineas.Select((l, i) => i == 0 ? l with { Importe = "ImporteBruto" } : l).ToList() });
+        var e = Assert.Single(r.Errores);
+        Assert.Contains("«ImporteBruto»", e.Mensaje);
+        Assert.Contains("norma43", e.Mensaje);
+        Assert.False((await Servicio().ObtenerAsync(n43.IdPlantilla))!.CambiadaAMano);
+    }
+
+    /// <summary>Ninguna carga del catálogo pisa una plantilla de sistema cambiada; «Volver a la versión de serie» sí la deja como viene.</summary>
+    [Fact]
+    public async Task ElCatalogoNoPisaUnaDeSistemaCambiadaYSePuedeVolverASuVersionDeSerie()
+    {
+        await PrepararAsync();
+        _esAdministrador = true;
+        var nomina = (await DeSerieAsync("nomina")).Plantilla;
+        Assert.Equal(TipoPlantilla.Sistema, nomina.Tipo);
+        var r = await Servicio().GuardarAsync(nomina with
+        {
+            Descripcion = "Nómina con el criterio del cliente",
+            Lineas = [new LineaPlantilla(1, 1, "CuentaContable", "H", "Neto", "\"Nómina\""), new LineaPlantilla(1, 2, "\"6400000\"", "D", "Neto", "\"Sueldos\"")],
+        });
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores));
+
+        await Bd.EjecutarAsync(async s =>
+        {
+            await ProConta.Datos.Esquema.Migraciones.SemillaPlantillasAsiento.ActualizarCatalogoAsync(s);
+            await ProConta.Datos.Esquema.Migraciones.SemillaPlantillasAsiento.AnadirSerieQueFaltenAsync(s);
+            return 0;
+        });
+        var tras = (await Servicio().ObtenerAsync(nomina.IdPlantilla))!;
+        Assert.Equal(("Nómina con el criterio del cliente", true, 2), (tras.Descripcion, tras.CambiadaAMano, tras.Lineas.Count));
+
+        var vuelta = await Servicio().VolverASerieAsync(nomina.IdPlantilla);
+        Assert.True(vuelta.EsCorrecto, string.Join(" | ", vuelta.Errores));
+        Assert.Equal((CatalogoSerie.DeClave("nomina")!.Descripcion, false, TipoPlantilla.Sistema), (vuelta.Valor!.Descripcion, vuelta.Valor.CambiadaAMano, vuelta.Valor.Tipo));
+
+        _esAdministrador = false;
+        Assert.Equal("Plantillas.SoloAdministrador", Assert.Single((await Servicio().VolverASerieAsync(nomina.IdPlantilla)).Errores).Codigo);
     }
 }

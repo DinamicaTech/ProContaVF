@@ -74,12 +74,14 @@ public sealed class FichaPlantillaVM : ModeloVista
     private string? _aviso;
     private bool _tieneCambios;
 
-    public FichaPlantillaVM(PlantillaAsiento plantilla, TimeSpan retardoVistaPrevia, bool puedeEditar = true, string? idSociedad = null, string? razonSocial = null)
+    public FichaPlantillaVM(PlantillaAsiento plantilla, TimeSpan retardoVistaPrevia, bool puedeEditar = true, string? idSociedad = null, string? razonSocial = null,
+        bool puedeEditarSistema = false)
     {
         _cargando = true;
         _original = plantilla;
         RetardoVistaPrevia = retardoVistaPrevia;
-        SoloLectura = plantilla.Tipo == TipoPlantilla.Sistema || !puedeEditar;
+        // Las de sistema solo las cambia un administrador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04 19:31).
+        SoloLectura = (plantilla.Tipo == TipoPlantilla.Sistema && !puedeEditarSistema) || !puedeEditar;
         EsSistema = plantilla.Tipo == TipoPlantilla.Sistema;
         _nombre = plantilla.Nombre;
         _descripcion = plantilla.Descripcion ?? "";
@@ -142,6 +144,19 @@ public sealed class FichaPlantillaVM : ModeloVista
     public bool EsNueva => _original.IdPlantilla == 0;
     public bool EsSistema { get; }
     public bool SoloLectura { get; }
+
+    /// <summary>Una plantilla de sistema que el administrador puede cambiar: se avisa de que su proceso contabilizará con lo que guarde.</summary>
+    public bool EsSistemaEditable => EsSistema && !SoloLectura;
+    public string AvisoSistemaEditable => $"Plantilla de sistema: la ejecuta el proceso «{_original.ClaveProceso}», que contabilizará con lo que guardes. " +
+        "Puedes cambiarla porque eres administrador; su clase, su proceso y su empresa no se cambian, y no se desactiva ni se elimina." +
+        (_original.EsDeSerie ? " «Volver a la versión de serie» deshace tus cambios." : "");
+
+    /// <summary>La vista previa con el ejemplo: en todas menos en una de sistema que no se puede cambiar (ahí, solo su descripción).</summary>
+    public bool MuestraVistaPrevia => !EsSistema || !SoloLectura;
+
+    /// <summary>Clase y empresa: no se cambian en una de sistema (la ligan a su proceso).</summary>
+    public bool PuedeElegirClase => !SoloLectura && !EsSistema;
+    public bool PuedeElegirEmpresa => !SoloLectura && !EsSistema;
     public bool Editable => !SoloLectura;
     public bool EsDeSerie => _original.EsDeSerie;
 
@@ -159,7 +174,7 @@ public sealed class FichaPlantillaVM : ModeloVista
     public bool HayAviso => !string.IsNullOrEmpty(_aviso);
 
     public string TextoSoloLectura => EsSistema
-        ? $"Plantilla de sistema: solo la ejecuta su proceso ({_original.ClaveProceso}). Se ve, pero no se cambia aquí."
+        ? $"Plantilla de sistema: la ejecuta su proceso ({_original.ClaveProceso}). Solo un administrador puede cambiarla."
         : "Tu perfil no puede cambiar las plantillas de asiento (hace falta el permiso MANTENIMIENTO.EDITAR).";
 
     public PestanaPlantilla Pestana { get => _pestana; set { if (Fijar(ref _pestana, value)) Avisar(nameof(IndicePestana)); } }
@@ -197,7 +212,7 @@ public sealed class FichaPlantillaVM : ModeloVista
     }
 
     public bool EsGuia => _clase.Valor == ClasePlantilla.Guia;
-    public bool PuedeElegirOrigen => !SoloLectura && _clase.Valor == ClasePlantilla.Correccion;
+    public bool PuedeElegirOrigen => !SoloLectura && !EsSistema && _clase.Valor == ClasePlantilla.Correccion;
 
     public IReadOnlyList<OpcionPlantillaCampo<OrigenPlantilla>> Origenes => _clase.Valor == ClasePlantilla.Correccion ? _origenesCorreccion : [_origen];
 
@@ -750,7 +765,8 @@ public sealed class FichaPlantillaVM : ModeloVista
             Activa = _activa,
             Datos = datos,
             Lineas = lineas,
-            Ejemplo = EsSistema ? _original.Ejemplo : _ejemplo.Json(_origen.Valor, datos.Select(d => d.Nombre)),
+            // Lo que el editor no toca del ejemplo (los registros de un proceso) se conserva al escribirlo.
+            Ejemplo = SoloLectura ? _original.Ejemplo : _ejemplo.Json(_origen.Valor, datos.Select(d => d.Nombre)),
         };
     }
 

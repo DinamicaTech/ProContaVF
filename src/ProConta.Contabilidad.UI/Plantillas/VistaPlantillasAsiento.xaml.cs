@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using ProConta.Contabilidad.Plantillas;
 using ProConta.UI.Base.Atajos;
+using ProConta.UI.Base.Preferencias;
 
 namespace ProConta.Contabilidad.UI.Plantillas;
 
@@ -29,6 +30,22 @@ public partial class VistaPlantillasAsiento : UserControl
         InputBindings.Add(new Atajo("ParametrosYTablas.Borrar", vm.EliminarCommand));
         PreviewGotKeyboardFocus += (_, e) => { if (e.NewFocus is TextBox { Uid: "formula" } t) _ultimaFormula = t; };
         Ficha_Cambiada();
+        // El ancho de la lista se recuerda por operador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04).
+        if (LeerAncho() is double ancho) ColumnaLista.Width = new GridLength(ancho);
+    }
+
+    private const string ClaveAnchoLista = "plantillas-asiento.ancho-lista";
+
+    private static double? LeerAncho()
+    {
+        try { return PreferenciasOperador.Actual.Leer<double?>(ClaveAnchoLista) is double a && a >= 260 && a <= 1400 ? a : null; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or System.Text.Json.JsonException) { return null; }
+    }
+
+    private void SeparadorLista_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        try { PreferenciasOperador.Actual.Guardar(ClaveAnchoLista, ColumnaLista.ActualWidth); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException) { /* sin preferencias, la lista vuelve a su ancho de fábrica */ }
     }
 
     // ---------- selección de la lista ----------

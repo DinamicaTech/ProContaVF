@@ -94,6 +94,10 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
     /// <summary>Clave de proceso de la plantilla de sistema que da los apuntes.</summary>
     public const string ClaveProceso = "norma43";
 
+    /// <summary>Los campos que da cada imputación de una línea a las fórmulas de su plantilla, para comprobarla en el mantenimiento.</summary>
+    public static IReadOnlyList<string> CamposPlantilla { get; } =
+        ["CuentaBanco", "NombreBanco", "Contrapartida", "NombreContrapartida", "Importe", "Sentido", "Concepto", "Centro", "Documento"];
+
     /// <summary>Estado de la fila de ContabilizacionesLineaExtracto mientras el asiento existe.</summary>
     public const string EstadoContabilizada = "CONTABILIZADA";
 

@@ -7,6 +7,7 @@
        maqueta v2 en sources/maquetas/PlantillasAsiento). -->
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
+    <pc:AyudaCampoConverter x:Key="AyudaCampo" />
     <Style x:Key="Etiqueta" TargetType="TextBlock">
       <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -165,7 +166,7 @@
 
     <Grid>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="360" MinWidth="260" />
+        <ColumnDefinition x:Name="ColumnaLista" Width="360" MinWidth="260" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" MinWidth="520" />
       </Grid.ColumnDefinitions>
@@ -206,9 +207,9 @@
                     <Border DockPanel.Dock="Right" Style="{StaticResource Etiqueta.Lista}" ToolTip="{Binding AyudaEtiqueta}">
                       <TextBlock Text="{Binding Etiqueta}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Apagado}" />
                     </Border>
-                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{Binding Nombre}" />
                   </DockPanel>
-                  <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Nota}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                  <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Nota}" TextWrapping="Wrap" ToolTip="{Binding Subtitulo}" />
                 </StackPanel>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
@@ -216,7 +217,8 @@
         </DataGrid.Columns>
       </pc:TablaProConta>
 
-      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para cambiar el ancho de la lista" />
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" DragCompleted="SeparadorLista_DragCompleted"
+                    ToolTip="Arrastra para cambiar el ancho de la lista; se recuerda para la próxima vez" />
 
       <!-- Sin selección o con varias -->
       <TextBlock Grid.Column="2" Margin="24" Style="{StaticResource Nota}" FontSize="{StaticResource Letra.Normal}"
@@ -243,6 +245,10 @@
         <Border Grid.Row="1" Margin="16,0,16,6" Padding="10,6" CornerRadius="6" Background="{StaticResource Pincel.AmbarSuave}"
                 Visibility="{Binding SoloLectura, Converter={StaticResource Visible}}">
           <TextBlock Text="{Binding TextoSoloLectura}" TextWrapping="Wrap" />
+        </Border>
+        <Border Grid.Row="1" Margin="16,0,16,6" Padding="10,6" CornerRadius="6" Background="{StaticResource Pincel.AmbarSuave}"
+                Visibility="{Binding EsSistemaEditable, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding AvisoSistemaEditable}" TextWrapping="Wrap" />
         </Border>
 
         <TabControl Grid.Row="2" Margin="12,0,12,0" SelectedIndex="{Binding IndicePestana}">
@@ -271,11 +277,12 @@
                 </StackPanel>
                 <StackPanel Grid.Column="4">
                   <TextBlock Text="Empresa" Style="{StaticResource Etiqueta}" />
-                  <ComboBox ItemsSource="{Binding Empresas}" SelectedItem="{Binding Empresa}" Width="240" HorizontalAlignment="Left" ToolTip="En qué empresas se ofrece: todas o solo la de trabajo" />
+                  <ComboBox ItemsSource="{Binding Empresas}" SelectedItem="{Binding Empresa}" Width="240" HorizontalAlignment="Left" IsEnabled="{Binding PuedeElegirEmpresa}"
+                            ToolTipService.ShowOnDisabled="True" ToolTip="En qué empresas se ofrece: todas o solo la de trabajo (en una de sistema no se cambia: la usa su proceso)" />
                 </StackPanel>
                 <StackPanel Grid.Row="1">
                   <TextBlock Text="Clase" Style="{StaticResource Etiqueta}" />
-                  <ComboBox ItemsSource="{Binding Clases}" SelectedItem="{Binding Clase}" Width="200" HorizontalAlignment="Left"
+                  <ComboBox ItemsSource="{Binding Clases}" SelectedItem="{Binding Clase}" Width="200" HorizontalAlignment="Left" IsEnabled="{Binding PuedeElegirClase}" ToolTipService.ShowOnDisabled="True"
                             ToolTip="Guía: para el asiento manual, sin origen. Corrección: para el asistente de corrección del Mayor, parte de un asiento, un apunte o una subcuenta" />
                 </StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="2">
@@ -321,45 +328,49 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="8">
                 <TextBlock Style="{StaticResource Nota}" Text="Lo que se pide al usar la plantilla. Su nombre es el que usan las fórmulas (al cambiarlo, cambia también en todas las fórmulas); la etiqueta, lo que ves al rellenarlo. Clic derecho en una fila para moverla o quitarla." />
-                <DataGrid x:Name="TablaDatos" ItemsSource="{Binding Datos}" SelectedItem="{Binding DatoSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                <DataGrid x:Name="TablaDatos" pc:SeparadoresColumnas.Activos="True" ItemsSource="{Binding Datos}" SelectedItem="{Binding DatoSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
                           PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaDatos_ContextMenuOpening" AutomationProperties.Name="Datos de entrada">
                   <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
                   <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="140">
+                    <DataGridTemplateColumn Width="150">
                       <DataGridTemplateColumn.Header><TextBlock Text="Nombre" ToolTip="Nombre para las fórmulas: letras, números y «_», sin espacios" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Nombre, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Formula}" Uid="" Tag="{Binding ErrorNombre}" MinWidth="130" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorNombre, TargetNullValue='Nombre para las fórmulas, sin espacios. Al salir del campo, cambia también en todas las fórmulas'}" />
+                        <TextBox Text="{Binding Nombre, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Formula}" Uid="" Tag="{Binding ErrorNombre}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Nombre para las fórmulas, sin espacios. Al salir del campo, cambia también en todas las fórmulas"><Binding Path="ErrorNombre" /><Binding Path="Nombre" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="170">
+                    <DataGridTemplateColumn Width="190">
                       <DataGridTemplateColumn.Header><TextBlock Text="Etiqueta" ToolTip="Lo que ve quien rellena el dato" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Etiqueta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorEtiqueta}" MinWidth="160" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorEtiqueta, TargetNullValue='Lo que ve quien rellena el dato (p. ej. Importe del pago)'}" />
+                        <TextBox Text="{Binding Etiqueta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorEtiqueta}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Lo que ve quien rellena el dato (p. ej. Importe del pago)"><Binding Path="ErrorEtiqueta" /><Binding Path="Etiqueta" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="110">
                       <DataGridTemplateColumn.Header><TextBlock Text="Tipo" ToolTip="Importe, cuenta (con buscador), texto o fecha" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo, UpdateSourceTrigger=PropertyChanged}" Width="96" IsEnabled="{Binding Editable}"
+                        <ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Editable}"
                                   ToolTip="{Binding Tipo.Ayuda}" />
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="130">
+                    <DataGridTemplateColumn Width="170">
                       <DataGridTemplateColumn.Header><TextBlock Text="Valor propuesto" ToolTip="Fórmula con el valor inicial; vacío, sin valor" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding ValorPropuesto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorValorPropuesto}" MinWidth="120" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorValorPropuesto, TargetNullValue='Fórmula con el valor inicial (p. ej. Importe, o UltimaUsada() en una cuenta); vacío, sin valor'}" />
+                        <TextBox Text="{Binding ValorPropuesto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorValorPropuesto}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula con el valor inicial (p. ej. Importe, o UltimaUsada() en una cuenta); vacío, sin valor"><Binding Path="ErrorValorPropuesto" /><Binding Path="ValorPropuesto" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="80">
                       <DataGridTemplateColumn.Header><TextBlock Text="Filtro" ToolTip="Solo cuentas: principio del código de las que admite y ofrece el buscador" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding FiltroCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorFiltroCuenta}" Width="70"
-                                 IsEnabled="{Binding EsCuenta}" IsReadOnly="{Binding SoloLectura}" ToolTipService.ShowOnDisabled="True"
-                                 ToolTip="{Binding ErrorFiltroCuenta, TargetNullValue='Solo en datos de tipo cuenta: principio del código (p. ej. 551)'}" />
+                        <TextBox Text="{Binding FiltroCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Texto}" Tag="{Binding ErrorFiltroCuenta}"
+                                 IsEnabled="{Binding EsCuenta}" IsReadOnly="{Binding SoloLectura}" ToolTipService.ShowOnDisabled="True">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Solo en datos de tipo cuenta: principio del código (p. ej. 551)"><Binding Path="ErrorFiltroCuenta" /><Binding Path="FiltroCuenta" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Width="Auto">
@@ -372,8 +383,9 @@
                     <DataGridTemplateColumn Width="*" MinWidth="180">
                       <DataGridTemplateColumn.Header><TextBlock Text="Ayuda" ToolTip="Explicación que verá quien lo rellena" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Ayuda, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="170" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="Explicación que verá quien lo rellena (tooltip del campo)" />
+                        <TextBox Text="{Binding Ayuda, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Explicación que verá quien lo rellena (tooltip del campo)"><Binding Path="Ayuda" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                   </DataGrid.Columns>
@@ -393,7 +405,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="8">
                 <TextBlock Style="{StaticResource Nota}" Text="Cada línea es un apunte del asiento propuesto. Cuenta, importe, concepto, centro y condición son fórmulas; una línea con importe 0 o condición falsa no se crea y un importe negativo cambia de lado. Clic derecho en una fila para moverla, pasarla a otro asiento o quitarla." />
-                <DataGrid x:Name="TablaLineas" ItemsSource="{Binding VistaLineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                <DataGrid x:Name="TablaLineas" pc:SeparadoresColumnas.Activos="True" ItemsSource="{Binding VistaLineas}" SelectedItem="{Binding LineaSeleccionada}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
                           PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaLineas_ContextMenuOpening" AutomationProperties.Name="Líneas de la plantilla">
                   <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
@@ -410,47 +422,52 @@
                   </DataGrid.GroupStyle>
                   <DataGrid.Columns>
                     <DataGridTextColumn Header="#" Binding="{Binding Posicion}" IsReadOnly="True" Width="Auto" MinWidth="34" ElementStyle="{StaticResource Texto.Posicion}" />
-                    <DataGridTemplateColumn Width="Auto" MinWidth="150">
+                    <DataGridTemplateColumn Width="170">
                       <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" ToolTip="Código entre comillas, un campo, un dato o una cuenta con «?»" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCuenta}" MinWidth="140" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorCuenta, TargetNullValue='Fórmula de la cuenta: &quot;5700000&quot;, Cuenta, CuentaTesoreria, un dato o &quot;572?&quot;'}" />
+                        <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCuenta}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula de la cuenta: &quot;5700000&quot;, Cuenta, CuentaTesoreria, un dato o &quot;572?&quot;"><Binding Path="ErrorCuenta" /><Binding Path="Cuenta" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="120">
                       <DataGridTemplateColumn.Header><TextBlock Text="Lado" ToolTip="Debe o Haber fijo; Por signo; Mismo o Contrario respecto al apunte de origen" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <ComboBox ItemsSource="{Binding OpcionesLado}" SelectedValuePath="Valor" SelectedValue="{Binding Lado, UpdateSourceTrigger=PropertyChanged}" Width="104"
+                        <ComboBox ItemsSource="{Binding OpcionesLado}" SelectedValuePath="Valor" SelectedValue="{Binding Lado, UpdateSourceTrigger=PropertyChanged}"
                                   IsEnabled="{Binding Editable}"
                                   ToolTip="{Binding ErrorLado, TargetNullValue='Debe/Haber fijo; Por signo: positivo al Haber; Mismo/Contrario: respecto al lado del apunte o del saldo de origen'}" />
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="130">
+                    <DataGridTemplateColumn Width="160">
                       <DataGridTemplateColumn.Header><TextBlock Text="Importe" ToolTip="Fórmula del importe" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Importe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorImporte}" MinWidth="120" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorImporte, TargetNullValue='Fórmula del importe: un número, Importe, un dato o una operación (Importe * 0,21)'}" />
+                        <TextBox Text="{Binding Importe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorImporte}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula del importe: un número, Importe, un dato o una operación (Importe * 0,21)"><Binding Path="ErrorImporte" /><Binding Path="Importe" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="*" MinWidth="200">
+                    <DataGridTemplateColumn Width="*" MinWidth="180">
                       <DataGridTemplateColumn.Header><TextBlock Text="Concepto" ToolTip="Fórmula del concepto del apunte" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorConcepto}" MinWidth="190" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorConcepto, TargetNullValue='Fórmula del concepto: &quot;Pago: &quot; &amp; Concepto'}" />
+                        <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorConcepto}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula del concepto: &quot;Pago: &quot; &amp; Concepto"><Binding Path="ErrorConcepto" /><Binding Path="Concepto" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto">
+                    <DataGridTemplateColumn Width="100">
                       <DataGridTemplateColumn.Header><TextBlock Text="Centro" ToolTip="Fórmula del centro de coste (opcional)" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Centro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCentro}" Width="80" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorCentro, TargetNullValue='Fórmula del centro de coste (p. ej. Centro); vacío, sin centro'}" />
+                        <TextBox Text="{Binding Centro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCentro}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula del centro de coste (p. ej. Centro); vacío, sin centro"><Binding Path="ErrorCentro" /><Binding Path="Centro" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="Auto" MinWidth="110">
+                    <DataGridTemplateColumn Width="150">
                       <DataGridTemplateColumn.Header><TextBlock Text="Condición" ToolTip="Si está vacía, la línea se crea siempre" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Condicion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCondicion}" MinWidth="100" IsReadOnly="{Binding SoloLectura}"
-                                 ToolTip="{Binding ErrorCondicion, TargetNullValue='Si da falso, la línea no se crea (p. ej. Importe &lt;&gt; 0); vacía, siempre'}" />
+                        <TextBox Text="{Binding Condicion, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCondicion}" IsReadOnly="{Binding SoloLectura}">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Si da falso, la línea no se crea (p. ej. Importe &lt;&gt; 0); vacía, siempre"><Binding Path="ErrorCondicion" /><Binding Path="Condicion" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Width="Auto" x:Name="ColumnaPorCada">
@@ -495,7 +512,7 @@
                     <Button Content="Copiar de un asiento real…" Margin="12,0,0,1" VerticalAlignment="Bottom" Command="{Binding CopiarDeAsientoRealCommand}"
                             ToolTip="Trae un asiento de la contabilidad como ejemplo; lo puedes retocar. No cambia la contabilidad" />
                   </StackPanel>
-                  <DataGrid x:Name="TablaApuntes" ItemsSource="{Binding ApuntesEjemplo}" SelectedItem="{Binding ApunteEjemploSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False"
+                  <DataGrid x:Name="TablaApuntes" pc:SeparadoresColumnas.Activos="True" ItemsSource="{Binding ApuntesEjemplo}" SelectedItem="{Binding ApunteEjemploSeleccionado}" AutoGenerateColumns="False" CanUserAddRows="False"
                             CanUserDeleteRows="False" CanUserSortColumns="False" SelectionMode="Single" HeadersVisibility="Column" Margin="0,8,0,0" Style="{StaticResource Tabla}"
                             PreviewGotKeyboardFocus="TablaFicha_PreviewGotKeyboardFocus" ContextMenuOpening="TablaApuntes_ContextMenuOpening" AutomationProperties.Name="Apuntes del asiento de ejemplo">
                     <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
@@ -507,40 +524,52 @@
                                        VerticalAlignment="Center" ToolTip="Usar este apunte como el seleccionado en el Mayor" />
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn Width="110">
                         <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Margin="1" Width="96" ToolTip="Subcuenta del apunte" />
+                          <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Subcuenta del apunte"><Binding Path="Cuenta" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="Auto" MinWidth="170">
+                      <DataGridTemplateColumn Width="190">
                         <DataGridTemplateColumn.Header><TextBlock Text="Nombre" ToolTip="Nombre ficticio de la cuenta" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding NombreCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="160" ToolTip="Nombre ficticio de la cuenta" />
+                          <TextBox Text="{Binding NombreCuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Nombre ficticio de la cuenta"><Binding Path="NombreCuenta" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn Width="100">
                         <DataGridTemplateColumn.Header><TextBlock Text="Debe" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding Debe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1" Width="92" ToolTip="Importe al Debe" />
+                          <TextBox Text="{Binding Debe, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Importe al Debe"><Binding Path="Debe" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn Width="100">
                         <DataGridTemplateColumn.Header><TextBlock Text="Haber" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding Haber, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1" Width="92" ToolTip="Importe al Haber" />
+                          <TextBox Text="{Binding Haber, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Importe}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Importe al Haber"><Binding Path="Haber" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="*" MinWidth="160">
+                      <DataGridTemplateColumn Width="*" MinWidth="180">
                         <DataGridTemplateColumn.Header><TextBlock Text="Concepto" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" MinWidth="150" ToolTip="Concepto del apunte" />
+                          <TextBox Text="{Binding Concepto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Concepto del apunte"><Binding Path="Concepto" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
-                      <DataGridTemplateColumn Width="Auto">
+                      <DataGridTemplateColumn Width="100">
                         <DataGridTemplateColumn.Header><TextBlock Text="Documento" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                          <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1" Width="90" ToolTip="Número de documento del apunte" />
+                          <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Margin="1">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Número de documento del apunte"><Binding Path="Documento" /></MultiBinding></TextBox.ToolTip>
+                        </TextBox>
                         </DataTemplate></DataGridTemplateColumn.CellTemplate>
                       </DataGridTemplateColumn>
                     </DataGrid.Columns>
@@ -616,7 +645,7 @@
         <GridSplitter Grid.Row="3" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ToolTip="Arrastra para cambiar el alto de la vista previa" />
 
         <!-- Vista previa, siempre visible -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding MuestraVistaPrevia, Converter={StaticResource Visible}}">
           <StackPanel>
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Vista previa con el ejemplo" Style="{StaticResource Texto.Seccion}" />
@@ -723,8 +752,8 @@
             <TextBlock Text="{Binding CuentasNuevas}" Style="{StaticResource Nota}" Margin="0,6,0,0" Visibility="{Binding CuentasNuevas, Converter={StaticResource Visible}}" />
           </StackPanel>
         </ScrollViewer>
-        <!-- De sistema: solo la descripción -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding EsSistema, Converter={StaticResource Visible}}">
+        <!-- De sistema que no se puede editar: solo la descripción -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,8" Visibility="{Binding MuestraVistaPrevia, Converter={StaticResource Visible}, ConverterParameter=invertir}">
           <TextBlock Text="{Binding Original.Descripcion}" TextWrapping="Wrap" />
         </ScrollViewer>
       </Grid>

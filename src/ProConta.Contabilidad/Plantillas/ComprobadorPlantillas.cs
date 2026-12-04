@@ -74,7 +74,8 @@ public static class ComprobadorPlantillas
         // ---------- Datos de entrada ----------
         var delOrigen = AyudaFormulas.NombresDelOrigen(p.Origen);
         var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var conocidos = AyudaFormulas.NombresConocidos(p.Origen, p.Datos.Select(d => d.Nombre));
+        var conocidos = AyudaFormulas.NombresConocidos(p.Origen, p.Datos.Select(d => d.Nombre), p.ClaveProceso);
+        var proceso = p.Origen == OrigenPlantilla.Proceso ? p.ClaveProceso : null;
         for (var i = 0; i < p.Datos.Count; i++)
         {
             var d = p.Datos[i];
@@ -93,7 +94,7 @@ public static class ComprobadorPlantillas
             if ((d.Ayuda ?? "").Trim().Length > 255) Error(donde, "La ayuda pasa de 255 caracteres. Acórtala.", PestanaPlantilla.Datos, i, "Ayuda");
             if (d.FiltroCuenta is { Length: > 0 } filtro && (filtro.Trim().Length > 30 || !filtro.Trim().All(char.IsAsciiDigit)))
                 Error(donde, "El filtro de cuenta es el principio del código de las cuentas que admite: solo dígitos (p. ej. 551).", PestanaPlantilla.Datos, i, "FiltroCuenta");
-            ComprobarFormula(problemas, d.ValorPropuesto, $"{donde} · valor propuesto", PestanaPlantilla.Datos, i, "ValorPropuesto", conocidos);
+            ComprobarFormula(problemas, d.ValorPropuesto, $"{donde} · valor propuesto", PestanaPlantilla.Datos, i, "ValorPropuesto", conocidos, proceso);
         }
 
         // ---------- Líneas ----------
@@ -128,7 +129,7 @@ public static class ComprobadorPlantillas
                     continue;
                 }
                 if ((formula ?? "").Length > largo) { Error($"{donde} · {titulo}", $"La fórmula pasa de {largo} caracteres. Acórtala.", PestanaPlantilla.Lineas, i, campo); continue; }
-                ComprobarFormula(problemas, formula, $"{donde} · {titulo}", PestanaPlantilla.Lineas, i, campo, conocidos);
+                ComprobarFormula(problemas, formula, $"{donde} · {titulo}", PestanaPlantilla.Lineas, i, campo, conocidos, proceso);
             }
             if (l.PorCadaApunte && !p.ParteDeUnApunte)
                 Error(donde, "«Por cada apunte» repite la línea por cada apunte del asiento de origen, y esta plantilla no parte de un asiento. Quítalo o cambia el origen a Asiento.", PestanaPlantilla.Lineas, i, "PorCadaApunte");
@@ -226,7 +227,7 @@ public static class ComprobadorPlantillas
 
     /// <summary>Sintaxis de la fórmula y nombres que no existen (con el parecido y la fórmula corregida, si lo hay).</summary>
     private static void ComprobarFormula(List<ProblemaPlantilla> problemas, string? formula, string donde, PestanaPlantilla pestana, int indice, string campo,
-        IReadOnlySet<string>? conocidos)
+        IReadOnlySet<string>? conocidos, string? proceso = null)
     {
         if (string.IsNullOrWhiteSpace(formula)) return;
         if (Formula.Validar(formula) is { } e)
@@ -239,7 +240,9 @@ public static class ComprobadorPlantillas
         {
             if (conocidos.Contains(nombre)) continue;
             var parecido = AyudaFormulas.Parecido(nombre, conocidos);
-            var mensaje = $"«{nombre}» no es un campo del origen, ni un dato de entrada, ni una cuenta de la empresa." +
+            var mensaje = (proceso is null
+                    ? $"«{nombre}» no es un campo del origen, ni un dato de entrada, ni una cuenta de la empresa."
+                    : $"«{nombre}» no es un campo que dé el proceso «{proceso}», ni un dato de entrada, ni una cuenta de la empresa: al contabilizar fallaría.") +
                 (parecido is null ? " Elígelo en la ayuda de campos y funciones, o declara el dato en la pestaña Datos de entrada." : $" ¿Querías decir «{parecido}»?");
             problemas.Add(new ProblemaPlantilla(donde, mensaje, true, pestana, indice, campo, parecido,
                 parecido is null ? null : Formula.Renombrar(formula, nombre, parecido).Formula));
