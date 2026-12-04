@@ -35,6 +35,7 @@ public sealed partial class ServicioDocumentos
             todos.AddRange(await FacturasCompraAsync(s, idSociedad, patron));
             todos.AddRange(await AsientosAsync(s, idSociedad, patron, palabras));
         }
+        todos.AddRange(await RepartosAsync(s, idSociedad));
         return (IReadOnlyList<DestinoVinculo>)todos
             .Where(d => Coincide(d, palabras))
             .GroupBy(d => d.Vinculo.TipoEntidad)
@@ -127,6 +128,18 @@ public sealed partial class ServicioDocumentos
         .Select(f => new DestinoVinculo(new Vinculo(TiposEntidad.FacturaCompra, f.Id, null, $"{f.Numero} · {f.Proveedor}"),
             $"Recibida{(f.Fecha is DateTime d ? $" el {d:dd/MM/yyyy}" : "")}{(f.Total is decimal t ? $" · {t.ToString("N2", CultureInfo.GetCultureInfo("es-ES"))} €" : "")}"))
         .ToList();
+
+    /// <summary>Repartos de dividendos de la sociedad (contabilidad/procesos/aplicacion-resultado 2026-12-04): «Reparto de dividendos 3 · 15/03/2026».</summary>
+    private static async Task<IReadOnlyList<DestinoVinculo>> RepartosAsync(ISesionDatos s, string idSociedad)
+    {
+        if (!s.LeerEsquema().ExisteTabla("RepartosDividendos")) return [];
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        return (await s.ConsultarAsync("SELECT r.IdRepartoDividendos, r.Fecha, r.Neto, r.Bruto FROM RepartosDividendos r " +
+                                       "INNER JOIN SociedadesEjercicios e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio WHERE e.IdSociedad = ? ORDER BY r.Fecha DESC",
+                f => (Id: f.Entero("IdRepartoDividendos"), Fecha: f.Fecha("Fecha"), Neto: f.DecimalNulo("Neto") ?? 0m, Bruto: f.DecimalNulo("Bruto") ?? 0m), idSociedad))
+            .Select(r => new DestinoVinculo(Vinculo.Reparto(r.Id, r.Fecha), $"Dividendos · neto {r.Neto.ToString("N2", es)} € · bruto {r.Bruto.ToString("N2", es)} €"))
+            .ToList();
+    }
 
     private static async Task<IReadOnlyList<DestinoVinculo>> AsientosAsync(ISesionDatos s, string idSociedad, string patron, IReadOnlyList<string> palabras)
     {

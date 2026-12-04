@@ -248,8 +248,33 @@ public sealed partial class ServicioDocumentos
                 f.Texto("Csv"), f.Fecha("FechaHora")), idSociedad);
         var terceros = await s.ConsultarAsync("SELECT IdTercero, NIF, Nombre FROM Terceros WHERE NIF IS NOT NULL AND NIF <> ''",
             f => new TerceroConocido(f.Entero("IdTercero"), f.Texto("NIF") ?? "", f.Texto("Nombre") ?? ""));
-        return new DatosPropuesta(soc.Cif, Empresa(idSociedad, soc.Nombre ?? idSociedad), presentaciones, terceros);
+        IReadOnlyList<RepartoConocido> repartos = [];
+        if (s.LeerEsquema().ExisteTabla("RepartosDividendos"))
+        {
+            var actas = await ActasDeRepartosAsync(s, idSociedad);
+            repartos = (await s.ConsultarAsync("SELECT r.IdRepartoDividendos, r.Fecha FROM RepartosDividendos r INNER JOIN SociedadesEjercicios e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio " +
+                                               "WHERE e.IdSociedad = ?", f => (Id: f.Entero("IdRepartoDividendos"), Fecha: f.Fecha("Fecha").Date), idSociedad))
+                .Select(r => new RepartoConocido(r.Id, r.Fecha, actas.TryGetValue(r.Id, out var a) ? a : null)).ToList();
+        }
+        return new DatosPropuesta(soc.Cif, Empresa(idSociedad, soc.Nombre ?? idSociedad), presentaciones, terceros, repartos);
     });
+
+    /// <summary>
+    /// Acta archivada de cada reparto de dividendos de la sociedad (el documento de tipo ACTA más reciente vinculado a él; contabilidad/procesos/
+    /// aplicacion-resultado 2026-12-04): IdReparto → IdDocumento.
+    /// </summary>
+    public Task<IReadOnlyDictionary<int, int>> ActasDeRepartosAsync(string idSociedad) => _bd.EjecutarAsync(s => ActasDeRepartosAsync(s, idSociedad));
+
+    private static async Task<IReadOnlyDictionary<int, int>> ActasDeRepartosAsync(ISesionDatos s, string idSociedad)
+    {
+        var filas = await s.ConsultarAsync(
+            "SELECT v.IdEntidad, v.IdDocumento FROM DocumentosVinculos v INNER JOIN Documentos d ON v.IdDocumento = d.IdDocumento " +
+            "WHERE d.IdSociedad = ? AND v.TipoEntidad = ? AND d.Tipo = ? AND d.Estado = ? AND v.IdEntidad IS NOT NULL ORDER BY v.IdDocumento",
+            f => (Reparto: f.Entero("IdEntidad"), Doc: f.Entero("IdDocumento")), idSociedad, TiposEntidad.RepartoDividendos, "ACTA", EstadosDocumento.Archivado);
+        var r = new Dictionary<int, int>();
+        foreach (var (reparto, doc) in filas) r[reparto] = doc;
+        return r;
+    }
 
     /// <summary>Vínculo con la empresa (la sociedad).</summary>
     public static Vinculo Empresa(string idSociedad, string nombre) => new(TiposEntidad.Empresa, null, idSociedad, nombre);
@@ -345,6 +370,24 @@ public sealed partial class ServicioDocumentos
                 errores.Add($"«{d.Titulo}»: no encuentro su fichero en {origen}. Quítalo de la bandeja y vuelve a añadirlo.");
                 continue;
             }
+            // El acta de un reparto que ya tiene la suya: es su copia firmada, una versión «Firmada» de esa acta (contabilidad/procesos/aplicacion-resultado 2026-12-04).
+            if (string.Equals(d.Tipo, "ACTA", StringComparison.OrdinalIgnoreCase)
+                && d.Vinculos.FirstOrDefault(v => v.TipoEntidad == TiposEntidad.RepartoDividendos && v.IdEntidad is not null) is { IdEntidad: int idReparto }
+                && (await ActasDeRepartosAsync(d.IdSociedad)).TryGetValue(idReparto, out var acta) && acta != id)
+            {
+                var version = await NuevaVersionAsync(acta, origen, MotivoFirmada);
+                if (!version.EsCorrecto) { errores.Add($"«{d.Titulo}»: {version.Error!.TextoOperador()}"); continue; }
+                await _bd.EnTransaccionAsync(async s =>
+                {
+                    await s.EjecutarAsync("DELETE FROM DocumentosVinculos WHERE IdDocumento = ?", id);
+                    await s.EjecutarAsync("DELETE FROM DocumentosVersiones WHERE IdDocumento = ?", id);
+                    await s.EjecutarAsync("DELETE FROM Documentos WHERE IdDocumento = ?", id);
+                    return true;
+                });
+                try { File.Delete(origen); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                archivados++;
+                continue;
+            }
             var carpeta = Path.Combine(raiz, RutasDocumentos.SubcarpetaManual(tipo, d.Ejercicio ?? d.FechaDocumento?.Year));
             string? destino = null;
             try
@@ -373,6 +416,9 @@ public sealed partial class ServicioDocumentos
         }
         return Resultado<ResultadoArchivar>.Correcto(new ResultadoArchivar(archivados, noListos, errores));
     }
+
+    /// <summary>Motivo de la versión que es la copia firmada de un acta.</summary>
+    public const string MotivoFirmada = "Firmada";
 
     /// <summary>Qué le falta a un documento de la bandeja para archivarlo, en palabras.</summary>
     public static string QueFalta(DocumentoListado d)

@@ -157,4 +157,57 @@ public static class MigracionesDividendos
             new("Empleados", "EstadoCivil", "Estado civil y régimen económico de la persona (por ejemplo «casado en régimen de separación de bienes»)."),
         ],
     };
+
+    /// <summary>
+    /// Pagos a cuenta en el reparto de dividendos y acta vinculada a su reparto (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05): en
+    /// Ejercicios, la cuenta de anticipos de dividendos (opcional, 551); en cada reparto, el anticipo que imputa (cuenta, socio e importe) y, por
+    /// socio, lo pagado a cuenta que imputa. Vincula las actas de reparto ya guardadas (tipo ACTA, origen DIVIDENDOS) a su reparto cuando la fecha
+    /// del documento es la de un único reparto de la sociedad.
+    /// </summary>
+    public static Migracion PagosACuenta { get; } = new(
+        "20261204_1100_DIVIDENDOS_PAGOS_A_CUENTA", 261204011,
+        "Pagos a cuenta y anticipos en el reparto de dividendos; actas vinculadas a su reparto.",
+        "contabilidad/procesos/aplicacion-resultado",
+        new AnadirColumna("SociedadesEjercicios", "CuentaAnticiposDividendos", "TEXT(10)"),
+        new AnadirColumna("RepartosDividendos", "CuentaAnticipo", "TEXT(10)"),
+        new AnadirColumna("RepartosDividendos", "IdSocioAnticipo", "LONG"),
+        new AnadirColumna("RepartosDividendos", "ImporteAnticipo", "CURRENCY"),
+        new AnadirColumna("RepartosDividendosSocios", "PagadoACuenta", "CURRENCY"),
+        new PasoPersonalizado(
+            "Vincular las actas de reparto de dividendos ya guardadas a su reparto",
+            "INSERT INTO DocumentosVinculos: actas ACTA/DIVIDENDOS → REPARTO_DIVIDENDOS por la fecha del reparto",
+            async (s, e) => !e.ExisteTabla("DocumentosVinculos") || !e.ExisteTabla("RepartosDividendos") || (await ActasSinVincularAsync(s)).Count == 0,
+            async (s, _) =>
+            {
+                foreach (var (doc, reparto, fecha) in await ActasSinVincularAsync(s))
+                    await s.EjecutarAsync("INSERT INTO DocumentosVinculos (IdDocumento, TipoEntidad, IdEntidad, ClaveEntidad, Etiqueta, FechaAlta, Operador) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        doc, "REPARTO_DIVIDENDOS", reparto, null, $"{reparto} · {fecha:dd/MM/yyyy}", DateTime.Now, "Actualización de la BD");
+            }))
+    {
+        Descripciones =
+        [
+            new("SociedadesEjercicios", "CuentaAnticiposDividendos", "Cuenta de anticipos de dividendos del ejercicio (551; opcional). Si tiene saldo deudor, el reparto de dividendos ofrece imputarlo a un socio (526 al Debe, esta cuenta al Haber)."),
+            new("RepartosDividendos", "CuentaAnticipo", "Cuenta de anticipos de dividendos imputada en el reparto (vacía: sin anticipo)."),
+            new("RepartosDividendos", "IdSocioAnticipo", "Socio a cuya 526 se imputa el anticipo (Socios.IdSocio)."),
+            new("RepartosDividendos", "ImporteAnticipo", "Importe del anticipo imputado: cuenta como pagado a cuenta de ese socio."),
+            new("RepartosDividendosSocios", "PagadoACuenta", "Pagos a cuenta (y anticipo) que el reparto imputa al socio, como mucho su neto. Neto − PagadoACuenta es lo que quedó pendiente de pago en su 526."),
+        ],
+    };
+
+    /// <summary>Actas de reparto (tipo ACTA, origen DIVIDENDOS) sin vínculo con un reparto cuya fecha es la de un único reparto de su sociedad.</summary>
+    private static async Task<IReadOnlyList<(int Documento, int Reparto, DateTime Fecha)>> ActasSinVincularAsync(ProConta.Datos.Persistencia.ISesionDatos s)
+    {
+        var actas = await s.ConsultarAsync(
+            "SELECT d.IdDocumento, d.IdSociedad, d.FechaDocumento FROM Documentos AS d WHERE d.Tipo = 'ACTA' AND d.Origen = 'DIVIDENDOS' AND d.FechaDocumento IS NOT NULL " +
+            "AND d.IdDocumento NOT IN (SELECT v.IdDocumento FROM DocumentosVinculos AS v WHERE v.TipoEntidad = 'REPARTO_DIVIDENDOS')",
+            f => (Id: f.Entero("IdDocumento"), Sociedad: (f.Texto("IdSociedad") ?? "").Trim(), Fecha: f.Fecha("FechaDocumento").Date));
+        if (actas.Count == 0) return [];
+        var repartos = await s.ConsultarAsync(
+            "SELECT r.IdRepartoDividendos, r.Fecha, e.IdSociedad FROM RepartosDividendos AS r INNER JOIN SociedadesEjercicios AS e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio",
+            f => (Id: f.Entero("IdRepartoDividendos"), Fecha: f.Fecha("Fecha").Date, Sociedad: (f.Texto("IdSociedad") ?? "").Trim()));
+        var r = new List<(int, int, DateTime)>();
+        foreach (var a in actas)
+            if (repartos.Where(x => x.Sociedad == a.Sociedad && x.Fecha == a.Fecha).ToList() is [var unico]) r.Add((a.Id, unico.Id, unico.Fecha));
+        return r;
+    }
 }

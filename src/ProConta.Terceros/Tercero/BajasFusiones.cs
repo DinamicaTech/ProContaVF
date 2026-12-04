@@ -71,7 +71,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("ReglasVenta", "IdAcreedor", "Proveedores"),
         ("RelacionesContactos", "IdContacto", "Contactos"),
         ("EmpleadosSociedad", "IdEmpleado", "Empleados"), ("FamiliaresEmpleado", "IdEmpleado", "Empleados"), ("Nominas", "IdEmpleado", "Empleados"),
-        ("SociosSociedad", "IdSocio", "Socios"), ("RepartosDividendosSocios", "IdSocio", "Socios"),
+        ("SociosSociedad", "IdSocio", "Socios"), ("RepartosDividendosSocios", "IdSocio", "Socios"), ("RepartosDividendos", "IdSocioAnticipo", "Socios"),
         ("OperadoresGrupos", "IdOperador", "OperadoresSeguridad"), ("PreferenciasAccesoEjercicio", "IdOperador", "OperadoresSeguridad"),
         ("PreferenciasAccesoOperador", "IdOperador", "OperadoresSeguridad"),
     ];

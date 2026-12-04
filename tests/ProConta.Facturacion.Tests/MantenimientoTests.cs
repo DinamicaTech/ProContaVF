@@ -133,6 +133,8 @@ public sealed class MantenimientoAccessTests : IDisposable
             "PorcentajeProrrataDefinitiva", "CuentaRegularizacionProrrata",
             // Retención y reservas de los dividendos (contabilidad/procesos/aplicacion-resultado, esquema 62).
             "PorcentajeRetencionDividendos", "CuentaReservasDividendos",
+            // Anticipos de dividendos (contabilidad/procesos/aplicacion-resultado, esquema 98).
+            "CuentaAnticiposDividendos",
             // Impuesto sobre Sociedades (contabilidad/procesos/impuesto-sociedades, esquema 64).
             "TipoImpuestoSociedades", "LimiteTramoReducidoIS", "TipoTramoReducidoIS", "BonificacionViviendasIS", "PrefijosAjustesIS", "CuentaImpuestoSociedades",
             "CuentaHaciendaAcreedoraIS", "CuentaHaciendaDeudoraIS", "CuentaCreditoPerdidasIS", "CuentaImpuestoDiferidoIS",
