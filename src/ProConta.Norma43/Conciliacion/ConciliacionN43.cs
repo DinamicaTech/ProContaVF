@@ -344,7 +344,8 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
             ["Centro"] = i.IdCentroCoste,
             ["Documento"] = documento,
         })).ToList();
-        var entorno = new EntornoSociedad(ctx, TrimestreActivo: ej.TrimestreActivo);
+        var entorno = new EntornoSociedad(ctx, TrimestreActivo: ej.TrimestreActivo,
+            Centros: await bd.EjecutarAsync(s => ServicioPlantillasAsiento.CentrosAsync(s, ctx.IdSociedad)));
         var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(ClaveProceso, registros), null, entorno, fecha);
         if (!propuesta.EsCorrecto)
         {

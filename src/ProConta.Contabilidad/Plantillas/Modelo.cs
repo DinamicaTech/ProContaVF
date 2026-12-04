@@ -135,11 +135,14 @@ public sealed record EntornoSociedad(
     string? CuentaTesoreria = null,
     int? TrimestreActivo = null,
     IReadOnlyDictionary<string, string>? Cuentas = null,
-    IReadOnlyDictionary<string, string>? UltimasCuentas = null);
+    IReadOnlyDictionary<string, string>? UltimasCuentas = null,
+    IReadOnlyDictionary<string, int>? Centros = null);
 
 /// <summary>Apunte propuesto, con la cuenta que hay que crear si no existe (cuentas con «?»).</summary>
+/// <param name="CentroTexto">Código del centro de coste cuando la plantilla lo da entre comillas ("A01"); en la vista previa, sin centros de la
+/// empresa, es lo que se enseña.</param>
 public sealed record ApuntePropuesto(string Cuenta, bool AlDebe, decimal Importe, string? Concepto, string? Documento, int? IdCentroCoste,
-    string? NombreCuentaNueva = null)
+    string? NombreCuentaNueva = null, string? CentroTexto = null)
 {
     public decimal Debe => AlDebe ? Importe : 0m;
     public decimal Haber => AlDebe ? 0m : Importe;

@@ -330,6 +330,42 @@ public class MotorPlantillasTests
         Assert.Equal(2, unico.Apuntes.Count(x => x.Cuenta.StartsWith("465")));
     }
 
+    /// <summary>
+    /// mantenimiento 2026-12-04 20:17: la lupa de la columna Centro pone el código del centro entre comillas ("A01"), que el motor busca entre los
+    /// centros activos e imputables de la empresa; un número (el campo Centro del proceso) sigue siendo el centro tal cual.
+    /// </summary>
+    [Fact]
+    public void ElCentroEntreComillasEsElCodigoDeUnCentroDeLaEmpresaYUnNumeroElCentroTalCual()
+    {
+        var p = P("Nómina") with
+        {
+            Lineas =
+            [
+                new(1, 0, "\"6290000\"", "D", "Importe", "\"Gasto\"", Centro: "\"a01\""),
+                new(1, 1, "\"5720000\"", "H", "Importe", "\"Banco\"", Centro: "Centro"),
+            ],
+        };
+        var ctx = new ContextoSociedadEjercicio("T01", 1, 2026);
+        var origen = new OrigenProceso("nominas", [new RegistroProceso("Uno", new DateTime(2026, 1, 31),
+            new Dictionary<string, object?> { ["Importe"] = 100m, ["Centro"] = 9 })]);
+        var centros = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A01"] = 7, ["B02"] = 9 };
+
+        var r = MotorPlantillas.Proponer(p, origen, null, new EntornoSociedad(ctx, Centros: centros));
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores));
+        var apuntes = Assert.Single(r.Valor.Asientos).Apuntes;
+        Assert.Equal([7, 9], apuntes.Select(a => a.IdCentroCoste ?? 0));
+
+        // Un código que no es de un centro activo e imputable de la empresa no contabiliza, y el error dice qué hacer.
+        var e = Assert.Single(MotorPlantillas.Proponer(p, origen, null, new EntornoSociedad(ctx, Centros: new Dictionary<string, int> { ["B02"] = 9 })).Errores);
+        Assert.Equal("Plantillas.CentroNoExiste", e.Codigo);
+        Assert.Contains("«a01»", e.Mensaje);
+        Assert.Contains("lupa", e.AccionCorrectora);
+
+        // Sin la lista de centros (la vista previa del mantenimiento) se queda el código para enseñarlo.
+        var previa = Assert.Single(MotorPlantillas.Proponer(p, origen, null, new EntornoSociedad(ctx)).Valor.Asientos).Apuntes;
+        Assert.Equal(("a01", (int?)null), (previa[0].CentroTexto, previa[0].IdCentroCoste));
+    }
+
     [Fact]
     public async Task ProponerNoEscribeYUnaPlantillaDeSistemaNoSeEjecutaAMano()
     {

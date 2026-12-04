@@ -487,7 +487,7 @@ public partial class VentanaPrincipal : Window
         var proveedorPlantillas = new ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento(
             new ProConta.Contabilidad.Plantillas.ServicioMantenimientoPlantillas(bd, () => autorizador.PuedeAsync(Acciones.MantenimientoEditar),
                 esAdministrador: () => new ServicioOperadores(bd).EsAdministradorAsync(sesion.IdOperador)),
-            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this), accionesPlantillas);
+            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this, cuentas, new CatalogoCentrosCosteAccess(bd)), accionesPlantillas);
         _asientos.EditarPlantilla = id =>
         {
             proveedorPlantillas.PedirPlantilla(id);

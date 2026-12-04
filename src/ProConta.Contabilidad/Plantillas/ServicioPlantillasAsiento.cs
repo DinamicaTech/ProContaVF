@@ -75,8 +75,20 @@ public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos moto
                 }
 
             return new EntornoSociedad(contexto, Limpio(empresa.Cuadres), Limpio(empresa.Tesoreria),
-                trimestre is null or DBNull ? null : Convert.ToInt32(trimestre, CultureInfo.InvariantCulture), codigos, ultimas);
+                trimestre is null or DBNull ? null : Convert.ToInt32(trimestre, CultureInfo.InvariantCulture), codigos, ultimas, await CentrosAsync(s, contexto.IdSociedad));
         });
+
+    /// <summary>
+    /// Centros de coste activos e imputables de la empresa por su código, para las plantillas que dan el centro entre comillas ("A01").
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, int>> CentrosAsync(ISesionDatos s, string idSociedad)
+    {
+        var filas = await s.ConsultarAsync("SELECT IdCentroCoste, Codigo FROM CentrosCoste WHERE IdSociedad = ? AND EstaActivo = True AND EsImputable = True",
+            f => (Id: f.Entero("IdCentroCoste"), Codigo: (f.Texto("Codigo") ?? "").Trim()), idSociedad);
+        var r = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, codigo) in filas) if (codigo.Length > 0) r.TryAdd(codigo, id);
+        return r;
+    }
 
     /// <summary>
     /// Origen a partir de un apunte del Mayor: su asiento completo y si tiene libro de IVA (es de una factura). Si el apunte ya no existe,

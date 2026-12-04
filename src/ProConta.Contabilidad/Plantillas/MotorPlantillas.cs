@@ -281,12 +281,33 @@ public static class MotorPlantillas
             if (importe < 0m) { alDebe = !alDebe; importe = -importe; }
 
             var concepto = Formula.Evaluar(linea.Concepto, entornoLinea).ComoTexto().Trim();
-            var centroValor = Formula.Evaluar(linea.Centro, entornoLinea);
-            int? centro = centroValor.EsVacio ? null : (int)centroValor.ComoNumero(linea.Centro ?? "");
+            var (centro, centroTexto, errorCentro) = Centro(p, linea, donde, Formula.Evaluar(linea.Centro, entornoLinea), entorno);
+            if (errorCentro is not null) return errorCentro;
             apuntes.Add(new ApuntePropuesto(cuenta, alDebe, importe, concepto.Length == 0 ? null : Recortar(concepto, LongitudConcepto),
-                fila.Apunte?.NumeroDocumento, centro is 0 ? null : centro, nombreNueva));
+                fila.Apunte?.NumeroDocumento, centro is 0 ? null : centro, nombreNueva, centroTexto));
         }
         return null;
+    }
+
+    /// <summary>
+    /// Centro de coste de una línea (mantenimiento 2026-12-04 20:17): un número es el centro tal cual (el campo Centro del origen o del proceso);
+    /// un texto entre comillas es el código del centro ("A01", lo que inserta la lupa), que se busca entre los centros activos e imputables
+    /// de la empresa. Sin la lista de centros (la vista previa del mantenimiento) se queda el código para enseñarlo.
+    /// </summary>
+    private static (int? Id, string? Texto, Error? Error) Centro(PlantillaAsiento p, LineaPlantilla linea, string donde, ValorFormula valor, EntornoSociedad entorno)
+    {
+        if (valor.EsVacio) return (null, null, null);
+        if (!valor.EsTexto) return ((int)valor.ComoNumero(linea.Centro ?? ""), null, null);
+        var codigo = valor.ComoTexto().Trim();
+        if (codigo.Length == 0) return (null, null, null);
+        if (entorno.Centros is not { } centros) return (null, codigo, null);
+        if (centros.TryGetValue(codigo, out var id)) return (id, codigo, null);
+        // Compatibilidad: un número entre comillas que es el id de un centro de la empresa.
+        if (int.TryParse(codigo, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && centros.Values.Contains(n)) return (n, null, null);
+        return (null, null, new Error("Plantillas.CentroNoExiste",
+            $"No existe el centro de coste «{codigo}» en la empresa, o no está activo o no es imputable.", $"{p}, {donde}",
+            "Lo pide el centro de esta línea de la plantilla.",
+            $"Da de alta el centro {codigo} (activo e imputable) en Centros de coste, o elige otro con la lupa de la columna Centro en Parámetros y tablas › Plantillas de asiento."));
     }
 
     private static Error CuentaVacia(PlantillaAsiento p, LineaPlantilla linea, string donde)
@@ -324,7 +345,7 @@ public static class MotorPlantillas
 
     /// <summary>Suma las líneas de la misma cuenta y centro (y concepto del primero); el saldo decide el lado.</summary>
     private static List<ApuntePropuesto> Agrupar(List<ApuntePropuesto> apuntes) =>
-        apuntes.GroupBy(a => (a.Cuenta, a.IdCentroCoste))
+        apuntes.GroupBy(a => (a.Cuenta, a.IdCentroCoste, a.CentroTexto))
             .Select(g =>
             {
                 var saldo = g.Sum(a => a.Debe - a.Haber);

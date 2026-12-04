@@ -65,7 +65,10 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- Alto según el contenido (nombre y segunda línea en varias líneas, mantenimiento 2026-12-04 20:17); Tabla.Fila lo fija a una línea. -->
     <Style x:Key="Fila.Plantilla" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="Height" Value="Auto" />
+      <Setter Property="MinHeight" Value="{StaticResource Alto.Fila}" />
       <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
       <Style.Triggers>
         <DataTrigger Binding="{Binding Inactiva}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
@@ -425,9 +428,14 @@
                     <DataGridTemplateColumn Width="170">
                       <DataGridTemplateColumn.Header><TextBlock Text="Cuenta" ToolTip="Código entre comillas, un campo, un dato o una cuenta con «?»" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCuenta}" IsReadOnly="{Binding SoloLectura}">
-                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula de la cuenta: &quot;5700000&quot;, Cuenta, CuentaTesoreria, un dato o &quot;572?&quot;"><Binding Path="ErrorCuenta" /><Binding Path="Cuenta" /></MultiBinding></TextBox.ToolTip>
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.search}" Width="24" Height="24" Margin="1,0,0,0"
+                                  Focusable="False" Click="BuscarCuenta_Click" Visibility="{Binding Editable, Converter={StaticResource Visible}}"
+                                  ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Busca la subcuenta en el plan de cuentas de la empresa y pone su código entre comillas en la fórmula'}" AutomationProperties.Name="Buscar la cuenta" />
+                          <TextBox Text="{Binding Cuenta, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCuenta}" IsReadOnly="{Binding SoloLectura}" Loaded="CampoCuenta_Loaded">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula de la cuenta: &quot;5700000&quot;, Cuenta, CuentaTesoreria, un dato o &quot;572?&quot;. La lupa (o F4) busca la subcuenta y pone su código"><Binding Path="ErrorCuenta" /><Binding Path="Cuenta" /></MultiBinding></TextBox.ToolTip>
                         </TextBox>
+                        </DockPanel>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Width="120">
@@ -454,12 +462,17 @@
                         </TextBox>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="100">
-                      <DataGridTemplateColumn.Header><TextBlock Text="Centro" ToolTip="Fórmula del centro de coste (opcional)" /></DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn Width="130">
+                      <DataGridTemplateColumn.Header><TextBlock Text="Centro" ToolTip="Centro de coste del apunte (opcional): el código de un centro entre comillas o el campo Centro del origen" /></DataGridTemplateColumn.Header>
                       <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <TextBox Text="{Binding Centro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCentro}" IsReadOnly="{Binding SoloLectura}">
-                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Fórmula del centro de coste (p. ej. Centro); vacío, sin centro"><Binding Path="ErrorCentro" /><Binding Path="Centro" /></MultiBinding></TextBox.ToolTip>
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.search}" Width="24" Height="24" Margin="1,0,0,0"
+                                  Focusable="False" Click="BuscarCentro_Click" Visibility="{Binding Editable, Converter={StaticResource Visible}}"
+                                  ToolTip="{pc:Tecla Campo.AbrirBuscador, Texto='Elige el centro de coste entre los activos e imputables de la empresa y pone su código entre comillas en la fórmula'}" AutomationProperties.Name="Buscar el centro de coste" />
+                          <TextBox Text="{Binding Centro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Formula}" Tag="{Binding ErrorCentro}" IsReadOnly="{Binding SoloLectura}" Loaded="CampoCentro_Loaded">
+                          <TextBox.ToolTip><MultiBinding Converter="{StaticResource AyudaCampo}" ConverterParameter="Centro de coste del apunte: el código de un centro entre comillas (&quot;A01&quot;; la lupa o F4 lo eligen entre los activos e imputables de la empresa) o el campo Centro del origen; vacío, sin centro"><Binding Path="ErrorCentro" /><Binding Path="Centro" /></MultiBinding></TextBox.ToolTip>
                         </TextBox>
+                        </DockPanel>
                       </DataTemplate></DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Width="150">

@@ -24,6 +24,12 @@ public interface IDialogosPlantillas
 
     /// <summary>Busca y elige un asiento real del ejercicio de trabajo para el ejemplo; null si se cancela.</summary>
     Task<int?> ElegirAsientoAsync(Func<string, Task<IReadOnlyList<AsientoParaEjemplo>>> buscar);
+
+    /// <summary>Buscador común de cuentas en el ejercicio de trabajo: el código de la subcuenta elegida; null si se cancela.</summary>
+    Task<string?> ElegirCuentaAsync(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio trabajo, string? texto) => Task.FromResult<string?>(null);
+
+    /// <summary>Selector de centros de coste activos e imputables de la sociedad: el código del elegido; null si se cancela.</summary>
+    Task<string?> ElegirCentroAsync(string idSociedad, string? actual) => Task.FromResult<string?>(null);
 }
 
 /// <summary>Lo que la pantalla abre fuera de Parámetros y tablas (lo pone el programa).</summary>
@@ -495,6 +501,12 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
         Avisar(nameof(Recuento), nameof(TieneCambios), nameof(TextoCambios));
         _avisar($"Eliminadas: {Formatos.Plural(elegidas.Count, "plantilla", "plantillas")}.");
     }
+
+    /// <summary>La lupa de la columna Cuenta: el buscador común de cuentas del ejercicio de trabajo.</summary>
+    public Task<string?> ElegirCuentaAsync(string? texto) => _dialogos.ElegirCuentaAsync(_contexto.Trabajo, texto);
+
+    /// <summary>La lupa de la columna Centro: los centros de coste activos e imputables de la empresa de trabajo.</summary>
+    public Task<string?> ElegirCentroAsync(string? actual) => _dialogos.ElegirCentroAsync(_contexto.Trabajo.IdSociedad, actual);
 
     private async Task CopiarDeAsientoRealAsync(FichaPlantillaVM ficha)
     {

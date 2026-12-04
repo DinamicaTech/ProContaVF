@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using ProConta.Contabilidad.Plantillas;
 using ProConta.UI.Base.Atajos;
+using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Preferencias;
 
 namespace ProConta.Contabilidad.UI.Plantillas;
@@ -190,6 +191,64 @@ public partial class VistaPlantillasAsiento : UserControl
     }
 
     // ---------- ayuda de fórmulas ----------
+
+    // ---------- lupas de Cuenta y Centro (mantenimiento 2026-12-04 20:17) ----------
+
+    private void CampoCuenta_Loaded(object sender, RoutedEventArgs e) => AnadirBuscador((TextBox)sender, BuscarCuentaAsync);
+    private void CampoCentro_Loaded(object sender, RoutedEventArgs e) => AnadirBuscador((TextBox)sender, BuscarCentroAsync);
+    private void BuscarCuenta_Click(object sender, RoutedEventArgs e) { if (CampoDe(sender) is { } t) _ = BuscarCuentaAsync(t); }
+    private void BuscarCentro_Click(object sender, RoutedEventArgs e) { if (CampoDe(sender) is { } t) _ = BuscarCentroAsync(t); }
+
+    /// <summary>La tecla del buscador del catálogo de atajos (F4 por defecto) abre la lupa del campo, como en los demás campos con lupa.</summary>
+    private static void AnadirBuscador(TextBox t, Func<TextBox, Task> abrir)
+    {
+        if (t.InputBindings.OfType<Atajo>().Any()) return;
+        t.InputBindings.Add(new Atajo(OperativasPlataforma.AbrirBuscador, new ComandoDelegado(() => _ = abrir(t))));
+    }
+
+    private static TextBox? CampoDe(object boton) => (boton as FrameworkElement)?.Parent is Panel p ? p.Children.OfType<TextBox>().FirstOrDefault() : null;
+
+    private async Task BuscarCuentaAsync(TextBox t)
+    {
+        if (t.IsReadOnly) return;
+        if (await _vm.ElegirCuentaAsync(Literal(t.Text)) is { } codigo) InsertarLiteral(t, codigo);
+    }
+
+    private async Task BuscarCentroAsync(TextBox t)
+    {
+        if (t.IsReadOnly) return;
+        if (await _vm.ElegirCentroAsync(Literal(t.Text)) is { } codigo) InsertarLiteral(t, codigo);
+    }
+
+    /// <summary>El texto de una fórmula que es solo un texto entre comillas ("A01" → A01); null si es otra cosa.</summary>
+    public static string? Literal(string? formula)
+    {
+        var f = (formula ?? "").Trim();
+        return f.Length >= 2 && f[0] == '"' && f[^1] == '"' && f.IndexOf('"', 1) == f.Length - 1 ? f[1..^1] : null;
+    }
+
+    /// <summary>
+    /// Pone el código elegido entre comillas: sustituye la fórmula si estaba vacía o era solo otro código; si no, lo inserta donde está el cursor
+    /// (sustituye lo seleccionado), como la ayuda de fórmulas.
+    /// </summary>
+    private static void InsertarLiteral(TextBox t, string codigo)
+    {
+        var texto = $"\"{codigo}\"";
+        if (t.Text.Trim().Length == 0 || Literal(t.Text) is not null)
+        {
+            t.Text = texto;
+            t.CaretIndex = texto.Length;
+        }
+        else
+        {
+            var inicio = t.SelectionStart;
+            t.SelectedText = texto;
+            t.SelectionLength = 0;
+            t.CaretIndex = inicio + texto.Length;
+        }
+        t.Focus();
+        t.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
 
     /// <summary>Inserta el elemento en la última fórmula en la que estaba el cursor (sustituye lo seleccionado) y deja el cursor donde toca.</summary>
     private void Chip_Click(object sender, RoutedEventArgs e)

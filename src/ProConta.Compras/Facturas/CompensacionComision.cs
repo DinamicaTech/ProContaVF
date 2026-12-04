@@ -214,7 +214,8 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             ["Importe"] = d.Importe,
             ["Concepto"] = d.Concepto,
         });
-        var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(PlantillaCompensacionComision.ClaveProceso, [registro]), null, new EntornoSociedad(ctx), d.Fecha);
+        var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(PlantillaCompensacionComision.ClaveProceso, [registro]), null,
+            new EntornoSociedad(ctx, Centros: await bd.EjecutarAsync(s => ServicioPlantillasAsiento.CentrosAsync(s, ctx.IdSociedad))), d.Fecha);
         if (!propuesta.EsCorrecto) return Resultado<Asiento>.Fallo(propuesta.Errores);
         if (propuesta.Valor.Asientos.Count != 1)
             return Resultado<Asiento>.Fallo(new Error("Compensacion.PlantillaNoValida",

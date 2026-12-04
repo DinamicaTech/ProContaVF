@@ -703,7 +703,7 @@ public sealed class FichaPlantillaVM : ModeloVista
             foreach (var a in v.Asientos)
                 AsientosPrevios.Add(new AsientoPrevioVM(a.NumeroAsiento, a.Fecha, a.Descripcion, a.Apuntes.Select(x => new LineaPreviaVM(x.Cuenta,
                     x.NombreCuentaNueva ?? (nombres is not null && nombres.TryGetValue(x.Cuenta, out var n) ? n : ""), x.NombreCuentaNueva is not null,
-                    x.Debe, x.Haber, x.Concepto ?? "", x.IdCentroCoste is int c ? c.ToString(Formatos.Cultura) : "")).ToList()));
+                    x.Debe, x.Haber, x.Concepto ?? "", x.CentroTexto ?? (x.IdCentroCoste is int c ? c.ToString(Formatos.Cultura) : ""))).ToList()));
         }
 
         Problemas.Clear();
