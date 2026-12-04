@@ -88,6 +88,8 @@ public sealed record AsientoAmortizacion(int Ejercicio, DateTime Fecha, decimal 
 public sealed record ApunteCuenta(int Ejercicio, int IdAsiento, DateTime Fecha, byte TipoAsiento, string Cuenta, decimal Debe, decimal Haber)
 {
     public decimal Saldo => Debe - Haber;
+    /// <summary>El asiento es el de una liquidación de IVA grabada (LiquidacionesIva), toque o no la 4700 o la 4750.</summary>
+    public bool DeLiquidacionIva { get; init; }
 }
 
 /// <summary>Cuenta de gasto o ingreso con apuntes sin centro de coste en el ejercicio (S7): número de apuntes e importe (debe − haber).</summary>

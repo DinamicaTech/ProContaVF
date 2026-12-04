@@ -67,7 +67,7 @@ public sealed class FuenteInicioAccess(IBaseDatos bd) : IFuenteInicio
             var iva = await s.ConsultarAsync(
                 "SELECT a.FechaContable, p.CuentaContable, p.ImporteDebe, p.ImporteHaber FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento " +
                 $"WHERE {AsientosValidos} AND a.TipoAsiento <> 2 AND LEFT(p.CuentaContable, 3) IN ('472', '477') " +
-                "AND NOT EXISTS (SELECT q.IdApunte FROM Apuntes AS q WHERE q.IdAsiento = a.IdAsiento AND LEFT(q.CuentaContable, 4) IN ('4700', '4750'))",
+                $"AND NOT {Salud.FuenteSaludAccess.LiquidacionIva(s)}",
                 f => new ApunteIva(f.Fecha("FechaContable").Date, (f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m), id);
 
             var nombres = new Dictionary<string, string>(StringComparer.Ordinal);
