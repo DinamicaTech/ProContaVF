@@ -286,8 +286,10 @@ public sealed class ImportadorAvaibook
                     if (venta.Huella == huella)
                     {
                         // Las importadas antes de guardar el contacto del huésped lo reciben ahora, sin contar como cambio.
-                        if (venta.EsEditable && (venta.EmailTitular is null && !string.IsNullOrWhiteSpace(r.TravellerEmail) || venta.TelefonoTitular is null && !string.IsNullOrWhiteSpace(r.TravellerPhone)))
-                            await RepositorioVentas.CompletarContactoTitularAsync(s, venta.IdVentaPorFacturar, venta.EmailTitular ?? r.TravellerEmail, venta.TelefonoTitular ?? r.TravellerPhone);
+                        // El email ficticio que pone Avaibook a las de Airbnb no se guarda (facturacion/reservas 2026-12-04 13:40).
+                        var emailReserva = ServicioVentas.EmailDelHuesped(r.TravellerEmail);
+                        if (venta.EsEditable && (venta.EmailTitular is null && emailReserva is not null || venta.TelefonoTitular is null && !string.IsNullOrWhiteSpace(r.TravellerPhone)))
+                            await RepositorioVentas.CompletarContactoTitularAsync(s, venta.IdVentaPorFacturar, venta.EmailTitular ?? emailReserva, venta.TelefonoTitular ?? r.TravellerPhone);
                         sinCambios++;
                         continue;
                     }
@@ -426,7 +428,7 @@ public sealed class ImportadorAvaibook
         v.Comision = r.PartnerFee;
         v.Referencia = r.ExternalId is string e && e.Contains('_') ? e[(e.LastIndexOf('_') + 1)..] : r.ExternalId;
         v.Titular = r.TravellerName;
-        v.EmailTitular = string.IsNullOrWhiteSpace(r.TravellerEmail) ? v.EmailTitular : r.TravellerEmail.Trim();
+        v.EmailTitular = ServicioVentas.EmailDelHuesped(r.TravellerEmail) ?? ServicioVentas.EmailDelHuesped(v.EmailTitular);
         v.TelefonoTitular = string.IsNullOrWhiteSpace(r.TravellerPhone) ? v.TelefonoTitular : r.TravellerPhone.Trim();
     }
 }

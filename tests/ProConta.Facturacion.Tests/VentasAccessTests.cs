@@ -571,5 +571,131 @@ public sealed class VentasAccessTests : IDisposable
         var martas = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "H7" or "H8").ToList();
         Assert.Equal(2, martas.Select(v => v.IdCliente).Distinct().Count());
         Assert.All(martas, v => Assert.NotNull(v.IdCliente));
+
+        // Airbnb no da el email: Avaibook pone el mismo ficticio a todas sus reservas, que no junta a huéspedes distintos ni se
+        // guarda en la venta ni en la ficha (facturacion/reservas 2026-12-04 13:40).
+        const string ficticio = "no_email_from_airbnb@guest.airbnb.com";
+        var h9 = Reserva("H9", "Airbnb", new DateTime(2026, 5, 2), 2, 200m) with { TravellerName = "Elena Inventada", TravellerEmail = ficticio };
+        var h10 = Reserva("H10", "Airbnb", new DateTime(2026, 5, 10), 2, 200m) with { TravellerName = "Pablo Ficticio", TravellerEmail = ficticio };
+        await importador.AplicarAsync("T01", [h9, h10], _actor);
+        var sinEmail = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "H9" or "H10").ToList();
+        Assert.Equal(2, sinEmail.Select(v => v.IdCliente).Distinct().Count());
+        Assert.All(sinEmail, v => Assert.Null(v.EmailTitular));
+        Assert.Equal(0, await Contar($"SELECT COUNT(*) FROM Terceros WHERE Email = '{ficticio}'"));
+        Assert.Equal(0, await Contar($"SELECT COUNT(*) FROM DatosContacto WHERE Valor = '{ficticio}'"));
+        // Una venta importada antes con el email ficticio (como las de producción) tampoco lo usa para reconocer al huésped.
+        var h11 = Reserva("H11", "Airbnb", new DateTime(2026, 5, 20), 2, 200m) with { TravellerName = "Sara Supuesta" };
+        await importador.AplicarAsync("T01", [h11], _actor);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Terceros SET Email = ? WHERE Nombre = 'Elena Inventada'", ficticio));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VentasPorFacturar SET EmailTitular = ?, IdCliente = NULL WHERE IdExterno = 'H11'", ficticio));
+        await servicio.AsegurarClientesHuespedAsync("T01", _actor);
+        var v11 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H11");
+        Assert.NotNull(v11.IdCliente);
+        Assert.DoesNotContain(v11.IdCliente, sinEmail.Select(v => v.IdCliente));
+
+        // Un email real que coincide con la ficha de otra persona tampoco la reutiliza: solo con el mismo nombre.
+        var h12 = Reserva("H12", "Airbnb", new DateTime(2026, 6, 2), 2, 200m) with { TravellerName = "Jorge Sintético", TravellerEmail = "ana@ejemplo.test" };
+        await importador.AplicarAsync("T01", [h12], _actor);
+        var v12 = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "H12");
+        Assert.NotNull(v12.IdCliente);
+        Assert.NotEqual(ventas[0].IdCliente, v12.IdCliente);
+    }
+
+    /// <summary>
+    /// Corrección de las ventas que el email ficticio de Airbnb juntó en la ficha del primer huésped (facturacion/reservas
+    /// 2026-12-04 13:40): cada venta, su factura simplificada sin VeriFactu y los apuntes de su asiento pasan a su huésped, sin
+    /// cambiar importes ni cuenta; el email ficticio desaparece; una segunda pasada no hace nada.
+    /// </summary>
+    [Fact]
+    public async Task CorregirHuespedesConEmailFicticioDevuelveCadaFacturaASuHuesped()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = 'F2'")) == 0)
+                await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES ('F2', 'Factura simplificada', False)");
+            return 0;
+        });
+        var servicio = ServicioConHuespedes();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET FacturaAlHuesped = True, AlFacturar = 'VALIDAR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var importador = new ImportadorAvaibook(Bd, servicio, new SinRed(), reloj: _reloj);
+        await importador.AplicarAsync("T01", [Reserva("C0", "Airbnb", new DateTime(2026, 1, 2), 2, 100m)], _actor);
+        var idActivo = await ActivoAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE AlojamientosAvaibook SET IdActivo = ? WHERE IdExterno = '377813'", idActivo));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM VentasPorFacturar WHERE IdExterno = 'C0'"));
+
+        const string ficticio = "no_email_from_airbnb@guest.airbnb.com";
+        var reservas = new[]
+        {
+            Reserva("C1", "Airbnb", new DateTime(2026, 1, 5), 2, 300m) with { TravellerName = "Meli Inventada", TravellerEmail = ficticio },
+            Reserva("C2", "Airbnb", new DateTime(2026, 1, 12), 3, 350m) with { TravellerName = "Tim Ficticio", TravellerEmail = ficticio },
+            Reserva("C3", "Airbnb", new DateTime(2026, 1, 20), 6, 900m) with { TravellerName = "Amina Supuesta", TravellerEmail = ficticio },
+        };
+        await importador.AplicarAsync("T01", reservas, _actor);
+        var facturado = await servicio.FacturarAsync("T01", _actor, (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "C1" or "C2" or "C3").Select(v => v.IdVentaPorFacturar).ToHashSet());
+        Assert.True(facturado.Valor.SinIncidencias, string.Join(" | ", facturado.Valor.Incidencias));
+        Assert.All(facturado.Valor.Facturas, x => Assert.True(x.Validada));
+        var ventas = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "C1" or "C2" or "C3").OrderBy(v => v.IdExterno).ToList();
+        var idMeli = ventas[0].IdCliente!.Value;
+        Assert.All(ventas, v => Assert.NotNull(v.IdFactura));
+
+        // Lo que hizo el programa antes del arreglo: todas en la ficha de Meli, con su nombre en la factura y en los apuntes.
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("UPDATE Terceros SET Email = ? WHERE IdTercero = (SELECT IdTercero FROM Clientes WHERE IdCliente = ?)", ficticio, idMeli);
+            foreach (var v in ventas.Skip(1))
+            {
+                var nombre = v.Titular!;
+                await s.EjecutarAsync("UPDATE VentasPorFacturar SET IdCliente = ?, EmailTitular = ? WHERE IdVentaPorFacturar = ?", idMeli, ficticio, v.IdVentaPorFacturar);
+                await s.EjecutarAsync("UPDATE Facturas SET IdCliente = ?, Nombre = 'Meli Inventada', RazonSocial = 'Meli Inventada', EmailCliente = ?, SinVeriFactu = True WHERE IdFactura = ?", idMeli, ficticio, v.IdFactura);
+                var asiento = Convert.ToInt32(await s.EscalarAsync("SELECT IdAsientoContable FROM Facturas WHERE IdFactura = ?", v.IdFactura));
+                await s.EjecutarAsync("UPDATE Apuntes SET Descripcion = Descripcion & ' - Meli Inventada' WHERE IdAsiento = ?", asiento);
+                await s.EjecutarAsync("UPDATE Apuntes SET IdCliente = ? WHERE IdAsiento = ? AND IdCliente IS NOT NULL", idMeli, asiento);
+            }
+            await s.EjecutarAsync("UPDATE VentasPorFacturar SET EmailTitular = ? WHERE IdVentaPorFacturar = ?", ficticio, ventas[0].IdVentaPorFacturar);
+            await s.EjecutarAsync("UPDATE Facturas SET SinVeriFactu = True WHERE IdFactura = ?", ventas[0].IdFactura);
+            return 0;
+        });
+        var totales = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal FROM Facturas ORDER BY IdFactura", x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal"))));
+        var sumas = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(ImporteDebe) AS D, SUM(ImporteHaber) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
+            x => (x.Texto("CuentaContable"), x.Decimal("D"), x.Decimal("H"))));
+
+        var r = await servicio.CorregirHuespedesConEmailFicticioAsync("T01", _actor);
+        Assert.Empty(r.Incidencias);
+        Assert.Equal(2, r.Ventas);
+        Assert.Equal(2, r.Facturas);
+        // Sus fichas ya existían (las dio de alta la importación con el arreglo): se reutilizan por el nombre completo.
+        Assert.Equal(0, r.Altas);
+        Assert.True(r.Apuntes >= 2);
+
+        var despues = (await servicio.ListarAsync("T01")).Where(v => v.IdExterno is "C1" or "C2" or "C3").OrderBy(v => v.IdExterno).ToList();
+        Assert.Equal(3, despues.Select(v => v.IdCliente).Distinct().Count());
+        Assert.Equal(ventas.Select(v => v.IdCliente), despues.Select(v => v.IdCliente));
+        Assert.All(despues, v => Assert.Null(v.EmailTitular));
+        foreach (var v in despues)
+        {
+            var fac = await Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync("SELECT IdCliente, Nombre, RazonSocial, EmailCliente, IdAsientoContable, Historial FROM Facturas WHERE IdFactura = ?",
+                x => (Cliente: x.EnteroNulo("IdCliente"), Nombre: x.Texto("Nombre"), Razon: x.Texto("RazonSocial"), Email: x.Texto("EmailCliente"), Asiento: x.Entero("IdAsientoContable"), Historial: x.Texto("Historial")), v.IdFactura));
+            Assert.Equal(v.IdCliente, fac.Cliente);
+            Assert.Equal(v.Titular, fac.Nombre);
+            Assert.Equal(v.Titular, fac.Razon);
+            Assert.Null(fac.Email);
+            if (v.IdExterno == "C1") continue;
+            Assert.Contains("Destinatario corregido: Meli Inventada → " + v.Titular, fac.Historial);
+            Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND Descripcion LIKE '%Meli Inventada%'", fac.Asiento));
+            Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND IdCliente = ?", fac.Asiento, idMeli));
+            Assert.True(await Contar("SELECT COUNT(*) FROM RegistroCambiosApuntes WHERE IdAsiento = ?", fac.Asiento) > 0);
+        }
+        // Ni importes ni cuentas cambian: cada factura suma lo mismo y cada cuenta tiene el mismo debe y haber.
+        Assert.Equal(totales, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal FROM Facturas ORDER BY IdFactura", x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal")))));
+        Assert.Equal(sumas, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(ImporteDebe) AS D, SUM(ImporteHaber) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
+            x => (x.Texto("CuentaContable"), x.Decimal("D"), x.Decimal("H")))));
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email = ?", ficticio));
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Facturas WHERE EmailCliente = ?", ficticio));
+
+        var otra = await servicio.CorregirHuespedesConEmailFicticioAsync("T01", _actor);
+        Assert.Equal(0, otra.Ventas);
+        Assert.Equal(0, otra.EmailsQuitados);
     }
 }

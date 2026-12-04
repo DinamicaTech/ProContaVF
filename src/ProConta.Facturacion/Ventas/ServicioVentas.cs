@@ -13,6 +13,9 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Facturacion.Ventas;
 
 /// <summary>Huéspedes dados de alta como clientes (reglas «Factura nominal al huésped»): cuántos, a cuántas ventas se ha puesto y qué no se ha podido hacer.</summary>
+/// <summary>Resultado de corregir las ventas asignadas por el email ficticio de la plataforma (facturacion/reservas 2026-12-04 13:40).</summary>
+public sealed record CorreccionHuespedes(int Ventas, int Facturas, int Apuntes, int Altas, int EmailsQuitados, IReadOnlyList<string> Detalle, IReadOnlyList<string> Incidencias);
+
 public sealed record AltaHuespedes(int Altas, int Ventas, IReadOnlyList<string> Incidencias)
 {
     public static readonly AltaHuespedes Nada = new(0, 0, []);
@@ -268,7 +271,7 @@ public sealed class ServicioVentas
     /// lo pide recibe como cliente a su huésped. El huésped se da de alta como tercero (persona física con el nombre, el email
     /// y el teléfono de la reserva, sin NIF hasta que se escriba en su ficha) con el rol de cliente y, como cuenta, la misma
     /// 430 que el cliente de la regla, que es la de todos los huéspedes del origen. Un huésped que repite (mismo email o, si
-    /// no, mismo nombre y apellido entre los clientes de esa 430) reutiliza su ficha; con solo el nombre de pila, cada reserva tiene la suya. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
+    /// no, mismo nombre y apellido entre los clientes de esa 430; el email solo si la ficha tiene el mismo nombre y no es el ficticio de la plataforma) reutiliza su ficha; con solo el nombre de pila, cada reserva tiene la suya. Es idempotente: lo llaman la importación de Avaibook y «Facturar todo».
     /// </summary>
     public async Task<AltaHuespedes> AsegurarClientesHuespedAsync(string idSociedad, Actor actor)
     {
@@ -283,77 +286,216 @@ public sealed class ServicioVentas
             .ToList();
         if (candidatas.Count == 0) return AltaHuespedes.Nada;
 
-        var incidencias = new List<string>();
-        var avisadas = new HashSet<int>();
-        var identidades = new Dictionary<int, int?>();
-        var porEmail = new Dictionary<(int, string), int>();
-        var porNombre = new Dictionary<(int, string), int>();
-        int altas = 0, ventas = 0;
-        var nombres = await NombresClientesAsync();
+        var estado = new EstadoHuespedes(await NombresClientesAsync());
+        int ventas = 0;
         foreach (var (v, regla) in candidatas)
         {
-            if (regla!.IdCliente is not int idClienteRegla)
-            {
-                if (avisadas.Add(regla.IdReglaVenta))
-                    incidencias.Add("Una regla de venta factura al huésped pero no tiene cliente: elige en ella el cliente cuya 430 compartirán los huéspedes (Parámetros y tablas › Reglas de venta).");
-                continue;
-            }
-            if (!identidades.TryGetValue(idClienteRegla, out var identidad))
-                identidades[idClienteRegla] = identidad = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-                    "SELECT IdIdentidadContable FROM CuentasClientesSociedad WHERE IdCliente = ? AND IdSociedad = ? AND Clase = 'CLIENTE'",
-                    f => f.EnteroNulo("IdIdentidadContable"), idClienteRegla, idSociedad));
-            if (identidad is not int idIdentidad)
-            {
-                if (avisadas.Add(regla.IdReglaVenta))
-                    incidencias.Add($"El cliente «{nombres.GetValueOrDefault(idClienteRegla, $"cliente {idClienteRegla}")}» de una regla que factura al huésped no tiene cuenta 430 en esta sociedad: " +
-                                    "ponle la 430 que compartirán los huéspedes en su ficha (Terceros) y vuelve a importar o a facturar.");
-                continue;
-            }
-
-            var email = string.IsNullOrWhiteSpace(v.EmailTitular) ? null : v.EmailTitular.Trim();
-            int? idCliente = null;
-            if (email is not null)
-            {
-                if (porEmail.TryGetValue((idIdentidad, email.ToLowerInvariant()), out var yaVisto)) idCliente = yaVisto;
-                else idCliente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-                    "SELECT TOP 1 c.IdCliente FROM (Terceros AS t INNER JOIN Clientes AS c ON c.IdTercero = t.IdTercero) " +
-                    "INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = c.IdCliente " +
-                    "WHERE t.Email = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
-                    f => (int?)f.Entero("IdCliente"), email, idSociedad, idIdentidad, idClienteRegla));
-            }
-            // Sin coincidencia por email (Booking inventa uno distinto en cada reserva), el mismo nombre completo entre los
-            // huéspedes de esa 430 es el mismo huésped (facturacion/reservas 2026-11-30 17:50), pero solo con nombre y apellido: un nombre
-            // de pila solo juntaría a huéspedes distintos, y entonces cada reserva tiene su ficha (2026-11-30 18:04).
-            var partes = v.Titular!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var nombre = string.Join(' ', partes);
-            var nombreCompleto = partes.Length >= 2;
-            if (idCliente is null && nombreCompleto)
-            {
-                if (porNombre.TryGetValue((idIdentidad, nombre.ToLowerInvariant()), out var yaVisto)) idCliente = yaVisto;
-                else idCliente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-                    "SELECT TOP 1 c.IdCliente FROM (Terceros AS t INNER JOIN Clientes AS c ON c.IdTercero = t.IdTercero) " +
-                    "INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = c.IdCliente " +
-                    "WHERE t.Nombre = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
-                    f => (int?)f.Entero("IdCliente"), nombre, idSociedad, idIdentidad, idClienteRegla));
-            }
-            if (idCliente is null)
-            {
-                var alta = await AltaHuespedAsync(v, idSociedad, idIdentidad, actor);
-                if (!alta.EsCorrecto)
-                {
-                    incidencias.Add($"{v.Rotulo} ({v.FechaReferencia:dd/MM/yyyy}): no he podido dar de alta a su huésped como cliente. {alta.Error!.TextoOperador()}");
-                    continue;
-                }
-                idCliente = alta.Valor;
-                altas++;
-            }
-            if (email is not null) porEmail[(idIdentidad, email.ToLowerInvariant())] = idCliente.Value;
-            if (nombreCompleto) porNombre[(idIdentidad, nombre.ToLowerInvariant())] = idCliente.Value;
+            var idCliente = await ClienteDelHuespedAsync(v, regla!, idSociedad, actor, estado);
+            if (idCliente is null) continue;
             var ahora = _reloj.Ahora;
             if (await _bd.EjecutarAsync(s => RepositorioVentas.AsignarClienteHuespedAsync(s, v.IdVentaPorFacturar, idCliente.Value, ahora))) ventas++;
         }
-        return new AltaHuespedes(altas, ventas, incidencias);
+        return new AltaHuespedes(estado.Altas, ventas, estado.Incidencias);
     }
+
+    /// <summary>Lo que se recuerda mientras se da de alta a los huéspedes de una tanda (para no consultar ni avisar dos veces).</summary>
+    private sealed class EstadoHuespedes(IReadOnlyDictionary<int, string> nombres)
+    {
+        public IReadOnlyDictionary<int, string> Nombres { get; } = nombres;
+        public List<string> Incidencias { get; } = [];
+        public HashSet<int> Avisadas { get; } = [];
+        public Dictionary<int, int?> Identidades { get; } = [];
+        public Dictionary<(int, string), (int Id, string Nombre)> PorEmail { get; } = [];
+        public Dictionary<(int, string), int> PorNombre { get; } = [];
+        public int Altas { get; set; }
+    }
+
+    /// <summary>
+    /// El cliente que corresponde al huésped de una venta cuya regla factura al huésped: su ficha si ya existe (mismo email real
+    /// y mismo nombre, o mismo nombre completo, entre los clientes de la 430 de la regla) o una nueva. Null si no se puede
+    /// (la incidencia queda en el estado).
+    /// </summary>
+    private async Task<int?> ClienteDelHuespedAsync(VentaPorFacturar v, ReglaVenta regla, string idSociedad, Actor actor, EstadoHuespedes estado)
+    {
+        if (regla.IdCliente is not int idClienteRegla)
+        {
+            if (estado.Avisadas.Add(regla.IdReglaVenta))
+                estado.Incidencias.Add("Una regla de venta factura al huésped pero no tiene cliente: elige en ella el cliente cuya 430 compartirán los huéspedes (Parámetros y tablas › Reglas de venta).");
+            return null;
+        }
+        if (!estado.Identidades.TryGetValue(idClienteRegla, out var identidad))
+            estado.Identidades[idClienteRegla] = identidad = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+                "SELECT IdIdentidadContable FROM CuentasClientesSociedad WHERE IdCliente = ? AND IdSociedad = ? AND Clase = 'CLIENTE'",
+                f => f.EnteroNulo("IdIdentidadContable"), idClienteRegla, idSociedad));
+        if (identidad is not int idIdentidad)
+        {
+            if (estado.Avisadas.Add(regla.IdReglaVenta))
+                estado.Incidencias.Add($"El cliente «{estado.Nombres.GetValueOrDefault(idClienteRegla, $"cliente {idClienteRegla}")}» de una regla que factura al huésped no tiene cuenta 430 en esta sociedad: " +
+                                       "ponle la 430 que compartirán los huéspedes en su ficha (Terceros) y vuelve a importar o a facturar.");
+            return null;
+        }
+
+        // El email solo reconoce al huésped si es suyo y la ficha que lo tiene es de alguien con el mismo nombre: Airbnb no da el
+        // email y Avaibook pone el mismo ficticio a todas sus reservas, que juntaba a todos los huéspedes en una ficha
+        // (facturacion/reservas 2026-12-04 13:40).
+        var email = EmailDelHuesped(v.EmailTitular);
+        var nombre = NormalizarNombre(v.Titular);
+        int? idCliente = null;
+        if (email is not null)
+        {
+            if (estado.PorEmail.TryGetValue((idIdentidad, email.ToLowerInvariant()), out var yaVisto) && yaVisto.Nombre == nombre) idCliente = yaVisto.Id;
+            else
+            {
+                var conEseEmail = await _bd.EjecutarAsync(s => s.ConsultarAsync(
+                    "SELECT c.IdCliente, t.Nombre FROM (Terceros AS t INNER JOIN Clientes AS c ON c.IdTercero = t.IdTercero) " +
+                    "INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = c.IdCliente " +
+                    "WHERE t.Email = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
+                    f => (Id: f.Entero("IdCliente"), Nombre: f.Texto("Nombre")), email, idSociedad, idIdentidad, idClienteRegla));
+                idCliente = conEseEmail.Where(c => NormalizarNombre(c.Nombre) == nombre).Select(c => (int?)c.Id).FirstOrDefault();
+            }
+        }
+        // Sin coincidencia por email (Booking inventa uno distinto en cada reserva), el mismo nombre completo entre los
+        // huéspedes de esa 430 es el mismo huésped (facturacion/reservas 2026-11-30 17:50), pero solo con nombre y apellido: un nombre
+        // de pila solo juntaría a huéspedes distintos, y entonces cada reserva tiene su ficha (2026-11-30 18:04).
+        var nombreCompleto = nombre.Contains(' ');
+        var nombreBuscado = string.Join(' ', v.Titular!.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (idCliente is null && nombreCompleto)
+        {
+            if (estado.PorNombre.TryGetValue((idIdentidad, nombre), out var yaVisto)) idCliente = yaVisto;
+            else idCliente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+                "SELECT TOP 1 c.IdCliente FROM (Terceros AS t INNER JOIN Clientes AS c ON c.IdTercero = t.IdTercero) " +
+                "INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = c.IdCliente " +
+                "WHERE t.Nombre = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND c.IdCliente <> ? ORDER BY c.IdCliente",
+                f => (int?)f.Entero("IdCliente"), nombreBuscado, idSociedad, idIdentidad, idClienteRegla));
+        }
+        if (idCliente is null)
+        {
+            var alta = await AltaHuespedAsync(v, idSociedad, idIdentidad, actor);
+            if (!alta.EsCorrecto)
+            {
+                estado.Incidencias.Add($"{v.Rotulo} ({v.FechaReferencia:dd/MM/yyyy}): no he podido dar de alta a su huésped como cliente. {alta.Error!.TextoOperador()}");
+                return null;
+            }
+            idCliente = alta.Valor;
+            estado.Altas++;
+        }
+        if (email is not null) estado.PorEmail[(idIdentidad, email.ToLowerInvariant())] = (idCliente.Value, nombre);
+        if (nombreCompleto) estado.PorNombre[(idIdentidad, nombre)] = idCliente.Value;
+        return idCliente;
+    }
+
+    /// <summary>
+    /// Corrección de una vez (facturacion/reservas 2026-12-04 13:40, opción A del propietario): las ventas cuya regla factura al
+    /// huésped y que llegaron con el email ficticio de la plataforma se asignaron a la ficha del primer huésped con ese email.
+    /// Cada una pasa a la ficha de su huésped (la que ya tenga por su nombre completo, o una nueva), y su factura, si es del
+    /// cliente equivocado y no va a VeriFactu, cambia de destinatario sin cambiar número, importes ni cuenta (la 430 es la misma):
+    /// cliente, nombre y razón social de la factura, una línea en su historial, y el cliente y el nombre en el texto de los
+    /// apuntes de su asiento, con su rastro en el registro de cambios de apuntes. Después quita el email ficticio de ventas,
+    /// fichas, contactos y facturas. Es idempotente: una segunda pasada no encuentra nada.
+    /// </summary>
+    public async Task<CorreccionHuespedes> CorregirHuespedesConEmailFicticioAsync(string idSociedad, Actor actor)
+    {
+        if (_terceros is null || _roles is null) return new CorreccionHuespedes(0, 0, 0, 0, 0, [], ["Faltan los servicios de terceros y roles."]);
+        var reglas = await ReglasAsync(idSociedad);
+        var todas = await _bd.EjecutarAsync(s => RepositorioVentas.ListarAsync(s, idSociedad));
+        var estado = new EstadoHuespedes(await NombresClientesAsync());
+        var detalle = new List<string>();
+        int ventas = 0, facturas = 0, apuntes = 0;
+        var lote = Guid.NewGuid();
+        foreach (var v in todas.OrderBy(x => x.FechaReferencia).ThenBy(x => x.IdVentaPorFacturar))
+        {
+            if (v.IdCliente is not int idViejo || v.FacturadaFuera || string.IsNullOrWhiteSpace(v.Titular)) continue;
+            if (string.IsNullOrWhiteSpace(v.EmailTitular) || EmailDelHuesped(v.EmailTitular) is not null) continue;
+            if (ReglaVenta.Para(reglas, v.IdOrigenVenta, v.IdActivo) is not { FacturaAlHuesped: true } regla) continue;
+            var nombreViejo = estado.Nombres.GetValueOrDefault(idViejo, "");
+            if (NormalizarNombre(nombreViejo) == NormalizarNombre(v.Titular)) continue;
+
+            v.EmailTitular = null;
+            var idNuevo = await ClienteDelHuespedAsync(v, regla, idSociedad, actor, estado);
+            if (idNuevo is not int idCliente || idCliente == idViejo) continue;
+            var nombreNuevo = (await _bd.EjecutarAsync(s => s.EscalarAsync(
+                "SELECT t.Nombre FROM Clientes AS c INNER JOIN Terceros AS t ON c.IdTercero = t.IdTercero WHERE c.IdCliente = ?", idCliente)))?.ToString()?.Trim() ?? v.Titular.Trim();
+            var ahora = _reloj.Ahora;
+            var (f, a, texto) = await _bd.EnTransaccionAsync<(int, int, string?)>(async s =>
+            {
+                if (await s.EjecutarAsync("UPDATE VentasPorFacturar SET IdCliente = ?, FechaModificacion = ?, Version = Version + 1 WHERE IdVentaPorFacturar = ? AND IdCliente = ?",
+                        idCliente, ahora, v.IdVentaPorFacturar, idViejo) != 1)
+                    return (0, 0, (string?)null);
+                if (v.IdFactura is not int idFactura) return (0, 0, $"{v.Rotulo}: {nombreViejo} → {nombreNuevo} (sin factura)");
+                var fac = await s.ConsultarPrimeroAsync("SELECT IdCliente, NumeroFactura, SinVeriFactu, IdAsientoContable, Historial FROM Facturas WHERE IdFactura = ?",
+                    x => (Cliente: x.EnteroNulo("IdCliente"), Numero: x.Texto("NumeroFactura"), SinVeriFactu: x.Logico("SinVeriFactu"), Asiento: x.EnteroNulo("IdAsientoContable"), Historial: x.Texto("Historial")), idFactura);
+                if (fac.Cliente != idViejo) return (0, 0, $"{v.Rotulo}: {nombreViejo} → {nombreNuevo}; su factura es de otro cliente y no se toca");
+                if (!fac.SinVeriFactu)
+                {
+                    estado.Incidencias.Add($"La factura {fac.Numero} ({v.Rotulo}) se registró con VeriFactu: no cambio su destinatario. Si hace falta, rectifícala a nombre de {nombreNuevo}.");
+                    return (0, 0, $"{v.Rotulo}: {nombreViejo} → {nombreNuevo}; factura {fac.Numero} sin tocar (VeriFactu)");
+                }
+                var linea = $"{ahora:dd/MM/yyyy HH:mm} · {actor} · Destinatario corregido: {nombreViejo} → {nombreNuevo} (huésped de la reserva; la venta llegó con el email ficticio de la plataforma)";
+                await s.EjecutarAsync("UPDATE Facturas SET IdCliente = ?, Nombre = ?, RazonSocial = ?, EmailCliente = NULL, Historial = ?, Version = Version + 1 WHERE IdFactura = ?",
+                    idCliente, nombreNuevo, nombreNuevo, string.IsNullOrEmpty(fac.Historial) ? linea : fac.Historial + Environment.NewLine + linea, idFactura);
+                var cambiados = 0;
+                if (fac.Asiento is int idAsiento)
+                {
+                    var filas = await s.ConsultarAsync("SELECT IdApunte, Orden, Descripcion, IdCliente FROM Apuntes WHERE IdAsiento = ?",
+                        x => (Id: x.Entero("IdApunte"), Orden: x.Entero("Orden"), Descripcion: x.Texto("Descripcion"), Cliente: x.EnteroNulo("IdCliente")), idAsiento);
+                    var motivo = $"Destinatario de la factura {fac.Numero} corregido: {nombreViejo} → {nombreNuevo}";
+                    foreach (var ap in filas)
+                    {
+                        var descripcion = ap.Descripcion?.Replace(nombreViejo, nombreNuevo, StringComparison.Ordinal);
+                        var cliente = ap.Cliente == idViejo ? idCliente : ap.Cliente;
+                        if (descripcion == ap.Descripcion && cliente == ap.Cliente) continue;
+                        await s.EjecutarAsync("UPDATE Apuntes SET Descripcion = ?, IdCliente = ? WHERE IdApunte = ?", descripcion, cliente, ap.Id);
+                        foreach (var (campo, antes, despues) in new[] { ("Descripcion", ap.Descripcion, descripcion), ("IdCliente", ap.Cliente?.ToString(), cliente?.ToString()) })
+                            if (antes != despues)
+                                await s.EjecutarAsync(
+                                    "INSERT INTO RegistroCambiosApuntes (IdLote, FechaHora, Operador, Motivo, IdAsiento, IdApunte, Orden, Operacion, Campo, ValorAntiguo, ValorNuevo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                    lote.ToString(), ahora, actor.ToString(), motivo, idAsiento, ap.Id, (short)ap.Orden, "MODIFICACION", campo, antes, despues);
+                        cambiados++;
+                    }
+                }
+                return (1, cambiados, $"{v.Rotulo}: {nombreViejo} → {nombreNuevo}; factura {fac.Numero} y {cambiados} apuntes");
+            });
+            if (texto is null) continue;
+            ventas++; facturas += f; apuntes += a;
+            detalle.Add(texto);
+        }
+
+        // El email ficticio no es de nadie: fuera de ventas, fichas, contactos y facturas.
+        var quitados = await _bd.EnTransaccionAsync(async s =>
+        {
+            var n = 0;
+            foreach (var (tabla, clave, campo) in new[] { ("VentasPorFacturar", "IdVentaPorFacturar", "EmailTitular"), ("Terceros", "IdTercero", "Email"), ("Facturas", "IdFactura", "EmailCliente") })
+            {
+                var filas = await s.ConsultarAsync($"SELECT {clave}, {campo} FROM {tabla} WHERE {campo} IS NOT NULL", x => (Id: x.Entero(clave), Email: x.Texto(campo)));
+                foreach (var fila in filas.Where(x => !string.IsNullOrWhiteSpace(x.Email) && EmailDelHuesped(x.Email) is null && x.Email!.Contains('@')))
+                    n += await s.EjecutarAsync($"UPDATE {tabla} SET {campo} = NULL WHERE {clave} = ?", fila.Id);
+            }
+            var contactos = await s.ConsultarAsync("SELECT IdDatoContacto, Valor FROM DatosContacto WHERE Tipo = 'EMAIL'", x => (Id: x.Entero("IdDatoContacto"), Email: x.Texto("Valor")));
+            foreach (var c in contactos.Where(x => !string.IsNullOrWhiteSpace(x.Email) && x.Email!.Contains('@') && EmailDelHuesped(x.Email) is null))
+                n += await s.EjecutarAsync("DELETE FROM DatosContacto WHERE IdDatoContacto = ?", c.Id);
+            return n;
+        });
+        return new CorreccionHuespedes(ventas, facturas, apuntes, estado.Altas, quitados, detalle, estado.Incidencias);
+    }
+
+    /// <summary>
+    /// El email del huésped que sirve para reconocerlo y para su ficha, o null si no hay o es uno ficticio de la plataforma
+    /// («no_email_from_airbnb@guest.airbnb.com», «noreply@…»), que comparten huéspedes distintos (facturacion/reservas 2026-12-04 13:40).
+    /// </summary>
+    public static string? EmailDelHuesped(string? email)
+    {
+        var e = email?.Trim();
+        if (string.IsNullOrEmpty(e)) return null;
+        var arroba = e.IndexOf('@');
+        if (arroba <= 0 || arroba == e.Length - 1) return null;
+        var local = new string(e[..arroba].Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        return local.StartsWith("noemail", StringComparison.Ordinal) || local.StartsWith("noreply", StringComparison.Ordinal)
+            || local.StartsWith("donotreply", StringComparison.Ordinal) ? null : e;
+    }
+
+    /// <summary>Nombre para comparar huéspedes: sin mayúsculas ni espacios repetidos.</summary>
+    internal static string NormalizarNombre(string? nombre) =>
+        string.Join(' ', (nombre ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
 
     private async Task<Resultado<int>> AltaHuespedAsync(VentaPorFacturar v, string idSociedad, int idIdentidad, Actor actor)
     {
@@ -362,7 +504,7 @@ public sealed class ServicioVentas
         {
             TipoPersona = TipoPersona.Fisica,
             NombrePersona = nombre.Length <= 100 ? nombre : nombre[..100],
-            Email = RepositorioVentas.Recortar(v.EmailTitular, 254),
+            Email = RepositorioVentas.Recortar(EmailDelHuesped(v.EmailTitular), 254),
             Telefono = RepositorioVentas.Recortar(v.TelefonoTitular, 50),
             Notas = $"Huésped dado de alta desde la venta {v.Rotulo}{(string.IsNullOrWhiteSpace(v.Referencia) ? "" : $" (reserva {v.Referencia.Trim()})")}. Escribe aquí su NIF y su dirección si pide factura completa.",
         };
