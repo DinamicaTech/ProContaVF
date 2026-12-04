@@ -23,6 +23,8 @@ public static class TiposEntidad
     public const string ImportacionNomina = "NOMINA";
     public const string CorreoEnviado = "CORREO_ENVIADO";
     public const string CorreoRecibido = "CORREO_RECIBIDO";
+    /// <summary>Un reparto de dividendos (RepartosDividendos.IdRepartoDividendos): su acta (contabilidad/procesos/aplicacion-resultado 2026-12-04).</summary>
+    public const string RepartoDividendos = "REPARTO_DIVIDENDOS";
 
     /// <summary>Nombre corto que se ve en las etiquetas de los vínculos.</summary>
     public static string Nombre(string tipo) => tipo switch
@@ -38,6 +40,7 @@ public static class TiposEntidad
         ImportacionNomina => "Nóminas",
         CorreoEnviado => "Correo enviado",
         CorreoRecibido => "Correo recibido",
+        RepartoDividendos => "Reparto de dividendos",
         _ => tipo,
     };
 
@@ -52,13 +55,14 @@ public static class TiposEntidad
         FacturaVenta => "Facturas emitidas",
         FacturaCompra => "Facturas recibidas",
         Asiento => "Asientos",
+        RepartoDividendos => "Repartos de dividendos",
         _ => Nombre(tipo),
     };
 
     /// <summary>Orden de los grupos en el buscador.</summary>
     public static int Orden(string tipo) => tipo switch
     {
-        Modelo => 1, Ejercicio => 2, Empresa => 3, Tercero => 4, Activo => 5, FacturaVenta => 6, FacturaCompra => 7, Asiento => 8, _ => 9,
+        Modelo => 1, Ejercicio => 2, Empresa => 3, Tercero => 4, Activo => 5, FacturaVenta => 6, FacturaCompra => 7, Asiento => 8, RepartoDividendos => 9, _ => 10,
     };
 }
 
@@ -84,6 +88,10 @@ public sealed record Vinculo(string TipoEntidad, int? IdEntidad, string? Clave, 
 
     public static Vinculo Modelo(string modelo, int ejercicio, string periodo) =>
         new(TiposEntidad.Modelo, null, ClaveModelo(modelo, ejercicio, periodo), EtiquetaModelo(modelo, ejercicio, periodo));
+
+    /// <summary>Vínculo con un reparto de dividendos: «3 · 15/03/2026».</summary>
+    public static Vinculo Reparto(int idReparto, DateTime fecha) =>
+        new(TiposEntidad.RepartoDividendos, idReparto, null, $"{idReparto} · {fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))}");
 
     public static string ClaveModelo(string modelo, int ejercicio, string periodo) => $"{modelo}|{ejercicio}|{periodo.ToUpperInvariant()}";
 

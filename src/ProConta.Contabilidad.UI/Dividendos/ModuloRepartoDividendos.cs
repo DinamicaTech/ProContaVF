@@ -19,6 +19,12 @@ public sealed class DialogosRepartoDividendos(Func<Window?> propietario) : IDial
 
     public void Error(string titulo, string mensaje) => _comunes.Error(titulo, mensaje);
 
+    public string? ElegirPdf(string titulo)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = titulo, Filter = "PDF (*.pdf)|*.pdf|Todos los ficheros (*.*)|*.*", CheckFileExists = true };
+        return d.ShowDialog(propietario()) == true ? d.FileName : null;
+    }
+
     public string? PedirHora(string titulo, string explicacion, string propuesta)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 460, SizeToContent = SizeToContent.Height };
@@ -45,17 +51,17 @@ public sealed class ModuloRepartoDividendos(ContextoRepartoDividendos contexto, 
 {
     private RepartoDividendosVM? _vm;
 
-    /// <summary>Abre (o activa) la pantalla.</summary>
-    public void Abrir()
+    /// <summary>Abre (o activa) la pantalla; con <paramref name="idReparto"/>, con ese reparto elegido (desde un vínculo de Documentos).</summary>
+    public void Abrir(int? idReparto = null)
     {
         if (_vm is not null)
         {
             anfitrion.Activar(_vm);
-            _ = _vm.CargarAsync(_vm.Seleccion?.IdReparto);
+            _ = _vm.CargarAsync(idReparto ?? _vm.Seleccion?.IdReparto);
             return;
         }
         _vm = new RepartoDividendosVM(contexto, dialogos, () => _vm = null);
         anfitrion.Abrir(_vm);
-        _ = _vm.CargarAsync();
+        _ = _vm.CargarAsync(idReparto);
     }
 }

@@ -80,11 +80,53 @@ public sealed class ConsultaSocios(IBaseDatos bd)
         return r;
     }
 
+    /// <summary>
+    /// Movimientos de unas cuentas (las 526 de los socios) hasta <paramref name="hasta"/>, uno por asiento con su efecto neto (Debe − Haber), con
+    /// las mismas exclusiones que <see cref="SaldosAsync(ISesionDatos, int, DateTime, IReadOnlyCollection{string}, string?)"/>: sin el cierre y sin
+    /// el lote <paramref name="sinLote"/>. El texto es «Saldo de apertura», «Reparto N del …» (lote de dividendos) o el concepto del apunte.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, IReadOnlyList<MovimientoDividendos>>> MovimientosAsync(ISesionDatos s, int idSociedadEjercicio, DateTime hasta,
+        IReadOnlyCollection<string> cuentas, string? sinLote = null)
+    {
+        var lista = cuentas.Select(c => c.Trim()).Where(c => c.Length > 0 && c.All(char.IsAsciiDigit)).Distinct().ToList();
+        var r = new Dictionary<string, IReadOnlyList<MovimientoDividendos>>(StringComparer.Ordinal);
+        if (lista.Count == 0) return r;
+        const string ClaveLote = "(IIF(a.MotorPropietario IS NULL, '', a.MotorPropietario) & '|' & IIF(a.CodigoProceso IS NULL, '', a.CodigoProceso) & '|' & IIF(a.ClaveEjecucion IS NULL, '', a.ClaveEjecucion))";
+        var parametros = new List<object?> { idSociedadEjercicio, hasta.Date };
+        if (sinLote is not null) parametros.Add(sinLote);
+        var filas = await s.ConsultarAsync(
+            "SELECT p.CuentaContable, a.IdAsiento, a.FechaContable, a.TipoAsiento, a.Descripcion, a.CodigoProceso, a.MotorPropietario, a.ClaveEjecucion, p.Descripcion AS Concepto, " +
+            "IIF(p.ImporteDebe IS NULL, 0, p.ImporteDebe) AS Debe, IIF(p.ImporteHaber IS NULL, 0, p.ImporteHaber) AS Haber " +
+            "FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento " +
+            "WHERE a.IdSociedadEjercicio = ? AND a.FechaContable <= ? AND a.EstadoAsiento = 1 AND a.TipoAsiento <> 3 " +
+            $"AND p.CuentaContable IN ({string.Join(", ", lista.Select(c => "'" + c + "'"))}) " + (sinLote is null ? "" : $"AND {ClaveLote} <> ? ") +
+            "ORDER BY a.FechaContable, a.IdAsiento",
+            f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Id: f.Entero("IdAsiento"), Fecha: f.Fecha("FechaContable").Date, Tipo: Convert.ToInt32(f.Valor("TipoAsiento") ?? 0, CultureInfo.InvariantCulture),
+                Descripcion: f.Texto("Descripcion"), Proceso: f.Texto("CodigoProceso"), Motor: f.Texto("MotorPropietario"), Clave: f.Texto("ClaveEjecucion"),
+                Concepto: f.Texto("Concepto"), Debe: f.DecimalNulo("Debe") ?? 0m, Haber: f.DecimalNulo("Haber") ?? 0m), [.. parametros]);
+        foreach (var g in filas.GroupBy(f => f.Cuenta))
+            r[g.Key] = g.GroupBy(f => f.Id).Select(a =>
+            {
+                var x = a.First();
+                int? reparto = x.Motor == ServicioDividendos.MotorPropietario && x.Proceso == ServicioDividendos.CodigoProceso &&
+                    int.TryParse(x.Clave, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idr) ? idr : null;
+                var texto = reparto is int id ? CalculoPagosACuenta.TextoReparto(id, x.Fecha)
+                    : (a.Select(y => y.Concepto).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? x.Descripcion ?? $"Asiento {x.Id}").Trim();
+                return new MovimientoDividendos(x.Id, x.Fecha, a.Sum(y => y.Debe - y.Haber), texto, x.Tipo == 1, reparto);
+            }).ToList();
+        return r;
+    }
+
     /// <summary>Configuración de los dividendos del ejercicio (vacía: 19 % y 1130000).</summary>
     public Task<ConfiguracionDividendos> ConfiguracionAsync(int idSociedadEjercicio) => bd.EjecutarAsync(async s =>
-        await s.ConsultarPrimeroAsync("SELECT PorcentajeRetencionDividendos, CuentaReservasDividendos FROM SociedadesEjercicios WHERE IdSociedadEjercicio = ?",
-            f => ConfiguracionDividendos.Con(f.DecimalNulo("PorcentajeRetencionDividendos"), f.Texto("CuentaReservasDividendos")), idSociedadEjercicio)
-        ?? ConfiguracionDividendos.Defecto);
+    {
+        var conAnticipos = s.LeerEsquema().ExisteColumna("SociedadesEjercicios", "CuentaAnticiposDividendos");
+        return await s.ConsultarPrimeroAsync(
+            $"SELECT PorcentajeRetencionDividendos, CuentaReservasDividendos{(conAnticipos ? ", CuentaAnticiposDividendos" : "")} FROM SociedadesEjercicios WHERE IdSociedadEjercicio = ?",
+            f => ConfiguracionDividendos.Con(f.DecimalNulo("PorcentajeRetencionDividendos"), f.Texto("CuentaReservasDividendos"),
+                conAnticipos ? f.Texto("CuentaAnticiposDividendos") : null), idSociedadEjercicio)
+            ?? ConfiguracionDividendos.Defecto;
+    });
 
     /// <summary>Ejercicio (IdSociedadEjercicio) de la sociedad para un año; null si no existe.</summary>
     public static async Task<int?> EjercicioAsync(ISesionDatos s, string idSociedad, int anio)

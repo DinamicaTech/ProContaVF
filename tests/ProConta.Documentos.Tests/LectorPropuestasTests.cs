@@ -126,4 +126,24 @@ public sealed class LectorPropuestasTests
         Assert.Contains("A22222222", LectorPropuestas.NifsDe("NIF: A-22.222.222"));
         Assert.Contains("12345678Z", LectorPropuestas.NifsDe("DNI 12345678-Z"));
     }
+
+    [Fact]
+    public void Acta_de_dividendos_con_la_fecha_de_un_reparto_propone_su_vinculo_y_si_ya_tiene_acta_como_firmada()
+    {
+        const string texto = "ACTA DE JUNTA GENERAL Y UNIVERSAL DE SOCIOS. A las 11,00 horas del día 15 de marzo de 2026 ... PRIMERO. – REPARTO DE DIVIDENDOS CON CARGO A RESERVAS VOLUNTARIAS.";
+        var sinActa = LectorPropuestas.Proponer(texto, "acta.pdf", Datos() with { Repartos = [new RepartoConocido(2, new DateTime(2026, 3, 15), null), new RepartoConocido(1, new DateTime(2026, 1, 12), 40)] });
+        Assert.Equal("ACTA", sinActa.Tipo);
+        Assert.Equal(Confianza.Alta, sinActa.Confianza);
+        var v = Assert.Single(sinActa.Vinculos, x => x.TipoEntidad == TiposEntidad.RepartoDividendos);
+        Assert.Equal((2, "2 · 15/03/2026"), (v.IdEntidad, v.Etiqueta));
+        Assert.DoesNotContain("Firmada", sinActa.Motivo);
+
+        var conActa = LectorPropuestas.Proponer(texto, "acta.pdf", Datos() with { Repartos = [new RepartoConocido(2, new DateTime(2026, 3, 15), 41)] });
+        Assert.Contains("«Firmada»", conActa.Motivo);
+
+        var dosElMismoDia = LectorPropuestas.Proponer(texto, "acta.pdf", Datos() with
+            { Repartos = [new RepartoConocido(2, new DateTime(2026, 3, 15), null), new RepartoConocido(3, new DateTime(2026, 3, 15), null)] });
+        Assert.DoesNotContain(dosElMismoDia.Vinculos, x => x.TipoEntidad == TiposEntidad.RepartoDividendos);
+        Assert.Contains("hay 2 repartos", dosElMismoDia.Motivo);
+    }
 }

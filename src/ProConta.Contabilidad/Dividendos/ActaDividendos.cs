@@ -8,7 +8,9 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Contabilidad.Dividendos;
 
 /// <summary>Un socio en el acta: sus participaciones, su numeración, su % y lo que le toca del reparto.</summary>
-public sealed record SocioActa(string Nombre, int? Participaciones, string? Numeracion, decimal Participacion, decimal Bruto, decimal Retencion, decimal Neto, string? CargoJunta);
+/// <remarks><see cref="PercibidoACuenta"/>: pagos a cuenta que el reparto imputa al socio; <see cref="PendientePago"/>: lo que queda por pagarle.</remarks>
+public sealed record SocioActa(string Nombre, int? Participaciones, string? Numeracion, decimal Participacion, decimal Bruto, decimal Retencion, decimal Neto, string? CargoJunta,
+    decimal PercibidoACuenta = 0m, decimal PendientePago = 0m);
 
 /// <summary>El administrador de la sociedad, con los datos de su ficha (rol Empleado marcado como administrador).</summary>
 public sealed record AdministradorActa(string Nombre, string Cargo, string? Nacionalidad, string? Profesion, string? EstadoCivil, string? Direccion, string? Poblacion, string? Nif);
@@ -20,6 +22,28 @@ public sealed record DatosActa(int IdReparto, string Sociedad, string Cif, decim
     public decimal Bruto => Socios.Sum(s => s.Bruto);
     public decimal Retencion => Socios.Sum(s => s.Retencion);
     public decimal Neto => Socios.Sum(s => s.Neto);
+    public decimal PercibidoACuenta => Socios.Sum(s => s.PercibidoACuenta);
+    public decimal PendientePago => Socios.Sum(s => s.PendientePago);
+
+    /// <summary>Nombre del fichero; con <see cref="SufijoReparto"/>, porque hay otro reparto el mismo día, lleva «-&lt;IdReparto&gt;».</summary>
+    public bool SufijoReparto { get; init; }
+}
+
+/// <summary>Estado del acta de un reparto en la lista (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05).</summary>
+public enum EstadoActa
+{
+    /// <summary>Sin documento vinculado al reparto.</summary>
+    SinGenerar,
+    /// <summary>Con acta, pero su última versión no es la firmada.</summary>
+    PendienteFirma,
+    /// <summary>La última versión del acta tiene el motivo «Firmada».</summary>
+    Firmada,
+}
+
+/// <summary>El acta de un reparto: su documento del gestor, su fichero vigente y su estado.</summary>
+public sealed record ActaReparto(int IdReparto, EstadoActa Estado, int? IdDocumento, string? RutaVigente)
+{
+    public string Texto => Estado switch { EstadoActa.Firmada => "Firmada", EstadoActa.PendienteFirma => "Pendiente de firma", _ => "Sin generar" };
 }
 
 /// <summary>
@@ -45,10 +69,12 @@ public static class ActaDividendos
         TimeSpan.TryParseExact((hora ?? "").Trim().Replace('.', ':').Replace(',', ':'), ["h\\:mm", "hh\\:mm", "%h"], CultureInfo.InvariantCulture, out var h) && h < TimeSpan.FromDays(1);
 
     /// <summary>Nombre del fichero: «ActaDividendos<sociedad><aaaammdd>.pdf», como el que se usaba.</summary>
-    public static string NombreFichero(string sociedad, DateTime fecha)
+    /// <remarks>Con <paramref name="idReparto"/> (otro reparto el mismo día), «ActaDividendos&lt;sociedad&gt;&lt;aaaammdd&gt;-&lt;IdReparto&gt;.pdf».</remarks>
+    public static string NombreFichero(string sociedad, DateTime fecha, int? idReparto = null)
     {
         var limpio = new string((sociedad ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Where(char.IsLetterOrDigit).ToArray() ?? []);
-        var nombre = $"ActaDividendos{(limpio.Length > 0 ? char.ToUpper(limpio[0], Es) + limpio[1..].ToLower(Es) : "")}{fecha:yyyyMMdd}.pdf";
+        var nombre = $"ActaDividendos{(limpio.Length > 0 ? char.ToUpper(limpio[0], Es) + limpio[1..].ToLower(Es) : "")}{fecha:yyyyMMdd}" +
+            $"{(idReparto is int id ? "-" + id.ToString(CultureInfo.InvariantCulture) : "")}.pdf";
         return string.Concat(nombre.Split(Path.GetInvalidFileNameChars()));
     }
 
@@ -116,15 +142,26 @@ public static class ActaDividendos
         sb.Append($"<p>Se aprueba por unanimidad realizar una distribución de dividendos de {H(N(d.Bruto))} euros ({H(ImporteEnLetras.Euros(d.Bruto))}) con cargo al saldo de " +
             $"{H(d.Origen)} de la sociedad. Esta distribución se realiza en la proporción que corresponde a cada socio, sujeta a retención del {H(r)}% en concepto de IRPF.</p>");
         sb.Append("<p>En resumen, la distribución queda de la siguiente forma:</p>");
-        sb.Append($"<table class=\"reparto\"><tr><th>Socio</th><th>Grado particip.</th><th>Número</th><th>Valor nominal</th><th>Dividendos</th><th>Retención IRPF ({H(r)}%)</th><th>Neto a distribuir</th></tr>");
+        // Con pagos a cuenta (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05 Q5): dos columnas más y el texto tras la tabla.
+        var aCuenta = d.PercibidoACuenta > 0m;
+        sb.Append($"<table class=\"reparto\"><tr><th>Socio</th><th>Grado particip.</th><th>Número</th><th>Valor nominal</th><th>Dividendos</th><th>Retención IRPF ({H(r)}%)</th><th>Neto a distribuir</th>" +
+            (aCuenta ? "<th>Percibido a cuenta</th><th>Pendiente de pago</th>" : "") + "</tr>");
         foreach (var s in d.Socios)
             sb.Append($"<tr><td>{M(s.Nombre)}</td><td class=\"n\">{H(s.Participacion.ToString("0.##", Es))}%</td><td class=\"n\">{H(s.Participaciones?.ToString("#,##0", Es))}</td>" +
                 $"<td class=\"n\">{H(d.ValorNominal is decimal v && s.Participaciones is int n ? Entero(v * n) : "")}</td><td class=\"n\">{H(N(s.Bruto))}</td>" +
-                $"<td class=\"n\">{H(N(-s.Retencion))}</td><td class=\"n\">{H(N(s.Neto))}</td></tr>");
+                $"<td class=\"n\">{H(N(-s.Retencion))}</td><td class=\"n\">{H(N(s.Neto))}</td>" +
+                (aCuenta ? $"<td class=\"n\">{H(N(s.PercibidoACuenta))}</td><td class=\"n\">{H(N(s.PendientePago))}</td>" : "") + "</tr>");
         var totalPart = d.Socios.Sum(s => s.Participaciones ?? 0);
         sb.Append($"<tr class=\"t\"><td>Total</td><td class=\"n\">{H(d.Socios.Sum(s => s.Participacion).ToString("0.##", Es))}%</td><td class=\"n\">{H(totalPart.ToString("#,##0", Es))}</td>" +
             $"<td class=\"n\">{H(d.ValorNominal is decimal vt ? Entero(vt * totalPart) : "")}</td><td class=\"n\">{H(N(d.Bruto))}</td><td class=\"n\">{H(N(-d.Retencion))}</td>" +
-            $"<td class=\"n\">{H(N(d.Neto))}</td></tr></table>");
+            $"<td class=\"n\">{H(N(d.Neto))}</td>" + (aCuenta ? $"<td class=\"n\">{H(N(d.PercibidoACuenta))}</td><td class=\"n\">{H(N(d.PendientePago))}</td>" : "") + "</tr></table>");
+        if (aCuenta)
+        {
+            sb.Append($"<p>Los socios han percibido con anterioridad, a cuenta de este dividendo, {H(N(d.PercibidoACuenta))} euros netos, según el detalle de la columna " +
+                "«Percibido a cuenta», que quedan imputados a este reparto.</p>");
+            if (d.PendientePago > 0m)
+                sb.Append($"<p>El importe pendiente de pago, {H(N(d.PendientePago))} euros netos, se abonará a los socios según la columna «Pendiente de pago».</p>");
+        }
         sb.Append("<div class=\"punto\">SEGUNDO.- DELEGACIÓN DE FACULTADES PARA LA ELEVACIÓN A PÚBLICO DE LOS ACUERDOS ADOPTADOS</div>");
         sb.Append("<p>Puestos a votación los Acuerdos Transcritos, correspondientes a la totalidad de los asuntos del ORDEN DEL DÍA de esta Junta se aprueba el contenido de cada uno " +
             $"con el voto favorable de todos los asistentes y acuerdan expresamente facultar al {H(cargo)} de la compañía, {M(d.Administrador?.Nombre ?? d.Presidente)}, para que pueda " +
@@ -199,11 +236,12 @@ public sealed class ServicioActaDividendos(IBaseDatos bd, ServicioDividendos div
             foreach (var x in socios)
             {
                 var r = reparto.Socios.FirstOrDefault(g => g.IdSocio == x.Id);
-                lista.Add(new SocioActa(x.Nombre, x.N, x.Num, r?.Participacion ?? x.Pct, r?.Bruto ?? 0m, r?.Retencion ?? 0m, r?.Neto ?? 0m, x.Cargo));
+                lista.Add(new SocioActa(x.Nombre, x.N, x.Num, r?.Participacion ?? x.Pct, r?.Bruto ?? 0m, r?.Retencion ?? 0m, r?.Neto ?? 0m, x.Cargo,
+                    r?.PagadoACuenta ?? 0m, r?.Pendiente ?? 0m));
                 if (x.N is null) avisos.Add($"{x.Nombre} no tiene número de participaciones (ficha › Roles › Socio).");
             }
             foreach (var g in reparto.Socios.Where(g => socios.All(x => x.Id != g.IdSocio)))
-                lista.Add(new SocioActa(g.Nombre, null, null, g.Participacion ?? 0m, g.Bruto, g.Retencion, g.Neto, null));
+                lista.Add(new SocioActa(g.Nombre, null, null, g.Participacion ?? 0m, g.Bruto, g.Retencion, g.Neto, null, g.PagadoACuenta, g.Pendiente));
 
             var admin = await s.ConsultarPrimeroAsync(
                 "SELECT t.Nombre, t.NIF, t.Direccion, t.Poblacion, es.CargoAdministrador, em.Nacionalidad, em.Profesion, em.EstadoCivil " +
@@ -230,8 +268,10 @@ public sealed class ServicioActaDividendos(IBaseDatos bd, ServicioDividendos div
                 avisos.Add($"Ningún socio es secretario de la junta: actúa {secretario}. Elígelo en la ficha del socio (Roles › Socio › Cargo en la junta).");
             }
             var origen = await OrigenAsync(s, ctx, reparto.CuentaReservas);
+            var mismoDia = Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM RepartosDividendos WHERE IdSociedadEjercicio = ? AND Fecha = ? AND IdRepartoDividendos <> ?",
+                ctx.IdSociedadEjercicio, reparto.Fecha.Date, idReparto), CultureInfo.InvariantCulture) > 0;
             return new DatosActa(idReparto, soc.Nombre, soc.Cif, soc.Nominal, reparto.Fecha, string.IsNullOrWhiteSpace(hora) ? "11:00" : hora.Trim(), origen, reparto.PorcentajeRetencion,
-                lista, admin, presidente, secretario, avisos);
+                lista, admin, presidente, secretario, avisos) { SufijoReparto = mismoDia };
         }));
     }
 
@@ -243,26 +283,97 @@ public sealed class ServicioActaDividendos(IBaseDatos bd, ServicioDividendos div
     {
         var ruta = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT RutaDocumentos FROM Sociedades WHERE IdSociedad = ?", ctx.IdSociedad));
         var raiz = Presentacion.ServicioPresentacionAeat.CarpetaEmpresa(bd.Ruta, ruta as string);
-        return Path.Combine(raiz, d.Fecha.Year.ToString(CultureInfo.InvariantCulture), "Actas", ActaDividendos.NombreFichero(d.Sociedad, d.Fecha));
+        return Path.Combine(raiz, d.Fecha.Year.ToString(CultureInfo.InvariantCulture), "Actas", ActaDividendos.NombreFichero(d.Sociedad, d.Fecha, d.SufijoReparto ? d.IdReparto : null));
     }
 
     /// <summary>
     /// Guarda el PDF del acta por el gestor documental (documentos 2026-11-18, parte b) en <see cref="RutaAsync"/>, como documento de tipo «Acta»
-    /// vinculado al ejercicio y a la empresa; si ya había un acta con ese nombre (la junta de ese día), la nueva es una versión suya. Devuelve la ruta
-    /// del fichero guardado.
+    /// vinculado al reparto, al ejercicio y a la empresa (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05). Si el reparto ya tiene acta
+    /// (o hay un acta con ese nombre, la junta de ese día), la nueva es una versión suya. Devuelve la ruta del fichero guardado.
     /// </summary>
     public async Task<string> GuardarAsync(ContextoSociedadEjercicio ctx, DatosActa d, byte[] pdf, string operador)
     {
         var ruta = await RutaAsync(ctx, d);
-        var anio = ctx.Ejercicio.ToString(CultureInfo.InvariantCulture);
-        var r = await new ProConta.Documentos.ServicioDocumentos(bd, operador).GuardarAsync(new ProConta.Documentos.SolicitudDocumento(
-            ctx.IdSociedad, "ACTA", $"Acta de la junta del reparto de dividendos {d.Fecha:dd-MM-yyyy}", Path.GetDirectoryName(ruta)!, Path.GetFileName(ruta), d.Fecha.Date,
-            ctx.Ejercicio, "DIVIDENDOS",
-            [new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Ejercicio, ctx.IdSociedadEjercicio, null, $"Ejercicio {anio}"),
-             ProConta.Documentos.ServicioDocumentos.Empresa(ctx.IdSociedad, d.Sociedad)],
-            Motivo: "Acta generada", VersionSiMismoNombre: true), pdf);
+        var documentos = new ProConta.Documentos.ServicioDocumentos(bd, operador);
+        var previa = (await documentos.ActasDeRepartosAsync(ctx.IdSociedad)).TryGetValue(d.IdReparto, out var p) ? p : (int?)null;
+        var r = await documentos.GuardarAsync(Solicitud(ctx, d.IdReparto, d.Fecha, d.Sociedad, Path.GetDirectoryName(ruta)!, Path.GetFileName(ruta), "Acta generada", previa), pdf);
         if (!r.EsCorrecto) throw new IOException(r.Error!.TextoOperador());
         return r.Valor.RutaCompleta;
+    }
+
+    private static ProConta.Documentos.SolicitudDocumento Solicitud(ContextoSociedadEjercicio ctx, int idReparto, DateTime fecha, string sociedad, string carpeta, string nombre,
+        string motivo, int? nuevaVersionDe) =>
+        new(ctx.IdSociedad, "ACTA", $"Acta de la junta del reparto de dividendos {fecha:dd-MM-yyyy}", carpeta, nombre, fecha.Date, ctx.Ejercicio, "DIVIDENDOS",
+            [ProConta.Documentos.Vinculo.Reparto(idReparto, fecha),
+             new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Ejercicio, ctx.IdSociedadEjercicio, null, $"Ejercicio {ctx.Ejercicio.ToString(CultureInfo.InvariantCulture)}"),
+             ProConta.Documentos.ServicioDocumentos.Empresa(ctx.IdSociedad, sociedad)],
+            NuevaVersionDe: nuevaVersionDe, Motivo: motivo, VersionSiMismoNombre: nuevaVersionDe is null);
+
+    /// <summary>
+    /// Acta de cada reparto del ejercicio, para la lista: sin documento vinculado, «Sin generar»; si la última versión tiene el motivo «Firmada»,
+    /// «Firmada»; si no, «Pendiente de firma».
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, ActaReparto>> ActasAsync(ContextoSociedadEjercicio ctx)
+    {
+        var documentos = new ProConta.Documentos.ServicioDocumentos(bd, "");
+        var actas = await documentos.ActasDeRepartosAsync(ctx.IdSociedad);
+        var r = new Dictionary<int, ActaReparto>();
+        foreach (var (reparto, doc) in actas)
+        {
+            var vigente = (await documentos.VersionesAsync(doc)).FirstOrDefault();
+            var firmada = string.Equals(vigente?.Motivo?.Trim(), ProConta.Documentos.ServicioDocumentos.MotivoFirmada, StringComparison.OrdinalIgnoreCase);
+            r[reparto] = new ActaReparto(reparto, firmada ? EstadoActa.Firmada : EstadoActa.PendienteFirma, doc, vigente is null ? null : Completa(vigente.RutaCompleta));
+        }
+        return r;
+    }
+
+    /// <summary>Sin carpeta de documentos en la empresa, el gestor devuelve la ruta relativa: los productores guardan junto a la BD.</summary>
+    private string Completa(string ruta) => Path.IsPathFullyQualified(ruta) ? ruta
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bd.Ruta)) ?? Path.GetTempPath(), ruta);
+
+    /// <summary>El acta de un reparto (Sin generar si no tiene).</summary>
+    public async Task<ActaReparto> ActaAsync(ContextoSociedadEjercicio ctx, int idReparto) =>
+        (await ActasAsync(ctx)).TryGetValue(idReparto, out var a) ? a : new ActaReparto(idReparto, EstadoActa.SinGenerar, null, null);
+
+    /// <summary>
+    /// «Adjuntar el acta firmada…» (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05 Q4): el PDF escaneado se guarda como versión nueva del
+    /// acta del reparto con el motivo «Firmada», junto a la generada; si el reparto aún no tenía acta, la crea con esa versión (vinculada al reparto,
+    /// al ejercicio y a la empresa). Devuelve la ruta del fichero guardado.
+    /// </summary>
+    public async Task<Resultado<string>> AdjuntarFirmadaAsync(ContextoSociedadEjercicio ctx, int idReparto, string rutaPdf, string operador)
+    {
+        var registro = $"Acta del reparto de dividendos {idReparto}";
+        var reparto = (await dividendos.RepartosAsync(ctx)).FirstOrDefault(r => r.IdReparto == idReparto);
+        if (reparto is null)
+            return Resultado<string>.Fallo(new Error("Acta.SinReparto", "El reparto ya no existe.", registro, "Se ha deshecho desde otro puesto.", "Actualiza la lista (F5)."));
+        if (!File.Exists(rutaPdf))
+            return Resultado<string>.Fallo(new Error("Acta.SinFichero", $"No encuentro el fichero {rutaPdf}.", registro, "Se ha movido o borrado después de elegirlo, o la carpeta no está disponible.",
+                "Vuelve a pulsar «Adjuntar el acta firmada…» y elige el PDF otra vez."));
+        byte[] contenido;
+        try { contenido = await File.ReadAllBytesAsync(rutaPdf); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Resultado<string>.Fallo(new Error("Acta.NoLeido", $"No he podido leer {Path.GetFileName(rutaPdf)}.", registro,
+                ex is UnauthorizedAccessException ? "No tienes permiso para leer ese fichero." : "Está abierto en otro programa o la carpeta no está disponible.",
+                "Ciérralo en el otro programa (o cópialo a tu equipo) y vuelve a adjuntarlo."));
+        }
+        var documentos = new ProConta.Documentos.ServicioDocumentos(bd, operador);
+        var previa = (await documentos.ActasDeRepartosAsync(ctx.IdSociedad)).TryGetValue(idReparto, out var p) ? p : (int?)null;
+        if (previa is int doc && (await documentos.VersionesAsync(doc)).FirstOrDefault() is { } vigente && vigente.Huella == ProConta.Documentos.RutasDocumentos.Huella(contenido))
+            return Resultado<string>.Fallo(new Error("Acta.MismaVersion", "Ese PDF es igual que la versión vigente del acta.", registro,
+                "La copia firmada es el PDF escaneado después de firmarla, distinto del generado.", "Elige el PDF escaneado con las firmas."));
+        var sociedad = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT Nombre FROM Sociedades WHERE IdSociedad = ?", ctx.IdSociedad)) as string ?? ctx.IdSociedad;
+        var carpetaGenerada = previa is int d0 && (await documentos.VersionesAsync(d0)).FirstOrDefault() is { } v0 ? Path.GetDirectoryName(Completa(v0.RutaCompleta)) : null;
+        var mismoDia = (await dividendos.RepartosAsync(ctx)).Any(r => r.Fecha == reparto.Fecha && r.IdReparto != idReparto);
+        var nombre = Path.GetFileNameWithoutExtension(ActaDividendos.NombreFichero(sociedad, reparto.Fecha, mismoDia ? idReparto : null)) + " firmada" + Path.GetExtension(rutaPdf).ToLowerInvariant();
+        var carpeta = carpetaGenerada ?? Path.Combine(reparto.Fecha.Year.ToString(CultureInfo.InvariantCulture), "Actas");
+        var r = await documentos.GuardarAsync(Solicitud(ctx, idReparto, reparto.Fecha, sociedad.Trim(), carpeta, nombre, ProConta.Documentos.ServicioDocumentos.MotivoFirmada, previa) with
+            { VersionSiMismoNombre = false }, contenido);
+        if (!r.EsCorrecto) return Resultado<string>.Fallo(r.Errores);
+        if (r.Valor.YaExistia)
+            return Resultado<string>.Fallo(new Error("Acta.YaGuardada", "Ese PDF ya está guardado en el gestor documental.", registro,
+                "Su contenido es el de otro documento o versión que ya existe.", "Elige el PDF escaneado con las firmas, o búscalo en Datos maestros › Documentos."));
+        return Resultado<string>.Correcto(r.Valor.RutaCompleta);
     }
 
     /// <summary>De dónde sale el reparto, en el texto del acta: el resultado del ejercicio anterior (129), reservas voluntarias (113) o el nombre de la cuenta.</summary>
