@@ -64,6 +64,9 @@ public static class MemoriaEsquema
     public static void RecordarEnElProceso() =>
         _proceso ??= new System.Collections.Concurrent.ConcurrentDictionary<string, EsquemaFisico>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Si la memoria de todo el proceso está encendida.</summary>
+    public static bool RecordandoEnElProceso => _proceso is not null;
+
     /// <summary>Olvida la estructura recordada en el proceso (se vuelve a leer la próxima vez).</summary>
     public static void Olvidar() => _proceso?.Clear();
 

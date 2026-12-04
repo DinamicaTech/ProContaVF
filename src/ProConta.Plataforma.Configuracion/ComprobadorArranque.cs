@@ -47,7 +47,22 @@ public static class ComprobadorArranque
     /// <summary>Carpeta de la copia previa de «Actualizar ahora» para esta BD.</summary>
     public static string CarpetaCopias(UbicacionDatos ubicacion) => Path.Combine(ubicacion.DirectorioDatos, CarpetaCopiasEsquema);
 
-    /// <summary>Aplica las migraciones pendientes con copia previa en <see cref="CarpetaCopias"/>. Exige que nadie tenga abierta la BD.</summary>
-    public static Task<Resultado<InformeActualizacion>> ActualizarAhoraAsync(UbicacionDatos ubicacion, string operador) =>
-        new ActualizadorEsquema(new Actor(operador)).ActualizarAsync(ubicacion.RutaBaseDatos, CarpetaCopias(ubicacion));
+    /// <summary>
+    /// Aplica las migraciones pendientes con copia previa en <see cref="CarpetaCopias"/>. Exige que nadie tenga abierta la BD. Si el
+    /// programa ya recuerda la estructura de las BD (se enciende antes de comprobar el esquema, plataforma/entorno-pruebas 2026-12-04),
+    /// la apaga mientras migra y la vuelve a encender vacía: las migraciones cambian la estructura y deben verla tal como está.
+    /// </summary>
+    public static async Task<Resultado<InformeActualizacion>> ActualizarAhoraAsync(UbicacionDatos ubicacion, string operador)
+    {
+        var recordaba = MemoriaEsquema.RecordandoEnElProceso;
+        MemoriaEsquema.DejarDeRecordar();
+        try
+        {
+            return await new ActualizadorEsquema(new Actor(operador)).ActualizarAsync(ubicacion.RutaBaseDatos, CarpetaCopias(ubicacion));
+        }
+        finally
+        {
+            if (recordaba) MemoriaEsquema.RecordarEnElProceso();
+        }
+    }
 }

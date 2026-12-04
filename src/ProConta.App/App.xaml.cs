@@ -76,17 +76,33 @@ public partial class App : Application
                 Shutdown(1);
                 return;
             }
-            var ubicacion = opciones.Valor.Eleccion == EleccionEntorno.Preguntar
-                ? VentanaEntorno.Elegir(opciones.Valor, await InfoEntorno.LeerAsync(new BaseDatosAccess(opciones.Valor.Pruebas!.RutaBaseDatos, ModoApertura.SoloLectura)))
-                : opciones.Valor.Elegida;
+            UbicacionDatos? ubicacion;
+            Task<ComprobacionArranque?>? adelantada = null;
+            if (opciones.Valor.Eleccion == EleccionEntorno.Preguntar)
+            {
+                var infoPruebas = await InfoEntorno.LeerAsync(new BaseDatosAccess(opciones.Valor.Pruebas!.RutaBaseDatos, ModoApertura.SoloLectura));
+                // La estructura de cada BD se lee una sola vez desde aquí (plataforma/entorno-pruebas 2026-12-04): la comprobación del
+                // esquema y la marca de entorno la leían dos veces seguidas (unos 0,7 s cada una). «Actualizar ahora» la olvida al migrar.
+                MemoriaEsquema.RecordarEnElProceso();
+                // Mientras se elige, se comprueba ya el entorno que sale elegido (Producción): al pulsar Intro el acceso está casi listo.
+                var porDefecto = opciones.Valor.Entradas(infoPruebas)[0].Ubicacion;
+                adelantada = DiagnosticarSinFallarAsync(porDefecto);
+                (ubicacion, _ventanaEntorno) = await VentanaEntorno.ElegirAsync(opciones.Valor, infoPruebas);
+                if (ubicacion is not null && !string.Equals(ubicacion.RutaBaseDatos, porDefecto.RutaBaseDatos, StringComparison.OrdinalIgnoreCase))
+                    adelantada = null;
+            }
+            else
+            {
+                MemoriaEsquema.RecordarEnElProceso();
+                ubicacion = opciones.Valor.Elegida;
+            }
             if (ubicacion is null) { Shutdown(0); return; }
             var quierePruebas = opciones.Valor.Pruebas is { } p && string.Equals(p.RutaBaseDatos, ubicacion.RutaBaseDatos, StringComparison.OrdinalIgnoreCase);
 
-            var compatible = await ComprobarOActualizarAsync(ubicacion);
-            if (compatible is null) { Shutdown(1); return; }
-            // El esquema ya está al día y no cambia mientras el programa está abierto: su estructura se lee una sola vez
+            // El esquema queda al día y no cambia mientras el programa está abierto: su estructura se lee una sola vez
             // (registro-errores 2026-11-28; las consultas van por turno y no deben esperar lecturas de estructura repetidas).
-            MemoriaEsquema.RecordarEnElProceso();
+            var compatible = await ComprobarOActualizarAsync(ubicacion, adelantada is null ? null : await adelantada);
+            if (compatible is null) { Shutdown(1); return; }
 
             var bd = new BaseDatosAccess(ubicacion.RutaBaseDatos);
             var entorno = await InfoEntorno.LeerAsync(bd);
@@ -107,7 +123,7 @@ public partial class App : Application
             var sociedades = new ServicioSociedadesAccess(bd);
             _acceso = new ServicioAcceso(bd, sociedades);
 
-            if (!await _acceso.Operadores.HayOperadoresAsync() && !VentanaPrimerAdministrador.Crear(_acceso.Operadores, await _acceso.Operadores.LeerPoliticaAsync()))
+            if (!await _acceso.Operadores.HayOperadoresAsync() && !CerrarEntorno() && !VentanaPrimerAdministrador.Crear(_acceso.Operadores, await _acceso.Operadores.LeerPoliticaAsync()))
             {
                 Shutdown(0);
                 return;
@@ -116,6 +132,14 @@ public partial class App : Application
             var almacen = new AlmacenConfiguracionLocalJson();
             var operadores = await _acceso.Operadores.MostrarListaOperadoresAsync() ? await _acceso.Operadores.ListarNombresActivosAsync() : null;
             var acceso = new VentanaAcceso(_acceso, operadores, PreferenciasPuesto.UltimoOperador(almacen));
+            if (_ventanaEntorno is { IsVisible: true } entornoAbierta)
+            {
+                // El acceso sale justo encima de la ventana de entorno (mismo tamaño y franja) y esta se cierra cuando aquel ya se ve.
+                acceso.WindowStartupLocation = WindowStartupLocation.Manual;
+                acceso.Left = entornoAbierta.Left;
+                acceso.Top = entornoAbierta.Top;
+                acceso.ContentRendered += (_, _) => CerrarEntorno();
+            }
             if (acceso.ShowDialog() != true || acceso.Resultado is null)
             {
                 Shutdown(0);
@@ -139,13 +163,31 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Ventana de entorno que sigue a la vista con «Abriendo …» hasta que sale el acceso.</summary>
+    private VentanaEntorno? _ventanaEntorno;
+
+    /// <summary>Cierra la ventana de entorno si sigue abierta. Devuelve false para poder encadenarla en una condición.</summary>
+    private bool CerrarEntorno()
+    {
+        _ventanaEntorno?.Cerrar();
+        _ventanaEntorno = null;
+        return false;
+    }
+
+    /// <summary>Comprobación adelantada del esquema; ante un fallo inesperado devuelve null y se repite al entrar, donde se avisa.</summary>
+    private static async Task<ComprobacionArranque?> DiagnosticarSinFallarAsync(UbicacionDatos ubicacion)
+    {
+        try { return await ComprobadorArranque.DiagnosticarAsync(ubicacion); }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>
     /// Comprueba el esquema y, si solo le faltan migraciones, ofrece «Actualizar ahora» con copia previa (plataforma/entorno-pruebas
     /// 2026-11-16). Devuelve el diagnóstico compatible, o null si no se puede entrar (ya se ha avisado al operador).
     /// </summary>
-    private static async Task<Datos.Esquema.DiagnosticoEsquema?> ComprobarOActualizarAsync(UbicacionDatos ubicacion)
+    private static async Task<Datos.Esquema.DiagnosticoEsquema?> ComprobarOActualizarAsync(UbicacionDatos ubicacion, ComprobacionArranque? adelantada = null)
     {
-        var comprobacion = await ComprobadorArranque.DiagnosticarAsync(ubicacion);
+        var comprobacion = adelantada ?? await ComprobadorArranque.DiagnosticarAsync(ubicacion);
         if (comprobacion.EsCompatible) return comprobacion.Diagnostico;
         if (!comprobacion.SePuedeActualizarAhora)
         {

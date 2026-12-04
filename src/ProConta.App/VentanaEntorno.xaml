@@ -103,9 +103,9 @@
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBlock Grid.Column="0" Text="↑ ↓ o el número para elegir" Foreground="{StaticResource Pincel.Apagado2}"
+        <TextBlock x:Name="TextoAyuda" Grid.Column="0" Text="↑ ↓ o el número para elegir" Foreground="{StaticResource Pincel.Apagado2}"
                    FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-        <Button Grid.Column="1" Content="Salir" MinWidth="90" Click="Salir_Click" ToolTip="Cierra ProContaVF sin entrar (Esc)" />
+        <Button x:Name="BotonSalir" Grid.Column="1" Content="Salir" MinWidth="90" Click="Salir_Click" ToolTip="Cierra ProContaVF sin entrar (Esc)" />
         <Button x:Name="BotonEntrar" Grid.Column="2" MinWidth="170" Margin="10,0,0,0" Style="{StaticResource Boton.Primario}" Click="Entrar_Click" />
       </Grid>
 
