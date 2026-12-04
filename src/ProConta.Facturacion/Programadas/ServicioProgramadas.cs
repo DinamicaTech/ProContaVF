@@ -1,5 +1,6 @@
 using ProConta.Datos.Persistencia;
 using ProConta.Facturacion.Facturas;
+using ProConta.Facturacion.Programadas.Revision;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
@@ -439,6 +440,9 @@ public sealed class ServicioProgramadas
                     if (!serie.EsCorrecto) return Resultado<FacturaVenta>.Fallo(serie.Errores);
                     var fecha = FechaEmisionFactura.Calcular(_reloj.Ahora, destino, null, await RepositorioFacturas.UltimaFechaSerieAsync(s, serie.Valor.IdSerie), veriFactu);
                     var (desde, hastaPeriodo) = p.Periodo(indice);
+                    // Revisión IPC/IRAV (facturacion/contratos 2026-12-04 19:12): la primera factura con periodo desde la fecha de efecto ya
+                    // lleva la renta nueva, se haya avisado o no; los precios de la programada cambian en esta misma transacción.
+                    var revisadas = await RepositorioRevisiones.AplicarAntesDeGenerarAsync(s, p, desde ?? vencimiento, actor, _reloj.Ahora, incidencias);
                     var plantilla = p.Plantilla;
                     var ahora = _reloj.Ahora;
                     var f = new FacturaVenta
@@ -469,6 +473,7 @@ public sealed class ServicioProgramadas
                     f.Anotar(ahora, actor.Nombre, $"Generada por la programada {p.Rotulo}, vencimiento del {vencimiento:dd/MM/yyyy} (lote {idLote})");
                     var idFactura = await RepositorioFacturas.InsertarAsync(s, f);
                     await RepositorioProgramadas.MarcarOrigenAsync(s, idFactura, p.IdFacturaProgramada, idLote, vencimiento);
+                    await RepositorioRevisiones.MarcarAplicadasAsync(s, revisadas, idFactura, f.Rotulo, actor, ahora);
                     p.Anotar(ahora, actor.Nombre, $"Genera {f.Rotulo} del vencimiento del {vencimiento:dd/MM/yyyy} (lote {idLote})");
                     p.FacturasGeneradas = indice + 1;
                     await RepositorioProgramadas.AvanzarAsync(s, p, indice, ahora);

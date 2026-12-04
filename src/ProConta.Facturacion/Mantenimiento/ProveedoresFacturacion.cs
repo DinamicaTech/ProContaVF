@@ -23,6 +23,7 @@ public static class ProveedoresFacturacion
         TiposIva(bd),
         TiposFactura(bd),
         EstadosFactura(bd),
+        new ProveedorAvisoRevision(bd),
     ];
 
     private const string SoloConsultaFiscal = "Son códigos fiscales de la AEAT que usa el programa: se consultan, no se cambian.";
