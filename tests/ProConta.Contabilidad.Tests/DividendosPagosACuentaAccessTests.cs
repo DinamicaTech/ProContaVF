@@ -78,6 +78,10 @@ public sealed class DividendosPagosACuentaAccessTests : IDisposable
         return (ids[0], ids[1], enero.Valor.IdReparto);
     }
 
+    private Task<List<(string, decimal, decimal, string)>> ApuntesAsync(int idAsiento) => Bd.EjecutarAsync(async s => (await s.ConsultarAsync(
+        "SELECT CuentaContable, ImporteDebe, ImporteHaber, Descripcion FROM Apuntes WHERE IdAsiento = ? ORDER BY Orden",
+        f => ((f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m, (f.Texto("Descripcion") ?? "").Trim()), idAsiento)).ToList());
+
     [Fact]
     public async Task Lista_los_pagos_sin_imputar_tras_un_reparto_anterior_y_propone_ajustar_a_la_participacion()
     {
@@ -126,11 +130,17 @@ public sealed class DividendosPagosACuentaAccessTests : IDisposable
         Assert.Equal("Dividendos.AnticipoNoValido", (await servicio.ProponerAsync(_ctx, Fecha, [new(uno, 30000m), new(dos, 30000m)], anticipo: anticipo with { Importe = 6000.01m })).Error!.Codigo);
         var r = await servicio.ConfirmarAsync(_ctx, Fecha, [new(uno, 30000m), new(dos, 30000m)], null, null, _actor, anticipo: anticipo);
         Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
-        var apuntes = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT CuentaContable, ImporteDebe, ImporteHaber FROM Apuntes WHERE IdAsiento = ?",
-            f => ((f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m), r.Valor.IdAsiento));
-        Assert.Contains(("5260002", 6000m, 0m), apuntes);
-        Assert.Contains(("5510001", 0m, 6000m), apuntes);
-        Assert.Equal(apuntes.Sum(a => a.Item2), apuntes.Sum(a => a.Item3));
+        // Un asiento por socio: el anticipo va solo en el del socio elegido (el segundo), y cada uno cuadra.
+        Assert.Equal(2, r.Valor.IdAsientos.Count);
+        var apuntes = await ApuntesAsync(r.Valor.IdAsientos[1]);
+        Assert.Contains(("5260002", 6000m, 0m), apuntes.Select(a => (a.Item1, a.Item2, a.Item3)));
+        Assert.Contains(("5510001", 0m, 6000m), apuntes.Select(a => (a.Item1, a.Item2, a.Item3)));
+        Assert.DoesNotContain(await ApuntesAsync(r.Valor.IdAsientos[0]), a => a.Item1 == "5510001");
+        foreach (var id in r.Valor.IdAsientos)
+        {
+            var de = await ApuntesAsync(id);
+            Assert.Equal(de.Sum(a => a.Item2), de.Sum(a => a.Item3));
+        }
 
         var guardado = (await servicio.RepartosAsync(_ctx)).Single(x => x.IdReparto == r.Valor.IdReparto);
         Assert.Equal(anticipo, guardado.Anticipo);
@@ -151,12 +161,18 @@ public sealed class DividendosPagosACuentaAccessTests : IDisposable
         // Pagado de cada socio: 30.000 / 22.000 de la 526 más su parte del anticipo (24.556,91 / 24.556,90).
         var r = await servicio.ConfirmarAsync(_ctx, Fecha, [new(uno, 54556.91m), new(dos, 54556.91m)], null, null, _actor, anticipo: anticipo);
         Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
-        var apuntes = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT CuentaContable, ImporteDebe, ImporteHaber, Descripcion FROM Apuntes WHERE IdAsiento = ?",
-            f => ((f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m, (f.Texto("Descripcion") ?? "").Trim()), r.Valor.IdAsiento));
-        Assert.Contains(("5260001", 24556.91m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), apuntes);
-        Assert.Contains(("5260002", 24556.90m, 0m, "Imputación del anticipo de la 5510001 Socio Dos"), apuntes);
-        Assert.Equal(("5510001", 0m, 49113.81m), apuntes.Where(a => a.Item1 == "5510001").Select(a => (a.Item1, a.Item2, a.Item3)).Single());
-        Assert.Equal(apuntes.Sum(a => a.Item2), apuntes.Sum(a => a.Item3));
+        // Un asiento por socio (2026-12-04 18:10): cada uno con su parte del anticipo de la 526 a la 551, y cuadrado solo.
+        Assert.Equal(2, r.Valor.IdAsientos.Count);
+        var deUno = await ApuntesAsync(r.Valor.IdAsientos[0]);
+        var deDos = await ApuntesAsync(r.Valor.IdAsientos[1]);
+        Assert.Contains(("5260001", 24556.91m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), deUno);
+        Assert.Contains(("5510001", 0m, 24556.91m, "Imputación del anticipo de la 5510001 Socia Uno"), deUno);
+        Assert.Contains(("5260002", 24556.90m, 0m, "Imputación del anticipo de la 5510001 Socio Dos"), deDos);
+        Assert.Contains(("5510001", 0m, 24556.90m, "Imputación del anticipo de la 5510001 Socio Dos"), deDos);
+        Assert.DoesNotContain(deUno, a => a.Item1 == "5260002");
+        Assert.DoesNotContain(deDos, a => a.Item1 == "5260001");
+        Assert.Equal(deUno.Sum(a => a.Item2), deUno.Sum(a => a.Item3));
+        Assert.Equal(deDos.Sum(a => a.Item2), deDos.Sum(a => a.Item3));
 
         var guardado = (await servicio.RepartosAsync(_ctx)).Single(x => x.IdReparto == r.Valor.IdReparto);
         Assert.Equal(anticipo, guardado.Anticipo);

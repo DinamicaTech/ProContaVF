@@ -178,7 +178,7 @@
           </StackPanel>
           <Grid Width="280" Margin="0,0,10,4">
             <TextBox x:Name="CajaBusqueda" Text="{Binding TextoFiltro, UpdateSourceTrigger=PropertyChanged, Delay=300}" Padding="28,0,6,0" AutomationProperties.Name="Buscar"
-                     ToolTip="Busca en la descripción del asiento, el concepto, el documento, la cuenta, su nombre y los importes; varias palabras deben aparecer todas. Un número solo (125) trae el asiento 125 y además los apuntes que lo contengan; con # delante (#125), solo el asiento 125 (Ctrl+F)" />
+                     ToolTip="Busca en la descripción del asiento, el concepto, el documento, la cuenta, su nombre y los importes; varias palabras deben aparecer todas. Un número solo (125) trae el asiento 125 y además los apuntes que lo contengan; con # delante (#125), solo el asiento 125, y #125,126 solo esos asientos (Ctrl+F)" />
             <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
           </Grid>
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">

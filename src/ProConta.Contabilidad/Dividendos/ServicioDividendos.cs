@@ -29,6 +29,12 @@ public sealed record RepartoGuardado(int IdReparto, DateTime Fecha, decimal Porc
 
     /// <summary>Lo que quedó por pagar a los socios al confirmarlo.</summary>
     public decimal Pendiente => Socios.Sum(s => s.Pendiente);
+
+    /// <summary>
+    /// Números de todos los asientos del lote del reparto, de menor a mayor: uno por socio (2026-12-04 18:10), o el asiento único de un reparto
+    /// grabado antes y aún sin corregir. <see cref="IdAsiento"/> guarda el primero.
+    /// </summary>
+    public IReadOnlyList<int> IdAsientos { get; init; } = [];
 }
 
 /// <summary>Saldo deudor de la cuenta de anticipos de dividendos del ejercicio a la fecha, que el reparto puede imputar a un socio o a todos por participación.</summary>
@@ -55,13 +61,18 @@ public sealed record DatosReparto(DateTime Fecha, ConfiguracionDividendos Config
     public AnticipoDisponible? Anticipo { get; init; }
 }
 
-/// <summary>Resultado de confirmar: el reparto, su asiento y las cuentas creadas en el ejercicio.</summary>
-public sealed record ConfirmacionDividendos(int IdReparto, int IdAsiento, IReadOnlyList<string> CuentasCreadas, PropuestaDividendos Propuesta);
+/// <summary>Resultado de confirmar: el reparto, sus asientos (uno por socio, en el orden de la propuesta) y las cuentas creadas en el ejercicio.</summary>
+public sealed record ConfirmacionDividendos(int IdReparto, IReadOnlyList<int> IdAsientos, IReadOnlyList<string> CuentasCreadas, PropuestaDividendos Propuesta)
+{
+    /// <summary>El primer asiento del reparto (el que se guarda en RepartosDividendos.IdAsiento).</summary>
+    public int IdAsiento => IdAsientos[0];
+}
 
 /// <summary>
-/// Proceso «Reparto de dividendos» (contabilidad/procesos/aplicacion-resultado) sobre Access: propone el asiento con <see cref="CalculoDividendos"/>
-/// a partir del neto de cada socio y lo graba como lote propio regenerable <c>contabilidad/procesos/aplicacion-resultado · DIVIDENDOS · IdReparto</c>.
-/// Corregir un reparto regenera su asiento sin duplicar y deshacerlo borra el asiento y la fila, los dos con motivo. Al dar de alta un reparto se
+/// Proceso «Reparto de dividendos» (contabilidad/procesos/aplicacion-resultado) sobre Access: propone un asiento por socio con <see cref="CalculoDividendos"/>
+/// a partir del neto de cada socio y los graba juntos como lote propio regenerable <c>contabilidad/procesos/aplicacion-resultado · DIVIDENDOS · IdReparto</c>
+/// (el mismo mecanismo que la amortización de activos, un asiento por activo en un lote). Corregir un reparto regenera todos sus asientos sin duplicar
+/// (un reparto antiguo de asiento único pasa a uno por socio) y deshacerlo borra todos los asientos y la fila, los dos con motivo. Al dar de alta un reparto se
 /// crea antes su fila (el número es la clave del lote) y, si el asiento no se graba, se borra. Los saldos salen de los apuntes, nunca de la caché.
 /// </summary>
 public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICatalogoCuentas cuentas, Func<Task<bool>>? puede = null, IReloj? reloj = null)
@@ -218,8 +229,9 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
     }
 
     /// <summary>
-    /// Graba exactamente la propuesta que resulta de los netos (se vuelve a calcular en el momento). Sin <paramref name="idReparto"/>, es un reparto
-    /// nuevo; con él, corrige ese reparto (regenera su asiento sin duplicar) y pide motivo. Crea en el ejercicio la cuenta de reservas y las
+    /// Graba exactamente la propuesta que resulta de los netos (se vuelve a calcular en el momento), un asiento por socio en el lote del reparto. Sin
+    /// <paramref name="idReparto"/>, es un reparto nuevo; con él, corrige ese reparto (regenera todos sus asientos sin duplicar) y pide motivo.
+    /// RepartosDividendos.IdAsiento guarda el primero de los asientos. Crea en el ejercicio la cuenta de reservas y las
     /// subcuentas de los socios que existen en otro ejercicio y aún no en este.
     /// </summary>
     public async Task<Resultado<ConfirmacionDividendos>> ConfirmarAsync(ContextoSociedadEjercicio ctx, DateTime fecha, IReadOnlyList<NetoSocio> netos, int? idReparto,
@@ -258,17 +270,26 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             creadas.Add($"{alta.Valor.Codigo} «{alta.Valor.Nombre}»");
         }
 
-        var asiento = new Asiento(ctx, p.Fecha, CalculoDividendos.Descripcion(p.Fecha))
+        // Un asiento por socio (2026-12-04 18:10), todos en el lote del reparto.
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        var asientos = new List<Asiento>();
+        foreach (var a in p.Asientos)
         {
-            Notas = Recortar($"Reparto de dividendos: neto {Euros(p.Neto)}, retención {p.PorcentajeRetencion.ToString("0.##", CultureInfo.GetCultureInfo("es-ES"))} % ({Euros(p.Retencion)}), " +
-                $"bruto {Euros(p.Bruto)} de la {p.CuentaReservas}." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"), 255),
-        };
-        foreach (var l in p.Lineas)
-        {
-            var ap = l.Debe != 0m ? Apunte.AlDebe(l.Cuenta, l.Debe, l.Concepto) : Apunte.AlHaber(l.Cuenta, l.Haber, l.Concepto);
-            ap.GeneradoAutomaticamente = true;
-            ap.MotivoGeneracion = "Reparto de dividendos";
-            asiento.Apuntes.Add(ap);
+            var so = p.Socios.First(x => x.IdSocio == a.IdSocio);
+            var asiento = new Asiento(ctx, p.Fecha, Recortar(a.Descripcion, 255))
+            {
+                Notas = Recortar($"Reparto de dividendos a {so.Nombre}: neto {Euros(so.Neto)}, retención {p.PorcentajeRetencion.ToString("0.##", es)} % ({Euros(so.Retencion)}), " +
+                    $"bruto {Euros(so.Bruto)} de la {p.CuentaReservas}" + (so.AnticipoImputado != 0m && p.Anticipo is { } an ? $"; anticipo de la {an.Cuenta} {Euros(so.AnticipoImputado)}" : "") +
+                    "." + (string.IsNullOrWhiteSpace(motivo) ? "" : $" Motivo: {motivo.Trim()}"), 255),
+            };
+            foreach (var l in a.Lineas)
+            {
+                var ap = l.Debe != 0m ? Apunte.AlDebe(l.Cuenta, l.Debe, l.Concepto) : Apunte.AlHaber(l.Cuenta, l.Haber, l.Concepto);
+                ap.GeneradoAutomaticamente = true;
+                ap.MotivoGeneracion = "Reparto de dividendos";
+                asiento.Apuntes.Add(ap);
+            }
+            asientos.Add(asiento);
         }
 
         // Reparto nuevo: primero su fila, porque su número es la clave del lote; si el asiento no se graba, se borra.
@@ -302,7 +323,7 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
         Resultado<IReadOnlyList<int>> grabado;
         try
         {
-            grabado = await motor.ReemplazarLoteAsync(ctx, Lote(id), [asiento], actor, texto, trabajo);
+            grabado = await motor.ReemplazarLoteAsync(ctx, Lote(id), asientos, actor, texto, trabajo);
         }
         catch when (nuevo)
         {
@@ -314,11 +335,11 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
             if (nuevo) await BorrarFilaAsync(id);
             return Resultado<ConfirmacionDividendos>.Fallo(grabado.Errores);
         }
-        return Resultado<ConfirmacionDividendos>.Correcto(new(id, grabado.Valor[0], creadas, p));
+        return Resultado<ConfirmacionDividendos>.Correcto(new(id, grabado.Valor, creadas, p));
     }
 
     /// <summary>
-    /// Borra el asiento del reparto y su fila, con motivo. Su acta no se borra: pierde el vínculo con el reparto y se queda vinculada al ejercicio y a
+    /// Borra todos los asientos del reparto (su lote) y su fila, con motivo. Su acta no se borra: pierde el vínculo con el reparto y se queda vinculada al ejercicio y a
     /// la empresa (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05).
     /// </summary>
     public async Task<Resultado<int>> DeshacerAsync(ContextoSociedadEjercicio ctx, int idReparto, string motivo, Actor actor)
@@ -362,7 +383,15 @@ public sealed class ServicioDividendos(IBaseDatos bd, IMotorAsientos motor, ICat
                 f => new SocioRepartoGuardado(f.Entero("IdSocio"), (f.Texto("Nombre") ?? "").Trim(), f.DecimalNulo("Participacion"), f.DecimalNulo("Neto") ?? 0m,
                     f.DecimalNulo("Bruto") ?? 0m, f.DecimalNulo("Retencion") ?? 0m, (f.Texto("CuentaDividendos") ?? "").Trim(), (f.Texto("CuentaRetencion") ?? "").Trim(),
                     f.DecimalNulo("PagadoACuenta") ?? 0m, f.DecimalNulo("AnticipoImputado") ?? 0m), x.Id);
-            r.Add(new RepartoGuardado(x.Id, x.Fecha, x.Pct, x.Reservas, x.Neto, x.Bruto, x.Ret, x.Motivo, x.Asiento, x.Operador, x.FechaHora, socios) { Anticipo = x.Anticipo });
+            var lote = Lote(x.Id);
+            var asientos = await s.ConsultarAsync(
+                "SELECT IdAsiento FROM Asientos WHERE IdSociedadEjercicio = ? AND MotorPropietario = ? AND CodigoProceso = ? AND ClaveEjecucion = ? ORDER BY IdAsiento",
+                f => f.Entero("IdAsiento"), ctx.IdSociedadEjercicio, lote.MotorPropietario, lote.CodigoProceso, lote.ClaveEjecucion);
+            r.Add(new RepartoGuardado(x.Id, x.Fecha, x.Pct, x.Reservas, x.Neto, x.Bruto, x.Ret, x.Motivo, x.Asiento, x.Operador, x.FechaHora, socios)
+            {
+                Anticipo = x.Anticipo,
+                IdAsientos = asientos.Count > 0 ? asientos : x.Asiento is int a ? [a] : [],
+            });
         }
         return r;
     });
