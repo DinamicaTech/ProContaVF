@@ -480,17 +480,30 @@ public sealed record CertificadoEquipo(string Huella, string Titular, string? Ni
 /// Windows con clave privada y sin caducar, y se guarda su huella. Lo usan la consulta del NIF en la AEAT (alta de proveedores),
 /// la presentación de modelos y VeriFactu. Junto a él va el entorno de VeriFactu de la empresa (facturacion/verifactu 2026-11-30 10:26). Cada equipo que lo use debe tenerlo instalado; con el mismo
 /// certificado, la huella es la misma.
+/// <para>El entorno no se cambia a mano (facturacion/verifactu/paso-a-produccion 2026-12-04): «Pasar a Producción…» lo hace un administrador,
+/// después de comprobar el certificado con la AEAT y la configuración de VeriFactu, y con una confirmación que nombra la empresa y su NIF;
+/// «Volver a Pruebas…» solo mientras la empresa no haya enviado nada en Producción.</para>
 /// </summary>
 public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, string? antes = null, Func<IReadOnlyList<CertificadoEquipo>>? certificados = null,
-    Func<string, string, CancellationToken, Task<Proveedores.ResultadoNifAeat>>? consultar = null) : IComplementoMantenimiento
+    Func<string, string, CancellationToken, Task<Proveedores.ResultadoNifAeat>>? consultar = null, Func<Task<bool>>? puedeProduccion = null) : IComplementoMantenimiento
 {
     private const string Titulo = "Certificado de la empresa";
+    private const string TituloEntorno = "Entorno de VeriFactu";
+    public const string AccionProduccion = "produccion";
+    public const string AccionPruebas = "pruebas";
     private IReadOnlyList<OpcionCampo> _opciones = [new(null, "Sin certificado")];
 
-    public IReadOnlyList<string> Sinonimos => ["certificado", "aeat", "firma", "verifactu", "vnif", "huella"];
+    public IReadOnlyList<string> Sinonimos => ["certificado", "aeat", "firma", "verifactu", "vnif", "huella", "producción", "pruebas"];
     public string? Antes => antes;
     public IReadOnlyList<AccionMantenimiento> Acciones =>
-        [new("probaraeat", "Probar el certificado con la AEAT", "Consulta en la AEAT el NIF de esta empresa con su certificado guardado y dice si responde. Guarda antes los cambios.", Modifica: false)];
+    [
+        new("probaraeat", "Probar el certificado con la AEAT", "Consulta en la AEAT el NIF de esta empresa con su certificado guardado y dice si responde. Guarda antes los cambios.", Modifica: false),
+        new(AccionProduccion, "Pasar a Producción en VeriFactu…",
+            "Solo administradores. Comprueba el certificado con la AEAT y la configuración de VeriFactu y, tras confirmar, pasa esta empresa a Producción: " +
+            "desde entonces sus facturas se envían a la AEAT con validez fiscal. Guarda antes los cambios.", ConPropuesta: true),
+        new(AccionPruebas, "Volver a Pruebas en VeriFactu…",
+            "Solo administradores, y solo si la empresa aún no ha enviado ninguna factura en Producción: la devuelve al entorno de pruebas.", ConPropuesta: true),
+    ];
 
     public IReadOnlyList<CampoMantenimiento> Campos =>
     [
@@ -508,11 +521,11 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         },
         new("Entorno", "Entorno de VeriFactu", TipoCampo.Lista)
         {
-            Grupo = grupo, NuevaFila = true, Ancho = "m", Sinonimos = ["verifactu", "entorno", "pruebas", "producción", "aeat"],
+            Grupo = grupo, NuevaFila = true, Ancho = "m", SoloLectura = true, AccionJunto = AccionProduccion, Sinonimos = ["verifactu", "entorno", "pruebas", "producción", "aeat"],
             Opciones = [new("PRUEBAS", "Pruebas (no tiene validez fiscal)"), new("PRODUCCION", "Producción (facturas reales)")],
-            Ayuda = "A qué entorno de la AEAT envía esta empresa sus facturas cuando VeriFactu está activado en Configuración general. " +
-                "En una copia de pruebas de la base de datos siempre se envía a Pruebas, elijas lo que elijas. En la base de datos real, " +
-                "una empresa en Pruebas no puede enviar: pásala a Producción cuando vaya a emitir de verdad.",
+            Ayuda = "A qué entorno de la AEAT envía esta empresa sus facturas cuando VeriFactu está activado en Configuración general. No se cambia aquí: " +
+                "un administrador la pasa a Producción con «Pasar a Producción en VeriFactu…» cuando vaya a emitir de verdad. En una copia de pruebas de la base " +
+                "de datos siempre se envía a Pruebas. En la base de datos real, una empresa en Pruebas no puede enviar.",
         },
     ];
 
@@ -560,45 +573,97 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
 
     private static string Entorno(string? valor) => string.Equals(valor?.Trim(), "PRODUCCION", StringComparison.OrdinalIgnoreCase) ? "PRODUCCION" : "PRUEBAS";
 
+    /// <summary>Guarda el certificado. El entorno no se toca aquí: lo cambian «Pasar a Producción…» y «Volver a Pruebas…»; una fila nueva nace en Pruebas.</summary>
     public async Task<Resultado> GuardarAsync(object clave, RegistroMantenimiento registro, ContextoMantenimiento contexto)
     {
         var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
         var huella = registro.Texto("Huella");
-        var entorno = Entorno(registro.Texto("Entorno"));
         var actual = (await HuellasAsync()).TryGetValue(id, out var h) ? (Existe: true, Huella: h) : (Existe: false, Huella: null);
-        var entornoActual = (await EntornosAsync()).TryGetValue(id, out var ea) ? ea : "PRUEBAS";
-        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && entorno == entornoActual && (actual.Existe || huella is null)) return Resultado.Correcto();
+        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && (actual.Existe || huella is null)) return Resultado.Correcto();
         try
         {
             await bd.EjecutarAsync(async s =>
             {
                 // El número de serie se quita: manda la huella elegida aquí.
                 if (actual.Existe)
-                {
-                    if (!string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase))
-                        await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
-                    await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", entorno, id);
-                }
+                    await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
                 else
                 {
                     // La clave de la maestra no siempre es autonumérica: la siguiente libre vale en los dos casos.
                     var siguiente = Convert.ToInt32(await s.EscalarAsync("SELECT IIf(MAX(IdVeriFactuConfiguracion) Is Null, 0, MAX(IdVeriFactuConfiguracion)) + 1 FROM VeriFactuConfiguracion"), CultureInfo.InvariantCulture);
-                    await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)", siguiente, id, huella, entorno);
+                    await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)", siguiente, id, huella, "PRUEBAS");
                 }
                 return true;
             });
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado.Fallo(ErrorDeExcepcion.Explicar(ex, "Certificado.Guardar", "Los datos de la empresa se han guardado, pero el certificado y el entorno de VeriFactu no.",
-                "No he podido escribir la configuración de VeriFactu de esta empresa en la base de datos.",
-                "Vuelve a elegir el certificado y el entorno y guarda otra vez; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.", Titulo));
+            return Resultado.Fallo(ErrorDeExcepcion.Explicar(ex, "Certificado.Guardar", "Los datos de la empresa se han guardado, pero el certificado no.",
+                "No he podido escribir el certificado de esta empresa en la base de datos.",
+                "Vuelve a elegir el certificado y guarda otra vez; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.", Titulo));
         }
         return Resultado.Correcto();
     }
 
+    public async Task<Resultado<ResultadoAccion>> ProponerAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c)
+    {
+        if (accion == AccionProduccion)
+        {
+            var p = await ComprobarProduccionAsync(registro);
+            if (!p.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(p.Errores);
+            var e = p.Valor;
+            if (e.EnProduccion)
+                return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La empresa {e.Nombre} ya está en Producción en VeriFactu.") { NadaQueHacer = true });
+            return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(
+                $"¿Pasas la empresa {e.Nombre} (NIF {e.Nif}) a Producción en VeriFactu?", null,
+                [
+                    $"El certificado responde en la AEAT: {e.Prueba}",
+                    "Desde ahora, cada factura de esta empresa que se valide con VeriFactu activado se envía a la AEAT con validez fiscal, y no se puede anular: solo rectificar.",
+                    "La cadena de huellas de Producción empieza de cero, separada de la de pruebas.",
+                    e.BdPruebas
+                        ? "Esta base de datos es una copia de pruebas: aquí se seguirá enviando al entorno de pruebas de la AEAT."
+                        : (e.VeriFactuActivo ? "VeriFactu está activado en Configuración general: la próxima factura que se valide ya va a Producción."
+                            : "VeriFactu sigue desactivado en Configuración general: no se envía nada hasta que se active."),
+                ]));
+        }
+        if (accion == AccionPruebas)
+        {
+            var p = await ComprobarPruebasAsync(registro);
+            if (!p.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(p.Errores);
+            var (nombre, enProduccion) = p.Valor;
+            if (!enProduccion)
+                return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La empresa {nombre} ya está en Pruebas en VeriFactu.") { NadaQueHacer = true });
+            return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"¿Devuelves la empresa {nombre} a Pruebas en VeriFactu?", null,
+                ["Aún no ha enviado ninguna factura en Producción, así que no queda nada en la AEAT.",
+                 "En la base de datos real, una empresa en Pruebas no puede validar facturas con VeriFactu activado."]));
+        }
+        return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"¿Ejecuto «{Acciones.First(a => a.Clave == accion).Texto}»?"));
+    }
+
     public async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c)
     {
+        if (accion == AccionProduccion)
+        {
+            var p = await ComprobarProduccionAsync(registro);
+            if (!p.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(p.Errores);
+            if (!p.Valor.EnProduccion)
+            {
+                var cambiado = await CambiarEntornoAsync(p.Valor.Id, "PRODUCCION");
+                if (!cambiado.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(cambiado.Errores);
+            }
+            return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La empresa {p.Valor.Nombre} está en Producción en VeriFactu.", registro.Clave));
+        }
+        if (accion == AccionPruebas)
+        {
+            var p = await ComprobarPruebasAsync(registro);
+            if (!p.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(p.Errores);
+            if (p.Valor.EnProduccion)
+            {
+                var cambiado = await CambiarEntornoAsync(Convert.ToString(registro.Clave, CultureInfo.InvariantCulture)!, "PRUEBAS");
+                if (!cambiado.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(cambiado.Errores);
+            }
+            return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La empresa {p.Valor.Nombre} está en Pruebas en VeriFactu.", registro.Clave));
+        }
         if (registro.Clave is not { } clave)
             return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinGuardar", "No puedo probar el certificado de una empresa que aún no está guardada.", Titulo,
                 "La prueba usa el certificado guardado de la empresa.", "Guarda antes la empresa y su certificado y vuelve a pulsar «Probar el certificado con la AEAT»."));
@@ -607,23 +672,133 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         if (string.IsNullOrWhiteSpace(nif))
             return Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinNif", "La empresa no tiene NIF.", Titulo,
                 "La prueba consulta en la AEAT el NIF de la empresa con su certificado.", "Escríbelo en el campo «CIF» de la empresa, guarda y vuelve a probar."));
-        Proveedores.ResultadoNifAeat r;
-        try
-        {
-            r = consultar is not null ? await consultar(id, nif.Trim(), CancellationToken.None)
-                : await new Integraciones.ConsultaNifAeatVNif(bd).ConsultarAsync(id, nif.Trim(), null);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException)
-        {
-            r = Proveedores.ResultadoNifAeat.SinConsultar(ex is System.Security.Cryptography.CryptographicException
-                ? "No he podido usar el certificado elegido para conectar con la AEAT."
-                : "No he podido conectar con la AEAT: no hay conexión a internet o la AEAT no ha respondido a tiempo.");
-        }
+        var r = await ProbarAsync(id, nif.Trim());
         if (r.Identificado) return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La AEAT responde con este certificado: el NIF {nif.Trim()} es de {r.RazonSocial}."));
         return r.Consultado
             ? Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"La AEAT responde con este certificado, pero no identifica el NIF {nif.Trim()}: {r.Motivo}"))
             : Resultado<ResultadoAccion>.Fallo(new Error("Certificado.SinAeat", r.Motivo ?? "No he podido consultar la AEAT.", Titulo, null,
                 "Comprueba que hay conexión a internet y que el certificado elegido está instalado en este equipo con su clave privada y no ha caducado; luego vuelve a probar."));
+    }
+
+    private async Task<Proveedores.ResultadoNifAeat> ProbarAsync(string id, string nif)
+    {
+        try
+        {
+            return consultar is not null ? await consultar(id, nif, CancellationToken.None)
+                : await new Integraciones.ConsultaNifAeatVNif(bd).ConsultarAsync(id, nif, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException)
+        {
+            return Proveedores.ResultadoNifAeat.SinConsultar(ex is System.Security.Cryptography.CryptographicException
+                ? "No he podido usar el certificado elegido para conectar con la AEAT."
+                : "No he podido conectar con la AEAT: no hay conexión a internet o la AEAT no ha respondido a tiempo.");
+        }
+    }
+
+    /// <summary>Lo que se sabe de la empresa al pasarla a Producción.</summary>
+    private sealed record EmpresaProduccion(string Id, string Nombre, string Nif, bool EnProduccion, bool BdPruebas, bool VeriFactuActivo, string Prueba);
+
+    private static Error SinPermiso(string que) =>
+        new("VeriFactu.SoloAdministradores", $"Solo un administrador puede {que}.", TituloEntorno,
+            "Cambiar el entorno de VeriFactu decide si las facturas de la empresa van a la AEAT con validez fiscal.",
+            "Pídeselo a un miembro del grupo Administradores, o que te den la acción «Pasar una empresa a Producción en VeriFactu» en Grupos y permisos.");
+
+    private static Error SinGuardar() =>
+        new("VeriFactu.EmpresaSinGuardar", "Guarda antes la empresa.", TituloEntorno, "El entorno se cambia sobre la empresa ya guardada.", "Pulsa Guardar y vuelve a pulsar la acción.");
+
+    /// <summary>
+    /// Comprueba que la empresa puede pasar a Producción: quien lo pide es administrador, la empresa tiene NIF y certificado instalado que
+    /// responde en la AEAT, y Configuración general tiene la carpeta de datos y la identificación del sistema informático. Cada falta dice cómo resolverla.
+    /// </summary>
+    private async Task<Resultado<EmpresaProduccion>> ComprobarProduccionAsync(RegistroMantenimiento registro)
+    {
+        if (puedeProduccion is null || !await puedeProduccion()) return Resultado<EmpresaProduccion>.Fallo(SinPermiso("pasar una empresa a Producción en VeriFactu"));
+        if (registro.Clave is not { } clave) return Resultado<EmpresaProduccion>.Fallo(SinGuardar());
+        var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
+        var datos = await bd.EjecutarAsync(async s =>
+        {
+            var empresa = await s.ConsultarPrimeroAsync("SELECT Nombre, CIF FROM Sociedades WHERE IdSociedad = ?", f => (Nombre: f.Texto("Nombre"), Nif: f.Texto("CIF")), id);
+            var vf = await s.ConsultarPrimeroAsync("SELECT CertificateThumbprint, Entorno FROM VeriFactuConfiguracion WHERE IdSociedad = ?",
+                f => (Huella: f.Texto("CertificateThumbprint")?.Replace(" ", "").Trim(), Entorno: f.Texto("Entorno")), id);
+            var esquema = s.LeerEsquema();
+            var bdPruebas = esquema.ExisteColumna("Configuracion", "EntornoPruebas")
+                && await s.EscalarAsync("SELECT TOP 1 EntornoPruebas FROM Configuracion ORDER BY IdConfiguracion") is bool b && b;
+            var general = await s.ConsultarPrimeroAsync(
+                "SELECT TOP 1 VeriFactuActivo, RutaDatosVeriFactu, SistemaInformaticoNombreRazon, SistemaInformaticoNIF, SistemaInformaticoNombre, SistemaId, " +
+                "SistemaInformaticoVersion, SistemaInformaticoNumeroInstalacion FROM Configuracion ORDER BY IdConfiguracion",
+                f => (Activo: f.Logico("VeriFactuActivo"), Faltan: new[]
+                {
+                    ("carpeta de datos de VeriFactu", f.Texto("RutaDatosVeriFactu")), ("nombre del productor", f.Texto("SistemaInformaticoNombreRazon")),
+                    ("NIF del productor", f.Texto("SistemaInformaticoNIF")), ("nombre del sistema", f.Texto("SistemaInformaticoNombre")), ("id del sistema", f.Texto("SistemaId")),
+                    ("versión", f.Texto("SistemaInformaticoVersion")), ("número de instalación", f.Texto("SistemaInformaticoNumeroInstalacion")),
+                }.Where(x => string.IsNullOrWhiteSpace(x.Item2)).Select(x => x.Item1).ToList()));
+            return (empresa, vf, bdPruebas, general);
+        });
+        var nombre = string.IsNullOrWhiteSpace(datos.empresa.Nombre) ? id : datos.empresa.Nombre.Trim();
+        if (Entorno(datos.vf.Entorno) == "PRODUCCION")
+            return Resultado<EmpresaProduccion>.Correcto(new(id, nombre, datos.empresa.Nif?.Trim() ?? "", true, datos.bdPruebas, datos.general.Activo, ""));
+        var errores = new List<Error>();
+        const string RutaGeneral = "Parámetros y tablas › Configuración general";
+        if ((datos.general.Faltan ?? ["toda la configuración general"]) is { Count: > 0 } faltan)
+            errores.Add(new("VeriFactu.ConfiguracionIncompleta", $"Falta en la configuración de VeriFactu: {string.Join(", ", faltan)}.", RutaGeneral,
+                "Sin esos datos no se pueden generar ni enviar los registros de facturación.", $"Complétalos en {RutaGeneral} (apartados VeriFactu e Identificación del sistema informático) y vuelve a pulsar «Pasar a Producción en VeriFactu…»."));
+        if (string.IsNullOrWhiteSpace(datos.empresa.Nif))
+            errores.Add(new("VeriFactu.EmpresaSinNif", $"La empresa {nombre} no tiene NIF.", TituloEntorno, "Los registros de VeriFactu van con el NIF del emisor.",
+                "Escríbelo en el campo «CIF» de la empresa, guarda y vuelve a pulsar la acción."));
+        if (string.IsNullOrEmpty(datos.vf.Huella))
+            errores.Add(new("VeriFactu.SinCertificado", $"La empresa {nombre} no tiene certificado digital.", TituloEntorno, "VeriFactu envía cada factura firmada con el certificado de la empresa.",
+                "Elige su certificado en «Certificado digital», guarda y vuelve a pulsar la acción."));
+        else if ((certificados ?? AlmacenCertificados.CertificadosEquipo)().All(x => !string.Equals(x.Huella, datos.vf.Huella, StringComparison.OrdinalIgnoreCase)))
+            errores.Add(new("VeriFactu.CertificadoNoInstalado", $"El certificado de la empresa {nombre} no está instalado en este equipo con su clave privada, o ha caducado.", TituloEntorno, null,
+                "Instálalo (doble clic en el .pfx) o elige otro en «Certificado digital», guarda y vuelve a pulsar la acción."));
+        if (errores.Count > 0) return Resultado<EmpresaProduccion>.Fallo(errores);
+
+        var prueba = await ProbarAsync(id, datos.empresa.Nif!.Trim());
+        if (!prueba.Consultado)
+            return Resultado<EmpresaProduccion>.Fallo(new Error("VeriFactu.CertificadoSinAeat",
+                $"No he podido comprobar el certificado de {nombre} con la AEAT: {prueba.Motivo ?? "no responde"}", TituloEntorno,
+                "Antes de pasar a Producción, el certificado tiene que responder en la AEAT.",
+                "Comprueba la conexión a internet y el certificado (botón «Probar el certificado con la AEAT») y vuelve a pulsar la acción."));
+        var texto = prueba.Identificado ? $"el NIF {datos.empresa.Nif.Trim()} es de {prueba.RazonSocial}." : $"no identifica el NIF {datos.empresa.Nif.Trim()} ({prueba.Motivo}).";
+        return Resultado<EmpresaProduccion>.Correcto(new(id, nombre, datos.empresa.Nif.Trim(), false, datos.bdPruebas, datos.general.Activo, texto));
+    }
+
+    /// <summary>Volver a Pruebas: solo un administrador y solo si la empresa no tiene ningún envío a la AEAT en Producción.</summary>
+    private async Task<Resultado<(string Nombre, bool EnProduccion)>> ComprobarPruebasAsync(RegistroMantenimiento registro)
+    {
+        if (puedeProduccion is null || !await puedeProduccion()) return Resultado<(string, bool)>.Fallo(SinPermiso("devolver una empresa a Pruebas en VeriFactu"));
+        if (registro.Clave is not { } clave) return Resultado<(string, bool)>.Fallo(SinGuardar());
+        var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
+        var (nombre, entorno, envios) = await bd.EjecutarAsync(async s =>
+        {
+            var n = await s.EscalarAsync("SELECT Nombre FROM Sociedades WHERE IdSociedad = ?", id) as string;
+            var e = await s.EscalarAsync("SELECT Entorno FROM VeriFactuConfiguracion WHERE IdSociedad = ?", id) as string;
+            var enviados = Convert.ToInt32(await s.EscalarAsync(
+                "SELECT COUNT(*) FROM (VeriFactuEnvios AS v INNER JOIN Facturas AS f ON v.IdFactura = f.IdFactura) " +
+                "INNER JOIN SociedadesEjercicios AS se ON f.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE se.IdSociedad = ? AND v.Entorno = 'PRODUCCION'", id), CultureInfo.InvariantCulture);
+            return (string.IsNullOrWhiteSpace(n) ? id : n.Trim(), Entorno(e), enviados);
+        });
+        if (entorno == "PRODUCCION" && envios > 0)
+            return Resultado<(string, bool)>.Fallo(new Error("VeriFactu.ConEnviosProduccion",
+                $"La empresa {nombre} no puede volver a Pruebas: ya tiene {envios} envío{(envios == 1 ? "" : "s")} a la AEAT en Producción.", TituloEntorno,
+                "Sus facturas de Producción ya están en la AEAT con validez fiscal y su cadena de huellas sigue en Producción.",
+                "Déjala en Producción. Para probar VeriFactu, usa una copia de pruebas de la base de datos."));
+        return Resultado<(string, bool)>.Correcto((nombre, entorno == "PRODUCCION"));
+    }
+
+    private async Task<Resultado> CambiarEntornoAsync(string id, string entorno)
+    {
+        try
+        {
+            await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", entorno, id));
+            return Resultado.Correcto();
+        }
+        catch (ExcepcionDatos ex)
+        {
+            return Resultado.Fallo(ErrorDeExcepcion.Explicar(ex, "VeriFactu.CambiarEntorno", "No se ha cambiado el entorno de VeriFactu.",
+                "No he podido escribir el entorno de VeriFactu de esta empresa en la base de datos.",
+                "Vuelve a pulsar la acción; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.", TituloEntorno));
+        }
     }
 }
 

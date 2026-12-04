@@ -26,6 +26,13 @@ public interface IComplementoMantenimiento
     Task<Resultado> GuardarAsync(object clave, RegistroMantenimiento registro, ContextoMantenimiento contexto);
 
     Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto);
+
+    /// <summary>
+    /// Propuesta de una acción <see cref="AccionMantenimiento.ConPropuesta"/> del complemento: lo que se va a hacer, para que el operador lo
+    /// confirme. Por defecto, la pregunta genérica «¿Ejecuto…?».
+    /// </summary>
+    Task<Resultado<ResultadoAccion>> ProponerAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
+        Task.FromResult(Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"¿Ejecuto «{Acciones.First(a => a.Clave == accion).Texto}»?")));
 }
 
 /// <summary>
@@ -101,9 +108,7 @@ public sealed class ProveedorConComplemento(IProveedorMantenimiento original, IC
         EsDelComplemento(accion) ? complemento.EjecutarAsync(accion, registro, contexto) : original.EjecutarAsync(accion, registro, contexto);
 
     public Task<Resultado<ResultadoAccion>> ProponerAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento contexto) =>
-        EsDelComplemento(accion)
-            ? Task.FromResult(Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"¿Ejecuto «{Acciones.First(a => a.Clave == accion).Texto}»?")))
-            : original.ProponerAsync(accion, registro, contexto);
+        EsDelComplemento(accion) ? complemento.ProponerAsync(accion, registro, contexto) : original.ProponerAsync(accion, registro, contexto);
 
     public string TituloRegistro(RegistroMantenimiento registro) => original.TituloRegistro(registro);
     public string? SubtituloRegistro(RegistroMantenimiento registro) => original.SubtituloRegistro(registro);

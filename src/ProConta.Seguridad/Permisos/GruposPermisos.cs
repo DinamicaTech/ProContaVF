@@ -22,6 +22,7 @@ public static class CatalogoAcciones
         new(Acciones.FacturasEditar, "Editar facturas", "Facturas", "Crear y modificar borradores de facturas de venta y de compra"),
         new(Acciones.FacturasValidar, "Validar facturas", "Facturas", "Validar un borrador: le da número y lo contabiliza"),
         new(Acciones.FacturasRectificar, "Rectificar facturas", "Facturas", "Emitir facturas rectificativas de facturas validadas"),
+        new(Acciones.VeriFactuProduccion, "Pasar una empresa a Producción en VeriFactu", "Facturas", "Desde entonces sus facturas se envían a la AEAT con validez fiscal; también devolverla a Pruebas si aún no ha enviado nada"),
         new(Acciones.TrimestreCambiar, "Cambiar el trimestre activo", "Contabilidad", "Cambiar el trimestre en el que se trabaja"),
         new(Acciones.LiquidacionIva, "Liquidar el IVA", "Contabilidad", "Liquidar el IVA de un trimestre y deshacerlo; cierra el trimestre"),
         new(Acciones.Amortizacion, "Amortizar los activos", "Contabilidad", "Confirmar y deshacer la amortización de un periodo"),
@@ -90,7 +91,7 @@ public sealed record EstadoPermisos(
         var filas = Permisos.Where(p => string.Equals(p.Accion, accion, StringComparison.OrdinalIgnoreCase)).ToList();
         if (filas.Count == 0)
         {
-            if (string.Equals(accion, Acciones.Operadores, StringComparison.OrdinalIgnoreCase)) return EsAdministrador(op);
+            if (Acciones.SoloAdministradores(accion)) return EsAdministrador(op);
             return Acciones.Respaldo(accion) is not { } r || Puede(op, r);
         }
         var grupos = GruposActivos(op.IdOperador);
@@ -112,7 +113,7 @@ public sealed record EstadoPermisos(
         var filas = Permisos.Where(p => string.Equals(p.Accion, accion, StringComparison.OrdinalIgnoreCase)).Select(p => p.Grupo).ToList();
         if (filas.Count == 0)
         {
-            if (string.Equals(accion, Acciones.Operadores, StringComparison.OrdinalIgnoreCase))
+            if (Acciones.SoloAdministradores(accion))
                 return new(TipoQuien.Grupos, "Solo Administradores (sin configurar)");
             if (Acciones.Respaldo(accion) is { } r)
             {
