@@ -62,6 +62,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-03 14:04 · Validado por el propietario: fecha y ejercicio de emisión (PR #247).
 - 2026-12-04 09:20 · El PDF de una factura con VeriFactu lo decide facturacion/verifactu/pdf-qr: la aceptada lleva el QR de su alta aceptada (y la marca de pruebas si se aceptó en el entorno de pruebas); la pendiente de la AEAT sale como PDF temporal con su número, sin QR, y no se archiva.
 - 2026-12-04 12:35 · El logo de la empresa va al PDF de la factura y de la proforma con la resolución original de su fichero, con el mismo tamaño y posición del diseño (antes salía a 96 ppp, unos 280 píxeles de ancho, y se veía pixelado). Lo hace el motor PDF (informes/reporting 2026-12-04 12:35). El PDF pesa más o menos lo que pese el fichero del logo. El QR de VeriFactu sigue como lo dibuja FastReport.
+- 2026-12-04 12:33 · Validado por el propietario: el logo con su resolución original en el PDF (PR #258).
 
 ## Requirements
 - 2026-11-08 11:29 · Si es una factura validada, pero no exportada a Verifactu, se puede modificar cualquier campo o línea.
@@ -111,6 +112,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-03 13:51 · Sí, con Verifactu ya será todo más estricto. La fecha será ya siempre la del día en la que se valide la factura. No se podrá validar una factura en un ejercicio que no sea el year(today())
 - 2026-12-04 09:20 · Derived from facturacion/verifactu/pdf-qr: el PDF de la factura lleva el QR y las marcas de VeriFactu, y el de una pendiente de la AEAT no se archiva.
 - 2026-12-04 12:16 · La resolución del logo de la empresa en la factura de venta es muy baja, cuando el logo suministrado (C:\docs\proconta\datos\imagenes\logoDinamica.jpg) tiene buena resolución
+- 2026-12-04 12:33 · Ok, ahora está perfecto.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: el ente, su servicio, las series y la consulta del listado, con pruebas sin BD (cálculo, reglas y asiento) y contra Access (validar numera y contabiliza, total cero, retención sin cuenta, rectificativa, duplicar, numeración concurrente y conflicto de versión). Pendiente: ejecutar las pruebas Access y las migraciones en el equipo del propietario; comprobar el formato del número con las series reales; VeriFactu, PDF, correo y programadas quedan fuera de este desarrollo.
