@@ -300,16 +300,6 @@ public sealed class VentasTests
         Assert.NotEqual(r[0].Huella(), (r[0] with { TotalAmount = 1400m }).Huella());
         Assert.Equal(r[0].Huella(), (r[0] with { TravellerName = "Otro" }).Huella());
     }
-}
-
-[Trait("Area", "Facturacion")]
-internal static class VentasPrueba
-{
-    public static VentaPorFacturar ConId(this VentaPorFacturar v, int id)
-    {
-        typeof(VentaPorFacturar).GetProperty(nameof(VentaPorFacturar.IdVentaPorFacturar))!.SetValue(v, id);
-        return v;
-    }
 
     // ---------- email del huésped (facturacion/reservas 2026-12-04 13:40) ----------
 
@@ -326,4 +316,14 @@ internal static class VentasPrueba
     [InlineData("ana-x7k2@guest.airbnb.com", "ana-x7k2@guest.airbnb.com")]
     public void El_email_ficticio_de_la_plataforma_no_identifica_al_huesped(string email, string? esperado) =>
         Assert.Equal(esperado, ServicioVentas.EmailDelHuesped(email));
+}
+
+[Trait("Area", "Facturacion")]
+internal static class VentasPrueba
+{
+    public static VentaPorFacturar ConId(this VentaPorFacturar v, int id)
+    {
+        typeof(VentaPorFacturar).GetProperty(nameof(VentaPorFacturar.IdVentaPorFacturar))!.SetValue(v, id);
+        return v;
+    }
 }

@@ -658,7 +658,7 @@ public sealed class VentasAccessTests : IDisposable
             return 0;
         });
         var totales = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal FROM Facturas ORDER BY IdFactura", x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal"))));
-        var sumas = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(ImporteDebe) AS D, SUM(ImporteHaber) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
+        var sumas = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(IIF(ImporteDebe IS NULL, 0, ImporteDebe)) AS D, SUM(IIF(ImporteHaber IS NULL, 0, ImporteHaber)) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
             x => (x.Texto("CuentaContable"), x.Decimal("D"), x.Decimal("H"))));
 
         var r = await servicio.CorregirHuespedesConEmailFicticioAsync("T01", _actor);
@@ -689,7 +689,7 @@ public sealed class VentasAccessTests : IDisposable
         }
         // Ni importes ni cuentas cambian: cada factura suma lo mismo y cada cuenta tiene el mismo debe y haber.
         Assert.Equal(totales, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal FROM Facturas ORDER BY IdFactura", x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal")))));
-        Assert.Equal(sumas, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(ImporteDebe) AS D, SUM(ImporteHaber) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
+        Assert.Equal(sumas, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT SUM(IIF(ImporteDebe IS NULL, 0, ImporteDebe)) AS D, SUM(IIF(ImporteHaber IS NULL, 0, ImporteHaber)) AS H, CuentaContable FROM Apuntes GROUP BY CuentaContable ORDER BY CuentaContable",
             x => (x.Texto("CuentaContable"), x.Decimal("D"), x.Decimal("H")))));
         Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Terceros WHERE Email = ?", ficticio));
         Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Facturas WHERE EmailCliente = ?", ficticio));
