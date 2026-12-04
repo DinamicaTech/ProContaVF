@@ -78,6 +78,32 @@ public sealed class LiquidacionIvaAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task UnaPresentacionDeLaConsultaAeatSinJustificanteNoEsLoPresentado()
+    {
+        // revision-incidencias 2026-12-04: dada de alta desde la consulta a la AEAT se graba con resultado 0; liquidar ese 0 llevaba todo a la 6391.
+        await PrepararAsync(trimestreActivo: 3);
+        await Bd.EjecutarAsync(async s =>
+        {
+            var pruebas = s.LeerEsquema().ExisteColumna("Configuracion", "EntornoPruebas") && await s.EscalarAsync("SELECT TOP 1 EntornoPruebas FROM Configuracion") is bool b && b;
+            return await s.EjecutarAsync(
+                "INSERT INTO PresentacionesAeat (IdSociedad, Modelo, Ejercicio, Periodo, Entorno, FechaHora, Csv, Justificante, Importe, Resultado, Fichero, Origen) " +
+                "VALUES (?, '303', 2026, '1T', ?, ?, 'CSVSINTETICO0001', '3030000000001', 0, 0, '(presentada fuera del programa)', 'AEAT')",
+                "T01", pruebas ? "PRUEBAS" : "PRODUCCION", new DateTime(2026, 4, 18));
+        });
+        var servicio = Servicio(new DateTime(2026, 11, 16));
+        Assert.Null(await servicio.PresentadoAsync(_ctx, 1));
+        // Sin lo presentado, se propone lo calculado (aquí, sin libros, el 303 da 0) y no se avisa de ninguna presentación.
+        var p = (await servicio.ProponerAsync(_ctx, 1)).Valor;
+        Assert.Equal(p.ResultadoCalculado, p.ImporteLiquidado);
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("se presentó", StringComparison.Ordinal));
+
+        // Con el justificante leído, su resultado es lo presentado y es lo que se propone.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PresentacionesAeat SET Resultado = 180, Importe = 180, CasillasJustificante = '71=180' WHERE Csv = 'CSVSINTETICO0001'"));
+        Assert.Equal(180m, (await servicio.PresentadoAsync(_ctx, 1))!.Resultado);
+        Assert.Contains((await servicio.ProponerAsync(_ctx, 1)).Valor.Lineas, l => l.Cuenta == "4750000" && l.Haber == 180m);
+    }
+
+    [Fact]
     public async Task RepetirEnElTrimestreCerradoPideMotivoYNoDuplica()
     {
         await PrepararAsync(trimestreActivo: 3);

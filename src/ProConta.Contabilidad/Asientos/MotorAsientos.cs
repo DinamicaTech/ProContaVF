@@ -17,9 +17,11 @@ public sealed record CambioApunte(Guid IdLote, DateTime FechaHora, string Operad
 /// de la factura, compras/factura-compra/contabilizacion 2026-11-05 11:24). Antes recibe los asientos del lote que se
 /// van a borrar (para quitar lo que los referencia); Despues, los nuevos. Si Despues falla, no se guarda nada.
 /// </summary>
+/// <param name="AlPrincipio">Antes de leer los asientos del lote (p. ej. pasar al lote un asiento que se va a rehacer).</param>
 public sealed record TrabajoLote(
     Func<ISesionDatos, IReadOnlyList<int>, Task>? Antes = null,
-    Func<ISesionDatos, IReadOnlyList<int>, Task<Resultado>>? Despues = null);
+    Func<ISesionDatos, IReadOnlyList<int>, Task<Resultado>>? Despues = null,
+    Func<ISesionDatos, Task<Resultado>>? AlPrincipio = null);
 
 /// <summary>
 /// Opciones de un lote automático. <see cref="LibroExterno"/>: el lote copia un libro contable externo ya cerrado en su
@@ -47,6 +49,12 @@ public sealed record OpcionesLote(bool LibroExterno = false, bool DiferirSaldos 
     /// <see cref="TrimestreLiquidado"/> 4, como la regularización de la prorrata.
     /// </summary>
     public const string MotorFacturasPendientes = "contabilidad/procesos/facturas-pendientes-recibir";
+
+    /// <summary>
+    /// Motor propietario de los lotes de las facturas de compra (compras/factura-compra): puede pedir <see cref="TrimestreLiquidado"/>
+    /// para corregir una factura en su trimestre cerrado cuando el 303 presentado ya la recogía así (revision-incidencias 2026-12-04).
+    /// </summary>
+    public const string MotorFacturasCompra = "compras/factura-compra";
 
     /// <summary>
     /// Si el asiento cae en el trimestre que liquida el lote (<see cref="TrimestreLiquidado"/>, contabilidad/procesos/liquidacion-iva
@@ -484,6 +492,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         var abierto = await ComprobarEjercicioAbiertoAsync(s, contexto, externo);
         if (!abierto.EsCorrecto) return Fallo(abierto.Errores);
 
+        if (enLaTransaccion?.AlPrincipio is { } alPrincipio && await alPrincipio(s) is { EsCorrecto: false } previo) return Fallo(previo.Errores);
         var anteriores = await IdsDelLoteAsync(s, contexto, lote);
         if (enLaTransaccion?.Antes is { } antes) await antes(s, anteriores);
         // Los asientos que ya tiene el lote se reutilizan en orden (cambian sus apuntes, no su número), y solo se
@@ -1278,6 +1287,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
     private static Error? ValidarLiquidacion(IdentidadLote lote, OpcionesLote? opciones) =>
         opciones?.TrimestreLiquidado is not null && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorLiquidacionIva, StringComparison.Ordinal)
             && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorFacturasPendientes, StringComparison.Ordinal)
+            && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorFacturasCompra, StringComparison.Ordinal)
             ? new Error("Asientos.TrimestreLiquidadoNoPermitido", "Este lote no puede grabarse en un trimestre cerrado.", lote.ToString(),
                 "Solo la liquidación del IVA graba su propio asiento en el trimestre cerrado que liquida.",
                 "Fecha el asiento en el trimestre activo.")

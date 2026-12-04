@@ -98,6 +98,19 @@ public sealed class SaludIncidenciasTests
     }
 
     [Fact]
+    public void S3_UnaLiquidacionACeroSeReconocePorSuRegistro()
+    {
+        // revision-incidencias 2026-12-04: liquidada a 0 € no toca la 4750 ni la 4700; se reconoce por LiquidacionesIva.
+        var apuntes = new[]
+        {
+            A("4770001", new(2026, 2, 10), 0m, 1000m, asiento: 1), A("4720001", new(2026, 2, 12), 300m, 0m, asiento: 2),
+            A("4770001", new(2026, 3, 31), 1000m, 0m, asiento: 9) with { DeLiquidacionIva = true }, A("4720001", new(2026, 3, 31), 0m, 350m, asiento: 9) with { DeLiquidacionIva = true },
+        };
+        var e = Unico(RevisionLiquidacionIncompleta.Evaluar(apuntes, 2026, Corte));
+        Assert.Equal(["4720001"], e.Destino.Cuentas);
+    }
+
+    [Fact]
     public void S3_LiquidacionCompletaVaAComprobacionesCorrectas()
     {
         var apuntes = new[]

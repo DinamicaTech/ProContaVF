@@ -799,9 +799,13 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     var seguir = _modulo.Dialogos.Preguntar(f.ExportadaEnErp ? "La factura se contabilizó en el ERP" : "El asiento es de un trimestre cerrado",
                         (f.ExportadaEnErp ? "Su asiento del ERP no se toca" : "El asiento actual no se toca") +
                         ": haré un contra-asiento con los datos anteriores y un asiento nuevo con los cambios, con la fecha de la factura o el día 1 del trimestre activo si es anterior.", null,
-                        new OpcionMensaje("Re-exportar", "Hace el contra-asiento y el asiento nuevo", Principal: true),
+                        new OpcionMensaje("Re-exportar", "Hace el contra-asiento y el asiento nuevo en el trimestre activo", Principal: true),
+                        // revision-incidencias 2026-12-04: cuando el 303 presentado ya recogía la factura como queda ahora.
+                        new OpcionMensaje("Corregir en su trimestre", "Rehace el asiento actual en su trimestre cerrado, con su número y su fecha: " +
+                            "úsalo si el 303 presentado ya la declaraba así. Después repite la liquidación del IVA de ese trimestre"),
                         new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
-                    if (seguir != 0) return;
+                    if (seguir is not (0 or 1)) return;
+                    if (seguir == 1) opciones = opciones with { EnSuTrimestre = true };
                 }
                 break;
             }

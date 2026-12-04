@@ -150,7 +150,8 @@ public sealed class RevisionLiquidacionIncompleta : IRevisionSalud
     {
         var del = apuntes.Where(a => a.Ejercicio == ejercicio).ToList();
         // Asientos de liquidación: abonan la 4750 o cargan la 4700 (no la apertura), con el trimestre al que se asignan.
-        var liquidaciones = del.Where(a => a.TipoAsiento != 1 && ((a.Cuenta.StartsWith("4750", StringComparison.Ordinal) && a.Haber > 0) || (a.Cuenta.StartsWith("4700", StringComparison.Ordinal) && a.Debe > 0)))
+        // También el de una liquidación grabada aunque no toque ninguna de las dos (a 0 €; revision-incidencias 2026-12-04).
+        var liquidaciones = del.Where(a => a.TipoAsiento != 1 && (a.DeLiquidacionIva || (a.Cuenta.StartsWith("4750", StringComparison.Ordinal) && a.Haber > 0) || (a.Cuenta.StartsWith("4700", StringComparison.Ordinal) && a.Debe > 0)))
             .GroupBy(a => a.IdAsiento).Select(g => (Id: g.Key, Trimestre: RevisionPlazosIva.TrimestreLiquidado(g.Min(a => a.Fecha))))
             .Where(x => x.Trimestre.Anio == ejercicio).ToList();
         var problemas = new List<(int Q, string Cuenta, decimal Saldo)>();

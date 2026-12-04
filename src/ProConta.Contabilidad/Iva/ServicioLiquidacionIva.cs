@@ -1,6 +1,7 @@
 using System.Globalization;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Cuentas;
+using ProConta.Contabilidad.Presentacion;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
@@ -302,11 +303,17 @@ public sealed class ServicioLiquidacionIva(IBaseDatos bd, IMotorAsientos motor, 
         var esquema = s.LeerEsquema();
         if (!esquema.ExisteTabla("PresentacionesAeat")) return null;
         var pruebas = esquema.ExisteColumna("Configuracion", "EntornoPruebas") && await s.EscalarAsync("SELECT TOP 1 EntornoPruebas FROM Configuracion") is bool b && b;
+        // Una presentación de fuera del programa dada de alta desde la consulta a la AEAT no tiene importe (se graba a 0) hasta que se lee su
+        // justificante: no es lo presentado, y liquidar ese 0 lleva todo el resultado a la 6391 (revision-incidencias 2026-12-04).
+        var origen = esquema.ExisteColumna("PresentacionesAeat", "Origen") ? "Origen" : "Null AS Origen";
+        var casillas = esquema.ExisteColumna("PresentacionesAeat", "CasillasJustificante") ? "CasillasJustificante" : "Null AS CasillasJustificante";
         var filas = await s.ConsultarAsync(
-            "SELECT Resultado, Csv, Justificante, FechaHora FROM PresentacionesAeat WHERE IdSociedad = ? AND Modelo = '303' AND Ejercicio = ? AND Periodo = ? AND Entorno = ? ORDER BY FechaHora DESC, IdPresentacionAeat DESC",
-            f => new Presentado303(f.DecimalNulo("Resultado") ?? 0m, f.Texto("Csv") ?? "", f.Texto("Justificante") ?? "", f.Fecha("FechaHora")),
+            $"SELECT Resultado, Csv, Justificante, FechaHora, {origen}, {casillas} FROM PresentacionesAeat WHERE IdSociedad = ? AND Modelo = '303' AND Ejercicio = ? AND Periodo = ? AND Entorno = ? " +
+            "ORDER BY FechaHora DESC, IdPresentacionAeat DESC",
+            f => (P: new Presentado303(f.DecimalNulo("Resultado") ?? 0m, f.Texto("Csv") ?? "", f.Texto("Justificante") ?? "", f.Fecha("FechaHora")),
+                SinImporte: f.Texto("Origen") == PresentacionGuardada.OrigenAeat && string.IsNullOrWhiteSpace(f.Texto("CasillasJustificante"))),
             ctx.IdSociedad, (short)ctx.Ejercicio, $"{trimestre}T", pruebas ? "PRUEBAS" : "PRODUCCION");
-        return filas.FirstOrDefault();
+        return filas.Where(x => !x.SinImporte).Select(x => x.P).FirstOrDefault();
     });
 
     public Task<int?> TrimestreActivoAsync(ContextoSociedadEjercicio ctx) => bd.EjecutarAsync(async s =>
