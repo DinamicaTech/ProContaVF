@@ -584,6 +584,31 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_del_erp_enlazada_con_su_asiento_de_contasol_se_reexporta_con_contra_asiento()
+    {
+        // revision-incidencias 2026-12-04 (Amazon, asiento 11375): la factura del ERP con IdAsientoContable de un asiento importado.
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        var erp = await ContabilizarEnErpAsync(f, conLibro: true);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET IdAsientoContable = ? WHERE IdRegistro = ?", erp, f.IdRegistro));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE IVASoportado SET IdAsiento = ? WHERE IdAsiento Is Null", erp));
+        var servicio = Servicio();
+        var g = await RecargarAsync(f.IdRegistro);
+        Assert.Equal((erp, true), ((await servicio.EstadoAsync(g.IdRegistro)).IdAsiento, (await servicio.EstadoAsync(g.IdRegistro)).DelErp));
+        Assert.True(await servicio.TrimestreCerradoAsync(g));
+
+        // Corregida en su trimestre (el 2T, el del asiento del ERP): contra-asiento y asiento nuevo con su fecha; el del ERP no se toca.
+        g.Concepto = "Corregida";
+        var r = await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false, EnSuTrimestre: true), guardarCambios: true);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var motor = new MotorAsientosAccess(Bd);
+        Assert.NotNull(await motor.ObtenerAsync(erp));
+        Assert.Equal(new DateTime(2026, 5, 12), (await motor.ObtenerAsync(r.Valor.IdContraAsiento!.Value))!.FechaContable);
+        Assert.Equal(new DateTime(2026, 5, 12), (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!.FechaContable);
+        Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(ImporteTotalFactura) FROM IVASoportado WHERE IdAsiento IN (?, ?)", erp, r.Valor.IdContraAsiento))));
+    }
+
+    [Fact]
     public async Task Sin_cuenta_de_gasto_o_con_un_tipo_de_iva_sin_cuenta_calculable_no_exporta_nada()
     {
         await EmpresaAsync();

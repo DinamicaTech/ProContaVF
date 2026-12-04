@@ -140,6 +140,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                     fila.Numero, fila.Cuenta);
             return new EstadoExportacionCompra(0, erp?.IdAsiento, null, null, null, DelErp: true);
         }
+        // Del ERP pero ya enlazada con su asiento de ContaSol (IdAsientoContable de un asiento que no es de Compras): también es del ERP.
+        // Sin esto, re-exportar hacía un asiento nuevo en el trimestre activo sin anular el de ContaSol (revision-incidencias 2026-12-04).
+        if (fila.Exportada && fila.Asiento is int enlazado && fila.Anulado is null && fila.Generacion == 0
+            && await s.EscalarAsync("SELECT MotorPropietario FROM Asientos WHERE IdAsiento = ?", enlazado) is var motor
+            && !string.Equals(motor as string, AsientoCompra.MotorPropietario, StringComparison.Ordinal))
+            return new EstadoExportacionCompra(0, enlazado, null, null, null, DelErp: true);
         var lote = AsientoCompra.Lote(idRegistro, fila.Generacion);
         // El trimestre del lote es el menor de los periodos de IVA de sus registros: si uno ya está cerrado, el lote no se toca.
         var periodos = await s.ConsultarAsync(
