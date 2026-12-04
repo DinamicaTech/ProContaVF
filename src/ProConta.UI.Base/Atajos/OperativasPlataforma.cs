@@ -28,6 +28,12 @@ public static class OperativasPlataforma
     public const string AbrirBuscador = "Campo.AbrirBuscador";
     public const string Vaciar = "Campo.Vaciar";
 
+    /// <summary>Id de la operativa que abre el acceso rápido de la posición <paramref name="posicion"/> (1 a 9) de la cabecera.</summary>
+    public static string AccesoRapido(int posicion) => $"Contenedor.AccesoRapido{posicion}";
+
+    /// <summary>Cuántos accesos rápidos tienen tecla (Alt+1 … Alt+9).</summary>
+    public const int AccesosRapidosConTecla = 9;
+
     private static Operativa G(string id, string t, string d, string c, string tecla, string donde, string? antes = null) =>
         new(id, t, d, AmbitoAtajo.Global, c, tecla) { Donde = donde, Antes = antes };
 
@@ -47,6 +53,11 @@ public static class OperativasPlataforma
         G(AlternarMenu, "Mostrar u ocultar el menú lateral", "Oculta el menú lateral para ganar espacio, o lo vuelve a mostrar", "—", "Ctrl+Mayús+M", "Separador del menú lateral"),
         G(BuscarAcciones, "Buscar pantallas y acciones", "Abrirá el buscador para ir a una pantalla o ejecutar una acción por su nombre (aún no existe)", "—", "Ctrl+Mayús+F", "Cabecera"),
         G(AyudaTeclado, "Atajos de esta pantalla", "Enseña las teclas de la pantalla activa y las globales", "—", "F1", "Cabecera"),
+
+        // Accesos rápidos de la cabecera (usabilidad/accesos-rapidos-personalizables 2026-12-04 14:45).
+        .. Enumerable.Range(1, AccesosRapidosConTecla).Select(n => G(AccesoRapido(n), $"Acceso rápido {n}",
+            $"Abre la opción que está en la posición {n} de los accesos rápidos de la cabecera (los añades con clic derecho en el menú lateral)", "Con acceso en esa posición",
+            $"Alt+{n}", "Accesos rápidos de la cabecera")),
 
         C(Actualizar, "Actualizar", "Vuelve a leer los datos de la pantalla", "—", "F5", "Menú contextual y cabecera de las pantallas"),
         C(Buscar, "Ir a la búsqueda", "Pone el cursor en la caja de búsqueda de la pantalla", "—", "Ctrl+F", "Caja de búsqueda", "Ctrl+K en Parámetros y tablas"),

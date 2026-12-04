@@ -73,6 +73,20 @@ public sealed class OpcionNavegacion(string titulo, Geometry? icono, bool dispon
     /// <summary>Conecta el título de un grupo plegable con el menú al que pertenece.</summary>
     public void ConectarPlegado(Action alternar) => _plegar = new ComandoDelegado(alternar);
 
+    /// <summary>Identidad de la opción para los accesos rápidos: su título (la misma opción en dos sitios del menú es una sola).</summary>
+    public string Id => Titulo;
+
+    /// <summary>Lo que hace la opción (también en un grupo plegable, donde <see cref="Comando"/> despliega).</summary>
+    public ICommand? ComandoOpcion => comando;
+
+    /// <summary>Se puede tener como acceso rápido: abre una pantalla o un proceso, no es un título de grupo ni Inicio (usabilidad/accesos-rapidos-personalizables).</summary>
+    public bool PuedeSerAcceso { get; set; }
+
+    private bool _enAccesos;
+
+    /// <summary>Está en los accesos rápidos del operador: lleva una estrella en el menú.</summary>
+    public bool EnAccesos { get => _enAccesos; set => Fijar(ref _enAccesos, value); }
+
     public Thickness Sangria => EsNieta ? new Thickness(28, 0, 0, 0) : EsHija ? new Thickness(14, 0, 0, 0) : new Thickness(0);
     public FontWeight Peso => EsHija && !EsPlegable || EsNieta ? FontWeights.Normal : FontWeights.SemiBold;
     public bool ConPunto => EsHija || EsNieta;
@@ -1021,6 +1035,7 @@ public partial class VentanaPrincipal : Window
         foreach (var o in opciones.Where(o => o.EsPlegable))
             o.ConectarPlegado(() => ProConta.UI.Base.Navegacion.MenuPlegable.Alternar(opciones, o));
         Navegacion.ItemsSource = opciones;
+        IniciarAccesosRapidos(opciones, bd, sesion.IdOperador);
         RefrescarEstado();
     }
 

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accesos rápidos ProConta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: maqueta de la ventana principal de ProContaVF, tal cual se verá en WPF
+   IDEA la propia ventana del programa: cabecera marino, menú lateral, pestañas, barra de estado
+   PICTURE la cabecera con la tira de accesos rápidos entre el contexto y el operador
+   COLOUR tokens de ProConta: marino #14213A, acento naranja #F4A259, fondo #F1EEE7
+   TYPE IBM Plex Sans (texto) + Bricolage Grotesque solo en la marca, como el programa
+   LAYOUT ventana a toda la página; panel de notas de la maqueta en la pestaña Inicio */
+:root{color-scheme:light;--marino:#14213A;--marino2:#22314F;--acento:#F4A259;--acento2:#D9622B;--fondo:#F1EEE7;--fondo2:#FBFAF7;--linea:#ECE8DE;--linea3:#E1DDD2;--tinta:#16213A;--texto2:#3B4252;--apagado:#646A78;--azul:#1D5C8C;--sel:#E8F0F9;--aviso:#FFF6E0;--avisob:#E2CF8F}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--fondo);color:var(--tinta);font:12.5px/1.45 "IBM Plex Sans","Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit}
+svg.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cab{height:44px;background:var(--marino);color:#fff;display:flex;align-items:center;padding:0 12px;gap:0;flex:none}
+.logo{width:24px;height:24px;border-radius:6px;background:var(--acento);display:grid;place-items:center;font-weight:700;flex:none}
+.marca{font:700 16px "Bricolage Grotesque","Segoe UI",sans-serif;margin:0 16px 0 8px;flex:none}
+.ctx{display:flex;align-items:center;border:1px solid #ffffff33;border-radius:6px;padding:4px 10px;flex:none;white-space:nowrap;color:#fff}
+.ctx svg{color:#AEB8CC}
+.ctx .sep,.cab .sep{width:1px;height:16px;background:#ffffff33;margin:0 12px;flex:none}
+.ctx b{font-weight:600;margin-left:6px}
+.ctx span{margin-left:6px}
+.zona{flex:1;display:flex;align-items:center;gap:4px;overflow:hidden;height:100%;padding-right:12px}
+.ar{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:#ffffff10;color:#E6EAF2;cursor:pointer;white-space:nowrap;flex:none}
+.ar:hover{background:#ffffff24;border-color:#ffffff30}
+.ar:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.ar.activa{background:#ffffff2e;border-color:var(--acento)}
+.ar svg{color:#C9D1E0}
+.ar.arr{opacity:.4}
+.ar.sobre{box-shadow:-3px 0 0 var(--acento)}
+.mas{background:transparent;border-color:#ffffff33}
+.pista{color:#AEB8CC;font-size:11.5px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op{display:flex;align-items:center;gap:8px;flex:none;cursor:pointer}
+.op .av{width:26px;height:26px;border-radius:50%;background:var(--acento);display:grid;place-items:center;font-weight:700;font-size:11px}
+.cuerpo{flex:1;display:flex;overflow:hidden}
+nav{width:228px;background:var(--marino);color:#E6EAF2;overflow:auto;padding:10px 8px;flex:none}
+.op-nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;margin:1px 0;cursor:pointer;user-select:none}
+.op-nav:hover{background:#ffffff1f}
+.op-nav.act{background:var(--acento);color:#16213A}
+.op-nav.h{padding-left:34px}.op-nav.n{padding-left:48px}
+.op-nav .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op-nav .fl{color:#C9D1E0;font-size:13px}
+.op-nav .est{color:var(--acento);width:12px;height:12px;fill:var(--acento);stroke:none}
+.op-nav.act .est{fill:#16213A}
+.sepv{width:6px;background:var(--linea);flex:none}
+main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--fondo2)}
+.pest{display:flex;gap:2px;padding:6px 8px 0;background:var(--fondo);border-bottom:1px solid var(--linea3);flex:none;overflow:hidden}
+.pe{padding:6px 12px;border-radius:6px 6px 0 0;background:transparent;border:1px solid transparent;border-bottom:0;cursor:pointer;white-space:nowrap;display:flex;gap:8px;align-items:center}
+.pe.act{background:var(--fondo2);border-color:var(--linea3);font-weight:600}
+.pe .x{color:var(--apagado)}
+.area{flex:1;overflow:auto;padding:20px 24px}
+.pie{flex:none;background:var(--fondo);border-top:1px solid var(--linea);padding:4px 12px;display:flex;align-items:center;gap:14px;font-size:11.5px;color:var(--apagado)}
+.pie .pt{width:8px;height:8px;border-radius:50%;background:#1E6B45}
+.pie .av{color:var(--tinta);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pie select{font:inherit;padding:2px 4px;border:1px solid var(--linea3);border-radius:4px;background:#fff}
+h1{font-size:20px;margin:0 0 4px}
+.ver{color:var(--apagado);margin:0 0 16px}
+.notas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;max-width:1240px}
+.tarj{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:14px 16px}
+.tarj h2{font-size:14px;margin:0 0 8px}
+.tarj ol,.tarj ul{margin:0;padding-left:18px}
+.tarj li{margin:3px 0}
+.preg{background:var(--aviso);border-color:var(--avisob)}
+kbd{font:11px "IBM Plex Sans",sans-serif;border:1px solid var(--linea3);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff}
+.pant{max-width:900px}
+.fila{height:26px;border-bottom:1px solid var(--linea);display:flex;gap:12px;align-items:center;color:var(--texto2)}
+.fila i{display:block;height:8px;border-radius:4px;background:var(--linea3)}
+.menu{position:fixed;z-index:10;background:#fff;border:1px solid var(--linea3);border-radius:8px;box-shadow:0 6px 24px #14213a2e;padding:4px;min-width:250px;display:none}
+.menu .it{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.menu .it:hover,.menu .it.foco{background:var(--sel)}
+.menu .it.dis{color:#aab;cursor:default;background:none}
+.menu .it .k{margin-left:auto;color:var(--apagado);font-size:11px;padding-left:16px}
+.menu hr{border:0;border-top:1px solid var(--linea);margin:4px 0}
+.menu .tit{padding:4px 10px;color:var(--apagado);font-size:11px}
+.tip{position:fixed;z-index:11;background:var(--marino2);color:#fff;padding:6px 9px;border-radius:6px;font-size:11.5px;max-width:340px;pointer-events:none;display:none}
+@media(max-width:760px){nav{width:52px}.op-nav .t,.op-nav .fl,.op-nav .est{display:none}.op-nav.h,.op-nav.n{display:none}.marca{display:none}.ctx .hide{display:none}}
+</style>
+</head>
+<body>
+<header class="cab">
+  <div class="logo">P</div><div class="marca">ProConta</div>
+  <div class="ctx" title="Sociedad y ejercicio de trabajo. Púlsalos para cambiarlos sin salir">
+    <svg class="i"><use href="#i-bank"/></svg><b>Ribera Gestión, S.L.</b>
+    <i class="sep"></i><svg class="i"><use href="#i-cal"/></svg><span>Ejercicio 2026</span>
+    <i class="sep hide"></i><span class="hide">Trimestre activo: 4T</span>
+  </div>
+  <i class="sep"></i>
+  <div class="zona" id="zona" aria-label="Accesos rápidos"></div>
+  <div class="op" title="Operador con el que has entrado. Púlsalo para cambiar tu contraseña"><div class="av">RO</div><span>Ronald</span></div>
+</header>
+<div class="cuerpo">
+  <nav id="nav" aria-label="Menú principal"></nav>
+  <div class="sepv"></div>
+  <main>
+    <div class="pest" id="pest"></div>
+    <div class="area" id="area"></div>
+  </main>
+</div>
+<footer class="pie">
+  <i class="pt"></i><span>C:\Docs\ProContaVF-validacion\ProConta-pruebas-main-01.accdb</span><span>Esquema 98</span>
+  <span class="av" id="aviso"></span>
+  <label>Demostración <select id="demo"><option value="uso">En uso (4 accesos)</option><option value="vacio">Sin accesos (primera vez)</option><option value="muchos">Muchos (no caben)</option></select></label>
+  <span>main · maqueta v1</span>
+</footer>
+<div class="menu" id="menu" role="menu"></div>
+<div class="tip" id="tip"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-layout" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 6h12M6 6v8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14c.8-3 3-4.3 5.5-4.3s4.7 1.3 5.5 4.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M6 8h4.5M6 10.5h4.5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 16 16"><path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3M4.5 8h7"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 16 16"><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z"/><path d="M3 11.5a2 2 0 0 1 2-2h7.5"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 16 16"><path d="M2 6 8 2.5 14 6M3.5 6.5v5.5M6.5 6.5v5.5M9.5 6.5v5.5M12.5 6.5v5.5M2 13.5h12"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M10 5.8c-.4-.6-1.1-.9-2-.9-1.2 0-2 .6-2 1.5 0 2.2 4.2 1.1 4.2 3.3 0 .9-.9 1.5-2.2 1.5-.9 0-1.7-.3-2.1-1M8 3.8v8.4"/></symbol>
+  <symbol id="i-xls" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="1.5"/><path d="M2 6h12M2 10h12M6 6v8"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 16 16"><path d="m3 13 7.5-7.5M9 3V1.5M12.5 6.5H14M11.8 3.8l1-1M5.5 3.5l.8.8"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="m4.5 6 3.5 3.5L11.5 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="m8 1.6 1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.2.9-4.3-3.3-3 4.4-.5z"/></symbol>
+</svg>
+
+<script>
+{
+const MENU=[
+ {t:"Inicio",i:"layout",id:"inicio"},
+ {t:"Datos maestros",i:"user",h:[["terceros","Terceros"],["activos","Activos"],["documentos","Documentos"]]},
+ {t:"Ventas",i:"doc",h:[["programadas","Facturas programadas"],["facturas","Facturas"],["porfacturar","Ventas por facturar"]]},
+ {t:"Compras",i:"scan",h:[["recibidas","Facturas recibidas"],["recurrentes","Facturas recurrentes pendientes"]]},
+ {t:"Correo",i:"mail",h:[["enviado","Correo enviado"],["recibido","Correo recibido"]]},
+ {t:"Contabilidad",i:"book",h:[["mayor","Mayor"],["diario","Diario"],["asientos","Asientos"],["liqiva","Liquidación de IVA"],["modelos","Modelos tributarios"],["dividendos","Reparto de dividendos"],
+   {t:"Fin de trimestre",n:[["recurrentes","Facturas recurrentes pendientes"],["n43","Líneas N43"],["nominas","Nóminas"],["libros","Libros registro de IVA…"],["gestoria","Informe para la gestoría…"],["modelos","Modelos tributarios"],["liqiva","Liquidación de IVA"]]},
+   {t:"Fin de ejercicio",n:[["amort","Amortización de activos"],["pendrec","Facturas pendientes de recibir"],["centimos","Céntimos residuales"],["prorrata","Prorrata de IVA"],["is","Impuesto sobre Sociedades"],["cierre","Cierre del ejercicio"]]},
+   ["manual","Asiento manual"]]},
+ {t:"Bancos",i:"bank",h:[["cuentasb","Cuentas bancarias"],["n43","Líneas N43"]]},
+ {t:"Nóminas",i:"coin",id:"nominas"},
+ {t:"Informes",i:"xls",h:[["balance","Balance de situación"],["pyg","Pérdidas y ganancias"],["sumas","Sumas y saldos…"],["libros","Libros registro de IVA…"],["gestoria","Informe para la gestoría…"]]},
+ {t:"IA",i:"wand",h:[["claude","Abrir Claude"]]},
+ {t:"Configuración",i:"gear",h:[["parametros","Parámetros y tablas"],["grupos","Grupos y permisos"],["contasol","Importar ContaSol"],["errores","Registro de errores"]]}
+];
+/* Cada operativa: título, área (para el icono y la ruta del tooltip) */
+const OP={};
+for(const a of MENU){
+  if(a.id){OP[a.id]={t:a.t,i:a.i,ruta:a.t};continue}
+  for(const h of a.h){
+    if(Array.isArray(h)){if(!OP[h[0]])OP[h[0]]={t:h[1],i:a.i,ruta:a.t+" › "+h[1]};}
+    else for(const n of h.n){if(!OP[n[0]])OP[n[0]]={t:n[1],i:a.i,ruta:a.t+" › "+h.t+" › "+n[1]};}
+  }
+}
+const DEMOS={uso:["mayor","facturas","n43","recibidas"],vacio:[],muchos:["mayor","diario","facturas","programadas","n43","recibidas","terceros","liqiva","modelos","asientos","activos","parametros"]};
+let acc=[...DEMOS.uso], plegados={"Contabilidad":false,"Fin de trimestre":true,"Fin de ejercicio":true};
+let pestanas=["inicio"], activa="inicio";
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const avisar=t=>{$("aviso").textContent=t};
+
+function tipo(id){const k=acc.indexOf(id);const o=OP[id];return o.ruta+(k>-1&&k<9?` · Alt+${k+1}`:"")}
+
+/* ---------- Menú lateral ---------- */
+function opNav(id,t,cls){
+  const marc=acc.includes(id);
+  return `<div class="op-nav ${cls}${activa===id?" act":""}" data-id="${id}" tabindex="0" data-tip="${esc(OP[id].ruta)}${marc?" · está en los accesos rápidos":""}">
+  <span class="t">${esc(t)}</span>${marc?`<svg class="i est"><use href="#i-star"/></svg>`:""}</div>`}
+function pintarNav(){
+  let h="";
+  for(const a of MENU){
+    if(a.id){h+=`<div class="op-nav${activa===a.id?" act":""}" data-id="${a.id}" tabindex="0" data-tip="${esc(a.t)}">${ico(a.i)}<span class="t">${esc(a.t)}</span>${acc.includes(a.id)?`<svg class="i est"><use href="#i-star"/></svg>`:""}</div>`;continue}
+    const pl=plegados[a.t]===true;
+    h+=`<div class="op-nav" data-grupo="${esc(a.t)}" tabindex="0" data-tip="Despliega o pliega ${esc(a.t)}">${ico(a.i)}<span class="t">${esc(a.t)}</span><span class="fl">${pl?"›":"⌄"}</span></div>`;
+    if(pl)continue;
+    for(const x of a.h){
+      if(Array.isArray(x)){h+=opNav(x[0],x[1],"h");continue}
+      const p2=plegados[x.t]===true;
+      h+=`<div class="op-nav h" data-grupo="${esc(x.t)}" tabindex="0" data-tip="Despliega o pliega ${esc(x.t)}"><span class="t">${esc(x.t)}</span><span class="fl">${p2?"›":"⌄"}</span></div>`;
+      if(!p2)for(const n of x.n)h+=opNav(n[0],n[1],"n");
+    }
+  }
+  $("nav").innerHTML=h;
+}
+
+/* ---------- Tira de accesos rápidos ---------- */
+function pintarZona(){
+  const z=$("zona");
+  if(!acc.length){z.innerHTML=`<span class="pista">${ico("star")} Clic derecho en una opción del menú › «Añadir a accesos rápidos» para tenerla aquí</span>`;return}
+  z.innerHTML=acc.map((id,k)=>`<button class="ar${activa===id?" activa":""}" draggable="true" data-acc="${id}" data-tip="${esc(tipo(id))}">${ico(OP[id].i)}<span>${esc(OP[id].t)}</span></button>`).join("")+
+   `<button class="ar mas" id="mas" data-tip="Accesos rápidos que no caben en la cabecera">Más ${ico("chev")}</button>`;
+  ajustar();
+}
+let ocultos=[];
+function ajustar(){
+  const z=$("zona"), bs=[...z.querySelectorAll("[data-acc]")], mas=$("mas"); if(!mas)return;
+  bs.forEach(b=>b.style.display="");mas.style.display="none";ocultos=[];
+  if(z.scrollWidth<=z.clientWidth)return;
+  mas.style.display="";
+  for(let k=bs.length-1;k>=0&&z.scrollWidth>z.clientWidth;k--){bs[k].style.display="none";ocultos.unshift(bs[k].dataset.acc)}
+}
+new ResizeObserver(ajustar).observe($("zona"));
+
+/* ---------- Pestañas y área ---------- */
+function abrir(id){
+  if(!pestanas.includes(id))pestanas.push(id);
+  activa=id;pintarTodo();avisar(`Abierto «${OP[id].t}»`);
+}
+function pintarPest(){
+  $("pest").innerHTML=pestanas.map(id=>`<div class="pe${id===activa?" act":""}" data-pe="${id}">${esc(OP[id].t)}${id==="inicio"?"":`<span class="x" data-cerrar="${id}" title="Cerrar la pestaña">×</span>`}</div>`).join("");
+}
+function pintarArea(){
+  if(activa!=="inicio"){
+    const o=OP[activa];
+    $("area").innerHTML=`<div class="pant"><h1>${esc(o.t)}</h1><p class="ver">${esc(o.ruta)} · pantalla de ejemplo: lo que importa en esta maqueta es la cabecera</p>${Array.from({length:12},(_,k)=>`<div class="fila"><i style="width:${70+k*7%40}px"></i><i style="width:${180+(k*37)%160}px"></i><i style="width:60px;margin-left:auto"></i></div>`).join("")}</div>`;
+    return}
+  $("area").innerHTML=`<h1>Accesos rápidos personalizables</h1>
+<p class="ver">Maqueta v1 · 04/12/2026 · usabilidad/accesos-rapidos-personalizables · datos ficticios</p>
+<div class="notas">
+ <div class="tarj"><h2>Pruébalo</h2><ol>
+  <li>Clic derecho en una opción del menú lateral (p. ej. <i>Contabilidad › Diario</i>) › «Añadir a accesos rápidos». Sale en la cabecera, a la derecha del trimestre, y en el menú lleva una estrella.</li>
+  <li>Clic en un acceso de la cabecera: abre la pantalla (o va a su pestaña si ya está abierta).</li>
+  <li>Clic derecho en un acceso de la cabecera: abrir, mover a la izquierda o a la derecha, quitar.</li>
+  <li>Arrastra un acceso para cambiar su orden.</li>
+  <li><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> abre el acceso de esa posición.</li>
+  <li>Estrecha la ventana o elige «Muchos» en Demostración (abajo): lo que no cabe pasa a «Más ▾».</li>
+ </ol></div>
+ <div class="tarj"><h2>Qué se propone</h2><ul>
+  <li>Se puede marcar cualquier opción del menú lateral que abre una pantalla o un proceso; los títulos de grupo (Contabilidad, Fin de ejercicio…) no.</li>
+  <li>El acceso es a la opción, no a su sitio en el menú: <i>Líneas N43</i> está en Bancos y en Fin de trimestre, y marcarla en uno la marca en los dos.</li>
+  <li>Cada acceso muestra el icono de su área y el mismo título que en el menú; el tooltip da la ruta completa y su tecla.</li>
+  <li>Son de cada operador y se guardan en sus preferencias de este equipo, como los anchos de columna: sin cambio en la base de datos.</li>
+  <li>Sin accesos, la cabecera muestra una pista de cómo añadirlos.</li>
+  <li>Si una opción deja de existir o el operador pierde el permiso, su acceso no se muestra.</li>
+ </ul></div>
+ <div class="tarj preg"><h2>Para decidir</h2><ol>
+  <li>¿Te vale la posición, entre el trimestre y el operador?</li>
+  <li>¿Accesos con icono y título, o solo icono para que quepan más?</li>
+  <li>¿Quieres <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd>? Serían 9 operativas del catálogo de atajos, configurables.</li>
+  <li>¿Guardarlos por operador en este equipo (propuesta) o en la base de datos, para que te sigan a otro ordenador?</li>
+ </ol></div>
+</div>`;
+}
+function pintarTodo(){pintarNav();pintarZona();pintarPest();pintarArea()}
+
+/* ---------- Menú contextual ---------- */
+let menuItems=[], mi=-1;
+function abrirMenu(x,y,items){
+  menuItems=items.filter(i=>i!=="-"&&!i.tit&&!i.dis);mi=-1;
+  const m=$("menu");
+  m.innerHTML=items.map(i=>i==="-"?"<hr>":i.tit?`<div class="tit">${esc(i.tit)}</div>`:`<div class="it${i.dis?" dis":""}" role="menuitem" data-k="${menuItems.indexOf(i)}" ${i.dis?`title="${esc(i.dis)}"`:""}>${i.ic?ico(i.ic):`<svg class="i"></svg>`}<span${i.neg?' style="font-weight:600"':""}>${esc(i.t)}</span>${i.k?`<span class="k">${esc(i.k)}</span>`:""}</div>`).join("");
+  m.style.display="block";$("tip").style.display="none";
+  const r=m.getBoundingClientRect();
+  m.style.left=Math.min(x,innerWidth-r.width-6)+"px";m.style.top=Math.min(y,innerHeight-r.height-6)+"px";
+}
+const cerrarMenu=()=>{$("menu").style.display="none"};
+$("menu").addEventListener("click",e=>{const it=e.target.closest(".it");if(!it||it.classList.contains("dis"))return;cerrarMenu();menuItems[+it.dataset.k].f()});
+document.addEventListener("click",e=>{if(!e.target.closest("#menu"))cerrarMenu()});
+
+function menuOpcion(id,x,y){
+  const marc=acc.includes(id);
+  abrirMenu(x,y,[
+    {t:"Abrir",neg:1,f:()=>abrir(id)},
+    "-",
+    marc?{t:"Quitar de accesos rápidos",ic:"star",f:()=>quitar(id)}:
+         {t:"Añadir a accesos rápidos",ic:"star",f:()=>{acc.push(id);pintarTodo();avisar(`«${OP[id].t}» añadido a los accesos rápidos`+(acc.length<=9?` (Alt+${acc.length})`:""))}}
+  ]);
+}
+function menuAcceso(id,x,y){
+  const k=acc.indexOf(id);
+  abrirMenu(x,y,[
+    {tit:OP[id].ruta},
+    {t:"Abrir",neg:1,k:k<9?`Alt+${k+1}`:"",f:()=>abrir(id)},
+    "-",
+    {t:"Mover a la izquierda",dis:k===0?"Ya es el primero":"",f:()=>mover(id,-1)},
+    {t:"Mover a la derecha",dis:k===acc.length-1?"Ya es el último":"",f:()=>mover(id,1)},
+    "-",
+    {t:"Quitar de accesos rápidos",ic:"star",f:()=>quitar(id)}
+  ]);
+}
+function quitar(id){acc=acc.filter(a=>a!==id);pintarTodo();avisar(`«${OP[id].t}» quitado de los accesos rápidos. Vuelve a añadirlo con clic derecho en el menú`)}
+function mover(id,d){const k=acc.indexOf(id);acc.splice(k,1);acc.splice(k+d,0,id);pintarZona();avisar(`«${OP[id].t}» movido`)}
+
+$("nav").addEventListener("click",e=>{
+  const g=e.target.closest("[data-grupo]");if(g){const t=g.dataset.grupo;plegados[t]=plegados[t]!==true;pintarNav();return}
+  const o=e.target.closest("[data-id]");if(o)abrir(o.dataset.id);
+});
+$("nav").addEventListener("contextmenu",e=>{
+  const o=e.target.closest("[data-id]");e.preventDefault();
+  if(!o){cerrarMenu();return}
+  if(o.dataset.id==="inicio"){abrirMenu(e.clientX,e.clientY,[{t:"Inicio ya está siempre abierta",dis:"La pestaña Inicio es fija",f:()=>{}}]);return}
+  menuOpcion(o.dataset.id,e.clientX,e.clientY);
+});
+$("zona").addEventListener("click",e=>{
+  if(e.target.closest("#mas")){const r=e.target.closest("#mas").getBoundingClientRect();
+    abrirMenu(r.left,r.bottom+4,ocultos.map(id=>({t:OP[id].t,ic:OP[id].i,k:acc.indexOf(id)<9?`Alt+${acc.indexOf(id)+1}`:"",f:()=>abrir(id)})));e.stopPropagation();return}
+  const b=e.target.closest("[data-acc]");if(b)abrir(b.dataset.acc);
+});
+$("zona").addEventListener("contextmenu",e=>{const b=e.target.closest("[data-acc]");e.preventDefault();if(b)menuAcceso(b.dataset.acc,e.clientX,e.clientY)});
+$("pest").addEventListener("click",e=>{
+  const c=e.target.closest("[data-cerrar]");if(c){const id=c.dataset.cerrar;pestanas=pestanas.filter(p=>p!==id);if(activa===id)activa=pestanas[pestanas.length-1];pintarTodo();return}
+  const p=e.target.closest("[data-pe]");if(p){activa=p.dataset.pe;pintarTodo()}
+});
+
+/* Arrastrar para ordenar */
+let arr=null;
+$("zona").addEventListener("dragstart",e=>{const b=e.target.closest("[data-acc]");if(!b)return;arr=b.dataset.acc;b.classList.add("arr");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",arr)});
+$("zona").addEventListener("dragover",e=>{const b=e.target.closest("[data-acc]");if(!arr)return;e.preventDefault();document.querySelectorAll(".ar.sobre").forEach(x=>x.classList.remove("sobre"));if(b&&b.dataset.acc!==arr)b.classList.add("sobre")});
+$("zona").addEventListener("drop",e=>{e.preventDefault();const b=e.target.closest("[data-acc]");if(arr&&b&&b.dataset.acc!==arr){acc=acc.filter(a=>a!==arr);acc.splice(acc.indexOf(b.dataset.acc),0,arr);avisar(`«${OP[arr].t}» movido`)}arr=null;pintarZona()});
+$("zona").addEventListener("dragend",()=>{arr=null;pintarZona()});
+
+/* Alt+1…9 y teclado del menú contextual */
+document.addEventListener("keydown",e=>{
+  const m=$("menu");
+  if(m.style.display==="block"){
+    const its=[...m.querySelectorAll(".it:not(.dis)")];
+    if(e.key==="Escape"){cerrarMenu();return}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();mi=(mi+(e.key==="ArrowDown"?1:-1)+its.length)%its.length;its.forEach((x,k)=>x.classList.toggle("foco",k===mi));return}
+    if(e.key==="Enter"&&mi>-1){e.preventDefault();its[mi].click();return}
+  }
+  if(e.altKey&&/^[1-9]$/.test(e.key)){e.preventDefault();const id=acc[+e.key-1];if(id)abrir(id);else avisar(`No hay acceso rápido en la posición ${e.key}`)}
+  if((e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))&&document.activeElement){
+    const a=document.activeElement,r=a.getBoundingClientRect();
+    if(a.dataset.acc){e.preventDefault();menuAcceso(a.dataset.acc,r.left,r.bottom)}
+    else if(a.dataset.id&&a.dataset.id!=="inicio"){e.preventDefault();menuOpcion(a.dataset.id,r.left+20,r.bottom)}
+  }
+  if(e.key==="Enter"&&document.activeElement.dataset.id)abrir(document.activeElement.dataset.id);
+});
+
+/* Tooltips */
+const tip=$("tip");
+document.addEventListener("mouseover",e=>{if($("menu").style.display==="block"){tip.style.display="none";return}const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.textContent=t.dataset.tip;tip.style.display="block";const r=t.getBoundingClientRect();tip.style.left=Math.min(r.left,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(r.bottom+6)+"px"});
+
+$("demo").addEventListener("change",e=>{acc=[...DEMOS[e.target.value]];pintarTodo();avisar("")});
+pintarTodo();
+avisar("Maqueta v1 · clic derecho en una opción del menú para añadirla a los accesos rápidos");
+}
+</script>
+</body>
+</html>

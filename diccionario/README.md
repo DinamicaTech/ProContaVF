@@ -2,7 +2,7 @@
 
 # Diccionario de datos
 
-Esquema versión 99 (Actualizada); 193 tablas. SHA-256 de la BD de origen: `CE1E079B389236C38E8190B941BBE0DE9D958337B32EC81B15B9779FA56ECB66`.
+Esquema versión 100 (Actualizada); 194 tablas. SHA-256 de la BD de origen: `BAAF42B842789B1E6626CA2688802F9D4F3F23202F509C3EE6C2F3F6E089B488`.
 
 | Área | Tablas |
 |---|---|
@@ -19,6 +19,6 @@ Esquema versión 99 (Actualizada); 193 tablas. SHA-256 de la BD de origen: `CE1E
 | [nominas](nominas.md) | AliasCamposNomina, FamiliaresEmpleado, ImportacionesNomina, Nominas |
 | [norma43](norma43.md) | Bancos, CobrosParcialesN43, ComplementosLineaExtractoBancario, ConceptosN43, ContabilizacionesLineaExtracto, CuentasBancarias, EntidadesFinancieras, ExtractosBancarios, ImputacionesLineaExtractoBancario, IncidenciasImportacionBancaria, LineasExtractoBancario, LotesImportacionBancaria, PalabrasClaveBancarias, ReintentosSEPA |
 | [organizacion](organizacion.md) | CargosSociedad, FormasPago, FormasPagoSociedad, Sociedades, SociedadesEjercicios, TiposRetencion |
-| [plataforma](plataforma.md) | AliasCamposConfiguracion, AtajosTeclado, ConexionesAws, Configuracion |
+| [plataforma](plataforma.md) | AccesosRapidos, AliasCamposConfiguracion, AtajosTeclado, ConexionesAws, Configuracion |
 | [seguridad](seguridad.md) | AccesoSociedadesGrupo, AuditoriaSeguridad, GruposOperadores, OperadoresGrupos, OperadoresSeguridad, PermisosAccionesGrupo, PreferenciasAccesoEjercicio, PreferenciasAccesoOperador, RestriccionesReportsGrupo |
 | [terceros](terceros.md) | Clientes, Contactos, ContactosLibresTercero, CuentasClientesSociedad, CuentasProveedoresSociedad, DatosContacto, DomiciliosTercero, Empleados, EmpleadosSociedad, HistorialTerceros, MapasOrigenTerceros, Perfiles, PerfilesTerceros, Proveedores, RelacionesContactos, Socios, SociosSociedad, Terceros |
