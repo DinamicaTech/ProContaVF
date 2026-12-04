@@ -75,9 +75,16 @@ public sealed partial class GeneradorPdfFastReport(string? carpetaPlantillas = n
 
     public byte[] Generar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
     {
+        using var informe = Preparar(plantilla, datos, lineas, resumen);
+        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido);
+    }
+
+    /// <summary>El informe de FastReport ya preparado y paginado, antes de pasarlo a PDF (las pruebas leen aquí lo que sale en cada objeto).</summary>
+    public Report Preparar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
+    {
         var ruta = Path.Combine(_carpeta, plantilla == PlantillaFactura.Proforma ? "FacturaProforma.frx" : "Factura.frx");
         if (!File.Exists(ruta)) throw new FileNotFoundException($"No encuentro la plantilla {ruta}. Vuelve a instalar el programa o restaura esa plantilla.", ruta);
-        using var informe = new Report();
+        var informe = new Report();
         informe.Load(ruta);
         informe.RegisterData(new[] { datos }, "Factura");
         informe.RegisterData(lineas.ToList(), "Lineas");
@@ -85,7 +92,7 @@ public sealed partial class GeneradorPdfFastReport(string? carpetaPlantillas = n
         foreach (var fuente in new[] { "Factura", "Lineas", "Totales" }) informe.GetDataSource(fuente).Enabled = true;
         AjustarDiseno(informe, datos);
         informe.Prepare();
-        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido);
+        return informe;
     }
 }
 
