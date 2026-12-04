@@ -134,7 +134,7 @@ h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;col
 </style>
 </head>
 <body>
-<div class="demo gut"><b>MAQUETA v1</b> 04/12/2026 · Revisión anual IPC/IRAV de las facturas programadas · datos e índices ficticios · en la maqueta «hoy» es el 15/12/2026 · clic derecho sobre una fila abre el menú</div>
+<div class="demo gut"><b>MAQUETA v2</b> 04/12/2026 18:58 · Revisión anual IPC/IRAV de las facturas programadas · datos e índices ficticios · en la maqueta «hoy» es el 15/12/2026 · clic derecho sobre una fila abre el menú</div>
 <div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
 <div class="tabs gut" role="tablist" id="tabs">
   <button class="tab" role="tab" data-v="inicio" aria-selected="false">Inicio</button>
@@ -149,7 +149,7 @@ h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;col
   <div class="ph"><h1>Inicio</h1><span class="sub">Solo se enseña la tarjeta nueva; el resto de Inicio no cambia.</span></div>
   <div class="tiles">
     <div class="card tile warn"><h2>Revisiones de renta IPC/IRAV</h2><div class="big" id="t-n"></div><ul id="t-l"></ul><button class="lnk" data-go="revisiones">Abrir «Revisiones IPC/IRAV»</button></div>
-    <div class="card tile"><h2>Cuándo sale este aviso</h2><p class="hint" style="margin:0">El programa mira al abrirse, una vez al día, las programadas cuya revisión cae en los próximos 50 días. Si el INE ha publicado un índice nuevo, lo consulta y prepara la nueva renta. Por ley el aviso al inquilino va al menos 30 días antes del mes de revisión: la tarjeta dice hasta qué día se puede avisar a tiempo.</p></div>
+    <div class="card tile"><h2>Cuándo sale este aviso</h2><p class="hint" style="margin:0">El programa mira al abrirse, una vez al día, las programadas cuya revisión cae en los próximos 50 días. Si el INE ha publicado un índice nuevo, lo consulta y prepara la nueva renta. Por ley el aviso al inquilino va al menos 30 días antes del mes de revisión: la tarjeta dice hasta qué día se puede avisar a tiempo. El incremento se aplica solo en su mes, aunque no hagas nada.</p></div>
   </div>
 </section>
 
@@ -172,7 +172,7 @@ h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;col
     <div class="col">
       <div class="card">
         <div class="ine"><span>IPC general, variación anual de <b>octubre 2026</b>: <b>2,9 %</b></span><span>IRAV de <b>octubre 2026</b>: <b>2,36 %</b></span><span class="hint">INE, consultado hoy 09:12 · <button class="lnk" id="b-ine">Volver a consultar</button></span></div>
-        <div class="tw"><table class="sl" id="tr"><thead><tr><th>Cliente</th><th>Inmueble</th><th>Índice</th><th>Revisión</th><th>Avisar antes del</th><th class="num">Renta actual</th><th class="num">%</th><th class="num">Renta nueva</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+        <div class="tw"><table class="sl" id="tr"><thead><tr><th>Cliente</th><th>Inmueble</th><th>Índice</th><th>Revisión</th><th>Aviso</th><th>Avisar antes del</th><th class="num">Renta actual</th><th class="num">%</th><th class="num">Renta nueva</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
         <div class="foot"><span id="r-tot"></span><span class="selinfo" id="r-sel"></span></div>
       </div>
       <div class="card det" id="det"></div>
@@ -194,7 +194,7 @@ h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;col
       <div class="form" style="padding:0">
         <label class="fld">Índice<select class="inp" id="f-ix"><option>Sin revisión</option><option>IPC</option><option selected>IRAV</option></select><span class="sug">Sugerido: IRAV. Es un piso (renta exenta de IVA) y el cliente no tiene facturas anteriores al 26/05/2023.</span></label>
         <label class="fld">Próxima revisión (mes)<input class="inp" value="02/2027" style="width:8em"><span class="hint">Siempre a día 1. Al aplicar una revisión pasa al año siguiente.</span></label>
-        <div class="fld">Aviso al inquilino<span style="color:var(--ink)">Se prepara 50 días antes y debe enviarse antes del 02/01/2027.</span></div>
+        <label class="fld">Cómo se avisa al inquilino<select class="inp"><option selected>Correo</option><option>A mano (WhatsApp…)</option></select><span class="hint">Se prepara 50 días antes; avisar antes del 02/01/2027. El incremento se aplica solo en el mes de revisión, se avise como se avise.</span></label>
       </div>
     </div>
     <div class="sect"><h2>Líneas</h2>
@@ -230,8 +230,8 @@ const R=[
   lin:[['Alquiler mensual piso',820,'Exento',1],['Plaza de garaje',60,'21 %',1],['IBI repercutido',32.5,'Exento',0]],ef:'la factura de febrero (periodo desde 01/02/2027); la de enero sale aún con la renta actual'},
  {id:2,cli:'Taller Mecánico Ribas, S.L.',inm:'Local c/ Industria 40',ix:'IPC',rev:'01/02/2027',lim:'02/01/2027',est:'poravisar',mail:'administracion@tallerribas.ejemplo',per:'Mensual',prox:'01/01/2027',
   lin:[['Alquiler mensual local',1250,'21 %',1],['Basuras',18,'21 %',0]],ef:'la factura de febrero (periodo desde 01/02/2027)'},
- {id:3,cli:'Clara Vidal Soler',inm:'Piso Av. del Mar 7, 1º 2ª',ix:'IPC',rev:'01/02/2027',lim:'02/01/2027',est:'poravisar',mail:'',per:'Trimestral',prox:'01/01/2027',
-  lin:[['Alquiler trimestral piso',2100,'Exento',1]],ef:'la factura del trimestre que empieza el 01/04/2027: la del 01/01/2027 cubre hasta marzo',nomail:1},
+ {id:3,cli:'Clara Vidal Soler',inm:'Piso Av. del Mar 7, 1º 2ª',ix:'IPC',rev:'01/02/2027',lim:'02/01/2027',est:'poravisar',mail:'',av:'mano',per:'Trimestral',prox:'01/01/2027',
+  lin:[['Alquiler trimestral piso',2100,'Exento',1]],ef:'la factura del trimestre que empieza el 01/04/2027: la del 01/01/2027 cubre hasta marzo'},
  {id:4,cli:'Jordi Puig Mas',inm:'Piso c/ Sol 3, 2º',ix:'IRAV',rev:'01/01/2027',lim:'02/12/2026',est:'tarde',mail:'jordi.puig@ejemplo.es',per:'Mensual',prox:'01/01/2027',
   lin:[['Alquiler mensual piso',690,'Exento',1]],ef:'la factura de enero (periodo desde 01/01/2027)'},
  {id:5,cli:'Laura Gómez Prat',inm:'Piso c/ Mallorca 12, 1º 2ª',ix:'IRAV',rev:'01/01/2027',lim:'02/12/2026',est:'avisada',env:'20/11/2026',mail:'laura.gomez@ejemplo.es',per:'Mensual',prox:'01/01/2027',
@@ -241,7 +241,7 @@ const R=[
  {id:7,cli:'Marc Serra Gil',inm:'Piso c/ Sol 3, 4º',ix:'IRAV',rev:'01/01/2028',lim:'—',est:'aplazada',mail:'marc.serra@ejemplo.es',per:'Mensual',prox:'01/01/2027',
   lin:[['Alquiler mensual piso',640,'Exento',1]],ef:'aplazada un año: la revisión de 01/01/2027 no se aplica',nota:'Aplazada un año el 15/12/2026 (decreto que bloquea las subidas).'},
 ];
-R.forEach(r=>{if(r.pct==null){r.pct=IX[r.ix].v;r.mes=IX[r.ix].mes}});
+R.forEach(r=>{if(r.pct==null){r.pct=IX[r.ix].v;r.mes=IX[r.ix].mes}if(!r.av)r.av='correo'});
 const NOREV=[{cli:'Huéspedes Airbnb',inm:'Apartamento turístico',per:'Puntual',prox:'—',imp:0},{cli:'Lucía Ferrer Roca',inm:'Plaza de garaje 14',per:'Mensual',prox:'01/01/2027',imp:72.6}];
 const base=r=>r.lin.reduce((s,l)=>s+l[1],0);
 const nuevo=r=>r.lin.reduce((s,l)=>s+(l[3]?r2(l[1]*(1+r.pct/100)):l[1]),0);
@@ -253,14 +253,14 @@ function render(){
   const pend=R.filter(r=>r.est==='poravisar'||r.est==='tarde');
   $('rail').innerHTML='<h2>Revisiones</h2>'+VISTAS.map(([k,t,f])=>`<button data-k="${k}" aria-pressed="${k===vista}">${t}<span>${R.filter(f).length}</span></button>`).join('');
   const lst=R.filter(VISTAS.find(v=>v[0]===vista)[2]);
-  $('tr').tBodies[0].innerHTML=lst.map(r=>`<tr data-id="${r.id}" class="${selR.includes(r.id)?'sel':''}"><td>${r.cli}</td><td>${r.inm}</td><td><span class="ix">${r.ix}</span></td><td>${r.rev}</td><td>${r.lim}</td><td class="num">${fE(base(r))}</td><td class="num">${r.est==='aplazada'?'—':pct(r)}</td><td class="num">${r.est==='aplazada'?'—':fE(nuevo(r))}</td><td>${pill(r.est)}</td></tr>`).join('')||'<tr><td colspan="9" class="hint" style="text-align:center;padding:24px">No hay revisiones en esta vista.</td></tr>';
+  $('tr').tBodies[0].innerHTML=lst.map(r=>`<tr data-id="${r.id}" class="${selR.includes(r.id)?'sel':''}"><td>${r.cli}</td><td>${r.inm}</td><td><span class="ix">${r.ix}</span></td><td>${r.rev}</td><td>${r.av==='mano'?'A mano':'Correo'}</td><td>${r.lim}</td><td class="num">${fE(base(r))}</td><td class="num">${r.est==='aplazada'?'—':pct(r)}</td><td class="num">${r.est==='aplazada'?'—':fE(nuevo(r))}</td><td>${pill(r.est)}</td></tr>`).join('')||'<tr><td colspan="10" class="hint" style="text-align:center;padding:24px">No hay revisiones en esta vista.</td></tr>';
   $('r-tot').innerHTML=`<b>${lst.length}</b> revisiones · subida mensual de las por avisar: <b>${fE(pend.reduce((s,r)=>s+nuevo(r)-base(r),0))}</b>`;
   $('r-sel').textContent=selR.length>1?`${selR.length} seleccionadas`:'';
-  const nav=R.filter(r=>r.est==='poravisar').length;
-  $('b-all').textContent=`Enviar los avisos pendientes (${nav})`;$('b-all').disabled=!nav;
+  const nav=R.filter(r=>r.est==='poravisar'&&r.av==='correo').length;
+  $('b-all').textContent=`Enviar los avisos por correo (${nav})`;$('b-all').disabled=!nav;
   $('b-n').textContent=`(${pend.length})`;
   $('t-n').textContent=`${pend.length} por avisar`;
-  $('t-l').innerHTML=pend.map(r=>`<li>${r.cli}: revisión ${r.rev}, ${r.est==='tarde'?'<b class="up">aviso fuera de plazo</b>':'avisar antes del '+r.lim}</li>`).join('');
+  $('t-l').innerHTML=pend.map(r=>`<li>${r.cli}: revisión ${r.rev}, ${r.est==='tarde'?'<b class="up">aviso fuera de plazo</b>':'avisar '+(r.av==='mano'?'<b>a mano</b> ':'')+'antes del '+r.lim}</li>`).join('');
   renderDet();renderP();
 }
 function renderDet(){
@@ -270,24 +270,28 @@ function renderDet(){
   const lines=r.lin.map(l=>{const n=l[3]?r2(l[1]*(1+r.pct/100)):l[1];return `<tr class="${l[3]?'':'off'}"><td class="c"><input type="checkbox" ${l[3]?'checked':''} ${['aplicada','aplazada'].includes(r.est)?'disabled':''} data-l="${l[0]}" aria-label="Revisa ${l[0]}"></td><td>${l[0]}</td><td>${l[2]}</td><td class="num">${fE(l[1])}</td><td class="num">${fE(n)}</td><td class="num">${fE(n-l[1])}</td></tr>`}).join('');
   const nb=nuevo(r),ob=base(r);
   const cuerpo=`Estimado/a ${r.cli}:\n\nLe informamos de que, según lo previsto en su contrato de arrendamiento de ${r.inm}, la renta se actualiza anualmente con el ${r.ix==='IPC'?'Índice de Precios de Consumo (IPC)':'Índice de Referencia de Actualización de Arrendamientos de Vivienda (IRAV)'} publicado por el INE.\n\nÚltimo índice publicado (${r.mes}): ${fP(r.pct)}\nRenta actual: ${fE(ob)} (sin IVA)\nRenta a partir del ${r.rev}: ${fE(nb)} (sin IVA)\n\nLa nueva renta se aplicará a partir del recibo de ${r.rev.slice(3)}.\n\nAtentamente,\nSociedad de pruebas, S.L.`;
+  const corto=`Hola, ${r.cli.split(' ')[0]}. Te informamos de que, según tu contrato, la renta de ${r.inm} se actualiza con el ${r.ix} (${r.mes}: ${fP(r.pct)}). A partir del ${r.rev} pasa de ${fE(ob)} a ${fE(nb)}. Gracias.`;
   let aviso='';
   if(r.est==='tarde')aviso=`<div class="note w">El aviso debía salir antes del ${r.lim} (30 días antes de la revisión). Gestiónalo a mano o usa «Aplazar un mes el incremento»: la revisión pasaría al 01/02/2027 y el aviso saldría con esa fecha.</div>`;
-  if(r.nomail)aviso=`<div class="note a">El cliente no tiene ningún email marcado para facturas. Añádelo en su ficha o usa «Marcar como notificado por otro medio…» con la fecha en que se le entregó.</div>`;
+  if(r.av==='mano'&&['poravisar','tarde'].includes(r.est))aviso+=`<div class="note a">Esta programada se avisa a mano (WhatsApp, carta…). Copia el texto de la derecha y envíaselo. Marcarla como avisada es opcional: el incremento se aplica igual.</div>`;
   if(r.est==='aplicada')aviso=`<div class="note">Ya aplicada en ${r.fact.join(', ')}. «Aplazar» o «Modificar» la desaplican o la cambian en la programada, pero no tocan las facturas emitidas: el programa las lista para que hagas la rectificativa si hace falta.</div>`;
   if(r.nota)aviso=`<div class="note">${r.nota}</div>`;
   d.innerHTML=`<header><h2>${r.cli}</h2>${pill(r.est)}<span class="hint">${r.inm} · ${r.per} · próxima emisión ${r.prox}</span></header>
   <div class="body"><div>
     <dl class="kv"><dt>Índice</dt><dd><span class="ix">${r.ix}</span> ${r.mes}: ${pct(r)}${r.est==='poravisar'?' · <button class="lnk" data-act="mod">cambiar</button>':''}</dd>
-    <dt>Fecha de efecto</dt><dd>${r.rev} (mes de revisión, a día 1)</dd><dt>Se aplica en</dt><dd>${r.ef}</dd>
-    ${r.env?`<dt>Aviso enviado</dt><dd>${r.env} a ${r.mail}</dd>`:''}</dl>
+    <dt>Aviso</dt><dd>${r.av==='mano'?'A mano (WhatsApp…)':'Correo a '+r.mail}</dd><dt>Fecha de efecto</dt><dd>${r.rev} (mes de revisión, a día 1)</dd><dt>Se aplica en</dt><dd>${r.ef}${['poravisar','tarde','avisada'].includes(r.est)?' · <b>se aplica solo</b>, sin hacer nada más':''}</dd>
+    ${r.env?`<dt>Avisado</dt><dd>${r.env}${r.av==='mano'?'':' a '+r.mail}</dd>`:''}</dl>
     <h3>Líneas de la programada</h3>
     <div class="mini"><table><thead><tr><th class="c">Revisa</th><th>Concepto</th><th>IVA</th><th class="num">Precio actual</th><th class="num">Precio nuevo</th><th class="num">Diferencia</th></tr></thead><tbody>${lines}</tbody>
     <tfoot><tr><td></td><td colspan="2">Total sin IVA</td><td class="num">${fE(ob)}</td><td class="num">${fE(nb)}</td><td class="num">${fE(nb-ob)}</td></tr></tfoot></table></div>
     <p class="hint">Nuevo precio = precio sin IVA × (1 + índice), redondeado al céntimo en cada línea. Desmarcar una línea aquí solo vale para esta revisión.</p>${aviso}
   </div><div>
-    <h3>Correo al inquilino</h3>
-    <div class="mail"><div class="h"><span>Para</span><b>${r.mail||'— sin email para facturas —'}</b><span>Asunto</span><b>Actualización de la renta de ${r.inm}</b></div><div class="b">${cuerpo}</div></div>
-    <p class="hint">El texto es una plantilla editable en Parámetros y tablas › Facturación › «Aviso de revisión de renta».</p>
+    ${r.av==='mano'?`<h3>Texto para avisar a mano</h3>
+    <div class="mail"><div class="b">${corto}</div></div>
+    <p style="margin:8px 0 0"><button class="btn" data-act="copiar">Copiar el texto</button></p>
+    <p class="hint">Plantilla corta editable en Parámetros y tablas › Facturación › «Aviso de revisión de renta».</p>`:`<h3>Correo al inquilino</h3>
+    <div class="mail"><div class="h"><span>Para</span><b>${r.mail}</b><span>Asunto</span><b>Actualización de la renta de ${r.inm}</b></div><div class="b">${cuerpo}</div></div>
+    <p class="hint">El texto es una plantilla editable en Parámetros y tablas › Facturación › «Aviso de revisión de renta».</p>`}
   </div></div>`;
 }
 function renderP(){
@@ -301,20 +305,21 @@ function pick(sel,id,e){if(e.ctrlKey||e.metaKey)return sel.includes(id)?sel.filt
 function addMes(f,m){const [d,mm,a]=f.split('/').map(Number);const t=new Date(a,mm-1+m,1);return `01/${String(t.getMonth()+1).padStart(2,'0')}/${t.getFullYear()}`}
 const ids=()=>selR.map(i=>R.find(r=>r.id===i));
 const ACC={
-  enviar(){const l=ids().filter(r=>['poravisar','tarde'].includes(r.est)&&!r.nomail);l.forEach(r=>{r.est='avisada';r.env='15/12/2026'});toast(l.length?`Aviso enviado a ${l.length} inquilino${l.length>1?'s':''}. La nueva renta queda programada para su fecha de efecto.`:'No hay avisos que enviar en la selección.');render()},
-  otro(){dialog('Marcar como notificado por otro medio',`<label class="fld">Fecha en que se entregó el aviso<input class="inp" value="15/12/2026" style="width:9em"></label><label class="fld">Cómo<input class="inp" value="Carta entregada en mano"></label><p class="hint">Cuenta como aviso enviado; queda en el historial de la revisión.</p>`,'Marcar',()=>{ids().forEach(r=>{r.est='avisada';r.env='15/12/2026 (en mano)';r.nomail=0});toast('Marcada como avisada.');render()})},
+  enviar(){const l=ids().filter(r=>['poravisar','tarde'].includes(r.est)&&r.av==='correo');l.forEach(r=>{r.est='avisada';r.env='15/12/2026'});toast(l.length?`Aviso enviado a ${l.length} inquilino${l.length>1?'s':''}. La nueva renta queda programada para su fecha de efecto.`:'No hay avisos que enviar en la selección.');render()},
+  otro(){dialog('Marcar como avisado a mano',`<label class="fld">Fecha del aviso<input class="inp" value="15/12/2026" style="width:9em"></label><label class="fld">Cómo<input class="inp" value="WhatsApp"></label><p class="hint">Es opcional: solo deja constancia en el historial. El incremento se aplica igual.</p>`,'Marcar',()=>{ids().forEach(r=>{r.est='avisada';r.env='15/12/2026 (WhatsApp)'});toast('Marcada como avisada.');render()})},
   ano(){const l=ids();const ap=l.filter(r=>r.est==='aplicada');dialog('Aplazar un año el incremento IPC/IRAV',`<p>${l.length} revisión${l.length>1?'es':''}: no se aplica el incremento de esta anualidad y la próxima revisión pasa al año siguiente. El año que viene solo se aplica el índice de ese año.</p>${ap.length?`<div class="note a">${ap.map(r=>r.cli).join(', ')}: el incremento ya estaba aplicado y se desaplica en la programada (vuelve el precio anterior). Ya hay facturas emitidas con el precio nuevo: ${ap.flatMap(r=>r.fact).join(', ')}. No se rectifican solas.</div>`:''}<label><input type="checkbox" checked> Enviar al inquilino un aviso de que este año no se actualiza la renta (solo a los ya avisados)</label>`,'Aplazar un año',()=>{l.forEach(r=>{r.est='aplazada';r.rev=addMes(r.rev,12);r.lim='—';r.nota='Aplazada un año el 15/12/2026.'});toast('Aplazadas un año.');render()})},
   mes(){const l=ids();dialog('Aplazar un mes el incremento IPC/IRAV',`<p>La fecha de efecto pasa al día 1 del mes siguiente. La revisión del año que viene sigue en su mes de siempre.</p><ul>${l.map(r=>`<li>${r.cli}: ${r.rev} → <b>${addMes(r.rev,1)}</b></li>`).join('')}</ul><label><input type="checkbox" checked> Reenviar el aviso con la nueva fecha de efecto</label>`,'Aplazar un mes',()=>{l.forEach(r=>{r.rev=addMes(r.rev,1);r.lim=addMes(r.lim,1).replace(/^01/,'02');if(r.est==='tarde')r.est='poravisar';r.ef='la factura cuyo periodo empiece el '+r.rev});toast('Aplazadas un mes.');render()})},
   mod(){const r=ids()[0];dialog('Modificar incremento IPC/IRAV',`<p>${r.cli} · ${r.ix} ${r.mes}: ${fP(r.pct)} · renta actual ${fE(base(r))}</p><label class="fld">Nuevo porcentaje<input class="inp w-p" id="np" value="${String(r.pct).replace('.',',')}"></label><p class="hint" id="npv"></p>${r.est==='aplicada'?`<div class="note a">Ya hay facturas emitidas con el porcentaje anterior: ${r.fact.join(', ')}. No se rectifican solas.</div>`:''}<label><input type="checkbox" ${r.est==='poravisar'?'':'checked'}> Reenviar el aviso al inquilino con el nuevo porcentaje</label>`,'Modificar',()=>{const v=parseFloat($('np').value.replace(',','.'));if(!isNaN(v)){r.pct=v;r.mes+=' (modificado a mano)'}toast('Incremento modificado.');render()});
     const up=()=>{const v=parseFloat($('np').value.replace(',','.'));$('npv').textContent=isNaN(v)?'Escribe un porcentaje, por ejemplo 2,36 o -0,5.':`Renta nueva: ${fE(r.lin.reduce((s,l)=>s+(l[3]?r2(l[1]*(1+v/100)):l[1]),0))}`};$('np').addEventListener('input',up);up()},
-  abrir(){show('ficha')}
+  abrir(){show('ficha')},
+  copiar(){toast('Texto copiado: pégalo en WhatsApp.')}
 };
 function dialog(t,html,ok,fn){$('dlg').innerHTML=`<div class="veil"><div class="dlg" role="dialog" aria-modal="true" aria-label="${t}"><header><h2>${t}</h2></header><div class="c">${html}</div><footer><button class="btn" id="dc">Cancelar</button><button class="btn pri" id="do">${ok}</button></footer></div></div>`;$('dc').onclick=()=>$('dlg').innerHTML='';$('do').onclick=()=>{fn();$('dlg').innerHTML=''}}
 function menuR(x,y){const l=ids(),one=l.length===1,r=l[0];
   const can=s=>l.some(r=>s.includes(r.est));
   $('menu').innerHTML=`<div class="t">${one?r.cli:l.length+' revisiones'}</div>
-  <button data-a="enviar" ${can(['poravisar','tarde'])?'':'disabled'}>Enviar el aviso al inquilino<small>${one?'':'varias'}</small></button>
-  <button data-a="otro" ${can(['poravisar','tarde'])?'':'disabled'}>Marcar como notificado por otro medio…</button><hr>
+  <button data-a="enviar" ${l.some(r=>['poravisar','tarde'].includes(r.est)&&r.av==='correo')?'':'disabled'}>Enviar el aviso por correo<small>${one?'':'varias'}</small></button>
+  <button data-a="otro" ${can(['poravisar','tarde'])?'':'disabled'}>Marcar como avisado a mano…</button><hr>
   <button data-a="ano" ${can(['poravisar','tarde','avisada','aplicada'])?'':'disabled'}>Aplazar un año el incremento IPC/IRAV</button>
   <button data-a="mes" ${can(['poravisar','tarde','avisada'])?'':'disabled'}>Aplazar un mes el incremento IPC/IRAV</button>
   <button data-a="mod" ${one&&r.est!=='aplazada'?'':'disabled'}>Modificar incremento IPC/IRAV…<small>solo una</small></button><hr>
@@ -331,7 +336,7 @@ $('tp').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if
 $('tp').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;if(!selP.includes(id))selP=[id];renderP();const rs=selP.filter(i=>i<100);selR=rs;if(!rs.length){$('menu').innerHTML='<div class="t">Sin revisión IPC/IRAV</div><button disabled>Aplazar un año el incremento IPC/IRAV</button><button disabled>Aplazar un mes el incremento IPC/IRAV</button><button disabled>Modificar incremento IPC/IRAV…</button>';place(e.clientX,e.clientY);return}menuR(e.clientX,e.clientY)});
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;hideMenu();ACC[b.dataset.a]()});
 $('det').addEventListener('change',e=>{const c=e.target.closest('input[data-l]');if(!c)return;const r=R.find(x=>x.id===selR[0]);r.lin.find(l=>l[0]===c.dataset.l)[3]=c.checked?1:0;render()});
-$('b-all').addEventListener('click',()=>{const l=R.filter(r=>r.est==='poravisar');const sin=l.filter(r=>r.nomail);l.filter(r=>!r.nomail).forEach(r=>{r.est='avisada';r.env='15/12/2026'});toast(`Enviados ${l.length-sin.length} avisos.${sin.length?` ${sin.length} sin email para facturas: siguen por avisar.`:''}`);render()});
+$('b-all').addEventListener('click',()=>{const l=R.filter(r=>r.est==='poravisar'&&r.av==='correo');l.forEach(r=>{r.est='avisada';r.env='15/12/2026'});const m=R.filter(r=>r.est==='poravisar'&&r.av==='mano').length;toast(`Enviados ${l.length} avisos por correo.${m?` ${m} se avisan a mano: siguen en la lista como recordatorio.`:''}`);render()});
 $('b-ine').addEventListener('click',()=>toast('INE consultado: no hay índices nuevos desde octubre 2026.'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideMenu();$('dlg').innerHTML=''}});
 addEventListener('scroll',hideMenu,true);
