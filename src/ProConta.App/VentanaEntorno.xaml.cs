@@ -11,7 +11,8 @@ namespace ProConta.App;
 /// Paso antes del acceso (plataforma/entorno-pruebas): elegir el entorno. Mismo diseño que el acceso (franja de marca con
 /// «Vas a trabajar en» y la lista a la derecha); una tarjeta por entorno, con su color, su etiqueta y la ruta de su BD.
 /// Producción va elegida al abrir; se cambia con el ratón, las flechas o el número; Intro o doble clic entra y Esc sale. Sin marco, se
-/// mueve arrastrando.
+/// mueve arrastrando. Al entrar no se cierra: se queda con «Abriendo …» hasta que el acceso está pintado encima, en el mismo sitio
+/// (plataforma/entorno-pruebas 2026-12-04), para que no haya un hueco sin ventana mientras se comprueba la BD.
 /// </summary>
 public partial class VentanaEntorno : Window
 {
@@ -26,6 +27,8 @@ public partial class VentanaEntorno : Window
     private readonly IReadOnlyList<EntradaEntorno> _entradas;
     private readonly List<Button> _tarjetas = [];
     private int _elegida;
+    private readonly TaskCompletionSource<UbicacionDatos?> _eleccion = new();
+    private bool _abriendo;
 
     private VentanaEntorno(IReadOnlyList<EntradaEntorno> entradas)
     {
@@ -43,15 +46,28 @@ public partial class VentanaEntorno : Window
         }
         Elegir(0);
         Loaded += (_, _) => _tarjetas[_elegida].Focus();
+        Closing += (_, e) => e.Cancel = _abriendo && !_cerrando; // mientras abre, solo la cierra el arranque
+        Closed += (_, _) => _eleccion.TrySetResult(null);
     }
 
-    public UbicacionDatos? Elegida { get; private set; }
+    private bool _cerrando;
 
-    /// <summary>La ubicación elegida, o null si el operador sale.</summary>
-    public static UbicacionDatos? Elegir(OpcionesEntorno opciones, InfoEntorno? pruebas)
+    /// <summary>
+    /// Enseña la ventana y espera la elección. Con una ubicación, la ventana sigue abierta con «Abriendo …»: quien la pidió la cierra con
+    /// <see cref="Cerrar"/> cuando la ventana siguiente ya se ve. Sin ubicación (el operador sale), ya está cerrada.
+    /// </summary>
+    public static async Task<(UbicacionDatos? Elegida, VentanaEntorno Ventana)> ElegirAsync(OpcionesEntorno opciones, InfoEntorno? pruebas)
     {
         var v = new VentanaEntorno(opciones.Entradas(pruebas));
-        return v.ShowDialog() == true ? v.Elegida : null;
+        v.Show();
+        return (await v._eleccion.Task, v);
+    }
+
+    /// <summary>Cierra la ventana tras «Abriendo …» (o en cualquier momento, si el arranque se detiene).</summary>
+    public void Cerrar()
+    {
+        _cerrando = true;
+        Close();
     }
 
     private Button Tarjeta(EntradaEntorno e, int numero)
@@ -138,20 +154,42 @@ public partial class VentanaEntorno : Window
 
     private void Entrar()
     {
-        Elegida = _entradas[_elegida].Ubicacion;
-        DialogResult = true;
+        if (_abriendo) return;
+        _abriendo = true;
+        var e = _entradas[_elegida];
+        // Se queda a la vista mientras se comprueba la BD: sin elegir otra cosa, con el botón diciendo qué está haciendo.
+        BotonEntrar.Content = $"Abriendo {e.Nombre}…";
+        BotonEntrar.ToolTip = $"Comprobando la base de datos de {e.Nombre}; enseguida sale el acceso de operador";
+        BotonEntrar.IsHitTestVisible = false;
+        BotonSalir.IsEnabled = false;
+        ListaEntornos.IsHitTestVisible = false;
+        TextoAyuda.Text = "Comprobando la base de datos…";
+        Cursor = Cursors.AppStarting;
+        _eleccion.TrySetResult(e.Ubicacion);
+    }
+
+    private void Salir()
+    {
+        if (_abriendo) return;
+        _eleccion.TrySetResult(null);
+        Close();
     }
 
     private void Entrar_Click(object sender, RoutedEventArgs e) => Entrar();
 
-    private void Salir_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+    private void Salir_Click(object sender, RoutedEventArgs e) => Salir();
 
     private void Ventana_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_abriendo)
+        {
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case Key.Escape:
-                DialogResult = false;
+                Salir();
                 break;
             case Key.Enter:
                 Entrar();

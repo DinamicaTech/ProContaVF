@@ -134,7 +134,38 @@ public sealed class ComprobadorArranqueTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
 
-    public void Dispose() => _copia.Dispose();
+    public void Dispose()
+    {
+        Datos.Persistencia.MemoriaEsquema.DejarDeRecordar();
+        _copia.Dispose();
+    }
+
+    /// <summary>
+    /// El arranque recuerda la estructura desde antes de comprobar el esquema (plataforma/entorno-pruebas 2026-12-04): «Actualizar
+    /// ahora» no debe migrar con la estructura recordada y después tiene que volver a leerla, con la memoria encendida.
+    /// </summary>
+    [Fact]
+    public async Task ActualizarAhoraOlvidaLaEstructuraRecordadaYSigueRecordando()
+    {
+        var lecturas = 0;
+        Datos.Persistencia.EsquemaFisico Leer() { lecturas++; return new([]); }
+        Datos.Persistencia.MemoriaEsquema.RecordarEnElProceso();
+        Datos.Persistencia.MemoriaEsquema.Obtener(_copia.Ruta, Leer);
+
+        await ComprobadorArranque.ActualizarAhoraAsync(new UbicacionDatos(_copia.Ruta, OrigenUbicacion.Argumento), "prueba");
+
+        Assert.True(Datos.Persistencia.MemoriaEsquema.RecordandoEnElProceso);
+        Datos.Persistencia.MemoriaEsquema.Obtener(_copia.Ruta, Leer);
+        Assert.Equal(2, lecturas);
+    }
+
+    [Fact]
+    public async Task ActualizarAhoraNoEnciendeLaMemoriaSiEstabaApagada()
+    {
+        Datos.Persistencia.MemoriaEsquema.DejarDeRecordar();
+        await ComprobadorArranque.ActualizarAhoraAsync(new UbicacionDatos(_copia.Ruta, OrigenUbicacion.Argumento), "prueba");
+        Assert.False(Datos.Persistencia.MemoriaEsquema.RecordandoEnElProceso);
+    }
 
     [Fact]
     public async Task BdCompatibleSeAcepta()
