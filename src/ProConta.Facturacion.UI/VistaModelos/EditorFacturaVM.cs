@@ -40,7 +40,7 @@ public sealed record DesgloseVM(string Tipo, string Base, string Cuota);
 /// se ve en solo lectura y solo se cambian sus notas internas. Con la casilla «Periódica» (facturacion/programadas) el
 /// mismo editor edita una factura programada: la factura es su plantilla y la pestaña «Programación», su cadencia.
 /// </summary>
-public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo
+public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo
 {
     private readonly ModuloFacturacion _modulo;
     private readonly ServiciosFacturacion _s;
@@ -96,6 +96,9 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => PuedeEnviarCorreo);
         EnviarVeriFactuCommand = new ComandoDelegado(() => _ = EnviarVeriFactuAsync(), () => PuedeEnviarVeriFactu);
         VolverCommand = new ComandoDelegado(() => { if (_p is null) _modulo.VolverAlListado(); else _modulo.VolverAProgramadas(); });
+        UsarSugerenciaCommand = new ComandoDelegado(UsarSugerencia, () => Editable && _sugerencia is not null && _p?.IndiceRevision != _sugerencia.Value.Indice);
+        AbrirRevisionesCommand = new ComandoDelegado(() => _modulo.AbrirRevisiones(), () => _s.Revisiones is not null);
+        Lineas.CollectionChanged += (_, _) => AvisarRevision();
     }
 
     public int IdFactura => _p is null ? _f.IdFactura : 0;
@@ -542,6 +545,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         _fechaFin = Texto.Fecha(_p.FechaFin);
         _repeticiones = _p.NumeroRepeticiones?.ToString(CultureInfo.InvariantCulture) ?? "";
         _tipoFinal = _p.NumeroRepeticiones is not null ? 2 : _p.FechaFin is not null ? 1 : 0;
+        CargarCamposRevision();
     }
 
     private void AvisarProgramacion() =>
@@ -688,6 +692,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         _p = p.Clonar();
         CargarCamposProgramacion();
         await MostrarAsync(_p.Plantilla);
+        await CargarRevisionAsync();
     }
 
     public async Task CargarAsync(int idFactura)
@@ -1291,10 +1296,10 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         b.Append(CultureInfo.InvariantCulture, $"{f.IdSerie}|{f.IdCliente}|{f.TipoFactura}|{f.FechaFactura:d}|{f.FechaOperacion:d}|{f.FechaInicioValidez:d}|{f.FechaFinValidez:d}|");
         b.Append(CultureInfo.InvariantCulture, $"{f.FormaDePago}|{f.DiaDePago}|{f.TipoRetencion}|{f.Descripcion}|{f.DescripcionAbreviada}|{f.NotasInternas}|{f.MotivoRectificacion}");
         if (_p is { } p)
-            b.Append(CultureInfo.InvariantCulture, $"|P{p.IdFacturaProgramada}|{p.Periodicidad.Codigo}|{p.FechaInicio:d}|{p.DiaEmision}|{p.FechaFin:d}|{p.NumeroRepeticiones}|{p.AlGenerar}|{p.EnviarPorEmail}|{p.Activa}");
+            b.Append(CultureInfo.InvariantCulture, $"|P{p.IdFacturaProgramada}|{p.Periodicidad.Codigo}|{p.FechaInicio:d}|{p.DiaEmision}|{p.FechaFin:d}|{p.NumeroRepeticiones}|{p.AlGenerar}|{p.EnviarPorEmail}|{p.Activa}|{p.IndiceRevision}|{p.FechaProximaRevision:d}|{p.AvisoRevision}");
         foreach (var l in f.Lineas)
             b.Append(CultureInfo.InvariantCulture,
-                $"#{l.IdConcepto}|{l.Nombre}|{l.Descripcion}|{l.Cantidad}|{l.PrecioUnitario}|{l.DescuentoPorcentaje}|{l.DescuentoImporte}|{l.TipoIva}|{l.EsSuplido}|{l.CuentaContable}|{l.ImporteTotal}|{l.Fecha:d}|{l.IdCentroCoste}|{l.IdActivo}");
+                $"#{l.IdConcepto}|{l.Nombre}|{l.Descripcion}|{l.Cantidad}|{l.PrecioUnitario}|{l.DescuentoPorcentaje}|{l.DescuentoImporte}|{l.TipoIva}|{l.EsSuplido}|{l.CuentaContable}|{l.ImporteTotal}|{l.Fecha:d}|{l.IdCentroCoste}|{l.IdActivo}|{l.RevisaIndice}");
         return b.ToString();
     }
 }

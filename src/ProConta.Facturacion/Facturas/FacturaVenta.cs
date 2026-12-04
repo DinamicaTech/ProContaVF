@@ -90,6 +90,9 @@ public sealed class LineaFacturaVenta
     /// <summary>Activo al que corresponde la línea (opcional; activos 2026-11-17 20:35). No cambia ni la contabilización ni los importes.</summary>
     public int? IdActivo { get; set; }
 
+    /// <summary>Solo en las líneas de una programada: si la revisión anual IPC/IRAV actualiza su precio (facturacion/contratos 2026-12-04 19:12). Los suplidos nunca se revisan.</summary>
+    public bool RevisaIndice { get; set; } = true;
+
     public Importe BaseImponible { get; internal set; }
     public Importe CuotaIva { get; internal set; }
     public Importe CuotaRecargo { get; internal set; }

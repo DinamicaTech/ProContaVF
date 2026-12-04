@@ -83,6 +83,38 @@ public sealed class BloquesFase4VM : ModeloVista
     public ICommand AbrirCertificadoCommand => _abrirCertificado ??= new ComandoDelegado(() => _acciones.AbrirParametros?.Invoke("sociedades"), () => _acciones.AbrirParametros is not null);
     private ICommand? _abrirCertificado;
 
+    // ------------------------------------------------------------ revisiones de renta IPC/IRAV
+
+    private ResumenRevisionesInicio? _revisiones;
+    /// <summary>Tarjeta «Revisiones de renta IPC/IRAV» (facturacion/contratos 2026-12-04 19:12): solo si hay alguna por avisar.</summary>
+    public ResumenRevisionesInicio? Revisiones
+    {
+        get => _revisiones;
+        private set { if (Fijar(ref _revisiones, value)) Avisar(nameof(HayRevisiones), nameof(TituloRevisiones), nameof(NotaRevisiones)); }
+    }
+    public bool HayRevisiones => Revisiones is { PorAvisar: > 0 };
+    public string TituloRevisiones => Revisiones is null ? "" : $"{Revisiones.PorAvisar} por avisar";
+    public string? NotaRevisiones => Revisiones is { FueraDePlazo: > 0 } r ? $"{r.FueraDePlazo} con el plazo de aviso pasado: avísalas igualmente o aplázalas un mes." : null;
+
+    /// <summary>Abre Facturación › Revisiones IPC/IRAV.</summary>
+    public ICommand AbrirRevisionesCommand => _abrirRevisiones ??= new ComandoDelegado(() => _acciones.AbrirRevisionesRenta?.Invoke(), () => _acciones.AbrirRevisionesRenta is not null);
+    private ICommand? _abrirRevisiones;
+
+    /// <summary>Vuelve a leer la tarjeta de revisiones (al cambiar una revisión en otra pantalla).</summary>
+    public async Task RevisionesAsync()
+    {
+        if (_acciones.LeerRevisionesRenta is null) return;
+        try
+        {
+            Revisiones = await _acciones.LeerRevisionesRenta();
+        }
+        catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+        {
+            // La tarjeta es un aviso: si falla, Inicio sigue y se lee en el próximo «Actualizar».
+            Revisiones = null;
+        }
+    }
+
     // ------------------------------------------------------------ carga
 
     /// <summary>Carga los dos bloques (al abrir Inicio y con «Actualizar», que antes olvida lo leído).</summary>
@@ -92,6 +124,7 @@ public sealed class BloquesFase4VM : ModeloVista
         if (releer) _servicio.Olvidar();
         var ocupacion = OcupacionAsync(comparado, mia);
         var certificado = CertificadoAsync(mia);
+        await RevisionesAsync();
         await AgendaAsync(mia);
         await ocupacion;
         await certificado;

@@ -333,4 +333,77 @@ public sealed class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Cont
         dialogo.Loaded += (_, _) => cajaDesde.Focus();
         return dialogo.ShowDialog() == true ? (d1!.Value, d2!.Value) : null;
     }
+
+    public decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 480 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var fila = new StackPanel { Orientation = Orientation.Horizontal };
+        var caja = new TextBox { Text = actual is decimal a ? a.ToString("0.0#", Formatos.Cultura) : "", Width = 90, Style = (Style)d.FindResource("Campo.Numero"),
+            ToolTip = "Variación en tanto por cien, con hasta dos decimales: 2,36 sube la renta un 2,36 %; -0,5 la baja" };
+        fila.Children.Add(caja);
+        fila.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
+        panel.Children.Add(fila);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        decimal? valor = null;
+        var aceptar = new Button { Content = "Aplicar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Recalcula la renta nueva con este porcentaje" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (VistaModelos.Texto.LeerNumero(caja.Text, out var v) && v is > -100m and < 100m && Math.Round(v, 2) == v) { valor = v; d.DialogResult = true; return; }
+            error.Text = "Escribe un porcentaje entre -99,99 y 99,99 con hasta dos decimales, por ejemplo 2,36.";
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { caja.Focus(); caja.SelectAll(); };
+        return d.ShowDialog() == true ? valor : null;
+    }
+
+    public (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 480 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = "Fecha del aviso", Style = (Style)d.FindResource("Etiqueta.Campo") });
+        var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(hoy), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Día en que avisaste al inquilino (dd/mm/aaaa)" };
+        panel.Children.Add(fecha);
+        panel.Children.Add(new TextBlock { Text = "Cómo (opcional)", Style = (Style)d.FindResource("Etiqueta.Campo"), Margin = new Thickness(0, 10, 0, 0) });
+        var medio = new TextBox { Text = "WhatsApp", MaxLength = 60, Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Por dónde avisaste: WhatsApp, SMS, carta, en mano… Solo queda en el historial" };
+        panel.Children.Add(medio);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        DateTime? leida = null;
+        var aceptar = new Button { Content = "Marcar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Deja constancia del aviso en la revisión" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (VistaModelos.Texto.LeerFecha(fecha.Text, out leida) && leida is DateTime x && x.Date <= hoy.Date) { d.DialogResult = true; return; }
+            error.Text = "Escribe la fecha del aviso como dd/mm/aaaa; no puede ser posterior a hoy.";
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { fecha.Focus(); fecha.SelectAll(); };
+        return d.ShowDialog() == true ? (leida!.Value, string.IsNullOrWhiteSpace(medio.Text) ? null : medio.Text.Trim()) : null;
+    }
+
+    public bool CopiarTexto(string texto)
+    {
+        try
+        {
+            Clipboard.SetText(texto);
+            return true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            return false;
+        }
+    }
 }
