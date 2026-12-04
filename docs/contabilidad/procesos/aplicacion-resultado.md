@@ -94,6 +94,5 @@ Pagos a cuenta y acta firmada (2026-12-04, validado por el propietario): la fich
 
 ## Hand-over
 - 2026-12-04 19:11 · Validado por el propietario; no queda nada pendiente en este nodo.
-- 2026-12-04 10:45 · Código hecho en la rama claude/project-thread-ebvdid (hilo «Descontar dividendos a cuenta en el reparto»), pendiente de validar por el propietario con la copia ProConta-dividendos-01.accdb. Falta la batería completa de pruebas, porque cambia código compartido (Datos.Esquema). La PR la abre el hilo (caso b).
 - 2026-11-29 17:38 · Validado por el propietario; no queda nada pendiente en este nodo.
 - 2026-11-17 20:30 · Código y docs hechos y fusionados; falta que el propietario lo pruebe en su equipo (aplicación del resultado en una copia con el ejercicio cerrado, acta de un reparto y los campos nuevos de la ficha). Si hay correcciones, van en una PR nueva de este nodo.
