@@ -22,6 +22,7 @@ Maqueta v3: `sources/maquetas/Asientos/proconta-asientos.html`. Programada en la
 - 2026-12-04 10:57 · Menú contextual (propietario 10:54 y 10:57): «Ver el asiento», «Modificar el asiento…», «Usar como base de uno nuevo…»; la revisión; según el tipo, «Ver la factura de compra» e «Ir a la factura de compra», «Ver la factura de venta» e «Ir a la factura de venta», «Ir a la línea N43», «Ir a la importación de nóminas» e «Ir al proceso»; «Ver en el Diario», «Ver los demás asientos del lote», «Copiar»; «Anular…» y «Eliminar…». Solo se enseñan las opciones de origen del tipo del asiento. Las mismas opciones de origen sustituyen a «Abrir el origen», «Ver la factura» y «Ver la línea N43» en el Diario, el Mayor y la ventana «Ver asiento».
 - 2026-12-04 10:57 · «Anular…»: solo asientos manuales; crea el asiento inverso con la plantilla «Anular asiento» (contabilidad/plantillas-asiento), pidiendo fecha y motivo. «Eliminar…»: solo asientos manuales y con la regla del Diario (contabilidad/diario 2026-11-14 21:50): un manual de un trimestre cerrado se elimina si no toca cuentas fiscales (propietario 10:57, «Dejarlo»).
 - 2026-12-04 10:57 · Fusión: caso (b), espera la validación del propietario (pantalla y esquema nuevos).
+- 2026-12-04 12:13 · Fusionada sin validar (PR #257) a petición del propietario («Cuando acabes, fusiona y actualiza producción para poder hacer pruebas»): la probará en producción. El nodo sigue en borrador hasta su OK; queda por probar en pantalla lo que dice el Hand-over.
 
 ## Requirements
 - 2026-12-04 10:05 · Plantear una pantalla de Asientos en la que poder consultar y trabajar con asientos. Algunos filtros  de utilidad pueden ser 'Asientos creados hoy' , 'ayer', 'esta semana', por fecha, por tipo de asiento ...
@@ -41,6 +42,8 @@ Maqueta v3: `sources/maquetas/Asientos/proconta-asientos.html`. Programada en la
 - 2026-12-04 10:57 · answer: ¿se mantienen «Ir a la importación de nóminas» e «Ir al proceso»? → Ok a nóminas
 - 2026-12-04 10:57 · answer: ¿el menú nuevo va también en el Mayor y en la ventana «Ver asiento»? → Sí
 - 2026-12-04 10:57 · answer: Eliminar un manual de un trimestre cerrado sin cuentas fiscales, ¿se deja como hoy o se prohíbe? → Dejarlo
+- 2026-12-04 12:13 · Puedes leer la BD maestra.
+- 2026-12-04 12:13 · Cuando acabes, fusiona y actualiza producción para poder hacer pruebas.
 
 ## Hand-over
 - 2026-12-04 12:10 · Hecho en la rama `claude/project-thread-ldwx83`, sin PR. Esquema 99 (`20261204_1100_REVISION_ASIENTOS`): Asientos.RevisadoPor, FechaHoraRevisado, ParaRevisarPor, FechaHoraParaRevisar, NotaParaRevisar y, además de lo acordado, ModificadoAMano (Sí/No), porque sin ella no se distingue un asiento cambiado a mano de uno regenerado por su proceso (contabilidad/asientos). Motor: `MarcarRevisionAsync` sobre varios asientos; toda modificación quita el revisado. Pantalla, menú y atajos según las decisiones del 2026-12-04 10:57; F4 = «Marcar como revisado» solo en esta pantalla (en el Diario y el Mayor sigue siendo puntear). «Ver en el Diario» abre el Diario con «#n» en el periodo del ejercicio del asiento. «Ir al proceso» abre Liquidación de IVA, Prorrata, Bienes de inversión, Amortización, Cierre, Facturas pendientes de recibir, Céntimos, Dividendos, Aplicación del resultado, Impuesto sobre Sociedades o Activos según el motor y el código del lote.
