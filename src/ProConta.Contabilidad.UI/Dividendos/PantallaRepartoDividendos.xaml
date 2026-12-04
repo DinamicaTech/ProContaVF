@@ -11,7 +11,13 @@
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Mayor}" Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta de reservas y de las 526 y 4751 de los socios del reparto elegido" />
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.GenerarActa}" Header="Generar el acta…" Command="{Binding GenerarActaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Genera en PDF el acta de la junta que aprueba el reparto elegido (socios, administrador, acuerdo con el importe en letras y firmas), la guarda en la carpeta de documentos de la empresa (&lt;ejercicio&gt;\Actas) y la abre" />
+                ToolTip="Genera en PDF el acta de la junta que aprueba el reparto elegido (socios, administrador, acuerdo con el importe en letras y firmas), la guarda en la carpeta de documentos de la empresa (&lt;ejercicio&gt;\Actas) vinculada al reparto y la abre; si ya tenía acta, es una versión nueva" />
+      <MenuItem Header="Abrir el acta" Command="{Binding AbrirActaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre la versión vigente del acta del reparto elegido (la firmada, si ya se adjuntó). Sin acta generada no está disponible: usa «Generar el acta…»" />
+      <MenuItem Header="Adjuntar el acta firmada…" Command="{Binding AdjuntarFirmadaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Elige el PDF escaneado del acta ya firmada: se guarda como versión «Firmada» del acta del reparto (si no tenía acta, la crea) y la lista pasa a «Firmada»" />
+      <MenuItem Header="Documentos del reparto" Command="{Binding DocumentosRepartoCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre los documentos vinculados al reparto elegido (su acta y sus versiones, y lo que se haya vinculado); puedes soltar ahí más ficheros" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Deshacer}" Header="Deshacer el reparto…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Borra el asiento del reparto elegido y el reparto, con motivo; los pagos a los socios quedan como pagos a cuenta en su 526" />
@@ -71,15 +77,38 @@
                   SelectionMode="Single" AutoGenerateColumns="False" ContextMenu="{StaticResource Menu.Repartos}" Margin="14,10,14,6" MaxHeight="190"
                   RowStyle="{StaticResource Tabla.Fila}" HeadersVisibility="Column" AutomationProperties.Name="Repartos del ejercicio"
                   Visibility="{Binding HayRepartos, Converter={StaticResource Visible}}"
-                  ToolTip="Elige un reparto para ver y corregir su ficha. Clic derecho: ver el asiento, Mayor o deshacer">
+                  ToolTip="Elige un reparto para ver y corregir su ficha. Clic derecho: ver el asiento, Mayor, el acta (generar, abrir, adjuntar la firmada), sus documentos o deshacer">
           <DataGrid.Columns>
+            <DataGridTextColumn Header="Nº" Binding="{Binding Numero}" SortMemberPath="IdReparto" Width="44" ElementStyle="{StaticResource Texto.Celda.Mono}" />
             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="90" ElementStyle="{StaticResource Texto.Celda}" />
-            <DataGridTextColumn Header="Socios" Binding="{Binding Socios}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />
-            <DataGridTextColumn Header="Neto" Binding="{Binding Neto}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+            <DataGridTextColumn Header="Socios" Binding="{Binding Socios}" Width="200" ElementStyle="{StaticResource Texto.Celda}" />
+            <DataGridTextColumn Header="Neto" Binding="{Binding Neto}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+            <DataGridTemplateColumn Header="Pagos a cuenta imputados" Width="180" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" SortMemberPath="Datos.PagadoACuenta">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding PagosImputados}" Style="{StaticResource Texto.Celda.Importe}"
+                             ToolTip="Pagos a cuenta (y anticipo) que el reparto dio por cobrados al confirmarlo" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Pendiente de pagar" Width="130" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" SortMemberPath="Datos.Pendiente">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Pendiente}" Style="{StaticResource Texto.Celda.Importe}" ToolTip="{Binding AyudaPendiente}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Retención" Binding="{Binding Retencion}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
             <DataGridTextColumn Header="%" Binding="{Binding PorcentajeRetencion}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
             <DataGridTextColumn Header="Bruto" Binding="{Binding Bruto}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
             <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="70" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+            <DataGridTemplateColumn Header="Acta" Width="130" SortMemberPath="Acta">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Acta}" Style="{StaticResource Texto.Celda}" ToolTip="{Binding AyudaActa}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" Width="*" ElementStyle="{StaticResource Texto.Celda}" />
           </DataGrid.Columns>
         </DataGrid>
@@ -120,6 +149,73 @@
               <TextBlock DockPanel.Dock="Top" Text="{Binding SinSociosTexto}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,0,8"
                          Visibility="{Binding SinSocios, Converter={StaticResource Visible}}" />
 
+              <!-- Pagos a cuenta sin imputar (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05) -->
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <CheckBox DockPanel.Dock="Right" Content="Ver también los ya imputados" IsChecked="{Binding VerImputados}" VerticalAlignment="Center"
+                          ToolTip="Enseña también, en gris, los pagos a cuenta que ya cubrió un reparto anterior (o otro apunte al Haber de la 526), con lo que los cubrió" />
+                <TextBlock Text="{Binding TituloPagos}" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" ToolTip="{Binding AyudaTituloPagos}" />
+                <TextBlock Text="{Binding ResumenPagos}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="14,0,0,0" />
+              </DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="{Binding TextoSinPagos}" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,8"
+                         Visibility="{Binding HayPagos, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+              <DataGrid DockPanel.Dock="Top" Style="{StaticResource Tabla}" ItemsSource="{Binding Pagos}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                        SelectionMode="Single" MaxHeight="190" Margin="0,0,0,8" AutomationProperties.Name="Pagos a cuenta"
+                        Visibility="{Binding HayPagos, Converter={StaticResource Visible}}">
+                <DataGrid.RowStyle>
+                  <Style TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+                    <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Imputado}" Value="True">
+                        <Setter Property="Foreground" Value="#8A8F98" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="90" />
+                  <DataGridTextColumn Header="Socio" Binding="{Binding Socio}" Width="180" />
+                  <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="80" />
+                  <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*" />
+                  <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" Width="110" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}">
+                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right" /></Style></DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="Sin imputar" Binding="{Binding SinImputar}" Width="110" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}">
+                    <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right" /></Style></DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" Width="260" />
+                </DataGrid.Columns>
+              </DataGrid>
+
+              <!-- Anticipo de la cuenta de anticipos (Q2) -->
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding HayAnticipo, Converter={StaticResource Visible}}">
+                <CheckBox Content="{Binding TextoAnticipo}" IsChecked="{Binding ImputarAnticipo}" VerticalAlignment="Center" ToolTip="{Binding AyudaAnticipo}" />
+                <TextBlock Text="{Binding SaldoAnticipo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="6,0,16,0" />
+                <TextBlock Text="Socio" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="Socio a cuya 526 se imputa el anticipo; cuenta como pagado suyo" />
+                <ComboBox ItemsSource="{Binding SociosAnticipo}" SelectedItem="{Binding SocioAnticipo}" DisplayMemberPath="Nombre" Width="200" VerticalAlignment="Center"
+                          IsEnabled="{Binding ImputarAnticipo}" ToolTip="Socio a cuya 526 se imputa el anticipo; cuenta como pagado suyo" AutomationProperties.Name="Socio del anticipo" />
+                <TextBlock Text="Importe" VerticalAlignment="Center" Margin="14,0,6,0" ToolTip="Lo que se imputa del anticipo, como mucho el saldo deudor de la cuenta a la fecha" />
+                <TextBox Text="{Binding ImporteAnticipoTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Width="110" VerticalAlignment="Center"
+                         IsEnabled="{Binding ImputarAnticipo}" AutomationProperties.Name="Importe del anticipo"
+                         ToolTip="Lo que se imputa del anticipo, como mucho el saldo deudor de la cuenta a la fecha; al salir del campo se recalcula" />
+              </StackPanel>
+
+              <!-- Modo de la propuesta (Q1) -->
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Propuesta" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <RadioButton Content="Ajustar a la participación" IsChecked="{Binding AjustarAParticipacion}" GroupName="ModoReparto" VerticalAlignment="Center" Margin="0,0,16,0"
+                             ToolTip="El neto total es el mayor de (pagado del socio / su %) y se reparte por participación: nadie cobra menos de lo pagado y lo que falta a los demás queda pendiente de pago en su 526" />
+                <RadioButton Content="Solo lo pagado" IsChecked="{Binding SoloLoPagado}" GroupName="ModoReparto" VerticalAlignment="Center"
+                             ToolTip="El neto de cada socio es lo que tiene pagado a cuenta (y el anticipo que se le imputa), aunque no guarde la participación" />
+              </StackPanel>
+              <pc:Nota DockPanel.Dock="Top" Tipo="Aviso" Margin="0,0,0,8" MaxWidth="1000" HorizontalAlignment="Left"
+                       Visibility="{Binding AvisoParticipacion, Converter={StaticResource Visible}}">
+                <StackPanel>
+                  <TextBlock Text="{Binding AvisoParticipacion}" TextWrapping="Wrap" />
+                  <Button Content="Ajustar a la participación" Style="{StaticResource Boton.Enlace}" Command="{Binding AjustarCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                          ToolTip="Pasa a «Ajustar a la participación»: reparte por % y deja pendiente de pago lo que falte a cada socio" />
+                </StackPanel>
+              </pc:Nota>
+
               <!-- Socios -->
               <DataGrid DockPanel.Dock="Top" Style="{StaticResource Tabla}" ItemsSource="{Binding Socios}" AutoGenerateColumns="False" HeadersVisibility="Column"
                         CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" MaxHeight="200" Margin="0,0,0,8" RowStyle="{StaticResource Tabla.Fila}"
@@ -142,12 +238,30 @@
                   </DataGridTemplateColumn>
                   <DataGridTextColumn Header="%" Binding="{Binding Participacion}" IsReadOnly="True" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
                   <DataGridTextColumn Header="Cuentas" Binding="{Binding Cuentas}" IsReadOnly="True" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-                  <DataGridTextColumn Header="Pagado a cuenta" Binding="{Binding Pagado}" IsReadOnly="True" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTemplateColumn Header="Pagado a cuenta" Width="120" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Pagado}" Style="{StaticResource Texto.Celda.Importe}" ToolTip="{Binding AyudaPagado}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
                   <DataGridTemplateColumn Header="Neto" Width="130" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
                         <TextBox Text="{Binding NetoTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsEnabled="{Binding Incluido}" Margin="0,1"
-                                 ToolTip="Lo que percibe el socio. Por defecto, lo que ya tiene pagado a cuenta (saldo deudor de su 526 a la fecha); al salir del campo se recalcula el asiento" />
+                                 ToolTip="Lo que percibe el socio, según la propuesta elegida (ajustado a la participación o lo pagado); puedes cambiarlo: al salir del campo se recalcula el asiento" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Pendiente de pagar" Width="130" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock x:Name="Pendiente" Text="{Binding Pendiente}" Style="{StaticResource Texto.Celda.Importe}" ToolTip="{Binding AyudaPendiente}" />
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding PendienteNegativo}" Value="True">
+                            <Setter TargetName="Pendiente" Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>

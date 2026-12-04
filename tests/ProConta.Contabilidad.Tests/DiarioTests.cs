@@ -68,6 +68,47 @@ public class DiarioTests
     public void ElTextoBuscaEnDescripcionConceptoDocumentoCuentaEImporte(string texto, int apuntes) =>
         Assert.Equal(apuntes, CalculadoraDiario.Filtrar(Datos(), new FiltroDiario { Texto = texto }).NumeroApuntes);
 
+    [Theory]
+    [InlineData("14", new[] { 14 }, 2)]         // número a secas: el asiento 14 completo
+    [InlineData("0014", new[] { 14 }, 2)]       // con ceros delante, también
+    [InlineData("121", new[] { 10, 11, 121 }, 5)] // el asiento 121 completo y, además, los apuntes de 121,00 €
+    [InlineData("#121", new[] { 121 }, 2)]      // con #, solo el asiento
+    [InlineData("350", new[] { 14 }, 2)]        // sin asiento con ese número: solo el importe
+    public void UnNumeroASecasBuscaElAsientoYTambienElTexto(string texto, int[] asientos, int apuntes)
+    {
+        var datos = Datos();
+        var conUno = new DatosDiario(datos.Ejercicios, [.. datos.Asientos,
+            Asiento(121, E2026, new DateTime(2026, 11, 20), "Ajuste", null, false, ("6290001", 5m, 0m, null), ("5720002", 0m, 5m, null))]);
+        var vista = CalculadoraDiario.Filtrar(conUno, new FiltroDiario { Texto = texto });
+        Assert.Equal(asientos, vista.Asientos.Select(a => a.Asiento.IdAsiento));
+        Assert.Equal(apuntes, vista.NumeroApuntes);
+        // El asiento encontrado por su número sale completo (ningún apunte apagado).
+        Assert.All(vista.Asientos.Where(a => a.Asiento.IdAsiento.ToString() == texto.TrimStart('#', '0')), a => Assert.Equal(a.Asiento.Apuntes.Count, a.Coinciden.Count));
+    }
+
+    [Fact]
+    public void LaVistaPorAsientoSeOrdenaPorNumeroOPorFecha()
+    {
+        var datos = Datos();
+        // Un asiento de número bajo grabado tarde (como los importados): el orden por fecha y el orden por número difieren.
+        var conUno = new DatosDiario(datos.Ejercicios, [.. datos.Asientos,
+            Asiento(9, E2026, new DateTime(2026, 11, 10), "Ajuste", null, false, ("6290001", 5m, 0m, null), ("5720002", 0m, 5m, null))]);
+        var vista = CalculadoraDiario.Filtrar(conUno, new FiltroDiario());
+        int[] Ids(OrdenAsientosDiario o) => CalculadoraDiario.Ordenar(vista, o).Asientos.Select(a => a.Asiento.IdAsiento).ToArray();
+        Assert.Equal([10, 11, 14, 9], Ids(OrdenAsientosDiario.Fabrica));
+        Assert.Equal([10, 11, 14, 9], Ids(OrdenAsientosDiario.FechaAscendente));
+        Assert.Equal([9, 14, 11, 10], Ids(OrdenAsientosDiario.FechaDescendente));
+        Assert.Equal([9, 10, 11, 14], Ids(OrdenAsientosDiario.NumeroAscendente));
+        Assert.Equal([14, 11, 10, 9], Ids(OrdenAsientosDiario.NumeroDescendente));
+        // Ordenar no cambia las sumas, que siguen cuadrando.
+        var porNumero = CalculadoraDiario.Ordenar(vista, OrdenAsientosDiario.NumeroAscendente);
+        Assert.Equal((vista.DebeAsientos, vista.ApuntesAsientos), (porNumero.DebeAsientos, porNumero.ApuntesAsientos));
+        Assert.Equal(porNumero.DebeAsientos, porNumero.HaberAsientos);
+        // Por número los meses se mezclan: no hay totales por mes.
+        Assert.False(OrdenAsientosDiario.NumeroAscendente.MesesSeguidos());
+        Assert.True(OrdenAsientosDiario.FechaDescendente.MesesSeguidos());
+    }
+
     [Fact]
     public void PeriodoOrigenPunteoYCentroFiltran()
     {

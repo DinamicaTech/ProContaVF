@@ -191,6 +191,52 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task GenerarSeleccionadasEmiteLoVencidoOElProximoYAvisaDeLosLejanos()
+    {
+        // facturacion/programadas 2026-12-03 19:35: sin diálogo; de cada programada, lo vencido hasta hoy o, si no tiene nada vencido,
+        // su próximo vencimiento aunque sea futuro; aviso si alguno vence a más de 15 días de hoy (10/03/2026 → después del 25/03).
+        await PrepararAsync();
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+
+        // Con vencidos (31/01 y 28/02), solo esos: el 31/03 no se adelanta y no hay aviso.
+        Assert.Empty(await servicio.VencimientosLejanosAsync([p.IdFacturaProgramada]));
+        var r = await servicio.GenerarSeleccionadasAsync(_ctx, [p.IdFacturaProgramada], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        Assert.Equal([new DateTime(2026, 1, 31), new DateTime(2026, 2, 28)], r.Valor.Facturas.Select(f => f.Vencimiento));
+
+        // Sin nada vencido, el próximo (31/03, a 21 días): se avisa y se emite solo ese, con la fecha de hoy.
+        var lejanos = Assert.Single(await servicio.VencimientosLejanosAsync([p.IdFacturaProgramada]));
+        Assert.Equal([new DateTime(2026, 3, 31)], lejanos.Vencimientos);
+        r = await servicio.GenerarSeleccionadasAsync(_ctx, [p.IdFacturaProgramada], _actor);
+        Assert.True(r.Valor.SinIncidencias, string.Join(" | ", r.Valor.Incidencias));
+        var marzo = Assert.Single(r.Valor.Facturas);
+        Assert.Equal(new DateTime(2026, 3, 31), marzo.Vencimiento);
+        var factura = (await Facturas().ObtenerAsync(marzo.IdFactura))!;
+        Assert.Equal(new DateTime(2026, 3, 10), factura.FechaFactura);
+        Assert.Equal(new DateTime(2026, 3, 1), factura.FechaInicioValidez);
+        Invariantes.Factura(factura);
+        Assert.Equal(3, (await servicio.ObtenerAsync(p.IdFacturaProgramada))!.FacturasGeneradas);
+    }
+
+    [Fact]
+    public async Task UnVencimientoAQuinceDiasONoAvisa()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+        // Vencimiento el 25/03/2026, justo a 15 días de hoy (10/03): no avisa; el siguiente, 25/04, sí.
+        p.FechaInicio = new DateTime(2026, 3, 25);
+        p.DiaEmision = 25;
+        var g = await servicio.GuardarAsync(p, _actor);
+        Assert.True(g.Guardada, string.Join(" | ", g.Incidencias.Select(i => i.Mensaje)));
+        Assert.Empty(await servicio.VencimientosLejanosAsync([p.IdFacturaProgramada]));
+        Assert.Single((await servicio.GenerarSeleccionadasAsync(_ctx, [p.IdFacturaProgramada], _actor)).Valor.Facturas);
+        Assert.Equal([new DateTime(2026, 4, 25)], Assert.Single(await servicio.VencimientosLejanosAsync([p.IdFacturaProgramada])).Vencimientos);
+    }
+
+    [Fact]
     public async Task GenerarPorAdelantadoExpideConLaFechaDeHoy()
     {
         // facturacion/programadas 2026-12-03 09:19: la factura se expide siempre hoy, también la de un vencimiento futuro.

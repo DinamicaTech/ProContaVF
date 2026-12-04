@@ -61,12 +61,6 @@ public interface IDialogosFacturacion : IDialogosBase
     (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos);
 
     /// <summary>
-    /// Elige hasta qué fecha generar y qué programadas con vencimientos hasta entonces; al abrir están marcadas todas o,
-    /// con <paramref name="soloMarcadas"/>, solo esas. <paramref name="pendientes"/> lee las de una fecha. Null si se cancela.
-    /// </summary>
-    (DateTime Hasta, IReadOnlyList<int> Ids)? ElegirProgramadasAGenerar(DateTime hasta, Func<DateTime, Task<IReadOnlyList<ProgramadaPendiente>>> pendientes, IReadOnlySet<int>? soloMarcadas = null);
-
-    /// <summary>
     /// «Facturar todo»: enseña las facturas que saldrían (y las ventas que no se pueden facturar, con su motivo) y pide una
     /// sola confirmación. Devuelve si se confirma.
     /// </summary>

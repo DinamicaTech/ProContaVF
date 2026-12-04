@@ -94,8 +94,8 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         ReanudarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(true), () => _puedeEditar && AReanudar.Count > 0);
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Count > 0);
-        GenerarSeleccionadasCommand = new ComandoDelegado(() => _ = GenerarAsync(AGenerar.Select(f => f.Id).ToHashSet()), () => _puedeEditar && AGenerar.Count > 0);
-        GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(null), () => _puedeEditar);
+        GenerarSeleccionadasCommand = new ComandoDelegado(() => _ = GenerarAsync(AGenerar.Select(f => f.Id).ToList(), seleccionadas: true), () => _puedeEditar && AGenerar.Count > 0);
+        GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(_todas.Where(p => p.Vencida).Select(p => p.Id).ToList(), seleccionadas: false), () => _puedeEditar);
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
@@ -217,7 +217,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public string TextoReanudar => ConCuenta("Reanudar", AReanudar.Count);
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
     public string TextoEliminar => ConCuenta("Eliminar", Ambito.Count);
-    public string TextoGenerarSeleccionadas => ConCuenta("Generar las seleccionadas…", AGenerar.Count);
+    public string TextoGenerarSeleccionadas => ConCuenta("Generar las seleccionadas", AGenerar.Count);
 
     public string Pie
     {
@@ -451,16 +451,39 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     }
 
     /// <summary>
-    /// «Generar…»: elige la fecha y las programadas, genera el lote y resume lo creado y las incidencias. Con
-    /// <paramref name="soloMarcadas"/> abre marcadas únicamente esas; sin él, todas las que tienen vencimientos.
+    /// Emite sin paso intermedio (facturacion/programadas 2026-12-03 19:35). «Generar las seleccionadas» emite de cada
+    /// programada lo vencido hasta hoy o, si no tiene nada vencido, su próximo vencimiento, y avisa antes si alguno vence a
+    /// más de 15 días de hoy; «Generar vencidas» emite lo vencido hasta hoy de todas las activas. Al final resume el lote.
     /// </summary>
-    private async Task GenerarAsync(IReadOnlySet<int>? soloMarcadas)
+    private async Task GenerarAsync(IReadOnlyList<int> ids, bool seleccionadas)
     {
         try
         {
-            var eleccion = _modulo.Dialogos.ElegirProgramadasAGenerar(DateTime.Today, h => _s.Programadas.PendientesAsync(_s.Trabajo.IdSociedad, h, _s.Trabajo.Ejercicio), soloMarcadas);
-            if (eleccion is not { } e) return;
-            var r = await _s.Programadas.GenerarAsync(_s.Trabajo, e.Hasta, e.Ids, _s.Actor);
+            if (ids.Count == 0)
+            {
+                Error("No hay nada que generar", [seleccionadas
+                    ? "Ninguna de las programadas seleccionadas está activa con vencimientos pendientes. Reanuda las pausadas o elige otras."
+                    : "Ninguna programada activa tiene vencimientos hasta hoy. Para adelantar una, selecciónala y usa «Generar las seleccionadas» en su menú contextual."]);
+                return;
+            }
+            if (seleccionadas)
+            {
+                var lejanas = await _s.Programadas.VencimientosLejanosAsync(ids);
+                if (lejanas.Count > 0)
+                {
+                    var detalle = lejanas.Select(x => $"{x.Programada.Rotulo} · {x.Cliente} · " +
+                        (x.Vencimientos.Count == 1 ? $"vence el {Formatos.Fecha(x.Vencimientos[0])}" : $"vencimientos del {string.Join(", ", x.Vencimientos.Select(d => Formatos.Fecha(d)))}")).ToList();
+                    var confirmacion = _modulo.Dialogos.Preguntar("Hay vencimientos a más de 15 días",
+                        $"{Formatos.Plural(lejanas.Count, "programada seleccionada tiene", "programadas seleccionadas tienen")} el vencimiento a más de {ServicioProgramadas.DiasAvisoVencimientoLejano} días de hoy. " +
+                        "Si las emites ahora, sus facturas salen con la fecha que toca hoy y el periodo de ese vencimiento.", detalle,
+                        new OpcionMensaje("Cancelar", "No emite nada; puedes quitar esas programadas de la selección", Cancelar: true),
+                        new OpcionMensaje("Emitir igualmente", "Emite todas las seleccionadas, también las que vencen más adelante", Principal: true));
+                    if (confirmacion != 1) return;
+                }
+            }
+            var r = seleccionadas
+                ? await _s.Programadas.GenerarSeleccionadasAsync(_s.Trabajo, ids, _s.Actor)
+                : await _s.Programadas.GenerarAsync(_s.Trabajo, DateTime.Today, ids, _s.Actor);
             if (!r.EsCorrecto) { Error("No se ha generado el lote", r.Errores.Select(x => x.Mensaje + (x.AccionCorrectora is { } a ? " " + a : "")).ToList()); return; }
             var lote = r.Valor;
             await CargarAsync();

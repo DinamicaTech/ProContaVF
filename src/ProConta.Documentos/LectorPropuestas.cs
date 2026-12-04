@@ -10,8 +10,12 @@ public sealed record PresentacionConocida(string Modelo, int Ejercicio, string P
 /// <summary>Tercero con NIF, para reconocerlo en un documento.</summary>
 public sealed record TerceroConocido(int IdTercero, string Nif, string Nombre);
 
+/// <summary>Reparto de dividendos de la sociedad, para reconocer su acta por la fecha; <see cref="IdActa"/>: el acta que ya tiene archivada.</summary>
+public sealed record RepartoConocido(int IdReparto, DateTime Fecha, int? IdActa);
+
 /// <summary>Lo que el lector necesita saber de la sociedad para proponer.</summary>
-public sealed record DatosPropuesta(string? CifSociedad, Vinculo Empresa, IReadOnlyList<PresentacionConocida> Presentaciones, IReadOnlyList<TerceroConocido> Terceros);
+public sealed record DatosPropuesta(string? CifSociedad, Vinculo Empresa, IReadOnlyList<PresentacionConocida> Presentaciones, IReadOnlyList<TerceroConocido> Terceros,
+    IReadOnlyList<RepartoConocido>? Repartos = null);
 
 /// <summary>
 /// Lee el texto de un fichero y propone tipo, fecha, título y vínculos (documentos 2026-11-18, maqueta validada): el justificante de un modelo por su
@@ -75,11 +79,29 @@ public static class LectorPropuestas
         }
         if (tipo is "ESCRITURA" or "ACTA" or "CERTIFICADO" && !vinculos.Any(v => v.TipoEntidad == TiposEntidad.Empresa))
             vinculos.Add(datos.Empresa);
+        var fecha = BuscarFecha(plano);
+        // Acta de un reparto de dividendos (contabilidad/procesos/aplicacion-resultado 2026-12-04): por la fecha de la junta, que es la del reparto.
+        var deReparto = false;
+        if (tipo == "ACTA" && sinAcentos.Contains("dividendo") && fecha is DateTime fj && datos.Repartos is { Count: > 0 } repartos)
+        {
+            var mismos = repartos.Where(r => r.Fecha.Date == fj.Date).ToList();
+            if (mismos.Count == 1)
+            {
+                var rep = mismos[0];
+                var v = Vinculo.Reparto(rep.IdReparto, rep.Fecha);
+                vinculos.Add(v);
+                deReparto = true;
+                motivos.Add(rep.IdActa is null
+                    ? $"Es el acta de una junta de dividendos del {fj:dd/MM/yyyy}, la fecha del reparto {v.Etiqueta}: se vincula a él."
+                    : $"Es el acta de una junta de dividendos del {fj:dd/MM/yyyy}, la fecha del reparto {v.Etiqueta}, que ya tiene su acta: al archivarla se guarda como la versión «Firmada» de esa acta.");
+            }
+            else if (mismos.Count > 1)
+                motivos.Add($"Es el acta de una junta de dividendos del {fj:dd/MM/yyyy}, pero ese día hay {mismos.Count} repartos: vincúlala al suyo con «Vincular a…».");
+        }
         if (tipo is not null && motivos.Count == 0) motivos.Add($"Tipo deducido del texto («{PalabraTipo(tipo)}»). Revisa la fecha y el vínculo.");
 
-        var fecha = BuscarFecha(plano);
         var titulo = Titulo(tipo, plano, modelo, nombre);
-        var confianza = tipo is not null && tercero is not null ? Confianza.Alta
+        var confianza = tipo is not null && (tercero is not null || deReparto) ? Confianza.Alta
             : tipo is not null || vinculos.Count > 0 ? Confianza.Media
             : Confianza.Ninguna;
         if (confianza == Confianza.Ninguna)
