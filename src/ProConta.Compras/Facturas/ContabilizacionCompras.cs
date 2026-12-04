@@ -246,7 +246,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
         string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null;
-        if (f.Operacion == OperacionCompra.Importacion || f.InversionSujetoPasivo || f.Operacion == OperacionCompra.Intracomunitaria)
+        if ((f.Operacion == OperacionCompra.Importacion && !f.ImportacionSinIva) || f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria)
         {
             if (tipoGeneral is null)
                 errores.Add(new Error("Exportar.SinTipoGeneral", "El ejercicio no tiene tipo de IVA general ni tipos de IVA.", registro, null,
@@ -264,7 +264,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         string QueActividad(string que) => actividad?.Serie is null ? que : $"{que} de {actividad.Nombre}";
         if (f.Operacion == OperacionCompra.Importacion)
         {
-            importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
+            if (!f.ImportacionSinIva) importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
         }
         // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
         else if (f.Operacion == OperacionCompra.Intracomunitaria)

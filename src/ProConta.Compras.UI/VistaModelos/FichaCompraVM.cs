@@ -503,7 +503,8 @@ public sealed class FichaCompraVM : ModeloVista
         set
         {
             if (value is null || !Cambiar(ref _operacion, value, "operacion")) return;
-            if (value.Valor == OperacionCompra.Importacion && !_isp) { _isp = true; Avisar(nameof(Isp), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp)); }
+            // Importación: por defecto sin IVA (revision-incidencias 2026-12-04, propietario 14:50); la marca «sin IVA» es la de ISP.
+            if (value.Valor == OperacionCompra.Importacion && !_isp) { _isp = true; Avisar(nameof(Isp), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion)); }
             Avisar(nameof(EsImportacion), nameof(NoEsImportacion));
             AlCambiarImportes();
         }
@@ -524,10 +525,16 @@ public sealed class FichaCompraVM : ModeloVista
             if (value && !_cargando && CuotaCalculada != 0m) { Avisar(nameof(Isp)); return; }
             if (!Cambiar(ref _isp, value, "isp")) return;
             if (_isp) foreach (var d in Desgloses) d.QuitarCuota();
-            Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp));
+            Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion));
             AlCambiarImportes();
         }
     }
+
+    /// <summary>
+    /// Importación con IVA de importación: el 21 % (tipo general) del importe a la 472 de importación. Sin marcar (por defecto), la factura
+    /// no lleva IVA y todo va al gasto (revision-incidencias 2026-12-04). Es la marca de ISP al revés.
+    /// </summary>
+    public bool ConIvaImportacion { get => !_isp; set => Isp = !value; }
 
     public bool CuotaBloqueada => SoloLectura || _isp;
     public bool PuedeMarcarIsp => Editable && (_isp || CuotaCalculada == 0m);
