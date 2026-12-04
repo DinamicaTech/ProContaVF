@@ -139,7 +139,7 @@
                 <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="Doble clic" ToolTip="Abre la programada para verla o cambiarla (solo con una seleccionada)" />
                 <MenuItem Header="Ver sus facturas" Command="{Binding VerFacturasCommand}" ToolTip="Deja abajo solo las facturas que ha generado esta programada (solo con una seleccionada)" />
                 <Separator />
-                <MenuItem Header="{Binding TextoGenerarSeleccionadas}" Command="{Binding GenerarSeleccionadasCommand}" ToolTip="Abre el diálogo de generar con las programadas seleccionadas marcadas" />
+                <MenuItem Header="{Binding TextoGenerarSeleccionadas}" Command="{Binding GenerarSeleccionadasCommand}" ToolTip="Emite ya las programadas seleccionadas: de cada una, lo vencido hasta hoy o, si no tiene nada vencido, su próximo vencimiento; avisa antes si alguno vence a más de 15 días" />
                 <Separator />
                 <MenuItem Header="{Binding TextoPausar}" Command="{Binding PausarCommand}" ToolTip="Pausa las seleccionadas que están activas: dejan de generar facturas hasta que las reanudes" />
                 <MenuItem Header="{Binding TextoReanudar}" Command="{Binding ReanudarCommand}" ToolTip="Reanuda las seleccionadas que están pausadas: vuelven a generar facturas (deben estar completas)" />
