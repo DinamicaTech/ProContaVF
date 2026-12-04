@@ -421,13 +421,19 @@ public partial class VentanaPrincipal : Window
         Closed += async (_, _) => await _coordinadorCorreo.DisposeAsync();
         _ = AvisarDesvioCorreoAsync(servicioCorreo);
 
+        // Configuración general lleva «Declaración responsable…» de VeriFactu (facturacion/verifactu/paso-a-produccion 2026-12-04).
+        var general = new ProveedorConfiguracionGeneral(bd);
+        ProConta.Facturacion.VeriFactu.AccionDeclaracionResponsable.Conectar(general, new ProConta.Facturacion.VeriFactu.ServicioDeclaracionResponsable(bd),
+            html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18)),
+            ruta => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true }));
         // Parámetros y tablas › Ejercicios lleva también «Crear el ejercicio siguiente…» (contabilidad/procesos/nuevo-ejercicio 2026-11-17 15:38).
         var proveedoresOrganizacion = ProveedoresOrganizacion.Todos(bd).ToList();
         // El certificado de cada empresa se elige arriba en su ficha de Empresas, aunque se guarda en VeriFactuConfiguracion (plataforma/mantenimiento 2026-11-29).
         var indiceEmpresas = proveedoresOrganizacion.FindIndex(x => x.Clave == "sociedades");
         if (indiceEmpresas >= 0)
             proveedoresOrganizacion[indiceEmpresas] = new ProveedorConComplemento(proveedoresOrganizacion[indiceEmpresas],
-                new ProConta.Compras.Mantenimiento.ComplementoCertificadoEmpresa(bd, "ident", "IbanDomiciliacion"));
+                new ProConta.Compras.Mantenimiento.ComplementoCertificadoEmpresa(bd, "ident", "IbanDomiciliacion",
+                    puedeProduccion: () => autorizador.PuedeAsync(Acciones.VeriFactuProduccion)));
         if (proveedoresOrganizacion.OfType<ProveedorTablaAccess>().FirstOrDefault(p => p.Clave == "ejercicios") is { } ejerciciosMantenimiento)
             ProConta.Contabilidad.Cierre.AccionCrearEjercicio.Conectar(ejerciciosMantenimiento,
                 new ProConta.Contabilidad.Cierre.ServicioNuevoEjercicio(bd, () => autorizador.PuedeAsync(Acciones.CierreEjercicio)));
@@ -463,7 +469,7 @@ public partial class VentanaPrincipal : Window
             AbrirParametros(ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento.ClaveProveedor);
         };
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { new ProveedorConfiguracionGeneral(bd), new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas }),

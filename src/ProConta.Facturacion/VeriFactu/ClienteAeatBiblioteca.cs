@@ -24,6 +24,10 @@ namespace ProConta.Facturacion.VeriFactu;
 public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
 {
     private static readonly object Cerrojo = new();
+
+    /// <summary>Versión de la biblioteca VeriFactu que lleva el programa (va en la declaración responsable como componente de terceros).</summary>
+    public static string VersionBiblioteca =>
+        typeof(InvoiceEntry).Assembly.GetName().Version is { } v ? v.ToString(3) : "desconocida";
     private static string? _carpetaFijada;
 
     public RespuestaAeatVeriFactu EnviarAlta(RegistroAltaVeriFactu registro, ConfiguracionEnvioVeriFactu configuracion) =>

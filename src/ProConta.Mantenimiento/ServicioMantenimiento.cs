@@ -329,7 +329,11 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
         new("cor", "Correo"),
         new("acc", "Acceso"),
         new("ext", "Servicios externos") { Descripcion = "Direcciones de las que el programa lee datos. Vacías, se usa la dirección oficial." },
-        new("vf", "VeriFactu") { Descripcion = "Obligatorio para las sociedades desde el 1/1/2027 (RDL 15/2025). Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR." },
+        new("vf", "VeriFactu")
+        {
+            Descripcion = "Obligatorio cuando venza el último plazo de la factura electrónica (Real Decreto-ley 43/2026: hoy, el 6/10/2028). Desactivado, las facturas se validan sin comunicarse a la AEAT y sin QR.",
+            Acciones = ["declaracion"],
+        },
         new("sis", "Identificación del sistema informático") { Plegado = true, Resumen = ResumenSistema },
     ];
 

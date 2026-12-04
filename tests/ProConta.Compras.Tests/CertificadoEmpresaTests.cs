@@ -57,12 +57,13 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         Assert.Equal("AA11", leida["HuellaGuardada"]);
         Assert.Equal("PRUEBAS", leida["Entorno"]);
 
-        // El entorno de VeriFactu se guarda junto al certificado (facturacion/verifactu 2026-11-30 10:26).
+        // El entorno de VeriFactu no se cambia al guardar la ficha (facturacion/verifactu/paso-a-produccion 2026-12-04): es de solo lectura.
+        Assert.True(complemento.Campos.Single(x => x.Clave == "Entorno").SoloLectura);
         leida["Entorno"] = "PRODUCCION";
         Assert.True((await complemento.GuardarAsync("T01", leida, _c)).EsCorrecto);
         var conEntorno = new RegistroMantenimiento("T01");
         await complemento.CompletarAsync([conEntorno], _c);
-        Assert.Equal("PRODUCCION", conEntorno["Entorno"]);
+        Assert.Equal("PRUEBAS", conEntorno["Entorno"]);
         Assert.Equal("AA11", conEntorno["HuellaGuardada"]);
 
         // En otro equipo sin ese certificado, la huella guardada sigue y se avisa.
@@ -88,5 +89,100 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         var antes = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"));
         Assert.True((await complemento.GuardarAsync("T01", new RegistroMantenimiento("T01"), _c)).EsCorrecto);
         Assert.Equal(Convert.ToInt32(antes), Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"))));
+    }
+
+    /// <summary>Configuración general completa para VeriFactu (carpeta e identificación del sistema), con datos sintéticos.</summary>
+    private static Task ConfiguracionVeriFactuAsync(ProConta.Datos.Persistencia.IBaseDatos bd, bool completa = true) =>
+        bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion")) == 0)
+                await s.EjecutarAsync("INSERT INTO Configuracion (IdConfiguracion, VeriFactuActivo) VALUES (?, ?)", (byte)1, false);
+            await s.EjecutarAsync("UPDATE Configuracion SET RutaDatosVeriFactu = ?, SistemaInformaticoNombreRazon = ?, SistemaInformaticoNIF = ?, " +
+                "SistemaInformaticoNombre = ?, SistemaId = ?, SistemaInformaticoVersion = ?, SistemaInformaticoNumeroInstalacion = ?",
+                @"C:\VeriFactu", "Productor sintético SL", "B12345674", "ProContaVF", "PV", "1.0", completa ? "PRUEBAS-01" : null);
+            return 0;
+        });
+
+    [Fact]
+    public async Task Pasar_a_produccion_es_de_administrador_comprueba_todo_y_nombra_la_empresa()
+    {
+        var bd = _copia.Bd();
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
+        await ConfiguracionVeriFactuAsync(bd, completa: false);
+        var instalados = new[] { new CertificadoEquipo("AA11", "EMISOR", "B12345674", new DateTime(2030, 1, 1)) };
+        var admin = false;
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => instalados,
+            consultar: (_, _, _) => Task.FromResult(new ResultadoNifAeat(true, true, "SOCIEDAD SINTETICA", null)), puedeProduccion: () => Task.FromResult(admin));
+        var r = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([r], _c);
+        r["Huella"] = "AA11";
+        Assert.True((await complemento.GuardarAsync("T01", r, _c)).EsCorrecto);
+
+        // Sin ser administrador no se propone ni se ejecuta.
+        Assert.Equal("VeriFactu.SoloAdministradores", (await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c)).Error!.Codigo);
+        Assert.Equal("VeriFactu.SoloAdministradores", (await complemento.EjecutarAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c)).Error!.Codigo);
+
+        // Administrador, pero falta el número de instalación: se dice qué falta y dónde.
+        admin = true;
+        var incompleta = await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c);
+        Assert.Equal("VeriFactu.ConfiguracionIncompleta", incompleta.Error!.Codigo);
+        Assert.Contains("número de instalación", incompleta.Error.Mensaje);
+        Assert.Equal("VeriFactu.ConfiguracionIncompleta", (await complemento.EjecutarAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c)).Error!.Codigo);
+
+        // Completa: la confirmación nombra la empresa y su NIF y dice qué responde la AEAT; al ejecutar queda en Producción.
+        await ConfiguracionVeriFactuAsync(bd);
+        var propuesta = await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c);
+        Assert.True(propuesta.EsCorrecto, propuesta.Error?.ToString());
+        Assert.Contains("Sociedad sintética", propuesta.Valor!.Mensaje);
+        Assert.Contains(Documentos.NifSociedad, propuesta.Valor.Mensaje);
+        Assert.Contains(propuesta.Valor.Detalle!, d => d.Contains("SOCIEDAD SINTETICA"));
+        Assert.True((await complemento.EjecutarAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c)).EsCorrecto);
+        var leida = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([leida], _c);
+        Assert.Equal("PRODUCCION", leida["Entorno"]);
+        Assert.True((await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionProduccion, leida, _c)).Valor!.NadaQueHacer);
+
+        // Sin envíos en Producción puede volver a Pruebas.
+        Assert.False((await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionPruebas, leida, _c)).Valor!.NadaQueHacer);
+        Assert.True((await complemento.EjecutarAsync(ComplementoCertificadoEmpresa.AccionPruebas, leida, _c)).EsCorrecto);
+        await complemento.CompletarAsync([leida], _c);
+        Assert.Equal("PRUEBAS", leida["Entorno"]);
+    }
+
+    [Fact]
+    public async Task No_vuelve_a_pruebas_si_ya_envio_algo_en_produccion_ni_pasa_si_la_aeat_no_responde()
+    {
+        var bd = _copia.Bd();
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
+        await DatosSinteticos.EjercicioAsync(bd, 9001, "T01", 2026);
+        await ConfiguracionVeriFactuAsync(bd);
+        var instalados = new[] { new CertificadoEquipo("AA11", "EMISOR", "B12345674", new DateTime(2030, 1, 1)) };
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => instalados,
+            consultar: (_, _, _) => Task.FromResult(ResultadoNifAeat.SinConsultar("No he podido conectar con la AEAT.")), puedeProduccion: () => Task.FromResult(true));
+        var r = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([r], _c);
+        r["Huella"] = "AA11";
+        Assert.True((await complemento.GuardarAsync("T01", r, _c)).EsCorrecto);
+        Assert.Equal("VeriFactu.CertificadoSinAeat", (await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionProduccion, r, _c)).Error!.Codigo);
+
+        // En Producción con un envío ya hecho: no vuelve.
+        await bd.EjecutarAsync(async x =>
+        {
+            await x.EjecutarAsync("UPDATE VeriFactuConfiguracion SET Entorno = ? WHERE IdSociedad = ?", "PRODUCCION", "T01");
+            if (Convert.ToInt32(await x.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = ?", "F1")) == 0)
+                await x.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES (?, ?, ?)", "F1", "Factura", false);
+            if (Convert.ToInt32(await x.EscalarAsync("SELECT COUNT(*) FROM EstadosFactura WHERE IdEstado = ?", (byte)0)) == 0)
+                await x.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", (byte)0, "Pendiente de validar", false, false);
+            await x.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                9001, "Serie sintética", 1, 99999, "S2026", false, true);
+            var idSerie = await x.UltimoIdAsync();
+            await x.EjecutarAsync("INSERT INTO Facturas (IdSociedadEjercicio, IdSerie, Descripcion, EstadoFactura, TipoFactura, FechaCreacion) VALUES (?, ?, ?, ?, ?, ?)", 9001, idSerie, "Sintética", (byte)0, "F1", DateTime.Now);
+            var idFactura = await x.UltimoIdAsync();
+            return await x.EjecutarAsync("INSERT INTO VeriFactuEnvios (IdFactura, TipoRegistro, NumeroIntento, Entorno) VALUES (?, ?, ?, ?)", idFactura, "ALTA", (short)1, "PRODUCCION");
+        });
+        var vuelta = await complemento.ProponerAsync(ComplementoCertificadoEmpresa.AccionPruebas, r, _c);
+        Assert.Equal("VeriFactu.ConEnviosProduccion", vuelta.Error!.Codigo);
+        Assert.Contains("1 envío", vuelta.Error.Mensaje);
+        Assert.Equal("VeriFactu.ConEnviosProduccion", (await complemento.EjecutarAsync(ComplementoCertificadoEmpresa.AccionPruebas, r, _c)).Error!.Codigo);
     }
 }

@@ -96,6 +96,15 @@ public static class Acciones
     /// asignados, solo los miembros del grupo ADMINISTRADORES (no cualquier operador): ver <see cref="ServicioOperadores.PuedeGestionarAsync(int)"/>.
     /// </summary>
     public const string Operadores = "SEGURIDAD.OPERADORES";
+    /// <summary>
+    /// Pasar una empresa a Producción en VeriFactu, y devolverla a Pruebas mientras no haya enviado nada en Producción
+    /// (facturacion/verifactu/paso-a-produccion 2026-12-04). Sin grupos asignados, solo los miembros del grupo ADMINISTRADORES.
+    /// </summary>
+    public const string VeriFactuProduccion = "VERIFACTU.PRODUCCION";
+
+    /// <summary>Acciones que, sin grupos asignados, solo pueden los administradores (no cualquier operador ni un respaldo).</summary>
+    public static bool SoloAdministradores(string codigoAccion) =>
+        string.Equals(codigoAccion, Operadores, StringComparison.OrdinalIgnoreCase) || string.Equals(codigoAccion, VeriFactuProduccion, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Acción que manda mientras una acción nueva no tenga ningún grupo asignado: «Cambiar el trimestre activo» la tienen
@@ -141,7 +150,7 @@ public sealed class AutorizadorAccionesAccess(IBaseDatos bd, ServicioOperadores 
         var asignaciones = await bd.EjecutarAsync(s => s.ConsultarAsync(
             "SELECT IdGrupoOperadores, CodigoAccion FROM PermisosAccionesGrupo WHERE CodigoAccion = ?",
             f => (Grupo: f.Entero("IdGrupoOperadores"), Recurso: f.Texto("CodigoAccion") ?? ""), codigoAccion));
-        if (asignaciones.Count == 0 && string.Equals(codigoAccion, Acciones.Operadores, StringComparison.OrdinalIgnoreCase))
+        if (asignaciones.Count == 0 && Acciones.SoloAdministradores(codigoAccion))
             return await operadores.EsAdministradorAsync(idOperador);
         if (asignaciones.Count == 0) return Acciones.Respaldo(codigoAccion) is not { } respaldo || await PuedeAsync(respaldo);
         _grupos ??= await operadores.GruposActivosAsync(idOperador);
