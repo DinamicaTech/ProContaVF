@@ -1,7 +1,6 @@
 ---
 title: Accesos rápidos personalizables
 depends_on: [datos/esquema, seguridad/acceso]
-status: draft
 threads:
   - 2026-12-04 14:55 · Maquetar accesos rápidos personalizables | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GQT9nmD1U8UunJsYaho82aH
 mockups:
@@ -10,7 +9,7 @@ mockups:
 ## Summary
 Cada operador puede marcar con clic derecho las opciones del menú lateral que más usa («Añadir a accesos rápidos») y tenerlas como botones en la cabecera de la ventana principal, a la derecha del trimestre activo, con el icono de su área y su título. Un clic abre la pantalla; clic derecho para moverlos o quitarlos, o arrastrarlos para ordenarlos; Alt+1…9 abre los nueve primeros, y los que no caben pasan a «Más ▾».
 Se guardan en la base de datos por operador (tabla `AccesosRapidos`), así que le siguen en cualquier equipo. Lo pinta la ventana principal (plataforma/contenedor); las teclas son operativas del catálogo de plataforma/atajos-de-teclado.
-Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/AccesosRapidos/`. Programado el 2026-12-04 (rama claude/project-thread-z5hniv): lista y fila con «Más» en `src/ProConta.UI.Base/Navegacion` (`ListaAccesosRapidos`, `PanelDesbordable`), tabla en `src/ProConta.Mantenimiento/AccesosRapidos`, cabecera y menú en `src/ProConta.App/VentanaPrincipal.AccesosRapidos.cs`. Pendiente: que el propietario lo valide; arrastrar para ordenar no se ha podido probar de forma automática.
+Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/AccesosRapidos/`. Programado el 2026-12-04 (rama claude/project-thread-z5hniv): lista y fila con «Más» en `src/ProConta.UI.Base/Navegacion` (`ListaAccesosRapidos`, `PanelDesbordable`), tabla en `src/ProConta.Mantenimiento/AccesosRapidos`, cabecera y menú en `src/ProConta.App/VentanaPrincipal.AccesosRapidos.cs`. Fusionado (PR #266, esquema 100) y validado por el propietario el 2026-12-04 18:05; sin instalar en producción.
 **Aceptación:** clic derecho en una opción del menú que abre una pantalla ofrece «Añadir a accesos rápidos» (o «Quitar…» si ya está) y los títulos de grupo no lo ofrecen; el acceso sale en la cabecera y la opción lleva una estrella en el menú; clic en el acceso abre la pantalla; clic derecho en el acceso permite abrir, mover a la izquierda o a la derecha y quitar; arrastrarlo cambia el orden; Alt+1…9 abre el de esa posición; con muchos accesos, los que no caben salen en «Más ▾»; al salir y volver a entrar (o cambiar de ejercicio) los accesos y su orden siguen igual.
 
 ## Decisions
@@ -24,6 +23,7 @@ Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/Acc
   - Se guardan en la base de datos, por operador (tabla `AccesosRapidos`: IdOperador, IdOpcion y Orden), para que sigan al operador en otro equipo. Sin accesos, la cabecera enseña una pista de cómo añadirlos.
 
 - 2026-12-04 16:10 · Hecho (rama claude/project-thread-z5hniv): migración 20261204_1500_ACCESOS_RAPIDOS al final del catálogo (esquema 100 en la rama; si otra rama con esquema se fusiona antes, pasa al siguiente libre al mezclar main). La opción marcable es la que no tiene hijas en el menú y abre algo; si sale en dos sitios, el acceso usa la ruta y el icono del menos profundo (Líneas N43 en Bancos, Nóminas en su área). La tabla enlaza con OperadoresSeguridad sin borrado en cascada: los operadores no se borran, se desactivan. Compilado y probado en el equipo del propietario: 521 pruebas de las áreas tocadas bien (la batería completa queda pendiente porque toca código compartido); comprobado en pantalla añadir, abrir, Alt+1, mover, quitar, «Más» con la ventana estrecha y que siguen al volver a entrar.
+- 2026-12-04 18:05 · Validado por el propietario (PR #266).
 
 ## Requirements
 - 2026-12-04 14:25 · Poder marcar ciertas opciones de menú como con acceso rápido (botón derecho) y que eso muestre un acceso en la barra de arriba (Ejercicio, trimestre activo, etc.).
@@ -33,3 +33,5 @@ Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/Acc
 - 2026-12-04 14:45 · answer: ¿Alt+1…9 abre el acceso de esa posición? → Ok
 - 2026-12-04 14:45 · answer: ¿guardarlos en las preferencias del equipo o en la BD? → En la BD
 - 2026-12-04 14:45 · Adelante
+- 2026-12-04 17:33 · Ya puedes fusionar
+- 2026-12-04 18:05 · Probado. Todo perfecto.
