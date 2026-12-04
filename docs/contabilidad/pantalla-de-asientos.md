@@ -23,6 +23,7 @@ Maqueta v3: `sources/maquetas/Asientos/proconta-asientos.html`. Programada en la
 - 2026-12-04 10:57 · «Anular…»: solo asientos manuales; crea el asiento inverso con la plantilla «Anular asiento» (contabilidad/plantillas-asiento), pidiendo fecha y motivo. «Eliminar…»: solo asientos manuales y con la regla del Diario (contabilidad/diario 2026-11-14 21:50): un manual de un trimestre cerrado se elimina si no toca cuentas fiscales (propietario 10:57, «Dejarlo»).
 - 2026-12-04 10:57 · Fusión: caso (b), espera la validación del propietario (pantalla y esquema nuevos).
 - 2026-12-04 12:13 · Fusionada sin validar (PR #257) a petición del propietario («Cuando acabes, fusiona y actualiza producción para poder hacer pruebas»): la probará en producción. El nodo sigue en borrador hasta su OK; queda por probar en pantalla lo que dice el Hand-over.
+- 2026-12-04 19:05 · Cumplida la línea «Derived from contabilidad/asientos/analisis-por-tipologia-de-asientos» del 2026-12-04 18:05: la pantalla se abre (o se activa) con solo los asientos de una lista y una etiqueta con su origen («Forma: …» y cuántos), que se quita con ✕ o con «Quitar los filtros»; quita la vista rápida y el ejercicio para que salgan todos.
 
 ## Requirements
 - 2026-12-04 10:05 · Plantear una pantalla de Asientos en la que poder consultar y trabajar con asientos. Algunos filtros  de utilidad pueden ser 'Asientos creados hoy' , 'ayer', 'esta semana', por fecha, por tipo de asiento ...
