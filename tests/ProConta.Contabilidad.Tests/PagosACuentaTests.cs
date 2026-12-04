@@ -59,12 +59,57 @@ public sealed class PagosACuentaTests
     {
         var p = CalculoDividendos.Calcular(Fecha, ConfiguracionDividendos.Defecto,
             [new(1, "Socia Uno", 100m, "5260001", "4751011", 6000m, 6000m)], anticipo: new AnticipoDividendos("5510001", 1, 6000m));
-        Assert.Contains(new LineaDividendos("5260001", 6000m, 0m, "Anticipo de dividendos imputado 15/12/2026 Socia Uno"), p.Lineas);
-        Assert.Contains(new LineaDividendos("5510001", 0m, 6000m, "Anticipo de dividendos imputado 15/12/2026 Socia Uno"), p.Lineas);
+        Assert.Contains(new LineaDividendos("5260001", 6000m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), p.Lineas);
+        Assert.Contains(new LineaDividendos("5510001", 0m, 6000m, "Imputación del anticipo de la 5510001 Socia Uno"), p.Lineas);
+        Assert.Equal(6000m, p.Socios[0].AnticipoImputado);
         Assert.Equal(p.TotalDebe, p.TotalHaber);
         Assert.Equal(0m, p.Pendiente);
         // El saldo de la 526 del socio queda a cero: −bruto + retención + anticipo = −neto + anticipo.
         Assert.Equal(0m, p.Lineas.Where(l => l.Cuenta == "5260001").Sum(l => l.Debe - l.Haber));
+    }
+
+    [Fact]
+    public void El_anticipo_por_participacion_reparte_49113_81_al_50_por_ciento_con_el_resto_mayor()
+    {
+        var anticipo = new AnticipoDividendos("5510001", null, 49113.81m);
+        Assert.True(anticipo.PorParticipacion);
+        var partes = CalculoDividendos.PartesAnticipo(anticipo, [(1, 50m), (2, 50m)]);
+        Assert.Equal(24556.91m, partes[1]);
+        Assert.Equal(24556.90m, partes[2]);
+        // Un socio elegido lo lleva entero; si no está en el reparto, nadie.
+        Assert.Equal(49113.81m, CalculoDividendos.PartesAnticipo(anticipo with { IdSocio = 2 }, [(1, 50m), (2, 50m)])[2]);
+        Assert.Empty(CalculoDividendos.PartesAnticipo(anticipo with { IdSocio = 3 }, [(1, 50m), (2, 50m)]));
+
+        // «Ajustar a la participación» con lo pagado = la parte del anticipo: neto = pagado, sin 0,01 pendiente.
+        var netos = CalculoDividendos.AjustarAParticipacion([partes[1], partes[2]], [50m, 50m]);
+        Assert.Equal([24556.91m, 24556.90m], netos);
+        var p = CalculoDividendos.Calcular(Fecha, ConfiguracionDividendos.Defecto,
+        [
+            new(1, "Socia Uno", 50m, "5260001", "4751011", netos[0], partes[1]),
+            new(2, "Socio Dos", 50m, "5260002", "4751012", netos[1], partes[2]),
+        ], anticipo: anticipo);
+        Assert.Equal(0m, p.Pendiente);
+        Assert.Equal(49113.81m, p.PagadoACuenta);
+        Assert.Equal([24556.91m, 24556.90m], p.Socios.Select(s => s.AnticipoImputado));
+        Assert.Contains(new LineaDividendos("5260001", 24556.91m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), p.Lineas);
+        Assert.Contains(new LineaDividendos("5260002", 24556.90m, 0m, "Imputación del anticipo de la 5510001 Socio Dos"), p.Lineas);
+        var haber551 = Assert.Single(p.Lineas, l => l.Cuenta == "5510001");
+        Assert.Equal(new LineaDividendos("5510001", 0m, 49113.81m, "Imputación del anticipo de la 5510001"), haber551);
+        Assert.Equal(p.TotalDebe, p.TotalHaber);
+        // La 526 de cada socio queda a cero: −bruto + retención + su parte = −neto + su parte.
+        Assert.Equal(0m, p.Lineas.Where(l => l.Cuenta == "5260001").Sum(l => l.Debe - l.Haber));
+        Assert.Equal(0m, p.Lineas.Where(l => l.Cuenta == "5260002").Sum(l => l.Debe - l.Haber));
+    }
+
+    [Fact]
+    public void Ajustar_tolera_un_centimo_por_socio_y_propone_neto_igual_a_pagado()
+    {
+        Assert.Equal([24556.90m, 24556.91m], CalculoDividendos.AjustarAParticipacion([24556.90m, 24556.91m], [50m, 50m]));
+        Assert.Equal([100.00m, 100.01m, 100.00m], CalculoDividendos.AjustarAParticipacion([100.00m, 100.01m, 100.00m], [33.3333m, 33.3333m, 33.3334m]));
+        // Margen de un céntimo sobre la parte proporcional del total pagado: 100,00 + 100,02 (partes 100,01 y 100,01) se acepta;
+        // 100,00 + 100,03 (partes 100,02 y 100,01) ya no, y se ajusta al mayor.
+        Assert.Equal([100.00m, 100.02m], CalculoDividendos.AjustarAParticipacion([100.00m, 100.02m], [50m, 50m]));
+        Assert.Equal([100.03m, 100.03m], CalculoDividendos.AjustarAParticipacion([100.00m, 100.03m], [50m, 50m]));
     }
 
     [Fact]

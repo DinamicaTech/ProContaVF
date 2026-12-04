@@ -101,6 +101,82 @@ public sealed class RepartoDividendosVMTests
         Assert.Contains(avisos, a => a.StartsWith("Reparto de dividendos", StringComparison.Ordinal));
     }
 
+    [Fact]
+    [Trait("Categoria", "Access")]
+    public async Task El_anticipo_sale_por_defecto_todos_por_participacion_y_al_corregir_un_reparto_sin_anticipo_no_queda_vacio()
+    {
+        using var copia = BdPruebas.Nueva();
+        var bd = copia.Bd();
+        var ctx = new ContextoSociedadEjercicio("T01", 9001, 2026);
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética");
+        await DatosSinteticos.EjercicioAsync(bd, 9001, "T01", 2026);
+        var cuentas = new CatalogoCuentasAccess(bd);
+        var ids = new Dictionary<string, int>();
+        foreach (var codigo in new[] { "1130000", "5260001", "5260002", "4751011", "4751012", "5510001", "5720001" })
+            ids[codigo] = (await cuentas.AltaAsync(ctx, new AltaCuenta(codigo, $"Cuenta {codigo}"))).Valor.IdIdentidadContable;
+        var asiento = new Asiento(ctx, new DateTime(2026, 1, 1), "Datos sintéticos");
+        asiento.Apuntes.AddRange([Apunte.AlDebe("5720001", 300000m), Apunte.AlHaber("1130000", 300000m), Apunte.AlDebe("5510001", 49113.81m), Apunte.AlHaber("5720001", 49113.81m)]);
+        Assert.True((await new MotorAsientosAccess(bd).GuardarManualesAsync([asiento], new Actor("Prueba"), "Datos sintéticos")).EsCorrecto);
+        await bd.EjecutarAsync(async s =>
+        {
+            foreach (var (nombre, c526, c4751) in new[] { ("Socia Uno", "5260001", "4751011"), ("Socio Dos", "5260002", "4751012") })
+            {
+                await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo, Version) VALUES (?, ?, ?)", nombre, true, 0);
+                var t = await s.UltimoIdAsync();
+                await s.EjecutarAsync("INSERT INTO Socios (IdTercero, Activo, FechaAlta) VALUES (?, ?, ?)", t, true, new DateTime(2020, 1, 1));
+                var socio = await s.UltimoIdAsync();
+                await s.EjecutarAsync("INSERT INTO SociosSociedad (IdSocio, IdSociedad, Participacion, IdIdentidadDividendos, IdIdentidadRetencion, Activo) VALUES (?, ?, ?, ?, ?, ?)",
+                    socio, "T01", 50m, ids[c526], ids[c4751], true);
+            }
+            await s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaAnticiposDividendos = '5510001' WHERE IdSociedadEjercicio = 9001");
+            return true;
+        });
+        var servicio = new ServicioDividendos(bd, new MotorAsientosAccess(bd), cuentas, null, new RelojFijo(new DateTime(2026, 12, 15, 10, 0, 0)));
+        var dialogos = new Dialogos();
+        var vm = new RepartoDividendosVM(new ContextoRepartoDividendos(servicio, ctx, "Demo", new Actor("Prueba"), _ => { }), dialogos);
+        await vm.CargarAsync();
+
+        // Primero, un reparto sin anticipo.
+        await vm.NuevoAsync();
+        Assert.True(vm.HayAnticipo);
+        Assert.False(vm.ImputarAnticipo);
+        Assert.Equal(OpcionSocioAnticipo.Todos, vm.SocioAnticipo);
+        Assert.Equal([OpcionSocioAnticipo.TextoTodos, "Socia Uno", "Socio Dos"], vm.SociosAnticipo.Select(o => o.Nombre));
+        vm.NetoTotalTexto = "1.000";
+        vm.RepartirCommand.Execute(null);
+        await vm.ProponerAsync();
+        vm.ConfirmarCommand.Execute(null);
+        for (var i = 0; i < 100 && vm.Repartos.Count == 0; i++) await Task.Delay(100);
+        Assert.Empty(dialogos.Errores);
+
+        // Al corregirlo, el desplegable no queda vacío: «Todos, por participación».
+        vm.Seleccion = Assert.Single(vm.Repartos);
+        for (var i = 0; i < 100 && !(vm.EsCorreccion && vm.Propuesta is not null); i++) await Task.Delay(100);
+        Assert.False(vm.ImputarAnticipo);
+        Assert.Equal(OpcionSocioAnticipo.Todos, vm.SocioAnticipo);
+        vm.SocioAnticipo = null!; // lo que manda WPF si el elegido no está en la lista nueva: se ignora
+        Assert.Equal(OpcionSocioAnticipo.Todos, vm.SocioAnticipo);
+
+        // Un reparto nuevo con el anticipo por participación: 24.556,91 + 24.556,90 y neto = pagado, sin 0,01 pendiente.
+        await vm.NuevoAsync();
+        vm.ImputarAnticipo = true;
+        await vm.ProponerAsync();
+        Assert.Equal([24556.91m, 24556.90m], vm.Socios.Select(s => s.PagadoTotal));
+        Assert.Equal([24556.91m, 24556.90m], vm.Socios.Select(s => s.Neto));
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5260001" && l.Debe == ProConta.UI.Base.Formato.Formatos.Importe(24556.91m));
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5260002" && l.Debe == ProConta.UI.Base.Formato.Formatos.Importe(24556.90m));
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5510001" && l.Haber == ProConta.UI.Base.Formato.Formatos.Importe(49113.81m));
+        Assert.Equal(vm.TotalDebe, vm.TotalHaber);
+        Assert.Equal(0m, vm.Propuesta!.Pendiente);
+        Assert.Null(vm.PorQueNoConfirmar);
+
+        // Elegir un socio concreto lo imputa entero a ese socio.
+        vm.SocioAnticipo = vm.SociosAnticipo.Single(o => o.Nombre == "Socio Dos");
+        await vm.ProponerAsync();
+        Assert.Equal([0m, 49113.81m], vm.Socios.Select(s => s.PagadoTotal));
+        Assert.Contains(vm.Lineas, l => l.Cuenta == "5260002" && l.Debe == ProConta.UI.Base.Formato.Formatos.Importe(49113.81m));
+    }
+
     private static void EnSta(Action accion)
     {
         Exception? error = null;

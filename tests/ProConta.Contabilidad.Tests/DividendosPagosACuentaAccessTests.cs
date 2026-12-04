@@ -141,6 +141,60 @@ public sealed class DividendosPagosACuentaAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Imputa_el_anticipo_por_participacion_con_una_526_al_debe_por_socio_y_la_551_al_haber_por_el_total()
+    {
+        var (uno, dos, _) = await PrepararAsync();
+        await AsientoAsync(new DateTime(2026, 1, 1), "Anticipo pasado al cierre", Apunte.AlDebe("5510001", 49113.81m), Apunte.AlHaber("5720001", 49113.81m));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaAnticiposDividendos = '5510001' WHERE IdSociedadEjercicio = 9001"));
+        var servicio = Servicio();
+        var anticipo = new AnticipoDividendos("5510001", null, 49113.81m);
+        // Pagado de cada socio: 30.000 / 22.000 de la 526 más su parte del anticipo (24.556,91 / 24.556,90).
+        var r = await servicio.ConfirmarAsync(_ctx, Fecha, [new(uno, 54556.91m), new(dos, 54556.91m)], null, null, _actor, anticipo: anticipo);
+        Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
+        var apuntes = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT CuentaContable, ImporteDebe, ImporteHaber, Descripcion FROM Apuntes WHERE IdAsiento = ?",
+            f => ((f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m, (f.Texto("Descripcion") ?? "").Trim()), r.Valor.IdAsiento));
+        Assert.Contains(("5260001", 24556.91m, 0m, "Imputación del anticipo de la 5510001 Socia Uno"), apuntes);
+        Assert.Contains(("5260002", 24556.90m, 0m, "Imputación del anticipo de la 5510001 Socio Dos"), apuntes);
+        Assert.Equal(("5510001", 0m, 49113.81m), apuntes.Where(a => a.Item1 == "5510001").Select(a => (a.Item1, a.Item2, a.Item3)).Single());
+        Assert.Equal(apuntes.Sum(a => a.Item2), apuntes.Sum(a => a.Item3));
+
+        var guardado = (await servicio.RepartosAsync(_ctx)).Single(x => x.IdReparto == r.Valor.IdReparto);
+        Assert.Equal(anticipo, guardado.Anticipo);
+        var socioAnticipo = await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT IdSocioAnticipo FROM RepartosDividendos WHERE IdRepartoDividendos = ?", r.Valor.IdReparto));
+        Assert.True(socioAnticipo is null or DBNull, "IdSocioAnticipo vacío = por participación");
+        var su = guardado.Socios.Single(x => x.IdSocio == uno);
+        var sd = guardado.Socios.Single(x => x.IdSocio == dos);
+        Assert.Equal((24556.91m, 54556.91m, 0m), (su.AnticipoImputado, su.PagadoACuenta, su.Pendiente));
+        Assert.Equal((24556.90m, 46556.90m, 8000.01m), (sd.AnticipoImputado, sd.PagadoACuenta, sd.Pendiente));
+        Assert.Null((await servicio.DatosAsync(_ctx, Fecha)).Anticipo); // la 551 queda a cero
+
+        // El acta lleva la parte del anticipo en «Percibido a cuenta».
+        var acta = await new ServicioActaDividendos(Bd, servicio).DatosAsync(_ctx, r.Valor.IdReparto, "11:00");
+        Assert.True(acta.EsCorrecto, acta.Error?.TextoOperador());
+        Assert.Equal(101113.81m, acta.Valor.PercibidoACuenta);
+    }
+
+    [Fact]
+    public async Task La_migracion_rellena_el_anticipo_imputado_de_los_repartos_con_el_anticipo_de_un_socio()
+    {
+        var (uno, dos, _) = await PrepararAsync();
+        await AsientoAsync(new DateTime(2026, 1, 1), "Anticipo pasado al cierre", Apunte.AlDebe("5510001", 6000m), Apunte.AlHaber("5720001", 6000m));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaAnticiposDividendos = '5510001' WHERE IdSociedadEjercicio = 9001"));
+        var r = await Servicio().ConfirmarAsync(_ctx, Fecha, [new(uno, 30000m), new(dos, 30000m)], null, null, _actor, anticipo: new AnticipoDividendos("5510001", dos, 6000m));
+        Assert.True(r.EsCorrecto, r.Error?.TextoOperador());
+        // Como en un reparto grabado con el esquema 98: sin la columna rellena.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE RepartosDividendosSocios SET AnticipoImputado = NULL"));
+        var paso = ProConta.Datos.Esquema.Migraciones.MigracionesDividendos.AnticipoPorParticipacion.Pasos[1];
+        Assert.False(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        await Bd.EnTransaccionAsync(async s => { await paso.AplicarAsync(s, ProConta.Datos.Esquema.Migraciones.ContextoMigracion.Vacio); return 0; });
+        Assert.True(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        var socios = (await Servicio().RepartosAsync(_ctx)).Single(x => x.IdReparto == r.Valor.IdReparto).Socios;
+        Assert.Equal(6000m, socios.Single(x => x.IdSocio == dos).AnticipoImputado);
+        Assert.Equal(0m, socios.Single(x => x.IdSocio == uno).AnticipoImputado);
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM RepartosDividendosSocios WHERE IdSocio = ? AND AnticipoImputado IS NOT NULL", uno));
+    }
+
+    [Fact]
     public async Task El_acta_se_vincula_al_reparto_la_firmada_es_una_version_y_deshacer_conserva_el_documento()
     {
         var (uno, dos, _) = await PrepararAsync();
