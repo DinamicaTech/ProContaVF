@@ -255,6 +255,31 @@ public sealed class FacturasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Volver_a_elegir_el_mismo_cliente_en_una_validada_recarga_sus_datos()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var f = await ValidadaAsync(servicio);
+        // Datos copiados al validar que ya no son los del tercero (p. ej. una factura migrada a nombre de «USUARIO DESCONOCIDO»).
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET Nombre = ?, RazonSocial = ?, CIF = Null WHERE IdFactura = ?", "USUARIO DESCONOCIDO", "USUARIO DESCONOCIDO", f.IdFactura));
+        f = (await servicio.ObtenerAsync(f.IdFactura))!;
+
+        // Guardar sin volver a elegir el cliente conserva los datos copiados.
+        f.NotasInternas = "Sin cambiar de cliente";
+        var g = await servicio.GuardarValidadaAsync(f, _actor);
+        Assert.True(g.EsCorrecto, g.Error?.ToString());
+        Assert.Equal(("USUARIO DESCONOCIDO", (string?)null), (g.Valor.Cliente.Nombre, g.Valor.Cliente.Nif));
+
+        // Volver a elegirlo copia los datos actuales de Terceros.
+        f = g.Valor;
+        f.RecargarDatosCliente = true;
+        g = await servicio.GuardarValidadaAsync(f, _actor);
+        Assert.True(g.EsCorrecto, g.Error?.ToString());
+        Assert.Equal(("Inquilina Sintética SL", "B87654323"), (g.Valor.Cliente.RazonSocial, g.Valor.Cliente.Nif));
+        Assert.False(g.Valor.RecargarDatosCliente);
+    }
+
+    [Fact]
     public async Task Regenerar_sustituye_el_registro_y_en_un_trimestre_cerrado_lleva_su_anulacion()
     {
         await PrepararAsync();
