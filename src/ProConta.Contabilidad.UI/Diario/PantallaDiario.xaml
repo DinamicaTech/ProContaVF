@@ -72,9 +72,11 @@
       <Separator />
       <MenuItem Header="{Binding AccionMayor.Texto}" Command="{Binding AccionMayor.Comando}" ToolTip="{Binding AccionMayor.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.VerMayor}" />
       <MenuItem Header="{Binding AccionContrapartida.Texto}" Command="{Binding AccionContrapartida.Comando}" ToolTip="{Binding AccionContrapartida.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Contrapartida}" />
-      <MenuItem InputGestureText="{pc:Tecla Diario.Origen}" Header="{Binding AccionOrigen.Texto}" Command="{Binding AccionOrigen.Comando}" ToolTip="{Binding AccionOrigen.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem InputGestureText="{pc:Tecla Diario.Factura}" Header="{Binding AccionFactura.Texto}" Command="{Binding AccionFactura.Comando}" ToolTip="{Binding AccionFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" />
-      <MenuItem InputGestureText="{pc:Tecla Diario.LineaN43}" Header="{Binding AccionLineaN43.Texto}" Command="{Binding AccionLineaN43.Comando}" ToolTip="{Binding AccionLineaN43.Ayuda}" ToolTipService.ShowOnDisabled="True" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Factura}" Header="{Binding Origen.VerFactura.Texto}" Command="{Binding Origen.VerFactura.Comando}" ToolTip="{Binding Origen.VerFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.VerFactura.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.IrFactura}" Header="{Binding Origen.IrFactura.Texto}" Command="{Binding Origen.IrFactura.Comando}" ToolTip="{Binding Origen.IrFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrFactura.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.LineaN43}" Header="{Binding Origen.IrLineaN43.Texto}" Command="{Binding Origen.IrLineaN43.Comando}" ToolTip="{Binding Origen.IrLineaN43.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrLineaN43.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.IrNominas}" Header="{Binding Origen.IrNominas.Texto}" Command="{Binding Origen.IrNominas.Comando}" ToolTip="{Binding Origen.IrNominas.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrNominas.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Diario.IrProceso}" Header="{Binding Origen.IrProceso.Texto}" Command="{Binding Origen.IrProceso.Comando}" ToolTip="{Binding Origen.IrProceso.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrProceso.Visible, Converter={StaticResource Visible}}" />
       <Separator />
       <MenuItem Header="{Binding AccionPuntear.Texto}" Command="{Binding AccionPuntear.Comando}" ToolTip="{Binding AccionPuntear.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.Puntear}" />
       <MenuItem Header="{Binding AccionDocumento.Texto}" Command="{Binding AccionDocumento.Comando}" ToolTip="{Binding AccionDocumento.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Diario.AsignarDocumento}" />
@@ -87,6 +89,7 @@
       <MenuItem InputGestureText="{pc:Tecla Diario.BuscarImporte}" Header="{Binding AccionBuscarImporte.Texto}" Command="{Binding AccionBuscarImporte.Comando}" ToolTip="{Binding AccionBuscarImporte.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionCopiar.Texto}" Command="{Binding AccionCopiar.Comando}" ToolTip="{Binding AccionCopiar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+C" />
       <Separator />
+      <MenuItem InputGestureText="{pc:Tecla Diario.Anular}" Header="{Binding AccionAnular.Texto}" Command="{Binding AccionAnular.Comando}" ToolTip="{Binding AccionAnular.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem InputGestureText="{pc:Tecla Diario.Eliminar}" Header="{Binding AccionEliminar.Texto}" Command="{Binding AccionEliminar.Comando}" ToolTip="{Binding AccionEliminar.Ayuda}" ToolTipService.ShowOnDisabled="True"
                 Foreground="{StaticResource Pincel.RojoError}" />
     </ContextMenu>
@@ -103,9 +106,12 @@
     <pc:Atajo Id="Diario.Abrir" Command="{Binding AccionAbrir.Comando}" />
     <pc:Atajo Id="Diario.Correccion" Command="{Binding AccionCorreccion.Comando}" />
     <pc:Atajo Id="Diario.Base" Command="{Binding AccionBase.Comando}" />
-    <pc:Atajo Id="Diario.Origen" Command="{Binding AccionOrigen.Comando}" />
-    <pc:Atajo Id="Diario.Factura" Command="{Binding AccionFactura.Comando}" />
-    <pc:Atajo Id="Diario.LineaN43" Command="{Binding AccionLineaN43.Comando}" />
+    <pc:Atajo Id="Diario.Factura" Command="{Binding Origen.VerFactura.Comando}" />
+    <pc:Atajo Id="Diario.IrFactura" Command="{Binding Origen.IrFactura.Comando}" />
+    <pc:Atajo Id="Diario.LineaN43" Command="{Binding Origen.IrLineaN43.Comando}" />
+    <pc:Atajo Id="Diario.IrNominas" Command="{Binding Origen.IrNominas.Comando}" />
+    <pc:Atajo Id="Diario.IrProceso" Command="{Binding Origen.IrProceso.Comando}" />
+    <pc:Atajo Id="Diario.Anular" Command="{Binding AccionAnular.Comando}" />
     <pc:Atajo Id="Diario.Concepto" Command="{Binding AccionConcepto.Comando}" />
     <pc:Atajo Id="Diario.Cuenta" Command="{Binding AccionCuenta.Comando}" />
     <pc:Atajo Id="Diario.Centro" Command="{Binding AccionCentro.Comando}" />

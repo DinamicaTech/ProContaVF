@@ -1,0 +1,358 @@
+<title>ProConta Asientos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: contenedor de escritorio con la pantalla Asientos:
+   vistas rápidas a la izquierda, lista con una fila por asiento en el centro y el asiento elegido a la derecha.
+   Tokens copiados de sources/maquetas (aspecto único y claro, como la aplicación de escritorio). */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.work{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
+/* vistas rápidas */
+.rail{padding:8px;display:flex;flex-direction:column;gap:2px}
+.rail h2{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 8px 4px}
+.rail button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:13.5px}
+.rail button:hover{background:var(--bg2)}
+.rail button[aria-pressed=true]{background:var(--act);font-weight:600;box-shadow:inset 3px 0 0 var(--or2)}
+.rail button span{margin-left:auto;color:var(--mut);font:500 12px var(--f-mono)}
+@media (max-width:760px){.rail{flex-direction:row;flex-wrap:wrap}.rail h2{width:100%}.rail button{width:auto}}
+/* filtros */
+.filters{display:flex;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.inp.w-date{width:8.6em}.inp.w-q{width:15em;max-width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px 0;align-items:center}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--blueb);color:var(--blue);border-radius:999px;padding:1px 4px 1px 10px;font-size:12px}
+.chip button{border:0;background:transparent;cursor:pointer;color:inherit;padding:0 5px;font-size:14px;line-height:1}
+.lnk{color:var(--blue);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;font-size:12.5px}
+.tw{overflow:auto;height:38vh;min-height:230px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;user-select:none;cursor:pointer}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:19em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+tr.g td{background:var(--ln2);color:var(--txt2);font-weight:600;font-size:12.5px}
+tr.g td span{font-weight:400;color:var(--mut)}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.o-Manual{background:var(--ambb);color:var(--amb)}.o-Ventas{background:var(--greenb);color:var(--green)}
+.o-Compras{background:var(--purb);color:var(--pur)}.o-Bancos{background:var(--blueb);color:var(--blue)}
+.o-Nóminas{background:var(--ln2);color:var(--txt2)}.o-Procesos{background:var(--ln3);color:var(--ink)}
+.mk{color:var(--mut);font-size:12px}
+.mk.w{color:var(--red)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .selinfo{margin-left:auto;color:var(--blue)}
+.foot .selinfo b{color:var(--blue)}
+.ok{color:var(--green);font-weight:600}
+/* asiento elegido */
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-disp);margin:0}
+.ficha .body{padding:6px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ficha .cols{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,1.5fr) minmax(220px,1.1fr);gap:12px 22px;align-items:start}
+.ficha .cols>*{min-width:0}
+@media (max-width:1050px){.ficha .cols{grid-template-columns:minmax(0,1fr)}}
+.rev{color:var(--green);font-weight:600}.pend{color:var(--or2);font-weight:600}
+.ficha h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0}
+.kv dt{color:var(--mut)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue)}
+.note.w{background:var(--redb);color:var(--red)}
+.mini{overflow-x:auto;border:1px solid var(--ln);border-radius:8px}
+.mini td,.mini th{padding:4px 6px;font-size:12.5px;position:static;cursor:default;max-width:17em}
+.mini tfoot td{font-weight:600;border-top:1px solid var(--ln);border-bottom:0}
+.hist{margin:0;padding:0;list-style:none;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.hist time{color:var(--mut);font-family:var(--f-mono);font-size:12px}
+.hint{color:var(--mut);font-size:12.5px}
+/* menú contextual y aviso */
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:280px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button.dan:not(:disabled){color:var(--red)}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px;text-align:right}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+</style>
+
+<div class="demo gut"><b>MAQUETA v3</b> 04/12/2026 · Pantalla «Asientos» · datos ficticios · «hoy» es el viernes 04/12/2026 · clic derecho sobre una fila abre el menú</div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Diario</button><button class="tab" role="tab" aria-selected="true">Asientos</button></div>
+
+<main class="gut">
+  <div class="ph">
+    <h1>Asientos</h1><span class="sub">Una fila por asiento · ejercicios 2026 y 2025</span>
+    <span class="sp"></span>
+    <button class="btn pri" id="bNuevo" title="Abre la pantalla de asiento para grabar uno manual">+ Nuevo asiento</button>
+    <button class="btn" id="bExp" title="Exporta a PDF o Excel los asientos filtrados, con o sin sus apuntes">Exportar…</button>
+    <button class="btn" id="bBor" title="Lista los asientos eliminados, con su motivo">Asientos borrados…</button>
+    <button class="btn" id="bCol" title="Elige qué columnas se ven y en qué orden">Columnas…</button>
+  </div>
+
+  <div class="work">
+    <nav class="card rail" id="rail" aria-label="Vistas rápidas"></nav>
+
+    <div class="col"><section class="card">
+      <div class="filters">
+        <input class="inp w-q" id="fQ" type="search" placeholder="Nº, descripción, importe, cuenta…" title="Busca en el número, la descripción, el documento, las subcuentas y los importes del asiento">
+        <label>Tipo <select class="inp" id="fTipo" title="Quién generó el asiento. Dentro de Procesos se puede elegir el proceso concreto"></select></label>
+        <label>Operador <select class="inp" id="fOp" title="Quién grabó el asiento"><option value="">Todos</option><option>Ronald</option><option>Marta</option></select></label>
+        <label>Fecha <input class="inp w-date" id="fD1" placeholder="dd/mm/aaaa" title="Fecha contable desde"> – <input class="inp w-date" id="fD2" placeholder="dd/mm/aaaa" title="Fecha contable hasta"></label>
+        <label>Grabado <input class="inp w-date" id="fG1" placeholder="dd/mm/aaaa" title="Grabado desde este día"> – <input class="inp w-date" id="fG2" placeholder="dd/mm/aaaa" title="Grabado hasta este día"></label>
+        <label>Agrupar <select class="inp" id="fGr" title="Agrupa la lista con un subtotal por grupo"><option value="">Sin agrupar</option><option value="dia">Por día de grabación</option><option value="tipo">Por tipo</option><option value="lote">Por lote</option></select></label>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="tw"><table id="tb"><thead></thead><tbody></tbody></table><div class="empty" id="empty" hidden><b>Ningún asiento cumple los filtros</b>Quita algún filtro o elige otra vista rápida.</div></div>
+      <div class="foot" id="foot"></div>
+    </section>
+
+    <aside class="card ficha" id="ficha"></aside></div>
+  </div>
+</main>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const HOY=new Date(2026,11,4);
+const dia=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const p2=n=>String(n).padStart(2,'0');
+const fF=d=>`${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`;
+const fH=d=>`${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const fE=n=>n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sinH=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const pF=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());return m?new Date(+m[3],m[2]-1,+m[1]):null};
+const trim=d=>Math.floor(d.getMonth()/3);
+const r2=n=>Math.round(n*100)/100;
+
+/* ---- datos ficticios ---- */
+const CTA={'4300012':'Lucía Ferrer Prat','4300031':'Talleres Molí Nou, S.L.','4300044':'Hugo Santacana','4100007':'Suministros Vallès, S.A.','4100019':'Gestoría Puigmal','4100023':'Aigües del Garraf','5720001':'Banco, cuenta corriente','7050000':'Prestaciones de servicios','7520000':'Ingresos por arrendamientos','4770021':'IVA repercutido 21 %','4770010':'IVA repercutido 10 %','4720021':'IVA soportado 21 %','6280000':'Suministros','6230000':'Servicios de profesionales','6220000':'Reparaciones y conservación','6400000':'Sueldos y salarios','6420000':'Seguridad Social a cargo de la empresa','4751000':'HP acreedora por retenciones','4760000':'Organismos de la Seguridad Social','4650001':'Remuneraciones pendientes de pago','6810000':'Amortización del inmovilizado material','2810000':'Amortización acumulada','6260000':'Servicios bancarios','5550000':'Partidas pendientes de aplicación','6590000':'Otras pérdidas en gestión corriente','4750000':'HP acreedora por IVA','1700000':'Deudas a largo plazo','6620000':'Intereses de deudas'};
+let id=13180,ap=31400;const A=[];
+function add(o){
+  o.id=id+=1+(A.length%7==3?1:0);
+  o.lineas=o.l.map(([c,d,h,con])=>({id:++ap,c,d:r2(d),h:r2(h),con:con||o.desc}));
+  o.imp=r2(o.lineas.reduce((s,x)=>s+x.d,0));o.op=o.op||'Ronald';
+  A.push(o);
+}
+const g=(n,h,m)=>{const d=dia(HOY,n);d.setHours(h,m);return d};
+const venta=(n,h,m,num,cli,base,iva,f)=>add({tipo:'Ventas',desc:`Factura ${num} · ${CTA[cli]}`,doc:num,fecha:f||sinH(dia(HOY,n)),grab:g(n,h,m),lote:n==0&&h==8?'Programadas de diciembre':null,origen:'Factura de venta '+num,
+  l:[[cli,base*(1+iva/100),0],[iva==10?'7520000':'7050000',0,base],[iva==10?'4770010':'4770021',0,base*iva/100]]});
+const compra=(n,h,m,num,pro,gas,base,f,op)=>add({tipo:'Compras',desc:`${CTA[pro]} · ${num}`,doc:num,fecha:f||sinH(dia(HOY,n)),grab:g(n,h,m),origen:'Factura de compra '+num,op,
+  l:[[gas,base,0],['4720021',base*.21,0],[pro,0,base*1.21]]});
+const banco=(n,h,m,desc,cta,imp,cobro,f)=>add({tipo:'Bancos',desc,fecha:f||sinH(dia(HOY,n-1)),grab:g(n,h,m),origen:'Línea N43 del '+fF(f||dia(HOY,n-1)),
+  l:cobro?[['5720001',imp,0],[cta,0,imp]]:[[cta,imp,0],['5720001',0,imp]]});
+const manual=(n,h,m,desc,l,f,x)=>add(Object.assign({tipo:'Manual',desc,fecha:f||sinH(dia(HOY,n)),grab:g(n,h,m),l},x||{}));
+
+// hoy
+venta(0,8,5,'A26-0412','4300012',950,10);venta(0,8,5,'A26-0413','4300031',1200,21);venta(0,8,5,'A26-0414','4300044',780,10);
+banco(0,9,31,'Cobro factura A26-0398 · Lucía Ferrer Prat','4300012',1045,true);
+banco(0,9,31,'Recibo Aigües del Garraf','4100023',86.42,false);
+banco(0,9,33,'Comisión de mantenimiento','6260000',18,false);
+compra(0,9,47,'F-2291','4100007','6280000',214.3,new Date(2026,10,27));
+manual(0,9,58,'Reclasificación de reparación a conservación',[['6220000',340,0],['6280000',0,340]],new Date(2026,8,30),{plantilla:'Reclasificar un gasto',nota:'La factura de septiembre se llevó a suministros por error.'});
+// ayer
+venta(-1,10,12,'A26-0411','4300031',430,21);
+compra(-1,10,40,'2026/118','4100019','6230000',180,null,'Marta');
+compra(-1,10,44,'F-2280','4100007','6280000',96.1,new Date(2026,10,30),'Marta');
+banco(-1,11,2,'Pago Gestoría Puigmal','4100019',217.8,false);
+banco(-1,11,2,'Cobro factura A26-0401 · Hugo Santacana','4300044',858,true);
+manual(-1,16,20,'Cuota del préstamo de diciembre',[['1700000',612.4,0],['6620000',88.15,0],['5720001',0,700.55]],null,{plantilla:'Cuota de préstamo',mod:g(0,9,15),modPor:'Ronald',hist:['Cambia el importe de intereses de 85,15 a 88,15 (motivo: cuadro del banco)']});
+add({tipo:'Bancos',desc:'Cobro remesa de noviembre',fecha:sinH(dia(HOY,-2)),grab:g(-1,11,5),origen:'Línea N43 del '+fF(dia(HOY,-2)),corr:true,mod:g(-1,17,2),modPor:'Ronald',hist:['Corregido a mano: 250,00 € pasan de la 4300031 a la 4300044 (motivo: cobro mal asignado)'],
+  l:[['5720001',2480,0],['4300012',0,1045],['4300031',0,1185],['4300044',0,250]]});
+// esta semana (lunes 30/11 a miércoles 2/12)
+add({tipo:'Nóminas',desc:'Nómina de noviembre',fecha:new Date(2026,10,30),grab:g(-3,9,10),lote:'Nóminas 11/2026',origen:'Importación de nóminas 11/2026',
+  l:[['6400000',3250,0],['6420000',1020.5,0],['4751000',0,487.5],['4760000',0,1226.9],['4650001',0,2556.1]]});
+add({tipo:'Procesos',proc:'Amortización de activos',desc:'Amortización noviembre · Local Av. del Mar',fecha:new Date(2026,10,30),grab:g(-3,9,30),lote:'Amortización 11/2026',origen:'Amortización de activos',l:[['6810000',412.5,0],['2810000',0,412.5]]});
+add({tipo:'Procesos',proc:'Amortización de activos',desc:'Amortización noviembre · Furgoneta',fecha:new Date(2026,10,30),grab:g(-3,9,30),lote:'Amortización 11/2026',origen:'Amortización de activos',l:[['6810000',233.33,0],['2810000',0,233.33]]});
+add({tipo:'Procesos',proc:'Amortización de activos',desc:'Amortización noviembre · Instalación solar',fecha:new Date(2026,10,30),grab:g(-3,9,30),lote:'Amortización 11/2026',origen:'Amortización de activos',l:[['6810000',91.67,0],['2810000',0,91.67]]});
+venta(-2,12,5,'A26-0410','4300012',1500,21);venta(-2,12,9,'A26-0409','4300044',640,10);
+compra(-2,13,1,'F-2274','4100023','6280000',71.42,new Date(2026,10,25));
+banco(-2,9,2,'Pago nóminas de noviembre','4650001',2556.1,false);
+banco(-3,9,45,'Cobro factura A26-0390 · Talleres Molí Nou','4300031',1452,true);
+manual(-2,18,30,'Ajuste de céntimos en proveedor',[['4100007',.03,0],['6590000',0,.03]]);
+// antes, este mes no hay más (día 1 es martes): noviembre y octubre
+for(let k=0;k<9;k++){const n=-7-k*3;venta(n,10,10+k,'A26-0'+(399-k*2),['4300012','4300031','4300044'][k%3],600+k*85,k%2?21:10);if(k%2)compra(n,11,20,'F-22'+(60-k),['4100007','4100023','4100019'][k%3],['6280000','6280000','6230000'][k%3],120+k*17.3);if(k%3==0)banco(n,9,30,'Cobro de factura · '+CTA[['4300012','4300031','4300044'][k%3]],['4300012','4300031','4300044'][k%3],(600+k*85)*1.1,true)}
+add({tipo:'Procesos',proc:'Liquidación de IVA',desc:'Liquidación de IVA 3T 2026',fecha:new Date(2026,8,30),grab:g(-45,12,0),lote:'Liquidación IVA 3T',origen:'Liquidación de IVA',bloq:true,l:[['4770021',5210.4,0],['4770010',1890.2,0],['4720021',0,3225.39],['4750000',0,3875.21]]});
+manual(-20,17,5,'Traspaso de partida pendiente a cliente',[['5550000',300,0],['4300044',0,300]],null,{op:'Marta'});
+A.sort((a,b)=>b.grab-a.grab);
+A.forEach(a=>{if(a.tipo!='Manual'&&!a.mod&&!a.corr)a.rev={auto:true};else if(a.grab<dia(HOY,-6))a.rev={el:dia(a.grab,2),por:'Ronald'}});
+A.find(a=>a.doc=='2026/118').pend={el:g(-1,10,41),por:'Marta',nota:'Falta comprobar la retención de la factura'};
+A.forEach(a=>{a.bloq=a.bloq||a.fecha<new Date(2026,9,1)&&a.tipo!='Manual'&&false;a.desf=trim(a.fecha)<trim(a.grab)||a.fecha.getFullYear()<a.grab.getFullYear()});
+
+/* ---- vistas rápidas ---- */
+const lunes=dia(HOY,-((HOY.getDay()+6)%7)), mes1=new Date(2026,11,1);
+const V=[
+ ['Grabados'],
+ ['hoy','Hoy',a=>sinH(a.grab)>=HOY,'Asientos grabados hoy, 04/12/2026'],
+ ['ayer','Ayer',a=>+sinH(a.grab)==+dia(HOY,-1),'Asientos grabados ayer, 03/12/2026'],
+ ['sem','Esta semana',a=>a.grab>=lunes,'Asientos grabados desde el lunes 30/11/2026'],
+ ['mes','Este mes',a=>a.grab>=mes1,'Asientos grabados en diciembre de 2026'],
+ ['todos','Todos',()=>true,'Todos los asientos de 2026 y 2025'],
+ ['Para revisar'],
+ ['pend','⚑ Marcados para revisar',a=>a.pend,'Asientos que alguien ha marcado como pendientes de revisar'],
+ ['mod','Modificados',a=>!a.rev&&a.mod,'Asientos cambiados después de grabarse y todavía sin revisar. Modificar un asiento revisado le quita el ✓ y lo trae aquí'],
+ ['corr','Corregidos a mano',a=>!a.rev&&a.corr,'Asientos automáticos con cuentas o importes corregidos a mano (✎) y todavía sin revisar'],
+ ['desf','Fecha en otro trimestre',a=>!a.rev&&a.desf,'Asientos grabados con fecha contable de un trimestre anterior al día en que se grabaron, todavía sin revisar'],
+ ['man','Manuales',a=>!a.rev&&a.tipo=='Manual','Asientos hechos a mano y todavía sin revisar'],
+ ['Revisión'],
+ ['sinrev','Sin revisar',a=>!a.rev,'Asientos manuales, o automáticos que alguien ha cambiado, que nadie ha marcado como revisados. Los automáticos sin tocar no necesitan revisión'],
+ ['rev','✓ Revisados',a=>a.rev&&!a.rev.auto,'Asientos que alguien ha marcado como revisados'],
+];
+const TIPOS=['Manual','Ventas','Compras','Bancos','Nóminas','Procesos','  Amortización de activos','  Liquidación de IVA'];
+$('fTipo').innerHTML='<option value="">Todos</option>'+TIPOS.map(t=>`<option value="${t.trim()}">${t.startsWith(' ')?'   '+t.trim():t}</option>`).join('');
+
+const S={vista:'hoy',sel:new Set(),ancla:null,orden:'grab',desc:true,lote:null};
+let filas=[];
+
+function filtrar(){
+  const v=V.find(x=>x[0]==S.vista)[2], q=$('fQ').value.trim().toLowerCase(), t=$('fTipo').value, op=$('fOp').value;
+  const d1=pF($('fD1').value),d2=pF($('fD2').value),g1=pF($('fG1').value),g2=pF($('fG2').value);
+  filas=A.filter(a=>v(a)&&(!t||a.tipo==t||a.proc==t)&&(!op||a.op==op)&&(!d1||a.fecha>=d1)&&(!d2||a.fecha<=d2)
+    &&(!g1||sinH(a.grab)>=g1)&&(!g2||sinH(a.grab)<=g2)&&(!S.lote||a.lote==S.lote)
+    &&(!q||(a.id+' '+a.desc+' '+(a.doc||'')+' '+fE(a.imp)+' '+a.lineas.map(l=>l.c+' '+CTA[l.c]+' '+fE(l.d||l.h)).join(' ')).toLowerCase().includes(q)));
+  const k=S.orden,s=S.desc?-1:1;
+  filas.sort((a,b)=>(a[k]>b[k]?1:a[k]<b[k]?-1:b.id-a.id)*s);
+  const gr=$('fGr').value;
+  if(gr){const kg=a=>gr=='dia'?+sinH(a.grab):gr=='tipo'?(a.proc||a.tipo):(a.lote||'Sin lote');
+    const ord=[...new Set(filas.map(kg))];filas.sort((a,b)=>ord.indexOf(kg(a))-ord.indexOf(kg(b)))}
+  for(const i of [...S.sel])if(!filas.some(a=>a.id==i))S.sel.delete(i);
+  pintar();
+}
+const COLS=[['id','Nº','num','Número del asiento: fijo, en orden de alta'],['fecha','Fecha','','Fecha contable'],['tipo','Tipo','','Quién generó el asiento'],['desc','Descripción','',''],['imp','Importe','num','Total del Debe del asiento'],['n','Ap.','num','Número de apuntes'],['grab','Grabado','','Día y hora en que se grabó'],['op','Por','','Operador que lo grabó'],['mk','Marcas','','✓ revisado · ⚑ marcado para revisar · ✎ corregido a mano · ✍ modificado · 🔒 trimestre cerrado · ⚠ fecha en otro trimestre']];
+function pintar(){
+  $('rail').innerHTML=V.map(x=>x.length==1?`<h2>${x[0]}</h2>`:`<button data-v="${x[0]}" aria-pressed="${S.vista==x[0]}" title="${x[3]}">${x[1]}<span>${A.filter(x[2]).length}</span></button>`).join('');
+  $('tb').tHead.innerHTML='<tr>'+COLS.map(c=>`<th class="${c[2]}" data-k="${c[0]}" title="${c[3]||'Ordenar por '+c[1].toLowerCase()}">${c[1]}${S.orden==c[0]?(S.desc?' ▾':' ▴'):''}</th>`).join('')+'</tr>';
+  const gr=$('fGr').value;let ult=null,h='';
+  for(const a of filas){
+    if(gr){const kg=gr=='dia'?fF(a.grab):gr=='tipo'?(a.proc||a.tipo):(a.lote||'Sin lote');
+      if(kg!==ult){ult=kg;const grp=filas.filter(b=>(gr=='dia'?fF(b.grab):gr=='tipo'?(b.proc||b.tipo):(b.lote||'Sin lote'))==kg);
+        h+=`<tr class="g"><td colspan="4">${gr=='dia'?'Grabados el '+kg:kg} <span>· ${grp.length} asientos</span></td><td class="num">${fE(grp.reduce((s,b)=>s+b.imp,0))}</td><td colspan="4"></td></tr>`}}
+    const mk=(a.rev&&!a.rev.auto?`<span class="rev" title="Revisado el ${fF(a.rev.el)} por ${a.rev.por}">✓</span> `:'')+(a.pend?`<span class="pend" title="Marcado para revisar${a.pend.nota?': '+a.pend.nota:''}">⚑</span> `:'')+(a.corr?'<span title="Corregido a mano">✎</span> ':'')+(a.mod&&!a.corr?'<span title="Modificado después de grabarse">✍</span> ':'')+(a.bloq?'<span title="Trimestre cerrado con cuentas fiscales">🔒</span> ':'')+(a.desf?'<span class="mk w" title="La fecha contable es de un trimestre anterior al día en que se grabó">⚠</span>':'');
+    h+=`<tr data-id="${a.id}" class="${S.sel.has(a.id)?'sel':''}"><td class="num mono">${a.id}</td><td>${fF(a.fecha)}</td><td><span class="pill o-${a.tipo}">${a.proc||a.tipo}</span></td><td title="${a.desc}">${a.desc}</td><td class="num">${fE(a.imp)}</td><td class="num">${a.lineas.length}</td><td>${fF(a.grab)} <span class="mk">${fH(a.grab)}</span></td><td>${a.op}</td><td class="mk">${mk}</td></tr>`;
+  }
+  $('tb').tBodies[0].innerHTML=h;$('empty').hidden=filas.length>0;
+  const sel=filas.filter(a=>S.sel.has(a.id));
+  $('foot').innerHTML=`<span><b>${filas.length}</b> asientos</span><span>Importe <b>${fE(filas.reduce((s,a)=>s+a.imp,0))}</b></span><span>Apuntes <b>${filas.reduce((s,a)=>s+a.lineas.length,0)}</b></span>`+(sel.length>1?`<span class="selinfo">Seleccionados <b>${sel.length}</b> · <b>${fE(sel.reduce((s,a)=>s+a.imp,0))}</b></span>`:'');
+  const ch=[];const v=V.find(x=>x[0]==S.vista);
+  if(S.vista!='todos')ch.push([v[3],()=>S.vista='todos']);
+  if(S.lote)ch.push(['Lote: '+S.lote,()=>S.lote=null]);
+  $('chips').innerHTML=ch.map((c,i)=>`<span class="chip">${c[0]}<button data-c="${i}" aria-label="Quitar este filtro">×</button></span>`).join('')+(ch.length||$('fQ').value||$('fTipo').value||$('fOp').value?'<button class="lnk" id="quita" title="Vuelve a «Todos» sin ningún filtro">Quitar filtros</button>':'');
+  $('chips').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ch[b.dataset.c][1]();filtrar()});
+  if($('quita'))$('quita').onclick=()=>{S.vista='todos';S.lote=null;['fQ','fTipo','fOp','fD1','fD2','fG1','fG2'].forEach(i=>$(i).value='');filtrar()};
+  ficha(sel);
+}
+function ficha(sel){
+  const f=$('ficha');
+  if(!sel.length){f.innerHTML='<header><h2>Asiento</h2></header><div class="body"><p class="hint">Elige un asiento de la lista para ver aquí sus apuntes, su origen y sus cambios. Con Ctrl o Mayús se eligen varios.</p></div>';return}
+  if(sel.length>1){const pt={};sel.forEach(a=>{const k=a.proc||a.tipo;pt[k]=pt[k]||[0,0];pt[k][0]++;pt[k][1]+=a.imp});
+    f.innerHTML=`<header><h2>${sel.length} asientos seleccionados</h2></header><div class="body"><div class="mini" style="max-width:460px"><table><thead><tr><th>Tipo</th><th class="num">Asientos</th><th class="num">Importe</th></tr></thead><tbody>${Object.entries(pt).map(([k,v])=>`<tr><td>${k}</td><td class="num">${v[0]}</td><td class="num">${fE(v[1])}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="num">${sel.length}</td><td class="num">${fE(sel.reduce((s,a)=>s+a.imp,0))}</td></tr></tfoot></table></div><p class="hint">El menú contextual ofrece lo que se puede hacer con varios asientos a la vez.</p></div>`;return}
+  const a=sel[0],td=a.lineas.reduce((s,l)=>s+l.d,0),th=a.lineas.reduce((s,l)=>s+l.h,0);
+  f.innerHTML=`<header><h2>Asiento ${a.id}</h2><span class="pill o-${a.tipo}">${a.proc||a.tipo}</span><span>${a.desc}</span>${a.corr?'<span class="mk">✎ corregido a mano</span>':''}${a.rev?(a.rev.auto?'':'<span class="rev">✓ Revisado</span>'):a.pend?'<span class="pend">⚑ Para revisar</span>':'<span class="mk">Sin revisar</span>'}</header><div class="body">
+  ${a.pend?`<div class="note w">⚑ ${a.pend.por} lo marcó para revisar el ${fF(a.pend.el)}${a.pend.nota?': «'+a.pend.nota+'»':''}.</div>`:''}
+  ${a.desf?`<div class="note w">Grabado el ${fF(a.grab)} con fecha contable del ${fF(a.fecha)}, que es de un trimestre anterior. Comprueba que no afecta a un modelo ya presentado.</div>`:''}
+  ${a.bloq?'<div class="note">🔒 Trimestre cerrado: no se cambian sus cuentas fiscales ni sus importes.</div>':''}
+  <div class="cols">
+  <dl class="kv"><dt>Fecha contable</dt><dd>${fF(a.fecha)}</dd><dt>Origen</dt><dd>${a.origen||'Hecho a mano'+(a.plantilla?' con la plantilla «'+a.plantilla+'»':'')}</dd>${a.lote?`<dt>Lote</dt><dd>${a.lote} <button class="lnk" id="vLote" title="Filtra la lista por los asientos de este lote">ver el lote</button></dd>`:''}<dt>Grabado</dt><dd>${fF(a.grab)} ${fH(a.grab)} · ${a.op}</dd>${a.mod?`<dt>Modificado</dt><dd>${fF(a.mod)} ${fH(a.mod)} · ${a.modPor}</dd>`:''}<dt>Revisión</dt><dd>${a.rev?(a.rev.auto?'No la necesita: automático sin cambios':'Revisado el '+fF(a.rev.el)+' · '+a.rev.por):a.pend?'Marcado para revisar':'Sin revisar'}</dd>${a.nota?`<dt>Notas</dt><dd>${a.nota}</dd>`:''}</dl>
+  <div><h3>Apuntes</h3><div class="mini"><table><thead><tr><th>Subcuenta</th><th>Descripción</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>${a.lineas.map(l=>`<tr><td class="mono">${l.c}</td><td title="${l.con}">${CTA[l.c]}</td><td class="num">${l.d?fE(l.d):''}</td><td class="num">${l.h?fE(l.h):''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2"><span class="ok">✓ Cuadrado</span></td><td class="num">${fE(td)}</td><td class="num">${fE(th)}</td></tr></tfoot></table></div></div>
+  <div><h3>Cambios</h3><ul class="hist"><li><time>${fF(a.grab)} ${fH(a.grab)}</time> · ${a.op} · Alta${a.origen?' automática':''}</li>${(a.hist||[]).map(x=>`<li><time>${fF(a.mod)} ${fH(a.mod)}</time> · ${a.modPor} · ${x}</li>`).join('')}${a.pend?`<li><time>${fF(a.pend.el)} ${fH(a.pend.el)}</time> · ${a.pend.por} · Marcado para revisar</li>`:''}${a.rev&&!a.rev.auto?`<li><time>${fF(a.rev.el)} ${fH(a.rev.el)}</time> · ${a.rev.por} · Marcado como revisado</li>`:''}</ul></div>
+  </div></div>`;
+  if($('vLote'))$('vLote').onclick=()=>{S.lote=a.lote;S.vista='todos';filtrar()};
+}
+
+/* ---- selección estándar de Windows ---- */
+$('tb').tBodies[0].addEventListener('mousedown',e=>{
+  const tr=e.target.closest('tr[data-id]');if(!tr)return;const i=+tr.dataset.id;
+  if(e.button==2){if(!S.sel.has(i)){S.sel=new Set([i]);S.ancla=i}pintar();return}
+  if(e.shiftKey&&S.ancla){const ids=filas.map(a=>a.id),x=ids.indexOf(S.ancla),y=ids.indexOf(i);S.sel=new Set(ids.slice(Math.min(x,y),Math.max(x,y)+1))}
+  else if(e.ctrlKey||e.metaKey){S.sel.has(i)?S.sel.delete(i):S.sel.add(i);S.ancla=i}
+  else{S.sel=new Set([i]);S.ancla=i}
+  pintar();
+});
+$('tb').tBodies[0].addEventListener('dblclick',e=>{if(e.target.closest('tr[data-id]'))aviso('Se abriría la pantalla del asiento '+[...S.sel][0])});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='a'&&document.activeElement.tagName!='INPUT'){e.preventDefault();S.sel=new Set(filas.map(a=>a.id));pintar()}if(e.key=='Escape'){$('menu').hidden=true}if(e.key=='F4'&&S.sel.size){e.preventDefault();filas.filter(a=>S.sel.has(a.id)).forEach(a=>{a.rev={el:new Date(2026,11,4,10,30),por:'Ronald'};a.pend=null});filtrar()}});
+$('tb').tHead.addEventListener('click',e=>{const th=e.target.closest('th');if(!th||th.dataset.k=='mk')return;const k=th.dataset.k=='n'?'id':th.dataset.k;S.desc=S.orden==k?!S.desc:k=='grab'||k=='imp';S.orden=k;filtrar()});
+$('rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.vista=b.dataset.v;S.lote=null;filtrar()}});
+['fQ','fTipo','fOp','fD1','fD2','fG1','fG2','fGr'].forEach(i=>$(i).addEventListener('input',filtrar));
+
+/* ---- menú contextual: solo acciones sobre lo seleccionado ---- */
+$('tb').addEventListener('contextmenu',e=>{
+  const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();
+  const sel=filas.filter(a=>S.sel.has(a.id)),u=sel.length==1?sel[0]:null,m=$('menu');
+  const it=(t,ok,por,cls,tecla)=>`<button ${ok?'':'disabled'} class="${cls||''}" data-t="${t}">${t}<small>${ok?(tecla||''):por}</small></button>`;
+  const man=sel.every(a=>a.tipo=='Manual'),blq=sel.some(a=>a.bloq),trc=sel.some(a=>a.fecha<new Date(2026,9,1));
+  m.innerHTML=`<div class="t">${u?'Asiento '+u.id:sel.length+' asientos'}</div>`
+   +it('Ver el asiento',!!u,'solo con uno','','Intro')
+   +it('Modificar el asiento…',!!u,'solo con uno','','F2')
+   +it('Usar como base de uno nuevo…',!!u,'solo con uno')
+   +'<hr>'+it('Marcar como revisado',sel.some(a=>!a.rev||a.rev.auto),'ya está revisado','','F4')
+   +it('Marcar para revisar…',sel.some(a=>!a.pend),'ya está marcado')
+   +it('Quitar la marca de revisión',sel.some(a=>a.rev&&!a.rev.auto||a.pend),'no tiene marca')
+   +(u&&u.tipo=='Compras'?'<hr>'+it('Ver la factura de compra',true,'','','F9')+it('Ir a la factura de compra',true):'')
+   +(u&&u.tipo=='Ventas'?'<hr>'+it('Ver la factura de venta',true,'','','F9')+it('Ir a la factura de venta',true):'')
+   +(u&&u.tipo=='Bancos'?'<hr>'+it('Ir a la línea N43',true):'')
+   +(u&&u.tipo=='Nóminas'?'<hr>'+it('Ir a la importación de nóminas',true):'')
+   +(u&&u.tipo=='Procesos'?'<hr>'+it('Ir al proceso: '+u.proc,true):'')
+   +'<hr>'+it('Ver en el Diario',true)
+   +it('Ver los demás asientos del lote',!!u&&!!u.lote,u?'no pertenece a un lote':'solo con uno')
+   +it('Copiar',true,'','','Ctrl+C')
+   +'<hr>'+it('Anular…',!!u&&man,u?'solo asientos manuales':'solo con uno')
+   +it('Eliminar…',man&&!blq&&!trc,!man?'solo asientos manuales':'trimestre cerrado','dan','Supr');
+  m.hidden=false;const r=m.getBoundingClientRect();
+  m.style.left=Math.max(8,Math.min(e.clientX,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(e.clientY,innerHeight-r.height-8))+'px';
+  m.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;m.hidden=true;
+    const ah={el:new Date(2026,11,4,10,30),por:'Ronald'},t=b.dataset.t;
+    if(t=='Marcar como revisado'){sel.forEach(a=>{a.rev=ah;a.pend=null});filtrar();aviso(sel.length+' marcado'+(sel.length>1?'s':'')+' como revisado'+(sel.length>1?'s':''))}
+    else if(t.startsWith('Marcar para')){sel.forEach(a=>{a.pend=Object.assign({nota:'(aquí se pediría una nota opcional)'},ah);a.rev=null});filtrar()}
+    else if(t.startsWith('Quitar la marca')){sel.forEach(a=>{a.pend=null;a.rev=a.tipo!='Manual'&&!a.mod&&!a.corr?{auto:true}:null});filtrar()}
+    else if(b.dataset.t.startsWith('Ver los demás')){S.lote=u.lote;S.vista='todos';filtrar()}
+    else if(t=='Anular…')aviso('Se pediría la fecha y el motivo y se grabaría el asiento inverso del '+u.id+', enlazado con él')
+    else aviso('«'+b.dataset.t.replace('…','')+'» sobre '+(u?'el asiento '+u.id:sel.length+' asientos')+' (la maqueta no lo hace)')};
+});
+document.addEventListener('mousedown',e=>{if(!e.target.closest('#menu'))$('menu').hidden=true});
+let tm;function aviso(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,2600)}
+[['bNuevo','Se abriría la pantalla de asiento para grabar uno nuevo'],['bExp','Se exportarían a PDF o Excel los asientos filtrados'],['bBor','Se abriría la lista de asientos borrados'],['bCol','Se abriría el selector de columnas']].forEach(([i,t])=>$(i).onclick=()=>aviso(t));
+
+filtrar();S.sel=new Set([filas[0].id]);S.ancla=filas[0].id;pintar();
+})();
+</script>

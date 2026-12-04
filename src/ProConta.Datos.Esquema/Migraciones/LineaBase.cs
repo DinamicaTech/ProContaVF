@@ -144,6 +144,7 @@ public static class CatalogoMigraciones
         MigracionesActivos.BajaActivos,
         MigracionesContabilidad.VentaBienesInversion,
         MigracionesDividendos.PagosACuenta,
+        MigracionesContabilidad.RevisionAsientos,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

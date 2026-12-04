@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ProConta.Contabilidad.Diario;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Contenedor;
 
 namespace ProConta.Contabilidad.UI.Diario;
@@ -56,6 +57,7 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
 {
     private PestanaDiario? _pestana;
     private Asientos.ModuloAsientos? _asientos;
+    private Task _carga = Task.CompletedTask;
 
     /// <summary>Pantalla de asiento manual; después de guardar en ella, el Diario abierto se vuelve a leer.</summary>
     public Asientos.ModuloAsientos? Asientos
@@ -74,11 +76,10 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
     public Func<string, byte[]>? HtmlAPdf { get; set; }
     public Action<string>? AbrirFichero { get; set; }
 
-    /// <summary>Por qué no se puede abrir el origen de un asiento automático (null: se puede) y cómo abrirlo; los conecta la aplicación.</summary>
-    public Func<AsientoDiario, string?>? PorQueNoAbrirOrigen { get; set; }
-    public Action<AsientoDiario>? AbrirOrigen { get; set; }
-    /// <summary>«Ver la factura» y «Ver la línea N43» del menú (contabilidad/asientos 2026-11-30); los conecta la aplicación.</summary>
+    /// <summary>Opciones de origen del menú (contabilidad/pantalla-de-asientos 2026-12-04 10:57); las conecta la aplicación.</summary>
     public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
+    /// <summary>Graba el asiento que anula un manual (número, fecha y motivo); lo conecta la aplicación.</summary>
+    public Func<int, DateTime, string, Task<Resultado<int>>>? Anular { get; set; }
 
     /// <summary>Vuelve a leer el Diario si está abierto (otra pantalla ha cambiado asientos).</summary>
     public void Refrescar()
@@ -93,21 +94,28 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
         if (_pestana is not null) _pestana.Modelo.PlantillaFiltro = nombrePlantilla;
     }
 
+    /// <summary>Abre el Diario con solo ese asiento a la vista (pantalla Asientos › «Ver en el Diario»).</summary>
+    public async Task AbrirEnAsientoAsync(int idAsiento, int ejercicio)
+    {
+        Abrir();
+        await _carga;   // el periodo del ejercicio anterior se conoce al leer
+        _pestana?.Modelo.MostrarAsiento(idAsiento, ejercicio);
+    }
+
     public void Abrir()
     {
         if (_pestana is not null)
         {
             anfitrion.Activar(_pestana);
-            _ = _pestana.Modelo.CargarAsync();
+            _carga = _pestana.Modelo.CargarAsync();
             return;
         }
         var vm = new DiarioVM(contexto, dialogos)
         {
             HtmlAPdf = HtmlAPdf,
             AbrirFichero = AbrirFichero,
-            PorQueNoAbrirOrigen = a => PorQueNoAbrirOrigen is { } f ? f(a) : "Todavía no se puede abrir este origen desde aquí: ábrelo desde su pantalla",
-            AbrirOrigen = AbrirOrigen is null ? null : a => AbrirOrigen(a),
             Enlaces = Enlaces,
+            Anular = Anular,
         };
         if (Mayor is { } mayor) vm.AbrirMayor = (cuentas, ejercicios) => mayor.Abrir(cuentas, ejercicios);
         if (_asientos is { } asientos)
@@ -120,6 +128,6 @@ public sealed class ModuloDiario(ContextoDiario contexto, IAnfitrionPestanas anf
         }
         _pestana = new PestanaDiario(vm, () => _pestana = null);
         anfitrion.Abrir(_pestana);
-        _ = vm.IniciarAsync();
+        _carga = vm.IniciarAsync();
     }
 }

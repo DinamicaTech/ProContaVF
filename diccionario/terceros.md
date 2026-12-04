@@ -75,17 +75,21 @@ Relaciones:
 ## CuentasClientesSociedad
 
 - Dueño funcional: `terceros/roles`
+- Cuentas de un cliente en cada empresa: su subcuenta 430 (clase CLIENTE) y, si se le retiene, la de retención (clase RETENCION), como identidades contables que valen para todos los ejercicios.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdCuentaClienteSociedad | COUNTER | no |  |  |
-| IdCliente | LONG | no |  |  |
-| IdSociedad | TEXT(3) | no |  |  |
-| IdIdentidadContable | LONG | no |  |  |
-| Clase | TEXT(10) | no | 'CLIENTE' |  |
+| IdCuentaClienteSociedad | COUNTER | no |  | Identificador autonumérico de la fila. |
+| IdCliente | LONG | no |  | Cliente (rol del tercero) al que pertenece la cuenta. |
+| IdSociedad | TEXT(3) | no |  | Empresa en la que el cliente usa esta cuenta. |
+| IdIdentidadContable | LONG | no |  | Identidad contable de la subcuenta; su código en cada ejercicio está en CuentasContables. |
+| Clase | TEXT(10) | no | 'CLIENTE' | Para qué es la cuenta: CLIENTE (la 430 del cliente) o RETENCION (la de las retenciones que practica el cliente). |
+| IdFormaPagoDefecto | BYTE | sí |  | Forma de pago por defecto del cliente en la empresa (solo en la fila CLIENTE): la fija el operador en la ficha y se propone en sus facturas nuevas antes que la de su última factura y la del ejercicio. |
+| DiaPagoDefecto | BYTE | sí |  | Día de pago por defecto del cliente en la empresa (1 a 31, solo en la fila CLIENTE): se propone en sus facturas nuevas antes que el de su última factura. |
 
 Índices:
 - FK_CCS_Cliente: IdCliente
+- FK_CCS_FormaPagoDefecto: IdFormaPagoDefecto
 - FK_CCS_Identidad: IdIdentidadContable
 - FK_CCS_Sociedad: IdSociedad
 - PK_CuentasClientesSociedad (clave primaria): IdCuentaClienteSociedad
@@ -93,37 +97,43 @@ Relaciones:
 
 Relaciones:
 - FK_CCS_Cliente: (IdCliente) → Clientes (IdCliente); borrado NO ACTION, actualización NO ACTION
+- FK_CCS_FormaPagoDefecto: (IdFormaPagoDefecto) → FormasPago (Id); borrado NO ACTION, actualización NO ACTION
 - FK_CCS_Identidad: (IdIdentidadContable) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
 - FK_CCS_Sociedad: (IdSociedad) → Sociedades (IdSociedad); borrado NO ACTION, actualización NO ACTION
 
 ## CuentasProveedoresSociedad
 
 - Dueño funcional: `terceros/roles`
+- Cuentas y valores por defecto de un proveedor o acreedor en cada empresa: su subcuenta 400/410 y lo que se propone en sus facturas de compra.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdCuentaProveedorSociedad | COUNTER | no |  |  |
-| IdProveedor | LONG | no |  |  |
-| IdSociedad | TEXT(3) | no |  |  |
-| Clase | TEXT(10) | no |  |  |
-| IdIdentidadContable | LONG | no |  |  |
-| IdFormaPagoDefecto | BYTE | sí |  |  |
-| TipoProductoDefecto | BYTE | sí |  |  |
-| IdIdentidadGastoDefecto | LONG | sí |  |  |
-| IdCentroCosteDefecto | LONG | sí |  |  |
-| ConceptoAbreviadoDefecto | TEXT(60) | sí |  |  |
+| IdCuentaProveedorSociedad | COUNTER | no |  | Identificador autonumérico de la fila. |
+| IdProveedor | LONG | no |  | Proveedor (rol del tercero) al que pertenece la cuenta. |
+| IdSociedad | TEXT(3) | no |  | Empresa en la que el proveedor usa esta cuenta. |
+| Clase | TEXT(10) | no |  | PROVEEDOR (subcuenta 400, compras de existencias) o ACREEDOR (subcuenta 410, servicios y gastos). |
+| IdIdentidadContable | LONG | no |  | Identidad contable de la subcuenta del proveedor; su código en cada ejercicio está en CuentasContables. |
+| IdFormaPagoDefecto | BYTE | sí |  | Forma de pago que se propone en sus facturas de compra nuevas. |
+| TipoProductoDefecto | BYTE | sí |  | Tipo de producto que se propone en sus facturas: 1 servicios, 2 bienes. Lo recuerda la última factura grabada. |
+| IdIdentidadGastoDefecto | LONG | sí |  | Cuenta de gasto (identidad contable) que se propone en sus facturas de compra. |
+| IdCentroCosteDefecto | LONG | sí |  | Centro de coste que se propone en sus facturas de compra. |
+| ConceptoAbreviadoDefecto | TEXT(60) | sí |  | Concepto abreviado que se propone en sus facturas de compra (el texto corto del asiento). |
 
 Índices:
+- FK_CPS_CentroCosteDefecto: IdCentroCosteDefecto
 - FK_CPS_FormaPagoDefecto: IdFormaPagoDefecto
 - FK_CPS_Identidad: IdIdentidadContable
+- FK_CPS_IdentidadGastoDefecto: IdIdentidadGastoDefecto
 - FK_CPS_Proveedor: IdProveedor
 - FK_CPS_Sociedad: IdSociedad
 - PK_CuentasProveedoresSociedad (clave primaria): IdCuentaProveedorSociedad
 - UX_CPS_ProveedorSociedadClase (único): IdProveedor, IdSociedad, Clase
 
 Relaciones:
+- FK_CPS_CentroCosteDefecto: (IdCentroCosteDefecto) → CentrosCoste (IdCentroCoste); borrado NO ACTION, actualización NO ACTION
 - FK_CPS_FormaPagoDefecto: (IdFormaPagoDefecto) → FormasPago (Id); borrado NO ACTION, actualización NO ACTION
 - FK_CPS_Identidad: (IdIdentidadContable) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
+- FK_CPS_IdentidadGastoDefecto: (IdIdentidadGastoDefecto) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
 - FK_CPS_Proveedor: (IdProveedor) → Proveedores (IdProveedor); borrado NO ACTION, actualización NO ACTION
 - FK_CPS_Sociedad: (IdSociedad) → Sociedades (IdSociedad); borrado NO ACTION, actualización NO ACTION
 
@@ -195,6 +205,15 @@ Relaciones:
 | Activo | YESNO | no |  | Si el rol está activo; al quitarlo la fila se conserva. |
 | FechaAlta | DATETIME | no |  | Día en que se dio el rol. |
 | Notas | LONGTEXT | sí |  | Notas del rol. |
+| Nacionalidad | TEXT(50) | sí |  | Nacionalidad de la persona (para el acta del reparto de dividendos si es administrador). |
+| Profesion | TEXT(100) | sí |  | Profesión de la persona (para el acta del reparto de dividendos si es administrador). |
+| EstadoCivil | TEXT(150) | sí |  | Estado civil y régimen económico de la persona (por ejemplo «casado en régimen de separación de bienes»). |
+| AnioNacimiento | SHORT | sí |  | Año de nacimiento del empleado (190). |
+| SituacionFamiliar | BYTE | sí |  | Situación familiar del 190: 1 monoparental con descendientes, 2 casado con cónyuge sin rentas superiores al límite, 3 otras. |
+| NifConyuge | TEXT(9) | sí |  | NIF del cónyuge, solo con la situación familiar 2 (190). |
+| Discapacidad | BYTE | sí |  | Discapacidad del 190: 0 ninguna o menor del 33 %, 1 del 33 al 65 %, 2 del 33 al 65 % con ayuda de terceros o movilidad reducida, 3 del 65 % o más. |
+| ContratoRelacion | BYTE | sí |  | Contrato o relación del 190: 1 general, 2 inferior al año, 3 relación laboral especial, 4 peonadas (vacío: 1). |
+| MovilidadGeografica | YESNO | no |  | Tiene derecho en el ejercicio al incremento de gastos por movilidad geográfica (190). |
 
 Índices:
 - FK_Empleados_Tercero: IdTercero
@@ -217,6 +236,9 @@ Relaciones:
 | CodigoTrabajador | TEXT(30) | sí |  | Código del trabajador en la gestoría (columna sin cabecera del Excel); con él se reconoce al importar. |
 | IdIdentidadContable | LONG | sí |  | Cuenta 465 (remuneraciones pendientes de pago) del empleado; en cada ejercicio se usa la cuenta de esta identidad. |
 | Activo | YESNO | no |  | Si sigue trabajando en la sociedad. |
+| Administrador | YESNO | no |  | Si el empleado es administrador de la sociedad (sale en el acta del reparto de dividendos). |
+| CargoAdministrador | TEXT(50) | sí |  | Cargo del administrador (vacío: Administrador único). |
+| SubclaveAdministrador190 | TEXT(2) | sí |  | Subclave de la clave E del 190 (01 a 04) del empleado marcado como administrador en esta sociedad. |
 
 Índices:
 - FK_EmpleadosSociedad_Empleado: IdEmpleado
@@ -325,15 +347,17 @@ Relaciones:
 ## Proveedores
 
 - Dueño funcional: `terceros/roles`
+- Rol de proveedor o acreedor de un tercero. Sus cuentas por empresa están en CuentasProveedoresSociedad.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdProveedor | COUNTER | no |  |  |
-| Activo | YESNO | no |  |  |
+| IdProveedor | COUNTER | no |  | Identificador autonumérico del rol de proveedor. |
+| Activo | YESNO | no |  | No: el proveedor no se ofrece en las facturas de compra nuevas. |
 | IdTercero | LONG | no |  | Contrato TERCEROS_VF_1: tipo ACE 3, longitud 0, obligatorio True. FK a Terceros.IdTercero; una identidad por origen sin fusiones. |
 | NotasProveedor | LONGTEXT | sí |  | Contrato TERCEROS_VF_1: tipo ACE 130, longitud 0, obligatorio False. |
-| EstadoVies | TEXT(10) | sí |  |  |
-| FechaVies | DATETIME | sí |  |  |
+| EstadoVies | TEXT(10) | sí |  | Resultado de comprobar su NIF comunitario en el VIES: «VIES» (inscrito), «NO VIES» (no inscrito) o vacío (sin comprobar). |
+| FechaVies | DATETIME | sí |  | Fecha y hora de la última comprobación en el VIES. |
+| PeriodicidadFacturas | BYTE | sí |  | Periodicidad de sus facturas para Compras › Facturas recurrentes pendientes: nula, automática (se deduce de sus facturas); 0, no se controla; 1 mensual; 2 bimestral; 3 trimestral. Igual en todas las sociedades. |
 
 Índices:
 - FK_Proveedores_Terceros: IdTercero
@@ -369,6 +393,59 @@ Relaciones:
 - FK_RelContactos_Contacto: (IdContacto) → Contactos (IdContacto); borrado NO ACTION, actualización NO ACTION
 - FK_RelContactos_Organizacion: (IdTerceroOrganizacion) → Terceros (IdTercero); borrado NO ACTION, actualización NO ACTION
 
+## Socios
+
+- Dueño funcional: `terceros/roles`
+- Rol Socio de un tercero (terceros/roles): la persona que participa en el capital de una sociedad y cobra dividendos.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdSocio | COUNTER | no |  | Identificador del rol Socio. |
+| IdTercero | LONG | no |  | Tercero que tiene el rol (uno como mucho por tercero). |
+| Activo | YESNO | no |  | Si el rol está activo en alguna sociedad; al quitarlo la fila se conserva. |
+| FechaAlta | DATETIME | no |  | Día en que se dio el rol. |
+| Notas | LONGTEXT | sí |  | Notas del rol. |
+
+Índices:
+- FK_Socios_Tercero: IdTercero
+- PK_Socios (clave primaria): IdSocio
+- UX_Socios_Tercero (único): IdTercero
+
+Relaciones:
+- FK_Socios_Tercero: (IdTercero) → Terceros (IdTercero); borrado NO ACTION, actualización NO ACTION
+
+## SociosSociedad
+
+- Dueño funcional: `terceros/roles`
+- Datos del socio en cada sociedad: su % de participación vigente y sus subcuentas 526 y 4751 (terceros/roles). Los cambios del % quedan en el historial de la ficha.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdSocioSociedad | COUNTER | no |  | Identificador de la fila. |
+| IdSocio | LONG | no |  | Socio. |
+| IdSociedad | TEXT(3) | no |  | Sociedad de la que es socio. |
+| Participacion | DECIMAL | sí |  | Participación vigente en el capital, en porcentaje (50 = 50 %). Reparte los dividendos y los pagos entre socios. |
+| IdIdentidadDividendos | LONG | sí |  | Subcuenta 526 (dividendo activo a pagar) del socio; en cada ejercicio se usa la cuenta de esta identidad. |
+| IdIdentidadRetencion | LONG | sí |  | Subcuenta 4751 (retención de dividendos) del socio; en cada ejercicio se usa la cuenta de esta identidad. |
+| Activo | YESNO | no |  | Si es socio de la sociedad; al quitarlo la fila se conserva con sus subcuentas. |
+| Participaciones | LONG | sí |  | Número de participaciones sociales del socio (sale en el acta del reparto de dividendos). |
+| NumeracionParticipaciones | TEXT(255) | sí |  | Numeración de las participaciones del socio, en texto (por ejemplo «Del 951 al 1.950, ambos inclusive»). |
+| CargoJunta | TEXT(20) | sí |  | Cargo del socio en la junta: PRESIDENTE o SECRETARIO (vacío: ninguno). Sale en el acta del reparto de dividendos. |
+
+Índices:
+- FK_SociosSociedad_Dividendos: IdIdentidadDividendos
+- FK_SociosSociedad_Retencion: IdIdentidadRetencion
+- FK_SociosSociedad_Sociedad: IdSociedad
+- FK_SociosSociedad_Socio: IdSocio
+- PK_SociosSociedad (clave primaria): IdSocioSociedad
+- UX_SociosSociedad_SocioSociedad (único): IdSocio, IdSociedad
+
+Relaciones:
+- FK_SociosSociedad_Dividendos: (IdIdentidadDividendos) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
+- FK_SociosSociedad_Retencion: (IdIdentidadRetencion) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
+- FK_SociosSociedad_Sociedad: (IdSociedad) → Sociedades (IdSociedad); borrado NO ACTION, actualización NO ACTION
+- FK_SociosSociedad_Socio: (IdSocio) → Socios (IdSocio); borrado NO ACTION, actualización NO ACTION
+
 ## Terceros
 
 - Dueño funcional: `terceros/tercero`
@@ -397,7 +474,7 @@ Relaciones:
 | NombreComercial | TEXT(150) | sí |  | Contrato TERCEROS_VF_1: tipo ACE 130, longitud 150, obligatorio False. |
 | TipoIdentificacion | TEXT(30) | sí |  | Contrato TERCEROS_VF_1: tipo ACE 130, longitud 30, obligatorio False. |
 | NotasInternas | LONGTEXT | sí |  | Contrato TERCEROS_VF_1: tipo ACE 130, longitud 0, obligatorio False. |
-| Version | LONG | no | 0 |  |
+| Version | LONG | no | 0 | Número de versión de la ficha; sube en cada cambio y evita que dos personas se pisen al guardar a la vez. |
 
 Índices:
 - IX_Terceros_NIF: NIF

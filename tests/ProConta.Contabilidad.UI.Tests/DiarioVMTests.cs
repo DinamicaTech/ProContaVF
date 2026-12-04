@@ -325,11 +325,11 @@ public class DiarioVMTests
     }
 
     [Fact]
-    public async Task Ver_la_factura_y_la_linea_N43_del_asiento_seleccionado()
+    public async Task Las_opciones_de_origen_son_las_del_tipo_del_asiento_seleccionado()
     {
         var (vm, _, _, _, avisos) = await CrearAsync();
         Seleccionar(vm, Fila(vm, 10, 1));
-        Assert.Equal("No disponible aquí", vm.AccionFactura.Motivo);
+        Assert.False(vm.Origen.HayAlguna);                               // sin enlaces conectados no se ofrece nada
 
         var documentos = new Documentos();
         var vistas = new List<string>();
@@ -337,32 +337,39 @@ public class DiarioVMTests
         {
             VerFacturaVenta = id => { vistas.Add($"venta {id}"); return Task.CompletedTask; },
             VerFacturaCompra = id => { vistas.Add($"compra {id}"); return Task.CompletedTask; },
+            IrFacturaVenta = id => vistas.Add($"ir venta {id}"),
             VerLineasN43 = ids => vistas.Add($"líneas {string.Join(",", ids)}"),
         };
         await vm.CargarAsync();
 
-        // Asiento de la venta: se ve su factura; no tiene línea N43.
+        // Asiento de la venta: ver e ir a su factura; nada de bancos.
         Seleccionar(vm, Fila(vm, 10, 2));
-        Assert.True(vm.AccionFactura.Habilitada);
-        Assert.Contains("movimiento bancario", vm.AccionLineaN43.Motivo);
-        vm.AccionFactura.Comando.Execute(null);
-        // Asiento del cobro: su línea N43; no viene de una factura.
+        Assert.True(vm.Origen.VerFactura.Visible && vm.Origen.VerFactura.Habilitada);
+        Assert.Equal("Ver la factura de venta", vm.Origen.VerFactura.Texto);
+        Assert.Equal("Ir a la factura de venta", vm.Origen.IrFactura.Texto);
+        Assert.False(vm.Origen.IrLineaN43.Visible || vm.Origen.IrNominas.Visible || vm.Origen.IrProceso.Visible);
+        vm.Origen.VerFactura.Comando.Execute(null);
+        vm.Origen.IrFactura.Comando.Execute(null);
+        // Asiento del cobro: solo su línea N43.
         Seleccionar(vm, Fila(vm, 11, 1));
-        Assert.Contains("no viene de una factura", vm.AccionFactura.Motivo);
-        vm.AccionLineaN43.Comando.Execute(null);
-        Assert.Equal(["venta 7", "líneas 3"], vistas);
+        Assert.False(vm.Origen.VerFactura.Visible);
+        Assert.True(vm.Origen.IrLineaN43.Visible && vm.Origen.IrLineaN43.Habilitada);
+        vm.Origen.IrLineaN43.Comando.Execute(null);
+        await Task.Yield();
+        Assert.Equal(["venta 7", "ir venta 7", "líneas 3"], vistas);
 
-        // Manual y selección de dos asientos: desactivadas con su motivo.
+        // Manual y selección de dos asientos: ninguna opción de origen.
         Seleccionar(vm, Fila(vm, 14, 1));
-        Assert.False(vm.AccionFactura.Habilitada || vm.AccionLineaN43.Habilitada);
+        Assert.False(vm.Origen.HayAlguna);
         Seleccionar(vm, Cabecera(vm, 10), Cabecera(vm, 11));
-        Assert.Equal("Solo con apuntes de un asiento", vm.AccionFactura.Motivo);
+        Assert.False(vm.Origen.HayAlguna);
 
         // Si el enlace desaparece después de cargar (factura regenerada), al pulsar se avisa en lugar de abrir nada.
         Seleccionar(vm, Fila(vm, 10, 1));
         documentos.Mapa.Remove(10);
-        vm.AccionFactura.Comando.Execute(null);
-        Assert.Equal(2, vistas.Count);
+        vm.Origen.VerFactura.Comando.Execute(null);
+        await Task.Yield();
+        Assert.Equal(3, vistas.Count);
         Assert.Contains(avisos, a => a.Contains("ya no está enlazado"));
     }
 
@@ -399,7 +406,14 @@ public class DiarioVMTests
         Seleccionar(vm, Fila(vm, 14, 2));
         Assert.Equal("Eliminar el asiento 14…", vm.AccionEliminar.Texto);
         Assert.True(vm.AccionEliminar.Habilitada && vm.AccionCuenta.Habilitada);
-        Assert.Equal("Asiento manual, sin origen", vm.AccionOrigen.Motivo);
+        Assert.False(vm.Origen.HayAlguna);
+        Assert.Equal("No disponible aquí", vm.AccionAnular.Motivo);   // sin Anular conectado
+        vm.Anular = (_, _, _) => Task.FromResult(ProConta.Nucleo.Resultados.Resultado<int>.Correcto(1));
+        Seleccionar(vm, Fila(vm, 14, 1));
+        Assert.True(vm.AccionAnular.Habilitada);
+        Seleccionar(vm, Fila(vm, 11, 1));
+        Assert.Contains("desde su origen", vm.AccionAnular.Motivo);
+        Seleccionar(vm, Fila(vm, 14, 2));
         Seleccionar(vm, Cabecera(vm, 14), Cabecera(vm, 15));
         Assert.Equal("Eliminar los 2 asientos…", vm.AccionEliminar.Texto);
         Assert.Equal("Solo con apuntes de un asiento", vm.AccionAbrir.Motivo);

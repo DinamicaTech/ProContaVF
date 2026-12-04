@@ -22,6 +22,31 @@
 Relaciones:
 - FK_AliasCamposNomina_Sociedad: (IdSociedad) → Sociedades (IdSociedad); borrado NO ACTION, actualización NO ACTION
 
+## FamiliaresEmpleado
+
+- Dueño funcional: `nominas`
+- Descendientes y ascendientes de un empleado que dan derecho a mínimo familiar (190, contabilidad/modelos-tributarios/modelo-190).
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdFamiliarEmpleado | COUNTER | no |  | Identificador del familiar. |
+| IdEmpleado | LONG | no |  | Empleado. |
+| Parentesco | TEXT(1) | no |  | D descendiente, A ascendiente. |
+| Nombre | TEXT(100) | sí |  | Nombre del familiar (solo para reconocerlo; no va a la AEAT). |
+| AnioNacimiento | SHORT | no |  | Año de nacimiento. |
+| AnioAdopcion | SHORT | sí |  | Año de la adopción o el acogimiento de un descendiente (cuenta como menor de 3 años en ese año y los dos siguientes). |
+| Discapacidad | BYTE | sí |  | Discapacidad: 0 o vacía ninguna, 1 del 33 al 65 %, 2 del 33 al 65 % con movilidad reducida, 3 del 65 % o más. |
+| PorEntero | YESNO | no |  | Se computa por entero a efectos de la retención (si no, por mitad, al compartirlo con otro). |
+| Activo | YESNO | no |  | Si cuenta en el ejercicio. |
+
+Índices:
+- FK_FamiliaresEmpleado_Empleado: IdEmpleado
+- IX_FamiliaresEmpleado_Empleado: IdEmpleado
+- PK_FamiliaresEmpleado (clave primaria): IdFamiliarEmpleado
+
+Relaciones:
+- FK_FamiliaresEmpleado_Empleado: (IdEmpleado) → Empleados (IdEmpleado); borrado NO ACTION, actualización NO ACTION
+
 ## ImportacionesNomina
 
 - Dueño funcional: `nominas`

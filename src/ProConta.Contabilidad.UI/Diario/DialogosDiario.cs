@@ -100,6 +100,52 @@ public sealed class DialogosDiario(ICatalogoCuentas cuentas, ICatalogoCentrosCos
         return d.ShowDialog() == true ? motivo.Text.Trim() : null;
     }
 
+    /// <summary>Fecha y motivo del asiento que anula otro (Diario y pantalla Asientos); null si se cancela.</summary>
+    public (DateTime Fecha, string Motivo)? PedirAnulacion(AsientoDiario asiento, DateTime fechaPropuesta)
+    {
+        var d = new DialogoProConta { Title = $"Anular el asiento {asiento.IdAsiento}", Owner = propietario(), Width = 620, SizeToContent = SizeToContent.Height };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Se graba un asiento nuevo con los mismos apuntes y el Debe y el Haber cambiados (plantilla «Anular asiento»), enlazado con el {asiento.IdAsiento}. " +
+                   "El asiento anulado no se borra.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+        });
+        panel.Children.Add(new TextBox
+        {
+            Text = $"Asiento {asiento.IdAsiento} · {Formatos.Fecha(asiento.Fecha)} · {asiento.Descripcion} · {Formatos.Importe(asiento.TotalDebe)}",
+            IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(8, 6, 8, 6), ToolTip = "El asiento que se anula; se puede copiar",
+        });
+        var filaFecha = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        filaFecha.Children.Add(new TextBlock { Text = "Fecha del asiento de anulación", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var fecha = new DatePicker { SelectedDate = fechaPropuesta, Width = 130, ToolTip = "En el ejercicio del asiento; si su trimestre está cerrado, en el trimestre activo" };
+        filaFecha.Children.Add(fecha);
+        panel.Children.Add(filaFecha);
+        panel.Children.Add(new TextBlock { Text = "Motivo (obligatorio)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        var motivo = new TextBox
+        {
+            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64, Height = double.NaN, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6, 8, 6), MaxLength = 1000,
+            ToolTip = "Por qué se anula. Queda en las notas del asiento nuevo y en el registro de cambios",
+        };
+        panel.Children.Add(motivo);
+        d.Content = panel;
+        var anular = new Button { Content = "Anular", Style = (Style)d.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsEnabled = false, ToolTip = "Escribe el motivo y elige la fecha para poder anular" };
+        ToolTipService.SetShowOnDisabled(anular, true);
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin grabar nada" };
+        void Validar()
+        {
+            anular.IsEnabled = !string.IsNullOrWhiteSpace(motivo.Text) && fecha.SelectedDate is not null;
+            anular.ToolTip = anular.IsEnabled ? "Graba el asiento inverso" : "Escribe el motivo y elige la fecha para poder anular";
+        }
+        motivo.TextChanged += (_, _) => Validar();
+        fecha.SelectedDateChanged += (_, _) => Validar();
+        anular.Click += (_, _) => d.DialogResult = true;
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, anular } };
+        d.Loaded += (_, _) => motivo.Focus();
+        return d.ShowDialog() == true && fecha.SelectedDate is { } f ? (f.Date, motivo.Text.Trim()) : null;
+    }
+
     private sealed record FilaBorrado(AsientoBorrado Asiento)
     {
         public int Numero => Asiento.IdAsiento;

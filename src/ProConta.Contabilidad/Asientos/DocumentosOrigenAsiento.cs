@@ -10,7 +10,8 @@ namespace ProConta.Contabilidad.Asientos;
 /// <param name="FacturasVenta">Facturas.IdFactura con IdAsientoContable o IdAsientoAnulado igual al asiento.</param>
 /// <param name="FacturasCompra">FacturasCompra.IdRegistro con IdAsientoContable o IdAsientoAnulado igual al asiento.</param>
 /// <param name="LineasN43">LineasExtractoBancario.IdLineaExtractoBancario contabilizadas con el asiento (ContabilizacionesLineaExtracto).</param>
-public sealed record DocumentosAsiento(IReadOnlyList<int> FacturasVenta, IReadOnlyList<int> FacturasCompra, IReadOnlyList<int> LineasN43)
+/// <param name="Lote">Lote del asiento automático (motor, proceso y clave), para «Ir a la importación de nóminas» e «Ir al proceso»; null en un manual.</param>
+public sealed record DocumentosAsiento(IReadOnlyList<int> FacturasVenta, IReadOnlyList<int> FacturasCompra, IReadOnlyList<int> LineasN43, IdentidadLote? Lote = null)
 {
     public static DocumentosAsiento Ninguno { get; } = new([], [], []);
 
@@ -21,7 +22,7 @@ public sealed record DocumentosAsiento(IReadOnlyList<int> FacturasVenta, IReadOn
 /// <summary>Documentos de origen de los asientos (contabilidad/asientos 2026-11-30); lo implementa <see cref="DocumentosOrigenAsiento"/>.</summary>
 public interface IDocumentosOrigenAsiento
 {
-    /// <summary>Documentos de todos los asientos que tienen alguno.</summary>
+    /// <summary>Documentos de todos los asientos que tienen alguno o son automáticos (con su lote).</summary>
     Task<IReadOnlyDictionary<int, DocumentosAsiento>> TodosAsync(CancellationToken cancelacion = default);
     /// <summary>Documentos de un asiento, leídos en el momento (<see cref="DocumentosAsiento.Ninguno"/> si no tiene).</summary>
     Task<DocumentosAsiento> DeAsync(int idAsiento, CancellationToken cancelacion = default);
@@ -50,6 +51,7 @@ public sealed class DocumentosOrigenAsiento(IBaseDatos bd) : IDocumentosOrigenAs
         var ventas = new List<(int Asiento, int Id)>();
         var compras = new List<(int Asiento, int Id)>();
         var lineas = new List<(int Asiento, int Id)>();
+        var lotes = new List<(int Asiento, IdentidadLote Lote)>();
         var filtro = idAsiento is null ? "" : " AND {0} = ?";
         object?[] p = idAsiento is int id ? [id] : [];
 
@@ -72,19 +74,26 @@ public sealed class DocumentosOrigenAsiento(IBaseDatos bd) : IDocumentosOrigenAs
                 "SELECT IdAsiento, IdLineaExtractoBancario FROM ContabilizacionesLineaExtracto WHERE IdAsiento IS NOT NULL" + string.Format(filtro, "IdAsiento"),
                 f => (f.Entero("IdAsiento"), f.Entero("IdLineaExtractoBancario")), p));
 
-        return Agrupar(ventas, compras, lineas);
+        lotes.AddRange((await s.ConsultarAsync(
+                "SELECT IdAsiento, MotorPropietario, CodigoProceso, ClaveEjecucion FROM Asientos WHERE EsAutomatico = True AND MotorPropietario IS NOT NULL" +
+                string.Format(filtro, "IdAsiento"),
+                f => (f.Entero("IdAsiento"), new IdentidadLote((f.Texto("MotorPropietario") ?? "").Trim(), (f.Texto("CodigoProceso") ?? "").Trim(), (f.Texto("ClaveEjecucion") ?? "").Trim())), p)));
+
+        return Agrupar(ventas, compras, lineas, lotes);
     }
 
     /// <summary>Junta los enlaces leídos por asiento, sin repetidos y en orden de Id.</summary>
     internal static IReadOnlyDictionary<int, DocumentosAsiento> Agrupar(
-        IEnumerable<(int Asiento, int Id)> ventas, IEnumerable<(int Asiento, int Id)> compras, IEnumerable<(int Asiento, int Id)> lineas)
+        IEnumerable<(int Asiento, int Id)> ventas, IEnumerable<(int Asiento, int Id)> compras, IEnumerable<(int Asiento, int Id)> lineas,
+        IEnumerable<(int Asiento, IdentidadLote Lote)>? lotes = null)
     {
+        var porLote = (lotes ?? []).Where(e => e.Asiento > 0).GroupBy(e => e.Asiento).ToDictionary(g => g.Key, g => g.First().Lote);
         static ILookup<int, int> Por(IEnumerable<(int Asiento, int Id)> x) => x.Where(e => e.Asiento > 0 && e.Id > 0).ToLookup(e => e.Asiento, e => e.Id);
         var v = Por(ventas);
         var c = Por(compras);
         var l = Por(lineas);
         static IReadOnlyList<int> Lista(ILookup<int, int> x, int a) => [.. x[a].Distinct().Order()];
-        return v.Select(g => g.Key).Concat(c.Select(g => g.Key)).Concat(l.Select(g => g.Key)).Distinct()
-            .ToDictionary(a => a, a => new DocumentosAsiento(Lista(v, a), Lista(c, a), Lista(l, a)));
+        return v.Select(g => g.Key).Concat(c.Select(g => g.Key)).Concat(l.Select(g => g.Key)).Concat(porLote.Keys).Distinct()
+            .ToDictionary(a => a, a => new DocumentosAsiento(Lista(v, a), Lista(c, a), Lista(l, a), porLote.GetValueOrDefault(a)));
     }
 }
