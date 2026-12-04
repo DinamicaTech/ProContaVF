@@ -432,7 +432,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task Corregida_en_su_trimestre_el_contra_asiento_y_el_nuevo_quedan_en_el_trimestre_cerrado()
+    public async Task Corregida_en_su_trimestre_se_rehace_el_asiento_en_el_trimestre_cerrado()
     {
         // revision-incidencias 2026-12-04: cuando el 303 presentado ya la declaraba así, el cambio se queda en su trimestre.
         await EmpresaAsync(trimestreActivo: 3);
@@ -452,12 +452,15 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         var r = await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EnSuTrimestre: true), guardarCambios: true);
         Assert.True(r.EsCorrecto, r.Error?.ToString());
         Assert.Contains("3T", r.Valor.Aviso);
-        var motor = new MotorAsientosAccess(Bd);
-        Assert.Equal(fechaOriginal, (await motor.ObtenerAsync(r.Valor.IdContraAsiento!.Value))!.FechaContable);
-        Assert.Equal(fechaOriginal, (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!.FechaContable);
-        Assert.NotNull(await motor.ObtenerAsync(original));
-        // Libro: los tres registros en el tercer trimestre, y la cuota se anula en él.
-        Assert.Equal(3, await Contar("SELECT COUNT(*) FROM IVASoportado AS i INNER JOIN PeriodosIVA AS p ON i.IdPeriodoIVA = p.IdPeriodoIVA WHERE p.Numero = 3"));
+        // Se rehace el mismo asiento, con su número y su fecha, sin contra-asiento (propietario 2026-12-04 15:07).
+        Assert.Null(r.Valor.IdContraAsiento);
+        Assert.Equal(original, r.Valor.IdAsiento);
+        var rehecho = (await new MotorAsientosAccess(Bd).ObtenerAsync(original))!;
+        Assert.Equal(fechaOriginal, rehecho.FechaContable);
+        Assert.DoesNotContain(rehecho.Apuntes, a => a.CodigoCuenta.StartsWith("472", StringComparison.Ordinal));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Asientos WHERE MotorPropietario = 'compras/factura-compra'"));
+        // Libro: un registro, en el tercer trimestre y sin cuota.
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM IVASoportado AS i INNER JOIN PeriodosIVA AS p ON i.IdPeriodoIVA = p.IdPeriodoIVA WHERE p.Numero = 3"));
         Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(CuotaSoportadaTotal) FROM IVASoportado"))));
     }
 
@@ -597,15 +600,28 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.Equal((erp, true), ((await servicio.EstadoAsync(g.IdRegistro)).IdAsiento, (await servicio.EstadoAsync(g.IdRegistro)).DelErp));
         Assert.True(await servicio.TrimestreCerradoAsync(g));
 
-        // Corregida en su trimestre (el 2T, el del asiento del ERP): contra-asiento y asiento nuevo con su fecha; el del ERP no se toca.
+        // Re-exportar sin más: contra-asiento en el trimestre activo y asiento nuevo; el del ERP no se toca.
+        var c = await servicio.ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(c.TrimestreCerrado);
+
+        // Corregida en su trimestre (el 2T, el del asiento del ERP): pasa al lote de la factura y se rehace con su número y su fecha.
         g.Concepto = "Corregida";
+        g.Desgloses.Clear();
+        g.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 176m, 0m));
+        g.BaseImponible = 176m;
+        g.CuotaIva = 0m;
         var r = await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false, EnSuTrimestre: true), guardarCambios: true);
         Assert.True(r.EsCorrecto, r.Error?.ToString());
-        var motor = new MotorAsientosAccess(Bd);
-        Assert.NotNull(await motor.ObtenerAsync(erp));
-        Assert.Equal(new DateTime(2026, 5, 12), (await motor.ObtenerAsync(r.Valor.IdContraAsiento!.Value))!.FechaContable);
-        Assert.Equal(new DateTime(2026, 5, 12), (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!.FechaContable);
-        Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(ImporteTotalFactura) FROM IVASoportado WHERE IdAsiento IN (?, ?)", erp, r.Valor.IdContraAsiento))));
+        Assert.Equal((erp, (int?)null), (r.Valor.IdAsiento!.Value, r.Valor.IdContraAsiento));
+        var rehecho = (await new MotorAsientosAccess(Bd).ObtenerAsync(erp))!;
+        Assert.Equal(new DateTime(2026, 5, 12), rehecho.FechaContable);
+        Assert.Equal(176m, rehecho.Apuntes.Where(a => a.CodigoCuenta == "6290000").Sum(a => a.Debe.Valor));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM IVASoportado"));
+        Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(CuotaSoportadaTotal) FROM IVASoportado"))));
+        // Queda como exportada desde Compras, con el mismo asiento, y en un trimestre cerrado.
+        var h = await RecargarAsync(f.IdRegistro);
+        Assert.Equal((erp, false), ((await servicio.EstadoAsync(h.IdRegistro)).IdAsiento, (await servicio.EstadoAsync(h.IdRegistro)).DelErp));
+        Assert.True(await servicio.TrimestreCerradoAsync(h));
     }
 
     [Fact]

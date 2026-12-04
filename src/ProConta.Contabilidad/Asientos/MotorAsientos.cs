@@ -17,9 +17,11 @@ public sealed record CambioApunte(Guid IdLote, DateTime FechaHora, string Operad
 /// de la factura, compras/factura-compra/contabilizacion 2026-11-05 11:24). Antes recibe los asientos del lote que se
 /// van a borrar (para quitar lo que los referencia); Despues, los nuevos. Si Despues falla, no se guarda nada.
 /// </summary>
+/// <param name="AlPrincipio">Antes de leer los asientos del lote (p. ej. pasar al lote un asiento que se va a rehacer).</param>
 public sealed record TrabajoLote(
     Func<ISesionDatos, IReadOnlyList<int>, Task>? Antes = null,
-    Func<ISesionDatos, IReadOnlyList<int>, Task<Resultado>>? Despues = null);
+    Func<ISesionDatos, IReadOnlyList<int>, Task<Resultado>>? Despues = null,
+    Func<ISesionDatos, Task<Resultado>>? AlPrincipio = null);
 
 /// <summary>
 /// Opciones de un lote automático. <see cref="LibroExterno"/>: el lote copia un libro contable externo ya cerrado en su
@@ -490,6 +492,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         var abierto = await ComprobarEjercicioAbiertoAsync(s, contexto, externo);
         if (!abierto.EsCorrecto) return Fallo(abierto.Errores);
 
+        if (enLaTransaccion?.AlPrincipio is { } alPrincipio && await alPrincipio(s) is { EsCorrecto: false } previo) return Fallo(previo.Errores);
         var anteriores = await IdsDelLoteAsync(s, contexto, lote);
         if (enLaTransaccion?.Antes is { } antes) await antes(s, anteriores);
         // Los asientos que ya tiene el lote se reutilizan en orden (cambian sus apuntes, no su número), y solo se
