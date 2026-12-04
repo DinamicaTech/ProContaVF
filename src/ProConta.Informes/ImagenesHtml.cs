@@ -41,7 +41,7 @@ public static class ImagenesHtml
             var partes = m.Groups["nombre"].Value.Split('|');
             var (antes, estilo, despues) = (m.Groups["antes"].Value, m.Groups["estilo"].Value, m.Groups["despues"].Value);
             byte[]? bytes = null;
-            var tipo = originales is not null && originales.TryGetValue(partes[0], out bytes) ? TipoMime(bytes) : null;
+            var tipo = originales is not null && originales.TryGetValue(partes[0], out bytes) ? TipoMime(bytes!) : null;
             if (tipo is null || partes.Length < 3)
             {
                 var original = Regex.Replace(m.Value, "^<a\\s[^>]*>\\s*", "");
