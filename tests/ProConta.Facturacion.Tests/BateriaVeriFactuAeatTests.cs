@@ -479,7 +479,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         Assert.True(t.EsCorrecto, t.Error?.ToString());
         _idCliente = (await roles.AsegurarClienteAsync(t.Valor!.IdTercero)).Valor;
         Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, _idCliente, "T01", (await cuentas.ResolverAsync(_ctx, "4300001")).Valor!.IdIdentidadContable)).EsCorrecto);
-        var m = await repositorio.GuardarAsync(new Tercero { TipoPersona = TipoPersona.Fisica, Nombre = "Cliente de mostrador", Pais = "724" }, _actor);
+        var m = await repositorio.GuardarAsync(new Tercero { TipoPersona = TipoPersona.Fisica, NombrePersona = "Cliente de mostrador", Pais = "724" }, _actor);
         Assert.True(m.EsCorrecto, m.Error?.ToString());
         _idMostrador = (await roles.AsegurarClienteAsync(m.Valor!.IdTercero)).Valor;
         Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, _idMostrador, "T01", (await cuentas.ResolverAsync(_ctx, "4300002")).Valor!.IdIdentidadContable)).EsCorrecto);
