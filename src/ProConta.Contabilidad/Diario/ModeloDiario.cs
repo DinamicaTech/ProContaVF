@@ -159,7 +159,8 @@ public sealed record FiltroDiario
 {
     public DateTime? Desde { get; init; }
     public DateTime? Hasta { get; init; }
-    /// <summary>Texto que debe contener el apunte (descripción del asiento, concepto, documento, cuenta, su nombre o el importe); «#125» es el asiento 125.</summary>
+    /// <summary>Texto que debe contener el apunte (descripción del asiento, concepto, documento, cuenta, su nombre o el importe); «#125» es solo el asiento 125
+    /// y «125» a secas, el asiento 125 completo más los apuntes cuyo texto o importe contengan 125.</summary>
     public string? Texto { get; init; }
     /// <summary>Subcuenta exacta o principio del código.</summary>
     public string? Cuenta { get; init; }
@@ -184,11 +185,18 @@ public sealed record FiltroDiario
         if (IdCentroCoste is { } c && l.IdCentroCoste != c) return false;
         if (string.IsNullOrWhiteSpace(Texto)) return true;
         var q = Texto.Trim();
-        if (q[0] == '#') return string.Equals(l.Asiento.IdAsiento.ToString(CultureInfo.InvariantCulture), q[1..].Trim(), StringComparison.Ordinal);
+        var numeroAsiento = l.Asiento.IdAsiento.ToString(CultureInfo.InvariantCulture);
+        if (q[0] == '#') return string.Equals(numeroAsiento, q[1..].Trim(), StringComparison.Ordinal);
+        // Un número entero a secas es el número de asiento y, además, el texto o el importe que lo contenga (contabilidad/diario 2026-12-04).
+        if (EsNumeroAsiento(q) && string.Equals(numeroAsiento, q.TrimStart('0'), StringComparison.Ordinal)) return true;
         var donde = TextoDiario.Plano(string.Join(" ", l.Asiento.Descripcion, l.ConceptoPropio, l.Documento, l.Cuenta, l.NombreCuenta,
             l.Importe.ToString("#,##0.00", TextoDiario.Es), l.Importe.ToString("0.00", TextoDiario.Es)));
         return TextoDiario.Plano(q).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(donde.Contains);
     }
+
+    /// <summary>True si el texto buscado es solo un número entero positivo (posible número de asiento).</summary>
+    public static bool EsNumeroAsiento(string texto) =>
+        texto.Length is > 0 and <= 9 && texto.All(char.IsAsciiDigit) && texto.TrimStart('0').Length > 0;
 }
 
 /// <summary>Comparación de textos del Diario: sin mayúsculas ni acentos.</summary>
@@ -212,6 +220,23 @@ public static class TextoDiario
             if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(char.ToLowerInvariant(ch));
         return sb.ToString().Normalize(NormalizationForm.FormC);
     }
+}
+
+/// <summary>Orden de los asientos en la vista «Por asiento»; el de fábrica es por fecha y número.</summary>
+public enum OrdenAsientosDiario
+{
+    Fabrica,
+    NumeroAscendente,
+    NumeroDescendente,
+    /// <summary>Como el de fábrica, pero elegido con el clic en «Fecha» (se ve su flecha).</summary>
+    FechaAscendente,
+    FechaDescendente,
+}
+
+public static class OrdenesAsientosDiario
+{
+    /// <summary>True si los asientos del mismo mes quedan seguidos, para poder poner los totales por mes (no al ordenar por número).</summary>
+    public static bool MesesSeguidos(this OrdenAsientosDiario orden) => orden is OrdenAsientosDiario.Fabrica or OrdenAsientosDiario.FechaAscendente or OrdenAsientosDiario.FechaDescendente;
 }
 
 /// <summary>Un asiento que cumple el filtro, con sus apuntes que lo cumplen.</summary>
@@ -263,6 +288,18 @@ public static class CalculadoraDiario
         }
         return new VistaDiario(lista);
     }
+
+    /// <summary>
+    /// Orden de los asientos en la vista «Por asiento» (contabilidad/diario 2026-12-04): de fábrica por fecha y número; con el clic en
+    /// «Asiento», por número; con el clic en «Fecha», por fecha y número, ascendente o descendente. Los apuntes de cada asiento no cambian.
+    /// </summary>
+    public static VistaDiario Ordenar(VistaDiario vista, OrdenAsientosDiario orden) => orden switch
+    {
+        OrdenAsientosDiario.NumeroAscendente => new(vista.Asientos.OrderBy(a => a.Asiento.IdAsiento).ToList()),
+        OrdenAsientosDiario.NumeroDescendente => new(vista.Asientos.OrderByDescending(a => a.Asiento.IdAsiento).ToList()),
+        OrdenAsientosDiario.FechaDescendente => new(vista.Asientos.OrderByDescending(a => a.Asiento.Fecha.Date).ThenByDescending(a => a.Asiento.IdAsiento).ToList()),
+        _ => new(vista.Asientos.OrderBy(a => a.Asiento.Fecha.Date).ThenBy(a => a.Asiento.IdAsiento).ToList()),
+    };
 
     /// <summary>
     /// Compara la apertura del ejercicio de trabajo con el saldo con que acabó cada cuenta el anterior (contabilidad/diario 2026-11-14 21:31):

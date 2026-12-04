@@ -39,7 +39,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="{Binding TextoGenerarVencidas}" Command="{Binding GenerarCommand}" Margin="0,0,8,0"
-                  ToolTip="{pc:Tecla Programadas.Generar, Texto='Genera las facturas de las programadas activas con vencimientos hasta hoy: enseña antes las que saldrán, su total y lo que no se puede generar, y pide una confirmación'}" />
+                  ToolTip="{pc:Tecla Programadas.Generar, Texto='Emite ya las facturas de las programadas activas con vencimientos hasta hoy, sin paso intermedio, y al final resume el lote'}" />
           <Button Content="Nueva programada" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
                   ToolTip="{pc:Tecla Programadas.Nueva, Texto='Abre una factura programada nueva: la plantilla de la factura y su programación'}" />
         </StackPanel>
@@ -83,7 +83,7 @@
             <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTip="Abre la programada para verla o cambiarla (solo con una seleccionada)" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.VerFacturas}" Header="Ver sus facturas" Command="{Binding VerFacturasCommand}" ToolTip="Abre Facturas con las que ha generado esta programada en el ejercicio de trabajo (solo con una seleccionada)" />
             <Separator />
-            <MenuItem InputGestureText="{pc:Tecla Programadas.GenerarSeleccionadas}" Header="{Binding TextoGenerarSeleccionadas}" Command="{Binding GenerarSeleccionadasCommand}" ToolTip="Abre el diálogo de generar con las programadas seleccionadas marcadas" />
+            <MenuItem InputGestureText="{pc:Tecla Programadas.GenerarSeleccionadas}" Header="{Binding TextoGenerarSeleccionadas}" Command="{Binding GenerarSeleccionadasCommand}" ToolTip="Emite ya las programadas seleccionadas: de cada una, lo vencido hasta hoy o, si no tiene nada vencido, su próximo vencimiento; avisa antes si alguno vence a más de 15 días" />
             <Separator />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Pausar}" Header="{Binding TextoPausar}" Command="{Binding PausarCommand}" ToolTip="Pausa las seleccionadas que están activas: dejan de generar facturas hasta que las reanudes" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Reanudar}" Header="{Binding TextoReanudar}" Command="{Binding ReanudarCommand}" ToolTip="Reanuda las seleccionadas que están pausadas: vuelven a generar facturas (deben estar completas)" />

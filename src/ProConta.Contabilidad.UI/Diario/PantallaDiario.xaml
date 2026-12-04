@@ -172,7 +172,7 @@
           </StackPanel>
           <Grid Width="280" Margin="0,0,10,4">
             <TextBox x:Name="CajaBusqueda" Text="{Binding TextoFiltro, UpdateSourceTrigger=PropertyChanged, Delay=300}" Padding="28,0,6,0" AutomationProperties.Name="Buscar"
-                     ToolTip="Busca en la descripción del asiento, el concepto, el documento, la cuenta, su nombre y los importes; varias palabras deben aparecer todas. Con # delante busca el número de asiento: #125 (Ctrl+F)" />
+                     ToolTip="Busca en la descripción del asiento, el concepto, el documento, la cuenta, su nombre y los importes; varias palabras deben aparecer todas. Un número solo (125) trae el asiento 125 y además los apuntes que lo contengan; con # delante (#125), solo el asiento 125 (Ctrl+F)" />
             <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
           </Grid>
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
@@ -249,7 +249,7 @@
               <Border Style="{StaticResource Segmentado}" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                   <RadioButton Style="{StaticResource Segmento}" Content="Por asiento" IsChecked="{Binding PorAsiento, Mode=OneWay}" Command="{Binding VistaCommand}" CommandParameter="asiento"
-                               ToolTip="Cada asiento completo, con sus apuntes debajo, como el libro Diario; los apuntes que cumplen el filtro se resaltan" />
+                               ToolTip="Cada asiento completo, con sus apuntes debajo, como el libro Diario; los apuntes que cumplen el filtro se resaltan. Se ordena por fecha (de fábrica) o, con un clic en el título «Asiento», por número" />
                   <RadioButton Style="{StaticResource Segmento}" Content="Lista de apuntes" IsChecked="{Binding EnLista, Mode=OneWay}" Command="{Binding VistaCommand}" CommandParameter="lista"
                                ToolTip="Solo los apuntes que cumplen el filtro, en una lista que se ordena con un clic en el título de cualquier columna" />
                 </StackPanel>
@@ -258,8 +258,8 @@
                       Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Diario.DesplegarTodo, Texto='Despliega los apuntes de todos los asientos'}" />
               <Button Content="Plegar todo" Style="{StaticResource Boton.Pequeno}" Command="{Binding PlegarTodoCommand}" Margin="6,0,0,0"
                       Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Diario.PlegarTodo, Texto='Deja solo la línea de cabecera de cada asiento'}" />
-              <CheckBox Content="Totales por mes" IsChecked="{Binding TotalesPorMes}" Margin="14,0,0,0" VerticalAlignment="Center"
-                        Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="Añade una línea con los totales de cada mes" />
+              <CheckBox Content="Totales por mes" IsChecked="{Binding TotalesPorMes}" IsEnabled="{Binding PuedeTotalesPorMes}" Margin="14,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding PorAsiento, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaTotalesPorMes}" ToolTipService.ShowOnDisabled="True" />
             </StackPanel>
           </DockPanel>
         </Border>
@@ -268,7 +268,7 @@
                         AyudaAccion="Quita todos los filtros y vuelve al ejercicio de trabajo completo" ComandoAccion="{Binding QuitarFiltrosCommand}">
           <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="diario" TituloExportacion="Diario" RowStyle="{StaticResource Fila.Diario}"
                             IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" AutomationProperties.Name="Apuntes del diario"
-                            HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Diario}" CanUserSortColumns="{Binding EnLista}"
+                            HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Diario}" CanUserSortColumns="True" Sorting="Tabla_Sorting"
                             SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
                             PreviewKeyDown="Tabla_PreviewKeyDown">
             <pc:TablaProConta.Columns>

@@ -100,6 +100,7 @@ public sealed class DiarioVM : ModeloVista
     private OpcionDiario<bool?> _punteo;
     private OpcionDiario<int?> _centro;
     private bool _porAsiento = true;
+    private OrdenAsientosDiario _ordenAsientos = OrdenAsientosDiario.Fabrica;
     private bool _totalesMes;
 
     // ficha
@@ -420,17 +421,38 @@ public sealed class DiarioVM : ModeloVista
     public bool PorAsiento
     {
         get => _porAsiento;
-        set { if (Fijar(ref _porAsiento, value)) { Avisar(nameof(EnLista)); Reconstruir(); } }
+        set
+        {
+            if (!Fijar(ref _porAsiento, value)) return;
+            Avisar(nameof(EnLista));
+            // El orden de los asientos es solo de la vista «Por asiento»: al cambiar de vista se vuelve al de fábrica.
+            if (_ordenAsientos != OrdenAsientosDiario.Fabrica) OrdenAsientos = OrdenAsientosDiario.Fabrica;
+            else Reconstruir();
+        }
     }
     public bool EnLista => !_porAsiento;
     public bool TotalesPorMes { get => _totalesMes; set { if (Fijar(ref _totalesMes, value)) Reconstruir(); } }
+
+    /// <summary>
+    /// Orden de los asientos en la vista «Por asiento» (clic en el título de «Asiento» o «Fecha»; contabilidad/diario 2026-12-04).
+    /// Ordenados por número, los meses se mezclan y no se ponen los totales por mes.
+    /// </summary>
+    public OrdenAsientosDiario OrdenAsientos
+    {
+        get => _ordenAsientos;
+        set { if (Fijar(ref _ordenAsientos, value)) { Avisar(nameof(PuedeTotalesPorMes), nameof(AyudaTotalesPorMes)); Filtrar(); } }
+    }
+    public bool PuedeTotalesPorMes => _ordenAsientos.MesesSeguidos();
+    public string AyudaTotalesPorMes => PuedeTotalesPorMes ? "Añade una línea con los totales de cada mes"
+        : "Ordenados por número de asiento, los meses quedan mezclados y no hay totales por mes. Vuelve al orden por fecha con otro clic en el título «Asiento»";
+    private bool TotalesMesVisibles => _totalesMes && _ordenAsientos.MesesSeguidos();
 
     public IReadOnlyList<FilaDiarioVM> Filas => _filas;
     public VistaDiario Vista => _vista;
 
     private void Filtrar()
     {
-        _vista = CalculadoraDiario.Filtrar(_datos, Filtro);
+        _vista = CalculadoraDiario.Ordenar(CalculadoraDiario.Filtrar(_datos, Filtro), _ordenAsientos);
         Avisar(nameof(Fichas), nameof(HayFichas));
         Reconstruir();
     }
@@ -442,7 +464,7 @@ public sealed class DiarioVM : ModeloVista
         if (_porAsiento)
         {
             var filtraApuntes = Filtro.FiltraApuntes;
-            var totales = _totalesMes ? _vista.TotalesPorMes().ToDictionary(t => (t.Ejercicio, t.Mes)) : null;
+            var totales = TotalesMesVisibles ? _vista.TotalesPorMes().ToDictionary(t => (t.Ejercicio, t.Mes)) : null;
             (int, int)? mes = null;
             foreach (var (asiento, coinciden) in _vista.Asientos)
             {
@@ -994,7 +1016,7 @@ public sealed class DiarioVM : ModeloVista
     {
         var anios = _vista.Asientos.Select(a => a.Asiento.Ejercicio.Ejercicio).Distinct().Order().ToList();
         return new(_ctx.RazonSocial, anios.Count == 0 ? EjercicioTrabajo.ToString(CultureInfo.InvariantCulture) : string.Join(" y ", anios),
-            _desde is { } d && _hasta is { } h ? $"del {Formatos.Fecha(d)} al {Formatos.Fecha(h)}" : TextoPeriodo(), string.Join(" · ", Fichas.Select(f => f.Texto)), _porAsiento, _totalesMes, ahora);
+            _desde is { } d && _hasta is { } h ? $"del {Formatos.Fecha(d)} al {Formatos.Fecha(h)}" : TextoPeriodo(), string.Join(" · ", Fichas.Select(f => f.Texto)), _porAsiento, TotalesMesVisibles, ahora);
     }
 
     /// <summary>«Exportar…»: todas las filas que cumplen el filtro, con las columnas visibles y sus totales, a PDF o a Excel.</summary>
