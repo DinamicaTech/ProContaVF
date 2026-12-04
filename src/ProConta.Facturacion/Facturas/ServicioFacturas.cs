@@ -307,9 +307,10 @@ public sealed class ServicioFacturas
         }
         foreach (var l in f.Lineas) l.Nombre = l.Nombre.Trim();
         InstantaneaCliente? nuevoCliente = null;
-        if (f.IdCliente != actual.IdCliente && f.IdCliente is int idCliente && await TerceroDeClienteAsync(idCliente) is { } tercero)
+        if ((f.IdCliente != actual.IdCliente || f.RecargarDatosCliente) && f.IdCliente is int idCliente && await TerceroDeClienteAsync(idCliente) is { } tercero)
             nuevoCliente = Instantaneas.DeTercero(tercero);
-        f.Cliente = f.IdCliente == actual.IdCliente ? actual.Cliente : nuevoCliente ?? InstantaneaCliente.Vacia;
+        f.Cliente = nuevoCliente ?? (f.IdCliente == actual.IdCliente ? actual.Cliente : InstantaneaCliente.Vacia);
+        f.RecargarDatosCliente = false;
 
         var errores = (await ComprobarAsync(f)).Where(i => !i.EsAviso).ToList();
         if (errores.Count > 0)

@@ -215,6 +215,11 @@ public sealed class FacturaVenta
     public int? IdCliente { get; set; }
     public int? IdContrato { get; internal set; }
     public InstantaneaCliente Cliente { get; internal set; } = InstantaneaCliente.Vacia;
+    /// <summary>
+    /// No se guarda: el operador ha vuelto a elegir el mismo cliente en una factura validada, así que al guardar se copian otra vez
+    /// sus datos actuales de Terceros en lugar de conservar los copiados al validar (revision-incidencias 2026-12-04).
+    /// </summary>
+    public bool RecargarDatosCliente { get; set; }
     public string? NifEmisor { get; internal set; }
     public string? NombreEmisor { get; internal set; }
     public string? DireccionEmisor { get; internal set; }

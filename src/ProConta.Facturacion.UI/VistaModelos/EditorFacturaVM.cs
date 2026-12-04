@@ -132,7 +132,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public bool EsValidada => !_f.EsBorrador;
     public bool Editable => (EsBorrador || _validadaModificable) && _puedeEditar;
     /// <summary>Se muestran los datos actuales del cliente: es un borrador o se ha cambiado el cliente de una validada, aún sin guardar.</summary>
-    private bool ClienteSinCongelar => EsBorrador || _f.IdCliente != _idClienteCongelado;
+    private bool ClienteSinCongelar => EsBorrador || _f.IdCliente != _idClienteCongelado || _f.RecargarDatosCliente;
     public bool SoloLectura => !Editable;
     public bool EditableCliente => Editable && !_f.EsRectificativa;
     public bool EditableLineas => Editable && !_f.EsRectificativa;
@@ -826,6 +826,8 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
 
     private async Task PonerClienteAsync(ClienteElegible elegido)
     {
+        // En una validada, volver a elegir el mismo cliente recarga sus datos actuales al guardar (revision-incidencias 2026-12-04).
+        if (!EsBorrador && _f.IdCliente == elegido.IdCliente) _f.RecargarDatosCliente = true;
         _cliente = elegido;
         _f.IdCliente = elegido.IdCliente;
         await CargarCuentasAsync();
@@ -1288,7 +1290,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     {
         var f = _f;
         var b = new StringBuilder();
-        b.Append(CultureInfo.InvariantCulture, $"{f.IdSerie}|{f.IdCliente}|{f.TipoFactura}|{f.FechaFactura:d}|{f.FechaOperacion:d}|{f.FechaInicioValidez:d}|{f.FechaFinValidez:d}|");
+        b.Append(CultureInfo.InvariantCulture, $"{f.IdSerie}|{f.IdCliente}|{f.RecargarDatosCliente}|{f.TipoFactura}|{f.FechaFactura:d}|{f.FechaOperacion:d}|{f.FechaInicioValidez:d}|{f.FechaFinValidez:d}|");
         b.Append(CultureInfo.InvariantCulture, $"{f.FormaDePago}|{f.DiaDePago}|{f.TipoRetencion}|{f.Descripcion}|{f.DescripcionAbreviada}|{f.NotasInternas}|{f.MotivoRectificacion}");
         if (_p is { } p)
             b.Append(CultureInfo.InvariantCulture, $"|P{p.IdFacturaProgramada}|{p.Periodicidad.Codigo}|{p.FechaInicio:d}|{p.DiaEmision}|{p.FechaFin:d}|{p.NumeroRepeticiones}|{p.AlGenerar}|{p.EnviarPorEmail}|{p.Activa}");
