@@ -2,7 +2,7 @@
 
 # Diccionario de datos
 
-Esquema versión 100 (Actualizada); 194 tablas. SHA-256 de la BD de origen: `BAAF42B842789B1E6626CA2688802F9D4F3F23202F509C3EE6C2F3F6E089B488`.
+Esquema versión 102 (Actualizada); 198 tablas. SHA-256 de la BD de origen: `F0F07542D1826EE18EE068DD2059EC4BDCE693D3BCB6F5EF51A00107BE100D25`.
 
 | Área | Tablas |
 |---|---|
@@ -13,7 +13,7 @@ Esquema versión 100 (Actualizada); 194 tablas. SHA-256 de la BD de origen: `BAA
 | [creative-lab](creative-lab.md) | ConversacionesIA, MensajesConversacionIA |
 | [datos](datos.md) | LogMigracionesEsquema, VersionesEsquema |
 | [documentos](documentos.md) | Documentos, DocumentosVersiones, DocumentosVinculos, TiposDocumento |
-| [facturacion](facturacion.md) | AlojamientosAvaibook, Conceptos, ConexionesAvaibook, Contratos, DesglosesIVARepercutido, EstadoContratoTerceros, EstadosFactura, Facturas, FacturasProgramadas, FacturasProgramadasBak, LineasContrato, LineasFactura, LineasFacturasProgramadas, LotesExportacionContable, LotesFacturasProgramadas, OrigenesVenta, ReglasVenta, SeriesFacturacion, TiposConcepto, TiposDeIVA, TiposFactura, TiposOperacion, VentasPorFacturar, VeriFactuConfiguracion, VeriFactuEnvios, VeriFactuLotesEnvio, VeriFactuRespuestas |
+| [facturacion](facturacion.md) | AlojamientosAvaibook, Conceptos, ConexionesAvaibook, Contratos, DesglosesIVARepercutido, EstadoContratoTerceros, EstadosFactura, Facturas, FacturasProgramadas, FacturasProgramadasBak, IndicesRevisionRenta, LineasContrato, LineasFactura, LineasFacturasProgramadas, LotesExportacionContable, LotesFacturasProgramadas, OrigenesVenta, PlantillasAvisoRevision, ReglasVenta, RevisionesRenta, RevisionesRentaLineas, SeriesFacturacion, TiposConcepto, TiposDeIVA, TiposFactura, TiposOperacion, VentasPorFacturar, VeriFactuConfiguracion, VeriFactuEnvios, VeriFactuLotesEnvio, VeriFactuRespuestas |
 | [implantacion](implantacion.md) | ConfiguracionContaSol, FasesImportacionContaSol, ImportacionesContaSol, IncidenciasImportacionContaSol, IncidenciasMigracionERP, MapasIdentidadContaSol, MapasIdentidadERP, MigracionesERP |
 | [inicio](inicio.md) | HistoricoSalud |
 | [nominas](nominas.md) | AliasCamposNomina, FamiliaresEmpleado, ImportacionesNomina, Nominas |
