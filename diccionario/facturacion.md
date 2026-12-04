@@ -43,10 +43,12 @@ Relaciones:
 | TipoIVA | DOUBLE | sí |  | Porcentaje de IVA predeterminado al insertar el concepto en una factura. |
 | Activo | YESNO | no | True | Indica si el concepto puede utilizarse en nuevas facturas. |
 | Notas | LONGTEXT | sí |  | Observaciones internas sobre el concepto, no visibles para el cliente. |
-| IdSociedad | TEXT(3) | sí |  |  |
-| IdIdentidadContable | LONG | sí |  |  |
+| IdSociedad | TEXT(3) | sí |  | Empresa a la que pertenece el concepto; vale para todos sus ejercicios. |
+| IdIdentidadContable | LONG | sí |  | Cuenta de venta del concepto (identidad contable); su código en cada ejercicio está en CuentasContables. |
 
 Índices:
+- FK_Conceptos_CentroCoste: IdCentroCoste
+- FK_Conceptos_Identidad: IdIdentidadContable
 - FK_Conceptos_TiposConcepto: IdTipoConcepto
 - FK_SociedadesEjercicios_Conceptos: IdSociedadEjercicio
 - IX_Conceptos_CentroCoste: IdDepartamento, IdCentroCoste
@@ -57,6 +59,9 @@ Relaciones:
 - PK_Conceptos (clave primaria): IdConcepto
 
 Relaciones:
+- FK_Conceptos_CentroCoste: (IdCentroCoste) → CentrosCoste (IdCentroCoste); borrado NO ACTION, actualización NO ACTION
+- FK_Conceptos_F_DEP: (IdDepartamento) → F_DEP (CODDEP); borrado NO ACTION, actualización NO ACTION
+- FK_Conceptos_Identidad: (IdIdentidadContable) → IdentidadesContables (IdIdentidadContable); borrado NO ACTION, actualización NO ACTION
 - FK_Conceptos_TiposConcepto: (IdTipoConcepto) → TiposConcepto (IdTipoConcepto); borrado NO ACTION, actualización NO ACTION
 - FK_SociedadesEjercicios_Conceptos: (IdSociedadEjercicio) → SociedadesEjercicios (IdSociedadEjercicio); borrado NO ACTION, actualización NO ACTION
 
@@ -120,26 +125,28 @@ Relaciones:
 Relaciones:
 - FK_Contratos_Clientes: (IdCliente) → Clientes (IdCliente); borrado NO ACTION, actualización NO ACTION
 - FK_FormasPago_Contratos: (FormaDePago) → FormasPago (Id); borrado NO ACTION, actualización NO ACTION
+- FK_Inmuebles_Contratos: (IdInmueble) → Inmuebles (Id); borrado NO ACTION, actualización NO ACTION
 - FK_Sociedades_Contratos: (IdSociedad) → Sociedades (IdSociedad); borrado NO ACTION, actualización NO ACTION
 
 ## DesglosesIVARepercutido
 
 - Dueño funcional: `facturacion/factura-venta`
+- Desglose por tipo de IVA de cada registro del libro de IVA repercutido (IVARepercutido), con las claves de VeriFactu y del SII.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdDesgloseIVARepercutido | COUNTER | no |  |  |
-| IdIVARepercutido | LONG | no |  |  |
-| Orden | LONG | no |  |  |
-| ClaveRegimen | TEXT(10) | sí |  |  |
-| CalificacionOperacion | TEXT(30) | no |  |  |
-| CausaExencion | TEXT(10) | sí |  |  |
-| BaseImponible | CURRENCY | no |  |  |
-| TipoIVA | DECIMAL | no |  |  |
-| CuotaRepercutida | CURRENCY | no |  |  |
-| TipoRecargoEquivalencia | DECIMAL | no |  |  |
-| CuotaRecargoEquivalencia | CURRENCY | no |  |  |
-| IdCuentaIVARepercutido | LONG | sí |  |  |
+| IdDesgloseIVARepercutido | COUNTER | no |  | Identificador autonumérico del desglose. |
+| IdIVARepercutido | LONG | no |  | Registro del libro de IVA repercutido al que pertenece. |
+| Orden | LONG | no |  | Orden del desglose dentro del registro. |
+| ClaveRegimen | TEXT(10) | sí |  | Clave de régimen de la operación según la AEAT (01 régimen general…). |
+| CalificacionOperacion | TEXT(30) | no |  | Calificación de la operación según la AEAT: S1 sujeta y no exenta, S2 con inversión del sujeto pasivo, E1–E6 exenta, N1–N2 no sujeta. |
+| CausaExencion | TEXT(10) | sí |  | Causa de exención (E1 a E6) cuando la operación está exenta; vacía si no. |
+| BaseImponible | CURRENCY | no |  | Base imponible de este tipo de IVA, en euros. |
+| TipoIVA | DECIMAL | no |  | Tipo de IVA aplicado, en porcentaje (21 = 21 %). |
+| CuotaRepercutida | CURRENCY | no |  | Cuota de IVA repercutida, en euros. |
+| TipoRecargoEquivalencia | DECIMAL | no |  | Tipo del recargo de equivalencia, en porcentaje; vacío si no lleva. |
+| CuotaRecargoEquivalencia | CURRENCY | no |  | Cuota del recargo de equivalencia, en euros; vacía si no lleva. |
+| IdCuentaIVARepercutido | LONG | sí |  | Subcuenta 477 de este desglose; debe ser del mismo ejercicio que el registro. |
 
 Índices:
 - FK_DetIVAR_Cabecera: IdIVARepercutido
@@ -167,14 +174,15 @@ Relaciones:
 ## EstadosFactura
 
 - Dueño funcional: `facturacion/factura-venta`
+- Estados por los que pasa una factura de venta (borrador, validada, rectificada…).
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdEstado | BYTE | sí |  |  |
-| Nombre | TEXT(40) | no |  |  |
-| Descripcion | TEXT(255) | sí |  |  |
-| EsModificable | YESNO | no |  |  |
-| EsTerminal | YESNO | no |  |  |
+| IdEstado | BYTE | sí |  | Código del estado: 0 pendiente de validar, 1 validada, 2 rectificada, 3 borrador, 4 rectificación pendiente. |
+| Nombre | TEXT(40) | no |  | Nombre del estado que se ve en la lista de facturas. |
+| Descripcion | TEXT(255) | sí |  | Qué significa el estado. |
+| EsModificable | YESNO | no |  | Sí: la factura en este estado se puede editar. |
+| EsTerminal | YESNO | no |  | Sí: es un estado final, del que la factura ya no sale. |
 
 Índices:
 - PK_EstadosFactura (clave primaria): IdEstado
@@ -227,22 +235,23 @@ Relaciones:
 | IdFacturaProgramada | LONG | sí |  | Programacion concreta que origino la factura; vacio para facturas creadas manualmente. |
 | IdLoteFacturaProgramada | LONG | sí |  | Lote durante el cual se genero la factura; vacio para facturas creadas manualmente. |
 | FechaProgramadaOrigen | DATETIME | sí |  | Fecha prevista de la ocurrencia procesada. Junto con IdFacturaProgramada evita generar dos veces la misma factura. |
-| DireccionCliente | TEXT(255) | sí |  |  |
-| CodigoPostalCliente | TEXT(20) | sí |  |  |
-| PoblacionCliente | TEXT(100) | sí |  |  |
-| ProvinciaCliente | TEXT(100) | sí |  |  |
-| EmailCliente | TEXT(254) | sí |  |  |
-| SinVeriFactu | YESNO | no | False |  |
-| Version | LONG | no | 0 |  |
-| MotivoRectificacion | TEXT(255) | sí |  |  |
-| DireccionEmisor | TEXT(255) | sí |  |  |
-| CodigoPostalEmisor | TEXT(20) | sí |  |  |
-| PoblacionEmisor | TEXT(100) | sí |  |  |
-| ProvinciaEmisor | TEXT(100) | sí |  |  |
-| IdAsientoAnulado | LONG | sí |  |  |
-| GeneracionExportacion | LONG | sí |  |  |
+| DireccionCliente | TEXT(255) | sí |  | Domicilio fiscal del cliente congelado al validar; los cambios posteriores en su ficha no alteran la factura. |
+| CodigoPostalCliente | TEXT(20) | sí |  | Código postal del cliente congelado al validar. |
+| PoblacionCliente | TEXT(100) | sí |  | Población del cliente congelada al validar. |
+| ProvinciaCliente | TEXT(100) | sí |  | Provincia del cliente congelada al validar. |
+| EmailCliente | TEXT(254) | sí |  | Correo del cliente congelado al validar o al enviar la factura. |
+| SinVeriFactu | YESNO | no | False | Sí: la factura se validó con VeriFactu desactivado; no se comunica a la AEAT ni lleva QR, tampoco después. |
+| Version | LONG | no | 0 | Número de versión de la factura; sube en cada cambio y evita que dos personas se pisen al guardar a la vez. |
+| MotivoRectificacion | TEXT(255) | sí |  | Motivo de la rectificación, en las facturas rectificativas. |
+| DireccionEmisor | TEXT(255) | sí |  | Domicilio fiscal de la empresa emisora congelado al validar. |
+| CodigoPostalEmisor | TEXT(20) | sí |  | Código postal de la empresa emisora congelado al validar. |
+| PoblacionEmisor | TEXT(100) | sí |  | Población de la empresa emisora congelada al validar. |
+| ProvinciaEmisor | TEXT(100) | sí |  | Provincia de la empresa emisora congelada al validar. |
+| IdAsientoAnulado | LONG | sí |  | Contra-asiento que anuló su asiento al deshacer la exportación contable; vacío si no se ha deshecho. |
+| GeneracionExportacion | LONG | sí |  | Número de la exportación contable (lote) en la que se contabilizó la factura; permite deshacer el lote entero. |
 | LineaN43 | LONG | sí |  | Movimiento bancario (LineasExtractoBancario) con que se cobró la factura, enlazado con «Buscar por importe»: la factura está conciliada. Nulo si no. |
 | LineaN43Devolucion | LONG | sí |  | Movimiento bancario con que se devolvió el recibo de Facturas.LineaN43. Nulo si no se devolvió. |
+| DescripcionAbreviada | TEXT(120) | sí |  | Descripción corta de la factura («Período: 01/11/2026 - 30/11/2026») que la conciliación N43 añade al concepto de los apuntes de banco. No sale en el PDF. |
 
 Índices:
 - EstadosFacturaFacturas: EstadoFactura
@@ -314,13 +323,14 @@ Relaciones:
 | OperadorAlta | TEXT(30) | sí |  | Usuario u operador que creo la programacion. |
 | Historial | LONGTEXT | sí |  | Registro acumulativo de cambios, ejecuciones y errores. |
 | EnviarPorEmail | YESNO | no | False | Indica si, después de validar y generar el PDF, el proceso automático debe enviarlo al cliente. False significa que no se espera ningún envío y no constituye una incidencia. |
-| PeriodoDesde | DATETIME | sí |  |  |
-| PeriodoHasta | DATETIME | sí |  |  |
-| NumeroRepeticiones | LONG | sí |  |  |
-| FacturasGeneradas | LONG | no | 0 |  |
-| AlGenerar | TEXT(10) | no | 'BORRADOR' |  |
-| Version | LONG | no | 0 |  |
-| Periodicidad | TEXT(15) | no | 'MENSUAL' |  |
+| PeriodoDesde | DATETIME | sí |  | Primer día del periodo que factura la próxima factura; avanza con cada una generada. |
+| PeriodoHasta | DATETIME | sí |  | Último día del periodo que factura la próxima factura. |
+| NumeroRepeticiones | LONG | sí |  | Cuántas facturas se generan en total, como final alternativo a la fecha de fin. Vacío: sin límite. |
+| FacturasGeneradas | LONG | no | 0 | Cuántas facturas se han generado ya. |
+| AlGenerar | TEXT(10) | no | 'BORRADOR' | Qué se genera: BORRADOR (factura para revisar) o VALIDAR (factura ya validada). |
+| Version | LONG | no | 0 | Número de versión de la programación; sube en cada cambio y evita que dos personas se pisen al guardar a la vez. |
+| Periodicidad | TEXT(15) | no | 'MENSUAL' | Cada cuánto se factura: MENSUAL, BIMESTRAL, TRIMESTRAL, CUATRIMESTRAL, SEMESTRAL, ANUAL o PUNTUAL. |
+| DescripcionAbreviada | TEXT(120) | sí |  | Descripción corta que pasa a cada factura generada; admite %FECHAINICIO% y %FECHAFIN%, que se sustituyen por su periodo. |
 
 Índices:
 - FK_Clientes_FacturasProgramadas: IdCliente
@@ -440,10 +450,14 @@ Relaciones:
 | CuentaContable | TEXT(30) | sí |  | Cuenta contable de venta copiada del concepto y congelada para la exportación contable. |
 | IdDepartamento | LONG | sí |  | Departamento analítico copiado del concepto y congelado para la exportación contable. |
 | IdCentroCoste | LONG | sí |  | Centro de coste copiado del concepto y congelado para la exportación contable. |
+| IdActivo | LONG | sí |  | Activo al que corresponde la línea (opcional): lo elige el operador en el editor, lo pone «Facturar ventas…» con el de la venta o lo copia la programada. Lo usa el apartado «Ventas» de la ficha del activo. |
 
 Índices:
 - FK_Facturas_LineasFactura: IdFactura
+- FK_LineasFactura_Activo: IdActivo
+- FK_LineasFactura_CentroCoste: IdCentroCoste
 - FK_LineasFactura_Conceptos: IdConcepto
+- IX_LineasFactura_Activo: IdActivo
 - IX_LineasFactura_IdConcepto: IdConcepto
 - IX_LineasFactura_IdFactura: IdFactura
 - PK_LineasFactura (clave primaria): IdLineaFactura
@@ -451,6 +465,8 @@ Relaciones:
 
 Relaciones:
 - FK_Facturas_LineasFactura: (IdFactura) → Facturas (IdFactura); borrado NO ACTION, actualización NO ACTION
+- FK_LineasFactura_Activo: (IdActivo) → Activos (IdActivo); borrado NO ACTION, actualización NO ACTION
+- FK_LineasFactura_CentroCoste: (IdCentroCoste) → CentrosCoste (IdCentroCoste); borrado NO ACTION, actualización NO ACTION
 - FK_LineasFactura_Conceptos: (IdConcepto) → Conceptos (IdConcepto); borrado NO ACTION, actualización NO ACTION
 
 ## LineasFacturasProgramadas
@@ -482,16 +498,22 @@ Relaciones:
 | IdDepartamento | LONG | sí |  | Departamento analitico asociado. |
 | IdCentroCoste | LONG | sí |  | Centro de coste analitico asociado. |
 | Activa | YESNO | no | True | Indica si la linea se copiara en nuevas facturas. |
+| IdActivo | LONG | sí |  | Activo al que corresponde la línea (opcional); las facturas que genera la programada lo copian. |
 
 Índices:
+- FK_LineasFacturasProgramadas_Activo: IdActivo
 - FK_LineasFacturasProgramadas_Cabecera: IdFacturaProgramada
+- FK_LineasFacturasProgramadas_CentroCoste: IdCentroCoste
 - FK_LineasFacturasProgramadas_Conceptos: IdConcepto
+- IX_LineasFacturasProgramadas_Activo: IdActivo
 - IX_LineasFacturasProgramadas_Concepto: IdConcepto
 - PK_LineasFacturasProgramadas (clave primaria): IdLineaFacturaProgramada
 - UX_LineasFacturasProgramadas_Numero (único): IdFacturaProgramada, NumeroLinea
 
 Relaciones:
+- FK_LineasFacturasProgramadas_Activo: (IdActivo) → Activos (IdActivo); borrado NO ACTION, actualización NO ACTION
 - FK_LineasFacturasProgramadas_Cabecera: (IdFacturaProgramada) → FacturasProgramadas (IdFacturaProgramada); borrado NO ACTION, actualización NO ACTION
+- FK_LineasFacturasProgramadas_CentroCoste: (IdCentroCoste) → CentrosCoste (IdCentroCoste); borrado NO ACTION, actualización NO ACTION
 - FK_LineasFacturasProgramadas_Conceptos: (IdConcepto) → Conceptos (IdConcepto); borrado NO ACTION, actualización NO ACTION
 
 ## LotesExportacionContable
@@ -556,6 +578,11 @@ Relaciones:
 | TextosImportacion | TEXT(255) | sí |  | Textos con los que llega en una importación (partnerName de Avaibook), separados por punto y coma. |
 | EsDirecta | YESNO | no |  | Origen de las reservas que no vienen de un portal (alta propia en Avaibook, motor de reservas). |
 | Activo | YESNO | no |  | Solo los activos se ofrecen al dar de alta ventas. |
+| CargoCobroPorcentaje | DECIMAL | sí |  | Porcentaje del total de la reserva que la plataforma descuenta del cobro además de la comisión (Booking: 1,3 % de «cargo por servicio de los pagos»); vacío = 0. |
+| ReferenciaCobro | TEXT(8) | sí |  | Desde qué fecha de la reserva puede llegar el cobro de la plataforma: ENTRADA o SALIDA; vacío = ENTRADA. |
+| DiasCobroTrasSalida | SHORT | sí |  | Días después de la salida en que aún puede llegar el cobro; vacío = 15. |
+| DiasCobroHabitualDesde | SHORT | sí |  | Plazo habitual de cobro, días desde la fecha de referencia (inicio): desempata cuando un cobro cuadra con varias reservas; vacío = sin desempate. |
+| DiasCobroHabitualHasta | SHORT | sí |  | Plazo habitual de cobro, días desde la fecha de referencia (fin). |
 
 Índices:
 - PK_OrigenesVenta (clave primaria): IdOrigenVenta
@@ -580,17 +607,23 @@ Relaciones:
 | Agrupar | TEXT(12) | no | 'MENSUAL' | Cada cuánto se agrupan sus ventas en una factura: NO (una por venta), SEMANAL, QUINCENAL, MENSUAL, TRIMESTRAL o ANUAL, por la fecha de referencia. |
 | SepararPorActivo | YESNO | no | Yes | Si se hace una factura por activo relacionado; si no, una por origen y periodo con todos sus activos. |
 | AlFacturar | TEXT(10) | no | 'BORRADOR' | Qué crea «Facturar todo»: BORRADOR, o VALIDAR (factura numerada, validada y contabilizada). |
+| FacturaAlHuesped | YESNO | no | No | Si cada venta se factura a nombre de su huésped (una factura por venta): el huésped se da de alta como cliente con la 430 del cliente de la regla, que comparten todos los huéspedes del origen. |
+| IdAcreedor | LONG | sí |  | Acreedor (proveedor) de la plataforma del origen, cuya comisión se compensa contra la 430 del cliente de la regla; vacío si es el mismo tercero que el cliente. |
 
 Índices:
+- FK_ReglasVenta_Acreedor: IdAcreedor
 - FK_ReglasVenta_Activo: IdActivo
 - FK_ReglasVenta_Cliente: IdCliente
+- FK_ReglasVenta_Concepto: IdConcepto
 - FK_ReglasVenta_Origen: IdOrigenVenta
 - IX_ReglasVenta_OrigenActivo: IdSociedad, IdOrigenVenta, IdActivo
 - PK_ReglasVenta (clave primaria): IdReglaVenta
 
 Relaciones:
+- FK_ReglasVenta_Acreedor: (IdAcreedor) → Proveedores (IdProveedor); borrado NO ACTION, actualización NO ACTION
 - FK_ReglasVenta_Activo: (IdActivo) → Activos (IdActivo); borrado NO ACTION, actualización NO ACTION
 - FK_ReglasVenta_Cliente: (IdCliente) → Clientes (IdCliente); borrado NO ACTION, actualización NO ACTION
+- FK_ReglasVenta_Concepto: (IdConcepto) → Conceptos (IdConcepto); borrado NO ACTION, actualización NO ACTION
 - FK_ReglasVenta_Origen: (IdOrigenVenta) → OrigenesVenta (IdOrigenVenta); borrado NO ACTION, actualización NO ACTION
 
 ## SeriesFacturacion
@@ -638,6 +671,7 @@ Relaciones:
 ## TiposDeIVA
 
 - Dueño funcional: `facturacion/factura-venta`
+- Tipos de IVA que se ofrecen en facturas y conceptos (21 %, 10 %, 4 %, 0 %…), con su vigencia.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
@@ -667,15 +701,16 @@ Relaciones:
 ## TiposOperacion
 
 - Dueño funcional: `facturacion/factura-venta`
+- Tipos de operación de IVA (soportado nacional, intracomunitario, importación; repercutido general) con su equivalencia en ContaSol.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdTipoOperacion | COUNTER | no |  |  |
-| Codigo | TEXT(30) | no |  |  |
-| Nombre | TEXT(150) | no |  |  |
-| Libro | TEXT(20) | no |  |  |
-| CodigoContaSol | LONG | sí |  |  |
-| EstaActivo | YESNO | no |  |  |
+| IdTipoOperacion | COUNTER | no |  | Identificador autonumérico del tipo de operación. |
+| Codigo | TEXT(30) | no |  | Código del tipo (p. ej. SOPORTADO_1): libro y código de ContaSol. |
+| Nombre | TEXT(150) | no |  | Nombre del tipo de operación. |
+| Libro | TEXT(20) | no |  | Libro de IVA al que pertenece: Soportado o Repercutido. |
+| CodigoContaSol | LONG | sí |  | Código del tipo de operación en ContaSol (0 nacional, 1 intracomunitaria, 2 importación). |
+| EstaActivo | YESNO | no |  | No: el tipo no se ofrece. |
 
 Índices:
 - PK_TiposOperacion (clave primaria): IdTipoOperacion
@@ -717,10 +752,13 @@ Relaciones:
 | OperadorAlta | TEXT(100) | sí |  | Operador o proceso que la dio de alta. |
 | FechaModificacion | DATETIME | sí |  | Fecha y hora del último cambio. |
 | Version | LONG | no |  | Versión de la fila (concurrencia optimista). |
+| EmailTitular | TEXT(255) | sí |  | Email del huésped que da Avaibook (dato personal): reconoce al huésped que repite al darlo de alta como cliente. |
+| TelefonoTitular | TEXT(50) | sí |  | Teléfono del huésped que da Avaibook (dato personal), que pasa a su ficha de cliente. |
 
 Índices:
 - FK_VentasPorFacturar_Activo: IdActivo
 - FK_VentasPorFacturar_Cliente: IdCliente
+- FK_VentasPorFacturar_Concepto: IdConcepto
 - FK_VentasPorFacturar_Origen: IdOrigenVenta
 - IX_VentasPorFacturar_Externo: IdSociedad, Fuente, IdExterno
 - IX_VentasPorFacturar_Factura: IdFactura
@@ -730,6 +768,7 @@ Relaciones:
 Relaciones:
 - FK_VentasPorFacturar_Activo: (IdActivo) → Activos (IdActivo); borrado NO ACTION, actualización NO ACTION
 - FK_VentasPorFacturar_Cliente: (IdCliente) → Clientes (IdCliente); borrado NO ACTION, actualización NO ACTION
+- FK_VentasPorFacturar_Concepto: (IdConcepto) → Conceptos (IdConcepto); borrado NO ACTION, actualización NO ACTION
 - FK_VentasPorFacturar_Origen: (IdOrigenVenta) → OrigenesVenta (IdOrigenVenta); borrado NO ACTION, actualización NO ACTION
 
 ## VeriFactuConfiguracion
@@ -765,7 +804,7 @@ Relaciones:
 | TipoUsoPosibleSoloVerifactu | TEXT(1) | sí |  | S/N. Indica si el sistema puede funcionar exclusivamente como VeriFactu. |
 | TipoUsoPosibleMultiOT | TEXT(1) | sí |  | S/N. Indica si el sistema admite varios obligados tributarios. |
 | IndicadorMultiplesOT | TEXT(1) | sí |  | S/N. Indica si esta instalación gestiona varios obligados tributarios. |
-| IdSociedad | TEXT(3) | sí |  |  |
+| IdSociedad | TEXT(3) | sí |  | Empresa a la que pertenece esta configuración de VeriFactu; vale para todos sus ejercicios. |
 
 Índices:
 - FK_Sociedades_VeriFactuConfiguracion: IdSociedad
@@ -787,7 +826,7 @@ Relaciones:
 | TipoRegistro | TEXT(10) | no |  | Operación realizada: ALTA=registro de alta de factura; ANULACION=registro de anulación. |
 | NumeroIntento | SHORT | no | 1 | Número correlativo del intento para la factura y tipo de registro, comenzando en 1. |
 | Entorno | TEXT(10) | no | "PRUEBAS" | Entorno de destino: PRUEBAS o PRODUCCION. |
-| EstadoEnvio | TEXT(30) | no | "PENDIENTE" | Resultado técnico del intento: ACEPTADO, ACEPTADO_DUPLICADO, RECHAZADO, ERROR_PREVIO_ENVIO o COMUNICACION_DUDOSA. Los errores legados pueden conservar el valor ERROR. |
+| EstadoEnvio | TEXT(30) | no | "PENDIENTE" | Estado técnico del intento: PENDIENTE (registrado, sin respuesta), RESPONDIDO (la AEAT contestó), ENVIANDO (transmitido sin respuesta clara) o ERROR (no salió nada). El resultado está en VeriFactuRespuestas.ResultCode. |
 | FechaHoraGeneracion | DATETIME | no | Now() | Fecha y hora local en la que se generó el registro o XML. |
 | FechaHoraHusoGenRegistro | TEXT(35) | sí |  | Valor ISO 8601 exacto de FechaHoraHusoGenRegistro, incluida la zona horaria, utilizado en el XML y en la huella. |
 | FechaHoraEnvio | DATETIME | sí |  | Fecha y hora en la que se inició la comunicación con la AEAT. |
@@ -850,7 +889,7 @@ Relaciones:
 | IdRespuesta | COUNTER | no |  | Identificador autonumérico de la respuesta procesada. Clave primaria. |
 | IdEnvio | LONG | no |  | Intento al que corresponde la respuesta. Referencia única a VeriFactuEnvios.IdEnvio. |
 | FechaHoraRespuesta | DATETIME | no | Now() | Fecha y hora local en que se recibió o registró la respuesta. |
-| ResultCode | TEXT(50) | sí |  | Código devuelto por la clase COM VeriFactu. 0 indica que la llamada no produjo un error técnico de la librería. |
+| ResultCode | TEXT(50) | sí |  | Resultado del intento: ACEPTADO, ACEPTADO_DUPLICADO, RECHAZADO, ERROR_PREVIO_ENVIO o COMUNICACION_DUDOSA. |
 | ResultMessage | LONGTEXT | sí |  | Mensaje devuelto por la clase COM VeriFactu. |
 | EstadoRegistro | TEXT(30) | sí |  | Estado AEAT: Correcto, AceptadoConErrores o Incorrecto; nulo si no hubo respuesta fiscal interpretable. |
 | CSV | TEXT(100) | sí |  | Código Seguro de Verificación devuelto por la AEAT cuando proceda. |

@@ -5,18 +5,19 @@
 ## AdjuntosMailDispatcher
 
 - Dueño funcional: `correo`
+- Adjuntos de los mensajes que leía el buzón receptor del ProConta anterior (Mail Dispatcher). El programa actual no la usa.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdAdjuntoMail | COUNTER | no |  |  |
-| IdProcesamientoMail | LONG | no |  |  |
-| Ordinal | LONG | no |  |  |
-| NombreOriginal | TEXT(255) | no |  |  |
-| HashContenido | TEXT(64) | no |  |  |
-| TipoDetectado | TEXT(40) | sí |  |  |
-| Estado | TEXT(40) | no |  |  |
-| RutaMaterializada | LONGTEXT | sí |  |  |
-| Detalle | LONGTEXT | sí |  |  |
+| IdAdjuntoMail | COUNTER | no |  | Identificador autonumérico del adjunto. |
+| IdProcesamientoMail | LONG | no |  | Mensaje procesado al que pertenece. |
+| Ordinal | LONG | no |  | Orden del adjunto en el mensaje. |
+| NombreOriginal | TEXT(255) | no |  | Nombre del fichero adjunto tal como venía. |
+| HashContenido | TEXT(64) | no |  | Huella SHA-256 del contenido del adjunto. |
+| TipoDetectado | TEXT(40) | sí |  | Tipo de documento reconocido en el adjunto. |
+| Estado | TEXT(40) | no |  | Estado del procesamiento del adjunto. |
+| RutaMaterializada | LONGTEXT | sí |  | Ruta en la que se guardó el adjunto. |
+| Detalle | LONGTEXT | sí |  | Detalle del resultado o del error. |
 
 Índices:
 - FK_AdjuntoMail_Proceso: IdProcesamientoMail
@@ -29,17 +30,18 @@ Relaciones:
 ## AdjuntosMensajeCorreo
 
 - Dueño funcional: `correo/envio`
+- Adjuntos de cada correo enviado: copia inmutable del fichero, con su huella, guardada en la carpeta de documentos de la empresa.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdAdjuntoMensaje | COUNTER | no |  |  |
-| IdMensajeCorreo | LONG | no |  |  |
-| Ordinal | SHORT | no |  |  |
-| Nombre | TEXT(255) | no |  |  |
-| TipoContenido | TEXT(100) | no |  |  |
-| TamanoBytes | LONG | no |  |  |
-| Huella | TEXT(64) | no |  |  |
-| RutaRelativa | TEXT(255) | no |  |  |
+| IdAdjuntoMensaje | COUNTER | no |  | Identificador autonumérico del adjunto. |
+| IdMensajeCorreo | LONG | no |  | Mensaje al que pertenece. |
+| Ordinal | SHORT | no |  | Orden del adjunto en el mensaje. |
+| Nombre | TEXT(255) | no |  | Nombre del fichero tal como lo ve el destinatario. |
+| TipoContenido | TEXT(100) | no |  | Tipo MIME del adjunto (p. ej. application/pdf). |
+| TamanoBytes | LONG | no |  | Tamaño en bytes. |
+| Huella | TEXT(64) | no |  | Huella SHA-256 del contenido; prueba que lo enviado es lo que se guardó. |
+| RutaRelativa | TEXT(255) | no |  | Ruta de la copia del adjunto, relativa a la carpeta de documentos de la empresa. |
 
 Índices:
 - FK_AdjuntosMensaje_Mensaje: IdMensajeCorreo
@@ -52,28 +54,33 @@ Relaciones:
 ## AdjuntosRecibidosCorreo
 
 - Dueño funcional: `correo/recepcion`
+- Adjuntos de cada correo recibido: tipo reconocido, estado y lo que generaron (factura de compra, asiento).
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdAdjuntoRecibido | COUNTER | no |  |  |
-| IdMensajeRecibido | LONG | no |  |  |
-| Ordinal | SHORT | no |  |  |
-| Nombre | TEXT(255) | no |  |  |
-| TamanoBytes | LONG | no |  |  |
-| Huella | TEXT(64) | no |  |  |
-| RutaRelativa | TEXT(255) | no |  |  |
-| Tipo | TEXT(20) | no |  |  |
-| Estado | TEXT(20) | no |  |  |
-| IdFacturaCompra | LONG | sí |  |  |
-| IdAsiento | LONG | sí |  |  |
-| Detalle | LONGTEXT | sí |  |  |
+| IdAdjuntoRecibido | COUNTER | no |  | Identificador autonumérico del adjunto. |
+| IdMensajeRecibido | LONG | no |  | Mensaje recibido al que pertenece. |
+| Ordinal | SHORT | no |  | Orden del adjunto en el mensaje. |
+| Nombre | TEXT(255) | no |  | Nombre del fichero tal como venía. |
+| TamanoBytes | LONG | no |  | Tamaño en bytes. |
+| Huella | TEXT(64) | no |  | Huella SHA-256 del contenido. |
+| RutaRelativa | TEXT(255) | no |  | Ruta de la copia guardada, relativa a la carpeta de documentos de la empresa. |
+| Tipo | TEXT(20) | no |  | Tipo reconocido: FacturaCompra, Norma43, Nomina o NoReconocido. |
+| Estado | TEXT(20) | no |  | Pendiente, Procesado, Revisar, MotorPendiente (aún no hay proceso para ese tipo), NoReconocido o Error. |
+| IdFacturaCompra | LONG | sí |  | Factura de compra que se registró con el adjunto. |
+| IdAsiento | LONG | sí |  | Asiento que generó el adjunto. |
+| Detalle | LONGTEXT | sí |  | Detalle del resultado o del error. |
 
 Índices:
+- FK_AdjuntosRecibidosCorreo_Asiento: IdAsiento
+- FK_AdjuntosRecibidosCorreo_FacturaCompra: IdFacturaCompra
 - FK_AdjuntosRecibidos_Mensaje: IdMensajeRecibido
 - PK_AdjuntosRecibidosCorreo (clave primaria): IdAdjuntoRecibido
 - UX_AdjuntosRecibidos_Ordinal (único): IdMensajeRecibido, Ordinal
 
 Relaciones:
+- FK_AdjuntosRecibidosCorreo_Asiento: (IdAsiento) → Asientos (IdAsiento); borrado SET NULL, actualización NO ACTION
+- FK_AdjuntosRecibidosCorreo_FacturaCompra: (IdFacturaCompra) → FacturasCompra (IdRegistro); borrado SET NULL, actualización NO ACTION
 - FK_AdjuntosRecibidos_Mensaje: (IdMensajeRecibido) → MensajesRecibidosCorreo (IdMensajeRecibido); borrado NO ACTION, actualización NO ACTION
 
 ## ConfiguracionCorreo
@@ -116,32 +123,33 @@ Relaciones:
 ## ConfiguracionMailDispatcher
 
 - Dueño funcional: `correo`
+- Buzón receptor del ProConta anterior (Mail Dispatcher) por ejercicio: servidores, límites y frecuencia. El programa actual no la usa; la cuenta de correo está en CuentasCorreo.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdConfiguracionMail | COUNTER | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| Activo | YESNO | no |  |  |
-| DireccionReceptora | TEXT(254) | no |  |  |
-| NombreVisible | TEXT(150) | sí |  |  |
-| ServidorPop3 | TEXT(255) | no |  |  |
-| PuertoPop3 | LONG | no |  |  |
-| TlsPop3 | TEXT(30) | no |  |  |
-| UsuarioPop3 | TEXT(254) | no |  |  |
-| ServidorSmtp | TEXT(255) | no |  |  |
-| PuertoSmtp | LONG | no |  |  |
-| TlsSmtp | TEXT(30) | no |  |  |
-| AutenticarSmtp | YESNO | no |  |  |
-| UsuarioSmtp | TEXT(254) | sí |  |  |
-| ReferenciaSecreto | TEXT(255) | no |  |  |
-| DireccionRemitente | TEXT(254) | no |  |  |
-| DireccionRespuesta | TEXT(254) | sí |  |  |
-| IntervaloMinutos | LONG | no |  |  |
-| EliminarTrasProcesar | YESNO | no |  |  |
-| TiempoEsperaSegundos | LONG | no |  |  |
-| TamanoMaximoMensajeBytes | LONG | no |  |  |
-| NumeroMaximoAdjuntos | LONG | no |  |  |
-| TamanoMaximoAdjuntoBytes | LONG | no |  |  |
+| IdConfiguracionMail | COUNTER | no |  | Identificador autonumérico de la configuración. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio del buzón. |
+| Activo | YESNO | no |  | No: el buzón no se lee. |
+| DireccionReceptora | TEXT(254) | no |  | Dirección del buzón que recibe los documentos. |
+| NombreVisible | TEXT(150) | sí |  | Nombre que acompaña a la dirección. |
+| ServidorPop3 | TEXT(255) | no |  | Servidor POP3 del buzón. |
+| PuertoPop3 | LONG | no |  | Puerto POP3. |
+| TlsPop3 | TEXT(30) | no |  | Cifrado de la conexión POP3. |
+| UsuarioPop3 | TEXT(254) | no |  | Usuario del buzón POP3. |
+| ServidorSmtp | TEXT(255) | no |  | Servidor SMTP para responder. |
+| PuertoSmtp | LONG | no |  | Puerto SMTP. |
+| TlsSmtp | TEXT(30) | no |  | Cifrado de la conexión SMTP. |
+| AutenticarSmtp | YESNO | no |  | Sí: el servidor SMTP pide usuario y contraseña. |
+| UsuarioSmtp | TEXT(254) | sí |  | Usuario del servidor SMTP. |
+| ReferenciaSecreto | TEXT(255) | no |  | Referencia a la contraseña guardada fuera de la BD; la BD no contiene la contraseña. |
+| DireccionRemitente | TEXT(254) | no |  | Dirección desde la que se responde. |
+| DireccionRespuesta | TEXT(254) | sí |  | Dirección a la que se piden las respuestas. |
+| IntervaloMinutos | LONG | no |  | Cada cuántos minutos se lee el buzón. |
+| EliminarTrasProcesar | YESNO | no |  | Sí: borra del servidor los mensajes procesados. |
+| TiempoEsperaSegundos | LONG | no |  | Segundos de espera máxima de las conexiones. |
+| TamanoMaximoMensajeBytes | LONG | no |  | Tamaño máximo de un mensaje que se procesa. |
+| NumeroMaximoAdjuntos | LONG | no |  | Número máximo de adjuntos que se procesan por mensaje. |
+| TamanoMaximoAdjuntoBytes | LONG | no |  | Tamaño máximo de un adjunto que se procesa. |
 
 Índices:
 - FK_ConfigMail_SociedadEjercicio: IdSociedadEjercicio
@@ -155,29 +163,30 @@ Relaciones:
 ## CuentasCorreo
 
 - Dueño funcional: `correo/envio`
+- Cuenta de correo de cada empresa y ejercicio: envía por SMTP y recibe por POP3, con la contraseña cifrada.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdCuentaCorreo | COUNTER | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| Activa | YESNO | no |  |  |
-| Direccion | TEXT(254) | no |  |  |
-| NombreVisible | TEXT(150) | sí |  |  |
-| Usuario | TEXT(254) | sí |  |  |
-| SecretoProtegido | LONGTEXT | sí |  |  |
-| ResponderA | TEXT(254) | sí |  |  |
-| ServidorSmtp | TEXT(255) | sí |  |  |
-| PuertoSmtp | LONG | no |  |  |
-| SeguridadSmtp | TEXT(15) | no |  |  |
-| ServidorPop3 | TEXT(255) | sí |  |  |
-| PuertoPop3 | LONG | no |  |  |
-| SeguridadPop3 | TEXT(15) | no |  |  |
-| EliminarTrasProcesar | YESNO | no |  |  |
-| IntervaloRecepcionMinutos | LONG | no |  |  |
-| TiempoEsperaSegundos | LONG | no |  |  |
-| Version | LONG | no |  |  |
-| FechaModificacion | DATETIME | sí |  |  |
-| OperadorModificacion | TEXT(30) | sí |  |  |
+| IdCuentaCorreo | COUNTER | no |  | Identificador autonumérico de la cuenta. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio de la cuenta. |
+| Activa | YESNO | no |  | No: no se envía ni se recibe nada con esta cuenta; los correos pendientes esperan. |
+| Direccion | TEXT(254) | no |  | Dirección de correo de la cuenta; es el remitente de los mensajes. |
+| NombreVisible | TEXT(150) | sí |  | Nombre que ve el destinatario junto a la dirección. |
+| Usuario | TEXT(254) | sí |  | Usuario para iniciar sesión en los servidores; vacío: la propia dirección. |
+| SecretoProtegido | LONGTEXT | sí |  | Contraseña cifrada con la protección de datos de Windows; no se puede leer fuera de este equipo y usuario. |
+| ResponderA | TEXT(254) | sí |  | Dirección a la que se piden las respuestas; vacía: la de la cuenta. |
+| ServidorSmtp | TEXT(255) | sí |  | Servidor de correo saliente. |
+| PuertoSmtp | LONG | no |  | Puerto SMTP (587 con STARTTLS, 465 con TLS). |
+| SeguridadSmtp | TEXT(15) | no |  | Cifrado de la conexión SMTP: StartTls o Tls. Nunca sin cifrar. |
+| ServidorPop3 | TEXT(255) | sí |  | Servidor de correo entrante; vacío: la cuenta no recibe. |
+| PuertoPop3 | LONG | no |  | Puerto POP3 (110 con STARTTLS, 995 con TLS). |
+| SeguridadPop3 | TEXT(15) | no |  | Cifrado de la conexión POP3: StartTls o Tls. Nunca sin cifrar. |
+| EliminarTrasProcesar | YESNO | no |  | Sí: borra del servidor los mensajes recibidos ya procesados. |
+| IntervaloRecepcionMinutos | LONG | no |  | Cada cuántos minutos se lee el buzón. |
+| TiempoEsperaSegundos | LONG | no |  | Segundos de espera máxima de las conexiones con los servidores. |
+| Version | LONG | no |  | Número de versión de la cuenta; sube en cada cambio y evita que dos personas se pisen al guardar a la vez. |
+| FechaModificacion | DATETIME | sí |  | Fecha y hora del último cambio. |
+| OperadorModificacion | TEXT(30) | sí |  | Operador que hizo el último cambio. |
 
 Índices:
 - FK_CuentasCorreo_SociedadEjercicio: IdSociedadEjercicio
@@ -190,16 +199,17 @@ Relaciones:
 ## DestinatariosMensajeCorreo
 
 - Dueño funcional: `correo/envio`
+- Destinatarios de cada correo enviado, con el campo en que van y lo que respondió el servidor.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdDestinatarioMensaje | COUNTER | no |  |  |
-| IdMensajeCorreo | LONG | no |  |  |
-| Tipo | TEXT(4) | no |  |  |
-| Direccion | TEXT(254) | no |  |  |
-| Nombre | TEXT(150) | sí |  |  |
-| Resultado | TEXT(15) | no |  |  |
-| RespuestaServidor | TEXT(255) | sí |  |  |
+| IdDestinatarioMensaje | COUNTER | no |  | Identificador autonumérico del destinatario. |
+| IdMensajeCorreo | LONG | no |  | Mensaje al que pertenece. |
+| Tipo | TEXT(4) | no |  | Campo en que va: Para, Cc o Cco. |
+| Direccion | TEXT(254) | no |  | Dirección del destinatario (la real, aunque el correo se desvíe en pruebas). |
+| Nombre | TEXT(150) | sí |  | Nombre del destinatario. |
+| Resultado | TEXT(15) | no |  | Resultado en el último intento: SinResultado, Aceptado o Rechazado. |
+| RespuestaServidor | TEXT(255) | sí |  | Respuesta del servidor SMTP para este destinatario. |
 
 Índices:
 - FK_DestinatariosMensaje_Mensaje: IdMensajeCorreo
@@ -263,19 +273,20 @@ Relaciones:
 ## IntentosMensajeCorreo
 
 - Dueño funcional: `correo/envio`
+- Cada intento de enviar un correo: cuándo, hasta qué fase llegó y qué respondió el servidor.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdIntentoMensaje | COUNTER | no |  |  |
-| IdMensajeCorreo | LONG | no |  |  |
-| Numero | LONG | no |  |  |
-| Inicio | DATETIME | no |  |  |
-| Fin | DATETIME | sí |  |  |
-| Resultado | TEXT(20) | no |  |  |
-| Fase | TEXT(20) | sí |  |  |
-| RespuestaServidor | TEXT(255) | sí |  |  |
-| Detalle | LONGTEXT | sí |  |  |
-| Operador | TEXT(30) | sí |  |  |
+| IdIntentoMensaje | COUNTER | no |  | Identificador autonumérico del intento. |
+| IdMensajeCorreo | LONG | no |  | Mensaje que se intentó enviar. |
+| Numero | LONG | no |  | Número del intento (1 el primero). |
+| Inicio | DATETIME | no |  | Fecha y hora en que empezó. |
+| Fin | DATETIME | sí |  | Fecha y hora en que terminó; vacía si se cortó. |
+| Resultado | TEXT(20) | no |  | Resultado del intento: EnCurso, Aceptado, AceptadoEnParte, Fallido o Incierto. |
+| Fase | TEXT(20) | sí |  | Fase a la que llegó: Preparación, conexión, autenticación, envío… |
+| RespuestaServidor | TEXT(255) | sí |  | Última respuesta del servidor SMTP. |
+| Detalle | LONGTEXT | sí |  | Detalle técnico del resultado o del error. |
+| Operador | TEXT(30) | sí |  | Operador de la sesión que hizo el intento. |
 
 Índices:
 - FK_IntentosMensaje_Mensaje: IdMensajeCorreo
@@ -288,15 +299,16 @@ Relaciones:
 ## LotesCorreo
 
 - Dueño funcional: `correo/envio`
+- Envíos de varios correos de una vez (p. ej. las facturas de un mes), para ver su resumen conjunto.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdLoteCorreo | COUNTER | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| Descripcion | TEXT(255) | no |  |  |
-| Origen | TEXT(30) | no |  |  |
-| FechaCreacion | DATETIME | no |  |  |
-| Operador | TEXT(30) | no |  |  |
+| IdLoteCorreo | COUNTER | no |  | Identificador autonumérico del lote. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio del lote. |
+| Descripcion | TEXT(255) | no |  | Qué se envió en el lote. |
+| Origen | TEXT(30) | no |  | Proceso que creó el lote (p. ej. el envío de facturas). |
+| FechaCreacion | DATETIME | no |  | Fecha y hora en que se creó. |
+| Operador | TEXT(30) | no |  | Operador que lo lanzó. |
 
 Índices:
 - FK_LotesCorreo_SociedadEjercicio: IdSociedadEjercicio
@@ -308,41 +320,43 @@ Relaciones:
 ## MensajesCorreo
 
 - Dueño funcional: `correo/envio`
+- Cola y registro de los correos enviados por el programa: remitente, asunto, cuerpo, origen (factura, tercero…) y estado del envío.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdMensajeCorreo | COUNTER | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| IdCuentaCorreo | LONG | sí |  |  |
-| IdLoteCorreo | LONG | sí |  |  |
-| TipoCorreo | TEXT(20) | no |  |  |
-| TipoOrigen | TEXT(20) | sí |  |  |
-| IdOrigen | LONG | sí |  |  |
-| ReferenciaOrigen | TEXT(150) | sí |  |  |
-| MessageId | TEXT(255) | no |  |  |
-| Remitente | TEXT(254) | no |  |  |
-| NombreRemitente | TEXT(150) | sí |  |  |
-| ResponderA | TEXT(254) | sí |  |  |
-| Asunto | TEXT(255) | no |  |  |
-| CuerpoHtml | LONGTEXT | sí |  |  |
-| CuerpoTexto | LONGTEXT | sí |  |  |
-| Estado | TEXT(20) | no |  |  |
-| NumeroIntentos | LONG | no |  |  |
-| ProximoIntento | DATETIME | sí |  |  |
-| FechaCreacion | DATETIME | no |  |  |
-| FechaAceptacion | DATETIME | sí |  |  |
-| Operador | TEXT(30) | no |  |  |
-| IdMensajeOriginal | LONG | sí |  |  |
-| DesviadoA | TEXT(254) | sí |  |  |
-| UltimoError | LONGTEXT | sí |  |  |
-| ResueltoPor | TEXT(30) | sí |  |  |
-| FechaResolucion | DATETIME | sí |  |  |
-| MotivoResolucion | TEXT(255) | sí |  |  |
-| Version | LONG | no |  |  |
+| IdMensajeCorreo | COUNTER | no |  | Identificador autonumérico del mensaje. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio desde los que se envía; no cambia aunque luego se cambie de empresa activa. |
+| IdCuentaCorreo | LONG | sí |  | Cuenta de correo que lo envía. |
+| IdLoteCorreo | LONG | sí |  | Lote al que pertenece; vacío si se envió solo. |
+| TipoCorreo | TEXT(20) | no |  | Tipo de correo (TiposCorreo): FACTURA, OTRO… |
+| TipoOrigen | TEXT(20) | sí |  | Qué lo originó («Factura», «Tercero»…), para abrirlo desde el registro. |
+| IdOrigen | LONG | sí |  | Identificador del registro que lo originó. |
+| ReferenciaOrigen | TEXT(150) | sí |  | Texto con que se reconoce el origen (número de factura, nombre del tercero). |
+| MessageId | TEXT(255) | no |  | Identificador Message-ID del mensaje en internet. |
+| Remitente | TEXT(254) | no |  | Dirección del remitente. |
+| NombreRemitente | TEXT(150) | sí |  | Nombre del remitente. |
+| ResponderA | TEXT(254) | sí |  | Dirección a la que se piden las respuestas. |
+| Asunto | TEXT(255) | no |  | Asunto del mensaje. |
+| CuerpoHtml | LONGTEXT | sí |  | Cuerpo del mensaje en HTML. |
+| CuerpoTexto | LONGTEXT | sí |  | Cuerpo del mensaje en texto plano. |
+| Estado | TEXT(20) | no |  | Estado del envío (no de la entrega en el buzón): Pendiente, EnProceso, Aceptado, AceptadoEnParte, Fallido, Incierto o Cancelado. |
+| NumeroIntentos | LONG | no |  | Intentos de envío hechos. |
+| ProximoIntento | DATETIME | sí |  | Cuándo se volverá a intentar, si está pendiente de reintento. |
+| FechaCreacion | DATETIME | no |  | Fecha y hora en que se puso en la cola. |
+| FechaAceptacion | DATETIME | sí |  | Fecha y hora en que el servidor SMTP lo aceptó. |
+| Operador | TEXT(30) | no |  | Operador que lo envió. |
+| IdMensajeOriginal | LONG | sí |  | Mensaje del que es reenvío o respuesta. |
+| DesviadoA | TEXT(254) | sí |  | Dirección a la que se desvió en pruebas (Configuracion.CorreoDesviarA); vacía si salió a sus destinatarios. |
+| UltimoError | LONGTEXT | sí |  | Último error de envío. |
+| ResueltoPor | TEXT(30) | sí |  | Operador que dio por resuelto un envío fallido o incierto. |
+| FechaResolucion | DATETIME | sí |  | Fecha y hora en que se dio por resuelto. |
+| MotivoResolucion | TEXT(255) | sí |  | Por qué se dio por resuelto. |
+| Version | LONG | no |  | Número de versión del mensaje; evita que dos sesiones lo procesen a la vez. |
 
 Índices:
 - FK_MensajesCorreo_Cuenta: IdCuentaCorreo
 - FK_MensajesCorreo_Lote: IdLoteCorreo
+- FK_MensajesCorreo_Original: IdMensajeOriginal
 - FK_MensajesCorreo_SociedadEjercicio: IdSociedadEjercicio
 - FK_MensajesCorreo_Tipo: TipoCorreo
 - IX_MensajesCorreo_Cola: Estado, ProximoIntento
@@ -354,35 +368,37 @@ Relaciones:
 Relaciones:
 - FK_MensajesCorreo_Cuenta: (IdCuentaCorreo) → CuentasCorreo (IdCuentaCorreo); borrado NO ACTION, actualización NO ACTION
 - FK_MensajesCorreo_Lote: (IdLoteCorreo) → LotesCorreo (IdLoteCorreo); borrado NO ACTION, actualización NO ACTION
+- FK_MensajesCorreo_Original: (IdMensajeOriginal) → MensajesCorreo (IdMensajeCorreo); borrado NO ACTION, actualización NO ACTION
 - FK_MensajesCorreo_SociedadEjercicio: (IdSociedadEjercicio) → SociedadesEjercicios (IdSociedadEjercicio); borrado NO ACTION, actualización NO ACTION
 - FK_MensajesCorreo_Tipo: (TipoCorreo) → TiposCorreo (TipoCorreo); borrado NO ACTION, actualización NO ACTION
 
 ## MensajesRecibidosCorreo
 
 - Dueño funcional: `correo/recepcion`
+- Correos recibidos en el buzón POP3 de cada cuenta, con su copia .eml y sus hitos (procesado, respondido, borrado del servidor).
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdMensajeRecibido | COUNTER | no |  |  |
-| IdCuentaCorreo | LONG | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| Uidl | TEXT(255) | no |  |  |
-| MessageId | TEXT(255) | sí |  |  |
-| Remitente | TEXT(254) | sí |  |  |
-| NombreRemitente | TEXT(150) | sí |  |  |
-| Asunto | TEXT(255) | sí |  |  |
-| FechaMensaje | DATETIME | sí |  |  |
-| FechaRecepcion | DATETIME | no |  |  |
-| TamanoBytes | LONG | no |  |  |
-| Huella | TEXT(64) | no |  |  |
-| RutaEml | TEXT(255) | no |  |  |
-| Estado | TEXT(25) | no |  |  |
-| Resumen | LONGTEXT | sí |  |  |
-| IdMensajeRespuesta | LONG | sí |  |  |
-| EliminadoServidor | YESNO | no |  |  |
-| FechaEliminacion | DATETIME | sí |  |  |
-| FechaProceso | DATETIME | sí |  |  |
-| Version | LONG | no |  |  |
+| IdMensajeRecibido | COUNTER | no |  | Identificador autonumérico del mensaje recibido. |
+| IdCuentaCorreo | LONG | no |  | Cuenta que lo recibió. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio de la cuenta. |
+| Uidl | TEXT(255) | no |  | Identificador del mensaje en el servidor POP3; con la cuenta evita descargarlo dos veces. |
+| MessageId | TEXT(255) | sí |  | Identificador Message-ID del mensaje. |
+| Remitente | TEXT(254) | sí |  | Dirección del remitente. |
+| NombreRemitente | TEXT(150) | sí |  | Nombre del remitente. |
+| Asunto | TEXT(255) | sí |  | Asunto del mensaje. |
+| FechaMensaje | DATETIME | sí |  | Fecha que lleva el mensaje. |
+| FechaRecepcion | DATETIME | no |  | Fecha y hora en que se descargó. |
+| TamanoBytes | LONG | no |  | Tamaño del mensaje en bytes. |
+| Huella | TEXT(64) | no |  | Huella SHA-256 del mensaje. |
+| RutaEml | TEXT(255) | no |  | Ruta de la copia .eml, relativa a la carpeta de documentos de la empresa. |
+| Estado | TEXT(25) | no |  | Descargado, Procesado, EnEspera, ConIncidencia, NoAutorizado (remitente no autorizado) o Ignorado. |
+| Resumen | LONGTEXT | sí |  | Resumen de lo que se hizo con el mensaje. |
+| IdMensajeRespuesta | LONG | sí |  | Correo de respuesta enviado al remitente. |
+| EliminadoServidor | YESNO | no |  | Sí: ya se borró del servidor POP3. |
+| FechaEliminacion | DATETIME | sí |  | Fecha y hora en que se borró del servidor. |
+| FechaProceso | DATETIME | sí |  | Fecha y hora en que se procesó. |
+| Version | LONG | no |  | Número de versión del mensaje; evita que dos sesiones lo procesen a la vez. |
 
 Índices:
 - FK_MensajesRecibidos_Cuenta: IdCuentaCorreo
@@ -396,6 +412,28 @@ Relaciones:
 - FK_MensajesRecibidos_Cuenta: (IdCuentaCorreo) → CuentasCorreo (IdCuentaCorreo); borrado NO ACTION, actualización NO ACTION
 - FK_MensajesRecibidos_Respuesta: (IdMensajeRespuesta) → MensajesCorreo (IdMensajeCorreo); borrado NO ACTION, actualización NO ACTION
 - FK_MensajesRecibidos_SociedadEjercicio: (IdSociedadEjercicio) → SociedadesEjercicios (IdSociedadEjercicio); borrado NO ACTION, actualización NO ACTION
+
+## OrigenesMensajeCorreo
+
+- Dueño funcional: `correo/envio`
+- Todo lo que originó un correo cuando son varias cosas (varias facturas en un mismo mensaje); el primero también está en MensajesCorreo.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdOrigenMensajeCorreo | COUNTER | no |  | Identificador autonumérico. |
+| IdMensajeCorreo | LONG | no |  | Mensaje de correo (MensajesCorreo). |
+| TipoOrigen | TEXT(20) | no |  | Qué lo originó («Factura»…), para encontrar el correo desde ese registro. |
+| IdOrigen | LONG | no |  | Identificador del registro que lo originó. |
+| ReferenciaOrigen | TEXT(150) | sí |  | Texto con que se reconoce (número de factura). |
+
+Índices:
+- FK_OrigenesMensaje_Mensaje: IdMensajeCorreo
+- IX_OrigenesMensaje_Mensaje: IdMensajeCorreo
+- IX_OrigenesMensaje_Origen: TipoOrigen, IdOrigen
+- PK_OrigenesMensajeCorreo (clave primaria): IdOrigenMensajeCorreo
+
+Relaciones:
+- FK_OrigenesMensaje_Mensaje: (IdMensajeCorreo) → MensajesCorreo (IdMensajeCorreo); borrado NO ACTION, actualización NO ACTION
 
 ## PlantillasCorreo
 
@@ -428,22 +466,23 @@ Relaciones:
 ## ProcesamientosMailDispatcher
 
 - Dueño funcional: `correo`
+- Mensajes procesados por el buzón receptor del ProConta anterior (Mail Dispatcher). El programa actual no la usa.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdProcesamientoMail | COUNTER | no |  |  |
-| ClaveIdempotencia | TEXT(255) | no |  |  |
-| UidlPop3 | TEXT(255) | sí |  |  |
-| MessageId | TEXT(255) | sí |  |  |
-| HashContenido | TEXT(64) | no |  |  |
-| IdConfiguracionMail | LONG | no |  |  |
-| Estado | TEXT(40) | no |  |  |
-| EsErrorTransitorio | YESNO | no |  |  |
-| FechaHoraInicio | DATETIME | no |  |  |
-| FechaHoraFin | DATETIME | sí |  |  |
-| Remitente | TEXT(254) | sí |  |  |
-| Asunto | LONGTEXT | sí |  |  |
-| Detalle | LONGTEXT | sí |  |  |
+| IdProcesamientoMail | COUNTER | no |  | Identificador autonumérico del procesamiento. |
+| ClaveIdempotencia | TEXT(255) | no |  | Clave única para reanudar un mensaje sin procesarlo dos veces. |
+| UidlPop3 | TEXT(255) | sí |  | Identificador del mensaje en el servidor POP3. |
+| MessageId | TEXT(255) | sí |  | Identificador Message-ID del mensaje. |
+| HashContenido | TEXT(64) | no |  | Huella SHA-256 del mensaje. |
+| IdConfiguracionMail | LONG | no |  | Buzón que lo recibió. |
+| Estado | TEXT(40) | no |  | Estado del procesamiento. |
+| EsErrorTransitorio | YESNO | no |  | Sí: el error puede resolverse reintentando. |
+| FechaHoraInicio | DATETIME | no |  | Fecha y hora en que empezó a procesarse. |
+| FechaHoraFin | DATETIME | sí |  | Fecha y hora en que terminó. |
+| Remitente | TEXT(254) | sí |  | Dirección del remitente. |
+| Asunto | LONGTEXT | sí |  | Asunto del mensaje. |
+| Detalle | LONGTEXT | sí |  | Detalle del resultado o del error. |
 
 Índices:
 - FK_ProcesamientoMail_Config: IdConfiguracionMail
@@ -457,16 +496,17 @@ Relaciones:
 ## RemitentesAutorizadosCorreo
 
 - Dueño funcional: `correo/recepcion`
+- Remitentes de los que se aceptan correos en cada ejercicio, con permisos separados para importar documentos y para pedir informes.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdRemitenteAutorizado | COUNTER | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| Direccion | TEXT(254) | no |  |  |
-| Nombre | TEXT(150) | sí |  |  |
-| PuedeImportar | YESNO | no |  |  |
-| PuedePedirInformes | YESNO | no |  |  |
-| Activo | YESNO | no |  |  |
+| IdRemitenteAutorizado | COUNTER | no |  | Identificador autonumérico del remitente. |
+| IdSociedadEjercicio | LONG | no |  | Empresa y ejercicio en el que está autorizado. |
+| Direccion | TEXT(254) | no |  | Dirección de correo autorizada. |
+| Nombre | TEXT(150) | sí |  | Nombre del remitente. |
+| PuedeImportar | YESNO | no |  | Sí: sus adjuntos se procesan (facturas, extractos…). |
+| PuedePedirInformes | YESNO | no |  | Sí: puede pedir informes por correo. |
+| Activo | YESNO | no |  | No: sus correos se tratan como de un remitente no autorizado. |
 
 Índices:
 - FK_Remitentes_SociedadEjercicio: IdSociedadEjercicio
@@ -493,12 +533,13 @@ Relaciones:
 ## TurnosCorreo
 
 - Dueño funcional: `correo/envio`
+- Turno que impide que dos sesiones procesen a la vez la cola de salida o la de entrada del correo.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| Clave | TEXT(30) | no |  |  |
-| Propietario | TEXT(100) | no |  |  |
-| CaducaEn | DATETIME | no |  |  |
+| Clave | TEXT(30) | no |  | Cola a la que se refiere: COLA_SALIDA o COLA_ENTRADA. |
+| Propietario | TEXT(100) | no |  | Sesión (equipo y proceso) que tiene el turno. |
+| CaducaEn | DATETIME | no |  | Hasta cuándo vale el turno; pasada esa hora, otra sesión puede quedárselo. |
 
 Índices:
 - PK_TurnosCorreo (clave primaria): Clave

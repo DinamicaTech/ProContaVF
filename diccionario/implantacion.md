@@ -2,21 +2,35 @@
 
 # Diccionario de datos · implantacion
 
-## FasesImportacionContaSol
+## ConfiguracionContaSol
 
 - Dueño funcional: `implantacion/importador-contasol`
+- Dónde está ContaSol para la pantalla «Importar ContaSol»: una sola fila, común a todos los operadores.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdFaseImportacionContaSol | COUNTER | no |  |  |
-| IdImportacionContaSol | LONG | no |  |  |
-| CodigoFase | TEXT(50) | no |  |  |
-| Estado | TEXT(30) | no |  |  |
-| FechaHoraInicio | DATETIME | no |  |  |
-| FechaHoraFin | DATETIME | sí |  |  |
-| FilasLeidas | LONG | no |  |  |
-| FilasCreadas | LONG | no |  |  |
-| FilasOmitidas | LONG | no |  |  |
+| IdConfiguracionContaSol | LONG | no |  | Siempre 1: la tabla tiene una sola fila. |
+| RutaEjecutable | TEXT(255) | sí |  | Ruta completa de contasol.exe. De ella salen Datos\Datos generales\General.accdb (empresas, F_EMP) y Datos\CS (una BD por empresa y ejercicio). |
+
+Índices:
+- PK_ConfiguracionContaSol (clave primaria): IdConfiguracionContaSol
+
+## FasesImportacionContaSol
+
+- Dueño funcional: `implantacion/importador-contasol`
+- Fases de cada importación de ContaSol (cuentas, centros, terceros, asientos, iva, conciliación) con su resultado y recuentos.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdFaseImportacionContaSol | COUNTER | no |  | Identificador autonumérico de la fase. |
+| IdImportacionContaSol | LONG | no |  | Importación a la que pertenece la fase. |
+| CodigoFase | TEXT(50) | no |  | Qué importa la fase: cuentas, centros, terceros, asientos, iva o conciliacion. |
+| Estado | TEXT(30) | no |  | Estado de la fase: INICIADA, COMPLETADA o ERROR. |
+| FechaHoraInicio | DATETIME | no |  | Fecha y hora en que empezó la fase. |
+| FechaHoraFin | DATETIME | sí |  | Fecha y hora en que terminó la fase. |
+| FilasLeidas | LONG | no |  | Filas leídas de ContaSol en esta fase. |
+| FilasCreadas | LONG | no |  | Filas creadas en ProContaVF en esta fase. |
+| FilasOmitidas | LONG | no |  | Filas leídas que no se crearon (ya existían o no aplicaban); el motivo va en las incidencias. |
 
 Índices:
 - FK_Fases_Importacion: IdImportacionContaSol
@@ -29,20 +43,21 @@ Relaciones:
 ## ImportacionesContaSol
 
 - Dueño funcional: `implantacion/importador-contasol`
+- Cada importación de un ejercicio de ContaSol: origen, quién y cuándo la hizo y cómo acabó.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdImportacionContaSol | COUNTER | no |  |  |
-| IdSociedad | TEXT(3) | no |  |  |
-| IdSociedadEjercicio | LONG | no |  |  |
-| RutaOrigen | TEXT(255) | no |  |  |
-| HuellaOrigen | TEXT(64) | no |  |  |
-| VersionImportador | TEXT(30) | no |  |  |
-| FechaHoraInicio | DATETIME | no |  |  |
-| FechaHoraFin | DATETIME | sí |  |  |
-| Operador | TEXT(100) | sí |  |  |
-| Estado | TEXT(30) | no |  |  |
-| Resumen | LONGTEXT | sí |  |  |
+| IdImportacionContaSol | COUNTER | no |  | Identificador autonumérico de la importación. |
+| IdSociedad | TEXT(3) | no |  | Empresa en la que se importó. |
+| IdSociedadEjercicio | LONG | no |  | Ejercicio importado; tiene que ser de la misma empresa. |
+| RutaOrigen | TEXT(255) | no |  | Carpeta o fichero de ContaSol del que se leyó. |
+| HuellaOrigen | TEXT(64) | no |  | Huella SHA-256 del origen, para saber qué datos exactos se importaron. |
+| VersionImportador | TEXT(30) | no |  | Versión del importador que hizo la importación. |
+| FechaHoraInicio | DATETIME | no |  | Fecha y hora en que empezó la importación. |
+| FechaHoraFin | DATETIME | sí |  | Fecha y hora en que terminó. |
+| Operador | TEXT(100) | sí |  | Operador o usuario que lanzó la importación. |
+| Estado | TEXT(30) | no |  | Estado de la importación: INICIADA, COMPLETADA o ERROR. |
+| Resumen | LONGTEXT | sí |  | Resumen de lo importado y de las incidencias. |
 
 Índices:
 - FK_Importaciones_Ejercicio: IdSociedadEjercicio
@@ -56,20 +71,21 @@ Relaciones:
 ## IncidenciasImportacionContaSol
 
 - Dueño funcional: `implantacion/importador-contasol`
+- Avisos de la importación de ContaSol: datos que no se pudieron traer tal cual, con el valor original y su explicación.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdIncidenciaImportacionContaSol | COUNTER | no |  |  |
-| IdImportacionContaSol | LONG | no |  |  |
-| Fase | TEXT(50) | sí |  |  |
-| TablaOrigen | TEXT(100) | sí |  |  |
-| ClaveOrigen | TEXT(150) | sí |  |  |
-| CampoOrigen | TEXT(100) | sí |  |  |
-| Codigo | TEXT(50) | no |  |  |
-| Severidad | TEXT(20) | no |  |  |
-| Explicacion | LONGTEXT | no |  |  |
-| ValorOriginal | LONGTEXT | sí |  |  |
-| Estado | TEXT(20) | no |  |  |
+| IdIncidenciaImportacionContaSol | COUNTER | no |  | Identificador autonumérico de la incidencia. |
+| IdImportacionContaSol | LONG | no |  | Importación en la que surgió. |
+| Fase | TEXT(50) | sí |  | Fase en la que surgió (cuentas, terceros, asientos…). |
+| TablaOrigen | TEXT(100) | sí |  | Tabla de ContaSol de la que viene el dato. |
+| ClaveOrigen | TEXT(150) | sí |  | Clave del registro en ContaSol. |
+| CampoOrigen | TEXT(100) | sí |  | Campo de ContaSol afectado. |
+| Codigo | TEXT(50) | no |  | Código del tipo de incidencia. |
+| Severidad | TEXT(20) | no |  | Gravedad: INFORMATIVA, ADVERTENCIA o ERROR. |
+| Explicacion | LONGTEXT | no |  | Qué pasó y qué se hizo con el dato. |
+| ValorOriginal | LONGTEXT | sí |  | Valor tal como estaba en ContaSol. |
+| Estado | TEXT(20) | no |  | PENDIENTE de revisar o REVISADA. |
 
 Índices:
 - FK_Incidencias_Importacion: IdImportacionContaSol
@@ -81,20 +97,21 @@ Relaciones:
 ## IncidenciasMigracionERP
 
 - Dueño funcional: `implantacion/migracion-erp`
+- Avisos de la migración desde el ERP: datos que no se pudieron traer tal cual, con el valor original y su explicación.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdIncidenciaMigracionERP | COUNTER | no |  |  |
-| IdMigracionERP | LONG | no |  |  |
-| Fase | TEXT(50) | sí |  |  |
-| TablaOrigen | TEXT(100) | sí |  |  |
-| ClaveOrigen | TEXT(150) | sí |  |  |
-| CampoOrigen | TEXT(100) | sí |  |  |
-| Codigo | TEXT(50) | no |  |  |
-| Severidad | TEXT(15) | no |  |  |
-| Explicacion | LONGTEXT | no |  |  |
-| ValorOriginal | LONGTEXT | sí |  |  |
-| Estado | TEXT(15) | no |  |  |
+| IdIncidenciaMigracionERP | COUNTER | no |  | Identificador autonumérico de la incidencia. |
+| IdMigracionERP | LONG | no |  | Migración en la que surgió. |
+| Fase | TEXT(50) | sí |  | Fase en la que surgió (terceros, facturas, compras, N43…). |
+| TablaOrigen | TEXT(100) | sí |  | Tabla del ERP de la que viene el dato. |
+| ClaveOrigen | TEXT(150) | sí |  | Clave del registro en el ERP. |
+| CampoOrigen | TEXT(100) | sí |  | Campo del ERP afectado. |
+| Codigo | TEXT(50) | no |  | Código del tipo de incidencia. |
+| Severidad | TEXT(15) | no |  | Gravedad: INFORMATIVA, ADVERTENCIA o ERROR. |
+| Explicacion | LONGTEXT | no |  | Qué pasó y qué se hizo con el dato. |
+| ValorOriginal | LONGTEXT | sí |  | Valor tal como estaba en el ERP. |
+| Estado | TEXT(15) | no |  | PENDIENTE de revisar o REVISADA. |
 
 Índices:
 - FK_IncidenciasMigracionERP_Migracion: IdMigracionERP
@@ -107,14 +124,15 @@ Relaciones:
 ## MapasIdentidadContaSol
 
 - Dueño funcional: `implantacion/importador-contasol`
+- Equivalencia entre cada registro de ContaSol y el que se creó en ProContaVF; evita duplicar al repetir una importación.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdMapaIdentidadContaSol | COUNTER | no |  |  |
-| IdImportacionContaSol | LONG | no |  |  |
-| TipoEntidad | TEXT(50) | no |  |  |
-| ClaveOrigen | TEXT(150) | no |  |  |
-| IdDestino | LONG | no |  |  |
+| IdMapaIdentidadContaSol | COUNTER | no |  | Identificador autonumérico de la equivalencia. |
+| IdImportacionContaSol | LONG | no |  | Importación que creó el registro. |
+| TipoEntidad | TEXT(50) | no |  | Qué es el registro: CUENTA, CENTRO, CLIENTE, PROVEEDOR, ASIENTO, IVA_REPERCUTIDO o IVA_SOPORTADO. |
+| ClaveOrigen | TEXT(150) | no |  | Clave del registro en ContaSol, única por tipo e importación. |
+| IdDestino | LONG | no |  | Identificador del registro creado en ProContaVF. |
 
 Índices:
 - FK_Mapas_Importacion: IdImportacionContaSol
@@ -127,14 +145,15 @@ Relaciones:
 ## MapasIdentidadERP
 
 - Dueño funcional: `implantacion/migracion-erp`
+- Equivalencia entre cada registro del ERP y el que se creó en ProContaVF; evita duplicar al repetir la migración.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdMapaIdentidadERP | COUNTER | no |  |  |
-| IdMigracionERP | LONG | no |  |  |
-| TipoEntidad | TEXT(30) | no |  |  |
-| ClaveOrigen | TEXT(150) | no |  |  |
-| IdDestino | LONG | no |  |  |
+| IdMapaIdentidadERP | COUNTER | no |  | Identificador autonumérico de la equivalencia. |
+| IdMigracionERP | LONG | no |  | Migración que creó el registro. |
+| TipoEntidad | TEXT(30) | no |  | Qué es el registro: PERSONA, CLIENTE, FACTURA, COMPRA, ACTIVO, LINEA_N43, SERIE, CONCEPTO… |
+| ClaveOrigen | TEXT(150) | no |  | Clave del registro en el ERP. |
+| IdDestino | LONG | no |  | Identificador del registro creado en ProContaVF. |
 
 Índices:
 - FK_MapasIdentidadERP_Migracion: IdMigracionERP
@@ -147,21 +166,22 @@ Relaciones:
 ## MigracionesERP
 
 - Dueño funcional: `implantacion/migracion-erp`
+- Cada migración de datos desde el ERP (ProcontaEstructura): origen, quién y cuándo la hizo y cómo acabó.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdMigracionERP | COUNTER | no |  |  |
-| IdSociedad | TEXT(3) | no |  |  |
-| RutaOrigen | TEXT(255) | no |  |  |
-| HuellaOrigen | TEXT(64) | no |  |  |
-| RutaDirecciones | TEXT(255) | sí |  |  |
-| HuellaDirecciones | TEXT(64) | sí |  |  |
-| VersionMigrador | TEXT(10) | no |  |  |
-| FechaHoraInicio | DATETIME | no |  |  |
-| FechaHoraFin | DATETIME | sí |  |  |
-| Operador | TEXT(100) | sí |  |  |
-| Estado | TEXT(20) | no |  |  |
-| Resumen | LONGTEXT | sí |  |  |
+| IdMigracionERP | COUNTER | no |  | Identificador autonumérico de la migración. |
+| IdSociedad | TEXT(3) | no |  | Empresa a la que se migraron los datos. |
+| RutaOrigen | TEXT(255) | no |  | BD del ERP de la que se leyó. |
+| HuellaOrigen | TEXT(64) | no |  | Huella SHA-256 de la BD del ERP, para saber qué datos exactos se migraron. |
+| RutaDirecciones | TEXT(255) | sí |  | Fichero CSV de direcciones que completó los domicilios de los terceros. |
+| HuellaDirecciones | TEXT(64) | sí |  | Huella SHA-256 del fichero de direcciones. |
+| VersionMigrador | TEXT(10) | no |  | Versión del migrador que hizo la migración. |
+| FechaHoraInicio | DATETIME | no |  | Fecha y hora en que empezó la migración. |
+| FechaHoraFin | DATETIME | sí |  | Fecha y hora en que terminó. |
+| Operador | TEXT(100) | sí |  | Operador o usuario que lanzó la migración. |
+| Estado | TEXT(20) | no |  | Estado de la migración: INICIADA, COMPLETADA o ERROR. |
+| Resumen | LONGTEXT | sí |  | Resumen de lo migrado y de las incidencias. |
 
 Índices:
 - FK_MigracionesERP_Sociedad: IdSociedad

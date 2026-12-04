@@ -5,17 +5,46 @@
 ## AliasCamposConfiguracion
 
 - Dueño funcional: `plataforma/mantenimiento`
+- Sinónimos para encontrar un campo de la configuración en el buscador del mantenimiento. Heredada del ProConta anterior; el programa actual lleva los sinónimos en el código.
 
 | Campo | Tipo | Nulo | Por defecto | Descripción |
 |---|---|---|---|---|
-| IdAlias | COUNTER | no |  |  |
-| Alias | TEXT(120) | no |  |  |
-| GrupoFuncional | TEXT(50) | no |  |  |
-| Campo | TEXT(100) | sí |  |  |
+| IdAlias | COUNTER | no |  | Identificador autonumérico del sinónimo. |
+| Alias | TEXT(120) | no |  | Palabra o expresión que escribe el operador al buscar. |
+| GrupoFuncional | TEXT(50) | no |  | Grupo del mantenimiento al que apunta el sinónimo. |
+| Campo | TEXT(100) | sí |  | Campo de la configuración que encuentra el sinónimo. |
 
 Índices:
 - IX_AliasCamposConfiguracion_Alias: Alias
 - PK_AliasCamposConfiguracion (clave primaria): IdAlias
+
+## AtajosTeclado
+
+- Dueño funcional: `plataforma/atajos-de-teclado`
+- Teclas de las operativas que el operador ha cambiado en Parámetros y tablas › General › «Atajos de teclado». Solo las que difieren de la tecla por defecto del catálogo del programa; comunes a todos los operadores.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdOperativa | TEXT(100) | no |  | Id de la operativa en el catálogo de atajos del programa (por ejemplo LineasN43.BuscarPorImporte). |
+| Tecla | TEXT(40) | sí |  | Tecla asignada en texto español (por ejemplo Ctrl+Mayús+F4). Vacía: la operativa no tiene tecla y se ejecuta solo desde su menú o botón. |
+
+Índices:
+- PK_AtajosTeclado (clave primaria): IdOperativa
+
+## ConexionesAws
+
+- Dueño funcional: `plataforma/mantenimiento/conexion-aws`
+- Conexión de una sociedad con Amazon Web Services (Parámetros › Integraciones › «AWS · Conexión»): la usan el OCR de Textract y lo que use AWS después.
+
+| Campo | Tipo | Nulo | Por defecto | Descripción |
+|---|---|---|---|---|
+| IdSociedad | TEXT(3) | no |  | Sociedad. |
+| Region | TEXT(30) | sí |  | Región de AWS (eu-west-1…). Obligatoria si hay clave de acceso. |
+| ClaveAcceso | TEXT(128) | sí |  | Clave de acceso (Access key ID) del usuario de AWS del programa. Vacía: cada equipo usa su perfil de AWS. |
+| SecretoProtegido | LONGTEXT | sí |  | Clave secreta (Secret access key), cifrada; no se vuelve a mostrar. |
+
+Índices:
+- PK_ConexionesAws (clave primaria): IdSociedad
 
 ## Configuracion
 
@@ -39,13 +68,17 @@
 | EndpointIPC | TEXT(255) | sí |  | Endpoint oficial del INE usado para consultar el IPC interanual. |
 | EndpointIRAV | TEXT(255) | sí |  | Endpoint oficial del INE usado para consultar el IRAV. |
 | EmailIncidencias | TEXT(255) | sí |  | Dirección que recibe resúmenes de incidencias de procesos desacoplados. Si está vacía, no se intentan enviar avisos automáticos. |
-| OcultarListaOperadoresAcceso | YESNO | no | No |  |
-| VeriFactuActivo | YESNO | no | No |  |
-| CorreoDesviarA | TEXT(254) | sí |  |  |
-| UmbralCuadreMayor | CURRENCY | sí |  |  |
+| OcultarListaOperadoresAcceso | YESNO | no | No | Sí: la ventana de entrada no muestra la lista de operadores y cada uno escribe su nombre. Por defecto no. |
+| VeriFactuActivo | YESNO | no | No | Sí: las facturas validadas se comunican a la AEAT por VeriFactu y llevan QR. No (por defecto): se validan sin comunicarse y no se envían después. |
+| CorreoDesviarA | TEXT(254) | sí |  | Dirección a la que se desvía todo el correo que envía el programa (pruebas). Vacía: cada mensaje va a sus destinatarios reales. |
+| UmbralCuadreMayor | CURRENCY | sí |  | Saldo máximo, positivo o negativo, con el que «Reiniciar el cuadre del Mayor» da una subcuenta por cuadrada. Vacío: 0,05 €. |
 | EntornoPruebas | YESNO | no | No | Sí si esta BD es la copia de pruebas (la pone el refresco desde producción). En producción, siempre No. |
 | CopiaProduccionFecha | DATETIME | sí |  | Fecha y hora en que se copió de producción esta BD de pruebas. Nulo en producción. |
 | CopiaProduccionOrigen | TEXT(255) | sí |  | Ruta de la BD de producción de la que sale esta copia de pruebas. Nulo en producción. |
+| UrlDatosFiscalesIS | TEXT(255) | sí |  | Página de la Sede de la AEAT con el enlace a los datos fiscales del Impuesto sobre Sociedades (vacía: la de siempre). |
+| ContrasenaObligatoria | YESNO | no | No | Sí: todo operador tiene que tener contraseña; quien no la tenga la pone al entrar. Por defecto no. |
+| ContrasenaLongitudMinima | SHORT | no | 0 | Caracteres mínimos de una contraseña nueva (0 a 64). 0: sin mínimo. |
+| ContrasenaTiposCaracter | SHORT | no | 0 | Cuántos tipos de carácter distintos exige una contraseña nueva (0 a 4) entre mayúsculas, minúsculas, números y símbolos. 0: ninguno. |
 
 Índices:
 - PK_Configuracion (clave primaria): IdConfiguracion
