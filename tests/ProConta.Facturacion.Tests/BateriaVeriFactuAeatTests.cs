@@ -84,6 +84,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
     private ContextoSociedadEjercicio _ctx = null!;
     private int _idCliente, _idMostrador;
     private string _serie = "";
+    private DateTime _inicio;
     private AeatConTrampas _aeat = null!;
 
     public void Dispose() => _copia.Dispose();
@@ -352,7 +353,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         var sb = new StringBuilder();
         sb.AppendLine($"# Batería de VeriFactu contra el entorno de pruebas de la AEAT");
         sb.AppendLine();
-        sb.AppendLine($"- Fecha: {_reloj.Ahora:dd/MM/yyyy HH:mm} (al empezar)");
+        sb.AppendLine($"- Fecha: {_inicio:dd/MM/yyyy HH:mm} (al empezar)");
         sb.AppendLine($"- Emisor: {emisor} (NIF {nif}), entorno PRUEBAS");
         sb.AppendLine($"- Biblioteca VeriFactu {ClienteAeatBiblioteca.VersionBiblioteca}; cadena de pruebas en {carpeta}");
         sb.AppendLine($"- Resultado: {_casos.Count(c => c.Bien)} de {_casos.Count} casos bien");
@@ -448,6 +449,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
         await DatosSinteticos.TiposIvaAsync(_bd, 21m, 10m, 0m);
         await _bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaSuplido = ? WHERE IdSociedadEjercicio = ?", "5550001", 9001));
         // Serie única por ejecución: la AEAT de pruebas guarda todo lo recibido y un número repetido sería un duplicado.
+        _inicio = _reloj.Ahora;
         var serie = _serie = "BT" + _reloj.Ahora.ToString("yyMMddHHmm", CultureInfo.InvariantCulture);
         await _bd.EjecutarAsync(async s =>
         {
