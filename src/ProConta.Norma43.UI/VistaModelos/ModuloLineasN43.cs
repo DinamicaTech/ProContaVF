@@ -47,4 +47,14 @@ public sealed class ModuloLineasN43(ConsultaLineasN43 consulta, ServicioLineasN4
         }
         await _lineas.IrALineasAsync(ids);
     }
+
+    /// <summary>
+    /// Abre Líneas N43 con esas líneas seleccionadas y lanza su «Buscar por importe…» («Buscar por importe…» de Compras › Facturas pendientes desde
+    /// el banco, compras/facturas-pendientes-desde-banco).
+    /// </summary>
+    public async Task BuscarPorImporteAsync(IReadOnlyList<int> ids)
+    {
+        await AbrirLineasAsync(ids);
+        if (_lineas is not null) await _lineas.BuscarPorImporteAsync();
+    }
 }

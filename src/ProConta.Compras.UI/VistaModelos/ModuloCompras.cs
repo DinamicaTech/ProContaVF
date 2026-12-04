@@ -14,6 +14,7 @@ namespace ProConta.Compras.UI.VistaModelos;
 /// <c>TextosClave</c>: los textos clave de compras de la empresa. <c>AltaProveedor</c>: el alta de proveedor desde la factura.
 /// <c>Contabilizador</c>: exportar, re-exportar y deshacer la exportación, como <c>Operador</c>. <c>Recurrentes</c>: Facturas recurrentes pendientes
 /// (compras/facturas-recurrentes-pendientes).
+/// <c>PendientesBanco</c>: Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco).
 /// </summary>
 public sealed record ServiciosCompras(
     ServicioFacturasCompra Facturas,
@@ -31,7 +32,8 @@ public sealed record ServiciosCompras(
     ProConta.Nucleo.Auditoria.Actor? Operador = null,
     Func<Task>? ComprobarTrimestre = null,
     ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null,
-    ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null);
+    ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null,
+    AccesosPendientesBanco? PendientesBanco = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
 public interface IDialogosCompras : IDialogosBase
@@ -79,6 +81,16 @@ public interface IDialogosCompras : IDialogosBase
     /// falta y pide el motivo del ajuste manual a la cuenta de redondeo. Null si se cancela.
     /// </summary>
     string? PedirMotivoAjuste(string explicacion);
+
+    /// <summary>
+    /// «No necesita factura…» (compras/facturas-pendientes-desde-banco P4 A): si vale solo para las <paramref name="lineas"/> seleccionadas o para todo lo
+    /// del emisor (<paramref name="emisor"/>; null, no se puede hacer regla) y el motivo, de <paramref name="motivos"/>. Null si se cancela.
+    /// </summary>
+    (bool TodoElEmisor, string Motivo)? PedirNoNecesitaFactura(int lineas, string? emisor, IReadOnlyList<string> motivos, string motivoPropuesto);
+
+    /// <summary>«Reglas aprendidas…»: la lista de reglas con «Quitar» en cada una; <paramref name="quitar"/> devuelve el error que se enseña o null.</summary>
+    void MostrarReglasEmisores(IReadOnlyList<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura> reglas,
+        Func<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura, Task<string?>> quitar);
 }
 
 /// <summary>
@@ -89,6 +101,7 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
 {
     private FacturasRecibidasVM? _recibidas;
     private RecurrentesPendientesVM? _recurrentes;
+    private PendientesBancoVM? _pendientesBanco;
 
     internal ServiciosCompras Servicios => servicios;
     internal IDialogosCompras Dialogos => dialogos;
@@ -147,6 +160,32 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
         _recurrentes = new RecurrentesPendientesVM(this, servicio);
         anfitrion.Abrir(_recurrentes);
         _ = _recurrentes.CargarAsync();
+    }
+
+    /// <summary>
+    /// Abre (o activa y actualiza) Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco). Sin el servicio, avisa.
+    /// </summary>
+    public void AbrirPendientesBanco()
+    {
+        if (_pendientesBanco is not null)
+        {
+            anfitrion.Activar(_pendientesBanco);
+            _ = _pendientesBanco.CargarAsync();
+            return;
+        }
+        if (servicios.PendientesBanco is not { } accesos)
+        {
+            anfitrion.Avisar("Facturas pendientes desde el banco no está disponible en este puesto.");
+            return;
+        }
+        _pendientesBanco = new PendientesBancoVM(this, accesos);
+        anfitrion.Abrir(_pendientesBanco);
+        _ = _pendientesBanco.CargarAsync();
+    }
+
+    internal void Cerrada(PendientesBancoVM pestana)
+    {
+        if (ReferenceEquals(pestana, _pendientesBanco)) _pendientesBanco = null;
     }
 
     internal void Cerrada(RecurrentesPendientesVM pestana)
