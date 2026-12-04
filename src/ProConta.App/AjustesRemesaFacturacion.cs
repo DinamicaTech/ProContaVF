@@ -50,7 +50,8 @@ public sealed class AjustesRemesaFacturacion(AjustesCobroFacturas ajustes, IBase
                 var total = d.Valor.Totales.ImporteTotal.Valor;
                 hechos.Add($"Emitida la factura {d.Valor.Rotulo} por la diferencia de {total.ToString("N2", Es)} € de {plan.Numero}" +
                     (enlazada ? ", cobrada con el mismo recibo" : ", pero no se ha podido enlazar con el recibo: enlázala con «Buscar por importe»") +
-                    (total == plan.Diferencia ? "." : $" (con su IVA no se llega a {plan.Diferencia.ToString("N2", Es)} €: el céntimo de redondeo queda en la cuenta del cliente)."));
+                    (total == plan.Diferencia ? "." : $" (con su IVA no se llega a {plan.Diferencia.ToString("N2", Es)} €: el céntimo de redondeo queda en la cuenta del cliente).") +
+                    PendienteAeat(d.Valor));
             }
             if (!plan.CobraMas)
             {
@@ -68,7 +69,8 @@ public sealed class AjustesRemesaFacturacion(AjustesCobroFacturas ajustes, IBase
                             & await CobrosFacturasN43.RegistrarCobroAsync(t, s.Valor.Nueva.IdFactura, a.IdLineaRecibo));
                         hechos.Add($"{plan.Numero} anulada con la rectificativa {s.Valor.Rectificativa.Rotulo} y sustituida por {s.Valor.Nueva.Rotulo} de " +
                             $"{s.Valor.Nueva.Totales.ImporteTotal.Valor.ToString("N2", Es)} €" +
-                            (enlazadas ? ", las dos con el mismo recibo." : "; enlázalas al recibo con «Buscar por importe»."));
+                            (enlazadas ? ", las dos con el mismo recibo." : "; enlázalas al recibo con «Buscar por importe».") +
+                            PendienteAeat(s.Valor.Nueva));
                     }
                 }
                 recordatorios.Add($"Actualiza en el banco la remesa SEPA de {plan.Numero}: cobró {plan.Cobrado.ToString("N2", Es)} € y la factura es de {plan.Importe.ToString("N2", Es)} €.");
@@ -76,4 +78,12 @@ public sealed class AjustesRemesaFacturacion(AjustesCobroFacturas ajustes, IBase
         }
         return new ResultadoAjustesN43(hechos, fallos, recordatorios);
     }
+
+    /// <summary>
+    /// Con VeriFactu, la factura emitida puede quedar numerada y pendiente de la AEAT (facturacion/verifactu/pdf-qr, P3): se enlaza igual
+    /// con el recibo y su asiento se genera cuando la AEAT la acepte.
+    /// </summary>
+    private static string PendienteAeat(FacturaVenta f) => f.Estado == EstadoFactura.PendienteValidar
+        ? $" {f.NumeroFactura} tiene número, pero la AEAT aún no la ha aceptado: su asiento se generará cuando la acepte. Envíala con «Enviar pendientes a VeriFactu» en Facturas."
+        : "";
 }

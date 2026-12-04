@@ -533,19 +533,63 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         var pendientes = Ambito.Where(f => f.Datos.Estado == EstadoFactura.PendienteValidar).OrderBy(f => f.Datos.NumeroFactura, StringComparer.Ordinal).ToList();
         var correctas = new List<string>();
         var problemas = new List<string>();
+        // Las aceptadas que vienen de una programada con «Enviar por correo» no se enviaron al validarlas (facturacion/verifactu/pdf-qr, P2).
+        var conEnvio = new List<(int IdFactura, string Rotulo)>();
         foreach (var b in pendientes)
-            Anotar(b, await _s.Facturas.EnviarAVeriFactuAsync(b.Datos.IdFactura, _s.Actor), correctas, problemas);
+        {
+            var r = await _s.Facturas.EnviarAVeriFactuAsync(b.Datos.IdFactura, _s.Actor);
+            Anotar(b, r, correctas, problemas);
+            if (r.Validada && !r.PendienteAeat && _modulo.Correo is not null && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p))
+                conEnvio.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
+        }
         await CargarAsync(_activa?.Datos.IdFactura);
         Informar(correctas.Count == 1 ? $"Aceptada por la AEAT {correctas[0]}" : $"{Formatos.Plural(correctas.Count, "factura aceptada", "facturas aceptadas")} por la AEAT", correctas, problemas);
+        await OfrecerCorreoAceptadasAsync(conEnvio);
+    }
+
+    /// <summary>
+    /// Tras la aceptación de la AEAT, ofrece enviar por correo las facturas de programadas que piden «Enviar por correo»: al validarlas se
+    /// quedaron pendientes y no se enviaron (facturacion/verifactu/pdf-qr, P2).
+    /// </summary>
+    private async Task OfrecerCorreoAceptadasAsync(IReadOnlyList<(int IdFactura, string Rotulo)> aceptadas)
+    {
+        if (aceptadas.Count == 0 || _modulo.Correo is null) return;
+        if (_modulo.Dialogos.Preguntar(aceptadas.Count == 1 ? $"Enviar {aceptadas[0].Rotulo} por correo" : $"Enviar {aceptadas.Count} facturas por correo",
+                $"{Formatos.Plural(aceptadas.Count, "viene de una programada que pide", "vienen de programadas que piden")} enviar la factura por correo. Al validarla{(aceptadas.Count == 1 ? "" : "s")} se quedaron pendientes de la AEAT y no se enviaron; ahora ya llevan el QR.",
+                aceptadas.Select(a => a.Rotulo).ToList(),
+                new OpcionMensaje("Ahora no", "No envía nada; puedes enviarlas después con «Enviar por correo…»", Cancelar: true),
+                new OpcionMensaje(ConCuenta("Enviar por correo", aceptadas.Count), "Envía cada factura con su PDF a los emails del cliente", Principal: true)) != 1) return;
+        try
+        {
+            await _modulo.EnviarPorCorreoAsync(aceptadas, $"Facturas aceptadas por la AEAT · envío de {aceptadas.Count}");
+        }
+        catch (Exception ex)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar", [ModuloFacturacion.ErrorEnvioCorreo(ex, "Las facturas están validadas, pero ha fallado el envío por correo.")]);
+        }
     }
     public ICommand EnviarCorreoCommand { get; }
     public ICommand VerCorreoCommand { get; }
-    public string TextoEnviarCorreo => ConCuenta("Enviar por correo…", Ambito.Count(f => !f.Datos.EsBorrador));
+    public string TextoEnviarCorreo => ConCuenta("Enviar por correo…", Ambito.Count(f => !f.Datos.EsBorrador && f.Datos.Estado != EstadoFactura.PendienteValidar));
 
-    /// <summary>«Enviar por correo…»: una validada abre el compositor; varias se envían en un lote con resumen al final.</summary>
+    /// <summary>
+    /// «Enviar por correo…»: una validada abre el compositor; varias se envían en un lote con resumen al final. Las pendientes de la AEAT
+    /// se quedan fuera, con su motivo (facturacion/verifactu/pdf-qr).
+    /// </summary>
     private async Task EnviarCorreoAsync()
     {
-        var validadas = Ambito.Where(f => !f.Datos.EsBorrador).Select(f => (f.Datos.IdFactura, f.Numero)).ToList();
+        var pendientes = Ambito.Where(f => f.Datos.Estado == EstadoFactura.PendienteValidar).ToList();
+        var validadas = Ambito.Where(f => !f.Datos.EsBorrador && f.Datos.Estado != EstadoFactura.PendienteValidar).Select(f => (f.Datos.IdFactura, f.Numero)).ToList();
+        if (pendientes.Count > 0)
+        {
+            var motivo = ProConta.Facturacion.Documentos.PreparadorCorreoFacturas.MotivoPendienteAeat(pendientes.Count == 1 ? pendientes[0].Numero : string.Join(", ", pendientes.Select(p => p.Numero)));
+            if (validadas.Count == 0) { Error("No se envía por correo", [motivo]); return; }
+            if (_modulo.Dialogos.Preguntar("Facturas pendientes de la AEAT",
+                    $"{Formatos.Plural(pendientes.Count, "factura tiene número pero la AEAT aún no la ha aceptado", "facturas tienen número pero la AEAT aún no las ha aceptado")}: no llevan el QR tributario ni tienen validez fiscal, así que no se envían. {motivo.AccionCorrectora}",
+                    pendientes.Select(p => $"{p.Numero} · {p.Cliente}").ToList(),
+                    new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true),
+                    new OpcionMensaje(ConCuenta("Enviar las demás", validadas.Count), "Envía por correo solo las validadas", Principal: true)) != 1) return;
+        }
         try
         {
             await _modulo.EnviarPorCorreoAsync(validadas, $"Envío de {validadas.Count} facturas", agrupar: true);
@@ -591,7 +635,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         void Hecho(FilaFacturaVM b, ResultadoValidacion r)
         {
             Anotar(b, r, correctas, problemas);
-            if (enviar && r.Validada && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p)) aEnviar.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
+            // Una pendiente de la AEAT no se envía: sin aceptar no lleva el QR (facturacion/verifactu/pdf-qr); se ofrece al aceptarla.
+            if (enviar && r.Validada && !r.PendienteAeat && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p)) aEnviar.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
         }
         foreach (var b in borradores)
         {

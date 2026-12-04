@@ -23,7 +23,7 @@ public sealed record PlanAjusteCobro(int IdFactura, string Numero, decimal Impor
     public bool PuedeSustituir => !CobraMas && MotivoSinSustitucion is null;
 }
 
-/// <summary>La rectificativa que anula la factura y la nueva por el importe cobrado.</summary>
+/// <summary>La rectificativa que anula la factura y la nueva por el importe cobrado (la nueva puede quedar pendiente de la AEAT con VeriFactu).</summary>
 public sealed record SustitucionCobro(FacturaVenta Rectificativa, FacturaVenta Nueva);
 
 /// <summary>
@@ -97,6 +97,13 @@ public sealed class AjustesCobroFacturas(ServicioFacturas facturas, ServicioProg
         if (!vr.Validada)
             return Resultado<SustitucionCobro>.Fallo(new Error("Ajustes.RectificativaNoValidada", $"La rectificativa de {plan.Numero} se ha quedado en borrador ({borradorR.Valor.Rotulo}).", plan.Numero,
                 string.Join(" ", vr.Incidencias.Select(i => i.Mensaje)), "Ábrela en Facturas, corrige lo que dice y valídala; después emite la nueva por el importe cobrado."));
+        // Con VeriFactu, la rectificativa puede quedar numerada sin aceptar (facturacion/verifactu/pdf-qr, P3): la original sigue en
+        // «Rectificación pendiente» y no se emite la nueva hasta que la AEAT la acepte.
+        if (vr.PendienteAeat)
+            return Resultado<SustitucionCobro>.Fallo(new Error("Ajustes.RectificativaPendienteAeat",
+                $"La rectificativa de {plan.Numero} ({vr.Factura!.NumeroFactura}) tiene número, pero la AEAT aún no la ha aceptado: no he emitido la factura nueva por el importe cobrado.", plan.Numero,
+                vr.MotivoPendiente,
+                $"Envíala con «Enviar pendientes a VeriFactu» en Facturas; cuando esté validada, emite la nueva por {cobrado.ToString("N2", Es)} € y enlaza las dos al recibo con «Buscar por importe»."));
 
         var nuevo = await facturas.NuevoBorradorAsync(trabajo);
         if (!nuevo.EsCorrecto) return Resultado<SustitucionCobro>.Fallo(nuevo.Errores);
@@ -126,7 +133,8 @@ public sealed class AjustesCobroFacturas(ServicioFacturas facturas, ServicioProg
 
     /// <summary>
     /// Emite y valida la factura por la diferencia entre lo cobrado y la factura: fecha de hoy (para no romper el orden de la serie), su
-    /// periodo, cliente, forma y día de pago, y una línea como la principal de la original por la diferencia.
+    /// periodo, cliente, forma y día de pago, y una línea como la principal de la original por la diferencia. Con VeriFactu puede quedar
+    /// numerada y pendiente de la AEAT (estado Pendiente de validar, sin asiento hasta que la acepte): quien llama lo avisa.
     /// </summary>
     public async Task<Resultado<FacturaVenta>> EmitirDiferenciaAsync(int idFactura, decimal cobrado, ContextoSociedadEjercicio trabajo, Actor actor)
     {

@@ -30,6 +30,9 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
         if (f.NumeroFactura is null)
             return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Correo.FacturaBorrador", $"{f.Rotulo} es un borrador: solo se envían facturas validadas.", f.Rotulo, null,
                 "Valídala con «Validar…» y vuelve a enviarla."));
+        // Sin la aceptación de la AEAT no tiene QR ni validez fiscal: no se entrega al cliente (facturacion/verifactu/pdf-qr).
+        if (f.Estado == EstadoFactura.PendienteValidar)
+            return Resultado<CorreoFacturaPreparado>.Fallo(MotivoPendienteAeat(f.NumeroFactura));
         var ejercicio = await sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
         if (ejercicio is null) return Resultado<CorreoFacturaPreparado>.Fallo(new Error("Facturas.SinEjercicio", "El ejercicio de la factura no existe.", f.Rotulo,
             "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
@@ -90,6 +93,12 @@ public sealed class PreparadorCorreoFacturas(ServicioFacturas facturas, Servicio
         return Resultado<CorreoFacturaPreparado>.Correcto(new CorreoFacturaPreparado(mensaje, aviso,
             new FacturaEnCorreo(idFactura, f.NumeroFactura!, f.FechaFactura, f.Totales.ImporteTotal.Valor, empresa)));
     }
+
+    /// <summary>Por qué no se envía por correo una factura numerada que la AEAT aún no ha aceptado, y qué hacer.</summary>
+    public static Error MotivoPendienteAeat(string numero) =>
+        new("Correo.FacturaPendienteAeat", $"La factura {numero} no se envía por correo: tiene número, pero la AEAT aún no la ha aceptado.", numero,
+            "Hasta que la AEAT la acepte no lleva el QR tributario ni tiene validez fiscal.",
+            "Envíala a la AEAT con «Enviar a VeriFactu» (en su ficha) o «Enviar pendientes a VeriFactu» (en Facturas) y, cuando esté validada, vuelve a enviarla por correo.");
 
     /// <summary>
     /// Un solo correo para varias facturas (facturacion/pantallas 2026-12-02 19:34): solo si todas tienen destinatarios, sin

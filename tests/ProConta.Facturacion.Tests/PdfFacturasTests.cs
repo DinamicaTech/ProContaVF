@@ -72,6 +72,33 @@ public sealed class PdfFacturasTests
     }
 
     [Fact]
+    public void ConVeriFactuElModeloLlevaElQrYLasMarcasDePruebasOPendiente()
+    {
+        var f = Factura();
+        var (aceptada, _, _) = ConstructorPdfFactura.Construir(f, Cliente, "E", "N", Emisor, null, veriFactu: new VeriFactuPdf("https://www2.agenciatributaria.gob.es/x", false, false));
+        Assert.Equal("https://www2.agenciatributaria.gob.es/x", aceptada.QrUrl);
+        Assert.Equal("", aceptada.Aviso);
+        var (pruebas, _, _) = ConstructorPdfFactura.Construir(f, Cliente, "E", "N", Emisor, null, veriFactu: new VeriFactuPdf("https://prewww2.aeat.es/x", true, false));
+        Assert.Equal("https://prewww2.aeat.es/x", pruebas.QrUrl);
+        Assert.Equal(VeriFactuPdf.AvisoPruebas, pruebas.Aviso);
+        var (pendiente, _, _) = ConstructorPdfFactura.Construir(f, Cliente, "E", "N", Emisor, null, veriFactu: new VeriFactuPdf("https://prewww2.aeat.es/x", false, true));
+        Assert.Equal("", pendiente.QrUrl);
+        Assert.Equal(VeriFactuPdf.AvisoPendiente, pendiente.Aviso);
+        Assert.Equal("F2026/0007", pendiente.Numero);
+        var (sinVeriFactu, _, _) = ConstructorPdfFactura.Construir(f, Cliente, "E", "N", Emisor, null);
+        Assert.Equal("", sinVeriFactu.QrUrl);
+    }
+
+    [Fact]
+    public void LaUrlDelQrLlevaNifNumeroFechaEImporteDelEntorno()
+    {
+        Assert.Equal("https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&numserie=F2026%2F0007&fecha=03-08-2026&importe=1235.00",
+            ProConta.Facturacion.VeriFactu.QrVeriFactu.Url(ProConta.Facturacion.VeriFactu.EntornoVeriFactu.Pruebas, "b12345674", "F2026/0007", new DateTime(2026, 8, 3), 1235m));
+        Assert.StartsWith("https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?",
+            ProConta.Facturacion.VeriFactu.QrVeriFactu.Url(ProConta.Facturacion.VeriFactu.EntornoVeriFactu.Produccion, "B12345674", "1", new DateTime(2026, 8, 3), 1m));
+    }
+
+    [Fact]
     public void UnBorradorEsProforma()
     {
         var f = new FacturaVenta { Descripcion = "Prueba" };
