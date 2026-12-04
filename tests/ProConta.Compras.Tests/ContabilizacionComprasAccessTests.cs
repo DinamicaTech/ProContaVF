@@ -432,6 +432,36 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Corregida_en_su_trimestre_el_contra_asiento_y_el_nuevo_quedan_en_el_trimestre_cerrado()
+    {
+        // revision-incidencias 2026-12-04: cuando el 303 presentado ya la declaraba así, el cambio se queda en su trimestre.
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        var original = (await RecargarAsync(f.IdRegistro)).IdAsientoContable!.Value;
+        var fechaOriginal = (await new MotorAsientosAccess(Bd).ObtenerAsync(original))!.FechaContable;
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        var servicio = Servicio();
+        var g = await RecargarAsync(f.IdRegistro);
+        // Sin IVA: una sola base al 0 %.
+        g.Desgloses.Clear();
+        g.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 176m, 0m));
+        g.BaseImponible = 176m;
+        g.CuotaIva = 0m;
+        var r = await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EnSuTrimestre: true), guardarCambios: true);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Contains("3T", r.Valor.Aviso);
+        var motor = new MotorAsientosAccess(Bd);
+        Assert.Equal(fechaOriginal, (await motor.ObtenerAsync(r.Valor.IdContraAsiento!.Value))!.FechaContable);
+        Assert.Equal(fechaOriginal, (await motor.ObtenerAsync(r.Valor.IdAsiento!.Value))!.FechaContable);
+        Assert.NotNull(await motor.ObtenerAsync(original));
+        // Libro: los tres registros en el tercer trimestre, y la cuota se anula en él.
+        Assert.Equal(3, await Contar("SELECT COUNT(*) FROM IVASoportado AS i INNER JOIN PeriodosIVA AS p ON i.IdPeriodoIVA = p.IdPeriodoIVA WHERE p.Numero = 3"));
+        Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(CuotaSoportadaTotal) FROM IVASoportado"))));
+    }
+
+    [Fact]
     public async Task El_libro_de_iva_va_al_trimestre_de_la_fecha_del_asiento()
     {
         await EmpresaAsync(trimestreActivo: 3);

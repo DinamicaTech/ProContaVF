@@ -468,9 +468,12 @@
                             <TextBox Text="{Binding ImporteUnico, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}" Tag="base" GotKeyboardFocus="Campo_GotKeyboardFocus"
                                      ToolTip="Importe de la factura de importación, sin desglose de IVA" />
                             <TextBlock Text="En importación no hay desglose de IVA: el IVA de aduanas lo trae el DUA, que es una factura aparte del transitario." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <CheckBox Content="Con IVA de importación" IsChecked="{Binding ConIvaImportacion}" IsEnabled="{Binding Editable}" Margin="0,8,0,0"
+                                      ToolTip="Marcada, el 21 % (tipo general) del importe va a la 472 de importación. Sin marcar, la factura no lleva IVA y todo el importe va al gasto." />
                           </StackPanel>
 
                           <CheckBox Content="Inversión del sujeto pasivo" IsChecked="{Binding Isp}" IsEnabled="{Binding PuedeMarcarIsp}" Margin="0,0,0,8"
+                                    Visibility="{Binding NoEsImportacion, Converter={StaticResource Visible}}"
                                     ToolTip="{Binding AyudaIsp}" ToolTipService.ShowOnDisabled="True" />
                           <DockPanel Margin="0,0,0,8">
                             <TextBlock Text="Retención" Style="{StaticResource Etiqueta.Campo}" Width="110" VerticalAlignment="Center" />

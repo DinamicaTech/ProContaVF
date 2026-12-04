@@ -142,15 +142,18 @@ public static class AsientoCompra
 
         if (f.Operacion == OperacionCompra.Importacion)
         {
-            // Siempre al tipo general, lleve o no IVA desglosado (2026-10-31 07:46); sin 477.
+            // Con IVA, siempre al tipo general, lleve o no IVA desglosado (2026-10-31 07:46); sin 477. Sin IVA es la opción por defecto.
             var sujeto = total + (f.ImporteRetencion ?? 0m) - (f.Suplido ?? 0m);
-            var gasto = Importe.RedondearValor(sujeto / (1m + cuentas.TipoGeneral / 100m));
+            // Sin IVA (por defecto; revision-incidencias 2026-12-04): todo al gasto y al libro con base y sin cuota.
+            var gasto = f.ImportacionSinIva ? sujeto : Importe.RedondearValor(sujeto / (1m + cuentas.TipoGeneral / 100m));
             var textoGasto = Componer([abreviado ?? (string.IsNullOrWhiteSpace(cuentas.NombreGasto) ? "Gasto" : cuentas.NombreGasto.Trim()), nombre, fra], null);
             // El IVA va siempre a su 472, también si la actividad no lo deduce (propietario 2026-11-24 18:27): el libro lo marca como no
             // deducible y la liquidación del trimestre lo lleva a la 6341.
             Anadir(cuentas.Gasto, gasto, true, textoGasto, centro: cuentas.IdCentroCoste);
             Anadir(cuentas.Importacion, sujeto - gasto, true, Linea($"IVA importación {Pct(cuentas.TipoGeneral)}"));
-            tramos.Add(new TramoLibroCompra(cuentas.TipoGeneral, gasto, sujeto - gasto, 0m, cuentas.Importacion, null, Deducible: !cuentas.IvaNoDeducible));
+            tramos.Add(f.ImportacionSinIva
+                ? new TramoLibroCompra(0m, gasto, 0m, 0m, null, null, Deducible: !cuentas.IvaNoDeducible)
+                : new TramoLibroCompra(cuentas.TipoGeneral, gasto, sujeto - gasto, 0m, cuentas.Importacion, null, Deducible: !cuentas.IvaNoDeducible));
         }
         else
         {

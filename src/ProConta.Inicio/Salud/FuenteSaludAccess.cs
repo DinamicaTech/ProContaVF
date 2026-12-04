@@ -15,6 +15,14 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
     private const string NoAnulados = "a.EstadoAsiento <> 2";
     private readonly FuenteInicioAccess _inicio = new(bd);
 
+    /// <summary>
+    /// Condición SQL «el asiento a es una liquidación de IVA»: mueve la 4700 o la 4750, o es el asiento de una liquidación grabada
+    /// (LiquidacionesIva). Una liquidación a 0 € no toca la 4700 ni la 4750 y solo se reconoce por su registro (revision-incidencias 2026-12-04).
+    /// </summary>
+    internal static string LiquidacionIva(ISesionDatos s) =>
+        "(EXISTS (SELECT q.IdApunte FROM Apuntes AS q WHERE q.IdAsiento = a.IdAsiento AND LEFT(q.CuentaContable, 4) IN ('4700', '4750'))" +
+        (s.LeerEsquema().ExisteTabla("LiquidacionesIva") ? " OR EXISTS (SELECT l.IdLiquidacionIva FROM LiquidacionesIva AS l WHERE l.IdAsiento = a.IdAsiento))" : ")");
+
     private static string Ids(IEnumerable<EjercicioSociedad> e) => string.Join(", ", e.Select(x => x.IdSociedadEjercicio.ToString(CultureInfo.InvariantCulture)));
 
     public Task<IReadOnlyList<EjercicioSociedad>> EjerciciosAsync(string idSociedad, CancellationToken c = default) => _inicio.EjerciciosAsync(idSociedad, c);
@@ -41,7 +49,7 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
         bd.EjecutarAsync<IReadOnlyList<ApunteIva>>(async s => await s.ConsultarAsync(
             "SELECT a.FechaContable, p.CuentaContable, p.ImporteDebe, p.ImporteHaber FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento " +
             $"WHERE a.IdSociedadEjercicio = ? AND {Contabilizados} AND a.TipoAsiento <> 2 AND LEFT(p.CuentaContable, 3) IN ('472', '477') " +
-            "AND NOT EXISTS (SELECT q.IdApunte FROM Apuntes AS q WHERE q.IdAsiento = a.IdAsiento AND LEFT(q.CuentaContable, 4) IN ('4700', '4750'))",
+            $"AND NOT {LiquidacionIva(s)}",
             f => new ApunteIva(f.Fecha("FechaContable").Date, (f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m),
             ejercicio.IdSociedadEjercicio), c);
 
@@ -55,7 +63,9 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                     $"WHERE a.IdSociedadEjercicio IN ({Ids(ejercicios)}) AND {Contabilizados} AND a.TipoAsiento NOT IN (1, 2) " +
                     // Liquidación = deja el resultado del 303: abona la 4750 (a ingresar) o carga la 4700 (a compensar o devolver).
                     // El pago (4750 al debe contra el banco) y las compensaciones (4700 al haber) no lo son.
-                    "AND ((LEFT(p.CuentaContable, 4) = '4750' AND p.ImporteHaber > 0) OR (LEFT(p.CuentaContable, 4) = '4700' AND p.ImporteDebe > 0))",
+                    "AND ((LEFT(p.CuentaContable, 4) = '4750' AND p.ImporteHaber > 0) OR (LEFT(p.CuentaContable, 4) = '4700' AND p.ImporteDebe > 0)" +
+                    // O el asiento de una liquidación grabada, que a 0 € no toca ninguna de las dos (revision-incidencias 2026-12-04).
+                    (s.LeerEsquema().ExisteTabla("LiquidacionesIva") ? " OR EXISTS (SELECT l.IdLiquidacionIva FROM LiquidacionesIva AS l WHERE l.IdAsiento = a.IdAsiento))" : ")"),
                     f => new LiquidacionIva(anio.GetValueOrDefault(f.Entero("IdSociedadEjercicio")), f.Fecha("FechaContable").Date)))
                 .Distinct().ToList();
         }, c);
@@ -213,7 +223,7 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                 "SELECT a.FechaContable, p.CuentaContable, p.ImporteDebe, p.ImporteHaber, " +
                 "(SELECT COUNT(*) FROM IVASoportado AS v WHERE v.IdAsiento = a.IdAsiento) AS NS FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento " +
                 $"WHERE a.IdSociedadEjercicio = ? AND {Contabilizados} AND a.TipoAsiento <> 2 AND LEFT(p.CuentaContable, 3) IN ('472', '477') " +
-                "AND NOT EXISTS (SELECT q.IdApunte FROM Apuntes AS q WHERE q.IdAsiento = a.IdAsiento AND LEFT(q.CuentaContable, 4) IN ('4700', '4750'))",
+                $"AND NOT {LiquidacionIva(s)}",
                 f => new ApunteLibroIva(f.Fecha("FechaContable").Date, (f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m,
                     f.Entero("NS") > 0), id);
             return CuadreLibrosIva.Trimestres(rep.Select(x => (x.Fecha, x.Cuota)).ToList(), sop.Select(x => (x.Fecha, x.Cuota)).ToList(), apuntes);
@@ -328,10 +338,13 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
         // Los prefijos son solo cifras (se comprueba arriba), así que se escriben en la consulta.
         var filtro = string.Join(" OR ", limpios.Select(x => $"LEFT(p.CuentaContable, {x.Length}) = '{x}'"));
         return bd.EjecutarAsync<IReadOnlyList<ApunteCuenta>>(async s => await s.ConsultarAsync(
-            "SELECT a.IdSociedadEjercicio, a.IdAsiento, a.FechaContable, a.TipoAsiento, p.CuentaContable, p.ImporteDebe, p.ImporteHaber FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento " +
+            "SELECT a.IdSociedadEjercicio, a.IdAsiento, a.FechaContable, a.TipoAsiento, p.CuentaContable, p.ImporteDebe, p.ImporteHaber, " +
+            (s.LeerEsquema().ExisteTabla("LiquidacionesIva") ? "(SELECT COUNT(*) FROM LiquidacionesIva AS l WHERE l.IdAsiento = a.IdAsiento)" : "0") + " AS NL " +
+            "FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento " +
             $"WHERE a.IdSociedadEjercicio IN ({Ids(ejercicios)}) AND {Contabilizados} AND ({filtro})",
             f => new ApunteCuenta(anio.GetValueOrDefault(f.Entero("IdSociedadEjercicio")), f.Entero("IdAsiento"), f.Fecha("FechaContable").Date,
-                Convert.ToByte(f.Valor("TipoAsiento"), CultureInfo.InvariantCulture), (f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m)), c);
+                Convert.ToByte(f.Valor("TipoAsiento"), CultureInfo.InvariantCulture), (f.Texto("CuentaContable") ?? "").Trim(), f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m)
+            { DeLiquidacionIva = Convert.ToInt32(f.Valor("NL"), CultureInfo.InvariantCulture) > 0 }), c);
     }
 
     public Task<IReadOnlyDictionary<string, decimal?>> CuadradasAsync(EjercicioSociedad ejercicio, CancellationToken c = default) =>

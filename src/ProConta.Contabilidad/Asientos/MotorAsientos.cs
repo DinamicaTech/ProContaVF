@@ -49,6 +49,12 @@ public sealed record OpcionesLote(bool LibroExterno = false, bool DiferirSaldos 
     public const string MotorFacturasPendientes = "contabilidad/procesos/facturas-pendientes-recibir";
 
     /// <summary>
+    /// Motor propietario de los lotes de las facturas de compra (compras/factura-compra): puede pedir <see cref="TrimestreLiquidado"/>
+    /// para corregir una factura en su trimestre cerrado cuando el 303 presentado ya la recogía así (revision-incidencias 2026-12-04).
+    /// </summary>
+    public const string MotorFacturasCompra = "compras/factura-compra";
+
+    /// <summary>
     /// Si el asiento cae en el trimestre que liquida el lote (<see cref="TrimestreLiquidado"/>, contabilidad/procesos/liquidacion-iva
     /// 2026-11-16): ese asiento se admite aunque el trimestre esté cerrado, porque es el que cierra su declaración.
     /// </summary>
@@ -1278,6 +1284,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
     private static Error? ValidarLiquidacion(IdentidadLote lote, OpcionesLote? opciones) =>
         opciones?.TrimestreLiquidado is not null && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorLiquidacionIva, StringComparison.Ordinal)
             && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorFacturasPendientes, StringComparison.Ordinal)
+            && !string.Equals(lote.MotorPropietario, OpcionesLote.MotorFacturasCompra, StringComparison.Ordinal)
             ? new Error("Asientos.TrimestreLiquidadoNoPermitido", "Este lote no puede grabarse en un trimestre cerrado.", lote.ToString(),
                 "Solo la liquidación del IVA graba su propio asiento en el trimestre cerrado que liquida.",
                 "Fecha el asiento en el trimestre activo.")

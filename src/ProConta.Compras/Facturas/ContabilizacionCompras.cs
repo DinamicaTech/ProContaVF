@@ -59,7 +59,12 @@ public sealed record ComprobacionExportacion(IReadOnlyList<Error> Errores, Pregu
 /// <param name="EsProveedor">Respuesta a la pregunta 400/410: true pasa la 410 a una 400; false la deja como acreedor.</param>
 /// <param name="MotivoAjuste">Motivo del ajuste manual de un descuadre mayor de 0,03 €.</param>
 /// <param name="Masiva">En la exportación masiva no se pregunta: la factura que necesita respuesta queda pendiente.</param>
-public sealed record OpcionesExportacion(bool? EsProveedor = null, string? MotivoAjuste = null, bool Masiva = false);
+/// <param name="EnSuTrimestre">
+/// Re-exportar una factura cuyo asiento es de un trimestre cerrado del ejercicio dejando el contra-asiento y el asiento nuevo en
+/// ese trimestre, con la fecha del asiento actual (revision-incidencias 2026-12-04): para cuando el 303 presentado ya recogía la
+/// factura como queda ahora. Después hay que repetir la liquidación de ese trimestre. Sin él, van al trimestre activo.
+/// </param>
+public sealed record OpcionesExportacion(bool? EsProveedor = null, string? MotivoAjuste = null, bool Masiva = false, bool EnSuTrimestre = false);
 
 /// <summary>Lo que ha hecho la exportación o su deshacer, para avisar al operador.</summary>
 public sealed record ResultadoExportacionCompra(int? IdAsiento, int? IdContraAsiento, string Aviso, string? CuentaProveedor = null);
@@ -241,7 +246,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
         string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null;
-        if (f.Operacion == OperacionCompra.Importacion || f.InversionSujetoPasivo || f.Operacion == OperacionCompra.Intracomunitaria)
+        if ((f.Operacion == OperacionCompra.Importacion && !f.ImportacionSinIva) || f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria)
         {
             if (tipoGeneral is null)
                 errores.Add(new Error("Exportar.SinTipoGeneral", "El ejercicio no tiene tipo de IVA general ni tipos de IVA.", registro, null,
@@ -259,7 +264,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         string QueActividad(string que) => actividad?.Serie is null ? que : $"{que} de {actividad.Nombre}";
         if (f.Operacion == OperacionCompra.Importacion)
         {
-            importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
+            if (!f.ImportacionSinIva) importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
         }
         // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
         else if (f.Operacion == OperacionCompra.Intracomunitaria)
@@ -468,6 +473,22 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
 
         var estado = prep.Estado!;
         var cerrado = LoteCerrado(estado, config, ejercicio, hoy);
+        // Corrección en su trimestre cerrado: contra-asiento y asiento nuevo con la fecha del asiento actual.
+        int? suTrimestre = null;
+        if (cerrado && opciones.EnSuTrimestre && estado.IdAsiento is int idActual)
+        {
+            var actual = await motor.ObtenerAsync(idActual);
+            if (actual is null)
+                return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.SinAsientoAnterior", $"No encuentro el asiento {idActual} de la factura.", registro, null,
+                    "Revisa el asiento en Contabilidad."));
+            if (actual.FechaContable.Year != ejercicio)
+                return Resultado<ResultadoExportacionCompra>.Fallo(new Error("Exportar.SuTrimestreOtroEjercicio",
+                    $"El asiento {idActual} es del ejercicio {actual.FechaContable.Year}: solo se corrige en su trimestre una factura del ejercicio {ejercicio}.", registro,
+                    "La corrección en su trimestre deja el cambio en un trimestre cerrado del ejercicio en curso.", "Re-expórtala en el trimestre activo."));
+            suTrimestre = TrimestreContable.De(actual.FechaContable);
+            fecha = actual.FechaContable.Date;
+            propuesta = AsientoCompra.Construir(f, f.Ejercicio, cuentasCompra, fecha, opciones.MotivoAjuste)!;
+        }
         var generacion = estado.Generacion;
         var anulado = estado.IdAsientoAnulado;
         if (cerrado)
@@ -479,7 +500,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var libros = new List<LibroCompra>();
         if (anulado is int idAnulado)
         {
-            var contra = await ContraAsync(idAnulado, f, activo);
+            var contra = await ContraAsync(idAnulado, f, suTrimestre ?? activo);
             if (!contra.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(contra.Errores);
             asientos.Add(contra.Valor.Asiento);
             libros.Add(contra.Valor.Libro);
@@ -510,12 +531,15 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 }
                 await MarcarAsync(s, f.IdRegistro, true, generacion, ids[^1], anulado, _reloj.Ahora);
                 return Resultado.Correcto();
-            }));
+            }), suTrimestre is int tq ? new OpcionesLote(TrimestreLiquidado: tq) : null);
         if (!r.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(r.Errores);
         f.Contabilizada = true;
         var idAsiento = r.Valor[^1];
         int? idContra = r.Valor.Count > 1 ? r.Valor[0] : null;
-        var aviso = idContra is int ic && estado.DelErp
+        var aviso = suTrimestre is int q && idContra is int icq
+            ? $"Corregida en su trimestre ({q}T, cerrado): contra-asiento {icq} y asiento nuevo {idAsiento}, con fecha {fecha:dd/MM/yyyy}. " +
+              $"Repite la liquidación del IVA del {q}T en Contabilidad › Liquidación de IVA para que recoja el cambio."
+            : idContra is int ic && estado.DelErp
             ? $"El asiento {estado.IdAsiento} es del ERP: queda como estaba y he hecho el contra-asiento {ic} ({Nombre(asientos[0].FechaContable)}) y el asiento nuevo {idAsiento} ({Nombre(fecha)})."
             : idContra is int ic2 && cerrado
             ? $"El asiento anterior es de un trimestre cerrado: queda como estaba y he hecho el contra-asiento {ic2} ({Nombre(asientos[0].FechaContable)}) y el asiento nuevo {idAsiento} ({Nombre(fecha)})."
