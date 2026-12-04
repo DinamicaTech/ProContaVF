@@ -1,0 +1,344 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.ListaAsientos.PantallaListaAsientos"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             x:Name="Raiz" Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Etiqueta.Filtro" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style x:Key="Titulo.Bloque" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Setter Property="Margin" Value="0,10,0,4" />
+    </Style>
+    <!-- Las filas de grupo destacan con su subtotal. -->
+    <Style x:Key="Fila.Asientos" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EsGrupo}" Value="True">
+          <Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Marcas" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Setter Property="ToolTip" Value="{Binding AyudaMarcas}" />
+    </Style>
+    <!-- Un grupo de vistas rápidas: botones segmentados con su recuento. -->
+    <DataTemplate x:Key="Plantilla.Vista">
+      <RadioButton Style="{StaticResource Segmento}" IsChecked="{Binding Elegida, Mode=OneWay}" Command="{Binding Elegir}" CommandParameter="{Binding Vista}" ToolTip="{Binding Ayuda}"
+                   GroupName="VistasAsientos">
+        <TextBlock>
+          <Run Text="{Binding Texto, Mode=OneWay}" />
+          <Run Text="{Binding Recuento, Mode=OneWay}" Foreground="{StaticResource Pincel.Apagado}" />
+        </TextBlock>
+      </RadioButton>
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="Panel.Vistas"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+
+    <ContextMenu x:Key="Menu.Asientos">
+      <MenuItem Header="{Binding TituloMenu}" IsEnabled="False" />
+      <Separator />
+      <MenuItem Header="{Binding AccionVer.Texto}" Command="{Binding AccionVer.Comando}" ToolTip="{Binding AccionVer.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Doble clic" />
+      <MenuItem Header="{Binding AccionModificar.Texto}" Command="{Binding AccionModificar.Comando}" ToolTip="{Binding AccionModificar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Modificar}" />
+      <MenuItem Header="{Binding AccionBase.Texto}" Command="{Binding AccionBase.Comando}" ToolTip="{Binding AccionBase.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Base}" />
+      <Separator />
+      <MenuItem Header="{Binding AccionRevisado.Texto}" Command="{Binding AccionRevisado.Comando}" ToolTip="{Binding AccionRevisado.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Revisado}" />
+      <MenuItem Header="{Binding AccionParaRevisar.Texto}" Command="{Binding AccionParaRevisar.Comando}" ToolTip="{Binding AccionParaRevisar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.ParaRevisar}" />
+      <MenuItem Header="{Binding AccionQuitarMarca.Texto}" Command="{Binding AccionQuitarMarca.Comando}" ToolTip="{Binding AccionQuitarMarca.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.QuitarMarca}" />
+      <Separator Visibility="{Binding Origen.HayAlguna, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Asientos.Factura}" Header="{Binding Origen.VerFactura.Texto}" Command="{Binding Origen.VerFactura.Comando}" ToolTip="{Binding Origen.VerFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.VerFactura.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Asientos.IrFactura}" Header="{Binding Origen.IrFactura.Texto}" Command="{Binding Origen.IrFactura.Comando}" ToolTip="{Binding Origen.IrFactura.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrFactura.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Asientos.LineaN43}" Header="{Binding Origen.IrLineaN43.Texto}" Command="{Binding Origen.IrLineaN43.Comando}" ToolTip="{Binding Origen.IrLineaN43.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrLineaN43.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Asientos.IrNominas}" Header="{Binding Origen.IrNominas.Texto}" Command="{Binding Origen.IrNominas.Comando}" ToolTip="{Binding Origen.IrNominas.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrNominas.Visible, Converter={StaticResource Visible}}" />
+      <MenuItem InputGestureText="{pc:Tecla Asientos.IrProceso}" Header="{Binding Origen.IrProceso.Texto}" Command="{Binding Origen.IrProceso.Comando}" ToolTip="{Binding Origen.IrProceso.Ayuda}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Origen.IrProceso.Visible, Converter={StaticResource Visible}}" />
+      <Separator />
+      <MenuItem Header="{Binding AccionDiario.Texto}" Command="{Binding AccionDiario.Comando}" ToolTip="{Binding AccionDiario.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Diario}" />
+      <MenuItem Header="{Binding AccionLote.Texto}" Command="{Binding AccionLote.Comando}" ToolTip="{Binding AccionLote.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Lote}" />
+      <MenuItem Header="{Binding AccionCopiar.Texto}" Command="{Binding AccionCopiar.Comando}" ToolTip="{Binding AccionCopiar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+C" />
+      <Separator />
+      <MenuItem Header="{Binding AccionAnular.Texto}" Command="{Binding AccionAnular.Comando}" ToolTip="{Binding AccionAnular.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Anular}" />
+      <MenuItem Header="{Binding AccionEliminar.Texto}" Command="{Binding AccionEliminar.Comando}" ToolTip="{Binding AccionEliminar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Eliminar}"
+                Foreground="{StaticResource Pincel.RojoError}" />
+    </ContextMenu>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, ElementName=Raiz}" />
+    <pc:Atajo Id="Asientos.Revisado" Command="{Binding AccionRevisado.Comando}" />
+    <pc:Atajo Id="Asientos.ParaRevisar" Command="{Binding AccionParaRevisar.Comando}" />
+    <pc:Atajo Id="Asientos.QuitarMarca" Command="{Binding AccionQuitarMarca.Comando}" />
+    <pc:Atajo Id="Asientos.Modificar" Command="{Binding AccionModificar.Comando}" />
+    <pc:Atajo Id="Asientos.Base" Command="{Binding AccionBase.Comando}" />
+    <pc:Atajo Id="Asientos.Factura" Command="{Binding Origen.VerFactura.Comando}" />
+    <pc:Atajo Id="Asientos.IrFactura" Command="{Binding Origen.IrFactura.Comando}" />
+    <pc:Atajo Id="Asientos.LineaN43" Command="{Binding Origen.IrLineaN43.Comando}" />
+    <pc:Atajo Id="Asientos.IrNominas" Command="{Binding Origen.IrNominas.Comando}" />
+    <pc:Atajo Id="Asientos.IrProceso" Command="{Binding Origen.IrProceso.Comando}" />
+    <pc:Atajo Id="Asientos.Diario" Command="{Binding AccionDiario.Comando}" />
+    <pc:Atajo Id="Asientos.Lote" Command="{Binding AccionLote.Comando}" />
+    <pc:Atajo Id="Asientos.Anular" Command="{Binding AccionAnular.Comando}" />
+    <pc:Atajo Id="Asientos.Eliminar" Command="{Binding AccionEliminar.Comando}" />
+    <pc:Atajo Id="Asientos.NuevoAsiento" Command="{Binding NuevoAsientoCommand}" />
+    <pc:Atajo Id="Asientos.Exportar" Command="{Binding ExportarCommand}" />
+    <pc:Atajo Id="Asientos.Borrados" Command="{Binding BorradosCommand}" />
+    <pc:Atajo Id="Asientos.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Columnas…" Click="Columnas_Click" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.layout}"
+                  ToolTip="Elige qué columnas se ven. La elección se guarda para ti" />
+          <Button Content="Asientos borrados…" Command="{Binding BorradosCommand}" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.trash}"
+                  ToolTip="{pc:Tecla Asientos.Borrados, Texto='Consulta los asientos eliminados, con el motivo, quién y cuándo'}" />
+          <Button Content="Exportar…" Command="{Binding ExportarCommand}" Margin="0,0,8,0" pc:Iconos.Icono="{StaticResource Icono.dl}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="{pc:Tecla Asientos.Exportar, Texto='Exporta a PDF o a Excel los asientos de la lista, con las columnas que se ven y sus totales'}" />
+          <Button Content="Nuevo asiento" Command="{Binding NuevoAsientoCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
+                  ToolTip="{pc:Tecla Asientos.NuevoAsiento, Texto='Abre la pantalla de asiento manual en una pestaña nueva. Al guardar, el asiento aparece aquí'}" />
+        </StackPanel>
+        <TextBlock Text="Asientos" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+        <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+
+    <!-- Vistas rápidas con su recuento -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,7">
+      <WrapPanel>
+        <TextBlock Text="Grabados" Style="{StaticResource Etiqueta.Filtro}" />
+        <Border Style="{StaticResource Segmentado}" Margin="0,0,14,4">
+          <ItemsControl ItemsSource="{Binding VistasGrabados}" ItemTemplate="{StaticResource Plantilla.Vista}" ItemsPanel="{StaticResource Panel.Vistas}" Focusable="False" />
+        </Border>
+        <TextBlock Text="Para revisar" Style="{StaticResource Etiqueta.Filtro}" />
+        <Border Style="{StaticResource Segmentado}" Margin="0,0,14,4">
+          <ItemsControl ItemsSource="{Binding VistasParaRevisar}" ItemTemplate="{StaticResource Plantilla.Vista}" ItemsPanel="{StaticResource Panel.Vistas}" Focusable="False" />
+        </Border>
+        <TextBlock Text="Revisión" Style="{StaticResource Etiqueta.Filtro}" />
+        <Border Style="{StaticResource Segmentado}" Margin="0,0,0,4">
+          <ItemsControl ItemsSource="{Binding VistasRevision}" ItemTemplate="{StaticResource Plantilla.Vista}" ItemsPanel="{StaticResource Panel.Vistas}" Focusable="False" />
+        </Border>
+      </WrapPanel>
+    </Border>
+
+    <!-- Filtros -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,7">
+      <StackPanel>
+        <WrapPanel>
+          <Grid Width="260" Margin="0,0,10,4">
+            <TextBox x:Name="CajaBusqueda" Text="{Binding TextoFiltro, UpdateSourceTrigger=PropertyChanged, Delay=300}" Padding="28,0,6,0" AutomationProperties.Name="Buscar"
+                     ToolTip="Busca en el número, la descripción, las notas, las cuentas, los conceptos, los documentos y los importes. Con # delante (#125), solo el asiento 125 (Ctrl+F)" />
+            <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Tipo" Style="{StaticResource Etiqueta.Filtro}" />
+            <ComboBox Width="190" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" AutomationProperties.Name="Tipo"
+                      ToolTip="«Manual» o el módulo que generó el asiento; tras «Procesos», cada proceso" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Operador" Style="{StaticResource Etiqueta.Filtro}" />
+            <ComboBox Width="130" ItemsSource="{Binding Operadores}" SelectedItem="{Binding Operador}" AutomationProperties.Name="Operador" ToolTip="Quién grabó el asiento" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Ejercicio" Style="{StaticResource Etiqueta.Filtro}" />
+            <ComboBox Width="90" ItemsSource="{Binding Ejercicios}" SelectedItem="{Binding Ejercicio}" AutomationProperties.Name="Ejercicio" ToolTip="El ejercicio de trabajo, el anterior o los dos" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Fecha" Style="{StaticResource Etiqueta.Filtro}" />
+            <TextBox Width="96" Text="{Binding FechaDesde, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Fecha contable desde"
+                     ToolTip="Fecha contable desde (dd/mm/aaaa); se aplica al salir del campo" />
+            <TextBlock Text="a" Style="{StaticResource Etiqueta.Filtro}" Margin="6,0,6,0" />
+            <TextBox Width="96" Text="{Binding FechaHasta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Fecha contable hasta"
+                     ToolTip="Fecha contable hasta (dd/mm/aaaa)" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Grabado" Style="{StaticResource Etiqueta.Filtro}" />
+            <TextBox Width="96" Text="{Binding GrabadoDesde, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Grabado desde"
+                     ToolTip="Día de grabación desde (dd/mm/aaaa)" />
+            <TextBlock Text="a" Style="{StaticResource Etiqueta.Filtro}" Margin="6,0,6,0" />
+            <TextBox Width="96" Text="{Binding GrabadoHasta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Grabado hasta"
+                     ToolTip="Día de grabación hasta (dd/mm/aaaa)" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+            <TextBlock Text="Agrupar" Style="{StaticResource Etiqueta.Filtro}" />
+            <ComboBox Width="170" ItemsSource="{Binding Agrupaciones}" SelectedItem="{Binding Agrupacion}" DisplayMemberPath="Texto" AutomationProperties.Name="Agrupar"
+                      ToolTip="Agrupa la lista con un subtotal por grupo" />
+          </StackPanel>
+          <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" Margin="0,0,10,4" />
+        </WrapPanel>
+        <DockPanel Margin="0,2,0,0" Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}">
+          <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Quitar los filtros" Command="{Binding QuitarFiltrosCommand}" VerticalAlignment="Center"
+                  ToolTip="{pc:Tecla Asientos.QuitarFiltros, Texto='Quita la vista rápida y todos los filtros'}" />
+          <pc:Etiqueta Content="{Binding FiltroLote}" ComandoQuitar="{Binding QuitarLoteCommand}" AyudaQuitar="Vuelve a todos los asientos" HorizontalAlignment="Left"
+                       Visibility="{Binding HayFiltroLote, Converter={StaticResource Visible}}" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Pie: totales de la lista y de la selección -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding ResumenSeleccion}" Foreground="{StaticResource Pincel.Azul}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"
+                   ToolTip="Suma de los asientos seleccionados (Ctrl o Mayús para seleccionar varios)" />
+        <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="Asientos de la lista, su importe (Debe = Haber) y sus apuntes" />
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="160" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="300" MinHeight="120" />
+      </Grid.RowDefinitions>
+
+      <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding TextoAccionEstado}"
+                      AyudaAccion="Quita la vista rápida y todos los filtros" ComandoAccion="{Binding QuitarFiltrosCommand}">
+        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="asientos" TituloExportacion="Asientos" RowStyle="{StaticResource Fila.Asientos}"
+                          IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" AutomationProperties.Name="Asientos"
+                          HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Asientos}" CanUserSortColumns="{Binding PuedeOrdenar}"
+                          SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
+                          PreviewKeyDown="Tabla_PreviewKeyDown">
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Nº" Binding="{Binding Numero}" SortMemberPath="NumeroOrden" Width="76" MinWidth="60" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="numero"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Número del asiento (Asientos.IdAsiento)" />
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="100" MinWidth="90" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
+                                pc:TablaProConta.Ayuda="Fecha contable: decide el periodo y el trimestre de IVA" />
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="170" MinWidth="80" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo"
+                                pc:TablaProConta.Ayuda="«Manual» o el módulo que lo generó; los de un proceso, con el nombre del proceso" />
+            <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="descripcion"
+                                pc:TablaProConta.SiempreVisible="True" pc:TablaProConta.Ayuda="Descripción del asiento; en la fila de un grupo, el grupo y cuántos asientos tiene" />
+            <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" SortMemberPath="ImporteOrden" Width="112" MinWidth="96" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="importe"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Total al Debe (igual al Haber); en un grupo, su subtotal" />
+            <DataGridTextColumn Header="Ap." Binding="{Binding Apuntes}" SortMemberPath="ApuntesOrden" Width="52" MinWidth="44" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="apuntes"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Número de apuntes del asiento" />
+            <DataGridTextColumn Header="Grabado" Binding="{Binding Grabado}" SortMemberPath="GrabadoOrden" Width="136" MinWidth="120" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="grabado"
+                                pc:TablaProConta.Ayuda="Día y hora del alta del asiento (no cambia nunca)" />
+            <DataGridTextColumn Header="Por" Binding="{Binding Operador}" Width="100" MinWidth="60" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="operador"
+                                pc:TablaProConta.Ayuda="Quién grabó el asiento" />
+            <DataGridTextColumn Header="Marcas" Binding="{Binding Marcas}" Width="90" MinWidth="60" ElementStyle="{StaticResource Celda.Marcas}" pc:TablaProConta.Clave="marcas"
+                                pc:TablaProConta.Ayuda="✓ revisado · ⚑ para revisar · ✎ corregido a mano · ✍ modificado a mano · 🔒 periodo cerrado · ⚠ fecha contable de un trimestre anterior al de grabación" />
+            <DataGridTextColumn Header="Revisión" Binding="{Binding Revision}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="revision"
+                                pc:TablaProConta.OcultaDeFabrica="True" pc:TablaProConta.Ayuda="Estado de la revisión: quién y cuándo" />
+            <DataGridTextColumn Header="Modificado" Binding="{Binding Modificado}" Width="136" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="modificado"
+                                pc:TablaProConta.OcultaDeFabrica="True" pc:TablaProConta.Ayuda="Último cambio del asiento" />
+            <DataGridTextColumn Header="Lote" Binding="{Binding Lote}" Width="160" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="lote"
+                                pc:TablaProConta.OcultaDeFabrica="True" pc:TablaProConta.Ayuda="Proceso y ejecución del asiento automático" />
+            <DataGridTextColumn Header="Ejercicio" Binding="{Binding Ejercicio}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="ejercicio"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.OcultaDeFabrica="True" pc:TablaProConta.Ayuda="Ejercicio del asiento" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </pc:VistaEstado>
+
+      <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+                    ToolTip="Arrastra para repartir el alto entre la lista y el asiento elegido" />
+
+      <!-- Detalle del asiento elegido, a todo el ancho -->
+      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource Pincel.Fondo}">
+        <StackPanel Margin="16,10">
+          <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}}"
+                     Text="Elige un asiento para ver aquí sus datos, sus apuntes y sus cambios. Con Ctrl o Mayús eliges varios y ves el resumen por tipo." />
+          <DockPanel Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+            <Border DockPanel.Dock="Right" Background="{StaticResource Pincel.AzulSuave}" CornerRadius="9" Padding="9,1" VerticalAlignment="Center"
+                    Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding ChipsDetalle}" Foreground="{StaticResource Pincel.Azul}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" />
+            </Border>
+            <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+
+          <!-- Un asiento: datos, apuntes y cambios en tres columnas -->
+          <Grid Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}" Margin="0,6,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="3*" MinWidth="260" />
+              <ColumnDefinition Width="4*" MinWidth="320" />
+              <ColumnDefinition Width="3*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,16,0">
+              <TextBlock Text="DATOS" Style="{StaticResource Titulo.Bloque}" />
+              <ItemsControl ItemsSource="{Binding DatosDetalle}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,1">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Etiqueta}" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Valor}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+              <TextBlock Text="APUNTES" Style="{StaticResource Titulo.Bloque}" />
+              <ItemsControl ItemsSource="{Binding ApuntesDetalle}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="0,0,0,1" Padding="0,3" ToolTip="{Binding Ayuda}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="92" /><ColumnDefinition Width="92" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Cuenta}" Style="{StaticResource Texto.Mono}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" Margin="4,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Debe}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="3" Text="{Binding Haber}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid Margin="0,3,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="92" /><ColumnDefinition Width="92" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="1" Text="Total" FontWeight="SemiBold" Margin="4,0" />
+                <TextBlock Grid.Column="2" Text="{Binding TotalDebeDetalle}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="{Binding TotalHaberDetalle}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="CAMBIOS" Style="{StaticResource Titulo.Bloque}" />
+              <TextBlock Text="Sin cambios registrados." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayHistorial, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+              <ItemsControl ItemsSource="{Binding Historial}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,4" ToolTip="{Binding Detalle}">
+                      <Run Text="{Binding Cuando, Mode=OneWay}" FontFamily="{StaticResource Fuente.Mono}" Foreground="{StaticResource Pincel.Apagado}" />
+                      <Run Text="·" />
+                      <Run Text="{Binding Operador, Mode=OneWay}" FontWeight="SemiBold" />
+                      <Run Text="·" />
+                      <Run Text="{Binding Texto, Mode=OneWay}" />
+                    </TextBlock>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Grid>
+
+          <!-- Varios asientos: resumen por tipo -->
+          <StackPanel Visibility="{Binding DetalleVarios, Converter={StaticResource Visible}}" MaxWidth="620" HorizontalAlignment="Left">
+            <TextBlock Text="RESUMEN POR TIPO" Style="{StaticResource Titulo.Bloque}" />
+            <ItemsControl ItemsSource="{Binding ResumenTipos}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="0,0,0,1" Padding="0,3">
+                    <Grid>
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="120" /></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Tipo}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Asientos}" HorizontalAlignment="Right" ToolTip="Asientos" />
+                      <TextBlock Grid.Column="2" Text="{Binding Importe}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" ToolTip="Importe" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="El clic derecho marca todos los seleccionados como revisados o para revisar, los copia o, si son manuales, los elimina." />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -142,6 +142,10 @@ public sealed class AccionDiarioVM : ModeloVista
     public string? Motivo => _motivo;
     public ICommand Comando { get; }
 
+    private bool _visible = true;
+    /// <summary>Si la opción se enseña en el menú (las de origen, solo las del tipo del asiento).</summary>
+    public bool Visible { get => _visible; set => Fijar(ref _visible, value); }
+
     /// <summary>Pone el texto de la acción y por qué no se puede (null: se puede).</summary>
     public void Poner(string texto, string? motivo)
     {

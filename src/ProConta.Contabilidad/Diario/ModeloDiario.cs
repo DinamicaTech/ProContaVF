@@ -116,7 +116,28 @@ public sealed class AsientoDiario
     public DateTime? ModificadoEl { get; init; }
     public int Version { get; init; }
     public string? Plantilla { get; init; }
+    /// <summary>Cambiado a mano después de grabarse (Asientos.ModificadoAMano).</summary>
+    public bool ModificadoAMano { get; init; }
+    // Marca de revisión (contabilidad/pantalla-de-asientos): se cambia en memoria al marcar, sin volver a leer.
+    public string? RevisadoPor { get; set; }
+    public DateTime? RevisadoEl { get; set; }
+    public string? ParaRevisarPor { get; set; }
+    public DateTime? ParaRevisarEl { get; set; }
+    public string? NotaParaRevisar { get; set; }
     public List<ApunteDiario> Apuntes { get; } = [];
+
+    /// <summary>Estado de revisión con la regla derivada de los automáticos sin tocar.</summary>
+    public EstadoRevision Revision => RevisionAsiento.Estado(EsAutomatico, ModificadoAMano, CorregidoAMano, RevisadoPor, ParaRevisarPor);
+
+    /// <summary>Pone en memoria la marca que acaba de guardar el motor.</summary>
+    public void Marcar(MarcaRevision marca, string operador, DateTime cuando, string? nota)
+    {
+        RevisadoPor = marca == MarcaRevision.Revisado ? operador : null;
+        RevisadoEl = marca == MarcaRevision.Revisado ? cuando : null;
+        ParaRevisarPor = marca == MarcaRevision.ParaRevisar ? operador : null;
+        ParaRevisarEl = marca == MarcaRevision.ParaRevisar ? cuando : null;
+        NotaParaRevisar = marca == MarcaRevision.ParaRevisar && !string.IsNullOrWhiteSpace(nota) ? nota.Trim() : null;
+    }
 
     /// <summary>Añade apuntes al asiento (los enlaza con él) y lo devuelve.</summary>
     public AsientoDiario Con(params ApunteDiario[] apuntes)

@@ -70,6 +70,17 @@ public static class ExportacionDiario
 
     public static string NombreMes(int mes) => _meses[Math.Clamp(mes, 1, 12) - 1];
 
+    /// <summary>Estilo de los PDF de listados de asientos (Diario y pantalla Asientos): filas de grupo «g», de subtotal «t» y de total «f».</summary>
+    internal const string EstiloPdf =
+        "body{font:8.5pt 'Segoe UI',Arial,sans-serif;color:#16213A;margin:0}h1{font-size:14pt;margin:0 0 2pt}p{margin:0 0 6pt;color:#3B4252}" +
+        "table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{page-break-inside:avoid}" +
+        "th{text-align:left;border-bottom:1pt solid #16213A;padding:3pt 4pt;font-size:8pt;white-space:nowrap}" +
+        "td{padding:2pt 4pt;border-bottom:.4pt solid #E1DDD2;vertical-align:top}.n{text-align:right;white-space:nowrap}.m{font-family:Consolas,monospace;white-space:nowrap}" +
+        "tr.g td{background:#F3F0E9;font-weight:600;border-top:.6pt solid #7A8090}tr.t td{background:#ECE8DE;font-weight:600}tr.f td{border-top:1pt solid #16213A;font-weight:700}";
+
+    /// <summary>Escapa solo lo que rompe el HTML: el documento va en UTF-8, así que los acentos y «·» se dejan como están.</summary>
+    internal static string E(string? t) => (t ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+
     /// <summary>Apuntes que salen en la exportación, en su orden: en la vista por asiento, cada asiento completo; en lista, los que cumplen el filtro.</summary>
     public static IEnumerable<ApunteDiario> Apuntes(VistaDiario vista, bool porAsiento) =>
         porAsiento ? vista.Asientos.SelectMany(a => a.Asiento.Apuntes) : vista.Apuntes;
@@ -82,16 +93,8 @@ public static class ExportacionDiario
     /// </summary>
     public static string Html(CabeceraExportacionDiario cabecera, IReadOnlyList<ColumnaDiario> columnas, VistaDiario vista, IReadOnlyList<ApunteDiario>? ordenLista = null)
     {
-        // Solo lo que rompe el HTML: el documento va en UTF-8, así que los acentos y «·» se dejan como están.
-        static string E(string? t) => (t ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
         var sb = new StringBuilder();
-        sb.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Diario</title><style>")
-          .Append("body{font:8.5pt 'Segoe UI',Arial,sans-serif;color:#16213A;margin:0}h1{font-size:14pt;margin:0 0 2pt}p{margin:0 0 6pt;color:#3B4252}")
-          .Append("table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{page-break-inside:avoid}")
-          .Append("th{text-align:left;border-bottom:1pt solid #16213A;padding:3pt 4pt;font-size:8pt;white-space:nowrap}")
-          .Append("td{padding:2pt 4pt;border-bottom:.4pt solid #E1DDD2;vertical-align:top}.n{text-align:right;white-space:nowrap}.m{font-family:Consolas,monospace;white-space:nowrap}")
-          .Append("tr.g td{background:#F3F0E9;font-weight:600;border-top:.6pt solid #7A8090}tr.t td{background:#ECE8DE;font-weight:600}tr.f td{border-top:1pt solid #16213A;font-weight:700}")
-          .Append("</style></head><body>");
+        sb.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Diario</title><style>").Append(EstiloPdf).Append("</style></head><body>");
         sb.Append("<h1>Diario · ").Append(E(cabecera.RazonSocial)).Append("</h1><p>")
           .Append(E($"Ejercicio {cabecera.Ejercicios} · {cabecera.Periodo}" + (cabecera.Filtros.Length > 0 ? $" · Filtros: {cabecera.Filtros}" : "")
                     + $" · {(cabecera.PorAsiento ? "Por asiento" : "Lista de apuntes")} · generado el {cabecera.Generado:dd/MM/yyyy HH:mm}"))

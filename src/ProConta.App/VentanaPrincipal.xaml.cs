@@ -91,6 +91,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Mayor.ModuloMayor _mayor;
     private readonly ProConta.Contabilidad.UI.Asientos.ModuloAsientos _asientos;
     private readonly ProConta.Contabilidad.UI.Diario.ModuloDiario _diario;
+    private readonly ProConta.Contabilidad.UI.ListaAsientos.ModuloListaAsientos _listaAsientos;
     private readonly ProConta.Contabilidad.UI.Liquidacion.ModuloLiquidacionIva _liquidacionIva;
     private readonly ProConta.Contabilidad.UI.ModelosTributarios.ModuloModelosTributarios _modelos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
@@ -236,6 +237,11 @@ public partial class VentanaPrincipal : Window
         _enlacesOrigen = new ProConta.Contabilidad.UI.Asientos.EnlacesOrigenAsiento(new DocumentosOrigenAsiento(bd), Avisar)
         {
             VerLineasN43 = ids => _ = _lineasN43!.AbrirLineasAsync(ids),
+            IrFacturaVenta = id => _facturacion!.AbrirFactura(id),
+            IrFacturaCompra = id => _compras!.AbrirFactura(id),
+            IrNominas = lote => { if (IdDeLote(lote) is { } id) _nominas!.Abrir(id); else Avisar($"No encuentro la importación de nóminas de este asiento (referencia «{lote.ClaveEjecucion}»)."); },
+            IrProceso = lote => ProcesoDelLote(lote)?.Invoke(),
+            PorQueNoProceso = lote => ProcesoDelLote(lote) is null ? "Este proceso no tiene una pantalla que abrir" : null,
         };
         _mayor.Enlaces = _enlacesOrigen;
         _terceros.MayorEmbebido = cuentas => _mayor.CrearEmbebido(cuentas);
@@ -497,6 +503,8 @@ public partial class VentanaPrincipal : Window
         _asientos.ParaEjercicio = ejercicioAsiento => (
             new ProConta.Contabilidad.UI.Asientos.FuenteAsientoManualAccess(bd, ejercicioAsiento, new Actor(sesion.NombreOperador)),
             new ProConta.Contabilidad.UI.Asientos.DialogosAsiento(cuentas, new CatalogoCentrosCosteAccess(bd), ejercicioAsiento, () => this));
+        var anulacion = new ProConta.Contabilidad.ListaAsientos.AnulacionAsiento(new ProConta.Contabilidad.Plantillas.ServicioPlantillasAsiento(bd), new MotorAsientosAccess(bd));
+        Func<int, DateTime, string, Task<Resultado<int>>> anularAsiento = (id, fecha, motivo) => anulacion.AnularAsync(id, fecha, motivo, new Actor(sesion.NombreOperador));
         _diario = new ProConta.Contabilidad.UI.Diario.ModuloDiario(
             new ProConta.Contabilidad.UI.Diario.ContextoDiario(new ProConta.Contabilidad.Diario.FuenteDiarioAccess(bd), new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
                 contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar),
@@ -510,10 +518,23 @@ public partial class VentanaPrincipal : Window
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true }); }
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Avisar($"Fichero guardado en {ruta}, pero Windows no lo ha podido abrir (no hay un programa asociado a ese tipo de fichero). Ábrelo desde el Explorador de Windows."); }
             },
-            PorQueNoAbrirOrigen = asiento => OrigenDelDiario(asiento) is null ? PorQueNoSeAbreElOrigen(asiento) : null,
-            AbrirOrigen = asiento => OrigenDelDiario(asiento)?.Invoke(),
             Enlaces = _enlacesOrigen,
+            Anular = anularAsiento,
         };
+        // Asientos (contabilidad/pantalla-de-asientos): lo grabado por fecha de grabación, para revisarlo; mismas fuentes y opciones de origen que el Diario.
+        _listaAsientos = new ProConta.Contabilidad.UI.ListaAsientos.ModuloListaAsientos(
+            new ProConta.Contabilidad.UI.Diario.ContextoDiario(new ProConta.Contabilidad.Diario.FuenteDiarioAccess(bd), new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar),
+            _area, new ProConta.Contabilidad.UI.Diario.DialogosDiario(cuentas, new CatalogoCentrosCosteAccess(bd), () => this))
+        {
+            Asientos = _asientos,
+            Diario = _diario,
+            HtmlAPdf = _diario.HtmlAPdf,
+            AbrirFichero = _diario.AbrirFichero,
+            Enlaces = _enlacesOrigen,
+            Anular = anularAsiento,
+        };
+        var abrirListaAsientos = new ComandoDelegado(() => _listaAsientos.Abrir());
         var abrirDiario = new ComandoDelegado(() => _diario.Abrir());
         accionesPlantillas.VerAsientos = nombre => _diario.AbrirConPlantilla(nombre);
         // Liquidación de IVA (contabilidad/procesos/liquidacion-iva): un asiento por trimestre, como lote regenerable; activa el trimestre siguiente.
@@ -844,6 +865,9 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Diario", null, true, false,
                 "Todos los apuntes del ejercicio, por asiento o en lista: filtros, sumas, ficha del asiento con edición rápida, asientos borrados y exportación a PDF o Excel",
                 abrirDiario, EsHija: true),
+            new OpcionNavegacion("Asientos", null, true, false,
+                "Los asientos por fecha de grabación, para revisar lo que se ha hecho: vistas rápidas (hoy, para revisar, sin revisar…), marca de revisado (F4), filtros, agrupación y el origen de cada asiento",
+                abrirListaAsientos, EsHija: true),
             new OpcionNavegacion("Liquidación de IVA", null, true, false,
                 "Procesos contables › Liquidación de IVA: un asiento por trimestre que salda las 472 y 477, lleva lo no deducible a la 6341 y el resultado a la 4750 o la 4700; importe ajustable a lo presentado y activación del trimestre siguiente",
                 abrirLiquidacionIva, EsHija: true),
@@ -1264,30 +1288,28 @@ public partial class VentanaPrincipal : Window
     /// Genera el balance del ejercicio de trabajo, lo guarda en Documentos\ProContaVF\Informes y lo abre con Excel. En la barra de
     /// estado dice los totales (activo y patrimonio neto y pasivo, o el resultado) y si hay cuentas sin clasificar.
     /// </summary>
-    /// <summary>
-    /// Cómo abrir el documento que generó un asiento automático desde el Diario, o null si no se puede: la factura de venta (la clave del
-    /// lote es su IdFactura), la factura de compra (su IdRegistro), la línea N43 (su Id) y la importación de nóminas (la clave empieza
-    /// por su Id). Compras y bancos, desde contabilidad/asientos 2026-11-30.
-    /// </summary>
-    private Action? OrigenDelDiario(ProConta.Contabilidad.Diario.AsientoDiario asiento)
-    {
-        var clave = (asiento.ClaveEjecucion ?? "").Split('.')[0];
-        if (!int.TryParse(clave, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) || id <= 0) return null;
-        return asiento.MotorPropietario switch
-        {
-            AsientoVenta.MotorPropietario => () => _facturacion.AbrirFactura(id),
-            AsientoCompra.MotorPropietario => () => _compras.AbrirFactura(id),
-            ProConta.Norma43.Conciliacion.ServicioConciliacionN43.MotorPropietario => () => _ = _lineasN43.AbrirLineasAsync([id]),
-            ProConta.Nominas.Contabilizacion.ServicioContabilizacionNominas.MotorPropietario => () => _nominas.Abrir(id),
-            _ => null,
-        };
-    }
+    /// <summary>Id del documento de un lote: la clave de ejecución hasta el primer punto (la importación de nóminas, la factura…).</summary>
+    private static int? IdDeLote(IdentidadLote lote) =>
+        int.TryParse((lote.ClaveEjecucion ?? "").Split('.')[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
 
-    private static string PorQueNoSeAbreElOrigen(ProConta.Contabilidad.Diario.AsientoDiario asiento) => asiento.MotorPropietario switch
+    /// <summary>
+    /// «Ir al proceso» de un asiento de procesos (contabilidad/pantalla-de-asientos 2026-12-04 10:57): la pantalla del proceso que lo grabó,
+    /// por su motor y su código; null si no tiene pantalla.
+    /// </summary>
+    private Action? ProcesoDelLote(IdentidadLote lote) => (lote.MotorPropietario.Trim(), lote.CodigoProceso?.Trim()) switch
     {
-        AsientoCompra.MotorPropietario or ProConta.Norma43.Conciliacion.ServicioConciliacionN43.MotorPropietario => $"No sé qué documento es (referencia «{asiento.ClaveEjecucion}»): prueba con «Ver la factura» o «Ver la línea N43»",
-        OpcionesLote.MotorImportadorContaSol => "Viene de la importación de ContaSol: no tiene documento de origen en ProContaVF (prueba con «Ver la factura» o «Ver la línea N43», que encuentran las del ERP)",
-        _ => "Este origen no tiene una pantalla que abrir",
+        ("contabilidad/procesos/liquidacion-iva", "REGULARIZACION_PRORRATA") => () => _prorrata.Abrir(),
+        ("contabilidad/procesos/liquidacion-iva", "REGULARIZACION_BIENES_INVERSION" or "VENTA_BIEN_INVERSION") => () => _bienesInversion.Abrir(),
+        ("contabilidad/procesos/liquidacion-iva", _) => () => _liquidacionIva.Abrir(),
+        ("contabilidad/procesos/amortizacion-de-activos", _) => () => _amortizacion.Abrir(),
+        ("contabilidad/procesos/cierre-ejercicio", _) => () => _cierreEjercicio.Abrir(),
+        ("contabilidad/procesos/facturas-pendientes-recibir", _) => () => _facturasPendientes.Abrir(),
+        ("contabilidad/procesos/centimos-residuales", _) => () => _centimos.Abrir(),
+        ("contabilidad/procesos/aplicacion-resultado", "DIVIDENDOS") => () => _dividendos.Abrir(),
+        ("contabilidad/procesos/aplicacion-resultado", _) => () => _aplicacionResultado.Abrir(),
+        ("contabilidad/procesos/impuesto-sociedades", _) => () => _impuestoSociedades.Abrir(),
+        ("activos/baja", _) => () => _activos.AbrirListado(),
+        _ => null,
     };
 
     /// <summary>

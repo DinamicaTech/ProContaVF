@@ -60,7 +60,8 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
 
             var asientos = (await s.ConsultarAsync(
                 "SELECT a.IdAsiento, a.IdSociedadEjercicio, a.FechaContable, a.Descripcion, a.TipoAsiento, a.Notas, a.EsAutomatico, a.MotorPropietario, a.CodigoProceso, a.ClaveEjecucion, " +
-                "a.CorregidoAMano, a.OperadorCreacion, a.FechaHoraCreacion, a.OperadorModificacion, a.FechaHoraModificacion, a.Version, a.IdPlantillaAsiento " +
+                "a.CorregidoAMano, a.OperadorCreacion, a.FechaHoraCreacion, a.OperadorModificacion, a.FechaHoraModificacion, a.Version, a.IdPlantillaAsiento, " +
+                "a.ModificadoAMano, a.RevisadoPor, a.FechaHoraRevisado, a.ParaRevisarPor, a.FechaHoraParaRevisar, a.NotaParaRevisar " +
                 $"FROM Asientos AS a WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1",
                 f =>
                 {
@@ -85,6 +86,12 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
                         OperadorModificacion = f.Texto("OperadorModificacion"),
                         ModificadoEl = f.FechaNula("FechaHoraModificacion"),
                         Version = f.Entero("Version"),
+                        ModificadoAMano = !f.EsNulo("ModificadoAMano") && f.Logico("ModificadoAMano"),
+                        RevisadoPor = f.Texto("RevisadoPor")?.Trim() is { Length: > 0 } rp ? rp : null,
+                        RevisadoEl = f.FechaNula("FechaHoraRevisado"),
+                        ParaRevisarPor = f.Texto("ParaRevisarPor")?.Trim() is { Length: > 0 } pp ? pp : null,
+                        ParaRevisarEl = f.FechaNula("FechaHoraParaRevisar"),
+                        NotaParaRevisar = f.Texto("NotaParaRevisar")?.Trim() is { Length: > 0 } nr ? nr : null,
                         Plantilla = f.EnteroNulo("IdPlantillaAsiento") is int p && plantillas.TryGetValue(p, out var nombre) ? nombre : null,
                     };
                 })).ToDictionary(a => a.IdAsiento);

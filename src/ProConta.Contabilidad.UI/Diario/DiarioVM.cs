@@ -60,6 +60,9 @@ public interface IDialogosDiario
 
     /// <summary>Pone un texto en el portapapeles.</summary>
     void Copiar(string texto);
+
+    /// <summary>Pide la fecha y el motivo (obligatorio) para anular un asiento; null si se cancela.</summary>
+    (DateTime Fecha, string Motivo)? PedirAnulacion(AsientoDiario asiento, DateTime fechaPropuesta) => null;
 }
 
 /// <summary>
@@ -147,9 +150,7 @@ public sealed class DiarioVM : ModeloVista
         AccionBase = new("Usar como base de un asiento nuevo", "Abre un asiento nuevo con las mismas cuentas e importes, sin guardar hasta que lo confirmes", () => { if (UnAsiento is { } a) UsarComoBase?.Invoke(a); });
         AccionMayor = new("Ver el Mayor", "Abre el Mayor de las cuentas seleccionadas en su ejercicio, en una pestaña", VerMayor);
         AccionContrapartida = new("Ir a la contrapartida", "Selecciona el apunte de la contrapartida, en el mismo asiento", IrAContrapartida);
-        AccionOrigen = new("Abrir el origen", "Abre el documento que generó este asiento en su pantalla", () => { if (UnAsiento is { } a) AbrirOrigen?.Invoke(a); });
-        AccionFactura = new("Ver la factura", "Abre el PDF de la factura de venta o de compra que generó este asiento", () => { if (UnAsiento is { } a && Enlaces is { } e) _ = e.VerFacturaAsync(a.IdAsiento); });
-        AccionLineaN43 = new("Ver la línea N43", "Abre Líneas N43 con el movimiento bancario que contabiliza este asiento", () => { if (UnAsiento is { } a && Enlaces is { } e) _ = e.VerLineaN43Async(a.IdAsiento); });
+        AccionAnular = new("Anular el asiento…", "Graba el asiento inverso (Debe y Haber cambiados) con la plantilla «Anular asiento»; pide la fecha y el motivo", () => _ = AnularAsync());
         AccionPuntear = new("Puntear", "Marca o desmarca los apuntes como revisados; también en automáticos y periodos cerrados", () => _ = PuntearAsync());
         AccionDocumento = new("Asignar número de factura…", "Pone el número de factura o documento en los apuntes seleccionados; también en automáticos y periodos cerrados", () => _ = AsignarDocumentoAsync());
         AccionConcepto = new("Cambiar el concepto…", "Cambia el concepto de los apuntes seleccionados, también en automáticos; pide el motivo", () => _ = CambiarConceptoAsync());
@@ -172,11 +173,10 @@ public sealed class DiarioVM : ModeloVista
     public Action<AsientoDiario>? UsarComoBase { get; set; }
     /// <summary>Abre el Mayor de unas cuentas en unos ejercicios (años).</summary>
     public Action<IReadOnlyList<string>, IReadOnlyList<int>>? AbrirMayor { get; set; }
-    /// <summary>Por qué no se puede abrir el origen de un asiento automático (null: se puede con <see cref="AbrirOrigen"/>).</summary>
-    public Func<AsientoDiario, string?>? PorQueNoAbrirOrigen { get; set; }
-    public Action<AsientoDiario>? AbrirOrigen { get; set; }
-    /// <summary>«Ver la factura» y «Ver la línea N43» (contabilidad/asientos 2026-11-30); sin ellos, las opciones salen desactivadas.</summary>
+    /// <summary>Opciones de origen de cada tipo de asiento (contabilidad/pantalla-de-asientos 2026-12-04 10:57); sin ellas, no se enseña ninguna.</summary>
     public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
+    /// <summary>Graba el asiento que anula un manual (número, fecha y motivo) y devuelve su número; sin él, «Anular…» sale desactivada.</summary>
+    public Func<int, DateTime, string, Task<Resultado<int>>>? Anular { get; set; }
     /// <summary>Convierte el HTML del Diario en PDF (el motor de informes); sin él, solo se exporta a Excel.</summary>
     public Func<string, byte[]>? HtmlAPdf { get; set; }
     public Action<string>? AbrirFichero { get; set; }
@@ -287,6 +287,14 @@ public sealed class DiarioVM : ModeloVista
     public bool En4T => _periodo == "4";
     public bool EnAnterior => _periodo == PeriodoAnterior;
     public string AyudaTrimestres => $"Trimestre del ejercicio {EjercicioTrabajo}" + (_trabajo?.TrimestreActivo is int t ? $" (el activo es el {t}T; los anteriores están cerrados para las cuentas de IVA y retenciones)" : "");
+
+    /// <summary>Deja a la vista solo el asiento («#125») en el periodo de su ejercicio (pantalla Asientos › «Ver en el Diario»).</summary>
+    public void MostrarAsiento(int idAsiento, int ejercicio)
+    {
+        _texto = $"#{idAsiento}";
+        Avisar(nameof(TextoFiltro));
+        PonerPeriodo(ejercicio == EjercicioTrabajo - 1 ? PeriodoAnterior : PeriodoEjercicio);
+    }
 
     private void PonerPeriodo(string periodo)
     {
@@ -579,9 +587,9 @@ public sealed class DiarioVM : ModeloVista
     public AccionDiarioVM AccionBase { get; }
     public AccionDiarioVM AccionMayor { get; }
     public AccionDiarioVM AccionContrapartida { get; }
-    public AccionDiarioVM AccionOrigen { get; }
-    public AccionDiarioVM AccionFactura { get; }
-    public AccionDiarioVM AccionLineaN43 { get; }
+    /// <summary>Opciones de origen del asiento elegido: solo las de su tipo.</summary>
+    public Asientos.OpcionesOrigenVM Origen { get; } = new();
+    public AccionDiarioVM AccionAnular { get; }
     public AccionDiarioVM AccionPuntear { get; }
     public AccionDiarioVM AccionDocumento { get; }
     public AccionDiarioVM AccionConcepto { get; }
@@ -619,12 +627,8 @@ public sealed class DiarioVM : ModeloVista
         var contra = l1?.CuentasContrapartida ?? [];
         AccionContrapartida.Poner(contra.Count == 1 ? $"Ir a la contrapartida ({contra[0]})" : "Ir a la contrapartida",
             unApunte ?? (contra.Count == 0 ? "Este apunte no tiene contrapartida" : contra.Count > 1 ? $"Tiene varias ({string.Join(", ", contra)}): míralas en la ficha" : null));
-        AccionOrigen.Poner(a1 is { EsAutomatico: true } ? $"Abrir el origen: {a1.Referencia}" : "Abrir el origen",
-            unAsiento ?? (!a1!.EsAutomatico ? "Asiento manual, sin origen" : AbrirOrigen is null ? "No disponible aquí" : PorQueNoAbrirOrigen?.Invoke(a1)));
-        AccionFactura.Poner(a1 is null || Enlaces is null ? "Ver la factura" : Enlaces.TextoFactura(a1.IdAsiento),
-            unAsiento ?? (Enlaces is null ? "No disponible aquí" : Enlaces.PorQueNoFactura(a1!.IdAsiento)));
-        AccionLineaN43.Poner(a1 is null || Enlaces is null ? "Ver la línea N43" : Enlaces.TextoLineaN43(a1.IdAsiento),
-            unAsiento ?? (Enlaces is null ? "No disponible aquí" : Enlaces.PorQueNoLineaN43(a1!.IdAsiento)));
+        Origen.Poner(Enlaces, a1?.IdAsiento);
+        AccionAnular.Poner(a1 is null ? "Anular el asiento…" : $"Anular el asiento {a1.IdAsiento}…", unAsiento ?? MotivoNoAnular(a1!, Anular is not null));
         AccionPuntear.Poner(_sel.Count > 0 && _sel.All(l => l.Punteado) ? "Quitar el punteo" : "Puntear", nada);
         AccionDocumento.Poner("Asignar número de factura…", nada);
         AccionConcepto.Poner("Cambiar el concepto…", nada ?? cerrado);
@@ -640,6 +644,39 @@ public sealed class DiarioVM : ModeloVista
         AccionEliminar.Poner(asientos.Count == 1 ? $"Eliminar el asiento {asientos[0].IdAsiento}…" : asientos.Count > 1 ? $"Eliminar los {asientos.Count} asientos…" : "Eliminar el asiento…",
             nada ?? (asientos.Any(a => a.EsAutomatico) ? "Los asientos automáticos se borran desde su origen" : null) ?? asientos.Select(a => a.BloqueoPeriodo).FirstOrDefault(b => b is not null));
         Avisar(nameof(TituloMenu));
+    }
+
+    /// <summary>
+    /// Por qué no se anula un asiento (null: se puede): solo manuales, sin libro de IVA y con el ejercicio abierto (el asiento inverso se graba
+    /// en su ejercicio). Común al Diario y a la pantalla Asientos.
+    /// </summary>
+    public static string? MotivoNoAnular(AsientoDiario a, bool disponible) =>
+        !disponible ? "No disponible aquí"
+        : a.EsAutomatico ? "Los asientos automáticos se corrigen desde su origen"
+        : a.ConLibroIva ? "El asiento es de una factura (tiene libro de IVA): se corrige desde la factura"
+        : a.Ejercicio.Cerrado ? $"El ejercicio {a.Ejercicio.Ejercicio} está cerrado"
+        : null;
+
+    /// <summary>Fecha propuesta para anular: la del asiento o, si su trimestre está cerrado, el primer día del trimestre activo.</summary>
+    public static DateTime FechaAnulacion(AsientoDiario a) =>
+        a.Ejercicio.InicioTrimestreActivo is { } inicio && a.Fecha.Date < inicio ? inicio : a.Fecha.Date;
+
+    private async Task AnularAsync()
+    {
+        if (UnAsiento is not { } a || !AccionAnular.Habilitada || Anular is null) return;
+        if (_dialogos.PedirAnulacion(a, FechaAnulacion(a)) is not { } r) return;
+        try
+        {
+            var hecho = await Anular(a.IdAsiento, r.Fecha, r.Motivo);
+            if (!hecho.EsCorrecto) { _dialogos.MostrarErrores($"No he podido anular el asiento {a.IdAsiento}", hecho.Errores); return; }
+            await CargarAsync();
+            _ctx.Avisar($"Asiento {a.IdAsiento} anulado con el asiento {hecho.Valor}");
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores($"No he podido anular el asiento {a.IdAsiento}",
+                [FallosLectura.Grabar(ex, "Diario.Anular", $"Asiento {a.IdAsiento}: no lo he podido anular.", "Pulsa F5 para ver si se grabó y vuelve a intentarlo.")]);
+        }
     }
 
     /// <summary>Doble clic o «Abrir»: la pantalla de asiento; con <paramref name="modificar"/>, un automático se abre para corregirlo.</summary>
@@ -879,7 +916,18 @@ public sealed class DiarioVM : ModeloVista
         {
             var cambios = await _ctx.Motor.RegistroCambiosAsync(idAsiento);
             if (_historialDe != idAsiento) return;
-            _historial = cambios.GroupBy(c => c.IdLote).Select(g =>
+            _historial = AgruparHistorial(cambios);
+        }
+        catch (Exception ex)
+        {
+            _historial = [new CambioFichaDiario(DateTime.Now, "", "No he podido leer el historial", FallosLectura.Leer(ex, "leer los cambios de este asiento", "F5"))];
+        }
+        Avisar(nameof(Historial), nameof(HayHistorial));
+    }
+
+    /// <summary>Los cambios de un asiento agrupados por lote, del más reciente al más antiguo (ficha del Diario y de la pantalla Asientos).</summary>
+    public static IReadOnlyList<CambioFichaDiario> AgruparHistorial(IReadOnlyList<CambioApunte> cambios) =>
+        cambios.GroupBy(c => c.IdLote).Select(g =>
             {
                 var primero = g.First();
                 var altas = g.Count(c => c.Operacion == "ALTA");
@@ -892,13 +940,6 @@ public sealed class DiarioVM : ModeloVista
                 })) + (g.Count() > 25 ? $"\n… y {g.Count() - 25} más" : "");
                 return new CambioFichaDiario(primero.FechaHora, primero.Operador, texto, $"{primero.Motivo}\n{detalle}");
             }).OrderByDescending(c => c.FechaHora).Take(40).ToList();
-        }
-        catch (Exception ex)
-        {
-            _historial = [new CambioFichaDiario(DateTime.Now, "", "No he podido leer el historial", FallosLectura.Leer(ex, "leer los cambios de este asiento", "F5"))];
-        }
-        Avisar(nameof(Historial), nameof(HayHistorial));
-    }
 
     private static string NombreCampo(string campo) => campo switch
     {

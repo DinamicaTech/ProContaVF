@@ -862,4 +862,46 @@ public static class MigracionesContabilidad
             new("RegularizacionesBienesInversion", "EsVenta", "Sí: regularización única de la venta del bien en su asiento propio (casilla 43 del 303 del trimestre de la venta). No: regularización anual del asiento del 31/12."),
         ],
     };
+
+    /// <summary>
+    /// Marca de revisión de los asientos (contabilidad/pantalla-de-asientos 2026-12-04 10:57): revisado (quién y cuándo) o marcado
+    /// para revisar (quién, cuándo y nota), y si se cambió a mano después de grabarse. ModificadoAMano arranca a Sí en los manuales
+    /// que ya se modificaron y en los automáticos corregidos a mano.
+    /// </summary>
+    public static Migracion RevisionAsientos { get; } = new(
+        "20261204_1100_REVISION_ASIENTOS", 261204110,
+        "Asientos: marca de revisión (revisado o marcado para revisar, con su nota) y modificado a mano después de grabarse.",
+        "contabilidad/pantalla-de-asientos",
+        new AnadirColumna("Asientos", "RevisadoPor", "TEXT(100)"),
+        new AnadirColumna("Asientos", "FechaHoraRevisado", "DATETIME"),
+        new AnadirColumna("Asientos", "ParaRevisarPor", "TEXT(100)"),
+        new AnadirColumna("Asientos", "FechaHoraParaRevisar", "DATETIME"),
+        new AnadirColumna("Asientos", "NotaParaRevisar", "TEXT(255)"),
+        new PasoPersonalizado(
+            "Añadir Asientos.ModificadoAMano y marcar los manuales ya modificados y los automáticos corregidos a mano",
+            "ALTER TABLE [Asientos] ADD COLUMN [ModificadoAMano] YESNO DEFAULT False; " +
+            "UPDATE [Asientos] SET [ModificadoAMano] = True WHERE (EsAutomatico = False AND FechaHoraModificacion IS NOT NULL) OR CorregidoAMano = True; " +
+            "UPDATE [Asientos] SET [ModificadoAMano] = False WHERE [ModificadoAMano] IS NULL; ALTER TABLE [Asientos] ALTER COLUMN [ModificadoAMano] YESNO NOT NULL DEFAULT False",
+            (_, e) => Task.FromResult(e.Tabla("Asientos")?.Columna("ModificadoAMano") is { AdmiteNulos: false }),
+            async (s, _) =>
+            {
+                if (!s.LeerEsquema().ExisteColumna("Asientos", "ModificadoAMano"))
+                {
+                    await s.EjecutarAsync("ALTER TABLE [Asientos] ADD COLUMN [ModificadoAMano] YESNO DEFAULT False");
+                    await s.EjecutarAsync("UPDATE [Asientos] SET [ModificadoAMano] = True WHERE (EsAutomatico = False AND FechaHoraModificacion IS NOT NULL) OR CorregidoAMano = True");
+                }
+                await s.EjecutarAsync("UPDATE [Asientos] SET [ModificadoAMano] = False WHERE [ModificadoAMano] IS NULL");
+                await s.EjecutarAsync("ALTER TABLE [Asientos] ALTER COLUMN [ModificadoAMano] YESNO NOT NULL DEFAULT False");
+            }))
+    {
+        Descripciones =
+        [
+            new("Asientos", "RevisadoPor", "Operador que marcó el asiento como revisado (pantalla Asientos, F4). Vacío: sin la marca. Cualquier cambio del asiento la quita."),
+            new("Asientos", "FechaHoraRevisado", "Cuándo se marcó como revisado. Marcarlo no cambia la versión ni la fecha de modificación."),
+            new("Asientos", "ParaRevisarPor", "Operador que lo marcó para revisar. Vacío: sin la marca. Marcarlo como revisado la quita."),
+            new("Asientos", "FechaHoraParaRevisar", "Cuándo se marcó para revisar."),
+            new("Asientos", "NotaParaRevisar", "Nota opcional de «Marcar para revisar…»: qué hay que mirar."),
+            new("Asientos", "ModificadoAMano", "Sí: alguien lo cambió a mano después de grabarlo (modificar, corregir, cambiar cuenta o datos de apuntes). Regenerarlo desde su proceso lo vuelve a No. Un automático con No y sin CorregidoAMano cuenta como revisado."),
+        ],
+    };
 }

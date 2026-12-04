@@ -184,21 +184,17 @@ public partial class PantallaMayor : UserControl
 
         menu.Items.Add(Opcion("Ver asiento", "Icono.eye", () => _ = _vm.VerAsientoAsync(sel[0]), CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirSeleccion),
             una is not null ? "Abre el asiento completo en solo lectura" : "Abre el asiento de la primera fila seleccionada en solo lectura"));
-        // «Ver la factura» y «Ver la línea N43» del asiento (contabilidad/asientos 2026-11-30): con filas de un solo asiento.
+        // Opciones de origen del asiento, las de su tipo (contabilidad/pantalla-de-asientos 2026-12-04 10:57): con filas de un solo asiento.
         var idsAsiento = sel.Select(f => f.Fila.IdAsiento).Distinct().ToList();
-        var enlaces = _vm.Enlaces;
-        var unSoloAsiento = idsAsiento.Count == 1 ? null : "Elige filas de un solo asiento";
-        var idAsiento = idsAsiento[0];
-        menu.Items.Add(Opcion(enlaces is null || unSoloAsiento is not null ? "Ver la factura" : enlaces.TextoFactura(idAsiento), "Icono.doc",
-            () => _ = enlaces!.VerFacturaAsync(idAsiento), CatalogoAtajos.Actual.Tecla("Mayor.VerFactura"),
-            "Abre el PDF de la factura de venta o de compra que generó el asiento de esta fila",
-            enlaces is not null && unSoloAsiento is null && enlaces.PorQueNoFactura(idAsiento) is null,
-            unSoloAsiento ?? enlaces?.PorQueNoFactura(idAsiento) ?? "No disponible aquí"));
-        menu.Items.Add(Opcion(enlaces is null || unSoloAsiento is not null ? "Ver la línea N43" : enlaces.TextoLineaN43(idAsiento), "Icono.bank",
-            () => _ = enlaces!.VerLineaN43Async(idAsiento), CatalogoAtajos.Actual.Tecla("Mayor.VerLineaN43"),
-            "Abre Líneas N43 con el movimiento bancario que contabiliza el asiento de esta fila",
-            enlaces is not null && unSoloAsiento is null && enlaces.PorQueNoLineaN43(idAsiento) is null,
-            unSoloAsiento ?? enlaces?.PorQueNoLineaN43(idAsiento) ?? "No disponible aquí"));
+        if (_vm.Enlaces is { } enlaces)
+        {
+            if (idsAsiento.Count == 1)
+                foreach (var o in enlaces.Opciones(idsAsiento[0]))
+                    menu.Items.Add(Opcion(o.Texto, IconoOrigen(o.Tipo), () => _ = o.Hacer(), CatalogoAtajos.Actual.Tecla(AtajoOrigen(o.Tipo)), o.Ayuda, o.Habilitada, o.PorQueNo));
+            else
+                menu.Items.Add(Opcion("Ir al origen del asiento", "Icono.doc", () => { }, null, "Ver la factura, ir a la línea N43 o al proceso del asiento de la fila",
+                    false, "Elige filas de un solo asiento"));
+        }
         menu.Items.Add(Opcion("Ver historial del apunte", "Icono.hist", () => _ = _vm.VerHistorialAsync(sel[0]), CatalogoAtajos.Actual.Tecla("Mayor.VerHistorial"),
             "Cambios guardados del apunte: fecha, operador, motivo, campo, antes y después", una is not null && una.Fila.NumeroApuntes == 1,
             "Elige una sola fila de la vista Normal: el historial es de un apunte"));
@@ -296,6 +292,22 @@ public partial class PantallaMayor : UserControl
         }
         return it;
     }
+
+    private static string IconoOrigen(Asientos.TipoOpcionOrigen tipo) => tipo switch
+    {
+        Asientos.TipoOpcionOrigen.IrLineaN43 => "Icono.bank",
+        Asientos.TipoOpcionOrigen.VerFactura => "Icono.doc",
+        _ => "Icono.eye",
+    };
+
+    private static string AtajoOrigen(Asientos.TipoOpcionOrigen tipo) => tipo switch
+    {
+        Asientos.TipoOpcionOrigen.VerFactura => "Mayor.VerFactura",
+        Asientos.TipoOpcionOrigen.IrFactura => "Mayor.IrFactura",
+        Asientos.TipoOpcionOrigen.IrLineaN43 => "Mayor.VerLineaN43",
+        Asientos.TipoOpcionOrigen.IrNominas => "Mayor.IrNominas",
+        _ => "Mayor.IrProceso",
+    };
 
     private MenuItem Opcion(string texto, string icono, Action accion, string? atajo, string ayuda, bool activa = true, string? porQueNo = null)
     {

@@ -188,6 +188,15 @@ public interface IMotorAsientos
     Task RecalcularSaldosAsync(ContextoSociedadEjercicio contexto);
 
     /// <summary>
+    /// Pone o quita la marca de revisión de unos asientos (contabilidad/pantalla-de-asientos 2026-12-04 10:57): revisado, marcado para
+    /// revisar con una nota opcional, o ninguna. Las dos marcas se excluyen. No es un cambio contable: se admite con el trimestre o el
+    /// ejercicio cerrados y no toca la versión ni la fecha de modificación. Devuelve cuántos asientos se han marcado.
+    /// </summary>
+    Task<Resultado<int>> MarcarRevisionAsync(IReadOnlyCollection<int> idsAsiento, MarcaRevision marca, Actor actor, string? nota = null) =>
+        Task.FromResult(Resultado<int>.Fallo(new Error("Asientos.NoDisponible", "Este motor no guarda la marca de revisión.", "Asientos", null,
+            "Usa el motor de asientos de la base de datos.")));
+
+    /// <summary>
     /// Carga masiva de un libro externo ya cerrado (contabilidad/asientos 2026-11-11 13:00): graba de una vez todos los asientos
     /// del ejercicio de ese motor y proceso, uno por clave de ejecución. Valida en memoria lo mismo que un lote; conserva los
     /// asientos sin cambios, sustituye los cambiados y borra los de claves que ya no vienen. Un asiento que no pasa la validación
@@ -284,6 +293,41 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
 
     private const string ColumnasAsiento =
         "IdAsiento, IdSociedadEjercicio, FechaContable, Descripcion, TipoAsiento, Notas, EstadoAsiento, Version, EsAutomatico, MotorPropietario, CodigoProceso, ClaveEjecucion, IdPlantillaAsiento, CorregidoAMano";
+    /// <summary>Lo que quita el revisado al cambiar un asiento (contabilidad/pantalla-de-asientos 2026-12-04 10:57).</summary>
+    private const string QuitarRevisado = "RevisadoPor = Null, FechaHoraRevisado = Null";
+
+    public Task<Resultado<int>> MarcarRevisionAsync(IReadOnlyCollection<int> idsAsiento, MarcaRevision marca, Actor actor, string? nota = null) =>
+        bd.EnTransaccionAsync(async s =>
+        {
+            var texto = string.IsNullOrWhiteSpace(nota) || marca != MarcaRevision.ParaRevisar ? null : nota.Trim();
+            if (texto is { Length: > 255 })
+                return Resultado<int>.Fallo(new Error("Asientos.NotaLarga", "La nota tiene más de 255 caracteres.", texto[..30] + "…",
+                    "La nota de «Marcar para revisar» admite hasta 255 caracteres.", "Acórtala: basta con qué hay que mirar."));
+            var ahora = _reloj.Ahora;
+            var marcados = 0;
+            foreach (var tramo in idsAsiento.Distinct().Chunk(200))
+            {
+                var en = string.Join(",", tramo.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+                var existen = await s.ConsultarAsync($"SELECT IdAsiento FROM Asientos WHERE IdAsiento IN ({en})", f => f.Entero("IdAsiento"));
+                if (existen.Count < tramo.Length)
+                {
+                    var falta = tramo.Except(existen).First();
+                    return Resultado<int>.Fallo(NoExiste(falta));
+                }
+                // Sin versión ni fecha de modificación: la marca no cambia el asiento.
+                if (marca == MarcaRevision.Revisado)
+                    await s.EjecutarAsync($"UPDATE Asientos SET RevisadoPor = ?, FechaHoraRevisado = ?, ParaRevisarPor = Null, FechaHoraParaRevisar = Null, NotaParaRevisar = Null WHERE IdAsiento IN ({en})",
+                        actor.ToString(), ahora);
+                else if (marca == MarcaRevision.ParaRevisar)
+                    await s.EjecutarAsync($"UPDATE Asientos SET ParaRevisarPor = ?, FechaHoraParaRevisar = ?, NotaParaRevisar = ?, RevisadoPor = Null, FechaHoraRevisado = Null WHERE IdAsiento IN ({en})",
+                        actor.ToString(), ahora, texto);
+                else
+                    await s.EjecutarAsync($"UPDATE Asientos SET RevisadoPor = Null, FechaHoraRevisado = Null, ParaRevisarPor = Null, FechaHoraParaRevisar = Null, NotaParaRevisar = Null WHERE IdAsiento IN ({en})");
+                marcados += existen.Count;
+            }
+            return Resultado<int>.Correcto(marcados);
+        });
+
     private const string ColumnasApunte =
         "IdApunte, IdAsiento, Orden, CuentaContable, ImporteDebe, ImporteHaber, Descripcion, NumeroDocumento, IdCliente, IdProveedor, FechaVencimiento, IdCentroCoste, TipoApunte, GeneradoAutomaticamente, MotivoGeneracion, Punteado";
 
@@ -607,11 +651,13 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                     var origen = await AplicarOrigenesAsync(s, anterior, cambiosOrigen.GetValueOrDefault(idAsiento) ?? [], actor, motivo.Trim());
                     if (!origen.EsCorrecto) return Resultado<Guid>.Fallo(origen.Errores);
                     var corregido = anterior.EsAutomatico && (anterior.CorregidoAMano || origen.Valor != EstadoOrigen.Completo);
-                    await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ?, CorregidoAMano = ? WHERE IdAsiento = ?",
-                        actor.ToString(), _reloj.Ahora, corregido, idAsiento);
+                    // Modificado a mano: siempre un manual; un automático, si queda corregido (o ya lo estaba).
+                    await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ?, CorregidoAMano = ?, " +
+                        "ModificadoAMano = IIf(?, True, ModificadoAMano), " + QuitarRevisado + " WHERE IdAsiento = ?",
+                        actor.ToString(), _reloj.Ahora, corregido, !anterior.EsAutomatico || corregido, idAsiento);
                 }
                 else
-                    await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ? WHERE IdAsiento = ?",
+                    await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ?, " + QuitarRevisado + " WHERE IdAsiento = ?",
                         actor.ToString(), _reloj.Ahora, idAsiento);
                 await RevisionAsync(s, idAsiento, OperacionRevision.Modificacion, motivo.Trim(), actor, anterior, (await CargarAsync(s, idAsiento))!);
             }
@@ -787,6 +833,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             asiento.Lote = anterior.Lote;
             var reglas = ReglasAsiento.ValidarCorreccionAutomatico(anterior, asiento, await TieneLibroIvaAsync(s, asiento.IdAsiento));
             if (!reglas.EsCorrecto) return Resultado<Asiento>.Fallo(reglas.Errores);
+            var yaModificado = await s.ConsultarPrimeroAsync("SELECT ModificadoAMano FROM Asientos WHERE IdAsiento = ?", f => f.Logico("ModificadoAMano"), asiento.IdAsiento);
             var guardado = await GuardarInternoAsync(s, asiento, actor, motivo.Trim(), Guid.NewGuid(), manual: true, correccion: true);
             if (!guardado.EsCorrecto) return Resultado<Asiento>.Fallo(guardado.Errores);
             // Si solo han cambiado cuentas (mismos apuntes, importes y centros), el documento de origen las sigue y, si las recibe todas,
@@ -798,7 +845,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                 if (!origen.EsCorrecto) return Resultado<Asiento>.Fallo(origen.Errores);
                 if (origen.Valor == EstadoOrigen.Completo && !anterior.CorregidoAMano)
                 {
-                    await s.EjecutarAsync("UPDATE Asientos SET CorregidoAMano = False WHERE IdAsiento = ?", nuevo.IdAsiento);
+                    await s.EjecutarAsync("UPDATE Asientos SET CorregidoAMano = False, ModificadoAMano = ? WHERE IdAsiento = ?", yaModificado, nuevo.IdAsiento);
                     nuevo = (await CargarAsync(s, nuevo.IdAsiento))!;
                 }
             }
@@ -876,8 +923,8 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
     {
         foreach (var (idAsiento, anterior) in anteriores)
         {
-            await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ? WHERE IdAsiento = ?",
-                actor.ToString(), _reloj.Ahora, idAsiento);
+            await s.EjecutarAsync("UPDATE Asientos SET Version = Version + 1, OperadorModificacion = ?, FechaHoraModificacion = ?, ModificadoAMano = True, " +
+                QuitarRevisado + " WHERE IdAsiento = ?", actor.ToString(), _reloj.Ahora, idAsiento);
             await RevisionAsync(s, idAsiento, OperacionRevision.Modificacion, motivo, actor, anterior, (await CargarAsync(s, idAsiento))!);
         }
     }
@@ -972,11 +1019,13 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             id = asiento.IdAsiento;
             await s.ActualizarConVersionAsync(
                 "UPDATE Asientos SET FechaContable = ?, Descripcion = ?, TipoAsiento = ?, Notas = ?, OperadorModificacion = ?, FechaHoraModificacion = ?, " +
-                "TotalDebe = ?, TotalHaber = ?, CorregidoAMano = ?, Version = Version + 1 WHERE IdAsiento = ? AND Version = ?",
+                "TotalDebe = ?, TotalHaber = ?, CorregidoAMano = ?, ModificadoAMano = ?, " + QuitarRevisado + ", Version = Version + 1 WHERE IdAsiento = ? AND Version = ?",
                 asiento.ToString(),
                 asiento.FechaContable, asiento.Descripcion.Trim(), (byte)asiento.Tipo, asiento.Notas, actor.ToString(), ahora,
                 // La marca solo la pone la corrección a mano de un automático; regenerar el lote la quita (contabilidad/diario 2026-11-14).
-                asiento.TotalDebe, asiento.TotalHaber, correccion, id, asiento.Version);
+                // Modificado a mano: guardar un manual o corregir un automático; regenerar el lote lo vuelve a No. Cualquier cambio quita
+                // el revisado (contabilidad/pantalla-de-asientos 2026-12-04 10:57).
+                asiento.TotalDebe, asiento.TotalHaber, correccion, manual, id, asiento.Version);
             await s.EjecutarAsync("DELETE FROM Apuntes WHERE IdAsiento = ?", id);
         }
 
