@@ -257,6 +257,17 @@ public class DiarioVMTests
         Assert.Equal(("242,00", "242,00"), (meses[0].Debe, meses[0].Haber));
         Assert.True(vm.Filas[^1].EsTotalMes);
 
+        // Por número de asiento (clic en «Asiento»): los asientos por número, sin totales por mes; de vuelta a fábrica, vuelven.
+        vm.OrdenAsientos = OrdenAsientosDiario.NumeroDescendente;
+        var numeros = vm.Filas.Where(f => f.EsCabecera).Select(f => f.Asiento!.IdAsiento).ToList();
+        Assert.Equal(numeros.OrderByDescending(n => n), numeros);
+        Assert.DoesNotContain(vm.Filas, f => f.EsTotalMes);
+        Assert.False(vm.PuedeTotalesPorMes);
+        vm.PorAsiento = false;                                   // cambiar de vista quita el orden
+        Assert.Equal(OrdenAsientosDiario.Fabrica, vm.OrdenAsientos);
+        vm.PorAsiento = true;
+        Assert.True(vm.Filas[^1].EsTotalMes);
+
         vm.HastaTexto = "31/02/2026";
         Assert.Contains("no válida", vm.ErrorFechas);
         vm.HastaTexto = "28/2/26";
