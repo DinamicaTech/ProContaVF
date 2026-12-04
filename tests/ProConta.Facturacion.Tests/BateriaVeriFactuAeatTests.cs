@@ -123,7 +123,7 @@ public sealed class BateriaVeriFactuAeatTests(ITestOutputHelper salida) : IDispo
             var lineas = new[] { Linea(500m), Linea(300m), Linea(200m, 10m) };
             var v = await EmitirAsync(servicio, "Caso 2: varios tipos y retención", lineas, f => f.TipoRetencion = 15m);
             var e = await EnvioAsync(v.Factura!.IdFactura);
-            var desgloses = Regex.Matches(e.Xml ?? "", "<[^>]*DetalleDesglose>").Count;
+            var desgloses = Regex.Matches(e.Xml ?? "", "<[^/>]*DetalleDesglose>").Count;
             var esperado = lineas.Sum(l => l.BaseImponible.Valor + l.CuotaIva.Valor);
             // El recargo de equivalencia aún no se contabiliza: la validación lo frena antes de numerar y no se envía nada.
             var b = await BorradorAsync(servicio, "Caso 2: con recargo (no debe salir)", [Linea(100m, recargo: 5.2m)]);
