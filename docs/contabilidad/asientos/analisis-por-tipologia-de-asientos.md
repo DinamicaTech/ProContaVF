@@ -10,7 +10,7 @@ mockups:
 ## Summary
 Pantalla para revisar el funcionamiento de los asientos con el mínimo de asientos: agrupa los asientos «iguales» en formas (misma tipología y mismos apuntes por lado y cuenta, no subcuenta) y enseña un asiento de muestra de cada forma con su tipología («Factura de compra nacional con IVA», «Factura de alquiler de vivienda sin IVA»…).
 Señala las tipologías que han dado más de una forma y contrasta lo que genera ProConta con lo importado de ContaSol para la misma tipología. Marcar una forma como revisada da por buenos sus asientos y los que vengan con esa forma; una forma que aparece después sale como «Forma nueva».
-Maqueta v2: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.html`. Pendiente: el OK de la maqueta y programarla (caso b).
+Maqueta v3: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.html`. Maqueta aprobada; pendiente programarla (caso b).
 **Aceptación:** con una copia de la BD de pruebas, dos facturas de compra nacionales con IVA iguales quedan en la misma forma y una con un apunte más en otra forma de la misma tipología, marcada como «con varias formas»; dos tipos de IVA dan otra forma y una remesa de 5 o de 15 recibos, la misma; los asientos de ContaSol enlazados con su factura se clasifican en la misma tipología y se ve si su forma coincide; una forma marcada como revisada sigue revisada al recalcular y una forma nueva aparece como «Forma nueva».
 
 ## Decisions
@@ -20,6 +20,8 @@ Maqueta v2: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.ht
 - 2026-12-04 18:05 · Tipología: de los datos del documento de origen (factura de compra: operación, ISP, retención y su clase, suplidos, bien de inversión, deducción de la actividad; factura de venta: actividad, exenta, retención, suplidos, rectificativa; línea N43 y su recibo de remesa; nómina; proceso por su motor; manual por su plantilla). La remesa explotada da un asiento por recibo (D 572 / H 430), así que cualquier remesa es la misma forma.
 - 2026-12-04 18:05 · Los asientos importados de ContaSol entran por defecto (propietario 18:02: «justo son importantes para poder contrastar lo que ha generado ProConta con lo que había antes»): su tipología sale de la factura o la línea N43 del ERP enlazada y, si no tienen documento, se deduce de las cuentas. Vista «Distintas de ContaSol» y contraste en la ficha con el asiento de muestra del otro programa. Filtro «Generado por».
 - 2026-12-04 18:05 · La revisión de una forma se guarda (propietario 18:02, «5. Ok»): tabla nueva con la forma, quién y cuándo la revisó o la marcó para revisar con nota (contabilidad/asientos). Revisada la forma, sus asientos y los futuros de la misma forma quedan revisados; una forma que no existía al revisar su tipología sale como «Forma nueva». Menú contextual sobre la forma: marcar como revisada (F4), para revisar…, quitar la marca, otra muestra, comparar formas, contrastar con ContaSol, ver los asientos en la pantalla Asientos, ver el asiento y su documento, copiar la firma.
+- 2026-12-04 18:12 · Los apuntes de ajuste de redondeo no cuentan en la firma (propietario 18:11): los de tipo AjusteRedondeo y, en los importados sin ese tipo, los de las cuentas de redondeo de la sociedad (ConfiguracionesContables.CuentaGastosRedondeo/CuentaIngresosRedondeo, p. ej. 6590001) de hasta 1,00 € en asientos con otros apuntes. No se quitan en los asientos de Céntimos residuales, donde son el apunte principal.
+- 2026-12-04 18:12 · Maqueta v3 aprobada (propietario 18:11, «Ok, está perfecto»): https://claude.ai/artifact/UzMN8V4em9qfFuemA71T58.
 - 2026-12-04 18:05 · Fusión: caso (b), espera la validación del propietario (pantalla y tabla nuevas).
 
 ## Requirements
@@ -34,3 +36,5 @@ Maqueta v2: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.ht
 - 2026-12-04 18:02 · Dos tipos de IVA sería otro grupo. Creo que una remesa de 5 o 15 recibos generan el mismo tipo de asiento con el mismo número de apuntes (2)
 - 2026-12-04 18:02 · answer: ¿ContaSol fuera por defecto? → No, justo son importantes para poder contrastar lo que ha generado ProConta con lo que había antes en la contabilidad.
 - 2026-12-04 18:02 · answer: ¿guardar la revisión de una forma? → Ok
+- 2026-12-04 18:11 · Ok, está perfecto.
+- 2026-12-04 18:11 · Lo único es que encontrarás apuntes contra la 6590001 (ajuste de redondeo) que realmente no debería crear otro grupo.
