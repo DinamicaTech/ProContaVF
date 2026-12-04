@@ -75,9 +75,16 @@ public sealed partial class GeneradorPdfFastReport(string? carpetaPlantillas = n
 
     public byte[] Generar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
     {
+        using var informe = Preparar(plantilla, datos, lineas, resumen);
+        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido);
+    }
+
+    /// <summary>El informe de FastReport ya preparado y paginado, antes de pasarlo a PDF (las pruebas leen aquí lo que sale en cada objeto).</summary>
+    public Report Preparar(PlantillaFactura plantilla, DatosFacturaPdf datos, IReadOnlyList<LineaFacturaPdf> lineas, IReadOnlyList<ResumenFacturaPdf> resumen)
+    {
         var ruta = Path.Combine(_carpeta, plantilla == PlantillaFactura.Proforma ? "FacturaProforma.frx" : "Factura.frx");
         if (!File.Exists(ruta)) throw new FileNotFoundException($"No encuentro la plantilla {ruta}. Vuelve a instalar el programa o restaura esa plantilla.", ruta);
-        using var informe = new Report();
+        var informe = new Report();
         informe.Load(ruta);
         informe.RegisterData(new[] { datos }, "Factura");
         informe.RegisterData(lineas.ToList(), "Lineas");
@@ -85,7 +92,7 @@ public sealed partial class GeneradorPdfFastReport(string? carpetaPlantillas = n
         foreach (var fuente in new[] { "Factura", "Lineas", "Totales" }) informe.GetDataSource(fuente).Enabled = true;
         AjustarDiseno(informe, datos);
         informe.Prepare();
-        return MotorPdf.Generar(informe, conversor ?? ConversorHtmlPdf.Compartido);
+        return informe;
     }
 }
 
@@ -113,6 +120,8 @@ public sealed partial class GeneradorPdfFastReport
         if (string.IsNullOrWhiteSpace(datos.QrUrl)) Ocultar("EtQr", "Qr", "QrVeriFactu", "QrLeyenda");
         else
         {
+            // El código de barras no evalúa «[Factura.QrUrl]» en su texto (sale literal en el QR): se le pone la URL aquí.
+            if (Objeto<FastReport.Barcode.BarcodeObject>("Qr") is { } qr) qr.Text = datos.QrUrl;
             var ancho = FastReport.Utils.Units.Millimeters;
             if (Objeto<TextObject>("CajaCliente") is { } caja) caja.Width = 74 * ancho;
             foreach (var n in new[] { "ClienteNombre", "ClienteDatos" }) if (Objeto<TextObject>(n) is { } t) t.Width = 66 * ancho;

@@ -1,0 +1,308 @@
+<title>Reparto con pagos a cuenta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Contabilidad › Reparto de dividendos con pagos a cuenta (nodo contabilidad/procesos/aplicacion-resultado).
+   Datos ficticios. Tokens copiados de la maqueta del Diario. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;color-scheme:light;
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding:6px 16px 0;overflow-x:auto}
+.tab{background:transparent;border:0;color:#C9CED8;padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding:16px;display:flex;flex-direction:column;gap:12px;max-width:1280px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.dan{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn.link{border:0;background:none;color:var(--blue);padding:0 4px;text-decoration:underline;cursor:pointer;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.card>header{display:flex;align-items:center;gap:10px;padding:11px 14px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.card>header h2{font:600 15px var(--f-ui);margin:0}
+.card>header .n{color:var(--mut);font-size:13px}
+.card>header .sp{margin-left:auto}
+.grid2.solo{grid-template-columns:minmax(0,1fr)}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:start}
+@media (max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.state{display:flex;flex-wrap:wrap;gap:6px 26px;padding:12px 14px}
+.state .k{color:var(--mut);font-size:12px}
+.state .v{font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.p-ok{background:var(--greenb);color:var(--green)}.p-warn{background:var(--ambb);color:var(--amb)}.p-bad{background:var(--redb);color:var(--red)}.p-info{background:var(--blueb);color:var(--blue)}
+.checks{list-style:none;margin:0;padding:4px 0}
+.checks li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:8px 14px;border-bottom:1px solid var(--ln2);align-items:start}
+.checks li:last-child{border-bottom:0}
+.checks .ic{font-weight:700;text-align:center}
+.checks .t{font-weight:500}
+.checks .d{color:var(--mut);font-size:12.5px}
+.i-ok{color:var(--green)}.i-warn{color:var(--amb)}.i-bad{color:var(--red)}.i-na{color:var(--mut)}
+.figs{display:flex;flex-wrap:wrap;gap:6px 28px;padding:12px 14px;border-bottom:1px solid var(--ln)}
+.figs .k{color:var(--mut);font-size:12px}
+.figs .v{font:600 16px var(--f-mono);font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:9px 14px;border-bottom:1px solid var(--ln)}
+.bar .sp{margin-left:auto;color:var(--mut);font-size:12.5px}
+.tw{overflow:auto;max-height:52vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card)}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:12.5px}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tfoot td{font-weight:600;border-top:1px solid var(--ln);background:var(--bg2)}
+tr.r129 td{background:#FFF8E6}
+.foot{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-top:1px solid var(--ln);background:var(--bg2);border-radius:0 0 10px 10px}
+.foot .why{color:var(--mut);font-size:12.5px;flex:1;min-width:220px}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px}
+.inp.motivo{width:26em;max-width:100%}
+.ok{color:var(--green);font-weight:600}.bad{color:var(--red);font-weight:600}
+.note{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.warn{background:var(--ambb);color:var(--amb);border-radius:8px;padding:9px 12px;font-size:13px}
+.empty{padding:28px 14px;color:var(--mut);text-align:center}
+.scrim{position:fixed;inset:0;background:rgba(20,33,58,.38);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--card);border-radius:12px;box-shadow:0 18px 50px rgba(20,33,58,.3);width:min(600px,100%);max-height:100%;display:flex;flex-direction:column;resize:both;overflow:hidden}
+.dlg>header{padding:16px 18px 6px}
+.dlg>header h3{margin:0;font:600 18px var(--f-disp)}
+.dlg>header p{margin:4px 0 0;color:var(--mut);font-size:13px}
+.dlg .body{padding:10px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.dlg .body ul{margin:0;padding-left:20px}
+.dlg>footer{padding:12px 18px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.qs{background:var(--card);border:1px dashed var(--or2);border-radius:10px;padding:12px 16px;font-size:13.5px}
+.qs h2{font:600 15px var(--f-ui);margin:0 0 6px}
+.qs ol{margin:0;padding-left:20px}
+.qs li{margin:4px 0}
+
+tr.nuevo td{background:#FFF8E6}
+.grid2>div{min-width:0}
+.grid2{grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0}
+@media (max-width:1180px){.grid2{grid-template-columns:minmax(0,1fr)}.grid2>div+div{border-left:0;border-top:1px solid var(--ln)}}
+.grid2>div+div{border-left:1px solid var(--ln)}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mi{padding:5px 14px;cursor:default}.mi:hover{background:var(--blueb)}.mi .k2{color:var(--mut);font-size:12px;margin-left:8px}.sepm{border-top:1px solid var(--ln);margin:4px 0}
+</style>
+<div class="demo">
+  <b>MAQUETA v2 · 04/12/2026</b><span>Datos ficticios. Situación:</span>
+  <button data-st="con" aria-pressed="true" title="Hay pagos a cuenta en las 526 que ningún reparto ha imputado aún">Con pagos a cuenta</button>
+  <button data-st="sin" aria-pressed="false" title="Las 526 no tienen saldo deudor a la fecha">Sin pagos a cuenta</button>
+  <button id="bMenu" aria-pressed="false" title="Enseña el menú contextual del reparto 2 (también con clic derecho sobre su fila)">Menú contextual del reparto 2</button>
+</div>
+<div class="top">
+  <span class="logo"><i></i>ProConta</span>
+  <span class="ctx" title="Sociedad y ejercicio de trabajo">Ribera Gestión · Ejercicio 2026</span>
+  <span class="op">Operador <b>Ronald</b></span>
+</div>
+<div class="tabs" role="tablist">
+  <span class="tab" role="tab" aria-selected="false">Inicio</span>
+  <span class="tab" role="tab" aria-selected="false">Líneas N43</span>
+  <span class="tab" role="tab" aria-selected="true">Reparto de dividendos</span>
+</div>
+<main>
+  <div class="ph">
+    <h1>Reparto de dividendos</h1>
+    <span class="sub">Ribera Gestión · 2026 · retención 19 % · origen 1130000 Reservas voluntarias</span>
+    <span class="sp">
+      <button class="btn pri" title="Abre la ficha de un reparto nuevo: suma los pagos a cuenta que ningún reparto ha imputado y propone el reparto que los cubre">Nuevo reparto…</button>
+      <button class="btn" title="Vuelve a leer los repartos y los pagos a cuenta (F5)">Actualizar</button>
+    </span>
+  </div>
+
+  <section class="card" style="position:relative">
+    <header><h2>Repartos del ejercicio</h2><span class="n">Clic derecho sobre un reparto para sus acciones</span></header>
+    <div class="tw"><table>
+      <thead><tr><th>Nº</th><th>Fecha</th><th>Socios</th><th class="num">Neto</th><th class="num" title="Pagos a cuenta que el reparto cubre">Pagos a cuenta imputados</th><th class="num" title="Parte del neto que aún no se había pagado al confirmar">Pendiente de pagar</th><th class="num">Retención</th><th class="num">Bruto</th><th>Asiento</th><th title="Estado del acta de la junta en el gestor documental">Acta</th></tr></thead>
+      <tbody>
+        <tr id="fila2" style="cursor:context-menu"><td class="mono">2</td><td>15/03/2026</td><td>2</td><td class="num">20.000,00</td><td class="num">20.000,00</td><td class="num">0,00</td><td class="num">4.691,36</td><td class="num">24.691,36</td><td class="mono">1.204</td><td><span class="pill p-ok" title="v2 «Firmada», adjuntada el 18/03/2026 por Ronald">Firmada</span></td></tr>
+        <tr><td class="mono">1</td><td>12/01/2026</td><td>2</td><td class="num">10.000,00</td><td class="num">0,00</td><td class="num">10.000,00</td><td class="num">2.345,68</td><td class="num">12.345,68</td><td class="mono">1.012</td><td><span class="pill p-warn" title="El acta se generó el 12/01/2026; falta adjuntar la copia firmada">Pendiente de firma</span></td></tr>
+        <tr class="nuevo"><td class="mono">nuevo</td><td>30/06/2026</td><td>2</td><td class="num" id="lNeto"></td><td class="num" id="lImp"></td><td class="num" id="lPend"></td><td class="num" id="lRet"></td><td class="num" id="lBru"></td><td class="mono">—</td><td><span class="pill p-info">Sin generar</span></td></tr>
+      </tbody>
+    </table></div>
+    <div id="menu" hidden style="position:absolute;top:92px;left:70px;z-index:5">
+      <div style="display:inline-block;background:var(--card);border:1px solid var(--inb);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px 0;min-width:300px;font-size:13.5px">
+        <div class="mi">Ver el asiento</div><div class="mi">Mayor de sus cuentas</div>
+        <div class="sepm"></div>
+        <div class="mi" title="Genera el PDF del acta (una versión nueva si ya existía) y lo guarda en el gestor documental vinculado a este reparto">Generar el acta…</div>
+        <div class="mi">Abrir el acta <span class="k2">v2 · Firmada</span></div>
+        <div class="mi" title="Elige o suelta el PDF escaneado con las firmas: se guarda como versión «Firmada» del acta del reparto">Adjuntar el acta firmada…</div>
+        <div class="mi" title="Abre Datos maestros › Documentos filtrado por los documentos vinculados a este reparto">Documentos del reparto</div>
+        <div class="sepm"></div>
+        <div class="mi" style="color:var(--red)">Deshacer el reparto…</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <header><h2>Acta de la junta · reparto 2</h2><span class="n">Documento del gestor documental vinculado al reparto, al ejercicio y a la empresa</span></header>
+    <div class="tw"><table>
+      <thead><tr><th>Versión</th><th>Fecha</th><th>Motivo</th><th>Fichero</th><th>Operador</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">v2</td><td>18/03/2026 10:05</td><td><span class="pill p-ok">Firmada</span></td><td class="mono">2026\Actas\ActaDividendosRibera20260315.pdf</td><td>Ronald</td></tr>
+        <tr style="color:var(--mut)"><td class="mono">v1</td><td>15/03/2026 11:20</td><td>Acta generada</td><td class="mono">2026\Actas\ActaDividendosRibera20260315.pdf</td><td>Ronald</td></tr>
+      </tbody>
+    </table></div>
+    <div class="foot"><span class="why">Al soltar en Documentos un PDF de acta con la fecha de un reparto sin firmar, la bandeja propone vincularlo a ese reparto como versión «Firmada». Deshacer un reparto no borra su acta: le quita el vínculo con el reparto y la deja vinculada al ejercicio.</span></div>
+  </section>
+
+  <section class="card">
+    <header><h2>Nuevo reparto</h2>
+      <label class="n">Fecha <input class="inp" id="fecha" value="30/06/2026" size="10" title="Fecha del reparto y de su asiento. Al cambiarla se vuelven a leer los pagos a cuenta hasta ese día"></label>
+      <span class="sp n" id="resumenCab"></span>
+    </header>
+
+    <div class="grid2">
+      <div>
+        <div class="bar"><b>Pagos a cuenta sin imputar</b>
+          <span class="sp"><button class="btn link" id="bVerImp" aria-pressed="false" title="Enseña también los pagos que ya cubrió un reparto anterior, en gris">Ver también los ya imputados</button></span>
+        </div>
+        <div class="tw"><table>
+          <thead><tr><th>Fecha</th><th>Socio</th><th>Cuenta</th><th>Banco</th><th class="num">Importe</th></tr></thead>
+          <tbody id="tPagos"></tbody>
+          <tfoot id="fPagos"></tfoot>
+        </table></div>
+        <div id="anticipoBox" style="padding:10px 14px;border-top:1px solid var(--ln)">
+          <label title="Anticipos que se pasaron a una cuenta de socios (551) al cierre del ejercicio anterior y que este reparto puede cancelar">
+            <input type="checkbox" id="chkAnt"> Imputar también el anticipo de la <span class="mono">5510001</span> (saldo deudor 6.000,00 desde el 31/12/2025)
+          </label>
+          <div class="n" style="margin:4px 0 0 22px;color:var(--mut);font-size:12.5px">Socio del anticipo:
+            <select class="inp" id="selAnt"><option value="0">Laura Ferrer</option><option value="1">Pau Serra</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="bar"><b>Propuesta</b>
+          <span class="seg" role="group" aria-label="Cómo proponer el neto">
+            <button data-m="igualar" aria-pressed="true" title="El reparto respeta la participación: el socio que más ha cobrado según su % marca el total; a los demás les queda la diferencia por pagar">Ajustar a la participación</button>
+            <button data-m="pagado" aria-pressed="false" title="El neto de cada socio es justo lo que ha cobrado a cuenta, aunque no guarde su %">Solo lo pagado</button>
+          </span>
+        </div>
+        <div class="tw"><table>
+          <thead><tr><th></th><th>Socio</th><th class="num">%</th><th class="num">Pagado a cuenta</th><th class="num">Neto</th><th class="num" title="Lo que falta pagarle: queda en el Haber de su 526 y se paga con «Pago de dividendos…» en Líneas N43">Pendiente de pagar</th><th class="num">Retención</th><th class="num">Bruto</th></tr></thead>
+          <tbody id="tSocios"></tbody>
+          <tfoot id="fSocios"></tfoot>
+        </table></div>
+        <div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px" id="avisos"></div>
+      </div>
+    </div>
+
+    <div class="bar" style="border-top:1px solid var(--ln)"><b>Asiento propuesto</b><span class="sp" id="cuadre"></span></div>
+    <div class="tw"><table>
+      <thead><tr><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+      <tbody id="tAsiento"></tbody>
+      <tfoot id="fAsiento"></tfoot>
+    </table></div>
+
+    <div style="padding:10px 14px;border-top:1px solid var(--ln)" id="actaBox">
+      <b>Texto del acta con pagos a cuenta</b> <span class="n" style="color:var(--mut);font-size:12.5px">(se añade al acuerdo PRIMERO solo si hay pagos a cuenta imputados)</span>
+      <p style="margin:6px 0 0;max-width:900px" id="actaTxt"></p>
+    </div>
+    <div class="foot">
+      <span class="why" id="why"></span>
+      <button class="btn" title="Cierra la ficha sin grabar nada">Descartar</button>
+      <button class="btn pri" id="bConf" title="Graba el reparto y su asiento como lote regenerable y ofrece generar el acta">Confirmar</button>
+    </div>
+  </section>
+
+  <section class="qs">
+    <h2>Qué cambia respecto a hoy</h2>
+    <ol>
+      <li>Hoy la ficha ya propone como neto el saldo deudor de cada 526, pero no enseña qué pagos lo forman. Ahora se listan los pagos a cuenta que ningún reparto ha cubierto, con su suma por socio.</li>
+      <li>Un pago está «imputado» si un reparto anterior ya lo cubrió: se recorren los pagos del más antiguo al más reciente y se dan por cubiertos hasta llegar al saldo. No hace falta marcar los apuntes ni cambiar la BD.</li>
+      <li>Nuevo: la propuesta «Ajustar a la participación» (por defecto) hace que el reparto respete el % de cada socio; lo que falta pagar a alguno queda en el Haber de su 526.</li>
+      <li>Imputar un anticipo que se pasó a la 551 al cierre (asiento 526 D / 551 H), eligiendo el socio.</li>
+      <li>Acta: se guarda vinculada a su reparto (además de al ejercicio y la empresa). La copia firmada se adjunta como versión «Firmada» del mismo documento; la lista enseña si cada acta está sin generar, pendiente de firma o firmada. Cada reparto tiene su acta, aunque haya varios en el año.</li>
+      <li>Si el reparto imputa pagos a cuenta, el acta lo dice y su tabla añade las columnas «Percibido a cuenta» y «Pendiente de pago».</li>
+    </ol>
+  </section>
+</main>
+<script>
+{
+const S=[{n:'Laura Ferrer',p:50,d:'5260001',r:'4751011'},{n:'Pau Serra',p:50,d:'5260002',r:'4751012'}];
+const IMPUT=[{f:'15/01/2026',s:0,i:10000,c:'Banco Norte',rep:2},{f:'02/02/2026',s:1,i:10000,c:'Banco Norte',rep:2}];
+const PEND=[{f:'10/04/2026',s:0,i:12500,c:'Banco Norte'},{f:'22/04/2026',s:1,i:12000,c:'Caixa Sur'},{f:'05/05/2026',s:0,i:7500,c:'Caixa Sur'},{f:'12/06/2026',s:0,i:10000,c:'Banco Norte'},{f:'12/06/2026',s:1,i:10000,c:'Banco Norte'}];
+const RES=180000,RET=0.19,ANT=6000;
+let st='con',modo='igualar',verImp=false,manual=null;
+const $=id=>document.getElementById(id);
+const r2=x=>Math.sign(x)*Math.round(Math.abs(x)*100+1e-9)/100;
+const eu=x=>x.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
+function calc(){
+  const pend=st==='con'?PEND:[];
+  const ant=st==='con'&&$('chkAnt').checked;const sa=+$('selAnt').value;
+  const pag=S.map((s,k)=>pend.filter(p=>p.s===k).reduce((a,p)=>a+p.i,0)+(ant&&sa===k?ANT:0));
+  let neto;
+  if(manual)neto=manual.slice();
+  else if(modo==='pagado')neto=pag.slice();
+  else{const T=Math.max(...pag.map((x,k)=>x/(S[k].p/100)));neto=S.map(s=>r2(T*s.p/100));}
+  const bru=neto.map(n=>r2(n/(1-RET))),ret=bru.map((b,k)=>r2(b-neto[k]));
+  return{pend,ant,sa,pag,neto,bru,ret};
+}
+function draw(){
+  const c=calc();const sum=a=>a.reduce((x,y)=>x+y,0);
+  // pagos
+  const rows=(verImp&&st==='con'?IMPUT.map(p=>({...p,imp:true})):[]).concat(c.pend);
+  $('tPagos').innerHTML=rows.length?rows.map(p=>`<tr${p.imp?' style="color:var(--mut)"':''}><td>${p.f}</td><td>${S[p.s].n}</td><td class="mono">${S[p.s].d}</td><td>${p.c}${p.imp?` <span class="pill p-info">Reparto ${p.rep} · 15/03/2026</span>`:''}</td><td class="num">${eu(p.i)}</td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">Ningún socio tiene pagos a cuenta sin imputar hasta el 30/06/2026 (sus 526 no tienen saldo deudor).</td></tr>`;
+  $('fPagos').innerHTML=S.map((s,k)=>`<tr><td colspan="4">Pagado a cuenta · ${s.n}${c.ant&&c.sa===k?' (con el anticipo de la 551)':''}</td><td class="num">${eu(c.pag[k])}</td></tr>`).join('')+`<tr><td colspan="4">Total pagos a cuenta</td><td class="num">${eu(sum(c.pag))}</td></tr>`;
+  $('anticipoBox').hidden=st!=='con';
+  // socios
+  $('tSocios').innerHTML=S.map((s,k)=>{const pe=r2(c.neto[k]-c.pag[k]);return`<tr><td><input type="checkbox" checked title="Entra en el reparto"></td><td>${s.n}<div style="color:var(--mut);font-size:12px" class="mono">${s.d} · ${s.r}</div></td><td class="num">${s.p}</td><td class="num">${eu(c.pag[k])}</td><td class="num"><input class="inp num" data-k="${k}" value="${eu(c.neto[k])}" size="10" style="text-align:right" title="Lo que percibe el socio. Propuesto según el modo elegido; puedes cambiarlo"></td><td class="num ${pe>0?'bad':pe<0?'bad':''}">${eu(pe)}</td><td class="num">${eu(c.ret[k])}</td><td class="num">${eu(c.bru[k])}</td></tr>`}).join('');
+  $('fSocios').innerHTML=`<tr><td></td><td>Total</td><td class="num">100</td><td class="num">${eu(sum(c.pag))}</td><td class="num">${eu(sum(c.neto))}</td><td class="num">${eu(r2(sum(c.neto)-sum(c.pag)))}</td><td class="num">${eu(sum(c.ret))}</td><td class="num">${eu(sum(c.bru))}</td></tr>`;
+  document.querySelectorAll('#tSocios input.inp').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value.replace(/\./g,'').replace(',','.'));if(isNaN(v))return;manual=manual||c.neto.slice();manual[+i.dataset.k]=r2(v);document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed','false'));draw();});
+  // avisos
+  const av=[];const tp=sum(c.pag);
+  if(tp>0){const pc=c.pag.map(x=>x/tp*100);const desv=S.some((s,k)=>Math.abs(pc[k]-s.p)>0.05);
+    if(desv&&(modo==='pagado'||manual))av.push(`<div class="warn">Lo pagado no guarda la participación (${S.map((s,k)=>`${s.n} ${pc[k].toLocaleString('es-ES',{maximumFractionDigits:1})} %`).join(', ')} frente a ${S.map(s=>s.p+' %').join(' / ')}). Un reparto debe ser proporcional a la participación. <button class="btn link" id="bFix">Ajustar a la participación</button></div>`);
+    S.forEach((s,k)=>{const pe=r2(c.neto[k]-c.pag[k]);if(pe>0)av.push(`<div class="note">Quedan <b>${eu(pe)}</b> por pagar a ${s.n}: su ${s.d} quedará con saldo acreedor y se paga con «Pago de dividendos…» en Líneas N43.</div>`);
+      if(pe<0)av.push(`<div class="warn">A ${s.n} se le ha pagado ${eu(-pe)} más que su neto: su ${s.d} seguirá con saldo deudor y el exceso queda para el próximo reparto.</div>`);});
+  }else av.push(`<div class="note">No hay pagos a cuenta que imputar. Escribe el neto de cada socio (o el neto total y «Repartir» por participación).</div>`);
+  const tb=sum(c.bru);av.push(`<div class="n" style="color:var(--mut);font-size:12.5px">Saldo de 1130000 a la fecha: ${eu(RES)} · tras el reparto: ${eu(r2(RES-tb))}</div>`);
+  $('avisos').innerHTML=av.join('');const bf=$('bFix');if(bf)bf.onclick=()=>setModo('igualar');
+  // asiento
+  const L=[['1130000','Reparto de dividendos 30/06/2026',tb,0]];
+  S.forEach((s,k)=>{if(!c.neto[k])return;L.push([s.d,`Reparto de dividendos 30/06/2026 ${s.n}`,0,c.bru[k]],[s.d,`Retención dividendos 30/06/2026 ${s.n}`,c.ret[k],0],[s.r,`Retención dividendos 30/06/2026 ${s.n}`,0,c.ret[k]]);});
+  if(c.ant){L.push([S[c.sa].d,`Imputación del anticipo de la 5510001 ${S[c.sa].n}`,ANT,0],['5510001',`Imputación del anticipo al reparto ${S[c.sa].n}`,0,ANT]);}
+  const td=r2(sum(L.map(l=>l[2]))),th=r2(sum(L.map(l=>l[3])));
+  $('tAsiento').innerHTML=tb?L.map(l=>`<tr><td class="mono">${l[0]}</td><td>${l[1]}</td><td class="num">${l[2]?eu(l[2]):''}</td><td class="num">${l[3]?eu(l[3]):''}</td></tr>`).join(''):`<tr><td colspan="4" class="empty">Sin importes no hay asiento.</td></tr>`;
+  $('fAsiento').innerHTML=`<tr><td colspan="2">Totales</td><td class="num">${eu(td)}</td><td class="num">${eu(th)}</td></tr>`;
+  $('cuadre').innerHTML=td===th?'<span class="ok">Cuadra</span>':'<span class="bad">Descuadre</span>';
+  $('resumenCab').textContent=tp?`Pagos a cuenta sin imputar: ${eu(tp)} € en ${c.pend.length+(c.ant?1:0)} pagos`:'Sin pagos a cuenta sin imputar';
+  $('why').textContent=tb?'Confirmar graba el reparto, imputa los pagos a cuenta listados y ofrece generar el acta.':'Escribe el neto de algún socio para poder confirmar.';
+  $('bConf').disabled=!tb;
+  const tpa=Math.min(tp,sum(c.neto));$('actaBox').hidden=!tpa;
+  $('actaTxt').textContent=`Los socios han percibido con anterioridad, a cuenta de este dividendo, ${eu(tpa)} euros netos, según el detalle de la columna «Percibido a cuenta», que quedan imputados a este reparto.`+(()=>{const pp=r2(sum(c.neto.map((n,k)=>Math.max(0,n-c.pag[k]))));return pp?` El importe pendiente de pago, ${eu(pp)} euros netos, se abonará a los socios según la columna «Pendiente de pago».`:'';})();
+  $('lNeto').textContent=eu(sum(c.neto));$('lImp').textContent=eu(Math.min(tp,sum(c.neto)));$('lPend').textContent=eu(r2(sum(c.neto.map((n,k)=>Math.max(0,n-c.pag[k])))));$('lRet').textContent=eu(sum(c.ret));$('lBru').textContent=eu(tb);
+}
+function setModo(m){modo=m;manual=null;document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));draw();}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setModo(b.dataset.m));
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{st=b.dataset.st;manual=null;document.querySelectorAll('[data-st]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();});
+$('bVerImp').onclick=()=>{verImp=!verImp;$('bVerImp').textContent=verImp?'Ocultar los ya imputados':'Ver también los ya imputados';draw();};
+$('chkAnt').onchange=draw;
+const tm=()=>{const m=$('menu');m.hidden=!m.hidden;$('bMenu').setAttribute('aria-pressed',!m.hidden);};$('bMenu').onclick=tm;$('fila2').oncontextmenu=e=>{e.preventDefault();tm();};$('selAnt').onchange=draw;
+draw();
+}
+</script>

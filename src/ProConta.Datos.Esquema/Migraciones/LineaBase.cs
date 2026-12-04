@@ -143,6 +143,7 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.ClaveSeriePlantillas,
         MigracionesActivos.BajaActivos,
         MigracionesContabilidad.VentaBienesInversion,
+        MigracionesDividendos.PagosACuenta,
         MigracionesContabilidad.RevisionAsientos,
     ];
 

@@ -48,6 +48,11 @@
                   ToolTip="Esta factura se validó con VeriFactu desactivado: no se ha comunicado a la AEAT.">
             <TextBlock Text="Sin VeriFactu" Style="{StaticResource Texto.Pildora}" />
           </Border>
+          <Border Style="{StaticResource Pildora}" Background="{StaticResource Pincel.AvisoSuave}" BorderBrush="{StaticResource Pincel.AvisoBorde}"
+                  Visibility="{Binding VeriFactuPruebas, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding AyudaVeriFactuPruebas}">
+            <TextBlock Text="VeriFactu pruebas" Style="{StaticResource Texto.Pildora}" />
+          </Border>
           <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="6,0,0,0" />
         </WrapPanel>
       </DockPanel>

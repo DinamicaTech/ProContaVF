@@ -711,6 +711,138 @@ public sealed class VeriFactuAccessTests : IDisposable
         using var despues = await BloqueoEnvioVeriFactu.TomarAsync(carpeta, TimeSpan.FromSeconds(1));
         Assert.NotNull(despues);
     }
+
+    // ---------- entrega 3: PDF con QR, marca de pruebas y correo (facturacion/verifactu/pdf-qr) ----------
+
+    /// <summary>Generador de PDF que no genera nada: guarda lo que recibe la plantilla.</summary>
+    private sealed class GeneradorEspia : ProConta.Informes.IGeneradorPdfFactura
+    {
+        public List<(ProConta.Informes.PlantillaFactura Plantilla, ProConta.Informes.DatosFacturaPdf Datos)> Llamadas { get; } = [];
+
+        public byte[] Generar(ProConta.Informes.PlantillaFactura plantilla, ProConta.Informes.DatosFacturaPdf datos, IReadOnlyList<ProConta.Informes.LineaFacturaPdf> lineas,
+            IReadOnlyList<ProConta.Informes.ResumenFacturaPdf> resumen)
+        {
+            Llamadas.Add((plantilla, datos));
+            return [0x25, 0x50, 0x44, 0x46];
+        }
+    }
+
+    private async Task<string> CarpetaDocumentosAsync()
+    {
+        var raiz = Path.Combine(_carpeta, "documentos");
+        Directory.CreateDirectory(raiz);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Sociedades SET RutaDocumentos = ? WHERE IdSociedad = ?", raiz, "T01"));
+        return raiz;
+    }
+
+    [Fact]
+    public async Task Aceptada_su_PDF_lleva_el_QR_del_envio_aceptado_y_regenerarlo_no_lo_cambia()
+    {
+        await PrepararAsync();
+        await CarpetaDocumentosAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+        Assert.True(v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VeriFactuEnvios SET Entorno = ? WHERE IdFactura = ?", "PRODUCCION", b.IdFactura));
+        var generador = new GeneradorEspia();
+        var pdf = new ProConta.Facturacion.Documentos.ServicioPdfFacturas(Bd, servicio, new ServicioSociedadesAccess(Bd), generador, reloj: _reloj);
+
+        var primero = await pdf.ObtenerAsync(b.IdFactura, _actor);
+        Assert.True(primero.EsCorrecto, primero.Error?.ToString());
+        Assert.False(primero.Valor.EsProforma);
+        var huella = await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT Huella FROM VeriFactuEnvios WHERE IdFactura = ?", b.IdFactura));
+        Assert.True((await pdf.ObtenerAsync(b.IdFactura, _actor, regenerar: true)).EsCorrecto);
+
+        Assert.Equal(2, generador.Llamadas.Count);
+        Assert.All(generador.Llamadas, l =>
+        {
+            Assert.Equal(ProConta.Informes.PlantillaFactura.Factura, l.Plantilla);
+            Assert.Equal("F20260001", l.Datos.Numero);
+            Assert.Equal("https://prewww2.aeat.es/qr", l.Datos.QrUrl);
+            Assert.Equal("", l.Datos.Aviso);
+        });
+        // Regenerar no cambia número, huella ni QR, y no reenvía nada.
+        Assert.Equal("F20260001", (await servicio.ObtenerAsync(b.IdFactura))!.NumeroFactura);
+        Assert.Equal(huella, await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT Huella FROM VeriFactuEnvios WHERE IdFactura = ?", b.IdFactura)));
+        Assert.Single(_aeat.Llamadas);
+    }
+
+    [Fact]
+    public async Task Aceptada_en_el_entorno_de_pruebas_lleva_la_marca_de_pruebas_y_sin_URL_guardada_se_calcula()
+    {
+        await PrepararAsync();
+        await CarpetaDocumentosAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).Contabilizada);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VeriFactuEnvios SET Entorno = ?, URLValidacion = NULL WHERE IdFactura = ?", "PRUEBAS", b.IdFactura));
+        var generador = new GeneradorEspia();
+        var pdf = new ProConta.Facturacion.Documentos.ServicioPdfFacturas(Bd, servicio, new ServicioSociedadesAccess(Bd), generador, reloj: _reloj);
+
+        Assert.True((await pdf.ObtenerAsync(b.IdFactura, _actor)).EsCorrecto);
+
+        var datos = Assert.Single(generador.Llamadas).Datos;
+        Assert.Equal(ProConta.Facturacion.Documentos.VeriFactuPdf.AvisoPruebas, datos.Aviso);
+        var nif = (string)(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT NifEmisor FROM Facturas WHERE IdFactura = ?", b.IdFactura)))!;
+        Assert.Equal($"https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif={nif.Trim()}&numserie=F20260001&fecha=10-03-2026&importe=1210.00", datos.QrUrl);
+        var aceptacion = await servicio.AceptacionVeriFactuAsync(b.IdFactura);
+        Assert.True(aceptacion!.Pruebas);
+        Assert.Equal("CSV1", aceptacion.Csv);
+    }
+
+    [Fact]
+    public async Task Pendiente_de_la_AEAT_su_PDF_es_temporal_sin_QR_y_no_se_envia_por_correo()
+    {
+        await PrepararAsync();
+        var raiz = await CarpetaDocumentosAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { FalloComunicacion = true, DescripcionError = "Sin conexión", XmlSolicitud = "<alta/>", Huella = "H1", UrlValidacion = "https://prewww2.aeat.es/qr" });
+        var v = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
+        Assert.True(v.PendienteAeat);
+        var generador = new GeneradorEspia();
+        var pdf = new ProConta.Facturacion.Documentos.ServicioPdfFacturas(Bd, servicio, new ServicioSociedadesAccess(Bd), generador, reloj: _reloj);
+
+        var r = await pdf.ObtenerAsync(b.IdFactura, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.True(r.Valor.EsProforma);
+        Assert.DoesNotContain(raiz, r.Valor.Ruta);
+        Assert.Null(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT PDFFactura FROM Facturas WHERE IdFactura = ?", b.IdFactura)));
+        var datos = Assert.Single(generador.Llamadas).Datos;
+        Assert.Equal("F20260001", datos.Numero);
+        Assert.Equal("", datos.QrUrl);
+        Assert.Equal(ProConta.Facturacion.Documentos.VeriFactuPdf.AvisoPendiente, datos.Aviso);
+        try { File.Delete(r.Valor.Ruta); } catch (IOException) { }
+
+        var correo = await new ProConta.Facturacion.Documentos.PreparadorCorreoFacturas(servicio, pdf, null!, new ServicioSociedadesAccess(Bd)).PrepararAsync(b.IdFactura, _actor);
+        Assert.False(correo.EsCorrecto);
+        var error = Assert.Single(correo.Errores);
+        Assert.Equal("Correo.FacturaPendienteAeat", error.Codigo);
+        Assert.Contains("Enviar a VeriFactu", error.AccionCorrectora);
+        Assert.Single(generador.Llamadas);
+    }
+
+    [Fact]
+    public async Task En_una_remesa_si_la_rectificativa_queda_pendiente_de_la_AEAT_no_se_emite_la_nueva()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await BorradorAsync(servicio);
+        Assert.True((await servicio.ValidarAsync(b.IdFactura, b.Version, _actor)).Contabilizada);
+        _aeat.Respuestas.Enqueue(new RespuestaAeatVeriFactu { FalloComunicacion = true, DescripcionError = "Sin conexión", XmlSolicitud = "<rect/>", Huella = "H2" });
+        var antes = await Contar("SELECT COUNT(*) FROM Facturas");
+
+        var r = await new AjustesCobroFacturas(servicio, null!).SustituirAsync(b.IdFactura, 1000m, _ctx, _actor);
+
+        Assert.False(r.EsCorrecto);
+        var error = Assert.Single(r.Errores);
+        Assert.Equal("Ajustes.RectificativaPendienteAeat", error.Codigo);
+        Assert.Contains("Enviar pendientes a VeriFactu", error.AccionCorrectora);
+        // Solo se ha creado la rectificativa (numerada y pendiente); la original sigue en «Rectificación pendiente».
+        Assert.Equal(antes + 1, await Contar("SELECT COUNT(*) FROM Facturas"));
+        Assert.Equal(EstadoFactura.RectificacionPendiente, (await servicio.ObtenerAsync(b.IdFactura))!.Estado);
+    }
 }
 
 /// <summary>

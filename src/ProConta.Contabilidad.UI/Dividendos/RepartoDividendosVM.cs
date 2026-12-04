@@ -26,6 +26,8 @@ public sealed record ContextoRepartoDividendos(ServicioDividendos Servicio, Cont
     public Func<string, byte[]>? HtmlAPdf { get; init; }
     /// <summary>Abre un fichero con el programa de Windows que le corresponde.</summary>
     public Action<string>? AbrirFichero { get; init; }
+    /// <summary>Abre los documentos vinculados a un reparto (el panel del gestor documental filtrado por ese reparto).</summary>
+    public Action<int, DateTime>? AbrirDocumentosReparto { get; init; }
 }
 
 /// <summary>Diálogos de la pantalla (en pruebas se sustituyen por respuestas fijas).</summary>
@@ -36,12 +38,30 @@ public interface IDialogosRepartoDividendos : IDialogosBase
 
     /// <summary>Pide la hora de la junta para el acta (null: cancelar). Por omisión, la propuesta.</summary>
     string? PedirHora(string titulo, string explicacion, string propuesta) => propuesta;
+
+    /// <summary>Elige un PDF (el acta firmada escaneada); null si se cancela.</summary>
+    string? ElegirPdf(string titulo) => null;
 }
 
-/// <summary>Fila de la lista: un reparto confirmado.</summary>
-public sealed class FilaRepartoDividendosVM(RepartoGuardado datos) : ModeloVista
+/// <summary>Fila de la lista: un reparto confirmado, con sus pagos a cuenta imputados, lo pendiente de pagar y el estado de su acta.</summary>
+public sealed class FilaRepartoDividendosVM(RepartoGuardado datos, ActaReparto? acta = null) : ModeloVista
 {
     public RepartoGuardado Datos { get; } = datos;
+    public ActaReparto ActaReparto { get; } = acta ?? new ActaReparto(datos.IdReparto, EstadoActa.SinGenerar, null, null);
+    public string PagosImputados => Formatos.Importe(Datos.PagadoACuenta);
+    public string Pendiente => Formatos.Importe(Datos.Pendiente);
+    public string AyudaPendiente => Datos.Pendiente > 0m
+        ? $"Al confirmar quedaron {Formatos.Importe(Datos.Pendiente)} netos por pagar en las 526 de los socios: " +
+          string.Join(", ", Datos.Socios.Where(s => s.Pendiente > 0m).Select(s => $"{s.Nombre} {Formatos.Importe(s.Pendiente)}")) + ". Se pagan con «Pago de dividendos…» en Líneas N43."
+        : "Lo repartido ya estaba pagado a cuenta: no quedó nada por pagar.";
+    public string Acta => ActaReparto.Texto;
+    public string AyudaActa => ActaReparto.Estado switch
+    {
+        EstadoActa.Firmada => "El acta firmada está adjunta (su última versión tiene el motivo «Firmada»). Clic derecho › «Abrir el acta».",
+        EstadoActa.PendienteFirma => "El acta está generada pero falta la copia firmada: clic derecho › «Adjuntar el acta firmada…» y elige el PDF escaneado.",
+        _ => "Aún no hay acta para este reparto: clic derecho › «Generar el acta…».",
+    };
+    public string Numero => Datos.IdReparto.ToString(CultureInfo.InvariantCulture);
     public int IdReparto => Datos.IdReparto;
     public string Fecha => Formatos.Fecha(Datos.Fecha);
     public DateTime FechaOrden => Datos.Fecha;
@@ -74,36 +94,66 @@ public sealed class SocioRepartoVM : ModeloVista
     public int IdSocio => Datos.IdSocio;
     public string Nombre => Datos.Nombre;
     public string Participacion => Datos.Participacion.ToString("0.####", Formatos.Cultura) + " %";
-    public string Pagado => Formatos.ImporteOVacio(Datos.Pagado);
+    /// <summary>Lo pagado a cuenta sin imputar, más el anticipo si este socio es el del anticipo.</summary>
+    public decimal PagadoTotal => Datos.Pagado + _padre.AnticipoDe(IdSocio);
+    public string Pagado => Formatos.ImporteOVacio(PagadoTotal);
+    public string AyudaPagado => _padre.AnticipoDe(IdSocio) is > 0m and var a
+        ? $"{Formatos.Importe(Datos.Pagado)} de pagos a cuenta sin imputar en su {Datos.CuentaDividendos} más {Formatos.Importe(a)} del anticipo que se imputa"
+        : $"Pagos a cuenta sin imputar en su {Datos.CuentaDividendos} a la fecha (los de la lista de arriba)";
+    public string Pendiente => Incluido && NetoValido ? Formatos.Importe(Neto - PagadoTotal) : "";
+    public bool PendienteNegativo => Incluido && NetoValido && Neto - PagadoTotal < 0m;
+    public string AyudaPendiente => !Incluido ? "" : Neto - PagadoTotal is var d && d > 0m
+        ? $"Neto − pagado a cuenta: le quedan {Formatos.Importe(d)} por pagar, que quedan en el Haber de su {Datos.CuentaDividendos} y se pagan con «Pago de dividendos…» de Líneas N43"
+        : d < 0m ? $"Tiene pagado más que su neto: el exceso de {Formatos.Importe(-d)} sigue en su {Datos.CuentaDividendos} para el siguiente reparto"
+        : "Su neto ya está pagado a cuenta entero";
+    internal void AvisarPagado() => Avisar(nameof(PagadoTotal), nameof(Pagado), nameof(AyudaPagado), nameof(Pendiente), nameof(PendienteNegativo), nameof(AyudaPendiente));
     public string Cuentas => Datos.Error is null ? $"{Datos.CuentaDividendos} · {Datos.CuentaRetencion}" : "";
     public bool Elegible => Datos.Error is null;
 
     public string Ayuda => Datos.Error ?? $"{Nombre}: {Participacion} del capital; dividendos a pagar en la {Datos.CuentaDividendos} y retención en la {Datos.CuentaRetencion}. " +
-        (Datos.Pagado > 0m ? $"Ya tiene pagados {Formatos.Importe(Datos.Pagado)} a cuenta (saldo deudor de su 526 a la fecha)." : "Su 526 no tiene pagos a cuenta a la fecha.");
+        (Datos.Pagado > 0m ? $"Tiene {Formatos.Importe(Datos.Pagado)} pagados a cuenta sin imputar (saldo deudor de su 526 a la fecha)." : "Su 526 no tiene pagos a cuenta sin imputar a la fecha.");
 
     /// <summary>Si entra en el reparto. Un socio sin subcuentas no puede entrar.</summary>
     public bool Incluido
     {
         get => _incluido;
-        set { if (Elegible && Fijar(ref _incluido, value)) _padre.SociosCambiados(); }
+        set { if (Elegible && Fijar(ref _incluido, value)) { AvisarPagado(); _padre.SociosCambiados(inclusion: true); } }
     }
 
     /// <summary>Lo que percibe el socio (neto). Por defecto, lo que ya tiene pagado.</summary>
     public string NetoTexto
     {
         get => _netoTexto;
-        set { if (Fijar(ref _netoTexto, value ?? "")) { Avisar(nameof(NetoValido)); _padre.SociosCambiados(); } }
+        set { if (Fijar(ref _netoTexto, value ?? "")) { Avisar(nameof(NetoValido)); AvisarPagado(); _padre.SociosCambiados(); } }
     }
 
     public bool NetoValido => string.IsNullOrWhiteSpace(_netoTexto) || (Formatos.LeerImporte(_netoTexto, out var v) && v >= 0m);
     public decimal Neto => Formatos.LeerImporte(_netoTexto, out var v) ? v : 0m;
 
-    internal void FijarNeto(decimal neto) { _netoTexto = Formatos.Numero(neto); Avisar(nameof(NetoTexto), nameof(NetoValido)); }
+    internal void FijarNeto(decimal neto) { _netoTexto = Formatos.Numero(neto); Avisar(nameof(NetoTexto), nameof(NetoValido)); AvisarPagado(); }
 
     internal void FijarResultado(ResultadoSocioDividendos? r) { _resultado = r; Avisar(nameof(Bruto), nameof(Retencion)); }
 
     public string Bruto => _resultado is { } r ? Formatos.Importe(r.Bruto) : "";
     public string Retencion => _resultado is { } r ? Formatos.Importe(r.Retencion) : "";
+}
+
+/// <summary>Un pago a cuenta en la ficha: sin imputar (o el resto que le queda) o, con «Ver también los ya imputados», cubierto por un reparto anterior.</summary>
+public sealed class FilaPagoACuentaVM(PagoACuenta datos) : ModeloVista
+{
+    public PagoACuenta Datos { get; } = datos;
+    public string Fecha => Formatos.Fecha(Datos.Fecha);
+    public DateTime FechaOrden => Datos.Fecha;
+    public string Socio => Datos.Socio;
+    public string Cuenta => Datos.Cuenta;
+    public string Concepto => Datos.Concepto;
+    public string Importe => Formatos.Importe(Datos.Importe);
+    public string SinImputar => Formatos.ImporteOVacio(Datos.Pendiente);
+    public bool Imputado => Datos.Imputado;
+    public string Situacion => Datos.Imputado ? $"Imputado: {string.Join(", ", Datos.CubiertoPor)}"
+        : Datos.Parcial ? $"Imputado en parte ({string.Join(", ", Datos.CubiertoPor)}); quedan {Formatos.Importe(Datos.Pendiente)}"
+        : "Sin imputar";
+    public string Ayuda => $"Asiento {Datos.IdAsiento} · {Datos.Concepto}: {Situacion}";
 }
 
 /// <summary>Línea del asiento propuesto.</summary>
@@ -135,6 +185,11 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     private string? _errorPropuesta;
     private int _version;
     private bool _cargandoFicha;
+    private bool _ajustar = true;
+    private bool _verImputados;
+    private bool _imputarAnticipo;
+    private SocioRepartoVM? _socioAnticipo;
+    private string _importeAnticipoTexto = "";
 
     public RepartoDividendosVM(ContextoRepartoDividendos ctx, IDialogosRepartoDividendos dialogos, Action? alCerrar = null)
     {
@@ -152,6 +207,12 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         DeshacerCommand = new ComandoDelegado(() => _ = DeshacerAsync(), () => !_ocupado && _seleccion is not null);
         GenerarActaCommand = new ComandoDelegado(() => { if (_seleccion is { } f) _ = GenerarActaAsync(f.IdReparto); },
             () => !_ocupado && _seleccion is not null && _ctx.Actas is not null && _ctx.HtmlAPdf is not null);
+        AbrirActaCommand = new ComandoDelegado(AbrirActa, () => _seleccion?.ActaReparto.RutaVigente is not null && _ctx.AbrirFichero is not null);
+        AdjuntarFirmadaCommand = new ComandoDelegado(() => { if (_seleccion is { } f) _ = AdjuntarFirmadaAsync(f.IdReparto); },
+            () => !_ocupado && _seleccion is not null && _ctx.Actas is not null);
+        DocumentosRepartoCommand = new ComandoDelegado(() => { if (_seleccion is { } f) _ctx.AbrirDocumentosReparto?.Invoke(f.IdReparto, f.Datos.Fecha); },
+            () => _seleccion is not null && _ctx.AbrirDocumentosReparto is not null);
+        AjustarCommand = new ComandoDelegado(() => AjustarAParticipacion = true, () => !_ocupado && _fichaAbierta);
     }
 
     // ---------- pestaña ----------
@@ -177,6 +238,10 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     public ICommand MayorCommand { get; }
     public ICommand DeshacerCommand { get; }
     public ICommand GenerarActaCommand { get; }
+    public ICommand AbrirActaCommand { get; }
+    public ICommand AdjuntarFirmadaCommand { get; }
+    public ICommand DocumentosRepartoCommand { get; }
+    public ICommand AjustarCommand { get; }
 
     // ---------- lista ----------
     public string Subtitulo => $"{_ctx.RazonSocial} · {_ctx.Trabajo.Ejercicio}" + (_datos is { } d
@@ -208,6 +273,107 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     public ObservableCollection<SocioRepartoVM> Socios { get; } = [];
     public bool SinSocios => _fichaAbierta && Socios.Count == 0;
 
+    // ---------- pagos a cuenta (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05) ----------
+    public ObservableCollection<FilaPagoACuentaVM> Pagos { get; } = [];
+    public bool HayPagos => Pagos.Count > 0;
+    public bool HayPagosOImputados => (_datos?.Pagos.Count ?? 0) > 0;
+    public string TextoSinPagos => (_datos?.Pagos.Count ?? 0) == 0
+        ? "Ningún socio tiene pagos a cuenta en su 526 hasta la fecha del reparto."
+        : "No quedan pagos a cuenta sin imputar: los cubrieron repartos anteriores. Marca «Ver también los ya imputados» para verlos.";
+    /// <summary>Al corregir un reparto, sus propios apuntes no cuentan: los pagos «sin imputar» son los que imputa este reparto.</summary>
+    public string TituloPagos => _idReparto is null ? "Pagos a cuenta sin imputar" : "Pagos a cuenta que imputa este reparto";
+    public string AyudaTituloPagos => _idReparto is null
+        ? "Apuntes al Debe de la 526 de cada socio hasta la fecha del reparto que ningún reparto ha cubierto aún; se cubren del más antiguo al más reciente"
+        : "Apuntes al Debe de la 526 de cada socio hasta la fecha del reparto que no cubre ningún otro reparto: son los que este reparto da por pagados";
+    public string ResumenPagos => _datos is null ? "" : string.Join(" · ", Socios.Where(s => s.Datos.Pagado > 0m).Select(s => $"{s.Nombre} {Formatos.Importe(s.Datos.Pagado)}")) is { Length: > 0 } r
+        ? $"Sin imputar: {r}" : "";
+
+    /// <summary>«Ver también los ya imputados»: los pagos que ya cubrió un reparto anterior, en gris, con lo que los cubrió.</summary>
+    public bool VerImputados { get => _verImputados; set { if (Fijar(ref _verImputados, value)) CargarPagos(); } }
+
+    private void CargarPagos()
+    {
+        Pagos.Clear();
+        foreach (var p in (_datos?.Pagos ?? []).Where(p => _verImputados || !p.Imputado)) Pagos.Add(new FilaPagoACuentaVM(p));
+        Avisar(nameof(HayPagos), nameof(HayPagosOImputados), nameof(TextoSinPagos), nameof(ResumenPagos), nameof(TituloPagos), nameof(AyudaTituloPagos));
+    }
+
+    /// <summary>Propuesta «Ajustar a la participación» (por defecto) o «Solo lo pagado».</summary>
+    public bool AjustarAParticipacion
+    {
+        get => _ajustar;
+        set
+        {
+            if (!Fijar(ref _ajustar, value)) return;
+            Avisar(nameof(SoloLoPagado));
+            AplicarModo();
+        }
+    }
+
+    public bool SoloLoPagado { get => !_ajustar; set => AjustarAParticipacion = !value; }
+
+    /// <summary>Pone el neto de los socios marcados según el modo: ajustado a la participación o igual a lo pagado (con el anticipo).</summary>
+    private void AplicarModo()
+    {
+        if (!_fichaAbierta) return;
+        var marcados = Socios.Where(s => s.Incluido).ToList();
+        var netos = _ajustar
+            ? CalculoDividendos.AjustarAParticipacion(marcados.Select(s => s.PagadoTotal).ToList(), marcados.Select(s => s.Datos.Participacion).ToList())
+            : marcados.Select(s => s.PagadoTotal).ToList();
+        _cargandoFicha = true;
+        for (var i = 0; i < marcados.Count; i++) marcados[i].FijarNeto(netos[i]);
+        _cargandoFicha = false;
+        SociosCambiados();
+    }
+
+    /// <summary>Con «Solo lo pagado», aviso si los netos no guardan la participación (con «Ajustar a la participación» para corregirlo).</summary>
+    public string? AvisoParticipacion
+    {
+        get
+        {
+            var marcados = Socios.Where(s => s.Incluido && s.NetoValido && s.Neto > 0m).ToList();
+            if (_ajustar || marcados.Count < 2 || CalculoDividendos.GuardaLaParticipacion(marcados.Select(s => s.Neto).ToList(), marcados.Select(s => s.Datos.Participacion).ToList()))
+                return null;
+            return "Lo pagado no guarda la participación de los socios: " +
+                string.Join(", ", marcados.Select(s => $"{s.Nombre} {s.Participacion} cobra {Formatos.Importe(s.Neto)}")) +
+                ". Si el reparto debe respetar el %, pulsa «Ajustar a la participación»: lo que falte a cada socio quedará pendiente de pago en su 526.";
+        }
+    }
+
+    // ---------- anticipo de la cuenta de anticipos (Q2) ----------
+    public bool HayAnticipo => _datos?.Anticipo is not null;
+    public string TextoAnticipo => _datos?.Anticipo is { } a ? $"Imputar también el anticipo de la {a.Cuenta}" + (a.Nombre.Length > 0 ? $" {a.Nombre}" : "") : "";
+    public string SaldoAnticipo => _datos?.Anticipo is { } a ? $"(saldo deudor {Formatos.Importe(a.Saldo)} a la fecha)" : "";
+    public string AyudaAnticipo => _datos?.Anticipo is { } a
+        ? $"La {a.Cuenta} es la cuenta de anticipos de dividendos del ejercicio y tiene {Formatos.Importe(a.Saldo)} a la fecha del reparto. Imputarlo añade al asiento la 526 del socio al Debe y la {a.Cuenta} al Haber, y ese importe cuenta como pagado del socio."
+        : "";
+    public bool ImputarAnticipo
+    {
+        get => _imputarAnticipo;
+        set { if (Fijar(ref _imputarAnticipo, value)) AnticipoCambiado(); }
+    }
+    public IEnumerable<SocioRepartoVM> SociosAnticipo => Socios.Where(s => s.Elegible);
+    public SocioRepartoVM? SocioAnticipo { get => _socioAnticipo; set { if (Fijar(ref _socioAnticipo, value) && _imputarAnticipo) AnticipoCambiado(); } }
+    public string ImporteAnticipoTexto
+    {
+        get => _importeAnticipoTexto;
+        set { if (Fijar(ref _importeAnticipoTexto, value ?? "") && _imputarAnticipo) AnticipoCambiado(); }
+    }
+
+    /// <summary>Lo que se imputa del anticipo a un socio (cero si no es el del anticipo o no se imputa).</summary>
+    internal decimal AnticipoDe(int idSocio) =>
+        _imputarAnticipo && _socioAnticipo?.IdSocio == idSocio && Formatos.LeerImporte(_importeAnticipoTexto, out var v) && v > 0m ? v : 0m;
+
+    private AnticipoDividendos? Anticipo() =>
+        _imputarAnticipo && _datos?.Anticipo is { } a && _socioAnticipo is { } s && Formatos.LeerImporte(_importeAnticipoTexto, out var v) ? new AnticipoDividendos(a.Cuenta, s.IdSocio, v) : null;
+
+    private void AnticipoCambiado()
+    {
+        foreach (var s in Socios) s.AvisarPagado();
+        if (_cargandoFicha) return;
+        if (_ajustar) AplicarModo(); else SociosCambiados();
+    }
+
     public string FechaTexto
     {
         get => _fechaTexto;
@@ -227,7 +393,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         {
             _propuesta = value;
             foreach (var s in Socios) s.FijarResultado(value?.Socios.FirstOrDefault(r => r.IdSocio == s.IdSocio));
-            Avisar(nameof(Propuesta), nameof(Lineas), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen), nameof(PorQueNoConfirmar));
+            Avisar(nameof(Propuesta), nameof(Lineas), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen), nameof(PorQueNoConfirmar), nameof(AvisoParticipacion));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -242,7 +408,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     public string TotalDebe => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalDebe);
     public string TotalHaber => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalHaber);
     public string Resumen => _propuesta is not { } p || p.Socios.Count == 0 ? "" :
-        $"Neto {Formatos.Importe(p.Neto)} · retención {p.PorcentajeRetencion.ToString("0.##", Formatos.Cultura)} % {Formatos.Importe(p.Retencion)} · bruto {Formatos.Importe(p.Bruto)} de la {p.CuentaReservas}";
+        $"Neto {Formatos.Importe(p.Neto)} · retención {p.PorcentajeRetencion.ToString("0.##", Formatos.Cultura)} % {Formatos.Importe(p.Retencion)} · bruto {Formatos.Importe(p.Bruto)} de la {p.CuentaReservas}" +
+        (p.PagadoACuenta > 0m ? $" · pagado a cuenta {Formatos.Importe(p.PagadoACuenta)} · pendiente de pagar {Formatos.Importe(p.Pendiente)}" : "");
 
     public string TextoConfirmar => EsCorreccion ? "Corregir el reparto" : "Confirmar el reparto";
 
@@ -251,6 +418,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         !_fichaAbierta ? "Pulsa «Nuevo reparto…» o elige un reparto de la lista."
         : LeerFecha() is null ? $"Escribe la fecha del reparto (dd/mm/aaaa, dentro de {_ctx.Trabajo.Ejercicio})."
         : Socios.Any(s => s.Incluido && !s.NetoValido) ? "Hay un neto que no es un importe válido: escríbelo como 1.234,56."
+        : _imputarAnticipo && _socioAnticipo is null ? "Elige el socio al que se imputa el anticipo, o quita la marca del anticipo."
+        : _imputarAnticipo && !(Formatos.LeerImporte(_importeAnticipoTexto, out var ia) && ia > 0m) ? "Escribe el importe del anticipo que se imputa (como 1.234,56)."
         : _errorPropuesta is { } e ? e
         : _propuesta is null ? "Calculando la propuesta…"
         : _propuesta.Socios.Count == 0 ? "Marca algún socio y escribe su neto."
@@ -271,8 +440,9 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         {
             if (Repartos.Count == 0) Estado = EstadoVista.Cargando;
             var lista = await _ctx.Servicio.RepartosAsync(_ctx.Trabajo);
+            var actas = _ctx.Actas is { } servicioActas ? await servicioActas.ActasAsync(_ctx.Trabajo) : new Dictionary<int, ActaReparto>();
             Repartos.Clear();
-            foreach (var r in lista) Repartos.Add(new FilaRepartoDividendosVM(r));
+            foreach (var r in lista) Repartos.Add(new FilaRepartoDividendosVM(r, actas.TryGetValue(r.IdReparto, out var a) ? a : null));
             Avisar(nameof(HayRepartos), nameof(TextoSinFicha));
             Estado = EstadoVista.Contenido;
             _seleccion = null;
@@ -323,9 +493,26 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             if (fecha is null) _motivo = "";
             Socios.Clear();
             foreach (var s in _datos.Socios) Socios.Add(new SocioRepartoVM(this, s));
+            // Anticipo: al corregir, el que se imputó; en uno nuevo, sin marcar, con el saldo y el primer socio.
+            var anticipoGuardado = guardado?.Anticipo;
+            _imputarAnticipo = anticipoGuardado is not null && _datos.Anticipo is not null;
+            _socioAnticipo = Socios.FirstOrDefault(s => s.IdSocio == anticipoGuardado?.IdSocio) ?? Socios.FirstOrDefault(s => s.Elegible);
+            _importeAnticipoTexto = anticipoGuardado is { } ag ? Formatos.Numero(ag.Importe) : _datos.Anticipo is { } ad ? Formatos.Numero(ad.Saldo) : "";
+            if (fecha is null) _ajustar = guardado is null || guardado.Socios.Count < 2 ||
+                CalculoDividendos.GuardaLaParticipacion(guardado.Socios.Select(s => s.Neto).ToList(), guardado.Socios.Select(s => s.Participacion ?? 0m).ToList());
+            foreach (var s in Socios) s.AvisarPagado();
+            if (fecha is not null && guardado is null)
+            {
+                // Otra fecha: vuelve a proponer con lo pagado hasta ese día, según el modo.
+                FichaAbierta = true;
+                AplicarModoSinProponer();
+            }
+            CargarPagos();
             _netoTotalTexto = Formatos.Numero(Socios.Where(s => s.Incluido).Sum(s => s.Neto));
             FichaAbierta = true;
-            Avisar(nameof(FechaTexto), nameof(NetoTotalTexto), nameof(Motivo), nameof(SinSocios), nameof(EsCorreccion), nameof(TituloFicha), nameof(TextoConfirmar), nameof(Subtitulo));
+            Avisar(nameof(FechaTexto), nameof(NetoTotalTexto), nameof(Motivo), nameof(SinSocios), nameof(EsCorreccion), nameof(TituloFicha), nameof(TextoConfirmar), nameof(Subtitulo),
+                nameof(AjustarAParticipacion), nameof(SoloLoPagado), nameof(HayAnticipo), nameof(TextoAnticipo), nameof(SaldoAnticipo), nameof(AyudaAnticipo), nameof(ImputarAnticipo),
+                nameof(SociosAnticipo), nameof(SocioAnticipo), nameof(ImporteAnticipoTexto), nameof(AvisoParticipacion));
         }
         catch (Exception ex)
         {
@@ -340,9 +527,21 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         await ProponerAsync();
     }
 
-    internal void SociosCambiados()
+    private void AplicarModoSinProponer()
+    {
+        var marcados = Socios.Where(s => s.Incluido).ToList();
+        var netos = _ajustar
+            ? CalculoDividendos.AjustarAParticipacion(marcados.Select(s => s.PagadoTotal).ToList(), marcados.Select(s => s.Datos.Participacion).ToList())
+            : marcados.Select(s => s.PagadoTotal).ToList();
+        for (var i = 0; i < marcados.Count; i++) marcados[i].FijarNeto(netos[i]);
+    }
+
+    internal void SociosCambiados(bool inclusion = false)
     {
         if (_cargandoFicha) return;
+        // Al marcar o desmarcar un socio con «Ajustar a la participación», se vuelve a ajustar entre los marcados.
+        if (inclusion && _ajustar) { AplicarModo(); return; }
+        Avisar(nameof(AvisoParticipacion), nameof(ResumenPagos));
         _netoTotalTexto = Formatos.Numero(Socios.Where(s => s.Incluido).Sum(s => s.Neto));
         Avisar(nameof(NetoTotalTexto), nameof(PorQueNoConfirmar));
         CommandManager.InvalidateRequerySuggested();
@@ -382,7 +581,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         if (netos.Count == 0) { Propuesta = null; ErrorPropuesta = Socios.Count == 0 ? SinSociosTexto : "Marca algún socio y escribe su neto (o un neto total y «Repartir»)."; return; }
         try
         {
-            var r = await _ctx.Servicio.ProponerAsync(_ctx.Trabajo, fecha, netos, _idReparto);
+            var r = await _ctx.Servicio.ProponerAsync(_ctx.Trabajo, fecha, netos, _idReparto, anticipo: Anticipo());
             if (version != _version) return;
             if (!r.EsCorrecto) { Propuesta = null; ErrorPropuesta = r.Error!.TextoOperador(); return; }
             Propuesta = r.Valor;
@@ -409,7 +608,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var netos = p.Socios.Select(s => new NetoSocio(s.IdSocio, s.Neto)).ToList();
-            var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, fecha, netos, _idReparto, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p);
+            var r = await _ctx.Servicio.ConfirmarAsync(_ctx.Trabajo, fecha, netos, _idReparto, string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _ctx.Actor, p, anticipo: p.Anticipo);
             if (!r.EsCorrecto)
             {
                 _dialogos.MostrarErrores("No se ha grabado el reparto", r.Errores);
@@ -456,7 +655,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             var html = ActaDividendos.Html(datos);
             var pdf = await Task.Run(() => aPdf(html));
             var ruta = await actas.GuardarAsync(_ctx.Trabajo, datos, pdf, _ctx.Actor.ToString());
-            _ctx.Avisar($"Acta del reparto guardada en {ruta}.");
+            _ctx.Avisar($"Acta del reparto guardada en {ruta}, vinculada al reparto. Cuando esté firmada, adjúntala con clic derecho › «Adjuntar el acta firmada…».");
             _ctx.AbrirFichero?.Invoke(ruta);
         }
         catch (Exception ex)
@@ -464,6 +663,64 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
             _dialogos.MostrarErrores("No se ha generado el acta", [FallosLectura.ErrorFichero(ex, "Dividendos.Acta", "No he podido generar o guardar el PDF del acta del reparto.", "vuelve a generarla")]);
         }
         finally { Ocupado = false; }
+        await RefrescarActasAsync();
+    }
+
+    /// <summary>Vuelve a leer el estado del acta de cada reparto de la lista, sin cerrar la ficha abierta.</summary>
+    private async Task RefrescarActasAsync()
+    {
+        if (_ctx.Actas is not { } actas) return;
+        try
+        {
+            var estados = await actas.ActasAsync(_ctx.Trabajo);
+            var elegido = _seleccion?.IdReparto;
+            for (var i = 0; i < Repartos.Count; i++)
+                Repartos[i] = new FilaRepartoDividendosVM(Repartos[i].Datos, estados.TryGetValue(Repartos[i].IdReparto, out var a) ? a : null);
+            _seleccion = Repartos.FirstOrDefault(r => r.IdReparto == elegido);
+            Avisar(nameof(Seleccion));
+            CommandManager.InvalidateRequerySuggested();
+        }
+        catch (Exception ex)
+        {
+            _ctx.Avisar(FallosLectura.Leer(ex, "leer el estado de las actas"));
+        }
+    }
+
+    /// <summary>«Abrir el acta»: abre la versión vigente del acta del reparto elegido (la firmada si ya se adjuntó).</summary>
+    private void AbrirActa()
+    {
+        if (_seleccion?.ActaReparto.RutaVigente is not { } ruta) return;
+        if (!File.Exists(ruta))
+        {
+            _dialogos.Error("No encuentro el acta", $"El acta del reparto debería estar en {ruta}, pero no está (se ha movido o la carpeta de documentos no está disponible). " +
+                "Comprueba la carpeta en Datos maestros › Documentos, o vuelve a generarla con «Generar el acta…».");
+            return;
+        }
+        _ctx.AbrirFichero?.Invoke(ruta);
+    }
+
+    /// <summary>
+    /// «Adjuntar el acta firmada…» (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05 Q4): elige el PDF escaneado y lo guarda como versión
+    /// «Firmada» del acta del reparto (si no tenía acta, la crea).
+    /// </summary>
+    public async Task AdjuntarFirmadaAsync(int idReparto, string? ruta = null)
+    {
+        if (_ctx.Actas is not { } actas) return;
+        ruta ??= _dialogos.ElegirPdf("Acta firmada del reparto de dividendos");
+        if (string.IsNullOrWhiteSpace(ruta)) return;
+        Ocupado = true;
+        try
+        {
+            var r = await actas.AdjuntarFirmadaAsync(_ctx.Trabajo, idReparto, ruta, _ctx.Actor.ToString());
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha adjuntado el acta firmada", r.Errores); return; }
+            _ctx.Avisar($"Acta firmada del reparto {idReparto} guardada en {r.Valor} como versión «Firmada».");
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha adjuntado el acta firmada", [FallosLectura.ErrorFichero(ex, "Dividendos.ActaFirmada", "No he podido guardar el acta firmada en la carpeta de documentos.", "vuelve a adjuntarla")]);
+        }
+        finally { Ocupado = false; }
+        await RefrescarActasAsync();
     }
 
     private async Task DescartarAsync()
@@ -476,7 +733,8 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     {
         if (_seleccion is not { } fila) return;
         var motivo = _dialogos.PedirMotivo($"Deshacer el reparto del {fila.Fecha}",
-            $"Se borra su asiento (bruto {fila.Bruto} de reservas y retención {fila.Retencion}) y el reparto. Los pagos a los socios no se tocan: vuelven a quedar como pagos a cuenta en su 526.");
+            $"Se borra su asiento (bruto {fila.Bruto} de reservas y retención {fila.Retencion}) y el reparto. Los pagos a los socios no se tocan: vuelven a quedar como pagos a cuenta en su 526." +
+            (fila.ActaReparto.IdDocumento is not null ? " Su acta no se borra: deja de estar vinculada al reparto y sigue en Documentos, vinculada al ejercicio." : ""));
         if (string.IsNullOrWhiteSpace(motivo)) return;
         Ocupado = true;
         try

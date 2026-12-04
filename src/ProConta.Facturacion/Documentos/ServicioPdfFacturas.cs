@@ -15,6 +15,16 @@ namespace ProConta.Facturacion.Documentos;
 public sealed record DomicilioEmisor(string? Direccion, string? CodigoPostal, string? Poblacion, string? Provincia);
 
 /// <summary>
+/// Lo que VeriFactu pone en el PDF (facturacion/verifactu/pdf-qr): la URL del QR tributario de una factura aceptada, si se aceptó en el
+/// entorno de pruebas de la AEAT, y si la factura tiene número pero la AEAT aún no la ha aceptado.
+/// </summary>
+public sealed record VeriFactuPdf(string? QrUrl, bool Pruebas, bool PendienteAeat)
+{
+    public const string AvisoPruebas = "PRUEBAS · sin validez fiscal";
+    public const string AvisoPendiente = "Pendiente de la AEAT · sin validez fiscal";
+}
+
+/// <summary>
 /// De una factura al modelo de su plantilla y al nombre de su fichero, sin BD: los importes salen del cálculo de la factura
 /// y se formatean aquí, para que la plantilla no calcule nada.
 /// </summary>
@@ -33,9 +43,10 @@ public static class ConstructorPdfFactura
         Lineas(direccion, string.Join(" ", new[] { codigoPostal, poblacion }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim())), provincia);
 
     public static (DatosFacturaPdf Datos, IReadOnlyList<LineaFacturaPdf> Lineas, IReadOnlyList<ResumenFacturaPdf> Resumen) Construir(
-        FacturaVenta f, InstantaneaCliente cliente, string nombreEmisor, string nifEmisor, DomicilioEmisor emisor, string? formaPago, PresentacionPdf? presentacion = null)
+        FacturaVenta f, InstantaneaCliente cliente, string nombreEmisor, string nifEmisor, DomicilioEmisor emisor, string? formaPago, PresentacionPdf? presentacion = null, VeriFactuPdf? veriFactu = null)
     {
         var p = presentacion ?? PresentacionPdf.Vacia;
+        var vf = veriFactu ?? new VeriFactuPdf(null, false, false);
         var proforma = f.NumeroFactura is null;
         var t = f.Totales;
         var periodo = f.FechaInicioValidez is not null || f.FechaFinValidez is not null ? $"{Fecha(f.FechaInicioValidez)} – {Fecha(f.FechaFinValidez)}" : "";
@@ -43,7 +54,9 @@ public static class ConstructorPdfFactura
         var datos = new DatosFacturaPdf
         {
             Titulo = proforma ? "FACTURA PROFORMA" : f.EsRectificativa ? "FACTURA RECTIFICATIVA" : "FACTURA",
-            Aviso = proforma ? "Documento informativo sin validez fiscal" : "",
+            // Sin aceptar no hay QR; aceptada en pruebas, el QR sale con la marca de pruebas.
+            Aviso = proforma ? "Documento informativo sin validez fiscal" : vf.PendienteAeat ? VeriFactuPdf.AvisoPendiente : vf.Pruebas ? VeriFactuPdf.AvisoPruebas : "",
+            QrUrl = proforma || vf.PendienteAeat ? "" : vf.QrUrl ?? "",
             Numero = proforma ? FacturaVenta.RotuloBorrador(f.IdFactura) : f.NumeroFactura!,
             Fecha = Fecha(f.FechaFactura ?? (proforma ? DateTime.Today : null)),
             FechaOperacion = f.FechaOperacion is { } o && o.Date != f.FechaFactura?.Date ? $"Fecha de operación: {Fecha(o)}" : "",
@@ -115,7 +128,7 @@ public static class ConstructorPdfFactura
         return Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), "FacturasVenta", nombre + ".pdf");
     }
 
-    private static string Limpiar(string texto)
+    internal static string Limpiar(string texto)
     {
         var invalidos = Path.GetInvalidFileNameChars();
         var limpio = new string(texto.Select(c => invalidos.Contains(c) ? ' ' : c).ToArray());
@@ -132,7 +145,7 @@ public sealed record PresentacionPdf(string? Telefono, byte[]? Logo, BloquePagoP
     public static readonly PresentacionPdf Vacia = new(null, null, null);
 }
 
-/// <summary>PDF listo para abrir: su ruta completa; una proforma es un fichero temporal que no se archiva.</summary>
+/// <summary>PDF listo para abrir: su ruta completa; una proforma (o una factura pendiente de la AEAT) es un fichero temporal que no se archiva.</summary>
 public sealed record PdfFactura(string Ruta, bool EsProforma, bool Generado);
 
 /// <summary>
@@ -182,8 +195,11 @@ public sealed class ServicioPdfFacturas
                 "No encuentro la empresa del ejercicio de la factura, y de ella salen el emisor y la carpeta del PDF.", "Comprueba la empresa en Configuración › Parámetros y tablas › Empresas; si falta, avisa a quien te da soporte con «Copiar»."));
 
             var proforma = f.NumeroFactura is null;
+            // Numerada pero sin aceptar por la AEAT (facturacion/verifactu/pdf-qr, P1): sale un PDF temporal con su número, sin QR y con
+            // la marca de pendiente; no se archiva, para que nadie la entregue al cliente sin el QR.
+            var pendiente = !proforma && f.Estado == EstadoFactura.PendienteValidar;
             string? relativa = null;
-            if (!proforma)
+            if (!proforma && !pendiente)
             {
                 if (string.IsNullOrWhiteSpace(soc.Raiz))
                     return Resultado<PdfFactura>.Fallo(new Error("Facturas.SinCarpetaDocumentos", $"La empresa {soc.Nombre} no tiene carpeta de documentos, y es donde se guarda el PDF.", f.Rotulo, null,
@@ -204,15 +220,17 @@ public sealed class ServicioPdfFacturas
                 : default;
             var bloque = await BloquePagoAsync(f, ejercicio.IdSociedad, forma.Sepa);
             var presentacion = new PresentacionPdf(soc.Telefono, LeerLogo(soc.Logo, soc.Raiz), bloque);
+            var veriFactu = await VeriFactuAsync(f, proforma, pendiente);
             var (datos, lineas, resumen) = ConstructorPdfFactura.Construir(f, cliente,
-                string.IsNullOrWhiteSpace(f.NombreEmisor) ? ejercicio.RazonSocial : f.NombreEmisor!, string.IsNullOrWhiteSpace(f.NifEmisor) ? soc.Nif : f.NifEmisor!, congelado, forma.Descripcion, presentacion);
+                string.IsNullOrWhiteSpace(f.NombreEmisor) ? ejercicio.RazonSocial : f.NombreEmisor!, string.IsNullOrWhiteSpace(f.NifEmisor) ? soc.Nif : f.NifEmisor!, congelado, forma.Descripcion, presentacion, veriFactu);
             var bytes = await Task.Run(() => _generador.Generar(proforma ? PlantillaFactura.Proforma : PlantillaFactura.Factura, datos, lineas, resumen));
 
-            if (proforma)
+            if (proforma || pendiente)
             {
                 var carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF", "Proformas");
                 Directory.CreateDirectory(carpeta);
-                var temporal = Path.Combine(carpeta, $"Proforma-{idFactura}-{_reloj.Ahora:yyyyMMddHHmmss}.pdf");
+                var temporal = Path.Combine(carpeta, proforma ? $"Proforma-{idFactura}-{_reloj.Ahora:yyyyMMddHHmmss}.pdf"
+                    : $"Pendiente-AEAT-{ConstructorPdfFactura.Limpiar(f.NumeroFactura!)}-{_reloj.Ahora:yyyyMMddHHmmss}.pdf");
                 await File.WriteAllBytesAsync(temporal, bytes);
                 return Resultado<PdfFactura>.Correcto(new PdfFactura(temporal, true, true));
             }
@@ -252,6 +270,18 @@ public sealed class ServicioPdfFacturas
                 "Cierra el PDF si lo tienes abierto, comprueba la carpeta de documentos en Configuración › Parámetros y tablas › Empresas (grupo «Rutas y bases de datos») y repite. La factura no cambia.",
                 f.Rotulo));
         }
+    }
+
+    /// <summary>
+    /// QR y marcas de VeriFactu: una factura aceptada por la AEAT lleva el QR de su alta aceptada (y la marca de pruebas si se aceptó en
+    /// el entorno de pruebas); una validada sin VeriFactu o un borrador, nada; una pendiente de la AEAT, la marca de pendiente.
+    /// </summary>
+    private async Task<VeriFactuPdf?> VeriFactuAsync(FacturaVenta f, bool proforma, bool pendiente)
+    {
+        if (proforma) return null;
+        if (pendiente) return new VeriFactuPdf(null, false, true);
+        if (f.SinVeriFactu || await ProConta.Facturacion.VeriFactu.AceptacionVeriFactu.LeerAsync(_bd, f.IdFactura) is not { } aceptada) return null;
+        return new VeriFactuPdf(ProConta.Facturacion.VeriFactu.QrVeriFactu.DeFactura(f, aceptada), aceptada.Pruebas, false);
     }
 
     /// <summary>Cuenta del bloque de pago: la del cliente (domiciliación) o la de cobro de la forma de pago en la empresa.</summary>

@@ -12,7 +12,7 @@ namespace ProConta.Organizacion.Mantenimiento;
 public sealed record CuentaEjercicio(
     string Columna, string Pestana, string Subgrupo, string Etiqueta, string Ayuda, string CuandoSeUsa, string Asiento,
     IReadOnlyList<string> Grupos, string? Habitual = null, string? NombreHabitual = null, IReadOnlyList<IReadOnlyList<string>>? Palabras = null,
-    IReadOnlyList<string>? Sinonimos = null, int Longitud = 10)
+    IReadOnlyList<string>? Sinonimos = null, int Longitud = 10, bool Opcional = false)
 {
     /// <summary>Título de la pestaña donde está la cuenta, para los mensajes.</summary>
     public string TituloPestana => CuentasEjercicio.Pestanas.First(p => p.Clave == Pestana).Titulo;
@@ -180,6 +180,11 @@ public static class CuentasEjercicio
             "En Contabilidad › Reparto de dividendos (se carga por el bruto) y en la aplicación del resultado (recibe el resto del beneficio).",
             "Dividendos: esta cuenta al Debe por el bruto; socios (551) y retenciones (4751) al Haber.",
             ["113"], "1130000", "Reservas voluntarias", Sinonimos: ["1130", "reservas", "dividendos", "voluntarias", "aplicacion"]),
+        new("CuentaAnticiposDividendos", "fin", "Aplicación del resultado y dividendos", "Anticipos de dividendos",
+            "Cuenta corriente con socios (551) donde quedan los anticipos a cuenta de dividendos que aún no ha imputado ningún reparto. Opcional.",
+            "En Contabilidad › Reparto de dividendos: si tiene saldo deudor a la fecha del reparto, la ficha ofrece imputarlo a un socio como pagado a cuenta.",
+            "La 526 del socio al Debe y esta cuenta al Haber por el anticipo que se imputa.",
+            ["551"], Palabras: P(["dividendo", "anticipo", "socio"]), Sinonimos: ["551", "anticipo", "dividendos", "socios"], Opcional: true),
         new("CuentaFacturasPendientesRecibir", "fin", "Facturas pendientes de recibir", "Cuenta de facturas pendientes",
             "Proveedores con facturas pendientes de recibir: el gasto de los proveedores pagados sin factura al cerrar el año.",
             "En Contabilidad › Fin de ejercicio › Facturas pendientes de recibir, a 31/12; el 1/1 del año siguiente se revierte.",
@@ -209,7 +214,9 @@ public static class CuentasEjercicio
                 new("Qué propone «Auto»", c.Habitual is string hab
                     ? $"La {hab} ({c.NombreHabitual}). Si no existe en el plan del ejercicio, la crea."
                     : $"La única subcuenta de {string.Join(", ", c.Grupos)} cuyo nombre lo dice ({Condiciones(c)}). Si encajan varias o ninguna, la deja vacía para que la elijas con la lupa."),
-                new("Si está vacía", "El proceso que la usa se detiene y pide asignarla aquí. No hay cuenta por defecto implícita."),
+                new("Si está vacía", c.Opcional
+                    ? "Es opcional: el proceso que la usa sigue sin ella (por ejemplo, el reparto de dividendos no ofrece imputar anticipos)."
+                    : "El proceso que la usa se detiene y pide asignarla aquí. No hay cuenta por defecto implícita."),
             ],
         };
 

@@ -654,6 +654,8 @@ public partial class VentanaPrincipal : Window
                 Actas = new ProConta.Contabilidad.Dividendos.ServicioActaDividendos(bd, servicioDividendos),
                 HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),
                 AbrirFichero = abrirFichero,
+                // Documentos del reparto: el panel del gestor documental filtrado por su vínculo (documentos 2026-12-04).
+                AbrirDocumentosReparto = (id, fecha) => AbrirDocumentosDe(ProConta.Documentos.Vinculo.Reparto(id, fecha)),
             },
             _area, new ProConta.Contabilidad.UI.Dividendos.DialogosRepartoDividendos(() => this));
         var abrirDividendos = new ComandoDelegado(() => _dividendos.Abrir());
@@ -1461,6 +1463,9 @@ public partial class VentanaPrincipal : Window
             case ProConta.Documentos.TiposEntidad.Ejercicio:
                 AbrirParametros("ejercicios");
                 return true;
+            case ProConta.Documentos.TiposEntidad.RepartoDividendos when v.IdEntidad is int id:
+                _dividendos.Abrir(id);
+                return true;
             case ProConta.Documentos.TiposEntidad.Empresa:
                 AbrirParametros("sociedades");
                 return true;
@@ -1469,10 +1474,12 @@ public partial class VentanaPrincipal : Window
     }
 
     /// <summary>Documentos de un periodo de un modelo: el panel del gestor documental en una ventana (desde el menú de Modelos tributarios).</summary>
-    private void AbrirDocumentosModelo(string modelo, int ejercicio, string periodo)
+    private void AbrirDocumentosModelo(string modelo, int ejercicio, string periodo) => AbrirDocumentosDe(ProConta.Documentos.Vinculo.Modelo(modelo, ejercicio, periodo));
+
+    /// <summary>Los documentos vinculados a un registro (un periodo de un modelo, un reparto de dividendos…): el panel del gestor documental en una ventana.</summary>
+    private void AbrirDocumentosDe(ProConta.Documentos.Vinculo destino)
     {
-        var destino = ProConta.Documentos.Vinculo.Modelo(modelo, ejercicio, periodo);
-        var d = new DialogoProConta { Title = $"Documentos del {destino.Etiqueta}", Owner = this, Width = 900, Height = 560, Redimensionable = true };
+        var d = new DialogoProConta { Title = destino.TipoEntidad == ProConta.Documentos.TiposEntidad.Modelo ? $"Documentos del {destino.Etiqueta}" : $"Documentos: {destino.Texto}", Owner = this, Width = 900, Height = 560, Redimensionable = true };
         d.Content = _documentos.CrearPanel(destino);
         var cerrar = new System.Windows.Controls.Button { Content = "Cerrar", IsCancel = true, IsDefault = true, ToolTip = "Cierra esta ventana" };
         cerrar.Click += (_, _) => d.Close();
