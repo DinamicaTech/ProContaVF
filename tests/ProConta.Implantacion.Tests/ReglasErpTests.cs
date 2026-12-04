@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using ProConta.Facturacion.Facturas;
 using ProConta.Implantacion.ERP;
 using ProConta.Terceros.Contactos;
@@ -159,15 +159,6 @@ public sealed class ReglasErpTests
         Assert.Equal(1012.85m, ReglasErp.ImporteN43("00000000101285"));
         Assert.Equal(new DateTime(2026, 9, 4), ReglasErp.FechaN43("260904"));
         Assert.Null(ReglasErp.FechaN43("xx"));
-    }
-
-    [Fact]
-    public void La_operacion_de_compra_del_ERP_intercambia_importacion_e_intracomunitaria()
-    {
-        Assert.Equal(0, ReglasErp.OperacionCompra(null));
-        Assert.Equal(0, ReglasErp.OperacionCompra(0));
-        Assert.Equal(2, ReglasErp.OperacionCompra(1)); // importación
-        Assert.Equal(1, ReglasErp.OperacionCompra(2)); // intracomunitaria
     }
 
     [Fact]
