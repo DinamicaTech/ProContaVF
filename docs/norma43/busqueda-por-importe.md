@@ -26,6 +26,7 @@ Hecho y validado por el propietario (2026-11-16, PR #85): `BusquedaPorImporteN43
 
 - 2026-11-16 12:20 · Reintentos (norma43/remesas 2026-11-16 12:20, propietario 2026-11-16 12:03): no hay tabla de enlaces; Facturas.LineaN43 sigue siendo el primer cobro, su devolución va en Facturas.LineaN43Devolucion y los cobros siguientes en ReintentosSEPA. La búsqueda ofrece las facturas de venta cuyo último intento se devolvió (su cobro vigente es nulo) y enlazarlas crea un reintento; desenlazar quita el cobro vigente (`CobrosFacturasN43`).
 - 2026-11-25 19:10 · Selección: un solo diálogo con los movimientos seleccionados que tienen alguna factura que pueda conciliar, cada uno como cabecera con sus candidatas debajo; los que no tienen ninguna no aparecen y la cabecera dice cuántos se han quedado fuera. Si ninguno tiene candidatas, no se abre el diálogo: un aviso da los criterios de la búsqueda y pide revisar el importe total y la fecha de la factura. Cada factura se marca o desmarca con un clic en su fila, sin Ctrl ni Mayús, y «Enlazar» aplica todo lo marcado y desmarcado de una vez. Vienen marcadas las ya enlazadas con la línea y, de las libres, las que están a 0 o 1 día; una factura que sale en varias líneas solo se marca en la más cercana, y marcarla en otra la desmarca en la primera. Doble clic o «Ver» abre la factura en su pantalla.
+- 2026-12-04 20:30 · compras/facturas-pendientes-desde-banco reutiliza su búsqueda de facturas de compra por importe para la situación «Factura encontrada sin enlazar» y su enlace (línea en la factura y cuenta del tercero) para «Enlazar»; el diálogo no cambia.
 
 ## Requirements
 - 2026-10-29 17:08 · No veo las opciones de 'Buscar por importe' (sería un contextual que hace lo que hay en el formulario frmN43BusquedaPorImporte) ni la de 'Movimientos similares', que ejecuta el formulario frmMovimientosN43Similares. Ambas funcionalidades se merecen un nodo propio por debajo de Norma43
@@ -39,3 +40,4 @@ Hecho y validado por el propietario (2026-11-16, PR #85): `BusquedaPorImporteN43
 - 2026-11-16 12:10 · Ok, ya puedes fusionar PR
 - 2026-11-16 12:20 · Derived from norma43/remesas: ofrecer las facturas de venta devueltas para volver a cobrarlas y anotar el nuevo cobro como reintento.
 - 2026-11-25 19:07 · Solo mostrar los movimientos que tienen alguna factura que pueda conciliar.
+- 2026-12-04 20:30 · Derived from compras/facturas-pendientes-desde-banco: ofrecer la búsqueda de facturas de compra por importe de una línea y su enlace sin abrir el diálogo.
