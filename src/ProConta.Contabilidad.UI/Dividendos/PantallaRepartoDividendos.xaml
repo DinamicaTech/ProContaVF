@@ -7,7 +7,7 @@
     <pc:VisibleSiConverter x:Key="Visible" />
     <ContextMenu x:Key="Menu.Repartos">
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre el asiento grabado del reparto elegido" />
+                ToolTip="Abre en el Diario todos los asientos del reparto elegido, uno por socio (un reparto antiguo sin corregir tiene un solo asiento)" />
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Mayor}" Header="Mayor de sus cuentas" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta de reservas y de las 526 y 4751 de los socios del reparto elegido" />
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.GenerarActa}" Header="Generar el acta…" Command="{Binding GenerarActaCommand}" ToolTipService.ShowOnDisabled="True"
@@ -20,7 +20,7 @@
                 ToolTip="Abre los documentos vinculados al reparto elegido (su acta y sus versiones, y lo que se haya vinculado); puedes soltar ahí más ficheros" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla RepartoDividendos.Deshacer}" Header="Deshacer el reparto…" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Borra el asiento del reparto elegido y el reparto, con motivo; los pagos a los socios quedan como pagos a cuenta en su 526" />
+                ToolTip="Borra todos los asientos del reparto elegido (uno por socio) y el reparto, con motivo; los pagos a los socios quedan como pagos a cuenta en su 526" />
     </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
@@ -101,7 +101,13 @@
             <DataGridTextColumn Header="Retención" Binding="{Binding Retencion}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
             <DataGridTextColumn Header="%" Binding="{Binding PorcentajeRetencion}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
             <DataGridTextColumn Header="Bruto" Binding="{Binding Bruto}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-            <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="70" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+            <DataGridTemplateColumn Header="Asientos" Width="110" SortMemberPath="Asiento">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Asiento}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaAsiento}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Header="Acta" Width="130" SortMemberPath="Acta">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -290,7 +296,8 @@
               </StackPanel>
 
               <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
-                <TextBlock Text="Total Debe" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding TituloTotales}" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0"
+                           ToolTip="Suma de todos los asientos del reparto; cada asiento (uno por socio) cuadra solo" />
                 <TextBlock Text="{Binding TotalDebe}" Style="{StaticResource Texto.Importe}" Margin="0,0,18,0" />
                 <TextBlock Text="Total Haber" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding TotalHaber}" Style="{StaticResource Texto.Importe}" />
@@ -298,7 +305,22 @@
 
               <!-- Asiento propuesto -->
               <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Lineas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                        RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Asiento propuesto">
+                        AutomationProperties.Name="Asiento propuesto, uno por socio"
+                        ToolTip="Un asiento por socio, cada uno con su título y su total: origen al Debe y su 526 al Haber por su bruto, la retención a su 4751 y, si tiene, su parte del anticipo">
+                <DataGrid.RowStyle>
+                  <Style TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding EsCabecera}" Value="True">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Background" Value="{StaticResource Pincel.AcentoSuave}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding EsTotal}" Value="True">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.RowStyle>
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="90" ElementStyle="{StaticResource Texto.Celda.Mono}" />
                   <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*" ElementStyle="{StaticResource Texto.Celda}" />

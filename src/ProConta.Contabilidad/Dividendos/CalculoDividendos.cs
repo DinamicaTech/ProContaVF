@@ -52,10 +52,25 @@ public sealed record AnticipoDividendos(string Cuenta, int? IdSocio, decimal Imp
 /// <summary>Una línea del asiento propuesto.</summary>
 public sealed record LineaDividendos(string Cuenta, decimal Debe, decimal Haber, string Concepto);
 
-/// <summary>Propuesta de reparto: los socios con sus importes, el asiento cuadrado y los avisos.</summary>
-public sealed record PropuestaDividendos(DateTime Fecha, decimal PorcentajeRetencion, string CuentaReservas, IReadOnlyList<ResultadoSocioDividendos> Socios,
-    IReadOnlyList<LineaDividendos> Lineas, IReadOnlyList<string> Avisos, AnticipoDividendos? Anticipo = null)
+/// <summary>
+/// El asiento de un socio en el reparto (contabilidad/procesos/aplicacion-resultado 2026-12-04 18:10): «Reparto de dividendos &lt;fecha&gt; &lt;socio&gt;», con
+/// sus líneas; cuadra solo.
+/// </summary>
+public sealed record AsientoDividendos(int IdSocio, string Socio, string Descripcion, IReadOnlyList<LineaDividendos> Lineas)
 {
+    public decimal TotalDebe => Lineas.Sum(l => l.Debe);
+    public decimal TotalHaber => Lineas.Sum(l => l.Haber);
+}
+
+/// <summary>
+/// Propuesta de reparto: los socios con sus importes, un asiento por socio (<see cref="Asientos"/>, cada uno cuadrado) y los avisos.
+/// <see cref="Lineas"/> son las líneas de todos los asientos seguidas, en el orden de los asientos.
+/// </summary>
+public sealed record PropuestaDividendos(DateTime Fecha, decimal PorcentajeRetencion, string CuentaReservas, IReadOnlyList<ResultadoSocioDividendos> Socios,
+    IReadOnlyList<AsientoDividendos> Asientos, IReadOnlyList<string> Avisos, AnticipoDividendos? Anticipo = null)
+{
+    public IReadOnlyList<LineaDividendos> Lineas => Asientos.SelectMany(a => a.Lineas).ToList();
+
     public decimal Neto => Socios.Sum(s => s.Neto);
     public decimal PagadoACuenta => Socios.Sum(s => s.PagadoACuenta);
     public decimal Pendiente => Socios.Sum(s => s.Pendiente);
@@ -68,8 +83,9 @@ public sealed record PropuestaDividendos(DateTime Fecha, decimal PorcentajeReten
 /// <summary>
 /// Cálculo del reparto de dividendos, sin BD (contabilidad/procesos/aplicacion-resultado 2026-11-16 17:55). Por socio:
 /// bruto = neto / (1 − retención) redondeado a dos decimales (al alza en el medio céntimo, AwayFromZero) y retención = bruto − neto; el
-/// total es la suma de los socios, así que cuadra al céntimo. Asiento con la fecha del reparto: la cuenta de reservas al Debe por el bruto
-/// total y, por socio, su 526 al Haber por el bruto, su 526 al Debe por la retención y su 4751 al Haber por la retención.
+/// total es la suma de los socios, así que cuadra al céntimo. Un asiento por socio con la fecha del reparto (2026-12-04 18:10): la cuenta de
+/// origen al Debe por su bruto, su 526 al Haber por el bruto, su 526 al Debe y su 4751 al Haber por la retención y, si tiene parte del anticipo,
+/// su 526 al Debe y la cuenta de anticipos al Haber por esa parte.
 /// </summary>
 public static class CalculoDividendos
 {
@@ -116,7 +132,7 @@ public static class CalculoDividendos
     /// Calcula los importes y el asiento. Los socios con neto cero no salen. <paramref name="saldoReservas"/>: saldo acreedor de la cuenta de
     /// reservas a la fecha (null: no se comprueba); <paramref name="sumaParticipaciones"/>: suma de los % de los socios activos (null: no se comprueba).
     /// <paramref name="anticipo"/>: anticipo de la cuenta de anticipos que se imputa a un socio o a todos por participación (<see cref="PartesAnticipo"/>
-    /// entre los socios con neto): la 526 de cada socio al Debe por su parte y la cuenta de anticipos al Haber por el total; la parte de cada socio tiene
+    /// entre los socios con neto): en el asiento de cada socio, su 526 al Debe y la cuenta de anticipos al Haber por su parte; la parte de cada socio tiene
     /// que venir ya sumada en su <see cref="SocioCalculoDividendos.Pagado"/>.
     /// </summary>
     public static PropuestaDividendos Calcular(DateTime fecha, ConfiguracionDividendos config, IReadOnlyList<SocioCalculoDividendos> socios,
@@ -136,25 +152,27 @@ public static class CalculoDividendos
             return new ResultadoSocioDividendos(s.IdSocio, s.Nombre, s.Participacion, s.CuentaDividendos, s.CuentaRetencion, neto, bruto, bruto - neto, imputado,
                 partes.GetValueOrDefault(s.IdSocio));
         }).ToList();
-        var lineas = new List<LineaDividendos>();
+        var asientos = new List<AsientoDividendos>();
         var avisos = new List<string>();
-        if (resultados.Count > 0)
+        foreach (var s in resultados)
         {
-            lineas.Add(new(config.CuentaReservas, resultados.Sum(x => x.Bruto), 0m, Descripcion(fecha)));
-            foreach (var s in resultados)
+            // Un asiento por socio (2026-12-04 18:10): no se mezclan en un asiento los dividendos de dos socios.
+            var lineas = new List<LineaDividendos>
             {
-                lineas.Add(new(s.CuentaDividendos, 0m, s.Bruto, ConceptoBruto(fecha, s.Nombre)));
-                if (s.Retencion != 0m)
-                {
-                    lineas.Add(new(s.CuentaDividendos, s.Retencion, 0m, ConceptoRetencion(fecha, s.Nombre)));
-                    lineas.Add(new(s.CuentaRetencion, 0m, s.Retencion, ConceptoRetencion(fecha, s.Nombre)));
-                }
-                if (conAnticipo is { } ant && s.AnticipoImputado != 0m)
-                    lineas.Add(new(s.CuentaDividendos, s.AnticipoImputado, 0m, ConceptoAnticipo(ant.Cuenta, s.Nombre)));
+                new(config.CuentaReservas, s.Bruto, 0m, ConceptoBruto(fecha, s.Nombre)),
+                new(s.CuentaDividendos, 0m, s.Bruto, ConceptoBruto(fecha, s.Nombre)),
+            };
+            if (s.Retencion != 0m)
+            {
+                lineas.Add(new(s.CuentaDividendos, s.Retencion, 0m, ConceptoRetencion(fecha, s.Nombre)));
+                lineas.Add(new(s.CuentaRetencion, 0m, s.Retencion, ConceptoRetencion(fecha, s.Nombre)));
             }
-            if (conAnticipo is { } an)
-                lineas.Add(new(an.Cuenta, 0m, an.Importe, ConceptoAnticipo(an.Cuenta,
-                    an.IdSocio is int unico ? resultados.First(x => x.IdSocio == unico).Nombre : null)));
+            if (conAnticipo is { } ant && s.AnticipoImputado != 0m)
+            {
+                lineas.Add(new(s.CuentaDividendos, s.AnticipoImputado, 0m, ConceptoAnticipo(ant.Cuenta, s.Nombre)));
+                lineas.Add(new(ant.Cuenta, 0m, s.AnticipoImputado, ConceptoAnticipo(ant.Cuenta, s.Nombre)));
+            }
+            asientos.Add(new AsientoDividendos(s.IdSocio, s.Nombre, ConceptoBruto(fecha, s.Nombre), lineas));
         }
         if (resultados.Any(x => x.Neto < 0m))
             avisos.Add("Algún socio tiene un neto negativo: el reparto le cargaría dividendos en lugar de abonárselos. Revisa sus importes.");
@@ -171,7 +189,7 @@ public static class CalculoDividendos
         foreach (var s in socios.Where(x => x.Neto > 0m && x.Pagado > Math.Round(x.Neto, 2, MidpointRounding.AwayFromZero)))
             avisos.Add($"{s.Nombre} tiene pagados {Euros(s.Pagado)} a cuenta y su neto es {Euros(s.Neto)}: el exceso de {Euros(s.Pagado - s.Neto)} sigue en su " +
                 $"{s.CuentaDividendos} para el siguiente reparto. Si debe imputarse ahora, sube su neto.");
-        return new PropuestaDividendos(fecha.Date, r, config.CuentaReservas, resultados, lineas, avisos, conAnticipo);
+        return new PropuestaDividendos(fecha.Date, r, config.CuentaReservas, resultados, asientos, avisos, conAnticipo);
     }
 
     /// <summary>

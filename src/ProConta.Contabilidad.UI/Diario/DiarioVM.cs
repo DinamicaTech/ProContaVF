@@ -296,6 +296,14 @@ public sealed class DiarioVM : ModeloVista
         PonerPeriodo(ejercicio == EjercicioTrabajo - 1 ? PeriodoAnterior : PeriodoEjercicio);
     }
 
+    /// <summary>Deja a la vista solo esos asientos («#1204,1205») en el periodo de su ejercicio (Reparto de dividendos › «Ver el asiento», uno por socio).</summary>
+    public void MostrarAsientos(IReadOnlyList<int> ids, int ejercicio)
+    {
+        _texto = "#" + string.Join(",", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+        Avisar(nameof(TextoFiltro));
+        PonerPeriodo(ejercicio == EjercicioTrabajo - 1 ? PeriodoAnterior : PeriodoEjercicio);
+    }
+
     private void PonerPeriodo(string periodo)
     {
         _periodo = periodo;
