@@ -27,7 +27,9 @@ public sealed class ClienteAeatBiblioteca : IClienteAeatVeriFactu
 
     /// <summary>Versión de la biblioteca VeriFactu que lleva el programa (va en la declaración responsable como componente de terceros).</summary>
     public static string VersionBiblioteca =>
-        typeof(InvoiceEntry).Assembly.GetName().Version is { } v ? v.ToString(3) : "desconocida";
+        typeof(InvoiceEntry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] is { Length: > 0 } v
+            ? v
+            : typeof(InvoiceEntry).Assembly.GetName().Version?.ToString() ?? "desconocida";
     private static string? _carpetaFijada;
 
     public RespuestaAeatVeriFactu EnviarAlta(RegistroAltaVeriFactu registro, ConfiguracionEnvioVeriFactu configuracion) =>
