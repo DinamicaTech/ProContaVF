@@ -66,6 +66,8 @@ public partial class VentanaPrincipal
     {
         // Las ayudas de las pestañas llevan la tecla de cerrar.
         foreach (var p in _area.Lista) p.Refrescar();
+        // Los accesos rápidos llevan su tecla en el tooltip.
+        _accesos?.RefrescarTeclas();
     }
 
     private async Task AplicarAtajosGuardadosAsync(RepositorioAtajosTeclado repositorio)

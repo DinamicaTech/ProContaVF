@@ -2,11 +2,47 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:pc="urn:proconta-ui"
+        xmlns:nav="clr-namespace:ProConta.UI.Base.Navegacion;assembly=ProConta.UI.Base"
         Title="ProContaVF"
         Style="{StaticResource Ventana.ProConta}"
         Width="1440" Height="900" MinWidth="1024" MinHeight="640" WindowState="Maximized">
   <Window.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
+    <!-- Botón de acceso rápido de la cabecera (usabilidad/accesos-rapidos-personalizables): icono de su área y título de la opción. -->
+    <Style x:Key="Boton.AccesoRapido" TargetType="Button">
+      <Setter Property="Foreground" Value="#E6EAF2" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="ToolTipService.InitialShowDelay" Value="600" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Fondo" CornerRadius="6" Padding="10,0" Background="#14FFFFFF" BorderBrush="Transparent" BorderThickness="1">
+              <ContentPresenter VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="#26FFFFFF" />
+                <Setter TargetName="Fondo" Property="BorderBrush" Value="#33FFFFFF" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Acento}" />
+              </Trigger>
+              <Trigger Property="Tag" Value="Destino">
+                <Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Acento}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="Plantilla.AccesoRapido">
+      <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Icono.Trazo12}" Data="{Binding Icono}" Stroke="#C9D1E0" VerticalAlignment="Center" Visibility="{Binding Icono, Converter={StaticResource Visible}}" />
+        <TextBlock Text="{Binding Titulo}" Margin="6,0,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
   </Window.Resources>
   <!-- Operativas globales (plataforma/atajos-de-teclado): la tecla sale del catálogo de atajos y las ejecuta la escucha única de la ventana. -->
   <Window.InputBindings>
@@ -67,7 +103,17 @@
           </Border>
           <TextBlock x:Name="TextoOperador" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center" />
         </StackPanel>
-        <Border />
+        <!-- Accesos rápidos del operador (usabilidad/accesos-rapidos-personalizables 2026-12-04): las opciones del menú marcadas con clic derecho;
+             las que no caben salen en «Más». Sin ninguna, una pista de cómo añadirlas. El código pone los botones. -->
+        <DockPanel Margin="12,0,12,0">
+          <Rectangle DockPanel.Dock="Left" Width="1" Height="16" Fill="#33FFFFFF" Margin="0,0,12,0" VerticalAlignment="Center" />
+          <Grid>
+            <TextBlock x:Name="PistaAccesos" Foreground="#AEB8CC" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="Clic derecho en una opción del menú › «Añadir a accesos rápidos» para tenerla aquí" Visibility="Collapsed"
+                       ToolTip="Los accesos rápidos son tuyos: te siguen en cualquier equipo. Alt+1 … Alt+9 abren los nueve primeros" />
+            <nav:PanelDesbordable x:Name="TiraAccesos" VerticalAlignment="Center" AllowDrop="True" />
+          </Grid>
+        </DockPanel>
       </DockPanel>
     </Border>
 
@@ -114,7 +160,10 @@
           <ItemsControl x:Name="Navegacion" Margin="8,10" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Command="{Binding Comando}" ToolTip="{Binding TextoAyuda}" Visibility="{Binding Visible, Converter={StaticResource Visible}}" Cursor="Hand" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Titulo}">
+                <Button Command="{Binding Comando}" ToolTip="{Binding TextoAyuda}" Visibility="{Binding Visible, Converter={StaticResource Visible}}" Cursor="Hand" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Titulo}"
+                        ContextMenuOpening="AlAbrirMenuOpcion">
+                  <!-- Clic derecho: abrir y añadir o quitar de los accesos rápidos (el código lo rellena; en los títulos de grupo no sale). -->
+                  <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
                   <Button.Template>
                     <ControlTemplate TargetType="Button">
                       <Border x:Name="Fila" CornerRadius="6" Padding="10,7" Margin="0,1" Background="Transparent">
@@ -130,6 +179,8 @@
                   </Button.Template>
                   <DockPanel Margin="{Binding Sangria}" LastChildFill="False">
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Flecha}" Foreground="#C9D1E0" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <Path DockPanel.Dock="Right" Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.star}" Stroke="{StaticResource Pincel.Acento}" Fill="{StaticResource Pincel.Acento}"
+                          Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding EnAccesos, Converter={StaticResource Visible}}" ToolTip="Está en tus accesos rápidos de la cabecera" />
                     <Path Style="{StaticResource Icono.Trazo}" Data="{Binding Icono}" Stroke="#C9D1E0" Width="24" Height="24" Visibility="{Binding Icono, Converter={StaticResource Visible}}">
                       <Path.LayoutTransform><ScaleTransform ScaleX="0.75" ScaleY="0.75" /></Path.LayoutTransform>
                     </Path>

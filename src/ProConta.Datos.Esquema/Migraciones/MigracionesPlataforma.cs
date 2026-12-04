@@ -83,5 +83,26 @@ public static class MigracionesPlataforma
         ],
     };
 
+    /// <summary>
+    /// Accesos rápidos personalizables (usabilidad/accesos-rapidos-personalizables 2026-12-04 14:45): las opciones del menú lateral que cada
+    /// operador ha marcado para tenerlas en la cabecera, en su orden. Por operador y sin sociedad, para que le sigan en cualquier equipo.
+    /// </summary>
+    public static Migracion AccesosRapidos { get; } = new(
+        "20261204_1500_ACCESOS_RAPIDOS", 261204150,
+        "Accesos rápidos: tabla AccesosRapidos con las opciones del menú que cada operador tiene en la cabecera, en su orden.",
+        "usabilidad/accesos-rapidos-personalizables",
+        new CrearTabla("AccesosRapidos",
+            "CREATE TABLE AccesosRapidos (IdOperador LONG NOT NULL CONSTRAINT FK_AccesosRapidos_Operador REFERENCES OperadoresSeguridad (IdOperador), " +
+            "IdOpcion TEXT(100) NOT NULL, Orden INTEGER NOT NULL, CONSTRAINT PK_AccesosRapidos PRIMARY KEY (IdOperador, IdOpcion))"))
+    {
+        Descripciones =
+        [
+            new("AccesosRapidos", null, "Accesos rápidos de cada operador: las opciones del menú lateral que ha marcado con clic derecho para tenerlas como botones en la cabecera de la ventana principal."),
+            new("AccesosRapidos", "IdOperador", "Operador al que pertenece el acceso."),
+            new("AccesosRapidos", "IdOpcion", "Opción del menú lateral, por su título (por ejemplo «Líneas N43»). Si la opción ya no existe, el acceso no se muestra."),
+            new("AccesosRapidos", "Orden", "Posición del acceso en la cabecera, de izquierda a derecha, empezando por 1 (Alt+1 abre el primero)."),
+        ],
+    };
+
     private const string ReconocimientoCompras = "ConfiguracionReconocimientoFacturasCompra";
 }

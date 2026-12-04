@@ -73,7 +73,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("EmpleadosSociedad", "IdEmpleado", "Empleados"), ("FamiliaresEmpleado", "IdEmpleado", "Empleados"), ("Nominas", "IdEmpleado", "Empleados"),
         ("SociosSociedad", "IdSocio", "Socios"), ("RepartosDividendosSocios", "IdSocio", "Socios"), ("RepartosDividendos", "IdSocioAnticipo", "Socios"),
         ("OperadoresGrupos", "IdOperador", "OperadoresSeguridad"), ("PreferenciasAccesoEjercicio", "IdOperador", "OperadoresSeguridad"),
-        ("PreferenciasAccesoOperador", "IdOperador", "OperadoresSeguridad"),
+        ("PreferenciasAccesoOperador", "IdOperador", "OperadoresSeguridad"), ("AccesosRapidos", "IdOperador", "OperadoresSeguridad"),
     ];
 
     /// <summary>Usos que impiden eliminar la ficha: tabla, columna del rol y texto en singular y plural.</summary>
