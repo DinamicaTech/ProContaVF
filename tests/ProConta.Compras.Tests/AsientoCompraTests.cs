@@ -57,7 +57,8 @@ public sealed class AsientoCompraTests
         f.InversionSujetoPasivo = true;
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4721021", AutoRepercutido = "4771021" }, Hoy)!;
         Assert.Equal([("4100001", 0m, 1000m), ("6290000", 1000m, 0m), ("4721021", 210m, 0m), ("4771021", 0m, 210m)], Lineas(p.Asiento));
-        Assert.Equal((1000m, 0m, 210m, 210m), (p.Libro.Base, p.Libro.CuotaSoportada, p.Libro.CuotaAutorrepercutida, p.Libro.CuotaDeducible));
+        // La cuota va al libro como soportada y como autorrepercutida, y se deduce una sola vez (revision-incidencias 2026-12-04).
+        Assert.Equal((1000m, 210m, 210m, 210m), (p.Libro.Base, p.Libro.CuotaSoportada, p.Libro.CuotaAutorrepercutida, p.Libro.CuotaDeducible));
     }
 
     [Fact]
@@ -89,6 +90,30 @@ public sealed class AsientoCompraTests
         f.Operacion = OperacionCompra.Intracomunitaria;
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720221", AutoRepercutido = "4770221" }, Hoy)!;
         Assert.Equal([("4100001", 0m, 200m), ("6290000", 200m, 0m), ("4720221", 42m, 0m), ("4770221", 0m, 42m)], Lineas(p.Asiento));
+        Assert.Equal((42m, 42m, 42m), (p.Libro.CuotaSoportada, p.Libro.CuotaAutorrepercutida, p.Libro.CuotaDeducible));
+    }
+
+    [Fact]
+    public void Intracomunitaria_marcada_sin_IVA_sigue_siendo_intracomunitaria()
+    {
+        // La marca de ISP de la ficha solo dice que la factura no lleva IVA (revision-incidencias 2026-12-04, asiento 12914).
+        var f = Factura(200m, (0m, 200m, 0m));
+        f.Operacion = OperacionCompra.Intracomunitaria;
+        f.InversionSujetoPasivo = true;
+        Assert.False(f.IspNacional);
+        var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720121", AutoRepercutido = "4770121" }, Hoy)!;
+        Assert.Equal([("4100001", 0m, 200m), ("6290000", 200m, 0m), ("4720121", 42m, 0m), ("4770121", 0m, 42m)], Lineas(p.Asiento));
+        Assert.Contains("intracomunitario", p.Asiento.Apuntes[2].Descripcion);
+    }
+
+    [Fact]
+    public void Un_tramo_antiguo_con_la_soportada_a_cero_deduce_la_autorrepercutida()
+    {
+        // Libros grabados por Compras antes del 2026-12-04: al leerlos para un contra-asiento, la cuota deducible no cambia.
+        var antiguo = new TramoLibroCompra(21m, 1000m, 0m, 210m, "4720121", "4770121");
+        Assert.Equal(210m, antiguo.CuotaDeducible);
+        Assert.Equal(-210m, antiguo.Negado().CuotaDeducible);
+        Assert.Equal(0m, (antiguo with { Deducible = false }).CuotaDeducible);
     }
 
     [Fact]

@@ -56,6 +56,11 @@ public sealed class FacturaCompra
     public decimal? PorcentajeRetencion { get; set; }
     public decimal? ImporteRetencion { get; set; }
     public bool InversionSujetoPasivo { get; set; }
+    /// <summary>
+    /// Inversión del sujeto pasivo nacional (revision-incidencias 2026-12-04): en la ficha, la marca solo dice que la factura no
+    /// lleva IVA, y se marca también en intracomunitarias e importaciones; la operación manda sobre la marca.
+    /// </summary>
+    public bool IspNacional => InversionSujetoPasivo && Operacion == OperacionCompra.Nacional;
     public List<DesgloseFacturaCompra> Desgloses { get; } = [];
 
     public OperacionCompra Operacion { get; set; }

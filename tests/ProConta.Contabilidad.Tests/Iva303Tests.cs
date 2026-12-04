@@ -171,6 +171,19 @@ public sealed class Iva303Tests
     }
 
     [Fact]
+    public void UnaCompraConLaSoportadaACeroEntraEnEl303ConLaAutorrepercutida()
+    {
+        // revision-incidencias 2026-12-04: Compras grababa la cuota autorrepercutida con la soportada a 0 y el 303 no la recogía.
+        var fecha = new DateTime(2026, 10, 2);
+        var reg = new RegistroIvaLeido(S, 12914, fecha, "SOPORTADO_1", false, "Proveedor sintético", "DE000000000", "F-1",
+            [new DesgloseIvaLeido(28.26m, 21m, 0m, 5.93m)],
+            [new ApunteIvaLeido("6299001", 28.26m, 0m, 1), new ApunteIvaLeido("4720121", 5.93m, 0m, 1), new ApunteIvaLeido("4770121", 0m, 5.93m, 1)]);
+        var l = Assert.Single(ClasificadorLineasIva.Clasificar([reg], 2026, Actividades, Centros));
+        Assert.Equal((OperacionIva.Intracomunitaria, 5.93m, 5.93m, "4720121"), (l.Operacion, l.Cuota, l.CuotaAutorrepercutida, l.CuentaIva));
+        Assert.True(Calculo303.EsIntracomunitaria(l));
+    }
+
+    [Fact]
     public void SinCentroSinActividadOFueraDelEjercicioSalenConAviso()
     {
         var sinCentro = Reg(S, "SOPORTADO_0", new DateTime(2026, 7, 1), 25.14m, new ApunteIvaLeido("6220000", 119.72m, 0m, null), new ApunteIvaLeido("4720021", 25.14m, 0m, null));
