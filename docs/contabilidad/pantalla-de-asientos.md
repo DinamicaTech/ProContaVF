@@ -44,6 +44,7 @@ Maqueta v3: `sources/maquetas/Asientos/proconta-asientos.html`. Programada en la
 - 2026-12-04 10:57 · answer: Eliminar un manual de un trimestre cerrado sin cuentas fiscales, ¿se deja como hoy o se prohíbe? → Dejarlo
 - 2026-12-04 12:13 · Puedes leer la BD maestra.
 - 2026-12-04 12:13 · Cuando acabes, fusiona y actualiza producción para poder hacer pruebas.
+- 2026-12-04 18:05 · Derived from contabilidad/asientos/analisis-por-tipologia-de-asientos: abrirse filtrada por los asientos de una forma (tipología + firma) desde el análisis por tipología.
 
 ## Hand-over
 - 2026-12-04 12:10 · Hecho en la rama `claude/project-thread-ldwx83`, sin PR. Esquema 99 (`20261204_1100_REVISION_ASIENTOS`): Asientos.RevisadoPor, FechaHoraRevisado, ParaRevisarPor, FechaHoraParaRevisar, NotaParaRevisar y, además de lo acordado, ModificadoAMano (Sí/No), porque sin ella no se distingue un asiento cambiado a mano de uno regenerado por su proceso (contabilidad/asientos). Motor: `MarcarRevisionAsync` sobre varios asientos; toda modificación quita el revisado. Pantalla, menú y atajos según las decisiones del 2026-12-04 10:57; F4 = «Marcar como revisado» solo en esta pantalla (en el Diario y el Mayor sigue siendo puntear). «Ver en el Diario» abre el Diario con «#n» en el periodo del ejercicio del asiento. «Ir al proceso» abre Liquidación de IVA, Prorrata, Bienes de inversión, Amortización, Cierre, Facturas pendientes de recibir, Céntimos, Dividendos, Aplicación del resultado, Impuesto sobre Sociedades o Activos según el motor y el código del lote.
