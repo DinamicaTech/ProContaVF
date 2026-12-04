@@ -92,8 +92,10 @@ public sealed class LiquidacionIvaAccessTests : IDisposable
         });
         var servicio = Servicio(new DateTime(2026, 11, 16));
         Assert.Null(await servicio.PresentadoAsync(_ctx, 1));
+        // Sin lo presentado, se propone lo calculado (aquí, sin libros, el 303 da 0) y no se avisa de ninguna presentación.
         var p = (await servicio.ProponerAsync(_ctx, 1)).Valor;
-        Assert.DoesNotContain(p.Lineas, l => l.Cuenta.StartsWith("639", StringComparison.Ordinal));
+        Assert.Equal(p.ResultadoCalculado, p.ImporteLiquidado);
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("se presentó", StringComparison.Ordinal));
 
         // Con el justificante leído, su resultado es lo presentado y es lo que se propone.
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PresentacionesAeat SET Resultado = 180, Importe = 180, CasillasJustificante = '71=180' WHERE Csv = 'CSVSINTETICO0001'"));
