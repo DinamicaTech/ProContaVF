@@ -117,6 +117,24 @@ public sealed class MotorPdfTests
         Guardar("factura-logo-qr.pdf", con);
     }
 
+    /// <summary>El QR codifica la URL de la factura y no el texto «[Factura.QrUrl]» de la plantilla (factura y proforma).</summary>
+    [Theory]
+    [InlineData(PlantillaFactura.Factura)]
+    [InlineData(PlantillaFactura.Proforma)]
+    public void ElQrLlevaLaUrlDeLaFactura(PlantillaFactura plantilla)
+    {
+        const string url = "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&numserie=F26-000123&fecha=10-03-2026&importe=1210.00";
+        var datos = new DatosFacturaPdf
+        {
+            Numero = Datos.Numero, Fecha = Datos.Fecha, EmisorNombre = Datos.EmisorNombre, EmisorNif = Datos.EmisorNif, EmisorDomicilio = Datos.EmisorDomicilio,
+            ClienteNombre = Datos.ClienteNombre, ClienteNif = Datos.ClienteNif, ClienteDomicilio = Datos.ClienteDomicilio, Total = Datos.Total, QrUrl = url
+        };
+        using var informe = new GeneradorPdfFastReport().Preparar(plantilla, datos, Lineas(3), Resumen);
+        var pagina = informe.PreparedPages.GetPage(0);
+        var qr = Assert.Single(pagina.AllObjects.OfType<BarcodeObject>(), b => b.Name == "Qr");
+        Assert.Equal(url, qr.Text);
+    }
+
     /// <summary>
     /// La segunda factura de una sesión lleva el logo igual que la primera: el mismo generador (y el conversor WebView2
     /// compartido) no arrastran nada entre exportaciones.

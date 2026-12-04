@@ -158,6 +158,11 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     private string? NombreClienteFactura => _f.Cliente.EstaVacia ? null : _f.Cliente.NombreVisible;
     public string? TextoRectifica => _f.EsRectificativa && _f.NumeroFacturaRectificada is { } n ? $"Rectifica a {n}" : null;
     public bool SinVeriFactu => _veriFactuActivo && _f.SinVeriFactu && !_f.EsBorrador;
+    private ProConta.Facturacion.VeriFactu.AceptacionVeriFactu? _aceptacion;
+    /// <summary>Marca de pruebas (facturacion/verifactu/pdf-qr): la AEAT la aceptó en su entorno de pruebas, sin validez fiscal.</summary>
+    public bool VeriFactuPruebas => _aceptacion is { Pruebas: true } && !_f.EsBorrador;
+    public string AyudaVeriFactuPruebas => "Aceptada en el entorno de pruebas de la AEAT: no tiene validez fiscal y su PDF lleva la marca «PRUEBAS»." +
+        (string.IsNullOrWhiteSpace(_aceptacion?.Csv) ? "" : $" CSV de la AEAT: {_aceptacion!.Csv!.Trim()}.");
 
     /// <summary>«Enviar a VeriFactu» solo se ve con el parámetro general activado y la factura numerada pero sin aceptar por la AEAT.</summary>
     public bool MostrarEnviarVeriFactu => _p is null && _veriFactuActivo && _f.Estado == EstadoFactura.PendienteValidar;
@@ -170,11 +175,13 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
     public bool MostrarPdf => _p is null;
 
     /// <summary>«Enviar por correo…» se ofrece en una factura validada, sin volver al listado (facturacion/pantallas 2026-11-15).</summary>
-    public bool MostrarEnviarCorreo => _p is null && EsValidada && _modulo.Correo is not null;
+    public bool MostrarEnviarCorreo => _p is null && EsValidada && _f.Estado != EstadoFactura.PendienteValidar && _modulo.Correo is not null;
     private bool PuedeEnviarCorreo => MostrarEnviarCorreo && !_cargando && !TieneCambios;
     public string TextoPdf => EsBorrador ? "Proforma en PDF" : "PDF";
     public string AyudaPdf => EsBorrador
         ? "Abre una proforma del borrador, sin número ni validez fiscal, con sus cambios guardados"
+        : _f.Estado == EstadoFactura.PendienteValidar
+        ? "Abre un PDF provisional con su número, sin QR y marcado «Pendiente de la AEAT»; no se archiva ni se envía hasta que la AEAT la acepte"
         : "Abre el PDF de la factura y lo archiva si aún no lo está; el número y los importes no cambian";
 
     /// <summary>Banda de solo lectura: factura validada o perfil de consulta.</summary>
@@ -752,6 +759,7 @@ public sealed class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataE
         _p?.CambiarPlantilla(_f);
         _idClienteCongelado = f.IdCliente;
         _validadaModificable = _p is null && !f.EsBorrador && await _s.Facturas.SePuedeModificarAsync(f);
+        _aceptacion = _p is null && !f.EsBorrador && !f.SinVeriFactu && f.NumeroFactura is not null ? await _s.Facturas.AceptacionVeriFactuAsync(f.IdFactura) : null;
         _cliente = f.IdCliente is int c ? await _s.Apoyo.ClienteAsync(c) : null;
         await CargarCuentasAsync();
         _fechaFactura = Texto.Fecha(f.FechaFactura);

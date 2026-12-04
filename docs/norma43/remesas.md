@@ -26,6 +26,7 @@ Hecho y validado por el propietario el 2026-11-16 (PR #87 y #88): `ReglasRemesas
 - 2026-11-16 13:30 · Validado por el propietario («Ok ya puedes fusionar», PR #87 y #88): deja de ser borrador.
 - 2026-11-16 18:40 · Pago de dividendos (derivado de contabilidad/procesos/aplicacion-resultado): con varios socios, la línea se desglosa con el mismo mecanismo que una remesa (`EscribirExtractoAsync`, común a remesas, devoluciones y dividendos): lote con formato DIVIDENDOS, extracto ficticio en la cuenta bancaria de remesas del mismo banco, la línea original a su 555 y una línea por socio (cargo) a su 526 con la descripción «Pago de dividendos <socio>», cuentas con origen DIVIDENDOS. «Deshacer explosión» lo revierte como una remesa y además quita la 555 de la línea del banco.
 - 2026-11-16 19:25 · Validado por el propietario lo derivado de contabilidad/procesos/aplicacion-resultado (PR #95).
+- 2026-12-04 09:20 · Con VeriFactu (facturacion/verifactu/pdf-qr, P3): al asumir una diferencia, si la rectificativa queda pendiente de la AEAT no se emite la factura nueva y se explica qué hacer; si la factura nueva o la de diferencia queda pendiente de la AEAT, se enlaza igual con el recibo y se avisa de que su asiento llegará cuando la AEAT la acepte.
 
 ## Requirements
 - 2026-11-12 16:47 · P4. Ok, lo haremos en un nuevo hilo
@@ -48,5 +49,7 @@ Hecho y validado por el propietario el 2026-11-16 (PR #87 y #88): `ReglasRemesas
 - 2026-11-16 13:02 · La opción correcta sería la 3), anula la factura incorrecta y genera una nueva con el importe que toca.
 - 2026-11-16 13:27 · Ok ya puedes fusionar
 - 2026-11-16 17:55 · Derived from contabilidad/procesos/aplicacion-resultado: desglosar un cargo entre varios socios como una remesa (extracto ficticio, formato DIVIDENDOS), con una línea por socio con su importe, su 526 y la descripción «Pago de dividendos <socio>», que se deshace con «Deshacer explosión».
+- 2026-12-04 09:20 · Derived from facturacion/verifactu/pdf-qr: tratar en los ajustes de cobro las facturas que quedan pendientes de la AEAT.
+
 ## Hand-over
 - 2026-11-16 13:10 · Hechas la PR 1 (#87, rama claude/norma43-remesas) y la PR 2 (rama claude/norma43-remesas-ajustes, sobre la 1); queda que el propietario las valide. Lo que pedía la PR 2, ya hecho: en el diálogo de la remesa, cuando el importe cobrado de una factura es distinto, proponer y ejecutar los ajustes de la decisión «Importe cobrado distinto» con los servicios de facturación (ServicioProgramadas, ServicioFacturas.GuardarValidadaAsync y CrearRectificativaAsync), enlazando las facturas nuevas al recibo con CobrosFacturasN43.RegistrarCobroAsync. El servicio de remesas está en Norma43, que no referencia Facturacion: hace falta un puerto (interfaz) implementado en Facturacion y conectado en ProConta.App.

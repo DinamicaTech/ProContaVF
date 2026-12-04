@@ -86,6 +86,10 @@ public sealed class ServicioFacturas
     public Task<bool> VeriFactuActivoAsync() =>
         _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync("SELECT TOP 1 VeriFactuActivo FROM Configuracion ORDER BY IdConfiguracion", f => f.Logico("VeriFactuActivo")));
 
+    /// <summary>El alta aceptada por la AEAT de la factura (entorno, URL del QR y CSV); null si no la ha aceptado.</summary>
+    public Task<ProConta.Facturacion.VeriFactu.AceptacionVeriFactu?> AceptacionVeriFactuAsync(int idFactura) =>
+        ProConta.Facturacion.VeriFactu.AceptacionVeriFactu.LeerAsync(_bd, idFactura);
+
     /// <summary>Datos actuales del cliente como quedarían congelados al validar (para la proforma de un borrador).</summary>
     public async Task<InstantaneaCliente?> InstantaneaClienteAsync(int idCliente) =>
         await TerceroDeClienteAsync(idCliente) is { } t ? Instantaneas.DeTercero(t) : null;
