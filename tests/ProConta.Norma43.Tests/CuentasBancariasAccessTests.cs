@@ -113,6 +113,23 @@ public sealed class CuentasBancariasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Dos_cuentas_que_ya_compartian_la_572_se_siguen_pudiendo_guardar()
+    {
+        await PrepararAsync();
+        var uno = await AltaAsync("Banco uno", IbanUno, "5720001");
+        var dos = await AltaAsync("Banco dos", IbanDos);
+        // Como viene del ERP: las dos con la misma 572.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, FechaDesde) VALUES (?, ?, ?)",
+            dos, _identidades["5720001"], new DateTime(2000, 1, 1)));
+
+        var r = await Servicio.GuardarAsync(new DatosCuentaBancaria(dos, "Banco dos renombrado", IbanDos, "2100", "1500", "0099999999", "EUR", true, "5720001", "5550002"), _ctx);
+
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("5550002", (await Servicio.FichaAsync(_ctx, dos))!.Codigo555);
+        Assert.Equal("5720001", (await Servicio.FichaAsync(_ctx, uno))!.Codigo572);
+    }
+
+    [Fact]
     public async Task Rechaza_un_IBAN_mal_escrito_y_una_cuenta_que_no_es_de_banco()
     {
         await PrepararAsync();

@@ -149,7 +149,12 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
             if (!banco.EsCorrecto) return Resultado<int>.Fallo(banco.Errores);
             var puente = await IdentidadAsync(s, trabajo, d.Cuenta555, d.Conservar555, ["55"], "la 555 de pendientes", "5550001", nombre);
             if (!puente.EsCorrecto) return Resultado<int>.Fallo(puente.Errores);
-            if (banco.Valor is int idBanco && d.Activa)
+            // Solo al poner una 572 nueva: las cuentas que ya la compartían (por ejemplo, las del ERP) se pueden seguir guardando.
+            var bancoActual = d.IdCuentaBancaria is int idActual
+                ? await s.ConsultarPrimeroAsync("SELECT IdIdentidadContableBanco FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
+                    f => f.EnteroNulo("IdIdentidadContableBanco"), idActual)
+                : null;
+            if (banco.Valor is int idBanco && d.Activa && banco.Valor != bancoActual)
             {
                 var otra = await s.ConsultarPrimeroAsync(
                     "SELECT cb.Nombre FROM ConfiguracionesContablesCuentaBancaria AS cfg INNER JOIN CuentasBancarias AS cb ON cfg.IdCuentaBancaria = cb.IdCuentaBancaria " +

@@ -65,9 +65,10 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas =>
-        [new("Nombre", "Nombre"), new("IbanAgrupado", "IBAN", 230), new("Cuenta572", "572", 80), new("Cuenta555", "555", 80), new("Estado", "Estado", 70)];
+        [new("NombreLista", "Nombre"), new("IbanAgrupado", "IBAN", 230), new("Cuenta572", "572", 80), new("Cuenta555", "555", 80), new("Estado", "Estado", 70)];
 
-    public override string TituloRegistro(RegistroMantenimiento r) => r.EsNuevo ? "Nueva cuenta bancaria" : r.Texto("Nombre") ?? $"Cuenta bancaria {r.Clave}";
+    public override string TituloRegistro(RegistroMantenimiento r) =>
+        r.EsNuevo ? "Nueva cuenta bancaria" : r.Texto("Nombre") ?? $"Cuenta {r.Texto("Entidad")} {r.Texto("Oficina")} {r.Texto("Cuenta")} (sin nombre)";
     public override string? SubtituloRegistro(RegistroMantenimiento r) => r.EsNuevo ? null : Ibanes.Agrupar(r.Texto("Iban"));
 
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento contexto) =>
@@ -83,9 +84,14 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
 
     internal static RegistroMantenimiento AsRegistro(FichaCuentaBancaria x)
     {
+        // Sin IBAN guardado (las cuentas del ERP no lo traen), se propone el calculado con la entidad, la oficina y la cuenta; se guarda al guardar la ficha.
+        // Las ficticias de remesas y devoluciones no son cuentas reales: no se les propone IBAN.
+        var ficticia = x.Cuenta.Trim() is Remesas.ServicioRemesasN43.CuentaRemesas or Remesas.ServicioRemesasN43.CuentaDevueltos;
+        var iban = x.Iban ?? (ficticia ? null : ProConta.Norma43.Cuaderno43.LectorCuaderno43.Iban(x.Entidad.Trim(), x.Oficina.Trim(), x.Cuenta.Trim()));
         var r = new RegistroMantenimiento(x.IdCuentaBancaria, new Dictionary<string, object?>
         {
-            ["Nombre"] = x.Nombre, ["Iban"] = x.Iban, ["IbanAgrupado"] = Ibanes.Agrupar(x.Iban), ["Activa"] = x.Activa, ["Estado"] = x.Activa ? "Activa" : "Inactiva",
+            ["Nombre"] = x.Nombre, ["NombreLista"] = string.IsNullOrWhiteSpace(x.Nombre) ? $"{x.Entidad.Trim()} {x.Oficina.Trim()} {x.Cuenta.Trim()} (sin nombre)" : x.Nombre,
+            ["Iban"] = iban, ["IbanAgrupado"] = Ibanes.Agrupar(iban), ["Activa"] = x.Activa, ["Estado"] = x.Activa ? "Activa" : "Inactiva",
             ["Entidad"] = x.Entidad.Trim(), ["Oficina"] = x.Oficina.Trim(), ["Cuenta"] = x.Cuenta.Trim(), ["Divisa"] = x.Divisa.Trim(),
             ["Extractos"] = x.Extractos == 0 ? "Ninguno" : x.Extractos.ToString(CultureInfo.CurrentCulture),
             ["Cuenta572"] = x.Codigo572, ["_Cuenta572Original"] = x.Codigo572, ["_Identidad572"] = x.IdIdentidad572,
