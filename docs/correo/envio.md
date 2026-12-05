@@ -44,3 +44,4 @@ Cuentas de correo por sociedad y ejercicio, transporte SMTP con evidencia por de
 - 2026-11-11 10:45 · Ok, pruebas realizadas. Correo recibido. Todo ok.
 - 2026-11-16 14:05 · Derived from plataforma/entorno-pruebas: en pruebas, no se envía nada sin desvío.
 - 2026-11-18 19:20 · Derived from documentos: los adjuntos guardados de cada mensaje se registran en el gestor documental vinculados al mensaje; si ya son un documento (el PDF de una factura), solo se les añade el vínculo.
+- 2026-12-04 19:12 · Derived from facturacion/contratos: envío del aviso de revisión de renta IPC/IRAV a los emails de facturas del cliente, con plantilla editable y su registro.

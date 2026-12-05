@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ProConta.Facturacion.Facturas;
 using ProConta.Facturacion.Programadas;
+using ProConta.Facturacion.Programadas.Revision;
 using ProConta.Seguridad.Permisos;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
@@ -31,6 +32,13 @@ public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, in
     public string TextoTotal => Formatos.Importe(Total);
     public string AlGenerar => Datos.AlGenerar == Programadas.AlGenerar.Validar ? "Validada" : "Borrador";
     public string Estado => Datos.TextoEstado;
+
+    /// <summary>Índice con que se revisa la renta (IPC, IRAV) o «—» sin revisión.</summary>
+    public string Indice => Datos.IndiceRevision ?? "—";
+    public DateTime? ProximaRevisionOrden => Datos.IndiceRevision is null ? null : Datos.FechaProximaRevision;
+    public string ProximaRevision => Datos.IndiceRevision is not null && Datos.FechaProximaRevision is { } d ? Formatos.Fecha(d) : "—";
+    /// <summary>Estado de su revisión vigente (por avisar, avisada, aplicada, aplazada) o «—».</summary>
+    public string EstadoRevision { get; set; } = "—";
 
     /// <summary>Orden por defecto: activas, pausadas y finalizadas; dentro de cada grupo, por próxima emisión.</summary>
     public int Grupo => Datos.Finalizada ? 2 : Datos.Activa ? 0 : 1;
@@ -99,6 +107,11 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
+        RevisionesCommand = new ComandoDelegado(() => _modulo.AbrirRevisiones(), () => _s.Revisiones is not null);
+        AplazarAnioRevisionCommand = new ComandoDelegado(() => _ = RevisionAsync((a, ids, f) => a.AplazarUnAnioAsync(ids, f.Count(x => x.Estado == EstadosRevision.Aplicada))), () => PuedeRevisar);
+        AplazarMesRevisionCommand = new ComandoDelegado(() => _ = RevisionAsync((a, ids, _) => a.AplazarUnMesAsync(ids)), () => PuedeRevisar);
+        ModificarRevisionCommand = new ComandoDelegado(() => _ = RevisionAsync((a, ids, f) => a.ModificarAsync(ids, f.Count == 1 ? f[0].Porcentaje : null,
+            f.Count == 1 ? $"{Ambito[0].Cliente} · {f[0].Indice}: {(f[0].Porcentaje is decimal p ? CalculoRevision.TextoPorcentaje(p) : "sin porcentaje")}." : $"{f.Count} revisiones: se les pone a todas el mismo porcentaje.")), () => PuedeRevisar);
     }
 
     // ---------- pestaña ----------
@@ -201,6 +214,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         _seleccion = seleccion;
         SeleccionCambiada?.Invoke(seleccion);
         Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoGenerarSeleccionadas));
+        Avisar(nameof(MostrarRevision));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -218,6 +232,8 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
     public string TextoEliminar => ConCuenta("Eliminar", Ambito.Count);
     public string TextoGenerarSeleccionadas => ConCuenta("Generar las seleccionadas", AGenerar.Count);
+    /// <summary>Las acciones de revisión salen en el menú si la pantalla las tiene (no en la ficha del tercero).</summary>
+    public bool MostrarRevision => HayRevisiones;
 
     public string Pie
     {
@@ -344,12 +360,19 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
             if (_tercero is not null) programadas = programadas.Where(p => _tercero.IdCliente is int c && p.Plantilla.IdCliente == c).ToList();
             var generadas = _tercero is not null ? await _tercero.GeneradasAsync() : await _s.Programadas.GeneradasEnEjercicioAsync(_s.Trabajo.IdSociedadEjercicio);
             var clientes = await _s.Programadas.NombresClientesAsync();
+            var revisiones = _s.Revisiones is null ? [] : await _s.Revisiones.ListarAsync(_s.Trabajo.IdSociedad);
             if (carga != _cargas) return;
             var activa = idActiva ?? _activa?.Id;
             _todas = programadas
                 .Select(p => new FilaProgramadaVM(p, p.Plantilla.IdCliente is int c && clientes.TryGetValue(c, out var n) ? n : "Sin cliente", generadas.GetValueOrDefault(p.IdFacturaProgramada)))
                 .OrderBy(p => p.Grupo).ThenBy(p => p.ProximaOrden ?? DateTime.MaxValue).ThenBy(p => p.Id)
                 .ToList();
+            var porProgramada = revisiones.GroupBy(r => r.IdFacturaProgramada)
+                .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Revision.Pendiente ? 0 : 1).ThenByDescending(r => r.Revision.FechaRevision).First());
+            foreach (var f in _todas)
+                f.EstadoRevision = f.Datos.IndiceRevision is null ? "—" : porProgramada.TryGetValue(f.Id, out var r) ? r.TextoEstado : "Sin preparar";
+            _porAvisar = revisiones.Count(r => r.Revision.Estado == EstadosRevision.PorAvisar);
+            Avisar(nameof(TextoRevisiones), nameof(HayRevisiones));
             var conservada = _todas.FirstOrDefault(p => p.Id == activa);
             // Si se pide ver una programada que el filtro de estado oculta (una recién duplicada está pausada), se muestran todas.
             if (idActiva is not null && conservada is not null && !CumpleEstado(conservada))
@@ -385,6 +408,38 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public ICommand VerTodasCommand { get; }
     public ICommand RefrescarCommand { get; }
     public ICommand LimpiarFiltrosCommand { get; }
+    public ICommand RevisionesCommand { get; }
+    public ICommand AplazarAnioRevisionCommand { get; }
+    public ICommand AplazarMesRevisionCommand { get; }
+    public ICommand ModificarRevisionCommand { get; }
+
+    // ---------- revisión IPC/IRAV (facturacion/contratos 2026-12-04 19:12) ----------
+
+    private int _porAvisar;
+    public bool HayRevisiones => _s.Revisiones is not null && _tercero is null;
+    public string TextoRevisiones => _porAvisar > 0 ? $"Revisiones IPC/IRAV ({_porAvisar})" : "Revisiones IPC/IRAV";
+    private bool PuedeRevisar => _puedeEditar && _s.Revisiones is not null && Ambito.Any(f => f.Datos.IndiceRevision is not null);
+
+    /// <summary>Aplazar o modificar desde las programadas: actúa sobre la revisión vigente de cada una (la crea si toca y aún no está preparada).</summary>
+    private async Task RevisionAsync(Func<AccionesRevisiones, IReadOnlyList<int>, IReadOnlyList<RevisionRenta>, Task<bool>> accion)
+    {
+        if (_s.Revisiones is null) return;
+        try
+        {
+            var (ids, incidencias) = await _s.Revisiones.VigentesAsync(Ambito.Select(f => f.Id).ToList(), _s.Actor);
+            if (incidencias.Count > 0)
+                _modulo.Dialogos.Preguntar(ids.Count == 0 ? "No hay ninguna revisión que cambiar" : "Algunas programadas no tienen revisión", "Revisa lo siguiente:", incidencias,
+                    new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            if (ids.Count == 0) return;
+            var filas = (await _s.Revisiones.ListarAsync(_s.Trabajo.IdSociedad)).Where(f => ids.Contains(f.IdRevisionRenta)).Select(f => f.Revision).ToList();
+            if (await accion(new AccionesRevisiones(_modulo), ids, filas)) _modulo.RevisionesCambiadas();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha podido cambiar la revisión", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Revisiones.AccionFallida",
+                "Ha fallado la acción sobre la revisión IPC/IRAV.", "Ha fallado algo inesperado al guardar.", "Abre Facturación › Revisiones IPC/IRAV para ver cómo ha quedado; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
+        }
+    }
 
     private static string Motivos(ResultadoProgramada r) => string.Join(" ", r.Incidencias.Select(i => i.Mensaje));
 

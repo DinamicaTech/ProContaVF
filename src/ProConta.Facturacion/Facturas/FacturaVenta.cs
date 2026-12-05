@@ -90,6 +90,9 @@ public sealed class LineaFacturaVenta
     /// <summary>Activo al que corresponde la línea (opcional; activos 2026-11-17 20:35). No cambia ni la contabilización ni los importes.</summary>
     public int? IdActivo { get; set; }
 
+    /// <summary>Solo en las líneas de una programada: si la revisión anual IPC/IRAV actualiza su precio (facturacion/contratos 2026-12-04 19:12). Los suplidos nunca se revisan.</summary>
+    public bool RevisaIndice { get; set; } = true;
+
     public Importe BaseImponible { get; internal set; }
     public Importe CuotaIva { get; internal set; }
     public Importe CuotaRecargo { get; internal set; }
@@ -215,6 +218,11 @@ public sealed class FacturaVenta
     public int? IdCliente { get; set; }
     public int? IdContrato { get; internal set; }
     public InstantaneaCliente Cliente { get; internal set; } = InstantaneaCliente.Vacia;
+    /// <summary>
+    /// No se guarda: el operador ha vuelto a elegir el mismo cliente en una factura validada, así que al guardar se copian otra vez
+    /// sus datos actuales de Terceros en lugar de conservar los copiados al validar (revision-incidencias 2026-12-04).
+    /// </summary>
+    public bool RecargarDatosCliente { get; set; }
     public string? NifEmisor { get; internal set; }
     public string? NombreEmisor { get; internal set; }
     public string? DireccionEmisor { get; internal set; }
