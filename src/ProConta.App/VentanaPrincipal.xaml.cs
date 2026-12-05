@@ -424,7 +424,10 @@ public partial class VentanaPrincipal : Window
         var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
         var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
         _bancos = new ProConta.Norma43.UI.VistaModelos.ModuloBancos(importacionN43, new ProConta.Norma43.Importacion.ConsultaBancos(bd),
-            new ProConta.Norma43.UI.VistaModelos.ContextoBancos(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar), _area,
+            new ProConta.Norma43.UI.VistaModelos.ContextoBancos(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                RegistrarError = (ex, donde) => ErroresInesperados.Registro.Registrar(ex, donde),
+            }, _area,
             new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
             // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
             new ProConta.Norma43.PayPal.ServiciosContablesPayPal(new ProConta.Norma43.PayPal.ServicioExtractoPayPal(bd, cuentas),
