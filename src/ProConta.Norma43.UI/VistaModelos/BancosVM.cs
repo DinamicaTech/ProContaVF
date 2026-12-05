@@ -463,14 +463,15 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         try
         {
             var sim = await _paypalContable!.Extracto.SimularAsync(_contexto.Trabajo.IdSociedad);
-            if (sim.Lineas == 0)
+            if (!sim.HayCambios)
             {
                 _dialogos.Preguntar("Crear el extracto de PayPal", sim.Texto, sim.Pendientes, Entendido);
                 return false;
             }
             var elegido = _dialogos.Preguntar("Crear el extracto de PayPal", sim.Texto +
                 "\n\nLa cuenta bancaria «PayPal» (con su 572 y su 555 de pendientes) se da de alta si no existe. Las recargas desde el banco y las retiradas al banco van a la cuenta puente de traspasos; " +
-                "los pagos toman la cuenta de las palabras clave o quedan sin cuenta, como tras importar un Norma 43. No se contabiliza nada. Repetirlo solo añade los movimientos nuevos.",
+                "los pagos toman la cuenta de las palabras clave o quedan sin cuenta, como tras importar un Norma 43. La parte de un pago pagada con saldo de PayPal se compensa con la cuenta de socios " +
+                "(se cambia en Parámetros › Integraciones › «PayPal · Conexión»). No se contabiliza nada. Repetirlo solo añade los movimientos nuevos.",
                 sim.Pendientes.Count > 0 ? ["Esperan:", .. sim.Pendientes] : null,
                 new OpcionMensaje("Cancelar", "No crea nada", Cancelar: true), new OpcionMensaje("Crear el extracto", "Crea el extracto de PayPal con estas líneas", Principal: true));
             if (elegido != 1) return false;

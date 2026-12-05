@@ -72,7 +72,7 @@ public static class MigracionesPayPal
     /// </summary>
     public static Migracion ExtractoPayPal { get; } = new(
         "20261205_1200_EXTRACTO_PAYPAL", 261205120,
-        "PayPal: marca de empresa o particular por movimiento, enlace con la línea del extracto de PayPal y con la del banco, y cuenta bancaria PayPal en la conexión.",
+        "PayPal: marca de empresa o particular por movimiento, enlace con la línea del extracto de PayPal y con la del banco, y cuenta bancaria PayPal y subcuenta de socios en la conexión.",
         "norma43/integracion-con-paypal",
         new AnadirColumna("MovimientosPayPal", "Marca", "TEXT(10)"),
         new AnadirColumna("MovimientosPayPal", "FechaMarca", "DATETIME"),
@@ -80,6 +80,7 @@ public static class MigracionesPayPal
         new AnadirColumna("MovimientosPayPal", "IdLineaExtractoBancario", "LONG"),
         new AnadirColumna("MovimientosPayPal", "IdLineaBanco", "LONG"),
         new AnadirColumna("ConexionesPayPal", "IdCuentaBancaria", "LONG"),
+        new AnadirColumna("ConexionesPayPal", "CuentaSocios", "TEXT(20)"),
         new CrearIndice("MovimientosPayPal", "IX_MovimientosPayPal_Linea",
             "CREATE INDEX IX_MovimientosPayPal_Linea ON MovimientosPayPal (IdLineaExtractoBancario)"),
         new CrearIndice("MovimientosPayPal", "IX_MovimientosPayPal_LineaBanco",
@@ -93,6 +94,7 @@ public static class MigracionesPayPal
             new("MovimientosPayPal", "IdLineaExtractoBancario", "Línea del extracto de PayPal creada para este movimiento («Crear el extracto de PayPal…»); vacía si no va al extracto o aún no se ha creado."),
             new("MovimientosPayPal", "IdLineaBanco", "Línea del extracto del banco (p. ej. Santander) que corresponde a esta recarga o retirada, cruzada por la referencia bancaria al reasignar las líneas de PayPal del banco."),
             new("ConexionesPayPal", "IdCuentaBancaria", "Cuenta bancaria «PayPal» de la sociedad (con su 572), donde va el extracto creado desde los movimientos de empresa."),
+            new("ConexionesPayPal", "CuentaSocios", "Subcuenta de socios contra la que se compensa la parte de los pagos de empresa pagada con saldo de PayPal, para que la 572 de PayPal quede a cero; vacía, la 5510001."),
         ],
     };
 }

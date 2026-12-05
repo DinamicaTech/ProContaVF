@@ -92,6 +92,38 @@ public sealed class PayPalContabilidadTests
     }
 
     [Fact]
+    public void La_parte_pagada_con_saldo_se_compensa_con_los_socios_una_sola_vez_y_solo_con_todo_el_pago_en_el_extracto()
+    {
+        var movs = Leer(
+            // Pagado con banco en parte (15,89 de 20,57): 4,68 de saldo de los socios.
+            T("P2", "05", "T0006", "-20.57"), T("R2", "05", "T0300", "15.89", "P2", "1000000000002"),
+            // Pagado con banco en parte, devuelto entero y retirado lo que vino del banco: lo que se queda en el saldo es justo lo que puso; nada.
+            T("P8", "06", "T0003", "-1162.00"), T("R8", "06", "T0300", "1135.03", "P8", "1000000000008"),
+            T("D8", "10", "T1107", "1162.00", "P8"), T("W8", "12", "T0403", "-1135.03", "P8", "YYW0000000000008"),
+            // Pagado entero con banco: nada.
+            T("P1", "01", "T0003", "-24.19"), T("R1", "01", "T0300", "24.19", "P1", "1000000000001"),
+            // Devuelto y aún sin retirar al banco… pero la devolución está pendiente en PayPal: espera.
+            T("P9", "07", "T0003", "-10.00"), T("R9", "07", "T0300", "10.00", "P9", "1000000000009"), T("D9", "08", "T1107", "10.00", "P9", estado: "P"),
+            // Particular con parte de saldo: no va al extracto ni se compensa.
+            T("P4", "07", "T0003", "-12.00"), T("K4", "07", "T0700", "5.00", "P4"));
+        var (nuevas, _) = ServicioExtractoPayPal.Seleccionar(movs, new DateTime(2026, 1, 1));
+        var c = Assert.Single(ServicioExtractoPayPal.Compensaciones(movs, nuevas, new Dictionary<string, decimal>()));
+        Assert.Equal(("P2", new DateTime(2026, 2, 5), 4.68m), (c.IdPago, c.Fecha, c.Importe));
+        Assert.Equal("PAYPAL Pagado con saldo de los socios · Comercio Ficticio SL · pago P2", ServicioExtractoPayPal.ConceptoCompensacion(c));
+
+        // Ya compensado: nada. Con todo ya en el extracto (líneas puestas), tampoco.
+        Assert.Empty(ServicioExtractoPayPal.Compensaciones(movs, nuevas, new Dictionary<string, decimal> { ["P2"] = 4.68m }));
+        var enExtracto = movs.Select(m => nuevas.Contains(m) ? m with { IdLineaExtracto = 1 } : m).ToList();
+        Assert.Empty(ServicioExtractoPayPal.Compensaciones(enExtracto, [], new Dictionary<string, decimal> { ["P2"] = 4.68m }));
+
+        // Si la devolución de P9 se completa y se queda en el saldo, vuelve a los socios: cargo de 10.
+        var completada = movs.Select(m => m.IdTransaccion == "D9" ? m with { Estado = "S" } : m).ToList();
+        var (nuevas2, _) = ServicioExtractoPayPal.Seleccionar(completada, new DateTime(2026, 1, 1));
+        var c9 = ServicioExtractoPayPal.Compensaciones(completada, nuevas2, new Dictionary<string, decimal> { ["P2"] = 4.68m }).Single();
+        Assert.Equal(("P9", -10m), (c9.IdPago, c9.Importe));
+    }
+
+    [Fact]
     public void El_mandato_es_la_palabra_con_letras_y_cifras_justo_antes_de_la_referencia()
     {
         Assert.Equal("5VE22254269KL", ServicioReasignacionPayPal.Mandato("RECIBO PAYPAL EUROPE 5VE22254269KL 1053565419136/PAYPAL", "1053565419136"));

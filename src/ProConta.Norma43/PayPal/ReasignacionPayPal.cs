@@ -262,6 +262,13 @@ public sealed class ServicioReasignacionPayPal(IBaseDatos bd, ServicioConciliaci
             aContabilizar.AddRange(otras);
             await ContabilizarAsync(idSociedad, aContabilizar.Distinct().ToList(), actor, contabilizadas, sinAsiento);
         }
+        // Las compensaciones con la cuenta de socios de la parte pagada con saldo (2026-12-05 12:06) también se contabilizan.
+        var socios = await bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT l.IdLineaExtractoBancario FROM (LineasExtractoBancario AS l INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) " +
+            "INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+            "WHERE lo.IdSociedad = ? AND lo.Formato = ? AND lo.Estado <> ? AND l.ConceptoCompleto LIKE ?",
+            f => f.Entero("IdLineaExtractoBancario"), idSociedad, ServicioExtractoPayPal.Formato, ServicioImportacionN43.EstadoRevertido, ServicioExtractoPayPal.ConceptoSocios + "%"));
+        if (socios.Count > 0) await ContabilizarAsync(idSociedad, socios, actor, contabilizadas, sinAsiento);
         var (desactivadas, creada) = await PalabrasAsync(idSociedad, simulacion);
         return new ResultadoReasignacionPayPal(reasignadas, contabilizadas, noHechas, sinAsiento, desactivadas, creada, simulacion);
     }

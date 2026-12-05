@@ -252,6 +252,49 @@ public sealed class PayPalContabilidadAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task La_parte_pagada_con_saldo_va_a_la_cuenta_de_socios_y_la_572_de_PayPal_queda_a_cero()
+    {
+        await PrepararAsync();
+        var socios = await new CatalogoCuentasAccess(Bd).AltaAsync(_ctx, new AltaCuenta(ServicioExtractoPayPal.CuentaSociosPorDefecto, "Socios ficticios"));
+        Assert.True(socios.EsCorrecto, socios.Error?.ToString());
+        // Un pago de 20,57 que PayPal cubrió con 15,89 del banco y 4,68 de saldo; su cargo en el banco, con la 629 y contabilizado.
+        await PayPal.GuardarAsync("T01", LectorTransaccionesPayPal.LeerPagina(PayPalTests.Pagina(1,
+            T("P6", "14", "T0006", "-20.57"), T("R6", "14", "T0300", "15.89", "P6", "1000000000006"))).Movimientos);
+        var bytes = new FicheroSintetico().Cuenta("0049", "1500", "0012345678", new DateTime(2026, 2, 15), new DateTime(2026, 2, 15), 925.81m, "EMPRESA FICTICIA",
+            M(15, 15.89m, true, "RECIBO PAYPAL EUROPE 5VE22254269KL 1000000000006/PAYPAL")).Bytes();
+        Assert.Equal(VeredictoImportacion.Importable, (await new ServicioImportacionN43(Bd).ImportarAsync(_ctx, bytes, "banco-2.n43", null, _actor)).Veredicto);
+        var L5 = await Bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdLineaExtractoBancario) FROM LineasExtractoBancario"), CultureInfo.InvariantCulture));
+        Assert.Empty((await new ServicioLineasN43(Bd).AsignarCuentaAsync("T01", [L5], _identidades["6290001"], _actor)).Rechazadas);
+        Assert.Empty((await new ServicioConciliacionN43(Bd).ContabilizarLineasAsync("T01", [L5], _actor)).Rechazadas);
+
+        var sim = await Extracto.SimularAsync("T01");
+        Assert.Equal((1, 4.68m, "5510001"), (sim.Socios, sim.ImporteSocios, sim.CuentaSocios));
+        var r = await Extracto.CrearAsync(_ctx);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal((10, 1), (r.Valor.Lineas, r.Valor.Socios));
+        Assert.Contains("contra la 5510001 de socios por 4,68 €", r.Valor.Texto);
+        var linea = await Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+            "SELECT IdLineaExtractoBancario, Sentido, Importe FROM LineasExtractoBancario WHERE ConceptoCompleto LIKE ?",
+            f => (Id: f.Entero("IdLineaExtractoBancario"), Sentido: f.Texto("Sentido"), Importe: f.Decimal("Importe")), ServicioExtractoPayPal.ConceptoSocios + "%"));
+        Assert.Equal(("H", 4.68m), (linea.Sentido, linea.Importe));
+        Assert.Equal([("5510001", ServicioReasignacionPayPal.OrigenPayPal)], await CuentasAsync(linea.Id));
+
+        // Repetir no compensa otra vez.
+        var otra = await Extracto.CrearAsync(_ctx);
+        Assert.Equal((0, 0, (int?)null), (otra.Valor.Lineas, otra.Valor.Socios, otra.Valor.IdLote));
+
+        var re = await Reasignacion.ReasignarAsync("T01", _actor);
+        Assert.Empty(re.NoHechas);
+        Assert.Empty(re.SinAsiento);
+        // Invariantes: el diario cuadra; la 572 de PayPal y la cuenta puente a cero; los socios ponen los 4,68 (haber); el gasto, el pago entero.
+        Assert.Equal(0m, await DescuadreAsync());
+        Assert.Equal(0m, await SaldoAsync("5720002"));
+        Assert.Equal(0m, await SaldoAsync(ServicioLineasN43.CuentaPuentePredeterminada));
+        Assert.Equal(-4.68m, await SaldoAsync("5510001"));
+        Assert.Equal(20.57m, await SaldoAsync("6290001"));
+    }
+
+    [Fact]
     public async Task Un_pago_con_saldo_avisa_al_buscarlo_por_importe()
     {
         await PrepararAsync();
