@@ -150,7 +150,7 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         ArgumentNullException.ThrowIfNull(vm);
         var d = new DialogoProConta
         {
-            Title = vm.Titulo, Owner = propietario, Width = 1320, Height = 700, MinWidth = 820, MinHeight = 380, SizeToContent = SizeToContent.Manual,
+            Title = vm.Titulo, Owner = propietario, Width = 1560, Height = 720, MinWidth = 820, MinHeight = 380, SizeToContent = SizeToContent.Manual,
             Redimensionable = true, DataContext = vm,
         };
         var cuerpo = new DockPanel();
@@ -218,6 +218,7 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
                     c.ElementStyle = e;
                 }
                 if (derecha) c.HeaderStyle = (Style)d.FindResource("Tabla.Cabecera.Derecha");
+                if (ancho == 0) c.MinWidth = 200;
                 ProConta.UI.Base.Tablas.TablaProConta.SetClave(c, clave);
                 ProConta.UI.Base.Tablas.TablaProConta.SetAyuda(c, ayuda);
                 return c;
@@ -236,14 +237,14 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
             tabla.Columns.Add(Col("Moneda", nameof(FilaMovimientoPayPalVM.Moneda), 62, "Texto.Celda.Mono", "moneda", "Moneda del importe"));
             tabla.Columns.Add(Col("Importe €", nameof(FilaMovimientoPayPalVM.ImporteEur), 104, "Texto.Celda.Importe", "eur", "Importe en euros; en otra moneda, el de la conversión de PayPal",
                 nameof(FilaMovimientoPayPalVM.ImporteEurOrden), nameof(FilaMovimientoPayPalVM.AyudaImporteEur), derecha: true));
-            tabla.Columns.Add(Col("Clasificación", nameof(FilaMovimientoPayPalVM.Clasificacion), 150, "Texto.Celda", "clase",
+            tabla.Columns.Add(Col("Clasificación", nameof(FilaMovimientoPayPalVM.Clasificacion), 130, "Texto.Celda", "clase",
                 "De empresa (va al extracto de PayPal), particular, pagado con saldo o cobro; pasa el ratón para ver por qué", rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaClasificacion)));
-            tabla.Columns.Add(Col("Factura que encaja", nameof(FilaMovimientoPayPalVM.Factura), 230, "Texto.Celda", "factura",
+            tabla.Columns.Add(Col("Factura que encaja", nameof(FilaMovimientoPayPalVM.Factura), 200, "Texto.Celda", "factura",
                 "Factura de compra del mismo importe y fecha cercana (pagos de empresa y pagados con saldo)", rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaFactura)));
-            tabla.Columns.Add(Col("En extracto", nameof(FilaMovimientoPayPalVM.EnExtracto), 80, "Texto.Celda", "extracto", "«Sí» si ya es una línea del extracto de PayPal"));
-            tabla.Columns.Add(Col("Financiado con", nameof(FilaMovimientoPayPalVM.FinanciadoCon), 220, "Texto.Celda", "financiado", "Cómo cubrió PayPal el pago: cuenta bancaria (con la referencia del cargo en el banco), tarjeta o saldo",
+            tabla.Columns.Add(Col("En extracto", nameof(FilaMovimientoPayPalVM.EnExtracto), 92, "Texto.Celda", "extracto", "«Sí» si ya es una línea del extracto de PayPal"));
+            tabla.Columns.Add(Col("Financiado con", nameof(FilaMovimientoPayPalVM.FinanciadoCon), 190, "Texto.Celda", "financiado", "Cómo cubrió PayPal el pago: cuenta bancaria (con la referencia del cargo en el banco), tarjeta o saldo",
                 rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaFinanciadoCon)));
-            tabla.Columns.Add(Col("Forma de pago", nameof(FilaMovimientoPayPalVM.Instrumento), 190, "Texto.Celda", "instrumento", "Forma de pago que da PayPal (instrument_type y subtipo)"));
+            tabla.Columns.Add(Col("Forma de pago", nameof(FilaMovimientoPayPalVM.Instrumento), 150, "Texto.Celda", "instrumento", "Forma de pago que da PayPal (instrument_type y subtipo)"));
             tabla.Columns.Add(Col("Estado", nameof(FilaMovimientoPayPalVM.Estado), 92, "Texto.Celda", "estado", "Estado de la transacción en PayPal"));
             tabla.Columns.Add(Col("Transacción", nameof(FilaMovimientoPayPalVM.Referencia), 150, "Texto.Celda.Mono", "transaccion", "Identificador de la transacción en PayPal"));
             if (vm.HayAcciones)
