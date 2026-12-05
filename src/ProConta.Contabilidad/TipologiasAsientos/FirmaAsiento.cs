@@ -19,13 +19,19 @@ public static class FirmaAsiento
     /// <summary>Cuentas de redondeo cuando la sociedad no tiene ninguna configurada (la que usa el propietario, 2026-12-04 18:11).</summary>
     public static readonly IReadOnlyList<string> CuentasRedondeoPorDefecto = ["6590001", "7590001"];
 
-    /// <summary>La cuenta de un apunte al nivel de comparación: 4 cifras, 3 cifras o 4 cifras con los grupos 2, 6 y 7 por grupo («6···»).</summary>
+    /// <summary>
+    /// La cuenta de un apunte al nivel de comparación. «Efecto fiscal» (2026-12-05 11:30): las cuentas fiscales del trimestre
+    /// (<see cref="ReglasAsiento.EsCuentaFiscalTrimestre"/>) por subcuenta completa, porque ahí van la actividad y el tipo de operación
+    /// (4720021 nacional ≠ 4720121 intracomunitario), y el resto solo por su grupo («6···», «4···»). Los demás niveles: 4 cifras, 3 cifras o
+    /// 4 cifras con los grupos 2, 6 y 7 por grupo.
+    /// </summary>
     public static string Cuenta(string cuenta, NivelComparacion nivel)
     {
         var c = (cuenta ?? "").Trim();
         if (c.Length == 0) return "?";
         return nivel switch
         {
+            NivelComparacion.EfectoFiscal => ReglasAsiento.EsCuentaFiscalTrimestre(c) ? c : c[0] + "···",
             NivelComparacion.TresCifras => c.Length <= 3 ? c : c[..3],
             NivelComparacion.CuatroCifrasConGrupos when c[0] is '2' or '6' or '7' => c[0] + "···",
             _ => c.Length <= 4 ? c : c[..4],
