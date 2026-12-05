@@ -391,41 +391,24 @@ public sealed class ListaAsientosVM : ModeloVista
         _claves.Clear();
         foreach (var x in asientos) _claves.Add($"a{x.IdAsiento}");
         ActualizarAcciones();
-        Avisar(nameof(Seleccion), nameof(ResumenSeleccion), nameof(DetalleVacio), nameof(DetalleUno), nameof(DetalleVarios), nameof(TituloDetalle), nameof(DatosDetalle),
-            nameof(ApuntesDetalle), nameof(TotalDebeDetalle), nameof(TotalHaberDetalle), nameof(ResumenTipos), nameof(ChipsDetalle));
+        Avisar(nameof(Seleccion), nameof(ResumenSeleccion), nameof(DetalleVacio), nameof(DetalleUno), nameof(DetalleVarios), nameof(TituloDetalle), nameof(VistaDetalle),
+            nameof(ResumenTipos));
         if (Uno is { } a && a.IdAsiento != _historialDe) _ = CargarHistorialAsync(a.IdAsiento);
-        else if (Uno is null) { _historial = []; _historialDe = 0; Avisar(nameof(Historial), nameof(HayHistorial)); }
+        else if (Uno is null) { _historial = []; _historialDe = 0; Avisar(nameof(Historial), nameof(HayHistorial), nameof(VistaDetalle)); }
     }
 
     public bool DetalleVacio => _sel.Count == 0;
     public bool DetalleUno => _sel.Count == 1;
     public bool DetalleVarios => _sel.Count > 1;
     public string TituloDetalle => Uno is { } a ? $"Asiento {a.IdAsiento} · {a.Descripcion}" : _sel.Count > 1 ? $"{Formatos.Plural(_sel.Count, "asiento", "asientos")} seleccionados" : "";
-    public string ChipsDetalle => Uno is { } a ? $"{CalculadoraAsientos.Tipo(a)} · {CalculadoraAsientos.TextoRevision(a)}" : "";
 
-    public IReadOnlyList<DatoFichaDiario> DatosDetalle => Uno is not { } a ? [] : DatosDe(a);
-
-    private static IReadOnlyList<DatoFichaDiario> DatosDe(AsientoDiario a)
-    {
-        var datos = new List<DatoFichaDiario>
-        {
-            new("Fecha contable", Formatos.Fecha(a.Fecha) + (CalculadoraAsientos.FechaEnOtroTrimestre(a) ? " ⚠ de un trimestre anterior al de grabación" : "")),
-            new("Origen", a.Referencia ?? "Manual"),
-        };
-        if (CalculadoraAsientos.Lote(a) is { } lote) datos.Add(new("Lote", lote));
-        datos.Add(new("Grabado", (a.GrabadoEl is { } g ? g.ToString("dd/MM/yyyy HH:mm", Formatos.Cultura) : "—") + (a.OperadorCreacion is { } o ? $" por {o}" : "")));
-        if (a.ModificadoEl is { } m) datos.Add(new("Modificado", m.ToString("dd/MM/yyyy HH:mm", Formatos.Cultura) + (a.OperadorModificacion is { } om ? $" por {om}" : "")
-            + (a.CorregidoAMano ? " · corregido a mano" : a.ModificadoAMano ? " · a mano" : "")));
-        datos.Add(new("Revisión", CalculadoraAsientos.TextoRevision(a)));
-        if (a.Plantilla is { } p) datos.Add(new("Plantilla", p));
-        if (a.Notas is { } n) datos.Add(new("Notas", n));
-        if (a.BloqueoPeriodo is { } b) datos.Add(new("Bloqueo", b));
-        return datos;
-    }
-
-    public IReadOnlyList<LineaFichaDiario> ApuntesDetalle => Uno is { } a ? a.Apuntes.Select(l => new LineaFichaDiario(l, false)).ToList() : [];
-    public string TotalDebeDetalle => Uno is { } a ? Formatos.Numero(a.TotalDebe) : "";
-    public string TotalHaberDetalle => Uno is { } a ? Formatos.Numero(a.TotalHaber) : "";
+    /// <summary>
+    /// El asiento elegido con la vista común «Debe y Haber enfrentados» (contabilidad/pantalla-de-asientos 2026-12-05 09:28), con sus cambios
+    /// en cuanto se leen; null con ninguno o varios elegidos.
+    /// </summary>
+    public VistaAsientoVM? VistaDetalle => Uno is { } a
+        ? VistaAsientoVM.De(a, _historialDe == a.IdAsiento ? _historial : [], a.EsAutomatico ? VerLote : null)
+        : null;
     public IReadOnlyList<ResumenTipoVM> ResumenTipos => _sel.Count < 2 ? []
         : CalculadoraAsientos.ResumenPorTipo(_sel).Select(r => new ResumenTipoVM(r.Tipo, Formatos.Recuento(r.Asientos), Formatos.Numero(r.Importe))).ToList();
 
@@ -445,7 +428,7 @@ public sealed class ListaAsientosVM : ModeloVista
         {
             _historial = [new CambioFichaDiario(DateTime.Now, "", "No he podido leer el historial", FallosLectura.Leer(ex, "leer los cambios de este asiento", "F5"))];
         }
-        Avisar(nameof(Historial), nameof(HayHistorial));
+        Avisar(nameof(Historial), nameof(HayHistorial), nameof(VistaDetalle));
     }
 
     // ---------- menú contextual ----------
