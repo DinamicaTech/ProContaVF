@@ -118,15 +118,31 @@ public sealed class CuentasBancariasAccessTests : IDisposable
         await PrepararAsync();
         var uno = await AltaAsync("Banco uno", IbanUno, "5720001");
         var dos = await AltaAsync("Banco dos", IbanDos);
-        // Como viene del ERP: las dos con la misma 572.
-        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, FechaDesde) VALUES (?, ?, ?)",
-            dos, _identidades["5720001"], new DateTime(2000, 1, 1)));
+        // Como viene del ERP: las dos con la misma 572 y, de 555, también una 572.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, IdIdentidadCuentaPuente, FechaDesde) VALUES (?, ?, ?, ?)",
+            dos, _identidades["5720001"], _identidades["5720001"], new DateTime(2000, 1, 1)));
 
-        var r = await Servicio.GuardarAsync(new DatosCuentaBancaria(dos, "Banco dos renombrado", IbanDos, "2100", "1500", "0099999999", "EUR", true, "5720001", "5550002"), _ctx);
+        var r = await Servicio.GuardarAsync(new DatosCuentaBancaria(dos, "Banco dos renombrado", IbanDos, "2100", "1500", "0099999999", "EUR", true, "5720001", "5720001"), _ctx);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("Banco dos renombrado", (await Servicio.FichaAsync(_ctx, dos))!.Nombre);
 
+        r = await Servicio.GuardarAsync(new DatosCuentaBancaria(dos, "Banco dos renombrado", IbanDos, "2100", "1500", "0099999999", "EUR", true, "5720001", "5550002"), _ctx);
         Assert.True(r.EsCorrecto, r.Error?.ToString());
         Assert.Equal("5550002", (await Servicio.FichaAsync(_ctx, dos))!.Codigo555);
+        var otra572 = await Servicio.GuardarAsync(new DatosCuentaBancaria(dos, "Banco dos renombrado", IbanDos, "2100", "1500", "0099999999", "EUR", true, "5720001", "5720002"), _ctx);
+        Assert.Equal("Bancos.GrupoCuenta", otra572.Error!.Codigo);
         Assert.Equal("5720001", (await Servicio.FichaAsync(_ctx, uno))!.Codigo572);
+    }
+
+    [Fact]
+    public async Task Las_cuentas_ficticias_de_remesas_se_guardan_sin_IBAN()
+    {
+        await PrepararAsync();
+        var r = await Servicio.GuardarAsync(new DatosCuentaBancaria(null, "Banco uno REMESAS", null, "0049", "1500",
+            ProConta.Norma43.Remesas.ServicioRemesasN43.CuentaRemesas, "EUR", true, "5550001", null), _ctx);
+
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Null((await Servicio.FichaAsync(_ctx, r.Valor))!.Iban);
     }
 
     [Fact]

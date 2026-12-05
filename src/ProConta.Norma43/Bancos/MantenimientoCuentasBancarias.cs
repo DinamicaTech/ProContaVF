@@ -135,7 +135,9 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                     return Resultado<int>.Fallo(new Error("Bancos.Cuenta", $"El número de cuenta «{cuenta}» tiene que tener diez caracteres.", nombre,
                         "Así viene en el fichero Norma 43.", "Copia las diez últimas cifras del IBAN."));
             }
-            iban ??= LectorCuaderno43.Iban(entidad, oficina, cuenta);
+            // Las ficticias de remesas y devoluciones no son cuentas reales: no se les calcula IBAN.
+            if (cuenta is not (Remesas.ServicioRemesasN43.CuentaRemesas or Remesas.ServicioRemesasN43.CuentaDevueltos))
+                iban ??= LectorCuaderno43.Iban(entidad, oficina, cuenta);
             nombre ??= $"{entidad} {oficina} {cuenta}";
             if (nombre.Length > 100) nombre = nombre[..100];
             var repetida = await s.ConsultarPrimeroAsync(
@@ -145,15 +147,17 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                 return Resultado<int>.Fallo(new Error("Bancos.Repetida", $"Ya existe la cuenta {entidad} {oficina} {cuenta} ({repetida.Nombre}).", nombre,
                     "Cada cuenta del banco se da de alta una sola vez: con dos, el Norma 43 no sabría a cuál llevar los movimientos.", "Edita la que ya existe en vez de crear otra."));
 
-            var banco = await IdentidadAsync(s, trabajo, d.Cuenta572, d.Conservar572, ["57", "55"], "la cuenta contable del banco", "5720001", nombre);
+            // Configuración vigente: una cuenta contable que no cambia no se vuelve a comprobar (las del ERP se guardan tal como vinieron).
+            var actualCfg = d.IdCuentaBancaria is int idActual
+                ? await s.ConsultarPrimeroAsync("SELECT IdIdentidadContableBanco, IdIdentidadCuentaPuente FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
+                    f => (Banco: f.EnteroNulo("IdIdentidadContableBanco"), Puente: f.EnteroNulo("IdIdentidadCuentaPuente")), idActual)
+                : default;
+            var bancoActual = actualCfg.Banco;
+            var banco = await IdentidadAsync(s, trabajo, d.Cuenta572, d.Conservar572, bancoActual, ["57", "55"], "la cuenta contable del banco", "5720001", nombre);
             if (!banco.EsCorrecto) return Resultado<int>.Fallo(banco.Errores);
-            var puente = await IdentidadAsync(s, trabajo, d.Cuenta555, d.Conservar555, ["55"], "la 555 de pendientes", "5550001", nombre);
+            var puente = await IdentidadAsync(s, trabajo, d.Cuenta555, d.Conservar555, actualCfg.Puente, ["55"], "la 555 de pendientes", "5550001", nombre);
             if (!puente.EsCorrecto) return Resultado<int>.Fallo(puente.Errores);
             // Solo al poner una 572 nueva: las cuentas que ya la compartían (por ejemplo, las del ERP) se pueden seguir guardando.
-            var bancoActual = d.IdCuentaBancaria is int idActual
-                ? await s.ConsultarPrimeroAsync("SELECT IdIdentidadContableBanco FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
-                    f => f.EnteroNulo("IdIdentidadContableBanco"), idActual)
-                : null;
             if (banco.Valor is int idBanco && d.Activa && banco.Valor != bancoActual)
             {
                 var otra = await s.ConsultarPrimeroAsync(
@@ -194,16 +198,13 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
     private sealed record FichaActual(string? IdSociedad, string Entidad, string Oficina, string Cuenta, string Divisa);
 
     /// <summary>Identidad de la subcuenta <paramref name="codigo"/> del ejercicio de trabajo, que tiene que empezar por <paramref name="prefijo"/>.</summary>
-    private static async Task<Resultado<int?>> IdentidadAsync(ISesionDatos s, ContextoSociedadEjercicio trabajo, string? codigo, int? conservar, string[] prefijos,
+    private static async Task<Resultado<int?>> IdentidadAsync(ISesionDatos s, ContextoSociedadEjercicio trabajo, string? codigo, int? conservar, int? actual, string[] prefijos,
         string que, string ejemplo, string registro)
     {
         if (conservar is int c) return Resultado<int?>.Correcto(c);
         var texto = (codigo ?? "").Trim();
         if (texto.Length == 0) return Resultado<int?>.Correcto(null);
         var grupos = string.Join(" o ", prefijos);
-        if (!prefijos.Any(p => texto.StartsWith(p, StringComparison.Ordinal)))
-            return Resultado<int?>.Fallo(new Error("Bancos.GrupoCuenta", $"La {texto} no vale como {que}: tiene que empezar por {grupos}.", registro,
-                $"Como {que} solo valen subcuentas del grupo {grupos}.", $"Elige una con la lupa del campo, por ejemplo {ejemplo}."));
         var cuenta = await s.ConsultarPrimeroAsync("SELECT IdIdentidadContable, EsImputable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?",
             f => (Id: (int?)f.Entero("IdIdentidadContable"), Imputable: f.Logico("EsImputable")), trabajo.IdSociedadEjercicio, texto);
         if (cuenta.Id is not int identidad)
@@ -212,6 +213,9 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
         if (!cuenta.Imputable)
             return Resultado<int?>.Fallo(new Error("Bancos.CuentaNoImputable", $"La cuenta {texto} no admite apuntes.", registro,
                 "Es una cuenta de agrupación.", $"Elige una subcuenta, por ejemplo {ejemplo}."));
+        if (identidad != actual && !prefijos.Any(p => texto.StartsWith(p, StringComparison.Ordinal)))
+            return Resultado<int?>.Fallo(new Error("Bancos.GrupoCuenta", $"La {texto} no vale como {que}: tiene que empezar por {grupos}.", registro,
+                $"Como {que} solo valen subcuentas del grupo {grupos}.", $"Elige una con la lupa del campo, por ejemplo {ejemplo}."));
         return Resultado<int?>.Correcto(identidad);
     }
 
