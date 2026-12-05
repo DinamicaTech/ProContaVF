@@ -90,7 +90,7 @@ public sealed class ServicioExtractoPayPal(IBaseDatos bd, ICatalogoCuentas cuent
         var siguiente = await cuentas.SiguienteSubcuentaAsync(contexto, "572");
         if (siguiente is null)
             return Resultado<CuentaBancariaPayPal?>.Fallo(new Error("PayPal.Sin572Libre", $"No queda ninguna subcuenta 572 libre en el ejercicio {contexto.Ejercicio} para PayPal.", null,
-                "La cuenta PayPal necesita su propia 572.", "Da de alta a mano una 572 «PAYPAL» en el Plan de cuentas y asóciala a la cuenta bancaria PayPal en Bancos."));
+                "La cuenta PayPal necesita su propia 572.", "Da de alta a mano una 572 «PAYPAL» en el Plan de cuentas y asóciala a la cuenta PayPal en Parámetros y tablas › Cobros y pagos › Cuentas bancarias (o con «Editar cuenta…» en Bancos)."));
         var alta = await cuentas.AltaSubcuentaAsync(contexto, siguiente, NombreSubcuenta);
         if (!alta.EsCorrecto) return Resultado<CuentaBancariaPayPal?>.Fallo(alta.Errores);
         var id = await bd.EnTransaccionAsync(async s =>

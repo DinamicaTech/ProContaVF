@@ -403,18 +403,19 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         ReintentarCommand = new ComandoDelegado(() => { if (_proveedor is not null) _ = CargarAsync(_proveedor, null); });
     }
 
-    public async Task IniciarAsync(string? clave = null)
+    /// <param name="registro">Clave del registro que queda elegido al abrir (por ejemplo, la cuenta bancaria de «Editar cuenta…» en Bancos).</param>
+    public async Task IniciarAsync(string? clave = null, object? registro = null)
     {
         _puedeEditar = await _servicio.PuedeEditarAsync();
         var p = clave is null ? _servicio.Navegacion().SelectMany(n => n.Proveedores).FirstOrDefault() : _servicio.Proveedor(clave);
         // Una tabla hija o un uno a uno no tiene entrada propia: se abre la ficha que lo contiene.
-        if (p is not null) await AbrirAsync(ModoSeleccion ? p : _servicio.PadreDe(p) ?? p, null);
+        if (p is not null) await AbrirAsync(ModoSeleccion ? p : _servicio.PadreDe(p) ?? p, null, registro);
     }
 
     /// <summary>Con la pantalla ya abierta, cambia a la tabla de esa clave (si hay cambios sin guardar, pregunta antes).</summary>
-    public async Task IrAAsync(string clave)
+    public async Task IrAAsync(string clave, object? registro = null)
     {
-        if (_servicio.Proveedor(clave) is { } p) await AbrirAsync(_servicio.PadreDe(p) ?? p, null);
+        if (_servicio.Proveedor(clave) is { } p) await AbrirAsync(_servicio.PadreDe(p) ?? p, null, registro);
     }
 
     // ---------- IPestanaTrabajo ----------
@@ -574,13 +575,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
         _proveedor?.MotivoSoloConsulta ?? (!_puedeEditar ? "Tu perfil es de consulta: puedes ver los datos pero no cambiarlos." : _edicion?.MotivoSoloLectura);
     public bool SoloLectura => MotivoSoloLectura is not null;
 
-    public async Task AbrirAsync(IProveedorMantenimiento proveedor, string? campo)
+    public async Task AbrirAsync(IProveedorMantenimiento proveedor, string? campo, object? registro = null)
     {
-        if (proveedor != _proveedor && !await ResolverCambiosAsync($"Cambiar a {_servicio.TituloDe(proveedor)}")) { Avisar(nameof(EntradaElegida)); return; }
+        if ((proveedor != _proveedor || registro is not null) && !await ResolverCambiosAsync($"Cambiar a {_servicio.TituloDe(proveedor)}")) { Avisar(nameof(EntradaElegida)); return; }
         // Si su área está plegada (se llega por la búsqueda o por un enlace), se despliega.
         if (Navegacion.FirstOrDefault(e => e.Proveedor == proveedor)?.Area is { Plegada: true } area) area.Plegada = false;
         Busqueda = "";
-        await CargarAsync(proveedor, null);
+        await CargarAsync(proveedor, registro);
         if (campo is not null) CampoEnfocado = campo;
     }
 

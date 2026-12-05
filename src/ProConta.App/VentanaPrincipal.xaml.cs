@@ -423,15 +423,20 @@ public partial class VentanaPrincipal : Window
         // PayPal (norma43/integracion-con-paypal, entrega 1): «Descargar PayPal…» en Bancos y su conexión en Integraciones.
         var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
         var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
+        // Parámetros y tablas › Cobros y pagos › Cuentas bancarias (norma43/bancos 2026-12-05 19:19): «Editar cuenta…» de Bancos abre su ficha y,
+        // al guardar o borrar, Bancos se vuelve a leer.
+        var cuentasBancarias = new ProConta.Norma43.Bancos.MantenimientoCuentasBancarias(bd);
         _bancos = new ProConta.Norma43.UI.VistaModelos.ModuloBancos(importacionN43, new ProConta.Norma43.Importacion.ConsultaBancos(bd),
             new ProConta.Norma43.UI.VistaModelos.ContextoBancos(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
             {
                 RegistrarError = (ex, donde) => ErroresInesperados.Registro.Registrar(ex, donde),
+                EditarCuenta = id => AbrirParametros(ProConta.Norma43.Bancos.ProveedorCuentasBancarias.ClaveProveedor, id),
             }, _area,
             new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
             // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
             new ProConta.Norma43.PayPal.ServiciosContablesPayPal(new ProConta.Norma43.PayPal.ServicioExtractoPayPal(bd, cuentas),
                 new ProConta.Norma43.PayPal.ServicioReasignacionPayPal(bd, new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd)), pagosConSaldoPayPal));
+        cuentasBancarias.Cambiado += _bancos.Refrescar;
         // Líneas N43 (norma43/pantallas): rejilla de movimientos con su cuenta, asiento y palabras clave; abre el Mayor y el asiento.
         var conciliacionN43 = new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd);
         _lineasN43 = new ProConta.Norma43.UI.VistaModelos.ModuloLineasN43(new ProConta.Norma43.Lineas.ConsultaLineasN43(bd), new ProConta.Norma43.Lineas.ServicioLineasN43(bd),
@@ -529,7 +534,7 @@ public partial class VentanaPrincipal : Window
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
-                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal) }),
+                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias) }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
         var contextoMantenimiento = new ContextoMantenimiento(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador));
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,
@@ -1127,17 +1132,17 @@ public partial class VentanaPrincipal : Window
         ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
             ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas) : p);
 
-    private void AbrirParametros(string? clave = null)
+    private void AbrirParametros(string? clave = null, object? registro = null)
     {
         if (_mantenimiento is not null && _area.Pestanas.Contains(_mantenimiento))
         {
             _area.Activar(_mantenimiento);
-            if (clave is not null) _ = _mantenimiento.IrAAsync(clave);
+            if (clave is not null) _ = _mantenimiento.IrAAsync(clave, registro);
             return;
         }
         _mantenimiento = _crearMantenimiento();
         _area.Abrir(_mantenimiento);
-        _ = _mantenimiento.IniciarAsync(clave);
+        _ = _mantenimiento.IniciarAsync(clave, registro);
     }
 
     /// <summary>Abre (o activa) la pestaña Importar ContaSol.</summary>

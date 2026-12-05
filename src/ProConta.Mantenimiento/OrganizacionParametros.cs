@@ -75,6 +75,8 @@ public static class OrganizacionParametros
         new("plantillasasiento", "Contabilidad e IVA"),
 
         new("formaspago", "Cobros y pagos", EnTabla: true),
+        // Cuentas bancarias de la empresa con su 572 y su 555 (norma43/bancos 2026-12-05 19:19); «Editar cuenta…» de Bancos abre su ficha.
+        new("cuentasbancarias", "Cobros y pagos"),
 
         new("series", "Facturación"),
         new("conceptos", "Facturación"),

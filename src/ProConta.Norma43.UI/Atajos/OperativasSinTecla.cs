@@ -12,6 +12,7 @@ public static class OperativasSinTecla
     public static IReadOnlyList<Operativa> Todas { get; } =
     [
         // Cuentas bancarias
+        new("Bancos.EditarCuenta", "Editar cuenta…", "Abre la ficha de la cuenta en Parámetros y tablas › Cuentas bancarias: nombre, IBAN, su 572 y su 555 de pendientes (también con doble clic)", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Cuentas bancarias", Ruta = "Bancos › Cuentas bancarias", Donde = "Menú contextual" },
         new("Bancos.Importar", "Importar N43…", "Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si ya está importado no se duplica; si se solapa con lo importado, no se importa nada", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Cuentas bancarias", Ruta = "Bancos › Cuentas bancarias", Donde = "Botón y menú contextual" },
         new("Bancos.Revertir", "Revertir lote…", "Deja los movimientos del lote fuera de las líneas bancarias y de los saldos, sin borrar nada, con tu nombre, la hora y el motivo. No se puede si sus líneas tienen cuenta asignada o asiento", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Cuentas bancarias", Ruta = "Bancos › Cuentas bancarias", Donde = "Menú contextual" },
         new("Bancos.AbrirFichero", "Abrir el fichero original", "Abre el fichero desde el que se importó el lote, si sigue en la misma carpeta", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Cuentas bancarias", Ruta = "Bancos › Cuentas bancarias", Donde = "Menú contextual" },
