@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Input;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Importacion;
+using ProConta.Norma43.PayPal;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.UI.Base.Comandos;
@@ -44,6 +45,8 @@ public interface IDialogosBancos : IDialogosBase
     /// <summary>Muestra las cuentas desconocidas para darlas de alta; true si se aceptan (con los datos editados).</summary>
     bool DarDeAlta(IReadOnlyList<AltaCuentaVM> altas);
     void AbrirArchivo(string ruta);
+    /// <summary>Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal), solo consulta.</summary>
+    void VerMovimientosPayPal(MovimientosPayPalVM vm);
 }
 
 /// <summary>Fila de la tabla de cuentas bancarias.</summary>
@@ -106,6 +109,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private readonly IDialogosBancos _dialogos;
     private readonly ContextoBancos _contexto;
     private readonly Action? _alCerrar;
+    private readonly ServicioPayPal? _paypal;
     private FilaCuentaVM? _cuenta;
     private FilaLoteVM? _lote;
     private IReadOnlyList<IncidenciaLoteN43> _incidencias = [];
@@ -114,17 +118,20 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private bool _ocupado;
     private object? _vista;
 
-    public BancosVM(ServicioImportacionN43 servicio, ConsultaBancos consulta, IDialogosBancos dialogos, ContextoBancos contexto, Action? alCerrar = null)
+    public BancosVM(ServicioImportacionN43 servicio, ConsultaBancos consulta, IDialogosBancos dialogos, ContextoBancos contexto, Action? alCerrar = null,
+        ServicioPayPal? paypal = null)
     {
         _servicio = servicio;
         _consulta = consulta;
         _dialogos = dialogos;
         _contexto = contexto;
         _alCerrar = alCerrar;
+        _paypal = paypal;
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(_cuenta?.Id));
         ImportarCommand = new ComandoDelegado(() => _ = ImportarAsync(), () => !_ocupado);
         RevertirCommand = new ComandoDelegado(() => _ = RevertirAsync(), () => !_ocupado && _lote is { Revertido: false });
         AbrirFicheroCommand = new ComandoDelegado(AbrirFichero, () => _lote?.Datos.RutaOrigen is { } r && File.Exists(r));
+        DescargarPayPalCommand = new ComandoDelegado(() => _ = DescargarPayPalAsync(), () => !_ocupado && _paypal is not null);
     }
 
     // ---------- pestaña ----------
@@ -193,6 +200,9 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     public ICommand ImportarCommand { get; }
     public ICommand RevertirCommand { get; }
     public ICommand AbrirFicheroCommand { get; }
+    public ICommand DescargarPayPalCommand { get; }
+    /// <summary>Si se ofrece «Descargar PayPal…» (la aplicación da el servicio).</summary>
+    public bool HayPayPal => _paypal is not null;
 
     public async Task CargarAsync(int? idCuenta = null)
     {
@@ -355,6 +365,45 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         {
             _dialogos.MostrarErrores("No se ha podido revertir", [ErrorDeExcepcion.Explicar(ex, "N43.ReversionFallida", $"No he podido revertir «{lote.Fichero}»: no se ha cambiado nada.",
                 "La base de datos no ha aceptado el cambio (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) y vuelve a intentarlo; si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+        }
+        finally
+        {
+            _ocupado = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    // ---------- PayPal ----------
+
+    /// <summary>
+    /// «Descargar PayPal…» (norma43/integracion-con-paypal, entrega 1): descarga desde el último movimiento guardado (o desde la fecha de la
+    /// conexión) y enseña lo descargado en una vista previa. No toca extractos, imputaciones ni asientos.
+    /// </summary>
+    public async Task DescargarPayPalAsync()
+    {
+        if (_paypal is null) return;
+        _ocupado = true;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            _contexto.Avisar("Descargando los movimientos de PayPal…");
+            var r = await _paypal.DescargarAsync(_contexto.Trabajo.IdSociedad, _contexto.Actor);
+            if (!r.EsCorrecto)
+            {
+                _dialogos.MostrarErrores("No se ha podido descargar de PayPal", r.Errores, null,
+                    new OpcionMensaje("Entendido", "No se ha guardado nada de esta descarga; lo descargado antes se conserva", Principal: true, Cancelar: true));
+                return;
+            }
+            _contexto.Avisar($"PayPal: descarga {r.Valor.Texto}.");
+            var movimientos = await _paypal.MovimientosAsync(_contexto.Trabajo.IdSociedad);
+            _dialogos.VerMovimientosPayPal(new MovimientosPayPalVM(movimientos, r.Valor));
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha podido descargar de PayPal", [ErrorDeExcepcion.Explicar(ex, "PayPal.GuardadoFallido",
+                "He descargado los movimientos de PayPal, pero no los he podido guardar: no se ha guardado nada de esta descarga.",
+                "La base de datos no ha aceptado los cambios (conexión perdida o base de datos ocupada).",
+                "Vuelve a pulsar «Descargar PayPal…»: lo ya guardado no se duplica. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
         }
         finally
         {

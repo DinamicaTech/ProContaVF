@@ -29,6 +29,7 @@ public sealed class BancosVMAccessTests : IDisposable
             return AceptarAlta;
         }
         public void AbrirArchivo(string ruta) { }
+        public void VerMovimientosPayPal(MovimientosPayPalVM vm) { }
     }
 
     private readonly BdPruebas _copia = BdPruebas.Nueva();

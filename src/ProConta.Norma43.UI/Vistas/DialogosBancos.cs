@@ -139,5 +139,96 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         return dialogo.ShowDialog() == true;
     }
 
+    public void VerMovimientosPayPal(MovimientosPayPalVM vm) => CrearMovimientosPayPal(vm, Activa()).ShowDialog();
+
+    /// <summary>
+    /// Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal, entrega 1): filtro por texto y por tipo, y la tabla
+    /// común (ordenable, exportable). Solo consulta. Se construye sin abrir para las capturas fuera de pantalla.
+    /// </summary>
+    public static DialogoProConta CrearMovimientosPayPal(MovimientosPayPalVM vm, Window? propietario)
+    {
+        ArgumentNullException.ThrowIfNull(vm);
+        var d = new DialogoProConta
+        {
+            Title = vm.Titulo, Owner = propietario, Width = 1320, Height = 700, MinWidth = 820, MinHeight = 380, SizeToContent = SizeToContent.Manual,
+            Redimensionable = true, DataContext = vm,
+        };
+        var cuerpo = new DockPanel();
+        var cab = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        cab.Children.Add(new TextBlock { Text = vm.Explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var filtros = new StackPanel { Orientation = Orientation.Horizontal };
+        filtros.Children.Add(new TextBlock { Text = "Buscar", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        var buscar = new TextBox
+        {
+            Width = 280, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Filtra por contraparte, correo, artículo, evento, importe, fecha (dd/mm/aaaa) o referencia; varias palabras deben estar todas",
+        };
+        buscar.SetBinding(TextBox.TextProperty, new Binding(nameof(MovimientosPayPalVM.TextoFiltro)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        filtros.Children.Add(buscar);
+        filtros.Children.Add(new TextBlock { Text = "Tipo", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 8, 0) });
+        var grupo = new ComboBox { ItemsSource = vm.Grupos, Width = 270, ToolTip = "Muestra solo un tipo de movimiento de PayPal" };
+        grupo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(MovimientosPayPalVM.Grupo)));
+        filtros.Children.Add(grupo);
+        cab.Children.Add(filtros);
+        DockPanel.SetDock(cab, Dock.Top);
+        cuerpo.Children.Add(cab);
+
+        if (vm.SinMovimientos)
+            cuerpo.Children.Add(new VistaEstado
+            {
+                Estado = EstadoVista.Vacio, Titulo = "PayPal no ha devuelto movimientos",
+                Mensaje = "No hay movimientos desde la fecha de «Descargar desde» de Parámetros y tablas › Integraciones › «PayPal · Conexión». PayPal tarda hasta 3 horas en mostrar los más recientes.",
+            });
+        else
+        {
+            DataGridTextColumn Col(string titulo, string ruta, double ancho, string estilo, string clave, string ayuda, string? orden = null, string? rutaAyuda = null, bool derecha = false)
+            {
+                var c = new DataGridTextColumn
+                {
+                    Header = titulo, Binding = new Binding(ruta), SortMemberPath = orden ?? ruta,
+                    Width = ancho > 0 ? new DataGridLength(ancho) : new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = (Style)d.FindResource(estilo),
+                };
+                if (rutaAyuda is not null)
+                {
+                    var e = new Style(typeof(TextBlock), (Style)d.FindResource(estilo));
+                    e.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(rutaAyuda)));
+                    c.ElementStyle = e;
+                }
+                if (derecha) c.HeaderStyle = (Style)d.FindResource("Tabla.Cabecera.Derecha");
+                ProConta.UI.Base.Tablas.TablaProConta.SetClave(c, clave);
+                ProConta.UI.Base.Tablas.TablaProConta.SetAyuda(c, ayuda);
+                return c;
+            }
+            var tabla = new ProConta.UI.Base.Tablas.TablaProConta
+            {
+                ClavePreferencias = "bancos.paypal", TituloExportacion = "Movimientos de PayPal", IsReadOnly = true, AutoGenerateColumns = false,
+                SelectionMode = DataGridSelectionMode.Extended, ItemsSource = vm.Filas,
+            };
+            tabla.Columns.Add(Col("Fecha", nameof(FilaMovimientoPayPalVM.FechaTexto), 124, "Texto.Celda.Mono", "fecha", "Fecha y hora de la transacción, en hora de Madrid", nameof(FilaMovimientoPayPalVM.Fecha)));
+            tabla.Columns.Add(Col("Evento", nameof(FilaMovimientoPayPalVM.Evento), 250, "Texto.Celda", "evento", "Tipo de movimiento según PayPal, con su código"));
+            tabla.Columns.Add(Col("Contraparte", nameof(FilaMovimientoPayPalVM.Contraparte), 0, "Texto.Celda", "contraparte", "Comercio o persona; pasa el ratón para ver el correo, el artículo y la factura",
+                rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaContraparte)));
+            tabla.Columns.Add(Col("Importe", nameof(FilaMovimientoPayPalVM.ImporteTexto), 96, "Texto.Celda.Importe", "importe", "Importe en su moneda: negativo, sale de PayPal; positivo, entra",
+                nameof(FilaMovimientoPayPalVM.Importe), derecha: true));
+            tabla.Columns.Add(Col("Moneda", nameof(FilaMovimientoPayPalVM.Moneda), 62, "Texto.Celda.Mono", "moneda", "Moneda del importe"));
+            tabla.Columns.Add(Col("Importe €", nameof(FilaMovimientoPayPalVM.ImporteEur), 104, "Texto.Celda.Importe", "eur", "Importe en euros; en otra moneda, el de la conversión de PayPal",
+                nameof(FilaMovimientoPayPalVM.ImporteEurOrden), nameof(FilaMovimientoPayPalVM.AyudaImporteEur), derecha: true));
+            tabla.Columns.Add(Col("Financiado con", nameof(FilaMovimientoPayPalVM.FinanciadoCon), 220, "Texto.Celda", "financiado", "Cómo cubrió PayPal el pago: cuenta bancaria (con la referencia del cargo en el banco), tarjeta o saldo",
+                rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaFinanciadoCon)));
+            tabla.Columns.Add(Col("Forma de pago", nameof(FilaMovimientoPayPalVM.Instrumento), 190, "Texto.Celda", "instrumento", "Forma de pago que da PayPal (instrument_type y subtipo)"));
+            tabla.Columns.Add(Col("Estado", nameof(FilaMovimientoPayPalVM.Estado), 92, "Texto.Celda", "estado", "Estado de la transacción en PayPal"));
+            tabla.Columns.Add(Col("Transacción", nameof(FilaMovimientoPayPalVM.Referencia), 150, "Texto.Celda.Mono", "transaccion", "Identificador de la transacción en PayPal"));
+            cuerpo.Children.Add(tabla);
+        }
+        d.Content = cuerpo;
+        var resumen = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Foreground = (System.Windows.Media.Brush)d.FindResource("Pincel.Apagado") };
+        resumen.SetBinding(TextBlock.TextProperty, new Binding(nameof(MovimientosPayPalVM.Resumen)));
+        var cerrar = new Button { Content = "Cerrar", IsCancel = true, IsDefault = true, ToolTip = "Cierra la vista previa (aquí no se cambia nada)" };
+        cerrar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { resumen, cerrar } };
+        d.Loaded += (_, _) => buscar.Focus();
+        return d;
+    }
+
     private Window? Activa() => Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? ventana();
 }
