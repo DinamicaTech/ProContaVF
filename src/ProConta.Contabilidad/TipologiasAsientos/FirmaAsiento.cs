@@ -20,9 +20,31 @@ public static class FirmaAsiento
     public static readonly IReadOnlyList<string> CuentasRedondeoPorDefecto = ["6590001", "7590001"];
 
     /// <summary>
+    /// Subcuentas de IVA que fiscalmente son la misma con la nomenclatura antigua (plan de ContaSol y Parámetros de 2026 hasta el
+    /// 2026-12-04) y con la de Compras de ProConta (serie de la actividad + x321 inversión del sujeto pasivo, x421 importación;
+    /// compras/factura-compra/contabilizacion 2026-11-13 21:30). Decisión 2026-12-05 16:40: con «Efecto fiscal», la cuenta antigua cuenta
+    /// como su equivalente; la ficha sigue enseñando la subcuenta real del apunte. Las intracomunitarias (x121 bienes, x221 servicios) y
+    /// los tipos nacionales (x021, x010…) ya tienen el mismo código en los dos programas.
+    /// </summary>
+    public static readonly IReadOnlyList<EquivalenciaCuentaFiscal> EquivalenciasEfectoFiscal =
+    [
+        // Plan de ContaSol: «H.P.IVA Soportado Inversión Sujeto Pasivo 21% General»; Parámetros de 2026 hasta el 2026-12-04.
+        new("4721021", "4720321", "IVA soportado por inversión del sujeto pasivo al 21 % de la actividad General."),
+        // Plan de ContaSol: «H.P.IVA Repercutido Inversión Sujeto Pasivo»; Parámetros de 2026 hasta el 2026-12-04.
+        new("4771021", "4770321", "IVA autorrepercutido por inversión del sujeto pasivo al 21 % de la actividad General."),
+        // Plan de ContaSol: «H.P.IVA Soportado Bienes Importación General».
+        new("4724001", "4720421", "IVA soportado en la importación de bienes de la actividad General."),
+        // Parámetros de 2026 (CuentaIVAImportacion) antes de la regla x421.
+        new("4724021", "4720421", "IVA soportado en la importación de bienes de la actividad General."),
+    ];
+
+    private static readonly Dictionary<string, string> Equivalente = EquivalenciasEfectoFiscal.ToDictionary(e => e.Cuenta, e => e.Equivale, StringComparer.Ordinal);
+
+    /// <summary>
     /// La cuenta de un apunte al nivel de comparación. «Efecto fiscal» (2026-12-05 11:30): las cuentas fiscales del trimestre
     /// (<see cref="ReglasAsiento.EsCuentaFiscalTrimestre"/>) por subcuenta completa, porque ahí van la actividad y el tipo de operación
-    /// (4720021 nacional ≠ 4720121 intracomunitario), y el resto solo por su grupo («6···», «4···»). Los demás niveles: 4 cifras, 3 cifras o
+    /// (4720021 nacional ≠ 4720121 intracomunitario), con las de la nomenclatura antigua pasadas a su equivalente actual
+    /// (<see cref="EquivalenciasEfectoFiscal"/>), y el resto solo por su grupo («6···», «4···»). Los demás niveles: 4 cifras, 3 cifras o
     /// 4 cifras con los grupos 2, 6 y 7 por grupo.
     /// </summary>
     public static string Cuenta(string cuenta, NivelComparacion nivel)
@@ -31,7 +53,7 @@ public static class FirmaAsiento
         if (c.Length == 0) return "?";
         return nivel switch
         {
-            NivelComparacion.EfectoFiscal => ReglasAsiento.EsCuentaFiscalTrimestre(c) ? c : c[0] + "···",
+            NivelComparacion.EfectoFiscal => ReglasAsiento.EsCuentaFiscalTrimestre(c) ? Equivalente.GetValueOrDefault(c, c) : c[0] + "···",
             NivelComparacion.TresCifras => c.Length <= 3 ? c : c[..3],
             NivelComparacion.CuatroCifrasConGrupos when c[0] is '2' or '6' or '7' => c[0] + "···",
             _ => c.Length <= 4 ? c : c[..4],
@@ -96,3 +118,6 @@ public static class ClaveForma
     public static string De(ProgramaAsiento programa, string tipologia, NivelComparacion nivel, string firma) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Texto(programa, tipologia, nivel, firma))));
 }
+
+/// <summary>Una subcuenta de IVA de la nomenclatura antigua y la actual que fiscalmente es la misma, con su significado.</summary>
+public sealed record EquivalenciaCuentaFiscal(string Cuenta, string Equivale, string Significado);

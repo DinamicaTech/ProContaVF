@@ -120,6 +120,36 @@ public class TipologiasAsientosTests
     }
 
     [Fact]
+    public void Efecto_fiscal_iguala_las_subcuentas_de_IVA_equivalentes_de_ContaSol_y_ProConta()
+    {
+        // Inversión del sujeto pasivo: ContaSol 4721021/4771021, ProConta 4720321/4770321 → misma forma.
+        var doc = new DocumentosTipologia(Compra(), Libro: Soportado(21m) with { InversionSujetoPasivo = true });
+        var ispCs = Asiento(1, ContaSol, "CONTASOL", ("6290001", 100m, 0m), ("4721021", 21m, 0m), ("4771021", 0m, 21m), ("4100315", 0m, 100m));
+        var ispPc = Asiento(2, "compras/factura-compra", "COMPRA", ("6299001", 100m, 0m), ("4720321", 21m, 0m), ("4770321", 0m, 21m), ("4103263", 0m, 100m));
+        Assert.Equal(FirmaAsiento.Texto(FirmaAsiento.De(ispCs, NivelComparacion.EfectoFiscal, Redondeo)),
+            FirmaAsiento.Texto(FirmaAsiento.De(ispPc, NivelComparacion.EfectoFiscal, Redondeo)));
+        var formas = Formas([(ispCs, doc), (ispPc, doc)], NivelComparacion.EfectoFiscal);
+        Assert.All(formas, f => Assert.False(f.DistintaDeContraste));
+        Assert.Contains(Formas([(ispCs, doc), (ispPc, doc)]), f => f.DistintaDeContraste);   // con 4 cifras siguen siendo distintas
+
+        // Importación: 4724001 de ContaSol, 4724021 de los Parámetros antiguos y 4720421 de ProConta.
+        var impCs = Asiento(3, ContaSol, "CONTASOL", ("6000001", 100m, 0m), ("4724001", 21m, 0m), ("4100001", 0m, 121m));
+        var impAntigua = Asiento(4, "compras/factura-compra", "COMPRA", ("6000001", 100m, 0m), ("4724021", 21m, 0m), ("4100001", 0m, 121m));
+        var impPc = Asiento(5, "compras/factura-compra", "COMPRA", ("6000001", 100m, 0m), ("4720421", 21m, 0m), ("4100001", 0m, 121m));
+        var texto = FirmaAsiento.Texto(FirmaAsiento.De(impPc, NivelComparacion.EfectoFiscal, Redondeo));
+        Assert.Equal(texto, FirmaAsiento.Texto(FirmaAsiento.De(impCs, NivelComparacion.EfectoFiscal, Redondeo)));
+        Assert.Equal(texto, FirmaAsiento.Texto(FirmaAsiento.De(impAntigua, NivelComparacion.EfectoFiscal, Redondeo)));
+
+        // Nacional frente a inversión del sujeto pasivo: siguen siendo distintas.
+        var nacional = Asiento(6, "compras/factura-compra", "COMPRA", ("6290001", 100m, 0m), ("4720021", 21m, 0m), ("4100031", 0m, 121m));
+        var isp = Asiento(7, "compras/factura-compra", "COMPRA", ("6290001", 100m, 0m), ("4720321", 21m, 0m), ("4100031", 0m, 121m));
+        Assert.NotEqual(FirmaAsiento.Texto(FirmaAsiento.De(nacional, NivelComparacion.EfectoFiscal, Redondeo)),
+            FirmaAsiento.Texto(FirmaAsiento.De(isp, NivelComparacion.EfectoFiscal, Redondeo)));
+        Assert.Equal("4720321", FirmaAsiento.Cuenta("4721021", NivelComparacion.EfectoFiscal));
+        Assert.Equal("4721", FirmaAsiento.Cuenta("4721021", NivelComparacion.CuatroCifras));   // solo en «Efecto fiscal»
+    }
+
+    [Fact]
     public void Cada_apunte_cuenta_y_el_orden_de_grabacion_no_cambia_la_firma()
     {
         var a = Asiento(1, null, null, ("4300001", 110m, 0m), ("7520001", 0m, 50m), ("7520001", 0m, 50m), ("4778010", 0m, 10m));
