@@ -8,7 +8,7 @@ public static class MigracionesPayPal
     /// transacción y sociedad. No toca extractos ni contabilidad.
     /// </summary>
     public static Migracion MovimientosPayPal { get; } = new(
-        "20261205_0930_MOVIMIENTOS_PAYPAL", 261205093,
+        "20261205_0940_MOVIMIENTOS_PAYPAL", 261205094,
         "PayPal: conexión por sociedad (ConexionesPayPal) y movimientos descargados del API (MovimientosPayPal), sin tocar la contabilidad.",
         "norma43/integracion-con-paypal",
         // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAws o ConexionesAvaibook).

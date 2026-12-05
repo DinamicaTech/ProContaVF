@@ -3,7 +3,7 @@ using ProConta.UI.Base.Atajos;
 namespace ProConta.Contabilidad.UI.Atajos;
 
 /// <summary>Operativas del Diario, el Mayor y la pantalla Asientos en el catálogo de atajos (plataforma/atajos-de-teclado 2026-11-29 10:30;
-/// contabilidad/pantalla-de-asientos 2026-12-04 10:57).</summary>
+/// contabilidad/pantalla-de-asientos 2026-12-04 10:57; Tipologías de asientos, contabilidad/asientos/analisis-por-tipologia-de-asientos).</summary>
 public static class OperativasContabilidad
 {
     private static Operativa D(string id, string t, string d, string c, string tecla, string donde, string? antes = null) =>
@@ -14,6 +14,9 @@ public static class OperativasContabilidad
 
     private static Operativa A(string id, string t, string d, string c, string tecla, string donde) =>
         new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Asientos", Ruta = "Contabilidad › Asientos", Donde = donde };
+
+    private static Operativa T(string id, string t, string d, string c, string tecla, string donde) =>
+        new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Tipologías de asientos", Ruta = "Contabilidad › Tipologías de asientos", Donde = donde };
 
     public static IReadOnlyList<Operativa> Todas { get; } =
     [
@@ -61,5 +64,20 @@ public static class OperativasContabilidad
         A("Asientos.Exportar", "Exportar…", "Exporta a PDF o a Excel los asientos de la lista, con las columnas que se ven y sus totales", "—", "", "Botón de la pantalla"),
         A("Asientos.Borrados", "Asientos borrados…", "Consulta los asientos eliminados, con el motivo, quién y cuándo", "—", "", "Botón de la pantalla"),
         A("Asientos.QuitarFiltros", "Quitar los filtros", "Quita los filtros y vuelve a la vista «Todos»", "—", "", "Botón de la pantalla"),
+        // Tipologías de asientos (contabilidad/asientos/analisis-por-tipologia-de-asientos 2026-12-04 18:05): F4 marca la forma como revisada.
+        T("Tipologias.Revisada", "Marcar la forma como revisada", "Da por buenos los asientos de la forma y los que se graben después con la misma forma", "Una forma", "F4", "Menú contextual"),
+        T("Tipologias.ParaRevisar", "Marcar la forma para revisar…", "Deja la forma pendiente con una nota de qué hay que mirar; quita el revisado", "Una forma", "", "Menú contextual"),
+        T("Tipologias.QuitarMarca", "Quitar la marca de revisión", "Vuelve la forma a «Sin revisar» (o «Forma nueva»)", "Una forma", "", "Menú contextual"),
+        T("Tipologias.OtraMuestra", "Ver otro asiento de muestra", "Enseña el siguiente asiento de la misma forma", "Una forma", "", "Menú contextual"),
+        T("Tipologias.Comparar", "Comparar con las otras formas de la tipología", "Pone debajo las formas de la tipología con los apuntes distintos en rojo", "Una forma", "", "Menú contextual"),
+        T("Tipologias.Contrastar", "Contrastar con ContaSol o ProConta", "Pone debajo el asiento de muestra del otro programa para la misma tipología", "Una forma", "", "Menú contextual"),
+        T("Tipologias.VerAsientos", "Ver los asientos en la pantalla Asientos", "Abre la pantalla Asientos con solo los asientos de la forma", "Una forma", "", "Menú contextual"),
+        T("Tipologias.Factura", "Ver la factura de venta o de compra", "Abre el PDF de la factura del asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas recibidas con la factura del asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.LineaN43", "Ir a la línea N43", "Abre Líneas N43 con el movimiento bancario del asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.IrNominas", "Ir a la importación de nóminas", "Abre Nóminas con la importación del asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.IrProceso", "Ir al proceso", "Abre la pantalla del proceso que grabó el asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.Exportar", "Exportar…", "Exporta a Excel las formas de la lista con su firma, recuentos y revisión", "—", "", "Botón de la pantalla"),
+        T("Tipologias.QuitarFiltros", "Quitar los filtros", "Quita la búsqueda, la vista y el filtro «Generado por»", "—", "", "Botón de la pantalla"),
     ];
 }

@@ -106,6 +106,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Asientos.ModuloAsientos _asientos;
     private readonly ProConta.Contabilidad.UI.Diario.ModuloDiario _diario;
     private readonly ProConta.Contabilidad.UI.ListaAsientos.ModuloListaAsientos _listaAsientos;
+    private readonly ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos _tipologiasAsientos;
     private readonly ProConta.Contabilidad.UI.Liquidacion.ModuloLiquidacionIva _liquidacionIva;
     private readonly ProConta.Contabilidad.UI.ModelosTributarios.ModuloModelosTributarios _modelos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
@@ -347,7 +348,14 @@ public partial class VentanaPrincipal : Window
             ComprobarTrimestreAlEntrarAsync,
             asientosBanco,
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
-            new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd));
+            new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd),
+            // Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): tras enlazar, los textos del asiento como en Líneas N43.
+            new AccesosPendientesBanco(
+                new ProConta.Norma43.FacturasPendientes.ServicioFacturasPendientesBanco(bd,
+                    (idSociedad, lineas, actor) => new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd).ActualizarTextosAsync(idSociedad, lineas, actor)),
+                ids => _lineasN43!.AbrirLineasAsync(ids),
+                ids => _lineasN43!.BuscarPorImporteAsync(ids),
+                id => _mayor.VerAsientoAsync(id)));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
@@ -535,6 +543,7 @@ public partial class VentanaPrincipal : Window
         var abrirParametros = new ComandoDelegado(() => AbrirParametros());
         var abrirRecibidas = new ComandoDelegado(_compras.AbrirRecibidas);
         var abrirRecurrentes = new ComandoDelegado(_compras.AbrirRecurrentes);
+        var abrirPendientesBanco = new ComandoDelegado(_compras.AbrirPendientesBanco);
         var abrirContaSol = new ComandoDelegado(AbrirImportacionContaSol);
         var abrirCorreo = new ComandoDelegado(() => _correo.AbrirRegistro());
         var abrirMayor = new ComandoDelegado(() => _mayor.Abrir());
@@ -575,6 +584,20 @@ public partial class VentanaPrincipal : Window
             Anular = anularAsiento,
         };
         var abrirListaAsientos = new ComandoDelegado(() => _listaAsientos.Abrir());
+        // Tipologías de asientos (contabilidad/asientos/analisis-por-tipologia-de-asientos): una muestra por forma de asiento para revisar pocos;
+        // mismo permiso que Asientos (ninguno propio) y mismas fuentes; «Ver los asientos» abre la pantalla Asientos filtrada.
+        _tipologiasAsientos = new ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos(
+            new ProConta.Contabilidad.UI.Diario.ContextoDiario(new ProConta.Contabilidad.Diario.FuenteDiarioAccess(bd), new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar),
+            new ProConta.Contabilidad.TipologiasAsientos.FuenteTipologiasAccess(bd),
+            _area, new ProConta.Contabilidad.UI.Diario.DialogosDiario(cuentas, new CatalogoCentrosCosteAccess(bd), () => this))
+        {
+            ListaAsientos = _listaAsientos,
+            Asientos = _asientos,
+            Enlaces = _enlacesOrigen,
+            AbrirFichero = _diario.AbrirFichero,
+        };
+        var abrirTipologias = new ComandoDelegado(() => _tipologiasAsientos.Abrir());
         var abrirDiario = new ComandoDelegado(() => _diario.Abrir());
         accionesPlantillas.VerAsientos = nombre => _diario.AbrirConPlantilla(nombre);
         // Liquidación de IVA (contabilidad/procesos/liquidacion-iva): un asiento por trimestre, como lote regenerable; activa el trimestre siguiente.
@@ -902,6 +925,9 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Facturas recurrentes pendientes", null, true, false,
                 "Facturas de proveedores mensuales, bimestrales o trimestrales que deberían haber llegado y no están registradas, con el importe de la última; «No llegará» las descarta. Solo para revisar: no genera asientos",
                 abrirRecurrentes, EsHija: true),
+            new OpcionNavegacion("Facturas pendientes desde el banco", null, true, false,
+                "Cargos del banco sin contabilizar o aparcados en la 555 que probablemente esperan una factura de compra no registrada, con sus pistas y los datos para pedirla. Solo para revisar y reclamar: no genera asientos",
+                abrirPendientesBanco, EsHija: true),
             new OpcionNavegacion("Correo", Icono("mail"), true, false, "Correo enviado por ProContaVF: estado de cada mensaje, contenido, adjuntos e intentos", abrirCorreo),
             new OpcionNavegacion("Correo enviado", null, true, false, "Registro común del correo enviado (facturas y demás), con reintentos y reenvíos en el menú contextual", abrirCorreo, EsHija: true),
             new OpcionNavegacion("Correo recibido", null, true, false, "Correo que llega a la cuenta del ejercicio: facturas de compra importadas, documentos en espera y remitentes no autorizados", new ComandoDelegado(() => _correo.AbrirRecibido()), EsHija: true),
@@ -915,6 +941,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Asientos", null, true, false,
                 "Los asientos por fecha de grabación, para revisar lo que se ha hecho: vistas rápidas (hoy, para revisar, sin revisar…), marca de revisado (F4), filtros, agrupación y el origen de cada asiento",
                 abrirListaAsientos, EsHija: true),
+            new OpcionNavegacion("Tipologías de asientos", null, true, false,
+                "Una fila por cada forma distinta de asiento (programa, tipología y lado y cuenta de cada apunte) con un asiento de muestra: revisar pocos y dar por buenos todos los de su forma (F4); " +
+                "varias formas en una tipología, contraste con ContaSol y formas nuevas tras revisar",
+                abrirTipologias, EsHija: true),
             new OpcionNavegacion("Liquidación de IVA", null, true, false,
                 "Procesos contables › Liquidación de IVA: un asiento por trimestre que salda las 472 y 477, lleva lo no deducible a la 6341 y el resultado a la 4750 o la 4700; importe ajustable a lo presentado y activación del trimestre siguiente",
                 abrirLiquidacionIva, EsHija: true),

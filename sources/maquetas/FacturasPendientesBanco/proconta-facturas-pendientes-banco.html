@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Facturas pendientes desde el banco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de escritorio, densa y tranquila, como el resto de ProContaVF.
+   IDEA: el extracto del banco leído en voz alta: cada cargo dice si espera una factura y por qué.
+   PICTURE: la propia lista con su situación en color y el detalle con las pistas puntuadas.
+   COLOUR and TYPE: tokens de las maquetas del proyecto (azul marino, naranja, papel claro), IBM Plex.
+   LAYOUT: vistas rápidas a la izquierda, lista en el centro, detalle de la línea debajo. */
+:root{
+  --navy:#14213A;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;--f-disp:"Bricolage Grotesque","IBM Plex Sans",sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.work{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
+.rail{padding:8px;display:flex;flex-direction:column;gap:2px}
+.rail h2{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 8px 4px}
+.rail button{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:2px 8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:13.5px}
+.rail button:hover{background:var(--bg2)}
+.rail button[aria-pressed=true]{background:var(--act);font-weight:600;box-shadow:inset 3px 0 0 var(--or2)}
+.rail button .n{color:var(--mut);font:500 12px var(--f-mono)}
+.rail button .e{grid-column:2/4;color:var(--mut);font:400 12px var(--f-mono)}
+.dot{width:10px;height:10px;border-radius:50%}
+.rail .hint{padding:8px;margin-top:6px;border-top:1px solid var(--ln)}
+@media (max-width:760px){.rail{flex-direction:row;flex-wrap:wrap}.rail h2,.rail .hint{width:100%}.rail button{width:auto}}
+.filters{display:flex;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.inp.w-date{width:8.6em}.inp.w-q{width:16em;max-width:100%}
+.tw{overflow:auto;height:40vh;min-height:240px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:20em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.s-falta{background:var(--redb);color:var(--red)}.s-prob{background:var(--ambb);color:var(--amb)}
+.s-enc{background:var(--blueb);color:var(--blue)}.s-no{background:var(--ln2);color:var(--txt2)}
+.d-falta{background:var(--red)}.d-prob{background:var(--or2)}.d-enc{background:var(--blue)}.d-no{background:var(--mut2)}.d-all{background:var(--ink)}
+.tag{font-size:11px;color:var(--pur);background:var(--purb);border-radius:4px;padding:0 5px;margin-left:6px}
+.en{font-size:12px;color:var(--mut)}
+.conf{display:inline-block;width:46px;height:6px;background:var(--ln2);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--ink)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .selinfo{margin-left:auto;color:var(--blue)}.foot .selinfo b{color:var(--blue)}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-disp);margin:0}
+.ficha .body{padding:6px 14px 14px}
+.cols{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(260px,1fr) minmax(260px,1.1fr);gap:12px 22px;align-items:start}
+@media (max-width:1050px){.cols{grid-template-columns:minmax(0,1fr)}}
+.ficha h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0 0 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.raw{font:12px/1.5 var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--txt2)}
+.raw mark{background:var(--ambb);color:var(--amb);border-radius:3px;padding:0 2px}
+.sig{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.sig li{display:grid;grid-template-columns:3.2em 1fr;gap:8px}
+.sig b{font:600 12px var(--f-mono);text-align:right}
+.sig .p{color:var(--red)}.sig .m{color:var(--green)}.sig .z{color:var(--mut)}
+.score{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}
+.score .bar{flex:1;height:8px;border-radius:4px;background:var(--ln2);overflow:hidden}.score .bar i{display:block;height:100%}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue);margin:0 0 8px}
+.note.w{background:var(--ambb);color:var(--amb)}.note.g{background:var(--ln2);color:var(--txt2)}
+.hint{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:300px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.ov{position:fixed;inset:0;background:rgba(20,33,58,.35);display:grid;place-items:center;z-index:60;padding:16px}
+.dlg{background:var(--card);border-radius:12px;width:min(560px,100%);box-shadow:0 18px 48px rgba(20,33,58,.3);max-height:90vh;overflow:auto}
+.dlg header{padding:14px 18px 6px}.dlg header h2{font:600 17px var(--f-disp);margin:0}
+.dlg .b{padding:6px 18px 12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.dlg footer{padding:10px 18px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--ln)}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;cursor:pointer}
+.opt input{margin-top:3px}
+.opt small{display:block;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+</style>
+</head>
+<body>
+<div class="demo gut"><b>MAQUETA v1</b> 04/12/2026 · Compras › «Facturas pendientes desde el banco» · datos ficticios · «hoy» es el viernes 04/12/2026 · clic derecho sobre una fila abre el menú</div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Líneas N43</button><button class="tab" role="tab" aria-selected="false">Facturas recurrentes pendientes</button><button class="tab" role="tab" aria-selected="true">Facturas pendientes desde el banco</button></div>
+
+<main class="gut">
+  <div class="ph">
+    <h1>Facturas pendientes desde el banco</h1>
+    <span class="sub">Cargos sin contabilizar o aparcados en la 555 que probablemente esperan una factura de compra · solo informa, no graba asientos</span>
+    <span class="sp"></span>
+    <button class="btn" id="bRef" title="Vuelve a leer las líneas N43 y a clasificarlas con las reglas y el historial actuales">Refrescar</button>
+    <button class="btn" id="bExp" title="Exporta a Excel las líneas que se ven con los filtros, con los datos para pedir la factura">Exportar a Excel</button>
+    <button class="btn" id="bReg" title="Emisores marcados como «No necesita factura»: se pueden revisar y quitar">Reglas aprendidas…</button>
+  </div>
+
+  <div class="work">
+    <nav class="card rail" id="rail" aria-label="Vistas"></nav>
+    <div class="col">
+      <section class="card">
+        <div class="filters">
+          <input class="inp w-q" id="fQ" type="search" placeholder="Emisor, texto, NIF, importe…" title="Busca en el texto del banco, el emisor, el NIF, el tercero y el importe">
+          <label>Banco <select class="inp" id="fB" title="Cuenta bancaria de la línea"><option value="">Todos</option><option>La Caixa</option><option>Santander</option></select></label>
+          <label>Está <select class="inp" id="fEn" title="Situación contable de la línea: sin contabilizar o aparcada en la 555 de su banco"><option value="">Sin contabilizar o en la 555</option><option value="555">Solo en la 555</option><option value="sin">Solo sin contabilizar</option></select></label>
+          <label>Tipo N43 <select class="inp" id="fT" title="Concepto común AEB de la línea"><option value="">Todos</option><option>Recibo</option><option>Transferencia</option><option>Tarjeta</option><option>Cargo</option><option>Reintegro</option></select></label>
+          <label>Fecha <input class="inp w-date" id="fD1" value="01/01/2026" title="Fecha valor desde"> – <input class="inp w-date" id="fD2" value="04/12/2026" title="Fecha valor hasta"></label>
+        </div>
+        <div class="tw"><table id="tb"><thead><tr>
+          <th data-k="f">Fecha</th><th data-k="banco">Banco</th><th data-k="tipo">Tipo</th><th data-k="emisor">Emisor (según el banco)</th><th data-k="ter">Tercero</th><th data-k="imp" class="num">Importe</th><th data-k="st">Situación</th><th data-k="c">Confianza</th><th data-k="pista">Pista principal</th><th data-k="en">Está en</th>
+        </tr></thead><tbody></tbody></table><div class="empty" id="empty" hidden><b>Ninguna línea en esta vista</b><br>Cambia de vista o quita algún filtro.</div></div>
+        <div class="foot" id="foot"></div>
+      </section>
+      <aside class="card ficha" id="ficha"></aside>
+    </div>
+  </div>
+</main>
+<div class="menu" id="menu" hidden></div>
+<div id="dlg"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fE=n=>n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={falta:['Falta factura','s-falta','d-falta'],prob:['Probable','s-prob','d-prob'],enc:['Factura encontrada sin enlazar','s-enc','d-enc'],no:['No necesita factura','s-no','d-no']};
+/* señales: [puntos, texto]; positivo = espera factura */
+const L=[
+ {id:1,f:'26/03/2026',banco:'La Caixa',tipo:'Transferencia',emisor:'PISCINAS RIBERA',nif:'',ter:'Piscinas Ribera, S.L. (4100031)',imp:4065.60,en:'555',as:13376,
+  raw:'608511995066.SOCIEDAD DE PRUEBAS SL 60% <mark>Presupuesto 260277</mark> - PISCINAS RIBERA',
+  sig:[[35,'El nombre coincide con el tercero Piscinas Ribera, S.L.'],[30,'Sus 4 movimientos parecidos de 2024–2026 fueron a la 4100031 y tienen factura'],[15,'El texto menciona un presupuesto: suele seguirle una factura (o la final)'],[5,'Transferencia emitida']],
+  ult:'FC-2025-118 · 14/11/2025 · 2.420,00 €',mail:'administracion@piscinas-ribera.example',ref:'Presupuesto 260277 (60 %)'},
+ {id:2,f:'15/05/2026',banco:'La Caixa',tipo:'Transferencia',emisor:'PISCINAS RIBERA',nif:'',ter:'Piscinas Ribera, S.L. (4100031)',imp:1694.00,en:'555',as:13402,
+  raw:'613536776123.SOCIEDAD DE PRUEBAS SL <mark>Factura 260088</mark> - PISCINAS RIBERA',
+  sig:[[35,'El nombre coincide con el tercero Piscinas Ribera, S.L.'],[30,'Historial: 4 de 4 a la 4100031 con factura'],[20,'El texto lleva un número de factura: 260088']],
+  enc:{n:'260088',f:'12/05/2026',t:1694.00},ult:'260088 · 12/05/2026 · 1.694,00 €',mail:'administracion@piscinas-ribera.example',ref:'Factura 260088'},
+ {id:3,f:'25/02/2026',banco:'La Caixa',tipo:'Transferencia',emisor:'COSTA I SERRA ADVOCATS',nif:'',ter:'Costa i Serra Advocats, SLP (4100044)',imp:848.00,en:'555',as:13369,
+  raw:'605613805801.SOCIEDAD DE PRUEBAS SL <mark>Minuta P656 2026 01</mark> COSTA I SERRA ADVOCATS',
+  sig:[[35,'El nombre coincide con el tercero Costa i Serra Advocats, SLP'],[25,'Historial: 3 de 3 a la 4100044 con factura'],[15,'«Minuta»: honorarios de profesional; la factura lleva retención']],
+  ult:'P512 · 20/10/2025 · 848,00 €',mail:'despacho@costaiserra.example',ref:'Minuta P656 2026 01'},
+ {id:4,f:'12/01/2026',banco:'La Caixa',tipo:'Transferencia',emisor:'SERVITEC GAMA',nif:'',ter:'',imp:211.75,en:'555',as:13360,
+  raw:'601168259381.SOCIEDAD DE PRUEBAS SL SERVITEC GAMA SERVICIO TECNICO - <mark>FACTURA 2273</mark> REPARACION ELECTRODOMESTICOS',
+  sig:[[20,'El texto lleva un número de factura: 2273'],[20,'«Reparación»: gasto de un proveedor'],[0,'Ningún tercero con ese nombre: se puede dar de alta']],
+  mail:'',ref:'Factura 2273'},
+ {id:5,f:'09/04/2026',banco:'La Caixa',tipo:'Recibo',emisor:'CONFORT HOGAR SERVICIO SLU',nif:'B75000001',ter:'Confort Hogar Servicio, SLU (4100052)',imp:430.98,en:'555',as:13384,
+  raw:'C0217796.CORE CONFORT HOGAR SERVICIO SLU <mark>ES10000B75000001</mark> C0217796 <mark>FACTURA C20260017426</mark> CTO. 0205113 PERIODO 27/03/2026 A 26/03/2027 <mark>BASE IMP. 356,18 IVA 74,80</mark> TOTAL FRA. 430,98',
+  sig:[[40,'Identificador de acreedor SEPA con NIF de empresa (B75000001)'],[30,'El NIF coincide con el tercero Confort Hogar Servicio, SLU'],[25,'El texto trae nº de factura, base (356,18) e IVA (74,80)']],
+  ult:'C20250015210 · 08/04/2025 · 419,45 €',mail:'facturas@confort-hogar.example',ref:'Factura C20260017426 · contrato 0205113'},
+ {id:6,f:'08/04/2026',banco:'Santander',tipo:'Recibo',emisor:'PayPal → SOFTWARELAB, S.L.',nif:'',ter:'Softwarelab, S.L. (4100061)',imp:209.00,en:'555',as:13380,rec:true,
+  raw:'.COR PayPal Europe S.a.r.l. et Cie S.C.A LU96ZZZ0000000000000000058 5VE22254269KL 1049390717049/PAYPAL 1049390717049 <mark>Softwarelab, S.L.</mark>',
+  sig:[[0,'Cobro a través de PayPal: el emisor real es el que va al final del texto'],[30,'Softwarelab, S.L. coincide con un tercero'],[20,'Historial: 5 de 6 cargos de PayPal a Softwarelab fueron a la 4100061 con factura']],
+  ult:'SL-2025-0931 · 03/12/2025 · 1.210,00 €',mail:'billing@softwarelab.example',ref:'PayPal 1049390717049'},
+ {id:7,f:'26/05/2026',banco:'Santander',tipo:'Recibo',emisor:'PayPal → SOFTWARELAB, S.L.',nif:'',ter:'Softwarelab, S.L. (4100061)',imp:1490.00,en:'555',as:13414,rec:true,
+  raw:'.COR PayPal Europe S.a.r.l. et Cie S.C.A LU96ZZZ0000000000000000058 5VE22254269KL 1050469841923/PAYPAL 1050469841923 <mark>Softwarelab, S.L.</mark>',
+  sig:[[30,'Softwarelab, S.L. coincide con un tercero'],[20,'Historial: 5 de 6 a la 4100061 con factura']],ult:'SL-2025-0931 · 03/12/2025 · 1.210,00 €',mail:'billing@softwarelab.example',ref:'PayPal 1050469841923'},
+ {id:8,f:'08/10/2026',banco:'Santander',tipo:'Recibo',emisor:'PayPal → SOFTWARELAB, S.L.',nif:'',ter:'Softwarelab, S.L. (4100061)',imp:1135.03,en:'555',as:13502,rec:true,
+  raw:'COR PayPal Europe S.a.r.l. et Cie S.C.A LU96ZZZ0000000000000000058 5VE22254269KL 1053565419136/PAYPAL 1053565419136 <mark>Softwarelab, S.L.</mark>',
+  sig:[[30,'Softwarelab, S.L. coincide con un tercero'],[20,'Historial: 5 de 6 a la 4100061 con factura']],ult:'SL-2025-0931 · 03/12/2025 · 1.210,00 €',mail:'billing@softwarelab.example',ref:'PayPal 1053565419136'},
+ {id:9,f:'09/10/2026',banco:'Santander',tipo:'Tarjeta',emisor:'SEGUROS ANCLA',nif:'',ter:'',imp:598.08,en:'555',as:13505,
+  raw:'COMPRA TELEFONICA EN <mark>SEGUROS ANCLA</mark>, MADRID ES, TARJ. :*978279',
+  sig:[[10,'Pago con tarjeta a un comercio'],[10,'Historial: 2 pagos parecidos fueron a la 6250000 (primas de seguros)'],[-5,'Un seguro suele venir con recibo de póliza, no con factura con IVA']],
+  mail:'',ref:'Tarjeta *978279'},
+ {id:10,f:'08/04/2026',banco:'Santander',tipo:'Tarjeta',emisor:'RESERVAS ONLINE SALDO',nif:'',ter:'Reservas Online, S.L. (4100070)',imp:1124.09,en:'555',as:13381,
+  raw:'.COMPRA INTERNET EN <mark>RESERVAS ONLINE SALDO</mark>, ZARAGOZA ES, TARJ. :*440445',
+  sig:[[30,'El nombre coincide con el tercero Reservas Online, S.L.'],[25,'Historial: 3 de 3 recargas de saldo con factura en la 4100070'],[5,'Compra por internet con tarjeta']],
+  ult:'RO-26-0145 · 10/01/2026 · 1.089,00 €',mail:'facturacion@reservasonline.example',ref:'Recarga de saldo, tarjeta *440445'},
+ {id:11,f:'02/01/2026',banco:'Santander',tipo:'Recibo',emisor:'CONTAFACIL, S.L.',nif:'B66000002',ter:'Contafácil, S.L. (4100058)',imp:44.42,en:'555',as:13357,rec:true,
+  raw:'.RECIBO <mark>Contafacil, S.L.</mark> Nº RECIBO 0049 1832 755 BBDZYMK REF. MANDATO 200795-202503121232075-52',
+  sig:[[30,'El nombre coincide con el tercero Contafácil, S.L.'],[25,'Historial: 11 de 11 recibos mensuales con factura'],[10,'Recibo domiciliado de una empresa']],
+  ult:'CF-2025-12-0201 · 01/12/2025 · 44,42 €',mail:'soporte@contafacil.example',ref:'Recibo BBDZYMK'},
+ {id:12,f:'09/09/2026',banco:'Santander',tipo:'Transferencia',emisor:'(sin nombre)',nif:'',ter:'',imp:1100.00,en:'555',as:13485,
+  raw:'.<mark>PRESUPUESTO NUMERO 255 26</mark>',
+  sig:[[15,'El texto menciona un presupuesto'],[5,'Transferencia emitida'],[-10,'Sin nombre del beneficiario: mira el justificante del banco']],mail:'',ref:'Presupuesto 255/26'},
+ {id:13,f:'20/11/2026',banco:'Santander',tipo:'Recibo',emisor:'ELECTRICA DEL LLOBREGAT SA',nif:'A08000003',ter:'Eléctrica del Llobregat, S.A. (4100012)',imp:128.78,en:'sin',
+  raw:'.RECIBO <mark>ELECTRICA DEL LLOBREGAT SA</mark> ES66000A08000003 FRA. EL2611-88231 SUMINISTRO NOVIEMBRE',
+  sig:[[40,'Identificador de acreedor SEPA con NIF de empresa (A08000003)'],[30,'El NIF coincide con el tercero Eléctrica del Llobregat, S.A.'],[20,'Historial: 10 de 10 con factura']],
+  ult:'EL2610-77102 · 20/10/2026 · 131,02 €',mail:'empresas@electricallobregat.example',ref:'Fra. EL2611-88231'},
+ {id:14,f:'19/11/2026',banco:'Santander',tipo:'Tarjeta',emisor:'TIENDA ONLINE EU',nif:'',ter:'Tienda Online EU S.à r.l. (4100090)',imp:66.19,en:'sin',
+  raw:'COMPRA INTERNET EN <mark>TIENDA ONLINE EU</mark>, LUXEMBOURG LU, TARJ. :*978279',
+  sig:[[30,'El nombre coincide con un tercero'],[20,'Historial: 7 de 9 compras con factura (intracomunitaria)'],[5,'Compra por internet con tarjeta']],
+  ult:'LU-2026-55120 · 02/10/2026 · 39,90 €',mail:'',ref:'Tarjeta *978279'},
+ {id:15,f:'13/04/2026',banco:'Santander',tipo:'Reintegro',emisor:'CAJERO',nif:'',ter:'',imp:33.38,en:'555',as:13388,
+  raw:'.REINTEGRO EN CAJERO OFICINA 0049-1832',
+  sig:[[0,'Reintegro en efectivo: puede ser un gasto pagado en metálico'],[-10,'Sin emisor: la factura, si existe, es un ticket']],mail:'',ref:'Reintegro cajero'},
+ {id:16,f:'16/01/2026',banco:'La Caixa',tipo:'Cargo',emisor:'AEAT',nif:'',ter:'',imp:2860.09,en:'555',as:13361,regla:'',
+  raw:'B00000000111254T.B00000000/<mark>111</mark>/0025/4T/ <mark>Pagos A.E.A.T</mark> 01600077RAT IMPOSTOS AEAT',
+  sig:[[-60,'Pago a la AEAT (modelo 111, 4T): impuesto, no lleva factura'],[-20,'Tipo 17: intereses, comisiones, gastos e impuestos']],mot:'Impuesto'},
+ {id:17,f:'01/07/2026',banco:'La Caixa',tipo:'Recibo',emisor:'TRIBUTS METROPOLITANS',nif:'P0800000F',ter:'',imp:75.94,en:'555',as:13450,regla:'NIF P0800000F',
+  raw:'000095129792.CORE TRIBUTS METROPOLITANS <mark>ES38088P0800000F</mark> TRIBUT METROPOLITA NIF:B00000000',
+  sig:[[-100,'Regla aprendida: «todo de P0800000F» no necesita factura (Ronald, 12/12/2025)'],[-40,'NIF del acreedor de organismo público (P)']],mot:'Impuesto'},
+ {id:18,f:'01/07/2026',banco:'La Caixa',tipo:'Recibo',emisor:'TRIBUTS METROPOLITANS',nif:'P0800000F',ter:'',imp:20.01,en:'555',as:13440,regla:'NIF P0800000F',
+  raw:'000095129799.CORE TRIBUTS METROPOLITANS <mark>ES38088P0800000F</mark> TRIBUT METROPOLITA NIF:B00000000',
+  sig:[[-100,'Regla aprendida: «todo de P0800000F» no necesita factura'],[-40,'NIF del acreedor de organismo público (P)']],mot:'Impuesto'},
+ {id:19,f:'30/01/2026',banco:'Santander',tipo:'Recibo',emisor:'TGSS',nif:'',ter:'',imp:1416.08,en:'555',as:13365,
+  raw:'.RECIBO <mark>TGSS. COTIZACION</mark> 005 R.E.AUTONOMOS, concepto: PERIODO LIQUIDACION: 01/2026-01/2026',
+  sig:[[-60,'Cuota de la Seguridad Social (TGSS): no lleva factura'],[0,'Historial: 11 de 12 a la 6420000']],mot:'Seguridad Social'},
+ {id:20,f:'23/07/2026',banco:'Santander',tipo:'Cargo',emisor:'BANCO',nif:'',ter:'',imp:15.00,en:'555',as:13459,
+  raw:'.LIQUIDACION DEL CONTRATO 0009496 300',
+  sig:[[-40,'Liquidación de un contrato del propio banco: comisión'],[-20,'Tipo 17: intereses, comisiones, gastos e impuestos'],[-20,'Historial: 6 de 6 a la 6260000']],mot:'Comisión bancaria'},
+ {id:21,f:'23/09/2026',banco:'Santander',tipo:'Tarjeta',emisor:'FERRETERIA PUIG',nif:'',ter:'',imp:200.00,en:'555',as:13498,
+  raw:'COMPRA EN <mark>FERRETERIA PUIG</mark>, TERRASSA ES, TARJ. :*978279',
+  sig:[[-100,'Anulada: hay una devolución de compra con tarjeta del mismo comercio e importe el mismo día']],mot:'Anulada por devolución'},
+];
+const umbral=c=>c>=60?'falta':c>=20?'prob':'no';
+L.forEach(r=>{const t=r.sig.reduce((a,s)=>a+s[0],0);r.c=Math.max(0,Math.min(100,t));r.st=r.enc?'enc':umbral(t);r.pista=r.sig.slice().sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]))[0][1]});
+let vista='pend',sel=new Set([1]),ancla=1,orden={k:'f',d:1};
+const pF=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());return m?new Date(+m[3],m[2]-1,+m[1]):null};
+const V=[['pend','Pendientes de reclamar','d-all',r=>r.st==='falta'||r.st==='prob'],['falta','Falta factura','d-falta',r=>r.st==='falta'],['prob','Probable','d-prob',r=>r.st==='prob'],['enc','Factura encontrada sin enlazar','d-enc',r=>r.st==='enc'],['no','No necesita factura','d-no',r=>r.st==='no'],['todas','Todas las líneas','d-all',()=>true]];
+const filtradas=()=>{const q=$('fQ').value.trim().toLowerCase(),b=$('fB').value,en=$('fEn').value,t=$('fT').value,d1=pF($('fD1').value),d2=pF($('fD2').value);
+  return L.filter(r=>{const d=pF(r.f);return(!q||[r.raw,r.emisor,r.nif,r.ter,fE(r.imp)].join(' ').toLowerCase().includes(q))&&(!b||r.banco===b)&&(!en||r.en===en)&&(!t||r.tipo===t)&&(!d1||d>=d1)&&(!d2||d<=d2)})};
+function rail(){const base=filtradas();$('rail').innerHTML='<h2>Vistas</h2>'+V.map(([k,n,d,fn])=>{const xs=base.filter(fn);return`<button aria-pressed="${vista===k}" data-v="${k}" title="${n}: ${xs.length} líneas"><span class="dot ${d}"></span>${n}<span class="n">${xs.length}</span><span class="e">${fE(xs.reduce((a,r)=>a+r.imp,0))} €</span></button>`}).join('')+
+ '<div class="hint">Entran los <b>cargos</b> sin contabilizar o aparcados en la 555 de su banco. Los abonos no esperan factura de compra.</div>'}
+function filas(){const fn=V.find(v=>v[0]===vista)[3];let xs=filtradas().filter(fn);const k=orden.k;
+  xs.sort((a,b)=>{let x=a[k],y=b[k];if(k==='f'){x=pF(x);y=pF(y)}return(x>y?1:x<y?-1:0)*orden.d});return xs}
+function tabla(){const xs=filas();$('tb').tBodies[0].innerHTML=xs.map(r=>{const s=ST[r.st];return`<tr data-id="${r.id}" class="${sel.has(r.id)?'sel':''}" title="${esc(r.raw.replace(/<[^>]+>/g,''))}">
+ <td class="mono">${r.f}</td><td>${r.banco}</td><td>${r.tipo}</td><td>${esc(r.emisor)}${r.rec?'<span class="tag" title="Este proveedor también sale en Facturas recurrentes pendientes: no lo persigas dos veces">recurrente</span>':''}</td>
+ <td>${r.ter?esc(r.ter):'<span class="en">—</span>'}</td><td class="num">${fE(r.imp)}</td><td><span class="pill ${s[1]}">${s[0]}</span></td>
+ <td title="Puntuación de 0 a 100 con las pistas del detalle"><span class="conf"><i style="width:${r.c}%"></i></span><span class="en">${r.c}</span></td>
+ <td>${esc(r.pista)}</td><td class="en">${r.en==='555'?'555 · as. '+r.as:'Sin contabilizar'}</td></tr>`}).join('');
+ $('empty').hidden=xs.length>0;
+ const tot=xs.reduce((a,r)=>a+r.imp,0),ss=xs.filter(r=>sel.has(r.id));
+ $('foot').innerHTML=`<span>Líneas: <b>${xs.length}</b></span><span>Importe: <b>${fE(tot)} €</b></span><span>En la 555: <b>${xs.filter(r=>r.en==='555').length}</b></span>`+(ss.length>1?`<span class="selinfo">Seleccionadas: <b>${ss.length}</b> · <b>${fE(ss.reduce((a,r)=>a+r.imp,0))} €</b></span>`:'');
+ rail();ficha()}
+function datos(r){return`Fecha del cargo: ${r.f}\nImporte: ${fE(r.imp)} €\nBanco: ${r.banco}\nReferencia: ${r.ref||'—'}\nConcepto del banco: ${r.raw.replace(/<[^>]+>/g,'')}`}
+function ficha(){const r=L.find(x=>sel.has(x.id))||null,F=$('ficha');
+ if(!r||sel.size>1){F.innerHTML=`<header><h2>${sel.size>1?sel.size+' líneas seleccionadas':'Ninguna línea seleccionada'}</h2></header><div class="body hint">${sel.size>1?'Clic derecho para «Copiar datos para pedir la factura» o «No necesita factura» sobre todas.':'Elige una línea para ver por qué se ha clasificado así.'}</div>`;return}
+ const s=ST[r.st],col={falta:'var(--red)',prob:'var(--or2)',enc:'var(--blue)',no:'var(--mut2)'}[r.st];
+ F.innerHTML=`<header><h2>${esc(r.emisor)} · ${fE(r.imp)} €</h2><span class="pill ${s[1]}">${s[0]}</span><span class="sp" style="margin-left:auto"></span>
+ <button class="btn sm" id="fVer" title="Abre Líneas N43 con esta línea seleccionada">Ver la línea N43</button>${r.as?`<button class="btn sm" id="fAs" title="Abre el asiento que la aparca en la 555">Ver el asiento ${r.as}</button>`:''}</header>
+ <div class="body"><div class="cols">
+ <div><h3>Movimiento</h3><dl class="kv"><dt>Fecha valor</dt><dd>${r.f}</dd><dt>Banco</dt><dd>${r.banco}</dd><dt>Tipo N43</dt><dd>${r.tipo}</dd><dt>Está en</dt><dd>${r.en==='555'?'Aparcado en la 555 de su banco (asiento '+r.as+')':'Sin contabilizar'}</dd>${r.nif?`<dt>NIF acreedor</dt><dd class="mono">${r.nif}</dd>`:''}</dl>
+ <div class="raw">${r.raw}</div><p class="hint">Resaltado: lo que ha servido para clasificarla.</p></div>
+ <div><h3>Por qué</h3><div class="score"><span>Confianza</span><span class="bar"><i style="width:${r.c}%;background:${col}"></i></span><b>${r.c}</b></div>
+ <ul class="sig">${r.sig.map(([p,t])=>`<li><b class="${p>0?'p':p<0?'m':'z'}">${p>0?'+':''}${p}</b><span>${esc(t)}</span></li>`).join('')}</ul>
+ <p class="hint">60 o más: falta factura · 20 a 59: probable · menos de 20: no necesita. Una factura de compra del mismo importe sin enlazar la pasa a «Factura encontrada».</p></div>
+ <div><h3>${r.st==='no'?'Sin factura':'Proveedor y reclamación'}</h3>${
+  r.st==='no'?`<p class="note g">Motivo: <b>${esc(r.mot||'—')}</b>${r.regla?`<br>Por la regla aprendida «${esc(r.regla)}».`:''}</p><p class="hint">Contabilízala desde Líneas N43 con su cuenta (o espera al hilo de los impuestos de pisos). Si en realidad sí espera factura: clic derecho › «Volver a esperar factura».</p>`
+  :`${r.enc?`<p class="note">Hay una factura de compra sin enlazar que encaja: <b>nº ${r.enc.n}</b> del ${r.enc.f}, ${fE(r.enc.t)} €, de ${esc(r.ter)}.</p><div class="row" style="margin-bottom:10px"><button class="btn sm pri" id="fEnl" title="Enlaza la línea con esa factura (como «Buscar por importe») y pone la cuenta del proveedor">Enlazar con la factura ${r.enc.n}</button></div>`:''}
+  <dl class="kv"><dt>Tercero</dt><dd>${r.ter?esc(r.ter):'<span class="en">No encontrado</span> <button class="lnkb btn sm" id="fAlta" title="Abre el alta de tercero con el nombre y el NIF leídos del banco y el rol Proveedor">Dar de alta el proveedor…</button>'}</dd>
+  ${r.ult?`<dt>Última factura</dt><dd>${r.ult}</dd>`:''}${r.mail?`<dt>Correo</dt><dd>${r.mail}</dd>`:''}${r.rec?'<dt>Recurrentes</dt><dd>También sale en Facturas recurrentes pendientes</dd>':''}</dl>
+  ${r.st==='enc'?'':`<h3>Datos para pedir la factura</h3><div class="raw" style="white-space:pre-wrap">${esc(datos(r))}</div><div class="row" style="margin-top:8px"><button class="btn sm" id="fCop" title="Copia estos datos para pegarlos en un correo al proveedor">Copiar datos</button></div>`}`}
+ </div></div></div>`;
+ const b=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+ b('fVer',()=>toast('Abriría Líneas N43 con esta línea seleccionada.'));b('fAs',()=>toast('Abriría el asiento '+r.as+' en el Diario.'));
+ b('fEnl',()=>enlazar(r));b('fAlta',()=>toast('Abriría el alta de tercero con «'+r.emisor+'» y el rol Proveedor.'));b('fCop',()=>copiar([r]))}
+function copiar(rs){const t=rs.map(datos).join('\n\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(rs.length+' línea(s) copiada(s): pégalas en el correo al proveedor.'),()=>toast('El navegador no deja copiar aquí; en el programa se copia al portapapeles.'))}
+function enlazar(r){r.st='falta';delete r.enc;r.en='hecho';L.splice(L.indexOf(r),1);sel=new Set();tabla();toast('Enlazada con la factura: la línea sale de la lista y su asiento de la 555 se regenera contra el proveedor.')}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3400)}
+/* selección Windows */
+$('tb').addEventListener('mousedown',e=>{const tr=e.target.closest('tbody tr');if(!tr||e.button!==0)return;const id=+tr.dataset.id;
+ if(e.ctrlKey||e.metaKey){sel.has(id)?sel.delete(id):sel.add(id);ancla=id}
+ else if(e.shiftKey&&ancla){const ids=filas().map(r=>r.id),a=ids.indexOf(ancla),b=ids.indexOf(id);sel=new Set(ids.slice(Math.min(a,b),Math.max(a,b)+1))}
+ else{sel=new Set([id]);ancla=id}tabla()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('menu').hidden=true;$('dlg').innerHTML=''}
+ if((e.ctrlKey||e.metaKey)&&e.key==='a'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();sel=new Set(filas().map(r=>r.id));tabla()}});
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;orden=orden.k===k?{k,d:-orden.d}:{k,d:1};tabla()});
+$('rail').onclick=e=>{const b=e.target.closest('button');if(b){vista=b.dataset.v;tabla()}};
+['fQ','fB','fEn','fT','fD1','fD2'].forEach(id=>$(id).addEventListener('input',tabla));
+/* menú contextual */
+$('tb').addEventListener('contextmenu',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;if(!sel.has(id)){sel=new Set([id]);ancla=id;tabla()}
+ const rs=L.filter(r=>sel.has(r.id)),uno=rs.length===1?rs[0]:null,M=$('menu');
+ const it=(id,t,ok,k='')=>`<button data-a="${id}" ${ok?'':'disabled'}>${t}${k?`<small>${k}</small>`:''}</button>`;
+ M.innerHTML=`<div class="t">${rs.length} línea${rs.length>1?'s':''} · ${fE(rs.reduce((a,r)=>a+r.imp,0))} €</div>`+
+  it('cop','Copiar datos para pedir la factura',rs.some(r=>r.st!=='no'),'Ctrl+C')+
+  it('enl',uno&&uno.enc?'Enlazar con la factura '+uno.enc.n:'Enlazar con la factura encontrada',!!(uno&&uno.enc))+
+  it('bus','Buscar por importe…',!!uno,'Ctrl+B')+'<hr>'+
+  it('fic','Abrir la ficha del proveedor',!!(uno&&uno.ter))+it('ult','Abrir el PDF de su última factura',!!(uno&&uno.ult))+
+  it('alta','Dar de alta el proveedor…',!!(uno&&!uno.ter&&uno.st!=='no'))+'<hr>'+
+  it('lin','Ver la línea N43',!!uno)+it('as','Ver el asiento de la 555',!!(uno&&uno.as))+'<hr>'+
+  it('no','No necesita factura…',rs.some(r=>r.st!=='no'))+it('si','Volver a esperar factura',rs.some(r=>r.st==='no'&&!r.regla));
+ M.hidden=false;const w=M.offsetWidth,h=M.offsetHeight;M.style.left=Math.min(e.clientX,innerWidth-w-8)+'px';M.style.top=Math.min(e.clientY,innerHeight-h-8)+'px';
+ M.onclick=ev=>{const a=ev.target.closest('button')?.dataset.a;if(!a)return;M.hidden=true;
+  if(a==='cop')copiar(rs.filter(r=>r.st!=='no'));else if(a==='enl')enlazar(uno);else if(a==='no')dlgNo(rs.filter(r=>r.st!=='no'));
+  else if(a==='si'){rs.forEach(r=>{if(r.st==='no'&&!r.regla){r.st='prob';r.sig.unshift([45,'Marcada a mano: espera factura'])}});tabla();toast('Vuelve a la lista de pendientes.')}
+  else toast({bus:'Abriría «Buscar por importe» con esta línea.',fic:'Abriría la ficha de '+(uno&&uno.ter),ult:'Abriría el PDF de '+(uno&&uno.ult),alta:'Abriría el alta de tercero con el nombre y el NIF leídos del banco.',lin:'Abriría Líneas N43 con esta línea.',as:'Abriría el asiento '+(uno&&uno.as)+'.'}[a])}});
+document.addEventListener('mousedown',e=>{if(!e.target.closest('#menu'))$('menu').hidden=true});
+/* diálogo No necesita factura */
+function dlgNo(rs){if(!rs.length)return;const r=rs[0],emi=r.nif?'NIF del acreedor '+r.nif:'texto contiene '+r.emisor;
+ $('dlg').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dT"><header><h2 id="dT">No necesita factura</h2></header><div class="b">
+ <label class="opt"><input type="radio" name="al" value="l" checked><span>Solo ${rs.length>1?'estas '+rs.length+' líneas':'esta línea'}<small>No vuelve a salir como pendiente. Se puede deshacer con «Volver a esperar factura».</small></span></label>
+ <label class="opt"><input type="radio" name="al" value="r" ${rs.length>1?'disabled':''}><span>Todo lo de este emisor, ahora y en adelante<small>Guarda la regla «${esc(emi)}». Se revisa en «Reglas aprendidas…».${rs.length>1?' Solo con una línea seleccionada.':''}</small></span></label>
+ <label>Motivo <select class="inp" id="dM" title="Se muestra en el detalle y en la regla"><option>Impuesto o tasa</option><option>Seguridad Social</option><option>Nómina</option><option>Préstamo</option><option>Comisión bancaria</option><option>Traspaso entre cuentas</option><option>Otro</option></select></label>
+ </div><footer><button class="btn" id="dC">Cancelar</button><button class="btn pri" id="dO">Aceptar</button></footer></div></div>`;
+ $('dC').onclick=()=>$('dlg').innerHTML='';
+ $('dO').onclick=()=>{const regla=document.querySelector('input[name=al]:checked').value==='r',m=$('dM').value;
+  rs.forEach(x=>{x.st='no';x.mot=m;if(regla)x.regla=emi;x.sig.unshift([-100,regla?'Regla aprendida: «'+emi+'» (Ronald, hoy)':'Marcada a mano: no necesita factura'])});
+  if(regla)REG.unshift([emi,m,'04/12/2026','Ronald']);$('dlg').innerHTML='';tabla();toast(regla?'Regla guardada: las líneas de este emisor ya no saldrán como pendientes.':'Marcada como «No necesita factura».')}}
+const REG=[['NIF del acreedor P0800000F','Impuesto o tasa','12/12/2025','Ronald'],['texto contiene «TGSS»','Seguridad Social','12/12/2025','Ronald']];
+$('bReg').onclick=()=>{$('dlg').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rT"><header><h2 id="rT">Reglas aprendidas</h2></header><div class="b">
+ <p class="hint" style="margin:0">Emisores que nunca necesitan factura. Quitar una regla devuelve sus líneas a la clasificación normal.</p>
+ <table><thead><tr><th>Emisor</th><th>Motivo</th><th>Desde</th><th>Por</th><th></th></tr></thead><tbody>${REG.map((g,i)=>`<tr><td>${esc(g[0])}</td><td>${g[1]}</td><td class="mono">${g[2]}</td><td>${g[3]}</td><td><button class="btn sm" data-i="${i}" title="Quita la regla">Quitar</button></td></tr>`).join('')}</tbody></table>
+ </div><footer><button class="btn pri" id="rC">Cerrar</button></footer></div></div>`;
+ $('rC').onclick=()=>$('dlg').innerHTML='';document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{REG.splice(+b.dataset.i,1);$('bReg').click();toast('Regla quitada.')})};
+$('bRef').onclick=()=>toast('Vuelve a leer las líneas N43 y las clasifica con las reglas y el historial actuales.');
+$('bExp').onclick=()=>toast('Exportaría a Excel las '+filas().length+' líneas de la vista, con los datos para pedir la factura.');
+tabla();
+}
+</script>
+</body>
+</html>

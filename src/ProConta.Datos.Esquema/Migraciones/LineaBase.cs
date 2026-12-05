@@ -149,6 +149,8 @@ public static class CatalogoMigraciones
         MigracionesDividendos.AnticipoPorParticipacion,
         MigracionesRevisionRenta.RevisionRenta,
         MigracionesContabilidad.PlantillasSistemaEditables,
+        MigracionesCompras.FacturasPendientesBanco,
+        MigracionesContabilidad.FormasAsientoRevisadas,
         MigracionesPayPal.MovimientosPayPal,
     ];
 
