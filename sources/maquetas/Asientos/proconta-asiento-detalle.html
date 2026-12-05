@@ -1,0 +1,211 @@
+<title>ProConta Vista de asiento</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: tres formas de pintar un asiento contable (el panel del asiento elegido en Asientos,
+   y la ventana «Ver asiento»). Cada propuesta ocupa su contenido y se pega a la izquierda: no se estira con la pantalla.
+   Tokens de sources/maquetas (aspecto único y claro, como la aplicación de escritorio). */
+:root{
+  --navy:#14213A;--ink:#16213A;--mut:#646A78;--mut2:#8A8F9C;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--top2:#C9CED8;--white:#FFFFFF;
+  --debe:#1D5C8C;--debeb:#E3ECF6;--haber:#B4541F;--haberb:#FCEBDD;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  color-scheme:light;
+}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+main{padding-block:18px 40px;display:flex;flex-direction:column;gap:26px}
+.pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pick span{color:var(--mut);font-size:13px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--ln3);border-radius:8px;padding:2px}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.14);color:var(--ink);font-weight:600}
+section>h2{font:600 17px var(--f-disp);margin:0 0 2px}
+section>p{margin:0 0 10px;color:var(--mut);font-size:13px;max-width:70ch}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:var(--f-mono);font-size:12.5px}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600}
+.o-Manual{background:var(--ambb);color:var(--amb)}.o-Ventas{background:var(--greenb);color:var(--green)}
+.o-Compras{background:var(--purb);color:var(--pur)}.o-Bancos{background:var(--blueb);color:var(--blue)}
+.o-Nóminas{background:var(--ln2);color:var(--txt2)}
+.ok{color:var(--green);font-weight:600}
+.st{font-size:12.5px;color:var(--mut)}.st.rev{color:var(--green);font-weight:600}.st.pend{color:var(--or2);font-weight:600}
+.note{border-radius:8px;padding:7px 11px;font-size:12.5px;background:var(--redb);color:var(--red)}
+.lbl{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+
+/* ===== A · Ficha ===== */
+.A{background:var(--card);border:1px solid var(--ln);border-radius:12px;width:min(100%,940px);overflow:hidden;box-shadow:0 1px 3px rgba(20,33,58,.06)}
+.A .hd{display:flex;gap:14px 18px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--ln);border-left:5px solid var(--tc);flex-wrap:wrap}
+.A .nro{font:700 26px var(--f-disp);line-height:1}
+.A .nro small{display:block;font:600 10.5px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:3px}
+.A .tt{flex:1;min-width:220px}
+.A .tt .d{font-weight:600;font-size:15px}
+.A .tt .s{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px}
+.A .imp{text-align:right}
+.A .imp b{font:700 22px var(--f-disp);font-variant-numeric:tabular-nums}
+.A .imp div{color:var(--mut);font-size:12.5px}
+.A .bd{display:grid;grid-template-columns:minmax(0,1fr) 250px}
+@media (max-width:760px){.A .bd{grid-template-columns:minmax(0,1fr)}}
+.A table{border-collapse:collapse;width:100%;font-size:13px}
+.A th{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:left;padding:9px 10px 5px}
+.A th.num{text-align:right}
+.A td{padding:6px 10px;border-top:1px solid var(--ln2)}
+.A td:first-child,.A th:first-child{padding-left:18px}
+.A td .c{color:var(--mut);font-size:12px}
+.A tfoot td{border-top:2px solid var(--ln3);font-weight:700;padding-block:8px}
+.A .tw{overflow-x:auto;min-width:0}
+.A aside{border-left:1px solid var(--ln);background:var(--bg2);padding:12px 16px;display:flex;flex-direction:column;gap:12px;font-size:12.5px}
+@media (max-width:760px){.A aside{border-left:0;border-top:1px solid var(--ln)}}
+.A dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.A dt{color:var(--mut)}.A dd{margin:0}
+.tl{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.tl li{position:relative;padding-left:14px}
+.tl li::before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;border-radius:50%;background:var(--or2)}
+.tl time{display:block;color:var(--mut);font:12px var(--f-mono)}
+
+/* ===== B · Debe y Haber enfrentados ===== */
+.B{background:var(--card);border:1px solid var(--ln);border-radius:12px;width:min(100%,940px);padding:14px 18px 12px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(20,33,58,.06)}
+.B .hd{display:flex;gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+.B .hd h3{font:700 19px var(--f-disp);margin:0}
+.B .hd .d{font-weight:500}
+.B .hd .f{margin-left:auto;color:var(--mut);font-size:13px}
+.B .t{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-top:2px solid var(--ink)}
+@media (max-width:640px){.B .t{grid-template-columns:minmax(0,1fr)}}
+.B .col{padding:8px 0 0}
+.B .col.dh{border-left:2px solid var(--ink);padding-left:14px}
+.B .col.dd{padding-right:14px}
+@media (max-width:640px){.B .col.dh{border-left:0;padding-left:0;border-top:1px dashed var(--ln3);margin-top:8px}.B .col.dd{padding-right:0}}
+.B .ch{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;padding-inline:10px}
+.B .ch .lbl.de{color:var(--debe)}.B .ch .lbl.ha{color:var(--haber)}
+.B .ch b{font-variant-numeric:tabular-nums}
+.B .row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:0 10px;align-items:baseline;padding:6px 10px;border-radius:7px;margin-bottom:4px}
+.B .row .s{grid-column:2;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.B .row .n{font-weight:500}
+.B .dd .row{background:var(--debeb)}.B .dh .row{background:var(--haberb)}
+.B .row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.B .row b{font-variant-numeric:tabular-nums}
+.B .ft{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);padding-top:9px}
+.B .ft b{color:var(--ink);font-weight:500}
+
+/* ===== C · Tabla con barras ===== */
+.C{background:var(--card);border:1px solid var(--ln);border-radius:12px;width:min(100%,940px);box-shadow:0 1px 3px rgba(20,33,58,.06)}
+.C .hd{padding:12px 16px 8px;display:flex;flex-direction:column;gap:6px}
+.C .l1{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.C .l1 h3{font:700 18px var(--f-disp);margin:0}
+.C .l1 .d{font-weight:500}
+.C .chips{display:flex;gap:6px;flex-wrap:wrap}
+.C .chip{background:var(--ln2);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--txt2)}
+.C .chip i{font-style:normal;color:var(--mut);margin-right:5px}
+.C .tw{overflow-x:auto}
+.C table{border-collapse:collapse;width:100%;font-size:13px}
+.C th{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:left;padding:6px 10px;background:var(--bg2);border-block:1px solid var(--ln)}
+.C th.num{text-align:right}
+.C td{padding:6px 10px;border-bottom:1px solid var(--ln2)}
+.C td:first-child,.C th:first-child{padding-left:16px}
+.C td.bar{width:150px;padding-right:16px}
+.C .bg{height:8px;border-radius:4px;background:var(--ln2);display:flex}
+.C .bg i{display:block;height:100%;border-radius:4px}
+.C .bg.de i{background:var(--debe)}.C .bg.ha{justify-content:flex-end}.C .bg.ha i{background:var(--haber)}
+.C tfoot td{font-weight:700;border-bottom:0;padding-block:8px}
+.C .ft{padding:8px 16px 11px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--mut);display:flex;gap:4px 16px;flex-wrap:wrap}
+
+/* ===== D · Libro diario ===== */
+.D{width:min(100%,940px);background:var(--card);border:1px solid var(--ln);border-radius:4px;padding:12px 22px 14px;box-shadow:0 1px 3px rgba(20,33,58,.06);
+  background-image:repeating-linear-gradient(transparent 0 29px,var(--ln2) 29px 30px);background-position:0 12px}
+.D .hl{display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;border-bottom:2px solid var(--ink);min-height:30px;padding-bottom:4px}
+.D .hl b{font:600 15px var(--f-mono)}.D .hl .f{font:500 13.5px var(--f-mono);color:var(--txt2)}
+.D .hl .d{font-weight:600;flex:1 1 260px}
+.D .ln{display:grid;grid-template-columns:22px 78px minmax(0,1fr) 104px 104px;gap:0 12px;align-items:center;height:30px;font-size:13.5px}
+.D .ln.h{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.D .ln .x{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.D .ln .x i{font-style:normal;color:var(--mut);font-size:12.5px}
+.D .ln.hab .x{padding-left:26px}
+.D .ln .o{color:var(--mut2);font:12px var(--f-mono)}
+.D .tot{font-weight:700;border-top:1px solid var(--ink)}
+.D .tot .num{border-bottom:3px double var(--ink)}
+.D .ft{display:flex;flex-wrap:wrap;gap:0 18px;font-size:12.5px;color:var(--mut);line-height:30px}
+.D .ft b{color:var(--ink);font-weight:500}
+@media (max-width:600px){.D .ln{grid-template-columns:0 64px minmax(0,1fr) 78px 78px;gap:0 6px}.D .ln .o{visibility:hidden}}
+</style>
+
+<div class="demo gut"><b>MAQUETA v4</b> 04/12/2026 · Cómo pintar un asiento · datos ficticios · elige un asiento de ejemplo · propuesta elegida con el concepto de cada apunte</div>
+<main class="gut">
+  <div class="pick"><span>Asiento de ejemplo</span><div class="seg" id="seg"></div></div>
+  <section hidden><h2>A · Ficha</h2><p>Cabecera con el número y el importe en grande y la franja del color del tipo; los apuntes en tabla con su concepto; a la derecha, los datos y los cambios.</p><div id="A"></div></section>
+  <section><h2>Debe y Haber enfrentados</h2><p>La propuesta elegida (antes «B»), con dos líneas por apunte: arriba la subcuenta y su nombre, debajo el concepto del apunte. El Debe a la izquierda en azul y el Haber a la derecha en naranja.</p><div id="B"></div></section>
+  <section hidden><h2>C · Tabla con barras</h2><p>La más compacta: los datos en etiquetas bajo el título y una barra por apunte que enseña su peso, azul al Debe y naranja al Haber.</p><div id="C"></div></section>
+  <section hidden><h2>D · Libro diario</h2><p>Como una página de diario impreso: renglones, el Haber sangrado con «a …», el total con doble raya y los datos al pie. La más sobria y la que menos alto ocupa.</p><div id="D"></div></section>
+</main>
+
+<script>
+(()=>{
+const fE=n=>n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const COL={Ventas:'#1E6B45',Compras:'#5B3F86',Bancos:'#1D5C8C','Nóminas':'#646A78',Manual:'#D9622B'};
+const EJ=[
+ {k:'Venta',id:13078,tipo:'Ventas',desc:'Fra. A26-0419 · Lucía Ferrer Prat · Alquiler Av. del Mar 38, diciembre',fecha:'03/12/2026',origen:'Factura de venta A26-0419',lote:'Programadas de diciembre',grab:'03/12/2026 14:29',op:'Ronald',rev:'auto',
+  l:[['4300023','Lucía Ferrer Prat','Fra. A26-0419',868,0],['7520043','Alquiler Av. del Mar 38','Fra. A26-0419',0,868]],
+  h:[['03/12/2026 14:29','Ronald','Alta automática']]},
+ {k:'Compra',id:13188,tipo:'Compras',desc:'Suministros Vallès, S.A. · F-2291',fecha:'27/11/2026',origen:'Factura de compra F-2291',grab:'04/12/2026 09:47',op:'Ronald',rev:'auto',
+  l:[['6280000','Suministros','F-2291 electricidad',214.3,0],['4720021','IVA soportado 21 %','F-2291',45,0],['4100007','Suministros Vallès, S.A.','F-2291',0,259.3]],
+  h:[['04/12/2026 09:47','Ronald','Alta automática']]},
+ {k:'Nómina',id:13170,tipo:'Nóminas',desc:'Nómina de noviembre',fecha:'30/11/2026',origen:'Importación de nóminas 11/2026',lote:'Nóminas 11/2026',grab:'01/12/2026 09:10',op:'Ronald',rev:'auto',
+  l:[['6400000','Sueldos y salarios','Nómina 11/2026',3250,0],['6420000','Seguridad Social a cargo de la empresa','Nómina 11/2026',1020.5,0],['4751000','HP acreedora por retenciones','Nómina 11/2026',0,487.5],['4760000','Organismos de la Seguridad Social','Nómina 11/2026',0,1226.9],['4650001','Remuneraciones pendientes de pago','Nómina 11/2026',0,2556.1]],
+  h:[['01/12/2026 09:10','Ronald','Alta automática']]},
+ {k:'Banco corregido',id:13197,tipo:'Bancos',desc:'Cobro remesa de noviembre',fecha:'02/12/2026',origen:'Línea N43 del 02/12/2026',grab:'03/12/2026 11:05',op:'Ronald',rev:'no',corr:true,
+  l:[['5720001','Banco, cuenta corriente','Remesa 11/2026',2480,0],['4300012','Lucía Ferrer Prat','Remesa 11/2026',0,1045],['4300031','Talleres Molí Nou, S.L.','Remesa 11/2026',0,1185],['4300044','Hugo Santacana','Remesa 11/2026',0,250]],
+  h:[['03/12/2026 11:05','Ronald','Alta automática'],['03/12/2026 17:02','Ronald','Corregido a mano: 250,00 € pasan de la 4300031 a la 4300044 (cobro mal asignado)']]},
+ {k:'Manual con aviso',id:13189,tipo:'Manual',desc:'Reclasificación de reparación a conservación',fecha:'30/09/2026',origen:'Hecho a mano con la plantilla «Reclasificar un gasto»',grab:'04/12/2026 09:58',op:'Ronald',rev:'pend',nota:'Falta confirmar con la gestoría',
+  aviso:'Grabado el 04/12/2026 con fecha contable de un trimestre anterior.',
+  l:[['6220000','Reparaciones y conservación','Reclasifica F-1975',340,0],['6280000','Suministros','Reclasifica F-1975',0,340]],
+  h:[['04/12/2026 09:58','Ronald','Alta'],['04/12/2026 10:02','Ronald','Marcado para revisar: «Falta confirmar con la gestoría»']]},
+];
+const rev=a=>a.rev=='auto'?'<span class="st" title="Automático que nadie ha tocado: no necesita revisión">No necesita revisión</span>':a.rev=='pend'?`<span class="st pend" title="${a.nota}">⚑ Para revisar</span>`:a.rev=='ok'?'<span class="st rev">✓ Revisado</span>':'<span class="st">Sin revisar</span>';
+const corr=a=>a.corr?'<span class="st" title="Automático con cuentas o importes corregidos a mano">✎ corregido a mano</span>':'';
+function pinta(a){
+  const td=a.l.reduce((s,x)=>s+x[3],0),th=a.l.reduce((s,x)=>s+x[4],0),mx=Math.max(...a.l.map(x=>x[3]||x[4]));
+  document.getElementById('A').innerHTML=`<article class="A" style="--tc:${COL[a.tipo]}">
+   <div class="hd"><div class="nro"><small>Asiento</small>${a.id}</div>
+    <div class="tt"><div class="d">${a.desc}</div><div class="s"><span class="pill o-${a.tipo}">${a.tipo}</span>${rev(a)}${corr(a)}</div></div>
+    <div class="imp"><b>${fE(td)} €</b><div>${a.fecha}</div></div></div>
+   ${a.aviso?`<div style="padding:10px 18px 0"><div class="note">⚠ ${a.aviso}</div></div>`:''}
+   <div class="bd"><div class="tw"><table><thead><tr><th>Subcuenta</th><th>Cuenta y concepto</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+    <tbody>${a.l.map(x=>`<tr><td class="mono">${x[0]}</td><td>${x[1]}<div class="c">${x[2]}</div></td><td class="num">${x[3]?fE(x[3]):''}</td><td class="num">${x[4]?fE(x[4]):''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td></td><td><span class="ok">✓ Cuadrado</span></td><td class="num">${fE(td)}</td><td class="num">${fE(th)}</td></tr></tfoot></table></div>
+   <aside><div><span class="lbl">Datos</span><dl><dt>Origen</dt><dd>${a.origen}</dd>${a.lote?`<dt>Lote</dt><dd>${a.lote}</dd>`:''}<dt>Grabado</dt><dd>${a.grab} · ${a.op}</dd></dl></div>
+    <div><span class="lbl">Cambios</span><ul class="tl">${a.h.map(h=>`<li><time>${h[0]} · ${h[1]}</time>${h[2]}</li>`).join('')}</ul></div></aside></div></article>`;
+  const lado=(i,cls,lbl,tot)=>`<div class="col ${cls}"><div class="ch"><span class="lbl ${cls=='dd'?'de':'ha'}">${lbl}</span><b>${fE(tot)}</b></div>${a.l.filter(x=>x[i]).map(x=>`<div class="row"><span class="mono">${x[0]}</span><span class="n" title="${x[1]}">${x[1]}</span><b>${fE(x[i])}</b><span class="s" title="${x[2]}">${x[2]}</span></div>`).join('')}</div>`;
+  document.getElementById('B').innerHTML=`<article class="B">
+   <div class="hd"><h3>Asiento ${a.id}</h3><span class="pill o-${a.tipo}">${a.tipo}</span><span class="d">${a.desc}</span><span class="f">${a.fecha}</span></div>
+   ${a.aviso?`<div class="note">⚠ ${a.aviso}</div>`:''}
+   <div class="t">${lado(3,'dd','Debe',td)}${lado(4,'dh','Haber',th)}</div>
+   <div class="ft"><span class="ok">✓ Cuadrado</span><span>Origen <b>${a.origen}</b></span><span>Grabado <b>${a.grab} · ${a.op}</b></span>${rev(a)}${corr(a)}<span>Último cambio <b>${a.h[a.h.length-1][2]}</b></span></div></article>`;
+  document.getElementById('C').innerHTML=`<article class="C">
+   <div class="hd"><div class="l1"><h3>Asiento ${a.id}</h3><span class="pill o-${a.tipo}">${a.tipo}</span><span class="d">${a.desc}</span></div>
+    <div class="chips"><span class="chip"><i>Fecha</i>${a.fecha}</span><span class="chip"><i>Origen</i>${a.origen}</span>${a.lote?`<span class="chip"><i>Lote</i>${a.lote}</span>`:''}<span class="chip"><i>Grabado</i>${a.grab} · ${a.op}</span><span class="chip">${rev(a)}</span>${a.corr?`<span class="chip">${corr(a)}</span>`:''}</div>
+    ${a.aviso?`<div class="note">⚠ ${a.aviso}</div>`:''}</div>
+   <div class="tw"><table><thead><tr><th>Subcuenta</th><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th><th></th></tr></thead>
+    <tbody>${a.l.map(x=>`<tr><td class="mono">${x[0]}</td><td>${x[1]}</td><td style="color:var(--mut)">${x[2]}</td><td class="num">${x[3]?fE(x[3]):''}</td><td class="num">${x[4]?fE(x[4]):''}</td><td class="bar"><div class="bg ${x[3]?'de':'ha'}"><i style="width:${Math.max(4,(x[3]||x[4])/mx*100)}%"></i></div></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td></td><td colspan="2"><span class="ok">✓ Cuadrado</span></td><td class="num">${fE(td)}</td><td class="num">${fE(th)}</td><td></td></tr></tfoot></table></div>
+   <div class="ft">${a.h.map(h=>`<span>${h[0]} · ${h[1]} · ${h[2]}</span>`).join('')}</div></article>`;
+  document.getElementById('D').innerHTML=`<article class="D">
+   <div class="hl"><b>Nº ${a.id}</b><span class="f">${a.fecha}</span><span class="d">${a.desc}</span><span class="pill o-${a.tipo}">${a.tipo}</span>${rev(a)}${corr(a)}</div>
+   <div class="ln h"><span></span><span>Subcuenta</span><span>Cuenta · concepto</span><span class="num">Debe</span><span class="num">Haber</span></div>
+   ${a.l.map((x,i)=>`<div class="ln ${x[4]?'hab':''}"><span class="o">${i+1}</span><span class="mono">${x[0]}</span><span class="x" title="${x[1]} · ${x[2]}">${x[4]?'a ':''}${x[1]} <i>· ${x[2]}</i></span><span class="num">${x[3]?fE(x[3]):''}</span><span class="num">${x[4]?fE(x[4]):''}</span></div>`).join('')}
+   <div class="ln tot"><span></span><span></span><span class="ok">✓ Cuadrado</span><span class="num">${fE(td)}</span><span class="num">${fE(th)}</span></div>
+   <div class="ft">${a.aviso?`<span style="color:var(--red)">⚠ ${a.aviso}</span>`:''}<span>Origen <b>${a.origen}</b></span>${a.lote?`<span>Lote <b>${a.lote}</b></span>`:''}<span>Grabado <b>${a.grab} · ${a.op}</b></span>${a.h.length>1?`<span>Último cambio <b>${a.h[a.h.length-1][2]}</b></span>`:''}</div></article>`;
+}
+const seg=document.getElementById('seg');let cur=0;
+function botones(){seg.innerHTML=EJ.map((e,i)=>`<button data-i="${i}" aria-pressed="${i==cur}" title="Asiento ${e.id}: ${e.l.length} apuntes">${e.k}</button>`).join('')}
+seg.onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;botones();pinta(EJ[cur])};
+botones();pinta(EJ[0]);
+})();
+</script>
