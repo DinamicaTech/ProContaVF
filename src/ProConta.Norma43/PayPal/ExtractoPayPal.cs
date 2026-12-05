@@ -285,3 +285,6 @@ public sealed class ServicioExtractoPayPal(IBaseDatos bd, ICatalogoCuentas cuent
 
     private static string Recortar(string t, int largo) => t.Length <= largo ? t : t[..largo];
 }
+
+/// <summary>Servicios contables de PayPal (entrega 2) que Bancos ofrece desde la vista previa.</summary>
+public sealed record ServiciosContablesPayPal(ServicioExtractoPayPal Extracto, ServicioReasignacionPayPal Reasignacion, PagosConSaldoPayPal ConSaldo);

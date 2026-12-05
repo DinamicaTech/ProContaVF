@@ -422,9 +422,13 @@ public partial class VentanaPrincipal : Window
         var importacionN43 = new ProConta.Norma43.Importacion.ServicioImportacionN43(bd);
         // PayPal (norma43/integracion-con-paypal, entrega 1): «Descargar PayPal…» en Bancos y su conexión en Integraciones.
         var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
+        var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
         _bancos = new ProConta.Norma43.UI.VistaModelos.ModuloBancos(importacionN43, new ProConta.Norma43.Importacion.ConsultaBancos(bd),
             new ProConta.Norma43.UI.VistaModelos.ContextoBancos(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar), _area,
-            new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal);
+            new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
+            // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
+            new ProConta.Norma43.PayPal.ServiciosContablesPayPal(new ProConta.Norma43.PayPal.ServicioExtractoPayPal(bd, cuentas),
+                new ProConta.Norma43.PayPal.ServicioReasignacionPayPal(bd, new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd)), pagosConSaldoPayPal));
         // Líneas N43 (norma43/pantallas): rejilla de movimientos con su cuenta, asiento y palabras clave; abre el Mayor y el asiento.
         var conciliacionN43 = new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd);
         _lineasN43 = new ProConta.Norma43.UI.VistaModelos.ModuloLineasN43(new ProConta.Norma43.Lineas.ConsultaLineasN43(bd), new ProConta.Norma43.Lineas.ServicioLineasN43(bd),
@@ -435,6 +439,8 @@ public partial class VentanaPrincipal : Window
                 VerAsiento = id => _mayor.VerAsientoAsync(id),
                 AbrirFacturaVenta = id => _facturacion.AbrirFactura(id),
                 AbrirFacturaCompra = id => _compras.AbrirFactura(id),
+                PagosConSaldoPayPal = async (importe, conDecimales) => (await pagosConSaldoPayPal.BuscarAsync(contexto.Contexto.IdSociedad, importe, conDecimales))
+                    .Select(p => p.Aviso).ToList(),
             },
             _area, new ProConta.Norma43.UI.Vistas.DialogosLineasN43(cuentas, () => this, new CatalogoCentrosCosteAccess(bd)), new ProConta.Norma43.Busqueda.BusquedaPorImporteN43(bd),
             new ProConta.Norma43.Remesas.ServicioRemesasN43(bd),

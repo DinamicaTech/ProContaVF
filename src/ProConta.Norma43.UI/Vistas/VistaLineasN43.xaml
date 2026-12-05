@@ -186,6 +186,9 @@
           <TextBlock Text="Importe no válido: escribe solo el número, p. ej. 1234,56" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center"
                      Visibility="{Binding ImporteNoValido, Converter={StaticResource Visible}}" />
         </WrapPanel>
+        <TextBlock Margin="0,6,0,0" Text="{Binding AvisoPayPal}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Apagado}"
+                   Visibility="{Binding HayAvisoPayPal, Converter={StaticResource Visible}}" AutomationProperties.Name="Pagos con saldo de PayPal"
+                   ToolTip="Pagos de PayPal de este importe hechos con saldo de PayPal: no tienen cargo en ningún banco ni se contabilizan" />
         <DockPanel Margin="0,6,0,0" Visibility="{Binding HayFichas, Converter={StaticResource Visible}}">
           <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="Quitar todos" Command="{Binding QuitarFiltrosCommand}" VerticalAlignment="Center"
                   ToolTip="{pc:Tecla LineasN43.QuitarFiltros, Texto='Quita todos los filtros (los ejercicios marcados no cambian)'}" />

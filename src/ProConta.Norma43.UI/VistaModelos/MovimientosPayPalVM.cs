@@ -1,45 +1,105 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using ProConta.Norma43.PayPal;
+using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Formato;
 using ProConta.UI.Base.Modelos;
 
 namespace ProConta.Norma43.UI.VistaModelos;
 
-/// <summary>Opción del filtro por tipo de movimiento de la vista previa de PayPal.</summary>
-public sealed record OpcionGrupoPayPal(GrupoEventoPayPal? Grupo, string Texto)
+/// <summary>Opción del filtro de la vista previa de PayPal: por tipo de movimiento o por clase de pago (solo los pagos de esa clase).</summary>
+public sealed record OpcionGrupoPayPal(GrupoEventoPayPal? Grupo, string Texto, ClasePayPal? Clase = null)
 {
     public override string ToString() => Texto;
 }
 
 /// <summary>
-/// Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal, entrega 1): solo consulta, sin acciones contables.
-/// Filtra por texto (contraparte, artículo, evento, importe, referencia) y por tipo de movimiento.
+/// Lo que la vista previa puede pedir a Bancos (norma43/integracion-con-paypal, entrega 2): marcar pagos, crear el extracto, reasignar las
+/// líneas del banco y volver a leer. Cada acción devuelve si ha cambiado algo (para volver a leer).
+/// </summary>
+public sealed class AccionesPayPalVM
+{
+    public required Func<IReadOnlyList<string>, string?, Task<bool>> Marcar { get; init; }
+    public required Func<Task<bool>> CrearExtracto { get; init; }
+    public required Func<Task<bool>> Reasignar { get; init; }
+    public required Func<Task<(IReadOnlyList<MovimientoPayPal> Movimientos, IReadOnlyDictionary<string, FacturaPayPal> Facturas)>> Leer { get; init; }
+}
+
+/// <summary>
+/// Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal): filtra por texto (contraparte, artículo, evento,
+/// importe, referencia), por tipo de movimiento y por clase de pago (de empresa, particulares, pagados con saldo). Cada movimiento dice su
+/// clasificación y por qué, y cada pago de empresa o con saldo la factura de compra que encaja. Con acciones (entrega 2): marcar a mano
+/// (menú contextual, varios a la vez), «Crear el extracto de PayPal…» y «Reasignar líneas de PayPal del banco…» en la cabecera.
 /// </summary>
 public sealed class MovimientosPayPalVM : ModeloVista
 {
     private string _texto = "";
     private OpcionGrupoPayPal _grupo;
+    private readonly AccionesPayPalVM? _acciones;
+    private bool _ocupado;
 
-    public MovimientosPayPalVM(IReadOnlyList<MovimientoPayPal> movimientos, ResultadoDescargaPayPal? descarga)
+    public MovimientosPayPalVM(IReadOnlyList<MovimientoPayPal> movimientos, ResultadoDescargaPayPal? descarga,
+        IReadOnlyDictionary<string, FacturaPayPal>? facturas = null, AccionesPayPalVM? acciones = null)
     {
         ArgumentNullException.ThrowIfNull(movimientos);
         Descarga = descarga;
-        // Recarga (T0300 banco, T0700 tarjeta) que cubre cada pago, por el pago al que apunta.
-        var recargas = movimientos.Where(m => EventosPayPal.EsRecarga(m.Evento) && m.IdReferencia is not null)
-            .GroupBy(m => m.IdReferencia!).ToDictionary(g => g.Key, g => g.First());
-        Todas = movimientos.Select(m => new FilaMovimientoPayPalVM(m, recargas.GetValueOrDefault(m.IdTransaccion))).ToList();
+        _acciones = acciones;
         Grupos =
         [
             new(null, "Todos los movimientos"), new(GrupoEventoPayPal.PagosYCobros, "Pagos y cobros"),
+            new(null, "Pagos de empresa", ClasePayPal.Empresa), new(null, "Pagos particulares", ClasePayPal.Particular), new(null, "Pagados con saldo", ClasePayPal.Saldo),
             new(GrupoEventoPayPal.BancoYTarjetas, "Recargas y retiradas (banco y tarjetas)"), new(GrupoEventoPayPal.Conversiones, "Conversiones de moneda"),
             new(GrupoEventoPayPal.DevolucionesYRetenciones, "Devoluciones y retenciones"), new(GrupoEventoPayPal.Otros, "Otros"),
         ];
         _grupo = Grupos[0];
-        Filtrar();
+        CrearExtractoCommand = new ComandoDelegado(() => _ = EjecutarAsync(() => _acciones!.CrearExtracto()), () => _acciones is not null && !_ocupado);
+        ReasignarCommand = new ComandoDelegado(() => _ = EjecutarAsync(() => _acciones!.Reasignar()), () => _acciones is not null && !_ocupado);
+        Cargar(movimientos, facturas ?? new Dictionary<string, FacturaPayPal>());
     }
 
     public ResultadoDescargaPayPal? Descarga { get; }
-    public IReadOnlyList<FilaMovimientoPayPalVM> Todas { get; }
+    public IReadOnlyList<FilaMovimientoPayPalVM> Todas { get; private set; } = [];
+    public ICommand CrearExtractoCommand { get; }
+    public ICommand ReasignarCommand { get; }
+    /// <summary>Si se ofrecen las acciones contables (la aplicación da los servicios).</summary>
+    public bool HayAcciones => _acciones is not null;
+    public bool Ocupado { get => _ocupado; private set { if (Fijar(ref _ocupado, value)) CommandManager.InvalidateRequerySuggested(); } }
+
+    /// <summary>Marca a mano los pagos de las filas (o el pago del que cuelgan); null quita la marca. Vuelve a leer si cambia algo.</summary>
+    public Task MarcarAsync(IReadOnlyList<FilaMovimientoPayPalVM> filas, string? marca) =>
+        filas.Count == 0 || _acciones is null ? Task.CompletedTask : EjecutarAsync(() => _acciones.Marcar(filas.Select(f => f.Referencia).ToList(), marca));
+
+    private async Task EjecutarAsync(Func<Task<bool>> accion)
+    {
+        if (_ocupado || _acciones is null) return;
+        Ocupado = true;
+        try
+        {
+            if (!await accion()) return;
+            var (movimientos, facturas) = await _acciones.Leer();
+            Cargar(movimientos, facturas);
+        }
+        finally { Ocupado = false; }
+    }
+
+    private void Cargar(IReadOnlyList<MovimientoPayPal> movimientos, IReadOnlyDictionary<string, FacturaPayPal> facturas)
+    {
+        // Recarga (T0300 banco, T0700 tarjeta) que cubre cada pago, por el pago al que apunta.
+        var recargas = movimientos.Where(m => EventosPayPal.EsRecarga(m.Evento) && m.IdReferencia is not null)
+            .GroupBy(m => m.IdReferencia!).ToDictionary(g => g.Key, g => g.First());
+        var clases = ClasificadorPayPal.Clasificar(movimientos);
+        Todas = movimientos.Select(m => new FilaMovimientoPayPalVM(m, recargas.GetValueOrDefault(m.IdTransaccion), clases.GetValueOrDefault(m.IdTransaccion),
+            facturas.GetValueOrDefault(m.IdTransaccion))).ToList();
+        var pagos = movimientos.Where(ClasificadorPayPal.EsPagoSaliente).Select(m => clases.GetValueOrDefault(m.IdTransaccion)).Where(c => c is not null).ToList();
+        Recuento = pagos.Count == 0 ? "" :
+            $"Pagos: {pagos.Count(c => c!.Clase == ClasePayPal.Empresa)} de empresa, {pagos.Count(c => c!.Clase == ClasePayPal.Particular)} particulares, " +
+            $"{pagos.Count(c => c!.Clase == ClasePayPal.Saldo)} pagados con saldo · {Todas.Count(f => f.EnExtracto.Length > 0)} movimientos en el extracto de PayPal";
+        Avisar(nameof(Todas), nameof(SinMovimientos), nameof(Recuento));
+        Filtrar();
+    }
+
+    /// <summary>Cuántos pagos hay de cada clase y cuántos movimientos están ya en el extracto de PayPal.</summary>
+    public string Recuento { get; private set; } = "";
     public ObservableCollection<FilaMovimientoPayPalVM> Filas { get; } = [];
     public IReadOnlyList<OpcionGrupoPayPal> Grupos { get; }
 
@@ -47,8 +107,9 @@ public sealed class MovimientosPayPalVM : ModeloVista
 
     public string Explicacion =>
         (Descarga is { } d ? $"Descarga {d.Texto}. " : "") +
-        "Vista previa de lo que llega de PayPal, sin efecto en la contabilidad: aún no son líneas de extracto ni tienen asiento. " +
-        "«Financiado con» dice cómo cubrió PayPal cada pago (cuenta bancaria, tarjeta o saldo): servirá para separar los de empresa.";
+        "Lo que llega de PayPal y qué es para la contabilidad: los pagos que PayPal cubrió desde la cuenta bancaria son de empresa y van al extracto " +
+        "de PayPal; los cubiertos con tarjeta son particulares; los pagados con saldo no se contabilizan, pero se dice la factura que encaja. " +
+        "Para cambiar la clasificación de un pago, clic derecho › «Marcar como de empresa» o «Marcar como particular».";
 
     public string TextoFiltro { get => _texto; set { if (Fijar(ref _texto, value ?? "")) Filtrar(); } }
     public OpcionGrupoPayPal Grupo { get => _grupo; set { if (Fijar(ref _grupo, value ?? Grupos[0])) Filtrar(); } }
@@ -63,16 +124,29 @@ public sealed class MovimientosPayPalVM : ModeloVista
         var palabras = _texto.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         Filas.Clear();
         foreach (var f in Todas)
-            if ((_grupo.Grupo is null || f.Grupo == _grupo.Grupo) && palabras.All(p => f.Busqueda.Contains(p, StringComparison.CurrentCultureIgnoreCase)))
+            if ((_grupo.Grupo is null || f.Grupo == _grupo.Grupo) && (_grupo.Clase is null || f.EsPago && f.Clase == _grupo.Clase) && palabras.All(p => f.Busqueda.Contains(p, StringComparison.CurrentCultureIgnoreCase)))
                 Filas.Add(f);
         Avisar(nameof(Resumen));
     }
 }
 
 /// <summary>Una fila de la vista previa de PayPal.</summary>
-public sealed class FilaMovimientoPayPalVM(MovimientoPayPal m, MovimientoPayPal? recarga) : ModeloVista
+public sealed class FilaMovimientoPayPalVM(MovimientoPayPal m, MovimientoPayPal? recarga, ClasificacionPayPal? clasificacion = null, FacturaPayPal? factura = null) : ModeloVista
 {
     public MovimientoPayPal Datos { get; } = m;
+    public ClasePayPal? Clase => clasificacion?.Clase;
+    public bool EsPago => ClasificadorPayPal.EsPagoSaliente(Datos);
+    /// <summary>Empresa, particular, pagado con saldo o cobro; «(a mano)» si viene de la marca.</summary>
+    public string Clasificacion => clasificacion?.Texto ?? "";
+    public string AyudaClasificacion => clasificacion is null ? "" : clasificacion.Motivo +
+        (clasificacion.EnParteConSaldo ? ". PayPal usó también saldo: la recarga del banco no cubre el pago entero" : "") +
+        (clasificacion.VaAlExtracto ? ". Va al extracto de PayPal" : "");
+    /// <summary>Factura de compra que encaja con el pago (mismo importe, fecha cercana).</summary>
+    public string Factura => factura?.Texto ?? "";
+    public string AyudaFactura => factura is null ? "" : $"Factura de compra {factura.Numero} del {factura.Fecha:dd/MM/yyyy} por {Formatos.Importe(factura.Importe)}" +
+        (factura.Proveedor is { } p ? $" de {p}" : "") + (factura.MismoNombre ? " (el proveedor coincide con el comercio)" : " (solo coincide el importe y la fecha: compruébalo)");
+    /// <summary>«Sí» si el movimiento ya es una línea del extracto de PayPal.</summary>
+    public string EnExtracto => Datos.IdLineaExtracto is not null ? "Sí" : "";
     public DateTime Fecha => Datos.Fecha;
     public string Evento => EventosPayPal.Nombre(Datos.Evento);
     public GrupoEventoPayPal Grupo => EventosPayPal.Grupo(Datos.Evento);
@@ -115,7 +189,7 @@ public sealed class FilaMovimientoPayPalVM(MovimientoPayPal m, MovimientoPayPal?
     public string Referencia => Datos.IdTransaccion;
 
     /// <summary>Texto en que busca el filtro; un pago también se encuentra por la referencia del banco de su recarga (la del cargo en el extracto).</summary>
-    internal string Busqueda { get; } = string.Join(" ", m.IdTransaccion, m.IdReferencia, m.ReferenciaBanco, recarga?.ReferenciaBanco, m.NombreContraparte, m.CorreoContraparte, m.Articulo, m.NumeroFactura,
+    internal string Busqueda { get; } = string.Join(" ", factura?.Numero, factura?.Proveedor, clasificacion?.Texto, m.IdTransaccion, m.IdReferencia, m.ReferenciaBanco, recarga?.ReferenciaBanco, m.NombreContraparte, m.CorreoContraparte, m.Articulo, m.NumeroFactura,
         m.Evento, EventosPayPal.Nombre(m.Evento), m.Moneda, m.TipoInstrumento, m.SubtipoInstrumento, Formatos.Importe(m.Importe),
         m.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture), m.Fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
 }

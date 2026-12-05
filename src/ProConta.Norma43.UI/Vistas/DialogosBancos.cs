@@ -169,7 +169,30 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         var grupo = new ComboBox { ItemsSource = vm.Grupos, Width = 270, ToolTip = "Muestra solo un tipo de movimiento de PayPal" };
         grupo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(MovimientosPayPalVM.Grupo)));
         filtros.Children.Add(grupo);
-        cab.Children.Add(filtros);
+        var acciones = new DockPanel { LastChildFill = true };
+        if (vm.HayAcciones)
+        {
+            // Acciones generales en la cabecera (criterios de UI): no dependen de la selección.
+            var reasignar = new Button
+            {
+                Content = "Reasignar líneas de PayPal del banco…", Command = vm.ReasignarCommand, Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = "Pasa a traspaso a PayPal los cargos de PayPal del banco y lleva su cuenta y sus facturas al pago en PayPal. Antes enseña lo que hará",
+            };
+            var crear = new Button
+            {
+                Content = "Crear el extracto de PayPal…", Command = vm.CrearExtractoCommand, Style = (Style)d.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = "Crea las líneas del extracto de la cuenta PayPal con los movimientos de empresa nuevos. Antes enseña lo que hará; repetirlo no duplica nada",
+            };
+            DockPanel.SetDock(reasignar, Dock.Right);
+            DockPanel.SetDock(crear, Dock.Right);
+            acciones.Children.Add(reasignar);
+            acciones.Children.Add(crear);
+        }
+        acciones.Children.Add(filtros);
+        cab.Children.Add(acciones);
+        var recuento = new TextBlock { Margin = new Thickness(0, 8, 0, 0), Foreground = (System.Windows.Media.Brush)d.FindResource("Pincel.Apagado") };
+        recuento.SetBinding(TextBlock.TextProperty, new Binding(nameof(MovimientosPayPalVM.Recuento)));
+        cab.Children.Add(recuento);
         DockPanel.SetDock(cab, Dock.Top);
         cuerpo.Children.Add(cab);
 
@@ -213,11 +236,35 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
             tabla.Columns.Add(Col("Moneda", nameof(FilaMovimientoPayPalVM.Moneda), 62, "Texto.Celda.Mono", "moneda", "Moneda del importe"));
             tabla.Columns.Add(Col("Importe €", nameof(FilaMovimientoPayPalVM.ImporteEur), 104, "Texto.Celda.Importe", "eur", "Importe en euros; en otra moneda, el de la conversión de PayPal",
                 nameof(FilaMovimientoPayPalVM.ImporteEurOrden), nameof(FilaMovimientoPayPalVM.AyudaImporteEur), derecha: true));
+            tabla.Columns.Add(Col("Clasificación", nameof(FilaMovimientoPayPalVM.Clasificacion), 150, "Texto.Celda", "clase",
+                "De empresa (va al extracto de PayPal), particular, pagado con saldo o cobro; pasa el ratón para ver por qué", rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaClasificacion)));
+            tabla.Columns.Add(Col("Factura que encaja", nameof(FilaMovimientoPayPalVM.Factura), 230, "Texto.Celda", "factura",
+                "Factura de compra del mismo importe y fecha cercana (pagos de empresa y pagados con saldo)", rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaFactura)));
+            tabla.Columns.Add(Col("En extracto", nameof(FilaMovimientoPayPalVM.EnExtracto), 80, "Texto.Celda", "extracto", "«Sí» si ya es una línea del extracto de PayPal"));
             tabla.Columns.Add(Col("Financiado con", nameof(FilaMovimientoPayPalVM.FinanciadoCon), 220, "Texto.Celda", "financiado", "Cómo cubrió PayPal el pago: cuenta bancaria (con la referencia del cargo en el banco), tarjeta o saldo",
                 rutaAyuda: nameof(FilaMovimientoPayPalVM.AyudaFinanciadoCon)));
             tabla.Columns.Add(Col("Forma de pago", nameof(FilaMovimientoPayPalVM.Instrumento), 190, "Texto.Celda", "instrumento", "Forma de pago que da PayPal (instrument_type y subtipo)"));
             tabla.Columns.Add(Col("Estado", nameof(FilaMovimientoPayPalVM.Estado), 92, "Texto.Celda", "estado", "Estado de la transacción en PayPal"));
             tabla.Columns.Add(Col("Transacción", nameof(FilaMovimientoPayPalVM.Referencia), 150, "Texto.Celda.Mono", "transaccion", "Identificador de la transacción en PayPal"));
+            if (vm.HayAcciones)
+            {
+                IReadOnlyList<FilaMovimientoPayPalVM> Elegidas() => tabla.SelectedItems.OfType<FilaMovimientoPayPalVM>().ToList();
+                MenuItem Opcion(string texto, string ayuda, string? marca)
+                {
+                    var o = new MenuItem { Header = texto, ToolTip = ayuda };
+                    o.Click += (_, _) => _ = vm.MarcarAsync(Elegidas(), marca);
+                    return o;
+                }
+                tabla.ContextMenu = new ContextMenu
+                {
+                    Items =
+                    {
+                        Opcion("Marcar como de empresa", "El pago va al extracto de PayPal aunque PayPal lo cubriera con tarjeta o saldo", ProConta.Norma43.PayPal.ClasificadorPayPal.MarcaEmpresa),
+                        Opcion("Marcar como particular", "El pago no se contabiliza aunque PayPal lo cubriera desde la cuenta bancaria", ProConta.Norma43.PayPal.ClasificadorPayPal.MarcaParticular),
+                        Opcion("Quitar la marca", "Vuelve a la regla: banco, de empresa; tarjeta, particular; sin recarga, pagado con saldo", null),
+                    },
+                };
+            }
             cuerpo.Children.Add(tabla);
         }
         d.Content = cuerpo;
