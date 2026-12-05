@@ -35,7 +35,7 @@ public interface IFuenteTipologias
 /// <summary>
 /// El análisis por tipología sobre la BD (contabilidad/asientos/analisis-por-tipologia-de-asientos): un número fijo de consultas agrupadas
 /// por ejercicio, sea cual sea el número de asientos (las facturas de compra y de venta enlazadas, sus líneas, el libro de IVA con sus
-/// desgloses y las líneas N43), y la tabla FormasAsientoRevisadas (esquema 103). Si a la BD le falta alguna tabla, ese documento no se busca.
+/// desgloses y las líneas N43), y la tabla FormasAsientoRevisadas (esquema 105). Si a la BD le falta alguna tabla, ese documento no se busca.
 /// </summary>
 public sealed class FuenteTipologiasAccess(IBaseDatos bd) : IFuenteTipologias
 {

@@ -250,6 +250,49 @@ public static class MigracionesCompras
         ],
     };
 
+    /// <summary>
+    /// Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco 2026-12-04 20:30): reglas aprendidas de emisores cuyos cargos no
+    /// necesitan factura (EmisoresSinFacturaN43, por sociedad, con patrón NIF del acreedor SEPA o texto) y marcas por línea N43
+    /// (MarcasFacturaLineaN43: «no necesita» o «sí espera» factura, una por línea). Solo estructura, sin datos. Sin relación con Sociedades
+    /// (máximo de índices de Access); la marca, con LineasExtractoBancario. Ninguna guarda una subcuenta.
+    /// </summary>
+    public static Migracion FacturasPendientesBanco { get; } = new(
+        "20261204_2200_FACTURAS_PENDIENTES_BANCO", 261204220,
+        "Reglas de emisores sin factura y marcas por línea N43 de Facturas pendientes desde el banco.",
+        "compras/facturas-pendientes-desde-banco",
+        new CrearTabla("EmisoresSinFacturaN43",
+            "CREATE TABLE EmisoresSinFacturaN43 (IdEmisorSinFacturaN43 COUNTER CONSTRAINT PK_EmisoresSinFacturaN43 PRIMARY KEY, " +
+            "IdSociedad TEXT(3) NOT NULL, TipoPatron TEXT(5) NOT NULL, Patron TEXT(100) NOT NULL, Motivo TEXT(40) NOT NULL, " +
+            "FechaHora DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("EmisoresSinFacturaN43", "UX_EmisoresSinFacturaN43_Patron",
+            "CREATE UNIQUE INDEX UX_EmisoresSinFacturaN43_Patron ON EmisoresSinFacturaN43 (IdSociedad, TipoPatron, Patron)"),
+        new CrearTabla("MarcasFacturaLineaN43",
+            "CREATE TABLE MarcasFacturaLineaN43 (IdMarcaFacturaLineaN43 COUNTER CONSTRAINT PK_MarcasFacturaLineaN43 PRIMARY KEY, " +
+            "LineaN43 LONG NOT NULL CONSTRAINT FK_MarcasFacturaLineaN43_Linea REFERENCES LineasExtractoBancario (IdLineaExtractoBancario), " +
+            "NecesitaFactura YESNO NOT NULL, Motivo TEXT(40), FechaHora DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("MarcasFacturaLineaN43", "UX_MarcasFacturaLineaN43_Linea",
+            "CREATE UNIQUE INDEX UX_MarcasFacturaLineaN43_Linea ON MarcasFacturaLineaN43 (LineaN43)"))
+    {
+        Descripciones =
+        [
+            new("EmisoresSinFacturaN43", null, "Reglas aprendidas de Compras › Facturas pendientes desde el banco: los cargos de ese emisor no necesitan factura de compra; «Reglas aprendidas…» las enseña y las quita."),
+            new("EmisoresSinFacturaN43", "IdEmisorSinFacturaN43", "Identificador de la regla."),
+            new("EmisoresSinFacturaN43", "IdSociedad", "Sociedad de trabajo de la regla."),
+            new("EmisoresSinFacturaN43", "TipoPatron", "NIF (el del identificador de acreedor SEPA o un NIF del texto del banco) o TEXTO (un texto del emisor dentro del concepto, sin acentos ni mayúsculas)."),
+            new("EmisoresSinFacturaN43", "Patron", "El NIF o el texto que reconoce al emisor."),
+            new("EmisoresSinFacturaN43", "Motivo", "Por qué no necesita factura: Impuesto o tasa, Seguridad Social, Nómina, Préstamo, Comisión bancaria, Traspaso entre cuentas u Otro."),
+            new("EmisoresSinFacturaN43", "FechaHora", "Fecha y hora en que se guardó la regla."),
+            new("EmisoresSinFacturaN43", "Operador", "Operador que guardó la regla."),
+            new("MarcasFacturaLineaN43", null, "Marcas a mano de una línea N43 en Compras › Facturas pendientes desde el banco; mandan sobre las reglas aprendidas y la clasificación por puntos."),
+            new("MarcasFacturaLineaN43", "IdMarcaFacturaLineaN43", "Identificador de la marca."),
+            new("MarcasFacturaLineaN43", "LineaN43", "Línea N43 (cargo) marcada."),
+            new("MarcasFacturaLineaN43", "NecesitaFactura", "No: «No necesita factura» para esta línea. Sí: espera factura aunque una regla aprendida diga lo contrario («Volver a esperar factura»)."),
+            new("MarcasFacturaLineaN43", "Motivo", "Por qué no necesita factura (vacío si sí la espera)."),
+            new("MarcasFacturaLineaN43", "FechaHora", "Fecha y hora de la marca."),
+            new("MarcasFacturaLineaN43", "Operador", "Operador que la marcó."),
+        ],
+    };
+
     private static PasoPersonalizado Relacion(string tabla, string columna, string nombre)
     {
         var sql = $"ALTER TABLE {tabla} ADD CONSTRAINT {nombre} FOREIGN KEY ({columna}) REFERENCES FormasPago (Id)";

@@ -97,12 +97,20 @@ public static class AyudaFormulas
 
     /// <summary>
     /// Nombres que entiende una fórmula de una plantilla con este origen y estos datos: los campos del origen (y los mismos con «Origen.» en las
-    /// de asiento y apunte), las cuentas de la empresa y los datos de entrada. Null en una de proceso, cuyos campos dependen del proceso.
+    /// de asiento y apunte), las cuentas de la empresa y los datos de entrada. En una de proceso, los campos que ha registrado el proceso
+    /// (<see cref="CamposProcesos"/>); null si el proceso no los ha registrado, y entonces no se comprueban.
     /// </summary>
-    public static IReadOnlySet<string>? NombresConocidos(OrigenPlantilla origen, IEnumerable<string> datos)
+    public static IReadOnlySet<string>? NombresConocidos(OrigenPlantilla origen, IEnumerable<string> datos, string? claveProceso = null)
     {
-        if (origen == OrigenPlantilla.Proceso) return null;
         var r = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (origen == OrigenPlantilla.Proceso)
+        {
+            if (CamposProcesos.De(claveProceso) is not { } delProceso) return null;
+            r.UnionWith(delProceso);
+            foreach (var e in Empresa) r.Add(e.Insertar);
+            foreach (var d in datos.Where(d => !string.IsNullOrWhiteSpace(d))) r.Add(d.Trim());
+            return r;
+        }
         foreach (var c in CamposOrigen(origen)) r.Add(c.Insertar);
         if (origen is OrigenPlantilla.Asiento or OrigenPlantilla.Apunte)
             foreach (var c in _deApunte) r.Add("Origen." + c);

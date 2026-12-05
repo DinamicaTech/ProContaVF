@@ -12,6 +12,8 @@
     <ProjectReference Include="..\ProConta.Compras\ProConta.Compras.csproj" />
     <ProjectReference Include="..\ProConta.Contabilidad\ProConta.Contabilidad.csproj" />
     <ProjectReference Include="..\ProConta.Contabilidad.UI\ProConta.Contabilidad.UI.csproj" />
+    <!-- Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): su lógica vive en norma43, que no depende de compras. -->
+    <ProjectReference Include="..\ProConta.Norma43\ProConta.Norma43.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Visor del PDF con WebView2 (aprobado por el propietario el 2026-11-05: compras/pantallas). -->

@@ -84,6 +84,74 @@ public sealed class EditorPlantillasVMTests
 
     private static FilaPlantillaVM Fila(EditorPlantillasVM vm, string clave) => vm.Todas.Single(f => f.Plantilla.ClaveSerie == clave);
 
+    /// <summary>
+    /// mantenimiento 2026-12-04 20:17: en la lista, el nombre y la segunda línea no se cortan por abajo: la fila crece con su contenido
+    /// (antes tenía el alto fijo de una línea). Se construye la pantalla de verdad con los recursos de la aplicación.
+    /// </summary>
+    [Fact]
+    public void En_la_lista_la_fila_crece_con_su_contenido_en_vez_de_cortarlo() => EnSta(() =>
+    {
+        if (System.Windows.Application.Current is null) _ = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        System.Windows.Application.Current!.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/ProConta.UI.Base;component/Themes/ProConta.xaml", UriKind.Absolute),
+        });
+        var tesoreria = _almacen.Plantillas.Values.Single(p => p.ClaveSerie == "pago-tesoreria");
+        _almacen.Plantillas[tesoreria.IdPlantilla] = tesoreria with
+        {
+            Nombre = "Pago con la tarjeta de crédito de la empresa de un gasto de viaje del administrador, con su IVA deducible",
+        };
+        var vm = Editor();
+        vm.CargarAsync(soloLectura: false).GetAwaiter().GetResult();
+        var vista = new VistaPlantillasAsiento(vm);
+        vista.Measure(new System.Windows.Size(1400, 900));
+        vista.Arrange(new System.Windows.Rect(0, 0, 1400, 900));
+        vista.UpdateLayout();
+
+        var tabla = (System.Windows.Controls.DataGrid)vista.FindName("Tabla");
+        var filas = Descendientes<System.Windows.Controls.DataGridRow>(tabla).ToList();
+        Assert.NotEmpty(filas);
+        var alto = (double)System.Windows.Application.Current.FindResource("Alto.Fila");
+        // Nombre y segunda línea: más de una línea en todas las filas.
+        Assert.All(filas, f => Assert.True(f.ActualHeight > alto, $"Fila de {((FilaPlantillaVM)f.DataContext).Plantilla.Nombre}: {f.ActualHeight}"));
+        // El nombre largo pasa a varias líneas y la fila crece con él.
+        var larga = filas.Single(f => ((FilaPlantillaVM)f.DataContext).Plantilla.ClaveSerie == "pago-tesoreria");
+        var corta = filas.First(f => ((FilaPlantillaVM)f.DataContext).Plantilla.ClaveSerie == "anular-asiento");
+        Assert.True(larga.ActualHeight > corta.ActualHeight, $"larga {larga.ActualHeight}, corta {corta.ActualHeight}");
+        Assert.True(larga.ActualHeight >= larga.DesiredSize.Height - 0.5);
+    });
+
+    /// <summary>La lupa de Centro y de Cuenta sustituye la fórmula si era solo un código entre comillas; si no, inserta.</summary>
+    [Fact]
+    public void El_texto_entre_comillas_de_una_formula_se_reconoce_para_sustituirlo()
+    {
+        Assert.Equal("A01", VistaPlantillasAsiento.Literal(" \"A01\" "));
+        Assert.Equal("", VistaPlantillasAsiento.Literal("\"\""));
+        Assert.Null(VistaPlantillasAsiento.Literal("Centro"));
+        Assert.Null(VistaPlantillasAsiento.Literal("Si(Importe > 0; \"A01\"; \"B02\")"));
+        Assert.Null(VistaPlantillasAsiento.Literal(null));
+    }
+
+    private static IEnumerable<T> Descendientes<T>(System.Windows.DependencyObject raiz) where T : System.Windows.DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(raiz); i++)
+        {
+            var hijo = System.Windows.Media.VisualTreeHelper.GetChild(raiz, i);
+            if (hijo is T t) yield return t;
+            foreach (var d in Descendientes<T>(hijo)) yield return d;
+        }
+    }
+
+    private static void EnSta(Action accion)
+    {
+        Exception? error = null;
+        var hilo = new Thread(() => { try { accion(); } catch (Exception ex) { error = ex; } });
+        hilo.SetApartmentState(ApartmentState.STA);
+        hilo.Start();
+        hilo.Join();
+        if (error is not null) throw new Xunit.Sdk.XunitException(error.ToString());
+    }
+
     [Fact]
     public async Task LaListaSeAgrupaEnGuiasCorreccionesYDeSistemaYLaPrimeraQuedaElegidaSinCambios()
     {

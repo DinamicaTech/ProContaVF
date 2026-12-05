@@ -59,6 +59,34 @@ public sealed class ContabilizacionNominasAccessTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// mantenimiento 2026-12-04 19:31: si el administrador ha cambiado la plantilla «Nómina» de la empresa, volver a cargar sus líneas desde el
+    /// ERP no la pisa; sin esa marca, sí las sustituye.
+    /// </summary>
+    [Fact]
+    public async Task VolverACargarLaPlantillaNoPisaLaQueHaCambiadoElAdministrador()
+    {
+        await EmpresaAsync(4);
+        var id = await Bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync(
+            "SELECT IdPlantillaAsiento FROM PlantillasAsiento WHERE ClaveProceso = 'nominas' AND IdSociedad = 'T01'"), CultureInfo.InvariantCulture));
+        Task<int> PropiasAsync() => Bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync(
+            "SELECT COUNT(*) FROM PlantillasAsientoLineas WHERE IdPlantillaAsiento = ? AND FormulaConcepto = '\"Criterio del cliente\"'", id), CultureInfo.InvariantCulture));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PlantillasAsientoLineas SET FormulaConcepto = '\"Criterio del cliente\"' WHERE IdPlantillaAsiento = ?", id));
+        var lineas = await PropiasAsync();
+        Assert.True(lineas > 0);
+        var (desdeErp, _) = PlantillaNomina.Convertir(PlantillaNominaTests.LineasInventadas);
+
+        // Sin la marca, la carga sustituye las líneas.
+        Assert.Equal(id, await Servicio().CargarPlantillaAsync("T01", desdeErp));
+        Assert.Equal(0, await PropiasAsync());
+
+        // Cambiada a mano por el administrador: la carga no la toca.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PlantillasAsientoLineas SET FormulaConcepto = '\"Criterio del cliente\"' WHERE IdPlantillaAsiento = ?", id));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE PlantillasAsiento SET CambiadaAMano = True WHERE IdPlantillaAsiento = ?", id));
+        Assert.Equal(id, await Servicio().CargarPlantillaAsync("T01", desdeErp));
+        Assert.Equal(lineas, await PropiasAsync());
+    }
+
     private Task TrimestreAsync(int t) =>
         Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = ? WHERE IdSociedadEjercicio = ?", t, 9001));
 
