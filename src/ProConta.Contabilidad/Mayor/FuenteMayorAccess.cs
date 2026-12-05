@@ -134,7 +134,10 @@ public sealed class FuenteMayorAccess(IBaseDatos bd) : IFuenteMayor
                     (f.Texto("Nombre") ?? "").Trim(), (f.Texto("Descripcion") is { Length: > 0 } d ? d : cab.Desc).Trim(), f.Texto("NumeroDocumento")?.Trim(),
                     f.DecimalNulo("ImporteDebe") ?? 0m, f.DecimalNulo("ImporteHaber") ?? 0m),
                 cab.IdEj, idAsiento);
-            return new AsientoMayor(idAsiento, cab.Anio, cab.Fecha, cab.Desc, cab.Tipo, cab.Notas, cab.Auto, cab.Motor, cab.FC, cab.OpC, cab.FM, cab.OpM, lineas);
+            return new AsientoMayor(idAsiento, cab.Anio, cab.Fecha, cab.Desc, cab.Tipo, cab.Notas, cab.Auto, cab.Motor, cab.FC, cab.OpC, cab.FM, cab.OpM, lineas)
+            {
+                Completo = await Diario.FuenteDiarioAccess.AsientoAsync(s, idAsiento),
+            };
         }, cancelacion);
 
     public Task<IReadOnlyList<CambioApunteMayor>> HistorialAsync(int idAsiento, int idApunte, int orden, CancellationToken cancelacion = default) =>

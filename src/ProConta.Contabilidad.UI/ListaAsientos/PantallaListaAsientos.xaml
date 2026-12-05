@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
+             xmlns:asientos="clr-namespace:ProConta.Contabilidad.UI.Asientos"
              x:Name="Raiz" Background="White">
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
@@ -236,85 +237,16 @@
       <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
                     ToolTip="Arrastra para repartir el alto entre la lista y el asiento elegido" />
 
-      <!-- Detalle del asiento elegido: bloques de ancho fijo pegados a la izquierda (hasta 1.300 px), que bajan si no caben -->
+      <!-- Asiento elegido: la vista común «Debe y Haber enfrentados» (contabilidad/pantalla-de-asientos 2026-12-05 09:28), tarjeta de 940 px como máximo -->
       <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource Pincel.Fondo}">
         <StackPanel Margin="16,10">
           <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}}"
-                     Text="Elige un asiento para ver aquí sus datos, sus apuntes y sus cambios. Con Ctrl o Mayús eliges varios y ves el resumen por tipo." />
-          <WrapPanel Visibility="{Binding DetalleVacio, Converter={StaticResource Visible}, ConverterParameter=invertir}" MaxWidth="1300" HorizontalAlignment="Left">
-            <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" TextTrimming="CharacterEllipsis" MaxWidth="900"
-                       ToolTip="{Binding TituloDetalle}" VerticalAlignment="Center" Margin="0,0,12,0" />
-            <Border Background="{StaticResource Pincel.AzulSuave}" CornerRadius="9" Padding="9,1" VerticalAlignment="Center"
-                    Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}">
-              <TextBlock Text="{Binding ChipsDetalle}" Foreground="{StaticResource Pincel.Azul}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" />
-            </Border>
-          </WrapPanel>
-
-          <!-- Un asiento: datos, apuntes y cambios en tres columnas -->
-          <WrapPanel Visibility="{Binding DetalleUno, Converter={StaticResource Visible}}" Margin="0,6,0,0" MaxWidth="1364" HorizontalAlignment="Left">
-            <StackPanel Width="340" Margin="0,0,32,8">
-              <TextBlock Text="DATOS" Style="{StaticResource Titulo.Bloque}" />
-              <ItemsControl ItemsSource="{Binding DatosDetalle}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Grid Margin="0,1">
-                      <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                      <TextBlock Text="{Binding Etiqueta}" Style="{StaticResource Texto.Apagado}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Valor}" TextWrapping="Wrap" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-            <StackPanel Width="560" Margin="0,0,32,8">
-              <TextBlock Text="APUNTES" Style="{StaticResource Titulo.Bloque}" />
-              <ItemsControl ItemsSource="{Binding ApuntesDetalle}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="0,0,0,1" Padding="0,3" ToolTip="{Binding Ayuda}">
-                      <Grid>
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="92" /><ColumnDefinition Width="92" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Cuenta}" Style="{StaticResource Texto.Mono}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Nombre}" TextTrimming="CharacterEllipsis" Margin="4,0" ToolTip="{Binding Nombre}" />
-                        <TextBlock Grid.Column="2" Text="{Binding Debe}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
-                        <TextBlock Grid.Column="3" Text="{Binding Haber}" Style="{StaticResource Texto.Importe}" HorizontalAlignment="Right" />
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Grid Margin="0,3,0,0">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="92" /><ColumnDefinition Width="92" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="1" Text="Total" FontWeight="SemiBold" Margin="4,0" />
-                <TextBlock Grid.Column="2" Text="{Binding TotalDebeDetalle}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="3" Text="{Binding TotalHaberDetalle}" Style="{StaticResource Texto.Importe}" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              </Grid>
-            </StackPanel>
-            <StackPanel Width="400" Margin="0,0,0,8">
-              <TextBlock Text="CAMBIOS" Style="{StaticResource Titulo.Bloque}" />
-              <TextBlock Text="Sin cambios registrados." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayHistorial, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
-              <ItemsControl ItemsSource="{Binding Historial}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,4" ToolTip="{Binding Detalle}">
-                      <Run Text="{Binding Cuando, Mode=OneWay}" FontFamily="{StaticResource Fuente.Mono}" Foreground="{StaticResource Pincel.Apagado}" />
-                      <Run Text="·" />
-                      <Run Text="{Binding Operador, Mode=OneWay}" FontWeight="SemiBold" />
-                      <Run Text="·" />
-                      <Run Text="{Binding Texto, Mode=OneWay}" />
-                    </TextBlock>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </WrapPanel>
+                     Text="Elige un asiento para ver aquí sus apuntes, su origen y sus cambios. Con Ctrl o Mayús eliges varios y ves el resumen por tipo." />
+          <asientos:VistaAsiento DataContext="{Binding VistaDetalle}" Visibility="{Binding DataContext.DetalleUno, ElementName=Raiz, Converter={StaticResource Visible}}" />
 
           <!-- Varios asientos: resumen por tipo -->
           <StackPanel Visibility="{Binding DetalleVarios, Converter={StaticResource Visible}}" MaxWidth="620" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" />
             <TextBlock Text="RESUMEN POR TIPO" Style="{StaticResource Titulo.Bloque}" />
             <ItemsControl ItemsSource="{Binding ResumenTipos}">
               <ItemsControl.ItemTemplate>

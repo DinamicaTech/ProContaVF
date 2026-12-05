@@ -67,6 +67,11 @@
   <Color x:Key="Color.Morado">#5B3F86</Color>
   <Color x:Key="Color.MoradoSuave">#ECE6F3</Color>
   <Color x:Key="Color.Nota">#F6F4EF</Color>
+  <!-- Lados del asiento en la vista «Debe y Haber enfrentados» (contabilidad/pantalla-de-asientos 2026-12-05 09:28) -->
+  <Color x:Key="Color.Debe">#1D5C8C</Color>
+  <Color x:Key="Color.DebeSuave">#E3ECF6</Color>
+  <Color x:Key="Color.Haber">#B4541F</Color>
+  <Color x:Key="Color.HaberSuave">#FCEBDD</Color>
   <Color x:Key="Color.Sombra">#14213A</Color>
 
   <!-- Pinceles -->
@@ -114,6 +119,10 @@
   <SolidColorBrush x:Key="Pincel.Morado" Color="{StaticResource Color.Morado}" />
   <SolidColorBrush x:Key="Pincel.MoradoSuave" Color="{StaticResource Color.MoradoSuave}" />
   <SolidColorBrush x:Key="Pincel.Nota" Color="{StaticResource Color.Nota}" />
+  <SolidColorBrush x:Key="Pincel.Debe" Color="{StaticResource Color.Debe}" />
+  <SolidColorBrush x:Key="Pincel.DebeSuave" Color="{StaticResource Color.DebeSuave}" />
+  <SolidColorBrush x:Key="Pincel.Haber" Color="{StaticResource Color.Haber}" />
+  <SolidColorBrush x:Key="Pincel.HaberSuave" Color="{StaticResource Color.HaberSuave}" />
   <SolidColorBrush x:Key="Pincel.Transparente" Color="Transparent" />
   <!-- Anillo de foco: acento al 35 % -->
   <SolidColorBrush x:Key="Pincel.Foco" Color="#59F4A259" />

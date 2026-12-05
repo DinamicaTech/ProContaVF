@@ -36,14 +36,37 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
         bd.EjecutarAsync(async s =>
         {
             if (ejercicios.Count == 0) return DatosDiario.Vacio;
+            return new DatosDiario(ejercicios, await LeerAsync(s, idSociedad, ejercicios, null));
+        }, cancelacion);
+
+    /// <summary>
+    /// Un asiento contabilizado con todo lo que enseña el Diario (origen, lote, revisión, apuntes con sus nombres), o null si no existe o no está
+    /// contabilizado. Lo usa la ventana «Ver asiento» para pintar la vista común del asiento (contabilidad/pantalla-de-asientos 2026-12-05 09:34).
+    /// </summary>
+    internal static async Task<AsientoDiario?> AsientoAsync(ISesionDatos s, int idAsiento)
+    {
+        var ej = (await s.ConsultarAsync(
+            "SELECT se.IdSociedad, se.IdSociedadEjercicio, se.Ejercicio, se.EjercicioCerrado, se.TrimestreActivo " +
+            "FROM Asientos AS a INNER JOIN SociedadesEjercicios AS se ON a.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE a.IdAsiento = ?",
+            f => (Sociedad: (f.Texto("IdSociedad") ?? "").Trim(), Id: f.Entero("IdSociedadEjercicio"), Anio: (f.Texto("Ejercicio") ?? "").Trim(),
+                Cerrado: !f.EsNulo("EjercicioCerrado") && f.Logico("EjercicioCerrado"),
+                Trimestre: f.EsNulo("TrimestreActivo") ? (int?)null : Convert.ToInt32(f.Valor("TrimestreActivo"), CultureInfo.InvariantCulture)),
+            idAsiento)).FirstOrDefault();
+        if (ej.Id == 0 || !int.TryParse(ej.Anio, NumberStyles.None, CultureInfo.InvariantCulture, out var anio)) return null;
+        return (await LeerAsync(s, ej.Sociedad, [new EjercicioDiario(ej.Id, anio, ej.Cerrado, ej.Trimestre)], idAsiento)).FirstOrDefault();
+    }
+
+    private static async Task<List<AsientoDiario>> LeerAsync(ISesionDatos s, string idSociedad, IReadOnlyList<EjercicioDiario> ejercicios, int? soloAsiento)
+    {
             var en = string.Join(", ", ejercicios.Select(e => e.IdSociedadEjercicio.ToString(CultureInfo.InvariantCulture)));
+            var uno = soloAsiento is int ida ? $" AND r.IdAsiento = {ida.ToString(CultureInfo.InvariantCulture)}" : "";
             var porId = ejercicios.ToDictionary(e => e.IdSociedadEjercicio);
 
             // Libro de IVA por asiento (repercutido y soportado): si lo tiene, el asiento es de una factura; su fecha es la del documento.
             var fechasFactura = new Dictionary<int, DateTime>();
             foreach (var tabla in new[] { "IVARepercutido", "IVASoportado" })
                 foreach (var (id, fecha) in await s.ConsultarAsync(
-                             $"SELECT r.IdAsiento, MIN(r.FechaExpedicion) AS F FROM {tabla} AS r WHERE r.IdSociedadEjercicio IN ({en}) AND r.IdAsiento IS NOT NULL GROUP BY r.IdAsiento",
+                             $"SELECT r.IdAsiento, MIN(r.FechaExpedicion) AS F FROM {tabla} AS r WHERE r.IdSociedadEjercicio IN ({en}) AND r.IdAsiento IS NOT NULL{uno} GROUP BY r.IdAsiento",
                              f => (f.Entero("IdAsiento"), f.FechaNula("F"))))
                     if (fecha is { } d && (!fechasFactura.TryGetValue(id, out var otra) || d < otra)) fechasFactura[id] = d.Date;
 
@@ -62,7 +85,7 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
                 "SELECT a.IdAsiento, a.IdSociedadEjercicio, a.FechaContable, a.Descripcion, a.TipoAsiento, a.Notas, a.EsAutomatico, a.MotorPropietario, a.CodigoProceso, a.ClaveEjecucion, " +
                 "a.CorregidoAMano, a.OperadorCreacion, a.FechaHoraCreacion, a.OperadorModificacion, a.FechaHoraModificacion, a.Version, a.IdPlantillaAsiento, " +
                 "a.ModificadoAMano, a.RevisadoPor, a.FechaHoraRevisado, a.ParaRevisarPor, a.FechaHoraParaRevisar, a.NotaParaRevisar " +
-                $"FROM Asientos AS a WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1",
+                $"FROM Asientos AS a WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1{uno.Replace("r.", "a.")}",
                 f =>
                 {
                     var id = f.Entero("IdAsiento");
@@ -98,7 +121,7 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
 
             var apuntes = await s.ConsultarAsync(
                 "SELECT p.IdApunte, p.IdAsiento, p.Orden, p.CuentaContable, p.ImporteDebe, p.ImporteHaber, p.Descripcion, p.NumeroDocumento, p.FechaVencimiento, p.IdCentroCoste, p.Punteado " +
-                $"FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1",
+                $"FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1{uno.Replace("r.", "a.")}",
                 f => (IdAsiento: f.Entero("IdAsiento"), Apunte: new ApunteDiario
                 {
                     IdApunte = f.Entero("IdApunte"),
@@ -117,8 +140,8 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
                 if (!asientos.TryGetValue(idAsiento, out var asiento)) continue;
                 asiento.Apuntes.Add(Completar(apunte, asiento, nombres, centros));
             }
-            return new DatosDiario(ejercicios, asientos.Values.OrderBy(a => a.Fecha).ThenBy(a => a.IdAsiento).ToList());
-        }, cancelacion);
+            return asientos.Values.OrderBy(a => a.Fecha).ThenBy(a => a.IdAsiento).ToList();
+    }
 
     private static ApunteDiario Completar(ApunteDiario a, AsientoDiario asiento, Dictionary<(int, string), string> nombres, Dictionary<int, string> centros) => new()
     {
