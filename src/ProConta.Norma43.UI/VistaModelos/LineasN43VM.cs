@@ -30,6 +30,11 @@ public sealed record ContextoLineasN43(ContextoSociedadEjercicio Trabajo, string
     public Action<int>? AbrirFacturaVenta { get; init; }
     /// <summary>Abre una factura de compra (IdRegistro).</summary>
     public Action<int>? AbrirFacturaCompra { get; init; }
+    /// <summary>
+    /// Pagos de PayPal cubiertos con saldo cuyo importe cuadra con el del filtro (importe, con decimales), como avisos
+    /// (norma43/busqueda-por-importe, derivado de norma43/integracion-con-paypal): no tienen cargo en el banco.
+    /// </summary>
+    public Func<decimal, bool, Task<IReadOnlyList<string>>>? PagosConSaldoPayPal { get; init; }
 }
 
 /// <summary>Cuenta elegida en el buscador de cuentas.</summary>
@@ -171,6 +176,7 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         ServicioRemesasN43.OrigenDividendos => "pago de dividendos (la 526 del socio, o la 555 si se desglosó entre varios)",
         ServicioActivosN43.OrigenActivo => "compra o venta de un activo financiero conciliada",
         CuentaPendientesN43.Origen => "aparcada en la 555 de pendientes de su banco por «Contabilizar pendientes»",
+        ProConta.Norma43.PayPal.ServicioReasignacionPayPal.OrigenPayPal => "la que tenía el cargo de PayPal en el banco (reasignado a traspaso a PayPal)",
         _ => $"origen {d.Origen.ToLowerInvariant()} (migración del ERP)",
     };
 }
@@ -338,7 +344,36 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public OpcionFiltroN43<FiltroEstadoN43> EstadoFiltro { get => _estadoFiltro; set { if (value is not null && Fijar(ref _estadoFiltro, value)) Filtrar(); } }
     public OpcionFiltroN43<int?> BancoFiltro { get => _bancoFiltro; set { if (value is not null && Fijar(ref _bancoFiltro, value)) Filtrar(); } }
     public string TextoFiltro { get => _textoFiltro; set { if (Fijar(ref _textoFiltro, value ?? "")) Filtrar(); } }
-    public string ImporteFiltro { get => _importeFiltro; set { if (Fijar(ref _importeFiltro, value ?? "")) { Avisar(nameof(ImporteNoValido)); Filtrar(); } } }
+    public string ImporteFiltro { get => _importeFiltro; set { if (Fijar(ref _importeFiltro, value ?? "")) { Avisar(nameof(ImporteNoValido)); Filtrar(); _ = AvisarPayPalAsync(); } } }
+
+    private string _avisoPayPal = "";
+    private int _vueltaPayPal;
+    /// <summary>
+    /// Con el filtro de importe puesto: los pagos de PayPal hechos con saldo de ese importe («Pagado con saldo de PayPal el … : no hay cargo en
+    /// el banco»), para no buscar en vano su cargo en el banco. Vacío si no hay.
+    /// </summary>
+    public string AvisoPayPal { get => _avisoPayPal; private set { if (Fijar(ref _avisoPayPal, value)) Avisar(nameof(HayAvisoPayPal)); } }
+    public bool HayAvisoPayPal => _avisoPayPal.Length > 0;
+
+    private async Task AvisarPayPalAsync()
+    {
+        var vuelta = ++_vueltaPayPal;
+        if (_contexto.PagosConSaldoPayPal is null || !Formatos.LeerImporte(_importeFiltro, out var importe) || _importeFiltro.Trim().Length == 0)
+        {
+            AvisoPayPal = "";
+            return;
+        }
+        try
+        {
+            var avisos = await _contexto.PagosConSaldoPayPal(Math.Abs(importe), FiltroLineasN43.TieneDecimales(_importeFiltro));
+            if (vuelta == _vueltaPayPal) AvisoPayPal = string.Join(Environment.NewLine, avisos);
+        }
+        catch (Exception)
+        {
+            // Solo informativo: si no se puede leer PayPal, el filtro de importe sigue funcionando sin el aviso.
+            if (vuelta == _vueltaPayPal) AvisoPayPal = "";
+        }
+    }
     public bool ImporteNoValido => _importeFiltro.Trim().Length > 0 && !Formatos.LeerImporte(_importeFiltro, out _);
     public DateTime? Desde { get => _desde; set { if (Fijar(ref _desde, value)) { _desdeTexto = Texto(value); Avisar(nameof(DesdeTexto), nameof(ErrorFechas)); Filtrar(); } } }
     public DateTime? Hasta { get => _hasta; set { if (Fijar(ref _hasta, value)) { _hastaTexto = Texto(value); Avisar(nameof(HastaTexto), nameof(ErrorFechas)); Filtrar(); } } }
@@ -561,7 +596,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _estadoFiltro = Estados.First(e => e.Valor == f.Estado);
         _bancoFiltro = Bancos.FirstOrDefault(b => b.Valor == f.IdCuentaBancaria) ?? Bancos[0];
         _textoFiltro = f.Texto ?? "";
-        if (clave == "importe") _importeFiltro = "";
+        if (clave == "importe") { _importeFiltro = ""; AvisoPayPal = ""; }
         _desde = f.Desde;
         _hasta = f.Hasta;
         _desdeTexto = Texto(_desde);
@@ -577,6 +612,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _bancoFiltro = Bancos[0];
         _textoFiltro = "";
         _importeFiltro = "";
+        AvisoPayPal = "";
         _desde = null;
         _hasta = null;
         _desdeTexto = "";

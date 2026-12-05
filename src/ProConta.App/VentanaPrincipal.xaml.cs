@@ -136,6 +136,8 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Nominas.UI.VistaModelos.ModuloNominas _nominas;
     private readonly CoordinadorCorreo _coordinadorCorreo;
     private static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    /// <summary>PayPal devuelve páginas de hasta 500 movimientos: más margen que el resto de integraciones.</summary>
+    private static readonly System.Net.Http.HttpClient HttpPayPal = new() { Timeout = TimeSpan.FromSeconds(60) };
     private readonly Func<PantallaMantenimientoVM> _crearMantenimiento;
     private PantallaMantenimientoVM? _mantenimiento;
     private readonly Func<PestanaImportarContaSol> _crearImportacionContaSol;
@@ -418,9 +420,15 @@ public partial class VentanaPrincipal : Window
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.
         // Bancos (norma43 y norma43/bancos): cuentas, saldos y extractos Norma 43; los recibidos por correo usan el mismo motor.
         var importacionN43 = new ProConta.Norma43.Importacion.ServicioImportacionN43(bd);
+        // PayPal (norma43/integracion-con-paypal, entrega 1): «Descargar PayPal…» en Bancos y su conexión en Integraciones.
+        var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
+        var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
         _bancos = new ProConta.Norma43.UI.VistaModelos.ModuloBancos(importacionN43, new ProConta.Norma43.Importacion.ConsultaBancos(bd),
             new ProConta.Norma43.UI.VistaModelos.ContextoBancos(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar), _area,
-            new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this));
+            new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
+            // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
+            new ProConta.Norma43.PayPal.ServiciosContablesPayPal(new ProConta.Norma43.PayPal.ServicioExtractoPayPal(bd, cuentas),
+                new ProConta.Norma43.PayPal.ServicioReasignacionPayPal(bd, new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd)), pagosConSaldoPayPal));
         // Líneas N43 (norma43/pantallas): rejilla de movimientos con su cuenta, asiento y palabras clave; abre el Mayor y el asiento.
         var conciliacionN43 = new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd);
         _lineasN43 = new ProConta.Norma43.UI.VistaModelos.ModuloLineasN43(new ProConta.Norma43.Lineas.ConsultaLineasN43(bd), new ProConta.Norma43.Lineas.ServicioLineasN43(bd),
@@ -431,6 +439,8 @@ public partial class VentanaPrincipal : Window
                 VerAsiento = id => _mayor.VerAsientoAsync(id),
                 AbrirFacturaVenta = id => _facturacion.AbrirFactura(id),
                 AbrirFacturaCompra = id => _compras.AbrirFactura(id),
+                PagosConSaldoPayPal = async (importe, conDecimales) => (await pagosConSaldoPayPal.BuscarAsync(contexto.Contexto.IdSociedad, importe, conDecimales))
+                    .Select(p => p.Aviso).ToList(),
             },
             _area, new ProConta.Norma43.UI.Vistas.DialogosLineasN43(cuentas, () => this, new CatalogoCentrosCosteAccess(bd)), new ProConta.Norma43.Busqueda.BusquedaPorImporteN43(bd),
             new ProConta.Norma43.Remesas.ServicioRemesasN43(bd),
@@ -515,7 +525,8 @@ public partial class VentanaPrincipal : Window
             new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
-                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas }),
+                .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
+                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal) }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
         var contextoMantenimiento = new ContextoMantenimiento(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador));
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,

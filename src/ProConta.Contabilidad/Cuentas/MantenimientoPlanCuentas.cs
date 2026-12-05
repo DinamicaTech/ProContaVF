@@ -213,6 +213,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("ConfiguracionesContables", "CuentaGastosRedondeo", "IdSociedad = ?"),
         ("ConfiguracionesContables", "CuentaIngresosRedondeo", "IdSociedad = ?"),
         ("BienesInversion", "CuentaContable", "IdSociedad = ?"),
+        ("ConexionesPayPal", "CuentaSocios", "IdSociedad = ?"),
     ];
 
     /// <summary>
@@ -293,6 +294,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("ExtractosBancarios", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
         ("ExtractosBancarios", "Cuenta", "número de la cuenta bancaria del extracto, no una subcuenta"),
         ("FormasPagoSociedad", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("ConexionesPayPal", "IdCuentaBancaria", "cuenta bancaria PayPal, no una subcuenta (su 572 está en ConfiguracionesContablesCuentaBancaria)"),
         ("CuentasCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("MensajesCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("MensajesRecibidosCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),

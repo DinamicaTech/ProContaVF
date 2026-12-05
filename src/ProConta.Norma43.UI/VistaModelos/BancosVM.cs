@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Input;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Importacion;
+using ProConta.Norma43.PayPal;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.UI.Base.Comandos;
@@ -44,6 +45,8 @@ public interface IDialogosBancos : IDialogosBase
     /// <summary>Muestra las cuentas desconocidas para darlas de alta; true si se aceptan (con los datos editados).</summary>
     bool DarDeAlta(IReadOnlyList<AltaCuentaVM> altas);
     void AbrirArchivo(string ruta);
+    /// <summary>Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal), solo consulta.</summary>
+    void VerMovimientosPayPal(MovimientosPayPalVM vm);
 }
 
 /// <summary>Fila de la tabla de cuentas bancarias.</summary>
@@ -106,6 +109,8 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private readonly IDialogosBancos _dialogos;
     private readonly ContextoBancos _contexto;
     private readonly Action? _alCerrar;
+    private readonly ServicioPayPal? _paypal;
+    private readonly ServiciosContablesPayPal? _paypalContable;
     private FilaCuentaVM? _cuenta;
     private FilaLoteVM? _lote;
     private IReadOnlyList<IncidenciaLoteN43> _incidencias = [];
@@ -114,17 +119,21 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private bool _ocupado;
     private object? _vista;
 
-    public BancosVM(ServicioImportacionN43 servicio, ConsultaBancos consulta, IDialogosBancos dialogos, ContextoBancos contexto, Action? alCerrar = null)
+    public BancosVM(ServicioImportacionN43 servicio, ConsultaBancos consulta, IDialogosBancos dialogos, ContextoBancos contexto, Action? alCerrar = null,
+        ServicioPayPal? paypal = null, ServiciosContablesPayPal? paypalContable = null)
     {
+        _paypalContable = paypalContable;
         _servicio = servicio;
         _consulta = consulta;
         _dialogos = dialogos;
         _contexto = contexto;
         _alCerrar = alCerrar;
+        _paypal = paypal;
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(_cuenta?.Id));
         ImportarCommand = new ComandoDelegado(() => _ = ImportarAsync(), () => !_ocupado);
         RevertirCommand = new ComandoDelegado(() => _ = RevertirAsync(), () => !_ocupado && _lote is { Revertido: false });
         AbrirFicheroCommand = new ComandoDelegado(AbrirFichero, () => _lote?.Datos.RutaOrigen is { } r && File.Exists(r));
+        DescargarPayPalCommand = new ComandoDelegado(() => _ = DescargarPayPalAsync(), () => !_ocupado && _paypal is not null);
     }
 
     // ---------- pestaña ----------
@@ -193,6 +202,9 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     public ICommand ImportarCommand { get; }
     public ICommand RevertirCommand { get; }
     public ICommand AbrirFicheroCommand { get; }
+    public ICommand DescargarPayPalCommand { get; }
+    /// <summary>Si se ofrece «Descargar PayPal…» (la aplicación da el servicio).</summary>
+    public bool HayPayPal => _paypal is not null;
 
     public async Task CargarAsync(int? idCuenta = null)
     {
@@ -360,6 +372,168 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         {
             _ocupado = false;
             CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    // ---------- PayPal ----------
+
+    /// <summary>
+    /// «Descargar PayPal…» (norma43/integracion-con-paypal, entrega 1): descarga desde el último movimiento guardado (o desde la fecha de la
+    /// conexión) y enseña lo descargado en una vista previa. No toca extractos, imputaciones ni asientos.
+    /// </summary>
+    public async Task DescargarPayPalAsync()
+    {
+        if (_paypal is null) return;
+        _ocupado = true;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            _contexto.Avisar("Descargando los movimientos de PayPal…");
+            var r = await _paypal.DescargarAsync(_contexto.Trabajo.IdSociedad, _contexto.Actor);
+            if (!r.EsCorrecto)
+            {
+                _dialogos.MostrarErrores("No se ha podido descargar de PayPal", r.Errores, null,
+                    new OpcionMensaje("Entendido", "No se ha guardado nada de esta descarga; lo descargado antes se conserva", Principal: true, Cancelar: true));
+                return;
+            }
+            _contexto.Avisar($"PayPal: descarga {r.Valor.Texto}.");
+            var (movimientos, facturas) = await LeerPayPalAsync();
+            _dialogos.VerMovimientosPayPal(new MovimientosPayPalVM(movimientos, r.Valor, facturas, AccionesPayPal()));
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha podido descargar de PayPal", [ErrorDeExcepcion.Explicar(ex, "PayPal.GuardadoFallido",
+                "He descargado los movimientos de PayPal, pero no los he podido guardar: no se ha guardado nada de esta descarga.",
+                "La base de datos no ha aceptado los cambios (conexión perdida o base de datos ocupada).",
+                "Vuelve a pulsar «Descargar PayPal…»: lo ya guardado no se duplica. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+        }
+        finally
+        {
+            _ocupado = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>Movimientos guardados y la factura de compra que encaja con cada pago de empresa o con saldo.</summary>
+    private async Task<(IReadOnlyList<MovimientoPayPal>, IReadOnlyDictionary<string, FacturaPayPal>)> LeerPayPalAsync()
+    {
+        var movimientos = await _paypal!.MovimientosAsync(_contexto.Trabajo.IdSociedad);
+        IReadOnlyDictionary<string, FacturaPayPal> facturas = _paypalContable is null ? new Dictionary<string, FacturaPayPal>()
+            : await _paypalContable.ConSaldo.FacturasAsync(_contexto.Trabajo.IdSociedad, movimientos);
+        return (movimientos, facturas);
+    }
+
+    private AccionesPayPalVM? AccionesPayPal() => _paypalContable is null ? null : new AccionesPayPalVM
+    {
+        Marcar = MarcarPayPalAsync, CrearExtracto = CrearExtractoPayPalAsync, Reasignar = ReasignarPayPalAsync, Leer = LeerPayPalAsync,
+    };
+
+    private static readonly OpcionMensaje Entendido = new("Entendido", "Cierra el aviso", Principal: true, Cancelar: true);
+
+    /// <summary>Clic derecho › «Marcar como de empresa» / «Marcar como particular» / «Quitar la marca» (norma43/integracion-con-paypal 2026-12-05 10:58).</summary>
+    public async Task<bool> MarcarPayPalAsync(IReadOnlyList<string> ids, string? marca)
+    {
+        try
+        {
+            var r = await _paypal!.MarcarAsync(_contexto.Trabajo.IdSociedad, ids, marca, _contexto.Actor);
+            if (!r.EsCorrecto)
+            {
+                _dialogos.MostrarErrores("No se ha podido cambiar la marca", r.Errores, null, Entendido);
+                return false;
+            }
+            _contexto.Avisar(marca is null ? $"PayPal: quitada la marca de {Formatos.Plural(r.Valor, "pago", "pagos")}."
+                : $"PayPal: {Formatos.Plural(r.Valor, "pago marcado", "pagos marcados")} como {(marca == ClasificadorPayPal.MarcaEmpresa ? "de empresa" : "particulares")}.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha podido cambiar la marca", [ErrorDeExcepcion.Explicar(ex, "PayPal.MarcaFallida",
+                "No he podido guardar la marca de los pagos de PayPal: no ha cambiado nada.", "La base de datos no ha aceptado el cambio (conexión perdida o base de datos ocupada).",
+                "Vuelve a intentarlo. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// «Crear el extracto de PayPal…»: enseña lo que haría (líneas, importes, qué espera) y, si se confirma, crea el extracto de la cuenta
+    /// PayPal con los movimientos de empresa nuevos. No contabiliza: las líneas quedan en Líneas N43 como tras importar un Norma 43.
+    /// </summary>
+    public async Task<bool> CrearExtractoPayPalAsync()
+    {
+        try
+        {
+            var sim = await _paypalContable!.Extracto.SimularAsync(_contexto.Trabajo.IdSociedad);
+            if (!sim.HayCambios)
+            {
+                _dialogos.Preguntar("Crear el extracto de PayPal", sim.Texto, sim.Pendientes, Entendido);
+                return false;
+            }
+            var elegido = _dialogos.Preguntar("Crear el extracto de PayPal", sim.Texto +
+                "\n\nLa cuenta bancaria «PayPal» (con su 572 y su 555 de pendientes) se da de alta si no existe. Las recargas desde el banco y las retiradas al banco van a la cuenta puente de traspasos; " +
+                "los pagos toman la cuenta de las palabras clave o quedan sin cuenta, como tras importar un Norma 43. La parte de un pago pagada con saldo de PayPal se compensa con la cuenta de socios " +
+                "(se cambia en Parámetros › Integraciones › «PayPal · Conexión»). No se contabiliza nada. Repetirlo solo añade los movimientos nuevos.",
+                sim.Pendientes.Count > 0 ? ["Esperan:", .. sim.Pendientes] : null,
+                new OpcionMensaje("Cancelar", "No crea nada", Cancelar: true), new OpcionMensaje("Crear el extracto", "Crea el extracto de PayPal con estas líneas", Principal: true));
+            if (elegido != 1) return false;
+            var r = await _paypalContable.Extracto.CrearAsync(_contexto.Trabajo);
+            if (!r.EsCorrecto)
+            {
+                _dialogos.MostrarErrores("No se ha podido crear el extracto de PayPal", r.Errores, null, Entendido);
+                return false;
+            }
+            _contexto.Avisar($"PayPal: {r.Valor.Texto}");
+            _dialogos.Preguntar("Extracto de PayPal creado", r.Valor.Texto + "\n\nSi hay líneas de PayPal en el banco por pasar a traspaso, pulsa «Reasignar líneas de PayPal del banco…».", null, Entendido);
+            _ = CargarAsync(_cuenta?.Id);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha podido crear el extracto de PayPal", [ErrorDeExcepcion.Explicar(ex, "PayPal.ExtractoFallido",
+                "No he podido crear el extracto de PayPal: no se ha guardado nada.", "La base de datos no ha aceptado los cambios (conexión perdida o base de datos ocupada).",
+                "Vuelve a pulsar «Crear el extracto de PayPal…». Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// «Reasignar líneas de PayPal del banco…»: enseña la simulación (qué líneas pasan a traspaso, cuántas cuentas y facturas pasan a PayPal,
+    /// qué se queda y por qué) y, si se confirma, reasigna; al terminar dice lo que no se ha podido, con el motivo y qué hacer.
+    /// </summary>
+    public async Task<bool> ReasignarPayPalAsync()
+    {
+        try
+        {
+            var soc = _contexto.Trabajo.IdSociedad;
+            var sim = await _paypalContable!.Reasignacion.SimularAsync(soc);
+            var detalles = sim.Lineas.Where(l => l.Estado != EstadoReasignacionPayPal.Reasignar && l.Estado != EstadoReasignacionPayPal.YaReasignada)
+                .Select(l => $"{l.Fecha:dd/MM/yyyy} · {Formatos.Importe(l.Importe)} · {l.Motivo}").ToList();
+            if (sim.AReasignar.Count == 0)
+            {
+                _dialogos.Preguntar("Reasignar líneas de PayPal del banco", sim.Texto, detalles.Count > 0 ? detalles : null, Entendido);
+                return false;
+            }
+            var elegido = _dialogos.Preguntar("Reasignar líneas de PayPal del banco", sim.Texto +
+                "\n\nCada línea deshace su asiento (también el del ERP), pasa a traspaso y se vuelve a contabilizar; su cuenta y sus facturas pasan al pago en PayPal. " +
+                "Las líneas de trimestres cerrados que no se pueden tocar se dicen al terminar, con el motivo.",
+                detalles.Count > 0 ? ["Se quedan como están:", .. detalles] : null,
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true), new OpcionMensaje("Reasignar", "Reasigna las líneas y regenera sus asientos", Principal: true));
+            if (elegido != 1) return false;
+            _contexto.Avisar("Reasignando las líneas de PayPal del banco…");
+            var r = await _paypalContable.Reasignacion.ReasignarAsync(soc, _contexto.Actor);
+            _contexto.Avisar($"PayPal: {r.Texto}");
+            var fallos = r.NoHechas.Select(x => (x.Key, x.Value, "No reasignada")).Concat(r.SinAsiento.Select(x => (x.Key, x.Value, "Sin asiento")))
+                .Select(x => $"{x.Item3} (movimiento {x.Key}): {x.Value.Mensaje} {x.Value.AccionCorrectora}".Trim()).ToList();
+            _dialogos.Preguntar("Líneas de PayPal reasignadas", r.Texto, fallos.Count > 0 ? fallos : null, Entendido);
+            _ = CargarAsync(_cuenta?.Id);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se han podido reasignar las líneas de PayPal", [ErrorDeExcepcion.Explicar(ex, "PayPal.ReasignacionFallida",
+                "La reasignación se ha cortado: las líneas ya hechas quedan hechas y la que estaba en curso no ha cambiado.",
+                "La base de datos no ha aceptado los cambios (conexión perdida o base de datos ocupada).",
+                "Vuelve a pulsar «Reasignar líneas de PayPal del banco…»: sigue por donde se quedó. Si sigue fallando, copia el aviso y pásalo a quien te da soporte.")]);
+            return true;
         }
     }
 

@@ -44,6 +44,10 @@
         <Button DockPanel.Dock="Right" Content="Importar N43…" Style="{StaticResource Boton.Primario}" Command="{Binding ImportarCommand}"
                 pc:Iconos.Icono="{StaticResource Icono.dl}" AutomationProperties.Name="Importar N43"
                 ToolTip="{pc:Tecla Bancos.Importar, Texto='Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si trae una cuenta que no existe, te ofrece darla de alta para seguir'}" />
+        <Button DockPanel.Dock="Right" Content="Descargar PayPal…" Command="{Binding DescargarPayPalCommand}" Margin="0,0,8,0"
+                Visibility="{Binding HayPayPal, Converter={StaticResource Visible}}" AutomationProperties.Name="Descargar PayPal"
+                ToolTipService.ShowOnDisabled="True"
+                ToolTip="Descarga de PayPal los movimientos nuevos (desde el último guardado o desde la fecha de Integraciones › «PayPal · Conexión») y los enseña en una vista previa. No crea líneas de extracto ni asientos; repetirlo no duplica nada" />
         <TextBlock Text="Bancos" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
       </DockPanel>
     </Border>

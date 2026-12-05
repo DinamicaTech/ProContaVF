@@ -109,5 +109,6 @@ public sealed class ConsultaBancos(IBaseDatos bd)
         "SELECT IdIdentidadContable, Codigo, Nombre FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo LIKE '572%' AND EsImputable = True ORDER BY Codigo",
         f => new CuentaContableBanco(f.Entero("IdIdentidadContable"), f.Texto("Codigo") ?? "", f.Texto("Nombre") ?? ""), contexto.IdSociedadEjercicio));
 
-    private static string Origen(string? formato, string? version) => version == "ERP" ? "Migrado del ERP" : formato == ServicioImportacionN43.Formato ? "Fichero Norma 43" : formato ?? "";
+    private static string Origen(string? formato, string? version) => version == "ERP" ? "Migrado del ERP" : formato == ServicioImportacionN43.Formato ? "Fichero Norma 43"
+        : formato == PayPal.ServicioExtractoPayPal.Formato ? "Descargado de PayPal" : formato ?? "";
 }
