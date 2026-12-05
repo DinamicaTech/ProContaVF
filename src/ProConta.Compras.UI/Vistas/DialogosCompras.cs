@@ -354,4 +354,82 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         dialogo.Loaded += (_, _) => motivo.Focus();
         return dialogo.ShowDialog() == true ? motivo.Text.Trim() : null;
     }
+
+    public (bool TodoElEmisor, string Motivo)? PedirNoNecesitaFactura(int lineas, string? emisor, IReadOnlyList<string> motivos, string motivoPropuesto)
+    {
+        var dialogo = new DialogoProConta { Title = "No necesita factura", Owner = ventana(), Width = 560 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Lo que marques deja de contar como pendiente de reclamar y pasa a «No necesita factura», con tu nombre y la hora. «Volver a esperar factura» lo deshace.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        panel.Children.Add(new TextBlock { Text = "¿Para qué vale?", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        var solo = new RadioButton { Content = lineas == 1 ? "Solo esta línea" : $"Solo estas {lineas} líneas", IsChecked = true, Margin = new Thickness(0, 2, 0, 2),
+            ToolTip = "Marca solo las líneas seleccionadas; los movimientos futuros del mismo emisor se seguirán clasificando por sus pistas" };
+        var todo = new RadioButton { Content = emisor is null ? "Todo lo de este emisor" : $"Todo lo de este emisor ({emisor})", IsEnabled = emisor is not null, Margin = new Thickness(0, 2, 0, 2),
+            ToolTip = emisor is null
+                ? "Solo se puede con una línea, o con varias del mismo emisor, que tenga NIF de acreedor o un nombre reconocible en el texto"
+                : "Guarda una regla: este emisor no necesita factura, ahora y en los movimientos que lleguen. Se revisa o quita en «Reglas aprendidas…»" };
+        ToolTipService.SetShowOnDisabled(todo, true);
+        panel.Children.Add(solo);
+        panel.Children.Add(todo);
+        panel.Children.Add(new TextBlock { Text = "Motivo", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 12, 0, 4) });
+        var motivo = new ComboBox { ItemsSource = motivos, SelectedItem = motivos.Contains(motivoPropuesto) ? motivoPropuesto : motivos[^1], Width = 260,
+            HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Por qué no lleva factura: queda guardado con la marca o la regla" };
+        AutomationProperties.SetName(motivo, "Motivo");
+        panel.Children.Add(motivo);
+        dialogo.Content = panel;
+        var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Guarda la marca o la regla" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        aceptar.Click += (_, _) => dialogo.DialogResult = true;
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        dialogo.Loaded += (_, _) => motivo.Focus();
+        return dialogo.ShowDialog() == true ? (todo.IsChecked == true, motivo.SelectedItem as string ?? motivos[^1]) : null;
+    }
+
+    public void MostrarReglasEmisores(IReadOnlyList<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura> reglas,
+        Func<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura, Task<string?>> quitar)
+    {
+        var dialogo = new DialogoProConta { Title = "Reglas aprendidas", Owner = ventana(), Width = 760 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Emisores que guardaste con «No necesita factura… › Todo lo de este emisor». Sus cargos salen como «No necesita factura»; al quitar una regla vuelven a clasificarse por sus pistas.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var lista = new StackPanel();
+        if (reglas.Count == 0)
+            lista.Children.Add(new TextBlock { Text = "Todavía no hay reglas: se crean desde el menú contextual con «No necesita factura…».", Style = (Style)dialogo.FindResource("Texto.Apagado") });
+        foreach (var regla in reglas)
+        {
+            var fila = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var boton = new Button { Content = "Quitar", Margin = new Thickness(12, 0, 0, 0), ToolTip = "Quita la regla: los cargos de este emisor vuelven a clasificarse por sus pistas" };
+            DockPanel.SetDock(boton, Dock.Right);
+            fila.Children.Add(boton);
+            fila.Children.Add(new TextBlock
+            {
+                Text = $"{regla.Descripcion} → {regla.Motivo} · {regla.Operador} · {regla.FechaHora:dd/MM/yyyy HH:mm}",
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+            });
+            boton.Click += async (_, _) =>
+            {
+                boton.IsEnabled = false;
+                var fallo = await quitar(regla);
+                if (fallo is null) lista.Children.Remove(fila);
+                else { error.Text = fallo; error.Visibility = Visibility.Visible; boton.IsEnabled = true; }
+            };
+            lista.Children.Add(fila);
+        }
+        panel.Children.Add(new ScrollViewer { Content = lista, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var cerrar = new Button { Content = "Cerrar", Style = (Style)dialogo.FindResource("Boton.Primario"), IsDefault = true, IsCancel = true, ToolTip = "Cierra la lista" };
+        cerrar.Click += (_, _) => dialogo.DialogResult = true;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cerrar } };
+        dialogo.ShowDialog();
+    }
 }

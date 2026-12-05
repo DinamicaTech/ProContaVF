@@ -1,0 +1,229 @@
+<UserControl x:Class="ProConta.Compras.UI.Vistas.VistaPendientesBanco"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Etiqueta.Filtro" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style x:Key="Detalle.Texto" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,2,0,2" />
+    </Style>
+    <ContextMenu x:Key="Menu.PendientesBanco">
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.CopiarDatos}" Header="Copiar datos para pedir la factura" Command="{Binding CopiarDatosCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Copia la fecha, el importe, el banco, la referencia y el texto del banco de las líneas seleccionadas, para pegarlos en el correo al proveedor" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.Enlazar}" Header="Enlazar con la factura encontrada" Command="{Binding EnlazarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Enlaza la factura de compra del mismo importe que se ha encontrado con la línea, como «Buscar por importe» (solo con una seleccionada que tenga factura encontrada)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.BuscarPorImporte}" Header="Buscar por importe…" Command="{Binding BuscarPorImporteCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Líneas N43 con las líneas seleccionadas y su «Buscar por importe…», para elegir la factura a mano" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AbrirFicha}" Header="Abrir la ficha del proveedor" Command="{Binding AbrirFichaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre la ficha del tercero que coincide con el emisor (solo con una seleccionada que tenga tercero)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AbrirPdf}" Header="Abrir el PDF de su última factura" Command="{Binding AbrirPdfCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre con el visor de Windows el PDF de la última factura de compra del proveedor, para ver cómo y a quién la pide (solo con una seleccionada)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AltaProveedor}" Header="Dar de alta el proveedor…" Command="{Binding AltaProveedorCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Da de alta como acreedor (410) al emisor del banco con el nombre y el NIF leídos, que puedes corregir (solo con una seleccionada sin tercero)" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerLinea}" Header="Ver la línea N43" Command="{Binding VerLineaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Bancos › Líneas N43 con las líneas seleccionadas" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerAsiento}" Header="Ver el asiento de la 555" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el asiento con que se aparcó la línea en la 555 de su banco (solo con una seleccionada que esté en la 555)" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.NoNecesita}" Header="No necesita factura…" Command="{Binding NoNecesitaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Marca las líneas seleccionadas, o todo lo de su emisor como regla, como que no necesitan factura, con el motivo. Se deshace con «Volver a esperar factura»" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VolverAEsperar}" Header="Volver a esperar factura" Command="{Binding VolverAEsperarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Quita la marca de «No necesita factura» de las líneas seleccionadas; si las quita una regla del emisor, las marca como que sí esperan factura" />
+    </ContextMenu>
+    <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Marcado}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Situacion" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Situacion}" Value="FaltaFactura"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Situacion}" Value="Probable"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Situacion}" Value="FacturaEncontrada"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Situacion}" Value="NoNecesita"><Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="PendientesBanco.CopiarDatos" Command="{Binding CopiarDatosCommand}" />
+    <pc:Atajo Id="PendientesBanco.Enlazar" Command="{Binding EnlazarCommand}" />
+    <pc:Atajo Id="PendientesBanco.BuscarPorImporte" Command="{Binding BuscarPorImporteCommand}" />
+    <pc:Atajo Id="PendientesBanco.AbrirFicha" Command="{Binding AbrirFichaCommand}" />
+    <pc:Atajo Id="PendientesBanco.AbrirPdf" Command="{Binding AbrirPdfCommand}" />
+    <pc:Atajo Id="PendientesBanco.AltaProveedor" Command="{Binding AltaProveedorCommand}" />
+    <pc:Atajo Id="PendientesBanco.VerLinea" Command="{Binding VerLineaCommand}" />
+    <pc:Atajo Id="PendientesBanco.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="PendientesBanco.NoNecesita" Command="{Binding NoNecesitaCommand}" />
+    <pc:Atajo Id="PendientesBanco.VolverAEsperar" Command="{Binding VolverAEsperarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Reglas aprendidas…" Style="{StaticResource Boton}" Command="{Binding ReglasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Emisores que marcaste «No necesita factura» para todo lo suyo: revisarlos o quitarlos" />
+          <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Guarda en Excel las líneas que se ven, con las mismas columnas, para reclamarlas o enviarlas" />
+          <Button Content="Refrescar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a leer los movimientos del banco y a clasificarlos (F5)" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Facturas pendientes desde el banco" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Filtros -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <WrapPanel>
+        <TextBlock Text="Buscar" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="220" Margin="0,0,14,0" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar texto" VerticalContentAlignment="Center"
+                 ToolTip="Busca en el texto del banco, el emisor, el tercero y el importe" />
+        <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" AutomationProperties.Name="Banco" ToolTip="Solo los cargos de ese banco" />
+        <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Contables}" SelectedItem="{Binding Contable}" AutomationProperties.Name="Situación contable"
+                  ToolTip="Sin contabilizar, aparcados en la 555 de su banco o los dos" />
+        <ComboBox Width="140" Margin="0,0,14,0" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" AutomationProperties.Name="Tipo"
+                  ToolTip="Tipo de movimiento leído del banco: recibo, transferencia, tarjeta, cargo…" />
+        <TextBlock Text="Desde" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="100" Margin="0,0,10,0" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Desde"
+                 ToolTip="Fecha de operación desde (dd/mm/aaaa); se aplica al salir del campo" />
+        <TextBlock Text="Hasta" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="100" Margin="0,0,10,0" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Hasta"
+                 ToolTip="Fecha de operación hasta (dd/mm/aaaa); se aplica al salir del campo" />
+        <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" />
+      </WrapPanel>
+    </Border>
+
+    <!-- Pie: recuento -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center">
+        <Run Text="{Binding Recuento, Mode=OneWay}" /> · Ctrl o Mayús + clic: varias · Clic derecho: acciones sobre lo seleccionado · Solo informa: no genera asientos
+      </TextBlock>
+    </Border>
+
+    <!-- Vistas -->
+    <Border DockPanel.Dock="Left" Width="230" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo2}">
+      <ListBox ItemsSource="{Binding Vistas}" SelectedItem="{Binding VistaActiva}" BorderThickness="0" Background="Transparent" Margin="6,8" AutomationProperties.Name="Vistas"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="4,5" ToolTip="{Binding Ayuda}">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Recuento}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" VerticalAlignment="Top" Margin="8,0,0,0" />
+              <StackPanel>
+                <TextBlock Text="{Binding Nombre}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Importe}" Style="{StaticResource Texto.Apagado}" FontSize="11" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <!-- Detalle -->
+    <Border DockPanel.Dock="Right" Width="340" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1,0,0,0" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12,10">
+          <TextBlock Text="{Binding DetalleTitulo}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DetalleSituacion}" Style="{StaticResource Texto.Apagado}" Margin="0,2,0,8" />
+
+          <TextBlock Text="Texto del banco" Style="{StaticResource Texto.Seccion}" Margin="0,4,0,4" />
+          <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" CornerRadius="3">
+            <TextBox Text="{Binding DetalleTexto, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Height="Auto" Padding="0" FontFamily="Consolas" FontSize="12"
+                     AutomationProperties.Name="Texto del banco" ToolTip="El texto completo del movimiento; se puede seleccionar y copiar" />
+          </Border>
+          <ItemsControl ItemsSource="{Binding DetalleResaltado}" Margin="0,6,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource Pincel.AmbarSuave}" CornerRadius="3" Padding="6,1" Margin="0,0,6,4" ToolTip="Lo que se ha leído del texto: NIF, número de factura o referencia">
+                  <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Text="Pistas" Style="{StaticResource Texto.Seccion}" Margin="0,10,0,4" />
+          <ItemsControl ItemsSource="{Binding DetallePistas}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="0,2">
+                  <TextBlock x:Name="Puntos" DockPanel.Dock="Left" Width="40" Text="{Binding Puntos}" FontFamily="Consolas" FontWeight="SemiBold" TextAlignment="Right" Margin="0,0,8,0" />
+                  <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" />
+                </DockPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Suma}" Value="True"><Setter TargetName="Puntos" Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Resta}" Value="True"><Setter TargetName="Puntos" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding DetalleRegla}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+          <TextBlock Text="Proveedor" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
+          <TextBlock Text="{Binding DetalleProveedor}" Style="{StaticResource Detalle.Texto}" />
+          <TextBlock Text="{Binding DetalleUltima}" Style="{StaticResource Detalle.Texto}" />
+          <TextBlock Text="{Binding DetalleCorreo}" Style="{StaticResource Detalle.Texto}" />
+          <Border Background="{StaticResource Pincel.AzulSuave}" CornerRadius="3" Padding="6,2" Margin="0,4,0,0" HorizontalAlignment="Left"
+                  Visibility="{Binding DetalleRecurrente, Converter={StaticResource Visible}}"
+                  ToolTip="El proveedor sale también en Compras › Facturas recurrentes pendientes: no lo persigas dos veces">
+            <TextBlock Text="recurrente" />
+          </Border>
+          <TextBlock Text="{Binding DetalleEncontrada}" Style="{StaticResource Detalle.Texto}" Foreground="{StaticResource Pincel.Azul}" />
+
+          <TextBlock Text="Datos para pedir la factura" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
+          <TextBox Text="{Binding DetalleDatos, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Style="{StaticResource Campo.Multilinea}" MinHeight="80"
+                   AutomationProperties.Name="Datos para pedir la factura" />
+          <Button Content="Copiar" Style="{StaticResource Boton}" Command="{Binding CopiarSeleccionadaCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                  ToolTip="Copia estos datos para pegarlos en el correo al proveedor" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Refrescar" ComandoAccion="{Binding RefrescarCommand}">
+      <Grid Margin="10,8,10,8">
+        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" ClavePreferencias="compras.pendientes-banco"
+                          TituloExportacion="Facturas pendientes desde el banco" IsReadOnly="True" pc:SeleccionMarcada.Activa="True"
+                          AutomationProperties.Name="Facturas pendientes desde el banco" HorizontalScrollBarVisibility="Auto"
+                          ContextMenu="{StaticResource Menu.PendientesBanco}" RowStyle="{StaticResource Fila}">
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="102" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
+                                pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de operación del cargo" />
+            <DataGridTextColumn Header="Banco" Binding="{Binding Banco}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="banco"
+                                pc:TablaProConta.Ayuda="Cuenta bancaria del extracto" />
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo"
+                                pc:TablaProConta.Ayuda="Tipo de movimiento leído del código N43 y del texto: recibo, transferencia, tarjeta, cargo, reintegro…" />
+            <DataGridTextColumn Header="Emisor según el banco" Binding="{Binding Emisor}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="emisor"
+                                pc:TablaProConta.Ayuda="Quién cobra, leído del texto del banco (en PayPal, el del final del texto)" />
+            <DataGridTextColumn Header="Tercero" Binding="{Binding Tercero}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tercero"
+                                pc:TablaProConta.Ayuda="Proveedor o acreedor que coincide por NIF o nombre; vacío, ninguno" />
+            <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" SortMemberPath="ImporteOrden" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" pc:TablaProConta.RutaExportar="ImporteOrden"
+                                pc:TablaProConta.Ayuda="Importe del cargo" />
+            <DataGridTextColumn Header="Situación" Binding="{Binding SituacionTexto}" Width="200" ElementStyle="{StaticResource Celda.Situacion}" pc:TablaProConta.Clave="situacion"
+                                pc:TablaProConta.Ayuda="Falta factura, Probable, Factura encontrada sin enlazar o No necesita factura; «recurrente» si el proveedor sale en Facturas recurrentes pendientes" />
+            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Clave="confianza" pc:TablaProConta.Ayuda="Suma de los puntos de las pistas, de 0 a 100: 60 o más, falta factura; de 20 a 59, probable" />
+            <DataGridTextColumn Header="Pista principal" Binding="{Binding Pista}" Width="1.3*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pista"
+                                pc:TablaProConta.Ayuda="La pista que más pesa; todas, con sus puntos, en el detalle" />
+            <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
+                                pc:TablaProConta.Ayuda="Sin contabilizar o aparcada con asiento en la 555 de partidas pendientes de su banco" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </Grid>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>
