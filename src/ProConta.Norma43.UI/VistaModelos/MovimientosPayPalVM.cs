@@ -114,8 +114,8 @@ public sealed class FilaMovimientoPayPalVM(MovimientoPayPal m, MovimientoPayPal?
 
     public string Referencia => Datos.IdTransaccion;
 
-    /// <summary>Texto en que busca el filtro.</summary>
-    internal string Busqueda { get; } = string.Join(" ", m.IdTransaccion, m.IdReferencia, m.ReferenciaBanco, m.NombreContraparte, m.CorreoContraparte, m.Articulo, m.NumeroFactura,
+    /// <summary>Texto en que busca el filtro; un pago también se encuentra por la referencia del banco de su recarga (la del cargo en el extracto).</summary>
+    internal string Busqueda { get; } = string.Join(" ", m.IdTransaccion, m.IdReferencia, m.ReferenciaBanco, recarga?.ReferenciaBanco, m.NombreContraparte, m.CorreoContraparte, m.Articulo, m.NumeroFactura,
         m.Evento, EventosPayPal.Nombre(m.Evento), m.Moneda, m.TipoInstrumento, m.SubtipoInstrumento, Formatos.Importe(m.Importe),
         m.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture), m.Fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
 }
