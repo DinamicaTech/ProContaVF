@@ -150,6 +150,7 @@ public static class CatalogoMigraciones
         MigracionesRevisionRenta.RevisionRenta,
         MigracionesContabilidad.PlantillasSistemaEditables,
         MigracionesCompras.FacturasPendientesBanco,
+        MigracionesContabilidad.FormasAsientoRevisadas,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

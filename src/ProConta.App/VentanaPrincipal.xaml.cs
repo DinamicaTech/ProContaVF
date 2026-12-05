@@ -106,6 +106,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Asientos.ModuloAsientos _asientos;
     private readonly ProConta.Contabilidad.UI.Diario.ModuloDiario _diario;
     private readonly ProConta.Contabilidad.UI.ListaAsientos.ModuloListaAsientos _listaAsientos;
+    private readonly ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos _tipologiasAsientos;
     private readonly ProConta.Contabilidad.UI.Liquidacion.ModuloLiquidacionIva _liquidacionIva;
     private readonly ProConta.Contabilidad.UI.ModelosTributarios.ModuloModelosTributarios _modelos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
@@ -578,6 +579,20 @@ public partial class VentanaPrincipal : Window
             Anular = anularAsiento,
         };
         var abrirListaAsientos = new ComandoDelegado(() => _listaAsientos.Abrir());
+        // Tipologías de asientos (contabilidad/asientos/analisis-por-tipologia-de-asientos): una muestra por forma de asiento para revisar pocos;
+        // mismo permiso que Asientos (ninguno propio) y mismas fuentes; «Ver los asientos» abre la pantalla Asientos filtrada.
+        _tipologiasAsientos = new ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos(
+            new ProConta.Contabilidad.UI.Diario.ContextoDiario(new ProConta.Contabilidad.Diario.FuenteDiarioAccess(bd), new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar),
+            new ProConta.Contabilidad.TipologiasAsientos.FuenteTipologiasAccess(bd),
+            _area, new ProConta.Contabilidad.UI.Diario.DialogosDiario(cuentas, new CatalogoCentrosCosteAccess(bd), () => this))
+        {
+            ListaAsientos = _listaAsientos,
+            Asientos = _asientos,
+            Enlaces = _enlacesOrigen,
+            AbrirFichero = _diario.AbrirFichero,
+        };
+        var abrirTipologias = new ComandoDelegado(() => _tipologiasAsientos.Abrir());
         var abrirDiario = new ComandoDelegado(() => _diario.Abrir());
         accionesPlantillas.VerAsientos = nombre => _diario.AbrirConPlantilla(nombre);
         // Liquidación de IVA (contabilidad/procesos/liquidacion-iva): un asiento por trimestre, como lote regenerable; activa el trimestre siguiente.
@@ -921,6 +936,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Asientos", null, true, false,
                 "Los asientos por fecha de grabación, para revisar lo que se ha hecho: vistas rápidas (hoy, para revisar, sin revisar…), marca de revisado (F4), filtros, agrupación y el origen de cada asiento",
                 abrirListaAsientos, EsHija: true),
+            new OpcionNavegacion("Tipologías de asientos", null, true, false,
+                "Una fila por cada forma distinta de asiento (programa, tipología y lado y cuenta de cada apunte) con un asiento de muestra: revisar pocos y dar por buenos todos los de su forma (F4); " +
+                "varias formas en una tipología, contraste con ContaSol y formas nuevas tras revisar",
+                abrirTipologias, EsHija: true),
             new OpcionNavegacion("Liquidación de IVA", null, true, false,
                 "Procesos contables › Liquidación de IVA: un asiento por trimestre que salda las 472 y 477, lleva lo no deducible a la 6341 y el resultado a la 4750 o la 4700; importe ajustable a lo presentado y activación del trimestre siguiente",
                 abrirLiquidacionIva, EsHija: true),

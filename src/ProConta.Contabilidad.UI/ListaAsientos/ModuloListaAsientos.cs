@@ -69,6 +69,13 @@ public sealed class ModuloListaAsientos(ContextoDiario contexto, IAnfitrionPesta
         if (_pestana is not null) _ = _pestana.Modelo.CargarAsync();
     }
 
+    /// <summary>Abre la pantalla (o la activa) con solo estos asientos y la etiqueta <paramref name="texto"/>.</summary>
+    public void AbrirConAsientos(IReadOnlyCollection<int> ids, string texto)
+    {
+        Abrir();
+        _pestana?.Modelo.FiltrarPorAsientos(ids, texto);
+    }
+
     public void Abrir()
     {
         if (_pestana is not null)
