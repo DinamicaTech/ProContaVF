@@ -1,5 +1,6 @@
 using System.Globalization;
 using ProConta.Facturacion.Programadas;
+using ProConta.Facturacion.Programadas.Revision;
 using ProConta.Implantacion.ContaSol;
 
 namespace ProConta.Implantacion.ERP;
@@ -83,11 +84,13 @@ internal sealed partial class EjecucionErp
                 await s.EjecutarAsync(
                     "INSERT INTO FacturasProgramadas (IdSociedadEjercicio, IdCliente, IdSerie, TipoFactura, FechaInicio, FechaFin, DiaEmision, ProximaFechaEmision, TipoRetencion, " +
                     "Descripcion, NotasInternas, Activa, FechaAlta, OperadorAlta, Historial, EnviarPorEmail, PeriodoDesde, PeriodoHasta, NumeroRepeticiones, FacturasGeneradas, AlGenerar, Version, Periodicidad, FormaDePago, DiaDePago, " +
-                    "DescripcionAbreviada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "DescripcionAbreviada, FechaProximaRevision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     idEj, idCliente, serie, "F1", inicio, null, (byte)proxima.Day, proxima, (float)tipoRetencion,
                     ReglasErp.Recortar(p.T("DescripcionFactura") ?? p.T("Descripcion"), 255), notas, true, p.F("FechaCreacion") ?? ahora.Date, Operador,
                     $"{ahora:dd/MM/yyyy HH:mm} · {Operador} · Migrada del ERP (programada {id}, {generadas} facturas generadas).", false, periodoDesde, periodoHasta, repeticiones, generadas,
-                    "BORRADOR", 0, periodicidad.Codigo, formaPago, diaPago, abreviada);
+                    "BORRADOR", 0, periodicidad.Codigo, formaPago, diaPago, abreviada,
+                    // Revisión IPC/IRAV (facturacion/contratos 2026-12-04 19:12): la Referencia1 «MMNOMBREDD» da el mes; el índice lo elige el operador.
+                    CalculoRevision.ProximaRevisionDesdeReferencia(p.T("Referencia1"), ahora.Date));
                 var nuevo = await s.UltimoIdAsync();
                 var n = 1;
                 foreach (var (l, c) in lineas)

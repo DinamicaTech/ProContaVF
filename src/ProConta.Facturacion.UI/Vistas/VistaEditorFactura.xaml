@@ -225,6 +225,69 @@
                 </StackPanel>
               </Border>
 
+              <!-- Revisión IPC/IRAV de una programada (facturacion/contratos 2026-12-04 19:12) -->
+              <Border Style="{StaticResource Tarjeta.Factura}" Visibility="{Binding HayRevisionRenta, Converter={StaticResource Visible}}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Content="Revisiones IPC/IRAV" Command="{Binding AbrirRevisionesCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Center"
+                            ToolTip="Abre la pantalla de revisiones de renta, con el aviso al inquilino y las acciones de aplazar o modificar" />
+                    <TextBlock Text="Revisión IPC/IRAV" Style="{StaticResource Titulo.Tarjeta}" />
+                  </DockPanel>
+                  <WrapPanel>
+                    <StackPanel Style="{StaticResource Bloque.Campo}">
+                      <TextBlock Text="Índice" Style="{StaticResource Etiqueta.Campo}" />
+                      <ComboBox Width="150" ItemsSource="{Binding OpcionesIndice}" SelectedIndex="{Binding IndiceRevisionElegido}" IsEnabled="{Binding Editable}"
+                                ToolTip="Con qué se revisa la renta cada año: IPC (locales y pisos con contrato anterior al 26/05/2023) o IRAV (pisos con contrato desde esa fecha). Sin revisión, no se revisa" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Bloque.Campo}">
+                      <TextBlock Text="Próxima revisión" Style="{StaticResource Etiqueta.Campo}" />
+                      <TextBox Width="90" Text="{Binding ProximaRevision, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
+                               ToolTip="Mes y año de la próxima revisión (mm/aaaa); siempre a día 1. Al aplicar una revisión pasa al año siguiente" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Bloque.Campo}">
+                      <TextBlock Text="Cómo se avisa al inquilino" Style="{StaticResource Etiqueta.Campo}" />
+                      <WrapPanel Margin="0,4,0,0">
+                        <RadioButton Content="Correo" IsChecked="{Binding AvisoCorreo}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision" Margin="0,0,14,0"
+                                     ToolTip="El aviso se envía por correo con la plantilla, a los emails del cliente marcados para facturas" />
+                        <RadioButton Content="A mano (WhatsApp…)" IsChecked="{Binding AvisoMano}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision"
+                                     ToolTip="El programa prepara un texto corto para copiarlo y enviarlo por WhatsApp, SMS o carta" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </WrapPanel>
+                  <DockPanel Visibility="{Binding TextoSugerencia, Converter={StaticResource Visible}}" Margin="0,0,0,4">
+                    <Button DockPanel.Dock="Right" Content="Usar la sugerencia" Command="{Binding UsarSugerenciaCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Top" Margin="8,0,0,0"
+                            ToolTip="Pone el índice sugerido; se guarda con «Guardar»" />
+                    <TextBlock Text="{Binding TextoSugerencia}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding TextoRevision}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                  <TextBlock Text="Líneas que se revisan" Style="{StaticResource Etiqueta.Campo}" />
+                  <ItemsControl ItemsSource="{Binding LineasRevisa}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <DockPanel Margin="0,1">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Precio}" Style="{StaticResource Texto.Importe}" Width="100" />
+                          <CheckBox IsChecked="{Binding Revisa}" IsEnabled="{Binding Editable}" ToolTip="{Binding Ayuda}" ToolTipService.ShowOnDisabled="True">
+                            <TextBlock Text="{Binding Concepto}" TextWrapping="Wrap" />
+                          </CheckBox>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="«Revisa» viene marcada en las líneas nuevas; desmarcada, la línea conserva su precio en las revisiones. Los suplidos nunca se revisan."
+                             Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                  <StackPanel Visibility="{Binding HayHistorialRevisiones, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+                    <TextBlock Text="Revisiones" Style="{StaticResource Etiqueta.Campo}" />
+                    <ItemsControl ItemsSource="{Binding HistorialRevisiones}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding}" FontSize="{StaticResource Letra.Pequena}" TextWrapping="Wrap" Margin="0,1" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
               <!-- Historial de una factura: termina a la altura de «Datos de la factura» y tiene su propio desplazamiento -->
               <Border Style="{StaticResource Tarjeta.Factura}" Visibility="{Binding EsFactura, Converter={StaticResource Visible}}">
                 <Border.Height>

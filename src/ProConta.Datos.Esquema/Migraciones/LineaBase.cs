@@ -147,6 +147,10 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.RevisionAsientos,
         MigracionesPlataforma.AccesosRapidos,
         MigracionesDividendos.AnticipoPorParticipacion,
+        MigracionesRevisionRenta.RevisionRenta,
+        MigracionesContabilidad.PlantillasSistemaEditables,
+        MigracionesCompras.FacturasPendientesBanco,
+        MigracionesContabilidad.FormasAsientoRevisadas,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

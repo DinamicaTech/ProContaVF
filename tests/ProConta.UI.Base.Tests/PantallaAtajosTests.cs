@@ -111,7 +111,7 @@ public class PantallaAtajosTests
         vm.CargarAsync(false).GetAwaiter().GetResult();
         vm.FiltrarPorTecla("F4");
         var visibles = vm.Filas.Cast<FilaAtajoVM>().Select(f => f.Id).ToList();
-        Assert.Equal(["Asientos.Revisado", "Campo.AbrirBuscador", "Diario.Puntear", "Mayor.Puntear"], visibles.Order().ToList());
+        Assert.Equal(["Asientos.Revisado", "Campo.AbrirBuscador", "Diario.Puntear", "Mayor.Puntear", "Tipologias.Revisada"], visibles.Order().ToList());
         vm.Busqueda = "PalabrasClave";
         Assert.Equal("LineasN43.PalabrasClave", Assert.Single(vm.Filas.Cast<FilaAtajoVM>()).Id);
         vm.Busqueda = "";

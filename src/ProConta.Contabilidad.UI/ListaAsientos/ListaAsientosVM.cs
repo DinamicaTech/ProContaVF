@@ -104,6 +104,8 @@ public sealed class ListaAsientosVM : ModeloVista
     private string? _errorFechas;
     private AgrupacionAsientos _agrupacion = AgrupacionAsientos.Ninguna;
     private AsientoDiario? _lote;
+    private HashSet<int>? _ids;
+    private string? _textoIds;
 
     public ListaAsientosVM(ContextoDiario contexto, IDialogosDiario dialogos, Func<DateTimeOffset>? ahora = null)
     {
@@ -138,7 +140,7 @@ public sealed class ListaAsientosVM : ModeloVista
         NuevoAsientoCommand = new ComandoDelegado(() => NuevoAsiento?.Invoke(), () => NuevoAsiento is not null);
         BorradosCommand = new ComandoDelegado(() => _ = VerBorradosAsync());
         ExportarCommand = new ComandoDelegado(() => _ = ExportarAsync(), () => _lista.Count > 0);
-        QuitarLoteCommand = new ComandoDelegado(() => { _lote = null; Filtrar(); });
+        QuitarLoteCommand = new ComandoDelegado(() => { _lote = null; _ids = null; _textoIds = null; Filtrar(); });
 
         AccionVer = new("Ver el asiento", "Abre el asiento en la pantalla de asiento, en una pestaña (doble clic)", () => Abrir(modificar: false));
         AccionModificar = new("Modificar el asiento…", "Abre el asiento para cambiarlo: pide el motivo y solo guarda si cuadra", () => Abrir(modificar: true));
@@ -259,8 +261,23 @@ public sealed class ListaAsientosVM : ModeloVista
     public bool PuedeOrdenar => !Agrupado;
 
     /// <summary>«Ver los demás asientos del lote» puesto: su texto (null si no).</summary>
-    public string? FiltroLote => _lote is { } l ? $"Lote: {CalculadoraAsientos.Tipo(l)} · {CalculadoraAsientos.Lote(l)}" : null;
-    public bool HayFiltroLote => _lote is not null;
+    public string? FiltroLote => _lote is { } l ? $"Lote: {CalculadoraAsientos.Tipo(l)} · {CalculadoraAsientos.Lote(l)}" : _textoIds;
+    public bool HayFiltroLote => _lote is not null || _ids is not null;
+
+    /// <summary>
+    /// Deja en la lista solo estos asientos (la pantalla Tipologías de asientos, «Ver los asientos en la pantalla Asientos»), con la
+    /// etiqueta que se quita con ✕. Quita la vista rápida y el ejercicio para que salgan todos.
+    /// </summary>
+    public void FiltrarPorAsientos(IReadOnlyCollection<int> ids, string texto)
+    {
+        _lote = null;
+        _ids = ids.ToHashSet();
+        _textoIds = $"{texto} · {Formatos.Plural(_ids.Count, "asiento", "asientos")}";
+        _vista = VistaAsientos.Todos;
+        _ejercicio = TodosLosEjercicios;
+        Avisar(nameof(Vista), nameof(Ejercicio));
+        Filtrar();
+    }
 
     private static bool LeerFecha(string texto, out DateTime? fecha)
     {
@@ -294,7 +311,8 @@ public sealed class ListaAsientosVM : ModeloVista
         _errorFechas = filtro is null ? "Fecha no válida: escribe dd/mm/aaaa" : null;
         filtro ??= new FiltroAsientos { Vista = _vista };
         var hoy = Hoy;
-        var base_ = _lote is { } l ? _datos.Asientos.Where(a => a.IdAsiento == l.IdAsiento || CalculadoraAsientos.MismoLote(a, l)) : _datos.Asientos;
+        var base_ = _lote is { } l ? _datos.Asientos.Where(a => a.IdAsiento == l.IdAsiento || CalculadoraAsientos.MismoLote(a, l))
+            : _ids is { } ids ? _datos.Asientos.Where(a => ids.Contains(a.IdAsiento)) : _datos.Asientos;
         var recuentos = CalculadoraAsientos.Recuentos(base_, filtro, hoy);
         foreach (var v in TodasLasVistas)
         {
@@ -318,13 +336,13 @@ public sealed class ListaAsientosVM : ModeloVista
     }
 
     public bool HayFiltros => !string.IsNullOrWhiteSpace(_texto) || _tipo != TodosTexto || _operador != TodosTexto || _ejercicio != TodosLosEjercicios
-        || _fechaDesde.Length + _fechaHasta.Length + _grabadoDesde.Length + _grabadoHasta.Length > 0 || _lote is not null || _vista != VistaAsientos.Todos;
+        || _fechaDesde.Length + _fechaHasta.Length + _grabadoDesde.Length + _grabadoHasta.Length > 0 || _lote is not null || _ids is not null || _vista != VistaAsientos.Todos;
 
     private void QuitarFiltros()
     {
         _texto = ""; _tipo = TodosTexto; _operador = TodosTexto; _ejercicio = TodosLosEjercicios;
         _fechaDesde = _fechaHasta = _grabadoDesde = _grabadoHasta = "";
-        _lote = null; _vista = VistaAsientos.Todos;
+        _lote = null; _ids = null; _textoIds = null; _vista = VistaAsientos.Todos;
         Avisar(nameof(TextoFiltro), nameof(Tipo), nameof(Operador), nameof(Ejercicio), nameof(FechaDesde), nameof(FechaHasta), nameof(GrabadoDesde), nameof(GrabadoHasta), nameof(Vista));
         Filtrar();
     }
@@ -504,6 +522,7 @@ public sealed class ListaAsientosVM : ModeloVista
     {
         if (Uno is not { EsAutomatico: true } a) return;
         _lote = a;
+        _ids = null; _textoIds = null;
         _vista = VistaAsientos.Todos;
         Avisar(nameof(Vista));
         Filtrar();

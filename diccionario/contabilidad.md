@@ -1312,8 +1312,8 @@ Relaciones:
 | Operador | TEXT(100) | sí |  | Operador que lo confirmó o corrigió por última vez. |
 | FechaHoraConfirmacion | DATETIME | no |  | Fecha y hora de la última confirmación. |
 | CuentaAnticipo | TEXT(10) | sí |  | Cuenta de anticipos de dividendos imputada en el reparto (vacía: sin anticipo). |
-| IdSocioAnticipo | LONG | sí |  | Socio a cuya 526 se imputa el anticipo (Socios.IdSocio). |
-| ImporteAnticipo | CURRENCY | sí |  | Importe del anticipo imputado: cuenta como pagado a cuenta de ese socio. |
+| IdSocioAnticipo | LONG | sí |  | Socio a cuya 526 se imputa todo el anticipo (Socios.IdSocio). Vacío con anticipo: «Todos, por participación», repartido por el % de los socios del reparto (ver RepartosDividendosSocios.AnticipoImputado). |
+| ImporteAnticipo | CURRENCY | sí |  | Importe total del anticipo imputado en el reparto (al Haber de la cuenta de anticipos); cada socio lleva su parte en RepartosDividendosSocios.AnticipoImputado. |
 
 Índices:
 - FK_RepartosDividendos_Asiento: IdAsiento
@@ -1342,6 +1342,7 @@ Relaciones:
 | CuentaDividendos | TEXT(10) | no |  | Subcuenta 526 del socio usada en el asiento. |
 | CuentaRetencion | TEXT(10) | no |  | Subcuenta 4751 del socio usada en el asiento. |
 | PagadoACuenta | CURRENCY | sí |  | Pagos a cuenta (y anticipo) que el reparto imputa al socio, como mucho su neto. Neto − PagadoACuenta es lo que quedó pendiente de pago en su 526. |
+| AnticipoImputado | CURRENCY | sí |  | Parte del anticipo de la cuenta de anticipos de dividendos (551) que el reparto imputa al socio: va al Debe de su 526 y está incluida en PagadoACuenta. Vacío: ninguna. |
 
 Índices:
 - FK_RepartosDividendosSocios_Reparto: IdRepartoDividendos

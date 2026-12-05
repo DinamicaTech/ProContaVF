@@ -124,6 +124,9 @@ public static class SemillaPlantillasAsiento
             int id;
             if (await IdAsync(s, nombre) is int existente)
             {
+                // Una plantilla de sistema cambiada por el administrador no la pisa el catálogo (mantenimiento 2026-12-04 19:31).
+                if (s.LeerEsquema().ExisteColumna("PlantillasAsiento", "CambiadaAMano")
+                    && await s.EscalarAsync("SELECT CambiadaAMano FROM PlantillasAsiento WHERE IdPlantillaAsiento = ?", existente) is true) continue;
                 id = existente;
                 await s.EjecutarAsync(
                     "UPDATE PlantillasAsiento SET Descripcion = ?, Tipo = ?, Clase = ?, Origen = ?, ClaveProceso = ?, ReglaFecha = ?, AgruparPorCuenta = ?, MotivoPropuesto = ?, Ejemplo = ?, Orden = ? " +

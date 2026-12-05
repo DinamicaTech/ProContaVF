@@ -56,6 +56,8 @@ public sealed class ApunteDiario
     public DateTime? Vencimiento { get; init; }
     public int? IdCentroCoste { get; init; }
     public string CentroCoste { get; init; } = "";
+    /// <summary>Apuntes.TipoApunte: 0 ordinario, 1 ajuste de redondeo (<see cref="Asientos.TipoApunte"/>).</summary>
+    public byte TipoApunte { get; init; }
     public bool Punteado { get; set; }
     public AsientoDiario Asiento { get; internal set; } = null!;
 

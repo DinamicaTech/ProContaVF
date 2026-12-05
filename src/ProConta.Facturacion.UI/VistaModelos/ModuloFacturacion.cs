@@ -28,7 +28,8 @@ public sealed record ServiciosFacturacion(
     ICatalogoCentrosCoste CentrosCoste,
     ServicioProgramadas Programadas,
     ServicioPdfFacturas Pdf,
-    ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null);
+    ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null,
+    ProConta.Facturacion.Programadas.Revision.ServicioRevisionesRenta? Revisiones = null);
 
 /// <summary>Lo elegido en «Añadir línea»: un concepto del catálogo o, con null, una línea sin concepto que se escribe a mano.</summary>
 public sealed record EleccionConcepto(Concepto? Concepto);
@@ -68,6 +69,15 @@ public interface IDialogosFacturacion : IDialogosBase
 
     /// <summary>Fechas de entrada de las reservas que se importan de Avaibook; null si se cancela.</summary>
     (DateTime Desde, DateTime Hasta)? ElegirFechasImportacion(DateTime desde, DateTime hasta);
+
+    /// <summary>Pide un porcentaje (puede ser negativo, con hasta dos decimales); null si se cancela.</summary>
+    decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual) => null;
+
+    /// <summary>Fecha del aviso y, opcional, cómo se avisó (WhatsApp, carta…); null si se cancela.</summary>
+    (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy) => null;
+
+    /// <summary>Copia un texto al portapapeles de Windows; devuelve si se ha podido.</summary>
+    bool CopiarTexto(string texto) => false;
 }
 
 /// <summary>
@@ -84,6 +94,7 @@ public sealed class ModuloFacturacion
     private ListadoFacturasVM? _listado;
     private ListadoProgramadasVM? _programadas;
     private ListadoVentasVM? _ventas;
+    private RevisionesRentaVM? _revisiones;
 
     public ModuloFacturacion(ServiciosFacturacion servicios, IAnfitrionPestanas anfitrion, IDialogosFacturacion dialogos, Action<int> abrirFichaTercero)
     {
@@ -149,6 +160,35 @@ public sealed class ModuloFacturacion
     }
 
     internal void ProgramadasCerrado() => _programadas = null;
+
+    /// <summary>Abre (o activa) la pestaña «Revisiones IPC/IRAV» (facturacion/contratos 2026-12-04 19:12).</summary>
+    public void AbrirRevisiones()
+    {
+        if (_s.Revisiones is null) return;
+        if (_revisiones is not null)
+        {
+            _anfitrion.Activar(_revisiones);
+            _ = _revisiones.CargarAsync();
+            return;
+        }
+        _revisiones = new RevisionesRentaVM(this);
+        _anfitrion.Abrir(_revisiones);
+        _ = _revisiones.CargarAsync();
+    }
+
+    internal void RevisionesCerrado() => _revisiones = null;
+
+    /// <summary>Ha cambiado alguna revisión (o los precios de una programada por ella): se refrescan las pantallas abiertas.</summary>
+    internal void RevisionesCambiadas()
+    {
+        _ = _revisiones?.CargarAsync(preparar: false);
+        _ = _programadas?.CargarAsync();
+        foreach (var e in _editores.Where(e => e.IdProgramada > 0 && !e.TieneCambios).ToList()) _ = e.CargarProgramadaAsync(e.IdProgramada);
+        RevisionesActualizadas?.Invoke();
+    }
+
+    /// <summary>Avisa a Inicio de que han cambiado las revisiones, para que refresque su tarjeta.</summary>
+    public event Action? RevisionesActualizadas;
 
     /// <summary>Abre (o activa) la pestaña Ventas por facturar.</summary>
     public void AbrirVentas()
@@ -312,6 +352,7 @@ public sealed class ModuloFacturacion
     internal void ProgramadaCambiada(int? idProgramada = null)
     {
         _ = _programadas?.CargarAsync(idProgramada);
+        _ = _revisiones?.CargarAsync();
         RefrescarVentasTerceros();
     }
 

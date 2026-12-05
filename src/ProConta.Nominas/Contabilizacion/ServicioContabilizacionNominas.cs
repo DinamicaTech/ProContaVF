@@ -317,11 +317,15 @@ public sealed class ServicioContabilizacionNominas(IBaseDatos bd, IMotorAsientos
     /// <summary>
     /// Carga <paramref name="lineas"/> en la copia de la sociedad de la plantilla de sistema «Nómina» (la crea si no la tiene; si la tiene,
     /// sustituye sus líneas). La usa la migración del ERP con las líneas convertidas de PlantillasApuntes. Devuelve el id de la plantilla.
+    /// Si el administrador ya la ha cambiado en el mantenimiento (CambiadaAMano), no la toca (contabilidad/plantillas-asiento/mantenimiento
+    /// 2026-12-04 19:31): sus cambios mandan sobre las líneas del ERP.
     /// </summary>
     public Task<int> CargarPlantillaAsync(string idSociedad, IReadOnlyList<LineaPlantilla> lineas, bool agruparPorCuenta = false) => bd.EnTransaccionAsync(async s =>
     {
         var id = await s.ConsultarPrimeroAsync("SELECT IdPlantillaAsiento FROM PlantillasAsiento WHERE Tipo = 'SISTEMA' AND ClaveProceso = ? AND IdSociedad = ?",
             f => (int?)f.Entero("IdPlantillaAsiento"), PlantillaNomina.ClaveProceso, idSociedad);
+        if (id is int cambiada && await s.EscalarAsync("SELECT CambiadaAMano FROM PlantillasAsiento WHERE IdPlantillaAsiento = ?", cambiada) is true)
+            return cambiada;
         if (id is int existente)
         {
             await s.EjecutarAsync("UPDATE PlantillasAsiento SET Descripcion = ?, AgruparPorCuenta = ?, Activa = True WHERE IdPlantillaAsiento = ?",

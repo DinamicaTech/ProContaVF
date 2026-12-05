@@ -100,6 +100,10 @@ public sealed class ServicioFacturasRecurrentes(IBaseDatos bd, Func<DateTime>? h
         (await s.ConsultarAsync("SELECT IdProveedor, Periodo FROM FacturasRecurrentesDescartadas WHERE IdSociedad = ?",
             f => (f.Entero("IdProveedor"), DetectorFacturasRecurrentes.Periodo(f.Fecha("Periodo"))), idSociedad)).ToHashSet();
 
+    /// <summary>Ruta del PDF de una factura de compra, localizada como en Facturas recibidas; null si no tiene o no se encuentra (Facturas pendientes desde el banco).</summary>
+    public Task<string?> RutaPdfAsync(string idSociedad, int idRegistro, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync<string?>(async s => (await PdfsAsync(s, idSociedad, [idRegistro])).GetValueOrDefault(idRegistro), cancelacion);
+
     /// <summary>Ruta del PDF de cada factura, localizada como en Facturas recibidas (en la carpeta de compras de su ejercicio).</summary>
     private async Task<IReadOnlyDictionary<int, string>> PdfsAsync(ISesionDatos s, string idSociedad, IReadOnlyList<int> registros)
     {

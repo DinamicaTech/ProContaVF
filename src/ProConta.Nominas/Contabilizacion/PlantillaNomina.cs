@@ -32,6 +32,10 @@ public static partial class PlantillaNomina
     /// (nombre como lo trae la gestoría), CuentaContable (la 465), IdTrabajador (código en la gestoría), DNI y TipoPaga. La fecha la pone
     /// el motor de plantillas (campo Fecha, dd/mm/aaaa). Un importe que no viene vale 0.
     /// </summary>
+    /// <summary>Los campos que da cada nómina a las fórmulas (los de <see cref="Registro"/>), para comprobar la plantilla en el mantenimiento.</summary>
+    public static IReadOnlyList<string> Campos { get; } =
+        ["Trabajador", "CuentaContable", "IdTrabajador", "DNI", "TipoPaga", .. CamposNomina.Importes.Select(c => c.Nombre)];
+
     public static RegistroProceso Registro(NominaContable n)
     {
         var campos = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)

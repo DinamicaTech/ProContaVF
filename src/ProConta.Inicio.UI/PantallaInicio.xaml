@@ -384,6 +384,29 @@
         <TextBlock Visibility="{Binding TodoOculto, Converter={StaticResource Visible}}" Style="{StaticResource Vacio.Tarjeta}"
                    Text="Has ocultado todos los bloques. Pulsa «Personalizar…» para volver a mostrar los que quieras." />
 
+        <!-- Revisiones de renta IPC/IRAV por avisar (facturacion/contratos 2026-12-04 19:12): solo si hay alguna -->
+        <Border Style="{StaticResource Tarjeta.Inicio}" Margin="0,0,0,14" DataContext="{Binding Fase4}" Visibility="{Binding HayRevisiones, Converter={StaticResource Visible}, FallbackValue=Collapsed}"
+                AutomationProperties.Name="Revisiones de renta IPC/IRAV">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Content="Abrir «Revisiones IPC/IRAV»" Command="{Binding AbrirRevisionesCommand}" Style="{StaticResource Boton.Pequeno}"
+                      ToolTip="Abre Facturación › Revisiones IPC/IRAV para enviar los avisos, copiarlos o aplazar" />
+              <TextBlock Text="Revisiones de renta IPC/IRAV" Style="{StaticResource Titulo.Tarjeta}" />
+              <TextBlock Text="{Binding TituloRevisiones}" Style="{StaticResource Nota.Tarjeta}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Revisiones.Lineas}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="{StaticResource Letra.Normal}" Margin="0,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding NotaRevisiones}" Foreground="{StaticResource Pincel.RojoSaldo}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding NotaRevisiones, Converter={StaticResource Visible}}" />
+            <TextBlock Text="El programa mira al abrirse, una vez al día, las programadas cuya revisión cae en los próximos 50 días y consulta el índice del INE. Por ley el aviso va al menos 30 días antes; el incremento se aplica solo en su mes, aunque no hagas nada."
+                       Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+
         <!-- Indicadores -->
         <ItemsControl x:Name="Indicadores" ItemsSource="{Binding Indicadores}" Margin="0,0,0,4" Visibility="{Binding VerIndicadores, Converter={StaticResource Visible}}">
           <ItemsControl.ItemsPanel>

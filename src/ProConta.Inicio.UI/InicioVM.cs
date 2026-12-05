@@ -49,7 +49,14 @@ public sealed record AccionesInicio(
     /// true si ha hecho algo y hay que volver a revisar la salud.
     /// </summary>
     public Func<Task<bool>>? CompensarComisiones { get; init; }
+    /// <summary>Facturación › Revisiones IPC/IRAV (facturacion/contratos 2026-12-04 19:12).</summary>
+    public Action? AbrirRevisionesRenta { get; init; }
+    /// <summary>Revisiones de renta por avisar para la tarjeta de Inicio; null si no hay revisiones en el programa.</summary>
+    public Func<Task<ResumenRevisionesInicio>>? LeerRevisionesRenta { get; init; }
 }
+
+/// <summary>Lo que enseña la tarjeta «Revisiones de renta IPC/IRAV»: cuántas por avisar y una línea por cada una (cliente, revisión y plazo).</summary>
+public sealed record ResumenRevisionesInicio(int PorAvisar, int FueraDePlazo, IReadOnlyList<string> Lineas);
 
 /// <summary>Bloque de la pantalla que se puede ocultar con «Personalizar…».</summary>
 public sealed record BloqueInicio(string Clave, string Nombre, string Ayuda);

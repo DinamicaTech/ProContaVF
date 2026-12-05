@@ -31,6 +31,10 @@
     <pc:Atajo Id="Programadas.Generar" Command="{Binding GenerarCommand}" />
     <pc:Atajo Id="Programadas.Nueva" Command="{Binding NuevaCommand}" />
     <pc:Atajo Id="Programadas.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
+    <pc:Atajo Id="Programadas.Revisiones" Command="{Binding RevisionesCommand}" />
+    <pc:Atajo Id="Programadas.AplazarAnio" Command="{Binding AplazarAnioRevisionCommand}" />
+    <pc:Atajo Id="Programadas.AplazarMes" Command="{Binding AplazarMesRevisionCommand}" />
+    <pc:Atajo Id="Programadas.ModificarIncremento" Command="{Binding ModificarRevisionCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -38,6 +42,8 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="{Binding TextoRevisiones}" Command="{Binding RevisionesCommand}" Margin="0,0,8,0" Visibility="{Binding HayRevisiones, Converter={StaticResource Visible}}"
+                  ToolTip="{pc:Tecla Programadas.Revisiones, Texto='Abre las revisiones de renta con el IPC o el IRAV; entre paréntesis, las que quedan por avisar'}" />
           <Button Content="{Binding TextoGenerarVencidas}" Command="{Binding GenerarCommand}" Margin="0,0,8,0"
                   ToolTip="{pc:Tecla Programadas.Generar, Texto='Emite ya las facturas de las programadas activas con vencimientos hasta hoy, sin paso intermedio, y al final resume el lote'}" />
           <Button Content="Nueva programada" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
@@ -89,6 +95,13 @@
             <MenuItem InputGestureText="{pc:Tecla Programadas.Reanudar}" Header="{Binding TextoReanudar}" Command="{Binding ReanudarCommand}" ToolTip="Reanuda las seleccionadas que están pausadas: vuelven a generar facturas (deben estar completas)" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Duplicar}" Header="{Binding TextoDuplicar}" Command="{Binding DuplicarCommand}" ToolTip="Crea otra programada igual de cada seleccionada, pausada y sin facturas generadas" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra las seleccionadas que aún no han generado ninguna factura" />
+            <Separator Visibility="{Binding MostrarRevision, Converter={StaticResource Visible}}" />
+            <MenuItem InputGestureText="{pc:Tecla Programadas.AplazarAnio}" Header="Aplazar un año el incremento IPC/IRAV…" Command="{Binding AplazarAnioRevisionCommand}" Visibility="{Binding MostrarRevision, Converter={StaticResource Visible}}"
+                      ToolTip="Este año no se revisa la renta de las seleccionadas: su próxima revisión pasa al año siguiente. Si ya estaba aplicada, vuelve el precio anterior" />
+            <MenuItem InputGestureText="{pc:Tecla Programadas.AplazarMes}" Header="Aplazar un mes el incremento IPC/IRAV…" Command="{Binding AplazarMesRevisionCommand}" Visibility="{Binding MostrarRevision, Converter={StaticResource Visible}}"
+                      ToolTip="La renta nueva de las seleccionadas vale desde el mes siguiente; el año que viene se revisa en el mes de siempre" />
+            <MenuItem InputGestureText="{pc:Tecla Programadas.ModificarIncremento}" Header="Modificar incremento IPC/IRAV…" Command="{Binding ModificarRevisionCommand}" Visibility="{Binding MostrarRevision, Converter={StaticResource Visible}}"
+                      ToolTip="Cambia el porcentaje de la revisión de las seleccionadas y recalcula su renta nueva" />
             <Separator />
             <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las programadas" />
           </ContextMenu>
@@ -108,6 +121,9 @@
             <DataGridTextColumn Header="Total" Binding="{Binding TextoTotal}" SortMemberPath="Total" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
             <DataGridTextColumn Header="Genera" Binding="{Binding AlGenerar}" Width="80" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="genera" />
             <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+            <DataGridTextColumn Header="Índice" Binding="{Binding Indice}" Width="60" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="indice" />
+            <DataGridTextColumn Header="Próx. revisión" Binding="{Binding ProximaRevision}" SortMemberPath="ProximaRevisionOrden" Width="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="proximarevision" />
+            <DataGridTextColumn Header="Revisión" Binding="{Binding EstadoRevision}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="revision" />
           </pc:TablaProConta.Columns>
         </pc:TablaProConta>
       </pc:VistaEstado>

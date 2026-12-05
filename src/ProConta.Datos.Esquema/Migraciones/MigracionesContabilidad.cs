@@ -868,6 +868,23 @@ public static class MigracionesContabilidad
     /// para revisar (quién, cuándo y nota), y si se cambió a mano después de grabarse. ModificadoAMano arranca a Sí en los manuales
     /// que ya se modificaron y en los automáticos corregidos a mano.
     /// </summary>
+    /// <summary>
+    /// Plantillas de sistema editables por el administrador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04 19:31): la marca
+    /// PlantillasAsiento.CambiadaAMano se pone cuando el administrador guarda una plantilla de sistema desde el mantenimiento, y desde entonces
+    /// ninguna carga de un proceso (las líneas de la nómina desde el ERP) ni del catálogo las sustituye. Solo estructura.
+    /// </summary>
+    public static Migracion PlantillasSistemaEditables { get; } = new(
+        "20261204_1940_PLANTILLAS_SISTEMA_EDITABLES", 261204194,
+        "Plantillas de asiento: marca de plantilla de sistema cambiada a mano por el administrador, que las cargas de los procesos y del catálogo no pisan.",
+        "contabilidad/plantillas-asiento/mantenimiento",
+        new AnadirColumna("PlantillasAsiento", "CambiadaAMano", "YESNO"))
+    {
+        Descripciones =
+        [
+            new("PlantillasAsiento", "CambiadaAMano", "Sí: el administrador ha cambiado esta plantilla de sistema en el mantenimiento; las cargas de los procesos y del catálogo ya no la sustituyen."),
+        ],
+    };
+
     public static Migracion RevisionAsientos { get; } = new(
         "20261204_1100_REVISION_ASIENTOS", 261204110,
         "Asientos: marca de revisión (revisado o marcado para revisar, con su nota) y modificado a mano después de grabarse.",
@@ -902,6 +919,41 @@ public static class MigracionesContabilidad
             new("Asientos", "FechaHoraParaRevisar", "Cuándo se marcó para revisar."),
             new("Asientos", "NotaParaRevisar", "Nota opcional de «Marcar para revisar…»: qué hay que mirar."),
             new("Asientos", "ModificadoAMano", "Sí: alguien lo cambió a mano después de grabarlo (modificar, corregir, cambiar cuenta o datos de apuntes). Regenerarlo desde su proceso lo vuelve a No. Un automático con No y sin CorregidoAMano cuenta como revisado."),
+        ],
+    };
+
+    /// <summary>
+    /// Revisión de las formas de asiento (contabilidad/asientos/analisis-por-tipologia-de-asientos 2026-12-04 18:05): qué formas
+    /// (programa + tipología + firma de apuntes por lado y cuenta, al nivel de comparación) están revisadas o marcadas para revisar, quién y
+    /// cuándo. No guarda subcuentas: la firma lleva cuentas de 3 o 4 cifras o grupos («6···»).
+    /// </summary>
+    public static Migracion FormasAsientoRevisadas { get; } = new(
+        "20261205_0930_FORMAS_ASIENTO_REVISADAS", 261205093,
+        "Tabla FormasAsientoRevisadas: las formas de asiento revisadas o marcadas para revisar en el análisis por tipología.",
+        "contabilidad/asientos/analisis-por-tipologia-de-asientos",
+        new CrearTabla("FormasAsientoRevisadas",
+            "CREATE TABLE FormasAsientoRevisadas (IdFormaAsientoRevisada COUNTER CONSTRAINT PK_FormasAsientoRevisadas PRIMARY KEY, " +
+            // Sin relación con Sociedades: Access no admite más índices en esa tabla (límite de 32).
+            "IdSociedad TEXT(3) NOT NULL, ClaveForma TEXT(64) NOT NULL, " +
+            "Programa TEXT(10) NOT NULL, Tipologia TEXT(200) NOT NULL, Nivel TEXT(4) NOT NULL, Firma LONGTEXT NOT NULL, Estado TEXT(12) NOT NULL, " +
+            "Operador TEXT(100) NOT NULL, FechaHora DATETIME NOT NULL, Nota TEXT(255))"),
+        new CrearIndice("FormasAsientoRevisadas", "UX_FAR_SociedadClave",
+            "CREATE UNIQUE INDEX UX_FAR_SociedadClave ON FormasAsientoRevisadas (IdSociedad, ClaveForma)"))
+    {
+        Descripciones =
+        [
+            new("FormasAsientoRevisadas", null, "Formas de asiento revisadas o marcadas para revisar en Contabilidad › Tipologías de asientos: marcar una forma como revisada da por buenos sus asientos y los que vengan con la misma forma."),
+            new("FormasAsientoRevisadas", "IdFormaAsientoRevisada", "Identificador autonumérico de la marca."),
+            new("FormasAsientoRevisadas", "IdSociedad", "Empresa de la forma: la marca vale para todos sus ejercicios."),
+            new("FormasAsientoRevisadas", "ClaveForma", "Huella SHA-256 (hexadecimal) de programa, tipología, nivel y firma: identifica la forma; única en la empresa."),
+            new("FormasAsientoRevisadas", "Programa", "Quién generó los asientos de la forma: ProConta o ContaSol (importados)."),
+            new("FormasAsientoRevisadas", "Tipologia", "Tipología de la forma («Factura de compra nacional con IVA»…)."),
+            new("FormasAsientoRevisadas", "Nivel", "Nivel de comparación con el que se marcó: 4G (4 cifras con los grupos 2, 6 y 7 por grupo), 4 o 3 cifras. La marca solo vale con ese nivel."),
+            new("FormasAsientoRevisadas", "Firma", "Lado y cuenta de cada apunte de la forma, en orden fijo («D 6··· · D 4720 · H 4100»); sin los ajustes de redondeo."),
+            new("FormasAsientoRevisadas", "Estado", "REVISADA (sus asientos y los futuros de la misma forma quedan revisados) o PARA_REVISAR (con su nota)."),
+            new("FormasAsientoRevisadas", "Operador", "Quién puso la marca."),
+            new("FormasAsientoRevisadas", "FechaHora", "Cuándo se puso. Una forma de la misma tipología que aparece después de una revisada sale como «Forma nueva»."),
+            new("FormasAsientoRevisadas", "Nota", "Nota de «Marcar la forma para revisar…»: qué hay que mirar."),
         ],
     };
 }

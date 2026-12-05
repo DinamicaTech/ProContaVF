@@ -120,7 +120,7 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
                 })).ToDictionary(a => a.IdAsiento);
 
             var apuntes = await s.ConsultarAsync(
-                "SELECT p.IdApunte, p.IdAsiento, p.Orden, p.CuentaContable, p.ImporteDebe, p.ImporteHaber, p.Descripcion, p.NumeroDocumento, p.FechaVencimiento, p.IdCentroCoste, p.Punteado " +
+                "SELECT p.IdApunte, p.IdAsiento, p.Orden, p.CuentaContable, p.ImporteDebe, p.ImporteHaber, p.Descripcion, p.NumeroDocumento, p.FechaVencimiento, p.IdCentroCoste, p.Punteado, p.TipoApunte " +
                 $"FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento WHERE a.IdSociedadEjercicio IN ({en}) AND a.EstadoAsiento = 1{uno.Replace("r.", "a.")}",
                 f => (IdAsiento: f.Entero("IdAsiento"), Apunte: new ApunteDiario
                 {
@@ -134,6 +134,7 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
                     Vencimiento = f.FechaNula("FechaVencimiento")?.Date,
                     IdCentroCoste = f.EnteroNulo("IdCentroCoste"),
                     Punteado = !f.EsNulo("Punteado") && f.Logico("Punteado"),
+                    TipoApunte = f.EsNulo("TipoApunte") ? (byte)0 : Convert.ToByte(f.Valor("TipoApunte"), CultureInfo.InvariantCulture),
                 }));
             foreach (var (idAsiento, apunte) in apuntes.OrderBy(x => x.Apunte.Orden).ThenBy(x => x.Apunte.IdApunte))
             {
@@ -146,7 +147,7 @@ public sealed class FuenteDiarioAccess(IBaseDatos bd) : IFuenteDiario
     private static ApunteDiario Completar(ApunteDiario a, AsientoDiario asiento, Dictionary<(int, string), string> nombres, Dictionary<int, string> centros) => new()
     {
         IdApunte = a.IdApunte, Orden = a.Orden, Cuenta = a.Cuenta, Debe = a.Debe, Haber = a.Haber, ConceptoPropio = a.ConceptoPropio, Documento = a.Documento,
-        Vencimiento = a.Vencimiento, IdCentroCoste = a.IdCentroCoste, Punteado = a.Punteado, Asiento = asiento,
+        Vencimiento = a.Vencimiento, IdCentroCoste = a.IdCentroCoste, Punteado = a.Punteado, TipoApunte = a.TipoApunte, Asiento = asiento,
         NombreCuenta = nombres.GetValueOrDefault((asiento.Ejercicio.IdSociedadEjercicio, a.Cuenta), ""),
         CentroCoste = a.IdCentroCoste is int c ? centros.GetValueOrDefault(c, $"Centro {c}") : "",
     };

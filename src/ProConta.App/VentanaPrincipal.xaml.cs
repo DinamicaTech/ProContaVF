@@ -106,6 +106,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Asientos.ModuloAsientos _asientos;
     private readonly ProConta.Contabilidad.UI.Diario.ModuloDiario _diario;
     private readonly ProConta.Contabilidad.UI.ListaAsientos.ModuloListaAsientos _listaAsientos;
+    private readonly ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos _tipologiasAsientos;
     private readonly ProConta.Contabilidad.UI.Liquidacion.ModuloLiquidacionIva _liquidacionIva;
     private readonly ProConta.Contabilidad.UI.ModelosTributarios.ModuloModelosTributarios _modelos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
@@ -184,7 +185,7 @@ public partial class VentanaPrincipal : Window
         IniciarAtajos(bd);
         TiraPestanas.ItemsSource = _area.Lista;
         // Inicio (pantalla-de-inicio): indicadores y gráficos del ejercicio de trabajo; cada indicador abre su pantalla si ya existe.
-        _area.AbrirFija(ProConta.Inicio.UI.ModuloInicio.Crear(
+        var inicio = ProConta.Inicio.UI.ModuloInicio.Crear(
             new ProConta.Inicio.ServicioInicio(new ProConta.Inicio.FuenteInicioAccess(bd)),
             new ProConta.Inicio.UI.ContextoInicio(contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial, Avisar),
             new ProConta.Inicio.UI.AccionesInicio(
@@ -212,11 +213,15 @@ public partial class VentanaPrincipal : Window
                 AbrirModelosTributarios = (modelo, periodo) => _ = AbrirModelosAsync(modelo, periodo),
                 // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision).
                 CompensarComisiones = () => CompensarComisionesAsync(bd, new Actor(sesion.NombreOperador)),
+                // Tarjeta «Revisiones de renta IPC/IRAV» (facturacion/contratos 2026-12-04 19:12).
+                AbrirRevisionesRenta = () => _facturacion!.AbrirRevisiones(),
+                LeerRevisionesRenta = () => LeerRevisionesInicioAsync(contexto.Contexto.IdSociedad),
             },
             () => this,
             // La salud guarda su recuento diario (HistoricoSalud) para la tendencia «desde el lunes» (fase 4).
             new ProConta.Inicio.Salud.ServicioSalud(new ProConta.Inicio.Salud.FuenteSaludAccess(bd), historico: new ProConta.Inicio.Salud.HistoricoSaludAccess(bd)),
-            new ProConta.Inicio.Bloques.ServicioBloques(new ProConta.Inicio.Bloques.FuenteBloquesAccess(bd))));
+            new ProConta.Inicio.Bloques.ServicioBloques(new ProConta.Inicio.Bloques.FuenteBloquesAccess(bd)));
+        _area.AbrirFija(inicio);
 
         var cuentas = new CatalogoCuentasAccess(bd);
         // Al cambiar a mano la cuenta de un asiento de factura o de banco, su documento de origen la sigue (contabilidad/asientos 2026-11-29 09:30).
@@ -296,7 +301,10 @@ public partial class VentanaPrincipal : Window
         var serviciosFacturacion = new ServiciosFacturacion(facturas, new ConsultaFacturas(bd), new CatalogoConceptos(bd, cuentas), apoyo, new CatalogoFormasPagoAccess(bd),
             new LectorConfiguracionEjercicio(bd), contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), new CatalogoCentrosCosteAccess(bd),
             new ServicioProgramadas(bd, sociedades, facturas, autorizador),
-            new ServicioPdfFacturas(bd, facturas, sociedades, new GeneradorPdfFastReport(), autorizador), asientosBanco);
+            new ServicioPdfFacturas(bd, facturas, sociedades, new GeneradorPdfFastReport(), autorizador), asientosBanco,
+            // Revisiones de renta IPC/IRAV (facturacion/contratos 2026-12-04 19:12): índices del INE y avisos al inquilino.
+            Revisiones: _revisionesRenta = new ProConta.Facturacion.Programadas.Revision.ServicioRevisionesRenta(bd, facturas, autorizador, null,
+                new ProConta.Facturacion.Programadas.Revision.ClienteIndicesIne(Http)));
         // «Ver la factura» de un asiento de venta: el PDF archivado o, si aún no lo está, lo crea y lo archiva (contabilidad/asientos 2026-11-30).
         _enlacesOrigen.VerFacturaVenta = id => VerPdfFacturaVentaAsync(serviciosFacturacion.Pdf, id, new Actor(sesion.NombreOperador));
         _facturacion = new ModuloFacturacion(serviciosFacturacion, _area, new DialogosFacturacion(apoyo, cuentas, new CatalogoCentrosCosteAccess(bd), () => this), _terceros.AbrirFicha);
@@ -313,6 +321,9 @@ public partial class VentanaPrincipal : Window
         _facturacion.Ventas = ventas;
         _facturacion.Avaibook = new ProConta.Facturacion.Ventas.ImportadorAvaibook(bd, ventas, clienteAvaibook, autorizador);
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
+        // Al abrir: índices del INE (una vez al día) y revisiones de los próximos 50 días, sin bloquear la ventana; luego se refresca la tarjeta de Inicio.
+        _facturacion.RevisionesActualizadas += () => _ = inicio.Modelo.Fase4?.RevisionesAsync();
+        _ = PrepararRevisionesAsync(contexto.Contexto.IdSociedad, new Actor(sesion.NombreOperador), inicio.Modelo);
 
         // Compras (compras/pantallas): facturas recibidas y su modo «Probar».
         // OCR con Textract si el puesto tiene el perfil de AWS (compras/reconocimiento 2026-11-07); sin él, los escaneados se rellenan a mano.
@@ -335,7 +346,14 @@ public partial class VentanaPrincipal : Window
             ComprobarTrimestreAlEntrarAsync,
             asientosBanco,
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
-            new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd));
+            new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd),
+            // Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): tras enlazar, los textos del asiento como en Líneas N43.
+            new AccesosPendientesBanco(
+                new ProConta.Norma43.FacturasPendientes.ServicioFacturasPendientesBanco(bd,
+                    (idSociedad, lineas, actor) => new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd).ActualizarTextosAsync(idSociedad, lineas, actor)),
+                ids => _lineasN43!.AbrirLineasAsync(ids),
+                ids => _lineasN43!.BuscarPorImporteAsync(ids),
+                id => _mayor.VerAsientoAsync(id)));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
@@ -479,10 +497,15 @@ public partial class VentanaPrincipal : Window
             new ProConta.Contabilidad.UI.PlanCuentas.DialogosPlanCuentas(() => this));
         // Parámetros y tablas › Plantillas de asiento (contabilidad/plantillas-asiento/mantenimiento): «Editar esta plantilla…» del asiento manual y
         // del asistente de corrección la abre con la plantilla elegida; desde la lista se prueba en el asiento manual y se ven sus asientos en el Diario.
+        // Campos que da cada proceso a su plantilla de sistema, para comprobar sus fórmulas en el mantenimiento (mantenimiento 2026-12-04 19:31).
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Nominas.Contabilizacion.PlantillaNomina.ClaveProceso, ProConta.Nominas.Contabilizacion.PlantillaNomina.Campos);
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Norma43.Conciliacion.ServicioConciliacionN43.ClaveProceso, ProConta.Norma43.Conciliacion.ServicioConciliacionN43.CamposPlantilla);
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Compras.Facturas.PlantillaCompensacionComision.ClaveProceso, ProConta.Compras.Facturas.PlantillaCompensacionComision.Campos);
         var accionesPlantillas = new ProConta.Contabilidad.UI.Plantillas.AccionesPlantillas { Probar = id => _asientos.AbrirNuevoConPlantillaAsync(id) };
         var proveedorPlantillas = new ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento(
-            new ProConta.Contabilidad.Plantillas.ServicioMantenimientoPlantillas(bd, () => autorizador.PuedeAsync(Acciones.MantenimientoEditar)),
-            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this), accionesPlantillas);
+            new ProConta.Contabilidad.Plantillas.ServicioMantenimientoPlantillas(bd, () => autorizador.PuedeAsync(Acciones.MantenimientoEditar),
+                esAdministrador: () => new ServicioOperadores(bd).EsAdministradorAsync(sesion.IdOperador)),
+            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this, cuentas, new CatalogoCentrosCosteAccess(bd)), accionesPlantillas);
         _asientos.EditarPlantilla = id =>
         {
             proveedorPlantillas.PedirPlantilla(id);
@@ -515,6 +538,7 @@ public partial class VentanaPrincipal : Window
         var abrirParametros = new ComandoDelegado(() => AbrirParametros());
         var abrirRecibidas = new ComandoDelegado(_compras.AbrirRecibidas);
         var abrirRecurrentes = new ComandoDelegado(_compras.AbrirRecurrentes);
+        var abrirPendientesBanco = new ComandoDelegado(_compras.AbrirPendientesBanco);
         var abrirContaSol = new ComandoDelegado(AbrirImportacionContaSol);
         var abrirCorreo = new ComandoDelegado(() => _correo.AbrirRegistro());
         var abrirMayor = new ComandoDelegado(() => _mayor.Abrir());
@@ -555,6 +579,20 @@ public partial class VentanaPrincipal : Window
             Anular = anularAsiento,
         };
         var abrirListaAsientos = new ComandoDelegado(() => _listaAsientos.Abrir());
+        // Tipologías de asientos (contabilidad/asientos/analisis-por-tipologia-de-asientos): una muestra por forma de asiento para revisar pocos;
+        // mismo permiso que Asientos (ninguno propio) y mismas fuentes; «Ver los asientos» abre la pantalla Asientos filtrada.
+        _tipologiasAsientos = new ProConta.Contabilidad.UI.TipologiasAsientos.ModuloTipologiasAsientos(
+            new ProConta.Contabilidad.UI.Diario.ContextoDiario(new ProConta.Contabilidad.Diario.FuenteDiarioAccess(bd), new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar),
+            new ProConta.Contabilidad.TipologiasAsientos.FuenteTipologiasAccess(bd),
+            _area, new ProConta.Contabilidad.UI.Diario.DialogosDiario(cuentas, new CatalogoCentrosCosteAccess(bd), () => this))
+        {
+            ListaAsientos = _listaAsientos,
+            Asientos = _asientos,
+            Enlaces = _enlacesOrigen,
+            AbrirFichero = _diario.AbrirFichero,
+        };
+        var abrirTipologias = new ComandoDelegado(() => _tipologiasAsientos.Abrir());
         var abrirDiario = new ComandoDelegado(() => _diario.Abrir());
         accionesPlantillas.VerAsientos = nombre => _diario.AbrirConPlantilla(nombre);
         // Liquidación de IVA (contabilidad/procesos/liquidacion-iva): un asiento por trimestre, como lote regenerable; activa el trimestre siguiente.
@@ -873,12 +911,18 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Ventas", Icono("doc"), true, false, "Facturas de venta: emitidas y borradores", abrirFacturas),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Facturas", null, true, false, "Listado de facturas y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),
+            new OpcionNavegacion("Revisiones IPC/IRAV", null, true, false,
+                "Revisiones anuales de renta de las programadas por IPC o IRAV: índice del INE, avisos al inquilino (correo o a mano), aplazar y modificar el incremento",
+                new ComandoDelegado(() => _facturacion.AbrirRevisiones()), EsHija: true),
             new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
             new OpcionNavegacion("Compras", Icono("scan"), true, false, "Facturas de compra: los PDF de la carpeta de proveedores, su revisión y el modo prueba del reconocimiento", abrirRecibidas),
             new OpcionNavegacion("Facturas recibidas", null, true, false, "Facturas de compra del ejercicio reconocidas de sus PDF: revisión, corrección y registro (y el modo prueba, en el menú contextual)", abrirRecibidas, EsHija: true),
             new OpcionNavegacion("Facturas recurrentes pendientes", null, true, false,
                 "Facturas de proveedores mensuales, bimestrales o trimestrales que deberían haber llegado y no están registradas, con el importe de la última; «No llegará» las descarta. Solo para revisar: no genera asientos",
                 abrirRecurrentes, EsHija: true),
+            new OpcionNavegacion("Facturas pendientes desde el banco", null, true, false,
+                "Cargos del banco sin contabilizar o aparcados en la 555 que probablemente esperan una factura de compra no registrada, con sus pistas y los datos para pedirla. Solo para revisar y reclamar: no genera asientos",
+                abrirPendientesBanco, EsHija: true),
             new OpcionNavegacion("Correo", Icono("mail"), true, false, "Correo enviado por ProContaVF: estado de cada mensaje, contenido, adjuntos e intentos", abrirCorreo),
             new OpcionNavegacion("Correo enviado", null, true, false, "Registro común del correo enviado (facturas y demás), con reintentos y reenvíos en el menú contextual", abrirCorreo, EsHija: true),
             new OpcionNavegacion("Correo recibido", null, true, false, "Correo que llega a la cuenta del ejercicio: facturas de compra importadas, documentos en espera y remitentes no autorizados", new ComandoDelegado(() => _correo.AbrirRecibido()), EsHija: true),
@@ -892,6 +936,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Asientos", null, true, false,
                 "Los asientos por fecha de grabación, para revisar lo que se ha hecho: vistas rápidas (hoy, para revisar, sin revisar…), marca de revisado (F4), filtros, agrupación y el origen de cada asiento",
                 abrirListaAsientos, EsHija: true),
+            new OpcionNavegacion("Tipologías de asientos", null, true, false,
+                "Una fila por cada forma distinta de asiento (programa, tipología y lado y cuenta de cada apunte) con un asiento de muestra: revisar pocos y dar por buenos todos los de su forma (F4); " +
+                "varias formas en una tipología, contraste con ContaSol y formas nuevas tras revisar",
+                abrirTipologias, EsHija: true),
             new OpcionNavegacion("Liquidación de IVA", null, true, false,
                 "Procesos contables › Liquidación de IVA: un asiento por trimestre que salda las 472 y 477, lleva lo no deducible a la 6341 y el resultado a la 4750 o la 4700; importe ajustable a lo presentado y activación del trimestre siguiente",
                 abrirLiquidacionIva, EsHija: true),
@@ -1973,6 +2021,30 @@ public partial class VentanaPrincipal : Window
     /// Botón del aviso «Comisiones sin compensar» de Inicio (facturacion/reservas/compensacion-comision): enseña las facturas de comisión
     /// pendientes del ejercicio de trabajo, pide confirmación y hace un asiento de compensación por factura.
     /// </summary>
+    private ProConta.Facturacion.Programadas.Revision.ServicioRevisionesRenta? _revisionesRenta;
+
+    /// <summary>Al abrir el programa: consulta el INE (una vez al día) y prepara las revisiones; un fallo va al registro de errores y no molesta.</summary>
+    private async Task PrepararRevisionesAsync(string idSociedad, Actor actor, ProConta.Inicio.UI.InicioVM inicio)
+    {
+        if (_revisionesRenta is null) return;
+        var error = await Task.Run(() => _revisionesRenta.AlAbrirAsync(idSociedad, actor));
+        if (error is not null) ErroresInesperados.Registro.Registrar(new InvalidOperationException(error), "Revisiones IPC/IRAV al abrir el programa");
+        if (inicio.Fase4 is not null) await inicio.Fase4.RevisionesAsync();
+    }
+
+    /// <summary>Tarjeta de Inicio: las revisiones por avisar, una línea cada una (cliente · inmueble · efecto · avisar antes del).</summary>
+    private async Task<ProConta.Inicio.UI.ResumenRevisionesInicio> LeerRevisionesInicioAsync(string idSociedad)
+    {
+        if (_revisionesRenta is null) return new(0, 0, []);
+        var filas = (await _revisionesRenta.ListarAsync(idSociedad))
+            .Where(f => f.Revision.Estado == ProConta.Facturacion.Programadas.Revision.EstadosRevision.PorAvisar)
+            .OrderBy(f => f.AvisarAntesDel).ToList();
+        var lineas = filas.Take(6).Select(f =>
+            $"{f.Cliente} · {f.Inmueble} · revisión {ProConta.UI.Base.Formato.Formatos.Fecha(f.Revision.FechaEfecto)} · {(f.FueraDePlazo ? "plazo de aviso pasado" : "avisar antes del " + ProConta.UI.Base.Formato.Formatos.Fecha(f.AvisarAntesDel))}").ToList();
+        if (filas.Count > 6) lineas.Add($"… y {filas.Count - 6} más en la pantalla.");
+        return new(filas.Count, filas.Count(f => f.FueraDePlazo), lineas);
+    }
+
     private async Task<bool> CompensarComisionesAsync(IBaseDatos bd, Actor actor)
     {
         var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
