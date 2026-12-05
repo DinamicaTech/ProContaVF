@@ -21,4 +21,10 @@ public sealed class ModuloBancos(ServicioImportacionN43 servicio, ConsultaBancos
         anfitrion.Abrir(_bancos);
         _ = _bancos.CargarAsync();
     }
+
+    /// <summary>Vuelve a leer la pantalla si está abierta (después de guardar o borrar una cuenta en Parámetros y tablas).</summary>
+    public void Refrescar()
+    {
+        if (_bancos is not null) _ = _bancos.CargarAsync();
+    }
 }

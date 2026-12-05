@@ -108,7 +108,7 @@ public sealed class CatalogoFormasPagoSociedad(IBaseDatos bd)
                 if (!string.Equals(deLaEmpresa, trabajo.IdSociedad, StringComparison.OrdinalIgnoreCase))
                     return Resultado.Fallo(new Error("FormasPago.CuentaBancariaAjena", $"La cuenta bancaria {idBanco} no es de la empresa {trabajo.IdSociedad}.",
                         $"Cuenta bancaria {idBanco}", "Cada forma de pago solo puede cobrarse en una cuenta de la empresa de trabajo.",
-                        "Elige una de las cuentas de la lista; las cuentas se dan de alta en Bancos (Norma 43)."));
+                        "Elige una de las cuentas de la lista; las cuentas se dan de alta en Parámetros y tablas › Cobros y pagos › Cuentas bancarias."));
             }
             var filas = await s.EjecutarAsync("UPDATE FormasPagoSociedad SET IdCuentaBancaria = ? WHERE IdSociedad = ? AND IdFormaPago = ?",
                 idCuentaBancaria, trabajo.IdSociedad, (int)idFormaPago);

@@ -19,6 +19,12 @@ public sealed record ContextoBancos(ContextoSociedadEjercicio Trabajo, string Ra
 {
     /// <summary>Guarda en el registro de errores un fallo que no se enseña en un aviso (lo da la aplicación); devuelve la ruta o null.</summary>
     public Func<Exception, string, string?>? RegistrarError { get; init; }
+
+    /// <summary>
+    /// Abre la ficha de la cuenta en Parámetros y tablas › Cobros y pagos › Cuentas bancarias (norma43/bancos 2026-12-05 19:19); sin ella no
+    /// se ofrece «Editar cuenta…».
+    /// </summary>
+    public Action<int>? EditarCuenta { get; init; }
 }
 
 /// <summary>Alta propuesta de una cuenta bancaria desconocida, editable en el diálogo de la importación.</summary>
@@ -138,6 +144,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         RevertirCommand = new ComandoDelegado(() => _ = RevertirAsync(), () => !_ocupado && _lote is { Revertido: false });
         AbrirFicheroCommand = new ComandoDelegado(AbrirFichero, () => _lote?.Datos.RutaOrigen is { } r && File.Exists(r));
         DescargarPayPalCommand = new ComandoDelegado(() => _ = DescargarPayPalAsync(), () => !_ocupado && _paypal is not null);
+        EditarCuentaCommand = new ComandoDelegado(() => { if (_cuenta is { } c) _contexto.EditarCuenta?.Invoke(c.Id); }, () => _cuenta is not null && _contexto.EditarCuenta is not null);
     }
 
     // ---------- pestaña ----------
@@ -207,6 +214,9 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     public ICommand RevertirCommand { get; }
     public ICommand AbrirFicheroCommand { get; }
     public ICommand DescargarPayPalCommand { get; }
+    /// <summary>«Editar cuenta…»: abre la ficha de la cuenta elegida (nombre, IBAN, 572 y 555) en Parámetros y tablas.</summary>
+    public ICommand EditarCuentaCommand { get; }
+    public bool PuedeEditarCuenta => _contexto.EditarCuenta is not null;
     /// <summary>Si se ofrece «Descargar PayPal…» (la aplicación da el servicio).</summary>
     public bool HayPayPal => _paypal is not null;
 
