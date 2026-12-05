@@ -86,11 +86,12 @@ public static class CalculadoraFormas
     /// solo quedan los asientos del periodo, pero la aparición de cada forma se mira en todos (una forma del 1T no es «nueva» en el 4T).
     /// </summary>
     public static IReadOnlyList<FormaAsiento> Agrupar(IReadOnlyList<AsientoClasificado> asientos, NivelComparacion nivel, IReadOnlySet<string> cuentasRedondeo,
-        IReadOnlyList<RevisionForma> revisiones, Func<AsientoDiario, bool>? enPeriodo = null)
+        IReadOnlyList<RevisionForma> revisiones, Func<AsientoDiario, bool>? enPeriodo = null, IReadOnlySet<string>? retencionesSocios = null)
     {
         var formas = new List<FormaAsiento>();
         foreach (var g in asientos
-                     .Select(a => (A: a, Firma: FirmaAsiento.De(a.Asiento, nivel, cuentasRedondeo)))
+                     .Select(a => (A: a, Firma: a.Tipologia.UnaForma ? FirmaAsiento.FirmaUnica
+                         : FirmaAsiento.De(a.Asiento, nivel, cuentasRedondeo, retencionesSocios, a.Tipologia.Origen)))
                      .GroupBy(x => (x.A.Programa, x.A.Tipologia.Nombre, Texto: FirmaAsiento.Texto(x.Firma))))
         {
             var aparicion = g.Select(x => x.A.Asiento.GrabadoEl ?? x.A.Asiento.Fecha).Min();

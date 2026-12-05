@@ -75,7 +75,7 @@ public class TipologiasAsientosTests
     public void Efecto_fiscal_compara_las_cuentas_fiscales_por_subcuenta_y_el_resto_por_grupo()
     {
         Assert.Equal("4720121", FirmaAsiento.Cuenta("4720121", NivelComparacion.EfectoFiscal));
-        Assert.Equal("4770121", FirmaAsiento.Cuenta("4770121", NivelComparacion.EfectoFiscal));
+        Assert.Equal("477·121", FirmaAsiento.Cuenta("4770121", NivelComparacion.EfectoFiscal));
         Assert.Equal("4751001", FirmaAsiento.Cuenta("4751001", NivelComparacion.EfectoFiscal));
         Assert.Equal("6400001", FirmaAsiento.Cuenta("6400001", NivelComparacion.EfectoFiscal));   // la 640 es fiscal (111)
         Assert.Equal("6···", FirmaAsiento.Cuenta("6220003", NivelComparacion.EfectoFiscal));
@@ -147,6 +147,97 @@ public class TipologiasAsientosTests
             FirmaAsiento.Texto(FirmaAsiento.De(isp, NivelComparacion.EfectoFiscal, Redondeo)));
         Assert.Equal("4720321", FirmaAsiento.Cuenta("4721021", NivelComparacion.EfectoFiscal));
         Assert.Equal("4721", FirmaAsiento.Cuenta("4721021", NivelComparacion.CuatroCifras));   // solo en «Efecto fiscal»
+    }
+
+    // ---------- reglas de «Efecto fiscal» del 2026-12-05 17:15 ----------
+
+    private static string FirmaF(AsientoDiario a, IReadOnlySet<string>? socios = null, string? origen = null) =>
+        FirmaAsiento.Texto(FirmaAsiento.De(a, NivelComparacion.EfectoFiscal, Redondeo, socios, origen));
+
+    [Fact]
+    public void R1_los_apuntes_repetidos_cuentan_una_vez_pero_dos_tipos_de_IVA_siguen_separando()
+    {
+        var una = CompraNacional(1);
+        var dos = Asiento(2, "compras/factura-compra", "COMPRA", ("6290001", 50m, 0m), ("6280001", 50m, 0m), ("4720021", 21m, 0m), ("4100031", 0m, 121m));
+        Assert.Equal(FirmaF(una), FirmaF(dos));
+        Assert.Single(Formas([(una, DocCompra()), (dos, DocCompra())], NivelComparacion.EfectoFiscal));
+        Assert.Equal(2, Formas([(una, DocCompra()), (dos, DocCompra())]).Count);   // con 4 cifras y grupos, cada apunte cuenta
+        var dosTipos = Asiento(3, "compras/factura-compra", "COMPRA", ("6290001", 100m, 0m), ("4720021", 10.5m, 0m), ("4720010", 5m, 0m), ("4100031", 0m, 115.5m));
+        Assert.NotEqual(FirmaF(una), FirmaF(dosTipos));
+    }
+
+    [Fact]
+    public void R2_en_Bancos_sin_cuentas_fiscales_el_Debe_y_el_Haber_no_cuentan()
+    {
+        var cobro = Asiento(1, null, null, ("5720001", 50m, 0m), ("4100031", 0m, 50m));
+        var vuelta = Asiento(2, null, null, ("4100031", 50m, 0m), ("5720001", 0m, 50m));
+        Assert.Equal(FirmaF(cobro, origen: OrigenesTipologia.Bancos), FirmaF(vuelta, origen: OrigenesTipologia.Bancos));
+        Assert.NotEqual(FirmaF(cobro, origen: OrigenesTipologia.Compras), FirmaF(vuelta, origen: OrigenesTipologia.Compras));
+        // Con una cuenta fiscal (pago de retenciones y su devolución) el sentido sí cuenta.
+        var pago = Asiento(3, null, null, ("4751000", 50m, 0m), ("5720001", 0m, 50m));
+        var devolucion = Asiento(4, null, null, ("5720001", 50m, 0m), ("4751000", 0m, 50m));
+        Assert.NotEqual(FirmaF(pago, origen: OrigenesTipologia.Bancos), FirmaF(devolucion, origen: OrigenesTipologia.Bancos));
+        // En la pantalla: las dos líneas de banco al revés son la misma forma de su tipología.
+        var linea = new DocumentosTipologia(Linea: new LineaN43Tipologia(1, 'H', null, false));
+        var formas = Formas([(cobro, linea), (Asiento(5, null, null, ("5720001", 30m, 0m), ("4100031", 0m, 30m)), linea)], NivelComparacion.EfectoFiscal);
+        Assert.Single(formas);
+    }
+
+    [Fact]
+    public void R3_las_retenciones_de_dividendos_de_cada_socio_son_una_sola_cuenta()
+    {
+        var socios = new HashSet<string>(["4751011", "4751012"]);
+        var a = Asiento(1, null, null, ("1130000", 100m, 0m), ("5260001", 0m, 81m), ("4751011", 0m, 19m));
+        var b = Asiento(2, null, null, ("1130000", 100m, 0m), ("5260002", 0m, 81m), ("4751012", 0m, 19m));
+        Assert.Equal(FirmaF(a, socios), FirmaF(b, socios));
+        Assert.NotEqual(FirmaF(a), FirmaF(b));
+        Assert.Equal("4751000", FirmaAsiento.Cuenta("4751000", NivelComparacion.EfectoFiscal, socios));   // la de trabajo no es de socio
+    }
+
+    [Fact]
+    public void En_el_IVA_repercutido_la_actividad_no_cuenta_y_en_el_soportado_si()
+    {
+        Assert.Equal(FirmaAsiento.Cuenta("4770021", NivelComparacion.EfectoFiscal), FirmaAsiento.Cuenta("4777021", NivelComparacion.EfectoFiscal));
+        Assert.Equal("477·321", FirmaAsiento.Cuenta("4771021", NivelComparacion.EfectoFiscal));   // ISP antigua → 4770321
+        Assert.NotEqual(FirmaAsiento.Cuenta("4720021", NivelComparacion.EfectoFiscal), FirmaAsiento.Cuenta("4727021", NivelComparacion.EfectoFiscal));
+        Assert.Equal("4777", FirmaAsiento.Cuenta("4777021", NivelComparacion.CuatroCifras));   // solo en «Efecto fiscal»
+    }
+
+    [Fact]
+    public void Un_abono_sin_marca_de_rectificativa_es_una_factura_rectificativa_abono()
+    {
+        var abono = Asiento(1, ContaSol, "CONTASOL", ("4100031", 121m, 0m), ("4720021", 0m, 21m), ("6290001", 0m, 100m));
+        Assert.Equal("Factura de compra rectificativa (abono) nacional con IVA", ClasificadorTipologias.Clasificar(abono, DocCompra()).Nombre);
+        Assert.Equal("Factura de compra nacional con IVA", ClasificadorTipologias.Clasificar(CompraNacional(2), DocCompra()).Nombre);
+        var libro = new LibroIvaTipologia(false, [], true, false, false, false, null, null);
+        var venta = new DocumentosTipologia(Venta: new VentaTipologia(3, "F1", false, false, 0m, false, null), Libro: libro);
+        var ventaAbono = Asiento(3, ContaSol, "CONTASOL", ("7520001", 300m, 0m), ("4300001", 0m, 300m));
+        Assert.Equal("Factura rectificativa de venta (abono) exenta", ClasificadorTipologias.Clasificar(ventaAbono, venta).Nombre);
+        Assert.Equal("Factura de venta exenta", ClasificadorTipologias.Clasificar(Asiento(4, ContaSol, "CONTASOL", ("4300001", 300m, 0m), ("7520001", 0m, 300m)), venta).Nombre);
+    }
+
+    [Fact]
+    public void La_regularizacion_de_IVA_de_ContaSol_es_una_sola_forma()
+    {
+        var soportado = Asiento(1, ContaSol, "CONTASOL", ("6341000", 15m, 0m), ("4720010", 0m, 15m));
+        var repercutido = Asiento(2, ContaSol, "CONTASOL", ("4770021", 300m, 0m), ("6341000", 0m, 300m));
+        var compensacion = Asiento(3, ContaSol, "CONTASOL", ("4750000", 60m, 0m), ("4700000", 0m, 60m));
+        var otra = Asiento(4, ContaSol, "CONTASOL", ("6940014", 60m, 0m), ("4900014", 0m, 60m));
+        Assert.Equal("Regularización de IVA (ContaSol)", ClasificadorTipologias.Clasificar(soportado, null).Nombre);
+        Assert.NotEqual("Regularización de IVA (ContaSol)", ClasificadorTipologias.Clasificar(otra, null).Nombre);
+        Assert.NotEqual("Regularización de IVA (ContaSol)", ClasificadorTipologias.Clasificar(Asiento(5, null, null, ("6341000", 15m, 0m), ("4720010", 0m, 15m)), null).Nombre);
+        foreach (var nivel in new[] { NivelComparacion.EfectoFiscal, NivelComparacion.CuatroCifras })
+            Assert.Single(Formas([(soportado, null), (repercutido, null), (compensacion, null)], nivel));
+    }
+
+    [Fact]
+    public void Una_linea_de_remesa_sin_cliente_se_nombra_por_su_contrapartida()
+    {
+        var linea = new DocumentosTipologia(Linea: new LineaN43Tipologia(1, 'D', null, true));
+        var dividendos = Asiento(1, "norma43/conciliacion", "LINEA_N43", ("5260002", 1000m, 0m), ("5550025", 0m, 1000m));
+        Assert.Equal("Pago de dividendos", ClasificadorTipologias.Clasificar(dividendos, linea).Nombre);
+        var devolucion = Asiento(2, "norma43/conciliacion", "LINEA_N43", ("4300001", 50m, 0m), ("5720001", 0m, 50m));
+        Assert.Equal("Devolución de un recibo de remesa", ClasificadorTipologias.Clasificar(devolucion, linea).Nombre);
     }
 
     [Fact]

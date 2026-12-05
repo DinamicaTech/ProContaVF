@@ -45,15 +45,17 @@ public static class FirmaAsiento
     /// (<see cref="ReglasAsiento.EsCuentaFiscalTrimestre"/>) por subcuenta completa, porque ahí van la actividad y el tipo de operación
     /// (4720021 nacional ≠ 4720121 intracomunitario), con las de la nomenclatura antigua pasadas a su equivalente actual
     /// (<see cref="EquivalenciasEfectoFiscal"/>), y el resto solo por su grupo («6···», «4···»). Los demás niveles: 4 cifras, 3 cifras o
-    /// 4 cifras con los grupos 2, 6 y 7 por grupo.
+    /// 4 cifras con los grupos 2, 6 y 7 por grupo. En «Efecto fiscal» (2026-12-05 17:15), además: en el IVA repercutido (477) la cifra de la
+    /// actividad no cuenta («477·021»: la actividad la lleva el libro y la casilla del 303 es la misma), en el soportado (472) sí, porque
+    /// decide la deducción; y las retenciones de dividendos de los socios (<paramref name="retencionesSocios"/>) son una sola cuenta.
     /// </summary>
-    public static string Cuenta(string cuenta, NivelComparacion nivel)
+    public static string Cuenta(string cuenta, NivelComparacion nivel, IReadOnlySet<string>? retencionesSocios = null)
     {
         var c = (cuenta ?? "").Trim();
         if (c.Length == 0) return "?";
         return nivel switch
         {
-            NivelComparacion.EfectoFiscal => ReglasAsiento.EsCuentaFiscalTrimestre(c) ? Equivalente.GetValueOrDefault(c, c) : c[0] + "···",
+            NivelComparacion.EfectoFiscal => CuentaFiscal(c, retencionesSocios),
             NivelComparacion.TresCifras => c.Length <= 3 ? c : c[..3],
             NivelComparacion.CuatroCifrasConGrupos when c[0] is '2' or '6' or '7' => c[0] + "···",
             _ => c.Length <= 4 ? c : c[..4],
@@ -77,11 +79,42 @@ public static class FirmaAsiento
         || (cuentasRedondeo.Contains(l.Cuenta.Trim()) && Math.Abs(l.Debe - l.Haber) <= LimiteRedondeo);
 
     /// <summary>Lado y cuenta de un apunte al nivel de comparación.</summary>
-    public static ApunteFirma De(ApunteDiario l, NivelComparacion nivel) => new(l.Debe != 0m ? 'D' : 'H', Cuenta(l.Cuenta, nivel));
+    public static ApunteFirma De(ApunteDiario l, NivelComparacion nivel, IReadOnlySet<string>? retencionesSocios = null) =>
+        new(l.Debe != 0m ? 'D' : 'H', Cuenta(l.Cuenta, nivel, retencionesSocios));
 
-    /// <summary>Firma del asiento en su orden fijo.</summary>
-    public static IReadOnlyList<ApunteFirma> De(AsientoDiario a, NivelComparacion nivel, IReadOnlySet<string> cuentasRedondeo) =>
-        Ordenar(ApuntesQueCuentan(a, cuentasRedondeo).Select(l => De(l, nivel)));
+    /// <summary>Lado que se pone cuando el Debe y el Haber no cuentan (regla R2).</summary>
+    public const char SinLado = '±';
+
+    /// <summary>
+    /// Firma del asiento en su orden fijo. En «Efecto fiscal» (2026-12-05 17:15): los apuntes iguales (mismo lado y misma cuenta comparada)
+    /// cuentan una vez (R1), y en Bancos, si el asiento no toca ninguna cuenta fiscal, el Debe y el Haber no cuentan (R2). Con
+    /// <paramref name="origen"/> null no se aplica R2.
+    /// </summary>
+    public static IReadOnlyList<ApunteFirma> De(AsientoDiario a, NivelComparacion nivel, IReadOnlySet<string> cuentasRedondeo,
+        IReadOnlySet<string>? retencionesSocios = null, string? origen = null)
+    {
+        var lista = PorApunte(ApuntesQueCuentan(a, cuentasRedondeo), nivel, retencionesSocios, origen);
+        return Ordenar(nivel == NivelComparacion.EfectoFiscal ? lista.Distinct() : lista);
+    }
+
+    /// <summary>Lado y cuenta de cada apunte, en su orden, con la regla R2 de «Efecto fiscal» (sin quitar repetidos).</summary>
+    public static IReadOnlyList<ApunteFirma> PorApunte(IReadOnlyList<ApunteDiario> apuntes, NivelComparacion nivel, IReadOnlySet<string>? retencionesSocios, string? origen)
+    {
+        var sinLado = nivel == NivelComparacion.EfectoFiscal && origen == OrigenesTipologia.Bancos
+            && !apuntes.Any(l => ReglasAsiento.EsCuentaFiscalTrimestre(l.Cuenta));
+        return apuntes.Select(l => De(l, nivel, retencionesSocios)).Select(f => sinLado ? f with { Lado = SinLado } : f).ToList();
+    }
+
+    /// <summary>Firma de las tipologías de una sola forma (<see cref="Tipologia.UnaForma"/>): todos sus asientos son la misma forma.</summary>
+    public static IReadOnlyList<ApunteFirma> FirmaUnica { get; } = [new('·', "una sola forma")];
+
+    private static string CuentaFiscal(string c, IReadOnlySet<string>? retencionesSocios)
+    {
+        if (!ReglasAsiento.EsCuentaFiscalTrimestre(c)) return c[0] + "···";
+        if (retencionesSocios?.Contains(c) == true) return "4751 socios";
+        c = Equivalente.GetValueOrDefault(c, c);
+        return c.Length == 7 && c.StartsWith("477", StringComparison.Ordinal) ? "477·" + c[4..] : c;
+    }
 
     /// <summary>Orden fijo de la firma: Debe antes que Haber y, en cada lado, por cuenta.</summary>
     public static IReadOnlyList<ApunteFirma> Ordenar(IEnumerable<ApunteFirma> apuntes) =>
@@ -94,8 +127,9 @@ public static class FirmaAsiento
     /// Apuntes de <paramref name="firma"/> que no tiene <paramref name="otra"/>, contando repetidos: con dos «H 7···» frente a uno, el segundo
     /// sale. Devuelve un indicador por posición de <paramref name="firma"/>.
     /// </summary>
-    public static IReadOnlyList<bool> Diferentes(IReadOnlyList<ApunteFirma> firma, IReadOnlyList<ApunteFirma> otra)
+    public static IReadOnlyList<bool> Diferentes(IReadOnlyList<ApunteFirma> firma, IReadOnlyList<ApunteFirma> otra, bool sinRepetir = false)
     {
+        if (sinRepetir) return firma.Select(f => !otra.Contains(f)).ToList();
         var quedan = otra.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
         var r = new List<bool>(firma.Count);
         foreach (var f in firma)

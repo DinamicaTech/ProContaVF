@@ -17,7 +17,7 @@ public sealed record ChipFirmaVM(ApunteFirma Apunte, bool Diferente)
 {
     public string Texto => Apunte.ToString();
     public bool Debe => Apunte.Lado == 'D';
-    public string Ayuda => (Apunte.Lado == 'D' ? "Al Debe" : "Al Haber") + $", cuenta {Apunte.Cuenta}" + (Diferente ? " · no coincide con la otra forma" : "");
+    public string Ayuda => (Apunte.Lado switch { 'D' => "Al Debe, cuenta ", FirmaAsiento.SinLado => "Al Debe o al Haber, cuenta ", 'H' => "Al Haber, cuenta ", _ => "" }) + Apunte.Cuenta + (Diferente ? " · no coincide con la otra forma" : "");
 
     public static IReadOnlyList<ChipFirmaVM> De(IReadOnlyList<ApunteFirma> firma, IReadOnlyList<ApunteFirma>? otra = null)
     {
@@ -309,7 +309,7 @@ public sealed class TipologiasAsientosVM : ModeloVista
 
     private void Agrupar()
     {
-        _formas = CalculadoraFormas.Agrupar(_clasificados, _nivel, _origen.CuentasRedondeo, _revisiones, EnPeriodo);
+        _formas = CalculadoraFormas.Agrupar(_clasificados, _nivel, _origen.CuentasRedondeo, _revisiones, EnPeriodo, _origen.RetencionesSocios);
         Filtrar();
     }
 
@@ -450,8 +450,8 @@ public sealed class TipologiasAsientosVM : ModeloVista
     private IReadOnlyList<LineaMuestraVM> Lineas(AsientoDiario a, IReadOnlyList<ApunteFirma>? otra)
     {
         var cuentan = FirmaAsiento.ApuntesQueCuentan(a, _origen.CuentasRedondeo).ToHashSet();
-        var firma = a.Apuntes.Select(l => FirmaAsiento.De(l, _nivel)).ToList();
-        var dif = otra is null ? null : FirmaAsiento.Diferentes(firma, otra);
+        var firma = FirmaAsiento.PorApunte(a.Apuntes, _nivel, _origen.RetencionesSocios, Muestra?.Tipologia.Origen);
+        var dif = otra is null ? null : FirmaAsiento.Diferentes(firma, otra, sinRepetir: _nivel == NivelComparacion.EfectoFiscal);
         return a.Apuntes.Select((l, i) => new LineaMuestraVM(l, firma[i].ToString(), cuentan.Contains(l) && (dif?[i] ?? false), !cuentan.Contains(l))).ToList();
     }
 
