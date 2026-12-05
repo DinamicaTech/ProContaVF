@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -80,4 +80,23 @@ public sealed class VisibleSiConverter : IValueConverter
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>
+/// Tooltip de un campo con fórmula o texto largo: si hay error (primer valor), el error; si no, el texto completo del campo (segundo valor),
+/// que en una celda estrecha no se ve entero, seguido de la ayuda (ConverterParameter); vacío, solo la ayuda.
+/// </summary>
+public sealed class AyudaCampoConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        // Con un solo valor, es el texto (campos sin error propio).
+        var error = values.Length > 1 ? values[0] as string : null;
+        if (!string.IsNullOrWhiteSpace(error)) return error;
+        var texto = values.Length > 0 ? values[^1] as string : null;
+        var ayuda = parameter as string ?? "";
+        return string.IsNullOrWhiteSpace(texto) ? ayuda : ayuda.Length == 0 ? texto : texto + "\n\n" + ayuda;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

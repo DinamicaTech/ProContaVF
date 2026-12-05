@@ -17,6 +17,9 @@ namespace ProConta.Compras.Facturas;
 public static class PlantillaCompensacionComision
 {
     public const string ClaveProceso = "comision-plataforma";
+
+    /// <summary>Los campos del registro que recibe la plantilla, para comprobarla en el mantenimiento.</summary>
+    public static IReadOnlyList<string> Campos { get; } = ["CuentaProveedor", "CuentaCliente", "Importe", "Concepto"];
     public const string Nombre = "Compensación de comisión de plataforma";
 
     public const string Descripcion =
@@ -211,7 +214,8 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             ["Importe"] = d.Importe,
             ["Concepto"] = d.Concepto,
         });
-        var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(PlantillaCompensacionComision.ClaveProceso, [registro]), null, new EntornoSociedad(ctx), d.Fecha);
+        var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(PlantillaCompensacionComision.ClaveProceso, [registro]), null,
+            new EntornoSociedad(ctx, Centros: await bd.EjecutarAsync(s => ServicioPlantillasAsiento.CentrosAsync(s, ctx.IdSociedad))), d.Fecha);
         if (!propuesta.EsCorrecto) return Resultado<Asiento>.Fallo(propuesta.Errores);
         if (propuesta.Valor.Asientos.Count != 1)
             return Resultado<Asiento>.Fallo(new Error("Compensacion.PlantillaNoValida",

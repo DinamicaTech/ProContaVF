@@ -148,6 +148,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.AccesosRapidos,
         MigracionesDividendos.AnticipoPorParticipacion,
         MigracionesRevisionRenta.RevisionRenta,
+        MigracionesContabilidad.PlantillasSistemaEditables,
         MigracionesCompras.FacturasPendientesBanco,
     ];
 

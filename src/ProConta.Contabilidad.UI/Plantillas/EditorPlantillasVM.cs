@@ -24,6 +24,12 @@ public interface IDialogosPlantillas
 
     /// <summary>Busca y elige un asiento real del ejercicio de trabajo para el ejemplo; null si se cancela.</summary>
     Task<int?> ElegirAsientoAsync(Func<string, Task<IReadOnlyList<AsientoParaEjemplo>>> buscar);
+
+    /// <summary>Buscador común de cuentas en el ejercicio de trabajo: el código de la subcuenta elegida; null si se cancela.</summary>
+    Task<string?> ElegirCuentaAsync(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio trabajo, string? texto) => Task.FromResult<string?>(null);
+
+    /// <summary>Selector de centros de coste activos e imputables de la sociedad: el código del elegido; null si se cancela.</summary>
+    Task<string?> ElegirCentroAsync(string idSociedad, string? actual) => Task.FromResult<string?>(null);
 }
 
 /// <summary>Lo que la pantalla abre fuera de Parámetros y tablas (lo pone el programa).</summary>
@@ -59,6 +65,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
     private bool _soloActivas = true;
     private bool _soloLectura;
     private bool _puedeEditar = true;
+    private bool _puedeEditarSistema;
     private int? _pendiente;
 
     public EditorPlantillasVM(IAlmacenPlantillas almacen, ContextoMantenimiento contexto, Action<string> avisar,
@@ -200,7 +207,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
 
     private FichaPlantillaVM CrearFicha(PlantillaAsiento p)
     {
-        var f = new FichaPlantillaVM(p, RetardoVistaPrevia, PuedeEditar, _contexto.Trabajo.IdSociedad, _contexto.RazonSocial);
+        var f = new FichaPlantillaVM(p, RetardoVistaPrevia, PuedeEditar, _contexto.Trabajo.IdSociedad, _contexto.RazonSocial, PuedeEditar && _puedeEditarSistema);
         f.CambiosAlterados += FichaCambiada;
         f.CopiarDeAsientoRealPedido += ficha => _ = CopiarDeAsientoRealAsync(ficha);
         return f;
@@ -242,6 +249,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
     public async Task CargarAsync(bool soloLectura)
     {
         _puedeEditar = await _almacen.PuedeEditarAsync();
+        _puedeEditarSistema = await _almacen.PuedeEditarSistemaAsync();
         SoloLectura = soloLectura;
         Avisar(nameof(PuedeEditar));
         var resumenes = await _almacen.ListarAsync(_contexto.Trabajo.IdSociedad);
@@ -348,8 +356,9 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
     public bool PuedeVerAsientos => Actual is { Usos: > 0 } && _acciones.VerAsientos is not null;
     public string AyudaVerAsientos => Actual is { } a ? (a.Usos > 0 ? $"Abre el Diario con los {Formatos.Plural(a.Usos, "asiento hecho", "asientos hechos")} con ella" : "Aún no se ha hecho ningún asiento con ella") : "";
 
-    public bool PuedeVolverASerie => PuedeEditar && Actual is { Cambiada: true, EsSistema: false } && SinCambiosAbiertos;
+    public bool PuedeVolverASerie => PuedeEditar && Actual is { Cambiada: true } a && a.Plantilla.EsDeSerie && (!a.EsSistema || _puedeEditarSistema) && SinCambiosAbiertos;
     public string AyudaVolverASerie => Actual is not { } a ? "" : !a.Plantilla.EsDeSerie ? "Solo las plantillas que vienen con el programa tienen versión de serie"
+        : a.EsSistema && !_puedeEditarSistema ? "Es una plantilla de sistema: solo un administrador puede devolverla a su versión de serie"
         : !a.Cambiada ? "Ya está como viene con el programa" : "Deshace tus cambios: la deja como viene con el programa (conserva si está activa)";
 
     private bool PuedeActivar(bool activa) => PuedeEditar && SinCambiosAbiertos && _seleccion.Count > 0
@@ -361,7 +370,7 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
     public string TextoEliminar => _seleccion.Count > 1 ? $"Eliminar las {_seleccion.Count}…" : "Eliminar…";
     public string AyudaEliminar => _seleccion.FirstOrDefault(f => f.Usos > 0) is { } usada
         ? $"«{usada.Nombre}» se ha usado en {Formatos.Plural(usada.Usos, "asiento", "asientos")}: no se elimina; desactívala para que no se ofrezca"
-        : _seleccion.Any(f => f.EsSistema) ? "Las plantillas de sistema no se eliminan" : "Elimina la plantilla (ningún asiento la usa)";
+        : _seleccion.Any(f => f.EsSistema) ? "Las plantillas de sistema no se eliminan: las necesita su proceso" : "Elimina la plantilla (ningún asiento la usa)";
 
     private int SiguienteOrden() => _filas.Count == 0 ? 10 : _filas.Max(f => f.Orden) + 10;
 
@@ -492,6 +501,12 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
         Avisar(nameof(Recuento), nameof(TieneCambios), nameof(TextoCambios));
         _avisar($"Eliminadas: {Formatos.Plural(elegidas.Count, "plantilla", "plantillas")}.");
     }
+
+    /// <summary>La lupa de la columna Cuenta: el buscador común de cuentas del ejercicio de trabajo.</summary>
+    public Task<string?> ElegirCuentaAsync(string? texto) => _dialogos.ElegirCuentaAsync(_contexto.Trabajo, texto);
+
+    /// <summary>La lupa de la columna Centro: los centros de coste activos e imputables de la empresa de trabajo.</summary>
+    public Task<string?> ElegirCentroAsync(string? actual) => _dialogos.ElegirCentroAsync(_contexto.Trabajo.IdSociedad, actual);
 
     private async Task CopiarDeAsientoRealAsync(FichaPlantillaVM ficha)
     {
