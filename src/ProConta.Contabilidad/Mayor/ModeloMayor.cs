@@ -116,6 +116,9 @@ public sealed record AsientoMayor(
     public decimal TotalDebe => Lineas.Sum(l => l.Debe);
     public decimal TotalHaber => Lineas.Sum(l => l.Haber);
 
+    /// <summary>El mismo asiento como lo lee el Diario (origen, lote, revisión…), para la vista común del asiento; null si la fuente no lo da.</summary>
+    public Diario.AsientoDiario? Completo { get; init; }
+
     public string TextoTipo => TipoAsiento switch
     {
         1 => "Apertura",

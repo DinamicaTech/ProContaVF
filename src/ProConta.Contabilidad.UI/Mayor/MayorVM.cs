@@ -24,6 +24,9 @@ public interface IDialogosMayor
     void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor);
     /// <summary>La ventana del asiento con botones propios («Ver la factura», «Ver la línea N43»): cierran la ventana y hacen su acción.</summary>
     void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones) => VerAsiento(asiento, abrirMayor);
+    /// <summary>La ventana del asiento con sus cambios, para el pie de la vista común («Último cambio»).</summary>
+    void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones, IReadOnlyList<Diario.CambioFichaDiario> cambios) =>
+        VerAsiento(asiento, abrirMayor, botones);
     void VerHistorial(FilaMayor fila, IReadOnlyList<CambioApunteMayor> cambios);
     void Error(string titulo, string mensaje);
 
@@ -356,13 +359,20 @@ public sealed class MayorVM : ModeloVista
     /// </summary>
     private async Task MostrarAsientoAsync(AsientoMayor a)
     {
+        IReadOnlyList<Diario.CambioFichaDiario> cambios = [];
+        if (_ctx.Motor is { } motor)
+        {
+            try { cambios = Diario.DiarioVM.AgruparHistorial(await motor.RegistroCambiosAsync(a.IdAsiento)); }
+            catch (Exception ex) { cambios = [new(DateTime.Now, "", "No he podido leer el historial", FallosLectura.Leer(ex, "leer los cambios de este asiento", "F5"))]; }
+        }
         if (Enlaces is not { } enlaces)
         {
-            _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c));
+            if (cambios.Count == 0) _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c));
+            else _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c), [], cambios);
             return;
         }
         var botones = await enlaces.BotonesAsync(a.IdAsiento);
-        _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c), botones);
+        _dialogos.VerAsiento(a, c => _ = IrACuentaAsync(c), botones, cambios);
     }
 
     /// <summary>Busca facturas en todas las cuentas; en el embebido, en una pestaña del Mayor.</summary>

@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Maqueta de ProContaVF: contenedor de escritorio con la pantalla Asientos:
-   vistas rápidas a la izquierda, lista con una fila por asiento en el centro y el asiento elegido a la derecha.
+   vistas rápidas a la izquierda, lista con una fila por asiento en el centro y el asiento elegido debajo, con el Debe y el Haber enfrentados.
    Tokens copiados de sources/maquetas (aspecto único y claro, como la aplicación de escritorio). */
 :root{
   --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
@@ -103,6 +103,28 @@ tr.g td span{font-weight:400;color:var(--mut)}
 .hist{margin:0;padding:0;list-style:none;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
 .hist time{color:var(--mut);font-family:var(--f-mono);font-size:12px}
 .hint{color:var(--mut);font-size:12.5px}
+/* asiento elegido: Debe y Haber enfrentados (vista de asiento elegida el 05/12/2026); ancho fijo, no se estira con la pantalla */
+.ficha.vb{width:min(100%,940px);padding:14px 18px 12px;display:flex;flex-direction:column;gap:12px}
+.vb .hd{display:flex;gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+.vb .hd h2{font:700 19px var(--f-disp);margin:0}
+.vb .hd .d{font-weight:500}
+.vb .hd .f{margin-left:auto;color:var(--mut);font-size:13px}
+.vb .t{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:2px solid var(--ink)}
+.vb .c{padding:8px 0 0;min-width:0}
+.vb .c.dd{padding-right:14px}.vb .c.dh{border-left:2px solid var(--ink);padding-left:14px}
+.vb .ch{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;padding-inline:10px}
+.vb .ch .lbl{font:600 11px var(--f-ui);text-transform:uppercase;letter-spacing:.07em}
+.vb .dd .lbl{color:var(--blue)}.vb .dh .lbl{color:#B4541F}
+.vb .ch b,.vb .row b{font-variant-numeric:tabular-nums}
+.vb .row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:0 10px;align-items:baseline;padding:6px 10px;border-radius:7px;margin-bottom:4px}
+.vb .dd .row{background:var(--blueb)}.vb .dh .row{background:#FCEBDD}
+.vb .mono{font-family:var(--f-mono);font-size:12.5px}
+.vb .row .n{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb .row .s{grid-column:2;color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb .ft{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);padding-top:9px}
+.vb .ft b{color:var(--ink);font-weight:500}
+.vb .ft .rev{color:var(--green)}.vb .ft .pend{color:var(--or2)}
+@media (max-width:640px){.vb .t{grid-template-columns:minmax(0,1fr)}.vb .c.dh{border-left:0;padding-left:0;border-top:1px dashed var(--ln3);margin-top:8px}.vb .c.dd{padding-right:0}}
 /* menú contextual y aviso */
 .menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:280px;max-width:calc(100vw - 32px)}
 .menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
@@ -115,7 +137,7 @@ tr.g td span{font-weight:400;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
 </style>
 
-<div class="demo gut"><b>MAQUETA v3</b> 04/12/2026 · Pantalla «Asientos» · datos ficticios · «hoy» es el viernes 04/12/2026 · clic derecho sobre una fila abre el menú</div>
+<div class="demo gut"><b>MAQUETA v4</b> 05/12/2026 · asiento elegido con Debe y Haber enfrentados · Pantalla «Asientos» · datos ficticios · «hoy» es el viernes 04/12/2026 · clic derecho sobre una fila abre el menú</div>
 <div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
 <div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Diario</button><button class="tab" role="tab" aria-selected="true">Asientos</button></div>
 
@@ -283,20 +305,20 @@ function pintar(){
   ficha(sel);
 }
 function ficha(sel){
-  const f=$('ficha');
+  const f=$('ficha');f.className='card ficha';
   if(!sel.length){f.innerHTML='<header><h2>Asiento</h2></header><div class="body"><p class="hint">Elige un asiento de la lista para ver aquí sus apuntes, su origen y sus cambios. Con Ctrl o Mayús se eligen varios.</p></div>';return}
   if(sel.length>1){const pt={};sel.forEach(a=>{const k=a.proc||a.tipo;pt[k]=pt[k]||[0,0];pt[k][0]++;pt[k][1]+=a.imp});
     f.innerHTML=`<header><h2>${sel.length} asientos seleccionados</h2></header><div class="body"><div class="mini" style="max-width:460px"><table><thead><tr><th>Tipo</th><th class="num">Asientos</th><th class="num">Importe</th></tr></thead><tbody>${Object.entries(pt).map(([k,v])=>`<tr><td>${k}</td><td class="num">${v[0]}</td><td class="num">${fE(v[1])}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="num">${sel.length}</td><td class="num">${fE(sel.reduce((s,a)=>s+a.imp,0))}</td></tr></tfoot></table></div><p class="hint">El menú contextual ofrece lo que se puede hacer con varios asientos a la vez.</p></div>`;return}
   const a=sel[0],td=a.lineas.reduce((s,l)=>s+l.d,0),th=a.lineas.reduce((s,l)=>s+l.h,0);
-  f.innerHTML=`<header><h2>Asiento ${a.id}</h2><span class="pill o-${a.tipo}">${a.proc||a.tipo}</span><span>${a.desc}</span>${a.corr?'<span class="mk">✎ corregido a mano</span>':''}${a.rev?(a.rev.auto?'':'<span class="rev">✓ Revisado</span>'):a.pend?'<span class="pend">⚑ Para revisar</span>':'<span class="mk">Sin revisar</span>'}</header><div class="body">
+  const cam=[[a.grab,a.op,'Alta'+(a.origen?' automática':'')],...(a.hist||[]).map(x=>[a.mod,a.modPor,x]),...(a.pend?[[a.pend.el,a.pend.por,'Marcado para revisar']]:[]),...(a.rev&&!a.rev.auto?[[a.rev.el,a.rev.por,'Marcado como revisado']]:[])],ult=cam[cam.length-1];
+  const lado=(k,cls,lbl,tot)=>`<div class="c ${cls}"><div class="ch"><span class="lbl">${lbl}</span><b>${fE(tot)}</b></div>${a.lineas.filter(l=>l[k]).map(l=>`<div class="row"><span class="mono">${l.c}</span><span class="n" title="${CTA[l.c]}">${CTA[l.c]}</span><b>${fE(l[k])}</b><span class="s" title="${l.con}">${l.con}</span></div>`).join('')}</div>`;
+  f.className='card ficha vb';
+  f.innerHTML=`<div class="hd"><h2>Asiento ${a.id}</h2><span class="pill o-${a.tipo}">${a.proc||a.tipo}</span><span class="d">${a.desc}</span><span class="f">${fF(a.fecha)}</span></div>
   ${a.pend?`<div class="note w">⚑ ${a.pend.por} lo marcó para revisar el ${fF(a.pend.el)}${a.pend.nota?': «'+a.pend.nota+'»':''}.</div>`:''}
   ${a.desf?`<div class="note w">Grabado el ${fF(a.grab)} con fecha contable del ${fF(a.fecha)}, que es de un trimestre anterior. Comprueba que no afecta a un modelo ya presentado.</div>`:''}
   ${a.bloq?'<div class="note">🔒 Trimestre cerrado: no se cambian sus cuentas fiscales ni sus importes.</div>':''}
-  <div class="cols">
-  <dl class="kv"><dt>Fecha contable</dt><dd>${fF(a.fecha)}</dd><dt>Origen</dt><dd>${a.origen||'Hecho a mano'+(a.plantilla?' con la plantilla «'+a.plantilla+'»':'')}</dd>${a.lote?`<dt>Lote</dt><dd>${a.lote} <button class="lnk" id="vLote" title="Filtra la lista por los asientos de este lote">ver el lote</button></dd>`:''}<dt>Grabado</dt><dd>${fF(a.grab)} ${fH(a.grab)} · ${a.op}</dd>${a.mod?`<dt>Modificado</dt><dd>${fF(a.mod)} ${fH(a.mod)} · ${a.modPor}</dd>`:''}<dt>Revisión</dt><dd>${a.rev?(a.rev.auto?'No la necesita: automático sin cambios':'Revisado el '+fF(a.rev.el)+' · '+a.rev.por):a.pend?'Marcado para revisar':'Sin revisar'}</dd>${a.nota?`<dt>Notas</dt><dd>${a.nota}</dd>`:''}</dl>
-  <div><h3>Apuntes</h3><div class="mini"><table><thead><tr><th>Subcuenta</th><th>Descripción</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>${a.lineas.map(l=>`<tr><td class="mono">${l.c}</td><td title="${l.con}">${CTA[l.c]}</td><td class="num">${l.d?fE(l.d):''}</td><td class="num">${l.h?fE(l.h):''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2"><span class="ok">✓ Cuadrado</span></td><td class="num">${fE(td)}</td><td class="num">${fE(th)}</td></tr></tfoot></table></div></div>
-  <div><h3>Cambios</h3><ul class="hist"><li><time>${fF(a.grab)} ${fH(a.grab)}</time> · ${a.op} · Alta${a.origen?' automática':''}</li>${(a.hist||[]).map(x=>`<li><time>${fF(a.mod)} ${fH(a.mod)}</time> · ${a.modPor} · ${x}</li>`).join('')}${a.pend?`<li><time>${fF(a.pend.el)} ${fH(a.pend.el)}</time> · ${a.pend.por} · Marcado para revisar</li>`:''}${a.rev&&!a.rev.auto?`<li><time>${fF(a.rev.el)} ${fH(a.rev.el)}</time> · ${a.rev.por} · Marcado como revisado</li>`:''}</ul></div>
-  </div></div>`;
+  <div class="t">${lado('d','dd','Debe',td)}${lado('h','dh','Haber',th)}</div>
+  <div class="ft">${Math.abs(td-th)<.005?'<span class="ok">✓ Cuadrado</span>':''}<span>Origen <b>${a.origen||'Hecho a mano'+(a.plantilla?' con la plantilla «'+a.plantilla+'»':'')}</b></span>${a.lote?`<span>Lote <b>${a.lote}</b> <button class="lnk" id="vLote" title="Filtra la lista por los asientos de este lote">ver el lote</button></span>`:''}<span>Grabado <b>${fF(a.grab)} ${fH(a.grab)} · ${a.op}</b></span>${a.rev?(a.rev.auto?'<span title="Automático que nadie ha tocado">No necesita revisión</span>':`<span class="rev">✓ Revisado ${fF(a.rev.el)} · ${a.rev.por}</span>`):a.pend?'<span class="pend">⚑ Para revisar</span>':'<span>Sin revisar</span>'}${a.corr?'<span>✎ corregido a mano</span>':''}${a.nota?`<span>Notas <b>${a.nota}</b></span>`:''}${cam.length>1?`<span title="${cam.map(c=>fF(c[0])+' '+fH(c[0])+' · '+c[1]+' · '+c[2]).join('&#10;')}">Último cambio <b>${ult[2]}</b> · ${fF(ult[0])} ${fH(ult[0])} · ${ult[1]}</span>`:''}</div>`;
   if($('vLote'))$('vLote').onclick=()=>{S.lote=a.lote;S.vista='todos';filtrar()};
 }
 

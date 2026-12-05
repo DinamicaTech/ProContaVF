@@ -4,6 +4,8 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using ProConta.Contabilidad.Mayor;
+using ProConta.Contabilidad.UI.Asientos;
+using ProConta.Contabilidad.UI.Diario;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
 using ProConta.UI.Base.Tablas;
@@ -131,25 +133,30 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
 
     public void VerAsiento(AsientoMayor a, Action<string> abrirMayor) => VerAsiento(a, abrirMayor, []);
 
-    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones)
+    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones) => VerAsiento(a, abrirMayor, botones, []);
+
+    /// <summary>
+    /// La ventana «Ver asiento»: la vista común del asiento, «Debe y Haber enfrentados» (contabilidad/pantalla-de-asientos 2026-12-05 09:34),
+    /// y debajo, plegada, la tabla de apuntes de antes (orden, documento, exportar y copiar), que no se ha quitado hasta que el propietario decida.
+    /// Doble clic en un apunte, en la vista o en la tabla: abre el mayor de su subcuenta.
+    /// </summary>
+    public void VerAsiento(AsientoMayor a, Action<string> abrirMayor, IReadOnlyList<BotonVisorAsiento> botones, IReadOnlyList<CambioFichaDiario> cambios)
     {
         var d = new DialogoProConta
         {
-            Title = $"Asiento {a.IdAsiento} · {Formatos.Fecha(a.Fecha)}", Owner = propietario(), Width = 1100, Height = 560, MinWidth = 640, MinHeight = 320,
+            Title = $"Asiento {a.IdAsiento} · {Formatos.Fecha(a.Fecha)}", Owner = propietario(), Width = 1040, Height = 640, MinWidth = 640, MinHeight = 320,
             SizeToContent = SizeToContent.Manual, Redimensionable = true,
         };
-        var apagado = (Brush)d.FindResource("Pincel.Apagado");
-        var cab = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-        cab.Children.Add(new TextBlock { Text = a.Descripcion, FontWeight = FontWeights.SemiBold, FontSize = (double)d.FindResource("Letra.Destacada"), TextWrapping = TextWrapping.Wrap });
-        var datos = new List<string> { $"Ejercicio {a.Ejercicio}", a.TextoTipo };
-        if (a.EsAutomatico) datos.Add("generado por " + (a.Origen ?? "un proceso automático") + " (se corrige en su origen o, a mano, con «Modificar el asiento…»)");
-        if (a.GrabadoEl is { } g) datos.Add($"grabado el {Formatos.Fecha(g)}" + (string.IsNullOrWhiteSpace(a.GrabadoPor) ? "" : $" por {a.GrabadoPor}"));
-        if (a.ModificadoEl is { } m) datos.Add($"modificado el {Formatos.Fecha(m)}" + (string.IsNullOrWhiteSpace(a.ModificadoPor) ? "" : $" por {a.ModificadoPor}"));
-        cab.Children.Add(new TextBlock { Text = string.Join(" · ", datos), Foreground = apagado, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-        if (!string.IsNullOrWhiteSpace(a.Notas))
-            cab.Children.Add(new Nota { Tipo = TipoNota.Info, Margin = new Thickness(0, 8, 0, 0), Content = new TextBlock { Text = a.Notas, TextWrapping = TextWrapping.Wrap } });
+        var vista = new VistaAsiento
+        {
+            DataContext = VistaAsientoVM.De(a, cambios, new ProConta.UI.Base.Comandos.ComandoDelegado(c => { if (c is string cuenta) { d.DialogResult = true; abrirMayor(cuenta); } })),
+        };
 
-        var tabla = new TablaProConta { ClavePreferencias = "mayor.asiento", TituloExportacion = $"Asiento {a.IdAsiento}", IsReadOnly = true, ItemsSource = a.Lineas, SelectionMode = DataGridSelectionMode.Single };
+        var tabla = new TablaProConta
+        {
+            ClavePreferencias = "mayor.asiento", TituloExportacion = $"Asiento {a.IdAsiento}", IsReadOnly = true, ItemsSource = a.Lineas, SelectionMode = DataGridSelectionMode.Single,
+            Height = 240, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed,
+        };
         var importe = new ImporteConverter();
         DataGridTextColumn Col(string titulo, string ruta, double ancho, string estilo, bool importeVacio = false)
         {
@@ -177,20 +184,22 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         {
             if (tabla.SelectedItem is LineaAsientoMayor l) { d.DialogResult = true; abrirMayor(l.Cuenta); }
         };
-        var cuadra = a.TotalDebe == a.TotalHaber;
-        var pie = new TextBlock
+        var verTabla = new Button
         {
-            Margin = new Thickness(0, 8, 0, 0), FontWeight = FontWeights.SemiBold,
-            Text = $"Debe {Formatos.Importe(a.TotalDebe)} · Haber {Formatos.Importe(a.TotalHaber)}" + (cuadra ? " · cuadra" : $" · descuadre de {Formatos.Importe(a.TotalDebe - a.TotalHaber)}"),
-            Foreground = cuadra ? (Brush)d.FindResource("Pincel.Tinta") : (Brush)d.FindResource("Pincel.RojoError"),
+            Content = "Ver los apuntes en tabla", Style = (Style)d.FindResource("Boton.Enlace"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 10, 0, 0),
+            ToolTip = "Enseña los apuntes en una tabla con su orden y su documento, para exportarlos o copiarlos",
         };
-        var cuerpo = new DockPanel();
-        DockPanel.SetDock(cab, Dock.Top);
-        DockPanel.SetDock(pie, Dock.Bottom);
-        cuerpo.Children.Add(cab);
-        cuerpo.Children.Add(pie);
-        cuerpo.Children.Add(tabla);
-        d.Content = cuerpo;
+        verTabla.Click += (_, _) =>
+        {
+            var ver = tabla.Visibility != Visibility.Visible;
+            tabla.Visibility = ver ? Visibility.Visible : Visibility.Collapsed;
+            verTabla.Content = ver ? "Ocultar la tabla de apuntes" : "Ver los apuntes en tabla";
+        };
+        d.Content = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Children = { vista, verTabla, tabla } },
+        };
         var cerrar = new Button { Content = "Cerrar", IsCancel = true, IsDefault = true, ToolTip = "Cierra el asiento (solo lectura: aquí no se cambia nada)" };
         cerrar.Click += (_, _) => d.DialogResult = false;
         if (botones.Count == 0) d.Botones = cerrar;
