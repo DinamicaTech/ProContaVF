@@ -64,4 +64,35 @@ public static class MigracionesPayPal
             new("MovimientosPayPal", "FechaDescarga", "Cuándo se guardó o se actualizó por última vez desde PayPal, en hora de Madrid."),
         ],
     };
+
+    /// <summary>
+    /// Entrega 2: la cuenta PayPal como una cuenta bancaria más (su extracto, creado desde los movimientos de empresa) y el cruce con el banco.
+    /// Marca manual de empresa o particular por pago, la línea de extracto que generó cada movimiento y la línea del banco con que se cruzó su
+    /// recarga o retirada por la referencia bancaria; en la conexión, la cuenta bancaria «PayPal» de la sociedad.
+    /// </summary>
+    public static Migracion ExtractoPayPal { get; } = new(
+        "20261205_1200_EXTRACTO_PAYPAL", 261205120,
+        "PayPal: marca de empresa o particular por movimiento, enlace con la línea del extracto de PayPal y con la del banco, y cuenta bancaria PayPal en la conexión.",
+        "norma43/integracion-con-paypal",
+        new AnadirColumna("MovimientosPayPal", "Marca", "TEXT(10)"),
+        new AnadirColumna("MovimientosPayPal", "FechaMarca", "DATETIME"),
+        new AnadirColumna("MovimientosPayPal", "OperadorMarca", "TEXT(100)"),
+        new AnadirColumna("MovimientosPayPal", "IdLineaExtractoBancario", "LONG"),
+        new AnadirColumna("MovimientosPayPal", "IdLineaBanco", "LONG"),
+        new AnadirColumna("ConexionesPayPal", "IdCuentaBancaria", "LONG"),
+        new CrearIndice("MovimientosPayPal", "IX_MovimientosPayPal_Linea",
+            "CREATE INDEX IX_MovimientosPayPal_Linea ON MovimientosPayPal (IdLineaExtractoBancario)"),
+        new CrearIndice("MovimientosPayPal", "IX_MovimientosPayPal_LineaBanco",
+            "CREATE INDEX IX_MovimientosPayPal_LineaBanco ON MovimientosPayPal (IdLineaBanco)"))
+    {
+        Descripciones =
+        [
+            new("MovimientosPayPal", "Marca", "Marca puesta a mano en la vista previa: EMPRESA o PARTICULAR; vacía, manda la regla (cubierto desde la cuenta bancaria, empresa; con tarjeta, particular; sin recarga, pagado con saldo)."),
+            new("MovimientosPayPal", "FechaMarca", "Cuándo se puso o quitó la marca, en hora de Madrid."),
+            new("MovimientosPayPal", "OperadorMarca", "Quién puso o quitó la marca."),
+            new("MovimientosPayPal", "IdLineaExtractoBancario", "Línea del extracto de PayPal creada para este movimiento («Crear el extracto de PayPal…»); vacía si no va al extracto o aún no se ha creado."),
+            new("MovimientosPayPal", "IdLineaBanco", "Línea del extracto del banco (p. ej. Santander) que corresponde a esta recarga o retirada, cruzada por la referencia bancaria al reasignar las líneas de PayPal del banco."),
+            new("ConexionesPayPal", "IdCuentaBancaria", "Cuenta bancaria «PayPal» de la sociedad (con su 572), donde va el extracto creado desde los movimientos de empresa."),
+        ],
+    };
 }

@@ -165,15 +165,67 @@ public sealed class ServicioPayPal(IBaseDatos bd, IClientePayPal cliente, Func<D
         }
     }
 
-    /// <summary>Movimientos descargados de la sociedad, del más reciente al más antiguo, sin el JSON (para la vista previa).</summary>
-    public Task<IReadOnlyList<MovimientoPayPal>> MovimientosAsync(string idSociedad) =>
-        bd.EjecutarAsync(s => s.ConsultarAsync($"SELECT IdTransaccion, Fecha, FechaActualizacion, Evento, Estado, Importe, Moneda, Comision, ImporteEur, IdReferencia, TipoReferencia, " +
-            $"ReferenciaBanco, NumeroFactura, NombreContraparte, CorreoContraparte, TipoInstrumento, SubtipoInstrumento, Articulo FROM {TablaMovimientos} WHERE IdSociedad = ? " +
-            "ORDER BY Fecha DESC, IdMovimientoPayPal DESC", f => new MovimientoPayPal(
+    /// <summary>
+    /// Movimientos descargados de la sociedad, del más reciente al más antiguo, sin el JSON, con su marca y sus enlaces: la línea del extracto
+    /// de PayPal (si su lote no está revertido) y la del banco.
+    /// </summary>
+    public Task<IReadOnlyList<MovimientoPayPal>> MovimientosAsync(string idSociedad) => bd.EjecutarAsync(s => LeerAsync(s, idSociedad));
+
+    internal static async Task<IReadOnlyList<MovimientoPayPal>> LeerAsync(ISesionDatos s, string idSociedad)
+    {
+        var vivas = (await s.ConsultarAsync(
+            $"SELECT m.IdLineaExtractoBancario FROM (({TablaMovimientos} AS m INNER JOIN LineasExtractoBancario AS l ON m.IdLineaExtractoBancario = l.IdLineaExtractoBancario) " +
+            "INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+            "WHERE m.IdSociedad = ? AND lo.Estado <> ?", f => f.Entero("IdLineaExtractoBancario"), idSociedad, Importacion.ServicioImportacionN43.EstadoRevertido)).ToHashSet();
+        return await s.ConsultarAsync($"SELECT IdTransaccion, Fecha, FechaActualizacion, Evento, Estado, Importe, Moneda, Comision, ImporteEur, IdReferencia, TipoReferencia, " +
+            $"ReferenciaBanco, NumeroFactura, NombreContraparte, CorreoContraparte, TipoInstrumento, SubtipoInstrumento, Articulo, Marca, IdLineaExtractoBancario, IdLineaBanco " +
+            $"FROM {TablaMovimientos} WHERE IdSociedad = ? ORDER BY Fecha DESC, IdMovimientoPayPal DESC", f => new MovimientoPayPal(
                 f.Texto("IdTransaccion")!, f.Fecha("Fecha"), f.FechaNula("FechaActualizacion"), f.Texto("Evento") ?? "", f.Texto("Estado"), f.Decimal("Importe"),
                 f.Texto("Moneda") ?? "", f.DecimalNulo("Comision"), f.DecimalNulo("ImporteEur"), f.Texto("IdReferencia"), f.Texto("TipoReferencia"), f.Texto("ReferenciaBanco"),
                 f.Texto("NumeroFactura"), f.Texto("NombreContraparte"), f.Texto("CorreoContraparte"), f.Texto("TipoInstrumento"), f.Texto("SubtipoInstrumento"),
-                f.Texto("Articulo"), ""), idSociedad));
+                f.Texto("Articulo"), "")
+            {
+                Marca = string.IsNullOrWhiteSpace(f.Texto("Marca")) ? null : f.Texto("Marca")!.Trim(),
+                IdLineaExtracto = f.EnteroNulo("IdLineaExtractoBancario") is int l && vivas.Contains(l) ? l : null,
+                IdLineaBanco = f.EnteroNulo("IdLineaBanco"),
+            }, idSociedad);
+    }
+
+    /// <summary>
+    /// Pone o quita a mano la marca de empresa o particular de los pagos (<paramref name="marca"/> null la quita): la de un movimiento que cuelga
+    /// de un pago va al pago. No se cambia la de un pago que ya está en el extracto de PayPal: se dice y se explica qué hacer.
+    /// </summary>
+    public async Task<Resultado<int>> MarcarAsync(string idSociedad, IReadOnlyCollection<string> idsTransaccion, string? marca, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(idsTransaccion);
+        ArgumentNullException.ThrowIfNull(actor);
+        if (marca is not (null or ClasificadorPayPal.MarcaEmpresa or ClasificadorPayPal.MarcaParticular)) throw new ArgumentOutOfRangeException(nameof(marca));
+        var ahora = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(_ahoraUtc(), DateTimeKind.Utc), LectorTransaccionesPayPal.ZonaMadrid);
+        ahora = ahora.AddTicks(-(ahora.Ticks % TimeSpan.TicksPerSecond));
+        return await bd.EnTransaccionAsync(async s =>
+        {
+            var todos = await LeerAsync(s, idSociedad);
+            var clases = ClasificadorPayPal.Clasificar(todos);
+            var pagos = idsTransaccion.Select(id => clases.TryGetValue(id, out var c) ? c.IdPago : null).OfType<string>().Distinct().ToList();
+            if (pagos.Count == 0)
+                return Resultado<int>.Fallo(new Error("PayPal.SinPago", "Lo seleccionado no es un pago ni cuelga de ninguno: no hay nada que marcar.", null,
+                    "La marca de empresa o particular va en los pagos; sus recargas, devoluciones y conversiones la toman de él.", "Selecciona pagos (filtro «Pagos y cobros»)."));
+            var porId = todos.ToDictionary(m => m.IdTransaccion);
+            var enExtracto = pagos.Where(p => todos.Any(m => (m.IdTransaccion == p || m.IdReferencia == p) && m.IdLineaExtracto is not null)).ToList();
+            if (enExtracto.Count > 0)
+            {
+                var p = porId[enExtracto[0]];
+                return Resultado<int>.Fallo(new Error("PayPal.YaEnExtracto",
+                    $"{(enExtracto.Count == 1 ? "El pago" : $"{enExtracto.Count} de los pagos, como el")} del {p.Fecha:dd/MM/yyyy} a {p.NombreContraparte ?? p.CorreoContraparte ?? p.IdTransaccion} ya está en el extracto de PayPal: no cambio su marca.",
+                    null, "Sus líneas del extracto ya existen y pueden tener cuenta o asiento.",
+                    "Si no es de empresa, en Líneas N43 (banco PayPal) deshaz el asiento de sus líneas y revierte su extracto en Bancos; después cambia la marca y vuelve a crear el extracto."));
+            }
+            foreach (var p in pagos)
+                await s.EjecutarAsync($"UPDATE {TablaMovimientos} SET Marca = ?, FechaMarca = ?, OperadorMarca = ? WHERE IdSociedad = ? AND IdTransaccion = ?",
+                    marca, ahora, Recortar(actor.Nombre, 100), idSociedad, p);
+            return Resultado<int>.Correcto(pagos.Count);
+        });
+    }
 
     private static string? Recortar(string? s, int maximo) => s is null || s.Length <= maximo ? s : s[..maximo];
 }

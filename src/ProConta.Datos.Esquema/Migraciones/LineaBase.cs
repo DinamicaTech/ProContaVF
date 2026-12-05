@@ -152,6 +152,7 @@ public static class CatalogoMigraciones
         MigracionesCompras.FacturasPendientesBanco,
         MigracionesContabilidad.FormasAsientoRevisadas,
         MigracionesPayPal.MovimientosPayPal,
+        MigracionesPayPal.ExtractoPayPal,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

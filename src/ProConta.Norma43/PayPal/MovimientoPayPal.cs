@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -33,7 +33,15 @@ public sealed record MovimientoPayPal(
     string? TipoInstrumento,
     string? SubtipoInstrumento,
     string? Articulo,
-    string JsonBruto);
+    string JsonBruto)
+{
+    /// <summary>Marca puesta a mano en la vista previa (EMPRESA o PARTICULAR); null si manda la regla.</summary>
+    public string? Marca { get; init; }
+    /// <summary>Línea del extracto de PayPal creada para este movimiento (de un lote no revertido); null si no tiene.</summary>
+    public int? IdLineaExtracto { get; init; }
+    /// <summary>Línea del banco cruzada con esta recarga o retirada por la referencia bancaria; null si no se ha cruzado.</summary>
+    public int? IdLineaBanco { get; init; }
+}
 
 /// <summary>Lectura del JSON del API de transacciones de PayPal.</summary>
 public static class LectorTransaccionesPayPal
