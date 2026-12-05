@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Esquema.Migraciones;
 using ProConta.Datos.Persistencia;
@@ -7,9 +8,11 @@ using ProConta.Norma43.Conciliacion;
 using ProConta.Norma43.Importacion;
 using ProConta.Norma43.Lineas;
 using ProConta.Norma43.PayPal;
+using ProConta.Norma43.UI.VistaModelos;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Pruebas.Access;
+using ProConta.UI.Base.Controles;
 
 namespace ProConta.Norma43.Tests;
 
@@ -304,5 +307,90 @@ public sealed class PayPalContabilidadAccessTests : IDisposable
         Assert.StartsWith("Pagado con saldo de PayPal el 07/02/2026 a Comercio Ficticio SL, 7,50 €: no hay cargo en el banco", a.Aviso);
         Assert.Empty(await new PagosConSaldoPayPal(Bd).BuscarAsync("T01", 24.19m, conDecimales: true));
         Assert.Single(await new PagosConSaldoPayPal(Bd).BuscarAsync("T01", 7m, conDecimales: false));
+    }
+
+    /// <summary>
+    /// Facturas de compra del 07/02/2026 alrededor del pago con saldo P4 (7,50 €): una sin total (borrador a medias, como las que hay en
+    /// producción) y la buena, F-750.
+    /// </summary>
+    private Task FacturasCompraAsync() => Bd.EjecutarAsync(async s =>
+    {
+        const string Sql = "INSERT INTO FacturasCompra (Sociedad, Ejercicio, IdSociedadEjercicio, CuentaContableProveedor, NumeroFactura, Fecha, ImporteTotal, Carpeta, NIF, MD5, " +
+            "Pagada, Exportada, Duplicada, InversionSujetoPasivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        await s.EjecutarAsync(Sql, "T01", "2026", 9001, "4100001", null, new DateTime(2026, 2, 7), null, "Ficticio", "A00000000", "SIN-TOTAL", false, false, false, false);
+        return await s.EjecutarAsync(Sql, "T01", "2026", 9001, "4100001", "F-750", new DateTime(2026, 2, 7), 7.50m, "Ficticio", "A00000000", "F-750", false, false, false, false);
+    });
+
+    [Fact]
+    public async Task Una_factura_de_compra_sin_total_no_rompe_la_busqueda_por_importe_ni_la_factura_que_encaja()
+    {
+        await PrepararAsync();
+        await FacturasCompraAsync();
+        var conSaldo = new PagosConSaldoPayPal(Bd);
+        var a = Assert.Single(await conSaldo.BuscarAsync("T01", 7.50m, conDecimales: true));
+        Assert.Equal("F-750", a.Factura?.Numero);
+        var facturas = await conSaldo.FacturasAsync("T01", await PayPal.MovimientosAsync("T01"));
+        Assert.Equal("F-750", facturas["P4"].Numero);
+    }
+
+    private sealed class DialogosPayPal : IDialogosBancos
+    {
+        public List<string> Avisos { get; } = [];
+        public MovimientosPayPalVM? Vista { get; private set; }
+        public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) { Avisos.Add($"{titulo}: {mensaje}"); return 0; }
+        public string? ElegirFichero() => null;
+        public string? PedirTexto(string titulo, string explicacion, string etiqueta, string textoBoton) => null;
+        public bool DarDeAlta(IReadOnlyList<AltaCuentaVM> altas) => false;
+        public void AbrirArchivo(string ruta) { }
+        public void VerMovimientosPayPal(MovimientosPayPalVM vm) => Vista = vm;
+    }
+
+    /// <summary>«Descargar PayPal…» de la pantalla Bancos con un movimiento nuevo (P6) y los servicios contables sobre <paramref name="bdFacturas"/>.</summary>
+    private async Task<(DialogosPayPal Dialogos, List<string> Barra, List<string> Registrados)> DescargarEnBancosAsync(IBaseDatos bdFacturas)
+    {
+        var cliente = new PayPalTests.ClienteFalso
+        {
+            Responder = (_, _) =>
+            {
+                var (movimientos, total) = LectorTransaccionesPayPal.LeerPagina(PayPalTests.Pagina(1, T("P6", "15", "T0003", "-12.00")));
+                return new PaginaPayPal(movimientos, total);
+            },
+        };
+        var paypal = new ServicioPayPal(Bd, cliente, () => new DateTime(2026, 2, 20, 9, 0, 0, DateTimeKind.Utc));
+        var dialogos = new DialogosPayPal();
+        List<string> barra = [], registrados = [];
+        var vm = new BancosVM(new ServicioImportacionN43(Bd), new ConsultaBancos(Bd), dialogos, new ContextoBancos(_ctx, "Sociedad sintética", _actor, barra.Add)
+        {
+            RegistrarError = (ex, donde) => { registrados.Add($"{donde}: {ex.GetType().Name}"); return null; },
+        }, null, paypal, new ServiciosContablesPayPal(Extracto, Reasignacion, new PagosConSaldoPayPal(bdFacturas)));
+        await vm.DescargarPayPalAsync();
+        return (dialogos, barra, registrados);
+    }
+
+    [Fact]
+    public async Task Descargar_con_una_factura_de_compra_sin_total_guarda_y_ensena_la_factura_que_encaja()
+    {
+        await PrepararAsync();
+        await FacturasCompraAsync();
+        var (dialogos, _, registrados) = await DescargarEnBancosAsync(Bd);
+        Assert.Empty(dialogos.Avisos);
+        Assert.Empty(registrados);
+        Assert.True((await MovimientosAsync()).ContainsKey("P6"));
+        var vista = Assert.IsType<MovimientosPayPalVM>(dialogos.Vista);
+        Assert.StartsWith("F-750 del 07/02/2026", vista.Todas.Single(f => f.Datos.IdTransaccion == "P4").Factura);
+    }
+
+    [Fact]
+    public async Task Si_no_se_puede_buscar_la_factura_que_encaja_la_descarga_se_guarda_igual_y_se_registra()
+    {
+        await PrepararAsync();
+        var rota = new ProConta.Datos.Persistencia.Access.BaseDatosAccess(Path.Combine(BdPruebas.CarpetaTemporal(), "no-existe.accdb"));
+        var (dialogos, barra, registrados) = await DescargarEnBancosAsync(rota);
+        Assert.Empty(dialogos.Avisos);
+        Assert.True((await MovimientosAsync()).ContainsKey("P6"));
+        var vista = Assert.IsType<MovimientosPayPalVM>(dialogos.Vista);
+        Assert.All(vista.Todas, f => Assert.Equal("", f.Factura));
+        Assert.StartsWith("PayPal: buscar la factura de compra", Assert.Single(registrados));
+        Assert.Contains(barra, b => b.Contains("«Factura que encaja» queda vacía", StringComparison.Ordinal));
     }
 }
