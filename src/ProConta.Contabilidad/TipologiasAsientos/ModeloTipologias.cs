@@ -6,10 +6,11 @@ namespace ProConta.Contabilidad.TipologiasAsientos;
 public enum ProgramaAsiento { ProConta, ContaSol }
 
 /// <summary>
-/// Qué se compara de cada apunte para decidir si dos asientos son iguales (decisión 2026-12-04 18:05): por defecto la cuenta de 4 cifras
-/// con los grupos 2, 6 y 7 por grupo («6···»); también la cuenta de 4 o de 3 cifras.
+/// Qué se compara de cada apunte para decidir si dos asientos son iguales (decisión 2026-12-05 11:30): por defecto «Efecto fiscal», con
+/// las cuentas fiscales del trimestre por subcuenta completa y el resto por su grupo («6···»); como alternativa, la cuenta de 4 cifras con
+/// los grupos 2, 6 y 7 por grupo, la cuenta de 4 cifras o la de 3.
 /// </summary>
-public enum NivelComparacion { CuatroCifrasConGrupos, CuatroCifras, TresCifras }
+public enum NivelComparacion { EfectoFiscal, CuatroCifrasConGrupos, CuatroCifras, TresCifras }
 
 /// <summary>Origen con el que se agrupa la lista (las secciones de la maqueta v3).</summary>
 public static class OrigenesTipologia
@@ -87,13 +88,14 @@ public static class TextoTipologias
     {
         NivelComparacion.CuatroCifras => "Cuenta de 4 cifras",
         NivelComparacion.TresCifras => "Cuenta de 3 cifras",
+        NivelComparacion.EfectoFiscal => "Efecto fiscal",
         _ => "Cuenta de 4 cifras; gastos, ingresos e inversión por grupo",
     };
 
     /// <summary>Código corto que se guarda con la revisión.</summary>
-    public static string CodigoNivel(NivelComparacion n) => n switch { NivelComparacion.CuatroCifras => "4", NivelComparacion.TresCifras => "3", _ => "4G" };
+    public static string CodigoNivel(NivelComparacion n) => n switch { NivelComparacion.EfectoFiscal => "F", NivelComparacion.CuatroCifras => "4", NivelComparacion.TresCifras => "3", _ => "4G" };
 
-    public static NivelComparacion NivelDeCodigo(string? codigo) => (codigo ?? "").Trim() switch { "4" => NivelComparacion.CuatroCifras, "3" => NivelComparacion.TresCifras, _ => NivelComparacion.CuatroCifrasConGrupos };
+    public static NivelComparacion NivelDeCodigo(string? codigo) => (codigo ?? "").Trim() switch { "F" => NivelComparacion.EfectoFiscal, "4" => NivelComparacion.CuatroCifras, "3" => NivelComparacion.TresCifras, _ => NivelComparacion.CuatroCifrasConGrupos };
 
     public static string Estado(EstadoForma e) => e switch
     {

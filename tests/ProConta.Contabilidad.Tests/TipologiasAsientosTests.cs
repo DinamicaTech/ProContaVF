@@ -69,6 +69,56 @@ public class TipologiasAsientosTests
         Assert.Equal("D 4720 · D 6··· · H 4100", FirmaAsiento.Texto(FirmaAsiento.De(a, NivelComparacion.CuatroCifrasConGrupos, Redondeo)));
     }
 
+    // ---------- nivel «Efecto fiscal» (2026-12-05 11:30) ----------
+
+    [Fact]
+    public void Efecto_fiscal_compara_las_cuentas_fiscales_por_subcuenta_y_el_resto_por_grupo()
+    {
+        Assert.Equal("4720121", FirmaAsiento.Cuenta("4720121", NivelComparacion.EfectoFiscal));
+        Assert.Equal("4770121", FirmaAsiento.Cuenta("4770121", NivelComparacion.EfectoFiscal));
+        Assert.Equal("4751001", FirmaAsiento.Cuenta("4751001", NivelComparacion.EfectoFiscal));
+        Assert.Equal("6400001", FirmaAsiento.Cuenta("6400001", NivelComparacion.EfectoFiscal));   // la 640 es fiscal (111)
+        Assert.Equal("6···", FirmaAsiento.Cuenta("6220003", NivelComparacion.EfectoFiscal));
+        Assert.Equal("4···", FirmaAsiento.Cuenta("4100315", NivelComparacion.EfectoFiscal));
+        Assert.Equal("5···", FirmaAsiento.Cuenta("5720001", NivelComparacion.EfectoFiscal));
+        Assert.Equal("2···", FirmaAsiento.Cuenta("2170001", NivelComparacion.EfectoFiscal));
+        Assert.Equal("F", TextoTipologias.CodigoNivel(NivelComparacion.EfectoFiscal));
+        Assert.Equal(NivelComparacion.EfectoFiscal, TextoTipologias.NivelDeCodigo("F"));
+    }
+
+    [Fact]
+    public void Efecto_fiscal_mismo_IVA_y_distinto_gasto_es_la_misma_forma_tambien_frente_a_ContaSol()
+    {
+        // Compra intracomunitaria con inversión del sujeto pasivo: en ContaSol a la 622, en ProConta a la 629; mismo IVA.
+        var doc = new DocumentosTipologia(Compra(tipoOperacion: 1), Libro: Soportado(21m));
+        var contaSol = Asiento(1, ContaSol, "CONTASOL", ("6220003", 100m, 0m), ("4720121", 21m, 0m), ("4770121", 0m, 21m), ("4100315", 0m, 100m));
+        var proConta = Asiento(2, "compras/factura-compra", "COMPRA", ("6299001", 100m, 0m), ("4720121", 21m, 0m), ("4770121", 0m, 21m), ("4103261", 0m, 100m));
+        Assert.Equal(FirmaAsiento.Texto(FirmaAsiento.De(contaSol, NivelComparacion.EfectoFiscal, Redondeo)),
+            FirmaAsiento.Texto(FirmaAsiento.De(proConta, NivelComparacion.EfectoFiscal, Redondeo)));
+
+        var fiscal = Formas([(contaSol, doc), (proConta, doc)], NivelComparacion.EfectoFiscal);
+        Assert.Equal(2, fiscal.Count);
+        Assert.All(fiscal, f => Assert.False(f.DistintaDeContraste));
+        var tres = Formas([(contaSol, doc), (proConta, doc)], NivelComparacion.TresCifras);
+        Assert.Contains(tres, f => f.DistintaDeContraste);   // con 3 cifras la 622 y la 629 sí se separan
+
+        // Dos compras de ProConta a gastos distintos con el mismo IVA: una sola forma.
+        Assert.Single(Formas([(CompraNacional(3, "6220001"), DocCompra()), (CompraNacional(4, "6290001"), DocCompra())], NivelComparacion.EfectoFiscal));
+    }
+
+    [Fact]
+    public void Efecto_fiscal_separa_el_IVA_nacional_del_intracomunitario_y_la_retencion()
+    {
+        var nacional = CompraNacional(1);
+        var intra = Asiento(2, "compras/factura-compra", "COMPRA", ("6290001", 100m, 0m), ("4720121", 21m, 0m), ("4100031", 0m, 121m));
+        Assert.Equal(2, Formas([(nacional, DocCompra()), (intra, DocCompra())], NivelComparacion.EfectoFiscal).Count);
+        Assert.Single(Formas([(CompraNacional(3), DocCompra()), (Asiento(4, "compras/factura-compra", "COMPRA", ("6290001", 100m, 0m), ("4720121", 21m, 0m), ("4100031", 0m, 121m)), DocCompra())]));   // 4 cifras: 4720 las dos
+
+        var sinRetencion = Asiento(5, "compras/factura-compra", "COMPRA", ("6230001", 100m, 0m), ("4720021", 21m, 0m), ("4100031", 0m, 121m));
+        var conRetencion = Asiento(6, "compras/factura-compra", "COMPRA", ("6230001", 100m, 0m), ("4720021", 21m, 0m), ("4751001", 0m, 15m), ("4100031", 0m, 106m));
+        Assert.Equal(2, Formas([(sinRetencion, DocCompra()), (conRetencion, DocCompra())], NivelComparacion.EfectoFiscal).Count);
+    }
+
     [Fact]
     public void Cada_apunte_cuenta_y_el_orden_de_grabacion_no_cambia_la_firma()
     {

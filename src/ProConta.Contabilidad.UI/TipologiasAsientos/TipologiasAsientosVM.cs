@@ -122,7 +122,7 @@ public sealed class TipologiasAsientosVM : ModeloVista
     private string? _error;
 
     private string _periodo = "";
-    private NivelComparacion _nivel = NivelComparacion.CuatroCifrasConGrupos;
+    private NivelComparacion _nivel = NivelComparacion.EfectoFiscal;
     private GeneradoPor _generado = GeneradoPor.Ambos;
     private string _texto = "";
     private string _vista = VistaPrefijo + VistaTipologias.Todas;
@@ -260,6 +260,8 @@ public sealed class TipologiasAsientosVM : ModeloVista
 
     public static IReadOnlyList<OpcionDiario<NivelComparacion>> Niveles { get; } =
     [
+        new(NivelComparacion.EfectoFiscal, TextoTipologias.Nivel(NivelComparacion.EfectoFiscal),
+            "Las cuentas fiscales del trimestre (IVA, retenciones, sueldos) por subcuenta completa y el resto solo por su grupo («6···», «4···»): un gasto a la 622 y otro a la 629 con el mismo IVA son la misma forma; el IVA nacional y el intracomunitario, no. Las marcas de revisada puestas con otro nivel no valen con este"),
         new(NivelComparacion.CuatroCifrasConGrupos, TextoTipologias.Nivel(NivelComparacion.CuatroCifrasConGrupos),
             "Cada apunte por su cuenta de 4 cifras, salvo gastos (6), ingresos (7) e inversión (2), que cuentan por su grupo («6···»): dos compras de gastos distintos son la misma forma"),
         new(NivelComparacion.CuatroCifras, TextoTipologias.Nivel(NivelComparacion.CuatroCifras), "Cada apunte por su cuenta de 4 cifras: una compra a la 6280 y otra a la 6290 son formas distintas"),
@@ -362,7 +364,7 @@ public sealed class TipologiasAsientosVM : ModeloVista
     public IReadOnlyList<FormaAsiento> Formas => _visibles;
 
     public string Pie => $"Mostradas {Formatos.Plural(_visibles.Count, "forma", "formas")} de {Formatos.Recuento(Recuentos.Formas)} · "
-        + "dos asientos son de la misma forma si los genera el mismo programa y tienen la misma tipología y los mismos apuntes (lado y cuenta, no subcuenta); "
+        + "dos asientos son de la misma forma si los genera el mismo programa y tienen la misma tipología y los mismos apuntes (lado y cuenta al nivel de «Comparar»); "
         + "los apuntes de ajuste de redondeo no cuentan";
 
     public EstadoVista Estado => _cargando && _filas.Count == 0 ? EstadoVista.Cargando : _error is not null ? EstadoVista.Error : _filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
