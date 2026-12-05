@@ -16,7 +16,7 @@ namespace ProConta.Contabilidad.Plantillas;
 public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos motor, ICatalogoCuentas cuentas)
 {
     private const string Columnas =
-        "IdPlantillaAsiento, Nombre, Descripcion, Tipo, IdSociedad, Origen, ClaveProceso, ReglaFecha, AgruparPorCuenta, Activa, MotivoPropuesto, Ejemplo, Orden, Clase, ClaveSerie";
+        "IdPlantillaAsiento, Nombre, Descripcion, Tipo, IdSociedad, Origen, ClaveProceso, ReglaFecha, AgruparPorCuenta, Activa, MotivoPropuesto, Ejemplo, Orden, Clase, ClaveSerie, CambiadaAMano";
 
     public ServicioPlantillasAsiento(IBaseDatos bd) : this(bd, new MotorAsientosAccess(bd), new CatalogoCuentasAccess(bd)) { }
 
@@ -75,8 +75,20 @@ public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos moto
                 }
 
             return new EntornoSociedad(contexto, Limpio(empresa.Cuadres), Limpio(empresa.Tesoreria),
-                trimestre is null or DBNull ? null : Convert.ToInt32(trimestre, CultureInfo.InvariantCulture), codigos, ultimas);
+                trimestre is null or DBNull ? null : Convert.ToInt32(trimestre, CultureInfo.InvariantCulture), codigos, ultimas, await CentrosAsync(s, contexto.IdSociedad));
         });
+
+    /// <summary>
+    /// Centros de coste activos e imputables de la empresa por su código, para las plantillas que dan el centro entre comillas ("A01").
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, int>> CentrosAsync(ISesionDatos s, string idSociedad)
+    {
+        var filas = await s.ConsultarAsync("SELECT IdCentroCoste, Codigo FROM CentrosCoste WHERE IdSociedad = ? AND EstaActivo = True AND EsImputable = True",
+            f => (Id: f.Entero("IdCentroCoste"), Codigo: (f.Texto("Codigo") ?? "").Trim()), idSociedad);
+        var r = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, codigo) in filas) if (codigo.Length > 0) r.TryAdd(codigo, id);
+        return r;
+    }
 
     /// <summary>
     /// Origen a partir de un apunte del Mayor: su asiento completo y si tiene libro de IVA (es de una factura). Si el apunte ya no existe,
@@ -221,7 +233,7 @@ public sealed class ServicioPlantillasAsiento(IBaseDatos bd, IMotorAsientos moto
             f.Entero("IdPlantillaAsiento"), f.Texto("Nombre") ?? "", f.Texto("Descripcion") ?? "", PlantillasJson.Tipo(f.Texto("Tipo")), PlantillasJson.Origen(f.Texto("Origen")),
             [], [], f.Texto("IdSociedad"), f.Texto("ClaveProceso"), PlantillasJson.Regla(f.Texto("ReglaFecha")), f.Logico("AgruparPorCuenta"), f.Logico("Activa"),
             f.Texto("MotivoPropuesto"), f.Texto("Ejemplo"), f.Entero("Orden"), PlantillasJson.Clase(f.Texto("Clase"), PlantillasJson.Tipo(f.Texto("Tipo"))),
-            f.Texto("ClaveSerie")), id);
+            f.Texto("ClaveSerie"), !f.EsNulo("CambiadaAMano") && f.Logico("CambiadaAMano")), id);
         if (p is null) return null;
         var datos = await s.ConsultarAsync(
             "SELECT Orden, Nombre, Etiqueta, Tipo, ValorPropuesto, FiltroCuenta, Ayuda, Obligatorio FROM PlantillasAsientoDatos WHERE IdPlantillaAsiento = ? ORDER BY Orden",

@@ -3,15 +3,74 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ProConta.Contabilidad.CentrosCoste;
+using ProConta.Contabilidad.Cuentas;
 using ProConta.Contabilidad.Plantillas;
+using ProConta.Nucleo.Contexto;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
 
 namespace ProConta.Contabilidad.UI.Plantillas;
 
 /// <summary>Diálogos de Parámetros y tablas › Plantillas de asiento: «Nueva plantilla…» / «Duplicar…» y «Copiar de un asiento real…».</summary>
-public sealed class DialogosPlantillas(Func<Window?> propietario) : IDialogosPlantillas
+public sealed class DialogosPlantillas(Func<Window?> propietario, ICatalogoCuentas? cuentas = null, ICatalogoCentrosCoste? centros = null) : IDialogosPlantillas
 {
+    /// <summary>El buscador común de cuentas (el del asiento manual), en el ejercicio de trabajo.</summary>
+    public Task<string?> ElegirCuentaAsync(ContextoSociedadEjercicio trabajo, string? texto)
+    {
+        if (cuentas is null) return Task.FromResult<string?>(null);
+        var vm = new BuscadorCuentasVM(cuentas, trabajo, [], texto, centros);
+        return Task.FromResult(DialogoCuentas.Elegir(propietario(), vm, "Cuenta de la línea de la plantilla")?.Codigo);
+    }
+
+    /// <summary>Lista de los centros de coste activos e imputables de la sociedad, sangrados por nivel, con buscador; doble clic o Intro eligen.</summary>
+    public async Task<string?> ElegirCentroAsync(string idSociedad, string? actual)
+    {
+        if (centros is null) return null;
+        var lista = (await centros.ListarAsync(idSociedad)).Where(c => c.EstaActivo && c.EsImputable).ToList();
+        var d = new DialogoProConta { Title = "Centro de coste de la línea de la plantilla", Owner = propietario(), Width = 560, Height = 560, Redimensionable = true };
+        var panel = new DockPanel();
+        var ayuda = new TextBlock
+        {
+            Text = lista.Count == 0
+                ? "La empresa no tiene centros de coste activos e imputables. Dalos de alta en Centros de coste."
+                : "Centros de coste activos e imputables de la empresa. Se pone su código entre comillas en la fórmula del centro.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+        };
+        DockPanel.SetDock(ayuda, Dock.Top);
+        panel.Children.Add(ayuda);
+        var buscar = new TextBox { Margin = new Thickness(0, 0, 0, 8), ToolTip = "Escribe parte del código o del nombre del centro para filtrar la lista; ↓ para ir a la lista" };
+        if (d.TryFindResource("Campo") is Style campo) buscar.Style = campo;
+        DockPanel.SetDock(buscar, Dock.Top);
+        panel.Children.Add(buscar);
+        var minimo = lista.Count == 0 ? 1 : lista.Min(c => c.Nivel);
+        var filas = lista.Select(c => new Opcion<CentroCoste>(c, new string(' ', Math.Max(0, c.Nivel - minimo) * 4) + $"{c.Codigo} · {c.Nombre}", c.RutaJerarquica)).ToList();
+        var caja = new ListBox { ToolTip = "Centros activos e imputables de la empresa. Doble clic o Intro: elegirlo" };
+        void Filtrar()
+        {
+            var q = buscar.Text.Trim();
+            caja.ItemsSource = q.Length == 0 ? filas
+                : filas.Where(f => f.Valor.Codigo.Contains(q, StringComparison.CurrentCultureIgnoreCase) || f.Valor.Nombre.Contains(q, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            if (caja.SelectedItem is null && caja.Items.Count > 0) caja.SelectedIndex = 0;
+        }
+        Filtrar();
+        caja.SelectedItem = filas.FirstOrDefault(f => string.Equals(f.Valor.Codigo, actual?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? caja.SelectedItem;
+        if (caja.SelectedItem is not null) caja.ScrollIntoView(caja.SelectedItem);
+        buscar.TextChanged += (_, _) => Filtrar();
+        buscar.PreviewKeyDown += (_, e) => { if (e.Key == Key.Down && caja.Items.Count > 0) { caja.Focus(); (caja.ItemContainerGenerator.ContainerFromItem(caja.SelectedItem) as ListBoxItem)?.Focus(); e.Handled = true; } };
+        panel.Children.Add(caja);
+        d.Content = panel;
+        var aceptar = new Button { Content = "Elegir", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Pone el código del centro marcado en la fórmula" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) => { if (caja.SelectedItem is not null) d.DialogResult = true; };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        caja.MouseDoubleClick += (_, _) => { if (caja.SelectedItem is not null) d.DialogResult = true; };
+        caja.KeyDown += (_, e) => { if (e.Key == Key.Enter && caja.SelectedItem is not null) d.DialogResult = true; };
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => buscar.Focus();
+        return d.ShowDialog() == true && caja.SelectedItem is Opcion<CentroCoste> elegido ? elegido.Valor.Codigo : null;
+    }
+
     private sealed record Opcion<T>(T Valor, string Texto, string Ayuda)
     {
         public override string ToString() => Texto;

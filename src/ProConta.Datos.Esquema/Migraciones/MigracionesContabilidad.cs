@@ -868,6 +868,23 @@ public static class MigracionesContabilidad
     /// para revisar (quién, cuándo y nota), y si se cambió a mano después de grabarse. ModificadoAMano arranca a Sí en los manuales
     /// que ya se modificaron y en los automáticos corregidos a mano.
     /// </summary>
+    /// <summary>
+    /// Plantillas de sistema editables por el administrador (contabilidad/plantillas-asiento/mantenimiento 2026-12-04 19:31): la marca
+    /// PlantillasAsiento.CambiadaAMano se pone cuando el administrador guarda una plantilla de sistema desde el mantenimiento, y desde entonces
+    /// ninguna carga de un proceso (las líneas de la nómina desde el ERP) ni del catálogo las sustituye. Solo estructura.
+    /// </summary>
+    public static Migracion PlantillasSistemaEditables { get; } = new(
+        "20261204_1940_PLANTILLAS_SISTEMA_EDITABLES", 261204194,
+        "Plantillas de asiento: marca de plantilla de sistema cambiada a mano por el administrador, que las cargas de los procesos y del catálogo no pisan.",
+        "contabilidad/plantillas-asiento/mantenimiento",
+        new AnadirColumna("PlantillasAsiento", "CambiadaAMano", "YESNO"))
+    {
+        Descripciones =
+        [
+            new("PlantillasAsiento", "CambiadaAMano", "Sí: el administrador ha cambiado esta plantilla de sistema en el mantenimiento; las cargas de los procesos y del catálogo ya no la sustituyen."),
+        ],
+    };
+
     public static Migracion RevisionAsientos { get; } = new(
         "20261204_1100_REVISION_ASIENTOS", 261204110,
         "Asientos: marca de revisión (revisado o marcado para revisar, con su nota) y modificado a mano después de grabarse.",

@@ -489,10 +489,15 @@ public partial class VentanaPrincipal : Window
             new ProConta.Contabilidad.UI.PlanCuentas.DialogosPlanCuentas(() => this));
         // Parámetros y tablas › Plantillas de asiento (contabilidad/plantillas-asiento/mantenimiento): «Editar esta plantilla…» del asiento manual y
         // del asistente de corrección la abre con la plantilla elegida; desde la lista se prueba en el asiento manual y se ven sus asientos en el Diario.
+        // Campos que da cada proceso a su plantilla de sistema, para comprobar sus fórmulas en el mantenimiento (mantenimiento 2026-12-04 19:31).
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Nominas.Contabilizacion.PlantillaNomina.ClaveProceso, ProConta.Nominas.Contabilizacion.PlantillaNomina.Campos);
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Norma43.Conciliacion.ServicioConciliacionN43.ClaveProceso, ProConta.Norma43.Conciliacion.ServicioConciliacionN43.CamposPlantilla);
+        ProConta.Contabilidad.Plantillas.CamposProcesos.Registrar(ProConta.Compras.Facturas.PlantillaCompensacionComision.ClaveProceso, ProConta.Compras.Facturas.PlantillaCompensacionComision.Campos);
         var accionesPlantillas = new ProConta.Contabilidad.UI.Plantillas.AccionesPlantillas { Probar = id => _asientos.AbrirNuevoConPlantillaAsync(id) };
         var proveedorPlantillas = new ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento(
-            new ProConta.Contabilidad.Plantillas.ServicioMantenimientoPlantillas(bd, () => autorizador.PuedeAsync(Acciones.MantenimientoEditar)),
-            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this), accionesPlantillas);
+            new ProConta.Contabilidad.Plantillas.ServicioMantenimientoPlantillas(bd, () => autorizador.PuedeAsync(Acciones.MantenimientoEditar),
+                esAdministrador: () => new ServicioOperadores(bd).EsAdministradorAsync(sesion.IdOperador)),
+            new ProConta.Contabilidad.UI.Plantillas.DialogosPlantillas(() => this, cuentas, new CatalogoCentrosCosteAccess(bd)), accionesPlantillas);
         _asientos.EditarPlantilla = id =>
         {
             proveedorPlantillas.PedirPlantilla(id);

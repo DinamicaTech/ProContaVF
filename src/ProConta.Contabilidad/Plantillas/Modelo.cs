@@ -74,8 +74,15 @@ public sealed record PlantillaAsiento(
     string? Ejemplo = null,
     int Orden = 0,
     ClasePlantilla Clase = ClasePlantilla.Correccion,
-    string? ClaveSerie = null)
+    string? ClaveSerie = null,
+    bool CambiadaAMano = false)
 {
+    /// <summary>
+    /// Plantilla de sistema que el administrador ha cambiado en el mantenimiento (PlantillasAsiento.CambiadaAMano): las cargas de su proceso
+    /// (p. ej. las líneas de la nómina desde el ERP) y del catálogo ya no la sustituyen.
+    /// </summary>
+    public bool ProtegidaDeCargas => Tipo == TipoPlantilla.Sistema && CambiadaAMano;
+
     /// <summary>Viene con el programa (tiene clave de serie): se puede devolver a su versión de serie.</summary>
     public bool EsDeSerie => !string.IsNullOrWhiteSpace(ClaveSerie);
 
@@ -128,11 +135,14 @@ public sealed record EntornoSociedad(
     string? CuentaTesoreria = null,
     int? TrimestreActivo = null,
     IReadOnlyDictionary<string, string>? Cuentas = null,
-    IReadOnlyDictionary<string, string>? UltimasCuentas = null);
+    IReadOnlyDictionary<string, string>? UltimasCuentas = null,
+    IReadOnlyDictionary<string, int>? Centros = null);
 
 /// <summary>Apunte propuesto, con la cuenta que hay que crear si no existe (cuentas con «?»).</summary>
+/// <param name="CentroTexto">Código del centro de coste cuando la plantilla lo da entre comillas ("A01"); en la vista previa, sin centros de la
+/// empresa, es lo que se enseña.</param>
 public sealed record ApuntePropuesto(string Cuenta, bool AlDebe, decimal Importe, string? Concepto, string? Documento, int? IdCentroCoste,
-    string? NombreCuentaNueva = null)
+    string? NombreCuentaNueva = null, string? CentroTexto = null)
 {
     public decimal Debe => AlDebe ? Importe : 0m;
     public decimal Haber => AlDebe ? 0m : Importe;
