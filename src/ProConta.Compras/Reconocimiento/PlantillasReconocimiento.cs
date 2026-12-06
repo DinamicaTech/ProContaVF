@@ -212,7 +212,7 @@ public static class PlantillasReconocimiento
     private static readonly HashSet<string> NoSonConcepto = new(StringComparer.Ordinal)
     {
         "suma", "total", "subtotal", "importe", "import", "imponible", "descuento", "descompte", "dto", "albaran", "numero", "nº", "n°",
-        "pvp", "precio", "preu", "cantidad", "quantitat", "iva", "cuota", "referencia", "ref", "fecha", "vencimiento",
+        "pvp", "precio", "preu", "cantidad", "quantitat", "iva", "referencia", "ref", "fecha", "vencimiento",
         "descripcion", "description", "descrizione", "concepto", "concepte", "articulo"
     };
 
