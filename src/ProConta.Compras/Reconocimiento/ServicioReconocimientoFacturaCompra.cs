@@ -128,6 +128,8 @@ public sealed class ServicioReconocimientoFacturaCompra(
         }
 
         elegido.Advertencias = advertencias;
+        // Qué se compra: lectura general de la tabla de líneas; la plantilla del proveedor, si la hay, manda (compras/pantallas).
+        elegido.ConceptoFactura ??= PlantillasReconocimiento.LeerConceptoGeneral(documento);
         // Dos pasos: las de la carpeta (que pueden leer el NIF) y después las del NIF leído, que mandan.
         AplicarPlantillas(documento, elegido, contexto.Plantillas);
         if (PlantillasDelNif(contexto, elegido.NifProveedor) is { Count: > 0 } delNif) AplicarPlantillas(documento, elegido, delNif);

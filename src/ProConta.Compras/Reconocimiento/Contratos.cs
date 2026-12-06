@@ -103,7 +103,7 @@ public sealed class ResultadoReconocimientoFacturaCompra
     public bool InversionSujetoPasivo { get; set; }
     public IReadOnlyList<DesgloseIvaReconocido> DesglosesIva { get; set; } = [];
     public IReadOnlyList<string> Advertencias { get; set; } = [];
-    /// <summary>Concepto de la factura (qué se compra), leído con la plantilla del proveedor; null si no tiene.</summary>
+    /// <summary>Concepto de la factura (qué se compra): de la plantilla del proveedor o, sin ella, de la primera línea de la tabla; null si no se encuentra.</summary>
     public string? ConceptoFactura { get; set; }
     /// <summary>Campos que se han leído con una plantilla del proveedor (nif, numero, fecha, total, concepto).</summary>
     public IReadOnlyList<string> CamposPlantilla { get; set; } = [];

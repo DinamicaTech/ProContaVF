@@ -253,4 +253,48 @@ public sealed class PlantillasReconocimientoTests
         Assert.Null(PlantillasReconocimiento.Aprender(documento, PlantillasReconocimiento.Fecha, "2026-04-23", new PuntoDocumento(1, 300, 700), soloAhi: true));
         Assert.NotNull(PlantillasReconocimiento.Aprender(documento, PlantillasReconocimiento.Fecha, "2026-04-23", new PuntoDocumento(1, 300, 700)));
     }
+
+    // ---------- lectura general del concepto (compras/pantallas 2026-12-06) ----------
+
+    [Fact]
+    public void Sin_plantilla_lee_la_primera_linea_debajo_de_la_columna_descripcion()
+    {
+        const string texto = """
+            Suministros Ficticios SL
+            Factura nº F-26-0042      Fecha 03/11/2026
+            Código   Descripción                      Cantidad     Precio      Importe
+            A-001    Cartuchos de tóner negro               2      45,00        90,00
+            A-002    Paquete de folios A4                   5       4,00        20,00
+            Base imponible 110,00
+            """;
+        Assert.Equal("Cartuchos de tóner negro", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Toma_la_celda_entera_aunque_empiece_a_la_izquierda_del_rotulo()
+    {
+        const string texto = """
+            Asesoría Ficticia
+               Concepto                  Importe
+            Asesoramiento contable de octubre      150,00 €
+            """;
+        Assert.Equal("Asesoramiento contable de octubre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Sin_tabla_lee_el_texto_a_la_derecha_del_rotulo_concepto()
+    {
+        const string texto = """
+            Comunidad de propietarios Ficticia
+            Concepto: Cuota ordinaria noviembre
+            Total 85,00 €
+            """;
+        Assert.Equal("Cuota ordinaria noviembre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Sin_rotulo_de_descripcion_no_inventa_el_concepto()
+    {
+        Assert.Null(PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(Abril)));
+    }
 }

@@ -188,6 +188,64 @@ public static class PlantillasReconocimiento
         }
     }
 
+    // ---------- lectura general del concepto ----------
+
+    /// <summary>Rótulos de la columna de la descripción en la cabecera de la tabla de líneas.</summary>
+    private static readonly HashSet<string> RotulosConcepto = new(StringComparer.Ordinal)
+    {
+        "descripcion", "concepto", "conceptos", "detalle", "articulo", "articulos", "producto", "productos", "servicio", "servicios",
+        "designacion", "description", "item", "items", "product", "service", "descripcio", "concepte", "article"
+    };
+
+    /// <summary>Otras columnas típicas de la tabla de líneas: confirman que la línea del rótulo es la cabecera de la tabla.</summary>
+    private static readonly HashSet<string> RotulosColumna = new(StringComparer.Ordinal)
+    {
+        "cantidad", "cant", "uds", "unidades", "ud", "unid", "precio", "importe", "total", "subtotal", "base", "iva", "dto", "descuento",
+        "qty", "quantity", "price", "amount", "unit", "vat", "tax", "pvp", "neto", "quantitat", "preu", "codigo", "ref", "referencia"
+    };
+
+    /// <summary>
+    /// Qué se compra sin plantilla (compras/pantallas 2026-12-06): el texto de la primera línea de la tabla de líneas, debajo del
+    /// rótulo de su columna (Descripción, Concepto, Detalle, Artículo…) en una cabecera con otras columnas (Cantidad, Precio,
+    /// Importe…); si no hay tabla, el texto a la derecha de un rótulo «Concepto:» o «Descripción:». Null si no lo encuentra.
+    /// </summary>
+    public static string? LeerConceptoGeneral(DocumentoFacturaExtraido documento)
+    {
+        var lineas = Lineas(documento);
+        for (var li = 0; li < lineas.Count; li++)
+        {
+            var palabras = lineas[li].Palabras;
+            var normalizadas = palabras.Select(w => Normalizar(w.Texto)).ToList();
+            var k = normalizadas.FindIndex(RotulosConcepto.Contains);
+            if (k < 0) continue;
+            if (normalizadas.Count(RotulosColumna.Contains) >= 1 && DebajoDeColumna(lineas, li, palabras[k]) is { } enTabla) return enTabla;
+            if (palabras[k].Texto.TrimEnd().EndsWith(':') && k + 1 < palabras.Count
+                && Interpretar(Concepto, Unir(palabras, k + 1, TramoConcepto(lineas[li], k + 1))) is { } aLaDerecha) return aLaDerecha;
+        }
+        return null;
+    }
+
+    /// <summary>Primer texto válido debajo del rótulo de la columna, en las líneas siguientes de la misma página.</summary>
+    private static string? DebajoDeColumna(IReadOnlyList<Linea> lineas, int li, PalabraDocumento rotulo)
+    {
+        var cabecera = lineas[li];
+        // Las celdas pueden empezar algo a la izquierda del rótulo (rótulo centrado) o a su derecha.
+        var desde = rotulo.X - Math.Max(40, 4 * cabecera.Alto);
+        var hasta = rotulo.X + rotulo.Ancho + Math.Max(20, 2 * cabecera.Alto);
+        for (var abajo = li + 1; abajo < lineas.Count && lineas[abajo].Pagina == cabecera.Pagina && cabecera.Y - lineas[abajo].Y <= Alcance(Concepto, cabecera.Alto); abajo++)
+        {
+            var palabras = lineas[abajo].Palabras;
+            var k = Enumerable.Range(0, palabras.Count).Where(j => palabras[j].X >= desde && palabras[j].X <= hasta && !EsCifraDeLinea(palabras[j].Texto))
+                .OrderBy(j => Math.Abs(palabras[j].X - rotulo.X)).FirstOrDefault(-1);
+            if (k < 0) continue;
+            // Si la celda empieza antes (la palabra anterior está pegada), se toma desde el principio de la celda.
+            while (k > 0 && palabras[k].X - (palabras[k - 1].X + palabras[k - 1].Ancho) <= Math.Max(2.5 * lineas[abajo].Alto, 12)
+                   && !EsCifraDeLinea(palabras[k - 1].Texto) && palabras[k - 1].X >= desde) k--;
+            if (Interpretar(Concepto, Unir(palabras, k, TramoConcepto(lineas[abajo], k))) is { } valor) return valor;
+        }
+        return null;
+    }
+
     /// <summary>Palabras del concepto en la línea desde <paramref name="desde"/>: hasta el primer importe o un hueco grande.</summary>
     private static int TramoConcepto(Linea linea, int desde)
     {
