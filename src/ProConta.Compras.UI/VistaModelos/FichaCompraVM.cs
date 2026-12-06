@@ -20,6 +20,7 @@ public sealed record MarcaConfianza(string Texto, string Nivel, string Motivo)
 {
     public static MarcaConfianza Ninguna { get; } = new("", "", "");
     public static MarcaConfianza Manual { get; } = new("Manual", "manual", "Lo has escrito o corregido tú.");
+    public static MarcaConfianza Confirmada(string campo) => new("100 % · confirmado", "alta", $"Has confirmado {campo} con un clic en el PDF: al guardar, la plantilla aprende de ese sitio.");
     public bool Visible => Texto.Length > 0;
 
     /// <summary>Alta desde 0,9 (el umbral de aceptación), media desde 0,6 y baja por debajo.</summary>
@@ -69,7 +70,24 @@ public sealed class DesgloseVM : ModeloVista
         set { if (value?.Valor is { } v) Tipo = Porcentaje(v); }
     }
 
-    public string Tipo { get => _tipo; set { if (Fijar(ref _tipo, value ?? "")) { Avisar(nameof(TipoElegido)); ProponerCuota(); Avisar(nameof(Total)); _cambio(); } } }
+    /// <summary>
+    /// Cambiar el tipo conserva el total de la línea y vuelve a repartir base e IVA con el tipo nuevo (compras/pantallas
+    /// 2026-12-06); sin importes todavía, solo propone la cuota.
+    /// </summary>
+    public string Tipo
+    {
+        get => _tipo;
+        set
+        {
+            decimal? total = BaseValor is null && CuotaValor is null ? null : (BaseValor ?? 0m) + (CuotaValor ?? 0m);
+            if (!Fijar(ref _tipo, value ?? "")) return;
+            Avisar(nameof(TipoElegido));
+            if (total is { } t && TipoValor is not null) { Repartir(t); return; }
+            ProponerCuota();
+            Avisar(nameof(Total));
+            _cambio();
+        }
+    }
     public string Base { get => _base; set { if (Fijar(ref _base, Importe(value))) { ProponerCuota(); Avisar(nameof(Total)); _cambio(); } } }
     public string Cuota { get => _cuota; set { if (!_sinCuota() && Fijar(ref _cuota, Importe(value))) { Avisar(nameof(Total)); _cambio(); } } }
 
@@ -83,15 +101,21 @@ public sealed class DesgloseVM : ModeloVista
         set
         {
             if (Texto.LeerDecimal(value) is not { } total) { Avisar(nameof(Total)); return; }
-            var tipo = _sinCuota() ? 0m : TipoValor ?? 0m;
-            var @base = Math.Round(total / (1m + tipo / 100m), 2, MidpointRounding.AwayFromZero);
-            // El IVA es el resto: base + IVA dan siempre el total escrito (si no hay reparto exacto, el céntimo va al IVA).
-            var cuota = total - @base;
-            _base = Formatos.Importe(@base);
-            _cuota = Formatos.Importe(cuota);
-            Avisar(nameof(Base), nameof(Cuota), nameof(Total));
-            _cambio();
+            Repartir(total);
         }
+    }
+
+    /// <summary>Reparte un total de la línea en base (redondeada a céntimos, alejándose de cero) e IVA (el resto) con el tipo de la fila.</summary>
+    private void Repartir(decimal total)
+    {
+        var tipo = _sinCuota() ? 0m : TipoValor ?? 0m;
+        var @base = Math.Round(total / (1m + tipo / 100m), 2, MidpointRounding.AwayFromZero);
+        // El IVA es el resto: base + IVA dan siempre el total escrito (si no hay reparto exacto, el céntimo va al IVA).
+        var cuota = total - @base;
+        _base = Formatos.Importe(@base);
+        _cuota = Formatos.Importe(cuota);
+        Avisar(nameof(Base), nameof(Cuota), nameof(Total));
+        _cambio();
     }
 
     /// <summary>Lo escrito se vuelve a ver en moneda; si no es un importe, se deja tal cual para que se vea el error.</summary>
@@ -212,6 +236,8 @@ public sealed class FichaCompraVM : ModeloVista
         DarDeAltaProveedorCommand = new ComandoDelegado(_ => _ = DarDeAltaProveedor?.Invoke(this), _ => DarDeAltaProveedor is not null && PuedeDarDeAltaProveedor);
         BuscarProveedorCommand = new ComandoDelegado(p => _ = BuscarProveedorAsync(p as string, diferir: false), _ => !SoloLectura && ElegirProveedor is not null);
         NombreComercialCommand = new ComandoDelegado(_ => _ = EditarNombreComercial?.Invoke(this), _ => PuedeEditarNombreComercial);
+        EsProveedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, true), _ => PreguntarClase);
+        EsAcreedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, false), _ => PreguntarClase);
         AnadirTextoClaveCommand = new ComandoDelegado(_ => _ = AnadirTextoClave?.Invoke(this, null, null),
             _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null));
         _rectifica = Rectificables.FirstOrDefault(r => r.Valor == factura.IdRegistroFacturaRectificada) ?? Rectificables[0];
@@ -284,7 +310,7 @@ public sealed class FichaCompraVM : ModeloVista
             if (!Cambiar(ref _nif, t.ToUpperInvariant(), "nif")) return;
             _proveedor = BuscarPorNif(_nif);
             _cuentaProveedorNueva = null;
-            Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies));
+            Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
             ProponerFormaPago();
             ProponerProducto();
             ProponerAbreviado();
@@ -317,7 +343,7 @@ public sealed class FichaCompraVM : ModeloVista
     {
         _proveedores = proveedores;
         if (_proveedor is { } p) _proveedor = proveedores.FirstOrDefault(x => x.IdProveedor == p.IdProveedor) ?? p;
-        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies));
+        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
     }
     public string? AvisoProveedor => _nif.Length == 0 || _proveedor is not null ? null
         : RazonSocialAeat is { } razon ? $"Según la AEAT, este NIF es de {razon}. Ningún proveedor de la empresa lo tiene."
@@ -387,6 +413,24 @@ public sealed class FichaCompraVM : ModeloVista
     public string Cuenta => _cuentaProveedorNueva is not null && _proveedor is not null ? _cuentaProveedorNueva
         : _proveedor is not null && _proveedor.IdProveedor == Factura.IdProveedor ? Factura.CuentaContableProveedor ?? "" : "";
 
+    /// <summary>
+    /// «¿Proveedor (400) o acreedor (410)?» en la tarjeta del proveedor (compras/pantallas 2026-12-06): sale mientras no se sepa (sin
+    /// confirmar y sin cuenta 400), para fijarlo sin esperar a la pregunta de la exportación, que bloquea la exportación de varias.
+    /// </summary>
+    public bool PreguntarClase => !SoloLectura && !Factura.Contabilizada && ConfirmarClase is not null && _proveedor is { ClaseConfirmada: false }
+        && !Cuenta.StartsWith(ProConta.Compras.Facturas.ContabilizadorCompras.CuentaProveedores, StringComparison.Ordinal);
+
+    public System.Windows.Input.ICommand EsProveedorCommand { get; }
+    public System.Windows.Input.ICommand EsAcreedorCommand { get; }
+
+    /// <summary>Lo pone la pantalla: guarda la respuesta (true, proveedor; false, acreedor) y, si es proveedor con una 410, la pasa a una 400.</summary>
+    internal Func<FichaCompraVM, bool, Task>? ConfirmarClase
+    {
+        get => _confirmarClase;
+        set { _confirmarClase = value; Avisar(nameof(PreguntarClase)); }
+    }
+    private Func<FichaCompraVM, bool, Task>? _confirmarClase;
+
     /// <summary>«Dar de alta el proveedor…» en el menú contextual del proveedor (compras/pantallas 2026-11-06 12:10).</summary>
     public System.Windows.Input.ICommand DarDeAltaProveedorCommand { get; }
 
@@ -428,7 +472,7 @@ public sealed class FichaCompraVM : ModeloVista
         _proveedor = proveedores.FirstOrDefault(p => p.IdProveedor == idProveedor);
         _cuentaProveedorNueva = cuenta;
         Marcar("proveedor");
-        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies));
+        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
         ProponerFormaPago();
         ProponerProducto();
     }
@@ -477,7 +521,7 @@ public sealed class FichaCompraVM : ModeloVista
         _proveedor = elegido;
         _cuentaProveedorNueva = null;
         Marcar("proveedor");
-        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies));
+        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
         ProponerFormaPago();
         ProponerProducto();
         ProponerAbreviado();
@@ -812,10 +856,19 @@ public sealed class FichaCompraVM : ModeloVista
 
     // ---------- confianza ----------
 
-    public MarcaConfianza ConfianzaNif => _manuales.Contains("nif") ? MarcaConfianza.Manual : MarcaConfianza.De(_confianza.Nif, "el NIF", _confianza.Avisos, _confianza.EsPlantilla("nif"));
-    public MarcaConfianza ConfianzaNumero => _manuales.Contains("numero") ? MarcaConfianza.Manual : MarcaConfianza.De(_confianza.Numero, "el número", _confianza.Avisos, _confianza.EsPlantilla("numero"));
-    public MarcaConfianza ConfianzaFecha => _manuales.Contains("fecha") ? MarcaConfianza.Manual : MarcaConfianza.De(_confianza.Fecha, "la fecha", _confianza.Avisos, _confianza.EsPlantilla("fecha"));
-    public MarcaConfianza ConfianzaImportes => _manuales.Contains("importes") ? MarcaConfianza.Manual : MarcaConfianza.De(_confianza.Importes, "los importes", _confianza.Avisos, _confianza.EsPlantilla("total") && _confianza.Importes == 1m);
+    public MarcaConfianza ConfianzaNif => Marca("nif", "nif", _confianza.Nif, "el NIF", _confianza.EsPlantilla("nif"));
+    public MarcaConfianza ConfianzaNumero => Marca("numero", "numero", _confianza.Numero, "el número", _confianza.EsPlantilla("numero"));
+    public MarcaConfianza ConfianzaFecha => Marca("fecha", "fecha", _confianza.Fecha, "la fecha", _confianza.EsPlantilla("fecha"));
+    public MarcaConfianza ConfianzaImportes => Marca("importes", "total", _confianza.Importes, "los importes", _confianza.EsPlantilla("total") && _confianza.Importes == 1m);
+
+    /// <summary>
+    /// «Manual» si el operador lo ha cambiado; «100 % · confirmado» si lo ha confirmado con un clic en el visor (compras/pantallas
+    /// 2026-12-06); si no, la confianza del reconocimiento.
+    /// </summary>
+    private MarcaConfianza Marca(string clave, string campoVisor, decimal? confianza, string campo, bool plantilla) =>
+        _manuales.Contains(clave) ? MarcaConfianza.Manual
+        : _elegidos.ContainsKey(campoVisor) ? MarcaConfianza.Confirmada(campo)
+        : MarcaConfianza.De(confianza, campo, _confianza.Avisos, plantilla);
 
     /// <summary>Avisos del reconocimiento y lo que falta para que la factura esté lista.</summary>
     public IReadOnlyList<string> Avisos
@@ -826,6 +879,8 @@ public sealed class FichaCompraVM : ModeloVista
             var f = Construir();
             var falta = f.Pendiente();
             if (falta.Count > 0) l.Insert(0, "Falta " + string.Join(", ", falta) + ".");
+            // Por qué sale «!» (Por revisar) en la lista aunque no falte nada (compras/pantallas 2026-12-06).
+            else if (!f.Contabilizada && f.RequiereRevision) l.Insert(0, TextoPorRevisar(_confianza));
             if (Factura.Duplicada) l.Add("El ERP la marcó como duplicada de otra factura.");
             // Avisos que no bloquean (incidencias con la gestoría): operación frente al NIF, retención habitual y abono sin original.
             if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras));
@@ -836,6 +891,16 @@ public sealed class FichaCompraVM : ModeloVista
     }
 
     public bool HayAvisos => Avisos.Count > 0;
+
+    /// <summary>Motivo de «Por revisar» de una factura a la que no le falta nada, y cómo se quita.</summary>
+    internal static string TextoPorRevisar(ConfianzaCampos c)
+    {
+        var motivos = c.MotivosRevision();
+        var porque = motivos.Count > 0 ? string.Join("; ", motivos)
+            : c.Avisos.Count > 0 ? "el reconocimiento ha dejado los avisos de abajo"
+            : "el reconocimiento la dejó pendiente de revisar";
+        return $"Por revisar (la «!» de la lista): {porque}. Comprueba los campos con el PDF y pulsa Guardar o «Dar por revisada» para quitarla.";
+    }
 
     public string Resumen => Factura.ExportadaAqui
             ? (SoloLectura ? $"Exportada (asiento {Factura.IdAsientoContable}): solo se consulta." : $"Exportada (asiento {Factura.IdAsientoContable}): si cambias algo del asiento, «Guardar y re-exportar» lo actualiza; las notas y la forma de pago, con «Guardar».")
@@ -950,7 +1015,7 @@ public sealed class FichaCompraVM : ModeloVista
         if (SoloLectura || !Compras.Reconocimiento.PlantillasReconocimiento.Campos.Contains(campo)) return;
         _elegidos[campo] = punto;
         TieneCambios = true;
-        Avisar(nameof(Elegidos));
+        Avisar(nameof(Elegidos), nameof(ConfianzaNif), nameof(ConfianzaNumero), nameof(ConfianzaFecha), nameof(ConfianzaImportes));
     }
 
     /// <summary>Dónde eligió el operador cada campo en el visor (se pasa al guardar).</summary>

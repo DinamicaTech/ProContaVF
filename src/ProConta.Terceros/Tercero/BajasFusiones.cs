@@ -423,9 +423,12 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
                         : "DELETE FROM FacturasRecurrentesDescartadas WHERE IdProveedor <> ? AND IdFacturaRecurrenteDescartada = ?", pb, d.Id);
                 await s.EjecutarAsync("UPDATE MapasIdentidadContaSol SET IdDestino = ? WHERE TipoEntidad = 'PROVEEDOR' AND IdDestino = ?", pb, pr);
                 await PasarCuentasRolAsync(s, "CuentasProveedoresSociedad", "IdProveedor", "IdCuentaProveedorSociedad", pb, pr, ClaseProveedor, cambios);
-                var dp = await s.ConsultarPrimeroAsync("SELECT NotasProveedor, Activo, PeriodicidadFacturas, EstadoVies, FechaVies FROM Proveedores WHERE IdProveedor = ?",
-                    f => (Notas: f.Texto("NotasProveedor"), Activo: f.Logico("Activo"), Periodicidad: f.Valor("PeriodicidadFacturas"), Vies: f.Texto("EstadoVies"), FechaVies: f.FechaNula("FechaVies")), pr);
+                var dp = await s.ConsultarPrimeroAsync("SELECT NotasProveedor, Activo, PeriodicidadFacturas, EstadoVies, FechaVies, ClaseConfirmada FROM Proveedores WHERE IdProveedor = ?",
+                    f => (Notas: f.Texto("NotasProveedor"), Activo: f.Logico("Activo"), Periodicidad: f.Valor("PeriodicidadFacturas"), Vies: f.Texto("EstadoVies"), FechaVies: f.FechaNula("FechaVies"),
+                        Confirmada: f.Logico("ClaseConfirmada")), pr);
                 if (dp.Activo) await s.EjecutarAsync("UPDATE Proveedores SET Activo = True WHERE IdProveedor = ?", pb);
+                // Proveedor o acreedor ya confirmado en la repetida (compras/pantallas 2026-12-06): la buena tampoco lo vuelve a preguntar.
+                if (dp.Confirmada) await s.EjecutarAsync("UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor = ?", pb);
                 if (dp.Periodicidad is not null and not DBNull)
                     await s.EjecutarAsync("UPDATE Proveedores SET PeriodicidadFacturas = ? WHERE IdProveedor = ? AND PeriodicidadFacturas IS NULL", dp.Periodicidad, pb);
                 if (!string.IsNullOrWhiteSpace(dp.Vies))

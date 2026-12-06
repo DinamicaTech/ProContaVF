@@ -151,14 +151,14 @@
                           IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Tabla_SelectionChanged"
                           PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" MouseDoubleClick="Tabla_MouseDoubleClick" AutomationProperties.Name="Facturas recibidas">
           <pc:TablaProConta.Columns>
-            <DataGridTextColumn Header="" Binding="{Binding Marca}" Width="28" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="" Binding="{Binding Marca}" Width="28" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}"><Setter Property="ToolTip" Value="{Binding MotivoEstado}" /></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
             <DataGridTextColumn Header="Fichero" Binding="{Binding Fichero}" Width="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fichero" pc:TablaProConta.SiempreVisible="True" />
             <DataGridTextColumn Header="Proveedor" Binding="{Binding Proveedor}" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="proveedor" />
             <DataGridTextColumn Header="Carpeta" Binding="{Binding Carpeta}" Width="140" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="carpeta" />
             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="92" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fecha" />
             <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="130" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero" />
             <DataGridTextColumn Header="Total" Binding="{Binding Total}" SortMemberPath="TotalOrden" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
-            <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+            <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="120" pc:TablaProConta.Clave="estado"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}"><Setter Property="ToolTip" Value="{Binding MotivoEstado}" /></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
             <DataGridTextColumn Header="Mín. %" Binding="{Binding Minimo}" SortMemberPath="MinimoOrden" Width="78" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="minimo" />
             <DataGridTextColumn Header="NIF" Binding="{Binding Nif}" Width="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="nif" pc:TablaProConta.OcultaDeFabrica="True" />
             <DataGridTextColumn Header="Base" Binding="{Binding Base}" SortMemberPath="BaseOrden" Width="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="base" pc:TablaProConta.OcultaDeFabrica="True" />
@@ -334,6 +334,15 @@
                           </DockPanel>
                           <TextBlock Text="{Binding Cuenta}" FontFamily="{StaticResource Fuente.Mono}" Style="{StaticResource Texto.Apagado}" Visibility="{Binding Cuenta, Converter={StaticResource Visible}}" />
                           <TextBlock Text="{Binding AvisoProveedor}" Foreground="{StaticResource Pincel.RojoError}" TextWrapping="Wrap" Visibility="{Binding AvisoProveedor, Converter={StaticResource Visible}}" />
+                          <!-- Proveedor o acreedor sin confirmar (compras/pantallas 2026-12-06): se fija aquí y no se pregunta al exportar. -->
+                          <DockPanel Margin="0,4,0,0" Visibility="{Binding PreguntarClase, Converter={StaticResource Visible}}">
+                            <TextBlock Text="¿Proveedor o acreedor?" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       ToolTip="Sin confirmar: al exportar su primera factura te lo preguntaría, y la exportación de varias la dejaría pendiente" />
+                            <Button Content="Acreedor (410)" Style="{StaticResource Boton.Pequeno}" Command="{Binding EsAcreedorCommand}" Margin="0,0,6,0"
+                                    ToolTip="Te presta servicios o te vende otras cosas (suministros, alquileres, asesoría, reparaciones, publicidad): se queda en la 410 y no se vuelve a preguntar" />
+                            <Button Content="Proveedor (400)" Style="{StaticResource Boton.Pequeno}" Command="{Binding EsProveedorCommand}" HorizontalAlignment="Left"
+                                    ToolTip="Te vende lo que forma parte de tu actividad (mercaderías, materias primas, lo que revendes o transformas): su 410 pasa a una 400 y no se vuelve a preguntar" />
+                          </DockPanel>
                           <Button Content="Dar de alta…" Style="{StaticResource Boton.Pequeno}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding DarDeAltaProveedorCommand}"
                                   Visibility="{Binding PuedeDarDeAltaProveedor, Converter={StaticResource Visible}}"
                                   ToolTip="Da de alta el proveedor de este NIF: con la razón social de la AEAT si la ha dado; si no, te pide los datos" />

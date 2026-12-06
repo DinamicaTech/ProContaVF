@@ -300,4 +300,27 @@ public static class MigracionesCompras
             (_, e) => Task.FromResult(MigracionesOrganizacion.TieneRelacion(e, tabla, nombre)),
             (s, _) => s.EjecutarAsync(sql));
     }
+
+    /// <summary>
+    /// Proveedor o acreedor confirmado (compras/pantallas 2026-12-06): Proveedores.ClaseConfirmada dice que el operador ya eligió si el
+    /// proveedor va a la 400 o a la 410 (al darlo de alta desde compras, al responder la pregunta de la primera exportación o a mano en la
+    /// tarjeta del proveedor), para no volver a preguntarlo. Vale para todas las sociedades. Los proveedores con alguna factura ya exportada
+    /// quedan confirmados: con ellos la pregunta ya no salía. No guarda ninguna subcuenta.
+    /// </summary>
+    public static Migracion ClaseProveedorConfirmada { get; } = new(
+        "20261206_1100_CLASE_PROVEEDOR_CONFIRMADA", 261206110,
+        "Marca de proveedor o acreedor confirmado, para no repetir la pregunta al exportar.",
+        "compras/pantallas",
+        new AnadirColumna("Proveedores", "ClaseConfirmada", "YESNO"),
+        new PasoPersonalizado("Confirmar los proveedores que ya tienen facturas exportadas",
+            "UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor IN (SELECT IdProveedor FROM FacturasCompra WHERE Exportada = True AND IdProveedor IS NOT NULL)",
+            async (s, e) => e.ExisteColumna("Proveedores", "ClaseConfirmada") &&
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Proveedores WHERE ClaseConfirmada = False AND IdProveedor IN (SELECT IdProveedor FROM FacturasCompra WHERE Exportada = True AND IdProveedor IS NOT NULL)"), System.Globalization.CultureInfo.InvariantCulture) == 0,
+            (s, _) => s.EjecutarAsync("UPDATE Proveedores SET ClaseConfirmada = True WHERE ClaseConfirmada = False AND IdProveedor IN (SELECT IdProveedor FROM FacturasCompra WHERE Exportada = True AND IdProveedor IS NOT NULL)")))
+    {
+        Descripciones =
+        [
+            new("Proveedores", "ClaseConfirmada", "Sí si el operador ya ha dicho si es proveedor (cuenta 400) o acreedor (410): Compras deja de preguntarlo al exportar su primera factura. Igual en todas las sociedades."),
+        ],
+    };
 }

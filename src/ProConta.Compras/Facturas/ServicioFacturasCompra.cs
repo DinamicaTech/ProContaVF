@@ -257,7 +257,8 @@ public sealed class ServicioFacturasCompra(
             if (conNif.Count == 1) factura.IdProveedor = conNif[0];
             else if (conNif.Count == 0 && altaAutomatica && AltaProveedor is { } alta)
             {
-                var (aeat, creado, _) = await alta.AltaAutomaticaAsync(ctx, nif, reconocida.Texto, reconocida.Lectura.ProveedorIdentificado, cancelacion);
+                var (aeat, creado, _) = await alta.AltaAutomaticaAsync(ctx, nif, reconocida.Texto, reconocida.Lectura.ProveedorIdentificado, cancelacion,
+                    nombreComercial: FacturaCompra.CarpetaDe(rutaPdf));
                 if (aeat.Identificado && !string.IsNullOrWhiteSpace(aeat.RazonSocial)) factura.NombreProveedorAeat = aeat.RazonSocial.Trim();
                 if (creado is not null)
                 {
@@ -286,7 +287,7 @@ public sealed class ServicioFacturasCompra(
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos) { texto = null; }
         if (string.IsNullOrWhiteSpace(texto)) return (await alta.ConsultarAsync(ctx, nif, nombreLeido, cancelacion), null);
-        var (aeat, creado, _) = await alta.AltaAutomaticaAsync(ctx, nif, texto, nombreLeido, cancelacion);
+        var (aeat, creado, _) = await alta.AltaAutomaticaAsync(ctx, nif, texto, nombreLeido, cancelacion, nombreComercial: FacturaCompra.CarpetaDe(rutaPdf));
         return (aeat, creado);
     }
 
@@ -550,20 +551,24 @@ public sealed class ServicioFacturasCompra(
     /// Guarda lo que el operador ha revisado o corregido en una factura sin contabilizar. Con proveedor, número, fecha e
     /// importes que cuadran, deja de pedir revisión. Si otro operador la cambió mientras tanto, no se pisa.
     /// </summary>
-    /// <remarks><paramref name="elegidos"/>: dónde eligió el operador cada campo en el visor, para que la plantilla aprenda de ahí.</remarks>
-    public async Task<Resultado> GuardarAsync(FacturaCompra factura, IReadOnlyDictionary<string, PuntoDocumento>? elegidos = null, CancellationToken cancelacion = default)
+    /// <remarks>
+    /// <paramref name="elegidos"/>: dónde eligió el operador cada campo en el visor, para que la plantilla aprenda de ahí.
+    /// <paramref name="revisada"/> false (volver a reconocer varias, compras/pantallas 2026-12-06): guarda la lectura nueva tal cual,
+    /// sin quitar la marca de revisión ni enseñar las plantillas, porque nadie la ha revisado.
+    /// </remarks>
+    public async Task<Resultado> GuardarAsync(FacturaCompra factura, IReadOnlyDictionary<string, PuntoDocumento>? elegidos = null, CancellationToken cancelacion = default, bool revisada = true)
     {
         ArgumentNullException.ThrowIfNull(factura);
         if (factura.IdRegistro <= 0) throw new ArgumentException("Solo se guardan facturas ya registradas.", nameof(factura));
         var validacion = factura.Validar();
         if (!validacion.EsCorrecto) return validacion;
-        if (factura.Lista) factura.RequiereRevision = false;
+        if (revisada && factura.Lista) factura.RequiereRevision = false;
         var r = await bd.EnTransaccionAsync(s => RepositorioFacturasCompra.ActualizarAsync(s, factura), cancelacion);
         if (!r.EsCorrecto) return Resultado.Fallo(r.Errores);
         factura.Version = r.Valor;
         await MoverDesdeRaizAsync(factura, cancelacion);
         await SincronizarDocumentoAsync(factura, cancelacion);
-        await AprenderAsync(factura, elegidos, cancelacion);
+        if (revisada) await AprenderAsync(factura, elegidos, cancelacion);
         return Resultado.Correcto();
     }
 

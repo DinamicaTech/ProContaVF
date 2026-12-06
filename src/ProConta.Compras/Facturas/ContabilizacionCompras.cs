@@ -380,6 +380,9 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             ? Task.FromResult(false)
             : bd.EjecutarAsync(async s =>
             {
+                // Ya confirmado (al darlo de alta, al responder antes o a mano): no se vuelve a preguntar (compras/pantallas 2026-12-06).
+                var confirmada = await s.EscalarAsync("SELECT ClaseConfirmada FROM Proveedores WHERE IdProveedor = ?", f.IdProveedor);
+                if (confirmada is bool c && c) return false;
                 var apuntes = await s.EscalarAsync("SELECT NumeroApuntes FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, cuentaProveedor);
                 if (apuntes is not null and not DBNull && Convert.ToInt32(apuntes, CultureInfo.InvariantCulture) > 0) return false;
                 var otras = await s.EscalarAsync("SELECT COUNT(*) FROM FacturasCompra WHERE IdProveedor = ? AND IdSociedadEjercicio = ? AND Exportada = True AND IdRegistro <> ?",
@@ -458,6 +461,8 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         }
         string? cuentaNueva = null;
         var cuentasCompra = prep.Cuentas!;
+        // La respuesta a «¿proveedor o acreedor?» queda guardada: no se vuelve a preguntar (compras/pantallas 2026-12-06).
+        if (opciones.EsProveedor is not null && f.IdProveedor is int idProv) await MarcarClaseConfirmadaAsync(idProv);
         if (opciones.EsProveedor == true && cuentasCompra.Proveedor.StartsWith(CuentaAcreedores, StringComparison.Ordinal))
         {
             var paso = await PasarAProveedorAsync(f, cuentasCompra.Proveedor);
@@ -677,6 +682,31 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             (renombrada ? "" : " AND IdSociedadEjercicio = " + ctx.IdSociedadEjercicio.ToString(CultureInfo.InvariantCulture)),
             alta.Valor.Codigo, f.IdProveedor, cuenta410, f.IdRegistro));
         return Resultado<string>.Correcto(alta.Valor.Codigo);
+    }
+
+    private Task MarcarClaseConfirmadaAsync(int idProveedor) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor = ?", idProveedor));
+
+    /// <summary>
+    /// «¿Proveedor (400) o acreedor (410)?» de la tarjeta del proveedor de la ficha (compras/pantallas 2026-12-06): fija la respuesta sin
+    /// esperar a exportar. Proveedor con una 410 pasa a una 400 como al responder la pregunta de la exportación; acreedor la deja. Devuelve
+    /// la cuenta nueva del proveedor, o null si no cambia.
+    /// </summary>
+    public async Task<Resultado<string?>> ConfirmarClaseAsync(FacturaCompra f, bool esProveedor)
+    {
+        if (f.IdProveedor is not int idProveedor)
+            return Resultado<string?>.Fallo(new Error("Proveedor.SinProveedor", "La factura no tiene proveedor.", f.Rotulo, null, "Elige o da de alta el proveedor en la ficha."));
+        string? nueva = null;
+        var cuenta = string.IsNullOrWhiteSpace(f.CuentaContableProveedor) ? await CuentaDeLaFichaAsync(f) : f.CuentaContableProveedor.Trim();
+        if (esProveedor && cuenta is not null && cuenta.StartsWith(CuentaAcreedores, StringComparison.Ordinal))
+        {
+            var paso = await PasarAProveedorAsync(f, cuenta);
+            if (!paso.EsCorrecto) return Resultado<string?>.Fallo(paso.Errores);
+            nueva = paso.Valor;
+            await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET CuentaContableProveedor = ? WHERE IdRegistro = ? AND Exportada = False", nueva, f.IdRegistro));
+        }
+        await MarcarClaseConfirmadaAsync(idProveedor);
+        return Resultado<string?>.Correcto(nueva);
     }
 
     private static Task MarcarAsync(ISesionDatos s, int idRegistro, bool exportada, int generacion, int? idAsiento, int? idAnulado, DateTime? cuando) =>

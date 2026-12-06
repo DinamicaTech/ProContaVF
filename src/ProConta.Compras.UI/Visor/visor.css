@@ -24,3 +24,10 @@ html, body { margin: 0; height: 100%; background: var(--fondo); font: 13px "Sego
 .textLayer span.origen.activo { background: var(--resaltado-activo); outline: 1px solid rgba(232, 93, 4, .8); }
 .textLayer span.origen { cursor: pointer; }
 .textLayer span.origen.elegido { background: rgba(31, 138, 76, .40); outline: 1px solid rgba(31, 138, 76, .9); }
+
+/* Botones de ajuste (compras/pantallas 2026-12-06): página entera o ajustar al ancho, sobre el PDF arriba a la derecha. */
+#ajustes { position: fixed; top: 8px; right: 14px; z-index: 5; display: flex; gap: 4px; }
+#ajustes[hidden] { display: none; }
+#ajustes button { font: 12px "Segoe UI", sans-serif; color: var(--marino); background: rgba(255, 255, 255, .92); border: 1px solid #c5cdda; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+#ajustes button:hover { background: #fff; border-color: var(--marino); }
+#ajustes button.activo { background: var(--marino); color: #fff; border-color: var(--marino); }

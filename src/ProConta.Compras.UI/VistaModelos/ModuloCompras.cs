@@ -73,8 +73,9 @@ public interface IDialogosCompras : IDialogosBase
     /// <summary>Nombre comercial del proveedor (compras/pantallas 2026-11-07 20:10): lo guarda con <paramref name="guardar"/>, que devuelve el error o null. True si se guardó.</summary>
     bool PedirNombreComercial(string razonSocial, string? actual, Func<string, Task<string?>> guardar);
 
+    /// <remarks><paramref name="textoCuenta"/>: qué cuenta se le crea; null, el texto de siempre (acreedor 410, cambiable al exportar).</remarks>
     bool PedirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
-        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar);
+        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null);
 
     /// <summary>
     /// Descuadre de más de 0,03 € al exportar (compras/factura-compra/contabilizacion 2026-10-29 21:05): explica cuánto

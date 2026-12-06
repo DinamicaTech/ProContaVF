@@ -81,6 +81,8 @@ public sealed class VisorPdf : ContentControl
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
+            // El zoom lo lleva el visor (Ctrl+rueda, Ctrl+0 página entera, Ctrl+1 al ancho): sin el del navegador, que lo pisaría.
+            core.Settings.IsZoomControlEnabled = false;
             core.SetVirtualHostNameToFolderMapping(Host, carpeta, CoreWebView2HostResourceAccessKind.DenyCors);
             core.WebMessageReceived += AlRecibirMensaje;
             core.NewWindowRequested += (_, e) => e.Handled = true;
