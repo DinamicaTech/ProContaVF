@@ -213,7 +213,8 @@ public static class PlantillasReconocimiento
     {
         "suma", "total", "subtotal", "importe", "import", "imponible", "descuento", "descompte", "dto", "albaran", "numero", "nº", "n°",
         "pvp", "precio", "preu", "cantidad", "quantitat", "iva", "referencia", "ref", "fecha", "vencimiento",
-        "descripcion", "description", "descrizione", "concepto", "concepte", "articulo"
+        "descripcion", "description", "descrizione", "concepto", "concepte", "articulo",
+        "imposable", "periodo", "factura", "confirmacion", "contrato", "sku", "pedido", "productos", "price", "venta", "presentacion"
     };
 
     /// <summary>
