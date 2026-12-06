@@ -30,7 +30,10 @@ Procedimiento para trabajar en el equipo del propietario (Windows) sin pisar a o
 2. **Compila** desde tu carpeta con `compilar.cmd` (Release x64).
 3. **Pruebas.** Solo las de tu cambio: `probar.cmd cambios` o `probar.cmd area <Área>`. La batería completa (`probar.cmd` sin argumentos) solo cuando el propietario la pide (regla «Pruebas»).
 4. **Arranca** con tu copia: `ejecutar.cmd --bd "C:\Docs\ProContaVF-validacion\copias-<tema>\ProConta-<tema>-01.accdb"`. Operador Ronald, contraseña vacía.
-5. **Si el propietario va a probar**, dile la ruta de `ejecutar.cmd` de tu carpeta y la de la copia de la BD.
+5. **Si el propietario va a probar**, dile la ruta de `ejecutar.cmd` de tu carpeta y la de la copia de la BD, todo ello en una sola línea de comando lista para copiar y pegar, nunca el ejecutable por un lado y la BD por otro:
+   ```
+   C:\Docs\Codigo\ProContaVF-Hilos\<tema>\ejecutar.cmd --bd "C:\Docs\ProContaVF-validacion\copias-<tema>\ProConta-<tema>-01.accdb"
+   ```
 
 ## Al terminar
 

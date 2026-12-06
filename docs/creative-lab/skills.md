@@ -15,6 +15,7 @@ Valorar si conviene que los hilos de Claude que trabajan en el proyecto usen «s
 - 2026-12-06 09:35 · Los procedimientos de los hilos tienen desde hoy nodo propio, gestion-del-desarrollo (borrador). La skill de prueba partirá de su apartado «Entorno de un hilo» y no duplicará el texto: el procedimiento se escribe en un solo sitio.
 - 2026-12-06 09:50 · El propietario da el adelante (09:41) a la skill de prueba, a comprobar que un hilo nuevo la carga y a la lectura de los paquetes de Microsoft. La skill es `.claude/skills/entorno-hilo/SKILL.md`; los pasos de «Entorno de un hilo» salen de gestion-del-desarrollo, que queda con un enlace (gestion-del-desarrollo 2026-12-06 09:50). Criterio para darla por buena: un hilo nuevo que prepara su entorno en el equipo la carga sin que nadie se lo diga y sigue sus pasos.
 - 2026-12-06 09:50 · Lectura de dotnet/skills (Microsoft): el paquete de MSBuild son skills para diagnosticar compilaciones que fallan o van lentas a partir del registro binario de la compilación (`dotnet build -bl`), recurso útil si una compilación falla sin motivo claro, pero que no merece una regla. El contenido del paquete de WinForms no se pudo leer desde la nube (solo su descripción: preparación del proyecto, diseño, enlace de datos, accesibilidad). Las skills del repositorio dotnet/winforms son para quien desarrolla el propio WinForms. No se añade nada a las reglas del proyecto.
+- 2026-12-06 09:55 · El propietario da por bueno el texto de la skill `entorno-hilo` (09:51) con un cambio: cuando va a probar, el hilo le da `ejecutar.cmd` y la copia de la BD en una sola línea de comando. Se fusiona. Queda por comprobar que un hilo nuevo en su equipo la carga solo; hasta entonces no se hacen más skills.
 
 ## Requirements
 - 2026-12-06 09:12 · idea: Importación de Skills externas que puedan ayudar al proyecto.
@@ -29,6 +30,9 @@ Valorar si conviene que los hilos de Claude que trabajan en el proyecto usen «s
 - 2026-12-06 09:27 · answer: regla de que ningún hilo instala skills externas por su cuenta → a) sí, como Project rule.
 - 2026-12-06 09:27 · Si se crea algún fichero de skill, dame la ruta completa para pegarles un vistazo
 - 2026-12-06 09:41 · adelante
+- 2026-12-06 09:51 · Ok a la skill, es lo que hemos estado haciendo hasta ahora.
+- 2026-12-06 09:51 · Si el propietario va a probar, dile la ruta de `ejecutar.cmd` de tu carpeta y la de la copia de la BD (todo ello en una sola línea de comando)
+- 2026-12-06 09:51 · (que hay hilos que me dan el exe por un lado y la bd por otro y he de componer la línea de comando)
 
 ## Debate
 - **Qué es una skill.** Una carpeta con un fichero de instrucciones (SKILL.md) y, si hace falta, scripts. El hilo ve solo su nombre y una línea de descripción, y carga el resto cuando la tarea lo pide. Es la diferencia con `AGENTS.md`, las reglas globales y la memoria del proyecto, que todo hilo lee enteros siempre. Las skills de un proyecto viven en el repositorio, en `.claude/skills/<nombre>/`, y quedan versionadas como el resto.
