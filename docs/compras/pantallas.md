@@ -11,7 +11,7 @@ threads:
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
-Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendientes de validar): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Pendiente de decidir: operación automática por NIF y líneas de las intracomunitarias (puntos 6, 10 y 11).
+Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendientes de validar): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Intracomunitarias sin cuota ni casilla ISP, con «% a autoliquidar» por línea (21 % por defecto). La operación automática por NIF (punto 6) va al borrador compras/factura-compra/tipo-de-operacion.
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 
 ## Decisions
@@ -66,6 +66,8 @@ Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendien
   - «Qué se compra» sin plantilla: se lee el texto de la primera línea de la tabla de líneas, debajo del rótulo de su columna (Descripción, Concepto, Detalle, Artículo…) en una cabecera con otras columnas, o a la derecha de «Concepto:»; si el proveedor tiene plantilla, manda la plantilla.
   - Alta de proveedor con el botón de la ficha: siempre el formulario, con la razón social rellena (de la AEAT o leída del PDF) y el nombre comercial propuesto con el nombre de la subcarpeta del PDF; el formulario pregunta si es proveedor (400) o acreedor (410) y deja la elección confirmada. En el alta automática al importar (por lotes) no hay formulario y el nombre comercial es el de la carpeta.
   - Los puntos 4, 13 y 14 van a borradores aparte: usabilidad/guardar-en-un-paso, norma43/asignacion-cuentas/guardar-y-aplicar y contabilidad/cuenta-contable/buscar-por-nombre-comercial.
+
+- 2026-12-06 11:15 · Intracomunitarias, acordado con el propietario (11:15, «Ok, por defecto 21%»): la factura no lleva IVA (cuota fija a 0; la cuota leída pasa a la base, conservando el total) y no sale la casilla de inversión del sujeto pasivo, que se desmarca. La columna del tipo pasa a ser «% a autoliquidar» (rótulo «Autoliq. %»): el tipo que tendría en España lo que se compra, 21 % por defecto; una línea a 0 % se autoliquida al general. Lo mismo en las facturas con inversión del sujeto pasivo. Se autoliquida en contra de lo que suponía el propietario (siempre al 21 %): la ley aplica el tipo del bien. Las importaciones no cambian (ya tenían un solo importe sin casilla ISP). El punto 6 (operación automática) va al borrador compras/factura-compra/tipo-de-operacion.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -179,3 +181,5 @@ Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendien
 - 2026-12-06 10:28 · 9. Una compra a tipo reducido al 4% vendría a 0% por parte del proveedor y se liquidaría al 21%, ¿no? Si es lo correcto, es lo que aplicaremos (vaya, que solo auto-repercutimos al 21%)
 - 2026-12-06 10:30 · 12. En el caso del alta semi-automática (con el botón de crear proveedor que consultará VIES y AEAT para obtener los datos) mostrar la pantalla, en el caso de alta automática (trabajo por lotes), nombre comercial igual a carpeta
 - 2026-12-06 10:30 · compras/pantallas
+- 2026-12-06 11:15 · El punto 6 lo abrimos en un draft, que tiene miga y hay que revisarlo bien.
+- 2026-12-06 11:15 · 4: Ok, por defecto 21%
