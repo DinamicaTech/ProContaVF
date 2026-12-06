@@ -93,7 +93,9 @@ public sealed class PagosConSaldoPayPal(IBaseDatos bd)
         "SELECT fc.IdRegistro, fc.NumeroFactura, fc.Fecha, fc.ImporteTotal, fc.NombreProveedorAeat, t.Nombre AS NombreTercero " +
         "FROM ((FacturasCompra AS fc INNER JOIN SociedadesEjercicios AS se ON fc.IdSociedadEjercicio = se.IdSociedadEjercicio) " +
         "LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
-        "WHERE se.IdSociedad = ? AND fc.Fecha >= ? AND fc.Fecha < ? AND (fc.Duplicada IS NULL OR fc.Duplicada = False)",
+        "WHERE se.IdSociedad = ? AND fc.Fecha >= ? AND fc.Fecha < ? AND (fc.Duplicada IS NULL OR fc.Duplicada = False) " +
+        // Las facturas sin total (borradores sin terminar) no pueden encajar con un pago y no deben romper la descarga.
+        "AND fc.ImporteTotal IS NOT NULL",
         f => new FacturaPayPal(f.Entero("IdRegistro"), ConsultaLineasN43.Limpio(f.Texto("NumeroFactura")) ?? "(sin número)", f.Fecha("Fecha").Date, f.Decimal("ImporteTotal"),
             ConsultaLineasN43.Limpio(f.Texto("NombreTercero")) ?? ConsultaLineasN43.Limpio(f.Texto("NombreProveedorAeat")), false),
         idSociedad, desde, hasta.AddDays(1));
