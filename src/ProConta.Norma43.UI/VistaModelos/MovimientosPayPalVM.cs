@@ -23,6 +23,12 @@ public sealed class AccionesPayPalVM
     public required Func<Task<bool>> CrearExtracto { get; init; }
     public required Func<Task<bool>> Reasignar { get; init; }
     public required Func<Task<(IReadOnlyList<MovimientoPayPal> Movimientos, IReadOnlyDictionary<string, FacturaPayPal> Facturas)>> Leer { get; init; }
+
+    /// <summary>
+    /// «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05): enseña el resultado y devuelve las líneas N43 que
+    /// el operador ha pedido ver (null si ninguna). Sin él no se ofrece el botón.
+    /// </summary>
+    public Func<Task<IReadOnlyList<int>?>>? ComprobarCuadre { get; init; }
 }
 
 /// <summary>
@@ -54,6 +60,7 @@ public sealed class MovimientosPayPalVM : ModeloVista
         _grupo = Grupos[0];
         CrearExtractoCommand = new ComandoDelegado(() => _ = EjecutarAsync(() => _acciones!.CrearExtracto()), () => _acciones is not null && !_ocupado);
         ReasignarCommand = new ComandoDelegado(() => _ = EjecutarAsync(() => _acciones!.Reasignar()), () => _acciones is not null && !_ocupado);
+        ComprobarCuadreCommand = new ComandoDelegado(() => _ = ComprobarCuadreAsync(), () => _acciones?.ComprobarCuadre is not null && !_ocupado);
         Cargar(movimientos, facturas ?? new Dictionary<string, FacturaPayPal>());
     }
 
@@ -61,6 +68,28 @@ public sealed class MovimientosPayPalVM : ModeloVista
     public IReadOnlyList<FilaMovimientoPayPalVM> Todas { get; private set; } = [];
     public ICommand CrearExtractoCommand { get; }
     public ICommand ReasignarCommand { get; }
+    public ICommand ComprobarCuadreCommand { get; }
+    /// <summary>Si se ofrece «Comprobar el cuadre con el banco…».</summary>
+    public bool HayCuadre => _acciones?.ComprobarCuadre is not null;
+
+    /// <summary>Líneas N43 que el operador ha pedido ver desde el cuadre: la vista previa se cierra y Bancos abre Líneas N43 con ellas.</summary>
+    public IReadOnlyList<int>? LineasPedidas { get; private set; }
+
+    /// <summary>La vista previa debe cerrarse (para ir a Líneas N43).</summary>
+    public event EventHandler? CerrarPedido;
+
+    /// <summary>Comprueba el cuadre con el banco; si se pide ver una línea, cierra la vista previa para ir a ella.</summary>
+    public async Task ComprobarCuadreAsync()
+    {
+        if (_ocupado || _acciones?.ComprobarCuadre is null) return;
+        Ocupado = true;
+        IReadOnlyList<int>? ids;
+        try { ids = await _acciones.ComprobarCuadre(); }
+        finally { Ocupado = false; }
+        if (ids is not { Count: > 0 }) return;
+        LineasPedidas = ids;
+        CerrarPedido?.Invoke(this, EventArgs.Empty);
+    }
     /// <summary>Si se ofrecen las acciones contables (la aplicación da los servicios).</summary>
     public bool HayAcciones => _acciones is not null;
     public bool Ocupado { get => _ocupado; private set { if (Fijar(ref _ocupado, value)) CommandManager.InvalidateRequerySuggested(); } }
@@ -192,4 +221,54 @@ public sealed class FilaMovimientoPayPalVM(MovimientoPayPal m, MovimientoPayPal?
     internal string Busqueda { get; } = string.Join(" ", factura?.Numero, factura?.Proveedor, clasificacion?.Texto, m.IdTransaccion, m.IdReferencia, m.ReferenciaBanco, recarga?.ReferenciaBanco, m.NombreContraparte, m.CorreoContraparte, m.Articulo, m.NumeroFactura,
         m.Evento, EventosPayPal.Nombre(m.Evento), m.Moneda, m.TipoInstrumento, m.SubtipoInstrumento, Formatos.Importe(m.Importe),
         m.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture), m.Fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
+}
+
+/// <summary>
+/// Resultado de «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05): el resumen (parejas completas, descolgadas
+/// y saldos) y la lista de lo que no cuadra, con el motivo y qué hacer; «Ver en Líneas N43» lleva a sus líneas.
+/// </summary>
+public sealed class CuadrePayPalVM(ResultadoCuadrePayPal resultado) : ModeloVista
+{
+    public ResultadoCuadrePayPal Resultado { get; } = resultado;
+    public string Titulo => "Cuadre de PayPal con el banco";
+    public string Resumen => Resultado.Texto;
+    public bool Cuadra => Resultado.Cuadra;
+    /// <summary>Lo descolgado o descuadrado y, al final, lo que espera al extracto del banco.</summary>
+    public IReadOnlyList<FilaCuadrePayPalVM> Filas { get; } = resultado.Descuadres.Concat(resultado.Esperan).Select(d => new FilaCuadrePayPalVM(d)).ToList();
+
+    /// <summary>Se puede ir a Líneas N43 (la aplicación lo da).</summary>
+    public bool PuedeVerLineas { get; init; }
+
+    /// <summary>Líneas que se han pedido ver (null si ninguna).</summary>
+    public IReadOnlyList<int>? Pedidas { get; private set; }
+
+    /// <summary>Pide ver en Líneas N43 las líneas de las filas (la del banco y la de PayPal); false si ninguna tiene línea.</summary>
+    public bool Ver(IEnumerable<FilaCuadrePayPalVM> filas)
+    {
+        var ids = filas.SelectMany(f => f.Lineas).Distinct().ToList();
+        if (ids.Count == 0 || !PuedeVerLineas) return false;
+        Pedidas = ids;
+        return true;
+    }
+
+    /// <summary>Todo el resultado como texto, para copiarlo (mensajes copiables).</summary>
+    public string TextoCompleto => string.Join(Environment.NewLine, new[] { Resumen }.Concat(Resultado.Descuadres.Concat(Resultado.Esperan).Select(d => d.Texto)));
+}
+
+/// <summary>Una fila de la lista del cuadre de PayPal.</summary>
+public sealed class FilaCuadrePayPalVM(DescuadrePayPal d) : ModeloVista
+{
+    public DescuadrePayPal Datos { get; } = d;
+    public DateTime Fecha => Datos.Fecha;
+    public string FechaTexto => Formatos.Fecha(Datos.Fecha);
+    public decimal Importe => Datos.Importe;
+    public string ImporteTexto => Formatos.Importe(Datos.Importe);
+    public string Titulo => Datos.Titulo;
+    public string Que => Datos.Que;
+    public string QueHacer => Datos.QueHacer;
+    public string Ayuda => $"{Datos.Que}{Environment.NewLine}{Environment.NewLine}Qué hacer: {Datos.QueHacer}";
+    public string Transaccion => Datos.IdTransaccion ?? "";
+    /// <summary>Líneas N43 de la fila: la del banco y la del extracto de PayPal, si las tiene.</summary>
+    public IReadOnlyList<int> Lineas => new[] { Datos.IdLineaBanco, Datos.IdLineaPayPal }.Where(i => i is not null).Select(i => i!.Value).ToList();
+    public bool TieneLinea => Lineas.Count > 0;
 }

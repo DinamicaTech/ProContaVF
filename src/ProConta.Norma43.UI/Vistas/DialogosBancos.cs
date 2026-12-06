@@ -141,6 +141,92 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
 
     public void VerMovimientosPayPal(MovimientosPayPalVM vm) => CrearMovimientosPayPal(vm, Activa()).ShowDialog();
 
+    public void VerCuadrePayPal(CuadrePayPalVM vm) => CrearCuadrePayPal(vm, Activa()).ShowDialog();
+
+    /// <summary>
+    /// Resultado de «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05): el resumen con los saldos y la lista de
+    /// parejas descolgadas o descuadradas, con el motivo y qué hacer. Doble clic o clic derecho › «Ver en Líneas N43» cierra y lleva a sus líneas;
+    /// «Copiar» copia todo el texto. Se construye sin abrir para las capturas fuera de pantalla.
+    /// </summary>
+    public static DialogoProConta CrearCuadrePayPal(CuadrePayPalVM vm, Window? propietario)
+    {
+        ArgumentNullException.ThrowIfNull(vm);
+        var d = new DialogoProConta
+        {
+            Title = vm.Titulo, Owner = propietario, Width = 1280, Height = 640, MinWidth = 760, MinHeight = 320, SizeToContent = SizeToContent.Manual,
+            Redimensionable = true, DataContext = vm,
+        };
+        var cuerpo = new DockPanel();
+        var resumen = new TextBox
+        {
+            Text = vm.Resumen, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent,
+            Margin = new Thickness(0, 0, 0, 10), ToolTip = "Resumen del cuadre: se puede seleccionar y copiar",
+            // El estilo de las cajas fija una línea de alto: el resumen ocupa las que necesite, hasta 8.
+            Height = double.NaN, MinHeight = 0, MaxHeight = 160, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        DockPanel.SetDock(resumen, Dock.Top);
+        cuerpo.Children.Add(resumen);
+        if (vm.Filas.Count == 0)
+            cuerpo.Children.Add(new VistaEstado
+            {
+                Estado = EstadoVista.Vacio, Titulo = "Todo cuadra",
+                Mensaje = "Cada recarga y retirada de PayPal tiene su línea en el banco con el mismo importe, las dos contabilizadas o ninguna, y la cuenta puente se compensa.",
+            });
+        else
+        {
+            DataGridTextColumn Col(string titulo, string ruta, double ancho, string estilo, string clave, string ayuda, string? orden = null, bool derecha = false)
+            {
+                var e = new Style(typeof(TextBlock), (Style)d.FindResource(estilo));
+                e.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(FilaCuadrePayPalVM.Ayuda))));
+                var c = new DataGridTextColumn
+                {
+                    Header = titulo, Binding = new Binding(ruta), SortMemberPath = orden ?? ruta, ElementStyle = e,
+                    Width = ancho > 0 ? new DataGridLength(ancho) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                };
+                if (derecha) c.HeaderStyle = (Style)d.FindResource("Tabla.Cabecera.Derecha");
+                if (ancho == 0) c.MinWidth = 240;
+                ProConta.UI.Base.Tablas.TablaProConta.SetClave(c, clave);
+                ProConta.UI.Base.Tablas.TablaProConta.SetAyuda(c, ayuda);
+                return c;
+            }
+            var tabla = new ProConta.UI.Base.Tablas.TablaProConta
+            {
+                ClavePreferencias = "bancos.paypal.cuadre", TituloExportacion = "Cuadre de PayPal con el banco", IsReadOnly = true, AutoGenerateColumns = false,
+                SelectionMode = DataGridSelectionMode.Extended, ItemsSource = vm.Filas,
+            };
+            tabla.Columns.Add(Col("Fecha", nameof(FilaCuadrePayPalVM.FechaTexto), 96, "Texto.Celda.Mono", "fecha", "Fecha del movimiento o de la línea del banco", nameof(FilaCuadrePayPalVM.Fecha)));
+            tabla.Columns.Add(Col("Importe", nameof(FilaCuadrePayPalVM.ImporteTexto), 100, "Texto.Celda.Importe", "importe", "Importe en euros", nameof(FilaCuadrePayPalVM.Importe), derecha: true));
+            tabla.Columns.Add(Col("Qué pasa", nameof(FilaCuadrePayPalVM.Titulo), 260, "Texto.Celda", "motivo", "Por qué no cuadra: falta la pareja, importes distintos, un lado contabilizado…"));
+            tabla.Columns.Add(Col("Detalle", nameof(FilaCuadrePayPalVM.Que), 0, "Texto.Celda", "detalle", "Qué movimiento y qué línea; pasa el ratón para ver también qué hacer"));
+            tabla.Columns.Add(Col("Qué hacer", nameof(FilaCuadrePayPalVM.QueHacer), 360, "Texto.Celda", "hacer", "Cómo se resuelve"));
+            tabla.Columns.Add(Col("Transacción", nameof(FilaCuadrePayPalVM.Transaccion), 150, "Texto.Celda.Mono", "transaccion", "Identificador de PayPal, para buscarlo en la vista previa"));
+            void Ver()
+            {
+                if (vm.Ver(tabla.SelectedItems.OfType<FilaCuadrePayPalVM>())) d.DialogResult = false;
+            }
+            if (vm.PuedeVerLineas)
+            {
+                var ver = new MenuItem { Header = "Ver en Líneas N43", ToolTip = "Cierra el cuadre y la vista previa y abre Líneas N43 con la línea del banco y la de PayPal seleccionadas" };
+                ver.Click += (_, _) => Ver();
+                tabla.ContextMenu = new ContextMenu { Items = { ver } };
+                tabla.ContextMenuOpening += (_, _) => ver.IsEnabled = tabla.SelectedItems.OfType<FilaCuadrePayPalVM>().Any(f => f.TieneLinea);
+                tabla.MouseDoubleClick += (_, _) => Ver();
+            }
+            cuerpo.Children.Add(tabla);
+        }
+        d.Content = cuerpo;
+        var copiar = new Button
+        {
+            Content = "Copiar", Margin = new Thickness(0, 0, 8, 0),
+            ToolTip = "Copia al portapapeles el resumen y la lista, para pegarlos en un correo o pasárselos a quien te da soporte",
+        };
+        copiar.Click += (_, _) => Clipboard.SetText(vm.TextoCompleto);
+        var cerrar = new Button { Content = "Cerrar", IsCancel = true, IsDefault = true, ToolTip = "Cierra el cuadre (no cambia nada)" };
+        cerrar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { copiar, cerrar } };
+        return d;
+    }
+
     /// <summary>
     /// Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal, entrega 1): filtro por texto y por tipo, y la tabla
     /// común (ordenable, exportable). Solo consulta. Se construye sin abrir para las capturas fuera de pantalla.
@@ -185,6 +271,16 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
             };
             DockPanel.SetDock(reasignar, Dock.Right);
             DockPanel.SetDock(crear, Dock.Right);
+            if (vm.HayCuadre)
+            {
+                var cuadre = new Button
+                {
+                    Content = "Comprobar el cuadre con el banco…", Command = vm.ComprobarCuadreCommand, Margin = new Thickness(8, 0, 0, 0),
+                    ToolTip = "Comprueba que cada recarga y retirada de PayPal tiene su línea en el banco (y al revés) con el mismo importe, que las dos están contabilizadas o ninguna y que la cuenta puente, la 572 de PayPal y la cuenta de socios cuadran. Solo lee",
+                };
+                DockPanel.SetDock(cuadre, Dock.Right);
+                acciones.Children.Add(cuadre);
+            }
             acciones.Children.Add(reasignar);
             acciones.Children.Add(crear);
         }
@@ -275,6 +371,8 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         cerrar.Click += (_, _) => d.DialogResult = false;
         d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { resumen, cerrar } };
         d.Loaded += (_, _) => buscar.Focus();
+        // Desde el cuadre se pide ver una línea: se cierra la vista previa y Bancos abre Líneas N43.
+        vm.CerrarPedido += (_, _) => d.DialogResult = false;
         return d;
     }
 

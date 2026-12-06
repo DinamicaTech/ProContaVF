@@ -57,6 +57,18 @@ public sealed record LineaN43(
     /// </summary>
     public bool EnPendientes { get; init; }
 
+    /// <summary>
+    /// Recarga desde el banco o retirada al banco del extracto de PayPal (norma43/integracion-con-paypal 2026-12-06 09:05): la otra cara del
+    /// cargo o abono de PayPal del banco. Líneas N43 la oculta por defecto (filtro «Ver recargas de PayPal») y se contabiliza sola con su pareja.
+    /// </summary>
+    public bool EsTraspasoPayPal { get; init; }
+
+    /// <summary>
+    /// Recargas o retiradas del extracto de PayPal que se contabilizan junto con esta línea: la de su cargo o abono en el banco (si esta es la
+    /// línea del banco) o la que cubrió el pago (si esta es el pago en PayPal).
+    /// </summary>
+    public IReadOnlyList<int> CompanerasPayPal { get; init; } = [];
+
     /// <summary>Aparcada en la 555 y contabilizada: el banco está cuadrado, pero falta su cuenta buena.</summary>
     public bool AparcadaContabilizada => EnPendientes && IdAsiento is not null;
 
@@ -275,6 +287,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 palabras[p.Id] = p.Dos is null ? p.Uno ?? "" : $"{p.Uno} + {p.Dos}";
                 if (p.Especial is int e and > 0) especiales[p.Id] = e;
             }
+        var (traspasosPayPal, companerasPayPal) = await EnlacesPayPalAsync(s, idSociedad);
         var reglas = await ReglasConceptoN43.LeerAsync(bd);
         var porLinea = imputaciones.ToLookup(i => i.Linea);
         var r = new List<LineaN43>(filas.Count);
@@ -306,10 +319,25 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 BloqueoDeshacerErp = c is { Propio: false } ce ? AsientosErpN43.Bloqueo(asientosErp.GetValueOrDefault(ce.Asiento), banco?.Codigo) : null,
                 LineasMismoAsiento = c is { Propio: false } cl && asientosErp.TryGetValue(cl.Asiento, out var ae) ? [.. ae.Lineas.Where(i => i != f.Id)] : [],
                 EnPendientes = enPendientes,
+                EsTraspasoPayPal = traspasosPayPal.Contains(f.Id),
+                CompanerasPayPal = companerasPayPal.TryGetValue(f.Id, out var cpp) ? cpp : [],
             });
         }
         return r.OrderBy(l => l.FechaOperacion).ThenBy(l => l.Id).ToList();
     });
+
+    /// <summary>
+    /// Enlaces de las líneas con el extracto de PayPal (norma43/integracion-con-paypal 2026-12-06 09:05): qué líneas son recargas o retiradas de
+    /// PayPal y, por cada línea del banco o pago de PayPal, las recargas o retiradas que la acompañan. Vacío si la BD no tiene PayPal.
+    /// </summary>
+    private static async Task<(HashSet<int> Traspasos, Dictionary<int, IReadOnlyList<int>> Companeras)> EnlacesPayPalAsync(ISesionDatos s, string idSociedad)
+    {
+        if (!s.LeerEsquema().ExisteColumna(PayPal.ServicioPayPal.TablaMovimientos, "IdLineaBanco")) return ([], []);
+        var movs = await s.ConsultarAsync(
+            $"SELECT IdTransaccion, IdReferencia, Evento, IdLineaExtractoBancario, IdLineaBanco FROM {PayPal.ServicioPayPal.TablaMovimientos} WHERE IdSociedad = ? AND IdLineaExtractoBancario IS NOT NULL",
+            f => new PayPal.EnlacePayPalN43(f.Texto("IdTransaccion") ?? "", f.Texto("IdReferencia"), f.Texto("Evento") ?? "", f.Entero("IdLineaExtractoBancario"), f.EnteroNulo("IdLineaBanco")), idSociedad);
+        return PayPal.EnlacePayPalN43.Calcular(movs);
+    }
 
     private sealed record FilaLeida(int Id, int IdLote, int? IdCuentaBancaria, string Entidad, string Ccc, DateTime FechaOperacion, DateTime FechaValor, string Sentido,
         decimal Importe, string? ConceptoComun, string? Concepto, string? Documento, string? Referencia1, string? Referencia2, int? IdLineaOrigen)

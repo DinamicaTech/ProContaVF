@@ -31,6 +31,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionComisionesSinCompensar(),
         // Facturas recurrentes de proveedores sin recibir (compras/facturas-recurrentes-pendientes 2026-11-23 18:55).
         new RevisionFacturasRecurrentes(),
+        // Cuadre de PayPal con el banco (norma43/integracion-con-paypal 2026-12-06 09:05).
+        new RevisionCuadrePayPal(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -146,6 +148,7 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
         f.FacturasCompraAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyList<ProConta.Compras.Recurrentes.FacturaRecurrentePendiente>> FacturasRecurrentesPendientesAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         f.FacturasRecurrentesPendientesAsync(idSociedad, hoy, c);
+    public Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) => f.CuadrePayPalAsync(idSociedad, ejercicio, c);
 
     // Las subcuentas cuadradas las leen varias revisiones (saldos justificados): una lectura por pasada.
     private readonly ConcurrentDictionary<int, Lazy<Task<IReadOnlyDictionary<string, decimal?>>>> _cuadradas = new();

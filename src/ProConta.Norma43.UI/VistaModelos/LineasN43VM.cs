@@ -402,7 +402,23 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
 
     public FiltroLineasN43 Filtro => new(_estadoFiltro.Valor, _bancoFiltro.Valor, string.IsNullOrWhiteSpace(_textoFiltro) ? null : _textoFiltro.Trim(),
         Formatos.LeerImporte(_importeFiltro, out var i) && _importeFiltro.Trim().Length > 0 ? i : null, _desde, _hasta,
-        FiltroLineasN43.TieneDecimales(_importeFiltro));
+        FiltroLineasN43.TieneDecimales(_importeFiltro), _verTraspasosPayPal);
+
+    private bool _verTraspasosPayPal;
+
+    /// <summary>
+    /// «Ver recargas de PayPal» (norma43/integracion-con-paypal 2026-12-06 09:05): las recargas desde el banco y las retiradas al banco del
+    /// extracto de PayPal se ocultan por defecto; son la otra cara del cargo o abono de PayPal del banco y se contabilizan solas con él.
+    /// </summary>
+    public bool VerTraspasosPayPal { get => _verTraspasosPayPal; set { if (Fijar(ref _verTraspasosPayPal, value)) Filtrar(); } }
+
+    /// <summary>Cuántas recargas o retiradas de PayPal oculta el filtro (para el aviso junto a la casilla).</summary>
+    public int TraspasosPayPalOcultos => _verTraspasosPayPal ? 0 : _todas.Count(f => f.Datos.EsTraspasoPayPal);
+    public bool HayTraspasosPayPal => _todas.Any(f => f.Datos.EsTraspasoPayPal);
+
+    /// <summary>Las líneas más las recargas o retiradas de PayPal que se contabilizan con ellas, aunque estén ocultas.</summary>
+    private IReadOnlyList<int> ConCompanerasPayPal(IReadOnlyList<int> ids) =>
+        AccionesLineasN43.ConCompanerasPayPal(ids, _todas.ToDictionary(f => f.Id, f => f.Datos));
 
     /// <summary>Ids seleccionados, también los que el filtro oculta (vuelven a verse seleccionados al quitarlo).</summary>
     public IReadOnlySet<int> IdsSeleccionados => _seleccion;
@@ -432,6 +448,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
                 $" · suma {Formatos.Importe(_filas.Sum(f => f.Datos.ImporteFirmado))}";
             if (sel.Count > 0) texto += $" · {Formatos.Plural(sel.Count, "seleccionada", "seleccionadas")} por {Formatos.Importe(sel.Sum(f => f.Datos.ImporteFirmado))}";
             if (ocultas > 0) texto += $" ({Formatos.Plural(ocultas, "seleccionada oculta", "seleccionadas ocultas")} por los filtros)";
+            if (TraspasosPayPalOcultos > 0) texto += $" · {Formatos.Plural(TraspasosPayPalOcultos, "recarga o retirada de PayPal oculta", "recargas o retiradas de PayPal ocultas")}";
             return texto;
         }
     }
@@ -569,6 +586,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         Fichas.Clear();
         foreach (var (clave, texto) in filtro.Fichas(id => Bancos.FirstOrDefault(b => b.Valor == id)?.Texto ?? id.ToString(System.Globalization.CultureInfo.InvariantCulture)))
             Fichas.Add(new FichaFiltroN43(clave, texto, new ComandoDelegado(() => QuitarFicha(clave))));
+        Avisar(nameof(TraspasosPayPalOcultos), nameof(HayTraspasosPayPal));
         Estado = _filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
         MensajeEstado = _filas.Count > 0 ? ""
             : _todas.Count == 0 ? $"No hay movimientos importados en {TextoEjercicios.ToLowerInvariant()}. Marca otros ejercicios o importa extractos desde Bancos."
@@ -597,12 +615,13 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _bancoFiltro = Bancos.FirstOrDefault(b => b.Valor == f.IdCuentaBancaria) ?? Bancos[0];
         _textoFiltro = f.Texto ?? "";
         if (clave == "importe") { _importeFiltro = ""; AvisoPayPal = ""; }
+        _verTraspasosPayPal = f.VerTraspasosPayPal;
         _desde = f.Desde;
         _hasta = f.Hasta;
         _desdeTexto = Texto(_desde);
         _hastaTexto = Texto(_hasta);
         Avisar(nameof(EstadoFiltro), nameof(BancoFiltro), nameof(TextoFiltro), nameof(ImporteFiltro), nameof(ImporteNoValido), nameof(Desde), nameof(Hasta),
-            nameof(DesdeTexto), nameof(HastaTexto), nameof(ErrorFechas));
+            nameof(DesdeTexto), nameof(HastaTexto), nameof(ErrorFechas), nameof(VerTraspasosPayPal));
         Filtrar();
     }
 
@@ -617,8 +636,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _hasta = null;
         _desdeTexto = "";
         _hastaTexto = "";
+        _verTraspasosPayPal = false;
         Avisar(nameof(EstadoFiltro), nameof(BancoFiltro), nameof(TextoFiltro), nameof(ImporteFiltro), nameof(ImporteNoValido), nameof(Desde), nameof(Hasta),
-            nameof(DesdeTexto), nameof(HastaTexto), nameof(ErrorFechas));
+            nameof(DesdeTexto), nameof(HastaTexto), nameof(ErrorFechas), nameof(VerTraspasosPayPal));
         Filtrar();
     }
 
@@ -871,6 +891,8 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         if (filas.Any(f => !_filas.Contains(f)))
         {
             QuitarFiltros();
+            // Una recarga o retirada de PayPal está oculta por defecto: se enseñan (norma43/integracion-con-paypal 2026-12-06 09:05).
+            if (filas.Any(f => f.Datos.EsTraspasoPayPal)) { _verTraspasosPayPal = true; Avisar(nameof(VerTraspasosPayPal)); }
             _contexto.Avisar("He quitado los filtros para enseñarte la línea del asiento.");
         }
         _seleccion.Clear();
@@ -901,6 +923,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         if (!_filas.Contains(fila))
         {
             QuitarFiltros();
+            if (fila.Datos.EsTraspasoPayPal) { _verTraspasosPayPal = true; Avisar(nameof(VerTraspasosPayPal)); }
             _contexto.Avisar("He quitado los filtros para enseñarte la línea.");
         }
         _seleccion.Clear();
@@ -1140,8 +1163,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
 
     public Task ContabilizarAsync() => Ejecutar(async () =>
     {
-        var ids = _acciones.AContabilizar;
-        if (ids.Count == 0 || _acciones.Contabilizar is not null) return;
+        if (_acciones.AContabilizar.Count == 0 || _acciones.Contabilizar is not null) return;
+        // Con sus recargas o retiradas de PayPal, aunque estén ocultas (norma43/integracion-con-paypal 2026-12-06 09:05).
+        var ids = ConCompanerasPayPal(_acciones.AContabilizar);
         var regenera = Seleccion.Count(f => ids.Contains(f.Id) && f.Datos.Estado == EstadoLineaN43.Contabilizada);
         if (regenera > 0 && _dialogos.Preguntar("Recontabilizar",
                 $"{Formatos.Plural(regenera, "línea ya está contabilizada", "líneas ya están contabilizadas")}: se sustituirá su asiento por uno nuevo con el mismo número, con las cuentas que tienen ahora.",
@@ -1238,11 +1262,11 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
                 new OpcionMensaje("Contabilizar", "Genera los asientos", Principal: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
         var aparcar = await _servicio.AparcarEnPendientesAsync(_contexto.Trabajo.IdSociedad, sinCuenta.Select(l => l.Id).ToList(), _contexto.Actor);
-        var ids = candidatas.Where(l => l.Estado == EstadoLineaN43.ConCuenta).Select(l => l.Id).Concat(aparcar.Hechas).ToList();
+        var ids = ConCompanerasPayPal(candidatas.Where(l => l.Estado == EstadoLineaN43.ConCuenta).Select(l => l.Id).ToList()).Concat(aparcar.Hechas).ToList();
         var r = ids.Count > 0
             ? await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor)
             : new ResultadoConciliacionN43(new Dictionary<int, int>(), new Dictionary<int, IReadOnlyList<Error>>());
-        await RefrescarLineasAsync([.. candidatas.Select(l => l.Id)]);
+        await RefrescarLineasAsync([.. candidatas.Select(l => l.Id).Concat(ids).Distinct()]);
         var enPendientes = aparcar.Hechas.Count(r.Asientos.ContainsKey);
         var hecho = $"{Formatos.Plural(r.Hechas, "línea contabilizada", "líneas contabilizadas")}" +
                     (enPendientes > 0 ? $", {enPendientes} contra la 555 de pendientes" : "");
