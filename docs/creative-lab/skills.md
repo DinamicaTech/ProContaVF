@@ -28,8 +28,8 @@ Valorar si conviene que los hilos de Claude que trabajan en el proyecto usen «s
 - 2026-12-06 09:27 · answer: paquetes oficiales de Microsoft (WinForms y MSBuild) → c) solo leerlos y pasar a las reglas del proyecto lo que aporte algo.
 - 2026-12-06 09:27 · answer: regla de que ningún hilo instala skills externas por su cuenta → a) sí, como Project rule.
 - 2026-12-06 09:27 · Si se crea algún fichero de skill, dame la ruta completa para pegarles un vistazo
-
 - 2026-12-06 09:41 · adelante
+
 ## Debate
 - **Qué es una skill.** Una carpeta con un fichero de instrucciones (SKILL.md) y, si hace falta, scripts. El hilo ve solo su nombre y una línea de descripción, y carga el resto cuando la tarea lo pide. Es la diferencia con `AGENTS.md`, las reglas globales y la memoria del proyecto, que todo hilo lee enteros siempre. Las skills de un proyecto viven en el repositorio, en `.claude/skills/<nombre>/`, y quedan versionadas como el resto.
 - **Qué se usa hoy.** El repositorio no tiene `.claude/skills` ni nada parecido. Los hilos traen de serie unas cuantas skills de Anthropic (revisión de código, revisión de seguridad, Excel, PDF, Word, uso del ordenador) y las usan sin que el propietario lo vea. Los procedimientos propios están repartidos: `AGENTS.md`, `docs/global-rules.md`, los guiones de la raíz (`compilar.cmd`, `probar.cmd`, `instalar.cmd`) y la memoria del proyecto, cuyo índice pasa ya de 30 KB, más de lo que un hilo carga con seguridad al empezar.
