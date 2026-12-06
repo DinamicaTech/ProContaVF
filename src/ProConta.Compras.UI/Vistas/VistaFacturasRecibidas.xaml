@@ -443,7 +443,7 @@
                           <StackPanel Visibility="{Binding NoEsImportacion, Converter={StaticResource Visible}}">
                             <Grid Margin="0,0,0,4">
                               <Grid.ColumnDefinitions><ColumnDefinition Width="66" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
-                              <TextBlock Text="IVA %" Style="{StaticResource Etiqueta.Campo}" />
+                              <TextBlock Text="{Binding RotuloTipo}" ToolTip="{Binding AyudaTipo}" Style="{StaticResource Etiqueta.Campo}" />
                               <TextBlock Grid.Column="1" Text="Base" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,4" />
                               <TextBlock Grid.Column="2" Text="IVA" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,4" />
                               <TextBlock Grid.Column="3" Text="Total" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,4" />
@@ -454,11 +454,11 @@
                                   <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="66" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="30" /></Grid.ColumnDefinitions>
                                     <ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding TipoElegido}" Padding="6,0,22,0"
-                                              IsEnabled="{Binding DataContext.Editable, RelativeSource={RelativeSource AncestorType=ItemsControl}}" ToolTip="Tipo de IVA: 0 % o uno de los tipos del ejercicio" />
+                                              IsEnabled="{Binding DataContext.Editable, RelativeSource={RelativeSource AncestorType=ItemsControl}}" ToolTip="{Binding DataContext.AyudaTipo, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                                     <TextBox Grid.Column="1" Margin="6,0,0,0" Text="{Binding Base, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Tag="base"
                                              IsReadOnly="{Binding DataContext.SoloLectura, RelativeSource={RelativeSource AncestorType=ItemsControl}}" GotKeyboardFocus="Campo_GotKeyboardFocus" ToolTip="Base imponible a este tipo" />
                                     <TextBox Grid.Column="2" Margin="6,0,0,0" Text="{Binding Cuota, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Tag="cuota"
-                                             IsReadOnly="{Binding DataContext.CuotaBloqueada, RelativeSource={RelativeSource AncestorType=ItemsControl}}" GotKeyboardFocus="Campo_GotKeyboardFocus" ToolTip="Cuota de IVA; vacía, se calcula al céntimo. Con inversión del sujeto pasivo es 0" />
+                                             IsReadOnly="{Binding DataContext.CuotaBloqueada, RelativeSource={RelativeSource AncestorType=ItemsControl}}" GotKeyboardFocus="Campo_GotKeyboardFocus" ToolTip="Cuota de IVA; vacía, se calcula al céntimo. En intracomunitarias y con inversión del sujeto pasivo es 0: el IVA lo autoliquida la empresa" />
                                     <TextBox Grid.Column="3" Margin="6,0,0,0" Text="{Binding Total, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Tag="totaltipo"
                                              IsReadOnly="{Binding DataContext.SoloLectura, RelativeSource={RelativeSource AncestorType=ItemsControl}}" GotKeyboardFocus="Campo_GotKeyboardFocus" ToolTip="Base + IVA de este tipo; si lo escribes, se calculan la base y el IVA" />
                                     <Button Grid.Column="4" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.x}" CommandParameter="{Binding}"
@@ -482,7 +482,7 @@
                           </StackPanel>
 
                           <CheckBox Content="Inversión del sujeto pasivo" IsChecked="{Binding Isp}" IsEnabled="{Binding PuedeMarcarIsp}" Margin="0,0,0,8"
-                                    Visibility="{Binding NoEsImportacion, Converter={StaticResource Visible}}"
+                                    Visibility="{Binding MuestraIsp, Converter={StaticResource Visible}}"
                                     ToolTip="{Binding AyudaIsp}" ToolTipService.ShowOnDisabled="True" />
                           <DockPanel Margin="0,0,0,8">
                             <TextBlock Text="Retención" Style="{StaticResource Etiqueta.Campo}" Width="110" VerticalAlignment="Center" />

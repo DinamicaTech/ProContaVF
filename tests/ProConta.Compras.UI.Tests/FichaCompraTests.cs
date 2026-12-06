@@ -418,6 +418,25 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void En_intracomunitaria_la_linea_no_lleva_iva_se_autoliquida_a_su_tipo_y_no_sale_la_casilla_isp()
+    {
+        // compras/pantallas 2026-12-06: la cuota leída pasa a la base (se conserva el total) y el tipo es el «% a autoliquidar».
+        var f = Ficha();
+        Assert.True(f.MuestraIsp);
+        f.Operacion = f.Operaciones.Single(o => o.Valor == OperacionCompra.Intracomunitaria);
+        Assert.False(f.MuestraIsp);
+        Assert.True(f.Autoliquida);
+        Assert.Equal("Autoliq. %", f.RotuloTipo);
+        var d = f.Desgloses.Single(x => x.TipoValor == 21m);
+        Assert.Equal((121m, 0m), (d.BaseValor, d.CuotaValor));
+        // Cambiar el % a autoliquidar no toca los importes: la factura sigue sin IVA.
+        d.TipoElegido = d.Tipos.Single(o => o.Valor == 4m);
+        Assert.Equal((121m, 0m, 4m), (d.BaseValor, d.CuotaValor, d.TipoValor));
+        d.Cuota = "5";
+        Assert.Equal(0m, d.CuotaValor);
+    }
+
+    [Fact]
     public void Un_nif_que_no_es_de_ningun_proveedor_lo_avisa_y_quita_el_proveedor()
     {
         var f = Ficha();

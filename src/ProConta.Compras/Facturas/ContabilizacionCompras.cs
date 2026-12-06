@@ -253,6 +253,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
         string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null;
+        IReadOnlyDictionary<decimal, (string, string)>? autoPorTipo = null;
         if ((f.Operacion == OperacionCompra.Importacion && !f.ImportacionSinIva) || f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria)
         {
             if (tipoGeneral is null)
@@ -274,18 +275,35 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             if (!f.ImportacionSinIva) importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
         }
         // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
-        else if (f.Operacion == OperacionCompra.Intracomunitaria)
+        else if (f.Operacion == OperacionCompra.Intracomunitaria || f.IspNacional)
         {
+            // Cada línea se autoliquida a su «% a autoliquidar» (compras/pantallas 2026-12-06): la cuenta lleva ese porcentaje en las dos
+            // últimas cifras (4720121 = intracomunitario al 21 %, 4720110 al 10 %; 4720321 = ISP al 21 %). 0 % = el tipo general.
+            var intracom = f.Operacion == OperacionCompra.Intracomunitaria;
             var servicios = f.Producto == ProductoCompra.Servicios;
-            var intra = servicios ? config.IntraSoportadoServicios : config.IntraSoportadoBienes;
-            autoS = await Cuenta(Serie(intra, Cola(intra)), QueActividad($"cuenta de IVA intracomunitario soportado de {(servicios ? "servicios" : "bienes")}"));
-            var intraR = servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes;
-            autoR = await Cuenta(Serie477(intraR, Cola(intraR)), QueActividad($"cuenta de IVA intracomunitario repercutido de {(servicios ? "servicios" : "bienes")}"));
-        }
-        else if (f.IspNacional)
-        {
-            autoS = await Cuenta(Serie(config.IspSoportado, "3" + Cola(config.IspSoportado, 2)), QueActividad("cuenta de IVA soportado por inversión del sujeto pasivo"));
-            autoR = await Cuenta(Serie477(config.IspRepercutido, "3" + Cola(config.IspRepercutido, 2)), QueActividad("cuenta de IVA repercutido por inversión del sujeto pasivo"));
+            var deQue = intracom ? $"IVA intracomunitario {{0}} de {(servicios ? "servicios" : "bienes")}" : "IVA {0} por inversión del sujeto pasivo";
+            var soportada = intracom ? (servicios ? config.IntraSoportadoServicios : config.IntraSoportadoBienes) : config.IspSoportado;
+            var repercutida = intracom ? (servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes) : config.IspRepercutido;
+            static string? ConTipo(string? cuenta, string dos) => cuenta is { Length: >= 3 } c ? c[..^2] + dos : cuenta;
+            string Sufijo(string? cuenta, string dos) => (intracom ? (Cola(cuenta) is { Length: > 0 } cola ? cola[..1] : "1") : "3") + dos;
+            var porTipo = new Dictionary<decimal, (string, string)>();
+            foreach (var t in bases.Select(x => AsientoCompra.TipoAutoliquidar(x.Tipo, tipoGeneral ?? 0m)).Distinct())
+            {
+                if (t <= 0m) continue; // sin tipo general ya hay un error arriba
+                if (CuentasIva.Terminacion(t) is not { } terminacion)
+                {
+                    errores.Add(new Error("Exportar.TipoSinCuenta", CuentasIva.MotivoSinCuenta(t), "iva", null, "Corrige el % a autoliquidar en la ficha."));
+                    continue;
+                }
+                var dos = terminacion[1..];
+                var pct = $"del {t:0.##} %";
+                var cs = await Cuenta(Serie(ConTipo(soportada, dos), Sufijo(soportada, dos)), QueActividad("cuenta de " + string.Format(CultureInfo.InvariantCulture, deQue, "soportado " + pct)));
+                var cr = await Cuenta(Serie477(ConTipo(repercutida, dos), Sufijo(repercutida, dos)), QueActividad("cuenta de " + string.Format(CultureInfo.InvariantCulture, deQue, "repercutido " + pct)));
+                if (cs is null || cr is null) continue;
+                porTipo[t] = (cs, cr);
+                if (t == tipoGeneral || autoS is null) (autoS, autoR) = (cs, cr);
+            }
+            autoPorTipo = porTipo;
         }
         else
         {
@@ -342,7 +360,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         }
         var nombreGasto = (await cuentas.ResolverAsync(ctx, gasto!)) is { EsCorrecto: true } g ? g.Valor.Nombre : null;
         var cuentasCompra = new CuentasCompra(proveedor!, gasto!, f.IdCentroCoste, iva, retencion, autoS, autoR, importacion, suplido,
-            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible);
+            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible, autoPorTipo);
         return new(new ComprobacionExportacion([], pregunta, explicacion, cerrado, descuadre), cuentasCompra, config, estado, porCrear);
     }
 

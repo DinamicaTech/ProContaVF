@@ -244,6 +244,30 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_intracomunitaria_con_lineas_a_distinto_porcentaje_autoliquida_cada_una_en_su_cuenta()
+    {
+        // compras/pantallas 2026-12-06: «% a autoliquidar» por línea; la cuenta lleva el porcentaje en sus dos últimas cifras.
+        await EmpresaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAIntracomunitarioSoportadoBienes = ?, " +
+            "CuentaIVAIntracomunitarioRepercutidoBienes = ? WHERE IdSociedadEjercicio = 9001", "4720121", "4770121"));
+        var (f, _) = await FacturaAsync(total: 150m);
+        f.Operacion = OperacionCompra.Intracomunitaria;
+        f.Producto = ProductoCompra.Bienes;
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 100m, 0m));
+        f.Desgloses.Add(new DesgloseFacturaCompra(2, 4m, 50m, 0m));
+        f.CuotaIva = 0m;
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4720121" && a.Debe.Valor == 21m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4770121" && a.Haber.Valor == 21m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4720104" && a.Debe.Valor == 2m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4770104" && a.Haber.Valor == 2m);
+        Assert.Equal(23m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT CuotaDevengadaAutorrepercutidaTotal FROM IVASoportado WHERE IdAsiento = ?", r.Valor.IdAsiento))));
+    }
+
+    [Fact]
     public async Task Con_una_actividad_sin_iva_deducible_el_iva_va_a_su_472_y_el_libro_no_lo_deduce()
     {
         await EmpresaAsync();

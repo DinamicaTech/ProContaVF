@@ -122,6 +122,21 @@ public sealed class DesgloseVM : ModeloVista
     internal static string Importe(string? texto) => Texto.LeerDecimal(texto) is { } v ? Formatos.Importe(v) : (texto ?? "").Trim();
 
     /// <summary>Con inversión del sujeto pasivo: la cuota pasa a 0.</summary>
+    /// <summary>
+    /// Al pasar a intracomunitaria (compras/pantallas 2026-12-06): la factura no lleva IVA, así que lo leído como cuota es parte de la base
+    /// (se conserva el total) y la línea se autoliquida a su tipo; con 0 %, al general.
+    /// </summary>
+    internal void PasarAAutoliquidar(decimal tipoGeneral)
+    {
+        if (CuotaValor is { } c && c != 0m)
+        {
+            _base = Formatos.Importe((BaseValor ?? 0m) + c);
+            _cuota = Formatos.Importe(0m);
+            Avisar(nameof(Base), nameof(Cuota), nameof(Total));
+        }
+        if (TipoValor is null or 0m) { _tipo = Porcentaje(tipoGeneral); Avisar(nameof(Tipo), nameof(TipoElegido)); }
+    }
+
     internal void QuitarCuota()
     {
         if (CuotaValor is null or 0m) return;
@@ -282,7 +297,7 @@ public sealed class FichaCompraVM : ModeloVista
     public IReadOnlyList<string> Monedas { get; } = ["EUR", "USD", "GBP", "CHF"];
 
     private DesgloseVM NuevoDesglose(decimal? tipo, decimal? @base = null, decimal? cuota = null) =>
-        new(AlCambiarImportes, tipo, @base, cuota, _tiposIva, () => _isp);
+        new(AlCambiarImportes, tipo, @base, cuota, _tiposIva, () => Autoliquida);
 
     /// <summary>El tipo general del ejercicio para una línea nueva: el más alto de los configurados, o el 21 %.</summary>
     private decimal TipoGeneral => _tiposIva.Count > 0 ? _tiposIva.Max() : 21m;
@@ -549,13 +564,30 @@ public sealed class FichaCompraVM : ModeloVista
             if (value is null || !Cambiar(ref _operacion, value, "operacion")) return;
             // Importación: por defecto sin IVA (revision-incidencias 2026-12-04, propietario 14:50); la marca «sin IVA» es la de ISP.
             if (value.Valor == OperacionCompra.Importacion && !_isp) { _isp = true; Avisar(nameof(Isp), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion)); }
-            Avisar(nameof(EsImportacion), nameof(NoEsImportacion));
+            // Intracomunitaria (compras/pantallas 2026-12-06): sin IVA en la factura y sin casilla ISP; cada línea, a su «% a autoliquidar».
+            if (value.Valor == OperacionCompra.Intracomunitaria)
+            {
+                if (_isp) { _isp = false; Avisar(nameof(Isp), nameof(ConIvaImportacion)); }
+                if (!_cargando) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
+            }
+            Avisar(nameof(EsImportacion), nameof(NoEsImportacion), nameof(EsIntracomunitaria), nameof(MuestraIsp), nameof(Autoliquida),
+                nameof(RotuloTipo), nameof(AyudaTipo), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp));
             AlCambiarImportes();
         }
     }
 
     public bool EsImportacion => _operacion.Valor == OperacionCompra.Importacion;
     public bool NoEsImportacion => !EsImportacion;
+    public bool EsIntracomunitaria => _operacion.Valor == OperacionCompra.Intracomunitaria;
+    /// <summary>La casilla de inversión del sujeto pasivo no sale en importación ni en intracomunitaria (compras/pantallas 2026-12-06).</summary>
+    public bool MuestraIsp => !EsImportacion && !EsIntracomunitaria;
+    /// <summary>La factura no lleva IVA y la empresa lo autoliquida: intracomunitaria o con inversión del sujeto pasivo.</summary>
+    public bool Autoliquida => EsIntracomunitaria || (_isp && !EsImportacion);
+    /// <summary>Rótulo de la columna del tipo: con autoliquidación es el porcentaje al que se autoliquida (el del bien en España).</summary>
+    public string RotuloTipo => Autoliquida ? "Autoliq. %" : "IVA %";
+    public string AyudaTipo => Autoliquida
+        ? "% a autoliquidar: el tipo que tendría en España lo que se compra (21 % general, 10 % reducido, 4 % superreducido). La factura no lleva IVA."
+        : "Tipo de IVA: 0 % o uno de los tipos del ejercicio";
     public OpcionFicha<ProductoCompra?> Producto { get => _producto; set { if (value is not null) Cambiar(ref _producto, value, "producto"); } }
     /// <summary>
     /// Inversión del sujeto pasivo: la factura no lleva IVA (lo autorrepercute la empresa con el tipo general del ejercicio).
@@ -569,7 +601,7 @@ public sealed class FichaCompraVM : ModeloVista
             if (value && !_cargando && CuotaCalculada != 0m) { Avisar(nameof(Isp)); return; }
             if (!Cambiar(ref _isp, value, "isp")) return;
             if (_isp) foreach (var d in Desgloses) d.QuitarCuota();
-            Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion));
+            Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion), nameof(Autoliquida), nameof(RotuloTipo), nameof(AyudaTipo));
             AlCambiarImportes();
         }
     }
@@ -580,7 +612,7 @@ public sealed class FichaCompraVM : ModeloVista
     /// </summary>
     public bool ConIvaImportacion { get => !_isp; set => Isp = !value; }
 
-    public bool CuotaBloqueada => SoloLectura || _isp;
+    public bool CuotaBloqueada => SoloLectura || _isp || EsIntracomunitaria;
     public bool PuedeMarcarIsp => Editable && (_isp || CuotaCalculada == 0m);
     public string AyudaIsp => _isp || CuotaCalculada == 0m
         ? "La cuota la autorrepercute la empresa con el tipo general del ejercicio (intracomunitarias, importación y casos de inversión); la factura no lleva IVA."
@@ -961,6 +993,7 @@ public sealed class FichaCompraVM : ModeloVista
             Desgloses.Clear();
             foreach (var d in leida.Desgloses) Desgloses.Add(NuevoDesglose(d.TipoIva, d.BaseImponible, d.CuotaIva));
             if (Desgloses.Count == 0) Desgloses.Add(NuevoDesglose(TipoDeducido(leida), leida.BaseImponible, leida.CuotaIva));
+            if (EsIntracomunitaria) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
             ImporteUnico = leida.BaseImponible is { } b ? Formatos.Importe(b) : "";
             ConRetencion = (leida.ImporteRetencion ?? 0m) != 0m;
             if (leida.PorcentajeRetencion is { } p && p != 0) PorcentajeRetencion = p.ToString("0.##", Formatos.Cultura);
