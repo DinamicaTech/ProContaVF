@@ -180,4 +180,8 @@ public interface IFuenteSalud
     /// <summary>Facturas de comisión de las plataformas del ejercicio exportadas y sin compensar (facturacion/reservas/compensacion-comision).</summary>
     Task<IReadOnlyList<ProConta.Compras.Facturas.ComisionPendiente>> ComisionesSinCompensarAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
         Task.FromResult<IReadOnlyList<ProConta.Compras.Facturas.ComisionPendiente>>([]);
+
+    /// <summary>Cuadre de PayPal con el banco (norma43/integracion-con-paypal 2026-12-06 09:05); null si no se comprueba.</summary>
+    Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) =>
+        Task.FromResult<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?>(null);
 }

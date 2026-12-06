@@ -255,6 +255,58 @@ public sealed class PayPalContabilidadAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task El_cuadre_con_el_banco_encuentra_lo_que_falta_y_tras_reasignar_todo_cuadra()
+    {
+        var ids = await PrepararAsync();
+        int L1 = ids[0], L4 = ids[3];
+        var cuadre = new ServicioCuadrePayPal(Bd);
+        // Antes del extracto: las cuatro parejas existen, pero sus recargas y la retirada no están en el extracto de PayPal.
+        var antes = await cuadre.ComprobarAsync("T01", 2026);
+        Assert.Empty(antes.Completas);
+        Assert.Equal(4, antes.Descuadres.Count(d => d.Motivo == MotivoCuadrePayPal.SinExtracto));
+        Assert.DoesNotContain(antes.Descuadres, d => d.SinPareja);
+
+        Assert.True((await Extracto.CrearAsync(_ctx)).EsCorrecto);
+        // Con el extracto y sin reasignar: las líneas del banco no son traspasos todavía (la L4, sin cuenta).
+        var medio = await cuadre.ComprobarAsync("T01", 2026);
+        Assert.Contains(medio.Descuadres, d => d.Motivo == MotivoCuadrePayPal.BancoSinTraspaso && d.IdLineaBanco == L1);
+
+        Assert.Empty((await Reasignacion.ReasignarAsync("T01", _actor)).NoHechas);
+        var r = await cuadre.ComprobarAsync("T01", 2026);
+        Assert.True(r.Cuadra, string.Join(" | ", r.Descuadres.Select(d => d.Texto)));
+        Assert.Equal(["R1", "R2", "R5", "W5"], r.Completas.Select(p => p.Movimiento.IdTransaccion).Order());
+        Assert.Equal(L4, r.Completas.Single(p => p.Movimiento.IdTransaccion == "W5").Banco.Id);
+        var s = r.Saldos!;
+        Assert.Equal((0m, 0m, "5720002", 0m, 0), (s.Puente, s.PuentePayPal, s.Codigo572, s.Cuenta572, s.LineasPayPalSinAsiento));
+
+        // Un cargo de PayPal nuevo en el banco sin recarga: queda descolgado.
+        var bytes = new FicheroSintetico().Cuenta("0049", "1500", "0012345678", new DateTime(2026, 2, 18), new DateTime(2026, 2, 18), 925.81m, "EMPRESA FICTICIA",
+            M(18, 9.99m, true, "RECIBO PAYPAL EUROPE 5VE22254269KL 1000000000099/PAYPAL")).Bytes();
+        Assert.Equal(VeredictoImportacion.Importable, (await new ServicioImportacionN43(Bd).ImportarAsync(_ctx, bytes, "banco-3.n43", null, _actor)).Veredicto);
+        var d = Assert.Single((await cuadre.ComprobarAsync("T01", 2026)).Descuadres);
+        Assert.Equal((MotivoCuadrePayPal.CargoSinRecarga, 9.99m), (d.Motivo, d.Importe));
+    }
+
+    [Fact]
+    public async Task Lineas_N43_marca_las_recargas_de_PayPal_y_las_enlaza_con_su_linea_del_banco_y_su_pago()
+    {
+        var ids = await PrepararAsync();
+        int L1 = ids[0], L4 = ids[3];
+        Assert.True((await Extracto.CrearAsync(_ctx)).EsCorrecto);
+        Assert.Empty((await Reasignacion.ReasignarAsync("T01", _actor)).NoHechas);
+        var movs = await MovimientosAsync();
+        var lineas = (await new ConsultaLineasN43(Bd).LineasAsync("T01", [2026])).ToDictionary(l => l.Id);
+        int R1 = movs["R1"].IdLineaExtracto!.Value, P1 = movs["P1"].IdLineaExtracto!.Value, W5 = movs["W5"].IdLineaExtracto!.Value;
+        Assert.Equal(4, lineas.Values.Count(l => l.EsTraspasoPayPal));
+        Assert.True(lineas[R1].EsTraspasoPayPal && lineas[W5].EsTraspasoPayPal);
+        Assert.False(lineas[P1].EsTraspasoPayPal || lineas[L1].EsTraspasoPayPal);
+        Assert.Equal([R1], lineas[L1].CompanerasPayPal);
+        Assert.Equal([R1], lineas[P1].CompanerasPayPal);
+        Assert.Equal([W5], lineas[L4].CompanerasPayPal);
+        Assert.DoesNotContain(lineas.Values.Where(FiltroLineasN43.Ninguno.Cumple), l => l.EsTraspasoPayPal);
+    }
+
+    [Fact]
     public async Task La_parte_pagada_con_saldo_va_a_la_cuenta_de_socios_y_la_572_de_PayPal_queda_a_cero()
     {
         await PrepararAsync();

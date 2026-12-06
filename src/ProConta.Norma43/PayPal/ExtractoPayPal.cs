@@ -216,6 +216,12 @@ public sealed class ServicioExtractoPayPal(IBaseDatos bd, ICatalogoCuentas cuent
             "WHERE lo.IdSociedad = ? AND lo.Formato = ? AND lo.Estado <> ? AND l.ConceptoCompleto LIKE ?",
             f => (Sentido: (f.Texto("Sentido") ?? "").Trim(), Importe: f.Decimal("Importe"), Concepto: f.Texto("ConceptoCompleto") ?? ""),
             idSociedad, Formato, ServicioImportacionN43.EstadoRevertido, ConceptoSocios + "%");
+        return CompensadoDe(lineas);
+    }
+
+    /// <summary>Lo ya compensado por pago a partir de las líneas de compensación (sentido, importe y concepto «… · pago &lt;id&gt;»).</summary>
+    internal static IReadOnlyDictionary<string, decimal> CompensadoDe(IEnumerable<(string Sentido, decimal Importe, string Concepto)> lineas)
+    {
         var r = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var l in lineas)
         {
@@ -400,4 +406,5 @@ public sealed class ServicioExtractoPayPal(IBaseDatos bd, ICatalogoCuentas cuent
 }
 
 /// <summary>Servicios contables de PayPal (entrega 2) que Bancos ofrece desde la vista previa.</summary>
-public sealed record ServiciosContablesPayPal(ServicioExtractoPayPal Extracto, ServicioReasignacionPayPal Reasignacion, PagosConSaldoPayPal ConSaldo);
+/// <param name="Cuadre">«Comprobar el cuadre con el banco…» (2026-12-06 09:05); sin él no se ofrece.</param>
+public sealed record ServiciosContablesPayPal(ServicioExtractoPayPal Extracto, ServicioReasignacionPayPal Reasignacion, PagosConSaldoPayPal ConSaldo, ServicioCuadrePayPal? Cuadre = null);

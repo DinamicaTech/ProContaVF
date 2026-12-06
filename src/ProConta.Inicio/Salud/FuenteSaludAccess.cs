@@ -379,5 +379,12 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
 
     public Task<IReadOnlyList<ProConta.Compras.Facturas.ComisionPendiente>> ComisionesSinCompensarAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
         new ProConta.Compras.Facturas.CompensacionComision(bd, new ProConta.Contabilidad.Asientos.MotorAsientosAccess(bd)).PendientesAsync(idSociedad, ejercicio.IdSociedadEjercicio);
+
+    public async Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default)
+    {
+        // Sin las tablas de PayPal (BD anterior al esquema 107) no hay nada que comprobar.
+        if (!await bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteColumna(ProConta.Norma43.PayPal.ServicioPayPal.TablaMovimientos, "IdLineaBanco")))) return null;
+        return await new ProConta.Norma43.PayPal.ServicioCuadrePayPal(bd).ComprobarAsync(idSociedad, ejercicio);
+    }
 }
 

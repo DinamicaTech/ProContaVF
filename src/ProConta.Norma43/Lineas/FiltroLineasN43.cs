@@ -28,7 +28,8 @@ public sealed record FiltroLineasN43(
     decimal? Importe = null,
     DateTime? Desde = null,
     DateTime? Hasta = null,
-    bool ImporteConDecimales = false)
+    bool ImporteConDecimales = false,
+    bool VerTraspasosPayPal = false)
 {
     public static readonly FiltroLineasN43 Ninguno = new();
 
@@ -69,6 +70,8 @@ public sealed record FiltroLineasN43(
             _ => true,
         };
         if (!estado) return false;
+        // Las recargas y retiradas del extracto de PayPal se ocultan salvo que se pidan (norma43/integracion-con-paypal 2026-12-06 09:05).
+        if (l.EsTraspasoPayPal && !VerTraspasosPayPal) return false;
         if (IdCuentaBancaria is int c && l.IdCuentaBancaria != c) return false;
         // El importe se compara sin signo (cargo o abono), al céntimo.
         if (Importe is decimal i && !CumpleImporte(i, ImporteConDecimales, l.Importe)) return false;
@@ -102,6 +105,7 @@ public sealed record FiltroLineasN43(
                 : $"Importe: {Math.Truncate(Math.Abs(i)).ToString("N0", Es)},xx €"));
         if (Desde is DateTime d) r.Add(("desde", "Desde " + d.ToString("dd/MM/yyyy", Es)));
         if (Hasta is DateTime h) r.Add(("hasta", "Hasta " + h.ToString("dd/MM/yyyy", Es)));
+        if (VerTraspasosPayPal) r.Add(("paypal", "Con recargas y retiradas de PayPal"));
         return r;
     }
 
@@ -114,6 +118,7 @@ public sealed record FiltroLineasN43(
         "importe" => this with { Importe = null, ImporteConDecimales = false },
         "desde" => this with { Desde = null },
         "hasta" => this with { Hasta = null },
+        "paypal" => this with { VerTraspasosPayPal = false },
         _ => this,
     };
 
@@ -278,5 +283,22 @@ public sealed record AccionesLineasN43(
         ArgumentNullException.ThrowIfNull(visibles);
         return visibles.Where(l => !l.EjercicioCerrado && l.IdAsiento is null && l.Estado is EstadoLineaN43.SinCuenta or EstadoLineaN43.ConCuenta
             && !(l.Especial is not null && ReglasPalabrasClave.AdmiteSinCuenta(l.Especial) && !l.Explotada)).ToList();
+    }
+
+    /// <summary>
+    /// Las líneas a contabilizar más las recargas o retiradas del extracto de PayPal que las acompañan (norma43/integracion-con-paypal
+    /// 2026-12-06 09:05): la de un cargo o abono de PayPal del banco y la recarga del pago en PayPal, aunque estén ocultas. Solo las que tienen
+    /// cuenta, no tienen asiento y son de un ejercicio abierto; las demás no se tocan.
+    /// </summary>
+    public static IReadOnlyList<int> ConCompanerasPayPal(IReadOnlyList<int> ids, IReadOnlyDictionary<int, LineaN43> lineas)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(lineas);
+        var r = ids.ToList();
+        foreach (var id in ids)
+            if (lineas.TryGetValue(id, out var l))
+                foreach (var c in l.CompanerasPayPal)
+                    if (!r.Contains(c) && lineas.TryGetValue(c, out var cl) && cl.Estado == EstadoLineaN43.ConCuenta && !cl.EjercicioCerrado) r.Add(c);
+        return r;
     }
 }

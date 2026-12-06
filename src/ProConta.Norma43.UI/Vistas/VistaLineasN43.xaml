@@ -182,6 +182,9 @@
           <TextBlock Text="Hasta" Style="{StaticResource Etiqueta.Filtro}" />
           <TextBox Width="100" Margin="0,0,10,0" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Hasta"
                    ToolTip="Fecha de operación hasta (dd/mm/aaaa); se aplica al salir del campo" />
+          <CheckBox Content="Ver recargas de PayPal" IsChecked="{Binding VerTraspasosPayPal}" VerticalAlignment="Center" Margin="0,0,10,0"
+                    Visibility="{Binding HayTraspasosPayPal, Converter={StaticResource Visible}}" AutomationProperties.Name="Ver recargas de PayPal"
+                    ToolTip="Enseña también las recargas desde el banco y las retiradas al banco del extracto de PayPal. Se ocultan porque son la otra cara del cargo o abono de PayPal del banco: se contabilizan solas al contabilizar esa línea o el pago en PayPal" />
           <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <TextBlock Text="Importe no válido: escribe solo el número, p. ej. 1234,56" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center"
                      Visibility="{Binding ImporteNoValido, Converter={StaticResource Visible}}" />

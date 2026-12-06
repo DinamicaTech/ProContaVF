@@ -25,6 +25,9 @@ public sealed record ContextoBancos(ContextoSociedadEjercicio Trabajo, string Ra
     /// se ofrece «Editar cuenta…».
     /// </summary>
     public Action<int>? EditarCuenta { get; init; }
+
+    /// <summary>Abre Líneas N43 con estas líneas seleccionadas (desde el cuadre de PayPal); sin él, el cuadre no ofrece ir a la línea.</summary>
+    public Action<IReadOnlyList<int>>? VerLineasN43 { get; init; }
 }
 
 /// <summary>Alta propuesta de una cuenta bancaria desconocida, editable en el diálogo de la importación.</summary>
@@ -57,6 +60,8 @@ public interface IDialogosBancos : IDialogosBase
     void AbrirArchivo(string ruta);
     /// <summary>Vista previa de los movimientos de PayPal descargados (norma43/integracion-con-paypal), solo consulta.</summary>
     void VerMovimientosPayPal(MovimientosPayPalVM vm);
+    /// <summary>Resultado de «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05).</summary>
+    void VerCuadrePayPal(CuadrePayPalVM vm) => Preguntar(vm.Titulo, vm.Resumen, vm.Filas.Select(f => f.Datos.Texto).ToList(), new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
 }
 
 /// <summary>Fila de la tabla de cuentas bancarias.</summary>
@@ -415,7 +420,10 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
             try
             {
                 var (movimientos, facturas) = await LeerPayPalAsync();
-                _dialogos.VerMovimientosPayPal(new MovimientosPayPalVM(movimientos, r.Valor, facturas, AccionesPayPal()));
+                var vista = new MovimientosPayPalVM(movimientos, r.Valor, facturas, AccionesPayPal());
+                _dialogos.VerMovimientosPayPal(vista);
+                // Desde el cuadre se ha pedido ver alguna línea: la vista previa se ha cerrado; se abre Líneas N43 con ellas.
+                if (vista.LineasPedidas is { Count: > 0 } pedidas) _contexto.VerLineasN43?.Invoke(pedidas);
             }
             catch (Exception ex)
             {
@@ -463,7 +471,35 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private AccionesPayPalVM? AccionesPayPal() => _paypalContable is null ? null : new AccionesPayPalVM
     {
         Marcar = MarcarPayPalAsync, CrearExtracto = CrearExtractoPayPalAsync, Reasignar = ReasignarPayPalAsync, Leer = LeerPayPalAsync,
+        ComprobarCuadre = _paypalContable.Cuadre is null ? null : ComprobarCuadrePayPalAsync,
     };
+
+    /// <summary>
+    /// «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05): cada recarga y retirada de PayPal con su línea del
+    /// banco y al revés, mismos importes, las dos contabilizadas o ninguna, la cuenta puente compensada y la 572 de PayPal y la cuenta de socios
+    /// cuadradas. Solo lee. Devuelve las líneas que se piden ver en Líneas N43.
+    /// </summary>
+    public async Task<IReadOnlyList<int>?> ComprobarCuadrePayPalAsync()
+    {
+        if (_paypalContable?.Cuadre is not { } cuadre) return null;
+        try
+        {
+            _contexto.Avisar("Comprobando el cuadre de PayPal con el banco…");
+            var r = await cuadre.ComprobarAsync(_contexto.Trabajo.IdSociedad, _contexto.Trabajo.Ejercicio);
+            _contexto.Avisar($"PayPal: {Formatos.Plural(r.Completas.Count, "pareja completa", "parejas completas")}, {Formatos.Plural(r.Descuadres.Count, "descolgado o descuadrado", "descolgados o descuadrados")}.");
+            var vm = new CuadrePayPalVM(r) { PuedeVerLineas = _contexto.VerLineasN43 is not null };
+            _dialogos.VerCuadrePayPal(vm);
+            return vm.Pedidas;
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha podido comprobar el cuadre de PayPal", [ErrorDeExcepcion.Explicar(ex, "PayPal.CuadreFallido",
+                "No he podido leer los movimientos de PayPal y las líneas del banco para comprobar el cuadre. No se ha cambiado nada.",
+                "La base de datos no ha respondido (conexión perdida o base de datos ocupada).",
+                "Vuelve a pulsar «Comprobar el cuadre con el banco…». Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+            return null;
+        }
+    }
 
     private static readonly OpcionMensaje Entendido = new("Entendido", "Cierra el aviso", Principal: true, Cancelar: true);
 
