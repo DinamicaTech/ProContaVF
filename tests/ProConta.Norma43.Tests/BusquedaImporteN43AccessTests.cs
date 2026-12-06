@@ -191,4 +191,64 @@ public sealed class BusquedaImporteN43AccessTests : IDisposable
         var l = await LineaAsync(ids[1]);
         Assert.Equal(("6280001", EstadoLineaN43.Contabilizada, "S0001"), (l.CuentaDestino, l.Estado, l.Facturas));
     }
+
+    /// <summary>Da de alta la 555 de pendientes del banco (su cuenta puente), aparca en ella la línea y la contabiliza, como «Contabilizar pendientes».</summary>
+    private async Task<ServicioConciliacionN43> AparcarEn555Async(int idLinea)
+    {
+        var c = await new CatalogoCuentasAccess(Bd).AltaAsync(_ctx, new AltaCuenta("5550001", "Pendientes de aplicación banco uno"));
+        Assert.True(c.EsCorrecto, c.Error?.ToString());
+        _identidades["5550001"] = c.Valor.IdIdentidadContable;
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ConfiguracionesContablesCuentaBancaria SET IdIdentidadCuentaPuente = ?", c.Valor.IdIdentidadContable));
+        Assert.Empty((await new ServicioLineasN43(Bd).AsignarCuentaAsync("T01", [idLinea], c.Valor.IdIdentidadContable, _actor)).Rechazadas);
+        var conciliacion = new ServicioConciliacionN43(Bd, new MotorAsientosAccess(Bd), new ServicioPlantillasAsiento(Bd));
+        Assert.Empty((await conciliacion.ContabilizarLineasAsync("T01", [idLinea], _actor)).Rechazadas);
+        var l = await LineaAsync(idLinea);
+        Assert.Equal(("5550001", EstadoLineaN43.Contabilizada), (l.CuentaDestino, l.Estado));
+        return conciliacion;
+    }
+
+    private Task<int> ApuntesEnAsync(int idAsiento, string codigo) => ContarAsync(
+        "SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND CuentaContable = ?", idAsiento, codigo);
+
+    [Fact]
+    public async Task Una_linea_contabilizada_contra_la_555_de_pendientes_toma_la_cuenta_del_tercero_y_se_regenera_su_asiento()
+    {
+        var ids = await PrepararAsync();
+        var conciliacion = await AparcarEn555Async(ids[0]);
+        var busqueda = new BusquedaPorImporteN43(Bd, conciliacion);
+
+        var r = await busqueda.EnlazarAsync("T01", [new(ids[0], TipoDocumentoN43.Compra, await IdCompraAsync("C-1"), true)], _actor);
+        Assert.Empty(r.Rechazadas);
+        Assert.Empty(r.Avisos);
+        Assert.Equal([ids[0]], r.ConCuenta);
+        Assert.Equal([ids[0]], r.Recontabilizadas);
+        var l = await LineaAsync(ids[0]);
+        Assert.Equal(("4000001", EstadoLineaN43.Contabilizada, "C-1"), (l.CuentaDestino, l.Estado, l.Facturas));
+        Assert.Equal(1, await ApuntesEnAsync(l.IdAsiento!.Value, "4000001"));
+        Assert.Equal(0, await ApuntesEnAsync(l.IdAsiento.Value, "5550001"));
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND ImporteDebe = 121", l.IdAsiento.Value)); // cuadra: 121 al debe del tercero y 121 al haber del banco
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND ImporteHaber = 121", l.IdAsiento.Value));
+    }
+
+    [Fact]
+    public async Task Una_linea_ya_enlazada_que_sigue_en_la_555_se_corrige_al_volver_a_enlazar_sin_cambios()
+    {
+        var ids = await PrepararAsync();
+        var conciliacion = await AparcarEn555Async(ids[0]);
+        // Enlazada antes de este cambio: la factura lleva la línea, pero la línea sigue en la 555.
+        await Bd.EjecutarAsync(async s => await s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = ? WHERE NumeroFactura = 'C-1'", ids[0]));
+        var busqueda = new BusquedaPorImporteN43(Bd, conciliacion);
+        Assert.Equal("5550001", (await LineaAsync(ids[0])).CuentaDestino);
+
+        var r = await busqueda.EnlazarAsync("T01", [], _actor, [ids[0]]);
+        Assert.Equal((0, 0), (r.Enlazadas, r.Desenlazadas));
+        Assert.Equal([ids[0]], r.Recontabilizadas);
+        var l = await LineaAsync(ids[0]);
+        Assert.Equal(("4000001", EstadoLineaN43.Contabilizada), (l.CuentaDestino, l.Estado));
+
+        // Una segunda vez ya no hace nada: tiene la cuenta del tercero.
+        var otra = await busqueda.EnlazarAsync("T01", [], _actor, [ids[0]]);
+        Assert.Empty(otra.Recontabilizadas);
+        Assert.Equal(l.IdAsiento, (await LineaAsync(ids[0])).IdAsiento);
+    }
 }

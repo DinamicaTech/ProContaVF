@@ -911,8 +911,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
 
     /// <summary>
     /// Buscar por importe (norma43/busqueda-por-importe): un solo diálogo con las candidatas de todas las líneas seleccionadas; al
-    /// pulsar «Enlazar» se aplica todo lo marcado y desmarcado. Si alguna línea contabilizada ya no lleva la cuenta del tercero, no se
-    /// toca su asiento: el enlace es documental.
+    /// pulsar «Enlazar» se aplica todo lo marcado y desmarcado. Las líneas contabilizadas contra la 555 de pendientes de su banco toman la
+    /// cuenta del tercero y se regenera su asiento, también las que ya estaban enlazadas aunque no cambie nada (2026-12-06 09:00); las
+    /// contabilizadas con otra cuenta no se tocan: el enlace es documental.
     /// </summary>
     public Task BuscarPorImporteAsync() => Ejecutar(async () =>
     {
@@ -935,8 +936,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         }
         if (!_dialogos.BuscarPorImporte(vm)) return;
         var cambios = vm.Cambios();
-        if (cambios.Count == 0) return;
-        var r = await _busqueda.EnlazarAsync(_contexto.Trabajo.IdSociedad, cambios, _contexto.Actor);
+        var revisar = busquedas.Where(b => b.Linea.AparcadaContabilizada && b.Candidatos.Any(c => c.Enlazada)).Select(b => b.Linea.Id).ToList();
+        if (cambios.Count == 0 && revisar.Count == 0) return;
+        var r = await _busqueda.EnlazarAsync(_contexto.Trabajo.IdSociedad, cambios, _contexto.Actor, revisar);
         // Las líneas ya contabilizadas por ProContaVF llevan en su asiento el número y la descripción abreviada de sus facturas
         // (norma43/busqueda-por-importe/enlace-facturas 2026-11-16): se actualizan sus textos. Las no contabilizadas los tomarán al
         // contabilizarse y las del ERP no se tocan.
@@ -947,6 +949,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         if (r.Enlazadas > 0) partes.Add($"{Formatos.Plural(r.Enlazadas, "factura enlazada", "facturas enlazadas")}");
         if (r.Desenlazadas > 0) partes.Add($"{Formatos.Plural(r.Desenlazadas, "factura desenlazada", "facturas desenlazadas")}");
         if (r.ConCuenta.Count > 0) partes.Add($"{Formatos.Plural(r.ConCuenta.Count, "línea con la cuenta del tercero", "líneas con la cuenta del tercero")}");
+        if (r.Recontabilizadas.Count > 0) partes.Add($"{Formatos.Plural(r.Recontabilizadas.Count, "asiento de la 555 regenerado", "asientos de la 555 regenerados")} con esa cuenta");
         if (textos?.Hechas > 0) partes.Add($"{Formatos.Plural(textos.Hechas, "asiento con los textos actualizados", "asientos con los textos actualizados")}");
         var texto = partes.Count == 0 ? "No ha cambiado nada" : string.Join("; ", partes);
         _contexto.Avisar(texto + ".");

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Conciliacion;
 using ProConta.Norma43.Lineas;
@@ -35,8 +35,13 @@ public sealed record BusquedaLineaN43(LineaN43 Linea, IReadOnlyList<CandidatoN43
 public sealed record CambioEnlaceN43(int IdLinea, TipoDocumentoN43 Tipo, int IdDocumento, bool Enlazar);
 
 /// <summary>Resultado de enlazar: cuántas facturas se enlazan y desenlazan, qué líneas cambian, cuáles toman la cuenta del tercero y los avisos.</summary>
+/// <param name="Recontabilizadas">Líneas que estaban contabilizadas contra la 555 de pendientes de su banco y cuyo asiento se ha regenerado con la
+/// cuenta del tercero (norma43/busqueda-por-importe 2026-12-06 09:00).</param>
 public sealed record ResultadoEnlaceN43(int Enlazadas, int Desenlazadas, IReadOnlyList<int> Lineas, IReadOnlyList<int> ConCuenta,
-    IReadOnlyDictionary<int, Error> Rechazadas, IReadOnlyList<string> Avisos);
+    IReadOnlyDictionary<int, Error> Rechazadas, IReadOnlyList<string> Avisos)
+{
+    public IReadOnlyList<int> Recontabilizadas { get; init; } = [];
+}
 
 /// <summary>
 /// Criterios de la búsqueda por importe (norma43/busqueda-por-importe 2026-10-29 17:18, ajustados el 2026-11-16): sin BD, para que las
@@ -129,10 +134,13 @@ public static class ReglasBusquedaImporteN43
 /// Búsqueda por importe (norma43/busqueda-por-importe): para cada línea N43, las facturas de la sociedad cuyo importe coincide (compras
 /// para los cargos, ventas para los abonos) y el enlace de las que elige el operador. Enlazar guarda la línea en la factura
 /// (FacturasCompra.LineaN43 o Facturas.LineaN43: la factura queda conciliada) y, si la línea no está contabilizada, le pone la cuenta del
-/// proveedor o del cliente. No toca el asiento de la factura ni el del movimiento.
+/// proveedor o del cliente; si está contabilizada por ProContaVF contra la 555 de pendientes de su banco, también, y regenera su asiento.
+/// No toca el asiento de la factura.
 /// </summary>
-public sealed class BusquedaPorImporteN43(IBaseDatos bd)
+public sealed class BusquedaPorImporteN43(IBaseDatos bd, ServicioConciliacionN43? conciliacion = null)
 {
+    private readonly ServicioConciliacionN43 _conciliacion = conciliacion ?? new ServicioConciliacionN43(bd);
+
     /// <summary>Origen de las imputaciones puestas al enlazar una factura.</summary>
     public const string OrigenFactura = "FACTURA";
 
@@ -223,17 +231,22 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd)
 
     /// <summary>
     /// Aplica lo marcado en el diálogo, todo en una transacción: enlaza las facturas marcadas que no lo estaban y desenlaza las desmarcadas
-    /// que sí. Después, a cada línea sin contabilizar con facturas enlazadas le pone la cuenta de su tercero (la del proveedor de la factura de
-    /// compra o la de cliente en la sociedad), si todas son del mismo; si no, la deja como está y lo avisa. Una línea de un lote revertido,
-    /// sin ejercicio o de un ejercicio cerrado se rechaza entera; una factura que otra línea enlazó mientras tanto, también.
+    /// que sí. Después, a cada línea con facturas enlazadas que no está contabilizada, o que lo está por ProContaVF solo contra la 555 de
+    /// pendientes de su banco, le pone la cuenta de su tercero (la del proveedor de la factura de compra o la de cliente en la sociedad), si
+    /// todas son del mismo; si no, la deja como está y lo avisa. Las que estaban en la 555 se recontabilizan después, fuera de la transacción
+    /// del enlace (como «Asignar cuenta…»). Una línea de un lote revertido, sin ejercicio o de un ejercicio cerrado se rechaza entera; una
+    /// factura que otra línea enlazó mientras tanto, también. <paramref name="revisar"/> son líneas sin cambios en el diálogo que se miran
+    /// igual, para corregir las que se enlazaron cuando ya estaban en la 555.
     /// </summary>
-    public Task<ResultadoEnlaceN43> EnlazarAsync(string idSociedad, IReadOnlyList<CambioEnlaceN43> cambios, Actor actor)
+    public async Task<ResultadoEnlaceN43> EnlazarAsync(string idSociedad, IReadOnlyList<CambioEnlaceN43> cambios, Actor actor, IReadOnlyCollection<int>? revisar = null)
     {
         ArgumentNullException.ThrowIfNull(cambios);
         ArgumentNullException.ThrowIfNull(actor);
-        return bd.EnTransaccionAsync(async s =>
+        var recontabilizar = new List<int>();
+        var r = await bd.EnTransaccionAsync(async s =>
         {
-            var lineas = await ServicioLineasN43.LeerAsync(s, idSociedad, cambios.Select(c => c.IdLinea).Distinct().ToList());
+            var ids = cambios.Select(c => c.IdLinea).Concat(revisar ?? []).Distinct().ToList();
+            var lineas = await ServicioLineasN43.LeerAsync(s, idSociedad, ids);
             var rechazadas = new Dictionary<int, Error>();
             var avisos = new List<string>();
             var cambiadas = new List<int>();
@@ -246,16 +259,17 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd)
                     rechazadas[id] = new Error("BusquedaImporte.FacturaRepetida", "La misma factura está marcada en dos movimientos.", Rotulo(lineas, id),
                         "Una factura solo se puede enlazar con un movimiento.", "Desmárcala en uno de los dos y vuelve a pulsar «Enlazar».");
 
-            foreach (var porLinea in cambios.GroupBy(c => c.IdLinea))
+            foreach (var id in ids)
             {
-                var id = porLinea.Key;
+                var porLinea = cambios.Where(c => c.IdLinea == id).ToList();
                 if (rechazadas.ContainsKey(id)) continue;
                 if (!lineas.TryGetValue(id, out var l))
                 {
                     rechazadas[id] = new Error("Lineas.NoExiste", $"No encuentro el movimiento {id}.", $"Movimiento {id}", "Se ha revertido su extracto o es de otra sociedad.", "Actualiza la lista (F5).");
                     continue;
                 }
-                if (BloqueoEnlace(l) is { } bloqueo) { rechazadas[id] = bloqueo; continue; }
+                // Una línea solo revisada (sin cambios en el diálogo) que no se puede tocar se deja sin decir nada.
+                if (BloqueoEnlace(l) is { } bloqueo) { if (porLinea.Count > 0) rechazadas[id] = bloqueo; continue; }
 
                 // Primero se comprueba todo lo que se enlaza: si una factura falla, la línea queda como estaba.
                 Error? error = null;
@@ -294,8 +308,11 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd)
                 }
                 if (hechasLinea > 0) cambiadas.Add(id);
 
-                // Cuenta del tercero, solo si el movimiento no está contabilizado.
-                if (l.IdAsiento is not null || hechasLinea == 0) continue;
+                // Cuenta del tercero, si el movimiento no está contabilizado o lo está por ProContaVF solo contra la 555 de pendientes de su banco
+                // (norma43/busqueda-por-importe 2026-12-06 09:00); esa se mira aunque no cambie ningún enlace.
+                var en555 = l.IdAsiento is not null && await EnPendientesAsync(s, l);
+                if (l.IdAsiento is not null && !en555) continue;
+                if (hechasLinea == 0 && !en555) continue;
                 var enlazadasLinea = await EnlazadasAsync(s, id);
                 if (enlazadasLinea.Count == 0) continue;
                 var identidades = new List<(DocumentoN43 Doc, int? Identidad)>();
@@ -319,9 +336,28 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd)
                 if (actual.Count == 1 && actual[0] == distintas[0]) continue;
                 await ServicioLineasN43.ImputarAsync(s, l, distintas[0], OrigenFactura);
                 conCuenta.Add(id);
+                if (en555) recontabilizar.Add(id);
             }
             return new ResultadoEnlaceN43(enlazadas, desenlazadas, cambiadas, conCuenta, rechazadas, avisos);
         });
+        if (recontabilizar.Count == 0) return r;
+        // El asiento de la 555 se regenera con la cuenta del tercero; si no se puede, la línea se queda con la cuenta y sin asiento nuevo, y se dice.
+        var c = await _conciliacion.ContabilizarLineasAsync(idSociedad, recontabilizar, actor);
+        var avisosFinales = r.Avisos.ToList();
+        foreach (var (id, errores) in c.Rechazadas)
+            avisosFinales.Add($"Movimiento {id}: ya tiene la cuenta del tercero, pero no he podido regenerar su asiento de la 555 ({errores[0].Mensaje}). " +
+                "Selecciónalo y pulsa «Contabilizar» (Ctrl+E).");
+        return r with { Avisos = avisosFinales, Recontabilizadas = c.Asientos.Keys.ToList() };
+    }
+
+    /// <summary>¿Lleva la línea solo la 555 de pendientes de su banco (la de «Contabilizar pendientes») y su asiento es de ProContaVF?</summary>
+    private static async Task<bool> EnPendientesAsync(ISesionDatos s, ServicioLineasN43.LineaEscritura l)
+    {
+        if (!l.AsientoPropio || l.IdCuentaBancaria is not int cb) return false;
+        if (await CuentaPendientesN43.IdentidadAsync(s, cb, l.FechaMovimiento) is not int pend) return false;
+        var actuales = await s.ConsultarAsync(
+            "SELECT IdIdentidadContable FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", f => f.Entero("IdIdentidadContable"), l.Id);
+        return actuales.Count > 0 && actuales.All(i => i == pend);
     }
 
     /// <summary>Por qué no se enlaza nada con la línea (null si se puede): las contabilizadas, también las del ERP, sí se enlazan.</summary>
