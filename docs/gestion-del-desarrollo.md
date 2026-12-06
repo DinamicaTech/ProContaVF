@@ -1,14 +1,13 @@
 ---
 title: Gestión del desarrollo
 depends_on: []
-status: draft
 threads:
   - 2026-12-06 09:26 · Crear el nodo de gestión del desarrollo | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GW3YtqFAjM2APRc9Ekb6emV
 ---
 ## Summary
 Procedimientos y prompts con los que los hilos de Claude trabajan sobre el código de ProContaVF en el equipo del propietario: preparar su entorno (clon o worktree propio, copia de la BD de pruebas), compilar y probar sin pisar a otros hilos, y dejar limpio lo que crean al terminar.
 Incluye los procedimientos que el propietario puede pedir en cualquier hilo con una frase, empezando por «Limpiar carpetas de pruebas». Las carpetas de trabajo de los hilos van todas en `C:\Docs\Codigo\ProContaVF-Hilos`. Las reglas que todo hilo cumple siguen en global-rules; aquí está el cómo. Los pasos de «Entorno de un hilo» están, como prueba, en la skill `.claude/skills/entorno-hilo/SKILL.md` (idea creative-lab/skills).
-Sigue en borrador hasta que el propietario valide la primera limpieza hecha con el procedimiento.
+Validado por el propietario tras la primera limpieza (2026-12-06).
 
 ## Decisions
 - 2026-12-06 09:26 · Creado como hijo de la raíz a petición del propietario. Es la referencia de los procedimientos de los hilos que hoy están repartidos entre la memoria del proyecto, AGENTS.md y global-rules; global-rules lleva una Project rule que manda leerlo (global-rules 2026-12-06 09:26).
@@ -16,6 +15,7 @@ Sigue en borrador hasta que el propietario valide la primera limpieza hecha con 
 - 2026-12-06 09:40 · Las carpetas de trabajo de los hilos van en `C:\Docs\Codigo\ProContaVF-Hilos\<tema>`, no dentro del clon `ProContaVF`: dentro del clon, un `git clean` borraría el trabajo de todos los hilos y las búsquedas mezclarían el código de varias ramas. El clon principal se queda en `C:\Docs\Codigo\ProContaVF`; moverlo también rompería las carpetas aprobadas, la memoria y la ruta fija de la BD maestra de pruebas (`BdPruebas.RutaMaestraPredeterminada`), y solo se haría sin hilos en marcha y si el propietario lo pide.
 - 2026-12-06 09:50 · Los pasos de «Entorno de un hilo» pasan a la skill de prueba `.claude/skills/entorno-hilo/SKILL.md` (creative-lab/skills 2026-12-06 09:35) y aquí queda el enlace, para no tener el mismo texto en dos sitios. Es una prueba: si los hilos nuevos no la cargan solos, los pasos vuelven a este nodo.
 - 2026-12-06 09:55 · Primera limpieza hecha con el procedimiento, con el OK del propietario: 317 elementos y 54,7 GB borrados sin fallos (C: de 18,3 a 72,5 GB libres; ProContaVF-validacion de 36,4 a 11,0 GB). En `C:\Docs\Codigo` quedan ProContaVF, ProContaVF-revisiones y tres carpetas en uso (paypal-cuadre, tipologias, pasoprod), que no se mueven a ProContaVF-Hilos porque hay hilos trabajando en ellas: desaparecen cuando sus hilos terminen. El script (`-Ejecutar`; sin él solo simula) y el inventario quedaron en `C:\Docs\Codigo`. Algunos nodos citan como «BD de validación» copias que se han borrado (p. ej. ProConta-diario-01, -mayor-02, -modelo303-01): esas referencias son históricas.
+- 2026-12-06 09:57 · Validado por el propietario («Ok, perfecto. El disco duro ya vuelve a respirar.»), tras la primera limpieza.
 
 ## Requirements
 - 2026-12-06 09:20 · Este nodo gestionará prompts relacionados con la generación de código por parte de Claude.
