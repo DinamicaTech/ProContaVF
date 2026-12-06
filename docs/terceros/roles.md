@@ -89,6 +89,7 @@ Roles opcionales de una identidad (Cliente, Proveedor, Contacto) con IDs funcion
 - 2026-11-30 18:40 · Derived from terceros/tercero: al fusionar fichas, pasar los roles de la repetida a la buena y, si las dos tienen subcuenta propia distinta en un rol, pasar sus apuntes a la de la buena con el cambio de subcuenta.
 - 2026-12-02 08:47 · (Orden de la propuesta: forma del cliente en su ficha › última factura › Ejercicios) 1 - Ok
 - 2026-12-02 08:47 · (¿La ficha se actualiza sola al validar una factura con otra forma de pago?) 2- Solo al cambiarlo en la ficha
+- 2026-12-06 10:30 · Derived from compras/pantallas: el rol Proveedor guarda si la elección proveedor (400) o acreedor (410) está confirmada (`Proveedores.ClaseConfirmada`, esquema 108): se confirma en el alta desde Facturas recibidas, al responder la pregunta de la primera exportación o a mano en la ficha de compras; confirmado, la exportación ya no pregunta. Al fusionar terceros, el que se queda hereda la marca.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: roles y cuentas por ejercicio, con pruebas (rol idempotente sin duplicar identidad, cuentas distintas por ejercicio, cuenta de otro ejercicio rechazada). Pendiente, porque necesita columnas nuevas y lo pedirá compras: distinguir cuenta de proveedor y de acreedor (decisión 2026-10-31 16:54), valores por defecto del proveedor (tipo de operación, producto, retención, país, forma de pago, cuenta de gasto, moneda) y su actualización desde la factura (decisiones 2026-10-29 18:14 y 2026-10-31 07:46), y la carpeta de PDF del proveedor.

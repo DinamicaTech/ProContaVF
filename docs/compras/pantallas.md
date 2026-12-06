@@ -7,9 +7,11 @@ threads:
   - 2026-11-05 11:24 · Construir facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GEbtcX2Z7baM2yhwHY2wJXj
   - 2026-11-25 11:40 · Eliminar facturas de compra y documentos vinculados | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GLBQHuJGFrw5DGFbZ8FxpH7
   - 2026-11-29 10:30 · Maquetar la configuración de atajos de teclado | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G3NRdXWsWfhg1yLiJXAD6Zh
+  - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
+Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendientes de validar): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Pendiente de decidir: operación automática por NIF y líneas de las intracomunitarias (puntos 6, 10 y 11).
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 
 ## Decisions
@@ -53,6 +55,17 @@ Revisión de la factura reconocida con confianza, candidatos y motivos visibles,
 - 2026-11-29 10:30 · Atajos (plataforma/atajos-de-teclado 2026-11-29 10:30): En Facturas recibidas, «Exportar» (a contabilidad) pasa de F12 a Ctrl+E, la tecla común de «Contabilizar lo seleccionado» que también usan Líneas N43 y Nóminas. Las operativas de la pantalla se publican en el catálogo de atajos y su tecla se lee de él.
 - 2026-12-01 20:15 · Derived from terceros/pantallas: pestaña Compras de la ficha del tercero (`ComprasTerceroVM`, `VistaComprasTercero`, creada por `ModuloCompras.CrearComprasTerceroAsync`): solo consulta; «Abrir» lleva la factura a Facturas recibidas y «Ver en Facturas recibidas…» abre esa pantalla buscando por el NIF del proveedor. Registrar o cambiar una factura en Facturas recibidas actualiza las fichas abiertas.
 - 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Facturas recibidas (exportar, deshacer, aprender, separar, buscar y leer PDF), recurrentes pendientes, certificado de la empresa, alta de proveedor (VIES y AEAT) y OCR: cada error dice causa según el fallo y «Qué hacer»; los fallos inesperados de Facturas recibidas y Recurrentes pendientes pasan al aviso común. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
+
+- 2026-12-06 10:30 · Mejoras de usabilidad de Facturas recibidas, acordadas con el propietario (10:28 y 10:30); el nodo de trabajo es este (lo eligió el propietario en lugar de compras/factura-compra). Caso b, una PR que espera su validación:
+  - La «!» de la lista es el estado «Por revisar». La ayuda de la marca y de la columna Estado dice el motivo: lo que le falta para estar lista (proveedor, número, fecha o importes que cuadren) o por qué la marcó el reconocimiento (confianza global por debajo del 90 % con los campos que la bajan, posible PDF con varias facturas, leída con OCR, divisa sin cambio). La ficha lo dice como primer aviso, con cómo quitarla: Guardar o «Dar por revisada».
+  - «Volver a reconocer» con varias seleccionadas relee cada una y la guarda directamente, como al importarla, sin darla por revisada; se salta las contabilizadas, conserva cuenta de gasto y centro y pide confirmación avisando de que lo corregido a mano se sustituye por lo leído. Al acabar, un resumen.
+  - El visor (acoplado o desacoplado) tiene «Página entera» (Ctrl+0) y «Ajustar al ancho» (Ctrl+1); el modo elegido se recuerda y Ctrl+rueda sigue haciendo zoom.
+  - Proveedor o acreedor: columna nueva Proveedores.ClaseConfirmada (esquema 108). Queda confirmado al elegirlo en el alta, al responder la pregunta de la exportación o a mano con «Acreedor (410)» / «Proveedor (400)» en la tarjeta Proveedor de la ficha, que solo sale mientras no esté confirmado y la cuenta no sea una 400. Con el proveedor confirmado no se vuelve a preguntar, tampoco en la exportación masiva. Al migrar quedan confirmados los proveedores con facturas exportadas.
+  - Cambiar el % de IVA de una línea con importes conserva su total y recalcula base e IVA.
+  - Confirmar un campo en el visor lo deja en «100 % · confirmado».
+  - «Qué se compra» sin plantilla: se lee el texto de la primera línea de la tabla de líneas, debajo del rótulo de su columna (Descripción, Concepto, Detalle, Artículo…) en una cabecera con otras columnas, o a la derecha de «Concepto:»; si el proveedor tiene plantilla, manda la plantilla.
+  - Alta de proveedor con el botón de la ficha: siempre el formulario, con la razón social rellena (de la AEAT o leída del PDF) y el nombre comercial propuesto con el nombre de la subcarpeta del PDF; el formulario pregunta si es proveedor (400) o acreedor (410) y deja la elección confirmada. En el alta automática al importar (por lotes) no hay formulario y el nombre comercial es el de la carpeta.
+  - Los puntos 4, 13 y 14 van a borradores aparte: usabilidad/guardar-en-un-paso, norma43/asignacion-cuentas/guardar-y-aplicar y contabilidad/cuenta-contable/buscar-por-nombre-comercial.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -149,3 +162,20 @@ Revisión de la factura reconocida con confianza, candidatos y motivos visibles,
 - 2026-11-29 10:30 · Derived from plataforma/atajos-de-teclado: «Exportar» de Facturas recibidas con Ctrl+E en lugar de F12.
 - 2026-12-01 20:15 · Derived from terceros/pantallas: la pestaña Compras de la ficha del tercero muestra sus facturas recibidas con las acciones de Facturas recibidas que no cambian la factura (abrir, PDF, carpeta, ruta).
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
+- 2026-12-06 10:05 · Mejoras de usabilidad
+1) En la lista de facturas de compra a veces sale un '!', pero no encuentro ningún sitio que explique porqué esa factura tiene una incidencia ni qué incidencia es
+2) Cuando hago un multi-select de facturas y lanzo la opción 'volver a reconocer', solo me vuelve a reconocer la primera factura de la selección
+3) Cuando se hace un detach del preview de la factura, tener un botón o algo para hacer un 'fit to window'
+5) El formulario para confirmar si es Acreedor/Proveedor resulta molesto ya que bloquea una exportación masiva de facturas. Lo primero es que al darlo de alta, ya pregunta si es Acreedor/Proveedor, pero luego igualmente aparece la pantalla. Lo segundo es añadir una opción en los datos del proveedor para confirmar si es acreedor/proveedor (solo cuando no esté definido) para poderlo marcar manualmente y ahorrar la pantalla de solicitud
+6) Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
+7) Si modifico el selector con el porcentaje de IVA, no se recalculan los valores. Como criterio, el valor que se conserva es el total, por lo que modificar el porcentaje recalculará IVA y base imponible
+8) Cuando confirmo un campo sobre el preview de la factura, el % de fidelidad del campo no debería ponerse al 100% ?
+9) En ningún caso está reconociendo el 'qué se compra' (la descripción de la primera línea de la factura)
+10) En una factura intracomunitaria o de importación, la línea del IVA debería pasar automáticamente al 0%
+11) En una factura intracomunitaria o de importación, no debería aparecer el check de Inversión de Sujeto Pasivo
+- 2026-12-06 10:10 · 12. Al dar de alta un proveedor (automático obteniendo sus datos por alguna web), que igualmente aparezca el formulario de alta manual (con la razón social rellenada) para poder añadir su nombre comercial. El nombre comercial por defecto será el nombre de la subcarpeta donde está el PDF de la factura
+- 2026-12-06 10:28 · 1. Ok 2. Ok 3. Ok 5. Ok 7. Ok 8. Ok
+- 2026-12-06 10:28 · 6. En el caso de NIF de la UE sin VIES, el proveedor cobrará con IVA, pero no es deducible por lo que se contabilizaría el importe total con un 0% de IVA como si fuese una importación. ¿Es correcto?. En la importación de servicios, resulta confuso que ponga 'Nacional'. ¿Separamos el tipo en Importación bienes/Importación servicios ?
+- 2026-12-06 10:28 · 9. Una compra a tipo reducido al 4% vendría a 0% por parte del proveedor y se liquidaría al 21%, ¿no? Si es lo correcto, es lo que aplicaremos (vaya, que solo auto-repercutimos al 21%)
+- 2026-12-06 10:30 · 12. En el caso del alta semi-automática (con el botón de crear proveedor que consultará VIES y AEAT para obtener los datos) mostrar la pantalla, en el caso de alta automática (trabajo por lotes), nombre comercial igual a carpeta
+- 2026-12-06 10:30 · compras/pantallas
