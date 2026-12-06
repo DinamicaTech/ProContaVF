@@ -233,7 +233,7 @@ public static class PlantillasReconocimiento
             if (k < 0) continue;
             if (fichas.Any(f => RotulosColumna.Contains(f.Texto)) && DebajoDeColumna(lineas, li, fichas[k].Palabra) is { } enTabla) return enTabla;
             var palabras = lineas[li].Palabras;
-            var i = palabras.IndexOf(fichas[k].Palabra);
+            var i = Enumerable.Range(0, palabras.Count).FirstOrDefault(j => ReferenceEquals(palabras[j], fichas[k].Palabra), -1);
             if (i >= 0 && palabras[i].Texto.TrimEnd().EndsWith(':') && i + 1 < palabras.Count
                 && ComoConcepto(Unir(palabras, i + 1, TramoConcepto(lineas[li], i + 1))) is { } aLaDerecha) return aLaDerecha;
         }
