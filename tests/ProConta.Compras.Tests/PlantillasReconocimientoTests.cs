@@ -297,4 +297,38 @@ public sealed class PlantillasReconocimientoTests
     {
         Assert.Null(PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(Abril)));
     }
+
+    [Fact]
+    public void Con_concepto_y_descripcion_en_la_cabecera_toma_la_descripcion()
+    {
+        const string texto = """
+            Asesoría Ficticia
+            CONCEPTO      DESCRIPCION                                   CARGOS
+            CUOFIS        Asesoramiento Contable-Fiscal de octubre      350,00
+            """;
+        Assert.Equal("Asesoramiento Contable-Fiscal de octubre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Reconoce_el_rotulo_con_las_letras_separadas()
+    {
+        const string texto = """
+            Lavandería Ficticia
+                 D E S C R I P C I Ó N           UNID.    PRECIO    IMPORTE
+                 JUEGO SABANAS                       7      8,50      59,50
+            """;
+        Assert.Equal("JUEGO SABANAS", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Un_total_o_un_rotulo_debajo_de_la_cabecera_no_es_el_concepto()
+    {
+        const string texto = """
+            Ferretería Ficticia
+            Descripción                Importe
+            Suma total                  100,00
+            Descripción de artículo
+            """;
+        Assert.Null(PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
 }
