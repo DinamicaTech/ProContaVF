@@ -11,7 +11,7 @@ Procedimiento para trabajar en el equipo del propietario (Windows) sin pisar a o
 
 ## Al empezar
 
-1. **Carpeta propia.** Nunca trabajes en `C:\Docs\Codigo\ProContaVF`: la comparten varios hilos y solo se usa para crear worktrees y para ponerla al día (pull) tras fusionar. Crea la tuya desde ese clon:
+1. **Carpeta propia.** Nunca trabajes en `C:\Docs\Codigo\ProContaVF`: la comparten varios hilos y solo se usa para crear worktrees y para ponerla al día (pull) tras fusionar. Tu carpeta va siempre en `C:\Docs\Codigo\ProContaVF-Hilos\<tema>`, nunca suelta en `C:\Docs\Codigo` ni dentro del clon (en `C:\Docs\Codigo` solo quedan `ProContaVF`, `ProContaVF-Hilos` y `ProContaVF-revisiones`). Créala desde el clon:
    ```
    cd /d C:\Docs\Codigo\ProContaVF
    git fetch origin
@@ -37,14 +37,14 @@ Procedimiento para trabajar en el equipo del propietario (Windows) sin pisar a o
 Cuando la PR esté fusionada o descartada:
 
 1. Cierra `ProContaVF.exe` y tus procesos de prueba.
-2. Borra tu worktree desde el clon compartido y ponlo al día:
+2. Borra tu worktree desde el clon compartido con `git worktree remove` (no borres la carpeta a mano) y pon el clon al día. Si la carpeta está bloqueada, ejecuta antes `dotnet build-server shutdown`:
    ```
    cd /d C:\Docs\Codigo\ProContaVF
    git worktree remove C:\Docs\Codigo\ProContaVF-Hilos\<tema>
    git worktree prune
    git pull
    ```
-3. Borra tus copias de BD (`C:\Docs\ProContaVF-validacion\copias-<tema>`).
+3. Borra tus copias de BD (`C:\Docs\ProContaVF-validacion\copias-<tema>`), salvo las copias de la BD de producción: esas se quedan y lo dices en el informe final.
 4. Si una carpeta queda bloqueada por un proceso colgado, no fuerces: déjala, dilo en el informe final y queda para después de reiniciar el equipo.
 5. Di en el informe final qué has borrado y qué queda.
 

@@ -7,13 +7,14 @@ threads:
 ---
 ## Summary
 Procedimientos y prompts con los que los hilos de Claude trabajan sobre el código de ProContaVF en el equipo del propietario: preparar su entorno (clon o worktree propio, copia de la BD de pruebas), compilar y probar sin pisar a otros hilos, y dejar limpio lo que crean al terminar.
-Incluye los procedimientos que el propietario puede pedir en cualquier hilo con una frase, empezando por «Limpiar carpetas de pruebas». Las carpetas de trabajo de los hilos van todas en `C:\Docs\Codigo\ProContaVF-Hilos`. Las reglas que todo hilo cumple siguen en global-rules; aquí está el cómo. La idea creative-lab/skills trata de cómo empaquetar estos procedimientos y, si se ejecuta, partirá de este nodo.
+Incluye los procedimientos que el propietario puede pedir en cualquier hilo con una frase, empezando por «Limpiar carpetas de pruebas». Las carpetas de trabajo de los hilos van todas en `C:\Docs\Codigo\ProContaVF-Hilos`. Las reglas que todo hilo cumple siguen en global-rules; aquí está el cómo. Los pasos de «Entorno de un hilo» están, como prueba, en la skill `.claude/skills/entorno-hilo/SKILL.md` (idea creative-lab/skills).
 Sigue en borrador hasta que el propietario valide la primera limpieza hecha con el procedimiento.
 
 ## Decisions
 - 2026-12-06 09:26 · Creado como hijo de la raíz a petición del propietario. Es la referencia de los procedimientos de los hilos que hoy están repartidos entre la memoria del proyecto, AGENTS.md y global-rules; global-rules lleva una Project rule que manda leerlo (global-rules 2026-12-06 09:26).
 - 2026-12-06 09:26 · Procedimiento «Limpiar carpetas de pruebas» (abajo): siempre con inventario previo y OK del propietario antes de borrar nada (regla CVP «Ask before destroying»).
 - 2026-12-06 09:40 · Las carpetas de trabajo de los hilos van en `C:\Docs\Codigo\ProContaVF-Hilos\<tema>`, no dentro del clon `ProContaVF`: dentro del clon, un `git clean` borraría el trabajo de todos los hilos y las búsquedas mezclarían el código de varias ramas. El clon principal se queda en `C:\Docs\Codigo\ProContaVF`; moverlo también rompería las carpetas aprobadas, la memoria y la ruta fija de la BD maestra de pruebas (`BdPruebas.RutaMaestraPredeterminada`), y solo se haría sin hilos en marcha y si el propietario lo pide.
+- 2026-12-06 09:50 · Los pasos de «Entorno de un hilo» pasan a la skill de prueba `.claude/skills/entorno-hilo/SKILL.md` (creative-lab/skills 2026-12-06 09:35) y aquí queda el enlace, para no tener el mismo texto en dos sitios. Es una prueba: si los hilos nuevos no la cargan solos, los pasos vuelven a este nodo.
 
 ## Requirements
 - 2026-12-06 09:20 · Este nodo gestionará prompts relacionados con la generación de código por parte de Claude.
@@ -22,15 +23,12 @@ Sigue en borrador hasta que el propietario valide la primera limpieza hecha con 
 - 2026-12-06 09:31 · Mi idea era que todo el código (con todas las subcarpetas) se hubiesen creado en c:\docs\codigo\ProcontaVF, pero veo que las subcarpetas se han creado en c:\docs\codigo, lo cual ensucia un poco la carpeta en la que pretendía tener una sola carpeta por desarrollo.
 - 2026-12-06 09:31 · Necesito una valoración de lo que implica mover todas las subcarpetas a ProcontaVF.
 - 2026-12-06 09:40 · Ok, ProContaVF-Hilos
+- 2026-12-06 09:41 · Derived from creative-lab/skills: los pasos de «Entorno de un hilo» se empaquetan como skill de prueba en el repositorio.
 
 ## Procedimientos
 
 ### Entorno de un hilo
-- Cada hilo trabaja en un clon o worktree propio dentro de `C:\Docs\Codigo\ProContaVF-Hilos\<tema>` (nunca directamente en `C:\Docs\Codigo` ni dentro del clon `C:\Docs\Codigo\ProContaVF`); `C:\Docs\Codigo\ProContaVF` lo comparten varios hilos y solo se usa para actualizarlo (pull) tras fusionar. En `C:\Docs\Codigo` solo quedan `ProContaVF`, `ProContaVF-Hilos` y `ProContaVF-revisiones`.
-- Las copias de BD de pruebas van en `C:\Docs\ProContaVF-validacion\copias-<tema>`, copiadas de la BD de pruebas más al día; nunca la BD real.
-- Cerrar ProContaVF.exe (y los procesos de prueba propios) antes de compilar; los hilos pueden cerrarlo sin preguntar.
-- Si C: se queda sin espacio, se puede trabajar en D: (`D:\Docs\Codigo\...`, copias en `D:\Docs\ProContaVF-validacion`), nunca en `D:\Deporwin`.
-- Al terminar (PR fusionada o descartada), el hilo borra su carpeta de trabajo, su worktree (`git worktree remove`) y sus copias de BD, y lo dice en su informe final.
+Los pasos están en la skill `.claude/skills/entorno-hilo/SKILL.md` (raíz del repositorio), que el hilo carga cuando va a tocar código, compilar, probar o abrir el programa en el equipo del propietario, y al terminar: carpeta propia en `C:\Docs\Codigo\ProContaVF-Hilos\<tema>` creada con `git worktree add` desde el clon compartido, copia de la BD de pruebas en `C:\Docs\ProContaVF-validacion\copias-<tema>`, cerrar ProContaVF.exe antes de compilar, trabajar en D: si falta espacio, y limpieza al terminar (`git worktree remove`, copias de BD y pull del clon). El procedimiento se escribe solo ahí; las decisiones que lo motivan siguen en este nodo.
 
 ### Limpiar carpetas de pruebas
 Se pide en cualquier hilo con «Limpia las carpetas de pruebas». El hilo:
