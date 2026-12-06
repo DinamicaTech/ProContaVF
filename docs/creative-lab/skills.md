@@ -1,25 +1,31 @@
 ---
 title: SKILLS
-depends_on: []
+depends_on: [global-rules, gestion-del-desarrollo]
 status: idea
 threads:
   - 2026-12-06 09:20 · Valorar skills externas para el proyecto | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GSTNEKQ9njUB5Xj6d7dg5QS
 ---
 ## Summary
 Valorar si conviene que los hilos de Claude que trabajan en el proyecto usen «skills» (procedimientos empaquetados que un hilo carga solo cuando los necesita): importadas de catálogos externos como skills.sh, o propias del proyecto, sin generar sobrecarga.
-**Valoración (2026-12-06):** hoy el repositorio no tiene ninguna skill propia; los hilos solo usan las que trae Claude de serie. En los catálogos externos no hay nada de fiscalidad española y casi todo es de desarrollo web; lo único aprovechable por tema son los paquetes oficiales de Microsoft para .NET (WinForms, MSBuild, diagnóstico, pruebas). Importar tiene un riesgo real de seguridad. La recomendación es no importar en bloque, crear tres o cuatro skills propias con los procedimientos que hoy se repiten de memoria y, como mucho, probar los paquetes de Microsoft copiados al repositorio en una versión fija. Sigue siendo una idea hasta que el propietario la pase a borrador o la ejecute.
+**Valoración (2026-12-06):** hoy el repositorio no tiene ninguna skill propia; los hilos solo usan las que trae Claude de serie. En los catálogos externos no hay nada de fiscalidad española y casi todo es de desarrollo web; lo único aprovechable por tema son los paquetes oficiales de Microsoft para .NET (WinForms, MSBuild, diagnóstico, pruebas). Importar tiene un riesgo real de seguridad. **Decidido (2026-12-06):** no se importa nada en bloque y ningún hilo instala skills externas por su cuenta (Project rule «Skills externas»); de skills propias se hará primero una sola de prueba, el entorno de un hilo, a partir del nodo gestion-del-desarrollo; los paquetes de Microsoft solo se leerán para pasar a las reglas lo que aporte algo. Sigue siendo una idea hasta que el propietario diga de ejecutar la skill de prueba y la lectura.
 
 ## Decisions
 - 2026-12-06 09:20 · Creado como idea en el laboratorio, a petición del propietario. No se instala ni se construye nada mientras sea una idea.
+- 2026-12-06 09:35 · Respuestas del propietario: de skills propias, solo una de prueba (el entorno de un hilo) y el resto se decide al ver si los hilos la usan bien; los paquetes de Microsoft (dotnet/skills) no se instalan, solo se leen y lo que aporte algo se propone para las reglas del proyecto; ningún hilo instala skills externas por su cuenta (Project rule «Skills externas», global-rules 2026-12-06 09:35). Cuando se cree un fichero de skill, el hilo da al propietario su ruta completa para que lo revise.
+- 2026-12-06 09:35 · Los procedimientos de los hilos tienen desde hoy nodo propio, gestion-del-desarrollo (borrador). La skill de prueba partirá de su apartado «Entorno de un hilo» y no duplicará el texto: el procedimiento se escribe en un solo sitio.
 
 ## Requirements
 - 2026-12-06 09:12 · idea: Importación de Skills externas que puedan ayudar al proyecto.
 - 2026-12-06 09:12 · Por ejemplo, desde el repositorio https://www.skills.sh/
 - 2026-12-06 09:12 · Tampoco se trata de generar una sobre-carga de skills, simplemente ver si alguna nos puede aportar utilidad.
 - 2026-12-06 09:12 · Valora también si tiene sentido hacerlo.
-- 2026-12-06 09:20 · question: ¿Se crean skills propias del proyecto con los procedimientos repetidos? Opciones: (a) sí, las cuatro propuestas en el debate (entorno del hilo, probar en pantalla, instalar en producción, cambio de esquema), y se adelgaza la memoria del proyecto; (b) solo una de prueba (entorno del hilo) y se decide el resto al ver si los hilos la usan bien; (c) no, se queda todo como está. Recomendación: (b).
-- 2026-12-06 09:20 · question: ¿Se prueban los paquetes oficiales de Microsoft (dotnet/skills: WinForms y MSBuild)? Opciones: (a) sí, tras leer su contenido, copiados al repositorio en una versión fija y durante un periodo de prueba; (b) no por ahora; (c) solo leerlos y pasar a las reglas del proyecto lo que aporte algo. Recomendación: (c).
-- 2026-12-06 09:20 · question: ¿Se adopta como regla que ningún hilo instala skills externas por su cuenta (solo las que estén en el repositorio con el OK del propietario)? Opciones: (a) sí, como Project rule; (b) no hace falta. Recomendación: (a).
+- 2026-12-06 09:20 · [answered 2026-12-06 09:27] question: ¿Se crean skills propias del proyecto con los procedimientos repetidos? Opciones: (a) sí, las cuatro propuestas en el debate (entorno del hilo, probar en pantalla, instalar en producción, cambio de esquema), y se adelgaza la memoria del proyecto; (b) solo una de prueba (entorno del hilo) y se decide el resto al ver si los hilos la usan bien; (c) no, se queda todo como está. Recomendación: (b).
+- 2026-12-06 09:20 · [answered 2026-12-06 09:27] question: ¿Se prueban los paquetes oficiales de Microsoft (dotnet/skills: WinForms y MSBuild)? Opciones: (a) sí, tras leer su contenido, copiados al repositorio en una versión fija y durante un periodo de prueba; (b) no por ahora; (c) solo leerlos y pasar a las reglas del proyecto lo que aporte algo. Recomendación: (c).
+- 2026-12-06 09:20 · [answered 2026-12-06 09:27] question: ¿Se adopta como regla que ningún hilo instala skills externas por su cuenta (solo las que estén en el repositorio con el OK del propietario)? Opciones: (a) sí, como Project rule; (b) no hace falta. Recomendación: (a).
+- 2026-12-06 09:27 · answer: skills propias con los procedimientos repetidos → b) solo una de prueba (entorno del hilo) y se decide el resto al ver si los hilos la usan bien.
+- 2026-12-06 09:27 · answer: paquetes oficiales de Microsoft (WinForms y MSBuild) → c) solo leerlos y pasar a las reglas del proyecto lo que aporte algo.
+- 2026-12-06 09:27 · answer: regla de que ningún hilo instala skills externas por su cuenta → a) sí, como Project rule.
+- 2026-12-06 09:27 · Si se crea algún fichero de skill, dame la ruta completa para pegarles un vistazo
 
 ## Debate
 - **Qué es una skill.** Una carpeta con un fichero de instrucciones (SKILL.md) y, si hace falta, scripts. El hilo ve solo su nombre y una línea de descripción, y carga el resto cuando la tarea lo pide. Es la diferencia con `AGENTS.md`, las reglas globales y la memoria del proyecto, que todo hilo lee enteros siempre. Las skills de un proyecto viven en el repositorio, en `.claude/skills/<nombre>/`, y quedan versionadas como el resto.
