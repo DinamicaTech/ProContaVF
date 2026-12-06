@@ -332,7 +332,7 @@ public sealed class ProveedorFormasPagoSociedad(CatalogoFormasPagoSociedad catal
         new("CuentaBancaria", "Cuenta bancaria de cobro", TipoCampo.Lista) { Ancho = "l", Sinonimos = ["iban", "transferencia", "banco"],
             Opciones = [new OpcionCampo(null, "(sin cuenta bancaria)"), .. _bancos.Select(b => new OpcionCampo(b.IdCuentaBancaria, b.Activa ? b.Texto : b.Texto + " (inactiva)"))],
             Ayuda = "Cuenta de la empresa en la que se cobra esta forma de pago: su IBAN sale entero en las facturas para que el cliente pague por transferencia. " +
-                "Vacía en las que no se cobran en una cuenta (por ejemplo, metálico o recibo domiciliado). Las cuentas se dan de alta en Bancos." },
+                "Vacía en las que no se cobran en una cuenta (por ejemplo, metálico o recibo domiciliado). Las cuentas se dan de alta en Cobros y pagos › Cuentas bancarias." },
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas => [new("Descripcion", "Forma de pago"), new("Cuenta", "Subcuenta", 90), new("NombreCuenta", "Nombre de la cuenta"), new("CuentaBancaria", "Cuenta bancaria de cobro")];

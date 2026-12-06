@@ -16,6 +16,9 @@
       <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
     <ContextMenu x:Key="Menu.Cuentas">
+      <MenuItem InputGestureText="{pc:Tecla Bancos.EditarCuenta}" Header="Editar cuenta…" Command="{Binding EditarCuentaCommand}" Visibility="{Binding PuedeEditarCuenta, Converter={StaticResource Visible}}"
+                ToolTip="Abre la ficha de esta cuenta en Parámetros y tablas › Cuentas bancarias: nombre, IBAN, su 572 y su 555 de pendientes. También con doble clic en la fila" />
+      <Separator Visibility="{Binding PuedeEditarCuenta, Converter={StaticResource Visible}}" />
       <MenuItem InputGestureText="{pc:Tecla Bancos.Importar}" Header="Importar N43…" Command="{Binding ImportarCommand}"
                 ToolTip="Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si ya está importado no se duplica; si se solapa con lo importado, no se importa nada" />
       <Separator />
@@ -34,6 +37,7 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Bancos.Importar" Command="{Binding ImportarCommand}" />
+    <pc:Atajo Id="Bancos.EditarCuenta" Command="{Binding EditarCuentaCommand}" />
     <pc:Atajo Id="Bancos.Revertir" Command="{Binding RevertirCommand}" />
     <pc:Atajo Id="Bancos.AbrirFichero" Command="{Binding AbrirFicheroCommand}" />
   </UserControl.InputBindings>
@@ -69,7 +73,8 @@
       <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Importar N43…" ComandoAccion="{Binding ImportarCommand}"
                       ContextMenu="{StaticResource Menu.Cuentas}">
         <pc:TablaProConta ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" ClavePreferencias="norma43.bancos.cuentas" TituloExportacion="Cuentas bancarias"
-                          IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Cuentas bancarias">
+                          IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Cuentas bancarias"
+                          MouseDoubleClick="Cuentas_MouseDoubleClick">
           <pc:TablaProConta.Columns>
             <DataGridTextColumn Header="Banco" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="nombre" />
             <DataGridTextColumn Header="Cuenta" Binding="{Binding Ccc}" Width="170" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="ccc" />
