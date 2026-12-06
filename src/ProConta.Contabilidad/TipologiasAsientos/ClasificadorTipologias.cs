@@ -52,7 +52,7 @@ public static class ClasificadorTipologias
         }
 
         if (d.Compra is { } c) return Compra(a, c, d.Libro, rasgos, contaSol);
-        if (d.Venta is { } v) return Venta(v, d.Libro, rasgos, contaSol);
+        if (d.Venta is { } v) return Venta(a, v, d.Libro, rasgos, contaSol);
         if (d.Linea is { } l)
         {
             rasgos.Add($"Origen: línea Norma 43 ({(l.Sentido == 'D' ? "cargo" : "abono")})" + (contaSol ? " del ERP enlazada con el asiento" : ""));
@@ -63,7 +63,7 @@ public static class ClasificadorTipologias
             rasgos.Add(contaSol ? "Sin factura enlazada: tipología tomada del libro de IVA del asiento" : "Origen: libro de IVA del asiento");
             return libro.Soportado
                 ? Compra(a, new CompraTipologia(0, libro.TipoOperacion ?? 0, null, libro.InversionSujetoPasivo, 0m, null, 0m, 0m, null, false, false, null, null), libro, rasgos, contaSol, conFactura: false)
-                : Venta(new VentaTipologia(0, "F1", false, false, 0m, false, null), libro, rasgos, contaSol, conFactura: false);
+                : Venta(a, new VentaTipologia(0, "F1", false, false, 0m, false, null), libro, rasgos, contaSol, conFactura: false);
         }
         if (!contaSol && !a.EsAutomatico)
         {
@@ -100,8 +100,11 @@ public static class ClasificadorTipologias
         var producto = operacion == 1 ? c.TipoProducto switch { 1 => " de servicios", 2 => " de bienes", _ => "" } : "";
         if (producto.Length > 0) rasgos.Add("Producto:" + producto[3..]);
         var bien = libro?.BienInversion == true || (c.ConceptoGasto?.Trim() is { Length: > 0 } g && g[0] == '2');
-        var nombre = (c.Rectificativa ? "Factura de compra rectificativa " : "Factura de compra ") + op + producto + (bien ? " de bien de inversión" : "");
+        // Abono sin marca de rectificativa (decisión 2026-12-05 17:15): el proveedor queda al Debe.
+        var abono = !c.Rectificativa && !c.Anulacion && SaldoDeudor(a, "40", "41") > 0m;
+        var nombre = (c.Rectificativa ? "Factura de compra rectificativa " : abono ? "Factura de compra rectificativa (abono) " : "Factura de compra ") + op + producto + (bien ? " de bien de inversión" : "");
         if (c.Rectificativa) rasgos.Add("Rectificativa o abono de otra factura del proveedor");
+        if (abono) rasgos.Add("Abono: el proveedor queda al Debe, aunque la factura no está marcada como rectificativa");
         if (bien) rasgos.Add("Bien de inversión (grupo 2): va al libro de bienes de inversión");
 
         var con = new List<string>();
@@ -142,11 +145,15 @@ public static class ClasificadorTipologias
 
     // ---------- ventas ----------
 
-    private static Tipologia Venta(VentaTipologia v, LibroIvaTipologia? libro, List<string> rasgos, bool contaSol, bool conFactura = true)
+    private static Tipologia Venta(AsientoDiario a, VentaTipologia v, LibroIvaTipologia? libro, List<string> rasgos, bool contaSol, bool conFactura = true)
     {
         if (conFactura) rasgos.Add(contaSol ? "Tipología tomada de la factura de venta del ERP enlazada con el asiento" : "Origen: factura de venta");
         var tipo = v.TipoFactura.Trim().ToUpperInvariant();
-        var nombre = v.Rectificativa || tipo.StartsWith('R') ? "Factura rectificativa de venta" : tipo == "F2" ? "Factura simplificada de venta" : "Factura de venta";
+        var rectificativa = v.Rectificativa || tipo.StartsWith('R');
+        // Abono sin marca de rectificativa (decisión 2026-12-05 17:15): el cliente queda al Haber.
+        var abono = !rectificativa && !v.Anulacion && SaldoDeudor(a, "43", "44") < 0m;
+        var nombre = rectificativa ? "Factura rectificativa de venta" : abono ? "Factura rectificativa de venta (abono)" : tipo == "F2" ? "Factura simplificada de venta" : "Factura de venta";
+        if (abono) rasgos.Add("Abono: el cliente queda al Haber, aunque la factura no está marcada como rectificativa");
         if (tipo.Length > 0 && conFactura) rasgos.Add($"Tipo de factura: {tipo}");
         if (v.Actividad is { } act) { nombre += $" ({act})"; rasgos.Add($"Actividad: {act}"); }
         string? adjetivo = null;
@@ -178,11 +185,14 @@ public static class ClasificadorTipologias
 
     private static Tipologia Banco(AsientoDiario a, char sentido, bool reciboRemesa, List<string> rasgos, bool deducida)
     {
-        if (reciboRemesa)
+        // Un recibo de remesa es de un cliente; otra línea de una remesa explotada (p. ej. transferencias de dividendos a la 526) se nombra
+        // por su contrapartida como cualquier movimiento (decisión 2026-12-05 17:15).
+        if (reciboRemesa && a.Apuntes.Any(l => l.Cuenta.StartsWith("43", StringComparison.Ordinal) || l.Cuenta.StartsWith("44", StringComparison.Ordinal)))
         {
             rasgos.Add("Recibo de una remesa explotada (extracto ficticio): un asiento por recibo, así que una remesa de 5 o de 15 recibos da la misma forma");
             return new Tipologia(sentido == 'D' ? "Devolución de un recibo de remesa" : "Cobro de un recibo de remesa explotada", OrigenesTipologia.Bancos, rasgos, deducida);
         }
+        if (reciboRemesa) rasgos.Add("Línea de una remesa explotada (extracto ficticio) sin cliente: se nombra por su contrapartida");
         var otras = a.Apuntes.Where(l => !l.Cuenta.StartsWith("572", StringComparison.Ordinal)).Select(l => l.Cuenta.Trim()).ToList();
         string nombre;
         if (otras.Count == 0) nombre = "Traspaso entre bancos";
@@ -272,6 +282,13 @@ public static class ClasificadorTipologias
         if (Hay("640", "641")) return T("Nómina", OrigenesTipologia.Nominas);
         if (Hay("68") && Hay("28")) return T("Amortización de activos", OrigenesTipologia.Procesos);
         if (HayD("477") && HayH("472")) return T(LiquidacionIva(a), OrigenesTipologia.Procesos);
+        if (Programa(a) == ProgramaAsiento.ContaSol && EsRegularizacionIvaContaSol(a))
+        {
+            // Decisión 2026-12-05 17:15: ContaSol liquidaba el IVA con un asiento por cuenta contra la 6341/6391 o entre la 4750, la 4700 y la 4729.
+            rasgos.Add("Regularización de IVA de ContaSol: solo cuentas de IVA (472, 477, 4700, 4750) y de ajustes de la imposición indirecta (634, 639); todos sus asientos son una sola forma");
+            rasgos.Add("Sin documento enlazado: tipología deducida de las cuentas (" + TextoTipologias.Enumerar(a.Apuntes.Select(l => Cuenta3(l.Cuenta)).Distinct().ToList()) + ")");
+            return new Tipologia("Regularización de IVA (ContaSol)", OrigenesTipologia.Procesos, rasgos, true, UnaForma: true);
+        }
         if (Hay("630") && Hay("4752", "473")) return T("Impuesto sobre Sociedades", OrigenesTipologia.Procesos);
         if (Hay("526") && Hay("129", "113")) return T("Reparto de dividendos", OrigenesTipologia.Procesos);
         if (Hay("129") && Hay("11", "12")) return T("Aplicación del resultado", OrigenesTipologia.Procesos);
@@ -285,6 +302,20 @@ public static class ClasificadorTipologias
     }
 
     // ---------- ayudas ----------
+
+    /// <summary>Saldo Debe menos Haber de los apuntes a cuentas que empiezan por alguno de los prefijos.</summary>
+    private static decimal SaldoDeudor(AsientoDiario a, params string[] prefijos) =>
+        a.Apuntes.Where(l => prefijos.Any(p => l.Cuenta.Trim().StartsWith(p, StringComparison.Ordinal))).Sum(l => l.Debe - l.Haber);
+
+    private static readonly string[] CuentasIva = ["472", "477", "4700", "4750"];
+
+    /// <summary>Solo cuentas de IVA (472, 477, 4700, 4750) y de ajustes de la imposición indirecta (634, 639), con alguna de IVA.</summary>
+    private static bool EsRegularizacionIvaContaSol(AsientoDiario a)
+    {
+        bool Iva(string c) => CuentasIva.Any(p => c.StartsWith(p, StringComparison.Ordinal));
+        var cuentas = a.Apuntes.Select(l => l.Cuenta.Trim()).ToList();
+        return cuentas.Count > 0 && cuentas.Any(Iva) && cuentas.All(c => Iva(c) || c.StartsWith("634", StringComparison.Ordinal) || c.StartsWith("639", StringComparison.Ordinal));
+    }
 
     private static IEnumerable<string> Cuentas3(string titulo, AsientoDiario a) =>
         [$"{titulo}: {TextoTipologias.Enumerar(a.Apuntes.Select(l => Cuenta3(l.Cuenta)).Distinct().ToList())}"];

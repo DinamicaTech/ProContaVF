@@ -26,8 +26,11 @@ public static class OrigenesTipologia
     public static readonly IReadOnlyList<string> Todos = [Compras, Ventas, Bancos, Nominas, Procesos, Manuales];
 }
 
-/// <summary>Tipología de un asiento: su nombre, el origen con que se agrupa, los rasgos que la deciden y si se dedujo de las cuentas.</summary>
-public sealed record Tipologia(string Nombre, string Origen, IReadOnlyList<string> Rasgos, bool DeducidaDeCuentas = false);
+/// <summary>
+/// Tipología de un asiento: su nombre, el origen con que se agrupa, los rasgos que la deciden, si se dedujo de las cuentas y si todos sus
+/// asientos son una sola forma (<see cref="FirmaAsiento.FirmaUnica"/>, p. ej. «Regularización de IVA (ContaSol)»).
+/// </summary>
+public sealed record Tipologia(string Nombre, string Origen, IReadOnlyList<string> Rasgos, bool DeducidaDeCuentas = false, bool UnaForma = false);
 
 /// <summary>Datos de la factura de compra de un asiento que deciden su tipología (FacturasCompra).</summary>
 /// <param name="TipoOperacion">0 nacional, 1 intracomunitaria, 2 importación.</param>

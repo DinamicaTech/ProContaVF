@@ -4,8 +4,12 @@ using ProConta.Datos.Persistencia;
 
 namespace ProConta.Contabilidad.TipologiasAsientos;
 
-/// <summary>Documentos de los asientos de unos ejercicios y las cuentas de redondeo de la sociedad.</summary>
-public sealed record DatosOrigenTipologias(IReadOnlyDictionary<int, DocumentosTipologia> Documentos, IReadOnlySet<string> CuentasRedondeo)
+/// <summary>
+/// Documentos de los asientos de unos ejercicios, las cuentas de redondeo de la sociedad y las subcuentas de retención de dividendos de
+/// sus socios (que «Efecto fiscal» compara como una sola cuenta).
+/// </summary>
+public sealed record DatosOrigenTipologias(IReadOnlyDictionary<int, DocumentosTipologia> Documentos, IReadOnlySet<string> CuentasRedondeo,
+    IReadOnlySet<string>? RetencionesSocios = null)
 {
     public static DatosOrigenTipologias Vacio { get; } = new(new Dictionary<int, DocumentosTipologia>(), new HashSet<string>(FirmaAsiento.CuentasRedondeoPorDefecto, StringComparer.Ordinal));
 }
@@ -132,7 +136,7 @@ public sealed class FuenteTipologiasAccess(IBaseDatos bd) : IFuenteTipologias
             var documentos = new Dictionary<int, DocumentosTipologia>();
             foreach (var id in compras.Keys.Concat(ventas.Keys).Concat(libros.Keys).Concat(n43.Keys).Distinct())
                 documentos[id] = new DocumentosTipologia(compras.GetValueOrDefault(id), ventas.GetValueOrDefault(id), libros.GetValueOrDefault(id), n43.GetValueOrDefault(id));
-            return new DatosOrigenTipologias(documentos, await CuentasRedondeoAsync(s, esquema, idSociedad, en));
+            return new DatosOrigenTipologias(documentos, await CuentasRedondeoAsync(s, esquema, idSociedad, en), await RetencionesSociosAsync(s, esquema, en));
         }, cancelacion);
 
     private static async Task<Dictionary<int, ActividadIva>> ActividadesAsync(ISesionDatos s, string idSociedad)
@@ -199,6 +203,24 @@ public sealed class FuenteTipologiasAccess(IBaseDatos bd) : IFuenteTipologias
                          f => (f.Texto("CuentaRedondeoGastos"), f.Texto("CuentaRedondeoIngresos"))))
                 foreach (var c in new[] { g, i }) if (c?.Trim() is { Length: > 0 } t) r.Add(t);
         if (r.Count == 0) r.UnionWith(FirmaAsiento.CuentasRedondeoPorDefecto);
+        return r;
+    }
+
+    /// <summary>
+    /// Subcuentas 4751 de retención de dividendos de los socios en los ejercicios: las de su rol de socio (SociosSociedad.IdIdentidadRetencion)
+    /// y las usadas en los repartos (RepartosDividendosSocios.CuentaRetencion).
+    /// </summary>
+    private static async Task<IReadOnlySet<string>> RetencionesSociosAsync(ISesionDatos s, EsquemaFisico esquema, string en)
+    {
+        var r = new HashSet<string>(StringComparer.Ordinal);
+        if (esquema.ExisteColumna("SociosSociedad", "IdIdentidadRetencion") && esquema.ExisteColumna("CuentasContables", "IdIdentidadContable"))
+            foreach (var c in await s.ConsultarAsync("SELECT DISTINCT c.Codigo FROM SociosSociedad AS so INNER JOIN CuentasContables AS c ON so.IdIdentidadRetencion = c.IdIdentidadContable " +
+                         $"WHERE c.IdSociedadEjercicio IN ({en})", f => f.Texto("Codigo")))
+                if (c?.Trim() is { Length: > 0 } t) r.Add(t);
+        if (esquema.ExisteColumna("RepartosDividendosSocios", "CuentaRetencion") && esquema.ExisteColumna("RepartosDividendos", "IdSociedadEjercicio"))
+            foreach (var c in await s.ConsultarAsync("SELECT DISTINCT rs.CuentaRetencion FROM RepartosDividendosSocios AS rs INNER JOIN RepartosDividendos AS rd " +
+                         $"ON rs.IdRepartoDividendos = rd.IdRepartoDividendos WHERE rd.IdSociedadEjercicio IN ({en})", f => f.Texto("CuentaRetencion")))
+                if (c?.Trim() is { Length: > 0 } t) r.Add(t);
         return r;
     }
 
