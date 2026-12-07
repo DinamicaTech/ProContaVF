@@ -188,4 +188,110 @@ public sealed class SubcuentasRolesAccessTests : IDisposable
         Assert.Equal("Retención IRPF Cliente Sintético SL", retencion.Valor.Nombre);
         Assert.Equal("Roles.SinNombreParaCuenta", (await Sub.CrearAsync(ClaseCuentaRol.Cliente, " ", _c2026)).Error!.Codigo);
     }
+
+    // Nombre comercial en la descripción de la subcuenta (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-07).
+
+    private Task<string?> Descripcion(int identidad) =>
+        Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync("SELECT Descripcion FROM CuentasContables WHERE IdIdentidadContable = ?", f => f.Texto("Descripcion"), identidad));
+
+    private async Task<Tercero> ProveedorConCuentaAutomaticaAsync(string razon, string? comercial)
+    {
+        var t = new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = razon, NombreComercial = comercial, CuentasRoles = new CuentasRolesFicha("T01") };
+        t.Roles.Proveedor = new RolProveedor();
+        var crear = Assert.Single(SubcuentasRoles.QueCrear(t.Roles, t.CuentasRoles));
+        var cuenta = await Sub.CrearAsync(crear, razon, _c2026);
+        Assert.True(cuenta.EsCorrecto, cuenta.Error?.ToString());
+        t.CuentasRoles.Acreedor = cuenta.Valor.IdIdentidadContable;
+        return await Guardar(t);
+    }
+
+    [Fact]
+    public async Task LaSubcuentaNuevaLlevaElNombreComercialEnLaDescripcionYLaEncuentraElBuscador()
+    {
+        await PrepararAsync();
+        var t = await ProveedorConCuentaAutomaticaAsync("Inversiones Sintéticas del Norte SL", "Piscinas Sonda");
+        var identidad = t.CuentasRoles!.Acreedor!.Value;
+        Assert.Equal("Piscinas Sonda", await Descripcion(identidad));
+        // El nombre de la subcuenta sigue siendo la razón social: es lo que sale en apuntes y libros.
+        var cuenta = (await Cuentas.CuentaDeIdentidadAsync(_c2026, identidad))!;
+        Assert.Equal("Inversiones Sintéticas del Norte SL", cuenta.Nombre);
+        var encontradas = BuscadorCuentas.Filtrar(await Cuentas.ListarAsync(_c2026), "piscinas", ["410"], soloSubcuentas: true);
+        Assert.Contains(encontradas, c => c.IdIdentidadContable == identidad);
+
+        // Sin nombre comercial, la descripción queda vacía.
+        var sin = await ProveedorConCuentaAutomaticaAsync("Otra Sintética SL", null);
+        Assert.Null(await Descripcion(sin.CuentasRoles!.Acreedor!.Value));
+    }
+
+    [Fact]
+    public async Task AlCambiarElNombreComercialLaDescripcionLoSigueSalvoSiSeEscribioAMano()
+    {
+        await PrepararAsync();
+        var t = await ProveedorConCuentaAutomaticaAsync("Inversiones Sintéticas SL", "Marca Uno");
+        var identidad = t.CuentasRoles!.Acreedor!.Value;
+
+        t.NombreComercial = "Marca Dos";
+        t = await Guardar(t);
+        Assert.Equal("Marca Dos", await Descripcion(identidad));
+
+        t.NombreComercial = null;
+        t = await Guardar(t);
+        Assert.Null(await Descripcion(identidad));
+
+        t.NombreComercial = "Marca Tres";
+        t = await Guardar(t);
+        Assert.Equal("Marca Tres", await Descripcion(identidad));
+
+        // Una descripción escrita a mano no se pisa.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Texto propio' WHERE IdIdentidadContable = ?", identidad));
+        t.NombreComercial = "Marca Cuatro";
+        await Guardar(t);
+        Assert.Equal("Texto propio", await Descripcion(identidad));
+    }
+
+    [Fact]
+    public async Task AsignarLaCuentaFueraDeLaFichaRellenaSoloLaDescripcionVacia()
+    {
+        await PrepararAsync();
+        var t = new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = "Cliente Sintético SL", NombreComercial = "Tienda Sonda" };
+        t.Roles.Cliente = new RolCliente();
+        t = await Guardar(t);
+        var roles = new ServicioRoles(Bd, Cuentas);
+        var vacia = await Cuentas.AltaAsync(_c2026, new AltaCuenta("4300007", "Cliente Sintético SL"));
+        Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, t.Roles.Cliente!.IdCliente!.Value, "T01", vacia.Valor.IdIdentidadContable)).EsCorrecto);
+        Assert.Equal("Tienda Sonda", await Descripcion(vacia.Valor.IdIdentidadContable));
+
+        var escrita = await Cuentas.AltaAsync(_c2026, new AltaCuenta("4300008", "Cliente Sintético SL", Descripcion: "Descripción propia"));
+        Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Cliente, t.Roles.Cliente.IdCliente.Value, "T01", escrita.Valor.IdIdentidadContable)).EsCorrecto);
+        Assert.Equal("Descripción propia", await Descripcion(escrita.Valor.IdIdentidadContable));
+
+        // La de retención no lleva el nombre comercial.
+        var retencion = await Cuentas.AltaAsync(_c2026, new AltaCuenta("4730001", "Retención IRPF Cliente Sintético SL"));
+        Assert.True((await roles.AsignarCuentaAsync(ClaseCuentaRol.Retencion, t.Roles.Cliente.IdCliente.Value, "T01", retencion.Valor.IdIdentidadContable)).EsCorrecto);
+        Assert.Null(await Descripcion(retencion.Valor.IdIdentidadContable));
+    }
+
+    [Fact]
+    public async Task LaMigracionRellenaLasDescripcionesVaciasYNoPisaLasEscritas()
+    {
+        await PrepararAsync();
+        var t = await ProveedorConCuentaAutomaticaAsync("Inversiones Sintéticas SL", "Marca Uno");
+        var otro = await ProveedorConCuentaAutomaticaAsync("Distribuciones Sintéticas SL", "Marca Dos");
+        var vaciada = t.CuentasRoles!.Acreedor!.Value;
+        var escrita = otro.CuentasRoles!.Acreedor!.Value;
+        // Como estaban antes de esta versión: una sin descripción y otra con un texto propio.
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = NULL WHERE IdIdentidadContable = ?", vaciada);
+            await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Texto propio' WHERE IdIdentidadContable = ?", escrita);
+            return 0;
+        });
+
+        var paso = ProConta.Datos.Esquema.Migraciones.MigracionesContabilidad.NombreComercialEnSubcuentas.Pasos.Single();
+        Assert.False(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        await Bd.EnTransaccionAsync(async s => { await paso.AplicarAsync(s, ProConta.Datos.Esquema.Migraciones.ContextoMigracion.Vacio); return 0; });
+        Assert.Equal("Marca Uno", await Descripcion(vaciada));
+        Assert.Equal("Texto propio", await Descripcion(escrita));
+        Assert.True(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+    }
 }

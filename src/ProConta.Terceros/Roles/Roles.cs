@@ -461,6 +461,7 @@ public sealed class ServicioRoles(IBaseDatos bd, ICatalogoCuentas cuentas)
         if (clase == ClaseCuentaRol.Empleado)
         {
             await s.EjecutarAsync("UPDATE EmpleadosSociedad SET IdIdentidadContable = ? WHERE IdEmpleado = ? AND IdSociedad = ?", idIdentidadContable, idRol, idSociedad);
+            if (idIdentidadContable is int id465) await DescripcionSubcuentas.CompletarAsync(s, clase, idRol, id465);
             return null;
         }
         var (tabla, clave, filtro, valores) = EsDeCliente(clase)
@@ -471,8 +472,9 @@ public sealed class ServicioRoles(IBaseDatos bd, ICatalogoCuentas cuentas)
             await s.EjecutarAsync($"DELETE FROM {tabla} WHERE {filtro}", valores);
             return null;
         }
-        if (await s.EjecutarAsync($"UPDATE {tabla} SET IdIdentidadContable = ? WHERE {filtro}", [idIdentidadContable, .. valores]) > 0) return null;
-        await s.EjecutarAsync($"INSERT INTO {tabla} ({clave}, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", idRol, idSociedad, TextoClase(clase), idIdentidadContable);
+        if (await s.EjecutarAsync($"UPDATE {tabla} SET IdIdentidadContable = ? WHERE {filtro}", [idIdentidadContable, .. valores]) == 0)
+            await s.EjecutarAsync($"INSERT INTO {tabla} ({clave}, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", idRol, idSociedad, TextoClase(clase), idIdentidadContable);
+        await DescripcionSubcuentas.CompletarAsync(s, clase, idRol, idIdentidadContable.Value);
         return null;
     }
 

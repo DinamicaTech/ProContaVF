@@ -99,6 +99,8 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             await GuardarRolesAsync(s, tercero, h);
             var error = await GuardarEmpleadoAsync(s, tercero, h) ?? await GuardarSocioAsync(s, tercero, h) ?? await GuardarPerfilesAsync(s, tercero, h) ?? await GuardarRelacionesAsync(s, tercero, h) ?? await GuardarCuentasAsync(s, tercero, h);
             if (error is not null) return Resultado<Tercero>.Fallo(error with { RegistroAfectado = error.RegistroAfectado ?? $"Tercero {tercero.Nombre}" });
+            // El nombre comercial va en la descripción de las subcuentas de sus roles (contabilidad/cuenta-contable/buscar-por-nombre-comercial).
+            if (anterior is not null) await DescripcionSubcuentas.ActualizarTerceroAsync(s, tercero.IdTercero, anterior.NombreComercial, tercero.NombreComercial);
             var guardado = (await CargarAsync(s, tercero.IdTercero))!;
             if (tercero.CuentasRoles is { } cuentas) guardado.CuentasRoles = await ServicioRoles.IdentidadesAsync(s, guardado.IdTercero, cuentas.IdSociedad);
             if ((tercero.Roles.Empleado?.IdSociedad ?? tercero.CuentasRoles?.IdSociedad) is { } sociedad)
