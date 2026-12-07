@@ -86,7 +86,7 @@
                   ToolTip="{pc:Tecla FacturaVenta.Validar, Texto='Comprueba los datos, asigna el número, copia los datos del cliente y genera el asiento'}" />
           <!-- Cancelar y Guardar al final, a la derecha, como en todas las pantallas (usabilidad/guardar-en-un-paso) -->
           <Button Content="Cancelar" Command="{Binding DescartarCommand}" ToolTip="Vuelve a lo último guardado" Margin="16,0,0,0" />
-          <Button Content="{Binding TextoGuardar}" Command="{Binding GuardarCommand}" Style="{StaticResource Boton.Primario}" ToolTip="{Binding AyudaGuardar}" Margin="8,0,0,0" />
+          <Button Content="{Binding TextoGuardar}" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Command="{Binding GuardarCommand}" Style="{StaticResource Boton.Primario}" ToolTip="{Binding AyudaGuardar}" Margin="8,0,0,0" />
         </StackPanel>
       </DockPanel>
     </Border>

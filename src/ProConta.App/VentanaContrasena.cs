@@ -63,6 +63,7 @@ internal sealed class VentanaContrasena : Window
             ToolTip = uso == UsoContrasena.AlEntrar ? "Vuelve a la pantalla de entrada sin entrar" : "Cierra sin cambiar la contraseña" };
         _guardar = new Button { Content = "Guardar", MinWidth = 90, Margin = new Thickness(8, 0, 0, 0), IsDefault = true, Style = (Style)FindResource("Boton.Primario"),
             ToolTip = "Guarda la contraseña nueva. Se activa cuando cumple todas las reglas y las dos coinciden" };
+        TeclaEnBoton.SetOperativa(_guardar, OperativasPlataforma.Guardar);
         _guardar.ToolTip = CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, (string)_guardar.ToolTip);
         _guardar.Click += async (_, _) => await GuardarAsync();
         // Ctrl+G también guarda aquí, como en los demás diálogos con Guardar (usabilidad/guardar-en-un-paso).

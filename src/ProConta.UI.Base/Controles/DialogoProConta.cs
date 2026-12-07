@@ -78,6 +78,7 @@ public class DialogoProConta : Window
         set
         {
             _botonGuardar = value;
+            if (value is not null) TeclaEnBoton.SetOperativa(value, OperativasPlataforma.Guardar);
             if (value?.ToolTip is string ayuda && !ayuda.Contains(" · ", StringComparison.Ordinal))
                 value.ToolTip = CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, ayuda);
             else if (value is { ToolTip: null })

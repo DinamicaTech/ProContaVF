@@ -90,6 +90,17 @@ public sealed class EdicionCamposTests
     [InlineData(OperativasPlataforma.CerrarPestana, false)]
     public void Las_teclas_de_guardar_recogen_antes_el_campo(string id, bool recoge) => Assert.Equal(recoge, EscuchaAtajos.EsDeGuardar(id));
 
+    [Fact]
+    public void Los_botones_Guardar_ensenan_su_tecla_en_gris_y_la_quitan_sin_operativa() => EnSta(() =>
+    {
+        var boton = new Button { Content = "Guardar" };
+        TeclaEnBoton.SetOperativa(boton, OperativasPlataforma.Guardar);
+        Assert.NotNull(boton.ContentTemplate);
+        Assert.Equal("Guardar", boton.Content);
+        TeclaEnBoton.SetOperativa(boton, null);
+        Assert.Null(boton.ContentTemplate);
+    });
+
     private static void EnSta(Action accion)
     {
         Exception? error = null;

@@ -227,7 +227,7 @@
         <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Cancelar" Command="{Binding DescartarCommand}" ToolTip="Deshace todos los cambios pendientes y deja la ficha como estaba al abrirla (pide confirmación)" />
-          <Button Content="Guardar" Margin="8,0,0,0" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.check}" Command="{Binding GuardarCommand}"
+          <Button Content="Guardar" Margin="8,0,0,0" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.check}" Command="{Binding GuardarCommand}"
                   ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda todos los cambios de la ficha a la vez'}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">

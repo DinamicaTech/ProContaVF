@@ -181,12 +181,12 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Content="Cancelar" Command="{Binding DescartarCommand}" Margin="0,0,8,0" ToolTip="Vuelve a lo guardado de esta factura"
                   Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" />
-          <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda los cambios de esta factura'}"
+          <Button Content="Guardar" Command="{Binding GuardarCommand}" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Margin="0,0,8,0" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda los cambios de esta factura'}"
                   Visibility="{Binding MostrarGuardar, Converter={StaticResource Visible}}" />
-          <Button Content="Guardar y exportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYExportarCommand}"
+          <Button Content="Guardar y exportar" pc:TeclaEnBoton.Operativa="Compras.GuardarYExportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYExportarCommand}"
                   ToolTip="{pc:Tecla Compras.GuardarYExportar, Texto='Guarda los cambios y genera el asiento y el registro del libro de IVA soportado'}"
                   Visibility="{Binding MostrarGuardarYExportar, Converter={StaticResource Visible}}" />
-          <Button Content="Guardar y re-exportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYReexportarCommand}"
+          <Button Content="Guardar y re-exportar" pc:TeclaEnBoton.Operativa="Compras.GuardarYReexportar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarYReexportarCommand}"
                   ToolTip="{pc:Tecla Compras.GuardarYReexportar, Texto='Guarda los cambios y regenera el asiento; si es de un trimestre cerrado, hace contra-asiento y asiento nuevo en el trimestre activo'}"
                   Visibility="{Binding MostrarGuardarYReexportar, Converter={StaticResource Visible}}" />
           <Button Content="Exportar" Style="{StaticResource Boton.Primario}" Command="{Binding ExportarCommand}"
