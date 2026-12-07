@@ -33,7 +33,7 @@ public sealed record EdicionPalabraClaveN43(int? Id, string? Entidad, string? Se
 /// registrar un traspaso entre bancos contra la cuenta puente y mantener las palabras clave desde una línea. Contabilizar, deshacer y
 /// actualizar textos son de <see cref="ServicioConciliacionN43"/>; la reasignación automática, de <see cref="AsignadorCuentasN43"/>.
 /// </summary>
-public sealed class ServicioLineasN43(IBaseDatos bd)
+public sealed partial class ServicioLineasN43(IBaseDatos bd)
 {
     /// <summary>Origen de las imputaciones puestas a mano desde la pantalla.</summary>
     public const string OrigenManual = "MANUAL";
@@ -60,7 +60,7 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
         AsignarAsync(idSociedad, ids, _ => (idIdentidadContable, (string?)null), OrigenManual, actor);
 
     private async Task<ResultadoLineasN43> AsignarAsync(string idSociedad, IReadOnlyCollection<int> ids, Func<LineaEscritura, (int? Identidad, string? Error)> cuenta,
-        string origen, Actor actor)
+        string origen, Actor actor, int? idPalabra = null)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(actor);
@@ -69,7 +69,7 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
             var lineas = await LeerAsync(s, idSociedad, ids);
             // Del ERP solo se admiten, poniendo la cuenta a mano, las aparcadas en la 555 de su banco con un asiento «de banco limpio» que no
             // comparten con otras líneas (norma43/conciliacion 2026-11-29 09:40): al contabilizarlas se sustituye ese asiento.
-            var aparcadasErp = origen == OrigenManual ? await AparcadasErpAsync(s, lineas.Values) : new HashSet<int>();
+            var aparcadasErp = origen is OrigenManual or AsignadorCuentasN43.Origen ? await AparcadasErpAsync(s, lineas.Values) : new HashSet<int>();
             var hechas = new List<int>();
             var recontabilizar = new List<int>();
             var rechazadas = new Dictionary<int, Error>();
@@ -93,7 +93,7 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
                         $"Elige una cuenta del ejercicio {l.Ejercicio} o dala de alta en él (en el buscador, «Crear subcuenta…»).");
                     continue;
                 }
-                await ImputarAsync(s, l, idIdentidad, origen);
+                await ImputarAsync(s, l, idIdentidad, origen, idPalabra);
                 hechas.Add(id);
                 if (l.IdAsiento is not null) recontabilizar.Add(id);
             }
@@ -103,16 +103,16 @@ public sealed class ServicioLineasN43(IBaseDatos bd)
 
     /// <summary>
     /// Pone a la línea la cuenta indicada por el importe entero del movimiento: descarta (sin borrar) sus imputaciones vivas y añade la
-    /// nueva con su origen. No comprueba nada: lo hace quien la llama, dentro de su transacción.
+    /// nueva con su origen (y la palabra clave que la puso, si la hay). No comprueba nada: lo hace quien la llama, dentro de su transacción.
     /// </summary>
-    internal static async Task ImputarAsync(ISesionDatos s, LineaEscritura l, int idIdentidad, string origen)
+    internal static async Task ImputarAsync(ISesionDatos s, LineaEscritura l, int idIdentidad, string origen, int? idPalabra = null)
     {
         await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", l.Id);
         await s.EjecutarAsync(
             "INSERT INTO ImputacionesLineaExtractoBancario (IdLineaExtractoBancario, IdIdentidadContable, Rol, ImporteFirmado, Origen, Confianza, Estado, Concepto, IdCentroCoste, IdPalabraClaveBancaria) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             l.Id, idIdentidad, AsignadorCuentasN43.Rol, l.Sentido == ServicioConciliacionN43.Cargo ? l.Importe : -l.Importe, origen, null, AsignadorCuentasN43.Estado,
-            l.Concepto, null, null);
+            l.Concepto, null, idPalabra);
     }
 
     /// <summary>

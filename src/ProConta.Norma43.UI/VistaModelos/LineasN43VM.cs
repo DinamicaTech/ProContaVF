@@ -70,6 +70,8 @@ public interface IDialogosLineasN43 : IDialogosBase
     bool ConciliarActivo(ActivoN43VM vm) => false;
     /// <summary>Diálogo «Conciliar plataformas» (modal): true si se pulsa «Conciliar».</summary>
     bool ConciliarPlataformas(CobrosPlataformasN43VM vm) => false;
+    /// <summary>Lista de líneas que cambiarían al aplicar palabras clave (modal): true si se pulsa «Aplicar»; en solo consulta, siempre false.</summary>
+    bool RevisarLineas(RevisionLineasN43VM vm) => false;
 }
 
 /// <summary>Una acción del menú contextual: su texto, si se puede y, si no, por qué (en el tooltip).</summary>
@@ -1300,30 +1302,122 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public Task PalabrasClaveAsync() => Ejecutar(async () =>
     {
         if (Seleccion is not [var fila] || _acciones.PalabrasClave is not null) return;
-        var vm = new PalabrasClaveN43VM(_servicio, _dialogos, _contexto.Trabajo.IdSociedad, fila.Datos, ContextoDe(fila.Datos.Ejercicio));
+        var vm = new PalabrasClaveN43VM(_servicio, _dialogos, _contexto.Trabajo.IdSociedad, fila.Datos, ContextoDe(fila.Datos.Ejercicio), _consulta);
         await vm.CargarAsync();
         _dialogos.PalabrasClave(vm);
-        if (!vm.HuboCambios) return;
-        var opcion = fila.Datos.IdAsiento is null
-            ? _dialogos.Preguntar("Aplicar las palabras clave",
-                "Has cambiado palabras clave. Las líneas no cambian hasta que se reasignan: ¿las aplico ahora?", null,
-                new OpcionMensaje("A esta línea", "Vuelve a buscar palabra clave para esta línea (si su cuenta la puso una palabra clave o no tiene)", Principal: true),
-                new OpcionMensaje("A todas las pendientes", "Busca palabra clave para todas las líneas sin cuenta de la sociedad"),
-                new OpcionMensaje("Ahora no", "Podrás hacerlo después con «Reasignar por palabras clave»", Cancelar: true))
-            : 2;
-        if (opcion == 0)
+        if (vm.HuboCambios) await AplicarPalabrasAsync(fila, vm.CuentasCambiadas);
+    }, "guardar las palabras clave");
+
+    /// <summary>
+    /// Tras crear o corregir palabras clave (norma43/asignacion-cuentas/guardar-y-aplicar), la pregunta sale siempre, también si la línea
+    /// está contabilizada o en la 555: a esta línea, a todas las pendientes, a todas las líneas de una palabra clave cuya cuenta ha cambiado,
+    /// o ahora no. Las dos masivas enseñan antes la lista de líneas con «Aplicar» y «Cancelar».
+    /// </summary>
+    private async Task AplicarPalabrasAsync(FilaLineaN43VM fila, IReadOnlyList<PalabraCuentaCambiadaN43> cambiadas)
+    {
+        var opciones = new List<(OpcionMensaje Opcion, Func<Task> Accion)>
+        {
+            (new OpcionMensaje("A esta línea", fila.Datos.Estado == EstadoLineaN43.SinCuenta || fila.Datos.EnPendientes
+                ? "Busca palabra clave para esta línea"
+                : "Vuelve a elegir la palabra clave de esta línea y le pone su cuenta; si está contabilizada, regenera su asiento", Principal: true),
+                () => AplicarALineaAsync(fila)),
+            (new OpcionMensaje("A todas las pendientes", "Busca palabra clave para todas las líneas sin cuenta o en la 555; antes te enseño la lista"),
+                AplicarAPendientesAsync),
+        };
+        foreach (var c in cambiadas)
+            opciones.Add((new OpcionMensaje($"Aplicar a todas ({c.Texto})",
+                $"Pone la {c.Cuenta} a todas las líneas que asignó esta palabra clave, con el criterio de «Asignar cuenta…»; antes te enseño la lista"),
+                () => AplicarATodasAsync(c)));
+        opciones.Add((new OpcionMensaje("Ahora no", "Podrás hacerlo después con «Reasignar por palabras clave»", Cancelar: true), () => Task.CompletedTask));
+        var i = _dialogos.Preguntar("Aplicar las palabras clave",
+            "Has creado o corregido palabras clave. Las líneas no cambian hasta que las apliques: ¿a cuáles?", null, [.. opciones.Select(o => o.Opcion)]);
+        if (i >= 0 && i < opciones.Count) await opciones[i].Accion();
+    }
+
+    private async Task AplicarALineaAsync(FilaLineaN43VM fila)
+    {
+        string texto;
+        IReadOnlyList<int> regenerar;
+        if (fila.Datos.Estado == EstadoLineaN43.SinCuenta || fila.Datos.EnPendientes)
         {
             var r = await _asignador.ReasignarLineasAsync(_contexto.Trabajo, [fila.Id]);
-            await RefrescarLineasAsync([fila.Id]);
-            _contexto.Avisar(r.Texto);
+            (texto, regenerar) = (r.Texto.TrimEnd('.'), r.Recontabilizar);
         }
-        else if (opcion == 1)
+        else
         {
-            var r = await _asignador.AsignarAsync(_contexto.Trabajo);
-            await CargarAsync();
-            _contexto.Avisar(r.Texto);
+            var (r, t) = await _servicio.AplicarPalabraALineaAsync(_contexto.Trabajo.IdSociedad, fila.Datos, _contexto.Actor);
+            (texto, regenerar) = (t, r.Recontabilizar);
+            InformarRechazos("La línea no ha cambiado", r.Rechazadas.ToDictionary(x => x.Key, x => (IReadOnlyList<Error>)[x.Value]), r.Hechas.Count, t);
         }
-    }, "guardar las palabras clave");
+        texto += await RegenerarAsientosAsync(regenerar);
+        await RefrescarLineasAsync([fila.Id]);
+        _contexto.Avisar(texto + ".");
+    }
+
+    private async Task AplicarAPendientesAsync()
+    {
+        var soc = _contexto.Trabajo.IdSociedad;
+        var reciben = (await _asignador.SimularAsync(_contexto.Trabajo)).Lineas.Where(l => l.RecibeCuenta).ToList();
+        if (reciben.Count == 0)
+        {
+            _contexto.Avisar("Ninguna línea sin cuenta ni en la 555 encaja con una palabra clave con cuenta: no hay nada que aplicar.");
+            return;
+        }
+        var lineas = (await _consulta.LineasAsync(soc, null, reciben.Select(l => l.IdLinea).ToList())).ToDictionary(l => l.Id);
+        var cuentas = (await _servicio.PalabrasSociedadAsync(soc)).ToDictionary(p => p.Id, p => p.Cuenta ?? "");
+        var filas = reciben.Where(a => lineas.ContainsKey(a.IdLinea)).Select(a =>
+        {
+            var l = lineas[a.IdLinea];
+            var p = a.Eleccion.Palabra!;
+            return FilaRevisionN43.De(l, cuentas.GetValueOrDefault(p.Id),
+                $"Palabra clave «{p.PalabraClave}»" + (l.AparcadaContabilizada ? "; regenera su asiento de la 555 con esta cuenta" : ""));
+        }).ToList();
+        var vm = new RevisionLineasN43VM("Aplicar a todas las pendientes",
+            "Estas líneas sin cuenta (o aparcadas en la 555) tomarían la cuenta de la palabra clave que encaja con ellas. Revisa que todas sean lo que esperas.",
+            filas, $"Aplicar a {Formatos.Plural(filas.Count, "línea", "líneas")}");
+        if (!_dialogos.RevisarLineas(vm)) return;
+        var ids = filas.Select(f => f.Id).ToList();
+        var r = await _asignador.ReasignarLineasAsync(_contexto.Trabajo, ids);
+        var texto = r.Texto.TrimEnd('.') + await RegenerarAsientosAsync(r.Recontabilizar);
+        await RefrescarLineasAsync([.. ids]);
+        _contexto.Avisar(texto + ".");
+    }
+
+    private async Task AplicarATodasAsync(PalabraCuentaCambiadaN43 c)
+    {
+        var soc = _contexto.Trabajo.IdSociedad;
+        var ids = await _servicio.LineasDePalabraAsync(soc, c.Id);
+        if (ids.Count == 0)
+        {
+            _contexto.Avisar($"La palabra clave {c.Texto} no había asignado ninguna línea: no hay nada que cambiar.");
+            return;
+        }
+        var bloqueos = await _servicio.BloqueosAsync(soc, ids);
+        var lineas = await _consulta.LineasAsync(soc, null, ids);
+        var filas = lineas.OrderBy(l => l.FechaOperacion).Select(l =>
+            bloqueos.TryGetValue(l.Id, out var e) ? FilaRevisionN43.De(l, l.CuentaDestino, "No cambia: " + e.TextoOperador(), noCambia: true)
+            : l.CuentaDestino == c.Cuenta ? FilaRevisionN43.De(l, c.Cuenta, "Ya tiene esta cuenta", noCambia: true)
+            : FilaRevisionN43.De(l, c.Cuenta, l.IdAsiento is null ? "Toma la cuenta nueva" : "Toma la cuenta nueva y se regenera su asiento con el mismo número")).ToList();
+        var cambian = filas.Where(f => !f.NoCambia).Select(f => f.Id).ToList();
+        var vm = new RevisionLineasN43VM($"Aplicar a todas las líneas de {c.Texto}",
+            $"Las líneas que asignó esta palabra clave pasan a la {c.Cuenta}, con el criterio de «Asignar cuenta…». Las que no se pueden tocar salen apagadas y dicen por qué.",
+            filas, $"Aplicar a {Formatos.Plural(cambian.Count, "línea", "líneas")}");
+        if (!_dialogos.RevisarLineas(vm) || cambian.Count == 0) return;
+        var r = await _servicio.AplicarCuentaDePalabraAsync(soc, c.Id, cambian, _contexto.Actor);
+        var texto = $"{c.Cuenta} puesta a {Formatos.Plural(r.Hechas.Count, "línea", "líneas")}" + await RegenerarAsientosAsync(r.Recontabilizar);
+        await RefrescarLineasAsync(cambian);
+        _contexto.Avisar(texto + ".");
+        InformarRechazos("Algunas líneas no han cambiado", r.Rechazadas.ToDictionary(x => x.Key, x => (IReadOnlyList<Error>)[x.Value]), r.Hechas.Count, texto);
+    }
+
+    /// <summary>Regenera el asiento de las líneas contabilizadas que han cambiado de cuenta; devuelve el trozo de texto para el aviso.</summary>
+    private async Task<string> RegenerarAsientosAsync(IReadOnlyList<int> ids)
+    {
+        if (ids.Count == 0) return "";
+        var c = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor);
+        InformarRechazos("Algún asiento no se ha regenerado", c.Rechazadas, c.Hechas, "La cuenta sí se ha asignado");
+        return $"; {Formatos.Plural(c.Hechas, "asiento regenerado", "asientos regenerados")} con la cuenta nueva";
+    }
 
     /// <summary>Doble clic en la línea: su asiento o, si no está contabilizada, el que generaría.</summary>
     public Task VerAsientoAsync(FilaLineaN43VM? fila = null) => Ejecutar(async () =>
