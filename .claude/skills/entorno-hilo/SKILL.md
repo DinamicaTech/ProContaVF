@@ -23,9 +23,9 @@ Procedimiento para trabajar en el equipo del propietario (Windows) sin pisar a o
 
 ## Compilar, probar y arrancar
 
-1. **Cierra antes de compilar.** Cierra `ProContaVF.exe` y los procesos de prueba que hayas lanzado tú; es un entorno de pruebas y no hace falta preguntar:
+1. **Cierra antes de compilar.** Cierra las instancias de pruebas de `ProContaVF.exe` y los procesos de prueba que hayas lanzado tú; no hace falta preguntar. Nunca cierres la de producción, la que corre desde `C:\Docs\ProConta`: es el programa con el que trabaja el propietario. Este comando cierra todas menos esa:
    ```
-   taskkill /IM ProContaVF.exe /F
+   powershell -NoProfile -Command "Get-Process ProContaVF -ErrorAction SilentlyContinue | Where-Object { $_.Path -and -not $_.Path.StartsWith('C:\Docs\ProConta\', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"
    ```
 2. **Compila** desde tu carpeta con `compilar.cmd` (Release x64).
 3. **Pruebas.** Solo las de tu cambio: `probar.cmd cambios` o `probar.cmd area <Área>`. La batería completa (`probar.cmd` sin argumentos) solo cuando el propietario la pide (regla «Pruebas»).
