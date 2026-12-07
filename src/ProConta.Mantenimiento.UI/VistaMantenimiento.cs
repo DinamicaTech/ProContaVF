@@ -209,9 +209,10 @@ public sealed class VistaMantenimiento : UserControl
         var pie = new Border { Style = (Style)FindResource("Barra.Pie") };
         var piePanel = new DockPanel();
         var guardar = new Button { Content = "Guardar", Style = (Style)FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0) };
+        TeclaEnBoton.SetOperativa(guardar, OperativasPlataforma.Guardar);
         guardar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasPlataforma.Guardar, "Guarda los cambios: los del registro y los de sus tablas, o todas las filas de la tabla"));
         guardar.SetBinding(Button.CommandProperty, nameof(_vm.GuardarCommand));
-        var descartar = new Button { Content = "Descartar", Margin = new Thickness(8, 0, 0, 0) };
+        var descartar = new Button { Content = "Cancelar", Margin = new Thickness(8, 0, 0, 0) };
         descartar.SetBinding(ToolTipProperty, TeclaExtension.Enlace(OperativasMantenimiento.Descartar, "Vuelve a los valores guardados"));
         descartar.SetBinding(Button.CommandProperty, nameof(_vm.DescartarCommand));
         DockPanel.SetDock(guardar, Dock.Right);

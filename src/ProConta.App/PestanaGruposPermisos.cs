@@ -11,6 +11,7 @@ using System.Windows.Media;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Resultados;
 using ProConta.Seguridad.Permisos;
+using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Tablas;
 
@@ -194,7 +195,8 @@ internal sealed class PestanaGruposPermisos : IPestanaTrabajo
         DockPanel.SetDock(botones, Dock.Right);
         _cancelar = new Button { Content = "Cancelar", Style = Estilo("Boton"), MinWidth = 80, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Descarta todos los cambios sin guardar de esta pantalla" };
         _cancelar.Click += (_, _) => { Descartar(); _avisar("Cambios de grupos y permisos descartados."); };
-        _guardar = new Button { Content = "Guardar", Style = Estilo("Boton.Primario"), MinWidth = 80, ToolTip = "Enseña lo que cambia para los operadores y guarda todos los cambios de todos los grupos (Ctrl+G)" };
+        _guardar = new Button { Content = "Guardar", Style = Estilo("Boton.Primario"), MinWidth = 80, ToolTip = CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Enseña lo que cambia para los operadores y guarda todos los cambios de todos los grupos") };
+        TeclaEnBoton.SetOperativa(_guardar, OperativasPlataforma.Guardar);
         _guardar.Click += async (_, _) => await GuardarAsync();
         botones.Children.Add(_cancelar);
         botones.Children.Add(_guardar);

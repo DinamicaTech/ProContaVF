@@ -10,6 +10,7 @@ using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Importes;
 using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Comandos;
+using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
 using ProConta.UI.Base.Modelos;
 
@@ -334,7 +335,7 @@ public sealed class BloqueAsientoVM : ModeloVista
 /// plantilla); «Aplicar» copia sus asientos a la rejilla, que se puede cambiar antes de guardar. Guardar está desactivado mientras algo
 /// no cuadra o falta, y su ayuda dice qué. Cancelar no escribe nada.
 /// </summary>
-public sealed class AsientoManualVM : ModeloVista
+public sealed class AsientoManualVM : ModeloVista, IEdicionEnCurso
 {
     /// <summary>Tecla del buscador de los campos con lupa en el catálogo de atajos (F4 por defecto; antes F3), para las ayudas.</summary>
     internal static string TeclaBuscador => CatalogoAtajos.Actual.Tecla(OperativasPlataforma.AbrirBuscador) is { Length: > 0 } t ? t : "la tecla del buscador";
@@ -503,9 +504,29 @@ public sealed class AsientoManualVM : ModeloVista
 
     // ---------- pie ----------
 
-    public bool TieneCambios => _cambios;
-    public bool PuedeGuardar => !_guardando && PorQueNoGuardar is null;
-    public string AyudaGuardar => PorQueNoGuardar ?? (Bloques.Count > 1 ? CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, $"Guarda los {Bloques.Count} asientos juntos") : CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda el asiento"));
+    public bool TieneCambios => _cambios || _campoEnEdicion is not null;
+
+    /// <summary>
+    /// Con un campo a medio escribir, Guardar se activa desde la primera tecla: al pulsarlo se recoge el campo y, si el asiento aún no se
+    /// puede guardar (no cuadra, falta la cuenta…), lo dice el pie (usabilidad/guardar-en-un-paso).
+    /// </summary>
+    public bool PuedeGuardar => !_guardando && (_campoEnEdicion is not null && !SoloLectura || PorQueNoGuardar is null);
+
+    private string? _campoEnEdicion;
+
+    /// <summary>Campo que se está escribiendo (cuenta, Debe, Haber…): cuenta como cambio desde la primera tecla.</summary>
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (_campoEnEdicion == value) return;
+            _campoEnEdicion = value;
+            Avisar(nameof(CampoEnEdicion), nameof(TieneCambios), nameof(PuedeGuardar), nameof(AyudaGuardar));
+        }
+    }
+
+    public string AyudaGuardar => (_campoEnEdicion is null ? PorQueNoGuardar : null) ?? (Bloques.Count > 1 ? CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, $"Guarda los {Bloques.Count} asientos juntos") : CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda el asiento"));
     public string? ErrorGuardado { get => _errorGuardado; private set => Fijar(ref _errorGuardado, value); }
     public ICommand GuardarCommand { get; }
     public ICommand CancelarCommand { get; }

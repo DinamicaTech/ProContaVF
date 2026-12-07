@@ -344,7 +344,7 @@
                 Visibility="{Binding HayEdicion, Converter={StaticResource Visible}}">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Cancelar" Command="{Binding CancelarFichaCommand}" ToolTip="{pc:Tecla Diario.CancelarFicha, Texto='Descarta los cambios de esta ficha'}" ToolTipService.ShowOnDisabled="True" />
-            <Button Content="Guardar" Command="{Binding GuardarFichaCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" ToolTip="{Binding AyudaGuardarFicha}" ToolTipService.ShowOnDisabled="True" />
+            <Button Content="Guardar" Command="{Binding GuardarFichaCommand}" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" ToolTip="{Binding AyudaGuardarFicha}" ToolTipService.ShowOnDisabled="True" />
           </StackPanel>
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">

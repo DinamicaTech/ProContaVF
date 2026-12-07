@@ -4,6 +4,7 @@ using ProConta.Compras.Facturas;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.UI.Base.Comandos;
+using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
 using ProConta.UI.Base.Modelos;
 
@@ -165,7 +166,7 @@ public sealed class DesgloseVM : ModeloVista
 /// imputación, importes por tipo de IVA (o un solo importe en importación), retención, suplido, moneda y notas, con la
 /// confianza de cada campo reconocido. Los cambios se guardan al cambiar de factura, sin preguntar.
 /// </summary>
-public sealed class FichaCompraVM : ModeloVista
+public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 {
     private IReadOnlyList<ProveedorFicha> _proveedores;
     private string? _cuentaProveedorNueva;
@@ -282,7 +283,42 @@ public sealed class FichaCompraVM : ModeloVista
     public FacturaCompra Factura { get; private set; }
     public bool SoloLectura { get; }
     public bool Editable => !SoloLectura;
-    public bool TieneCambios { get => _tieneCambios; private set => Fijar(ref _tieneCambios, value); }
+    /// <summary>Hay cambios sin guardar, contando el campo que se está escribiendo (Guardar se activa con la primera tecla).</summary>
+    public bool TieneCambios
+    {
+        get => _tieneCambios || _campoEnEdicion is not null;
+        private set
+        {
+            if (_tieneCambios == value) return;
+            _tieneCambios = value;
+            Avisar();
+        }
+    }
+
+    private string? _campoEnEdicion;
+
+    /// <inheritdoc />
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (_campoEnEdicion == value) return;
+            var antes = TieneCambios;
+            _campoEnEdicion = value;
+            Avisar(nameof(CampoEnEdicion));
+            if (antes != TieneCambios) Avisar(nameof(TieneCambios));
+        }
+    }
+
+    /// <summary>Campos de texto cuyo cambio no toca el asiento de la factura (el resto sí: NIF, número, fecha, importes, cuentas, concepto…).</summary>
+    private static readonly HashSet<string> CamposSinAsiento = new(StringComparer.Ordinal) { nameof(Notas) };
+
+    /// <summary>
+    /// Se está escribiendo un campo que, al guardarlo, cambiaría el asiento: en una factura contabilizada, Guardar pasa a «Guardar y
+    /// re-exportar» desde la primera tecla (usabilidad/guardar-en-un-paso).
+    /// </summary>
+    public bool EdicionAfectaAlAsiento => _campoEnEdicion is { } c && !CamposSinAsiento.Contains(c);
 
     public IReadOnlyList<OpcionFicha<OperacionCompra>> Operaciones { get; }
     public IReadOnlyList<OpcionFicha<ProductoCompra?>> Productos { get; }

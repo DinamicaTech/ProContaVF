@@ -149,7 +149,12 @@ public partial class VentanaPrincipal : Window
     {
         _entorno = entorno;
         AlternarNavegacionCommand = new ComandoDelegado(_ => AlternarNavegacion());
-        GuardarActivaCommand = new ComandoDelegado(() => { if (_area?.Activa is { TieneCambios: true } p) _ = p.GuardarAsync(); });
+        // Recoge antes el campo que se está escribiendo (usabilidad/guardar-en-un-paso): Ctrl+G guarda sin salir de él.
+        GuardarActivaCommand = new ComandoDelegado(() =>
+        {
+            if (!EdicionCampos.Recoger(Keyboard.FocusedElement as DependencyObject, out var motivo)) { if (motivo is not null) _area?.Avisar(motivo); return; }
+            if (_area?.Activa is { TieneCambios: true } p) _ = p.GuardarAsync();
+        });
         CerrarActivaCommand = new ComandoDelegado(() => { if (_area?.Lista.FirstOrDefault(p => p.Activa) is { Cerrable: true } p) p.CerrarCommand.Execute(null); });
         CerrarTodasCommand = new ComandoDelegado(() => { if (_area?.HayCerrables == true) _ = _area.CerrarTodasAsync(TextosCambios.CerrarTodas); });
         InitializeComponent();

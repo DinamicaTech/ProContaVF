@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using ProConta.UI.Base.Controles;
 
 namespace ProConta.UI.Base.Atajos;
 
@@ -44,6 +45,7 @@ public static class EscuchaAtajos
     public static void Instalar(Window ventana, Func<DependencyObject?>? raizActiva = null, Action<string>? avisar = null, CatalogoAtajos? catalogo = null)
     {
         ArgumentNullException.ThrowIfNull(ventana);
+        EdicionCampos.Instalar();
         ventana.PreviewKeyDown += (_, e) =>
         {
             if (e.Handled) return;
@@ -59,9 +61,21 @@ public static class EscuchaAtajos
         if (!catalogo.UsaTecla(tecla)) return false;
         if (Buscar(ventana, foco, raizActiva, catalogo, tecla) is not { } atajo) return false;
         e.Handled = true;
+        // Guardar en un paso (usabilidad/guardar-en-un-paso): una tecla de guardar recoge antes el campo que se está escribiendo.
+        if (EsDeGuardar(atajo.Id) && !EdicionCampos.Recoger(foco, out var motivo))
+        {
+            avisar?.Invoke(motivo ?? "No he guardado: termina el campo que estabas escribiendo.");
+            return true;
+        }
         Ejecutar(atajo, catalogo, tecla, avisar);
         return true;
     }
+
+    /// <summary>
+    /// Operativa que guarda (Guardar del contenedor, «Guardar y exportar»…): antes de ejecutarla se recoge el campo en edición
+    /// (usabilidad/guardar-en-un-paso 2026-12-07).
+    /// </summary>
+    public static bool EsDeGuardar(string id) => id == OperativasPlataforma.Guardar || id.Contains(".Guardar", StringComparison.Ordinal);
 
     /// <summary>El <see cref="Atajo"/> que atiende la tecla: del foco hacia arriba, después la pestaña activa y por último la ventana.</summary>
     public static Atajo? Buscar(Window ventana, DependencyObject? foco, DependencyObject? raizActiva, CatalogoAtajos catalogo, string tecla)

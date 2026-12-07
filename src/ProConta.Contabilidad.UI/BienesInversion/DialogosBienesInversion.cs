@@ -160,6 +160,7 @@ public sealed class DialogosBienesInversion(Func<Window?> propietario) : IDialog
         d.Content = panel;
         decimal? valor = null;
         var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el % y recalcula la regularización" };
+        d.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
         aceptar.Click += (_, _) =>
         {
@@ -185,6 +186,7 @@ public sealed class DialogosBienesInversion(Func<Window?> propietario) : IDialog
         panel.Children.Add(lista);
         d.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el activo del bien" };
+        d.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
         aceptar.Click += (_, _) => d.DialogResult = true;
         cancelar.Click += (_, _) => d.DialogResult = false;
@@ -208,6 +210,7 @@ public sealed class DialogosBienesInversion(Func<Window?> propietario) : IDialog
         d.Content = panel;
         int? valor = null;
         var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el año y recalcula el periodo del bien" };
+        d.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
         aceptar.Click += (_, _) =>
         {

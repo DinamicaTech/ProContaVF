@@ -48,7 +48,7 @@ public sealed class AccionesPlantillas
 /// elegida (<see cref="FichaPlantillaVM"/>) con Guardar y Cancelar al pie; el menú contextual de la lista; y la pregunta Guardar / Descartar /
 /// Seguir editando al cambiar de plantilla con cambios.
 /// </summary>
-public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
+public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento, IEdicionEnCurso
 {
     private readonly IAlmacenPlantillas _almacen;
     private readonly ContextoMantenimiento _contexto;
@@ -240,7 +240,26 @@ public sealed class EditorPlantillasVM : ModeloVista, IEditorMantenimiento
     // ================= IEditorMantenimiento =================
 
     public object Vista => _vista ??= _crearVista(this);
-    public bool TieneCambios => _ficha?.TieneCambios == true;
+    public bool TieneCambios => _ficha?.TieneCambios == true || _ficha is not null && _campoEnEdicion is not null;
+
+    private string? _campoEnEdicion;
+
+    /// <summary>Datos del ejemplo (ejercicio y cuentas de prueba): no son de la plantilla y no activan Guardar.</summary>
+    private static readonly HashSet<string> CamposDelEjemplo = new(StringComparer.Ordinal)
+        { nameof(FichaPlantillaVM.EjercicioEjemplo), nameof(FichaPlantillaVM.CuentaCuadres), nameof(FichaPlantillaVM.CuentaTesoreria) };
+
+    /// <summary>Campo de la plantilla que se está escribiendo: cuenta como cambio desde la primera tecla (usabilidad/guardar-en-un-paso).</summary>
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (value is not null && CamposDelEjemplo.Contains(value)) value = null;
+            if (_campoEnEdicion == value) return;
+            _campoEnEdicion = value;
+            Avisar(nameof(TieneCambios), nameof(TextoCambios));
+        }
+    }
     public string TextoCambios => TieneCambios ? $"«{_ficha!.Titulo}»: cambios sin guardar" : "Sin cambios";
 
     public IReadOnlyList<string> DescribirCambios() =>

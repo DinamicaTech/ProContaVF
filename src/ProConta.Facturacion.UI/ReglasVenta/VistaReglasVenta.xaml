@@ -92,7 +92,7 @@
       </DockPanel>
     </Border>
 
-    <!-- Pie: cambios o error, Descartar y Guardar -->
+    <!-- Pie: cambios o error, Cancelar y Guardar -->
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0" Command="{Binding GuardarCommand}" ToolTipService.ShowOnDisabled="True"
@@ -102,7 +102,7 @@
             <TextBlock Text="{pc:Tecla Contenedor.Guardar}" Margin="8,0,0,0" Opacity="0.75" FontFamily="{StaticResource Fuente.Mono}" FontSize="{StaticResource Letra.Pequena}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button DockPanel.Dock="Right" Content="Descartar" Command="{Binding DescartarCommand}" ToolTipService.ShowOnDisabled="True"
+        <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding DescartarCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="{pc:Tecla ParametrosYTablas.Descartar, Texto='Vuelve a los valores guardados y quita las reglas nuevas sin guardar'}" />
         <TextBlock Text="{Binding MensajePie}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0">
           <TextBlock.Style>

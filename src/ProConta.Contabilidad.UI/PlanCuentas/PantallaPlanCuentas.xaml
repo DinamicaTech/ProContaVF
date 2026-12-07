@@ -181,8 +181,8 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                   <Button Content="Cancelar" Style="{StaticResource Boton}" Command="{Binding CancelarCommand}" Margin="0,0,8,0" MinWidth="80"
                           ToolTip="Descarta los cambios y deja la ficha como estaba" />
-                  <Button Content="Guardar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarCommand}" MinWidth="80" ToolTipService.ShowOnDisabled="True"
-                          ToolTip="Guarda nombre, descripción y centro de coste en el ejercicio de trabajo y en los posteriores (Ctrl+G). No se deja mientras haya un aviso en rojo" />
+                  <Button Content="Guardar" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarCommand}" MinWidth="80" ToolTipService.ShowOnDisabled="True"
+                          ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda nombre, descripción y centro de coste en el ejercicio de trabajo y en los posteriores. No se deja mientras haya un aviso en rojo'}" />
                 </StackPanel>
                 <TextBlock Text="{Binding PieFicha}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
               </DockPanel>

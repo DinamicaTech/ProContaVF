@@ -141,6 +141,7 @@ public sealed class AreaTrabajo : IAnfitrionPestanas, INotifyPropertyChanged
     internal async void PedirCierre(PestanaContenedor p)
     {
         if (!p.Cerrable) return;
+        RecogerCampoEnEdicion();
         if (!p.Pantalla.TieneCambios)
         {
             Quitar(p);
@@ -163,6 +164,12 @@ public sealed class AreaTrabajo : IAnfitrionPestanas, INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Recoge el campo que se está escribiendo para que su cambio cuente en el aviso de cerrar o salir (usabilidad/guardar-en-un-paso).
+    /// Si el campo no lo acepta, su valor sigue a medias y el aviso no lo incluye, como antes.
+    /// </summary>
+    private static bool RecogerCampoEnEdicion() => EdicionCampos.Recoger(Keyboard.FocusedElement as DependencyObject, out _);
+
     /// <summary>Hay alguna pestaña que se puede cerrar (todas menos Inicio).</summary>
     public bool HayCerrables => Lista.Any(p => p.Cerrable);
 
@@ -170,8 +177,11 @@ public sealed class AreaTrabajo : IAnfitrionPestanas, INotifyPropertyChanged
     /// Salida de la aplicación: con cambios pendientes ofrece guardarlos todos, salir sin guardar o seguir trabajando.
     /// Devuelve true si se puede salir.
     /// </summary>
-    internal async Task<bool> PuedeSalirAsync() =>
-        await ResolverCambiosAsync(Lista.Where(p => p.Pantalla.TieneCambios).ToList(), TextosCambios.Salir) != DecisionCambios.SeguirTrabajando;
+    internal async Task<bool> PuedeSalirAsync()
+    {
+        RecogerCampoEnEdicion();
+        return await ResolverCambiosAsync(Lista.Where(p => p.Pantalla.TieneCambios).ToList(), TextosCambios.Salir) != DecisionCambios.SeguirTrabajando;
+    }
 
     /// <summary>
     /// Cierra todas las pestañas menos Inicio (plataforma/contenedor 2026-11-28): «Cerrar todas las pestañas menos Inicio»
@@ -181,6 +191,7 @@ public sealed class AreaTrabajo : IAnfitrionPestanas, INotifyPropertyChanged
     internal async Task<bool> CerrarTodasAsync(TextosCambios textos)
     {
         var cerrables = Lista.Where(p => p.Cerrable).ToList();
+        RecogerCampoEnEdicion();
         var decision = await ResolverCambiosAsync(cerrables.Where(p => p.Pantalla.TieneCambios).ToList(), textos);
         if (decision == DecisionCambios.SeguirTrabajando) return false;
         foreach (var p in cerrables)

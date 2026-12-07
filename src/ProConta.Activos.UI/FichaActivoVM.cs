@@ -60,7 +60,7 @@ public sealed record FilaAmortizacionVM(string Ejercicio, string Dias, string Cu
 /// Ficha de un activo en su pestaña (activos 2026-11-17 18:50): cabecera con nombre, código, tipo, estado, centro y actividad; indicadores del ejercicio de
 /// trabajo y los apartados Datos (con Guardar y Cancelar al pie), Cuenta de resultados, Facturas, Ventas, Subcuentas y Amortización. Un activo ajeno solo tiene Datos.
 /// </summary>
-public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo
+public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo, IEdicionEnCurso
 {
     private static readonly CultureInfo Es = Formatos.Cultura;
     private static readonly string[] Meses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -112,7 +112,21 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         _modulo.FichaCerrada(this);
     }
 
-    public bool TieneCambios => _original is not null && !_cargando && Construir() is var d && d != _original;
+    public bool TieneCambios => _original is not null && !_cargando && (_campoEnEdicion is not null || Construir() is var d && d != _original);
+
+    private string? _campoEnEdicion;
+
+    /// <summary>Campo que se está escribiendo: cuenta como cambio desde la primera tecla (usabilidad/guardar-en-un-paso).</summary>
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (_campoEnEdicion == value) return;
+            _campoEnEdicion = value;
+            Avisar(nameof(TieneCambios), nameof(Ayuda), nameof(PieDatos));
+        }
+    }
 
     public IReadOnlyList<string> DescribirCambios() => TieneCambios ? [$"Datos de {Titulo} sin guardar"] : [];
 

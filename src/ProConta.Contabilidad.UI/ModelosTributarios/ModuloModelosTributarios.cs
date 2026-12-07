@@ -329,6 +329,7 @@ public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDia
         IReadOnlyCollection<string>? r = null;
         var guardar = new Button { Content = "Guardar", Style = (Style)dlg.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
             ToolTip = "Guarda los modelos que presenta esta sociedad" };
+        dlg.BotonGuardar = guardar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
         guardar.Click += (_, _) => { r = casillas.Where(x => x.Casilla.IsChecked == true).Select(x => x.Id).ToList(); dlg.DialogResult = true; };
         cancelar.Click += (_, _) => dlg.DialogResult = false;

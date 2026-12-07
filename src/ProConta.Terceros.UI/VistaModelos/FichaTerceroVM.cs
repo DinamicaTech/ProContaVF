@@ -23,7 +23,7 @@ namespace ProConta.Terceros.UI.VistaModelos;
 /// Identidad, Contacto, Roles, Perfiles, Ventas, Compras, Contabilidad, Notas, Documentos e Historial; barra al pie con
 /// Guardar, Descartar y los cambios pendientes. Todo se guarda junto, en una transacción, con el repositorio del ente.
 /// </summary>
-public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotifyDataErrorInfo
+public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotifyDataErrorInfo, IEdicionEnCurso
 {
     private readonly ModuloTerceros? _modulo;
     private Tercero _original;
@@ -401,8 +401,22 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private IReadOnlyList<CambioFicha> _cambios = [];
     public IReadOnlyList<CambioFicha> Cambios { get => _cambios; private set => Fijar(ref _cambios, value); }
-    public bool TieneCambios => _cambios.Count > 0;
-    public string TextoCambios => Formatos.Plural(_cambios.Count, "cambio sin guardar", "cambios sin guardar");
+    public bool TieneCambios => _cambios.Count > 0 || _campoEnEdicion is not null;
+    public string TextoCambios => Formatos.Plural(Math.Max(_cambios.Count, _campoEnEdicion is null ? 0 : 1), "cambio sin guardar", "cambios sin guardar");
+
+    private string? _campoEnEdicion;
+
+    /// <summary>Campo que se está escribiendo: cuenta como cambio desde la primera tecla (usabilidad/guardar-en-un-paso).</summary>
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (_campoEnEdicion == value) return;
+            _campoEnEdicion = value;
+            Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Ayuda));
+        }
+    }
     private bool _verCambios;
     public bool VerCambios { get => _verCambios; set => Fijar(ref _verCambios, value); }
 

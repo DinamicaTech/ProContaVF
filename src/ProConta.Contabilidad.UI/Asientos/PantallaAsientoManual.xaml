@@ -28,7 +28,7 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Content="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource Boton}" Margin="0,0,8,0" IsCancel="False"
                   ToolTip="Cierra sin guardar: no se graba nada" />
-          <Button Content="Guardar" Command="{Binding GuardarCommand}" Style="{StaticResource Boton.Primario}"
+          <Button Content="Guardar" Command="{Binding GuardarCommand}" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Style="{StaticResource Boton.Primario}"
                   ToolTip="{Binding AyudaGuardar}" ToolTipService.ShowOnDisabled="True" />
         </StackPanel>
         <TextBlock Text="{Binding ErrorGuardado}" Foreground="{StaticResource Pincel.RojoError}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"
