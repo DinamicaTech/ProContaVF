@@ -295,7 +295,7 @@
           <Button Content="Cancelar" Style="{StaticResource Boton}" Command="{Binding CancelarCommand}" Margin="0,0,8,0" MinWidth="80"
                   ToolTip="Deshace los cambios que no has guardado y vuelve a lo guardado" />
           <Button Content="Guardar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarCommand}" MinWidth="80"
-                  ToolTip="Guarda los datos del activo (Ctrl+G). Si cambias el tipo o la marca de ajeno, antes te enseña qué pasará con sus subcuentas" />
+                  ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda los datos del activo. Si cambias el tipo o la marca de ajeno, antes te enseña qué pasará con sus subcuentas'}" />
         </StackPanel>
         <TextBlock Text="{Binding PieDatos}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding PieDatos}" />
       </DockPanel>

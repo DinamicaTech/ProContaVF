@@ -222,15 +222,18 @@
         </DockPanel>
       </Border>
 
-      <!-- Barra fija al pie: Guardar, Descartar y cambios pendientes -->
+      <!-- Barra fija al pie: cambios pendientes a la izquierda; Cancelar y Guardar a la derecha, como en todas las pantallas (usabilidad/guardar-en-un-paso) -->
       <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}" Background="{StaticResource Pincel.AvisoSuave}">
+        <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Cancelar" Command="{Binding DescartarCommand}" ToolTip="Deshace todos los cambios pendientes y deja la ficha como estaba al abrirla (pide confirmación)" />
+          <Button Content="Guardar" Margin="8,0,0,0" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.check}" Command="{Binding GuardarCommand}"
+                  ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda todos los cambios de la ficha a la vez'}" />
+        </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <Button Content="Guardar" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.check}" Command="{Binding GuardarCommand}"
-                  ToolTip="Guarda todos los cambios de la ficha a la vez (Ctrl+G o Ctrl+S)" />
-          <Button Content="Descartar" Margin="8,0,0,0" Command="{Binding DescartarCommand}" ToolTip="Deshace todos los cambios pendientes y deja la ficha como estaba al abrirla (pide confirmación)" />
-          <TextBlock Text="{Binding TextoCambios}" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Aviso}"
+          <TextBlock Text="{Binding TextoCambios}" Margin="0,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Aviso}"
                      Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" />
-          <TextBlock Text="Sin cambios pendientes" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}"
+          <TextBlock Text="Sin cambios pendientes" Margin="0,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}"
                      Visibility="{Binding TieneCambios, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
           <Button x:Name="BotonVerCambios" Style="{StaticResource Boton.Enlace}" Content="Ver cuáles" Margin="8,0,0,0" Command="{Binding VerCambiosCommand}" VerticalAlignment="Center"
                   Visibility="{Binding TieneCambios, Converter={StaticResource Visible}}" ToolTip="{pc:Tecla Terceros.VerCambios, Texto='Muestra la lista de cambios pendientes de guardar'}" />
@@ -248,6 +251,7 @@
           </Popup>
           <TextBlock Text="Guardando…" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}" Visibility="{Binding Guardando, Converter={StaticResource Visible}}" />
         </StackPanel>
+        </DockPanel>
       </Border>
 
       <TabControl x:Name="Pestanas" SelectedIndex="{Binding PestanaActiva}" Padding="0">

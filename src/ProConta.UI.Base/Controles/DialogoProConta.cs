@@ -1,5 +1,9 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
 using System.Windows.Input;
+using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Comandos;
 
 namespace ProConta.UI.Base.Controles;
@@ -13,6 +17,7 @@ public class DialogoProConta : Window
     static DialogoProConta()
     {
         DefaultStyleKeyProperty.OverrideMetadata(typeof(DialogoProConta), new FrameworkPropertyMetadata(typeof(DialogoProConta)));
+        EdicionCampos.Instalar();
     }
 
     public static readonly DependencyProperty BotonesProperty = DependencyProperty.Register(nameof(Botones), typeof(object), typeof(DialogoProConta), new PropertyMetadata(null));
@@ -59,6 +64,46 @@ public class DialogoProConta : Window
         MaxWidth = area.Width;
         MaxHeight = area.Height;
         WindowState = WindowState.Maximized;
+    }
+
+    private Button? _botonGuardar;
+
+    /// <summary>
+    /// Botón principal del diálogo cuando es de guardar (Guardar, Guardar y aplicar…). Ctrl+G (la tecla Guardar del catálogo de atajos)
+    /// lo pulsa después de recoger el campo que se está escribiendo, y su ayuda muestra la tecla (usabilidad/guardar-en-un-paso 2026-12-07).
+    /// </summary>
+    public Button? BotonGuardar
+    {
+        get => _botonGuardar;
+        set
+        {
+            _botonGuardar = value;
+            if (value?.ToolTip is string ayuda && !ayuda.Contains(" · ", StringComparison.Ordinal))
+                value.ToolTip = CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, ayuda);
+            else if (value is { ToolTip: null })
+                value.ToolTip = CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda lo que has escrito y cierra");
+        }
+    }
+
+    /// <summary>
+    /// Guardar en un paso: Ctrl+G pulsa <see cref="BotonGuardar"/> y Enter, antes de aceptar con el botón principal, recoge el campo que
+    /// se está escribiendo. Si el campo no acepta su valor, no se acepta y el campo enseña su error.
+    /// </summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Handled) return;
+        var foco = Keyboard.FocusedElement as DependencyObject;
+        if (_botonGuardar is not null && CatalogoAtajos.Actual.Coincide(OperativasPlataforma.Guardar, e))
+        {
+            e.Handled = true;
+            if (!EdicionCampos.Recoger(foco, out _)) return;
+            if (_botonGuardar is { IsEnabled: true, IsVisible: true } && new ButtonAutomationPeer(_botonGuardar).GetPattern(PatternInterface.Invoke) is IInvokeProvider pulsar)
+                pulsar.Invoke();
+            return;
+        }
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && foco is TextBox { AcceptsReturn: false } && !EdicionCampos.Recoger(foco, out _))
+            e.Handled = true;
     }
 
     /// <summary>

@@ -195,6 +195,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
             ToolTip = "Guarda el texto clave en la empresa" };
+        dialogo.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No guarda nada" };
         void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
         aceptar.Click += async (_, _) =>
@@ -234,6 +235,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
             ToolTip = "Guarda el nombre comercial en la ficha del proveedor" };
+        dialogo.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
         aceptar.Click += async (_, _) =>
         {
@@ -382,6 +384,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
             ToolTip = "Guarda la marca o la regla" };
+        dialogo.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
         aceptar.Click += (_, _) => dialogo.DialogResult = true;
         cancelar.Click += (_, _) => dialogo.DialogResult = false;

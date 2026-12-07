@@ -298,6 +298,7 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         panel.Children.Add(aviso);
         d.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el cambio" };
+        d.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
         aceptar.Click += (_, _) =>
         {
@@ -385,6 +386,7 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         cuerpo.Children.Add(texto);
         d.Content = cuerpo;
         var guardar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda la casilla y las notas del cuadre" };
+        d.BotonGuardar = guardar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar el cuadre" };
         guardar.Click += (_, _) => d.DialogResult = true;
         cancelar.Click += (_, _) => d.DialogResult = false;

@@ -139,7 +139,7 @@
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
                   <Button Content="Guardar el apartado" Style="{StaticResource Boton.Primario}" Margin="0,0,8,0"
                           Command="{Binding DataContext.GuardarApartadoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTipService.ShowOnDisabled="True"
-                          ToolTip="Guarda el texto de este apartado para este ejercicio (sale en el PDF de las cuentas)" />
+                          ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda el texto de este apartado para este ejercicio (sale en el PDF de las cuentas)'}" />
                   <Button Content="Volver al texto propuesto" Style="{StaticResource Boton}"
                           Command="{Binding DataContext.PropuestoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="Borra el texto guardado y vuelve al que propone el programa con las cifras de ahora" />

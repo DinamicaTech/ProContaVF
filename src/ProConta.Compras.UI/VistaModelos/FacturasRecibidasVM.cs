@@ -746,8 +746,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     /// <summary>La factura de la ficha está contabilizada (por ProContaVF o en el ERP).</summary>
     public bool FichaExportada => _ficha?.Factura.Contabilizada == true;
 
-    /// <summary>Los cambios de la ficha de una contabilizada tocan su asiento: se guardan re-exportando.</summary>
-    public bool CambiosAfectanAlAsiento => _ficha is { TieneCambios: true } f && FichaExportada && FacturaCompra.AfectaAlAsiento(f.Factura, f.Construir());
+    /// <summary>
+    /// Los cambios de la ficha de una contabilizada tocan su asiento: se guardan re-exportando. El campo que se está escribiendo cuenta
+    /// desde la primera tecla si es de los que tocan el asiento (usabilidad/guardar-en-un-paso).
+    /// </summary>
+    public bool CambiosAfectanAlAsiento => _ficha is { TieneCambios: true } f && FichaExportada
+        && (f.EdicionAfectaAlAsiento || FacturaCompra.AfectaAlAsiento(f.Factura, f.Construir()));
 
     /// <summary>Pie de la ficha: los botones de los campos en edición y, sin cambios, Exportar o Deshacer exportación.</summary>
     public bool HayBotonesFicha => _ficha is { Editable: true } f && (f.TieneCambios || PuedeContabilizar);

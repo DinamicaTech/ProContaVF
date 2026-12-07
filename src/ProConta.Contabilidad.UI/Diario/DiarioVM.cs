@@ -7,6 +7,7 @@ using ProConta.Contabilidad.Mayor;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
+using ProConta.UI.Base.Atajos;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
@@ -1009,7 +1010,7 @@ public sealed class DiarioVM : ModeloVista
     public bool PuedeGuardarFicha => FichaCambiada && CambioFicha() is not null;
     public string AyudaGuardarFicha => !FichaCambiada ? "No hay cambios que guardar"
         : CambioFicha() is null ? "La fecha de vencimiento no se entiende: escribe dd/mm/aaaa, o déjala vacía"
-        : "Guarda los cambios del apunte por el motor de asientos, que los anota en el historial (Ctrl+G); pide el motivo salvo que solo cambie el punteo";
+        : CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda los cambios del apunte por el motor de asientos, que los anota en el historial; pide el motivo salvo que solo cambie el punteo");
 
     /// <summary>La ficha tiene cambios sin guardar (la pestaña lo enseña y pregunta al cerrar).</summary>
     public bool TieneCambios => FichaCambiada;

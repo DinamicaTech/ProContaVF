@@ -40,7 +40,7 @@ public sealed record DesgloseVM(string Tipo, string Base, string Cuota);
 /// se ve en solo lectura y solo se cambian sus notas internas. Con la casilla «Periódica» (facturacion/programadas) el
 /// mismo editor edita una factura programada: la factura es su plantilla y la pestaña «Programación», su cadencia.
 /// </summary>
-public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo
+public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INotifyDataErrorInfo, IEdicionEnCurso
 {
     private readonly ModuloFacturacion _modulo;
     private readonly ServiciosFacturacion _s;
@@ -114,7 +114,21 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
                               : EsBorrador ? "Borrador de factura de venta" : $"Factura {_f.Rotulo} ({TextosEstado.Texto(_f.Estado).ToLowerInvariant()})") +
                            (TieneCambios ? ". Cambios sin guardar" : "");
     public string Icono => "doc";
-    public bool TieneCambios => !_cargando && Firma() != _firmaGuardada;
+    public bool TieneCambios => !_cargando && (_campoEnEdicion is not null || Firma() != _firmaGuardada);
+
+    private string? _campoEnEdicion;
+
+    /// <summary>Campo que se está escribiendo: cuenta como cambio desde la primera tecla (usabilidad/guardar-en-un-paso).</summary>
+    public string? CampoEnEdicion
+    {
+        get => _campoEnEdicion;
+        set
+        {
+            if (_campoEnEdicion == value) return;
+            _campoEnEdicion = value;
+            Cambio();
+        }
+    }
     public bool GuardadoFallido { get => _guardadoFallido; private set => Fijar(ref _guardadoFallido, value); }
     public object Vista => _vista ??= new Vistas.VistaEditorFactura { DataContext = this };
 
@@ -144,10 +158,11 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
     public bool PuedeGuardar => TieneCambios && _puedeEditar;
     public bool PuedeRectificar => _puedeRectificar && _f.Estado == EstadoFactura.Validada && !_f.EsRectificativa && !_cargando;
     public string TextoGuardar => Editable ? "Guardar" : "Guardar notas";
-    public string AyudaGuardar => _p is not null ? "Guarda la programada; los cambios solo afectan a las facturas que se generen después (Ctrl+G)"
-        : EsBorrador ? "Guarda el borrador sin numerarlo (Ctrl+G)"
-        : _validadaModificable ? "Guarda los cambios de la factura; si afectan al asiento, antes avisa de cómo se deshace su exportación (Ctrl+G)"
-        : "Guarda las notas internas (Ctrl+G)";
+    public string AyudaGuardar => CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar,
+        _p is not null ? "Guarda la programada; los cambios solo afectan a las facturas que se generen después"
+        : EsBorrador ? "Guarda el borrador sin numerarlo"
+        : _validadaModificable ? "Guarda los cambios de la factura; si afectan al asiento, antes avisa de cómo se deshace su exportación"
+        : "Guarda las notas internas");
     public string TextoEliminar => _p is not null ? "Eliminar programada" : EsRectificativa ? "Eliminar rectificativa" : "Eliminar borrador";
     public string AyudaEliminar => _p is not null ? "Borra la programada si aún no ha generado ninguna factura; si ya tiene, páusala" : "Borra el borrador; no consume número";
     public string AyudaDuplicar => _p is not null ? "Crea otra programada igual, pausada y sin facturas generadas" : "Crea otro borrador con el mismo cliente y líneas, sin número ni fechas";

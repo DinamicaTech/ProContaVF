@@ -221,6 +221,7 @@ public sealed partial class DialogosLineasN43(ICatalogoCuentas cuentas, Func<Win
         var botonesForm = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var guardar = new Button { Content = "Guardar la palabra clave", Style = S("Boton.Primario"), Margin = new Thickness(0, 0, 8, 0),
             ToolTip = "Guarda la palabra clave; las líneas no cambian hasta reasignarlas (al cerrar te lo ofrezco)" };
+        d.BotonGuardar = guardar;
         var nueva = new Button { Content = "Empezar una nueva", Style = S("Boton.Fantasma"), ToolTip = "Vacía el formulario para crear otra palabra clave" };
         guardar.Click += async (_, _) => await vm.GuardarAsync();
         nueva.Click += (_, _) => vm.Nueva();

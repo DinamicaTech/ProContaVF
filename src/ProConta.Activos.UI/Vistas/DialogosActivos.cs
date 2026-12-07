@@ -91,6 +91,7 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
             Command = baja.GrabarCommand,
             ToolTip = baja.SoloFecha ? "Pone la fecha de baja al activo, que pasa a inactivo. No graba asientos"
                 : "Graba los asientos que se ven (amortización hasta la fecha y baja) y pasa el activo a inactivo. Se puede deshacer con «Deshacer la baja…»" };
+        d.BotonGuardar = grabar;
         ToolTipService.SetShowOnDisabled(grabar, true);
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin grabar nada" };
         cancelar.Click += (_, _) => d.DialogResult = false;
@@ -139,6 +140,7 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         d.Content = panel;
         decimal? valor = null;
         var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda este importe" };
+        d.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
         aceptar.Click += (_, _) =>
         {
