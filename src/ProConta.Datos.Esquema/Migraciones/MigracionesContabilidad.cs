@@ -956,4 +956,49 @@ public static class MigracionesContabilidad
             new("FormasAsientoRevisadas", "Nota", "Nota de «Marcar la forma para revisar…»: qué hay que mirar."),
         ],
     };
+
+    /// <summary>
+    /// Nombre comercial en la descripción de las subcuentas (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-07): las
+    /// subcuentas de cliente (430), proveedor (400), acreedor (410) y empleado (465) con la descripción vacía reciben el nombre comercial
+    /// de su tercero, para encontrarlas por él en el buscador de subcuentas. Solo rellena descripciones vacías: nunca pisa una escrita.
+    /// Desde aquí, el programa la pone al asignar la subcuenta y la sigue al cambiar el nombre comercial. No cambia la estructura.
+    /// </summary>
+    public static Migracion NombreComercialEnSubcuentas { get; } = new(
+        "20261207_1200_NOMBRE_COMERCIAL_SUBCUENTAS", 261207120,
+        "Nombre comercial del tercero en la descripción vacía de las subcuentas de sus roles.",
+        "contabilidad/cuenta-contable/buscar-por-nombre-comercial",
+        new PasoPersonalizado("Poner el nombre comercial en la descripción vacía de las subcuentas de clientes, proveedores, acreedores y empleados",
+            "UPDATE CuentasContables SET Descripcion = Terceros.NombreComercial WHERE Descripcion vacía (430, 400, 410, 465)",
+            async (s, _) => (await SubcuentasSinNombreComercialAsync(s)).Count == 0,
+            async (s, _) =>
+            {
+                var hechas = new HashSet<int>();
+                foreach (var (identidad, texto) in await SubcuentasSinNombreComercialAsync(s))
+                    if (hechas.Add(identidad))
+                        await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = ? WHERE IdIdentidadContable = ? AND (Descripcion IS NULL OR Trim(Descripcion) = '')",
+                            texto, identidad);
+            }));
+
+    /// <summary>Subcuentas de roles con la descripción vacía en algún ejercicio cuyo tercero tiene nombre comercial, con ese nombre (hasta 255).</summary>
+    private static async Task<IReadOnlyList<(int Identidad, string Texto)>> SubcuentasSinNombreComercialAsync(ISesionDatos s)
+    {
+        const string vacia = " AND t.NombreComercial IS NOT NULL AND Trim(t.NombreComercial) <> '' AND EXISTS (SELECT 1 FROM CuentasContables AS c " +
+            "WHERE c.IdIdentidadContable = x.IdIdentidadContable AND (c.Descripcion IS NULL OR Trim(c.Descripcion) = ''))";
+        var r = new List<(int, string)>();
+        foreach (var sql in new[]
+                 {
+                     "SELECT x.IdIdentidadContable, t.NombreComercial FROM (CuentasClientesSociedad AS x INNER JOIN Clientes AS r ON x.IdCliente = r.IdCliente) " +
+                     "INNER JOIN Terceros AS t ON r.IdTercero = t.IdTercero WHERE x.Clase = 'CLIENTE'" + vacia,
+                     "SELECT x.IdIdentidadContable, t.NombreComercial FROM (CuentasProveedoresSociedad AS x INNER JOIN Proveedores AS r ON x.IdProveedor = r.IdProveedor) " +
+                     "INNER JOIN Terceros AS t ON r.IdTercero = t.IdTercero WHERE x.Clase IN ('PROVEEDOR', 'ACREEDOR')" + vacia,
+                     "SELECT x.IdIdentidadContable, t.NombreComercial FROM (EmpleadosSociedad AS x INNER JOIN Empleados AS r ON x.IdEmpleado = r.IdEmpleado) " +
+                     "INNER JOIN Terceros AS t ON r.IdTercero = t.IdTercero WHERE x.IdIdentidadContable IS NOT NULL" + vacia,
+                 })
+            r.AddRange(await s.ConsultarAsync(sql, f =>
+            {
+                var t = (f.Texto("NombreComercial") ?? "").Trim();
+                return (f.Entero("IdIdentidadContable"), t.Length <= 255 ? t : t[..255]);
+            }));
+        return r;
+    }
 }
