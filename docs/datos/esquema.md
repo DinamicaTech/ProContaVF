@@ -209,6 +209,7 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-12-03 18:15 · Derived from contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion: esquema 97 (migración 20261203_1800_VENTA_BIENES_INVERSION) con el tipo de salida del bien del libro y la marca de venta de sus regularizaciones.
 - 2026-12-04 19:50 · Derived from contabilidad/plantillas-asiento/mantenimiento: marcar las plantillas de sistema que cambia el administrador, para que ninguna carga de su proceso ni del catálogo las pise.
 - 2026-12-04 20:30 · Derived from compras/facturas-pendientes-desde-banco: tablas nuevas de reglas de emisores sin factura y de marcas por línea N43.
+- 2026-12-06 10:30 · Derived from compras/pantallas: esquema 108 (migración 20261206_1100_CLASE_PROVEEDOR_CONFIRMADA, orden 261206110): `Proveedores.ClaseConfirmada` (YESNO), marcada al migrar en los proveedores con alguna factura de compra exportada.
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: diagnóstico, actualizador con copia verificada, comprobación previa y parámetros, registro de intentos, migraciones idempotentes (catálogo en la versión 7), diccionario en `diccionario/`, copia sin datos y la maestra 0.24 del desarrollo anterior registrada como referencia estructural. Pendiente: «crear la maestra desde cero» se cubre con `copia-estructura` (estructura de la versión 1 sin datos), no con DDL desde cero; script de instalación en el servidor (plataforma/entrega); descripciones de campo que faltan en la maestra actual (se pueden tomar de la referencia 0.24).

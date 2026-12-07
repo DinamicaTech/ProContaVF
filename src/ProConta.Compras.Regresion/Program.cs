@@ -43,6 +43,33 @@ public static class Program
             }
             return 0;
         }
+        // Lectura general de «qué se compra» (compras/pantallas 2026-12-06): --conceptos <carpeta> --salida <informe.csv>.
+        // Recorre los PDF de la carpeta (y subcarpetas) con texto nativo y deja, por PDF, el concepto que encuentra.
+        if (a.TryGetValue("conceptos", out var carpetaConceptos))
+        {
+            var extractor = new ExtractorPdfPig();
+            var informe = new StringBuilder("Pdf;Concepto\n");
+            int total = 0, sinTexto = 0, leidos = 0;
+            foreach (var pdf in Directory.EnumerateFiles(carpetaConceptos, "*.pdf", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                total++;
+                string? concepto;
+                try
+                {
+                    var doc = extractor.Extraer(pdf);
+                    if (doc.Paginas.Sum(pg => pg.Palabras.Count) < 10) { sinTexto++; continue; }
+                    concepto = PlantillasReconocimiento.LeerConceptoGeneral(doc);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException) { sinTexto++; continue; }
+                if (concepto is not null) leidos++;
+                informe.Append(Path.GetRelativePath(carpetaConceptos, pdf)).Append(';').Append((concepto ?? "").Replace(';', ',')).Append('\n');
+            }
+            var conTexto = total - sinTexto;
+            informe.Insert(0, $"# {total} PDF, {conTexto} con texto nativo, concepto leído en {leidos} ({(conTexto == 0 ? 0 : 100m * leidos / conTexto):0.0} %)\n");
+            await File.WriteAllTextAsync(a.TryGetValue("salida", out var sal) ? sal : "conceptos.csv", informe.ToString(), new UTF8Encoding(true));
+            Console.WriteLine($"{total} PDF, {conTexto} con texto nativo, concepto leído en {leidos}.");
+            return 0;
+        }
         if (!a.TryGetValue("corpus", out var corpus) || !a.TryGetValue("verdad", out var verdad) || !a.TryGetValue("salida", out var salida))
         {
             Console.Error.WriteLine("Uso: --corpus <carpeta> --verdad <FacturasCompra.csv> [--sociedades <Sociedades.csv>] [--nifs <Cuenta,NIF.csv>] --salida <informe.txt> [--vies]");

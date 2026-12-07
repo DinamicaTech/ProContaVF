@@ -253,4 +253,82 @@ public sealed class PlantillasReconocimientoTests
         Assert.Null(PlantillasReconocimiento.Aprender(documento, PlantillasReconocimiento.Fecha, "2026-04-23", new PuntoDocumento(1, 300, 700), soloAhi: true));
         Assert.NotNull(PlantillasReconocimiento.Aprender(documento, PlantillasReconocimiento.Fecha, "2026-04-23", new PuntoDocumento(1, 300, 700)));
     }
+
+    // ---------- lectura general del concepto (compras/pantallas 2026-12-06) ----------
+
+    [Fact]
+    public void Sin_plantilla_lee_la_primera_linea_debajo_de_la_columna_descripcion()
+    {
+        const string texto = """
+            Suministros Ficticios SL
+            Factura nº F-26-0042      Fecha 03/11/2026
+            Código   Descripción                      Cantidad     Precio      Importe
+            A-001    Cartuchos de tóner negro               2      45,00        90,00
+            A-002    Paquete de folios A4                   5       4,00        20,00
+            Base imponible 110,00
+            """;
+        Assert.Equal("Cartuchos de tóner negro", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Toma_la_celda_entera_aunque_empiece_a_la_izquierda_del_rotulo()
+    {
+        const string texto = """
+            Asesoría Ficticia
+               Concepto                  Importe
+            Asesoramiento contable de octubre      150,00 €
+            """;
+        Assert.Equal("Asesoramiento contable de octubre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Sin_tabla_lee_el_texto_a_la_derecha_del_rotulo_concepto()
+    {
+        const string texto = """
+            Comunidad de propietarios Ficticia
+            Concepto: Cuota ordinaria noviembre
+            Total 85,00 €
+            """;
+        Assert.Equal("Cuota ordinaria noviembre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Sin_rotulo_de_descripcion_no_inventa_el_concepto()
+    {
+        Assert.Null(PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(Abril)));
+    }
+
+    [Fact]
+    public void Con_concepto_y_descripcion_en_la_cabecera_toma_la_descripcion()
+    {
+        const string texto = """
+            Asesoría Ficticia
+            CONCEPTO      DESCRIPCION                                   CARGOS
+            CUOFIS        Asesoramiento Contable-Fiscal de octubre      350,00
+            """;
+        Assert.Equal("Asesoramiento Contable-Fiscal de octubre", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Reconoce_el_rotulo_con_las_letras_separadas()
+    {
+        const string texto = """
+            Lavandería Ficticia
+                 D E S C R I P C I Ó N           UNID.    PRECIO    IMPORTE
+                 JUEGO SABANAS                       7      8,50      59,50
+            """;
+        Assert.Equal("JUEGO SABANAS", PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
+
+    [Fact]
+    public void Un_total_o_un_rotulo_debajo_de_la_cabecera_no_es_el_concepto()
+    {
+        const string texto = """
+            Ferretería Ficticia
+            Descripción                Importe
+            Suma total                  100,00
+            Descripción de artículo
+            """;
+        Assert.Null(PlantillasReconocimiento.LeerConceptoGeneral(Maquetado(texto)));
+    }
 }

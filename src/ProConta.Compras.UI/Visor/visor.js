@@ -3,6 +3,7 @@
 //   { tipo: "resaltar", valores: [{ campo, texto }], activo, puntos: { campo: { pagina, x, y } } }  marca dónde aparece cada
 //     valor; en verde, la aparición usada: la del punto del campo (elegida o la que lee la plantilla) o, si solo hay una, esa
 //   { tipo: "zoom", factor }  1 = ajustar al ancho
+// Arriba a la derecha, «Página entera» (Ctrl+0) y «Ajustar al ancho» (Ctrl+1); el ajuste elegido se recuerda.
 // y le envía { tipo: "seleccion", texto, punto } al soltar el ratón con texto seleccionado, y { tipo: "elegir", campos, punto }
 // al hacer clic en un valor resaltado (para elegir de cuál de sus apariciones aprende la plantilla). El punto va en
 // coordenadas del PDF (página, x, y desde abajo a la izquierda), las mismas que usa el reconocimiento.
@@ -14,6 +15,32 @@ const contenedor = document.getElementById("paginas");
 const mensaje = document.getElementById("mensaje");
 let documento = null;
 let zoom = 1;
+// "ancho": la página ocupa el ancho; "pagina": la página entera cabe en la ventana (compras/pantallas 2026-12-06).
+let ajuste = (() => { try { return localStorage.getItem("ajuste") === "pagina" ? "pagina" : "ancho"; } catch { return "ancho"; } })();
+const ajustes = document.getElementById("ajustes");
+const botonPagina = document.getElementById("ajustePagina");
+const botonAncho = document.getElementById("ajusteAncho");
+
+function marcarAjuste() {
+  botonPagina.classList.toggle("activo", ajuste === "pagina" && zoom === 1);
+  botonAncho.classList.toggle("activo", ajuste === "ancho" && zoom === 1);
+}
+
+function ajustar(modo) {
+  ajuste = modo;
+  zoom = 1;
+  try { localStorage.setItem("ajuste", modo); } catch { /* sin almacenamiento: solo para esta sesión */ }
+  marcarAjuste();
+  pintar(generacion);
+}
+
+botonPagina.addEventListener("click", () => ajustar("pagina"));
+botonAncho.addEventListener("click", () => ajustar("ancho"));
+document.addEventListener("keydown", (e) => {
+  if (!e.ctrlKey || !documento) return;
+  if (e.key === "0") { e.preventDefault(); ajustar("pagina"); }
+  else if (e.key === "1") { e.preventDefault(); ajustar("ancho"); }
+});
 let valores = [];
 let activo = null;
 let puntos = {};
@@ -61,11 +88,15 @@ async function pintar(mia) {
   if (!documento) return;
   contenedor.replaceChildren();
   const ancho = Math.max(200, document.documentElement.clientWidth - 32);
+  // El alto útil descuenta los márgenes de #paginas (12 arriba, 24 abajo) para que la página entera quepa sin barra.
+  const alto = Math.max(200, document.documentElement.clientHeight - 40);
+  ajustes.hidden = false;
+  marcarAjuste();
   for (let n = 1; n <= documento.numPages; n++) {
     const pagina = await documento.getPage(n);
     if (mia !== generacion) return;
     const base = pagina.getViewport({ scale: 1 });
-    const escala = (ancho / base.width) * zoom;
+    const escala = (ajuste === "pagina" ? Math.min(ancho / base.width, alto / base.height) : ancho / base.width) * zoom;
     const vista = pagina.getViewport({ scale: escala });
     const ppp = window.devicePixelRatio || 1;
 
@@ -234,6 +265,7 @@ document.addEventListener("wheel", (e) => {
   if (!e.ctrlKey || !documento) return;
   e.preventDefault();
   zoom = Math.min(4, Math.max(0.4, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  marcarAjuste();
   pintar(generacion);
 }, { passive: false });
 

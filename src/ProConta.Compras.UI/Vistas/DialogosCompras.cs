@@ -256,7 +256,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
     }
 
     public bool PedirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
-        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar)
+        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null)
     {
         var dialogo = new DialogoProConta { Title = "Dar de alta el proveedor", Owner = ventana(), Width = 600 };
         TextBox Campo(string texto, int max, string ayuda) => new() { Text = texto, MaxLength = max, HorizontalAlignment = HorizontalAlignment.Stretch, ToolTip = ayuda };
@@ -270,7 +270,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = (motivo is null ? "" : motivo + " ") + "Se crea como acreedor, con la siguiente subcuenta libre de la 410; la primera vez que exportes una factura suya podrás cambiarlo a proveedor (400).",
+            Text = (motivo is null ? "" : motivo + " ") + (textoCuenta ?? "Se crea como acreedor, con la siguiente subcuenta libre de la 410; la primera vez que exportes una factura suya podrás cambiarlo a proveedor (400)."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
         });
         void Fila(string etiqueta, UIElement campo)
@@ -301,7 +301,7 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         panel.Children.Add(error);
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Dar de alta", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
-            ToolTip = "Crea el proveedor y su cuenta de acreedor" };
+            ToolTip = "Crea el proveedor y su cuenta" };
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No crea nada" };
         void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
         aceptar.Click += async (_, _) =>

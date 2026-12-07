@@ -9,6 +9,10 @@
 <body>
 <!-- Visor de PDF de compras (compras/pantallas): PDF.js dentro de WebView2. Resalta de dónde sale cada campo
      reconocido y, al seleccionar texto, se lo pasa a la pantalla para rellenar el campo marcado. -->
+<div id="ajustes" role="toolbar" aria-label="Tamaño del PDF" hidden>
+  <button type="button" id="ajustePagina" title="Página entera: la página cabe en la ventana, sin desplazarse (Ctrl+0)">Página entera</button>
+  <button type="button" id="ajusteAncho" title="Ajustar al ancho: la página ocupa el ancho de la ventana (Ctrl+1). Ctrl+rueda del ratón amplía o reduce">Ajustar al ancho</button>
+</div>
 <div id="paginas" aria-label="Páginas del PDF"></div>
 <div id="mensaje" hidden></div>
 <div id="aviso" role="status"></div>

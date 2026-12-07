@@ -23,11 +23,15 @@ namespace ProConta.Compras.Facturas;
 /// La actividad del centro de coste no deduce el IVA (Actividades.Deducible = 0, contabilidad/procesos 2026-11-08): el
 /// IVA soportado va al gasto y en el libro consta sin cuota deducible.
 /// </param>
+/// <param name="AutoPorTipo">
+/// Cuentas de la autorrepercusión por porcentaje a autoliquidar (compras/pantallas 2026-12-06): en intracomunitarias e inversión del
+/// sujeto pasivo, cada línea se autoliquida a su tipo (el del bien en España; 0 % = el general). Sin ellas, todo al tipo general.
+/// </param>
 public sealed record CuentasCompra(
     string Proveedor, string Gasto, int? IdCentroCoste, IReadOnlyDictionary<decimal, string> IvaSoportado,
     string? Retencion, string? AutoSoportado, string? AutoRepercutido, string? Importacion, string? Suplido,
     string RedondeoGastos, string RedondeoIngresos, decimal TipoGeneral, string? NombreProveedor = null, string? NombreGasto = null,
-    bool IvaNoDeducible = false);
+    bool IvaNoDeducible = false, IReadOnlyDictionary<decimal, (string Soportado, string Repercutido)>? AutoPorTipo = null);
 
 /// <summary>Un tramo del libro de IVA soportado (DesglosesIVASoportado).</summary>
 /// <param name="Deducible">False en una actividad sin IVA deducible: el tramo va al libro con el 0 % deducible.</param>
@@ -86,6 +90,9 @@ public static class AsientoCompra
         : Bases(f).Sum(b => b.Base) + (f.InversionSujetoPasivo ? 0m : Bases(f).Sum(b => b.Cuota)) - (f.ImporteRetencion ?? 0m) + (f.Suplido ?? 0m) - (f.ImporteTotal ?? 0m);
 
     /// <summary>Bases por tipo: los desgloses o, sin desgloses, la base y la cuota de la factura (tipo calculado).</summary>
+    /// <summary>Tipo al que se autoliquida una línea intracomunitaria o con inversión del sujeto pasivo: el suyo; con 0 %, el general.</summary>
+    public static decimal TipoAutoliquidar(decimal tipoLinea, decimal tipoGeneral) => tipoLinea > 0m ? tipoLinea : tipoGeneral;
+
     internal static IReadOnlyList<(decimal Tipo, decimal Base, decimal Cuota)> Bases(FacturaCompra f)
     {
         if (f.Desgloses.Count > 0)
@@ -172,16 +179,22 @@ public static class AsientoCompra
             }
             if (autorrepercute)
             {
-                var b = Bases(f).Sum(x => x.Base);
-                var cuota = Importe.RedondearValor(b * cuentas.TipoGeneral / 100m);
                 var texto = f.Operacion == OperacionCompra.Intracomunitaria ? "intracomunitario" : "ISP";
-                // El lado soportado va a su 472 aunque la actividad no lo deduzca (propietario 2026-11-24 18:27); el repercutido se declara igual.
-                Anadir(cuentas.AutoSoportado, cuota, true, Linea($"IVA soportado {Pct(cuentas.TipoGeneral)} ({texto})"));
-                Anadir(cuentas.AutoRepercutido, cuota, false, Linea($"IVA autorrepercutido {Pct(cuentas.TipoGeneral)} ({texto})"));
-                // La cuota va al libro como soportada y como autorrepercutida (revision-incidencias 2026-12-04): con la soportada a 0, el
-                // 303 la dejaba fuera y el cuadre de Inicio no casaba el libro con la 472.
-                tramos.Add(new TramoLibroCompra(cuentas.TipoGeneral, b, cuota, cuota, cuentas.AutoSoportado, cuentas.AutoRepercutido,
-                    Deducible: !cuentas.IvaNoDeducible));
+                // Cada línea se autoliquida a su «% a autoliquidar» (compras/pantallas 2026-12-06); sin cuentas por tipo, al general.
+                List<(decimal Tipo, decimal Base)> grupos = cuentas.AutoPorTipo is null
+                    ? [(Tipo: cuentas.TipoGeneral, Base: Bases(f).Sum(x => x.Base))]
+                    : Bases(f).GroupBy(x => TipoAutoliquidar(x.Tipo, cuentas.TipoGeneral)).Select(g => (Tipo: g.Key, Base: g.Sum(x => x.Base))).ToList();
+                foreach (var (tipo, b) in grupos)
+                {
+                    var (cuentaS, cuentaR) = cuentas.AutoPorTipo?.GetValueOrDefault(tipo) is { Soportado: not null } c ? c : (cuentas.AutoSoportado, cuentas.AutoRepercutido);
+                    var cuota = Importe.RedondearValor(b * tipo / 100m);
+                    // El lado soportado va a su 472 aunque la actividad no lo deduzca (propietario 2026-11-24 18:27); el repercutido se declara igual.
+                    Anadir(cuentaS, cuota, true, Linea($"IVA soportado {Pct(tipo)} ({texto})"));
+                    Anadir(cuentaR, cuota, false, Linea($"IVA autorrepercutido {Pct(tipo)} ({texto})"));
+                    // La cuota va al libro como soportada y como autorrepercutida (revision-incidencias 2026-12-04): con la soportada a 0, el
+                    // 303 la dejaba fuera y el cuadre de Inicio no casaba el libro con la 472.
+                    tramos.Add(new TramoLibroCompra(tipo, b, cuota, cuota, cuentaS, cuentaR, Deducible: !cuentas.IvaNoDeducible));
+                }
             }
         }
         if ((f.Suplido ?? 0m) != 0m)

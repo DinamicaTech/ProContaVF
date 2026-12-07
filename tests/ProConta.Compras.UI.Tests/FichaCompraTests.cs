@@ -335,6 +335,108 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Una_factura_por_revisar_dice_por_que_aunque_no_le_falte_nada()
+    {
+        var factura = Factura();
+        factura.RequiereRevision = true;
+        var f = Ficha(factura);
+        var primero = f.Avisos[0];
+        Assert.StartsWith("Por revisar", primero);
+        Assert.Contains("el número (70 %)", primero);
+        Assert.Contains("la fecha (40 %)", primero);
+        Assert.Contains("Dar por revisada", primero);
+        // Sin la marca, no sale.
+        Assert.DoesNotContain(Ficha().Avisos, a => a.StartsWith("Por revisar", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void La_confianza_global_baja_y_las_marcas_del_candidato_son_motivos_de_revision()
+    {
+        var c = ProConta.Compras.Facturas.ConfianzaCampos.DesdeLog(
+            """{"confianza":0.72,"candidato":{"ConfianzaNif":1.0,"ConfianzaNumero":1.0,"ConfianzaFecha":1.0,"ConfianzaImportes":0.5,"PosiblesMultiplesFacturas":true,"RequiereConversionDivisa":true,"ImporteTotalEuros":null},"advertencias":[]}""");
+        var m = c.MotivosRevision();
+        Assert.Equal(3, m.Count);
+        Assert.Contains(m, x => x.Contains("más de una factura", StringComparison.Ordinal));
+        Assert.Contains(m, x => x.Contains("otra moneda", StringComparison.Ordinal));
+        Assert.Contains(m, x => x.Contains("72 %", StringComparison.Ordinal) && x.Contains("los importes (50 %)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void La_fila_dice_lo_que_falta_con_las_palabras_de_la_ficha()
+    {
+        var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "", Fecha = null, BaseImponible = 10m, CuotaIva = 2.1m, ImporteTotal = 12m };
+        Assert.Equal(["número", "fecha", "importes que cuadren"], fila.Pendiente());
+        Assert.False(fila.Lista);
+    }
+
+    [Fact]
+    public void La_pregunta_proveedor_o_acreedor_sale_solo_sin_confirmar_y_con_cuenta_410()
+    {
+        var factura = Factura();
+        factura.CuentaContableProveedor = "4100007";
+        var f = Ficha(factura);
+        Assert.False(f.PreguntarClase); // sin la acción de la pantalla
+        f.ConfirmarClase = (_, _) => Task.CompletedTask;
+        Assert.True(f.PreguntarClase);
+        // Con una 400 ya es proveedor.
+        var conCuatrocientos = Ficha();
+        conCuatrocientos.ConfirmarClase = (_, _) => Task.CompletedTask;
+        Assert.False(conCuatrocientos.PreguntarClase);
+        // Confirmado, no se pregunta.
+        var confirmada = new FichaCompraVM(factura, [Proveedor with { ClaseConfirmada = true }], [new("6000000 · Compras", "6000000")], [], [], false) { ConfirmarClase = (_, _) => Task.CompletedTask };
+        Assert.False(confirmada.PreguntarClase);
+    }
+
+    [Fact]
+    public void Confirmar_un_campo_en_el_visor_lo_pone_al_100()
+    {
+        var f = Ficha();
+        Assert.Equal("40 %", f.ConfianzaFecha.Texto);
+        f.Elegir("fecha", new ProConta.Compras.Reconocimiento.PuntoDocumento(1, 10, 10));
+        Assert.Equal(("100 % · confirmado", "alta"), (f.ConfianzaFecha.Texto, f.ConfianzaFecha.Nivel));
+        f.Elegir("total", new ProConta.Compras.Reconocimiento.PuntoDocumento(1, 20, 20));
+        Assert.Equal("100 % · confirmado", f.ConfianzaImportes.Texto);
+        // Si después lo cambia a mano, manda «Manual».
+        f.Fecha = "11/02/2026";
+        Assert.Equal("Manual", f.ConfianzaFecha.Texto);
+    }
+
+    [Fact]
+    public void Cambiar_el_tipo_conserva_el_total_y_recalcula_base_e_iva()
+    {
+        var f = Ficha();
+        var d = f.Desgloses.Single(x => x.TipoValor == 21m);
+        d.TipoElegido = d.Tipos.Single(o => o.Valor == 10m);
+        Assert.Equal((110m, 11m), (d.BaseValor, d.CuotaValor));
+        Assert.Equal(Formatos.Importe(121m), d.Total);
+        Assert.True(f.TieneCambios);
+        // Sin importes, cambiar el tipo no inventa nada.
+        f.AnadirTipo();
+        var nueva = f.Desgloses[^1];
+        nueva.TipoElegido = nueva.Tipos.Single(o => o.Valor == 4m);
+        Assert.Null(nueva.BaseValor);
+    }
+
+    [Fact]
+    public void En_intracomunitaria_la_linea_no_lleva_iva_se_autoliquida_a_su_tipo_y_no_sale_la_casilla_isp()
+    {
+        // compras/pantallas 2026-12-06: la cuota leída pasa a la base (se conserva el total) y el tipo es el «% a autoliquidar».
+        var f = Ficha();
+        Assert.True(f.MuestraIsp);
+        f.Operacion = f.Operaciones.Single(o => o.Valor == OperacionCompra.Intracomunitaria);
+        Assert.False(f.MuestraIsp);
+        Assert.True(f.Autoliquida);
+        Assert.Equal("Autoliq. %", f.RotuloTipo);
+        var d = f.Desgloses.Single(x => x.TipoValor == 21m);
+        Assert.Equal((121m, 0m), (d.BaseValor, d.CuotaValor));
+        // Cambiar el % a autoliquidar no toca los importes: la factura sigue sin IVA.
+        d.TipoElegido = d.Tipos.Single(o => o.Valor == 4m);
+        Assert.Equal((121m, 0m, 4m), (d.BaseValor, d.CuotaValor, d.TipoValor));
+        d.Cuota = "5";
+        Assert.Equal(0m, d.CuotaValor);
+    }
+
+    [Fact]
     public void Un_nif_que_no_es_de_ningun_proveedor_lo_avisa_y_quita_el_proveedor()
     {
         var f = Ficha();

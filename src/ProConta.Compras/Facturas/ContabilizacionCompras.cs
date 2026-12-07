@@ -253,6 +253,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
         string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null;
+        IReadOnlyDictionary<decimal, (string, string)>? autoPorTipo = null;
         if ((f.Operacion == OperacionCompra.Importacion && !f.ImportacionSinIva) || f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria)
         {
             if (tipoGeneral is null)
@@ -274,18 +275,35 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             if (!f.ImportacionSinIva) importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
         }
         // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
-        else if (f.Operacion == OperacionCompra.Intracomunitaria)
+        else if (f.Operacion == OperacionCompra.Intracomunitaria || f.IspNacional)
         {
+            // Cada línea se autoliquida a su «% a autoliquidar» (compras/pantallas 2026-12-06): la cuenta lleva ese porcentaje en las dos
+            // últimas cifras (4720121 = intracomunitario al 21 %, 4720110 al 10 %; 4720321 = ISP al 21 %). 0 % = el tipo general.
+            var intracom = f.Operacion == OperacionCompra.Intracomunitaria;
             var servicios = f.Producto == ProductoCompra.Servicios;
-            var intra = servicios ? config.IntraSoportadoServicios : config.IntraSoportadoBienes;
-            autoS = await Cuenta(Serie(intra, Cola(intra)), QueActividad($"cuenta de IVA intracomunitario soportado de {(servicios ? "servicios" : "bienes")}"));
-            var intraR = servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes;
-            autoR = await Cuenta(Serie477(intraR, Cola(intraR)), QueActividad($"cuenta de IVA intracomunitario repercutido de {(servicios ? "servicios" : "bienes")}"));
-        }
-        else if (f.IspNacional)
-        {
-            autoS = await Cuenta(Serie(config.IspSoportado, "3" + Cola(config.IspSoportado, 2)), QueActividad("cuenta de IVA soportado por inversión del sujeto pasivo"));
-            autoR = await Cuenta(Serie477(config.IspRepercutido, "3" + Cola(config.IspRepercutido, 2)), QueActividad("cuenta de IVA repercutido por inversión del sujeto pasivo"));
+            var deQue = intracom ? $"IVA intracomunitario {{0}} de {(servicios ? "servicios" : "bienes")}" : "IVA {0} por inversión del sujeto pasivo";
+            var soportada = intracom ? (servicios ? config.IntraSoportadoServicios : config.IntraSoportadoBienes) : config.IspSoportado;
+            var repercutida = intracom ? (servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes) : config.IspRepercutido;
+            static string? ConTipo(string? cuenta, string dos) => cuenta is { Length: >= 3 } c ? c[..^2] + dos : cuenta;
+            string Sufijo(string? cuenta, string dos) => (intracom ? (Cola(cuenta) is { Length: > 0 } cola ? cola[..1] : "1") : "3") + dos;
+            var porTipo = new Dictionary<decimal, (string, string)>();
+            foreach (var t in bases.Select(x => AsientoCompra.TipoAutoliquidar(x.Tipo, tipoGeneral ?? 0m)).Distinct())
+            {
+                if (t <= 0m) continue; // sin tipo general ya hay un error arriba
+                if (CuentasIva.Terminacion(t) is not { } terminacion)
+                {
+                    errores.Add(new Error("Exportar.TipoSinCuenta", CuentasIva.MotivoSinCuenta(t), "iva", null, "Corrige el % a autoliquidar en la ficha."));
+                    continue;
+                }
+                var dos = terminacion[1..];
+                var pct = $"del {t:0.##} %";
+                var cs = await Cuenta(Serie(ConTipo(soportada, dos), Sufijo(soportada, dos)), QueActividad("cuenta de " + string.Format(CultureInfo.InvariantCulture, deQue, "soportado " + pct)));
+                var cr = await Cuenta(Serie477(ConTipo(repercutida, dos), Sufijo(repercutida, dos)), QueActividad("cuenta de " + string.Format(CultureInfo.InvariantCulture, deQue, "repercutido " + pct)));
+                if (cs is null || cr is null) continue;
+                porTipo[t] = (cs, cr);
+                if (t == tipoGeneral || autoS is null) (autoS, autoR) = (cs, cr);
+            }
+            autoPorTipo = porTipo;
         }
         else
         {
@@ -342,7 +360,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         }
         var nombreGasto = (await cuentas.ResolverAsync(ctx, gasto!)) is { EsCorrecto: true } g ? g.Valor.Nombre : null;
         var cuentasCompra = new CuentasCompra(proveedor!, gasto!, f.IdCentroCoste, iva, retencion, autoS, autoR, importacion, suplido,
-            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible);
+            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible, autoPorTipo);
         return new(new ComprobacionExportacion([], pregunta, explicacion, cerrado, descuadre), cuentasCompra, config, estado, porCrear);
     }
 
@@ -380,6 +398,9 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             ? Task.FromResult(false)
             : bd.EjecutarAsync(async s =>
             {
+                // Ya confirmado (al darlo de alta, al responder antes o a mano): no se vuelve a preguntar (compras/pantallas 2026-12-06).
+                var confirmada = await s.EscalarAsync("SELECT ClaseConfirmada FROM Proveedores WHERE IdProveedor = ?", f.IdProveedor);
+                if (confirmada is bool c && c) return false;
                 var apuntes = await s.EscalarAsync("SELECT NumeroApuntes FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, cuentaProveedor);
                 if (apuntes is not null and not DBNull && Convert.ToInt32(apuntes, CultureInfo.InvariantCulture) > 0) return false;
                 var otras = await s.EscalarAsync("SELECT COUNT(*) FROM FacturasCompra WHERE IdProveedor = ? AND IdSociedadEjercicio = ? AND Exportada = True AND IdRegistro <> ?",
@@ -458,6 +479,8 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         }
         string? cuentaNueva = null;
         var cuentasCompra = prep.Cuentas!;
+        // La respuesta a «¿proveedor o acreedor?» queda guardada: no se vuelve a preguntar (compras/pantallas 2026-12-06).
+        if (opciones.EsProveedor is not null && f.IdProveedor is int idProv) await MarcarClaseConfirmadaAsync(idProv);
         if (opciones.EsProveedor == true && cuentasCompra.Proveedor.StartsWith(CuentaAcreedores, StringComparison.Ordinal))
         {
             var paso = await PasarAProveedorAsync(f, cuentasCompra.Proveedor);
@@ -677,6 +700,31 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             (renombrada ? "" : " AND IdSociedadEjercicio = " + ctx.IdSociedadEjercicio.ToString(CultureInfo.InvariantCulture)),
             alta.Valor.Codigo, f.IdProveedor, cuenta410, f.IdRegistro));
         return Resultado<string>.Correcto(alta.Valor.Codigo);
+    }
+
+    private Task MarcarClaseConfirmadaAsync(int idProveedor) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor = ?", idProveedor));
+
+    /// <summary>
+    /// «¿Proveedor (400) o acreedor (410)?» de la tarjeta del proveedor de la ficha (compras/pantallas 2026-12-06): fija la respuesta sin
+    /// esperar a exportar. Proveedor con una 410 pasa a una 400 como al responder la pregunta de la exportación; acreedor la deja. Devuelve
+    /// la cuenta nueva del proveedor, o null si no cambia.
+    /// </summary>
+    public async Task<Resultado<string?>> ConfirmarClaseAsync(FacturaCompra f, bool esProveedor)
+    {
+        if (f.IdProveedor is not int idProveedor)
+            return Resultado<string?>.Fallo(new Error("Proveedor.SinProveedor", "La factura no tiene proveedor.", f.Rotulo, null, "Elige o da de alta el proveedor en la ficha."));
+        string? nueva = null;
+        var cuenta = string.IsNullOrWhiteSpace(f.CuentaContableProveedor) ? await CuentaDeLaFichaAsync(f) : f.CuentaContableProveedor.Trim();
+        if (esProveedor && cuenta is not null && cuenta.StartsWith(CuentaAcreedores, StringComparison.Ordinal))
+        {
+            var paso = await PasarAProveedorAsync(f, cuenta);
+            if (!paso.EsCorrecto) return Resultado<string?>.Fallo(paso.Errores);
+            nueva = paso.Valor;
+            await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET CuentaContableProveedor = ? WHERE IdRegistro = ? AND Exportada = False", nueva, f.IdRegistro));
+        }
+        await MarcarClaseConfirmadaAsync(idProveedor);
+        return Resultado<string?>.Correcto(nueva);
     }
 
     private static Task MarcarAsync(ISesionDatos s, int idRegistro, bool exportada, int generacion, int? idAsiento, int? idAnulado, DateTime? cuando) =>

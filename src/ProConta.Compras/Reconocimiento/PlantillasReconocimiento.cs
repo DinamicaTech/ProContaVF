@@ -188,6 +188,112 @@ public static class PlantillasReconocimiento
         }
     }
 
+    // ---------- lectura general del concepto ----------
+
+    /// <summary>
+    /// Rótulos de la columna de la descripción en la cabecera de la tabla de líneas, por preferencia: si la cabecera tiene
+    /// «Concepto» y «Descripción», el concepto suele ser un código y el texto va en «Descripción».
+    /// </summary>
+    private static readonly string[] RotulosConcepto =
+    [
+        "descripcion", "description", "descrizione", "descripcio", "designacion", "detalle", "concepto", "conceptos", "concepte",
+        "articulo", "articulos", "article", "producto", "productos", "product", "servicio", "servicios", "service", "item", "items"
+    ];
+
+    /// <summary>Otras columnas típicas de la tabla de líneas: confirman que la línea del rótulo es la cabecera de la tabla.</summary>
+    private static readonly HashSet<string> RotulosColumna = new(StringComparer.Ordinal)
+    {
+        "cantidad", "cant", "uds", "unidades", "ud", "unid", "um", "precio", "importe", "total", "subtotal", "base", "iva", "dto", "descuento",
+        "qty", "quantity", "price", "amount", "unit", "vat", "tax", "pvp", "neto", "quantitat", "preu", "codigo", "ref", "referencia",
+        "cargos", "abonos", "importo", "prezzo", "quantita"
+    };
+
+    /// <summary>Palabras que delatan un rótulo, un total o un dato de la factura, no lo que se compra («Suma total», «IMPORTE TOTAL», «ALBARAN Nº»).</summary>
+    private static readonly HashSet<string> NoSonConcepto = new(StringComparer.Ordinal)
+    {
+        "suma", "total", "subtotal", "importe", "import", "imponible", "descuento", "descompte", "dto", "albaran", "numero", "nº", "n°",
+        "pvp", "precio", "preu", "cantidad", "quantitat", "iva", "referencia", "ref", "fecha", "vencimiento",
+        "descripcion", "description", "descrizione", "concepto", "concepte", "articulo",
+        "imposable", "periodo", "factura", "confirmacion", "contrato", "sku", "pedido", "productos", "price", "venta", "presentacion"
+    };
+
+    /// <summary>
+    /// Qué se compra sin plantilla (compras/pantallas 2026-12-06): el texto de la primera línea de la tabla de líneas, debajo del
+    /// rótulo de su columna (Descripción, Concepto, Detalle, Artículo…) en una cabecera con otras columnas (Cantidad, Precio,
+    /// Importe…); si no hay tabla, el texto a la derecha de un rótulo «Concepto:» o «Descripción:». Null si no lo encuentra.
+    /// </summary>
+    public static string? LeerConceptoGeneral(DocumentoFacturaExtraido documento)
+    {
+        var lineas = Lineas(documento);
+        for (var li = 0; li < lineas.Count; li++)
+        {
+            var fichas = Fichas(lineas[li].Palabras);
+            var k = -1;
+            foreach (var rotulo in RotulosConcepto)
+                if ((k = fichas.FindIndex(f => f.Texto == rotulo)) >= 0) break;
+            if (k < 0) continue;
+            if (fichas.Any(f => RotulosColumna.Contains(f.Texto)) && DebajoDeColumna(lineas, li, fichas[k].Palabra) is { } enTabla) return enTabla;
+            var palabras = lineas[li].Palabras;
+            var i = Enumerable.Range(0, palabras.Count).FirstOrDefault(j => ReferenceEquals(palabras[j], fichas[k].Palabra), -1);
+            if (i >= 0 && palabras[i].Texto.TrimEnd().EndsWith(':') && i + 1 < palabras.Count
+                && ComoConcepto(Unir(palabras, i + 1, TramoConcepto(lineas[li], i + 1))) is { } aLaDerecha) return aLaDerecha;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Palabras de la línea normalizadas; las letras sueltas seguidas («D E S C R I P C I Ó N») se juntan en una sola palabra.
+    /// </summary>
+    private static List<(string Texto, PalabraDocumento Palabra)> Fichas(IReadOnlyList<PalabraDocumento> palabras)
+    {
+        var fichas = new List<(string, PalabraDocumento)>();
+        for (var i = 0; i < palabras.Count; i++)
+        {
+            var j = i;
+            while (j < palabras.Count && Normalizar(palabras[j].Texto) is { Length: 1 } letra && char.IsLetter(letra[0])) j++;
+            if (j - i >= 3)
+            {
+                var ultima = palabras[j - 1];
+                var junta = new PalabraDocumento
+                {
+                    Pagina = palabras[i].Pagina, X = palabras[i].X, Y = palabras[i].Y, Alto = palabras[i].Alto,
+                    Ancho = ultima.X + ultima.Ancho - palabras[i].X, Texto = string.Concat(palabras.Skip(i).Take(j - i).Select(w => w.Texto.Trim()))
+                };
+                fichas.Add((Normalizar(junta.Texto), junta));
+                i = j - 1;
+            }
+            else fichas.Add((Normalizar(palabras[i].Texto).Trim('(', ')', '/'), palabras[i]));
+        }
+        return fichas;
+    }
+
+    /// <summary>El texto como concepto, salvo que sea un rótulo, un total o un dato de la factura.</summary>
+    private static string? ComoConcepto(string texto) =>
+        Interpretar(Concepto, texto) is { } valor
+        && !valor.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(w => NoSonConcepto.Contains(Normalizar(w).Trim('(', ')', '/', ':')))
+            ? valor : null;
+
+    /// <summary>Primer texto válido debajo del rótulo de la columna, en las líneas siguientes de la misma página.</summary>
+    private static string? DebajoDeColumna(IReadOnlyList<Linea> lineas, int li, PalabraDocumento rotulo)
+    {
+        var cabecera = lineas[li];
+        // Las celdas pueden empezar algo a la izquierda del rótulo (rótulo centrado) o a su derecha.
+        var desde = rotulo.X - Math.Max(40, 4 * cabecera.Alto);
+        var hasta = rotulo.X + rotulo.Ancho + Math.Max(20, 2 * cabecera.Alto);
+        for (var abajo = li + 1; abajo < lineas.Count && lineas[abajo].Pagina == cabecera.Pagina && cabecera.Y - lineas[abajo].Y <= Alcance(Concepto, cabecera.Alto); abajo++)
+        {
+            var palabras = lineas[abajo].Palabras;
+            var k = Enumerable.Range(0, palabras.Count).Where(j => palabras[j].X >= desde && palabras[j].X <= hasta && !EsCifraDeLinea(palabras[j].Texto))
+                .OrderBy(j => Math.Abs(palabras[j].X - rotulo.X)).FirstOrDefault(-1);
+            if (k < 0) continue;
+            // Si la celda empieza antes (la palabra anterior está pegada), se toma desde el principio de la celda.
+            while (k > 0 && palabras[k].X - (palabras[k - 1].X + palabras[k - 1].Ancho) <= Math.Max(2.5 * lineas[abajo].Alto, 12)
+                   && !EsCifraDeLinea(palabras[k - 1].Texto) && palabras[k - 1].X >= desde) k--;
+            if (ComoConcepto(Unir(palabras, k, TramoConcepto(lineas[abajo], k))) is { } valor) return valor;
+        }
+        return null;
+    }
+
     /// <summary>Palabras del concepto en la línea desde <paramref name="desde"/>: hasta el primer importe o un hueco grande.</summary>
     private static int TramoConcepto(Linea linea, int desde)
     {

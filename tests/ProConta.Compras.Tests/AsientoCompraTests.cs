@@ -107,6 +107,22 @@ public sealed class AsientoCompraTests
     }
 
     [Fact]
+    public void Intracomunitaria_autoliquida_cada_linea_a_su_porcentaje_y_el_0_al_general()
+    {
+        // compras/pantallas 2026-12-06: «% a autoliquidar» por línea (libros al 4 %), 21 % por defecto.
+        var f = Factura(300m, (21m, 100m, 0m), (4m, 150m, 0m), (0m, 50m, 0m));
+        f.Operacion = OperacionCompra.Intracomunitaria;
+        var porTipo = new Dictionary<decimal, (string, string)> { [21m] = ("4720121", "4770121"), [4m] = ("4720104", "4770104") };
+        var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720121", AutoRepercutido = "4770121", AutoPorTipo = porTipo }, Hoy)!;
+        Assert.Equal(
+            [("4100001", 0m, 300m), ("6290000", 100m, 0m), ("6290000", 150m, 0m), ("6290000", 50m, 0m),
+             ("4720121", 31.5m, 0m), ("4770121", 0m, 31.5m), ("4720104", 6m, 0m), ("4770104", 0m, 6m)],
+            Lineas(p.Asiento));
+        Assert.Equal([(21m, 150m, 31.5m), (4m, 150m, 6m)], p.Libro.Tramos.Select(t => (t.TipoIva, t.Base, t.CuotaAutorrepercutida)));
+        Assert.True(ReglasAsiento.ValidarYCuadrar(p.Asiento, PoliticaCuadre.Estricta).EsCorrecto);
+    }
+
+    [Fact]
     public void Un_tramo_antiguo_con_la_soportada_a_cero_deduce_la_autorrepercutida()
     {
         // Libros grabados por Compras antes del 2026-12-04: al leerlos para un contra-asiento, la cuota deducible no cambia.

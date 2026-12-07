@@ -96,12 +96,16 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
     /// la AEAT y, si esa razón social aparece en el texto del PDF, se da de alta como acreedor (410). Que el nombre esté en
     /// la factura es la salvaguarda contra un NIF mal leído. Devuelve lo que dijo la AEAT y el proveedor, si se creó.
     /// </summary>
+    /// <param name="nombreComercial">
+    /// Nombre comercial del proveedor nuevo: el de la subcarpeta del PDF (compras/pantallas 2026-12-06), porque las carpetas de
+    /// proveedores se llaman por cómo se les conoce. Null o vacío, sin nombre comercial.
+    /// </param>
     public async Task<(ResultadoNifAeat Aeat, ProveedorCreado? Creado, string? Error)> AltaAutomaticaAsync(ContextoSociedadEjercicio ctx, string nif, string? textoPdf,
-        string? nombreLeido, CancellationToken cancelacion = default)
+        string? nombreLeido, CancellationToken cancelacion = default, string? nombreComercial = null)
     {
         var aeat = await ConsultarAsync(ctx, nif, nombreLeido, cancelacion);
         if (!aeat.Identificado || string.IsNullOrWhiteSpace(aeat.RazonSocial) || !NombreEnTexto(aeat.RazonSocial, textoPdf)) return (aeat, null, null);
-        var r = await AltaAsync(ctx, new DatosAltaProveedor(nif, aeat.RazonSocial.Trim()));
+        var r = await AltaAsync(ctx, new DatosAltaProveedor(nif, aeat.RazonSocial.Trim(), Vacio(nombreComercial)));
         if (r.EsCorrecto && aeat.Vies is { } enVies) await GuardarViesAsync(r.Valor.IdProveedor, enVies);
         return r.EsCorrecto ? (aeat, r.Valor, null) : (aeat, null, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
     }
@@ -204,9 +208,10 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
 
     /// <summary>
     /// Da de alta el proveedor. <paramref name="comoProveedor"/>: con su cuenta de proveedor (400) en lugar de la de
-    /// acreedor (410), cuando el operador ya lo ha decidido al guardar (compras/pantallas 2026-11-07).
+    /// acreedor (410), cuando el operador ya lo ha decidido al guardar (compras/pantallas 2026-11-07). <paramref name="confirmada"/>: el
+    /// operador lo ha elegido (alta desde la ficha): queda marcado para no volver a preguntarlo al exportar (compras/pantallas 2026-12-06).
     /// </summary>
-    public async Task<Resultado<ProveedorCreado>> AltaAsync(ContextoSociedadEjercicio ctx, DatosAltaProveedor datos, bool comoProveedor = false)
+    public async Task<Resultado<ProveedorCreado>> AltaAsync(ContextoSociedadEjercicio ctx, DatosAltaProveedor datos, bool comoProveedor = false, bool confirmada = false)
     {
         Resultado<ProveedorCreado> Fallo(string codigo, string mensaje, string? accion = null) =>
             Resultado<ProveedorCreado>.Fallo(new Error(codigo, mensaje, $"Proveedor {datos.Nif}", null, accion));
@@ -268,6 +273,7 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         if (!cuenta.EsCorrecto) return Resultado<ProveedorCreado>.Fallo(cuenta.Errores);
         var asignada = await roles.AsignarCuentaAsync(comoProveedor ? ClaseCuentaRol.Proveedor : ClaseCuentaRol.Acreedor, idProveedor, ctx.IdSociedad, cuenta.Valor.IdIdentidadContable);
         if (!asignada.EsCorrecto) return Resultado<ProveedorCreado>.Fallo(asignada.Errores);
+        if (confirmada) await ConfirmarClaseAsync(idProveedor);
         return Resultado<ProveedorCreado>.Correcto(new ProveedorCreado(idProveedor, idTercero, nif, nombre, cuenta.Valor.Codigo, existente));
     }
 
@@ -282,6 +288,10 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         var texto = nombre.Length > ReglasCuenta.LongitudMaximaNombre ? nombre[..ReglasCuenta.LongitudMaximaNombre] : nombre;
         return await cuentas.AltaAsync(ctx, new AltaCuenta(codigo, texto, padre.EsCorrecto ? padre.Valor.IdCuentaContable : null));
     }
+
+    /// <summary>Marca que ya se sabe si el proveedor es proveedor (400) o acreedor (410): Compras no lo vuelve a preguntar (Proveedores.ClaseConfirmada).</summary>
+    public Task ConfirmarClaseAsync(int idProveedor) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor = ?", idProveedor));
 
     private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

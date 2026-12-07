@@ -45,6 +45,24 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
         : _datos.Lista && !_datos.RequiereRevision ? "Lista"
         : "Por revisar";
 
+    /// <summary>
+    /// Ayuda de la marca y de la columna Estado (compras/pantallas 2026-12-06): en «Por revisar», qué falta o por qué el
+    /// reconocimiento la dejó para revisar; el detalle está en los avisos de la ficha.
+    /// </summary>
+    public string MotivoEstado => Estado switch
+    {
+        "Por revisar" when _datos.Pendiente() is { Count: > 0 } falta => $"Por revisar: falta {string.Join(", ", falta)}. Ábrela y complétala.",
+        "Por revisar" => "Por revisar: el reconocimiento no está seguro de lo leído" +
+            (_datos.Confianza is { } c ? $" (confianza {Math.Round(c * 100m):0} %{(_datos.ConfianzaMinima is { } m ? $", campo más bajo {Math.Round(m * 100m):0} %" : "")})" : "") +
+            ". Ábrela: el primer aviso de la ficha dice el motivo. Se quita al guardarla o con «Dar por revisada».",
+        "Lista" => "Lista para exportar: tiene proveedor, número, fecha e importes que cuadran.",
+        "Contabilizada" => "Contabilizada: tiene su asiento.",
+        "Sin rellenar" => "Sin rellenar: no se ha leído nada del PDF todavía.",
+        "PDF no encontrado" => "No encuentro el PDF en la ruta guardada.",
+        "Duplicada" => "El ERP la marcó como duplicada de otra factura.",
+        _ => Estado
+    };
+
     /// <summary>Marca corta de la columna de estado (✓ lista, ! por revisar, ○ sin rellenar, × sin PDF).</summary>
     public string Marca => Estado switch
     {
@@ -86,7 +104,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     internal void ComprobarPdf()
     {
         _pdfExiste = File.Exists(_datos.RutaPdf);
-        Avisar(nameof(PdfExiste), nameof(Estado), nameof(Marca));
+        Avisar(nameof(PdfExiste), nameof(Estado), nameof(Marca), nameof(MotivoEstado));
     }
 }
 

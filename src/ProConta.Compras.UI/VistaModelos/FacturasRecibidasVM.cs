@@ -93,7 +93,10 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         GuardarYExportarCommand = new ComandoDelegado(() => _ = GuardarYExportarAsync(), () => PuedeContabilizar && _ficha is { Editable: true, TieneCambios: true } && !FichaExportada && !Ocupado);
         GuardarYReexportarCommand = new ComandoDelegado(() => _ = ExportarFichaAsync(guardarCambios: true), () => PuedeContabilizar && _ficha is { Editable: true, TieneCambios: true } && FichaExportada && !Ocupado);
         DeshacerExportacionCommand = new ComandoDelegado(() => _ = DeshacerExportacionAsync(), () => PuedeContabilizar && FichaExportada && _ficha is { TieneCambios: false } && _seleccion.Count <= 1 && !Ocupado);
-        ReconocerCommand = new ComandoDelegado(() => _ = ReconocerDeNuevoAsync(), () => _activa is { PdfExiste: true } && (Prueba || _ficha is { Editable: true }) && !Ocupado);
+        ReconocerCommand = new ComandoDelegado(() => _ = (_seleccion.Count > 1 && !Prueba ? ReconocerVariasAsync() : ReconocerDeNuevoAsync()),
+            () => !Ocupado && (_seleccion.Count > 1 && !Prueba && _puedeEditar
+                ? _seleccion.Any(f => !f.Datos.Contabilizada && f.PdfExiste)
+                : _activa is { PdfExiste: true } && (Prueba || _ficha is { Editable: true })));
         CompararTodasCommand = new ComandoDelegado(() => _ = CompararTodasAsync(), () => Prueba && Filas.Count > 0 && !Ocupado);
         // Guardar sin cambios también vale: confirma lo leído y enseña las plantillas del proveedor (compras/reconocimiento 2026-11-05 18:42).
         GuardarCommand = new ComandoDelegado(() => _ = GuardarOEnsenarAsync(), () => (_ficha is { Editable: true } || PuedeEnsenar) && !Ocupado);
@@ -529,6 +532,36 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             tercera);
     }
 
+    /// <summary>
+    /// «Es proveedor (400)» o «Es acreedor (410)» de la tarjeta del proveedor (compras/pantallas 2026-12-06): queda confirmado y no se
+    /// vuelve a preguntar al exportar; como proveedor, su 410 pasa a una 400 igual que al responder la pregunta de la exportación.
+    /// </summary>
+    private async Task ConfirmarClaseAsync(FichaCompraVM ficha, bool esProveedor)
+    {
+        if (_s.Contabilizador is not { } conta) return;
+        try
+        {
+            var r = await conta.ConfirmarClaseAsync(ficha.Construir(), esProveedor);
+            if (!r.EsCorrecto)
+            {
+                MostrarErrores("No he podido confirmar el proveedor", r.Errores);
+                return;
+            }
+            _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
+            if (!ReferenceEquals(_ficha, ficha)) return;
+            if (r.Valor is { } nueva && ficha.ProveedorActual is { } p) ficha.ProveedorDadoDeAlta(_proveedores, p.IdProveedor, nueva);
+            else ficha.ProveedoresRecargados(_proveedores);
+            _modulo.Avisar(esProveedor
+                ? $"Confirmado como proveedor{(r.Valor is { } c ? $": ahora usa la cuenta {c}" : "")}. No te lo volveré a preguntar al exportar."
+                : "Confirmado como acreedor (410). No te lo volveré a preguntar al exportar.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MostrarErrores("No he podido confirmar el proveedor", [ErrorDeExcepcion.Explicar(ex, "Compras.ConfirmarClase", "No he podido guardar si es proveedor o acreedor.", CausaBd,
+                "Vuelve a intentarlo; si se repite, responde a la pregunta al exportar la factura.", ficha.Factura.Rotulo)]);
+        }
+    }
+
     /// <summary>Nombre comercial del proveedor de la ficha (compras/pantallas 2026-11-07 20:10): se guarda en su tercero.</summary>
     private async Task EditarNombreComercialAsync(FichaCompraVM ficha)
     {
@@ -618,25 +651,20 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         ProConta.Compras.Proveedores.ProveedorCreado? creado = null;
         async Task<string?> Crear(ProConta.Compras.Proveedores.DatosAltaProveedor datos)
         {
-            var r = await alta.AltaAsync(_s.Trabajo, datos, comoProveedor);
+            // El operador ha elegido proveedor o acreedor: queda confirmado y no se vuelve a preguntar al exportar (compras/pantallas 2026-12-06).
+            var r = await alta.AltaAsync(_s.Trabajo, datos, comoProveedor, confirmada: true);
             if (!r.EsCorrecto) return string.Join(" ", r.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje));
             creado = r.Valor;
             return null;
         }
-        if (aeat.Identificado)
-        {
-            if (await Crear(new(nif, aeat.RazonSocial!)) is { } error)
-            {
-                _modulo.Dialogos.Preguntar("No he podido dar de alta el proveedor", error, null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
-                return false;
-            }
-        }
-        else
-        {
-            // El botón de eInforma sale mientras la razón social esté vacía (compras/pantallas 2026-11-06 13:16).
-            var url = "https://www.google.com/search?q=" + Uri.EscapeDataString($"{nif} site:einforma.com");
-            if (!_modulo.Dialogos.PedirDatosProveedor(new(nif, leido ?? ""), aeat.Motivo, url, Crear)) return false;
-        }
+        // Siempre con el formulario (compras/pantallas 2026-12-06): la razón social de la AEAT o del VIES ya puesta, y el nombre comercial
+        // propuesto con la subcarpeta del PDF, para poder completarlo antes de crear. El botón de eInforma, solo si falta la razón social.
+        var comercial = FacturaCompra.CarpetaDe(ficha.Factura.RutaPdf);
+        var propuesta = new ProConta.Compras.Proveedores.DatosAltaProveedor(nif, aeat.Identificado ? aeat.RazonSocial! : leido ?? "", comercial.Length > 0 ? comercial : null);
+        var url = aeat.Identificado ? null : "https://www.google.com/search?q=" + Uri.EscapeDataString($"{nif} site:einforma.com");
+        var motivo = aeat.Identificado ? "Razón social confirmada con la AEAT o el VIES; el nombre comercial propuesto es el de la carpeta del PDF." : aeat.Motivo;
+        var cuentaTexto = comoProveedor ? "Se crea como proveedor, con la siguiente subcuenta libre de la 400." : "Se crea como acreedor, con la siguiente subcuenta libre de la 410.";
+        if (!_modulo.Dialogos.PedirDatosProveedor(propuesta, motivo, url, Crear, cuentaTexto)) return false;
         if (creado is null) return false;
         if (aeat.Vies is { } enVies) await alta.GuardarViesAsync(creado.IdProveedor, enVies);
         _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
@@ -702,6 +730,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     value.EditarNombreComercial = EditarNombreComercialAsync;
                     _ = ConsultarRazonAeatAsync(value);
                 }
+                if (_s.Contabilizador is not null && _puedeEditar && !Prueba) value.ConfirmarClase = ConfirmarClaseAsync;
             }
             Avisar(nameof(HayFicha), nameof(TieneCambios));
             AvisarBotonesFicha();
@@ -1361,6 +1390,77 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         {
             TextoOcupado = "";
         }
+    }
+
+    /// <summary>
+    /// «Volver a reconocer» con varias seleccionadas (compras/pantallas 2026-12-06): relee el PDF de cada una sin contabilizar
+    /// y guarda lo leído directamente, como al importarla, con las mismas reglas que con una (la cuenta de gasto y el centro ya
+    /// elegidos se conservan). Lo leído no está revisado: no quita la marca «Por revisar» ni enseña las plantillas.
+    /// </summary>
+    private async Task ReconocerVariasAsync()
+    {
+        if (TieneCambios && !await GuardarFichaAsync()) return;
+        var filas = _seleccion.Where(x => !x.Datos.Contabilizada && x.PdfExiste).ToList();
+        if (filas.Count == 0) return;
+        var saltadas = _seleccion.Count - filas.Count;
+        var revisadas = filas.Count(x => x.Datos.Version > 0);
+        var mensaje = $"Voy a leer de nuevo el PDF de {Formatos.Plural(filas.Count, "factura", "facturas")} y guardar lo leído." +
+            (revisadas > 0 ? $" {Formatos.Plural(revisadas, "ya se había guardado", "ya se habían guardado")} desde aquí: lo corregido a mano en NIF, número, fecha, importes y concepto se sustituye por lo leído." : "") +
+            " La cuenta de gasto, el centro de coste, la forma de pago y las notas se conservan." +
+            (saltadas > 0 ? $" {Formatos.Plural(saltadas, "seleccionada se salta", "seleccionadas se saltan")} por estar contabilizadas o sin PDF." : "");
+        if (_modulo.Dialogos.Preguntar("Volver a reconocer varias facturas", mensaje, null,
+                new OpcionMensaje("Volver a reconocer", "Lee de nuevo los PDF y guarda lo leído", Principal: true),
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        var hechas = 0;
+        var pendientes = new List<string>();
+        var altas = new List<string>();
+        try
+        {
+            for (var i = 0; i < filas.Count; i++)
+            {
+                TextoOcupado = $"Reconociendo {i + 1} de {filas.Count}…";
+                var factura = await _s.Facturas.CargarAsync(filas[i].IdRegistro);
+                if (factura is null || factura.Contabilizada) continue;
+                try
+                {
+                    var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, filas[i].Datos.RutaPdf, altaAutomatica: factura.IdProveedor is null && string.IsNullOrWhiteSpace(factura.NifProveedor));
+                    if (leida.IdProveedor is int nuevo && !_proveedores.Any(p => p.IdProveedor == nuevo))
+                    {
+                        _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
+                        altas.Add($"{leida.NombreProveedorAeat} ({leida.CuentaContableProveedor})");
+                    }
+                    // La misma ficha que con una sola: así se aplican igual lo leído, la cuenta y el centro ya elegidos y la forma de pago.
+                    var ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: false, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                    ficha.AplicarLectura(leida);
+                    if (leida.IdProveedor is int idNuevo && leida.CuentaContableProveedor is { } cuenta && ficha.ProveedorActual is null)
+                        ficha.ProveedorDadoDeAlta(_proveedores, idNuevo, cuenta);
+                    var f = ficha.Construir();
+                    var r = await _s.Facturas.GuardarAsync(f, revisada: false);
+                    if (r.EsCorrecto) { hechas++; ActualizarFila(f); }
+                    else pendientes.Add($"{f.Rotulo}: {string.Join(" ", r.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje))}");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
+                {
+                    var (causa, accion) = ServicioFacturasCompra.CausaLecturaPdf(ex);
+                    pendientes.Add($"{factura.Rotulo}: {ErrorDeExcepcion.Texto(ex, "no he podido leer el PDF.", causa, accion)}");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            pendientes.Add("Me he parado por un error: " + ErrorDeExcepcion.Texto(ex, "no he podido seguir reconociendo.", CausaBd, "Pulsa Actualizar (F5) y vuelve a reconocer las que quedan."));
+        }
+        finally
+        {
+            TextoOcupado = "";
+        }
+        var texto = $"{Formatos.Plural(hechas, "factura reconocida y guardada", "facturas reconocidas y guardadas")}." +
+            (altas.Count > 0 ? $" Proveedores dados de alta como acreedores: {string.Join(", ", altas)}." : "");
+        if (pendientes.Count == 0) _modulo.Avisar(texto);
+        else _modulo.Dialogos.Preguntar("Volver a reconocer varias facturas", $"{texto} {Formatos.Plural(pendientes.Count, "no se ha podido", "no se han podido")}:", pendientes,
+            new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+        _modulo.FacturaCambiada(this);
+        if (_activa is { } activa && filas.Any(x => x.IdRegistro == activa.IdRegistro)) await AbrirFichaAsync(activa, guardarAntes: false);
     }
 
     /// <summary>Comparación del modo prueba de la factura activa: lo grabado frente a lo leído ahora.</summary>

@@ -84,3 +84,4 @@ Genera los asientos de las facturas de compra con el motor de contabilidad/asien
 - 2026-12-04 14:50 · Derived from revision-incidencias: poder corregir una factura de un trimestre cerrado dejando el cambio en ese trimestre, cuando el 303 presentado ya la recogía así.
 - 2026-12-04 14:50 · Opción B y que el valor por defecto sea sin IVA.
 - 2026-12-04 15:07 · ... pero en ese caso, no debería haber generado uno nuevo, simplemente debería haber sobre-escrito el asiento original
+- 2026-12-06 11:15 · Derived from compras/pantallas: en intracomunitarias y con inversión del sujeto pasivo, cada línea se autoliquida a su «% a autoliquidar» (0 % = el tipo general), un par 472/477 por porcentaje; la cuenta lleva el porcentaje en sus dos últimas cifras (4720121 intracomunitario al 21 %, 4720104 al 4 %, 4720321 ISP al 21 %) y se crea al exportar si no existe. Un tramo del libro por porcentaje.
