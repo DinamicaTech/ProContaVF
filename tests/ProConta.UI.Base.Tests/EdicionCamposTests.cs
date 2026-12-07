@@ -25,12 +25,15 @@ public sealed class EdicionCamposTests
         private void Avisar([CallerMemberName] string? p = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
     }
 
-    /// <summary>Un campo dentro de un panel cuyo modelo es la ficha, enlazado como las fichas de Compras (pasa el valor al salir).</summary>
+    /// <summary>
+    /// Un campo dentro de un panel cuyo modelo es la ficha, enlazado como las fichas de Compras (pasa el valor al salir). Fuera de una ventana el
+    /// enlace por DataContext no se activa hasta que se pinta, así que la prueba le da la ficha como origen.
+    /// </summary>
     private static (FichaDePrueba Ficha, TextBox Campo) Montar(string ruta)
     {
         var ficha = new FichaDePrueba();
         var campo = new TextBox();
-        campo.SetBinding(TextBox.TextProperty, new Binding(ruta) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus, ValidatesOnExceptions = true });
+        campo.SetBinding(TextBox.TextProperty, new Binding(ruta) { Source = ficha, Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus, ValidatesOnExceptions = true });
         var panel = new StackPanel { DataContext = ficha };
         panel.Children.Add(campo);
         return (ficha, campo);
