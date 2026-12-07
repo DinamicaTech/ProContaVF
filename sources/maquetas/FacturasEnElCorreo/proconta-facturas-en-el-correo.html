@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Facturas en el correo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de escritorio, densa y tranquila, como el resto de ProContaVF.
+   IDEA: la bandeja de entrada filtrada por el contable: de cada PDF que llegó por correo, si ya está en Facturas recibidas o falta.
+   PICTURE: la propia lista con su estado en color y, debajo, el correo y lo que el reconocimiento ha leído del PDF.
+   COLOUR and TYPE: tokens de las maquetas del proyecto (azul marino, naranja, papel claro), IBM Plex.
+   LAYOUT: vistas rápidas a la izquierda, resumen del barrido arriba, lista en el centro, detalle debajo. */
+:root{
+  --navy:#14213A;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;--f-disp:"Bricolage Grotesque","IBM Plex Sans",sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.work{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
+.rail{padding:8px;display:flex;flex-direction:column;gap:2px}
+.rail h2{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 8px 4px}
+.rail button{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:2px 8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:13.5px}
+.rail button:hover{background:var(--bg2)}
+.rail button[aria-pressed=true]{background:var(--act);font-weight:600;box-shadow:inset 3px 0 0 var(--or2)}
+.rail button .n{color:var(--mut);font:500 12px var(--f-mono)}
+.rail button .e{grid-column:2/4;color:var(--mut);font:400 12px var(--f-mono)}
+.dot{width:10px;height:10px;border-radius:50%}
+.rail .hint{padding:8px;margin-top:6px;border-top:1px solid var(--ln)}
+@media (max-width:760px){.rail{flex-direction:row;flex-wrap:wrap}.rail h2,.rail .hint{width:100%}.rail button{width:auto}}
+.filters{display:flex;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.inp.w-date{width:8.6em}.inp.w-q{width:16em;max-width:100%}
+.tw{overflow:auto;height:40vh;min-height:240px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:20em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.s-falta{background:var(--redb);color:var(--red)}.s-prob{background:var(--ambb);color:var(--amb)}
+.s-enc{background:var(--blueb);color:var(--blue)}.s-no{background:var(--ln2);color:var(--txt2)}
+.d-falta{background:var(--red)}.d-prob{background:var(--or2)}.d-enc{background:var(--blue)}.d-no{background:var(--mut2)}.d-all{background:var(--ink)}
+.tag{font-size:11px;color:var(--pur);background:var(--purb);border-radius:4px;padding:0 5px;margin-left:6px}
+.en{font-size:12px;color:var(--mut)}
+.conf{display:inline-block;width:46px;height:6px;background:var(--ln2);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--ink)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .selinfo{margin-left:auto;color:var(--blue)}.foot .selinfo b{color:var(--blue)}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-disp);margin:0}
+.ficha .body{padding:6px 14px 14px}
+.cols{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(260px,1fr) minmax(260px,1.1fr);gap:12px 22px;align-items:start}
+@media (max-width:1050px){.cols{grid-template-columns:minmax(0,1fr)}}
+.ficha h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0 0 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.raw{font:12px/1.5 var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--txt2)}
+.raw mark{background:var(--ambb);color:var(--amb);border-radius:3px;padding:0 2px}
+.sig{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.sig li{display:grid;grid-template-columns:3.2em 1fr;gap:8px}
+.sig b{font:600 12px var(--f-mono);text-align:right}
+.sig .p{color:var(--red)}.sig .m{color:var(--green)}.sig .z{color:var(--mut)}
+.score{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}
+.score .bar{flex:1;height:8px;border-radius:4px;background:var(--ln2);overflow:hidden}.score .bar i{display:block;height:100%}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue);margin:0 0 8px}
+.note.w{background:var(--ambb);color:var(--amb)}.note.g{background:var(--ln2);color:var(--txt2)}
+.hint{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:300px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.ov{position:fixed;inset:0;background:rgba(20,33,58,.35);display:grid;place-items:center;z-index:60;padding:16px}
+.dlg{background:var(--card);border-radius:12px;width:min(560px,100%);box-shadow:0 18px 48px rgba(20,33,58,.3);max-height:90vh;overflow:auto}
+.dlg header{padding:14px 18px 6px}.dlg header h2{font:600 17px var(--f-disp);margin:0}
+.dlg .b{padding:6px 18px 12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.dlg footer{padding:10px 18px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--ln)}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;cursor:pointer}
+.opt input{margin-top:3px}
+.opt small{display:block;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+.s-new{background:var(--redb);color:var(--red)}.s-dup{background:var(--ambb);color:var(--amb)}.s-nof{background:var(--ln2);color:var(--txt2)}.s-reg{background:var(--greenb);color:var(--green)}.s-des{background:var(--purb);color:var(--pur)}.s-tra{background:var(--blueb);color:var(--blue)}
+.d-new{background:var(--red)}.d-dup{background:var(--or2)}.d-nof{background:var(--mut2)}.d-reg{background:var(--green)}.d-des{background:var(--pur)}.d-tra{background:var(--blue)}
+.sum{display:flex;flex-wrap:wrap;gap:6px 20px;padding:10px 14px;align-items:center;font-size:13px;color:var(--mut)}
+.sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sum .ok{display:inline-flex;align-items:center;gap:6px;color:var(--green);font-weight:500}
+.sum .ok i{width:9px;height:9px;border-radius:50%;background:var(--green);display:inline-block}
+.prog{height:4px;background:var(--ln2);border-radius:2px;overflow:hidden;flex:1;min-width:120px}.prog i{display:block;height:100%;background:var(--or2);width:0;transition:width .25s}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+.c-lo{color:var(--amb)}.att{font-family:var(--f-mono);font-size:12.5px}
+.banda{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.banda .dot{width:11px;height:11px}
+.frm{display:grid;grid-template-columns:13em minmax(0,1fr);gap:9px 14px;padding:14px;align-items:center;font-size:13.5px}
+.frm label{color:var(--mut)}
+.chk{display:flex;flex-direction:column;gap:4px}
+.chk label{color:var(--ink);display:flex;gap:7px;align-items:center}
+[hidden]{display:none!important}
+#tb td:nth-child(2){max-width:11em}#tb td:nth-child(3){max-width:11em}#tb td:nth-child(4){max-width:13em}#tb td:nth-child(5){max-width:9em}#tb .conf{width:32px}
+</style>
+<body>
+<div class="demo gut"><b>MAQUETA v1</b> 07/12/2026 · Compras › Facturas recibidas › «Buscar facturas en el correo…» · datos ficticios · clic derecho sobre una fila abre el menú · <a href="#conexion" style="color:var(--or)">ver la ficha de conexión</a> · <label style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="simErr"> simular QuickMail cerrado</label></div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Facturas recibidas</button><button class="tab" role="tab" id="tabB" aria-selected="true">Facturas en el correo</button><button class="tab" role="tab" id="tabC" aria-selected="false">Parámetros y tablas</button></div>
+
+<main class="gut view" id="vBarrido">
+  <div class="ph">
+    <h1>Facturas en el correo</h1>
+    <span class="sub">PDF recibidos en Eudora QuickMail durante el ejercicio que no están en Facturas recibidas · no registra nada hasta que pulses «Traer»</span>
+    <span class="sp"></span>
+    <button class="btn pri" id="bBus" title="Vuelve a pedir a QuickMail los correos del ejercicio con PDF y a compararlos con Facturas recibidas por su huella (MD5)">Buscar de nuevo</button>
+    <button class="btn" id="bExp" title="Exporta a Excel las filas que se ven con los filtros">Exportar a Excel</button>
+    <button class="btn" id="bCon" title="Abre Parámetros y tablas › Integraciones › Eudora QuickMail: dirección, token y cuentas que se revisan">Conexión…</button>
+  </div>
+
+  <section class="card" id="resumen"></section>
+
+  <div class="work">
+    <nav class="card rail" id="rail" aria-label="Vistas"></nav>
+    <div class="col">
+      <section class="card">
+        <div class="filters">
+          <input class="inp w-q" id="fQ" type="search" placeholder="Remitente, asunto, proveedor, NIF, número…" title="Busca en el remitente, el asunto, el nombre del PDF y lo que el reconocimiento ha leído">
+          <label>Cuenta <select class="inp" id="fC" title="Cuenta de correo de QuickMail donde está el mensaje"><option value="">Todas las revisadas</option><option>facturacion@</option><option>administracion@</option><option>compras@</option></select></label>
+          <label>Recibido <input class="inp w-date" value="01/01/2026" title="Fecha del correo desde (por defecto, inicio del ejercicio)"> – <input class="inp w-date" value="31/12/2026" title="Fecha del correo hasta (por defecto, fin del ejercicio)"></label>
+        </div>
+        <div class="tw"><table id="tb"><thead><tr>
+          <th title="Fecha y hora en que llegó el correo">Recibido</th><th title="Remitente del correo">De</th><th title="Nombre del PDF adjunto">PDF</th>
+          <th title="Proveedor que ha reconocido ProContaVF en el PDF; «nuevo» si aún no está dado de alta">Proveedor</th><th title="Número de la factura leído del PDF">Número</th><th title="Fecha de la factura leída del PDF">Fecha fra.</th><th class="num" title="Total de la factura leído del PDF">Total</th><th title="Confianza del reconocimiento (la más baja de sus campos)">Confianza</th><th title="Qué pasa con este PDF">Estado</th>
+        </tr></thead><tbody id="tbody"></tbody></table></div>
+        <div class="foot" id="foot"></div>
+      </section>
+      <section class="card ficha" id="ficha"></section>
+    </div>
+  </div>
+</main>
+
+<main class="gut view" id="vConexion" hidden>
+  <div class="ph"><h1>Parámetros y tablas › Integraciones › Eudora QuickMail</h1></div>
+  <section class="card" style="max-width:860px">
+    <div class="banda" id="banda"></div>
+    <div class="frm">
+      <label for="cDir" title="La da QuickMail en Herramientas › Acceso web privado › «Copiar dirección MCP local (solo lectura)»">Dirección del MCP</label>
+      <input class="inp" id="cDir" value="http://127.0.0.1:48937/mcp" style="width:22em" title="Dirección local del servidor MCP de QuickMail; termina en /mcp">
+      <label for="cTok" title="Lo da QuickMail en Herramientas › Acceso web privado › «Copiar token de lectura MCP». Se guarda cifrado y no se vuelve a enseñar">Token de lectura</label>
+      <div class="row"><input class="inp" id="cTok" type="password" value="xxxxxxxxxxxxxxxxxxxx" style="width:16em" title="Guardado cifrado; para cambiarlo, pega el nuevo"><span class="hint">Guardado cifrado. Si lo rotas en QuickMail, pega aquí el nuevo.</span></div>
+      <label title="Solo se buscan facturas en estas cuentas de QuickMail; las personales conviene dejarlas fuera">Cuentas que se revisan</label>
+      <div class="chk" id="cCuentas"></div>
+      <label for="cMax" title="Los PDF mayores no se comparan: QuickMail solo entrega el fichero completo hasta ese tamaño cuando no está en el disco">Tamaño máximo del PDF</label>
+      <div class="row"><input class="inp" id="cMax" value="5" style="width:4em;text-align:right" title="En MiB"><span class="hint">MiB (límite de QuickMail)</span></div>
+    </div>
+    <div class="foot" style="justify-content:flex-end"><button class="btn" id="cDesc" title="Deja la ficha como estaba guardada">Descartar</button><button class="btn pri" id="cGuar" title="Guarda la dirección, el token cifrado y las cuentas">Guardar</button></div>
+  </section>
+  <p class="hint">QuickMail tiene que estar abierto, con «Acceso web privado» activado. El token da lectura de todas sus cuentas: ProContaVF solo consulta las marcadas.</p>
+  <div><button class="btn" id="cVolver" title="Vuelve a la lista de facturas en el correo">← Volver a Facturas en el correo</button></div>
+</main>
+
+<div class="menu" id="menu" hidden role="menu"></div>
+<div class="ov" id="ov" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n==null?'':n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const EST={new:['Nueva','Falta en Facturas recibidas'],dup:['Posible duplicada','Mismo proveedor y número que una ya registrada, con otro PDF'],scan:['Sin texto','PDF escaneado: se leerá con el OCR al traerlo'],nof:['No parece factura','Sin NIF de proveedor ni total: presupuesto, albarán, publicidad…'],tra:['Traída','Registrada hoy en Facturas recibidas, sin contabilizar'],reg:['Ya registrada','El mismo PDF (misma huella) ya está en Facturas recibidas'],des:['Descartada','No se volverá a proponer']};
+const CLS={new:'new',dup:'dup',scan:'nof',nof:'nof',tra:'tra',reg:'reg',des:'des'};
+const R=[
+ {id:1,rec:'05/12/2026 18:42',cta:'facturacion@',carp:'Proveedores/Software',de:'facturas@nubecloud.example',as:'Tu factura de noviembre',pdf:'NC-2026-11-08812.pdf',kb:84,prov:'Nube Cloud Services, S.L.',nif:"B12345678",num:'NC-2026-11-08812',ff:'30/11/2026',base:41.32,iva:8.68,tot:50.00,conf:.97,st:'new',prev:'Hola, adjuntamos la factura del servicio de alojamiento correspondiente a noviembre de 2026. El cargo se realizará en la tarjeta acabada en 4421.'},
+ {id:2,rec:'04/12/2026 09:15',cta:'facturacion@',carp:'Proveedores/Suministros/Luz',de:'no-reply@energiaclara.example',as:'Factura electrónica ECL-26-118734',pdf:'ECL-26-118734.pdf',kb:212,prov:'Energía Clara Comercializadora, S.A.',nif:'A87654321',alta:true,num:'ECL-26-118734',ff:'02/12/2026',base:96.40,iva:20.24,tot:116.64,conf:.91,st:'new',prev:'Le informamos de que ya tiene disponible su factura de electricidad del periodo 01/11/2026 – 30/11/2026 del suministro de la calle Mayor 12.'},
+ {id:3,rec:'03/12/2026 12:01',cta:'administracion@',carp:'Bandeja de entrada',de:'admin@gestoriamar.example',as:'Factura honorarios noviembre',pdf:'Factura 2026-0311.pdf',kb:96,prov:'Gestoría Mar, S.L.P.',nif:'B55443322',alta:true,num:'2026-0311',ff:'01/12/2026',base:180.00,iva:37.80,tot:217.80,ret:27.00,conf:.88,st:'dup',dup:'2026/C-0419 · registrada el 02/12/2026 desde la carpeta Proveedores\\Gestoria Mar (otro PDF, 98 KB)',prev:'Buenos días, os enviamos de nuevo la factura de noviembre porque la anterior salía sin el número de pedido.'},
+ {id:4,rec:'02/12/2026 16:30',cta:'compras@',carp:'Bandeja de entrada',de:'ventas@ferreteriapuig.example',as:'Albarán y factura pedido 5531',pdf:'escaneo_0012.pdf',kb:1530,prov:null,nif:null,num:null,ff:null,tot:null,conf:null,st:'scan',prev:'Os paso escaneada la factura del pedido 5531 de ayer. Saludos.'},
+ {id:5,rec:'01/12/2026 10:05',cta:'facturacion@',carp:'Proveedores/Telefonía',de:'facturas@movilnet.example',as:'Factura MVN noviembre 2026',pdf:'MVN_F26110045.pdf',kb:143,prov:'Movilnet Telecom, S.A.',nif:'A11223344',num:'F26110045',ff:'30/11/2026',base:37.15,iva:7.80,tot:44.95,conf:.99,st:'new',prev:'Adjuntamos su factura del mes de noviembre. Importe: 44,95 €.'},
+ {id:6,rec:'28/11/2026 19:12',cta:'compras@',carp:'Bandeja de entrada',de:'info@muebleslinea.example',as:'Presupuesto mesa reuniones',pdf:'Presupuesto P-2211.pdf',kb:310,prov:'Muebles Línea, S.L.',nif:'B99887766',alta:true,num:'P-2211',ff:'28/11/2026',tot:1250.00,conf:.52,st:'nof',prev:'Tal como hablamos, te paso el presupuesto de la mesa de reuniones con las dos opciones de acabado.'},
+ {id:7,rec:'27/11/2026 08:44',cta:'facturacion@',carp:'Proveedores/Seguros',de:'recibos@segurosalba.example',as:'Recibo póliza 77-1180023',pdf:'Recibo_771180023_2026-12.pdf',kb:72,prov:'Seguros Alba, S.A.',nif:'A33445566',num:'771180023-12',ff:'27/11/2026',tot:63.18,conf:.84,st:'new',prev:'Le remitimos el recibo de la póliza de responsabilidad civil con vencimiento 01/12/2026.'},
+ {id:8,rec:'20/11/2026 13:27',cta:'facturacion@',carp:'Proveedores/Software',de:'billing@editorpro.example',as:'Your receipt #4471-2290',pdf:'Invoice-4471-2290.pdf',kb:40,prov:'EditorPro Inc.',nif:'EU372001122',num:'4471-2290',ff:'20/11/2026',base:20.00,iva:0,tot:20.00,conf:.93,st:'new',intra:true,prev:'Thanks for your purchase. Your invoice is attached.'},
+ {id:9,rec:'14/11/2026 11:10',cta:'administracion@',carp:'Bandeja de entrada',de:'mailing@ofertasoficina.example',as:'¡Catálogo de Navidad!',pdf:'catalogo-navidad-2026.pdf',kb:4890,prov:null,nif:null,num:null,ff:null,tot:null,conf:null,st:'nof',prev:'Descubre nuestras ofertas en material de oficina para estas fiestas.'},
+ {id:10,rec:'05/11/2026 09:00',cta:'facturacion@',carp:'Proveedores/Suministros/Agua',de:'oficina@aiguesvall.example',as:'Factura agua 5.º bimestre',pdf:'AV-2026-50213.pdf',kb:188,prov:'Aigües del Vall, S.A.',nif:'A44556677',num:'2026-50213',ff:'31/10/2026',base:31.90,iva:3.19,tot:35.09,conf:.95,st:'reg',regi:'2026/C-0371 · contabilizada (asiento 1284)',prev:'Adjuntamos la factura del quinto bimestre.'},
+ {id:11,rec:'03/11/2026 17:50',cta:'facturacion@',carp:'Proveedores/Software',de:'facturas@nubecloud.example',as:'Tu factura de octubre',pdf:'NC-2026-10-07733.pdf',kb:83,prov:'Nube Cloud Services, S.L.',nif:'B12345678',num:'NC-2026-10-07733',ff:'31/10/2026',base:41.32,iva:8.68,tot:50.00,conf:.97,st:'reg',regi:'2026/C-0364 · contabilizada (asiento 1270)',prev:'Adjuntamos la factura del servicio de alojamiento de octubre.'},
+ {id:12,rec:'15/10/2026 12:33',cta:'compras@',carp:'Bandeja de entrada',de:'pedidos@papeleriasol.example',as:'Factura pedido web 88123',pdf:'FV-88123.pdf',kb:61,prov:'Papelería Sol, S.L.',nif:'B66778899',num:'FV-88123',ff:'15/10/2026',base:24.79,iva:5.21,tot:30.00,conf:.9,st:'des',desm:'Es personal',prev:'Gracias por tu compra. Adjuntamos la factura.'}
+];
+let vista='rev',sel=new Set(),ancla=null;
+const VISTAS=[['rev','Por revisar',r=>['new','dup','scan','nof'].includes(r.st),'d-new'],['new','Nuevas',r=>r.st=='new','d-new'],['dup','Posibles duplicadas',r=>r.st=='dup','d-dup'],['scan','Sin texto (escaneados)',r=>r.st=='scan','d-nof'],['nof','No parecen factura',r=>r.st=='nof','d-nof'],['tra','Traídas hoy',r=>r.st=='tra','d-tra'],['reg','Ya registradas',r=>r.st=='reg','d-reg'],['des','Descartadas',r=>r.st=='des','d-des'],['all','Todas',r=>true,'d-all']];
+const filtro=()=>VISTAS.find(v=>v[0]==vista)[2];
+const ext={reg:571,des:6};
+function cuenta(k){const n=R.filter(VISTAS.find(v=>v[0]==k)[2]).length;return k=='reg'?n+ext.reg-2:k=='des'?n+ext.des-1:k=='all'?n+ext.reg-2+ext.des-1:n}
+function visibles(){const q=$('#fQ').value.trim().toLowerCase(),c=$('#fC').value;return R.filter(filtro()).filter(r=>(!c||r.cta==c)&&(!q||[r.de,r.as,r.pdf,r.prov,r.nif,r.num,r.tot].join(' ').toLowerCase().includes(q)))}
+function resumen(){
+ if($('#simErr').checked){$('#resumen').innerHTML=`<div class="body" style="padding:14px"><div class="note w" style="margin:0 0 10px"><b>No puedo hablar con Eudora QuickMail.</b> No está abierto o tiene desactivado el acceso web privado, así que no sé qué PDF han llegado por correo. Abre QuickMail y activa Herramientas › Acceso web privado; después pulsa «Buscar de nuevo». La lista de abajo es la del último barrido (07/12/2026 11:40).</div><div class="row"><button class="btn pri" onclick="document.getElementById('simErr').click()" title="Vuelve a intentar la conexión">Buscar de nuevo</button><button class="btn" onclick="location.hash='conexion'" title="Abre la ficha de conexión para revisar la dirección y el token">Revisar la conexión…</button></div></div>`;return}
+ $('#resumen').innerHTML=`<div class="sum"><span class="ok"><i></i>QuickMail conectado</span><span>Barrido de <b>2026</b> · 07/12/2026 11:40 · <b>19 s</b></span><span>Correos con PDF <b>527</b></span><span>PDF distintos <b>604</b></span><span>Ya registrados <b>${ext.reg}</b></span><span>Descartados <b>${ext.des}</b></span><span>Por revisar <b>${cuenta('rev')}</b></span></div>`}
+function rail(){ $('#rail').innerHTML='<h2>Vistas</h2>'+VISTAS.map(v=>`<button aria-pressed="${v[0]==vista}" data-v="${v[0]}" title="${esc(v[0]=='rev'?'Todo lo que falta decidir: nuevas, posibles duplicadas, escaneados y las que no parecen factura':(EST[v[0]]||['','Todos los PDF del barrido'])[1])}"><span class="dot ${v[3]}"></span>${esc(v[1])}<span class="n">${cuenta(v[0])}</span></button>`).join('')+`<p class="hint">Se compara cada PDF con Facturas recibidas por su huella (MD5). Lo que traigas queda registrado <b>sin contabilizar</b> para que lo revises allí.</p>`}
+function tabla(){
+ const rs=visibles();
+ $('#tbody').innerHTML=rs.length?rs.map(r=>`<tr data-id="${r.id}" class="${sel.has(r.id)?'sel':''}" title="${esc(EST[r.st][1])}"><td class="mono">${esc(r.rec)}</td><td title="${esc(r.de+' · '+r.as)}">${esc(r.de)}</td><td class="att" title="${esc(r.pdf)}">${esc(r.pdf)}</td><td title="${esc(r.prov||'')}">${r.prov?(r.alta?'<span class="tag" style="margin:0 6px 0 0" title="No está en Terceros: se dará de alta como acreedor al traerla">nuevo</span>':'')+esc(r.prov):'<span class="en">—</span>'}</td><td class="mono">${esc(r.num||'')}</td><td class="mono">${esc(r.ff||'')}</td><td class="num">${eur(r.tot)}</td><td>${r.conf==null?'<span class="en">al traer</span>':`<span class="conf"><i style="width:${r.conf*100}%"></i></span><span class="${r.conf<.8?'c-lo':''}">${Math.round(r.conf*100)} %</span>`}</td><td><span class="pill s-${CLS[r.st]}">${esc(EST[r.st][0])}</span></td></tr>`).join(''):`<tr><td colspan="9"><div class="empty">${vista=='rev'?'No queda nada por revisar: todos los PDF del correo de este ejercicio están en Facturas recibidas o descartados.':'No hay PDF en esta vista con estos filtros.'}</div></td></tr>`;
+ const tot=rs.filter(r=>sel.has(r.id));
+ $('#foot').innerHTML=`<span>Filas <b>${rs.length}</b></span><span>Total leído <b>${eur(rs.reduce((a,r)=>a+(r.tot||0),0))}</b></span>${vista=='reg'?'<span>Se muestran solo las de los últimos días; el resto está en Facturas recibidas.</span>':''}${tot.length?`<span class="selinfo">Seleccionadas <b>${tot.length}</b> · <b>${eur(tot.reduce((a,r)=>a+(r.tot||0),0))}</b></span>`:''}`;
+ ficha()}
+function ficha(){
+ const r=R.find(x=>x.id==ancla&&sel.has(x.id));
+ if(!r||sel.size!=1){$('#ficha').innerHTML=`<div class="empty">${sel.size>1?sel.size+' PDF seleccionados: clic derecho para traerlos o descartarlos juntos.':'Elige una fila para ver el correo y lo que se ha leído del PDF. Doble clic abre el PDF.'}</div>`;return}
+ const notas=[];
+ if(r.st=='dup')notas.push(`<div class="note w">Ya hay una factura de este proveedor con el número ${esc(r.num)}: ${esc(r.dup)}. Si es la misma, descártala; si es otra (p. ej. una rectificativa), tráela.</div>`);
+ if(r.st=='scan')notas.push('<div class="note">PDF sin texto. No se ha leído para no gastar OCR: al traerlo se lee con el OCR de AWS (coste por página) y se queda en Facturas recibidas para revisar.</div>');
+ if(r.st=='nof')notas.push('<div class="note g">No se ha encontrado un NIF de proveedor con base, IVA y total. Puede ser un presupuesto, un albarán o publicidad. Descártalo o, si es una factura, tráelo igualmente.</div>');
+ if(r.st=='reg')notas.push(`<div class="note g">Ya está en Facturas recibidas: ${esc(r.regi)}.</div>`);
+ if(r.st=='tra')notas.push('<div class="note">Traída: registrada en Facturas recibidas sin contabilizar. Revísala y contabilízala allí.</div>');
+ if(r.st=='des')notas.push(`<div class="note g">Descartada: ${esc(r.desm)}. «Volver a mostrar» la devuelve a Por revisar.</div>`);
+ if(r.alta)notas.push('<div class="note g">El proveedor no está en Terceros: al traerla se consulta el NIF en la AEAT/VIES y se da de alta como acreedor (410), como con cualquier PDF nuevo.</div>');
+ if(r.intra)notas.push('<div class="note g">Proveedor intracomunitario sin IVA en la factura: al revisarla en Facturas recibidas, elige el tipo de operación.</div>');
+ $('#ficha').innerHTML=`<header><h2>${esc(r.pdf)}</h2><span class="pill s-${CLS[r.st]}">${esc(EST[r.st][0])}</span></header><div class="body"><div class="cols">
+ <div><h3>Correo</h3><dl class="kv"><dt>Recibido</dt><dd>${esc(r.rec)}</dd><dt>Cuenta</dt><dd>${esc(r.cta)} · ${esc(r.carp)}</dd><dt>De</dt><dd>${esc(r.de)}</dd><dt>Asunto</dt><dd>${esc(r.as)}</dd></dl><div class="raw">${esc(r.prev)}</div></div>
+ <div><h3>PDF</h3><dl class="kv"><dt>Nombre</dt><dd class="att">${esc(r.pdf)}</dd><dt>Tamaño</dt><dd>${r.kb.toLocaleString('es-ES')} KB</dd><dt>Huella MD5</dt><dd class="att">${esc(('9f2c'+r.id+'a71be04c3d5e8810f6b2c94d7e1'+r.id).slice(0,32))}</dd><dt>En el disco</dt><dd class="att">C:\\Docs\\QuickMail\\Data\\Attachments\\Received\\2026\\…\\${esc(r.pdf)}</dd></dl></div>
+ <div><h3>Leído del PDF</h3>${r.conf==null&&r.st=='scan'?'<p class="hint">Se leerá al traerlo.</p>':`<dl class="kv"><dt>Proveedor</dt><dd>${esc(r.prov||'—')}</dd><dt>NIF</dt><dd class="att">${esc(r.nif||'—')}</dd><dt>Número</dt><dd class="att">${esc(r.num||'—')}</dd><dt>Fecha</dt><dd>${esc(r.ff||'—')}</dd>${r.base!=null?`<dt>Base</dt><dd>${eur(r.base)}</dd><dt>IVA</dt><dd>${eur(r.iva)}</dd>`:''}${r.ret?`<dt>Retención</dt><dd>−${eur(r.ret)}</dd>`:''}<dt>Total</dt><dd><b>${eur(r.tot)||'—'}</b></dd></dl>${r.conf!=null?`<div class="score"><span>Confianza</span><span class="bar"><i style="width:${r.conf*100}%;background:${r.conf<.8?'var(--or2)':'var(--green)'}"></i></span><b>${Math.round(r.conf*100)} %</b></div>`:''}`}</div>
+ </div>${notas.join('')}</div>`}
+function pinta(){resumen();rail();tabla()}
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;vista=b.dataset.v;sel.clear();ancla=null;pinta()});
+['#fQ','#fC'].forEach(s=>$(s).addEventListener('input',tabla));
+$('#simErr').addEventListener('change',resumen);
+$('#tbody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=+tr.dataset.id,ids=visibles().map(r=>r.id);
+ if(e.shiftKey&&ancla!=null){const a=ids.indexOf(ancla),b=ids.indexOf(id);if(!e.ctrlKey)sel.clear();ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>sel.add(x))}
+ else if(e.ctrlKey||e.metaKey){sel.has(id)?sel.delete(id):sel.add(id);ancla=id}else{sel.clear();sel.add(id);ancla=id}tabla()});
+$('#tbody').addEventListener('dblclick',e=>{if(e.target.closest('tr[data-id]'))aviso('Se abre el PDF con el visor de PDF de Windows.')});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='a'&&!e.target.closest('input')&&!$('#vBarrido').hidden){e.preventDefault();visibles().forEach(r=>sel.add(r.id));tabla()}if(e.key=='Escape'){cierraMenu();$('#ov').hidden=true}});
+const menu=$('#menu');function cierraMenu(){menu.hidden=true}
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))cierraMenu()});
+$('#tbody').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;if(!sel.has(id)){sel.clear();sel.add(id);ancla=id;tabla()}
+ const rs=R.filter(r=>sel.has(r.id)),uno=rs.length==1,r=rs[0],traibles=rs.filter(x=>['new','dup','scan','nof'].includes(x.st)),des=rs.filter(x=>x.st=='des');
+ const it=(t,txt,ok,tip,k)=>`<button data-a="${k}" ${ok?'':'disabled'} title="${esc(tip)}">${esc(txt)}${t?`<small>${esc(t)}</small>`:''}</button>`;
+ menu.innerHTML=`<div class="t">${uno?esc(r.pdf):rs.length+' PDF seleccionados'}</div>`+
+  it(traibles.length>1?traibles.length+' PDF':'', 'Traer a Facturas recibidas',traibles.length,'Copia el PDF a la carpeta de compras del ejercicio y lo registra sin contabilizar, como la recepción por correo. Los escaneados se leen con el OCR','traer')+
+  it('','Ver PDF',uno,'Abre el PDF con el visor de Windows','pdf')+
+  it('','Ver el correo completo…',uno,'Enseña el texto del correo tal como lo da QuickMail (sin marcarlo como leído)','correo')+
+  it('','Abrir la factura registrada',uno&&['dup','reg','tra'].includes(r.st),'Abre en Facturas recibidas la factura que ya tiene este PDF o este número','abrir')+
+  it('','Copiar la ruta del PDF',uno,'Copia la ruta del fichero en el disco para pegarla en otro programa','ruta')+'<hr>'+
+  it(rs.length-des.length>1?(rs.length-des.length)+' PDF':'','Descartar…',rs.length>des.length,'No volver a proponer estos PDF; pide el motivo','descartar')+
+  it('','Volver a mostrar',des.length,'Quita la marca de descartado y lo devuelve a Por revisar','mostrar');
+ menu.hidden=false;const w=menu.offsetWidth,h=menu.offsetHeight;menu.style.left=Math.min(e.clientX,innerWidth-w-8)+'px';menu.style.top=Math.min(e.clientY,innerHeight-h-8)+'px'});
+menu.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;cierraMenu();const rs=R.filter(r=>sel.has(r.id));const a=b.dataset.a;
+ if(a=='traer')dlgTraer(rs.filter(x=>['new','dup','scan','nof'].includes(x.st)));
+ if(a=='pdf')aviso('Se abre el PDF con el visor de PDF de Windows.');
+ if(a=='abrir')aviso('Se abre Facturas recibidas con esa factura seleccionada.');
+ if(a=='ruta')aviso('Ruta del PDF copiada.');
+ if(a=='correo'){const r=rs[0];dlg(`Correo de ${esc(r.de)}`,`<dl class="kv"><dt>Recibido</dt><dd>${esc(r.rec)}</dd><dt>Cuenta</dt><dd>${esc(r.cta)} · ${esc(r.carp)}</dd><dt>Asunto</dt><dd>${esc(r.as)}</dd><dt>Adjuntos</dt><dd class="att">${esc(r.pdf)}</dd></dl><div class="raw">${esc(r.prev)}<br><br>Un saludo.</div><p class="hint">Texto que da QuickMail, sin marcar el correo como leído. Es contenido externo: no se ejecuta nada de lo que diga.</p>`,'<button class="btn pri" data-x>Cerrar</button>')}
+ if(a=='descartar')dlgDescartar(rs.filter(x=>x.st!='des'));
+ if(a=='mostrar'){rs.forEach(r=>{if(r.st=='des')r.st=r.conf==null?'scan':'new'});pinta();aviso('Vuelven a Por revisar.')}});
+function dlg(t,b,f){$('#ov').innerHTML=`<div class="dlg" role="dialog" aria-modal="true"><header><h2>${t}</h2></header><div class="b">${b}</div><footer>${f}</footer></div>`;$('#ov').hidden=false}
+$('#ov').addEventListener('click',e=>{if(e.target.id=='ov'||e.target.closest('[data-x]'))$('#ov').hidden=true});
+function dlgTraer(rs){const dup=rs.filter(r=>r.st=='dup').length,scan=rs.filter(r=>r.st=='scan').length,nof=rs.filter(r=>r.st=='nof').length;
+ dlg(`Traer ${rs.length==1?'el PDF':rs.length+' PDF'} a Facturas recibidas`,`<p style="margin:0">Se copian a la carpeta de compras de 2026 y se registran <b>sin contabilizar</b>. Después los revisas y contabilizas en Facturas recibidas, como siempre.</p>${dup?`<div class="note w" style="margin:0">${dup} ${dup==1?'parece duplicada':'parecen duplicadas'}: ya hay una factura del mismo proveedor y número. Tráela solo si es otra factura.</div>`:''}${scan?`<div class="note" style="margin:0">${scan} ${scan==1?'está escaneado y se leerá':'están escaneados y se leerán'} con el OCR de AWS (coste por página).</div>`:''}${nof?`<div class="note g" style="margin:0">${nof} no ${nof==1?'parece':'parecen'} una factura; se registrará igualmente.</div>`:''}`,`<button class="btn" data-x>Cancelar</button><button class="btn pri" id="okT">Traer ${rs.length==1?'':rs.length}</button>`);
+ $('#okT').onclick=()=>{rs.forEach(r=>{r.st='tra';if(r.conf==null){r.prov='Ferretería Puig, S.L.';r.nif='B22113344';r.num='A-5531';r.ff='01/12/2026';r.base=74.38;r.iva=15.62;r.tot=90.00;r.conf=.86}});$('#ov').hidden=true;sel.clear();pinta();aviso(`${rs.length} PDF ${rs.length==1?'traído':'traídos'} a Facturas recibidas, sin contabilizar. Revísalos allí.`)}}
+function dlgDescartar(rs){const M=['No es una factura (presupuesto, albarán, publicidad…)','Ya está registrada con otro PDF','Es de otra sociedad','Es personal','Otro motivo'];
+ dlg(`Descartar ${rs.length==1?'el PDF':rs.length+' PDF'}`,`<p style="margin:0">No se volverán a proponer en los próximos barridos. Se pueden recuperar en la vista Descartadas.</p>${M.map((m,i)=>`<label class="opt"><input type="radio" name="m" value="${i}" ${i?'':'checked'}><span>${esc(m)}</span></label>`).join('')}<input class="inp" id="mOtro" placeholder="Explica el motivo" hidden title="Obligatorio con «Otro motivo»"><label class="opt"><input type="checkbox" id="mRem"><span>No proponer más PDF de ${rs.length==1?esc(rs[0].de):'estos remitentes'}<small>Útil para publicidad. Se quita en Integraciones › Eudora QuickMail.</small></span></label>`,`<button class="btn" data-x>Cancelar</button><button class="btn pri" id="okD">Descartar</button>`);
+ document.querySelectorAll('input[name=m]').forEach(x=>x.onchange=()=>{$('#mOtro').hidden=x.value!='4'||!x.checked});
+ $('#okD').onclick=()=>{const v=+document.querySelector('input[name=m]:checked').value;if(v==4&&!$('#mOtro').value.trim()){$('#mOtro').focus();$('#mOtro').style.borderColor='var(--red)';$('#mOtro').placeholder='Falta el motivo: escríbelo para poder descartar';return}
+  rs.forEach(r=>{r.st='des';r.desm=v==4?$('#mOtro').value.trim():M[v]});$('#ov').hidden=true;sel.clear();pinta();aviso(`${rs.length} PDF ${rs.length==1?'descartado':'descartados'}.`)}}
+let tt;function aviso(t){const x=$('#toast');x.textContent=t;x.hidden=false;clearTimeout(tt);tt=setTimeout(()=>x.hidden=true,3200)}
+$('#bBus').onclick=()=>{$('#resumen').innerHTML='<div class="sum"><span>Buscando en QuickMail los correos de 2026 con PDF…</span><span class="prog"><i id="pg"></i></span><span id="pgt">0 de 527</span></div>';let n=0;const t=setInterval(()=>{n=Math.min(527,n+90);$('#pg').style.width=(n/527*100)+'%';$('#pgt').textContent=n+' de 527';if(n>=527){clearInterval(t);pinta();aviso('Barrido terminado: nada nuevo desde el anterior.')}},260)};
+$('#bExp').onclick=()=>aviso('Se guarda un Excel con las filas que se ven.');
+$('#bCon').onclick=()=>location.hash='conexion';
+$('#cVolver').onclick=()=>location.hash='';
+const CU=[['facturacion@',true],['administracion@',true],['compras@',true],['personal (Gmail)',false],['reservas@',false]];
+$('#cCuentas').innerHTML=CU.map(c=>`<label title="Marca las cuentas donde llegan facturas de proveedores"><input type="checkbox" ${c[1]?'checked':''}> ${esc(c[0])}</label>`).join('');
+function banda(estado){const S={ok:['var(--green)','Conectado','QuickMail 0.8.89 · 11 cuentas, 3 revisadas · prueba de hoy a las 11:38'],amb:['var(--or2)','Sin probar desde que se abrió el programa','Dirección y token guardados'],err:['var(--red)','La conexión falla','QuickMail no responde en esa dirección: ábrelo y activa Herramientas › Acceso web privado. Si responde 401, el token ha cambiado: copia el nuevo desde QuickMail.']}[estado];
+ $('#banda').innerHTML=`<span class="dot" style="background:${S[0]}"></span><b>${S[1]}</b><span class="hint">${esc(S[2])}</span><span style="margin-left:auto"></span><button class="btn sm" id="cProb" title="Pide a QuickMail sus cuentas con la dirección y el token de la ficha">Probar la conexión</button>`;
+ $('#cProb').onclick=()=>banda($('#simErr').checked?'err':'ok')}
+$('#cGuar').onclick=()=>{banda('amb');aviso('Guardado. Prueba la conexión para comprobarlo.')};$('#cDesc').onclick=()=>aviso('Ficha como estaba guardada.');
+function ruta(){$('#ov').hidden=true;cierraMenu();const c=location.hash=='#conexion';$('#vBarrido').hidden=c;$('#vConexion').hidden=!c;$('#tabB').setAttribute('aria-selected',!c);$('#tabC').setAttribute('aria-selected',c);if(c)banda($('#simErr').checked?'err':'amb')}
+addEventListener('hashchange',ruta);
+$('#tabB').onclick=()=>location.hash='';$('#tabC').onclick=()=>location.hash='conexion';
+sel.add(1);ancla=1;pinta();ruta();
+}
+</script>
+</body>
+</html>
