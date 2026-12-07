@@ -119,6 +119,7 @@ El pie de Parámetros y tablas dice «Cancelar» y «Guardar», como el resto de
 - 2026-12-05 09:15 · Derived from norma43/integracion-con-paypal: entrada «PayPal · Conexión» en Integraciones, por sociedad, con el Client ID, el Secret cifrado, la acción «Probar conexión» y el parámetro de qué formas de pago de PayPal son de empresa.
 - 2026-12-05 19:19 · Derived from norma43/bancos: entrada «Cuentas bancarias» en Cobros y pagos, tras Formas de pago, con lista y ficha (se encuentra también como «bancos» y «bancarias»); `IniciarAsync` e `IrAAsync` admiten la clave del registro que queda elegido al abrir, para que «Editar cuenta…» de Bancos abra la ficha de esa cuenta.
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: «Cancelar» en lugar de «Descartar» en el pie.
+- 2026-12-07 13:34 · Derived from integraciones/eudora-quickmail: entrada «Eudora QuickMail» en Integraciones, por sociedad, con la dirección del MCP, el token cifrado, las casillas de las cuentas que se revisan (las da «Probar la conexión»), el tamaño máximo de PDF y los remitentes excluidos.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: contrato, servicio, proveedores y pantalla, con pruebas sin BD (validación, búsqueda, permisos, solo consulta) y contra Access (series y conceptos). Pendiente: probar la pantalla en el equipo del propietario; Correo, VeriFactu y Ubicación de datos llegan con sus nodos.

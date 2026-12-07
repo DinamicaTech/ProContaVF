@@ -289,12 +289,14 @@ public sealed class ServicioFacturasCorreo(
             p.Estado = EstadoPdfCorreo.SinTexto;
             p.Nota = "PDF sin texto. No se ha leído para no gastar OCR: al traerlo se lee con el OCR de AWS (coste por página) y se queda en Facturas recibidas para revisar.";
         }
-        else if (l.Nif is null || l.Total is null || !leida.PareceFactura)
+        else if (l.Total is null || (l.Nif is null && l.Numero is null) || !leida.PareceFactura)
         {
+            // Sin total, sin NIF ni número, o sin ninguna palabra de factura: presupuestos, albaranes, entradas, condiciones… (prueba real 2026-12-07:
+            // exigir también el NIF dejaba aquí facturas de tiendas que no lo ponen legible).
             p.Estado = EstadoPdfCorreo.NoPareceFactura;
-            p.Nota = "No se ha encontrado un NIF de proveedor con base, IVA y total. Puede ser un presupuesto, un albarán o publicidad. Descártalo o, si es una factura, tráelo igualmente.";
+            p.Nota = "No se ha encontrado un total con NIF o número de factura. Puede ser un presupuesto, un albarán o publicidad. Descártalo o, si es una factura, tráelo igualmente.";
         }
-        else if (l.Numero is { } num && porNumero.TryGetValue(ClaveNumero(l.Nif, num), out var mismo))
+        else if (l is { Nif: { } nifLeido, Numero: { } num } && porNumero.TryGetValue(ClaveNumero(nifLeido, num), out var mismo))
         {
             p.Estado = EstadoPdfCorreo.PosibleDuplicada;
             p.IdRegistro = mismo.IdRegistro;

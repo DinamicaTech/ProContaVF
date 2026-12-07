@@ -43,6 +43,8 @@ public sealed class FilaPdfCorreoVM(PdfCorreo pdf, Action alMarcar) : ModeloVist
     public DateTime? FechaFacturaOrden => Pdf.Lectura?.Fecha;
     public string Total => Pdf.Lectura?.Total is { } t ? Formatos.Importe(t) : "";
     public decimal TotalOrden => Pdf.Lectura?.Total ?? 0m;
+    /// <summary>Lo que suma al pie: solo lo que parece factura (un presupuesto o un pedido leído no cuenta).</summary>
+    public decimal TotalSuma => Pdf.Estado is EstadoPdfCorreo.Nueva or EstadoPdfCorreo.PosibleDuplicada or EstadoPdfCorreo.Traida or EstadoPdfCorreo.YaRegistrada ? TotalOrden : 0m;
     public string Confianza => Pdf.Estado == EstadoPdfCorreo.SinTexto ? "al traer" : Pdf.Lectura?.Confianza is { } c ? $"{Math.Round(c * 100m):0} %" : "";
     public decimal ConfianzaOrden => Pdf.Lectura?.Confianza ?? -1m;
     public bool ConfianzaBaja => Pdf.Lectura?.Confianza is { } c && c < 0.9m;
@@ -213,8 +215,9 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         get
         {
             var marcadas = Marcadas;
-            return $"{Formatos.Plural(_filas.Count, "PDF", "PDF")} · total leído {Formatos.Importe(_filas.Sum(f => f.TotalOrden))}"
-                   + (marcadas.Count > 0 ? $" · {Formatos.Plural(marcadas.Count, "seleccionado", "seleccionados")} · {Formatos.Importe(marcadas.Sum(f => f.TotalOrden))}" : "");
+            var suma = marcadas.Sum(f => f.TotalSuma);
+            return $"{Formatos.Plural(_filas.Count, "PDF", "PDF")}"
+                   + (marcadas.Count > 0 ? $" · {Formatos.Plural(marcadas.Count, "seleccionado", "seleccionados")}" + (suma != 0m ? $" · {Formatos.Importe(suma)}" : "") : "");
         }
     }
 
@@ -279,7 +282,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         EstadoPdfCorreo.Nueva => "Falta en Facturas recibidas",
         EstadoPdfCorreo.PosibleDuplicada => "Mismo proveedor y número que una ya registrada, con otro PDF",
         EstadoPdfCorreo.SinTexto => "PDF escaneado: se leerá con el OCR al traerlo",
-        EstadoPdfCorreo.NoPareceFactura => "Sin NIF de proveedor ni total: presupuesto, albarán, publicidad…",
+        EstadoPdfCorreo.NoPareceFactura => "Sin total, o sin NIF ni número de factura: presupuesto, albarán, publicidad…",
         EstadoPdfCorreo.NoDisponible => "QuickMail no da el fichero (aún no lo ha descargado o es demasiado grande): no se ha comparado",
         EstadoPdfCorreo.Traida => "Registrada hoy en Facturas recibidas, sin contabilizar",
         EstadoPdfCorreo.YaRegistrada => "El mismo PDF (misma huella) ya está en Facturas recibidas o en la carpeta de compras",

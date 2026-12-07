@@ -307,7 +307,7 @@
             <DataGridTextColumn Header="Total" Binding="{Binding Total}" SortMemberPath="TotalOrden" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" pc:TablaProConta.RutaExportar="TotalOrden"
                                 pc:TablaProConta.Ayuda="Total de la factura leído del PDF" />
-            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" SortMemberPath="ConfianzaOrden" Width="84" ElementStyle="{StaticResource Celda.Confianza}"
+            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" SortMemberPath="ConfianzaOrden" Width="96" ElementStyle="{StaticResource Celda.Confianza}"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="confianza"
                                 pc:TablaProConta.Ayuda="Cuánto se fía el lector de lo leído (en ámbar, menos del 90 %); en los escaneados, se lee al traerlos" />
             <DataGridTextColumn Header="Estado" Binding="{Binding EstadoTexto}" Width="130" ElementStyle="{StaticResource Celda.Estado}" pc:TablaProConta.Clave="estado"

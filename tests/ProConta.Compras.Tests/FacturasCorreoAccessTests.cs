@@ -62,6 +62,12 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         ["presupuesto"] = "Presupuesto de reforma. Sin compromiso.",
         ["escaneado"] = "",
         ["registrada"] = Factura("FV260001"),
+        ["sinnif"] = """
+            Tienda Online Ficticia
+            Factura número: T-77
+            Fecha: 10/02/2026
+            Total factura 50,00
+            """,
     };
 
     private static byte[] Pdf(string clave) => Encoding.ASCII.GetBytes("%PDF-1.4 " + clave);
@@ -111,7 +117,7 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         // Dos páginas: la primera con un PDF y una imagen; la segunda repite el mismo PDF en otro correo y trae el resto.
         var pagina1 = new JsonArray(ServidorQuickMailFalso.Correo("a1", "1", "Emisor <facturas@ficticio.test>", "Factura FV260123", new DateTime(2026, 2, 11), "FV260123.pdf", "logo.jpg"));
         var pagina2 = new JsonArray(
-            ServidorQuickMailFalso.Correo("a1", "2", "Emisor <facturas@ficticio.test>", "Reenvío", new DateTime(2026, 2, 12), "copia.pdf", "dup.pdf", "presupuesto.pdf", "escaneo.pdf", "ya.pdf", "nodescargado.pdf"),
+            ServidorQuickMailFalso.Correo("a1", "2", "Emisor <facturas@ficticio.test>", "Reenvío", new DateTime(2026, 2, 12), "copia.pdf", "dup.pdf", "presupuesto.pdf", "escaneo.pdf", "ya.pdf", "nodescargado.pdf", "tienda.pdf"),
             ServidorQuickMailFalso.Correo("a1", "3", "Ofertas <publicidad@ficticio.test>", "Ofertas", new DateTime(2026, 2, 13), "catalogo.pdf"));
         _adjuntos["1|0"] = Pdf("nueva");
         _adjuntos["2|0"] = Pdf("nueva");
@@ -119,6 +125,7 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         _adjuntos["2|2"] = Pdf("presupuesto");
         _adjuntos["2|3"] = Pdf("escaneado");
         _adjuntos["2|4"] = Pdf("registrada");
+        _adjuntos["2|6"] = Pdf("sinnif");
         _adjuntos["3|0"] = Pdf("presupuesto");
         _servidor.Herramientas["search_messages"] = a => (int)a["offset"]! == 0
             ? new JsonObject { ["messages"] = pagina1.DeepClone(), ["hasMore"] = true, ["nextOffset"] = 1 }
@@ -144,7 +151,7 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         Assert.All(_servidor.Peticiones.Where(p => (string?)p["params"]?["name"] == "search_messages"),
             p => Assert.Equal(("I", "pdf", "2026-01-01", "2026-12-31"), ((string?)p["params"]!["arguments"]!["query"], (string?)p["params"]!["arguments"]!["attachmentExtension"],
                 (string?)p["params"]!["arguments"]!["dateFrom"], (string?)p["params"]!["arguments"]!["dateTo"])));
-        Assert.Equal((3, 8, 5, 1), (b.Resumen.Correos, b.Resumen.Adjuntos, b.Resumen.PdfDistintos, b.Resumen.Excluidos));
+        Assert.Equal((3, 9, 6, 1), (b.Resumen.Correos, b.Resumen.Adjuntos, b.Resumen.PdfDistintos, b.Resumen.Excluidos));
 
         var nueva = De(b, "nueva");
         Assert.Equal(EstadoPdfCorreo.Nueva, nueva.Estado);
@@ -157,7 +164,9 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         Assert.Equal(EstadoPdfCorreo.YaRegistrada, De(b, "registrada").Estado);
         var noDisponible = Assert.Single(b.Pdf, p => p.Md5 is null);
         Assert.Equal((EstadoPdfCorreo.NoDisponible, "nodescargado.pdf"), (noDisponible.Estado, noDisponible.Adjunto.Nombre));
-        Assert.Equal(4, b.Pdf.Count(p => p.PorRevisar));
+        // Con total y número pero sin NIF legible (tiendas): se propone, no se esconde como «No parece factura».
+        Assert.Equal(EstadoPdfCorreo.Nueva, De(b, "sinnif").Estado);
+        Assert.Equal(5, b.Pdf.Count(p => p.PorRevisar));
     }
 
     [Fact]
@@ -186,7 +195,7 @@ public sealed class FacturasCorreoAccessTests : IDisposable
         await otro.DescartarAsync("T01", [De(b2, "duplicada")], "Ya está registrada con otro PDF", excluirRemitentes: true, new Actor("Pruebas"));
         Assert.Equal(1, await Contar("SELECT COUNT(*) FROM RemitentesCorreoExcluidos WHERE IdSociedad = ? AND Remitente = ?", "T01", "facturas@ficticio.test"));
         var b3 = (await Servicio().BarrerAsync(_ctx)).Valor;
-        Assert.Equal(8, b3.Resumen.Excluidos);
+        Assert.Equal(9, b3.Resumen.Excluidos);
         Assert.DoesNotContain(b3.Pdf, p => p.Correo.Remitente == "facturas@ficticio.test");
     }
 
