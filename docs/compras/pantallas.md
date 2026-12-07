@@ -11,7 +11,7 @@ threads:
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
-Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendientes de validar): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Intracomunitarias sin cuota ni casilla ISP, con «% a autoliquidar» por línea (21 % por defecto). La operación automática por NIF (punto 6) va al borrador compras/factura-compra/tipo-de-operacion.
+Mejoras de usabilidad del 2026-12-06 (PR #298, fusionadas e instaladas el 2026-12-07 a petición del propietario para probarlas en producción; pendientes de validar): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Intracomunitarias sin cuota ni casilla ISP, con «% a autoliquidar» por línea (21 % por defecto). La operación automática por NIF (punto 6) va al borrador compras/factura-compra/tipo-de-operacion.
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 
 ## Decisions
@@ -68,6 +68,8 @@ Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendien
   - Los puntos 4, 13 y 14 van a borradores aparte: usabilidad/guardar-en-un-paso, norma43/asignacion-cuentas/guardar-y-aplicar y contabilidad/cuenta-contable/buscar-por-nombre-comercial.
 
 - 2026-12-06 11:15 · Intracomunitarias, acordado con el propietario (11:15, «Ok, por defecto 21%»): la factura no lleva IVA (cuota fija a 0; la cuota leída pasa a la base, conservando el total) y no sale la casilla de inversión del sujeto pasivo, que se desmarca. La columna del tipo pasa a ser «% a autoliquidar» (rótulo «Autoliq. %»): el tipo que tendría en España lo que se compra, 21 % por defecto; una línea a 0 % se autoliquida al general. Lo mismo en las facturas con inversión del sujeto pasivo. Se autoliquida en contra de lo que suponía el propietario (siempre al 21 %): la ley aplica el tipo del bien. Las importaciones no cambian (ya tenían un solo importe sin casilla ISP). El punto 6 (operación automática) va al borrador compras/factura-compra/tipo-de-operacion.
+
+- 2026-12-07 09:16 · El propietario pide fusionar la PR #298 e instalarla en producción para revisarla más fácilmente; no es la validación: las mejoras del 2026-12-06 siguen pendientes de que diga que las ha probado.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -183,3 +185,4 @@ Mejoras de usabilidad del 2026-12-06 (rama claude/project-thread-3u4s10, pendien
 - 2026-12-06 10:30 · compras/pantallas
 - 2026-12-06 11:15 · El punto 6 lo abrimos en un draft, que tiene miga y hay que revisarlo bien.
 - 2026-12-06 11:15 · 4: Ok, por defecto 21%
+- 2026-12-07 09:16 · Fusiona PR298 y actualiza producción, así podré revisarlo más fácilmente y luego mirar los draft
