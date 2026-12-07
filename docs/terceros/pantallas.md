@@ -17,6 +17,7 @@ mockups:
 ## Summary
 Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus diez pestañas en el orden de la maqueta (identidad, contacto, roles, perfiles, notas, historial y los huecos de otras áreas). Primera versión en `src/ProConta.Terceros.UI`, abierta desde «Datos maestros › Terceros»: buscador con filtros y coincidencia, ficha con barra de Guardar/Descartar al pie, errores en el campo y en el resumen, y las pestañas que llenan otras áreas (Ventas, Compras, Nóminas, Contabilidad y Documentos). La pestaña Contabilidad muestra el Mayor embebido con todas las subcuentas de los roles del tercero en un panel a la izquierda, como Recientes del Mayor: una o varias (mayor fusionado), y la contrapartida se navega dentro de la pestaña (contabilidad/mayor). Junto al IBAN del cliente, «Mandato SEPA…» genera la orden de domiciliación en PDF (terceros/roles/mandato-sepa). La pestaña Roles muestra a los administradores el rol «Operador ProConta» (activo, grupos y contraseña) y el buscador filtra por operadores (seguridad/pantallas). Las pestañas Ventas y Compras (2026-12-01) muestran las facturas del tercero en la sociedad activa: Ventas, sus programadas y sus facturas emitidas con la columna Cobro de la conciliación bancaria y un resumen; Compras, sus facturas recibidas con el resumen del gasto y el aviso de las facturas periódicas que faltan. Sin el rol, un aviso lleva a Roles. La lista del buscador usa la selección normal de Windows y su menú contextual ofrece «Abrir la ficha», «Fusionar…» y «Eliminar…» (terceros/tercero).
 **Aceptación:** la de spec § 7; guardar un tercero no modifica una factura emitida.
+El pie de la ficha lleva «Cancelar» y «Guardar» a la derecha, como el resto de pantallas, y cuenta el campo que se está escribiendo como cambio sin guardar.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -58,6 +59,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-02 08:18 · Validado por el propietario (pestañas Ventas y Compras, PR #234 y #235).
 - 2026-12-02 19:34 · Validado por el propietario (eliminar y fusionar terceros, probado en producción; PR #231).
 - 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Eliminar y fusionar dicen los impedimentos como causa y qué hacer («Ficha activa» o «Fusionar…»); Mandato SEPA, Enviar email y la revisión del cambio de subcuenta pasan al aviso común. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
+- 2026-12-07 11:18 · Pie de la ficha homogéneo (usabilidad/guardar-en-un-paso): los cambios pendientes a la izquierda y «Cancelar» (antes «Descartar», mismo comportamiento con confirmación) y «Guardar» a la derecha, con la tecla Guardar del catálogo en la ayuda (ya no menciona Ctrl+S, que no existía). El campo a medio escribir cuenta como un cambio sin guardar.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-05, 09, 11, 15: comportamiento del domicilio, pastilla de destinatarios, búsqueda modal, pestaña Ventas
@@ -106,6 +108,7 @@ Buscador multicriterio y ficha de terceros en pestañas del contenedor, con sus 
 - 2026-12-01 21:37 · Ok, cuando acabes fusiona y a producción
 - 2026-12-02 08:18 · Ok, ahora sí. Validado.
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
+- 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: pie con Cancelar y Guardar a la derecha y Guardar activo desde la primera tecla.
 
 ## Hand-over
 - 2026-11-01 10:46 · Hecho: buscador, ficha completa con sus diez pestañas, motores y pruebas (147 sin BD y 204 con Access, todas superadas), compilado en `C:\Docs\Codigo\ProContaVF-build` con la BD de prueba `capturas-terceros\prueba-terceros.accdb` (operador «capturas» sin contraseña) y capturas a 2560×1440 en la misma carpeta. Pendiente: validación del propietario (cuadros de mensaje, arrastre de perfiles y foco tras el CP, que solo se comprueban a mano); la BD real está en la versión 1 del esquema y necesita el ActualizadorEsquema (con `--origen-formas-pago`) antes de abrirla con esta versión; Ventas, Compras, Contabilidad y Documentos llegan con sus áreas.
