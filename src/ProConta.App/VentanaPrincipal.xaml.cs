@@ -360,7 +360,11 @@ public partial class VentanaPrincipal : Window
                     (idSociedad, lineas, actor) => new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd).ActualizarTextosAsync(idSociedad, lineas, actor)),
                 ids => _lineasN43!.AbrirLineasAsync(ids),
                 ids => _lineasN43!.BuscarPorImporteAsync(ids),
-                id => _mayor.VerAsientoAsync(id)));
+                id => _mayor.VerAsientoAsync(id)),
+            // Compras › Facturas recibidas › Facturas en el correo (integraciones/eudora-quickmail): «Traer» registra sin contabilizar.
+            new AccesosFacturasCorreo(
+                new ProConta.Compras.FacturasCorreo.ServicioFacturasCorreo(bd, facturasCompra, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras)),
+                () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;

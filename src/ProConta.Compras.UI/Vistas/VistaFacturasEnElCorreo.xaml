@@ -1,0 +1,320 @@
+<UserControl x:Class="ProConta.Compras.UI.Vistas.VistaFacturasEnElCorreo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Etiqueta.Filtro" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+    <Style x:Key="Detalle.Etiqueta" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="Margin" Value="0,2,10,2" />
+    </Style>
+    <Style x:Key="Detalle.Valor" TargetType="TextBox">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,2,0,2" />
+    </Style>
+    <Style x:Key="Resumen.Cifra" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontFamily" Value="Consolas" />
+    </Style>
+    <ContextMenu x:Key="Menu.FacturasCorreo">
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.Traer}" Header="Traer a Facturas recibidas" Command="{Binding TraerCommand}" ToolTipService.ShowOnDisabled="True" FontWeight="SemiBold"
+                ToolTip="Registra los PDF seleccionados en Facturas recibidas, sin contabilizar, tras confirmar. Solo los que están por revisar" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.VerPdf}" Header="Ver PDF" Command="{Binding VerPdfCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el PDF con el visor de Windows (también con doble clic; solo con uno seleccionado)" />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.VerCorreo}" Header="Ver el correo completo…" Command="{Binding VerCorreoCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Enseña el correo del que viene el PDF: remitente, destinatarios, asunto, texto y adjuntos (solo con uno seleccionado)" />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.AbrirRegistrada}" Header="Abrir la factura registrada" Command="{Binding AbrirRegistradaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Facturas recibidas con la factura de ese PDF (solo en Ya registrada, Traída o Posible duplicada)" />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.CopiarRuta}" Header="Copiar la ruta del PDF" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Copia la ruta del PDF en el disco de QuickMail (solo con uno seleccionado)" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.Descartar}" Header="Descartar…" Command="{Binding DescartarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="No vuelve a proponer los PDF seleccionados; pide el motivo y, si quieres, deja de mirar los correos de ese remitente" />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.VolverAMostrar}" Header="Volver a mostrar" Command="{Binding VolverAMostrarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Quita el descarte de los PDF seleccionados: vuelven a Por revisar" />
+    </ContextMenu>
+    <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Marcado}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Estado" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Setter Property="ToolTip" Value="{Binding EstadoAyuda}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Nueva"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="PosibleDuplicada"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="SinTexto"><Setter Property="Foreground" Value="{StaticResource Pincel.Morado}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="NoPareceFactura"><Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="NoDisponible"><Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Traida"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="YaRegistrada"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Descartada"><Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Confianza" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ConfianzaBaja}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding BuscarCommand}" />
+    <pc:Atajo Id="FacturasCorreo.Traer" Command="{Binding TraerCommand}" />
+    <pc:Atajo Id="FacturasCorreo.VerPdf" Command="{Binding VerPdfCommand}" />
+    <pc:Atajo Id="FacturasCorreo.VerCorreo" Command="{Binding VerCorreoCommand}" />
+    <pc:Atajo Id="FacturasCorreo.AbrirRegistrada" Command="{Binding AbrirRegistradaCommand}" />
+    <pc:Atajo Id="FacturasCorreo.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
+    <pc:Atajo Id="FacturasCorreo.Descartar" Command="{Binding DescartarCommand}" />
+    <pc:Atajo Id="FacturasCorreo.VolverAMostrar" Command="{Binding VolverAMostrarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Conexión…" Style="{StaticResource Boton}" Command="{Binding ConexionCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Abre Parámetros y tablas › Integraciones › Eudora QuickMail: dirección, token, cuentas revisadas y remitentes excluidos" />
+          <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Guarda en Excel los PDF que se ven, con las mismas columnas" />
+          <Button Content="Buscar de nuevo" Style="{StaticResource Boton.Primario}" Command="{Binding BuscarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a preguntar a QuickMail por los correos del ejercicio con PDF y a compararlos con Facturas recibidas (F5)" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Facturas en el correo" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Barrido en curso -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8" Background="{StaticResource Pincel.AzulSuave}"
+            Visibility="{Binding Ocupado, Converter={StaticResource Visible}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Cancelar" Style="{StaticResource Boton}" Command="{Binding CancelarCommand}" VerticalAlignment="Center" Margin="12,0,0,0"
+                ToolTip="Para el barrido; la lista se queda como estaba" />
+        <StackPanel>
+          <TextBlock Text="{Binding Progreso}" Margin="0,0,0,4" />
+          <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding Porcentaje, Mode=OneWay}" AutomationProperties.Name="Progreso del barrido" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Error de conexión (maqueta v1) -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.RojoBorde}" BorderThickness="0,0,0,1" Padding="14,8" Background="{StaticResource Pincel.RojoSuave}"
+            Visibility="{Binding HayError, Converter={StaticResource Visible}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Abrir la conexión…" Style="{StaticResource Boton}" Command="{Binding ConexionCommand}" VerticalAlignment="Center" Margin="12,0,0,0"
+                ToolTip="Abre la ficha de conexión con Eudora QuickMail para revisar la dirección y el token" />
+        <StackPanel>
+          <TextBox Text="{Binding ErrorBarrido, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Rojo}" AutomationProperties.Name="Error del barrido" />
+          <TextBox Text="{Binding ErrorQueHacer, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" AutomationProperties.Name="Qué hacer" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Resumen del último barrido -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8" Visibility="{Binding HayResumen, Converter={StaticResource Visible}}"
+            ToolTip="{Binding ResumenAyuda}">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding ResumenConexion}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        <WrapPanel>
+          <StackPanel Margin="0,0,28,0" ToolTip="Correos recibidos en el ejercicio con algún PDF adjunto, en las cuentas revisadas">
+            <TextBlock Text="{Binding ResumenCorreos}" Style="{StaticResource Resumen.Cifra}" />
+            <TextBlock Text="correos con PDF" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,0" ToolTip="PDF distintos por su huella (MD5): el mismo PDF en varios correos cuenta una vez">
+            <TextBlock Text="{Binding ResumenPdf}" Style="{StaticResource Resumen.Cifra}" />
+            <TextBlock Text="PDF distintos" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,0" ToolTip="El mismo PDF ya está en Facturas recibidas o en la carpeta de compras">
+            <TextBlock Text="{Binding ResumenRegistrados}" Style="{StaticResource Resumen.Cifra}" Foreground="{StaticResource Pincel.Verde}" />
+            <TextBlock Text="ya registrados" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <StackPanel Margin="0,0,28,0" ToolTip="Descartados a mano o de remitentes excluidos">
+            <TextBlock Text="{Binding ResumenDescartados}" Style="{StaticResource Resumen.Cifra}" Foreground="{StaticResource Pincel.Texto2}" />
+            <TextBlock Text="descartados" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+          <StackPanel ToolTip="Nuevas, posibles duplicadas, escaneados y las que no parecen factura">
+            <TextBlock Text="{Binding ResumenPorRevisar}" Style="{StaticResource Resumen.Cifra}" Foreground="{StaticResource Pincel.Azul}" />
+            <TextBlock Text="por revisar" Style="{StaticResource Texto.Apagado}" />
+          </StackPanel>
+        </WrapPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Filtros -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <WrapPanel>
+        <TextBlock Text="Buscar" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="220" Margin="0,0,14,0" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar texto" VerticalContentAlignment="Center"
+                 ToolTip="Busca en el remitente, el asunto, el nombre del PDF y lo leído: proveedor, NIF, número y total" />
+        <TextBlock Text="Cuenta" Style="{StaticResource Etiqueta.Filtro}" />
+        <ComboBox Width="240" Margin="0,0,14,0" ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" AutomationProperties.Name="Cuenta de correo"
+                  ToolTip="Solo los PDF de esa cuenta de QuickMail (las cuentas revisadas se eligen en la conexión)" />
+        <TextBlock Text="Recibido desde" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="100" Margin="0,0,10,0" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Recibido desde"
+                 ToolTip="Fecha de recepción del correo desde (dd/mm/aaaa); se aplica al salir del campo" />
+        <TextBlock Text="hasta" Style="{StaticResource Etiqueta.Filtro}" />
+        <TextBox Width="100" Margin="0,0,10,0" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Recibido hasta"
+                 ToolTip="Fecha de recepción del correo hasta (dd/mm/aaaa); se aplica al salir del campo" />
+        <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" />
+      </WrapPanel>
+    </Border>
+
+    <!-- Pie: recuento -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center">
+        <Run Text="{Binding Recuento, Mode=OneWay}" /> · Ctrl o Mayús + clic: varios · Doble clic: ver el PDF · Clic derecho: acciones · No registra nada hasta «Traer»
+      </TextBlock>
+    </Border>
+
+    <!-- Vistas -->
+    <Border DockPanel.Dock="Left" Width="210" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo2}">
+      <ListBox ItemsSource="{Binding Vistas}" SelectedItem="{Binding VistaActiva}" BorderThickness="0" Background="Transparent" Margin="6,8" AutomationProperties.Name="Vistas"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel Margin="4,5" ToolTip="{Binding Ayuda}">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Recuento}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" VerticalAlignment="Top" Margin="8,0,0,0" />
+              <TextBlock Text="{Binding Nombre}" TextWrapping="Wrap" />
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <!-- Detalle -->
+    <Border DockPanel.Dock="Right" Width="360" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1,0,0,0">
+      <Grid>
+        <TextBlock Text="{Binding DetalleVacio}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="14,14"
+                   Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+          <StackPanel Margin="12,10">
+            <TextBlock Text="{Binding DetalleTitulo}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+            <Button Content="Ver PDF" Style="{StaticResource Boton}" Command="{Binding VerPdfCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                    ToolTip="Abre el PDF con el visor de Windows (también con doble clic en la fila)" />
+
+            <TextBlock Text="Correo" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+              <TextBlock Grid.Row="0" Text="Recibido" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DetalleRecibido, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+              <TextBlock Grid.Row="1" Text="Cuenta" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DetalleCuenta, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+              <TextBlock Grid.Row="2" Text="De" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DetalleDe, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+              <TextBlock Grid.Row="3" Text="Asunto" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DetalleAsunto, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+              <TextBlock Grid.Row="4" Text="PDF" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding DetalleTamano, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+            </Grid>
+            <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" CornerRadius="3" Margin="0,6,0,0">
+              <TextBox Text="{Binding DetalleVista, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontSize="12" MaxHeight="90" VerticalScrollBarVisibility="Auto"
+                       AutomationProperties.Name="Principio del correo" ToolTip="El principio del texto del correo; el correo entero, con clic derecho › «Ver el correo completo…»" />
+            </Border>
+
+            <TextBlock Text="Lo que se ha leído del PDF" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
+            <Grid Visibility="{Binding DetalleLeido, Converter={StaticResource Visible}}">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <TextBlock Grid.Row="0" Text="Proveedor" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DetalleProveedor, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+              <TextBlock Grid.Row="1" Text="NIF" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DetalleNif, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="2" Text="Número" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DetalleNumero, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="3" Text="Fecha" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DetalleFecha, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="4" Text="Base" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding DetalleBase, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="5" Text="IVA" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding DetalleIva, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="6" Text="Retención" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding DetalleRetencion, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" />
+              <TextBlock Grid.Row="7" Text="Total" Style="{StaticResource Detalle.Etiqueta}" FontWeight="SemiBold" />
+              <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding DetalleTotal, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontWeight="SemiBold" />
+              <TextBlock Grid.Row="8" Text="Confianza" Style="{StaticResource Detalle.Etiqueta}" />
+              <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding DetalleConfianza, Mode=OneWay}" Style="{StaticResource Detalle.Valor}"
+                       ToolTip="Cuánto se fía el lector de lo leído; al traerla, se revisa en Facturas recibidas como cualquier PDF" />
+            </Grid>
+            <TextBlock Text="No se ha leído: mira la nota de abajo." Style="{StaticResource Texto.Apagado}" Visibility="{Binding DetalleLeido, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+            <ItemsControl ItemsSource="{Binding DetalleNotas}" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource Pincel.AmbarSuave}" CornerRadius="3" Padding="8,5" Margin="0,0,0,6">
+                    <TextBox Text="{Binding Mode=OneWay}" Style="{StaticResource Detalle.Valor}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Fichero" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
+            <TextBox Text="{Binding DetalleRuta, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontSize="11" ToolTip="Dónde guarda QuickMail el PDF" />
+            <TextBox Text="{Binding DetalleMd5, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontSize="11"
+                     ToolTip="Huella MD5 del PDF: es la que se compara con Facturas recibidas y con los descartes" />
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Buscar de nuevo" ComandoAccion="{Binding BuscarCommand}">
+      <Grid Margin="10,8,10,8">
+        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" ClavePreferencias="compras.facturas-correo"
+                          TituloExportacion="Facturas en el correo" IsReadOnly="True" pc:SeleccionMarcada.Activa="True"
+                          AutomationProperties.Name="Facturas en el correo" HorizontalScrollBarVisibility="Auto" MouseDoubleClick="Tabla_DobleClic"
+                          ContextMenu="{StaticResource Menu.FacturasCorreo}" RowStyle="{StaticResource Fila}">
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Recibido" Binding="{Binding Recibido}" SortMemberPath="RecibidoOrden" Width="122" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="recibido"
+                                pc:TablaProConta.RutaExportar="RecibidoOrden" pc:TablaProConta.Ayuda="Cuándo llegó el correo" />
+            <DataGridTextColumn Header="De" Binding="{Binding De}" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="de"
+                                pc:TablaProConta.Ayuda="Dirección del remitente; el nombre y el asunto, en el detalle" />
+            <DataGridTextColumn Header="PDF" Binding="{Binding NombrePdf}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pdf"
+                                pc:TablaProConta.Ayuda="Nombre del adjunto" />
+            <DataGridTemplateColumn Header="Proveedor" Width="190" SortMemberPath="Proveedor" pc:TablaProConta.Clave="proveedor" pc:TablaProConta.RutaExportar="Proveedor"
+                                    pc:TablaProConta.Ayuda="Proveedor leído del PDF; «nuevo» si no está en Terceros (se dará de alta al traerla)">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="4,0">
+                    <Border DockPanel.Dock="Right" Background="{StaticResource Pincel.AzulSuave}" CornerRadius="3" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding ProveedorNuevo, Converter={StaticResource Visible}}" ToolTip="No está en Terceros: al traerla se da de alta como acreedor (410)">
+                      <TextBlock Text="nuevo" FontSize="11" Foreground="{StaticResource Pincel.Azul}" />
+                    </Border>
+                    <TextBlock Text="{Binding Proveedor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero"
+                                pc:TablaProConta.Ayuda="Número de factura leído del PDF" />
+            <DataGridTextColumn Header="Fecha fra." Binding="{Binding FechaFactura}" SortMemberPath="FechaFacturaOrden" Width="92" ElementStyle="{StaticResource Texto.Celda.Mono}"
+                                pc:TablaProConta.Clave="fecha" pc:TablaProConta.RutaExportar="FechaFacturaOrden" pc:TablaProConta.Ayuda="Fecha de la factura leída del PDF" />
+            <DataGridTextColumn Header="Total" Binding="{Binding Total}" SortMemberPath="TotalOrden" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" pc:TablaProConta.RutaExportar="TotalOrden"
+                                pc:TablaProConta.Ayuda="Total de la factura leído del PDF" />
+            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" SortMemberPath="ConfianzaOrden" Width="84" ElementStyle="{StaticResource Celda.Confianza}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="confianza"
+                                pc:TablaProConta.Ayuda="Cuánto se fía el lector de lo leído (en ámbar, menos del 90 %); en los escaneados, se lee al traerlos" />
+            <DataGridTextColumn Header="Estado" Binding="{Binding EstadoTexto}" Width="130" ElementStyle="{StaticResource Celda.Estado}" pc:TablaProConta.Clave="estado"
+                                pc:TablaProConta.Ayuda="Nueva, Posible duplicada, Sin texto, No parece factura, No disponible, Traída, Ya registrada o Descartada; pasa el ratón para ver qué significa" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </Grid>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

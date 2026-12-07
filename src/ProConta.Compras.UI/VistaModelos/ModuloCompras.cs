@@ -15,6 +15,7 @@ namespace ProConta.Compras.UI.VistaModelos;
 /// <c>Contabilizador</c>: exportar, re-exportar y deshacer la exportación, como <c>Operador</c>. <c>Recurrentes</c>: Facturas recurrentes pendientes
 /// (compras/facturas-recurrentes-pendientes).
 /// <c>PendientesBanco</c>: Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco).
+/// <c>FacturasCorreo</c>: Facturas en el correo (integraciones/eudora-quickmail).
 /// </summary>
 public sealed record ServiciosCompras(
     ServicioFacturasCompra Facturas,
@@ -33,7 +34,8 @@ public sealed record ServiciosCompras(
     Func<Task>? ComprobarTrimestre = null,
     ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null,
     ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null,
-    AccesosPendientesBanco? PendientesBanco = null);
+    AccesosPendientesBanco? PendientesBanco = null,
+    AccesosFacturasCorreo? FacturasCorreo = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
 public interface IDialogosCompras : IDialogosBase
@@ -92,6 +94,15 @@ public interface IDialogosCompras : IDialogosBase
     /// <summary>«Reglas aprendidas…»: la lista de reglas con «Quitar» en cada una; <paramref name="quitar"/> devuelve el error que se enseña o null.</summary>
     void MostrarReglasEmisores(IReadOnlyList<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura> reglas,
         Func<ProConta.Norma43.FacturasPendientes.ReglaEmisorSinFactura, Task<string?>> quitar);
+
+    /// <summary>
+    /// «Descartar…» de Facturas en el correo (integraciones/eudora-quickmail, maqueta v1): el motivo, de <paramref name="motivos"/> (el último, «Otro motivo»,
+    /// pide el texto), y si no se proponen más PDF del <paramref name="remitente"/> (null si los PDF son de varios). Null si se cancela.
+    /// </summary>
+    (string Motivo, bool ExcluirRemitentes)? PedirDescarteCorreo(int pdf, string? remitente, IReadOnlyList<string> motivos);
+
+    /// <summary>«Ver el correo completo…»: cabecera, cuerpo (texto, nunca se ejecuta nada) y adjuntos del correo.</summary>
+    void MostrarCorreo(ProConta.Compras.Integraciones.CorreoCompleto correo, string cuenta);
 }
 
 /// <summary>
@@ -103,6 +114,7 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
     private FacturasRecibidasVM? _recibidas;
     private RecurrentesPendientesVM? _recurrentes;
     private PendientesBancoVM? _pendientesBanco;
+    private FacturasEnElCorreoVM? _facturasCorreo;
 
     internal ServiciosCompras Servicios => servicios;
     internal IDialogosCompras Dialogos => dialogos;
@@ -184,6 +196,35 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
         _ = _pendientesBanco.CargarAsync();
     }
 
+    /// <summary>
+    /// Abre (o activa) Compras › Facturas en el correo (integraciones/eudora-quickmail), desde «Buscar facturas en el correo…» de Facturas recibidas.
+    /// Al abrir hace el barrido; al activarla no lo repite («Buscar de nuevo»). Sin el servicio, avisa.
+    /// </summary>
+    public void AbrirFacturasCorreo()
+    {
+        if (_facturasCorreo is not null)
+        {
+            anfitrion.Activar(_facturasCorreo);
+            return;
+        }
+        if (servicios.FacturasCorreo is not { } accesos)
+        {
+            anfitrion.Avisar("Facturas en el correo no está disponible en este puesto.");
+            return;
+        }
+        _facturasCorreo = new FacturasEnElCorreoVM(this, accesos);
+        anfitrion.Abrir(_facturasCorreo);
+        _ = _facturasCorreo.IniciarAsync();
+    }
+
+    /// <summary>Si se puede abrir Facturas en el correo (hay servicio).</summary>
+    public bool HayFacturasCorreo => servicios.FacturasCorreo is not null;
+
+    internal void Cerrada(FacturasEnElCorreoVM pestana)
+    {
+        if (ReferenceEquals(pestana, _facturasCorreo)) _facturasCorreo = null;
+    }
+
     internal void Cerrada(PendientesBancoVM pestana)
     {
         if (ReferenceEquals(pestana, _pendientesBanco)) _pendientesBanco = null;
@@ -200,7 +241,7 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
     }
 
     /// <summary>Una factura cambió: se actualizan las otras pantallas que muestran facturas de compra (también las fichas de terceros abiertas).</summary>
-    internal void FacturaCambiada(FacturasRecibidasVM origen)
+    internal void FacturaCambiada(FacturasRecibidasVM? origen)
     {
         if (_recibidas is not null && !ReferenceEquals(origen, _recibidas)) _ = _recibidas.CargarAsync();
         RefrescarComprasTerceros();
