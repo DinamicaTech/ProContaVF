@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palabras clave bancarias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de escritorio, densa y tranquila, como el resto de ProContaVF.
+   IDEA: el registro de reglas del contable: cada palabra clave con lo que ha asignado y cuánto se parecen entre sí esas líneas.
+   PICTURE: la lista con su barra de variabilidad y, debajo, la ficha con los conceptos agrupados y los que se salen del patrón.
+   COLOUR and TYPE: tokens de las maquetas del proyecto (azul marino, naranja, papel claro), IBM Plex.
+   LAYOUT: árbol de Parámetros y tablas a la izquierda, vistas rápidas, lista en el centro, ficha debajo; diálogos de cambio y de vista previa. */
+:root{
+  --navy:#14213A;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:transparent;border:1px solid var(--topln);color:var(--top1);border-radius:5px;padding:1px 8px;cursor:pointer;font-size:12.5px}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-ui);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:14px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.tree{padding:8px;font-size:13px}
+.tree .s{display:flex;gap:6px;align-items:center;margin:4px 0 6px}
+.tree h2{font:600 11.5px var(--f-ui);color:var(--mut);margin:10px 6px 3px}
+.tree a{display:block;padding:4px 8px 4px 18px;border-radius:6px;color:var(--txt2);text-decoration:none}
+.tree a.on{background:var(--act);font-weight:600;color:var(--ink);box-shadow:inset 3px 0 0 var(--or2)}
+.col{display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 21px var(--f-ui);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.views{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--ln)}
+.views button{border:1px solid var(--inb);background:var(--card);border-radius:999px;padding:3px 11px;font-size:12.5px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.views button[aria-pressed=true]{background:var(--act);border-color:var(--or2);font-weight:600}
+.views .n{font:500 11.5px var(--f-mono);color:var(--mut)}
+.filters{display:flex;gap:8px 12px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.w-q{width:17em;max-width:100%}
+.tw{overflow:auto;max-height:44vh;min-height:220px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none}
+th .ar{color:var(--or2)}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:22em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+tbody tr.off td{color:var(--mut2)}
+.kw{font-family:var(--f-mono);font-size:12.5px;background:var(--ln2);border-radius:4px;padding:0 5px}
+.y{color:var(--mut);font-size:11.5px;margin:0 4px}
+.vb{display:inline-flex;align-items:center;gap:6px}
+.vb .bar{width:54px;height:7px;border-radius:4px;background:var(--ln2);overflow:hidden}.vb .bar i{display:block;height:100%}
+.hi{color:var(--amb);font-weight:600}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.p-ok{background:var(--greenb);color:var(--green)}.p-w{background:var(--ambb);color:var(--amb)}.p-off{background:var(--ln2);color:var(--txt2)}.p-r{background:var(--purb);color:var(--pur)}.p-e{background:var(--redb);color:var(--red)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .r{margin-left:auto;color:var(--blue)}
+.empty{padding:30px 16px;text-align:center;color:var(--mut)}
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-ui);margin:0}
+.ficha>header .sp{margin-left:auto}
+.ficha .body{padding:6px 14px 14px}
+.cols{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.3fr) minmax(260px,1fr);gap:12px 22px;align-items:start}
+@media (max-width:1100px){.cols{grid-template-columns:minmax(0,1fr)}}
+h3{font:600 12px var(--f-ui);color:var(--mut);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0 0 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.grp{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.grp li{display:grid;grid-template-columns:3em minmax(0,1fr) 3.5em;gap:8px;align-items:center}
+.grp .c{font-family:var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp .h{height:7px;border-radius:4px;background:var(--blue)}
+.grp .n{text-align:right;font:500 12px var(--f-mono);color:var(--mut)}
+.grp li.out .c{color:var(--amb)}.grp li.out .h{background:var(--or2)}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue);margin:0 0 8px}
+.note.w{background:var(--ambb);color:var(--amb)}.note.g{background:var(--ln2);color:var(--txt2)}
+.hint{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:290px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.ov{position:fixed;inset:0;background:rgba(20,33,58,.35);display:grid;place-items:center;z-index:60;padding:16px}
+.dlg{background:var(--card);border-radius:12px;width:min(620px,100%);box-shadow:0 18px 48px rgba(20,33,58,.3);max-height:90vh;overflow:auto}
+.dlg.big{width:min(1000px,100%)}
+.dlg header{padding:14px 18px 6px}.dlg header h2{font:600 17px var(--f-ui);margin:0}
+.dlg .b{padding:6px 18px 12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.dlg footer{padding:10px 18px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--ln);flex-wrap:wrap}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;cursor:pointer}
+.opt input{margin-top:3px}.opt small{display:block;color:var(--mut)}
+.opt.dis{opacity:.55;cursor:not-allowed}
+.frm{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:8px 12px;align-items:center}
+.frm label{color:var(--mut)}
+.live{display:flex;gap:6px 16px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 11px;font-size:12.5px;color:var(--mut)}
+.live b{color:var(--ink)}.live a{color:var(--blue);cursor:pointer;text-decoration:underline}
+.pv{max-height:46vh;overflow:auto;border:1px solid var(--ln);border-radius:8px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+[hidden]{display:none!important}
+#tb td:nth-child(4){max-width:15em}#tb td:nth-child(1){max-width:16em}
+</style>
+<body>
+<div class="demo gut"><b>MAQUETA v1</b> 07/12/2026 · Parámetros y tablas › Bancos › Palabras clave bancarias · datos ficticios · clic derecho sobre una fila abre el menú
+  <button id="dDlg" title="Enseña el diálogo de palabras clave que se abre desde una línea N43 (Ctrl+K), con el recuento al guardar">Ver el diálogo de Líneas N43 (Ctrl+K)</button></div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Líneas N43</button><button class="tab" role="tab" aria-selected="true">Parámetros y tablas</button></div>
+
+<main class="gut">
+  <nav class="card tree" aria-label="Parámetros y tablas">
+    <div class="s"><input class="inp" value="clave" style="width:100%" title="Busca un ajuste o una tabla por su nombre o sus palabras de búsqueda (clave, N43, banco…)"></div>
+    <h2>Bancos</h2><a href="#" title="IBAN, entidad y subcuentas 572 y 555 de cada banco">Cuentas bancarias</a><a href="#" class="on" title="Reglas que ponen la cuenta de destino a las líneas N43">Palabras clave bancarias</a>
+    <h2>Contabilidad</h2><a href="#">Plan de cuentas</a><a href="#">Plantillas de asiento</a>
+    <h2>Integraciones</h2><a href="#">Avaibook · Conexión</a><a href="#">PayPal · Conexión</a>
+  </nav>
+  <div class="col">
+    <div class="ph">
+      <h1>Palabras clave bancarias</h1>
+      <span class="sub">Reglas que dan la cuenta de destino a los movimientos del banco. Se crean desde una línea en Líneas N43 (Ctrl+K).</span>
+      <span class="sp"></span>
+      <button class="btn" id="bPend" title="Busca palabra clave para todas las líneas N43 sin cuenta de la sociedad; antes enseña la lista de las que cambiarían">Aplicar a las pendientes…</button>
+      <button class="btn" id="bExp" title="Exporta a Excel las palabras clave que se ven con los filtros">Exportar a Excel</button>
+    </div>
+    <section class="card">
+      <div class="views" id="views"></div>
+      <div class="filters">
+        <input class="inp w-q" id="fQ" type="search" placeholder="Palabra clave, cuenta o nombre…" title="Busca en las dos palabras, la subcuenta y su nombre">
+        <label>Banco <select class="inp" id="fB" title="Solo las de este banco; «Cualquiera» son las que valen para todos"><option value="">Todos</option><option>2100</option><option>0081</option><option value="*">Cualquiera</option></select></label>
+      </div>
+      <div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+      <div class="foot" id="foot"></div>
+    </section>
+    <section class="card ficha" id="ficha"></section>
+  </div>
+</main>
+<div class="menu" id="menu" hidden role="menu"></div>
+<div class="ov" id="ov" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const UMBRAL=40;
+// g: grupos de conceptos de las líneas asignadas [concepto, nº líneas, ¿se sale del patrón?]
+const K=[
+ {id:1,p:'TGSS. COTIZACION*',p2:null,ban:'2100',sen:'Cargos',cta:'4760001',ncta:'Organismos Seguridad Social, acreedores',usos:24,sin:0,otra:0,ult:'30/11/2026',var:8,act:true,g:[['TGSS. COTIZACION 0111 REGIMEN GENERAL',22],['TGSS. COTIZACION 0521 AUTONOMOS',2]]},
+ {id:2,p:'NOMINA',p2:null,ban:null,sen:'Cargos',cta:'4650001',ncta:'Remuneraciones pendientes de pago',usos:61,sin:3,otra:4,ult:'30/11/2026',var:57,act:true,g:[['TRANSF. NOMINA NOVIEMBRE EMPLEADO',44],['TRANSF. NOMINA EXTRA DIC',8],['DEVOLUCION NOMINA DOMICILIADA SEGURO',5,1],['COMISION GESTION NOMINA BANCO',4,1]]},
+ {id:3,p:'AIRBNB',p2:null,ban:'0081',sen:'Abonos',cta:'4300012',ncta:'Airbnb Payments UK Ltd',usos:138,sin:0,otra:0,ult:'05/12/2026',var:12,act:true,g:[['TRANSFERENCIA AIRBNB PAYMENTS UK LTD',131],['AIRBNB PAYMENTS LUXEMBOURG',7]]},
+ {id:4,p:'BOOKING',p2:null,ban:'0081',sen:'Abonos',cta:'4300015',ncta:'Booking.com B.V.',usos:96,sin:0,otra:0,ult:'04/12/2026',var:10,act:true,g:[['TRANSFERENCIA BOOKING.COM BV',96]]},
+ {id:5,p:'RECIBO',p2:null,ban:null,sen:null,cta:'6290000',ncta:'Otros servicios',usos:212,sin:9,otra:47,ult:'03/12/2026',var:83,act:true,g:[['RECIBO ENDESA ENERGIA SAU',48,1],['RECIBO COMUNIDAD PROPIETARIOS MAYOR 12',36,1],['RECIBO SEGUROS ALBA POLIZA',24,1],['RECIBO MOVILNET TELECOM',22,1],['RECIBO GIMNASIO',2,1],['… y 31 conceptos más',80,1]]},
+ {id:6,p:'ENDESA',p2:null,ban:'2100',sen:'Cargos',cta:'4100023',ncta:'Endesa Energía, S.A.U.',usos:22,sin:0,otra:0,ult:'21/11/2026',var:6,act:true,g:[['RECIBO ENDESA ENERGIA SAU',22]]},
+ {id:7,p:'FRACCIO-CL SANT MARIA 92',p2:null,ban:'2100',sen:'Cargos',cta:'4750003',ncta:'Ayuntamiento, IBI fraccionado',usos:6,sin:1,otra:0,ult:'05/10/2026',var:4,act:true,emp:'FRACCIO -CL SANT MARIA 92',g:[['IMPUESTOS FRACCIO-CL SANT MARIA 92 IBI',6]]},
+ {id:8,p:'FRACCIO -CL SANT MARIA 92',p2:null,ban:'2100',sen:'Cargos',cta:'6310000',ncta:'Otros tributos',usos:2,sin:0,otra:0,ult:'05/04/2026',var:3,act:true,emp:'FRACCIO-CL SANT MARIA 92',g:[['IMPUESTOS FRACCIO -CL SANT MARIA 92 IBI',2]]},
+ {id:9,p:'REMESA',p2:'RECIBOS',ban:'2100',sen:'Abonos',cta:'5550002',ncta:'Remesas de recibos pendientes',esp:'Remesa',usos:11,sin:0,otra:0,ult:'01/12/2026',var:15,act:true,g:[['ABONO REMESA RECIBOS SEPA',11]]},
+ {id:10,p:'DEVOLUCION RECIBO',p2:null,ban:'2100',sen:'Cargos',cta:null,ncta:null,esp:'Recibo devuelto',usos:0,sin:2,otra:0,ult:null,var:null,act:true,g:[]},
+ {id:11,p:'PAYPAL',p2:null,ban:null,sen:null,cta:'5720009',ncta:'PayPal (cuenta puente)',usos:43,sin:0,otra:1,ult:'02/12/2026',var:22,act:true,g:[['PAYPAL EUROPE S.A.R.L. ET CIE',39],['COMPRA PAYPAL *EDITORPRO',4,1]]},
+ {id:12,p:'COMIS. MANT.',p2:null,ban:'2100',sen:'Cargos',cta:'6260000',ncta:'Servicios bancarios y similares',usos:11,sin:0,otra:0,ult:'30/11/2026',var:9,act:true,g:[['COMIS. MANT. CUENTA',11]]},
+ {id:13,p:'GESTORIA MAR',p2:null,ban:'2100',sen:'Cargos',cta:'4100008',ncta:'Gestoría Mar, S.L.P.',usos:9,sin:0,otra:0,ult:'02/12/2026',var:5,act:false,g:[['TRANSF. GESTORIA MAR HONORARIOS',9]]},
+ {id:14,p:'TRANSF',p2:null,ban:null,sen:'Abonos',cta:'7520000',ncta:'Ingresos por arrendamientos',usos:0,sin:14,otra:88,ult:null,var:null,act:true,g:[]}
+];
+const VIS=[['all','Todas',k=>k.act],['var','Variabilidad alta',k=>k.act&&k.var>=UMBRAL],['sol','Se solapan con otra',k=>k.act&&k.emp],['nou','Sin usar',k=>k.act&&!k.usos],['sin','Sin cuenta',k=>k.act&&!k.cta],['off','Desactivadas',k=>!k.act]];
+const TIP={all:'Todas las palabras clave activas',var:`Las líneas que asignaron se parecen poco entre sí (variabilidad ≥ ${UMBRAL} %): puede ser una palabra demasiado genérica`,sol:'Encajan con las mismas líneas que otra palabra clave con otra cuenta: el motor deja esas líneas sin asignar',nou:'Activas que todavía no han asignado ninguna línea',sin:'Remesas y recibos devueltos: no ponen cuenta, marcan la línea para explotarla o conciliarla',off:'Ya no asignan nada; las líneas que asignaron conservan su cuenta'};
+const COLS=[['p','Palabra clave','Trozo literal del concepto; con «y» la segunda, que también tiene que estar'],['ban','Banco','Entidad a la que se limita; «cualquiera» vale para todos los bancos'],['sen','Movimientos','Si se aplica solo a cargos, solo a abonos o a los dos'],['cta','Cuenta','Subcuenta de destino que pone a las líneas'],['usos','Asignadas','Líneas a las que puso su cuenta (doble clic: verlas en Líneas N43)',1],['sin','Sin cuenta','Líneas sin cuenta en que encaja hoy: «Aplicar a las pendientes» se la pondría',1],['otra','Otra cuenta','Líneas en que encaja el texto pero que tienen otra cuenta (puesta a mano, por otra palabra o por el ERP)',1],['var','Variabilidad','Cuánto difieren entre sí los conceptos de las líneas asignadas: 0 % todas iguales; ≥ 40 % se marca porque la palabra puede ser demasiado genérica',1],['ult','Último uso','Fecha de la última línea que asignó']];
+let vista='all',sel=new Set(),ancla=3,ord=['var',-1];
+const ver=k=>VIS.find(v=>v[0]==k)[2];
+function vb(k){if(k.var==null)return '<span class="hint">—</span>';const hi=k.var>=UMBRAL;return `<span class="vb" title="${hi?'Variabilidad alta: revisa si la palabra es demasiado genérica':'Las líneas asignadas son homogéneas'}"><span class="bar"><i style="width:${k.var}%;background:${hi?'var(--or2)':'var(--green)'}"></i></span><span class="${hi?'hi':''}">${k.var} %</span></span>`}
+function kw(k){return `<span class="kw">${esc(k.p)}</span>${k.p2?`<span class="y">y</span><span class="kw">${esc(k.p2)}</span>`:''}`}
+function lista(){const q=$('#fQ').value.trim().toLowerCase(),b=$('#fB').value;let r=K.filter(ver(vista)).filter(k=>(!q||[k.p,k.p2,k.cta,k.ncta].join(' ').toLowerCase().includes(q))&&(!b||(b=='*'?!k.ban:k.ban==b)));
+ const [c,d]=ord;return r.sort((x,y)=>{const a=x[c]??-1,z=y[c]??-1;return (a>z?1:a<z?-1:0)*d})}
+function pinta(){
+ $('#views').innerHTML=VIS.map(v=>`<button aria-pressed="${v[0]==vista}" data-v="${v[0]}" title="${esc(TIP[v[0]])}">${esc(v[1])}<span class="n">${K.filter(v[2]).length}</span></button>`).join('');
+ $('#th').innerHTML='<tr>'+COLS.map(c=>`<th data-c="${c[0]}" class="${c[3]?'num':''}" title="${esc(c[2])}">${esc(c[1])}${ord[0]==c[0]?`<span class="ar"> ${ord[1]>0?'▲':'▼'}</span>`:''}</th>`).join('')+'<th title="Activa, desactivada o con algún aviso">Estado</th></tr>';
+ const r=lista();
+ $('#tb').innerHTML=r.length?r.map(k=>`<tr data-id="${k.id}" class="${sel.has(k.id)?'sel':''} ${k.act?'':'off'}"><td title="${esc(k.p+(k.p2?' y '+k.p2:''))}">${kw(k)}</td><td class="mono">${esc(k.ban||'cualquiera')}</td><td>${esc(k.sen||'Cargos y abonos')}</td><td title="${esc(k.ncta||'')}">${k.cta?`<span class="mono">${esc(k.cta)}</span> ${esc(k.ncta)}`:`<span class="pill p-r">${esc(k.esp)}</span>`}</td><td class="num">${k.usos}</td><td class="num">${k.sin||''}</td><td class="num">${k.otra||''}</td><td>${vb(k)}</td><td class="mono">${esc(k.ult||'')}</td><td>${est(k)}</td></tr>`).join(''):'<tr><td colspan="10"><div class="empty">No hay palabras clave en esta vista con estos filtros.</div></td></tr>';
+ const s=K.filter(k=>sel.has(k.id));
+ $('#foot').innerHTML=`<span>Palabras clave <b>${r.length}</b></span><span>Líneas asignadas <b>${r.reduce((a,k)=>a+k.usos,0)}</b></span><span>Sin cuenta que encajan <b>${r.reduce((a,k)=>a+k.sin,0)}</b></span>${s.length>1?`<span class="r">Seleccionadas <b>${s.length}</b></span>`:''}`;
+ ficha()}
+function est(k){if(!k.act)return '<span class="pill p-off" title="No asigna nada nuevo">Desactivada</span>';if(k.emp)return `<span class="pill p-e" title="Encaja con las mismas líneas que «${esc(k.emp)}», con otra cuenta">Se solapa</span>`;if(k.var>=UMBRAL)return '<span class="pill p-w" title="Puede ser demasiado genérica">Revisar</span>';if(!k.usos)return '<span class="pill p-off" title="Aún no ha asignado ninguna línea">Sin usar</span>';return '<span class="pill p-ok">Activa</span>'}
+function ficha(){
+ const k=K.find(x=>x.id==ancla&&sel.has(x.id));
+ if(!k||sel.size!=1){$('#ficha').innerHTML=`<div class="empty">${sel.size>1?sel.size+' palabras clave seleccionadas: clic derecho para desactivarlas o borrarlas juntas.':'Elige una palabra clave para ver qué líneas ha asignado y cuánto se parecen.'}</div>`;return}
+ const max=Math.max(1,...k.g.map(g=>g[1])),out=k.g.filter(g=>g[2]).reduce((a,g)=>a+g[1],0),notas=[];
+ if(k.var>=UMBRAL)notas.push(`<div class="note w"><b>Variabilidad ${k.var} %.</b> Las ${k.usos} líneas que asignó tienen conceptos muy distintos (${out} se salen del patrón, en naranja). Puede que «${esc(k.p)}» sea demasiado genérica: añade una segunda palabra o crea palabras más concretas para esos conceptos y desactiva esta.</div>`);
+ if(k.emp)notas.push(`<div class="note w">Encaja con las mismas líneas que «${esc(k.emp)}», que pone otra cuenta. El motor deja esas líneas sin asignar (${k.sin} ahora). Borra o corrige una de las dos.</div>`);
+ if(k.otra)notas.push(`<div class="note g">El texto encaja también con ${k.otra} líneas que ya tienen otra cuenta (puesta a mano, por otra palabra clave o por el ERP). No se tocan; míralas por si la regla es demasiado amplia.</div>`);
+ if(!k.cta)notas.push(`<div class="note g">${esc(k.esp)}: no pone cuenta. La línea se ${k.esp=='Remesa'?'explota en un recibo por factura':'concilia con sus facturas devueltas'}.</div>`);
+ $('#ficha').innerHTML=`<header><h2>${kw(k)}</h2>${est(k)}<span class="sp"></span><button class="btn sm" data-a="ver" title="Abre Líneas N43 filtrada por las líneas que asignó esta palabra clave">Ver las ${k.usos} líneas</button><button class="btn sm" data-a="corr" title="Cambia el texto, el alcance o la cuenta; antes de guardar dice a cuántas líneas afectaría">Corregir…</button></header>
+ <div class="body"><div class="cols">
+  <div><h3>Regla</h3><dl class="kv"><dt>Palabra clave</dt><dd class="mono">${esc(k.p)}</dd><dt>Segunda</dt><dd class="mono">${esc(k.p2||'—')}</dd><dt>Banco</dt><dd>${esc(k.ban||'Cualquiera')}</dd><dt>Movimientos</dt><dd>${esc(k.sen||'Cargos y abonos')}</dd><dt>Cuenta</dt><dd>${k.cta?`<span class="mono">${esc(k.cta)}</span> · ${esc(k.ncta)}`:esc(k.esp)+' (sin cuenta)'}</dd><dt>Último uso</dt><dd>${esc(k.ult||'Nunca')}</dd></dl></div>
+  <div><h3>Conceptos de las líneas asignadas</h3>${k.g.length?`<ul class="grp">${k.g.map(g=>`<li class="${g[2]?'out':''}" title="${g[2]?'Se sale del patrón de esta palabra clave':'Concepto habitual'}"><span class="h" style="width:${Math.max(8,g[1]/max*100)}%"></span><span class="c">${esc(g[0])}</span><span class="n">${g[1]}</span></li>`).join('')}</ul><div class="row"><span class="hint">Variabilidad</span>${vb(k)}<span class="hint">· se compara el texto de cada concepto con el más habitual, como en «Movimientos similares»</span></div>`:'<p class="hint">Aún no ha asignado ninguna línea.</p>'}</div>
+  <div><h3>Avisos</h3>${notas.join('')||'<p class="hint">Sin avisos: las líneas asignadas son homogéneas.</p>'}</div>
+ </div></div>`}
+$('#views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;vista=b.dataset.v;sel.clear();pinta()});
+$('#th').addEventListener('click',e=>{const t=e.target.closest('th[data-c]');if(!t)return;ord=[t.dataset.c,ord[0]==t.dataset.c?-ord[1]:-1];pinta()});
+['#fQ','#fB'].forEach(s=>$(s).addEventListener('input',pinta));
+$('#tb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=+tr.dataset.id,ids=lista().map(k=>k.id);
+ if(e.shiftKey&&ancla!=null){const a=ids.indexOf(ancla),b=ids.indexOf(id);if(!e.ctrlKey)sel.clear();ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>sel.add(x))}
+ else if(e.ctrlKey||e.metaKey){sel.has(id)?sel.delete(id):sel.add(id);ancla=id}else{sel.clear();sel.add(id);ancla=id}pinta()});
+$('#tb').addEventListener('dblclick',e=>{if(e.target.closest('tr[data-id]'))aviso('Se abre Líneas N43 filtrada por las líneas que asignó esta palabra clave.')});
+$('#ficha').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const k=K.find(x=>x.id==ancla);if(b.dataset.a=='ver')aviso('Se abre Líneas N43 filtrada por las líneas que asignó esta palabra clave.');else corregir(k)});
+const menu=$('#menu');const cierra=()=>menu.hidden=true;
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))cierra()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){cierra();$('#ov').hidden=true}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='a'&&!e.target.closest('input')&&$('#ov').hidden){e.preventDefault();lista().forEach(k=>sel.add(k.id));pinta()}});
+$('#tb').addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;e.preventDefault();const id=+tr.dataset.id;if(!sel.has(id)){sel.clear();sel.add(id);ancla=id;pinta()}
+ const ks=K.filter(k=>sel.has(k.id)),uno=ks.length==1,k=ks[0],n=ks.length>1?ks.length+' palabras':'';
+ const it=(txt,ok,tip,a,t='')=>`<button data-a="${a}" ${ok?'':'disabled'} title="${esc(tip)}">${esc(txt)}${t?`<small>${esc(t)}</small>`:''}</button>`;
+ menu.innerHTML=`<div class="t">${uno?esc(k.p+(k.p2?' y '+k.p2:'')):ks.length+' palabras clave seleccionadas'}</div>`+
+  it('Ver las líneas asignadas',uno&&k.usos,uno&&!k.usos?'Aún no ha asignado ninguna línea':'Abre Líneas N43 filtrada por estas líneas','ver')+
+  it('Ver las líneas en que encaja…',uno,'Todas las líneas cuyo concepto contiene la palabra clave, tengan la cuenta que tengan','enc')+
+  it('Corregir…',uno,'Texto, alcance o cuenta; antes de guardar dice a cuántas líneas afectaría','corr','F2')+
+  it('Aplicar a las pendientes…',ks.some(x=>x.act&&x.cta&&x.sin),'Pone su cuenta a las líneas sin cuenta en que encaja; antes enseña la lista','pend',n)+'<hr>'+
+  it(ks.every(x=>x.act)?'Desactivar':'Activar',true,'Desactivada no asigna nada nuevo; las líneas que asignó conservan su cuenta','act',n)+
+  it('Borrar…',ks.every(x=>!x.usos),ks.some(x=>x.usos)?'Ya asignó líneas: desactívala en lugar de borrarla, para conservar el rastro':'La borra definitivamente','bor',n);
+ menu.hidden=false;const w=menu.offsetWidth,h=menu.offsetHeight;menu.style.left=Math.min(e.clientX,innerWidth-w-8)+'px';menu.style.top=Math.min(e.clientY,innerHeight-h-8)+'px'});
+menu.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||b.disabled)return;cierra();const ks=K.filter(k=>sel.has(k.id)),a=b.dataset.a;
+ if(a=='ver')aviso('Se abre Líneas N43 filtrada por las líneas que asignó esta palabra clave.');
+ if(a=='enc')vistaPrevia(ks[0],'enc');
+ if(a=='corr')corregir(ks[0]);
+ if(a=='pend')vistaPrevia(ks[0],'pend');
+ if(a=='act'){const on=!ks.every(x=>x.act);ks.forEach(x=>x.act=on);sel.clear();pinta();aviso(on?'Activada.':'Desactivada: ya no asigna nada nuevo. Está en la vista Desactivadas.')}
+ if(a=='bor')dlg('Borrar la palabra clave',`<p style="margin:0">¿Borro ${ks.length==1?'«'+esc(ks[0].p)+'»':ks.length+' palabras clave'}? No ha asignado ninguna línea, así que no se pierde ningún rastro.</p>`,'<button class="btn" data-x>Cancelar</button><button class="btn pri" id="okB">Borrar</button>',()=>{$('#okB').onclick=()=>{ks.forEach(x=>K.splice(K.indexOf(x),1));sel.clear();$('#ov').hidden=true;pinta();aviso('Borrada.')}})});
+function dlg(t,b,f,after,big){$('#ov').innerHTML=`<div class="dlg ${big?'big':''}" role="dialog" aria-modal="true"><header><h2>${t}</h2></header><div class="b">${b}</div><footer>${f}</footer></div>`;$('#ov').hidden=false;after&&after()}
+$('#ov').addEventListener('click',e=>{if(e.target.id=='ov'||e.target.closest('[data-x]'))$('#ov').hidden=true});
+// Recuento simulado: más corta la palabra, más líneas.
+function cuenta(p,k){const L=Math.max(1,p.trim().length),f=k&&p==k.p?1:Math.max(.4,14/L);const esta=k&&p==k.p?k.usos:Math.round((k?k.usos:6)*f*.6),sin=Math.round(((k&&k.sin)||2)*f),otra=Math.round(((k&&k.otra)||1)*f*(L<6?6:1));return {esta,sin,otra,tot:esta+sin+otra}}
+function live(p,k){const c=cuenta(p,k);return `<span>Encajaría con <b>${c.tot}</b> líneas:</span><span><b>${c.sin}</b> sin cuenta, que la tomarían</span><span><b>${c.otra}</b> con otra cuenta, que no cambian</span><span><b>${c.esta}</b> ya con esta</span><a data-a="prev">Ver las líneas</a>${c.otra>20?'<span class="hi">Encaja con muchas líneas que tienen otra cuenta: puede ser demasiado genérica.</span>':''}`}
+function corregir(k){const cuentaIni=k.cta;
+ dlg(`Corregir la palabra clave`,`<div class="frm"><label>Palabra clave</label><input class="inp mono" id="eP" value="${esc(k.p)}" title="Trozo literal del concepto; el asterisco vale por cualquier texto"><label>Segunda palabra</label><input class="inp mono" id="eP2" value="${esc(k.p2||'')}" title="Opcional: si la hay, el concepto tiene que contener las dos"><label>Cuenta</label><div class="row"><input class="inp mono" id="eC" value="${esc(k.cta||'')}" style="width:8em" title="Subcuenta de destino; F4 o la lupa abren el buscador"><button class="btn sm" id="eL" title="Abre el buscador de subcuentas del ejercicio">Buscar…</button><span class="hint" id="eN">${esc(k.ncta||'')}</span></div><label>Alcance</label><div class="row"><label style="color:var(--ink)"><input type="checkbox" ${k.ban?'checked':''}> Solo el banco ${esc(k.ban||'2100')}</label><label style="color:var(--ink)"><input type="checkbox" ${k.sen?'checked':''}> Solo ${esc((k.sen||'cargos').toLowerCase())}</label></div></div><div class="live" id="eLive">${live(k.p,k)}</div>`,
+ `<button class="btn" data-x>Cancelar</button><button class="btn pri" id="eG" title="Guarda la palabra clave y pregunta si la aplicas a las líneas">Guardar</button>`,()=>{
+  $('#eP').oninput=()=>$('#eLive').innerHTML=live($('#eP').value,k);
+  $('#eL').onclick=()=>{$('#eC').value='4100031';$('#eN').textContent='Comunidad de Propietarios Mayor 12'};
+  $('#eLive').onclick=e=>{if(e.target.closest('[data-a=prev]'))vistaPrevia(k,'enc',$('#eP').value)};
+  $('#eG').onclick=()=>{const p=$('#eP').value.trim();if(!p){$('#eP').style.borderColor='var(--red)';$('#eP').placeholder='Falta la palabra clave: escríbela o cancela';return}
+   const cambia=$('#eC').value!=cuentaIni;k.p=p;k.p2=$('#eP2').value.trim()||null;if(cambia){k.old=k.cta;k.cta=$('#eC').value;k.ncta=$('#eN').textContent}preguntar(k,cambia,true)}})}
+function preguntar(k,cambia,conLinea){
+ const ops=[['linea','A esta línea','Vuelve a buscar palabra clave para la línea desde la que la creaste, aunque esté contabilizada',conLinea&&location.hash=='#dialogo'],['pend','A todas las pendientes',`Busca palabra clave para todas las líneas sin cuenta de la sociedad (${k.sin||0} encajan con esta)`,true],['todas','Aplicar a todas',`Pone la cuenta nueva a las ${k.usos} líneas que asignó esta palabra clave; regenera sus asientos con el criterio de «Asignar cuenta…»`,cambia],['no','Ahora no','Podrás hacerlo después desde esta pantalla o con «Reasignar por palabras clave»',true]];
+ dlg('Aplicar la palabra clave',`<p style="margin:0">Palabra clave guardada. Las líneas no cambian hasta que la apliques:</p>${ops.map((o,i)=>`<label class="opt ${o[3]?'':'dis'}" title="${o[3]?'':o[0]=='todas'?'Solo cuando cambias la cuenta':'Solo desde el diálogo de una línea'}"><input type="radio" name="ap" value="${o[0]}" ${o[3]?'':'disabled'} ${o[0]=='pend'?'checked':''}><span><b>${esc(o[1])}</b><small>${esc(o[2])}</small></span></label>`).join('')}`,
+ '<button class="btn pri" id="okA">Continuar</button>',()=>{$('#okA').onclick=()=>{const v=document.querySelector('input[name=ap]:checked').value;if(v=='no'){$('#ov').hidden=true;pinta();aviso('Guardada sin aplicar.')}else if(v=='linea'){$('#ov').hidden=true;aviso('Aplicada a esta línea: 4100031 · asiento 1312 regenerado con la cuenta nueva.')}else vistaPrevia(k,v)}})}
+function lineas(k,modo){const L=[];const base=k.g.length?k.g:[[(k.p+' '+(k.p2||'')).trim()+' 2026',1]];let n=0;
+ const N=modo=='todas'?Math.min(k.usos,9):modo=='pend'?Math.max(2,Math.min(k.sin||3,9)):9;
+ for(let i=0;i<N;i++){const g=base[i%base.length],m=1+((i*5)%11),est=modo=='pend'?'Sin cuenta':i%4==0?'Contabilizada':i%7==3?'En la 555':'Con cuenta';
+  const cerr=modo=='todas'&&m<4&&i%3==0,mot=cerr?'Ejercicio 2025 cerrado: no se puede cambiar':modo=='todas'&&est=='Contabilizada'?(m<10?'Trimestre cerrado y cuenta fiscal: se reclasifica desde la 555':'Se regenera el asiento con el mismo número'):'';
+  L.push({f:`${String(3+(i*7)%25).padStart(2,'0')}/${String(m).padStart(2,'0')}/${cerr?2025:2026}`,b:k.ban||(i%2?'0081':'2100'),c:g[0],i:(i%2?-1:1)*(40+((i*137)%900)+i*.35),de:modo=='pend'?'—':modo=='todas'?(k.old||k.cta):modo=='enc'&&i%3==1?'6290000':k.cta||'—',a:modo=='enc'?'':(k.cta||'—'),est,mot,no:cerr,otra:modo=='enc'&&i%3==1})}return L}
+function vistaPrevia(k,modo,p){const L=lineas(k,modo),ok=L.filter(l=>!l.no);
+ const tit={pend:'Aplicar a todas las pendientes',todas:'Aplicar la cuenta nueva a todas sus líneas',enc:`Líneas en que encaja «${esc(p||k.p)}»`}[modo];
+ const intro={pend:`Estas ${L.length} líneas sin cuenta tomarían la cuenta de su palabra clave. Revisa que todas sean lo que esperas.`,todas:`Las ${k.usos} líneas que asignó «${esc(k.p)}» pasan a la ${esc(k.cta)}. Las contabilizadas regeneran su asiento.`,enc:'Todas las líneas cuyo concepto contiene la palabra clave. Las que tienen otra cuenta no cambian, pero si son muchas la regla es demasiado amplia.'}[modo];
+ dlg(tit,`<p style="margin:0">${intro}</p><div class="pv"><table><thead><tr><th>Fecha</th><th>Banco</th><th>Concepto</th><th class="num">Importe</th><th>Cuenta actual</th>${modo=='enc'?'':'<th>Nueva</th>'}<th>Estado</th>${modo=='todas'?'<th>Qué pasará</th>':''}</tr></thead><tbody>${L.map(l=>`<tr style="${l.no?'color:var(--mut2)':''}"><td class="mono">${l.f}</td><td class="mono">${l.b}</td><td title="${esc(l.c)}">${esc(l.c)}</td><td class="num">${eur(l.i)}</td><td class="mono ${l.otra?'hi':''}">${esc(l.de)}</td>${modo=='enc'?'':`<td class="mono">${esc(l.a)}</td>`}<td>${esc(l.est)}</td>${modo=='todas'?`<td title="${esc(l.mot)}">${l.no?'<span class="pill p-e">No cambia</span> ':''}${esc(l.mot)}</td>`:''}</tr>`).join('')}</tbody></table></div>${modo=='todas'&&k.usos>L.length?`<p class="hint" style="margin:0">Se ven ${L.length} de ${k.usos}; la lista completa se puede exportar a Excel.</p>`:''}${modo=='todas'&&L.some(l=>l.no)?'<div class="note w" style="margin:0">Las de ejercicios cerrados no se tocan y se quedan con su cuenta.</div>':''}`,
+ modo=='enc'?'<button class="btn" data-x>Cerrar</button><button class="btn" id="okX" title="Guarda la lista en Excel">Exportar a Excel</button>':`<button class="btn" data-x>Cancelar</button><button class="btn pri" id="okV">Aplicar a ${modo=='todas'?k.usos-L.filter(l=>l.no).length:ok.length} líneas</button>`,()=>{
+  if($('#okX'))$('#okX').onclick=()=>aviso('Se guarda un Excel con estas líneas.');
+  if($('#okV'))$('#okV').onclick=()=>{$('#ov').hidden=true;if(modo=='pend')k.sin=0;pinta();aviso(modo=='pend'?`Cuenta puesta a ${ok.length} líneas.`:`${ok.length} líneas con la cuenta nueva; ${L.filter(l=>l.est=='Contabilizada'&&!l.no).length} asientos regenerados.`)}},true)}
+function dialogoLinea(){location.hash='dialogo';const k={id:99,p:'',p2:null,ban:'2100',sen:'Cargos',cta:'',usos:0,sin:3,otra:0,g:[]};const conc='RECIBO COMUNIDAD PROPIETARIOS MAYOR 12 REF 2026/11 CUOTA ORDINARIA';
+ dlg('Palabras clave de la línea',`<b>03/11/2026 · 214,50 € · CaixaBank 2100 · cargo</b><h3 style="margin:6px 0 0">Concepto completo</h3><textarea class="inp mono" id="dC" rows="2" readonly title="Selecciona el trozo que identifica estos movimientos y pulsa «Usar como palabra clave»">${esc(conc)}</textarea><div class="row"><button class="btn sm" id="dU" title="El texto seleccionado en el concepto pasa a ser la palabra clave">Usar como palabra clave</button><span class="hint">Selecciona un trozo del concepto, por ejemplo «COMUNIDAD PROPIETARIOS MAYOR 12».</span></div><div class="frm"><label>Palabra clave</label><span class="mono" id="dP">—</span><label>Cuenta</label><div class="row"><span class="mono" id="dCta">Sin elegir</span><button class="btn sm" id="dL" title="Abre el buscador de subcuentas del ejercicio">Elegir cuenta…</button></div></div><div class="live" id="dLive" hidden></div><div class="note" id="dOk" hidden style="margin:0"></div>`,
+ '<button class="btn" id="dCerrar" title="Cierra el diálogo; si has guardado algo, te ofrece aplicarlo">Cerrar</button><button class="btn pri" id="dG" title="Guarda la palabra clave y dice a cuántas líneas afecta">Guardar la palabra clave</button>',()=>{
+  $('#dU').onclick=()=>{const t=$('#dC'),s=t.value.substring(t.selectionStart,t.selectionEnd).trim()||'COMUNIDAD PROPIETARIOS MAYOR 12';k.p=s;$('#dP').textContent=s};
+  $('#dL').onclick=()=>{k.cta='4100031';k.ncta='Comunidad de Propietarios Mayor 12';$('#dCta').textContent='4100031 · Comunidad de Propietarios Mayor 12'};
+  let guardada=false;
+  $('#dG').onclick=()=>{if(!k.p||!k.cta){$('#dOk').hidden=false;$('#dOk').className='note w';$('#dOk').textContent=!k.p?'Falta la palabra clave: selecciona un trozo del concepto y pulsa «Usar como palabra clave».':'Falta la cuenta: pulsa «Elegir cuenta…».';return}
+   guardada=true;const c=cuenta(k.p,null);k.sin=c.sin;$('#dOk').hidden=false;$('#dOk').className='note';$('#dOk').textContent='Palabra clave creada.';$('#dLive').hidden=false;$('#dLive').innerHTML=live(k.p,null)};
+  $('#dLive').onclick=e=>{if(e.target.closest('[data-a=prev]'))vistaPrevia(k,'enc')};
+  $('#dCerrar').onclick=()=>{if(guardada)preguntar(k,false,true);else{$('#ov').hidden=true;location.hash=''}}})}
+$('#dDlg').onclick=dialogoLinea;
+$('#bPend').onclick=()=>vistaPrevia({p:'(todas)',p2:null,ban:null,cta:'según su palabra clave',sin:9,usos:0,g:[['RECIBO COMUNIDAD PROPIETARIOS MAYOR 12',1],['TGSS. COTIZACION 0111 REGIMEN GENERAL',1],['TRANSF. NOMINA NOVIEMBRE EMPLEADO',1]]},'pend');
+$('#bExp').onclick=()=>aviso('Se guarda un Excel con las palabras clave que se ven.');
+let tt;function aviso(t){const x=$('#toast');x.textContent=t;x.hidden=false;clearTimeout(tt);tt=setTimeout(()=>x.hidden=true,3400)}
+sel.add(5);ancla=5;pinta();
+}
+</script>
+</body>
+</html>
