@@ -323,4 +323,61 @@ public static class MigracionesCompras
             new("Proveedores", "ClaseConfirmada", "Sí si el operador ya ha dicho si es proveedor (cuenta 400) o acreedor (410): Compras deja de preguntarlo al exportar su primera factura. Igual en todas las sociedades."),
         ],
     };
+    /// <summary>
+    /// Facturas en el correo (integraciones/eudora-quickmail 2026-12-07 13:34): la conexión por sociedad con el MCP de Eudora QuickMail
+    /// (Integraciones › «Eudora QuickMail»), los PDF del correo que el operador ha descartado y los remitentes que no se vuelven a proponer.
+    /// Solo añade tablas: no toca facturas ni contabilidad.
+    /// </summary>
+    public static Migracion FacturasEnElCorreo { get; } = new(
+        "20261207_1340_FACTURAS_EN_EL_CORREO", 261207134,
+        "Facturas en el correo: conexión con Eudora QuickMail por sociedad, PDF del correo descartados y remitentes excluidos.",
+        "integraciones/eudora-quickmail",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAws o ConexionesPayPal).
+        new CrearTabla("ConexionesQuickMail",
+            "CREATE TABLE ConexionesQuickMail (IdSociedad TEXT(3) NOT NULL CONSTRAINT PK_ConexionesQuickMail PRIMARY KEY, " +
+            "Direccion TEXT(255), TokenProtegido LONGTEXT, CuentasRevisadas LONGTEXT, CuentasConocidas LONGTEXT, TamanoMaximoMiB LONG, " +
+            "FechaModificacion DATETIME, OperadorModificacion TEXT(100))"),
+        new CrearTabla("PdfCorreoDescartados",
+            "CREATE TABLE PdfCorreoDescartados (IdPdfCorreoDescartado COUNTER CONSTRAINT PK_PdfCorreoDescartados PRIMARY KEY, " +
+            "IdSociedad TEXT(3) NOT NULL, Md5 TEXT(32) NOT NULL, NombrePdf TEXT(255), Remitente TEXT(255), Asunto TEXT(255), FechaCorreo DATETIME, " +
+            "Motivo TEXT(255) NOT NULL, FechaHora DATETIME NOT NULL, Operador TEXT(100) NOT NULL)"),
+        new CrearIndice("PdfCorreoDescartados", "UX_PdfCorreoDescartados_Md5",
+            "CREATE UNIQUE INDEX UX_PdfCorreoDescartados_Md5 ON PdfCorreoDescartados (IdSociedad, Md5)"),
+        new CrearTabla("RemitentesCorreoExcluidos",
+            "CREATE TABLE RemitentesCorreoExcluidos (IdRemitenteCorreoExcluido COUNTER CONSTRAINT PK_RemitentesCorreoExcluidos PRIMARY KEY, " +
+            "IdSociedad TEXT(3) NOT NULL, Remitente TEXT(255) NOT NULL, Motivo TEXT(255), FechaHora DATETIME NOT NULL, Operador TEXT(100) NOT NULL)"),
+        new CrearIndice("RemitentesCorreoExcluidos", "UX_RemitentesCorreoExcluidos_Remitente",
+            "CREATE UNIQUE INDEX UX_RemitentesCorreoExcluidos_Remitente ON RemitentesCorreoExcluidos (IdSociedad, Remitente)"))
+    {
+        Descripciones =
+        [
+            new("ConexionesQuickMail", null, "Conexión de una sociedad con el MCP de solo lectura de Eudora QuickMail (Parámetros › Integraciones › «Eudora QuickMail», integraciones/eudora-quickmail): de dónde lee «Facturas en el correo»."),
+            new("ConexionesQuickMail", "IdSociedad", "Sociedad."),
+            new("ConexionesQuickMail", "Direccion", "Dirección local del servidor MCP de QuickMail (termina en /mcp); por defecto http://127.0.0.1:48937/mcp."),
+            new("ConexionesQuickMail", "TokenProtegido", "Token de lectura MCP de QuickMail, cifrado; no se vuelve a mostrar."),
+            new("ConexionesQuickMail", "CuentasRevisadas", "Cuentas de QuickMail en las que se buscan facturas: lista JSON de sus identificadores."),
+            new("ConexionesQuickMail", "CuentasConocidas", "Cuentas que dio QuickMail en la última prueba de la conexión (identificador, correo y nombre, en JSON), para elegir las que se revisan."),
+            new("ConexionesQuickMail", "TamanoMaximoMiB", "Tamaño máximo, en MiB, de los PDF que se comparan; los mayores se dejan fuera. Vacío: 5."),
+            new("ConexionesQuickMail", "FechaModificacion", "Cuándo se guardó la conexión por última vez, en hora de Madrid."),
+            new("ConexionesQuickMail", "OperadorModificacion", "Operador que la guardó."),
+            new("PdfCorreoDescartados", null, "PDF recibidos por correo que el operador ha descartado en «Facturas en el correo» (no son factura, son personales…): no se vuelven a proponer. «Volver a mostrar» borra la fila."),
+            new("PdfCorreoDescartados", "IdPdfCorreoDescartado", "Identificador."),
+            new("PdfCorreoDescartados", "IdSociedad", "Sociedad."),
+            new("PdfCorreoDescartados", "Md5", "Huella MD5 del PDF, en minúsculas, como FacturasCompra.MD5: el mismo PDF en otro correo también queda descartado."),
+            new("PdfCorreoDescartados", "NombrePdf", "Nombre del adjunto cuando se descartó."),
+            new("PdfCorreoDescartados", "Remitente", "Dirección del remitente del correo."),
+            new("PdfCorreoDescartados", "Asunto", "Asunto del correo."),
+            new("PdfCorreoDescartados", "FechaCorreo", "Fecha del correo, en hora de Madrid."),
+            new("PdfCorreoDescartados", "Motivo", "Por qué se descartó (No es una factura, Es personal… o el texto escrito con «Otro motivo»)."),
+            new("PdfCorreoDescartados", "FechaHora", "Cuándo se descartó, en hora de Madrid."),
+            new("PdfCorreoDescartados", "Operador", "Operador que lo descartó."),
+            new("RemitentesCorreoExcluidos", null, "Remitentes cuyos PDF no se proponen en «Facturas en el correo» (casilla «No proponer más PDF de este remitente» al descartar); se quitan en Integraciones › «Eudora QuickMail»."),
+            new("RemitentesCorreoExcluidos", "IdRemitenteCorreoExcluido", "Identificador."),
+            new("RemitentesCorreoExcluidos", "IdSociedad", "Sociedad."),
+            new("RemitentesCorreoExcluidos", "Remitente", "Dirección de correo del remitente, en minúsculas."),
+            new("RemitentesCorreoExcluidos", "Motivo", "Motivo del descarte con que se excluyó."),
+            new("RemitentesCorreoExcluidos", "FechaHora", "Cuándo se excluyó, en hora de Madrid."),
+            new("RemitentesCorreoExcluidos", "Operador", "Operador que lo excluyó."),
+        ],
+    };
 }

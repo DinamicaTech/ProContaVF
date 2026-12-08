@@ -155,6 +155,7 @@ public static class CatalogoMigraciones
         MigracionesPayPal.ExtractoPayPal,
         MigracionesCompras.ClaseProveedorConfirmada,
         MigracionesContabilidad.NombreComercialEnSubcuentas,
+        MigracionesCompras.FacturasEnElCorreo,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
