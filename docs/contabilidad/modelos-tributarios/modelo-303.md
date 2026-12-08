@@ -43,6 +43,7 @@ Después de la Versión Mínima Viable.
 - 2026-11-17 15:33 · answer: NIF de la empresa desarrolladora → B62344502 (Dinámica Ingeniería Suministros y Servicios, S.L.), dato fijo del programa
 - 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: la casilla 43 del 303 del 4T con la regularización de los bienes de inversión, y bien de inversión solo con 3.005,06 € o más de base.
 - 2026-12-03 18:15 · Derived from contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion: la casilla 43 del 303 del trimestre de la venta con la regularización única de la venta de un bien de inversión.
+- 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: el libro de IVA de compras se calcula del tipo de factura (los servicios de fuera de la UE como interiores con ISP, casillas 12-13 y 28-29), y el aviso de facturas con asiento y sin registro en el libro excluye los tipos «Con IVA de otro país» y el ticket sin NIF de la empresa.
 
 ## Hand-over
 - 2026-11-17 16:05 · Hecho en la rama claude/project-thread-qovphw (sin PR: la abre el hilo coordinador). Validar en pantalla con la copia C:\Docs\ProContaVF-validacion\ProConta-modelo303-01.accdb (entorno de pruebas, certificado de la sociedad e IBAN inventado) y, para ver un trimestre presentado y su complementaria, ProConta-modelo303-02.accdb. Pendiente: validación del propietario; el 4T cuando haya terminado; el permiso propio de la acción de presentar (ahora la puede usar cualquiera que abra la pantalla).
