@@ -1,6 +1,5 @@
 ---
 title: Guardar y aplicar una palabra clave
-status: draft
 depends_on: [norma43/asignacion-cuentas, norma43/pantallas, norma43/asignacion-cuentas/mantenimiento]
 threads:
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
@@ -19,6 +18,8 @@ Aplicar una palabra clave después de crearla o corregirla, sin cerrar los ojos 
 - 2026-12-07 12:40 · Implementación (rama claude/palabras-clave-mantenimiento, sin cambios de esquema): `ServicioLineasN43` (parcial `ServicioLineasN43.Palabras.cs`) añade `EncajesAsync` (líneas de lotes no revertidos en que encaja la palabra por texto, banco y sentido, repartidas en sin cuenta o en la 555, ya con esta cuenta o la puso esta palabra, y con otra), `LineasDePalabraAsync` (las que conservan la imputación que puso la palabra), `BloqueosAsync` (las comprobaciones de «Asignar cuenta…» para la lista previa), `AplicarCuentaDePalabraAsync` (cuenta nueva con origen PALABRA_CLAVE y el Id de la palabra; las contabilizadas se recontabilizan) y `AplicarPalabraALineaAsync` («A esta línea» en una línea con cuenta o asiento: vuelve a elegir con el motor y pone la cuenta de la ganadora aunque la hubiera puesto otra cosa, porque lo pide el operador para esa línea). En una línea sin cuenta o en la 555, «A esta línea» sigue con `ReasignarLineasAsync`. «A todas las pendientes» simula con el motor, enseña la lista (`RevisionLineasN43VM` y `DialogosLineasN43.RevisarLineas`) y aplica solo a esas líneas con `ReasignarLineasAsync`. `PalabrasClaveN43VM` apunta las palabras cuya cuenta cambia (una opción «Aplicar a todas (…)» por cada una) y, al guardar, el recuento con «Ver las líneas en que encaja». Pruebas: GuardarYAplicarPalabraN43AccessTests (5).
 - 2026-12-08 10:23 · Prueba del propietario (10:17): todo bien salvo que «Aplicar a todas» no cambiaba las líneas contabilizadas en el ERP (salían «No cambia: Este movimiento se contabilizó en el ERP»), porque el criterio de «Asignar cuenta…» solo admitía las del ERP aparcadas en la 555. Decidido con el propietario («Ok, adelante»): una línea del ERP con asiento «de banco limpio» y solo suyo admite cuenta nueva y su asiento se sustituye por uno de ProContaVF (detalle en norma43/conciliacion 2026-12-08 10:23). `ServicioLineasN43.SustituiblesErpAsync` sustituye a `AparcadasErpAsync`, `ErrorErp` bloquea la cuenta fiscal en un trimestre cerrado, `BloqueosAsync` recibe la palabra clave para comprobarlo en la lista previa, `AccionesLineasN43.ErpSustituible` sustituye a `ErpAparcadaSustituible` y la conciliación usa `AsientoErpSustituibleAsync`. Pruebas nuevas en ConciliacionN43AccessTests (3). También avisado al propietario: «A esta línea» en una línea con cuenta pone la de la palabra clave aunque la hubiera puesto a mano.
 
+- 2026-12-08 12:24 · Validado por el propietario («Ok, perfecto. Fusiona.»); PR #304 fusionada.
+
 ## Requirements
 - 2026-12-06 10:10 · Cuando se crea una palabra clave, un botón 'Guardar y aplicar' que intentará aplicar palabra clave a todas las líneas N43 sin palabra clave ni subcuenta contable
 - 2026-12-06 10:30 · draft: Botón «Guardar y aplicar» al crear una palabra clave bancaria, que la aplica a todas las líneas N43 sin palabra clave ni subcuenta contable.
@@ -29,3 +30,4 @@ Aplicar una palabra clave después de crearla o corregirla, sin cerrar los ojos 
 - 2026-12-07 11:46 · 1. Ok
 - 2026-12-08 10:17 · Todo ok, excepto que no me deja actualizar subcuentas (modificando el destino de la palabra clave) a movimientos importados del ERP
 - 2026-12-08 10:23 · Ok, adelante
+- 2026-12-08 12:24 · Ok, perfecto. Fusiona.
