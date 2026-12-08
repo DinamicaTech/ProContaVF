@@ -26,6 +26,7 @@ Después de la Versión Mínima Viable.
 ## Requirements
 - 2026-11-17 14:05 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo por TGVI Online con la pieza común.
 - 2026-11-17 14:05 · draft: Generar el modelo 347 de cada ejercicio desde los libros de IVA: terceros que superan 3.005,06 € con su importe por trimestre, fichero con el diseño de registro del ejercicio y presentación por TGVI Online con la pieza común contabilidad/modelos-tributarios/presentacion, después de la Versión Mínima Viable.
+- 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: «Con IVA de otro país» y la importación de bienes no van al 347; los servicios de fuera de la UE sí (contabilidad/modelos-tributarios/compras-en-modelos).
 
 ## Hand-over
 - 2026-11-18 12:40 · Pendiente: registros de inmuebles y marca de arrendamiento de locales; contraste con un 347 presentado (no hay de 2025 en la carpeta); validación del propietario.

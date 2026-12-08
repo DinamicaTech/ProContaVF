@@ -44,6 +44,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-11-30 17:53 · Poder eliminar y fusionar terceros
 - 2026-12-02 08:44 · Ok, fusiona y así lo podré probar en producción
 - 2026-12-02 19:34 · Ok, ya puedes fusionar
+- 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: el tercero lleva una zona fiscal (Península y Baleares, Canarias/Ceuta/Melilla, UE, fuera de la UE), obligatoria en el alta de proveedor (terceros/tercero/zona-fiscal).
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.

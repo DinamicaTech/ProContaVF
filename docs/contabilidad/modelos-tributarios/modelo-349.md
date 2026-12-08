@@ -24,6 +24,7 @@ Después de la Versión Mínima Viable.
 ## Requirements
 - 2026-11-17 14:05 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo por TGVI Online con la pieza común.
 - 2026-11-17 14:05 · draft: Generar el modelo 349 de cada periodo desde los libros de IVA: operadores intracomunitarios con su NIF-IVA y su importe por clave de operación, cuadrado con el 303, fichero con el diseño de registro del ejercicio y presentación por TGVI Online con la pieza común contabilidad/modelos-tributarios/presentacion, después de la Versión Mínima Viable.
+- 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: la clave de cada adquisición sale del tipo de factura (Intracomunitaria de bienes → A, de servicios → I), también con la marca de IVA cobrado por error (por la base); «Con IVA de otro país» no va al 349.
 
 ## Hand-over
 - 2026-11-18 12:40 · Pendiente: los registros de rectificaciones; validación del propietario.

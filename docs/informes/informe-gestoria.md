@@ -38,3 +38,4 @@ Hecho y validado por el propietario el 2026-11-15: «Informe para la gestoría�
 - 2026-11-15 20:40 · Derived from contabilidad/procesos/cambio-deduccion-actividad: mostrar en cada línea de IVA la deducción vigente en la fecha de su factura.
 - 2026-11-17 10:50 · Derived from contabilidad/procesos/prorrata: con la definitiva fijada, la hoja Prorrata la muestra y regulariza con ella, y el 303 del 4T lleva la regularización.
 - 2026-11-18 19:20 · Derived from documentos: el informe se guarda en la carpeta de documentos de la empresa («<año>\Gestoria») por el gestor documental, vinculado al ejercicio, y se abre desde ahí.
+- 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: el aviso V1 y los filtros de compras distinguen los tipos de factura nuevos (FacturasCompra.TipoFactura); «Con IVA de otro país» y el ticket sin NIF de la empresa no tienen registro en el libro de IVA a propósito.
