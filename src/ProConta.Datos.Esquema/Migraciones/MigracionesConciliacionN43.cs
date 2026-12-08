@@ -242,4 +242,22 @@ public static class MigracionesConciliacionN43
             new("OrigenesVenta", "DiasCobroHabitualHasta", "Plazo habitual de cobro, días desde la fecha de referencia (fin)."),
         ],
     };
+
+    /// <summary>
+    /// Palabras clave revisadas (norma43/asignacion-cuentas/mantenimiento 2026-12-08): quién y cuándo dio por buena una palabra clave con
+    /// avisos (variabilidad alta, solape, sin usar) para que deje de salir como incidencia. Corregirla quita la marca.
+    /// </summary>
+    public static Migracion PalabrasClaveRevisadas { get; } = new(
+        "20261208_1210_PALABRAS_CLAVE_REVISADAS", 261208121,
+        "Norma 43: marca de palabra clave revisada (quién y cuándo).",
+        "norma43/asignacion-cuentas/mantenimiento",
+        new AnadirColumna("PalabrasClaveBancarias", "RevisadaEl", "DATETIME"),
+        new AnadirColumna("PalabrasClaveBancarias", "RevisadaPor", "TEXT(100)"))
+    {
+        Descripciones =
+        [
+            new("PalabrasClaveBancarias", "RevisadaEl", "Fecha y hora en que el operador dio por buena la palabra clave en Parámetros › Palabras clave bancarias: con ella, sus avisos (variabilidad alta, solape, sin usar) no salen como incidencia. Vacía si no está revisada; corregir la palabra la vacía."),
+            new("PalabrasClaveBancarias", "RevisadaPor", "Operador que marcó la palabra clave como revisada."),
+        ],
+    };
 }

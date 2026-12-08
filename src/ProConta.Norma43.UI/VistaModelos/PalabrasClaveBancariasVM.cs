@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Asignacion;
@@ -23,7 +23,7 @@ public sealed record ContextoPalabrasClaveN43(ContextoSociedadEjercicio Trabajo,
 }
 
 /// <summary>Vistas rápidas de la pantalla de palabras clave.</summary>
-public enum VistaPalabrasN43 { Todas, VariabilidadAlta, SeSolapan, SinUsar, SinCuenta, Desactivadas }
+public enum VistaPalabrasN43 { Todas, VariabilidadAlta, SeSolapan, SinUsar, SinCuenta, Revisadas, Desactivadas }
 
 /// <summary>Una vista rápida con su número de palabras clave.</summary>
 public sealed class OpcionVistaPalabrasN43(VistaPalabrasN43 vista, string titulo, string ayuda) : ModeloVista
@@ -58,13 +58,18 @@ public sealed class FilaPalabraClaveN43VM(ResumenPalabraN43 datos) : ModeloVista
     public string TextoUltimoUso => UltimoUso is { } f ? f.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
     public bool Activa => Datos.Activa;
     public bool TieneCuenta => Datos.IdIdentidadContable is not null;
+    /// <summary>Activa y dada por buena por el operador: sus avisos no cuentan como incidencia (mantenimiento 2026-12-08).</summary>
+    public bool Revisada => Datos.Activa && Datos.Revisada;
+    public string? TextoRevisada => Datos.RevisadaEl is { } f
+        ? $"Revisada{(Datos.RevisadaPor is { Length: > 0 } p ? $" por {p}" : "")} el {f.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}" : null;
 
-    /// <summary>Desactivada, Se solapa, Revisar (variabilidad alta), Sin usar o Activa.</summary>
-    public string Estado => !Datos.Activa ? "Desactivada" : SeSolapa ? "Se solapa" : VariabilidadAlta ? "Revisar" : Asignadas == 0 ? "Sin usar" : "Activa";
+    /// <summary>Desactivada, Revisada, Se solapa, Revisar (variabilidad alta), Sin usar o Activa.</summary>
+    public string Estado => !Datos.Activa ? "Desactivada" : Revisada ? "Revisada" : SeSolapa ? "Se solapa" : VariabilidadAlta ? "Revisar" : Asignadas == 0 ? "Sin usar" : "Activa";
 
     public string AyudaEstado => Estado switch
     {
         "Desactivada" => "No asigna nada nuevo; las líneas que asignó conservan su cuenta",
+        "Revisada" => $"{TextoRevisada}: sus avisos no salen como incidencia hasta que la corrijas o le quites la marca",
         "Se solapa" => $"Encaja con las mismas líneas que {string.Join(", ", Datos.SeSolapaCon)}, con otra cuenta: el motor deja esas {Datos.LineasAmbiguas} línea(s) sin asignar",
         "Revisar" => $"Variabilidad {Variabilidad} %: las líneas que asignó se parecen poco entre sí; puede ser demasiado genérica",
         "Sin usar" => "Aún no ha asignado ninguna línea",
@@ -120,6 +125,7 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
             new(VistaPalabrasN43.SeSolapan, "Se solapan con otra", "Encajan con las mismas líneas que otra palabra clave con otra cuenta: el motor deja esas líneas sin asignar"),
             new(VistaPalabrasN43.SinUsar, "Sin usar", "Activas que todavía no han asignado ninguna línea"),
             new(VistaPalabrasN43.SinCuenta, "Sin cuenta", "Remesas y recibos devueltos: no ponen cuenta, marcan la línea para explotarla o conciliarla"),
+            new(VistaPalabrasN43.Revisadas, "Revisadas", "Dadas por buenas: sus avisos (variabilidad, solape, sin usar) no salen como incidencia hasta que las corrijas"),
             new(VistaPalabrasN43.Desactivadas, "Desactivadas", "Ya no asignan nada; las líneas que asignaron conservan su cuenta"),
         ];
         Vistas[0].Activa = true;
@@ -128,6 +134,7 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
         CorregirCommand = new ComandoDelegado(() => _ = CorregirAsync(), () => NoCorregir is null && !Ocupado);
         AplicarPendientesCommand = new ComandoDelegado(() => _ = AplicarPendientesAsync(), () => NoAplicarPendientes is null && !Ocupado);
         ActivarCommand = new ComandoDelegado(() => _ = ActivarAsync(), () => NoActivar is null && !Ocupado);
+        RevisarCommand = new ComandoDelegado(() => _ = RevisarAsync(), () => NoRevisar is null && !Ocupado);
         BorrarCommand = new ComandoDelegado(() => _ = BorrarAsync(), () => NoBorrar is null && !Ocupado);
         AplicarTodasPendientesCommand = new ComandoDelegado(() => _ = AplicarTodasPendientesAsync(), () => NoAplicarTodasPendientes is null && !Ocupado);
         ActualizarCommand = new ComandoDelegado(() => _ = CargarAsync(), () => !Ocupado);
@@ -140,6 +147,7 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
     public ICommand AplicarPendientesCommand { get; }
     public ICommand ActivarCommand { get; }
     public ICommand BorrarCommand { get; }
+    public ICommand RevisarCommand { get; }
     public ICommand AplicarTodasPendientesCommand { get; }
     public ICommand ActualizarCommand { get; }
     public ICommand ElegirVistaCommand { get; }
@@ -151,6 +159,9 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
     public string AyudaAplicarPendientes => NoAplicarPendientes ?? "Pone su cuenta a las líneas sin cuenta en que gana esta palabra; antes enseña la lista";
     public string AyudaActivar => NoActivar ?? (TextoActivar == "Desactivar"
         ? "Desactivada no asigna nada nuevo; las líneas que asignó conservan su cuenta" : "Vuelve a asignar cuenta a las líneas en que encaje");
+    public string AyudaRevisar => NoRevisar ?? (TextoRevisar == "Marcar como revisada"
+        ? "La das por buena: sus avisos (variabilidad alta, solape, sin usar) dejan de salir como incidencia; corregirla quita la marca"
+        : "Sus avisos vuelven a salir como incidencia");
     public string AyudaBorrar => NoBorrar ?? "La borra definitivamente";
     public string AyudaAplicarTodasPendientes => NoAplicarTodasPendientes
         ?? "Busca palabra clave para todas las líneas sin cuenta o en la 555 de la empresa; antes enseña la lista con «Cancelar»";
@@ -184,7 +195,7 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
     public FilaPalabraClaveN43VM? Ficha => _seleccion is [var una] ? una : null;
     public bool HayFicha => Ficha is not null;
     public string TextoSinFicha => _seleccion.Count > 1
-        ? $"{_seleccion.Count} palabras clave seleccionadas: clic derecho para desactivarlas, activarlas o borrarlas juntas."
+        ? $"{_seleccion.Count} palabras clave seleccionadas: clic derecho para marcarlas como revisadas, desactivarlas, activarlas o borrarlas juntas."
         : "Elige una palabra clave para ver qué líneas ha asignado y cuánto se parecen.";
 
     public IReadOnlyList<GrupoConceptoN43> GruposFicha => Ficha?.Datos.Variabilidad.Grupos.Take(12).ToList() ?? [];
@@ -221,11 +232,15 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
 
     public bool SinAvisosFicha => HayFicha && AvisosFicha.Count == 0;
 
+    /// <summary>La palabra de la ficha está revisada: sus avisos se enseñan en gris, con quién y cuándo la revisó.</summary>
+    public bool AvisosRevisados => Ficha?.Revisada == true;
+    public string? TextoRevisadaFicha => Ficha is { Revisada: true } f ? f.TextoRevisada + ". Sus avisos no cuentan como incidencia hasta que la corrijas." : null;
+
     public void CambiarSeleccion(IEnumerable<FilaPalabraClaveN43VM> seleccion)
     {
         _seleccion = seleccion.ToList();
         Avisar(nameof(Seleccion), nameof(Ficha), nameof(HayFicha), nameof(TextoSinFicha), nameof(GruposFicha), nameof(MasGruposFicha), nameof(AvisosFicha),
-            nameof(SinAvisosFicha), nameof(Pie));
+            nameof(SinAvisosFicha), nameof(AvisosRevisados), nameof(TextoRevisadaFicha), nameof(Pie));
         AvisarAcciones();
     }
 
@@ -267,9 +282,10 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
     private static bool EnVista(FilaPalabraClaveN43VM f, VistaPalabrasN43 v) => v switch
     {
         VistaPalabrasN43.Todas => f.Activa,
-        VistaPalabrasN43.VariabilidadAlta => f.Activa && f.VariabilidadAlta,
-        VistaPalabrasN43.SeSolapan => f.SeSolapa,
-        VistaPalabrasN43.SinUsar => f.Activa && f.Asignadas == 0,
+        VistaPalabrasN43.VariabilidadAlta => f.Activa && f.VariabilidadAlta && !f.Revisada,
+        VistaPalabrasN43.SeSolapan => f.SeSolapa && !f.Revisada,
+        VistaPalabrasN43.SinUsar => f.Activa && f.Asignadas == 0 && !f.Revisada,
+        VistaPalabrasN43.Revisadas => f.Revisada,
         VistaPalabrasN43.SinCuenta => f.Activa && !f.TieneCuenta,
         VistaPalabrasN43.Desactivadas => !f.Activa,
         _ => true,
@@ -313,8 +329,14 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
 
     public string? NoAplicarTodasPendientes => SinPermiso;
 
+    /// <summary>«Quitar la marca de revisada» si todas las seleccionadas lo están; si no, «Marcar como revisada».</summary>
+    public string TextoRevisar => _seleccion.Count > 0 && _seleccion.All(f => f.Revisada) ? "Quitar la marca de revisada" : "Marcar como revisada";
+
+    public string? NoRevisar => SinPermiso ?? (_seleccion.Count == 0 ? "Selecciona una o varias palabras clave."
+        : _seleccion.Any(f => !f.Activa) ? "Hay palabras desactivadas: no salen como incidencia, no hace falta revisarlas." : null);
+
     private void AvisarAcciones() => Avisar(nameof(NoVerAsignadas), nameof(NoVerEncajes), nameof(NoCorregir), nameof(NoAplicarPendientes), nameof(TextoActivar),
-        nameof(NoActivar), nameof(NoBorrar), nameof(NoAplicarTodasPendientes), nameof(AyudaVerAsignadas), nameof(AyudaVerEncajes), nameof(AyudaCorregir),
+        nameof(NoActivar), nameof(NoBorrar), nameof(NoAplicarTodasPendientes), nameof(TextoRevisar), nameof(NoRevisar), nameof(AyudaRevisar), nameof(AyudaVerAsignadas), nameof(AyudaVerEncajes), nameof(AyudaCorregir),
         nameof(AyudaAplicarPendientes), nameof(AyudaActivar), nameof(AyudaBorrar), nameof(AyudaAplicarTodasPendientes));
 
     private AplicacionPalabrasN43 Aplicacion => new(_servicio, _asignador, _conciliacion, _consulta, _dialogos, _contexto.Trabajo, _contexto.Actor, _contexto.Avisar);
@@ -418,6 +440,16 @@ public sealed class PalabrasClaveBancariasVM : ModeloVista
         _contexto.Avisar(r.Valor);
         await CargarAsync();
     }, "activar o desactivar las palabras clave");
+
+    public Task RevisarAsync() => Ejecutar(async () =>
+    {
+        if (NoRevisar is not null) return;
+        var marcar = !_seleccion.All(f => f.Revisada);
+        var r = await _servicio.MarcarRevisadasAsync(_contexto.Trabajo.IdSociedad, _seleccion.Select(f => f.Id).ToList(), marcar, _contexto.Actor);
+        if (!r.EsCorrecto) { MostrarFallo("No se ha cambiado la palabra clave", r.Errores); return; }
+        _contexto.Avisar(r.Valor);
+        await CargarAsync();
+    }, "marcar la palabra clave como revisada");
 
     public Task BorrarAsync() => Ejecutar(async () =>
     {

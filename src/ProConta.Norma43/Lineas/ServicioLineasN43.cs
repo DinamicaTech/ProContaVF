@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Asignacion;
 using ProConta.Norma43.Conciliacion;
@@ -370,8 +370,13 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
             var sentido = string.IsNullOrWhiteSpace(p.Sentido) ? null : p.Sentido.Trim().ToUpperInvariant();
             if (p.Id is int id)
             {
+                // Corregir la regla le quita la marca de revisada (mantenimiento 2026-12-08, Q1 b): lo revisado ya no es la misma regla.
+                var antes = (await LeerPalabrasAsync(s, idSociedad, id)).FirstOrDefault()?.Regla;
+                var cambia = antes is null || antes.Entidad != entidad || antes.Sentido != sentido || antes.PalabraClave.Trim() != palabra
+                    || antes.PalabraClave2 != palabra2 || antes.IdIdentidadContable != p.IdIdentidadContable || antes.Especial != p.Especial;
                 var n = await s.EjecutarAsync(
-                    "UPDATE PalabrasClaveBancarias SET Entidad = ?, Sentido = ?, PalabraClave = ?, PalabraClave2 = ?, IdIdentidadContable = ?, Especial = ? WHERE IdPalabraClaveBancaria = ? AND IdSociedad = ?",
+                    "UPDATE PalabrasClaveBancarias SET Entidad = ?, Sentido = ?, PalabraClave = ?, PalabraClave2 = ?, IdIdentidadContable = ?, Especial = ?" +
+                    (cambia ? ", RevisadaEl = NULL, RevisadaPor = NULL" : "") + " WHERE IdPalabraClaveBancaria = ? AND IdSociedad = ?",
                     entidad, sentido, palabra, palabra2, p.IdIdentidadContable, p.Especial, id, idSociedad);
                 return n == 1 ? Resultado<int>.Correcto(id)
                     : Resultado<int>.Fallo(new Error("PalabrasClave.NoExiste", "La palabra clave ya no existe.", palabra, "Se ha borrado desde otro puesto.", "Cierra el diálogo y vuelve a abrirlo."));

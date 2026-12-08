@@ -1,9 +1,10 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Asignacion;
 using ProConta.Norma43.Conciliacion;
 using ProConta.Norma43.Importacion;
 using ProConta.Norma43.Similares;
+using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Norma43.Lineas;
@@ -27,8 +28,11 @@ public sealed record VariabilidadPalabraN43(int? Porcentaje, IReadOnlyList<Grupo
 /// <param name="LineasAmbiguas">Líneas en que se solapa con otra.</param>
 public sealed record ResumenPalabraN43(int Id, string? Entidad, string? Sentido, string PalabraClave, string? PalabraClave2, int? IdIdentidadContable,
     string? Cuenta, string? NombreCuenta, int? Especial, bool Activa, IReadOnlyList<int> Asignadas, EncajePalabraN43 Encaje, VariabilidadPalabraN43 Variabilidad,
-    DateTime? UltimoUso, IReadOnlyList<string> SeSolapaCon, int LineasAmbiguas)
+    DateTime? UltimoUso, IReadOnlyList<string> SeSolapaCon, int LineasAmbiguas, DateTime? RevisadaEl = null, string? RevisadaPor = null)
 {
+    /// <summary>El operador la dio por buena: sus avisos no salen como incidencia (mantenimiento 2026-12-08).</summary>
+    public bool Revisada => RevisadaEl is not null;
+
     public bool EsRemesa => Especial == ReglasPalabrasClave.EspecialRemesa;
     public bool EsDevolucion => Especial == ReglasPalabrasClave.EspecialDevolucion;
 
@@ -159,16 +163,16 @@ public sealed class InstantaneaLineasN43
 public sealed partial class ServicioLineasN43
 {
     /// <summary>Una palabra clave guardada, activa o no, con el código y el nombre de su cuenta (los del último ejercicio en que existe).</summary>
-    internal sealed record PalabraGuardadaN43(PalabraClaveN43 Regla, bool Activa, string? Cuenta, string? NombreCuenta);
+    internal sealed record PalabraGuardadaN43(PalabraClaveN43 Regla, bool Activa, string? Cuenta, string? NombreCuenta, DateTime? RevisadaEl = null, string? RevisadaPor = null);
 
     internal static async Task<IReadOnlyList<PalabraGuardadaN43>> LeerPalabrasAsync(ISesionDatos s, string idSociedad, int? idPalabra = null)
     {
         var filas = await s.ConsultarAsync(
-            "SELECT IdPalabraClaveBancaria, Entidad, Sentido, PalabraClave, PalabraClave2, IdIdentidadContable, Especial, Activa FROM PalabrasClaveBancarias " +
+            "SELECT IdPalabraClaveBancaria, Entidad, Sentido, PalabraClave, PalabraClave2, IdIdentidadContable, Especial, Activa, RevisadaEl, RevisadaPor FROM PalabrasClaveBancarias " +
             "WHERE IdSociedad = ?" + (idPalabra is null ? "" : " AND IdPalabraClaveBancaria = ?") + " ORDER BY IdPalabraClaveBancaria",
             f => (Regla: new PalabraClaveN43(f.Entero("IdPalabraClaveBancaria"), ConsultaLineasN43.Limpio(f.Texto("Entidad")), ConsultaLineasN43.Limpio(f.Texto("Sentido")),
                     f.Texto("PalabraClave") ?? "", ConsultaLineasN43.Limpio(f.Texto("PalabraClave2")), f.EnteroNulo("IdIdentidadContable"), f.EnteroNulo("Especial")),
-                Activa: !f.EsNulo("Activa") && f.Logico("Activa")),
+                Activa: !f.EsNulo("Activa") && f.Logico("Activa"), RevisadaEl: f.FechaNula("RevisadaEl"), RevisadaPor: ConsultaLineasN43.Limpio(f.Texto("RevisadaPor"))),
             idPalabra is int id ? [idSociedad, id] : [idSociedad]);
         var cuentas = new Dictionary<int, (string Codigo, string Nombre)?>();
         var r = new List<PalabraGuardadaN43>();
@@ -179,7 +183,7 @@ public sealed partial class ServicioLineasN43
                 cuentas[i] = c = await s.ConsultarPrimeroAsync(
                     "SELECT TOP 1 Codigo, Nombre FROM CuentasContables WHERE IdIdentidadContable = ? ORDER BY IdSociedadEjercicio DESC",
                     f => ((string Codigo, string Nombre)?)((f.Texto("Codigo") ?? "").Trim(), (f.Texto("Nombre") ?? "").Trim()), i);
-            r.Add(new PalabraGuardadaN43(p.Regla, p.Activa, c?.Codigo, c?.Nombre));
+            r.Add(new PalabraGuardadaN43(p.Regla, p.Activa, c?.Codigo, c?.Nombre, p.RevisadaEl, p.RevisadaPor));
         }
         return r;
     }
@@ -232,7 +236,7 @@ public sealed partial class ServicioLineasN43
                 e.Sin.Count + e.Esta.Count + e.Otra.Count == 0 ? EncajePalabraN43.Ninguno : new EncajePalabraN43(e.Sin, e.Esta, e.Otra),
                 VariabilidadN43.Calcular(asignadas.Select(inst.Concepto)),
                 asignadas.Select(inst.Fecha).Max(),
-                solape.Con.Select(i => textos[i]).OrderBy(t => t, StringComparer.Ordinal).ToList(), solape.Lineas);
+                solape.Con.Select(i => textos[i]).OrderBy(t => t, StringComparer.Ordinal).ToList(), solape.Lineas, p.RevisadaEl, p.RevisadaPor);
         }).ToList();
     });
 
@@ -252,6 +256,28 @@ public sealed partial class ServicioLineasN43
         return Resultado<string>.Correcto(activa
             ? $"{cuantas} {(n == 1 ? "activada" : "activadas")}: vuelve a asignar cuenta a las líneas en que encaje."
             : $"{cuantas} {(n == 1 ? "desactivada" : "desactivadas")}: ya no asigna nada nuevo y las líneas que asignó conservan su cuenta.");
+    });
+
+    /// <summary>
+    /// Marca o desmarca palabras clave como revisadas: el operador las da por buenas y sus avisos (variabilidad alta, solape, sin usar)
+    /// dejan de salir como incidencia (norma43/asignacion-cuentas/mantenimiento 2026-12-08). Corregir la palabra quita la marca.
+    /// </summary>
+    public Task<Resultado<string>> MarcarRevisadasAsync(string idSociedad, IReadOnlyCollection<int> ids, bool revisada, Actor actor) => bd.EnTransaccionAsync(async s =>
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(actor);
+        var n = 0;
+        foreach (var id in ids.Distinct())
+            n += revisada
+                ? await s.EjecutarAsync("UPDATE PalabrasClaveBancarias SET RevisadaEl = ?, RevisadaPor = ? WHERE IdPalabraClaveBancaria = ? AND IdSociedad = ?",
+                    DateTime.Now, actor.Nombre, id, idSociedad)
+                : await s.EjecutarAsync("UPDATE PalabrasClaveBancarias SET RevisadaEl = NULL, RevisadaPor = NULL WHERE IdPalabraClaveBancaria = ? AND IdSociedad = ?", id, idSociedad);
+        if (n == 0)
+            return Resultado<string>.Fallo(new Error("PalabrasClave.NoExiste", "La palabra clave ya no existe.", null, "Se ha borrado desde otro puesto.", "Actualiza la lista (F5)."));
+        var cuantas = n == 1 ? "Palabra clave" : $"{n} palabras clave";
+        return Resultado<string>.Correcto(revisada
+            ? $"{cuantas} {(n == 1 ? "marcada" : "marcadas")} como {(n == 1 ? "revisada" : "revisadas")}: sus avisos ya no salen como incidencia hasta que la corrijas."
+            : $"{cuantas} sin la marca de revisada: sus avisos vuelven a salir como incidencia.");
     });
 
     /// <summary>

@@ -1,4 +1,4 @@
-using ProConta.Contabilidad.Asientos;
+﻿using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Contabilidad.Plantillas;
 using ProConta.Datos.Persistencia;
@@ -155,6 +155,34 @@ public sealed class MantenimientoPalabrasN43AccessTests : IDisposable
         Assert.Equal([ids[1]], h.Asignadas);
         Assert.Equal([ids[1]], h.Encaje.ConEsta);
         Assert.Equal([ids[0], ids[2]], h.Encaje.SinCuenta.Order());
+    }
+
+    [Fact]
+    public async Task Revisada_deja_de_ser_incidencia_hasta_que_se_corrige()
+    {
+        var (_, hogar02) = await PrepararAsync();
+        var luz = await Servicio.GuardarPalabraAsync("T01", new EdicionPalabraClaveN43(null, "0049", "H", "RECIBO LUZ", null, _identidades["6290001"], null));
+
+        var r = await Servicio.MarcarRevisadasAsync("T01", [hogar02, luz.Valor], revisada: true, _actor);
+        Assert.True(r.EsCorrecto);
+        Assert.Contains("2 palabras clave marcadas como revisadas", r.Valor, StringComparison.Ordinal);
+        var h = Assert.Single(await Servicio.ResumenPalabrasAsync("T01"), p => p.Id == hogar02);
+        Assert.True(h.Revisada);
+        Assert.Equal("Pruebas", h.RevisadaPor);
+        Assert.Equal(DateTime.Today, h.RevisadaEl!.Value.Date);
+
+        // Guardarla sin cambiar nada conserva la marca; cambiar la cuenta (o el texto, el banco o los movimientos) la quita.
+        Assert.True((await Servicio.GuardarPalabraAsync("T01", new EdicionPalabraClaveN43(hogar02, "0049", "H", "HOGAR 02", null, _identidades["6280001"], null))).EsCorrecto);
+        Assert.True(Assert.Single(await Servicio.ResumenPalabrasAsync("T01"), p => p.Id == hogar02).Revisada);
+        Assert.True((await Servicio.GuardarPalabraAsync("T01", new EdicionPalabraClaveN43(hogar02, "0049", "H", "HOGAR 02", null, _identidades["6290001"], null))).EsCorrecto);
+        var resumen = await Servicio.ResumenPalabrasAsync("T01");
+        Assert.False(Assert.Single(resumen, p => p.Id == hogar02).Revisada);
+        Assert.Null(Assert.Single(resumen, p => p.Id == hogar02).RevisadaPor);
+        Assert.True(Assert.Single(resumen, p => p.Id == luz.Valor).Revisada);
+
+        Assert.True((await Servicio.MarcarRevisadasAsync("T01", [luz.Valor], revisada: false, _actor)).EsCorrecto);
+        Assert.False(Assert.Single(await Servicio.ResumenPalabrasAsync("T01"), p => p.Id == luz.Valor).Revisada);
+        Assert.False((await Servicio.MarcarRevisadasAsync("T01", [999999], revisada: true, _actor)).EsCorrecto);
     }
 
     [Fact]
