@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Contabilidad.Plantillas;
@@ -560,5 +560,68 @@ public sealed class ConciliacionN43AccessTests : IDisposable
         Assert.Equal(new[] { asientos[0], asientos[1] }.Order().ToArray(), todos.Keys.Order().ToArray());
         Assert.Equal(cobro.LineasN43.ToArray(), todos[asientos[0]].LineasN43.ToArray());
         Assert.Equal(pago.FacturasCompra.ToArray(), todos[asientos[1]].FacturasCompra.ToArray());
+    }
+
+    // ---------- cambiar la cuenta de una línea del ERP (norma43/asignacion-cuentas 2026-12-08 10:23) ----------
+
+    [Fact]
+    public async Task Cambiar_la_cuenta_de_una_linea_del_erp_con_asiento_de_banco_limpio_sustituye_su_asiento_y_con_la_misma_cuenta_no()
+    {
+        var ids = await PrepararAsync(M(11, 2, 120.50m, true, "RECIBO DEL ERP"));
+        await ImputarAsync(ids[0], "6280001", 120.50m);
+        var erp = (await ErpAsync(([ids[0]], [Apunte.AlDebe("6280001", 120.50m), Apunte.AlHaber("5720001", 120.50m)])))[0];
+        var lineas = new ServicioLineasN43(Bd);
+
+        // Con la misma cuenta que lleva el asiento del ERP: se queda como está.
+        var igual = await lineas.AsignarCuentaAsync("T01", ids, _identidades["6280001"], _actor);
+        Assert.Empty(igual.Rechazadas);
+        Assert.Empty(igual.Recontabilizar);
+        Assert.Equal("Conciliacion.ContabilizadaFuera", Assert.Single(Assert.Single(await Servicio.ProponerAsync("T01", ids)).Errores).Codigo);
+
+        // Con otra: se borra el del ERP (con copia) y se graba uno de ProContaVF con la cuenta nueva.
+        var linea = Assert.Single(await new ConsultaLineasN43(Bd).LineasAsync("T01", [2026]));
+        Assert.Null(AccionesLineasN43.Evaluar([linea]).AsignarCuenta);
+        var r = await lineas.AsignarCuentaAsync("T01", ids, _identidades["6290001"], _actor);
+        Assert.Empty(r.Rechazadas);
+        Assert.Equal(ids, r.Recontabilizar);
+        var c = await Servicio.ContabilizarLineasAsync("T01", r.Recontabilizar, _actor);
+        Assert.Equal(1, c.Hechas);
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos WHERE IdAsiento = ?", erp));
+        var nuevo = await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT IdAsiento FROM ContabilizacionesLineaExtracto WHERE IdLineaExtractoBancario = ?", ids[0]));
+        var apuntes = (await new MotorAsientosAccess(Bd).ObtenerAsync(Convert.ToInt32(nuevo)))!.Apuntes;
+        Assert.Equal([("5720001", 0m, 120.50m), ("6290001", 120.50m, 0m)], apuntes.OrderBy(a => a.CodigoCuenta).Select(a => (a.CodigoCuenta, (decimal)a.Debe, (decimal)a.Haber)));
+    }
+
+    [Fact]
+    public async Task Una_linea_del_erp_de_un_trimestre_cerrado_no_cambia_a_una_cuenta_fiscal_pero_si_a_otra()
+    {
+        var ids = await PrepararAsync(M(2, 2, 300m, true, "RETENCIONES DEL ERP"));
+        var alta = await new CatalogoCuentasAccess(Bd).AltaAsync(_ctx, new AltaCuenta("4751001", "Retenciones ficticias"));
+        Assert.True(alta.EsCorrecto, alta.Error?.ToString());
+        _identidades["4751001"] = alta.Valor.IdIdentidadContable;
+        await ImputarAsync(ids[0], "6280001", 300m);
+        await ErpAsync(([ids[0]], [Apunte.AlDebe("6280001", 300m), Apunte.AlHaber("5720001", 300m)]));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = ? WHERE IdSociedadEjercicio = 9001", (byte)2));
+        var lineas = new ServicioLineasN43(Bd);
+
+        var fiscal = await lineas.AsignarCuentaAsync("T01", ids, _identidades["4751001"], _actor);
+        Assert.Equal("Lineas.ErpTrimestreCerrado", fiscal.Rechazadas[ids[0]].Codigo);
+        Assert.Contains("4751001", fiscal.Rechazadas[ids[0]].ToString());
+
+        var otra = await lineas.AsignarCuentaAsync("T01", ids, _identidades["6290001"], _actor);
+        Assert.Empty(otra.Rechazadas);
+        var c = await Servicio.ContabilizarLineasAsync("T01", otra.Recontabilizar, _actor);
+        Assert.Equal(1, c.Hechas);
+    }
+
+    [Fact]
+    public async Task Una_linea_del_erp_cuyo_asiento_comparte_con_otras_sigue_sin_cambiar_de_cuenta()
+    {
+        var ids = await PrepararAsync(M(11, 2, 100m, true, "UNO"), M(11, 2, 50m, true, "DOS"));
+        await ImputarAsync(ids[0], "6280001", 100m);
+        await ImputarAsync(ids[1], "6280001", 50m);
+        await ErpAsync((ids, [Apunte.AlDebe("6280001", 150m), Apunte.AlHaber("5720001", 100m), Apunte.AlHaber("5720001", 50m)]));
+        var r = await new ServicioLineasN43(Bd).AsignarCuentaAsync("T01", [ids[0]], _identidades["6290001"], _actor);
+        Assert.Equal("Lineas.ContabilizadaFuera", r.Rechazadas[ids[0]].Codigo);
     }
 }

@@ -181,9 +181,9 @@ public sealed record AccionesLineasN43(
         var cerrada = sel.FirstOrDefault(l => l.EjercicioCerrado);
         var soloLectura = cerrada is null ? null : $"El ejercicio {cerrada.Ejercicio} está cerrado: sus líneas solo se consultan. Quítalas de la selección o reabre el ejercicio.";
         var erp = sel.FirstOrDefault(l => l.Estado == EstadoLineaN43.ContabilizadaErp);
-        // Las del ERP aparcadas en la 555 de pendientes con un asiento «de banco limpio» propio sí admiten cuenta: al ponérsela se sustituye
-        // su asiento (norma43/conciliacion 2026-11-29 09:40).
-        var erpFija = sel.FirstOrDefault(l => l.Estado == EstadoLineaN43.ContabilizadaErp && !ErpAparcadaSustituible(l));
+        // Las del ERP con un asiento «de banco limpio» propio sí admiten cuenta: al ponérsela se sustituye su asiento (norma43/conciliacion
+        // 2026-11-29 09:40, ampliado de las aparcadas en la 555 a cualquier contrapartida en norma43/asignacion-cuentas 2026-12-08 10:23).
+        var erpFija = sel.FirstOrDefault(l => l.Estado == EstadoLineaN43.ContabilizadaErp && !ErpSustituible(l));
         var porErp = erpFija is null ? null
             : erpFija.BloqueoDeshacerErp is null
                 ? $"El {Minuscula(erpFija.Rotulo)} se contabilizó en el ERP (asiento {erpFija.IdAsiento}): deshaz antes su asiento con «Deshacer el asiento…» y vuelve a intentarlo."
@@ -267,10 +267,10 @@ public sealed record AccionesLineasN43(
     private static string Minuscula(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 
     /// <summary>Línea del ERP aparcada en la 555 de pendientes cuyo asiento, «de banco limpio» y solo suyo, se sustituye al ponerle cuenta.</summary>
-    public static bool ErpAparcadaSustituible(LineaN43 l)
+    public static bool ErpSustituible(LineaN43 l)
     {
         ArgumentNullException.ThrowIfNull(l);
-        return l is { Estado: EstadoLineaN43.ContabilizadaErp, EnPendientes: true, BloqueoDeshacerErp: null } && l.LineasMismoAsiento.Count == 0;
+        return l is { Estado: EstadoLineaN43.ContabilizadaErp, BloqueoDeshacerErp: null } && l.LineasMismoAsiento.Count == 0;
     }
 
     /// <summary>

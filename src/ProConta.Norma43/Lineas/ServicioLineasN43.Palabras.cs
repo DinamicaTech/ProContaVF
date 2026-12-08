@@ -106,18 +106,23 @@ public sealed partial class ServicioLineasN43
     /// Por qué no se podría cambiar la cuenta de cada línea (solo las que no se pueden): las mismas comprobaciones que «Asignar cuenta…», para
     /// enseñarlas en la lista previa antes de aplicar.
     /// </summary>
-    public async Task<IReadOnlyDictionary<int, Error>> BloqueosAsync(string idSociedad, IReadOnlyCollection<int> ids)
+    /// <param name="idPalabra">La palabra clave cuya cuenta se va a poner, para saber si el asiento del ERP de una línea se puede sustituir.</param>
+    public async Task<IReadOnlyDictionary<int, Error>> BloqueosAsync(string idSociedad, IReadOnlyCollection<int> ids, int? idPalabra = null)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0) return new Dictionary<int, Error>();
         return await bd.EjecutarAsync<IReadOnlyDictionary<int, Error>>(async s =>
         {
             var lineas = await LeerAsync(s, idSociedad, ids);
-            var aparcadasErp = await AparcadasErpAsync(s, lineas.Values);
+            var erp = await SustituiblesErpAsync(s, lineas.Values);
+            var identidad = idPalabra is int ip && await s.EscalarAsync("SELECT IdIdentidadContable FROM PalabrasClaveBancarias WHERE IdPalabraClaveBancaria = ?", ip) is { } v and not DBNull
+                ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : (int?)null;
             var r = new Dictionary<int, Error>();
             foreach (var id in ids.Distinct())
                 if (!lineas.TryGetValue(id, out var l)) r[id] = NoExiste(id);
-                else if (Bloqueo(l, aparcadasErp.Contains(id)) is { } e) r[id] = e;
+                else if (Bloqueo(l, erp.ContainsKey(id)) is { } e) r[id] = e;
+                else if (erp.TryGetValue(id, out var a) && identidad is int idi && await CodigoAsync(s, l.IdSociedadEjercicio ?? 0, idi) is { } codigo
+                         && ErrorErp(l, a, codigo) is { } ef) r[id] = ef;
             return r;
         });
     }

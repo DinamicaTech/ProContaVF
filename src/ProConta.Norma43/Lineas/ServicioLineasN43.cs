@@ -4,6 +4,7 @@ using ProConta.Norma43.Asignacion;
 using ProConta.Norma43.Conciliacion;
 using ProConta.Norma43.Importacion;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Norma43.Lineas;
@@ -67,16 +68,17 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
         return await bd.EnTransaccionAsync(async s =>
         {
             var lineas = await LeerAsync(s, idSociedad, ids);
-            // Del ERP solo se admiten, poniendo la cuenta a mano, las aparcadas en la 555 de su banco con un asiento «de banco limpio» que no
-            // comparten con otras líneas (norma43/conciliacion 2026-11-29 09:40): al contabilizarlas se sustituye ese asiento.
-            var aparcadasErp = origen is OrigenManual or AsignadorCuentasN43.Origen ? await AparcadasErpAsync(s, lineas.Values) : new HashSet<int>();
+            // Del ERP se admiten, poniendo la cuenta a mano o por palabra clave, las de un asiento «de banco limpio» que no comparten con otras
+            // líneas (norma43/conciliacion 2026-11-29 09:40, ampliado a cualquier contrapartida en norma43/asignacion-cuentas 2026-12-08 10:23):
+            // al contabilizarlas se sustituye ese asiento.
+            var erp = origen is OrigenManual or AsignadorCuentasN43.Origen ? await SustituiblesErpAsync(s, lineas.Values) : new Dictionary<int, ErpSustituible>();
             var hechas = new List<int>();
             var recontabilizar = new List<int>();
             var rechazadas = new Dictionary<int, Error>();
             foreach (var id in ids.Distinct())
             {
                 if (!lineas.TryGetValue(id, out var l)) { rechazadas[id] = NoExiste(id); continue; }
-                if (Bloqueo(l, aparcadasErp.Contains(id)) is { } e) { rechazadas[id] = e; continue; }
+                if (Bloqueo(l, erp.ContainsKey(id)) is { } e) { rechazadas[id] = e; continue; }
                 var (identidad, error) = cuenta(l);
                 if (identidad is not int idIdentidad)
                 {
@@ -84,18 +86,20 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
                         $"Comprueba en el Plan de cuentas que la cuenta existe en el ejercicio {l.Ejercicio} (si es un traspaso, la {CuentaPuentePredeterminada}) y vuelve a intentarlo.");
                     continue;
                 }
-                var existe = await s.EscalarAsync("SELECT COUNT(*) FROM CuentasContables WHERE IdSociedadEjercicio = ? AND IdIdentidadContable = ?",
-                    l.IdSociedadEjercicio ?? 0, idIdentidad);
-                if (Convert.ToInt32(existe, CultureInfo.InvariantCulture) == 0)
+                var codigo = await CodigoAsync(s, l.IdSociedadEjercicio ?? 0, idIdentidad);
+                if (codigo is null)
                 {
                     rechazadas[id] = new Error("Lineas.CuentaNoEstaEnEjercicio", $"La cuenta elegida no existe en el ejercicio {l.Ejercicio}.", l.Rotulo,
                         "La cuenta de destino tiene que estar dada de alta en el ejercicio del movimiento, que es donde irá su asiento.",
                         $"Elige una cuenta del ejercicio {l.Ejercicio} o dala de alta en él (en el buscador, «Crear subcuenta…»).");
                     continue;
                 }
+                var esErp = erp.TryGetValue(id, out var asientoErp);
+                if (esErp && ErrorErp(l, asientoErp!, codigo) is { } ef) { rechazadas[id] = ef; continue; }
                 await ImputarAsync(s, l, idIdentidad, origen, idPalabra);
                 hechas.Add(id);
-                if (l.IdAsiento is not null) recontabilizar.Add(id);
+                // Del ERP, su asiento solo se sustituye si la cuenta cambia de verdad.
+                if (l.IdAsiento is not null && !(esErp && asientoErp!.SinCambio(codigo))) recontabilizar.Add(id);
             }
             return new ResultadoLineasN43(hechas, rechazadas, recontabilizar);
         });
@@ -116,28 +120,57 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
     }
 
     /// <summary>
-    /// Líneas del ERP aparcadas en la 555 de pendientes de su banco cuyo asiento se puede sustituir: «de banco limpio»
-    /// (<see cref="AsientosErpN43.Bloqueo"/>), con la 555 del banco y sin otras líneas en el mismo asiento.
+    /// Asiento del ERP de una línea que se puede sustituir al cambiarle la cuenta.
     /// </summary>
-    private static async Task<HashSet<int>> AparcadasErpAsync(ISesionDatos s, IEnumerable<LineaEscritura> lineas)
+    /// <param name="Contrapartidas">Cuentas del asiento que no son la del banco.</param>
+    /// <param name="EnPendientes">Su contrapartida es la 555 de pendientes de su banco (movimiento aparcado por el ERP).</param>
+    /// <param name="TrimestreCerrado">El movimiento es de un trimestre anterior al activo.</param>
+    internal sealed record ErpSustituible(IReadOnlyList<string> Contrapartidas, bool EnPendientes, bool TrimestreCerrado)
     {
-        var r = new HashSet<int>();
+        /// <summary>La cuenta nueva es la que ya lleva el asiento: no hay nada que sustituir.</summary>
+        public bool SinCambio(string codigo) => Contrapartidas.Count > 0 && Contrapartidas.All(c => string.Equals(c, codigo.Trim(), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Líneas del ERP cuyo asiento se puede sustituir: «de banco limpio» (<see cref="AsientosErpN43.Bloqueo"/>), con la cuenta del banco de la
+    /// línea y sin otras líneas en el mismo asiento (norma43/asignacion-cuentas 2026-12-08 10:23; antes solo las aparcadas en la 555).
+    /// </summary>
+    internal static async Task<Dictionary<int, ErpSustituible>> SustituiblesErpAsync(ISesionDatos s, IEnumerable<LineaEscritura> lineas)
+    {
+        var r = new Dictionary<int, ErpSustituible>();
         var erp = lineas.Where(l => l.IdAsiento is not null && !l.AsientoPropio && l.IdCuentaBancaria is not null && l.IdSociedadEjercicio is not null).ToList();
         if (erp.Count == 0) return r;
         var asientos = await AsientosErpN43.LeerAsync(s, erp.Select(l => l.IdAsiento!.Value));
+        var trimestres = new Dictionary<int, int?>();
         foreach (var l in erp)
         {
             if (!asientos.TryGetValue(l.IdAsiento!.Value, out var a) || a.Lineas.Count > 1) continue;
             var banco = await IdentidadBancoAsync(s, l.IdCuentaBancaria!.Value, l.FechaMovimiento);
-            var pendientes = await CuentaPendientesN43.IdentidadAsync(s, l.IdCuentaBancaria.Value, l.FechaMovimiento);
-            if (banco is null || pendientes is null) continue;
+            if (banco is null) continue;
             var codigoBanco = await CodigoAsync(s, l.IdSociedadEjercicio!.Value, banco.Value);
-            var codigoPendientes = await CodigoAsync(s, l.IdSociedadEjercicio.Value, pendientes.Value);
-            if (codigoPendientes is null || AsientosErpN43.Bloqueo(a, codigoBanco) is not null) continue;
-            if (a.Cuentas.Any(c => string.Equals((c ?? "").Trim(), codigoPendientes, StringComparison.Ordinal))) r.Add(l.Id);
+            if (codigoBanco is null || AsientosErpN43.Bloqueo(a, codigoBanco) is not null) continue;
+            var pendientes = await CuentaPendientesN43.IdentidadAsync(s, l.IdCuentaBancaria.Value, l.FechaMovimiento);
+            var codigoPendientes = pendientes is int ip ? await CodigoAsync(s, l.IdSociedadEjercicio.Value, ip) : null;
+            var contrapartidas = a.Cuentas.Select(c => (c ?? "").Trim()).Where(c => c.Length > 0 && c != codigoBanco).Distinct().ToList();
+            if (!trimestres.TryGetValue(l.IdSociedadEjercicio.Value, out var trimestre))
+                trimestres[l.IdSociedadEjercicio.Value] = trimestre = await s.EscalarAsync("SELECT TrimestreActivo FROM SociedadesEjercicios WHERE IdSociedadEjercicio = ?",
+                    l.IdSociedadEjercicio.Value) is { } v and not DBNull ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : null;
+            var cerrado = trimestre is int t and >= 1 and <= 4 && l.FechaMovimiento < TrimestreContable.Inicio(l.Ejercicio, t);
+            r[l.Id] = new ErpSustituible(contrapartidas, codigoPendientes is not null && contrapartidas.Contains(codigoPendientes), cerrado);
         }
         return r;
     }
+
+    /// <summary>
+    /// Por qué no se sustituye el asiento del ERP con la cuenta nueva (null si se puede): en un trimestre cerrado, si la cuenta vieja o la
+    /// nueva es fiscal (norma43/asignacion-cuentas 2026-12-08 10:23). Las aparcadas en la 555 sí, porque la conciliación reclasifica la 555.
+    /// </summary>
+    internal static Error? ErrorErp(LineaEscritura l, ErpSustituible e, string codigoNuevo) =>
+        e.EnPendientes || !e.TrimestreCerrado || e.SinCambio(codigoNuevo) ? null
+        : ProConta.Contabilidad.Asientos.ReglasAsiento.AfectaTrimestreFiscal(e.Contrapartidas.Append(codigoNuevo)) is { } fiscal
+            ? new Error("Lineas.ErpTrimestreCerrado", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}) en un trimestre cerrado y la {fiscal} es fiscal.", l.Rotulo,
+                "Sustituir su asiento cambiaría un trimestre ya presentado.", "Corrígelo desde el Mayor con un asiento en el trimestre activo.")
+            : null;
 
     private static async Task<int?> IdentidadBancoAsync(ISesionDatos s, int idCuentaBancaria, DateTime fecha)
     {
@@ -397,15 +430,16 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
         "Se ha revertido su extracto o es de otra sociedad.", "Actualiza la lista (F5).");
 
     /// <summary>Por qué no se puede cambiar la cuenta de una línea (null si se puede).</summary>
-    /// <param name="erpAparcada">La línea es del ERP, aparcada en la 555 de su banco con un asiento que se puede sustituir: se admite.</param>
-    internal static Error? Bloqueo(LineaEscritura l, bool erpAparcada = false) =>
+    /// <param name="erpSustituible">La línea es del ERP con un asiento que se puede sustituir (<see cref="SustituiblesErpAsync"/>): se admite.</param>
+    internal static Error? Bloqueo(LineaEscritura l, bool erpSustituible = false) =>
         l.LoteRevertido ? new Error("Lineas.LoteRevertido", "El extracto de este movimiento está revertido.", l.Rotulo, "Sus movimientos no cuentan.", "Vuelve a importar el fichero si el movimiento es bueno.")
         : l.IdSociedadEjercicio is null ? new Error("Lineas.SinEjercicio", $"La sociedad no tiene el ejercicio {l.Ejercicio}.", l.Rotulo,
             "La cuenta de destino se busca en el ejercicio del movimiento.", $"Da de alta el ejercicio {l.Ejercicio} en Parámetros y tablas › Ejercicios.")
         : l.EjercicioCerrado ? new Error("Lineas.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Las líneas de un ejercicio cerrado solo se consultan.",
             "Si hay que corregir algo, reabre el ejercicio con el proceso contable autorizado.")
-        : l.IdAsiento is not null && !l.AsientoPropio && !erpAparcada ? new Error("Lineas.ContabilizadaFuera", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}).", l.Rotulo,
-            "Ese asiento no lo generó ProContaVF y no se regenera desde aquí.", "Corrígelo desde el Mayor con una plantilla de corrección o un asiento manual.")
+        : l.IdAsiento is not null && !l.AsientoPropio && !erpSustituible ? new Error("Lineas.ContabilizadaFuera", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}).", l.Rotulo,
+            "Ese asiento no lo generó ProContaVF y no es solo de banco (lleva IVA, una nómina, lo usa otro proceso o lo comparte con otros movimientos), así que no se sustituye desde aquí.",
+            "Corrígelo desde el Mayor con una plantilla de corrección o un asiento manual.")
         : null;
 
     internal static async Task<Dictionary<int, LineaEscritura>> LeerAsync(ISesionDatos s, string idSociedad, IReadOnlyCollection<int> ids)

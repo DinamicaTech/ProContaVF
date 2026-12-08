@@ -151,7 +151,7 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         ? $"Aparcada en la {_datos.CuentaDestino} de pendientes de aplicación, contabilizada en el asiento {_datos.IdAsiento}: el banco está cuadrado. " +
           (_datos.AsientoPropio
               ? "Ponle su cuenta con «Asignar cuenta…» (F2), «Movimientos similares…» o una palabra clave: su asiento se regenera con el mismo número"
-              : AccionesLineasN43.ErpAparcadaSustituible(_datos)
+              : AccionesLineasN43.ErpSustituible(_datos)
                   ? "Es del ERP: al ponerle su cuenta (F2) se sustituye su asiento por uno de ProContaVF"
                   : $"Es del ERP y su asiento no se sustituye desde aquí. {_datos.BloqueoDeshacerErp ?? "Comparte asiento con otras líneas: corrígelo desde el Mayor"}")
         : _datos.Estado switch
@@ -159,7 +159,9 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         EstadoLineaN43.SinCuenta => "Sin cuenta de destino: no se puede contabilizar todavía",
         EstadoLineaN43.ConCuenta => "Tiene cuenta y falta contabilizarla (Ctrl+E)",
         EstadoLineaN43.Contabilizada => $"Contabilizada por ProContaVF en el asiento {_datos.IdAsiento}: se puede recontabilizar, actualizar sus textos o deshacer",
-        _ => _datos.BloqueoDeshacerErp is null
+        _ => AccionesLineasN43.ErpSustituible(_datos)
+            ? $"Contabilizada en el ERP (asiento {_datos.IdAsiento}): al ponerle otra cuenta (F2 o una palabra clave) se sustituye su asiento por uno de ProContaVF"
+            : _datos.BloqueoDeshacerErp is null
             ? $"Contabilizada en el ERP (asiento {_datos.IdAsiento}): para cambiarla, «Deshacer el asiento…» lo borra y la deja pendiente con su cuenta"
             : $"Contabilizada en el ERP (asiento {_datos.IdAsiento}): solo se consulta. {_datos.BloqueoDeshacerErp}",
     }) + (_datos.EjercicioCerrado ? $". El ejercicio {_datos.Ejercicio} está cerrado: solo lectura" : "");
@@ -1392,12 +1394,14 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
             _contexto.Avisar($"La palabra clave {c.Texto} no había asignado ninguna línea: no hay nada que cambiar.");
             return;
         }
-        var bloqueos = await _servicio.BloqueosAsync(soc, ids);
+        var bloqueos = await _servicio.BloqueosAsync(soc, ids, c.Id);
         var lineas = await _consulta.LineasAsync(soc, null, ids);
         var filas = lineas.OrderBy(l => l.FechaOperacion).Select(l =>
             bloqueos.TryGetValue(l.Id, out var e) ? FilaRevisionN43.De(l, l.CuentaDestino, "No cambia: " + e.TextoOperador(), noCambia: true)
             : l.CuentaDestino == c.Cuenta ? FilaRevisionN43.De(l, c.Cuenta, "Ya tiene esta cuenta", noCambia: true)
-            : FilaRevisionN43.De(l, c.Cuenta, l.IdAsiento is null ? "Toma la cuenta nueva" : "Toma la cuenta nueva y se regenera su asiento con el mismo número")).ToList();
+            : FilaRevisionN43.De(l, c.Cuenta, l.IdAsiento is null ? "Toma la cuenta nueva"
+                : l.Estado == EstadoLineaN43.ContabilizadaErp ? $"Toma la cuenta nueva y su asiento del ERP ({l.IdAsiento}) se sustituye por uno de ProContaVF"
+                : "Toma la cuenta nueva y se regenera su asiento con el mismo número")).ToList();
         var cambian = filas.Where(f => !f.NoCambia).Select(f => f.Id).ToList();
         var vm = new RevisionLineasN43VM($"Aplicar a todas las líneas de {c.Texto}",
             $"Las líneas que asignó esta palabra clave pasan a la {c.Cuenta}, con el criterio de «Asignar cuenta…». Las que no se pueden tocar salen apagadas y dicen por qué.",

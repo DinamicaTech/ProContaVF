@@ -202,14 +202,15 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
             return Fin();
         }
 
-        // Ya contabilizada: por ProContaVF (se regenera) o fuera, en el ERP (no se toca, salvo que esté aparcada en la 555 de pendientes de su
-        // banco y ya tenga otra cuenta: entonces se sustituye o, en un trimestre cerrado con cuenta fiscal, se reclasifica).
+        // Ya contabilizada: por ProContaVF (se regenera) o fuera, en el ERP (no se toca, salvo que su asiento sea «de banco limpio» y la línea
+        // ya tenga otra cuenta: entonces se sustituye o, si estaba aparcada en la 555 y es de un trimestre cerrado con cuenta fiscal, se
+        // reclasifica; norma43/asignacion-cuentas 2026-12-08 10:23).
         var regenera = false;
         AsientoErpN43? asientoErp = null;
         if (l.IdAsiento is int actual)
         {
             if (l.AsientoEsDeLaLinea) regenera = true;
-            else if ((asientoErp = await AsientoErpAparcadoAsync(l, actual)) is not null) sustituyeErp = true;
+            else if ((asientoErp = await AsientoErpSustituibleAsync(l, actual)) is not null) sustituyeErp = true;
             else
             {
                 errores.Add(new Error("Conciliacion.ContabilizadaFuera", $"Este movimiento ya está contabilizado en el asiento {actual}, que no generó ProContaVF.", registro,
@@ -306,8 +307,16 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
                        $"y se graba una reclasificación de la {pendientes.Codigo} a la cuenta nueva el {fechaReclas:dd/MM/yyyy}, primer día del trimestre activo.");
             return Fin(ctx, cuentaBanco?.Codigo, Reclasificacion(l, imputaciones, pendientes.Codigo, fechaReclas), imputaciones, regenera);
         }
+        if (sustituyeErp && asientoErp is not null && ej.TrimestreActivo is int activoErp and >= 1 and <= 4
+            && fechaMovimiento < TrimestreContable.Inicio(ctx.Ejercicio, activoErp)
+            && ReglasAsiento.AfectaTrimestreFiscal(asientoErp.Cuentas.Select(c => (string?)c).Concat(imputaciones.Select(i => i.Cuenta))) is { } fiscalErp)
+        {
+            errores.Add(new Error("Conciliacion.ErpTrimestreCerrado", $"Este movimiento se contabilizó en el ERP (asiento {l.IdAsiento}) en un trimestre cerrado y la {fiscalErp} es fiscal.",
+                registro, "Sustituir su asiento cambiaría un trimestre ya presentado.", "Corrígelo desde el Mayor con un asiento en el trimestre activo."));
+            return Fin(ctx, cuentaBanco?.Codigo, imp: imputaciones, regenera: regenera);
+        }
         if (sustituyeErp)
-            avisos.Add($"Está contabilizado en el ERP contra la 555 de pendientes (asiento {l.IdAsiento}): ese asiento se borrará, con copia en «Asientos borrados…», " +
+            avisos.Add($"Está contabilizado en el ERP (asiento {l.IdAsiento}): ese asiento se borrará, con copia en «Asientos borrados…», " +
                        "y se grabará uno nuevo de ProContaVF con otro número.");
 
         // La plantilla da los apuntes (un registro por imputación, agrupando el banco); la fecha la fija la conciliación.
@@ -401,10 +410,11 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
         Reclasificacion(l.Id, imputaciones, cuentaPendientes, fecha, l.Concepto);
 
     /// <summary>
-    /// Si la línea del ERP está aparcada en la 555 de pendientes de su banco con un asiento que se puede sustituir («de banco limpio», con esa
-    /// 555 y sin otras líneas) y ya tiene otra cuenta, ese asiento; si no, null.
+    /// Si el asiento del ERP de la línea se puede sustituir («de banco limpio», con la cuenta de su banco y sin otras líneas) y la línea ya
+    /// tiene otra cuenta que la de ese asiento, el asiento; si no, null (norma43/asignacion-cuentas 2026-12-08 10:23; antes solo las
+    /// aparcadas en la 555 de pendientes).
     /// </summary>
-    private async Task<AsientoErpN43?> AsientoErpAparcadoAsync(LineaLeida l, int idAsiento)
+    private async Task<AsientoErpN43?> AsientoErpSustituibleAsync(LineaLeida l, int idAsiento)
     {
         if (l.IdCuentaBancaria is not int cb || l.IdSociedadEjercicioAsiento is not int idEj || l.EjercicioAsiento is not int anio || l.Imputaciones.Count == 0) return null;
         var a = (await bd.EjecutarAsync(s => AsientosErpN43.LeerAsync(s, [idAsiento]))).GetValueOrDefault(idAsiento);
@@ -412,11 +422,14 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
         var ctx = new ContextoSociedadEjercicio(l.IdSociedad, idEj, anio);
         var fecha = FechaMovimiento(l);
         var banco = await IdentidadBancoAsync(cb, fecha) is int ib ? (await CuentaAsync(ctx, ib))?.Codigo : null;
-        if (AsientosErpN43.Bloqueo(a, banco) is not null) return null;
-        var pendientes = await bd.EjecutarAsync(s => CuentaPendientesN43.IdentidadAsync(s, cb, fecha));
-        if (pendientes is not int ip || l.Imputaciones.All(i => i.IdIdentidad == ip)) return null;
-        var codigo = (await CuentaAsync(ctx, ip))?.Codigo;
-        return codigo is not null && a.Cuentas.Any(c => string.Equals((c ?? "").Trim(), codigo, StringComparison.Ordinal)) ? a : null;
+        if (banco is null || AsientosErpN43.Bloqueo(a, banco) is not null) return null;
+        // Solo si la cuenta cambia de verdad: con la misma contrapartida, el asiento del ERP se queda.
+        var contrapartidas = a.Cuentas.Select(c => (c ?? "").Trim()).Where(c => c.Length > 0 && c != banco.Trim()).Distinct().ToList();
+        var nuevas = new List<string>();
+        foreach (var i in l.Imputaciones)
+            if ((await CuentaAsync(ctx, i.IdIdentidad))?.Codigo is { } codigo) nuevas.Add(codigo.Trim());
+        return nuevas.Count > 0 && contrapartidas.Count > 0 && nuevas.Distinct().OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(contrapartidas.OrderBy(c => c, StringComparer.Ordinal))
+            ? null : a;
     }
 
     /// <summary>La 555 de pendientes del banco de la línea si su asiento actual (de ProContaVF o del ERP) la lleva; si no, null.</summary>
