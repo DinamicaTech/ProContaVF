@@ -242,6 +242,6 @@ public sealed class GuardarYAplicarPalabraN43AccessTests : IDisposable
         var despues = await LineaAsync(ids[1]);
         Assert.Equal("6290001", despues.CuentaDestino);
         Assert.NotNull(despues.IdAsiento);
-        Assert.Contains(avisos, a => a.StartsWith("6290001 puesta a 1 línea; 1 asiento regenerado", StringComparison.Ordinal));
+        Assert.Contains(avisos, a => a.StartsWith("6290001 · ", StringComparison.Ordinal) && a.Contains(" puesta a 1 línea; 1 asiento regenerado", StringComparison.Ordinal));
     }
 }

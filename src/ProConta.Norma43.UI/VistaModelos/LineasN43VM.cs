@@ -1328,7 +1328,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         };
         foreach (var c in cambiadas)
             opciones.Add((new OpcionMensaje($"Aplicar a todas ({c.Texto})",
-                $"Pone la {c.Cuenta} a todas las líneas que asignó esta palabra clave, con el criterio de «Asignar cuenta…»; antes te enseño la lista"),
+                $"Pone la {c.CuentaConNombre} a todas las líneas que asignó esta palabra clave, con el criterio de «Asignar cuenta…»; antes te enseño la lista"),
                 () => AplicarATodasAsync(c)));
         opciones.Add((new OpcionMensaje("Ahora no", "Podrás hacerlo después con «Reasignar por palabras clave»", Cancelar: true), () => Task.CompletedTask));
         var i = _dialogos.Preguntar("Aplicar las palabras clave",
@@ -1404,11 +1404,11 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
                 : "Toma la cuenta nueva y se regenera su asiento con el mismo número")).ToList();
         var cambian = filas.Where(f => !f.NoCambia).Select(f => f.Id).ToList();
         var vm = new RevisionLineasN43VM($"Aplicar a todas las líneas de {c.Texto}",
-            $"Las líneas que asignó esta palabra clave pasan a la {c.Cuenta}, con el criterio de «Asignar cuenta…». Las que no se pueden tocar salen apagadas y dicen por qué.",
+            $"Las líneas que asignó esta palabra clave pasan a la {c.CuentaConNombre}, con el criterio de «Asignar cuenta…». Las que no se pueden tocar salen apagadas y dicen por qué.",
             filas, $"Aplicar a {Formatos.Plural(cambian.Count, "línea", "líneas")}");
         if (!_dialogos.RevisarLineas(vm) || cambian.Count == 0) return;
         var r = await _servicio.AplicarCuentaDePalabraAsync(soc, c.Id, cambian, _contexto.Actor);
-        var texto = $"{c.Cuenta} puesta a {Formatos.Plural(r.Hechas.Count, "línea", "líneas")}" + await RegenerarAsientosAsync(r.Recontabilizar);
+        var texto = $"{c.CuentaConNombre} puesta a {Formatos.Plural(r.Hechas.Count, "línea", "líneas")}" + await RegenerarAsientosAsync(r.Recontabilizar);
         await RefrescarLineasAsync(cambian);
         _contexto.Avisar(texto + ".");
         InformarRechazos("Algunas líneas no han cambiado", r.Rechazadas.ToDictionary(x => x.Key, x => (IReadOnlyList<Error>)[x.Value]), r.Hechas.Count, texto);

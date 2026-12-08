@@ -9,7 +9,11 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Norma43.UI.VistaModelos;
 
 /// <summary>Palabra clave existente a la que se ha cambiado la cuenta en el diálogo, con el código de la cuenta nueva.</summary>
-public sealed record PalabraCuentaCambiadaN43(int Id, string Texto, string Cuenta);
+public sealed record PalabraCuentaCambiadaN43(int Id, string Texto, string Cuenta, string Nombre = "")
+{
+    /// <summary>Código y nombre de la cuenta, para los textos («6295044 · Nombre»).</summary>
+    public string CuentaConNombre => string.IsNullOrWhiteSpace(Nombre) ? Cuenta : $"{Cuenta} · {Nombre.Trim()}";
+}
 
 /// <summary>Palabra clave existente que encaja con la línea, en la lista del diálogo.</summary>
 public sealed class PalabraExistenteN43VM(PalabraClaveLineaN43 p) : ModeloVista
@@ -171,7 +175,7 @@ public sealed class PalabrasClaveN43VM : ModeloVista
         if (_editando is int idEditada && _cuenta is { } nueva && nueva.IdIdentidadContable != _cuentaOriginal)
         {
             _cuentasCambiadas.RemoveAll(c => c.Id == idEditada);
-            _cuentasCambiadas.Add(new PalabraCuentaCambiadaN43(idEditada, texto, nueva.Codigo));
+            _cuentasCambiadas.Add(new PalabraCuentaCambiadaN43(idEditada, texto, nueva.Codigo, nueva.Nombre));
         }
         _encaje = await _servicio.EncajesAsync(_idSociedad, r.Valor);
         Mensaje = (_editando is null ? "Palabra clave creada. " : "Palabra clave corregida. ") + _encaje.Texto;
