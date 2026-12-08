@@ -218,9 +218,17 @@ public sealed partial class DialogosLineasN43(ICatalogoCuentas cuentas, Func<Win
         var mensaje = new TextBlock { Foreground = (Brush)d.FindResource("Pincel.Verde"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         mensaje.SetBinding(TextBlock.TextProperty, nameof(PalabrasClaveN43VM.Mensaje));
         form.Children.Add(mensaje);
+        var verEncajes = new Button
+        {
+            Content = "Ver las líneas en que encaja", Style = S("Boton.Enlace"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0),
+            ToolTip = "Enseña las líneas en que encaja la palabra clave guardada, con su cuenta de ahora, para ver si es demasiado genérica; no cambia nada",
+        };
+        verEncajes.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(PalabrasClaveN43VM.PuedeVerEncajes)) { Converter = new BooleanToVisibilityConverter() });
+        verEncajes.Click += async (_, _) => await vm.VerEncajesAsync();
+        form.Children.Add(verEncajes);
         var botonesForm = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var guardar = new Button { Content = "Guardar la palabra clave", Style = S("Boton.Primario"), Margin = new Thickness(0, 0, 8, 0),
-            ToolTip = "Guarda la palabra clave; las líneas no cambian hasta reasignarlas (al cerrar te lo ofrezco)" };
+            ToolTip = "Guarda la palabra clave y dice con cuántas líneas encaja; las líneas no cambian hasta aplicarla (al cerrar te pregunto a cuáles)" };
         d.BotonGuardar = guardar;
         var nueva = new Button { Content = "Empezar una nueva", Style = S("Boton.Fantasma"), ToolTip = "Vacía el formulario para crear otra palabra clave" };
         guardar.Click += async (_, _) => await vm.GuardarAsync();
@@ -259,7 +267,7 @@ public sealed partial class DialogosLineasN43(ICatalogoCuentas cuentas, Func<Win
         panel.Children.Add(lista);
 
         d.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var cerrar = new Button { Content = "Cerrar", IsCancel = true, ToolTip = "Cierra el diálogo; si has cambiado algo, te ofrezco aplicarlo a las líneas" };
+        var cerrar = new Button { Content = "Cerrar", IsCancel = true, ToolTip = "Cierra el diálogo; si has creado o corregido alguna palabra clave, te pregunto a qué líneas aplicarla" };
         cerrar.Click += (_, _) => d.DialogResult = false;
         d.Botones = cerrar;
         d.Loaded += (_, _) => concepto.Focus();

@@ -127,13 +127,15 @@ public sealed class LineasN43Tests
         Assert.Contains("nómina", erp.Deshacer);
         Assert.Empty(erp.ADeshacer);
 
-        // Del ERP con asiento de banco limpio: se deshace; sus textos no se actualizan, y asignar cuenta pide deshacer antes.
+        // Del ERP con asiento de banco limpio: se deshace; sus textos no se actualizan, y se le puede asignar cuenta (sustituye su asiento,
+        // norma43/asignacion-cuentas 2026-12-08 10:23) salvo si comparte asiento con otras líneas, que pide deshacer antes.
         var limpia = AccionesLineasN43.Evaluar([L(1, 10m, asiento: 8, propio: false)]);
         Assert.Null(limpia.Deshacer);
         Assert.Equal([1], limpia.ADeshacer);
         Assert.Empty(limpia.AActualizar);
         Assert.NotNull(limpia.ActualizarTextos);
-        Assert.Contains("Deshacer el asiento", limpia.AsignarCuenta);
+        Assert.Null(limpia.AsignarCuenta);
+        Assert.Contains("Deshacer el asiento", AccionesLineasN43.Evaluar([L(1, 10m, asiento: 8, propio: false) with { LineasMismoAsiento = [2] }]).AsignarCuenta);
 
         // Mezcla: deshace la propia y la limpia del ERP; actualiza solo la propia.
         var mezcla = AccionesLineasN43.Evaluar([L(1, 10m, asiento: 7), L(2, 10m, asiento: 8, propio: false),
@@ -404,13 +406,13 @@ public sealed class LineasN43Tests
         Assert.Null(a.Reasignar);
         Assert.Null(a.AsignarCuenta);
 
-        // Del ERP: solo si su asiento es «de banco limpio» y solo suyo.
+        // Del ERP: solo si su asiento es «de banco limpio» y solo suyo, esté o no en la 555 (norma43/asignacion-cuentas 2026-12-08 10:23).
         var erp = L(2, 10m, asiento: 81, propio: false) with { EnPendientes = true };
-        Assert.True(AccionesLineasN43.ErpAparcadaSustituible(erp));
+        Assert.True(AccionesLineasN43.ErpSustituible(erp));
         Assert.Null(AccionesLineasN43.Evaluar([erp]).AsignarCuenta);
-        Assert.False(AccionesLineasN43.ErpAparcadaSustituible(erp with { LineasMismoAsiento = [3] }));
+        Assert.False(AccionesLineasN43.ErpSustituible(erp with { LineasMismoAsiento = [3] }));
         Assert.NotNull(AccionesLineasN43.Evaluar([erp with { BloqueoDeshacerErp = "Es una nómina." }]).AsignarCuenta);
-        Assert.NotNull(AccionesLineasN43.Evaluar([erp with { EnPendientes = false }]).AsignarCuenta);
+        Assert.Null(AccionesLineasN43.Evaluar([erp with { EnPendientes = false }]).AsignarCuenta);
     }
 
     [Fact]

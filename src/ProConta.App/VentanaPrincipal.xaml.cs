@@ -461,6 +461,7 @@ public partial class VentanaPrincipal : Window
                 AbrirFacturaCompra = id => _compras.AbrirFactura(id),
                 PagosConSaldoPayPal = async (importe, conDecimales) => (await pagosConSaldoPayPal.BuscarAsync(contexto.Contexto.IdSociedad, importe, conDecimales))
                     .Select(p => p.Aviso).ToList(),
+                AbrirPalabrasClave = () => AbrirParametros(ProConta.Norma43.UI.VistaModelos.ProveedorPalabrasClaveBancarias.ClaveProveedor),
             },
             _area, new ProConta.Norma43.UI.Vistas.DialogosLineasN43(cuentas, () => this, new CatalogoCentrosCosteAccess(bd)), new ProConta.Norma43.Busqueda.BusquedaPorImporteN43(bd),
             new ProConta.Norma43.Remesas.ServicioRemesasN43(bd),
@@ -546,7 +547,9 @@ public partial class VentanaPrincipal : Window
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
-                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias) }),
+                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias),
+                    // Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento 2026-12-08): con los servicios y diálogos de Líneas N43.
+                    new ProConta.Norma43.UI.VistaModelos.ProveedorPalabrasClaveBancarias((m, avisar) => _lineasN43.CrearPalabrasClave(m.Trabajo, m.Actor, avisar)) }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
         var contextoMantenimiento = new ContextoMantenimiento(contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador));
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,
