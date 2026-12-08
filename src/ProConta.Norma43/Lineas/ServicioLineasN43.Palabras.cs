@@ -44,53 +44,9 @@ public sealed partial class ServicioLineasN43
     /// </summary>
     public Task<EncajePalabraN43> EncajesAsync(string idSociedad, int idPalabra) => bd.EjecutarAsync(async s =>
     {
-        var palabra = await s.ConsultarPrimeroAsync(
-            "SELECT IdPalabraClaveBancaria, Entidad, Sentido, PalabraClave, PalabraClave2, IdIdentidadContable, Especial FROM PalabrasClaveBancarias " +
-            "WHERE IdPalabraClaveBancaria = ? AND IdSociedad = ?",
-            f => new PalabraClaveN43(f.Entero("IdPalabraClaveBancaria"), ConsultaLineasN43.Limpio(f.Texto("Entidad")), ConsultaLineasN43.Limpio(f.Texto("Sentido")),
-                f.Texto("PalabraClave") ?? "", ConsultaLineasN43.Limpio(f.Texto("PalabraClave2")), f.EnteroNulo("IdIdentidadContable"), f.EnteroNulo("Especial")),
-            idPalabra, idSociedad);
+        var palabra = (await LeerPalabrasAsync(s, idSociedad, idPalabra)).FirstOrDefault();
         if (palabra is null) return EncajePalabraN43.Ninguno;
-
-        var lineas = (await s.ConsultarAsync(
-                "SELECT l.IdLineaExtractoBancario, e.Entidad, l.Sentido, l.Importe, l.ConceptoCompleto, l.Documento, l.Referencia1, l.Referencia2 " +
-                "FROM (LineasExtractoBancario AS l INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) " +
-                "INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
-                "WHERE lo.IdSociedad = ? AND lo.Estado <> ? ORDER BY l.IdLineaExtractoBancario",
-                f => new LineaN43ParaAsignar(f.Entero("IdLineaExtractoBancario"), f.Texto("Entidad") ?? "", f.Texto("Sentido") ?? "", f.Decimal("Importe"),
-                    f.Texto("ConceptoCompleto"), f.Texto("Documento"), f.Texto("Referencia1"), f.Texto("Referencia2")),
-                idSociedad, ServicioImportacionN43.EstadoRevertido))
-            .Where(l => ReglasPalabrasClave.Encaja(palabra, l)).Select(l => l.IdLinea).ToList();
-        if (lineas.Count == 0) return EncajePalabraN43.Ninguno;
-
-        var vivas = new Dictionary<int, List<(int? Identidad, int? Palabra, string? Origen)>>();
-        var conAsiento = new HashSet<int>();
-        foreach (var bloque in lineas.Chunk(300))
-        {
-            var lista = ConsultaLineasN43.Lista(bloque);
-            foreach (var i in await s.ConsultarAsync(
-                         "SELECT IdLineaExtractoBancario, IdIdentidadContable, IdPalabraClaveBancaria, Origen FROM ImputacionesLineaExtractoBancario " +
-                         $"WHERE Estado <> 'DESCARTADA' AND IdLineaExtractoBancario IN ({lista})",
-                         f => (Linea: f.Entero("IdLineaExtractoBancario"), Identidad: f.EnteroNulo("IdIdentidadContable"), Palabra: f.EnteroNulo("IdPalabraClaveBancaria"),
-                             Origen: f.Texto("Origen"))))
-            {
-                if (!vivas.TryGetValue(i.Linea, out var l)) vivas[i.Linea] = l = [];
-                l.Add((i.Identidad, i.Palabra, i.Origen));
-            }
-            conAsiento.UnionWith(await s.ConsultarAsync(
-                $"SELECT DISTINCT IdLineaExtractoBancario FROM ContabilizacionesLineaExtracto WHERE Estado <> 'ANULADA' AND IdLineaExtractoBancario IN ({lista})",
-                f => f.Entero("IdLineaExtractoBancario")));
-        }
-
-        List<int> sin = [], esta = [], otra = [];
-        foreach (var id in lineas)
-        {
-            var v = vivas.GetValueOrDefault(id) ?? [];
-            if (v.Any(x => x.Origen == CuentaPendientesN43.Origen) || (v.Count == 0 && !conAsiento.Contains(id))) sin.Add(id);
-            else if (v.Count > 0 && v.All(x => x.Palabra == palabra.Id || (palabra.IdIdentidadContable is int c && x.Identidad == c))) esta.Add(id);
-            else otra.Add(id);
-        }
-        return new EncajePalabraN43(sin, esta, otra);
+        return (await InstantaneaLineasN43.LeerAsync(s, idSociedad)).Encajes(palabra.Regla);
     });
 
     /// <summary>Líneas cuya cuenta puso esta palabra clave y la conservan (imputación viva con origen palabra clave), de lotes no revertidos.</summary>

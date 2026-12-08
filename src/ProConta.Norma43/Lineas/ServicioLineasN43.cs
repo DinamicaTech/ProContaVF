@@ -358,7 +358,11 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
         ArgumentNullException.ThrowIfNull(linea);
         ArgumentNullException.ThrowIfNull(p);
         if (ValidarPalabra(linea, p) is { } e) return Resultado<int>.Fallo(e);
-        return await bd.EnTransaccionAsync(async s =>
+        return await GuardarValidadaAsync(idSociedad, p);
+    }
+
+    private Task<Resultado<int>> GuardarValidadaAsync(string idSociedad, EdicionPalabraClaveN43 p) =>
+        bd.EnTransaccionAsync(async s =>
         {
             var palabra = p.PalabraClave.Trim();
             var palabra2 = string.IsNullOrWhiteSpace(p.PalabraClave2) ? null : p.PalabraClave2.Trim();
@@ -377,23 +381,32 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
                 idSociedad, entidad, sentido, palabra, palabra2, p.IdIdentidadContable, p.Especial, true);
             return Resultado<int>.Correcto(await s.UltimoIdAsync());
         });
-    }
 
     /// <summary>Por qué no se puede guardar la palabra clave (null si se puede).</summary>
     public static Error? ValidarPalabra(LineaN43 linea, EdicionPalabraClaveN43 p)
     {
         ArgumentNullException.ThrowIfNull(linea);
         ArgumentNullException.ThrowIfNull(p);
-        if (ReglasPalabrasClave.Trozos(p.PalabraClave).Count == 0)
-            return new Error("PalabrasClave.Vacia", "Falta el texto de la palabra clave.", null, "La palabra clave es el trozo del concepto que identifica el movimiento.",
-                "Selecciona en el concepto el trozo que se repite en estos movimientos y pulsa «Usar como palabra clave».");
-        if (p.IdIdentidadContable is null && !ReglasPalabrasClave.AdmiteSinCuenta(p.Especial))
-            return new Error("PalabrasClave.SinCuenta", "Falta la cuenta de la palabra clave.", p.PalabraClave, "Sin cuenta, la palabra clave no asigna nada.", "Elige la cuenta con «Elegir cuenta…».");
+        if (ValidarPalabra(p, desdeLinea: true) is { } e) return e;
         var palabra = new PalabraClaveN43(p.Id ?? 0, p.Entidad, p.Sentido, p.PalabraClave, p.PalabraClave2, p.IdIdentidadContable, p.Especial);
         if (!ReglasPalabrasClave.Encaja(palabra, ParaAsignar(linea)))
             return new Error("PalabrasClave.NoEncaja", "La palabra clave no encaja con esta línea.", p.PalabraClave,
                 "Su texto (y el segundo, si lo tiene) tiene que aparecer en el concepto de la línea, y el banco y el sentido tienen que ser los suyos.",
                 "Elige los textos seleccionándolos en el concepto, o quita la marca de «Solo este banco» o «Solo cargos/abonos».");
+        return null;
+    }
+
+    /// <summary>Por qué no se puede guardar la palabra clave, sin mirar ninguna línea (null si se puede).</summary>
+    public static Error? ValidarPalabra(EdicionPalabraClaveN43 p, bool desdeLinea = false)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        if (ReglasPalabrasClave.Trozos(p.PalabraClave).Count == 0)
+            return new Error("PalabrasClave.Vacia", "Falta el texto de la palabra clave.", null, "La palabra clave es el trozo del concepto que identifica el movimiento.",
+                desdeLinea ? "Selecciona en el concepto el trozo que se repite en estos movimientos y pulsa «Usar como palabra clave»."
+                    : "Escribe el trozo del concepto que se repite en estos movimientos, o cancela.");
+        if (p.IdIdentidadContable is null && !ReglasPalabrasClave.AdmiteSinCuenta(p.Especial))
+            return new Error("PalabrasClave.SinCuenta", "Falta la cuenta de la palabra clave.", p.PalabraClave, "Sin cuenta, la palabra clave no asigna nada.",
+                desdeLinea ? "Elige la cuenta con «Elegir cuenta…»." : "Elige la cuenta con la lupa (F4).");
         return null;
     }
 

@@ -77,6 +77,8 @@ public static class OrganizacionParametros
         new("formaspago", "Cobros y pagos", EnTabla: true),
         // Cuentas bancarias de la empresa con su 572 y su 555 (norma43/bancos 2026-12-05 19:19); «Editar cuenta…» de Bancos abre su ficha.
         new("cuentasbancarias", "Cobros y pagos"),
+        // Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento 2026-12-08): vista propia; «Palabras clave…» de Líneas N43 la abre.
+        new("palabrasclavebancarias", "Cobros y pagos"),
 
         new("series", "Facturación"),
         new("conceptos", "Facturación"),

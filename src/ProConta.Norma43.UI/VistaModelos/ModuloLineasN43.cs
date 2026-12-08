@@ -57,4 +57,11 @@ public sealed class ModuloLineasN43(ConsultaLineasN43 consulta, ServicioLineasN4
         await AbrirLineasAsync(ids);
         if (_lineas is not null) await _lineas.BuscarPorImporteAsync();
     }
+
+    /// <summary>
+    /// La pantalla «Palabras clave bancarias» de Parámetros y tablas (norma43/asignacion-cuentas/mantenimiento), con los mismos servicios y
+    /// diálogos que Líneas N43; «Ver las líneas» abre Líneas N43 con ellas seleccionadas.
+    /// </summary>
+    public PalabrasClaveBancariasVM CrearPalabrasClave(ProConta.Nucleo.Contexto.ContextoSociedadEjercicio trabajo, ProConta.Nucleo.Auditoria.Actor actor, Action<string> avisar) =>
+        new(servicio, asignador, conciliacion, consulta, dialogos, new ContextoPalabrasClaveN43(trabajo, actor, avisar) { VerLineas = AbrirLineasAsync });
 }

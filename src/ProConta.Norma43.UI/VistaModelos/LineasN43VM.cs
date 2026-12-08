@@ -35,6 +35,8 @@ public sealed record ContextoLineasN43(ContextoSociedadEjercicio Trabajo, string
     /// (norma43/busqueda-por-importe, derivado de norma43/integracion-con-paypal): no tienen cargo en el banco.
     /// </summary>
     public Func<decimal, bool, Task<IReadOnlyList<string>>>? PagosConSaldoPayPal { get; init; }
+    /// <summary>Abre Parámetros y tablas › Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento).</summary>
+    public Action? AbrirPalabrasClave { get; init; }
 }
 
 /// <summary>Cuenta elegida en el buscador de cuentas.</summary>
@@ -72,6 +74,8 @@ public interface IDialogosLineasN43 : IDialogosBase
     bool ConciliarPlataformas(CobrosPlataformasN43VM vm) => false;
     /// <summary>Lista de líneas que cambiarían al aplicar palabras clave (modal): true si se pulsa «Aplicar»; en solo consulta, siempre false.</summary>
     bool RevisarLineas(RevisionLineasN43VM vm) => false;
+    /// <summary>«Corregir…» de la pantalla de palabras clave (modal): true si se ha guardado.</summary>
+    bool CorregirPalabra(CorregirPalabraN43VM vm) => false;
 }
 
 /// <summary>Una acción del menú contextual: su texto, si se puede y, si no, por qué (en el tooltip).</summary>
@@ -299,6 +303,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         AccionActivo = new("Compra de activo…", "Concilia el movimiento con una compra (cargo) o venta (abono) de un activo financiero sin conciliar: genera su asiento y la deja conciliada", () => _ = ConciliarActivoAsync());
         ExplotarPendientesCommand = new ComandoDelegado(() => _ = ExplotarPendientesAsync(), () => _remesas is not null && !Ocupado && AniosMarcados.Count > 0);
         ContabilizarPendientesCommand = new ComandoDelegado(() => _ = ContabilizarPendientesAsync(), () => !Ocupado && _filas.Count > 0);
+        AbrirPalabrasClaveCommand = new ComandoDelegado(() => _contexto.AbrirPalabrasClave?.Invoke(), () => _contexto.AbrirPalabrasClave is not null);
         ConciliarPlataformasCommand = new ComandoDelegado(() => _ = ConciliarPlataformasAsync(), () => _plataformas is not null && !Ocupado && AniosMarcados.Count > 0);
         AccionQuitarCobroPlataforma = new("Quitar el cobro de la reserva", "Deshace la conciliación con plataformas de los cobros seleccionados y de todo su cruce (los demás trozos de la misma reserva y las demás reservas del mismo cobro): las facturas vuelven a estar pendientes de cobro; la cuenta de la línea no cambia", () => _ = QuitarCobroPlataformaAsync());
         ActualizarAcciones();
@@ -484,6 +489,8 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public bool HayRemesas => _remesas is not null;
     /// <summary>Botón de cabecera: concilia los cobros de Airbnb, Booking… de los ejercicios marcados con las facturas de sus reservas (norma43/conciliacion/plataformas).</summary>
     public ICommand ConciliarPlataformasCommand { get; }
+    public ICommand AbrirPalabrasClaveCommand { get; }
+    public bool PuedeAbrirPalabrasClave => _contexto.AbrirPalabrasClave is not null;
     public bool HayPlataformas => _plataformas is not null;
     public AccionLineasVM AccionQuitarCobroPlataforma { get; }
     public ICommand RefrescarCommand { get; }
@@ -1356,72 +1363,22 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _contexto.Avisar(texto + ".");
     }
 
+    private AplicacionPalabrasN43 Aplicacion => new(_servicio, _asignador, _conciliacion, _consulta, _dialogos, _contexto.Trabajo, _contexto.Actor, _contexto.Avisar);
+
     private async Task AplicarAPendientesAsync()
     {
-        var soc = _contexto.Trabajo.IdSociedad;
-        var reciben = (await _asignador.SimularAsync(_contexto.Trabajo)).Lineas.Where(l => l.RecibeCuenta).ToList();
-        if (reciben.Count == 0)
-        {
-            _contexto.Avisar("Ninguna línea sin cuenta ni en la 555 encaja con una palabra clave con cuenta: no hay nada que aplicar.");
-            return;
-        }
-        var lineas = (await _consulta.LineasAsync(soc, null, reciben.Select(l => l.IdLinea).ToList())).ToDictionary(l => l.Id);
-        var cuentas = (await _servicio.PalabrasSociedadAsync(soc)).ToDictionary(p => p.Id, p => p.Cuenta ?? "");
-        var filas = reciben.Where(a => lineas.ContainsKey(a.IdLinea)).Select(a =>
-        {
-            var l = lineas[a.IdLinea];
-            var p = a.Eleccion.Palabra!;
-            return FilaRevisionN43.De(l, cuentas.GetValueOrDefault(p.Id),
-                $"Palabra clave «{p.PalabraClave}»" + (l.AparcadaContabilizada ? "; regenera su asiento de la 555 con esta cuenta" : ""));
-        }).ToList();
-        var vm = new RevisionLineasN43VM("Aplicar a todas las pendientes",
-            "Estas líneas sin cuenta (o aparcadas en la 555) tomarían la cuenta de la palabra clave que encaja con ellas. Revisa que todas sean lo que esperas.",
-            filas, $"Aplicar a {Formatos.Plural(filas.Count, "línea", "líneas")}");
-        if (!_dialogos.RevisarLineas(vm)) return;
-        var ids = filas.Select(f => f.Id).ToList();
-        var r = await _asignador.ReasignarLineasAsync(_contexto.Trabajo, ids);
-        var texto = r.Texto.TrimEnd('.') + await RegenerarAsientosAsync(r.Recontabilizar);
-        await RefrescarLineasAsync([.. ids]);
-        _contexto.Avisar(texto + ".");
+        var ids = await Aplicacion.AplicarAPendientesAsync();
+        if (ids.Count > 0) await RefrescarLineasAsync([.. ids]);
     }
 
     private async Task AplicarATodasAsync(PalabraCuentaCambiadaN43 c)
     {
-        var soc = _contexto.Trabajo.IdSociedad;
-        var ids = await _servicio.LineasDePalabraAsync(soc, c.Id);
-        if (ids.Count == 0)
-        {
-            _contexto.Avisar($"La palabra clave {c.Texto} no había asignado ninguna línea: no hay nada que cambiar.");
-            return;
-        }
-        var bloqueos = await _servicio.BloqueosAsync(soc, ids, c.Id);
-        var lineas = await _consulta.LineasAsync(soc, null, ids);
-        var filas = lineas.OrderBy(l => l.FechaOperacion).Select(l =>
-            bloqueos.TryGetValue(l.Id, out var e) ? FilaRevisionN43.De(l, l.CuentaDestino, "No cambia: " + e.TextoOperador(), noCambia: true)
-            : l.CuentaDestino == c.Cuenta ? FilaRevisionN43.De(l, c.Cuenta, "Ya tiene esta cuenta", noCambia: true)
-            : FilaRevisionN43.De(l, c.Cuenta, l.IdAsiento is null ? "Toma la cuenta nueva"
-                : l.Estado == EstadoLineaN43.ContabilizadaErp ? $"Toma la cuenta nueva y su asiento del ERP ({l.IdAsiento}) se sustituye por uno de ProContaVF"
-                : "Toma la cuenta nueva y se regenera su asiento con el mismo número")).ToList();
-        var cambian = filas.Where(f => !f.NoCambia).Select(f => f.Id).ToList();
-        var vm = new RevisionLineasN43VM($"Aplicar a todas las líneas de {c.Texto}",
-            $"Las líneas que asignó esta palabra clave pasan a la {c.CuentaConNombre}, con el criterio de «Asignar cuenta…». Las que no se pueden tocar salen apagadas y dicen por qué.",
-            filas, $"Aplicar a {Formatos.Plural(cambian.Count, "línea", "líneas")}");
-        if (!_dialogos.RevisarLineas(vm) || cambian.Count == 0) return;
-        var r = await _servicio.AplicarCuentaDePalabraAsync(soc, c.Id, cambian, _contexto.Actor);
-        var texto = $"{c.CuentaConNombre} puesta a {Formatos.Plural(r.Hechas.Count, "línea", "líneas")}" + await RegenerarAsientosAsync(r.Recontabilizar);
-        await RefrescarLineasAsync(cambian);
-        _contexto.Avisar(texto + ".");
-        InformarRechazos("Algunas líneas no han cambiado", r.Rechazadas.ToDictionary(x => x.Key, x => (IReadOnlyList<Error>)[x.Value]), r.Hechas.Count, texto);
+        var ids = await Aplicacion.AplicarATodasAsync(c);
+        if (ids.Count > 0) await RefrescarLineasAsync([.. ids]);
     }
 
     /// <summary>Regenera el asiento de las líneas contabilizadas que han cambiado de cuenta; devuelve el trozo de texto para el aviso.</summary>
-    private async Task<string> RegenerarAsientosAsync(IReadOnlyList<int> ids)
-    {
-        if (ids.Count == 0) return "";
-        var c = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor);
-        InformarRechazos("Algún asiento no se ha regenerado", c.Rechazadas, c.Hechas, "La cuenta sí se ha asignado");
-        return $"; {Formatos.Plural(c.Hechas, "asiento regenerado", "asientos regenerados")} con la cuenta nueva";
-    }
+    private Task<string> RegenerarAsientosAsync(IReadOnlyList<int> ids) => Aplicacion.RegenerarAsientosAsync(ids);
 
     /// <summary>Doble clic en la línea: su asiento o, si no está contabilizada, el que generaría.</summary>
     public Task VerAsientoAsync(FilaLineaN43VM? fila = null) => Ejecutar(async () =>

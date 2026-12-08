@@ -1,0 +1,295 @@
+<UserControl x:Class="ProConta.Norma43.UI.Vistas.VistaPalabrasClaveBancarias"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             x:Name="Raiz" Background="White">
+  <!-- Parámetros y tablas › Cobros y pagos › Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento, maqueta v1 en sources/maquetas/PalabrasClave). -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Etiqueta.Ficha" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Mini}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style x:Key="Clave.Ficha" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Setter Property="Margin" Value="0,2,12,2" />
+    </Style>
+    <Style x:Key="Valor.Ficha" TargetType="TextBlock">
+      <Setter Property="Margin" Value="0,2,0,2" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- Estado de la palabra: pastilla con su color. -->
+    <Style x:Key="Pastilla" TargetType="Border">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+      <Setter Property="ToolTip" Value="{Binding AyudaEstado}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Revisar"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Se solapa"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Sin usar"><Setter Property="Background" Value="{StaticResource Pincel.Linea2}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Desactivada"><Setter Property="Background" Value="{StaticResource Pincel.Linea2}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PastillaTexto" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Mini}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Revisar"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Se solapa"><Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Sin usar"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Desactivada"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="Plantilla.Estado">
+      <Border Style="{StaticResource Pastilla}" Margin="6,0"><TextBlock Text="{Binding Estado}" Style="{StaticResource PastillaTexto}" /></Border>
+    </DataTemplate>
+    <!-- Variabilidad: barra y porcentaje; en ámbar desde el umbral. -->
+    <DataTemplate x:Key="Plantilla.Variabilidad">
+      <StackPanel Orientation="Horizontal" Margin="6,0" VerticalAlignment="Center">
+        <ProgressBar Width="52" Height="6" Minimum="0" Maximum="100" Value="{Binding Variabilidad, Mode=OneWay, TargetNullValue=0}" VerticalAlignment="Center"
+                     Visibility="{Binding Variabilidad, Converter={StaticResource Visible}}">
+          <ProgressBar.Style>
+            <Style TargetType="ProgressBar">
+              <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding VariabilidadAlta}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ProgressBar.Style>
+        </ProgressBar>
+        <TextBlock Text="{Binding TextoVariabilidad}" Margin="6,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource Fuente.Mono}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding VariabilidadAlta}" Value="True">
+                  <Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </StackPanel>
+    </DataTemplate>
+    <Style x:Key="Fila.Palabra" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Activa}" Value="False"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <!-- Menú contextual: solo acciones sobre lo seleccionado (regla «Menú contextual»). -->
+    <ContextMenu x:Key="Menu.Palabras">
+      <MenuItem Header="Ver las líneas asignadas" Command="{Binding VerAsignadasCommand}" InputGestureText="Doble clic" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaVerAsignadas}" />
+      <MenuItem Header="Ver las líneas en que encaja…" Command="{Binding VerEncajesCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaVerEncajes}" />
+      <MenuItem Header="Corregir…" Command="{Binding CorregirCommand}" InputGestureText="F2" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaCorregir}" />
+      <MenuItem Header="Aplicar a las pendientes…" Command="{Binding AplicarPendientesCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaAplicarPendientes}" />
+      <Separator />
+      <MenuItem Header="{Binding TextoActivar}" Command="{Binding ActivarCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaActivar}" />
+      <MenuItem Header="Borrar…" Command="{Binding BorrarCommand}" InputGestureText="Supr" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaBorrar}" />
+      <Separator />
+      <MenuItem Header="Exportar a Excel" Click="Exportar_Click" ToolTip="Guarda en Excel las palabras clave que se ven, con las mismas columnas y en el mismo orden" />
+      <MenuItem Header="Actualizar" Command="{Binding ActualizarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las palabras clave y sus líneas" />
+    </ContextMenu>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Key="F2" Command="{Binding CorregirCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Explicación y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Aplicar a las pendientes…" Command="{Binding AplicarTodasPendientesCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaAplicarTodasPendientes}" />
+          <Button Content="Actualizar" Margin="8,0,0,0" Command="{Binding ActualizarCommand}" ToolTip="Vuelve a leer las palabras clave y sus líneas (F5)" />
+        </StackPanel>
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Apagado}"
+                   Text="Reglas que dan la cuenta de destino a los movimientos del banco. Se crean desde una línea en Líneas N43 (Ctrl+K); aquí se revisan, corrigen y desactivan." />
+      </DockPanel>
+    </Border>
+
+    <!-- Vistas rápidas y filtros -->
+    <Border DockPanel.Dock="Top" Padding="14,8,14,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <TextBlock Text="Buscar" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{StaticResource Pincel.Apagado}" />
+          <TextBox Width="220" Text="{Binding Buscar, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar palabra o cuenta" VerticalContentAlignment="Center" ToolTip="Filtra por el texto de la palabra clave o por la cuenta (código o nombre)" />
+          <TextBlock Text="Banco" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="{StaticResource Pincel.Apagado}" />
+          <ComboBox Width="110" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}"
+                    ToolTip="Entidad a la que se limita la palabra clave; «Cualquiera», las que valen para todos los bancos" />
+        </StackPanel>
+        <Border Style="{StaticResource Segmentado}" HorizontalAlignment="Left">
+          <ItemsControl ItemsSource="{Binding Vistas}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <RadioButton Style="{StaticResource Segmento}" GroupName="VistasPalabras" IsChecked="{Binding Activa, Mode=OneWay}" ToolTip="{Binding Ayuda}"
+                             Command="{Binding DataContext.ElegirVistaCommand, ElementName=Raiz}" CommandParameter="{Binding}">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Titulo}" />
+                    <Border Background="{StaticResource Pincel.Linea2}" CornerRadius="8" Padding="6,0" Margin="6,0,0,0">
+                      <TextBlock Text="{Binding Numero}" FontWeight="SemiBold" FontSize="{StaticResource Letra.Mini}" />
+                    </Border>
+                  </StackPanel>
+                </RadioButton>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock Text="{Binding Pie}" VerticalAlignment="Center" />
+    </Border>
+
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="160" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="300" MinHeight="140" />
+      </Grid.RowDefinitions>
+
+      <Grid>
+        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="norma43.palabras-clave" TituloExportacion="Palabras clave bancarias"
+                          IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" AutomationProperties.Name="Palabras clave bancarias"
+                          HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Palabras}" RowStyle="{StaticResource Fila.Palabra}"
+                          SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
+                          PreviewKeyDown="Tabla_PreviewKeyDown">
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Palabra clave" Binding="{Binding Palabra}" Width="220" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="palabra"
+                                pc:TablaProConta.Ayuda="Trozo literal del concepto; con «y», la segunda, que también tiene que estar" />
+            <DataGridTextColumn Header="Banco" Binding="{Binding Banco}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="banco"
+                                pc:TablaProConta.Ayuda="Entidad a la que se limita; «cualquiera» vale para todos los bancos" />
+            <DataGridTextColumn Header="Movimientos" Binding="{Binding Movimientos}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="movimientos"
+                                pc:TablaProConta.Ayuda="Si se aplica solo a cargos, solo a abonos o a los dos" />
+            <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cuenta"
+                                pc:TablaProConta.Ayuda="Subcuenta de destino que pone a las líneas" />
+            <DataGridTextColumn Header="Asignadas" Binding="{Binding Asignadas}" Width="84" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="asignadas"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Líneas a las que puso su cuenta y la conservan (doble clic: verlas en Líneas N43)" />
+            <DataGridTextColumn Header="Sin cuenta" Binding="{Binding SinCuenta}" Width="84" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="sin-cuenta"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Líneas sin cuenta (o en la 555) en que encaja hoy: «Aplicar a las pendientes» se la pondría si gana" />
+            <DataGridTextColumn Header="Otra cuenta" Binding="{Binding OtraCuenta}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="otra-cuenta"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Líneas en que encaja el texto pero que tienen otra cuenta (puesta a mano, por otra palabra o por el ERP)" />
+            <DataGridTemplateColumn Header="Variabilidad" Width="120" SortMemberPath="Variabilidad" CellTemplate="{StaticResource Plantilla.Variabilidad}" pc:TablaProConta.Clave="variabilidad"
+                                    pc:TablaProConta.Ayuda="Cuánto difieren entre sí los conceptos de las líneas asignadas: 0 % todas iguales; desde el 40 % se marca porque la palabra puede ser demasiado genérica" />
+            <DataGridTextColumn Header="Último uso" Binding="{Binding TextoUltimoUso}" SortMemberPath="UltimoUso" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="ultimo-uso"
+                                pc:TablaProConta.Ayuda="Fecha de la última línea que asignó" />
+            <DataGridTemplateColumn Header="Estado" Width="110" SortMemberPath="Estado" CellTemplate="{StaticResource Plantilla.Estado}" pc:TablaProConta.Clave="estado"
+                                    pc:TablaProConta.Ayuda="Activa, desactivada o con algún aviso (variabilidad alta, se solapa con otra, sin usar)" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+        <TextBlock Text="No hay palabras clave en esta vista con estos filtros." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Pincel.Apagado}"
+                   Visibility="{Binding SinFilas, Converter={StaticResource Visible}}" IsHitTestVisible="False" />
+      </Grid>
+
+      <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext" />
+
+      <!-- Ficha de la palabra seleccionada -->
+      <Grid Grid.Row="2">
+        <TextBlock Text="{Binding TextoSinFicha}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Pincel.Apagado}"
+                   Visibility="{Binding HayFicha, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+        <DockPanel Visibility="{Binding HayFicha, Converter={StaticResource Visible}}" DataContext="{Binding}">
+          <Border DockPanel.Dock="Top" Padding="14,8" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource Boton.Pequeno}" Content="Ver las líneas asignadas" Command="{Binding VerAsignadasCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaVerAsignadas}" />
+                <Button Style="{StaticResource Boton.Pequeno}" Margin="6,0,0,0" Content="Corregir…" Command="{Binding CorregirCommand}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaCorregir}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" DataContext="{Binding Ficha}">
+                <TextBlock Text="{Binding Palabra}" FontFamily="{StaticResource Fuente.Mono}" FontSize="{StaticResource Letra.Subtitulo}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Plantilla.Estado}" Margin="8,0,0,0" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+              </Grid.ColumnDefinitions>
+              <StackPanel DataContext="{Binding Ficha}" Margin="0,0,18,0">
+                <TextBlock Text="REGLA" Style="{StaticResource Etiqueta.Ficha}" />
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                  <TextBlock Text="Palabra clave" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Datos.PalabraClave}" Style="{StaticResource Valor.Ficha}" FontFamily="{StaticResource Fuente.Mono}" />
+                  <TextBlock Grid.Row="1" Text="Segunda" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Datos.PalabraClave2, TargetNullValue=—}" Style="{StaticResource Valor.Ficha}" FontFamily="{StaticResource Fuente.Mono}" />
+                  <TextBlock Grid.Row="2" Text="Banco" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Banco}" Style="{StaticResource Valor.Ficha}" />
+                  <TextBlock Grid.Row="3" Text="Movimientos" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Movimientos}" Style="{StaticResource Valor.Ficha}" />
+                  <TextBlock Grid.Row="4" Text="Cuenta" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Cuenta}" Style="{StaticResource Valor.Ficha}" />
+                  <TextBlock Grid.Row="5" Text="Último uso" Style="{StaticResource Clave.Ficha}" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding TextoUltimoUso, TargetNullValue=Nunca}" Style="{StaticResource Valor.Ficha}" />
+                </Grid>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Margin="0,0,18,0">
+                <TextBlock Text="CONCEPTOS DE LAS LÍNEAS ASIGNADAS" Style="{StaticResource Etiqueta.Ficha}" />
+                <TextBlock Text="Aún no ha asignado ninguna línea." Foreground="{StaticResource Pincel.Apagado}"
+                           Visibility="{Binding GruposFicha.Count, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                <ItemsControl ItemsSource="{Binding GruposFicha}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="0,1">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Lineas}" FontFamily="{StaticResource Fuente.Mono}" Margin="8,0,0,0" MinWidth="32" TextAlignment="Right" />
+                        <TextBlock Text="{Binding Concepto}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Fuente.Mono}" FontSize="{StaticResource Letra.Pequena}">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="ToolTip" Value="Concepto habitual" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding SeSale}" Value="True">
+                                  <Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" />
+                                  <Setter Property="ToolTip" Value="Se sale del patrón de esta palabra clave" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding MasGruposFicha}" Foreground="{StaticResource Pincel.Apagado}" Margin="0,2,0,0"
+                           Visibility="{Binding MasGruposFicha, Converter={StaticResource Visible}}" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" DataContext="{Binding Ficha}" Visibility="{Binding Variabilidad, Converter={StaticResource Visible}}">
+                  <TextBlock Text="Variabilidad" Foreground="{StaticResource Pincel.Apagado}" VerticalAlignment="Center" />
+                  <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Plantilla.Variabilidad}" />
+                  <TextBlock Text="· se compara cada concepto con el más habitual, como en «Movimientos similares»" Foreground="{StaticResource Pincel.Apagado}"
+                             VerticalAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="AVISOS" Style="{StaticResource Etiqueta.Ficha}" />
+                <TextBlock Text="Sin avisos: las líneas asignadas son homogéneas." Foreground="{StaticResource Pincel.Apagado}"
+                           Visibility="{Binding SinAvisosFicha, Converter={StaticResource Visible}}" />
+                <ItemsControl ItemsSource="{Binding AvisosFicha}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Background="{StaticResource Pincel.AmbarSuave}" CornerRadius="4" Padding="10,6" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </DockPanel>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>

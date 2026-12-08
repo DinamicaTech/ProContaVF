@@ -145,6 +145,9 @@
         <Button Content="Conciliar plataformas…" Command="{Binding ConciliarPlataformasCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                 Visibility="{Binding HayPlataformas, Converter={StaticResource Visible}}"
                 ToolTip="{pc:Tecla LineasN43.ConciliarPlataformas, Texto='Cruza los cobros de Airbnb, Booking y demás plataformas de los ejercicios marcados con las facturas validadas de sus reservas, también los pagos a trozos y los que agrupan varias reservas, y concilia los que dejes marcados'}" />
+        <Button Content="Palabras clave bancarias" Command="{Binding AbrirPalabrasClaveCommand}" Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource Boton.Enlace}"
+                Visibility="{Binding PuedeAbrirPalabrasClave, Converter={StaticResource Visible}}"
+                ToolTip="Abre Parámetros y tablas › Cobros y pagos › Palabras clave bancarias: todas las palabras clave con las líneas que asignó cada una, su variabilidad y si se solapan" />
       </StackPanel>
     </Border>
 
