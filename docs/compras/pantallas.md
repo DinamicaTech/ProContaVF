@@ -189,3 +189,4 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-06 11:15 · 4: Ok, por defecto 21%
 - 2026-12-07 09:16 · Fusiona PR298 y actualiza producción, así podré revisarlo más fácilmente y luego mirar los draft
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: Guardar, Guardar y exportar y Guardar y re-exportar se activan con la primera tecla, eligiendo el botón por el campo que se edita.
+- 2026-12-07 13:34 · Derived from integraciones/eudora-quickmail: botón «Buscar facturas en el correo…» en la cabecera de Facturas recibidas, que abre la pestaña «Facturas en el correo» (vistas con recuentos, resumen del barrido, filtros, lista con selección normal de Windows, detalle y menú contextual); «Traer a Facturas recibidas» registra los PDF como la recepción por correo, sin contabilizar.

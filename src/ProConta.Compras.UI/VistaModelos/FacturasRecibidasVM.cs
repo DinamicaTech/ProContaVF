@@ -89,6 +89,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         _rapido = OpcionesRapidas[0];
 
         BuscarPdfNuevosCommand = new ComandoDelegado(() => _ = BuscarPdfNuevosAsync(), () => !Prueba && _puedeEditar && !Ocupado);
+        BuscarEnCorreoCommand = new ComandoDelegado(() => _modulo.AbrirFacturasCorreo(), () => !Prueba && _modulo.HayFacturasCorreo);
         ExportarCommand = new ComandoDelegado(() => _ = ExportarAsync(), () => PuedeExportar);
         GuardarYExportarCommand = new ComandoDelegado(() => _ = GuardarYExportarAsync(), () => PuedeContabilizar && _ficha is { Editable: true, TieneCambios: true } && !FichaExportada && !Ocupado);
         GuardarYReexportarCommand = new ComandoDelegado(() => _ = ExportarFichaAsync(guardarCambios: true), () => PuedeContabilizar && _ficha is { Editable: true, TieneCambios: true } && FichaExportada && !Ocupado);
@@ -1534,6 +1535,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     // ---------- comandos ----------
 
     public ICommand BuscarPdfNuevosCommand { get; }
+    /// <summary>«Buscar facturas en el correo…» (integraciones/eudora-quickmail): abre Facturas en el correo.</summary>
+    public ICommand BuscarEnCorreoCommand { get; }
+    public bool HayFacturasCorreo => !Prueba && _modulo.HayFacturasCorreo;
     public ICommand ExportarCommand { get; }
     public ICommand GuardarYExportarCommand { get; }
     public ICommand GuardarYReexportarCommand { get; }

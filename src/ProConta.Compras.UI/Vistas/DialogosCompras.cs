@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -431,6 +431,101 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         panel.Children.Add(error);
         dialogo.Content = panel;
         var cerrar = new Button { Content = "Cerrar", Style = (Style)dialogo.FindResource("Boton.Primario"), IsDefault = true, IsCancel = true, ToolTip = "Cierra la lista" };
+        cerrar.Click += (_, _) => dialogo.DialogResult = true;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cerrar } };
+        dialogo.ShowDialog();
+    }
+
+    public (string Motivo, bool ExcluirRemitentes)? PedirDescarteCorreo(int pdf, string? remitente, IReadOnlyList<string> motivos)
+    {
+        var dialogo = new DialogoProConta { Title = pdf == 1 ? "Descartar el PDF" : $"Descartar {pdf} PDF", Owner = ventana(), Width = 560 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Los PDF descartados no se vuelven a proponer (se reconocen por su huella aunque lleguen en otro correo). Siguen en la vista «Descartadas», con el motivo, y «Volver a mostrar» lo deshace.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        panel.Children.Add(new TextBlock { Text = "Motivo", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        var opciones = new List<RadioButton>();
+        foreach (var m in motivos)
+        {
+            var r = new RadioButton { Content = m, GroupName = "motivo", Margin = new Thickness(0, 2, 0, 2), IsChecked = opciones.Count == 0 };
+            opciones.Add(r);
+            panel.Children.Add(r);
+        }
+        var otro = new TextBox { Margin = new Thickness(20, 4, 0, 0), IsEnabled = false, ToolTip = "Escribe por qué se descarta: queda guardado con el descarte" };
+        AutomationProperties.SetName(otro, "Otro motivo");
+        panel.Children.Add(otro);
+        opciones[^1].Checked += (_, _) => { otro.IsEnabled = true; otro.Focus(); };
+        opciones[^1].Unchecked += (_, _) => otro.IsEnabled = false;
+        var excluir = new CheckBox
+        {
+            Content = remitente is null ? "No proponer más PDF de estos remitentes" : $"No proponer más PDF de {remitente}",
+            Margin = new Thickness(0, 14, 0, 0),
+            ToolTip = "Los correos de ese remitente no se miran en los próximos barridos. Se quita en Parámetros y tablas › Integraciones › Eudora QuickMail"
+        };
+        panel.Children.Add(excluir);
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var aceptar = new Button { Content = "Descartar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Guarda el descarte con tu nombre y la hora" };
+        dialogo.BotonGuardar = aceptar;
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (opciones[^1].IsChecked == true && string.IsNullOrWhiteSpace(otro.Text))
+            {
+                error.Text = "Escribe el motivo: con «Otro motivo» es obligatorio.";
+                error.Visibility = Visibility.Visible;
+                otro.Focus();
+                return;
+            }
+            dialogo.DialogResult = true;
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        if (dialogo.ShowDialog() != true) return null;
+        var elegido = opciones.FindIndex(o => o.IsChecked == true);
+        var motivo = elegido == opciones.Count - 1 ? otro.Text.Trim() : motivos[Math.Max(0, elegido)];
+        return (motivo, excluir.IsChecked == true);
+    }
+
+    public void MostrarCorreo(ProConta.Compras.Integraciones.CorreoCompleto correo, string cuenta)
+    {
+        var dialogo = new DialogoProConta { Title = "Correo", Owner = ventana(), Width = 760 };
+        var panel = new StackPanel();
+        var cabecera = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        cabecera.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cabecera.ColumnDefinitions.Add(new ColumnDefinition());
+        var filas = new List<(string, string?)> { ("De", correo.De), ("Para", correo.Para), ("Cc", correo.Cc), ("Asunto", correo.Asunto),
+            ("Fecha", correo.Fecha?.LocalDateTime.ToString("dd/MM/yyyy HH:mm")), ("Cuenta", cuenta),
+            ("Adjuntos", correo.Adjuntos.Count > 0 ? string.Join(" · ", correo.Adjuntos) : null) };
+        foreach (var (etiqueta, valor) in filas.Where(f => !string.IsNullOrWhiteSpace(f.Item2)))
+        {
+            cabecera.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var e = new TextBlock { Text = etiqueta, Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(0, 1, 12, 1) };
+            var v = new TextBox { Text = valor, IsReadOnly = true, BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(e, cabecera.RowDefinitions.Count - 1);
+            Grid.SetRow(v, cabecera.RowDefinitions.Count - 1);
+            Grid.SetColumn(v, 1);
+            cabecera.Children.Add(e);
+            cabecera.Children.Add(v);
+        }
+        panel.Children.Add(cabecera);
+        var cuerpo = new TextBox
+        {
+            Text = string.IsNullOrWhiteSpace(correo.Cuerpo) ? "(El correo no tiene texto.)" : correo.Cuerpo,
+            IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 380,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            ToolTip = "Texto del correo tal como lo da QuickMail (solo lectura)"
+        };
+        AutomationProperties.SetName(cuerpo, "Texto del correo");
+        panel.Children.Add(cuerpo);
+        if (correo.CuerpoTruncado)
+            panel.Children.Add(new TextBlock { Text = "QuickMail ha recortado el texto: el correo completo está en QuickMail.", Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(0, 6, 0, 0) });
+        dialogo.Content = panel;
+        var cerrar = new Button { Content = "Cerrar", Style = (Style)dialogo.FindResource("Boton.Primario"), IsDefault = true, IsCancel = true, ToolTip = "Cierra el correo" };
         cerrar.Click += (_, _) => dialogo.DialogResult = true;
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cerrar } };
         dialogo.ShowDialog();

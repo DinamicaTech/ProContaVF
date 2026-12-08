@@ -40,6 +40,9 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{Binding TextoOcupado}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0"
                      Visibility="{Binding Ocupado, Converter={StaticResource Visible}}" />
+          <Button Content="Buscar facturas en el correo…" Style="{StaticResource Boton.Pequeno}" Command="{Binding BuscarEnCorreoCommand}" Margin="0,0,6,0"
+                  Visibility="{Binding HayFacturasCorreo, Converter={StaticResource Visible}}"
+                  ToolTip="Busca en Eudora QuickMail los PDF recibidos este ejercicio que no están aquí, y te deja traerlos sin contabilizar" />
           <Button x:Name="BotonLista" Content="Ocultar lista" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.side}" Margin="0,0,6,0"
                   ToolTip="{pc:Tecla Compras.OcultarLista, Texto='Muestra u oculta la lista de facturas (para revisar a 1440 × 900 sin desplazarte)'}" Click="BotonLista_Click" />
         </StackPanel>

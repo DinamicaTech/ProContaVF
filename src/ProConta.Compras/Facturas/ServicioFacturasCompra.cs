@@ -272,6 +272,39 @@ public sealed class ServicioFacturasCompra(
     }
 
     /// <summary>
+    /// Lee un PDF sin OCR y sin escribir nada (Facturas en el correo, integraciones/eudora-quickmail 2026-12-07): el reconocimiento con la configuración
+    /// de la empresa pero con el OCR apagado (un escaneado sale con <c>Lectura.RequiereOcr</c>), y el proveedor de la empresa con el NIF leído si hay
+    /// uno solo. No da de alta proveedores ni consulta la AEAT.
+    /// </summary>
+    public async Task<(FacturaReconocida Reconocida, FacturaCompra Factura, ProveedorFicha? Proveedor)> LeerSinOcrAsync(
+        ContextoSociedadEjercicio ctx, string rutaPdf, IReadOnlyList<ProveedorFicha>? proveedores = null, CancellationToken cancelacion = default)
+    {
+        var (contexto, proveedor) = await CargarContextoAsync(ctx, rutaPdf, cancelacion);
+        var c = contexto.Configuracion;
+        var sinOcr = new ContextoProcesamiento
+        {
+            Configuracion = new ConfiguracionReconocimiento
+            {
+                Activo = c.Activo, SociedadTieneVies = c.SociedadTieneVies, UsarOcr = false, UmbralAceptacion = c.UmbralAceptacion,
+                UmbralDiscrepanciaImporte = c.UmbralDiscrepanciaImporte,
+            },
+            Reconocimiento = contexto.Reconocimiento,
+            FacturasAceptadasProveedor = contexto.FacturasAceptadasProveedor,
+            Plantillas = contexto.Plantillas,
+            PlantillasPorNif = contexto.PlantillasPorNif,
+        };
+        var reconocida = await reconocimiento.ReconocerAsync(rutaPdf, sinOcr, cancelacion);
+        var factura = FacturaCompra.DesdeReconocimiento(reconocida, ctx, proveedor);
+        ProveedorFicha? ficha = null;
+        if (factura.NifProveedor is { Length: > 0 } nif)
+        {
+            var conNif = (proveedores ?? await ProveedoresAsync(ctx, cancelacion)).Where(p => MismoNif(p.Nif, nif)).ToList();
+            if (conNif.Select(p => p.IdProveedor).Distinct().Count() == 1) { ficha = conNif[0]; factura.IdProveedor ??= ficha.IdProveedor; }
+        }
+        return (reconocida, factura, ficha);
+    }
+
+    /// <summary>
     /// Al abrir una factura con un NIF sin proveedor (compras/pantallas 2026-11-07 20:10): consulta la razón social en la
     /// AEAT y, si aparece en el texto del PDF, da de alta el proveedor como acreedor, como al importarla. El PDF sin texto
     /// (escaneado) no se pasa por el OCR: solo se consulta la razón social.

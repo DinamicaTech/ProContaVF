@@ -22,39 +22,8 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
 
     public async Task<ResultadoFacturaRecibida> ProcesarAsync(ContextoSociedadEjercicio ctx, string rutaPdf, string nombre, Actor actor, CancellationToken cancelacion = default)
     {
-        var md5 = ServicioReconocimientoFacturaCompra.CalcularMd5(rutaPdf);
-        var existente = await bd.EjecutarAsync(s => RepositorioFacturasCompra.BuscarPorMd5Async(s, md5), cancelacion);
-        FacturaCompra? factura = existente.IdRegistro > 0 ? await facturas.CargarAsync(existente.IdRegistro, cancelacion) : null;
-        if (factura is null)
-        {
-            var carpeta = await facturas.CarpetaComprasAsync(ctx, cancelacion);
-            if (!carpeta.EsCorrecto)
-                return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null, carpeta.Error!.Mensaje + " " + carpeta.Error.AccionCorrectora, []);
-            var destino = Path.Combine(carpeta.Valor, NombreLibre(carpeta.Valor, nombre));
-            // En pruebas, la carpeta de compras de producción (el NAS) no se toca: el PDF va a datospruebas\externas.
-            destino = ProConta.Nucleo.Ficheros.EntornoFicheros.ParaEscribir(destino);
-            Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
-            File.Copy(rutaPdf, destino);
-            File.SetAttributes(destino, FileAttributes.Normal);
-            FacturaCompra leida;
-            try
-            {
-                (_, leida) = await facturas.ProbarAsync(ctx, destino, altaAutomatica: true, cancelacion);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
-            {
-                return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
-                    $"No he podido leer el PDF. {ServicioFacturasCompra.CausaLecturaPdf(ex).Causa} Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas recibidas.", []);
-            }
-            leida.OrigenDocumento = OrigenesDocumento.Email;
-            var registrada = await facturas.RegistrarAsync(leida, cancelacion);
-            if (registrada.Factura is null)
-                return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
-                    $"No se ha registrado: {registrada.Error?.Mensaje} {registrada.Error?.AccionCorrectora} El PDF está en {carpeta.Valor}.", []);
-            factura = registrada.Factura;
-            await facturas.MoverDesdeRaizAsync(factura, cancelacion);
-        }
-
+        var (factura, fallo) = await RegistrarAsync(ctx, rutaPdf, nombre, cancelacion);
+        if (factura is null) return fallo!;
         var campos = Campos(factura);
         var estado = await contabilizador.EstadoAsync(factura.IdRegistro);
         if (estado.IdAsiento is int yaContabilizada)
@@ -72,6 +41,54 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
                 $"{Rotulo(factura)}: registrada, pero no se ha podido contabilizar: {exportada.Error?.Mensaje ?? exportada.Valor.Aviso} Revísala en Facturas recibidas.", campos);
         return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Procesado, factura.IdRegistro, exportada.Valor.IdAsiento,
             $"{Rotulo(factura)}: registrada y contabilizada (asiento {exportada.Valor.IdAsiento}).", campos);
+    }
+
+    /// <summary>
+    /// «Traer a Facturas recibidas» de Facturas en el correo (integraciones/eudora-quickmail 2026-12-07): como la recepción por correo (copia a la raíz,
+    /// reconoce con OCR si hace falta, registra con alta automática del proveedor y lo mueve a su carpeta), pero sin contabilizar nunca: el propietario
+    /// prefiere revisarlas. Si el PDF ya estaba registrado, devuelve esa factura.
+    /// </summary>
+    public async Task<ResultadoFacturaRecibida> RegistrarSinContabilizarAsync(ContextoSociedadEjercicio ctx, string rutaPdf, string nombre, CancellationToken cancelacion = default)
+    {
+        var (factura, fallo) = await RegistrarAsync(ctx, rutaPdf, nombre, cancelacion);
+        if (factura is null) return fallo!;
+        return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Revisar, factura.IdRegistro, null,
+            $"{Rotulo(factura)}: registrada en Facturas recibidas, sin contabilizar. Revísala allí.", Campos(factura));
+    }
+
+    /// <summary>La factura del PDF (la ya registrada con su MD5 o una nueva registrada ahora), o el resultado de error que lo explica.</summary>
+    private async Task<(FacturaCompra? Factura, ResultadoFacturaRecibida? Fallo)> RegistrarAsync(ContextoSociedadEjercicio ctx, string rutaPdf, string nombre, CancellationToken cancelacion)
+    {
+        var md5 = ServicioReconocimientoFacturaCompra.CalcularMd5(rutaPdf);
+        var existente = await bd.EjecutarAsync(s => RepositorioFacturasCompra.BuscarPorMd5Async(s, md5), cancelacion);
+        var factura = existente.IdRegistro > 0 ? await facturas.CargarAsync(existente.IdRegistro, cancelacion) : null;
+        if (factura is not null) return (factura, null);
+        var carpeta = await facturas.CarpetaComprasAsync(ctx, cancelacion);
+        if (!carpeta.EsCorrecto)
+            return (null, new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null, carpeta.Error!.Mensaje + " " + carpeta.Error.AccionCorrectora, []));
+        var destino = Path.Combine(carpeta.Valor, NombreLibre(carpeta.Valor, nombre));
+        // En pruebas, la carpeta de compras de producción (el NAS) no se toca: el PDF va a datospruebas\externas.
+        destino = ProConta.Nucleo.Ficheros.EntornoFicheros.ParaEscribir(destino);
+        Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+        File.Copy(rutaPdf, destino);
+        File.SetAttributes(destino, FileAttributes.Normal);
+        FacturaCompra leida;
+        try
+        {
+            (_, leida) = await facturas.ProbarAsync(ctx, destino, altaAutomatica: true, cancelacion);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
+        {
+            return (null, new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
+                $"No he podido leer el PDF. {ServicioFacturasCompra.CausaLecturaPdf(ex).Causa} Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas recibidas.", []));
+        }
+        leida.OrigenDocumento = OrigenesDocumento.Email;
+        var registrada = await facturas.RegistrarAsync(leida, cancelacion);
+        if (registrada.Factura is null)
+            return (null, new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
+                $"No se ha registrado: {registrada.Error?.Mensaje} {registrada.Error?.AccionCorrectora} El PDF está en {carpeta.Valor}.", []));
+        await facturas.MoverDesdeRaizAsync(registrada.Factura, cancelacion);
+        return (registrada.Factura, null);
     }
 
     /// <summary>
