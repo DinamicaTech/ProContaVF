@@ -1,7 +1,6 @@
 ---
 title: Integración MCP con Eudora QuickMail
 depends_on: [plataforma/conector-claude, compras/reconocimiento, compras/factura-compra, plataforma/mantenimiento, compras/pantallas, datos/esquema]
-status: draft
 mockups:
   - 2026-12-07 11:30 · Facturas en el correo | https://claude.ai/artifact/4EZnDWSXrgDeZM2UgbMqJH | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GUvX5iJAzVaaKTdGrLKaBzW | mockups/facturas-en-el-correo.png
 threads:
@@ -26,6 +25,8 @@ Estado (2026-12-07): el MCP de EQM 0.8.89 ya tiene lo necesario. El barrido ser�
 - 2026-12-07 14:10 · Programado en la rama claude/project-thread-6ah1mj, tras el OK del propietario a la maqueta v1 (13:34), caso b (falta su validación para fusionar). Cliente MCP propio en ProConta.Compras (JSON-RPC 2.0 por HTTP con initialize, notifications/initialized y tools/call; respuestas SSE; isError; sin librerías nuevas). Conexión en Parámetros y tablas › Integraciones › «Eudora QuickMail», por sociedad como AWS: dirección (por defecto http://127.0.0.1:48937/mcp), token cifrado, «Probar la conexión» (initialize + list_accounts) que guarda las cuentas y las presenta como casillas para elegir las revisadas, tamaño máximo de PDF y remitentes excluidos. Esquema 110 (tablas de conexión, PDF descartados por MD5 y remitentes excluidos).
 - 2026-12-07 14:10 · Barrido: search_messages por cuenta revisada con las fechas del ejercicio, attachmentExtension pdf y la consulta «I» (solo recibidos: con un PDF, los enviados son facturas emitidas), paginando con nextOffset; get_attachment da la ruta local o el base64; MD5 y deduplicación por correo (Message-ID) y por huella. Excluye lo registrado (por MD5, de cualquier sociedad), lo que ya está en la carpeta de compras, lo descartado y los remitentes excluidos; al resto le pasa el reconocimiento sin OCR sobre una copia temporal. «No parece factura»: sin total, sin NIF ni número de factura, o sin ninguna palabra de factura en el texto. Además de los estados de la maqueta, «No disponible»: QuickMail aún no ha descargado el PDF o supera el tamaño máximo; se explica qué hacer. Los errores de conexión usan el texto de la maqueta («No puedo hablar con Eudora QuickMail.») con causa y acción; el detalle técnico solo en el registro.
 - 2026-12-07 14:10 · Pantalla «Facturas en el correo» desde el botón «Buscar facturas en el correo…» de Facturas recibidas, como la maqueta v1. «Traer» reutiliza la recepción por correo (ProcesadorFacturasCompraCorreo) sin contabilizar nunca: copia a la carpeta de compras (en pruebas, a datospruebas\externas), reconoce con OCR si hace falta, alta automática del proveedor, OrigenDocumento Email. Descartar pide motivo (texto obligatorio con «Otro motivo») y opcionalmente excluye al remitente; «Volver a mostrar» lo deshace.
+- 2026-12-09 19:07 · Validado por el propietario («Validado, funciona ok») tras probar «Facturas en el correo» (PR #306): el nodo deja de ser borrador.
+- 2026-12-09 19:15 · Las columnas ConexionesQuickMail.CuentasRevisadas y CuentasConocidas (cuentas de correo, no subcuentas) se añaden a las excluidas del plan de cuentas con su motivo: la PR #306 hacía fallar PropagacionSubcuentasTests (regla «Campos de subcuenta»).
 ## Requirements
 - 2026-12-06 19:08 · La primera integración es una integración MCP con un gestor de correo (Eudora QuickMail) con el objetivo, por ejemplo, de poder buscar facturas pendientes de registrar en los correos de este año.
 - 2026-12-06 19:15 · Solo tienes que pedir qué funcionalidades necesitas y lo amplío.
@@ -37,3 +38,4 @@ Estado (2026-12-07): el MCP de EQM 0.8.89 ya tiene lo necesario. El barrido ser�
 - 2026-12-07 11:28 · Prefiero revisarlas
 - 2026-12-07 11:28 · Primero una maqueta de esta pantalla
 - 2026-12-07 13:34 · Ok, está perfecta. Adelante.
+- 2026-12-09 19:07 · Validado, funciona ok
