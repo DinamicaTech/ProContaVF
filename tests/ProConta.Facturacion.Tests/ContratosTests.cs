@@ -172,8 +172,9 @@ public sealed class ContratosTests
     {
         var c = Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 101, 102));
         var doc = ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));
-        Assert.Contains("Laura Representante", doc.TextoPlano);
-        Assert.Contains("Inquilinos Sintéticos SL", doc.TextoPlano);
+        // Requisito del propietario 2026-12-09 20:10: la empresa sale «representada por» otro tercero persona física, con su DNI, y firma esa persona.
+        Assert.Contains("Inquilinos Sintéticos SL, con NIF B87654323 y domicilio en Calle Dos 2, representada por Laura Representante, con DNI 22222222J", doc.TextoPlano);
+        Assert.Equal(["Laura Representante, por Inquilinos Sintéticos SL"], doc.Firmas.Single(f => f.Papel == "La parte arrendataria").Lineas);
         Assert.DoesNotContain(doc.Faltan, f => f.Campo == "Representante");
 
         var sinRepresentante = ComposicionContrato.Componer(Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 101)), Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));

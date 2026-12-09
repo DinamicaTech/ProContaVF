@@ -50,6 +50,17 @@ public sealed class PersonaContratoVM : ModeloVista
     public ICommand QuitarCommand { get; }
     public ICommand AbrirCommand { get; }
 
+    /// <summary>Una persona física arrendataria puede actuar en representación de una empresa (lo habitual en locales).</summary>
+    public bool PuedeRepresentar => Papel == PapelesContrato.Arrendatario && !EsEmpresa;
+    public IEnumerable<TerceroElegible> Empresas => _ficha.EmpresasElegibles;
+
+    /// <summary>Al elegir la empresa, el arrendatario pasa a ser la empresa y esta persona su representante, que firma por ella.</summary>
+    public TerceroElegible? EnRepresentacionDe
+    {
+        get => null;
+        set { if (value is not null) _ficha.RepresentarA(this, value); }
+    }
+
     internal PersonaContrato Modelo => new(Papel, Tercero.Id, EsEmpresa ? _representante?.Id : null);
 }
 
@@ -662,6 +673,23 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         NuevoAvalista = null;
         Avisar(nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(Subtitulo));
         Cambiado(datos: true);
+    }
+
+    /// <summary>Empresas que se pueden elegir como arrendatario representado (las que aún no están en el contrato).</summary>
+    public IEnumerable<TerceroElegible> EmpresasElegibles => _terceros.Where(t => t.EsEmpresa && Arrendatarios.All(a => a.Tercero.Id != t.Id));
+
+    /// <summary>Partiendo de la persona: la sustituye por la empresa que representa, con ella como representante.</summary>
+    internal async void RepresentarA(PersonaContratoVM persona, TerceroElegible empresa)
+    {
+        if (!_puedeEditar) return;
+        var i = Arrendatarios.IndexOf(persona);
+        if (i < 0) return;
+        var vm = await CrearPersonaAsync(PapelesContrato.Arrendatario, empresa.Id, persona.Tercero.Id);
+        if (vm is null) return;
+        Arrendatarios[i] = vm;
+        Avisar(nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(Subtitulo));
+        Cambiado(datos: true);
+        _modulo.Avisar($"{persona.Nombre} firma ahora en representación de {empresa.Nombre}, que es la arrendataria.");
     }
 
     internal void Quitar(PersonaContratoVM p)

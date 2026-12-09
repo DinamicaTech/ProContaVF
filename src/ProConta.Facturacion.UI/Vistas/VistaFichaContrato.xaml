@@ -114,6 +114,11 @@
                               <ComboBox Width="260" ItemsSource="{Binding Representantes}" SelectedItem="{Binding Representante}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True"
                                         TextSearch.TextPath="Nombre" ToolTip="Persona que firma en representación de la empresa; primero salen sus administradores y representantes" />
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding PuedeRepresentar, Converter={StaticResource Visible}}">
+                              <TextBlock Text="Actúa en representación de" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                              <ComboBox Width="240" ItemsSource="{Binding Empresas}" SelectedItem="{Binding EnRepresentacionDe}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True"
+                                        TextSearch.TextPath="Nombre" ToolTip="Si esta persona firma por una empresa, elige la empresa: la arrendataria pasa a ser la empresa, representada por esta persona" />
+                            </StackPanel>
                           </StackPanel>
                         </DockPanel>
                       </Border>
