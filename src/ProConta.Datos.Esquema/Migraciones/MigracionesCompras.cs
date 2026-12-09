@@ -380,4 +380,126 @@ public static class MigracionesCompras
             new("RemitentesCorreoExcluidos", "Operador", "Operador que lo excluyó."),
         ],
     };
+
+    /// <summary>
+    /// Tipos de factura de compra y alta de activos desde una compra (compras/factura-compra/tipo-de-operacion y activos/alta-desde-compra, desglose
+    /// aprobado el 2026-12-09 12:49):
+    /// <list type="bullet">
+    /// <item>FacturasCompra.TipoFactura (1-9), rellenado en las existentes con la tabla inversa (nacional con ISP → 3, nacional → 1, intracomunitaria
+    /// de servicios → 5, si no → 4, importación de servicios → 7, si no → 8), sin tocar sus asientos ni su libro de IVA;</item>
+    /// <item>FacturasCompra.IvaCobradoPorError, LlevaNuestroNif, los importes del despacho de aduanas (NumeroDua, BaseImportacion, CuotaImportacion,
+    /// Aranceles y CuentaAranceles), EsActivo e IdActivo con su relación a Activos;</item>
+    /// <item>SociedadesEjercicios.CuentaIVACobradoPorError y Sociedades.ImporteMinimoActivar (300 €; Sociedades está en el máximo de índices: solo la columna);</item>
+    /// <item>los tipos de activo Mobiliario (216, 10 años) y Equipos para procesos de información (217, 4 años) con su plantilla, si no existen.</item>
+    /// </list>
+    /// </summary>
+    public static Migracion TiposFacturaCompra { get; } = new(
+        "20261209_1400_TIPOS_FACTURA_COMPRA", 261209140,
+        "Tipos de factura de compra (rellenado en las existentes), IVA cobrado por error, ticket con nuestro NIF, despacho de aduanas, alta de activos desde la compra y tipos de activo Mobiliario y Equipos para procesos de información.",
+        "compras/factura-compra/tipo-de-operacion",
+        new AnadirColumna("FacturasCompra", "TipoFactura", "BYTE"),
+        new PasoPersonalizado("Rellenar el tipo de factura de las facturas de compra existentes por su operación, producto e ISP",
+            "UPDATE FacturasCompra SET TipoFactura = 3 | 1 | 5 | 4 | 7 | 8 WHERE TipoFactura IS NULL AND <operación, producto e ISP>",
+            async (s, e) => e.ExisteColumna("FacturasCompra", "TipoFactura")
+                && Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM FacturasCompra WHERE TipoFactura IS NULL"), System.Globalization.CultureInfo.InvariantCulture) == 0,
+            async (s, _) =>
+            {
+                foreach (var sql in RellenoTipoFactura) await s.EjecutarAsync(sql);
+            }),
+        new AnadirColumnaObligatoria("FacturasCompra", "IvaCobradoPorError", "YESNO", "False"),
+        new AnadirColumnaObligatoria("FacturasCompra", "LlevaNuestroNif", "YESNO", "True"),
+        new AnadirColumna("FacturasCompra", "NumeroDua", "TEXT(40)"),
+        new AnadirColumna("FacturasCompra", "BaseImportacion", "CURRENCY"),
+        new AnadirColumna("FacturasCompra", "CuotaImportacion", "CURRENCY"),
+        new AnadirColumna("FacturasCompra", "Aranceles", "CURRENCY"),
+        new AnadirColumna("FacturasCompra", "CuentaAranceles", "TEXT(10)"),
+        new AnadirColumnaObligatoria("FacturasCompra", "EsActivo", "YESNO", "False"),
+        new AnadirColumna("FacturasCompra", "IdActivo", "LONG"),
+        new PasoPersonalizado("Relacionar FacturasCompra (FK_FacturasCompra_Activo)",
+            "ALTER TABLE FacturasCompra ADD CONSTRAINT FK_FacturasCompra_Activo FOREIGN KEY (IdActivo) REFERENCES Activos (IdActivo)",
+            (_, e) => Task.FromResult(MigracionesOrganizacion.TieneRelacion(e, "FacturasCompra", "FK_FacturasCompra_Activo")),
+            (s, _) => s.EjecutarAsync("ALTER TABLE FacturasCompra ADD CONSTRAINT FK_FacturasCompra_Activo FOREIGN KEY (IdActivo) REFERENCES Activos (IdActivo)")),
+        new AnadirColumna("SociedadesEjercicios", "CuentaIVACobradoPorError", "TEXT(10)"),
+        new AnadirColumnaObligatoria("Sociedades", "ImporteMinimoActivar", "CURRENCY", "300"),
+        new PasoPersonalizado("Dar de alta los tipos de activo Mobiliario y Equipos para procesos de información con su plantilla de subcuentas",
+            "INSERT INTO TiposActivo, TiposSubcuentaActivo y PlantillasSubcuentasActivo si faltan: " +
+            string.Join("; ", TiposActivoCompra.Select(t => $"{t.Codigo}={t.Nombre} ({t.Activo}/{t.Amortizacion}/{t.Gasto})")),
+            async (s, _) =>
+            {
+                foreach (var t in TiposActivoCompra)
+                {
+                    var id = await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = ?", t.Codigo);
+                    if (id is null or DBNull) return false;
+                    if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasSubcuentasActivo WHERE IdTipoActivo = ?", id),
+                            System.Globalization.CultureInfo.InvariantCulture) == 0) return false;
+                }
+                return true;
+            },
+            async (s, _) =>
+            {
+                foreach (var t in TiposActivoCompra)
+                {
+                    var id = await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = ?", t.Codigo);
+                    if (id is null or DBNull)
+                    {
+                        await s.EjecutarAsync("INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) VALUES (?, ?, ?, True, True)",
+                            t.Codigo, t.Nombre, "MATERIAL");
+                        id = await s.UltimoIdAsync();
+                    }
+                    if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasSubcuentasActivo WHERE IdTipoActivo = ?", id),
+                            System.Globalization.CultureInfo.InvariantCulture) > 0) continue;
+                    short orden = 1;
+                    foreach (var (nombre, descripcion, rol, prefijo) in new[]
+                    {
+                        ("VALOR ACTIVO [TOKEN]", "Valor de compra del activo", "ACTIVO", t.Activo),
+                        ("AMORTIZ. ACUM. [TOKEN]", "Amortización acumulada del activo", "AMORTIZACION_ACUMULADA", t.Amortizacion),
+                        ("GASTOS POR AMORTIZACIÓN [TOKEN]", "Gasto anual por la amortización del activo", "GASTO_AMORTIZACION", t.Gasto),
+                    })
+                    {
+                        var tipoSub = await s.EscalarAsync("SELECT IdTipoSubcuentaActivo FROM TiposSubcuentaActivo WHERE Nombre = ?", nombre);
+                        if (tipoSub is null or DBNull)
+                        {
+                            await s.EjecutarAsync("INSERT INTO TiposSubcuentaActivo (Nombre, Descripcion, Rol, EstaActivo) VALUES (?, ?, ?, True)", nombre, descripcion, rol);
+                            tipoSub = await s.UltimoIdAsync();
+                        }
+                        await s.EjecutarAsync("INSERT INTO PlantillasSubcuentasActivo (IdTipoActivo, IdTipoSubcuentaActivo, Prefijo, Orden, EstaActiva) VALUES (?, ?, ?, ?, True)",
+                            id, tipoSub, prefijo, orden++);
+                    }
+                }
+            }))
+    {
+        Descripciones =
+        [
+            new("FacturasCompra", "TipoFactura", "Tipo de factura de compra que elige el operador (compras/factura-compra/tipo-de-operacion): 1 Nacional, 2 Ticket, 3 Nacional con ISP, 4 Intracomunitaria de bienes, 5 Intracomunitaria de servicios, 6 Con IVA de otro país, 7 Servicios de fuera de la UE, 8 Importación de bienes, 9 Despacho de aduanas. TipoOperacion, TipoProducto e InversionSujetoPasivo se calculan de él al guardar."),
+            new("FacturasCompra", "IvaCobradoPorError", "Intracomunitaria (tipos 4 y 5) en la que el proveedor ha cobrado IVA español por error: la cuota va a la cuenta de IVA cobrado por error del ejercicio y el IVA se autoliquida igual."),
+            new("FacturasCompra", "LlevaNuestroNif", "Ticket (tipo 2) con el NIF de la sociedad: deduce el IVA como una nacional. Sin él, todo va al gasto y no entra en el libro de IVA. En los demás tipos, siempre Sí."),
+            new("FacturasCompra", "NumeroDua", "Despacho de aduanas (tipo 9): número del DUA, el documento del registro de importación del libro de IVA."),
+            new("FacturasCompra", "BaseImportacion", "Despacho de aduanas: base del IVA de importación del DUA (valor en aduana más aranceles), en euros."),
+            new("FacturasCompra", "CuotaImportacion", "Despacho de aduanas: IVA de importación del DUA, que paga el agente y factura; va a la cuenta de IVA de importación del ejercicio."),
+            new("FacturasCompra", "Aranceles", "Despacho de aduanas: aranceles, sin IVA, que van a la cuenta de los aranceles."),
+            new("FacturasCompra", "CuentaAranceles", "Despacho de aduanas: cuenta de compras de los aranceles (6020000 por defecto)."),
+            new("FacturasCompra", "EsActivo", "La compra es un activo (activos/alta-desde-compra): su cuenta es la subcuenta con rol ACTIVO del activo que crea el asistente. Marcada sin activo, la cuenta está pendiente y no se puede exportar."),
+            new("FacturasCompra", "IdActivo", "Activo dado de alta desde la factura con el asistente de «¿Es activo?» (o el activo al que mejora)."),
+            new("SociedadesEjercicios", "CuentaIVACobradoPorError", "Cuenta del IVA español cobrado por error por un proveedor intracomunitario (Debe, no deducible); «Auto» propone la 6290900."),
+            new("Sociedades", "ImporteMinimoActivar", "Importe mínimo para activar: una compra con cuenta del grupo 2 y base mayor sale marcada como activo (300 € por defecto)."),
+        ],
+    };
+
+    /// <summary>Tipos de activo que el alta desde una compra necesita (activos/alta-desde-compra): código, nombre y prefijos de su plantilla.</summary>
+    public static IReadOnlyList<(string Codigo, string Nombre, string Activo, string Amortizacion, string Gasto)> TiposActivoCompra { get; } =
+    [
+        ("MOBILIARIO", "Mobiliario", "2160", "2816", "6816"),
+        ("INFORMATICA", "Equipos para procesos de información", "2170", "2817", "6817"),
+    ];
+
+    /// <summary>Relleno de FacturasCompra.TipoFactura con la tabla inversa, en orden (cada uno solo toca las que siguen sin tipo).</summary>
+    private static readonly string[] RellenoTipoFactura =
+    [
+        "UPDATE FacturasCompra SET TipoFactura = 5 WHERE TipoFactura IS NULL AND TipoOperacion = 1 AND TipoProducto = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 4 WHERE TipoFactura IS NULL AND TipoOperacion = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 7 WHERE TipoFactura IS NULL AND TipoOperacion = 2 AND TipoProducto = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 8 WHERE TipoFactura IS NULL AND TipoOperacion = 2",
+        "UPDATE FacturasCompra SET TipoFactura = 3 WHERE TipoFactura IS NULL AND InversionSujetoPasivo = True",
+        "UPDATE FacturasCompra SET TipoFactura = 1 WHERE TipoFactura IS NULL",
+    ];
 }

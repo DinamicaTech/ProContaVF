@@ -348,6 +348,8 @@ public sealed class ServicioFacturasCompra(
             // El abreviado por defecto del proveedor gana al del concepto leído (propietario 2026-11-07 19:21).
             if (await RepositorioFacturasCompra.ConceptoAbreviadoDefectoAsync(s, ctx.IdSociedad, factura.IdProveedor) is { } abreviado)
                 factura.ConceptoAbreviado = abreviado;
+            // Tipo de factura y «¿Es activo?» propuestos (tipo-de-operacion y activos/alta-desde-compra 2026-12-09); el operador los cambia en la ficha.
+            PropuestaTipoCompra.Aplicar(factura, await PropuestaTipoCompra.DatosAsync(s, ctx.IdSociedad, factura.IdProveedor, factura.IdRegistro), texto);
             return true;
         }, cancelacion);
 
@@ -695,6 +697,9 @@ public sealed class ServicioFacturasCompra(
         leida.Notas = factura.Notas;
         leida.Operacion = factura.Operacion;
         leida.Producto = factura.Producto;
+        leida.TipoFactura = factura.TipoFactura;
+        leida.IvaCobradoPorError = factura.IvaCobradoPorError;
+        leida.LlevaNuestroNif = factura.LlevaNuestroNif;
         // Es una lectura nueva: queda pendiente de revisar aunque la factura se hubiera guardado antes.
         leida.RequiereRevision = true;
         var reemplazo = await bd.EnTransaccionAsync(s => RepositorioFacturasCompra.ReemplazarPdfAsync(s, leida), cancelacion);

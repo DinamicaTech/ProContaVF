@@ -173,6 +173,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("CuentaResultadosNegativos", "resultados negativos"), ("CuentaRetencionAlquileres", "retenciones de alquileres"),
         ("CuentaRetencionServicios", "retenciones de servicios profesionales"), ("CuentaSuplido", "suplidos"),
         ("CuentaPerdidasInmovilizado", "pérdidas procedentes del inmovilizado"), ("CuentaBeneficiosInmovilizado", "beneficios procedentes del inmovilizado"),
+        ("CuentaIVACobradoPorError", "IVA cobrado por error"),
     ];
 
     /// <summary>
@@ -185,6 +186,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("FacturasCompra", "CuentaContableProveedor", "IdSociedadEjercicio = {E}"),
         ("FacturasCompra", "CuentaFormaPago", "IdSociedadEjercicio = {E}"),
         ("FacturasCompra", "ConceptoGasto", "IdSociedadEjercicio = {E}"),
+        ("FacturasCompra", "CuentaAranceles", "IdSociedadEjercicio = {E}"),
         ("CentimosResidualesExclusiones", "CuentaContable", "IdSociedadEjercicio = {E}"),
         ("CuadresCuentas", "CuentaContable", "IdSociedadEjercicio = {E}"),
         ("FacturasPendientesAjustes", "CuentaProveedor", "IdSociedadEjercicio = {E}"),

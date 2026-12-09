@@ -93,6 +93,11 @@ public static class CuentasEjercicio
             "Al contabilizar una compra con un descuadre de céntimos a favor y al saldar los céntimos residuales en Fin de ejercicio.",
             "Esta cuenta al Haber por la diferencia.",
             ["7"], "7590000", "Ingresos por servicios diversos", Sinonimos: ["redondeo", "centimos", "759"]),
+        new("CuentaIVACobradoPorError", "compras", "Importación y redondeo", "IVA cobrado por error",
+            "IVA español que un proveedor de otro país de la UE ha cobrado por error en una factura intracomunitaria: no se puede deducir.",
+            "Al contabilizar una intracomunitaria marcada «El proveedor ha cobrado IVA por error»: la cuota va aquí y el IVA se autoliquida igual.",
+            "Esta cuenta al Debe por la cuota cobrada; el proveedor al Haber por el total.",
+            ["629"], "6290900", "IVA intracomunitario cobrado por error", Palabras: P(["iva por error", "cobrado por error"]), Sinonimos: ["error", "intracomunitario", "629"]),
 
         new("CuentaPerdidasInmovilizado", "compras", "Baja o venta de activos", "Pérdidas",
             "Pérdidas procedentes del inmovilizado: lo que se pierde al vender un activo por menos de lo que vale en libros, o al retirarlo sin venderlo.",

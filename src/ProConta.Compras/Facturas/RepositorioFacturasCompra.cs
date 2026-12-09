@@ -40,14 +40,16 @@ internal static class RepositorioFacturasCompra
         // Una factura nueva trae la forma de pago y el producto del proveedor; sin producto, bienes (compras/pantallas 2026-11-06 13:36).
         f.IdFormaPago ??= await FormaPagoDefectoAsync(s, f);
         f.Producto ??= await ProductoDefectoAsync(s, f) ?? ProductoCompra.Bienes;
+        // La operación, el producto y la ISP salen del tipo, en un solo sitio (compras/factura-compra/tipo-de-operacion 2026-12-09).
+        f.AplicarTipo(f.Producto);
         await s.EjecutarAsync(
             "INSERT INTO FacturasCompra (Sociedad, Ejercicio, IdSociedadEjercicio, IdProveedor, CuentaContableProveedor, NIF, NombreProveedorAeat, " +
             "NumeroFactura, Fecha, Concepto, ImporteBI, ImporteIVA, ImporteTotal, PorcentajeRetencion, ImporteRetencion, InversionSujetoPasivo, " +
             "Divisa, ImporteTotalDivisa, TipoCambioAplicado, FechaTipoCambio, IdRegistroFacturaRectificada, ArchivoOriginal, Carpeta, NombreFichero, MD5, " +
             "Pagada, Exportada, Duplicada, FechaHoraRegistro, ConfianzaImportacion, RequiereRevisionImportacion, FuenteImportacion, LOGImportacion, Version, " +
             "TipoOperacion, TipoProducto, TipoRetencion, Suplido, ConceptoGasto, IdCentroCoste, CuentaFormaPago, NotasFactura, IdFormaPago, " +
-            "ConceptoFactura, ConceptoAbreviado, OrigenDocumento) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "ConceptoFactura, ConceptoAbreviado, OrigenDocumento, " + ColumnasTipo + ") " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             f.Ejercicio.IdSociedad, f.Ejercicio.Ejercicio.ToString(CultureInfo.InvariantCulture), f.Ejercicio.IdSociedadEjercicio, f.IdProveedor,
             Nulo(f.CuentaContableProveedor), Nulo(f.NifProveedor), Nulo(f.NombreProveedorAeat),
             Nulo(f.NumeroFactura), f.Fecha?.Date, Nulo(f.Concepto), f.BaseImponible, f.CuotaIva, f.ImporteTotal,
@@ -57,7 +59,9 @@ internal static class RepositorioFacturasCompra
             false, false, false, ahora, f.Confianza, f.RequiereRevision, f.Fuente, Nulo(f.Log), 0,
             (int)f.Operacion, f.Producto is { } p ? (int)p : null, f.ClaseRetencion is { } cr ? (byte)cr : null, f.Suplido,
             Nulo(f.CuentaGasto), f.IdCentroCoste, Nulo(f.CuentaFormaPago), Nulo(f.Notas), f.IdFormaPago,
-            Recortar(Nulo(f.ConceptoFactura), 255), Recortar(Nulo(f.ConceptoAbreviado), 60), Recortar(Nulo(f.OrigenDocumento), 10));
+            Recortar(Nulo(f.ConceptoFactura), 255), Recortar(Nulo(f.ConceptoAbreviado), 60), Recortar(Nulo(f.OrigenDocumento), 10),
+            (byte)f.TipoFactura, f.IvaCobradoPorError, f.LlevaNuestroNif, f.EsActivo, f.IdActivo, Recortar(Nulo(f.NumeroDua), 40),
+            f.BaseImportacion, f.CuotaImportacion, f.Aranceles, Recortar(Nulo(f.CuentaAranceles), 10));
         var id = await s.UltimoIdAsync();
 
         foreach (var d in f.Desgloses)
@@ -88,17 +92,23 @@ internal static class RepositorioFacturasCompra
                 "Tus cambios no se han guardado para no pisar los suyos.", "Actualiza la lista y vuelve a hacer tus cambios."));
 
         var nueva = f.Version + 1;
+        f.AplicarTipo(f.Producto);
         await s.EjecutarAsync(
             "UPDATE FacturasCompra SET IdProveedor = ?, CuentaContableProveedor = ?, NIF = ?, NumeroFactura = ?, Fecha = ?, Concepto = ?, " +
             "ImporteBI = ?, ImporteIVA = ?, ImporteTotal = ?, PorcentajeRetencion = ?, ImporteRetencion = ?, InversionSujetoPasivo = ?, " +
             "Divisa = ?, ImporteTotalDivisa = ?, TipoCambioAplicado = ?, FechaTipoCambio = ?, IdRegistroFacturaRectificada = ?, " +
             "TipoOperacion = ?, TipoProducto = ?, TipoRetencion = ?, Suplido = ?, ConceptoGasto = ?, IdCentroCoste = ?, CuentaFormaPago = ?, IdFormaPago = ?, " +
-            "NotasFactura = ?, ConceptoFactura = ?, ConceptoAbreviado = ?, RequiereRevisionImportacion = ?, ConfianzaImportacion = ?, FuenteImportacion = ?, LOGImportacion = ?, Version = ? WHERE IdRegistro = ? AND Version = ?",
+            "NotasFactura = ?, ConceptoFactura = ?, ConceptoAbreviado = ?, RequiereRevisionImportacion = ?, ConfianzaImportacion = ?, FuenteImportacion = ?, LOGImportacion = ?, " +
+            "TipoFactura = ?, IvaCobradoPorError = ?, LlevaNuestroNif = ?, EsActivo = ?, IdActivo = ?, NumeroDua = ?, BaseImportacion = ?, CuotaImportacion = ?, Aranceles = ?, CuentaAranceles = ?, " +
+            "Version = ? WHERE IdRegistro = ? AND Version = ?",
             f.IdProveedor, Nulo(f.CuentaContableProveedor), Nulo(f.NifProveedor), Nulo(f.NumeroFactura), f.Fecha?.Date, Nulo(f.Concepto),
             f.BaseImponible, f.CuotaIva, f.ImporteTotal, f.PorcentajeRetencion is { } pr ? (float)pr : null, f.ImporteRetencion, f.InversionSujetoPasivo,
             f.Divisa, f.ImporteTotalDivisa, f.TipoCambioAplicado is { } tc ? (double)tc : null, f.FechaTipoCambio?.Date, f.IdRegistroFacturaRectificada,
             (int)f.Operacion, f.Producto is { } p ? (int)p : null, f.ClaseRetencion is { } cr ? (byte)cr : null, f.Suplido,
-            Nulo(f.CuentaGasto), f.IdCentroCoste, Nulo(f.CuentaFormaPago), f.IdFormaPago, Nulo(f.Notas), Recortar(Nulo(f.ConceptoFactura), 255), Recortar(Nulo(f.ConceptoAbreviado), 60), f.RequiereRevision, f.Confianza, Nulo(f.Fuente), Nulo(f.Log), nueva, f.IdRegistro, f.Version);
+            Nulo(f.CuentaGasto), f.IdCentroCoste, Nulo(f.CuentaFormaPago), f.IdFormaPago, Nulo(f.Notas), Recortar(Nulo(f.ConceptoFactura), 255), Recortar(Nulo(f.ConceptoAbreviado), 60), f.RequiereRevision, f.Confianza, Nulo(f.Fuente), Nulo(f.Log),
+            (byte)f.TipoFactura, f.IvaCobradoPorError, f.LlevaNuestroNif, f.EsActivo, f.IdActivo, Recortar(Nulo(f.NumeroDua), 40),
+            f.BaseImportacion, f.CuotaImportacion, f.Aranceles, Recortar(Nulo(f.CuentaAranceles), 10),
+            nueva, f.IdRegistro, f.Version);
         // Las del ERP no traían el ejercicio: se graba el resuelto al cargarlas.
         if (f.Ejercicio.IdSociedadEjercicio > 0)
             await s.EjecutarAsync("UPDATE FacturasCompra SET IdSociedadEjercicio = ? WHERE IdRegistro = ? AND IdSociedadEjercicio Is Null", f.Ejercicio.IdSociedadEjercicio, f.IdRegistro);
@@ -209,7 +219,7 @@ internal static class RepositorioFacturasCompra
         }
         var filas = await s.ConsultarAsync(
             "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteBI, fc.ImporteIVA, fc.ImporteTotal, fc.ImporteRetencion, " +
-            "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
+            "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.TipoProducto, fc.TipoFactura, fc.EsActivo, fc.IdActivo, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
             "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConfianzaImportacion, " +
             "fc.RequiereRevisionImportacion, fc.FechaHoraRegistro, fc.ASIAPU, fc.IdAsientoContable, fc.LOGImportacion, fc.Version, fc.OrigenDocumento, fc.FechaHoraExportacion, t.Nombre AS NombreTercero, t.RazonSocial, t.NombreComercial, fc.NombreProveedorAeat " +
             "FROM (FacturasCompra AS fc LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
@@ -230,6 +240,11 @@ internal static class RepositorioFacturasCompra
                 Suplido = r.DecimalNulo("Suplido"),
                 InversionSujetoPasivo = r.Logico("InversionSujetoPasivo"),
                 Operacion = r.EnteroNulo("TipoOperacion") is int op && Enum.IsDefined((OperacionCompra)op) ? (OperacionCompra)op : OperacionCompra.Nacional,
+                TipoFactura = r.EnteroNulo("TipoFactura") is int tf && Enum.IsDefined((TipoFacturaCompra)tf) ? (TipoFacturaCompra)tf
+                    : TiposFacturaCompra.DesdeCampos(r.EnteroNulo("TipoOperacion") is int op2 && Enum.IsDefined((OperacionCompra)op2) ? (OperacionCompra)op2 : OperacionCompra.Nacional,
+                        r.EnteroNulo("TipoProducto") is int tp && Enum.IsDefined((ProductoCompra)tp) ? (ProductoCompra)tp : null, r.Logico("InversionSujetoPasivo")),
+                EsActivo = !r.EsNulo("EsActivo") && r.Logico("EsActivo"),
+                IdActivo = r.EnteroNulo("IdActivo"),
                 Divisa = r.Texto("Divisa")?.Trim() is { Length: 3 } d ? d : "EUR",
                 IdRegistroFacturaRectificada = r.EnteroNulo("IdRegistroFacturaRectificada"),
                 Contabilizada = r.Logico("Exportada"),
@@ -353,6 +368,14 @@ internal static class RepositorioFacturasCompra
         return v is null or DBNull || !Enum.IsDefined((ProductoCompra)Convert.ToInt32(v, CultureInfo.InvariantCulture)) ? null : (ProductoCompra)Convert.ToInt32(v, CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Tipo de la última factura del proveedor (por fecha), sin contar <paramref name="excluir"/>: entra en la propuesta del tipo.</summary>
+    public static async Task<TipoFacturaCompra?> UltimoTipoAsync(ISesionDatos s, int idProveedor, int excluir = 0)
+    {
+        var v = await s.EscalarAsync("SELECT TOP 1 TipoFactura FROM FacturasCompra WHERE IdProveedor = ? AND IdRegistro <> ? AND TipoFactura Is Not Null " +
+            "ORDER BY Fecha DESC, IdRegistro DESC", idProveedor, excluir);
+        return v is null or DBNull || !Enum.IsDefined((TipoFacturaCompra)Convert.ToByte(v, CultureInfo.InvariantCulture)) ? null : (TipoFacturaCompra)Convert.ToByte(v, CultureInfo.InvariantCulture);
+    }
+
     public static async Task<FacturaCompra?> CargarAsync(ISesionDatos s, int idRegistro)
     {
         var respaldo = await EjercicioDeRegistroAsync(s, idRegistro);
@@ -446,12 +469,15 @@ internal static class RepositorioFacturasCompra
             && await IdEjercicioAsync(s, fila.Sociedad, anio) is int resuelto ? resuelto : 0;
     }
 
+    /// <summary>Columnas del tipo de factura y del activo (esquema 113), en el orden de los valores de alta.</summary>
+    private const string ColumnasTipo = "TipoFactura, IvaCobradoPorError, LlevaNuestroNif, EsActivo, IdActivo, NumeroDua, BaseImportacion, CuotaImportacion, Aranceles, CuentaAranceles";
+
     private static FacturaCompra Mapear(IFilaDatos r, int respaldo)
     {
         var idSe = r.EnteroNulo("IdSociedadEjercicio") ?? respaldo;
         var sociedad = r.Texto("SociedadEjercicio") ?? r.Texto("Sociedad") ?? string.Empty;
         var anio = int.TryParse(r.Texto("AnioEjercicio") ?? r.Texto("Ejercicio"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var a) ? a : 0;
-        return new FacturaCompra
+        var f = new FacturaCompra
         {
             IdRegistro = r.Entero("IdRegistro"),
             Ejercicio = new ContextoSociedadEjercicio(sociedad.Trim(), idSe, anio),
@@ -497,8 +523,21 @@ internal static class RepositorioFacturasCompra
             Notas = r.Texto("NotasFactura"),
             Contabilizada = r.Logico("Exportada"),
             IdAsientoContable = r.EnteroNulo("IdAsientoContable"),
-            Duplicada = r.Logico("Duplicada")
+            Duplicada = r.Logico("Duplicada"),
+            IvaCobradoPorError = !r.EsNulo("IvaCobradoPorError") && r.Logico("IvaCobradoPorError"),
+            LlevaNuestroNif = r.EsNulo("LlevaNuestroNif") || r.Logico("LlevaNuestroNif"),
+            EsActivo = !r.EsNulo("EsActivo") && r.Logico("EsActivo"),
+            IdActivo = r.EnteroNulo("IdActivo"),
+            NumeroDua = r.Texto("NumeroDua")?.Trim(),
+            BaseImportacion = r.DecimalNulo("BaseImportacion"),
+            CuotaImportacion = r.DecimalNulo("CuotaImportacion"),
+            Aranceles = r.DecimalNulo("Aranceles"),
+            CuentaAranceles = r.Texto("CuentaAranceles")?.Trim()
         };
+        // Sin tipo (una factura grabada por un programa anterior al esquema 113): el de su operación, producto e ISP.
+        f.TipoFactura = r.EnteroNulo("TipoFactura") is int tf && Enum.IsDefined((TipoFacturaCompra)tf)
+            ? (TipoFacturaCompra)tf : TiposFacturaCompra.DesdeCampos(f.Operacion, f.Producto, f.InversionSujetoPasivo);
+        return f;
     }
 
     /// <summary>
@@ -649,6 +688,11 @@ public sealed class FilaFacturaCompra
     public decimal? Suplido { get; init; }
     public bool InversionSujetoPasivo { get; init; }
     public OperacionCompra Operacion { get; init; }
+    /// <summary>Tipo de factura (compras/factura-compra/tipo-de-operacion): filtro de la lista y aviso V1.</summary>
+    public TipoFacturaCompra TipoFactura { get; init; } = TipoFacturaCompra.Nacional;
+    /// <summary>Marcada como activo (activos/alta-desde-compra) y el activo dado de alta, si se terminó el asistente.</summary>
+    public bool EsActivo { get; init; }
+    public int? IdActivo { get; init; }
     public string Divisa { get; init; } = "EUR";
     public int? IdRegistroFacturaRectificada { get; init; }
     public bool Contabilizada { get; init; }

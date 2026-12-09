@@ -23,6 +23,8 @@ namespace ProConta.Compras.Facturas;
 /// La actividad del centro de coste no deduce el IVA (Actividades.Deducible = 0, contabilidad/procesos 2026-11-08): el
 /// IVA soportado va al gasto y en el libro consta sin cuota deducible.
 /// </param>
+/// <param name="IvaCobradoPorError">Cuenta del IVA que un proveedor de la UE ha cobrado por error (SociedadesEjercicios.CuentaIVACobradoPorError).</param>
+/// <param name="Aranceles">Cuenta de los aranceles del despacho de aduanas (FacturasCompra.CuentaAranceles).</param>
 /// <param name="AutoPorTipo">
 /// Cuentas de la autorrepercusión por porcentaje a autoliquidar (compras/pantallas 2026-12-06): en intracomunitarias e inversión del
 /// sujeto pasivo, cada línea se autoliquida a su tipo (el del bien en España; 0 % = el general). Sin ellas, todo al tipo general.
@@ -31,12 +33,14 @@ public sealed record CuentasCompra(
     string Proveedor, string Gasto, int? IdCentroCoste, IReadOnlyDictionary<decimal, string> IvaSoportado,
     string? Retencion, string? AutoSoportado, string? AutoRepercutido, string? Importacion, string? Suplido,
     string RedondeoGastos, string RedondeoIngresos, decimal TipoGeneral, string? NombreProveedor = null, string? NombreGasto = null,
-    bool IvaNoDeducible = false, IReadOnlyDictionary<decimal, (string Soportado, string Repercutido)>? AutoPorTipo = null);
+    bool IvaNoDeducible = false, IReadOnlyDictionary<decimal, (string Soportado, string Repercutido)>? AutoPorTipo = null,
+    string? IvaCobradoPorError = null, string? Aranceles = null);
 
 /// <summary>Un tramo del libro de IVA soportado (DesglosesIVASoportado).</summary>
 /// <param name="Deducible">False en una actividad sin IVA deducible: el tramo va al libro con el 0 % deducible.</param>
+/// <param name="Importacion">Tramo del DUA de un despacho de aduanas: va en un registro de importación aparte, con el número del DUA.</param>
 public sealed record TramoLibroCompra(decimal TipoIva, decimal Base, decimal CuotaSoportada, decimal CuotaAutorrepercutida, string? CuentaSoportado, string? CuentaRepercutido,
-    bool Deducible = true)
+    bool Deducible = true, bool Importacion = false)
 {
     /// <summary>
     /// Cuota que se deduce. Un tramo autorrepercutido lleva la misma cuota como soportada y como autorrepercutida (como el libro
@@ -50,13 +54,14 @@ public sealed record TramoLibroCompra(decimal TipoIva, decimal Base, decimal Cuo
 
 /// <summary>Registro del libro de IVA soportado de un asiento (IVASoportado y sus desgloses), en euros.</summary>
 /// <param name="BienInversion">Compra de un bien de inversión (cuenta del grupo 2): en el 303 va en sus casillas y se regulariza.</param>
-public sealed record LibroCompra(decimal Total, IReadOnlyList<TramoLibroCompra> Tramos, bool BienInversion = false)
+/// <param name="PagadoDua">Parte del total que es del DUA (su IVA y los aranceles): el registro interior del despacho de aduanas va sin ella.</param>
+public sealed record LibroCompra(decimal Total, IReadOnlyList<TramoLibroCompra> Tramos, bool BienInversion = false, decimal PagadoDua = 0m)
 {
     public decimal Base => Tramos.Sum(t => t.Base);
     public decimal CuotaSoportada => Tramos.Sum(t => t.CuotaSoportada);
     public decimal CuotaAutorrepercutida => Tramos.Sum(t => t.CuotaAutorrepercutida);
     public decimal CuotaDeducible => Tramos.Sum(t => t.CuotaDeducible);
-    public LibroCompra Negado() => new(-Total, [.. Tramos.Select(t => t.Negado())], BienInversion);
+    public LibroCompra Negado() => new(-Total, [.. Tramos.Select(t => t.Negado())], BienInversion, -PagadoDua);
     /// <summary>Sin registro en el libro (un asiento del ERP sin IVA soportado grabado).</summary>
     public bool Vacio => Total == 0m && Tramos.Count == 0;
 }
@@ -85,9 +90,12 @@ public static class AsientoCompra
     public static IdentidadLote Lote(int idRegistro, int generacion) => new(MotorPropietario, CodigoProceso,
         generacion <= 0 ? idRegistro.ToString(CultureInfo.InvariantCulture) : $"{idRegistro.ToString(CultureInfo.InvariantCulture)}.{generacion.ToString(CultureInfo.InvariantCulture)}");
 
-    /// <summary>Base + cuota − retención + suplido − total: lo que el asiento tendría de más al Debe.</summary>
-    public static decimal Descuadre(FacturaCompra f) => f.Operacion == OperacionCompra.Importacion ? 0m
-        : Bases(f).Sum(b => b.Base) + (f.InversionSujetoPasivo ? 0m : Bases(f).Sum(b => b.Cuota)) - (f.ImporteRetencion ?? 0m) + (f.Suplido ?? 0m) - (f.ImporteTotal ?? 0m);
+    /// <summary>
+    /// Base + cuota + IVA del DUA y aranceles − retención + suplido − total: lo que el asiento tendría de más al Debe. La importación de bienes
+    /// sale del total y no descuadra.
+    /// </summary>
+    public static decimal Descuadre(FacturaCompra f) => f.TipoFactura == TipoFacturaCompra.ImportacionBienes ? 0m
+        : Bases(f).Sum(b => b.Base) + Bases(f).Sum(b => b.Cuota) + f.ImportesDua - (f.ImporteRetencion ?? 0m) + (f.Suplido ?? 0m) - (f.ImporteTotal ?? 0m);
 
     /// <summary>Bases por tipo: los desgloses o, sin desgloses, la base y la cuota de la factura (tipo calculado).</summary>
     /// <summary>Tipo al que se autoliquida una línea intracomunitaria o con inversión del sujeto pasivo: el suyo; con 0 %, el general.</summary>
@@ -147,39 +155,44 @@ public static class AsientoCompra
         if ((f.ImporteRetencion ?? 0m) != 0m)
             Anadir(cuentas.Retencion, f.ImporteRetencion!.Value, false, Linea($"Retención {Pct(f.PorcentajeRetencion ?? 0m)}"));
 
-        if (f.Operacion == OperacionCompra.Importacion)
+        // Cada tipo de factura tiene su asiento (compras/factura-compra/tipo-de-operacion 2026-12-09, ejemplos por tipo).
+        var tipoFactura = f.TipoFactura;
+        if (tipoFactura == TipoFacturaCompra.ImportacionBienes)
         {
-            // Con IVA, siempre al tipo general, lleve o no IVA desglosado (2026-10-31 07:46); sin 477. Sin IVA es la opción por defecto.
+            // Sin IVA: todo al gasto y al libro de importación con base y sin cuota; el IVA de importación llega en el DUA (tipo 9).
             var sujeto = total + (f.ImporteRetencion ?? 0m) - (f.Suplido ?? 0m);
-            // Sin IVA (por defecto; revision-incidencias 2026-12-04): todo al gasto y al libro con base y sin cuota.
-            var gasto = f.ImportacionSinIva ? sujeto : Importe.RedondearValor(sujeto / (1m + cuentas.TipoGeneral / 100m));
             var textoGasto = Componer([abreviado ?? (string.IsNullOrWhiteSpace(cuentas.NombreGasto) ? "Gasto" : cuentas.NombreGasto.Trim()), nombre, fra], null);
-            // El IVA va siempre a su 472, también si la actividad no lo deduce (propietario 2026-11-24 18:27): el libro lo marca como no
-            // deducible y la liquidación del trimestre lo lleva a la 6341.
-            Anadir(cuentas.Gasto, gasto, true, textoGasto, centro: cuentas.IdCentroCoste);
-            Anadir(cuentas.Importacion, sujeto - gasto, true, Linea($"IVA importación {Pct(cuentas.TipoGeneral)}"));
-            tramos.Add(f.ImportacionSinIva
-                ? new TramoLibroCompra(0m, gasto, 0m, 0m, null, null, Deducible: !cuentas.IvaNoDeducible)
-                : new TramoLibroCompra(cuentas.TipoGeneral, gasto, sujeto - gasto, 0m, cuentas.Importacion, null, Deducible: !cuentas.IvaNoDeducible));
+            Anadir(cuentas.Gasto, sujeto, true, textoGasto, centro: cuentas.IdCentroCoste);
+            tramos.Add(new TramoLibroCompra(0m, sujeto, 0m, 0m, null, null, Deducible: !cuentas.IvaNoDeducible));
+        }
+        else if (f.SinLibro)
+        {
+            // Con IVA de otro país o ticket sin nuestro NIF: el IVA no se deduce, va con la base al gasto y no hay registro en el libro.
+            foreach (var (tipo, b, c) in Bases(f))
+                Anadir(cuentas.Gasto, b + c, true, Gasto(tipo), centro: cuentas.IdCentroCoste);
         }
         else
         {
-            var autorrepercute = f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria;
+            var autorrepercute = TiposFacturaCompra.Autoliquida(tipoFactura);
             foreach (var (tipo, b, c) in Bases(f))
             {
-                if (autorrepercute)
-                {
-                    Anadir(cuentas.Gasto, b, true, Gasto(tipo), centro: cuentas.IdCentroCoste);
-                    continue;
-                }
-                // Deducible o no, la cuota va a la 472 de su tipo (propietario 2026-11-24 18:27); el libro dice si se deduce.
                 Anadir(cuentas.Gasto, b, true, Gasto(tipo), centro: cuentas.IdCentroCoste);
+                if (autorrepercute) continue;
+                // Deducible o no, la cuota va a la 472 de su tipo (propietario 2026-11-24 18:27); el libro dice si se deduce.
                 Anadir(cuentas.IvaSoportado.TryGetValue(tipo, out var cuentaIva) ? cuentaIva : "", c, true, Linea($"IVA soportado {Pct(tipo)}"));
                 tramos.Add(new TramoLibroCompra(tipo, b, c, 0m, cuentaIva, null, Deducible: !cuentas.IvaNoDeducible));
             }
             if (autorrepercute)
             {
-                var texto = f.Operacion == OperacionCompra.Intracomunitaria ? "intracomunitario" : "ISP";
+                // IVA español cobrado por error por un proveedor de la UE: no se deduce, va a su cuenta de gasto (6290900 «Auto»).
+                if (f.IvaCobradoPorError && TiposFacturaCompra.EsIntracomunitaria(tipoFactura))
+                    Anadir(cuentas.IvaCobradoPorError, Bases(f).Sum(x => x.Cuota), true, Linea("IVA cobrado por error"));
+                var texto = tipoFactura switch
+                {
+                    TipoFacturaCompra.IntraBienes or TipoFacturaCompra.IntraServicios => "intracomunitario",
+                    TipoFacturaCompra.ServiciosFueraUe => "servicios de fuera de la UE",
+                    _ => "ISP",
+                };
                 // Cada línea se autoliquida a su «% a autoliquidar» (compras/pantallas 2026-12-06); sin cuentas por tipo, al general.
                 List<(decimal Tipo, decimal Base)> grupos = cuentas.AutoPorTipo is null
                     ? [(Tipo: cuentas.TipoGeneral, Base: Bases(f).Sum(x => x.Base))]
@@ -194,6 +207,19 @@ public static class AsientoCompra
                     // La cuota va al libro como soportada y como autorrepercutida (revision-incidencias 2026-12-04): con la soportada a 0, el
                     // 303 la dejaba fuera y el cuadre de Inicio no casaba el libro con la 472.
                     tramos.Add(new TramoLibroCompra(tipo, b, cuota, cuota, cuentaS, cuentaR, Deducible: !cuentas.IvaNoDeducible));
+                }
+            }
+            if (tipoFactura == TipoFacturaCompra.DespachoAduanas)
+            {
+                // El IVA del DUA a la cuenta de IVA de importación y los aranceles a compras; el DUA va al libro como importación con su número.
+                var cuotaDua = f.CuotaImportacion ?? 0m;
+                var baseDua = f.BaseImportacion ?? 0m;
+                Anadir(cuentas.Importacion, cuotaDua, true, Linea($"IVA importación DUA {f.NumeroDua?.Trim()}".TrimEnd()));
+                Anadir(cuentas.Aranceles, f.Aranceles ?? 0m, true, Linea("Aranceles"), centro: cuentas.IdCentroCoste);
+                if (cuotaDua != 0m || baseDua != 0m)
+                {
+                    var tipoDua = baseDua == 0m ? cuentas.TipoGeneral : Math.Round(cuotaDua * 100m / baseDua, 0);
+                    tramos.Add(new TramoLibroCompra(tipoDua, baseDua, cuotaDua, 0m, cuentas.Importacion, null, Deducible: !cuentas.IvaNoDeducible, Importacion: true));
                 }
             }
         }
@@ -212,7 +238,8 @@ public static class AsientoCompra
             if (descuadre > 0m) Anadir(cuentas.RedondeoIngresos, descuadre, false, texto, motivoApunte: explicacion);
             else Anadir(cuentas.RedondeoGastos, -descuadre, true, texto, motivoApunte: explicacion);
         }
-        return new PropuestaAsientoCompra(asiento, new LibroCompra(total, tramos, FacturaCompra.EsBienInversion(f.CuentaGasto)), descuadre);
+        var libro = f.SinLibro ? new LibroCompra(0m, []) : new LibroCompra(total, tramos, FacturaCompra.EsBienInversion(f.CuentaGasto), f.ImportesDua);
+        return new PropuestaAsientoCompra(asiento, libro, descuadre);
     }
 
     /// <summary>Contra-asiento de otro: los mismos apuntes con Debe y Haber cambiados, con la fecha que se le pase (la del original o el día 1 del trimestre activo).</summary>
@@ -237,7 +264,7 @@ public static class AsientoCompra
         {
             d > 0m ? $"Las bases y cuotas suman {d:0.00} € más que el total." : $"Faltan {-d:0.00} € en las bases y cuotas para llegar al total."
         };
-        if (!f.InversionSujetoPasivo && f.Operacion == OperacionCompra.Nacional)
+        if (f.TipoFactura is TipoFacturaCompra.Nacional or TipoFacturaCompra.Ticket or TipoFacturaCompra.DespachoAduanas)
             foreach (var (tipo, b, c) in Bases(f))
             {
                 var esperada = Importe.RedondearValor(b * tipo / 100m);

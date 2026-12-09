@@ -56,16 +56,56 @@ public sealed class FacturaCompra
     public decimal? PorcentajeRetencion { get; set; }
     public decimal? ImporteRetencion { get; set; }
     public bool InversionSujetoPasivo { get; set; }
+    /// <summary>Inversión del sujeto pasivo nacional: el tipo «Nacional con ISP» (compras/factura-compra/tipo-de-operacion 2026-12-09).</summary>
+    public bool IspNacional => TipoFactura == TipoFacturaCompra.NacionalIsp;
+    /// <summary>Importación de bienes: la factura del proveedor extranjero, sin IVA; el de importación llega en el DUA.</summary>
+    public bool ImportacionSinIva => TipoFactura == TipoFacturaCompra.ImportacionBienes;
+
     /// <summary>
-    /// Inversión del sujeto pasivo nacional (revision-incidencias 2026-12-04): en la ficha, la marca solo dice que la factura no
-    /// lleva IVA, y se marca también en intracomunitarias e importaciones; la operación manda sobre la marca.
+    /// Tipo de factura (FacturasCompra.TipoFactura, compras/factura-compra/tipo-de-operacion 2026-12-09): manda sobre la operación, el producto
+    /// y la ISP, que se calculan de él al guardar (<see cref="AplicarTipo"/>).
     /// </summary>
-    public bool IspNacional => InversionSujetoPasivo && Operacion == OperacionCompra.Nacional;
+    public TipoFacturaCompra TipoFactura { get; set; } = TipoFacturaCompra.Nacional;
+    /// <summary>Intracomunitaria en la que el proveedor ha cobrado IVA español por error: la cuota va a la cuenta de IVA cobrado por error.</summary>
+    public bool IvaCobradoPorError { get; set; }
+    /// <summary>Ticket con el NIF de la sociedad: deduce el IVA como una nacional; sin él, todo al gasto y sin libro de IVA.</summary>
+    public bool LlevaNuestroNif { get; set; } = true;
+    /// <summary>La compra es un activo (activos/alta-desde-compra): su cuenta es la subcuenta con rol ACTIVO del activo <see cref="IdActivo"/>.</summary>
+    public bool EsActivo { get; set; }
+    /// <summary>Activo dado de alta desde la factura con el asistente (null: marcada como activo sin terminar el asistente).</summary>
+    public int? IdActivo { get; set; }
+    /// <summary>Despacho de aduanas: número del DUA (documento del registro de importación del libro de IVA).</summary>
+    public string? NumeroDua { get; set; }
+    /// <summary>Despacho de aduanas: base del IVA de importación del DUA (valor en aduana más aranceles).</summary>
+    public decimal? BaseImportacion { get; set; }
+    /// <summary>Despacho de aduanas: IVA de importación del DUA, que paga el agente y factura (cuenta de IVA de importación).</summary>
+    public decimal? CuotaImportacion { get; set; }
+    /// <summary>Despacho de aduanas: aranceles, sin IVA (van a <see cref="CuentaAranceles"/>).</summary>
+    public decimal? Aranceles { get; set; }
+    /// <summary>Despacho de aduanas: cuenta de los aranceles (compras; 6020000 por defecto).</summary>
+    public string? CuentaAranceles { get; set; }
+    public const string CuentaArancelesPorDefecto = "6020000";
+
+    /// <summary>No va al libro de IVA: Con IVA de otro país o ticket sin nuestro NIF (todo al gasto).</summary>
+    public bool SinLibro => TiposFacturaCompra.SinLibro(TipoFactura, LlevaNuestroNif);
+
     /// <summary>
-    /// Importación sin IVA (revision-incidencias 2026-12-04, propietario 14:50): la marca «la factura no lleva IVA» en una importación; es la
-    /// opción por defecto. Sin la marca, el 21 % (tipo general) del importe va al IVA de importación.
+    /// Calcula la operación, el producto y la ISP del tipo (la tabla del nodo, en un solo sitio: <see cref="TiposFacturaCompra.Campos"/>), con el
+    /// producto del proveedor en los tipos que no lo fijan. Quita lo que el tipo no admite: el IVA por error fuera de las intracomunitarias, la marca
+    /// del NIF fuera de los tickets y los importes del DUA fuera del despacho de aduanas.
     /// </summary>
-    public bool ImportacionSinIva => InversionSujetoPasivo && Operacion == OperacionCompra.Importacion;
+    public void AplicarTipo(ProductoCompra? productoProveedor = null)
+    {
+        var (operacion, producto, isp) = TiposFacturaCompra.Campos(TipoFactura, productoProveedor ?? Producto);
+        Operacion = operacion;
+        Producto = producto;
+        InversionSujetoPasivo = isp;
+        if (!TiposFacturaCompra.EsIntracomunitaria(TipoFactura)) IvaCobradoPorError = false;
+        if (TipoFactura != TipoFacturaCompra.Ticket) LlevaNuestroNif = true;
+        if (TipoFactura != TipoFacturaCompra.DespachoAduanas)
+            (NumeroDua, BaseImportacion, CuotaImportacion, Aranceles, CuentaAranceles) = (null, null, null, null, null);
+    }
+
     public List<DesgloseFacturaCompra> Desgloses { get; } = [];
 
     public OperacionCompra Operacion { get; set; }
@@ -134,7 +174,11 @@ public sealed class FacturaCompra
             || antes.Suplido != despues.Suplido || !string.Equals(antes.Divisa, despues.Divisa, StringComparison.OrdinalIgnoreCase)
             || antes.ImporteTotalDivisa != despues.ImporteTotalDivisa || T(antes.Concepto) != T(despues.Concepto)
             || T(antes.ConceptoAbreviado) != T(despues.ConceptoAbreviado)
-            || antes.IdRegistroFacturaRectificada != despues.IdRegistroFacturaRectificada;
+            || antes.IdRegistroFacturaRectificada != despues.IdRegistroFacturaRectificada
+            || antes.TipoFactura != despues.TipoFactura || antes.IvaCobradoPorError != despues.IvaCobradoPorError || antes.LlevaNuestroNif != despues.LlevaNuestroNif
+            || antes.EsActivo != despues.EsActivo || antes.IdActivo != despues.IdActivo || T(antes.NumeroDua) != T(despues.NumeroDua)
+            || antes.BaseImportacion != despues.BaseImportacion || antes.CuotaImportacion != despues.CuotaImportacion || antes.Aranceles != despues.Aranceles
+            || T(antes.CuentaAranceles) != T(despues.CuentaAranceles);
     }
     /// <summary>Marcada como duplicada en el ERP.</summary>
     public bool Duplicada { get; set; }
@@ -267,7 +311,11 @@ public sealed class FacturaCompra
     /// Base + cuota − retención + suplido = total, cuando los tres importes están, con hasta 0,03 € de diferencia, que el
     /// asiento ajusta con un apunte de redondeo (compras/pantallas 2026-11-05 20:29).
     /// </summary>
-    public bool Cuadra => BaseImponible is { } b && CuotaIva is { } c && ImporteTotal is { } t && Math.Abs(b + c - (ImporteRetencion ?? 0m) + (Suplido ?? 0m) - t) <= AsientoCompra.ToleranciaRedondeo;
+    public bool Cuadra => BaseImponible is { } b && CuotaIva is { } c && ImporteTotal is { } t
+        && Math.Abs(b + c + ImportesDua - (ImporteRetencion ?? 0m) + (Suplido ?? 0m) - t) <= AsientoCompra.ToleranciaRedondeo;
+
+    /// <summary>Lo que el despacho de aduanas suma al total además de sus honorarios: el IVA de importación del DUA y los aranceles.</summary>
+    public decimal ImportesDua => TipoFactura == TipoFacturaCompra.DespachoAduanas ? (CuotaImportacion ?? 0m) + (Aranceles ?? 0m) : 0m;
 
     /// <summary>Lo que falta para que la factura esté lista para contabilizar (proveedor, número, fecha e importes que cuadren).</summary>
     public IReadOnlyList<string> Pendiente()
@@ -278,8 +326,14 @@ public sealed class FacturaCompra
         if (Fecha is null) l.Add("fecha");
         if (ImporteTotal is null) l.Add("total");
         else if (!Cuadra) l.Add("importes que cuadren");
-        // Con inversión del sujeto pasivo la factura no lleva IVA: lo autorrepercute la empresa (compras/pantallas 2026-11-06 12:10).
-        if (InversionSujetoPasivo && (CuotaIva ?? 0m) != 0m) l.Add("quitar la cuota de IVA (con inversión del sujeto pasivo no lleva IVA)");
+        // Sin cuota propia (ISP, servicios de fuera de la UE, importación, intracomunitaria sin IVA por error) la cuota sobra: el IVA lo
+        // autoliquida la empresa o llega en el DUA (compras/pantallas 2026-11-06 12:10; tipo-de-operacion 2026-12-09).
+        if (TiposFacturaCompra.SinCuota(TipoFactura, IvaCobradoPorError) && ((CuotaIva ?? 0m) != 0m || Desgloses.Any(d => d.CuotaIva != 0m)))
+            l.Add(TiposFacturaCompra.EsIntracomunitaria(TipoFactura)
+                ? "quitar la cuota de IVA o marcar «El proveedor ha cobrado IVA por error»"
+                : $"quitar la cuota de IVA (una factura «{TiposFacturaCompra.Texto(TipoFactura)}» no lleva IVA)");
+        if (TipoFactura == TipoFacturaCompra.DespachoAduanas && (CuotaImportacion ?? 0m) != 0m && string.IsNullOrWhiteSpace(NumeroDua)) l.Add("número del DUA");
+        if (EsActivo && IdActivo is null) l.Add("terminar el asistente del activo");
         return l;
     }
 
