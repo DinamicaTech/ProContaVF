@@ -4,10 +4,12 @@ status: draft
 depends_on: [facturacion/contratos, facturacion/programadas, activos]
 ---
 ## Summary
-Pantalla de contratos de alquiler con su fecha de firma, inmueble y factura programada enlazada; la fecha de revisión IPC/IRAV de la programada sale de la firma más un año. Pendiente.
+Pantalla de contratos de alquiler con su fecha de firma, inmueble y factura programada enlazada; la fecha de revisión IPC/IRAV de la programada sale de la firma más un año. Entrega 1 programada el 2026-12-09, pendiente de validar: Ventas › Contratos (listado con «Nuevo contrato» en la cabecera y en el menú contextual Abrir, Generar el documento en PDF, Ver su factura programada y Eliminar; selección estándar) y ficha en pestaña con Datos, Cláusulas y Faltan a la izquierda y el documento en vivo a la derecha (generacion). Tabla nueva `ContratosAlquiler` (no la `Contratos` heredada del ERP, que no se toca) con sus hijas `ContratosAlquilerPersonas`, `ContratosAlquilerClausulas` y `ContratosAlquilerPropias` (esquema 114). Código en `src/ProConta.Facturacion/Contratos` y `src/ProConta.Facturacion.UI` (FichaContratoVM, ListadoContratosVM).
 
 ## Decisions
 - 2026-12-04 19:12 · Creado como borrador desde facturacion/contratos (hilo «Revisar IPC/IRAV de contratos y programadas»): la revisión IPC/IRAV se hizo antes en la programada para no depender de los contratos.
+
+- 2026-12-09 23:30 · Entrega 1 (hilo «Contratos: entrega 1», aprobado por el propietario el 2026-12-09 19:17): al guardar por primera vez con «Crear la factura programada al guardar» marcado se crea su programada mensual, día 1, desde el inicio, con la renta (IVA y retención si el tipo los lleva, exenta E1 si no), la forma de pago, el índice y la primera revisión (día 1 del mes de inicio del año siguiente), y se enlaza con `ContratosAlquiler.IdFacturaProgramada`; nunca se crea otra. Si el arrendatario no tiene rol de cliente o falta algo para activarla, queda pausada y se explica qué completar. `FacturasProgramadas.IdContrato` (FK a la tabla heredada) se deja vacío. Un arrendatario empresa elige quién firma por ella (primero sus administradores y representantes de RelacionesContactos). Permiso: FacturasEditar. Lo que falta se completa donde vive el dato (ficha del activo, del tercero, Empresas o Cuenta de correo) y «Volver a leer los datos» lo recoge.
 
 ## Requirements
 - 2026-12-04 17:56 · Cada contrato tiene su propia fecha de revisión (es un año desde la firma del contrato)
