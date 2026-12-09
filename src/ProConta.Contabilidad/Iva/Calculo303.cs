@@ -50,12 +50,14 @@ public sealed record Resultado303(decimal ProrrataProvisional, IReadOnlyList<Lin
 /// <list type="bullet">
 /// <item>Devengado: el IVA repercutido de cada tipo con cuota (sea cual sea el centro) que no es de una rectificativa (01 a 09);
 /// las adquisiciones intracomunitarias (10/11: toda línea soportada intracomunitaria); la inversión del sujeto pasivo no
-/// intracomunitaria (12/13); y las rectificativas emitidas (14/15). La importación con DUA no se devenga: el IVA se pagó en la aduana
+/// intracomunitaria (12/13); y las rectificativas emitidas más lo autorrepercutido de los abonos de compras intracomunitarias o con
+/// inversión del sujeto pasivo (14/15, propietario 2026-12-09 12:49), que no van en las 10 a 13. La importación con DUA no se devenga: el IVA se pagó en la aduana
 /// (solo se devengaría, en la 77, con el pago diferido, que la sociedad no usa).</item>
 /// <item>Deducible, separado como pide el modelo: interiores de bienes y servicios corrientes (28/29, con la inversión del sujeto
 /// pasivo no intracomunitaria) y de bienes de inversión (30/31), importaciones de bienes corrientes (32/33) y de inversión (34/35),
 /// intracomunitarias corrientes (36/37) y de inversión (38/39), la regularización de los bienes de inversión (43, solo en el 4T: la
-/// grabada en el asiento del 31/12 de contabilidad/procesos/regularizacion-bienes-inversion) y la regularización de la prorrata definitiva (44, solo en el 4T, la
+/// grabada en el asiento del 31/12 de contabilidad/procesos/regularizacion-bienes-inversion), la rectificación de deducciones (40/41:
+/// los abonos de compras, que no van en las 28 a 39; la base entera y solo la cuota por el porcentaje deducible) y la regularización de la prorrata definitiva (44, solo en el 4T, la
 /// que da <see cref="CalculoProrrata"/> cuando el ejercicio tiene la definitiva fijada; si no, 0). En cada casilla: lo de actividades
 /// 100 % deducibles entero más Redondear(lo de actividades en prorrata × prorrata provisional, 2); la base igual que la cuota (solo
 /// las líneas con tipo). Las líneas «Sin centro» y las no deducibles no deducen.</item>
@@ -78,6 +80,7 @@ public static class Calculo303
     public const string ClaveImportacionesInversion = "ded.importacionesInversion";
     public const string ClaveIntracomunitariasCorrientes = "ded.intracomunitariasCorrientes";
     public const string ClaveIntracomunitariasInversion = "ded.intracomunitariasInversion";
+    public const string ClaveRectificacionDeducciones = "ded.rectificacionDeducciones";
     public const string ClaveRegularizacionProrrata = "ded.regularizacionProrrata";
     public const string ClaveRegularizacionBienesInversion = "ded.regularizacionBienesInversion";
     public const string ClaveNoDeducible = "inf.noDeducible";
@@ -119,6 +122,12 @@ public static class Calculo303
     public static bool EsImportacion(LineaIva l) => EsSoportado(l) && l.Operacion == OperacionIva.Importacion && !l.Isp;
     public static bool EsInterior(LineaIva l) => EsSoportado(l) && l.Operacion == OperacionIva.Nacional && !l.Isp;
 
+    /// <summary>
+    /// Abono o rectificativa de una compra (contabilidad/modelos-tributarios/compras-en-modelos): su deducción va en las casillas 40/41 y
+    /// no en las 28 a 39; si autorrepercute el IVA, lo devengado va en las 14/15 y no en las 10 a 13.
+    /// </summary>
+    public static bool EsAbonoCompra(LineaIva l) => EsSoportado(l) && l.Rectificativa;
+
     /// <summary>Soportado con el IVA autorrepercutido (se devenga y se deduce): intracomunitarias e inversión del sujeto pasivo. La importación con DUA no.</summary>
     public static bool EsAutorrepercutida(LineaIva l) => EsIntracomunitaria(l) || EsIspNoIntracomunitaria(l);
 
@@ -144,17 +153,21 @@ public static class Calculo303
             }).ToArray();
 
         static bool ConTipo(LineaIva l) => l.TipoIva > 0m;
+        static bool EsModificacion(LineaIva l) => (EsRepercutido(l) && l.Rectificativa && l.TipoIva > 0m) || (EsAutorrepercutida(l) && l.Rectificativa);
         var tipos = TiposFijos.Concat(lineas.Where(l => EsRepercutido(l) && !l.Rectificativa && l.TipoIva > 0m).Select(l => l.TipoIva)).Distinct().OrderByDescending(t => t).ToList();
         var devengado = tipos.Select(t => new Linea303(ClaveRepercutido(t), $"Régimen general {t:0.##} %",
                 t == 21m ? "Todo el IVA repercutido de este tipo, sea cual sea el centro de coste (sin las rectificativas, que van en la modificación de bases y cuotas)." : "",
                 Sumar(l => EsRepercutido(l) && !l.Rectificativa && l.TipoIva == t)))
             .ToList();
         devengado.Add(new(ClaveIntracomunitarias, "Adquisiciones intracomunitarias de bienes y servicios",
-            "Compras y servicios de proveedores de la UE (Airbnb, Booking…): el IVA se autorrepercute, en cualquier centro (casillas 10 y 11).", Sumar(EsIntracomunitaria)));
+            "Compras y servicios de proveedores de la UE (Airbnb, Booking…): el IVA se autorrepercute, en cualquier centro (casillas 10 y 11). Sus abonos van en la modificación de bases y cuotas.",
+            Sumar(l => EsIntracomunitaria(l) && !l.Rectificativa)));
         devengado.Add(new(ClaveIsp, "Otras operaciones con inversión del sujeto pasivo",
-            "Servicios con inversión del sujeto pasivo fuera de la UE o nacionales, en cualquier centro (casillas 12 y 13).", Sumar(EsIspNoIntracomunitaria)));
+            "Servicios con inversión del sujeto pasivo fuera de la UE o nacionales, en cualquier centro (casillas 12 y 13). Sus abonos van en la modificación de bases y cuotas.",
+            Sumar(l => EsIspNoIntracomunitaria(l) && !l.Rectificativa)));
         devengado.Add(new(ClaveModificacion, "Modificación de bases y cuotas (rectificativas)",
-            "IVA de las facturas rectificativas emitidas, con su signo (casillas 14 y 15).", Sumar(l => EsRepercutido(l) && l.Rectificativa && l.TipoIva > 0m, ConTipo)));
+            "IVA de las facturas rectificativas emitidas y el autorrepercutido de los abonos de compras intracomunitarias o con inversión del sujeto pasivo, con su signo (casillas 14 y 15).",
+            Sumar(EsModificacion, ConTipo)));
 
         Linea303 Deducible(string clave, string concepto, string nota, Func<LineaIva, bool> grupo)
         {
@@ -162,7 +175,7 @@ public static class Calculo303
             var prorrata = new decimal[4];
             for (var t = 1; t <= 4; t++)
             {
-                var del = lineas.Where(l => l.Trimestre == t && EsSoportado(l) && grupo(l)).ToList();
+                var del = lineas.Where(l => l.Trimestre == t && EsSoportado(l) && !l.Rectificativa && grupo(l)).ToList();
                 var cien = del.Where(l => l.Deduccion == DeduccionIva.Deducible100).ToList();
                 var pro = del.Where(l => l.Deduccion == DeduccionIva.Prorrata).ToList();
                 var cuotaProrrata = Redondear(pro.Sum(l => l.Cuota) * prorrataProvisional);
@@ -171,6 +184,26 @@ public static class Calculo303
                 prorrata[t - 1] = cuotaProrrata;
             }
             return new Linea303(clave, concepto, nota, cifras, ParteProrrata: prorrata);
+        }
+
+        // Rectificación de deducciones (40/41, propietario 2026-12-08 16:29): la base entera y la cuota por el porcentaje deducible.
+        Linea303 Rectificacion()
+        {
+            var cifras = new CifraIva[4];
+            var prorrata = new decimal[4];
+            for (var t = 1; t <= 4; t++)
+            {
+                var del = lineas.Where(l => l.Trimestre == t && EsAbonoCompra(l)).ToList();
+                var cien = del.Where(l => l.Deduccion == DeduccionIva.Deducible100).ToList();
+                var pro = del.Where(l => l.Deduccion == DeduccionIva.Prorrata).ToList();
+                var cuotaProrrata = Redondear(pro.Sum(l => l.Cuota) * prorrataProvisional);
+                cifras[t - 1] = new CifraIva(cien.Concat(pro).Where(ConTipo).Sum(l => l.Base), cien.Sum(l => l.Cuota) + cuotaProrrata);
+                prorrata[t - 1] = cuotaProrrata;
+            }
+            return new Linea303(ClaveRectificacionDeducciones, "Rectificación de deducciones (abonos de compras)",
+                "Abonos y rectificativas de facturas de compra, con su signo (casillas 40 y 41): la base entera y la cuota de actividades 100 % deducibles entera; " +
+                "de actividades en prorrata, la cuota × prorrata provisional, redondeada una vez por trimestre. Las no deducibles no entran.",
+                cifras, ParteProrrata: prorrata);
         }
 
         const string notaProrrata = " De actividades 100 % deducibles, entero; de actividades en prorrata, × prorrata provisional, redondeado una vez por casilla y trimestre.";
@@ -192,6 +225,7 @@ public static class Calculo303
                 l => EsIntracomunitaria(l) && !l.BienInversion),
             Deducible(ClaveIntracomunitariasInversion, "Adquisiciones intracomunitarias · bienes de inversión", "Casillas 38 y 39." + notaProrrata,
                 l => EsIntracomunitaria(l) && l.BienInversion),
+            Rectificacion(),
             new(ClaveRegularizacionBienesInversion, "Regularización de los bienes de inversión",
                 "Casilla 43: en el 4T, lo regularizado en el asiento del 31/12 de los bienes de inversión cuya prorrata definitiva se aparta más de 10 puntos de la del año de compra; " +
                 "y, en el trimestre de cada venta de un bien dentro de su periodo, su regularización única (Contabilidad › Bienes de inversión).",
