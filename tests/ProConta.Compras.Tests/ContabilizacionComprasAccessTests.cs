@@ -853,4 +853,32 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.NotNull(e.Causa);
         Assert.Contains("asistente", e.AccionCorrectora, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task El_349_toma_bien_o_servicio_del_tipo_de_factura_antes_que_de_la_cuenta()
+    {
+        // Las dos intracomunitarias usan la misma pareja x121 (la de bienes): solo el tipo dice que la 5 es de servicios (clave I) y la 4 de bienes (A).
+        await EmpresaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAIntracomunitarioSoportadoBienes = ?, " +
+            "CuentaIVAIntracomunitarioRepercutidoBienes = ?, CuentaIVAIntracomunitarioSoportadoServicios = ?, CuentaIVAIntracomunitarioRepercutidoServicios = ? " +
+            "WHERE IdSociedadEjercicio = 9001", "4720121", "4770121", "4720121", "4770121"));
+        async Task ExportarAsync(TipoFacturaCompra tipo, string letra, decimal importe)
+        {
+            var (f, _) = await FacturaAsync(total: importe, md5Letra: letra);
+            f.TipoFactura = tipo;
+            f.Desgloses.Clear();
+            f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, importe, 0m));
+            (f.BaseImponible, f.CuotaIva) = (importe, 0m);
+            var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+            Assert.True(r.EsCorrecto, r.Error?.ToString());
+        }
+        await ExportarAsync(TipoFacturaCompra.IntraServicios, "c", 340m);
+        await ExportarAsync(TipoFacturaCompra.IntraBienes, "d", 860m);
+        // Un proveedor irlandés sintético (el alta de pruebas es española).
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE IVASoportado SET IdentificacionFiscalProveedor = 'IE1234567T', PaisProveedor = 'IE'"));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Terceros SET NIF = 'IE1234567T'"));
+        var d = await new ProConta.Contabilidad.Modelos.Servicio349(Bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(Bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp()), _reloj)
+            .CalcularAsync(_ctx, 3);
+        Assert.Equal([('A', 860m), ('I', 340m)], d.Operadores.Select(o => (o.Clave, o.Base)));
+    }
 }

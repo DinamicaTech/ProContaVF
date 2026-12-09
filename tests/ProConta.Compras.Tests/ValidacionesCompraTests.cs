@@ -41,6 +41,23 @@ public sealed class ValidacionesCompraTests
     public void V1_OperacionFrenteAlPaisDelNif(OperacionCompra op, string nif, bool avisa) =>
         Assert.Equal(avisa, ValidacionesCompra.AvisoOperacion(op, nif) is not null);
 
+    [Theory]
+    [InlineData(TipoFacturaCompra.Nacional, Nucleo.Identificacion.ZonaFiscal.Peninsula, false)]
+    [InlineData(TipoFacturaCompra.DespachoAduanas, Nucleo.Identificacion.ZonaFiscal.Peninsula, false)]
+    [InlineData(TipoFacturaCompra.IntraBienes, Nucleo.Identificacion.ZonaFiscal.Peninsula, true)]
+    [InlineData(TipoFacturaCompra.IntraServicios, Nucleo.Identificacion.ZonaFiscal.UnionEuropea, false)]
+    [InlineData(TipoFacturaCompra.Nacional, Nucleo.Identificacion.ZonaFiscal.UnionEuropea, true)]
+    [InlineData(TipoFacturaCompra.ServiciosFueraUe, Nucleo.Identificacion.ZonaFiscal.Canarias, false)]
+    [InlineData(TipoFacturaCompra.IntraServicios, Nucleo.Identificacion.ZonaFiscal.FueraUe, true)]
+    public void V1_TipoDeFacturaFrenteALaZonaFiscalDelProveedor(TipoFacturaCompra tipo, Nucleo.Identificacion.ZonaFiscal zona, bool avisa)
+    {
+        // compras/factura-compra/tipo-de-operacion 2026-12-09: con zona fiscal, V1 compara el tipo con los de la zona.
+        Assert.Equal(avisa, ValidacionesCompra.AvisoTipo(tipo, zona) is not null);
+        var f = F();
+        f.TipoFactura = tipo;
+        Assert.Equal(avisa, ValidacionesCompra.Avisos(f, [], zona).Any(a => a.Contains("no es de su zona", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void V2_AvisaSiElProveedorSueleLlevarRetencionYEstaNo()
     {
