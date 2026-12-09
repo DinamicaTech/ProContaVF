@@ -103,7 +103,7 @@ textarea.inp{resize:vertical;min-height:70px;line-height:1.4}
 .paper h2{font:600 13.5px var(--f-doc);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.04em}
 .paper p{margin:0 0 8px;text-align:justify}
 .paper .cn{font-weight:600}
-.paper .firmas{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:46px;font-size:12.5px}
+.paper .firmas{display:grid;grid-template-columns:1fr 1fr;gap:46px 30px;margin-top:46px;font-size:12.5px}
 .paper .firmas div{border-top:1px solid #777;padding-top:6px}
 .fd{background:transparent;border-radius:2px}
 .hl .fd{background:#FFF1C9}
@@ -117,7 +117,7 @@ textarea.inp{resize:vertical;min-height:70px;line-height:1.4}
 </style>
 </head>
 <body>
-<div class="demo gut"><b>MAQUETA v1</b> 08/12/2026 17:15 · Generar un contrato de alquiler · datos ficticios · los textos de las cláusulas son provisionales, pendientes de la reescritura y de su revisión legal</div>
+<div class="demo gut"><b>MAQUETA v2</b> 09/12/2026 19:15 · Generar un contrato de alquiler · datos ficticios · los textos de las cláusulas son provisionales, pendientes de la reescritura y de su revisión legal · v2: avalistas</div>
 <div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
 <div class="tabs gut"><span class="tab">Inicio</span><span class="tab">Contratos</span><span class="tab on" id="tabname">Contrato nuevo</span></div>
 
@@ -155,6 +155,13 @@ textarea.inp{resize:vertical;min-height:70px;line-height:1.4}
         <div style="display:flex;gap:8px;align-items:center">
           <select class="inp" id="addt" style="width:auto;flex:1" title="Clientes de la sociedad"></select>
           <button class="btn sm" id="b-addt" title="Añade otro arrendatario al contrato; todos firman">Añadir</button>
+        </div>
+
+        <h3>Avalistas <span class="src">· fiadores solidarios, de la ficha del tercero</span></h3>
+        <div id="avals"></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="inp" id="addv" style="width:auto;flex:1" title="Terceros de la sociedad; un avalista no necesita el rol de cliente"></select>
+          <button class="btn sm" id="b-addv" title="Añade un avalista: aparece en Reunidos, genera su cláusula de fianza solidaria y firma el contrato">Añadir</button>
         </div>
 
         <h3>Fechas y duración</h3>
@@ -238,7 +245,9 @@ const TERCEROS=[
  {id:'t1',nombre:'Andrés Molina Ruiz',nif:'11111111H',dom:'Calle del Río 8, 3º B, 08850 Gavà',tel:'611 111 111',email:'andres@ejemplo.test',iban:'ES11 1111 1111 1111 1111 1111'},
  {id:'t2',nombre:'Lucía Ferrer Pons',nif:'22222222J',dom:'Calle del Río 8, 3º B, 08850 Gavà',tel:'622 222 222',email:'lucia@ejemplo.test',iban:''},
  {id:'t3',nombre:'Marta Soler Vidal',nif:'33333333P',dom:'',tel:'633 333 333',email:'',iban:''},
- {id:'t4',nombre:'Panadería del Parque, S.L.',nif:'B11111111',dom:'Calle Nueva 2, 08850 Gavà',tel:'644 444 444',email:'hola@panaderia.test',iban:'ES44 4444 4444 4444 4444 4444',rep:'Jordi Puig Sala',repDni:'44444444A'}];
+ {id:'t4',nombre:'Panadería del Parque, S.L.',nif:'B11111111',dom:'Calle Nueva 2, 08850 Gavà',tel:'644 444 444',email:'hola@panaderia.test',iban:'ES44 4444 4444 4444 4444 4444',rep:'Jordi Puig Sala',repDni:'44444444A'},
+ {id:'t5',nombre:'Carlos Molina Vega',nif:'55555555K',dom:'Calle del Pino 3, 1º A, 08860 Castelldefels',tel:'655 555 555',email:'carlos@ejemplo.test',iban:''},
+ {id:'t6',nombre:'Elena Ruiz Campos',nif:'66666666Q',dom:'',tel:'666 666 666',email:'',iban:''}];
 const TIPOS={
  vivienda:{nombre:'vivienda',la:'la vivienda',titulo:'Contrato de arrendamiento de vivienda',anios:7,obligado:6,preaviso:30,noprorroga:60,pago:'recibo',indice:'IRAV',iva:false,fianzaM:1,garantiaM:1,gastos:['IBI','Comunidad','Tasa de basuras','Suministros']},
  local:{nombre:'local',la:'el local',titulo:'Contrato de arrendamiento de local de negocio',anios:7,obligado:6,preaviso:60,noprorroga:120,pago:'transferencia',indice:'IPC',iva:true,fianzaM:2,garantiaM:0,gastos:['Tasa de basuras','Suministros']}};
@@ -280,14 +289,16 @@ const CL=[
  {id:'fin1',b:'fin',k:'f',n:'Desistimiento',x:'Pasados los primeros {obligado_l} meses, la parte arrendataria podrá desistir del contrato avisando de forma fehaciente con {preaviso} días naturales de antelación. Si falta el preaviso, abonará la renta de los días que falten para completarlo.'},
  {id:'fin2',b:'fin',k:'o',def:true,n:'Visitas de futuros inquilinos',x:'Durante el preaviso, la parte arrendataria permitirá enseñar {la} a posibles interesados en los días y horas que se acuerden.'},
  {id:'fnl1',b:'final',k:'f',n:'Notificaciones',x:'Las notificaciones a la parte arrendadora se harán en su domicilio ({tel_soc}, {email_soc}) y a la arrendataria en {la_dir} ({contactos_arr}).'},
+ {id:'fnl1b',b:'final',k:'a',why:'porque hay avalistas',si:s=>s.aval.length>0,n:'Notificaciones a los avalistas',x:'Las notificaciones a los avalistas se harán en el domicilio que consta en el encabezamiento ({contactos_aval}).'},
  {id:'fnl2',b:'final',k:'f',n:'Protección de datos',x:'La parte arrendadora tratará los datos personales de la arrendataria para gestionar este contrato y los conservará mientras dure y, después, durante los plazos de prescripción. La arrendataria puede ejercer sus derechos dirigiéndose al domicilio de la arrendadora.'},
  {id:'fnl3',b:'final',k:'a',why:'porque el contrato es de vivienda',si:s=>s.tipo==='vivienda',n:'Documentación que se entrega',x:'Se entrega copia de la cédula de habitabilidad {cedula}, del certificado de eficiencia energética {ce} (consumo {ceCons}, emisiones {ceEmi}) y el inventario con fotografías, firmado por las partes.'},
  {id:'fnl4',b:'final',k:'f',n:'Ley aplicable y jurisdicción',x:'En lo no pactado, el contrato se rige por la Ley de Arrendamientos Urbanos y el Código Civil. Las partes se someten a los juzgados de {juzgado}.'}];
+const CL_AVAL={n:'Avalista',x:'{aval_nombre} firma este contrato como avalista y se constituye en fiador personal y solidario de todas las obligaciones de la parte arrendataria derivadas de él. Se compromete a pagar a la parte arrendadora, a primer requerimiento y sin necesidad de reclamar antes a la arrendataria, cualquier deuda del contrato, incluidas rentas, suministros y desperfectos, y los gastos judiciales de su reclamación. Esta fianza dura toda la vigencia del contrato, con sus prórrogas y la tácita reconducción, hasta la completa liquidación de las obligaciones. El avalista renuncia a los beneficios de orden, excusión y división.'};
 // ---------- estado ----------
 let S={};
 const T=()=>TIPOS[S.tipo], A=()=>ACTIVOS.find(a=>a.id===S.activo);
 function initTipo(tipo){const t=TIPOS[tipo];
- S={tipo,activo:ACTIVOS.find(a=>a.tipo===tipo).id,arr:tipo==='vivienda'?['t1','t2']:['t4'],firma:'2026-12-15',inicio:'2027-01-01',lugar:'Gavà',
+ S={tipo,activo:ACTIVOS.find(a=>a.tipo===tipo).id,arr:tipo==='vivienda'?['t1','t2']:['t4'],aval:tipo==='vivienda'?['t5']:[],firma:'2026-12-15',inicio:'2027-01-01',lugar:'Gavà',
    anios:t.anios,obligado:t.obligado,preaviso:t.preaviso,noprorroga:t.noprorroga,renta:tipo==='vivienda'?780:1100,pago:t.pago,indice:t.indice,
    fianzaM:t.fianzaM,garantiaM:t.garantiaM,gastos:[...t.gastos],actividad:tipo==='local'?'panadería y cafetería':'',ocupantes:'tres',
    on:Object.fromEntries(CL.filter(c=>c.k==='o').map(c=>[c.id,c.def])),
@@ -321,7 +332,7 @@ function campos(){const a=A()||{},t=T(),arr=S.arr.map(id=>TERCEROS.find(x=>x.id=
   gastos_soc:[lista(GASTOS.filter(g=>!S.gastos.includes(g)).map(g=>g==='Suministros'?'los suministros':g==='IBI'?'el IBI':g==='Comunidad'?'la comunidad':'la tasa de basuras'))],
   fianza:[eur(r*S.fianzaM)],fianza_l:[eurosLetra(r*S.fianzaM)],fianzaM_l:[mens(S.fianzaM)],
   garantia:[eur(r*S.garantiaM)],garantia_l:[eurosLetra(r*S.garantiaM)],garantiaM_l:[mens(S.garantiaM)],
-  contactos_arr:[arr.map(x=>x.nombre+', '+x.tel+(x.email?', '+x.email:'')).join('; ')],
+  contactos_arr:[arr.map(x=>x.nombre+', '+x.tel+(x.email?', '+x.email:'')).join('; ')],contactos_aval:[S.aval.map(id=>TERCEROS.find(x=>x.id===id)).map(x=>x.nombre+', '+x.tel+(x.email?', '+x.email:'')).join('; ')],
   cedula:[a.cedula,'Cédula de habitabilidad (activo)','A:cedula'],ce:[a.ce,'Certificado energético (activo)','A:ce'],ceCons:[a.ceCons,'Letra de consumo del certificado energético (activo)','A:ceCons'],ceEmi:[a.ceEmi,'Letra de emisiones del certificado energético (activo)','A:ceEmi'],
   juzgado:[a.juzgado],util:[a.util,'Superficie útil (activo)','A:util'],cons:[a.cons,'Superficie construida (activo)','A:cons'],cat:[a.cat]};}
 function fd(v,label,key){if(v===undefined||v===null||v===''){if(label&&!MISS.find(m=>m.key===key))MISS.push({label,key});return `<span class="fd miss" data-key="${esc(key||'')}" title="Falta este dato. Clic para ir a completarlo">falta: ${esc(label||'dato')}</span>`}
@@ -330,22 +341,23 @@ function fill(x,F){return esc(x).replace(/\{(\w+)\}/g,(m,k)=>F[k]?fd(...F[k]):m)
 const activa=c=>(!c.t||c.t.includes(S.tipo))&&(c.k==='f'||(c.k==='o'&&S.on[c.id])||(c.k==='a'&&c.si(S)));
 const ORD=['Primera','Segunda','Tercera','Cuarta','Quinta','Sexta','Séptima','Octava','Novena','Décima','Undécima','Duodécima'];
 // ---------- pintar ----------
-function pintaDoc(){MISS=[];const F=campos(),a=A()||{},t=T(),arr=S.arr.map(id=>TERCEROS.find(x=>x.id===id));
+function pintaDoc(){MISS=[];const F=campos(),a=A()||{},t=T(),arr=S.arr.map(id=>TERCEROS.find(x=>x.id===id)),av=S.aval.map(id=>TERCEROS.find(x=>x.id===id));
  if(!arr.length)MISS.push({label:'Al menos un arrendatario',key:'addt'});
  let h=`<h1>${esc(t.titulo)}</h1><p class="lug">${fd(a.dir,'Activo','activo')}, ${fd(a.pob)}</p>
  <p>En ${fd(S.lugar,'Lugar de firma','lugar')}, a ${fd(fechaL(S.firma),'Fecha de firma','firma')}.</p><h2>Reunidos</h2>
  <p>De una parte, ${fd(SOC.nombre)}, con NIF ${fd(SOC.nif)} y domicilio en ${fd(SOC.dom)}, representada por ${fd(SOC.firmante)}, con DNI ${fd(SOC.firmanteDni)}, en adelante <b>la parte arrendadora</b>.</p>`;
  arr.forEach((p,i)=>{h+=`<p>${i?'Y':'Y de otra,'} ${fd(p.nombre)}, con ${p.rep?'NIF':'DNI'} ${fd(p.nif)} y domicilio en ${fd(p.dom,'Domicilio de '+p.nombre+' (ficha del tercero)','T:'+p.id+':dom')}${p.rep?', representada por '+fd(p.rep)+', con DNI '+fd(p.repDni):''}${i===arr.length-1?', en adelante <b>la parte arrendataria</b>.':','}</p>`});
+ av.forEach(p=>{h+=`<p>Y ${fd(p.nombre)}, con DNI ${fd(p.nif)} y domicilio en ${fd(p.dom,'Domicilio de '+p.nombre+' (ficha del tercero)','T:'+p.id+':dom')}, en calidad de <b>avalista</b> (fiador solidario).</p>`});
  h+=`<p>Las partes se reconocen capacidad legal para firmar este contrato.</p><h2>Manifiestan</h2>
  <p>Que la parte arrendadora es titular de la finca situada en ${fd(a.dir)}, ${fd(a.pob)}, con una superficie útil de ${fd(...F.util)} m²${t.iva?'':' y construida de '+fd(...F.cons)+' m²'} y referencia catastral ${fd(a.cat)}.</p>
  <p>Que la parte arrendataria está interesada en arrendarla ${t.iva?'como local de negocio':'como vivienda habitual'}, y ambas partes lo acuerdan con las siguientes</p><h2>Cláusulas</h2>`;
  let nb=0,total=0;
- BLOQUES.forEach(([b,tit])=>{const cs=[...CL.filter(c=>c.b===b&&activa(c)).map(c=>({x:fill(c.x,F)})),...S.custom.filter(c=>c.b===b&&c.x.trim()).map(c=>({x:esc(c.x),p:1}))];
+ BLOQUES.forEach(([b,tit])=>{const cs=[...CL.filter(c=>c.b===b&&activa(c)).map(c=>({x:fill(c.x,F)})),...(b==='fianza'?av.map(p=>({x:fill(CL_AVAL.x,{aval_nombre:[p.nombre]})})):[]),...S.custom.filter(c=>c.b===b&&c.x.trim()).map(c=>({x:esc(c.x),p:1}))];
   if(!cs.length)return;h+=`<h2>${ORD[nb]}. ${esc(tit)}</h2>`;nb++;
   cs.forEach((c,i)=>{total++;h+=`<p${c.p?' class="pers-c"':''}><span class="cn">${nb}.${i+1}.</span> ${c.x}</p>`})});
  h+=`<p>Y en prueba de conformidad, las partes firman este contrato por duplicado en el lugar y la fecha del encabezamiento.</p>
- <div class="firmas"><div>La parte arrendadora<br>${esc(SOC.firmante)}<br>${esc(SOC.nombre)}</div><div>La parte arrendataria<br>${arr.map(p=>esc(p.rep||p.nombre)).join('<br>')}</div></div>`;
- $('#paper').innerHTML=h;$('#pg').textContent=`${nb} bloques · ${total} cláusulas · ${S.custom.filter(c=>c.x.trim()).length} propias`;
+ <div class="firmas"><div>La parte arrendadora<br>${esc(SOC.firmante)}<br>${esc(SOC.nombre)}</div><div>La parte arrendataria<br>${arr.map(p=>esc(p.rep||p.nombre)).join('<br>')}</div>${av.map(p=>`<div>Avalista<br>${esc(p.nombre)}</div>`).join('')}</div>`;
+ $('#paper').innerHTML=h;$('#pg').textContent=`${nb} bloques · ${total} cláusulas · ${S.custom.filter(c=>c.x.trim()).length} propias`+(av.length?` · ${av.length} avalista${av.length>1?'s':''}`:'');
  pintaFaltan();
 }
 function pintaFaltan(){const n=MISS.length;$('#nmiss').textContent=n;$('#nmiss').className='n'+(n?'':' z');
@@ -358,7 +370,9 @@ function pintaDatos(){const t=T(),a=A();
  $('#activo-ro').innerHTML=`Ref. catastral <b>${esc(a.cat)}</b> · útil <b>${a.util||'—'}</b> m² · construida <b>${a.cons||'—'}</b> m²`+(S.tipo==='vivienda'?`<br><small>Cédula ${a.cedula||'—'} · Certificado energético ${a.ce||'—'} ${a.ceCons?'('+a.ceCons+'/'+a.ceEmi+')':''}</small>`:'')+` <button class="lnk" data-toast="Abriría la ficha del activo en otra pestaña.">Abrir el activo</button>`;
  $('#g-local').hidden=S.tipo!=='local';
  $('#pers').innerHTML=S.arr.map(id=>{const p=TERCEROS.find(x=>x.id===id);return `<div class="pers"><div><b>${esc(p.nombre)}</b> · ${esc(p.nif)}<br><span class="hint">${esc(p.dom||'sin domicilio')} · ${esc(p.tel)}${p.email?' · '+esc(p.email):''}${p.rep?'<br>Firma: '+esc(p.rep):''}</span></div><button class="btn sm x" data-del="${id}" title="Quitar del contrato">Quitar</button></div>`}).join('')||'<p class="hint">Sin arrendatarios.</p>';
- const rest=TERCEROS.filter(x=>!S.arr.includes(x.id));$('#addt').innerHTML=rest.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');$('#b-addt').disabled=!rest.length;
+ $('#avals').innerHTML=S.aval.map(id=>{const p=TERCEROS.find(x=>x.id===id);return `<div class="pers"><div><b>${esc(p.nombre)}</b> · ${esc(p.nif)}<br><span class="hint">${esc(p.dom||'sin domicilio')} · ${esc(p.tel)}${p.email?' · '+esc(p.email):''}</span></div><button class="btn sm x" data-delv="${id}" title="Quitar el avalista y su cláusula">Quitar</button></div>`}).join('')||'<p class="hint" style="margin:0 0 6px">Sin avalistas.</p>';
+ const restv=TERCEROS.filter(x=>!x.rep&&!S.arr.includes(x.id)&&!S.aval.includes(x.id));$('#addv').innerHTML=restv.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');$('#b-addv').disabled=!restv.length;
+ const rest=TERCEROS.filter(x=>!S.arr.includes(x.id)&&!S.aval.includes(x.id));$('#addt').innerHTML=rest.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('');$('#b-addt').disabled=!rest.length;
  ['firma','inicio','anios','lugar','obligado','preaviso','noprorroga','renta','pago','indice','fianzaM','garantiaM','actividad'].forEach(k=>{$('#'+k).value=S[k]});
  $('#tipo').value=S.tipo;
  $('#gastos').innerHTML=GASTOS.map(g=>`<label style="cursor:pointer"><input type="checkbox" data-g="${g}"${S.gastos.includes(g)?' checked':''}> ${g}</label>`).join('');
@@ -378,6 +392,7 @@ function pintaCl(){$('#blks').innerHTML=BLOQUES.map(([b,tit])=>{
   const cs=CL.filter(c=>c.b===b&&(!c.t||c.t.includes(S.tipo)));
   return `<div class="blk"><header>${esc(tit)}<button class="btn sm x" data-addc="${b}" title="Escribe una cláusula solo para este contrato, dentro de este bloque">Añadir cláusula propia</button></header>`+
   cs.map(c=>{const on=activa(c);return `<label class="cl${on?'':' off'}"><input type="checkbox" ${on?'checked':''} ${c.k==='o'?`data-cl="${c.id}"`:'disabled'} title="${c.k==='f'?'Cláusula fija de la plantilla':c.k==='a'?'Sale sola según los datos del contrato':'Marca o desmarca para este contrato'}"><span>${esc(c.n)}${c.k==='a'?`<span class="why">${on?'Sale':'No sale'} ${on?c.why:'('+c.why.replace('porque ','solo si ')+')'}</span>`:''}</span><span class="k k-${c.k}">${{f:'FIJA',o:'OPCIONAL',a:'AUTO'}[c.k]}</span></label>`}).join('')+
+  (b==='fianza'?S.aval.map(id=>{const p=TERCEROS.find(x=>x.id===id);return `<label class="cl"><input type="checkbox" checked disabled title="Sale una por cada avalista del contrato"><span>Avalista: ${esc(p.nombre)}<span class="why">Sale porque es avalista del contrato</span></span><span class="k k-a">AUTO</span></label>`}).join(''):'')+
   S.custom.filter(c=>c.b===b).map(c=>`<div class="custom"><div class="r"><span class="k k-p">PROPIA</span><input class="inp" data-cn="${c.id}" value="${esc(c.n)}" placeholder="Nombre de la cláusula" title="Nombre para reconocerla; no sale en el documento"><button class="btn sm" data-delc="${c.id}">Quitar</button></div><textarea class="inp" data-cx="${c.id}" placeholder="Texto de la cláusula, tal como saldrá en el contrato">${esc(c.x)}</textarea><div class="r"><button class="lnk" data-toast="La cláusula pasaría a la biblioteca como opcional, para ofrecerla en los contratos siguientes de este tipo.">Guardar en la biblioteca de cláusulas</button></div></div>`).join('')+`</div>`}).join('')+
   `<p class="hint">Los textos de las cláusulas fijas, opcionales y automáticas se cambian en Parámetros y tablas › Contratos › Plantillas, no aquí: así todos los contratos del mismo tipo dicen lo mismo.</p>`;}
 function todo(){pintaDatos();pintaCl();pintaDoc()}
@@ -393,6 +408,8 @@ document.addEventListener('click',e=>{const t=e.target;
  else if(t.classList.contains('miss')&&t.dataset.key)ir(t.dataset.key);
  else if(t.dataset.del){S.arr=S.arr.filter(x=>x!==t.dataset.del);todo()}
  else if(t.id==='b-addt'){S.arr.push($('#addt').value);todo()}
+ else if(t.dataset.delv){S.aval=S.aval.filter(x=>x!==t.dataset.delv);todo()}
+ else if(t.id==='b-addv'){S.aval.push($('#addv').value);todo()}
  else if(t.dataset.addc){S.custom.push({id:Date.now(),b:t.dataset.addc,n:'',x:''});pintaCl();pintaDoc();const ta=$$('textarea[data-cx]').pop();ta&&ta.focus()}
  else if(t.dataset.delc){S.custom=S.custom.filter(c=>c.id!=t.dataset.delc);pintaCl();pintaDoc()}
  else if(t.dataset.toast){e.preventDefault();toast(t.dataset.toast)}
