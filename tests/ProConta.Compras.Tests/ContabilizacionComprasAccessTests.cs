@@ -668,6 +668,30 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_tipo_de_iva_que_no_esta_en_el_catalogo_no_se_exporta_ni_crea_su_subcuenta()
+    {
+        // Telefónica (revision-incidencias 2026-12-09): un desglose al 17 % creaba la 4720017 al exportar.
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 17m, 93.73m, 15.62m));
+        (f.BaseImponible, f.CuotaIva, f.ImporteTotal) = (93.73m, 15.62m, 109.35m);
+        var c = await Servicio().ComprobarAsync(f);
+        Assert.False(c.Lista);
+        var error = Assert.Single(c.Errores, e => e.Codigo == "Exportar.TipoNoExiste");
+        Assert.Contains("17 %", error.Mensaje);
+        Assert.False((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Asientos"));
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM CuentasContables WHERE Codigo = '4720017'"));
+
+        // Con la parte fuera de base imponible en un tramo al 0 % y el resto al 21 %, sí.
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 74.38m, 15.62m));
+        f.Desgloses.Add(new DesgloseFacturaCompra(2, 0m, 19.35m, 0m));
+        Assert.True((await Servicio().ComprobarAsync(f)).Lista);
+    }
+
+    [Fact]
     public async Task Hasta_tres_centimos_de_descuadre_se_ajustan_y_mas_pide_motivo()
     {
         await EmpresaAsync();

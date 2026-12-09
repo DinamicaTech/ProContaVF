@@ -947,7 +947,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     private void AlCambiarImportes()
     {
-        Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre), nameof(PuedeMarcarIsp), nameof(AyudaIsp));
+        Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre), nameof(PuedeMarcarIsp), nameof(AyudaIsp),
+            nameof(Avisos), nameof(HayAvisos));
         if (!_cargando) Marcar("importes");
     }
 
@@ -981,6 +982,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             if (Factura.Duplicada) l.Add("El ERP la marcó como duplicada de otra factura.");
             // Avisos que no bloquean (incidencias con la gestoría): operación frente al NIF, retención habitual y abono sin original.
             if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras));
+            if (!SoloLectura) l.AddRange(AvisosCuota());
             // Cuenta de gasto de un activo con otro centro en la factura: solo al cambiar la cuenta en la ficha, sin bloquear.
             if (!SoloLectura && _manuales.Contains("gasto") && PropuestaActivo().Aviso is { } avisoActivo) l.Add(avisoActivo);
             return l;
@@ -1195,8 +1197,41 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         Avisar(nameof(Cuenta), nameof(Resumen), nameof(Avisos), nameof(HayAvisos));
     }
 
-    private static decimal? TipoDeducido(FacturaCompra f) =>
-        f.BaseImponible is { } b && b != 0 && f.CuotaIva is { } c ? Math.Round(c / b * 100m, 0, MidpointRounding.AwayFromZero) : 21m;
+    /// <summary>
+    /// Tipo de una factura sin desglose: el del catálogo cuya cuota (base × tipo) es la leída, con margen de
+    /// <see cref="MargenCuota"/>; si no encaja ninguno, el general, y el aviso de Avisos pide revisarlo. Nunca un tipo calculado
+    /// dividiendo la cuota entre la base, que puede no existir (revision-incidencias 2026-12-09: Telefónica salía al 17 %).
+    /// </summary>
+    private decimal? TipoDeducido(FacturaCompra f)
+    {
+        if (f.BaseImponible is { } b && b != 0 && f.CuotaIva is { } c)
+            foreach (var t in TiposCatalogo)
+                if (CuotaEncaja(b, t, c)) return t;
+        return TipoGeneral;
+    }
+
+    /// <summary>Tipos de IVA que se pueden proponer: los del ejercicio (o 21, 10, 4) y el 0 %, de mayor a menor.</summary>
+    private IReadOnlyList<decimal> TiposCatalogo =>
+        (_tiposIva.Count > 0 ? _tiposIva : [21m, 10m, 4m]).Append(0m).Distinct().OrderByDescending(t => t).ToList();
+
+    /// <summary>Diferencia admitida entre la cuota leída y la calculada (redondeos por línea de la factura).</summary>
+    internal const decimal MargenCuota = 0.05m;
+
+    internal static bool CuotaEncaja(decimal @base, decimal tipo, decimal cuota) =>
+        Math.Abs(Math.Round(@base * tipo / 100m, 2, MidpointRounding.AwayFromZero) - cuota) <= MargenCuota;
+
+    /// <summary>
+    /// Tramos cuya cuota no sale de su base y su tipo (revision-incidencias 2026-12-09): suele ser una parte exenta o fuera de base
+    /// imponible sumada a la base, que va en un tramo aparte al 0 %. Sin autoliquidación, que no lleva cuota.
+    /// </summary>
+    private IEnumerable<string> AvisosCuota()
+    {
+        if (Autoliquida) yield break;
+        foreach (var d in Desgloses)
+            if (d.BaseValor is { } b && d.CuotaValor is { } c && d.TipoValor is { } t && !CuotaEncaja(b, t, c))
+                yield return $"El IVA de {Formatos.Importe(c)} no es el {t.ToString("0.##", Formatos.Cultura)} % de la base de {Formatos.Importe(b)}: " +
+                    "revisa el tipo y la base del desglose. Si la factura tiene una parte exenta o fuera de base imponible, ponla en un tramo aparte al 0 %.";
+    }
 }
 
 /// <summary>Lectura de los textos de la ficha (formato español: 1.234,56 y dd/mm/aaaa).</summary>

@@ -64,6 +64,28 @@ public sealed class MotorReconocimientoTests
     }
 
     [Fact]
+    public void Una_base_con_una_parte_sin_iva_no_inventa_un_tipo_y_separa_esa_parte_al_cero()
+    {
+        // Telefónica (revision-incidencias 2026-12-09): 93,73 de base con 15,62 de IVA daba un 17 % que no existe.
+        var r = Reconocer(Texto("""
+            FACTURA
+            Fecha de factura: 13/11/2026
+            Base imponible 93,73
+            Servicios con IVA 74,38
+            IVA 15,62
+            Subtotal con IVA 90,00
+            Otros conceptos sin IVA 19,35
+            Total a pagar 109,35
+            """));
+        Assert.Equal(109.35m, r.ImporteTotal);
+        Assert.Equal(15.62m, r.CuotaIva);
+        Assert.Equal([(21m, 74.38m, 15.62m), (0m, 19.35m, 0m)], r.DesglosesIva.Select(d => (d.Tipo, d.Base, d.Cuota)).ToArray());
+        Assert.Equal(r.ImporteTotal, r.BaseImponible + r.CuotaIva);
+        Assert.True(r.ConfianzaImportes < 0.9m);
+        Assert.Contains(r.Advertencias, a => a.Contains("no llevan IVA", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Retencion_de_irpf_se_reconoce_con_su_porcentaje_e_importe()
     {
         var r = Reconocer(Texto("Base imponible 100,00\nIVA 21% 21,00\nRetención IRPF 15% 15,00\nTotal factura 106,00"));
