@@ -1,0 +1,653 @@
+{
+ "_leeme": "Carga inicial de tipos de contrato, bloques y cláusulas (facturacion/contratos/plantillas-de-contrato). Textos PROVISIONALES, pendientes de la revisión del propietario. Los campos van entre llaves. Clases: fija, opcional (casilla por contrato), automatica (sale si se cumple su condición). Condiciones: ConIva, FormaPago=Recibo|Transferencia, Indice=IRAV|IPC, ConIndice, ConGarantia, ConAvalistas, PorCadaAvalista (se repite una vez por avalista), Tipo=vivienda. Las cláusulas propias de cada contrato no están aquí: se guardan en el contrato.",
+ "tipos": [
+  {
+   "codigo": "vivienda",
+   "nombre": "Alquiler de vivienda",
+   "titulo": "Contrato de arrendamiento de vivienda",
+   "elInmueble": "la vivienda",
+   "usoManifiestan": "como vivienda habitual",
+   "porDefecto": {
+    "DuracionAnios": 7,
+    "MesesObligado": 6,
+    "DiasPreaviso": 30,
+    "DiasAvisoNoProrroga": 60,
+    "FormaPago": "Recibo",
+    "Indice": "IRAV",
+    "ConIva": false,
+    "FianzaMensualidades": 1,
+    "GarantiaMensualidades": 1,
+    "GastosArrendatario": [
+     "IBI",
+     "Comunidad",
+     "Tasa de basuras",
+     "Suministros"
+    ]
+   }
+  },
+  {
+   "codigo": "local",
+   "nombre": "Alquiler de local",
+   "titulo": "Contrato de arrendamiento de local de negocio",
+   "elInmueble": "el local",
+   "usoManifiestan": "como local de negocio",
+   "porDefecto": {
+    "DuracionAnios": 7,
+    "MesesObligado": 6,
+    "DiasPreaviso": 60,
+    "DiasAvisoNoProrroga": 120,
+    "FormaPago": "Transferencia",
+    "Indice": "IPC",
+    "ConIva": true,
+    "PorcentajeIva": 21,
+    "PorcentajeRetencion": 19,
+    "FianzaMensualidades": 2,
+    "GarantiaMensualidades": 0,
+    "GastosArrendatario": [
+     "Tasa de basuras",
+     "Suministros"
+    ]
+   }
+  }
+ ],
+ "bloques": [
+  {
+   "codigo": "objeto",
+   "titulo": "Objeto y destino",
+   "orden": 1
+  },
+  {
+   "codigo": "duracion",
+   "titulo": "Duración y prórrogas",
+   "orden": 2
+  },
+  {
+   "codigo": "renta",
+   "titulo": "Renta y forma de pago",
+   "orden": 3
+  },
+  {
+   "codigo": "revision",
+   "titulo": "Actualización de la renta",
+   "orden": 4
+  },
+  {
+   "codigo": "gastos",
+   "titulo": "Gastos y suministros",
+   "orden": 5
+  },
+  {
+   "codigo": "fianza",
+   "titulo": "Fianza y garantías",
+   "orden": 6
+  },
+  {
+   "codigo": "conserva",
+   "titulo": "Conservación, obras y seguros",
+   "orden": 7
+  },
+  {
+   "codigo": "cesion",
+   "titulo": "Cesión, subarriendo y renuncias",
+   "orden": 8
+  },
+  {
+   "codigo": "fin",
+   "titulo": "Desistimiento y resolución",
+   "orden": 9
+  },
+  {
+   "codigo": "final",
+   "titulo": "Notificaciones, datos personales y jurisdicción",
+   "orden": 10
+  },
+  {
+   "codigo": "pactos",
+   "titulo": "Pactos particulares",
+   "orden": 11
+  }
+ ],
+ "estructuraDocumento": [
+  "Título del tipo y dirección del inmueble",
+  "Lugar y fecha de firma",
+  "Reunidos: sociedad activa y su firmante (empleado administrador); cada arrendatario (con su representante si es empresa); cada avalista «en calidad de avalista (fiador solidario)»",
+  "Manifiestan: titularidad, dirección, superficie útil (y construida en vivienda), referencia catastral; interés en arrendar",
+  "Cláusulas: bloques numerados con ordinal (Primera, Segunda…) y cláusulas n.m; se omite el bloque sin cláusulas",
+  "Cierre y firmas: arrendadora, arrendataria y un hueco por avalista"
+ ],
+ "clausulas": [
+  {
+   "codigo": "OBJ-VIV",
+   "bloque": "objeto",
+   "clase": "fija",
+   "nombre": "Destino de la vivienda",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "La finca arrendada se destina única y exclusivamente a satisfacer la necesidad permanente de vivienda de la parte arrendataria. No podrá ser utilizada como vivienda por personas distintas de los arrendatarios y sus convivientes, y queda expresamente prohibida la instalación en ella de cualquier negocio, industria o actividad profesional."
+  },
+  {
+   "codigo": "OBJ-LOC",
+   "bloque": "objeto",
+   "clase": "fija",
+   "nombre": "Destino del local",
+   "tipos": [
+    "local"
+   ],
+   "texto": "El local arrendado se destina única y exclusivamente a la actividad de {Actividad}. Para cambiar o ampliar la actividad será necesaria la conformidad previa y por escrito de la parte arrendadora."
+  },
+  {
+   "codigo": "OBJ-AMBITO",
+   "bloque": "objeto",
+   "clase": "fija",
+   "nombre": "Ámbito del arrendamiento",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "El arrendamiento se circunscribe a la superficie interior de {ElInmueble}. Quedan excluidos la fachada, los laterales de la entrada y el vestíbulo y la escalera del edificio."
+  },
+  {
+   "codigo": "OBJ-ESTADO",
+   "bloque": "objeto",
+   "clase": "fija",
+   "nombre": "Estado en que se recibe",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria recibe {ElInmueble} en perfecto estado para el uso al que se destina, declara conocer sus características y su estado de conservación, los acepta expresamente y se obliga a conservar el inmueble y a devolverlo en el mismo estado al terminar el contrato, salvo el desgaste propio del uso habitual."
+  },
+  {
+   "codigo": "OBJ-OCUP",
+   "bloque": "objeto",
+   "clase": "opcional",
+   "nombre": "Número máximo de ocupantes",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "La parte arrendataria manifiesta que en la vivienda no habitarán más de {OcupantesLetra} personas, y se obliga a comunicar por escrito a la parte arrendadora la entrada a convivir de cualquier persona ajena a su ámbito familiar directo.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "OBJ-ANIM",
+   "bloque": "objeto",
+   "clase": "opcional",
+   "nombre": "Animales solo con autorización",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "La parte arrendataria no tendrá animales en la vivienda sin la autorización expresa y por escrito de la parte arrendadora, ni manipulará en ella materias explosivas, inflamables, incómodas o insalubres.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "DUR-PLAZO",
+   "bloque": "duracion",
+   "clase": "fija",
+   "nombre": "Plazo",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "El contrato se pacta por un plazo de {DuracionLetra} años, que comienza el {FechaInicioLarga} y vence el {FechaVencimientoLarga}. Las llaves se entregan en este acto."
+  },
+  {
+   "codigo": "DUR-PRORR",
+   "bloque": "duracion",
+   "clase": "fija",
+   "nombre": "Prórroga",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Llegado el vencimiento, el contrato se prorrogará por tres años más siempre que la parte arrendataria esté al corriente de pago de la renta y ninguna de las partes haya comunicado a la otra, con al menos {DiasAvisoNoProrroga} días naturales de antelación, su voluntad de no renovarlo."
+  },
+  {
+   "codigo": "DUR-DEVOL",
+   "bloque": "duracion",
+   "clase": "fija",
+   "nombre": "Devolución al terminar",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Terminado el contrato, la parte arrendataria dejará {ElInmueble} libre y en el mismo estado en que lo recibió, sin necesidad de requerimiento de la parte arrendadora."
+  },
+  {
+   "codigo": "DUR-PENAL",
+   "bloque": "duracion",
+   "clase": "opcional",
+   "nombre": "Penalización por no desalojar",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Si terminado el contrato por cualquier causa, incluida su resolución por incumplimiento, la parte arrendataria continúa ocupando {ElInmueble}, abonará a la parte arrendadora, como penalización y sin perjuicio de la indemnización de los daños causados, una cantidad igual a dos veces la renta diaria vigente por cada día de retraso en el desalojo, y serán de su cargo todos los gastos que el desalojo ocasione, incluidos los honorarios de abogado y procurador aunque su intervención no sea preceptiva.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "REN-IMP",
+   "bloque": "renta",
+   "clase": "fija",
+   "nombre": "Importe",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La renta pactada es de {RentaLetra} ({Renta} €) mensuales, que se pagarán por meses anticipados dentro de los cinco primeros días de cada mes."
+  },
+  {
+   "codigo": "REN-IVA",
+   "bloque": "renta",
+   "clase": "automatica",
+   "nombre": "IVA y retención",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "A la renta se le añadirá el Impuesto sobre el Valor Añadido vigente en cada momento ({PorcentajeIva} % en la fecha de la firma) y se le aplicará la retención a cuenta que corresponda ({PorcentajeRetencion} % en la fecha de la firma).",
+   "condicion": "ConIva"
+  },
+  {
+   "codigo": "REN-RECIBO",
+   "bloque": "renta",
+   "clase": "automatica",
+   "nombre": "Recibo domiciliado y autorización SEPA",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "El pago se hará mediante recibo domiciliado en la cuenta {IbanArrendatario}, de la que es titular {TitularCuentaArrendatario}. La parte arrendataria consiente y autoriza expresamente a la parte arrendadora a girar en esa cuenta los recibos de todas las facturas que se originen por este contrato, mientras dure la relación contractual, conforme a la normativa de servicios de pago, y da orden de rechazar cualquier devolución de recibos cuyo motivo no sea la falta de saldo. Si la cuenta se cancela, la parte arrendataria facilitará otra de forma fehaciente.",
+   "condicion": "FormaPago=Recibo"
+  },
+  {
+   "codigo": "REN-TRANSF",
+   "bloque": "renta",
+   "clase": "automatica",
+   "nombre": "Transferencia a la cuenta de la sociedad",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "El pago se hará mediante transferencia bancaria a la cuenta {IbanArrendador}, de la que es titular {NombreArrendador}.",
+   "condicion": "FormaPago=Transferencia"
+  },
+  {
+   "codigo": "REN-IMPAGO",
+   "bloque": "renta",
+   "clase": "fija",
+   "nombre": "Impago",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "El impago o el retraso en el pago de una mensualidad de renta, o de cualquier otra cantidad debida por este contrato, faculta a la parte arrendadora para reclamarla de inmediato por burofax con un plazo máximo de siete días para regularizar la deuda. Si el incumplimiento persiste, podrá instar judicialmente la resolución del contrato, con los intereses legales, las costas y la indemnización de daños y perjuicios que correspondan. La falta de pago de cualquier renta pasados treinta días de su vencimiento, y el retraso reiterado en el pago, son causa de resolución del contrato."
+  },
+  {
+   "codigo": "REN-MOROS",
+   "bloque": "renta",
+   "clase": "opcional",
+   "nombre": "Aviso de ficheros de morosidad",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendadora informa a la parte arrendataria de que, en caso de impago de la renta, sus datos personales podrán comunicarse a ficheros de solvencia patrimonial negativa, sobre la base del interés legítimo en la prevención del fraude. El titular del fichero se lo comunicará en el plazo máximo de un mes desde la inscripción de la deuda.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "REN-PRESC",
+   "bloque": "renta",
+   "clase": "opcional",
+   "nombre": "Prescripción a cinco años",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Al amparo del artículo 121-3 del Código Civil de Cataluña, las partes convienen prolongar a cinco años el plazo de prescripción de las reclamaciones de pago de las rentas y demás cantidades derivadas de este contrato.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "REV-IRAV",
+   "bloque": "revision",
+   "clase": "automatica",
+   "nombre": "Actualización anual por IRAV",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La renta se actualizará cada año, en la fecha en que se cumpla cada anualidad de vigencia del contrato, aplicando a la renta vigente el Índice de Referencia de Arrendamientos de Vivienda que publica el Instituto Nacional de Estadística, o el que legalmente lo sustituya, tomando el último publicado en la fecha de la actualización.",
+   "condicion": "Indice=IRAV"
+  },
+  {
+   "codigo": "REV-IPC",
+   "bloque": "revision",
+   "clase": "automatica",
+   "nombre": "Actualización anual por IPC",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La renta se actualizará cada año, en la fecha en que se cumpla cada anualidad de vigencia del contrato, aplicando a la renta vigente la variación anual del Índice General Nacional de Precios de Consumo que publica el Instituto Nacional de Estadística, o el que legalmente lo sustituya, tomando el último publicado en la fecha de la actualización.",
+   "condicion": "Indice=IPC"
+  },
+  {
+   "codigo": "REV-NOTIF",
+   "bloque": "revision",
+   "clase": "automatica",
+   "nombre": "Notificación de la renta actualizada",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La renta actualizada será exigible desde el mes en que corresponda la actualización, previa notificación por escrito a la parte arrendataria con el porcentaje aplicado. La demora en aplicar la actualización no supone renuncia ni caducidad de la misma. Si el contrato se prorroga, la renta se seguirá actualizando cada año de la misma forma.",
+   "condicion": "ConIndice"
+  },
+  {
+   "codigo": "GAS-REPARTO",
+   "bloque": "gastos",
+   "clase": "fija",
+   "nombre": "Reparto de gastos",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Son de cuenta de la parte arrendataria: {GastosArrendatario}. Son de cuenta de la parte arrendadora: {GastosArrendador}, y cualquier otro impuesto municipal o metropolitano que grave la propiedad."
+  },
+  {
+   "codigo": "GAS-SUMIN",
+   "bloque": "gastos",
+   "clase": "fija",
+   "nombre": "Contadores y suministros",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La adquisición, conservación, reparación o sustitución de los contadores y el importe de los consumos son de cuenta exclusiva de la parte arrendataria. Los contadores estarán a su nombre y los recibos domiciliados en una cuenta de su titularidad. {ElInmuebleMayuscula} se alquila con las acometidas e instalaciones existentes, y la parte arrendadora queda exenta de responsabilidad por la falta de cualquier suministro. Al terminar el contrato, la parte arrendataria no dará de baja ningún suministro y facilitará el cambio de titular."
+  },
+  {
+   "codigo": "FIA-LEGAL",
+   "bloque": "fianza",
+   "clase": "fija",
+   "nombre": "Fianza legal",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendadora declara recibir en este acto {FianzaLetra} ({Fianza} €), equivalentes a {FianzaMensualidadesLetra} de renta, en concepto de fianza legal, que responde del pago de la renta, de los perjuicios por el incumplimiento de las obligaciones del contrato y de los daños causados en el inmueble, y que la parte arrendadora depositará en el organismo que corresponda. La existencia de la fianza no podrá servir de pretexto para retrasar el pago de la renta ni de las cantidades asimiladas."
+  },
+  {
+   "codigo": "FIA-GARANT",
+   "bloque": "fianza",
+   "clase": "automatica",
+   "nombre": "Garantía adicional",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Además de la fianza legal, la parte arrendataria entrega en este acto {GarantiaLetra} ({Garantia} €), equivalentes a {GarantiaMensualidadesLetra} de renta, como garantía adicional del cumplimiento de sus obligaciones, sujeta a las mismas reglas de aplicación y devolución que la fianza.",
+   "condicion": "ConGarantia"
+  },
+  {
+   "codigo": "FIA-COMPENSA",
+   "bloque": "fianza",
+   "clase": "fija",
+   "nombre": "Aplicación a deudas",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendadora podrá aplicar la fianza y las garantías a compensar las deudas pendientes de la parte arrendataria por rentas, cantidades asimiladas o suministros, sin perjuicio de reclamar la cantidad restante. El ejercicio de la acción de desahucio no impide aplicarlas al cobro de las rentas vencidas hasta la entrega efectiva de la posesión."
+  },
+  {
+   "codigo": "FIA-DEVOL",
+   "bloque": "fianza",
+   "clase": "fija",
+   "nombre": "Devolución",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Terminado el arrendamiento, la parte arrendadora devolverá la fianza y las garantías, por transferencia o en metálico, dentro de los treinta días naturales siguientes a la entrega de las llaves, siempre que la parte arrendataria esté al corriente de sus obligaciones y se haya comprobado que el inmueble se devuelve sin daños."
+  },
+  {
+   "codigo": "FIA-ACTUAL",
+   "bloque": "fianza",
+   "clase": "opcional",
+   "nombre": "Actualización de la fianza en la prórroga",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Si el contrato se prorroga, las partes podrán acomodar el importe de la fianza a la renta que se esté pagando en cada momento, a partir del quinto año.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "FIA-AVAL",
+   "bloque": "fianza",
+   "clase": "automatica",
+   "nombre": "Avalista (una por cada avalista)",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "{TratamientoAvalista} {NombreAvalista} firma el presente contrato en calidad de AVALISTA, constituyéndose como fiador personal y solidario de todas las obligaciones derivadas del presente contrato de arrendamiento suscrito entre el arrendador y el arrendatario, comprometiéndose a satisfacer al arrendador, a primer requerimiento y sin que sea necesario agotar la vía contra el arrendatario, cualquier deuda derivada del mismo —incluyendo rentas, suministros, desperfectos y cuantos conceptos puedan corresponder—, así como los gastos judiciales derivados de una eventual reclamación. Dicha fianza permanecerá en vigor durante toda la vigencia del contrato, incluidas prórrogas y, en su caso, la tácita reconducción, hasta la completa extinción y liquidación de todas las obligaciones contractuales. El avalista renuncia expresamente a los beneficios de orden, excusión y división previstos en la legislación vigente.",
+   "condicion": "PorCadaAvalista"
+  },
+  {
+   "codigo": "CON-ACCESO",
+   "bloque": "conserva",
+   "clase": "fija",
+   "nombre": "Acceso para reparaciones",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria permitirá el acceso a {ElInmueble} a la parte arrendadora, a las personas que esta designe y a los operarios enviados por cualquiera de las dos, para realizar, inspeccionar y comprobar las obras o reparaciones que afecten al inmueble, y le comunicará en el plazo más breve posible la necesidad de las reparaciones de conservación, que serán a cargo de la parte arrendadora."
+  },
+  {
+   "codigo": "CON-REPAR",
+   "bloque": "conserva",
+   "clase": "fija",
+   "nombre": "Pequeñas reparaciones",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Son de cuenta de la parte arrendataria las pequeñas reparaciones que exija el desgaste por el uso ordinario y las de los daños causados por mal uso: cristales, cerraduras, interruptores, enchufes, grifos, sanitarios, calentador, aire acondicionado, desagües y atascos, persianas, ventanas y puertas, y el mantenimiento de las instalaciones de agua y electricidad."
+  },
+  {
+   "codigo": "CON-OBRAS",
+   "bloque": "conserva",
+   "clase": "fija",
+   "nombre": "Obras",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria no podrá hacer obras de ninguna clase sin permiso previo y por escrito de la parte arrendadora; en especial, no hará agujeros en los alicatados de baño y cocina. Las obras autorizadas, su licencia y su dirección técnica serán de cuenta de la parte arrendataria y quedarán en beneficio de la finca sin derecho a indemnización, aunque la parte arrendadora podrá exigir que se retiren a costa de la arrendataria."
+  },
+  {
+   "codigo": "CON-SEGURO",
+   "bloque": "conserva",
+   "clase": "opcional",
+   "nombre": "Seguro del arrendatario",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria contratará con una compañía de reconocida solvencia un seguro de contenido, incendios y responsabilidad civil frente a terceros y frente a la propiedad, y entregará copia a la parte arrendadora en un plazo no superior a diez días naturales desde la firma, y después cada año. El seguro del continente corresponde a la parte arrendadora.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "CON-COMUN",
+   "bloque": "conserva",
+   "clase": "opcional",
+   "nombre": "Comunidad de propietarios",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria cumplirá en todo momento los estatutos y las normas de la comunidad de propietarios sobre el uso de los servicios y elementos comunes y la convivencia; no almacenará objetos en la escalera ni en el vestíbulo y, si el edificio no tiene servicio de limpieza, asumirá la de los elementos comunes en el turno que le corresponda.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "CON-RESP",
+   "bloque": "conserva",
+   "clase": "fija",
+   "nombre": "Responsabilidad por daños",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria responde directa y exclusivamente, y exime de toda responsabilidad a la parte arrendadora, de los daños a personas o cosas derivados del uso de las instalaciones de servicios y suministros de {ElInmueble}."
+  },
+  {
+   "codigo": "CON-MOBIL",
+   "bloque": "conserva",
+   "clase": "opcional",
+   "nombre": "Mobiliario",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "La vivienda se devolverá con el mobiliario del inventario adjunto, que podrá sustituirse por otro de calidad equivalente.",
+   "marcadaPorDefecto": false
+  },
+  {
+   "codigo": "CES-SUB",
+   "bloque": "cesion",
+   "clase": "fija",
+   "nombre": "Cesión y subarriendo",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La cesión del contrato y el subarriendo, total o parcial, necesitan en todo caso la autorización previa y expresa de la parte arrendadora. El incumplimiento de esta condición es causa de resolución del contrato."
+  },
+  {
+   "codigo": "CES-TANTEO",
+   "bloque": "cesion",
+   "clase": "opcional",
+   "nombre": "Renuncia a tanteo y retracto",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria renuncia expresamente a los derechos de tanteo y retracto sobre el inmueble. La parte arrendadora le comunicará su intención de venderlo con treinta días de antelación a la formalización de la compraventa.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "CES-OBRASCOM",
+   "bloque": "cesion",
+   "clase": "opcional",
+   "nombre": "Renuncia por obras en zonas comunes",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "La parte arrendataria renuncia a cualquier reclamación o reducción de la renta por las obras de reforma que se realicen en las zonas comunes del edificio.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "CES-SUBROG",
+   "bloque": "cesion",
+   "clase": "opcional",
+   "nombre": "Renuncia a la subrogación",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "De conformidad con el artículo 16.4 de la Ley de Arrendamientos Urbanos, no habrá derecho de subrogación en caso de fallecimiento de la parte arrendataria una vez transcurridos los plazos mínimos legales.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "CES-ACTIV",
+   "bloque": "cesion",
+   "clase": "opcional",
+   "nombre": "Cambio de titular de la actividad",
+   "tipos": [
+    "local"
+   ],
+   "texto": "Al dejar el local, la parte arrendataria firmará el cambio de titular de la actividad para que pueda pasar al nuevo arrendatario o a la parte arrendadora.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "FIN-DESIST",
+   "bloque": "fin",
+   "clase": "fija",
+   "nombre": "Desistimiento",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Los primeros {MesesObligadoLetra} meses del contrato son de obligado cumplimiento para la parte arrendataria. Transcurridos, podrá desistir del contrato en cualquier momento comunicándolo de forma fehaciente a la parte arrendadora con una antelación mínima de {DiasPreaviso} días naturales. Si desiste antes de ese plazo, la parte arrendadora hará suya una mensualidad de renta como indemnización; si falta el preaviso, la parte arrendataria abonará la renta de los días que falten para completarlo."
+  },
+  {
+   "codigo": "FIN-VISITAS",
+   "bloque": "fin",
+   "clase": "opcional",
+   "nombre": "Visitas de futuros inquilinos",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Durante el plazo de preaviso, la parte arrendataria permitirá que {ElInmueble} se enseñe a posibles interesados en arrendarlo, en los días y horas que se acuerden. Si no lo permite, abonará una mensualidad de renta como penalización.",
+   "marcadaPorDefecto": true
+  },
+  {
+   "codigo": "FNL-NOTIF",
+   "bloque": "final",
+   "clase": "fija",
+   "nombre": "Notificaciones",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "A efectos de notificaciones, se designa como domicilio de la parte arrendadora el que consta en el encabezamiento (teléfono {TelefonoArrendador}, correo {EmailArrendador}) y como domicilio de la parte arrendataria {ElInmueble} arrendado ({ContactosArrendatarios}). Cuando la ley no exija una forma fehaciente, las notificaciones podrán hacerse por burofax, carta certificada con acuse de recibo o entrega en mano con firma de recepción."
+  },
+  {
+   "codigo": "FNL-NOTIFAVAL",
+   "bloque": "final",
+   "clase": "automatica",
+   "nombre": "Notificaciones a los avalistas",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Las notificaciones a los avalistas se harán en el domicilio de cada uno que consta en el encabezamiento ({ContactosAvalistas}).",
+   "condicion": "ConAvalistas"
+  },
+  {
+   "codigo": "FNL-DOC",
+   "bloque": "final",
+   "clase": "automatica",
+   "nombre": "Documentación que se entrega",
+   "tipos": [
+    "vivienda"
+   ],
+   "texto": "Se entrega a la parte arrendataria copia de la cédula de habitabilidad {CedulaHabitabilidad} y del certificado de eficiencia energética {CertificadoEnergetico} (consumo de energía: {LetraConsumo}; emisiones: {LetraEmisiones}), y se une a este contrato el inventario de bienes de la vivienda con fotografías, firmado por las partes.",
+   "condicion": "Tipo=vivienda"
+  },
+  {
+   "codigo": "FNL-DATOS",
+   "bloque": "final",
+   "clase": "fija",
+   "nombre": "Protección de datos",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "Los datos personales que la parte arrendataria y, en su caso, los avalistas faciliten serán tratados por la parte arrendadora para gestionar este contrato, sobre la base de la relación contractual. No se comunicarán a terceros salvo obligación legal o impago. Se conservarán mientras dure el contrato y, después, debidamente bloqueados, durante los plazos de prescripción de las acciones. Los interesados pueden ejercer sus derechos de acceso, rectificación, supresión, portabilidad y limitación del tratamiento dirigiéndose al domicilio de la parte arrendadora y acreditando su identidad."
+  },
+  {
+   "codigo": "FNL-JURIS",
+   "bloque": "final",
+   "clase": "fija",
+   "nombre": "Ley aplicable y jurisdicción",
+   "tipos": [
+    "vivienda",
+    "local"
+   ],
+   "texto": "En lo no pactado expresamente, este contrato se rige por la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos, y, en lo no previsto en ella, por el Código Civil. Las partes se someten expresamente a los juzgados y tribunales de {Juzgado}."
+  }
+ ]
+}
