@@ -354,7 +354,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     private IReadOnlyList<TipoActivo> _tipos = [];
     private IReadOnlyList<EjercicioSociedad> _ejercicios = [];
     private string _codigo = "", _nombre = "", _nombreCorto = "", _notas = "", _fechaCompra = "", _coste = "", _referencia = "", _suelo = "", _construccion = "",
-        _porcentajeConstruccion = "", _alquiler = "", _inicioAlquiler = "", _tributo = "", _inicioAmortizacion = "", _base = "", _residual = "", _porcentajeAnual = "";
+        _porcentajeConstruccion = "", _alquiler = "", _inicioAlquiler = "", _tributo = "", _superficieUtil = "", _superficieConstruida = "", _cedula = "", _certificado = "", _letraConsumo = "", _letraEmisiones = "", _inicioAmortizacion = "", _base = "", _residual = "", _porcentajeAnual = "";
     private TipoActivo? _tipo;
     private bool _esAjeno, _seAmortiza;
     private int? _idCentro;
@@ -389,6 +389,12 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     public string Alquiler { get => _alquiler; set => Editar(ref _alquiler, value); }
     public string InicioAlquiler { get => _inicioAlquiler; set => Editar(ref _inicioAlquiler, value); }
     public string Tributo { get => _tributo; set => Editar(ref _tributo, value); }
+    public string SuperficieUtil { get => _superficieUtil; set => Editar(ref _superficieUtil, value); }
+    public string SuperficieConstruida { get => _superficieConstruida; set => Editar(ref _superficieConstruida, value); }
+    public string Cedula { get => _cedula; set => Editar(ref _cedula, value); }
+    public string Certificado { get => _certificado; set => Editar(ref _certificado, value); }
+    public string LetraConsumo { get => _letraConsumo; set => Editar(ref _letraConsumo, value); }
+    public string LetraEmisiones { get => _letraEmisiones; set => Editar(ref _letraEmisiones, value); }
     public bool SeAmortiza { get => _seAmortiza; set { if (Editar(ref _seAmortiza, value)) Avisar(nameof(VerPlan)); } }
     public string InicioAmortizacion { get => _inicioAmortizacion; set => Editar(ref _inicioAmortizacion, value); }
     public string Base { get => _base; set { if (Editar(ref _base, value)) Avisar(nameof(CuotaAnual)); } }
@@ -443,6 +449,12 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             Alquiler = TextoImporte(i.AlquilerMensual);
             InicioAlquiler = TextoFecha(i.InicioAlquiler);
             Tributo = TextoImporte(i.TributoMetropolitano);
+            SuperficieUtil = TextoImporte(i.SuperficieUtil);
+            SuperficieConstruida = TextoImporte(i.SuperficieConstruida);
+            Cedula = i.CedulaHabitabilidad ?? "";
+            Certificado = i.CertificadoEnergetico ?? "";
+            LetraConsumo = i.LetraConsumo ?? "";
+            LetraEmisiones = i.LetraEmisiones ?? "";
             SeAmortiza = d.SeAmortiza;
             InicioAmortizacion = TextoFecha(d.InicioAmortizacion);
             Base = Formatos.Numero(d.BaseAmortizable);
@@ -458,7 +470,8 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     {
         var b = _original ?? new DatosActivo();
         var inmueble = _tipo?.EsInmueble == true
-            ? new DatosInmueble(Vacio(_referencia), Importe(_suelo), Importe(_construccion), Porcentaje(_porcentajeConstruccion), Importe(_alquiler), Fecha(_inicioAlquiler), Importe(_tributo))
+            ? new DatosInmueble(Vacio(_referencia), Importe(_suelo), Importe(_construccion), Porcentaje(_porcentajeConstruccion), Importe(_alquiler), Fecha(_inicioAlquiler), Importe(_tributo),
+                Importe(_superficieUtil), Importe(_superficieConstruida), Vacio(_cedula), Vacio(_certificado), Vacio(_letraConsumo), Vacio(_letraEmisiones))
             : b.Inmueble;
         return b with
         {
@@ -482,6 +495,8 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         Leer(nameof(Alquiler), _alquiler, t => Importe(t) is not null, "Escribe un importe mensual.");
         Leer(nameof(InicioAlquiler), _inicioAlquiler, t => Fecha(t) is not null, "Escribe la fecha como dd/mm/aaaa.");
         Leer(nameof(Tributo), _tributo, t => Importe(t) is not null, "Escribe un importe.");
+        Leer(nameof(SuperficieUtil), _superficieUtil, t => Importe(t) is not null, "Escribe los m² (por ejemplo 74,50).");
+        Leer(nameof(SuperficieConstruida), _superficieConstruida, t => Importe(t) is not null, "Escribe los m² (por ejemplo 82,00).");
         Leer(nameof(InicioAmortizacion), _inicioAmortizacion, t => Fecha(t) is not null, "Escribe la fecha como dd/mm/aaaa.");
         Leer(nameof(Base), _base, t => Importe(t) is not null, "Escribe un importe.");
         Leer(nameof(Residual), _residual, t => Importe(t) is not null, "Escribe un importe (lo normal es 0).");
@@ -493,6 +508,8 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
                 nameof(DatosActivo.IdCentroCoste) => nameof(Centro), nameof(DatosActivo.BaseAmortizable) => nameof(Base), nameof(DatosActivo.ValorResidual) => nameof(Residual),
                 "Inmueble.ReferenciaCatastral" => nameof(Referencia), "Inmueble.ValorSuelo" => nameof(Suelo), "Inmueble.ValorConstruccion" => nameof(Construccion),
                 "Inmueble.PorcentajeConstruccion" => nameof(PorcentajeConstruccion), "Inmueble.AlquilerMensual" => nameof(Alquiler), "Inmueble.TributoMetropolitano" => nameof(Tributo),
+                "Inmueble.SuperficieUtil" => nameof(SuperficieUtil), "Inmueble.SuperficieConstruida" => nameof(SuperficieConstruida), "Inmueble.CedulaHabitabilidad" => nameof(Cedula),
+                "Inmueble.CertificadoEnergetico" => nameof(Certificado), "Inmueble.LetraConsumo" => nameof(LetraConsumo), "Inmueble.LetraEmisiones" => nameof(LetraEmisiones),
                 var c => c,
             }, x.Texto);
         var antes = _errores.Keys.Concat(e.Keys).Distinct().ToList();

@@ -2,9 +2,13 @@
 
 namespace ProConta.Activos.Gestion;
 
-/// <summary>Datos del inmueble (ActivosInmuebles). Los porcentajes, en tanto por uno (0,4851 = 48,51 %).</summary>
+/// <summary>
+/// Datos del inmueble (ActivosInmuebles). Los porcentajes, en tanto por uno (0,4851 = 48,51 %). Superficies, cédula de habitabilidad y certificado
+/// energético (con sus letras de consumo y emisiones, A a G) los usan los contratos de alquiler (facturacion/contratos/generacion).
+/// </summary>
 public sealed record DatosInmueble(string? ReferenciaCatastral = null, decimal? ValorSuelo = null, decimal? ValorConstruccion = null, decimal? PorcentajeConstruccion = null,
-    decimal? AlquilerMensual = null, DateTime? InicioAlquiler = null, decimal? TributoMetropolitano = null);
+    decimal? AlquilerMensual = null, DateTime? InicioAlquiler = null, decimal? TributoMetropolitano = null, decimal? SuperficieUtil = null, decimal? SuperficieConstruida = null,
+    string? CedulaHabitabilidad = null, string? CertificadoEnergetico = null, string? LetraConsumo = null, string? LetraEmisiones = null);
 
 /// <summary>
 /// Lo que se escribe en el apartado Datos de la ficha y en el alta (activos 2026-11-17 18:50): identificación, compra, inmueble y amortización. El %
@@ -64,6 +68,9 @@ public static class ReglasFichaActivo
 
     /// <summary>Años que mira la regla de bloqueo: el ejercicio de trabajo y los cuatro anteriores (propietario 2026-11-17 18:43, C).</summary>
     public const int EjerciciosBloqueo = 5;
+
+    /// <summary>Letra de la calificación energética: vacía o de la A a la G.</summary>
+    public static bool LetraEnergetica(string? letra) => string.IsNullOrWhiteSpace(letra) || letra.Trim().ToUpperInvariant() is "A" or "B" or "C" or "D" or "E" or "F" or "G";
 
     /// <summary>Clase del listado: Inmuebles, Vehículos, Financieros u Otros.</summary>
     public static string Clase(string codigoTipo) => TiposActivoPgc.EsInmueble(codigoTipo) ? "Inmuebles" : codigoTipo == TiposActivoPgc.Vehiculo ? "Vehículos"
@@ -140,6 +147,14 @@ public static class ReglasFichaActivo
             if (i.PorcentajeConstruccion is < 0m or > 1m) e.Add(new("Inmueble.PorcentajeConstruccion", "El % de construcción va de 0 a 100."));
             if (i.AlquilerMensual < 0m) e.Add(new("Inmueble.AlquilerMensual", "El alquiler mensual no puede ser negativo."));
             if (i.TributoMetropolitano < 0m) e.Add(new("Inmueble.TributoMetropolitano", "El tributo metropolitano no puede ser negativo."));
+            if (i.SuperficieUtil is < 0m or > 99999999m) e.Add(new("Inmueble.SuperficieUtil", "La superficie útil va en m² y no puede ser negativa."));
+            if (i.SuperficieConstruida is < 0m or > 99999999m) e.Add(new("Inmueble.SuperficieConstruida", "La superficie construida va en m² y no puede ser negativa."));
+            if (i.SuperficieUtil is decimal su && i.SuperficieConstruida is decimal sc && sc > 0m && su > sc)
+                e.Add(new("Inmueble.SuperficieUtil", $"La superficie útil ({su:0.##} m²) no puede ser mayor que la construida ({sc:0.##} m²): revisa las dos."));
+            if ((i.CedulaHabitabilidad ?? "").Trim().Length > 40) e.Add(new("Inmueble.CedulaHabitabilidad", "En el número de la cédula de habitabilidad caben 40 caracteres."));
+            if ((i.CertificadoEnergetico ?? "").Trim().Length > 40) e.Add(new("Inmueble.CertificadoEnergetico", "En el número del certificado energético caben 40 caracteres."));
+            if (!LetraEnergetica(i.LetraConsumo)) e.Add(new("Inmueble.LetraConsumo", $"La letra de consumo del certificado energético va de la A a la G y es «{i.LetraConsumo?.Trim()}»."));
+            if (!LetraEnergetica(i.LetraEmisiones)) e.Add(new("Inmueble.LetraEmisiones", $"La letra de emisiones del certificado energético va de la A a la G y es «{i.LetraEmisiones?.Trim()}»."));
         }
         if (d.SeAmortiza && !d.EsAjeno)
         {
