@@ -737,7 +737,11 @@ public sealed class MotorReconocimientoFacturaCompra
         {
             var inferredTax = Redondear(totalLabeled.Value - baseLabeled.Value);
             var tax = taxLabeled ?? inferredTax;
-            if (Math.Abs(baseLabeled.Value + tax - totalLabeled.Value) <= 0.04m)
+            // La cuota tiene que salir de la base con un tipo real (revision-incidencias 2026-12-09): si no, la «base» suele llevar
+            // sumada una parte exenta o fuera de base imponible y el tipo saldría inventado (Telefónica: 15,62 / 93,73 = 17 %).
+            if (Math.Abs(baseLabeled.Value + tax - totalLabeled.Value) <= 0.04m && !CuotaDeTipoReal(baseLabeled.Value, tax))
+                warnings.Add($"La base {baseLabeled.Value.ToString("N2", Cultura)} y el IVA {tax.ToString("N2", Cultura)} no corresponden a ningún tipo de IVA: revisa el desglose.");
+            else if (Math.Abs(baseLabeled.Value + tax - totalLabeled.Value) <= 0.04m)
             {
                 result.BaseImponible = baseLabeled;
                 result.CuotaIva = tax;
@@ -785,6 +789,22 @@ public sealed class MotorReconocimientoFacturaCompra
                     Evidencia = cuotaPresente ? "BI, IVA y total presentes y reconciliados aritméticamente" : "BI y total reconciliados; IVA calculado"
                 }
             ];
+            // Con un total a pagar mayor, el resto es una parte sin IVA (exenta o fuera de base imponible): va en un tramo al 0 %
+            // y el total es el etiquetado (revision-incidencias 2026-12-09, Telefónica: 74,38 + 15,62 al 21 % y 19,35 fuera de base).
+            if (totalLabeled is { } etiquetado && etiquetado - bestTotal.Value > 0.04m)
+            {
+                var sinIva = Redondear(etiquetado - bestTotal.Value);
+                result.BaseImponible = bestBase.Value + sinIva;
+                result.ImporteTotal = etiquetado;
+                result.ConfianzaImportes = 0.7m;
+                result.DesglosesIva[0].Confianza = 0.7m;
+                result.DesglosesIva =
+                [
+                    result.DesglosesIva[0],
+                    new DesgloseIvaReconocido { Tipo = 0m, Base = sinIva, Cuota = 0m, Confianza = 0.7m, Evidencia = "Diferencia entre el total a pagar y la parte con IVA" }
+                ];
+                warnings.Add($"{sinIva.ToString("N2", Cultura)} del total no llevan IVA (exentos o fuera de base imponible): se ponen en un tramo al 0 %; compruébalo en el PDF.");
+            }
             return;
         }
 
@@ -796,6 +816,10 @@ public sealed class MotorReconocimientoFacturaCompra
             result.ConfianzaImportes = 0.42m;
         }
     }
+
+    /// <summary>La cuota es la de la base con algún tipo habitual (o 0), con margen de redondeo de dos céntimos.</summary>
+    private static bool CuotaDeTipoReal(decimal @base, decimal cuota) =>
+        TiposHabituales.Any(tipo => Math.Abs(Redondear(@base * tipo) - cuota) <= 0.02m);
 
     /// <summary>Eleva la confianza, sin cambiar importes, cuando BI + IVA = total con un tipo habitual.</summary>
     private static void ElevarConfianzaPorReconciliacionAritmetica(string texto, ResultadoReconocimientoFacturaCompra resultado)

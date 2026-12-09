@@ -254,6 +254,19 @@ public sealed class AsientoCompraTests
     }
 
     [Fact]
+    public void Solo_existen_los_tipos_del_catalogo_activos_o_no_y_el_cero()
+    {
+        var config = new ConfiguracionCompras(21m, [21m, 10m, 4m], 4, null, null, null, null, null, null, null, null, null, null, null, null,
+            TodosLosTipos: [21m, 18m, 16m, 10m, 4m]);
+        Assert.True(config.TipoExiste(21m));
+        Assert.True(config.TipoExiste(18m));
+        Assert.True(config.TipoExiste(0m));
+        Assert.False(config.TipoExiste(17m));
+        // Sin la lista completa, los activos.
+        Assert.False((config with { TodosLosTipos = null }).TipoExiste(18m));
+    }
+
+    [Fact]
     public void Las_notas_y_la_forma_de_pago_no_afectan_al_asiento_y_el_centro_de_coste_si()
     {
         var a = Factura(121m, (21m, 100m, 21m));

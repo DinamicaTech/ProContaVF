@@ -54,4 +54,14 @@ public static class CatalogoTiposIva
         var tipos = await s.ConsultarAsync("SELECT Valor FROM TiposDeIVA WHERE Activo = True", f => Math.Round((decimal)f.Doble("Valor"), 2));
         return tipos.Distinct().OrderByDescending(v => v).ToList();
     }
+
+    /// <summary>
+    /// Todos los tipos del catálogo, también los que ya no se aplican (16 %, 18 %), para comprobar que el tipo de una factura existe:
+    /// una factura antigua se puede volver a contabilizar con su tipo de entonces (revision-incidencias 2026-12-09).
+    /// </summary>
+    public static async Task<IReadOnlyList<decimal>> TodosAsync(ISesionDatos s)
+    {
+        var tipos = await s.ConsultarAsync("SELECT Valor FROM TiposDeIVA", f => Math.Round((decimal)f.Doble("Valor"), 2));
+        return tipos.Distinct().OrderByDescending(v => v).ToList();
+    }
 }
