@@ -381,6 +381,25 @@ public static class MigracionesCompras
         ],
     };
 
+    // Antes de la migración que los usa: los inicializadores estáticos corren en orden y ella los lee al construirse.
+    /// <summary>Tipos de activo que el alta desde una compra necesita (activos/alta-desde-compra): código, nombre y prefijos de su plantilla.</summary>
+    public static IReadOnlyList<(string Codigo, string Nombre, string Activo, string Amortizacion, string Gasto)> TiposActivoCompra { get; } =
+    [
+        ("MOBILIARIO", "Mobiliario", "2160", "2816", "6816"),
+        ("INFORMATICA", "Equipos para procesos de información", "2170", "2817", "6817"),
+    ];
+
+    /// <summary>Relleno de FacturasCompra.TipoFactura con la tabla inversa, en orden (cada uno solo toca las que siguen sin tipo).</summary>
+    private static readonly string[] RellenoTipoFactura =
+    [
+        "UPDATE FacturasCompra SET TipoFactura = 5 WHERE TipoFactura IS NULL AND TipoOperacion = 1 AND TipoProducto = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 4 WHERE TipoFactura IS NULL AND TipoOperacion = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 7 WHERE TipoFactura IS NULL AND TipoOperacion = 2 AND TipoProducto = 1",
+        "UPDATE FacturasCompra SET TipoFactura = 8 WHERE TipoFactura IS NULL AND TipoOperacion = 2",
+        "UPDATE FacturasCompra SET TipoFactura = 3 WHERE TipoFactura IS NULL AND InversionSujetoPasivo = True",
+        "UPDATE FacturasCompra SET TipoFactura = 1 WHERE TipoFactura IS NULL",
+    ];
+
     /// <summary>
     /// Tipos de factura de compra y alta de activos desde una compra (compras/factura-compra/tipo-de-operacion y activos/alta-desde-compra, desglose
     /// aprobado el 2026-12-09 12:49):
@@ -484,22 +503,4 @@ public static class MigracionesCompras
             new("Sociedades", "ImporteMinimoActivar", "Importe mínimo para activar: una compra con cuenta del grupo 2 y base mayor sale marcada como activo (300 € por defecto)."),
         ],
     };
-
-    /// <summary>Tipos de activo que el alta desde una compra necesita (activos/alta-desde-compra): código, nombre y prefijos de su plantilla.</summary>
-    public static IReadOnlyList<(string Codigo, string Nombre, string Activo, string Amortizacion, string Gasto)> TiposActivoCompra { get; } =
-    [
-        ("MOBILIARIO", "Mobiliario", "2160", "2816", "6816"),
-        ("INFORMATICA", "Equipos para procesos de información", "2170", "2817", "6817"),
-    ];
-
-    /// <summary>Relleno de FacturasCompra.TipoFactura con la tabla inversa, en orden (cada uno solo toca las que siguen sin tipo).</summary>
-    private static readonly string[] RellenoTipoFactura =
-    [
-        "UPDATE FacturasCompra SET TipoFactura = 5 WHERE TipoFactura IS NULL AND TipoOperacion = 1 AND TipoProducto = 1",
-        "UPDATE FacturasCompra SET TipoFactura = 4 WHERE TipoFactura IS NULL AND TipoOperacion = 1",
-        "UPDATE FacturasCompra SET TipoFactura = 7 WHERE TipoFactura IS NULL AND TipoOperacion = 2 AND TipoProducto = 1",
-        "UPDATE FacturasCompra SET TipoFactura = 8 WHERE TipoFactura IS NULL AND TipoOperacion = 2",
-        "UPDATE FacturasCompra SET TipoFactura = 3 WHERE TipoFactura IS NULL AND InversionSujetoPasivo = True",
-        "UPDATE FacturasCompra SET TipoFactura = 1 WHERE TipoFactura IS NULL",
-    ];
 }
