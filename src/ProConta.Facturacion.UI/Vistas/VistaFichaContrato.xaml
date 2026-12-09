@@ -1,0 +1,363 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaFichaContrato"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Apartado" TargetType="TextBlock" BasedOn="{StaticResource Titulo.Tarjeta}">
+        <Setter Property="Margin" Value="0,14,0,8" />
+      </Style>
+      <Style x:Key="Clase.Pildora" TargetType="Border">
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="5,1" />
+        <Setter Property="Margin" Value="8,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Contrato.Generar" Command="{Binding GenerarCommand}" />
+    <pc:Atajo Id="Contrato.EnviarCorreo" Command="{Binding EnviarCorreoCommand}" />
+  </UserControl.InputBindings>
+
+  <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}">
+    <DockPanel>
+      <!-- Cabecera: título, estado, subtítulo y tipo de contrato -->
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Tipo de contrato" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox Width="220" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" DisplayMemberPath="Nombre" IsEnabled="{Binding PuedeEditar}"
+                      ToolTip="Cada tipo tiene su plantilla y sus valores por defecto (duración, preavisos, forma de pago, índice, IVA, fianza y gastos)" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
+            <Border Style="{StaticResource Pildora}" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding TextoEstadoContrato}" Style="{StaticResource Texto.Pildora}" />
+            </Border>
+            <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="12,0,0,0" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Pie: formato, generar, enviar, cancelar y guardar -->
+      <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <TextBlock Text="Formato" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <ComboBox Width="110" ItemsSource="{Binding Formatos_}" SelectedItem="{Binding Formato}" VerticalAlignment="Center"
+                      ToolTip="PDF para firmar tal cual; Word si hay que retocarlo a mano antes de firmar" />
+            <Button Content="Generar documento" Command="{Binding GenerarCommand}" Margin="8,0,0,0"
+                    ToolTip="{pc:Tecla Contrato.Generar, Texto='Guarda el contrato, genera el documento, lo guarda en el gestor documental vinculado al contrato, a los arrendatarios y al activo, y lo abre'}" />
+            <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0"
+                    ToolTip="{pc:Tecla Contrato.EnviarCorreo, Texto='Abre el correo con el documento adjunto para los emails de los arrendatarios'}" />
+            <Button Content="Cancelar" Command="{Binding DescartarCommand}" Margin="16,0,0,0" ToolTip="Vuelve a lo último guardado" />
+            <Button Content="Guardar" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Command="{Binding GuardarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
+                    ToolTip="Guarda el contrato; la primera vez crea su factura programada si la casilla está marcada" />
+          </StackPanel>
+          <TextBlock Text="{Binding InfoPie}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+        </DockPanel>
+      </Border>
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="560" MinWidth="420" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" MinWidth="420" />
+        </Grid.ColumnDefinitions>
+
+        <!-- IZQUIERDA: Datos, Cláusulas y Faltan -->
+        <TabControl Grid.Column="0" SelectedIndex="{Binding Pestana}" Margin="10,8,6,8">
+          <TabItem Header="Datos" ToolTip="Datos del contrato: se proponen desde el tipo, el activo y los terceros">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12,4,12,12" IsEnabled="{Binding PuedeEditar}">
+                <TextBlock Text="Inmueble" Style="{StaticResource Apartado}" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Abrir el activo" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirActivoCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                          ToolTip="Abre la ficha del activo: superficies, referencia catastral, cédula y certificado energético se completan allí" />
+                  <ComboBox x:Name="C_IdActivo" ItemsSource="{Binding Activos}" SelectedItem="{Binding Activo}" DisplayMemberPath="Rotulo"
+                            ToolTip="Solo se ofrecen los activos de los tipos que admite el tipo de contrato (vivienda o local)" />
+                </DockPanel>
+                <WrapPanel Margin="0,10,0,0">
+                  <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsLocal, Converter={StaticResource Visible}}">
+                    <TextBlock Text="Actividad a la que se destina" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_Actividad" Text="{Binding Actividad, UpdateSourceTrigger=PropertyChanged}" Width="500" MaxLength="200"
+                             ToolTip="El local solo puede usarse para esta actividad (cláusula de destino)" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsVivienda, Converter={StaticResource Visible}}">
+                    <TextBlock Text="Ocupantes máximos" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_Ocupantes" Text="{Binding Ocupantes, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right"
+                             ToolTip="Número máximo de personas que vivirán en la vivienda (cláusula opcional de ocupantes)" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <TextBlock Text="Arrendatarios" Style="{StaticResource Apartado}" />
+                <ItemsControl ItemsSource="{Binding Arrendatarios}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,6">
+                        <DockPanel>
+                          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Ficha" Style="{StaticResource Boton.Pequeno}" Command="{Binding AbrirCommand}" ToolTip="Abre la ficha del tercero: NIF, domicilio, teléfono, email e IBAN se completan allí" />
+                            <Button Content="Quitar" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarCommand}" Margin="6,0,0,0" ToolTip="Quita a este arrendatario del contrato" />
+                          </StackPanel>
+                          <StackPanel>
+                            <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding EsEmpresa, Converter={StaticResource Visible}}">
+                              <TextBlock Text="Firma por la empresa" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                              <ComboBox Width="260" ItemsSource="{Binding Representantes}" SelectedItem="{Binding Representante}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True"
+                                        TextSearch.TextPath="Nombre" ToolTip="Persona que firma en representación de la empresa; primero salen sus administradores y representantes" />
+                            </StackPanel>
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Añadir" Command="{Binding AnadirArrendatarioCommand}" Margin="8,0,0,0" ToolTip="Añade otro arrendatario al contrato; todos firman" />
+                  <ComboBox x:Name="C_Arrendatarios" ItemsSource="{Binding TercerosArrendatario}" SelectedItem="{Binding NuevoArrendatario}" DisplayMemberPath="Rotulo"
+                            IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Nombre"
+                            ToolTip="Escribe el principio del nombre para buscar el tercero; para la factura programada necesita el rol de cliente" />
+                </DockPanel>
+
+                <TextBlock Text="Avalistas" Style="{StaticResource Apartado}" />
+                <ItemsControl ItemsSource="{Binding Avalistas}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,0,0,6">
+                        <DockPanel>
+                          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Ficha" Style="{StaticResource Boton.Pequeno}" Command="{Binding AbrirCommand}" ToolTip="Abre la ficha del tercero" />
+                            <Button Content="Quitar" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarCommand}" Margin="6,0,0,0" ToolTip="Quita el avalista y su cláusula" />
+                          </StackPanel>
+                          <StackPanel>
+                            <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Añadir" Command="{Binding AnadirAvalistaCommand}" Margin="8,0,0,0"
+                          ToolTip="Añade un avalista: aparece en Reunidos, genera su cláusula de fianza solidaria y firma el contrato" />
+                  <ComboBox ItemsSource="{Binding TercerosAvalista}" SelectedItem="{Binding NuevoAvalista}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Nombre"
+                            ToolTip="Una persona física; un avalista no necesita el rol de cliente" />
+                </DockPanel>
+
+                <TextBlock Text="Fechas y duración" Style="{StaticResource Apartado}" />
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Firma" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_FechaFirma" Text="{Binding FechaFirma, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="dd/mm/aaaa" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Lugar de firma" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_LugarFirma" Text="{Binding LugarFirma, UpdateSourceTrigger=PropertyChanged}" Width="170" MaxLength="100" ToolTip="Población donde se firma («En …, a …»)" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Inicio" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_FechaInicio" Text="{Binding FechaInicio, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="dd/mm/aaaa: desde aquí corre el plazo y se emite la primera factura" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Duración (años)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_DuracionAnios" Text="{Binding Duracion, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Vencimiento" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBlock Text="{Binding Vencimiento}" Style="{StaticResource Calculado}" ToolTip="Inicio más la duración; lo calcula el programa" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Obligado cumplimiento (meses)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_MesesObligado" Text="{Binding MesesObligado, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" ToolTip="Meses en que el arrendatario no puede desistir" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Preaviso de renuncia (días)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_DiasPreaviso" Text="{Binding DiasPreaviso, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right"
+                             ToolTip="Un solo dato para todo el contrato: no puede contradecirse entre cláusulas" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Aviso de no prórroga (días)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_DiasAvisoNoProrroga" Text="{Binding DiasAvisoNoProrroga, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Juzgados de" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_Juzgado" Text="{Binding Juzgado, UpdateSourceTrigger=PropertyChanged}" Width="170" MaxLength="100"
+                             ToolTip="Población de los juzgados competentes; vacío, la del inmueble" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <TextBlock Text="Renta y pago" Style="{StaticResource Apartado}" />
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Renta mensual (€)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox x:Name="C_Renta" Text="{Binding Renta, UpdateSourceTrigger=LostFocus}" Width="110" TextAlignment="Right" ToolTip="Renta mensual sin IVA; sale en cifra y en letra" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Forma de pago" Style="{StaticResource Etiqueta.Campo}" />
+                    <ComboBox x:Name="C_FormaDePago" Width="190" ItemsSource="{Binding FormasPago}" SelectedItem="{Binding FormaPago}"
+                              ToolTip="Con recibo domiciliado (SEPA) sale la autorización de cargo; con transferencia, la cuenta de la sociedad" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Índice de revisión" Style="{StaticResource Etiqueta.Campo}" />
+                    <ComboBox Width="120" ItemsSource="{Binding Indices}" SelectedItem="{Binding Indice}" ToolTip="El mismo índice que usará la factura programada para revisar la renta cada año" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="IVA y retención" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBlock Text="{Binding TextoIva}" Style="{StaticResource Calculado}" ToolTip="Vienen del tipo de contrato" />
+                  </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="Gastos a cargo del arrendatario" Style="{StaticResource Etiqueta.Campo}" />
+                <ItemsControl ItemsSource="{Binding Gastos}" Margin="0,0,0,8">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><CheckBox Content="{Binding Texto}" IsChecked="{Binding Marcado}" Margin="0,0,16,4" ToolTip="Marcado: lo paga el arrendatario; sin marcar, el arrendador" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Fianza y garantías" Style="{StaticResource Apartado}" />
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Fianza legal (mensualidades)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox Text="{Binding Fianza, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Garantía adicional (mensualidades)" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBox Text="{Binding Garantia, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" ToolTip="0 si no hay garantía adicional (su cláusula no sale)" />
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
+                    <TextBlock Text="Importe total" Style="{StaticResource Etiqueta.Campo}" />
+                    <TextBlock Text="{Binding TextoFianza}" Style="{StaticResource Calculado}" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <TextBlock Text="Factura programada" Style="{StaticResource Apartado}" />
+                <CheckBox IsChecked="{Binding CrearProgramada}" IsEnabled="{Binding PuedeCrearProgramada}"
+                          ToolTip="Al guardar por primera vez, crea la factura programada mensual del contrato (día 1, desde el inicio) y la enlaza; nunca se crea otra">
+                  <TextBlock Text="Crear la factura programada al guardar el contrato" />
+                </CheckBox>
+                <TextBlock Text="{Binding TextoProgramada}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="22,4,0,0" />
+                <Button Content="Ver la factura programada" Style="{StaticResource Boton.Enlace}" Command="{Binding VerProgramadaCommand}" HorizontalAlignment="Left" Margin="22,4,0,0"
+                        Visibility="{Binding TieneProgramada, Converter={StaticResource Visible}}" ToolTip="Abre la factura programada del contrato" />
+
+                <TextBlock Text="Notas internas" Style="{StaticResource Apartado}" />
+                <TextBox Text="{Binding Notas, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" ToolTip="Notas para la gestión; no salen en el documento" />
+                <TextBlock Text="{Binding TextoGenerado}" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,0" Visibility="{Binding TextoGenerado, Converter={StaticResource Visible}}" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <TabItem Header="Cláusulas" ToolTip="Qué cláusulas lleva este contrato y las escritas solo para él">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12,8">
+                <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,8"
+                           Text="FIJA sale siempre · OPCIONAL la marcas tú · AUTO sale según un dato del contrato · PROPIA escrita solo para este contrato. Los textos de la biblioteca no se cambian aquí: así todos los contratos del mismo tipo dicen lo mismo." />
+                <ItemsControl ItemsSource="{Binding Bloques}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,10">
+                        <StackPanel>
+                          <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Añadir cláusula propia" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirPropiaCommand}"
+                                    ToolTip="Escribe una cláusula solo para este contrato, dentro de este bloque" />
+                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          </DockPanel>
+                          <ItemsControl ItemsSource="{Binding Clausulas}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                  <Border DockPanel.Dock="Right" Style="{StaticResource Clase.Pildora}"><TextBlock Text="{Binding Clase}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                  <CheckBox IsChecked="{Binding Marcada}" IsEnabled="{Binding EsOpcional}" ToolTip="{Binding Ayuda}" VerticalAlignment="Top">
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Nombre}" TextWrapping="Wrap" />
+                                      <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextWrapping="Wrap"
+                                                 Visibility="{Binding Explicacion, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                  </CheckBox>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <ItemsControl ItemsSource="{Binding Propias}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Border BorderBrush="{StaticResource Pincel.Ambar}" BorderThickness="3,0,0,0" Padding="8,4" Margin="0,6,0,0">
+                                  <StackPanel>
+                                    <DockPanel>
+                                      <Button DockPanel.Dock="Right" Content="Quitar" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarCommand}" Margin="6,0,0,0" ToolTip="Quita esta cláusula propia" />
+                                      <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" MaxLength="120" ToolTip="Nombre para reconocerla; no sale en el documento" />
+                                    </DockPanel>
+                                    <TextBox Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=300}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" Margin="0,4,0,0"
+                                             ToolTip="Texto de la cláusula, tal como saldrá en el contrato" />
+                                  </StackPanel>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <TabItem Header="{Binding TextoPestanaFaltan}" ToolTip="Datos que el contrato necesita y aún no están">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12,8">
+                <Button Content="Volver a leer los datos" Command="{Binding ReleerDatosCommand}" HorizontalAlignment="Left" Margin="0,0,0,10"
+                        ToolTip="Vuelve a leer el activo, los terceros y la sociedad después de completarlos en sus fichas" />
+                <pc:Nota Tipo="Info" Visibility="{Binding HayFaltan, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+                  <TextBlock Text="No falta ningún dato. El contrato se puede generar." TextWrapping="Wrap" />
+                </pc:Nota>
+                <ItemsControl ItemsSource="{Binding Faltan}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="0,6">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Content="{Binding TextoBoton}" Style="{StaticResource Boton.Pequeno}" Command="{Binding CompletarCommand}" VerticalAlignment="Center"
+                                  ToolTip="Lleva a donde se completa el dato; queda guardado allí para los contratos siguientes" />
+                          <StackPanel>
+                            <TextBlock Text="{Binding Etiqueta}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Donde}" Style="{StaticResource Texto.Apagado}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,12,0,0"
+                           Text="Lo que falta se completa donde vive el dato (el activo, el tercero o la sociedad) y queda guardado allí para los contratos siguientes. Con datos pendientes el documento sale con la marca «BORRADOR»." />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
+
+        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+                      ToolTip="Arrastra para repartir el ancho entre los datos y el documento" />
+
+        <!-- DERECHA: el documento en vivo -->
+        <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}">
+          <DockPanel DockPanel.Dock="Top" Margin="14,10">
+            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Resaltar}" Content="Resaltar datos y cláusulas propias"
+                      ToolTip="Marca en amarillo lo que viene de los datos y con una raya naranja las cláusulas propias; no sale en el documento final" />
+            <TextBlock Text="Documento" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ResumenDocumento}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" />
+          </DockPanel>
+          <Border Background="White" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" Margin="14,0,14,14">
+            <FlowDocumentScrollViewer x:Name="Previa" VerticalScrollBarVisibility="Auto" IsToolBarVisible="False" />
+          </Border>
+        </DockPanel>
+      </Grid>
+    </DockPanel>
+  </pc:VistaEstado>
+</UserControl>
