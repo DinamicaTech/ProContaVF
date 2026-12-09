@@ -1,12 +1,11 @@
 ---
 title: Zona fiscal del proveedor
-status: draft
 depends_on: [terceros/tercero, terceros/roles, compras/factura-compra/tipo-de-operacion, datos/esquema, compras/pantallas, pantalla-de-inicio]
 threads:
   - 2026-12-09 09:47 · Añadir la zona fiscal del proveedor | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GKkZkHZ3MDh5bBnkAofJQsr
 ---
 ## Summary
-Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceuta y Melilla; Unión Europea; Fuera de la UE) que decide qué tipos de factura de compra se ofrecen (compras/factura-compra/tipo-de-operacion). Hoy el país del tercero no sirve: 291 de 370 proveedores no lo tienen y el resto lleva códigos mezclados (2026-12-07). Entrega 1 de los tipos de factura de compra: programada (esquema 112, `Terceros.ZonaFiscal`; propuesta en `ZonasFiscales.Proponer`, src/ProConta.Nucleo/Identificacion/ZonaFiscal.cs), pendiente de que el propietario la valide.
+Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceuta y Melilla; Unión Europea; Fuera de la UE) que decide qué tipos de factura de compra se ofrecen (compras/factura-compra/tipo-de-operacion). Hoy el país del tercero no sirve: 291 de 370 proveedores no lo tienen y el resto lleva códigos mezclados (2026-12-07). Entrega 1 de los tipos de factura de compra: hecha y validada (esquema 112, `Terceros.ZonaFiscal`; propuesta en `ZonasFiscales.Proponer`, src/ProConta.Nucleo/Identificacion/ZonaFiscal.cs).
 **Aceptación:** el alta de un proveedor no se guarda sin zona fiscal y la propone sola por el NIF (y por el código postal en Canarias, Ceuta y Melilla); la ficha de compras la enseña y deja cambiarla; tras la migración, cada proveedor existente tiene la zona que dan su NIF, su VIES y su código postal, y los que no se pueden deducir quedan listados para elegirla a mano.
 
 ## Decisions
@@ -19,6 +18,7 @@ Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceu
 - 2026-12-09 09:47 · Compras (compras/pantallas): el diálogo «Dar de alta el proveedor» pide el código postal y la zona fiscal (obligatoria, propuesta por el NIF y el código postal mientras no se elija); `ServicioAltaProveedorCompra.AltaAsync` la guarda (en un tercero que ya existía, la elegida sustituye a la suya) y falla con «AltaProveedor.SinZonaFiscal» si no la hay. La ficha de la factura enseña la zona bajo el proveedor en un desplegable que la cambia en su tercero al momento (`ZonaFiscalAsync`), con «Sin zona: elígela» si no tiene.
 - 2026-12-09 09:47 · Inicio (pantalla-de-inicio): aviso de salud «N proveedores sin zona fiscal» (`RevisionProveedoresSinZona`) con los proveedores activos de la empresa sin zona (hasta 10 nombres con su NIF) y el botón que abre Datos maestros › Terceros; no abre cada ficha.
 - 2026-12-09 11:40 · El aviso de Inicio solo lista los proveedores sin zona con alguna factura de compra en el ejercicio de trabajo (petición del propietario, 2026-12-09 11:36), con el mismo filtro de ejercicio que Compras › Facturas recibidas y sin las duplicadas; ya no mira la cuenta del proveedor en la empresa ni si está activo. Sustituye al criterio «proveedores activos de la empresa» del 09:47.
+- 2026-12-09 12:38 · Validado por el propietario (2026-12-09 12:37, «Ok, fusiona»): el nodo deja de ser borrador. El aviso no salía en Inicio porque la fuente compartida de la salud no pasaba la consulta; corregido antes de validar.
 
 ## Requirements
 - 2026-12-07 11:15 · Supongo que un sitio es en la pantalla de alta de proveedor y que sea un dato obligatorio (que puede venir pre-rellenado si por el CIF sabemos el país).
@@ -27,4 +27,5 @@ Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceu
 - 2026-12-08 16:50 · Arranca la zona fiscal
 - 2026-12-09 09:39 · Ok, adelante
 - 2026-12-09 11:36 · En inicio no encuentro el aviso de proveedores sin zona fiscal. Entiendo que este aviso es solo de proveedores de los que hay alguna factura en este ejercicio.
+- 2026-12-09 12:37 · Ok, fusiona
 
