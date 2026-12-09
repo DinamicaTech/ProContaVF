@@ -164,6 +164,12 @@ public static class ProveedoresOrganizacion
                 Ayuda = "Cuenta en la que se domicilian los modelos de la AEAT que salen a ingresar (el 303 y los demás que se presenten desde el programa), " +
                     "por ejemplo ES91 2100 0418 4502 0005 1332. Si es de una entidad que no colabora con la AEAT, el cargo puede tener comisiones.",
             },
+            new("ImporteMinimoActivar", "Importe mínimo para activar (€)", TipoCampo.Importe)
+            {
+                Grupo = "cuentas", Ancho = "xs", Sinonimos = ["activo", "activar", "inmovilizado", "300"],
+                Ayuda = "Una factura de compra con cuenta del grupo 2 y base mayor que este importe sale marcada como activo («¿Es activo?») y pide el asistente; " +
+                    "por debajo va al gasto. 300 € por defecto (activos/alta-desde-compra).",
+            },
             .. CuentasCorreccion(),
             Ruta("RutaDocumentos", "Carpeta de documentos") with
             {
