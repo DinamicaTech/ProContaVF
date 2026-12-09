@@ -5,6 +5,7 @@ depends_on: [compras/factura-compra, compras/pantallas, terceros/roles, contabil
 threads:
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
   - 2026-12-08 16:40 · Tipos de factura de compra (debate) | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4qCRo1Z5uTCRyxj3DNEXab
+  - 2026-12-09 12:49 · Programar tipos de operación y alta de activos en compras | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHxqTvDj11pewujAyw94Rqt
 mockups:
   - 2026-12-07 11:27 · Ficha de factura recibida por tipo | https://claude.ai/artifact/Vt3Upy1STgNDGALTv4qu4i | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4qCRo1Z5uTCRyxj3DNEXab | mockups/tipos-factura-compra.png
 ---
@@ -22,6 +23,8 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-08 16:40 · Campos antiguos (`TipoOperacion`, `TipoProducto`, `InversionSujetoPasivo`): se conservan para informes, filtros e histórico y se calculan del tipo al guardar, desde un único sitio del código: Nacional 0/del proveedor/No; Ticket 0/Bienes/No; Nacional con ISP 0/del proveedor/Sí; Despacho de aduanas 0/Servicios/No; Intra bienes 1/Bienes/No; Intra servicios 1/Servicios/No; Con IVA de otro país 1/del proveedor/No; Servicios de fuera de la UE 2/Servicios/Sí; Importación de bienes 2/Bienes/Sí (en importación esa casilla significa «sin IVA»). La pantalla solo edita el tipo. La migración rellena `TipoFactura` de las facturas existentes con la tabla al revés; lo que no se puede deducir (ticket, despacho, IVA de otro país) queda como Nacional, Intracomunitaria o Importación sin tocar lo contabilizado.
 - 2026-12-08 16:40 · Libro de IVA: sus campos (operación, bien o servicio, ISP) se calculan del tipo al exportar, no de los campos antiguos, para que «Servicios de fuera de la UE» vaya como interior con ISP (casillas 12-13 y 28-29). «Con IVA de otro país» y el ticket sin NIF no generan registro; el aviso del 303 de «asiento sin libro de IVA» los excluye (Derived en modelo-303).
 - 2026-12-08 16:40 · Imputación: casilla «¿Es activo?» justo antes de la cuenta, con un botón «Asistente…» y un tooltip que explique qué se considera activo; el asistente y lo que crea son de activos/alta-desde-compra. La casilla sale marcada si la cuenta propuesta es del grupo 2 y la base supera el «Importe mínimo para activar» de la sociedad (300 € por defecto). Con la casilla marcada y el asistente sin terminar, la cuenta queda pendiente y la factura no se puede exportar. A efectos de IVA, bien de inversión solo desde 3.005,06 € de base (art. 108 LIVA).
+
+- 2026-12-09 12:49 · Entregas 2 y 3 se programan juntas en una sola PR (caso b), desde el hilo «Programar tipos de operación y alta de activos en compras»; la 4 la lleva otro hilo y este no toca el cálculo de casillas del 303. Desglose aprobado por el propietario (2026-12-09 12:49) con tres precisiones: el Ticket lleva la marca «Lleva nuestro NIF» (`FacturasCompra.LlevaNuestroNif`), marcada por defecto si el PDF trae el NIF de la sociedad; sin ella el ticket va todo a gasto y sin libro de IVA. La cuenta del IVA intracomunitario cobrado por error es un parámetro del ejercicio (Parámetros y tablas › Ejercicios, con «Auto» = 6290900), como las demás cuentas de proceso. Los tipos de activo 216 y 217 los crea la migración (activos/alta-desde-compra).
 
 ## Requirements
 - 2026-12-06 10:05 · Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
@@ -42,6 +45,10 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-08 16:29 · Cuenta 63420: Mejor una cuenta de gasto 629 ya que la 6342 es para ajustes de IVA de inversiones
 - 2026-12-08 16:29 · Rectificativas y abonos: El abono se contabiliza por sus importes completos.
 - 2026-12-08 16:29 · Es correcto si por pasar a gasto entendemos mantener la misma cuenta de gasto que la factura (no una 6341)
+
+- 2026-12-09 12:45 · Arranca las entregas 2-3 y 4 de compras
+- 2026-12-09 12:49 · answer: marca «Lleva nuestro NIF» en tickets, marcada si el PDF trae nuestro NIF → Ok
+- 2026-12-09 12:49 · answer: cuenta 6290900 de IVA cobrado por error → Ok, como parámetro
 
 ## Hand-over
 - 2026-12-08 16:40 · Debate cerrado y validado. Queda programar la entrega 2 (este nodo) cuando esté la 1 (terceros/tercero/zona-fiscal): enumerado y columnas nuevas con su migración, botones de tipo y propuesta en la ficha, asiento y libro de IVA por tipo, 349 por tipo, aviso del 303, filtros y aviso V1 del informe de la gestoría.
