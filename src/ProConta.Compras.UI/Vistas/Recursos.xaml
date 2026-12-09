@@ -61,5 +61,18 @@
   </Style>
 
   <!-- Pestaña de la lista (Pendientes / Contabilizadas / Todas): segmento con el aspecto del selector segmentado. -->
+  <!-- Botón de tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09): rectangular como «Guardar»; el elegido, en marino. -->
+  <Style x:Key="Boton.TipoFactura" TargetType="Button" BasedOn="{StaticResource Boton.Pequeno}">
+    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Elegido}" Value="True">
+        <Setter Property="Background" Value="{StaticResource Pincel.Marino}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Marino}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
   <Style x:Key="Pestana.Lista" TargetType="RadioButton" BasedOn="{StaticResource Segmento}" />
 </ResourceDictionary>

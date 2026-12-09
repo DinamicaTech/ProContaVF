@@ -65,7 +65,7 @@
           </Grid>
           <ComboBox Width="170" Margin="0,0,10,0" ItemsSource="{Binding OpcionesRapidas}" SelectedItem="{Binding FiltroRapido}" ToolTip="{Binding FiltroRapido.Ayuda}" VerticalAlignment="Center" />
           <Button x:Name="BotonFiltro" Content="{Binding TextoBotonFiltro}" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.funnel}" VerticalAlignment="Center" Margin="0,0,10,0"
-                  Click="BotonFiltro_Click" ToolTip="Filtra por tipo de operación (se suman entre sí), retención, suplidos, inversión del sujeto pasivo y rectificativas (se exigen a la vez)" />
+                  Click="BotonFiltro_Click" ToolTip="Filtra por tipo de factura (se suman entre sí), activos, retención, suplidos, inversión del sujeto pasivo y rectificativas (se exigen a la vez)" />
           <Popup x:Name="PopupFiltro" PlacementTarget="{Binding ElementName=BotonFiltro}" StaysOpen="False" AllowsTransparency="True">
             <Border Background="White" BorderBrush="{StaticResource Pincel.Linea3}" BorderThickness="1" CornerRadius="{StaticResource Radio.Menu}" Padding="12,10" Margin="0,4,8,8"
                     Effect="{StaticResource Sombra.Menu}">
@@ -380,17 +380,29 @@
                             </StackPanel>
                           </Grid>
                           <TextBlock Text="{Binding ErrorFecha}" Foreground="{StaticResource Pincel.RojoError}" Visibility="{Binding ErrorFecha, Converter={StaticResource Visible}}" Margin="0,4,0,0" />
-                          <Grid Margin="0,10,0,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <StackPanel>
-                              <TextBlock Text="Operación" Style="{StaticResource Etiqueta.Campo}" />
-                              <ComboBox ItemsSource="{Binding Operaciones}" SelectedItem="{Binding Operacion}" IsEnabled="{Binding Editable}" ToolTip="Nacional, intracomunitaria o importación" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                              <TextBlock Text="Producto" Style="{StaticResource Etiqueta.Campo}" />
-                              <ComboBox ItemsSource="{Binding Productos}" SelectedItem="{Binding Producto}" IsEnabled="{Binding Editable}" ToolTip="Servicios o bienes" />
-                            </StackPanel>
-                          </Grid>
+                          <!-- Tipo de factura (compras/factura-compra/tipo-de-operacion): los de la zona del proveedor; el panel no cambia de ancho, los botones bajan de línea. -->
+                          <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="Tipo de factura" Style="{StaticResource Etiqueta.Campo}"
+                                       ToolTip="El tipo decide el asiento, el libro de IVA y los modelos: se propone por la zona fiscal del proveedor, su última factura, la cuenta y el IVA del PDF" />
+                            <ItemsControl ItemsSource="{Binding BotonesTipo}" Focusable="False" AutomationProperties.Name="Tipo de factura">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Button Content="{Binding Texto}" ToolTip="{Binding Ayuda}" Style="{StaticResource Boton.TipoFactura}" CommandParameter="{Binding}"
+                                          Command="{Binding DataContext.ElegirTipoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{Binding TextoVerTodosTipos}" Style="{StaticResource Boton.Enlace}" HorizontalAlignment="Left" Command="{Binding VerTodosTiposCommand}"
+                                    Visibility="{Binding PuedeVerTodosTipos, Converter={StaticResource Visible}}"
+                                    ToolTip="Enseña también los tipos de las otras zonas fiscales (por ejemplo, un proveedor español que factura un DUA). Elegir uno no cambia la zona del proveedor" />
+                            <TextBlock Text="{Binding MotivoTipo}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Visibility="{Binding HayMotivoTipo, Converter={StaticResource Visible}}" ToolTip="Por qué se ha propuesto este tipo; elige otro botón si no es el correcto" />
+                            <CheckBox Content="El proveedor ha cobrado IVA por error" IsChecked="{Binding IvaCobradoPorError}" IsEnabled="{Binding Editable}" Margin="0,6,0,0"
+                                      Visibility="{Binding EsIntracomunitaria, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaIvaPorError}" ToolTipService.ShowOnDisabled="True" />
+                            <CheckBox Content="Lleva nuestro NIF" IsChecked="{Binding LlevaNuestroNif}" IsEnabled="{Binding Editable}" Margin="0,6,0,0"
+                                      Visibility="{Binding EsTicket, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaLlevaNuestroNif}" ToolTipService.ShowOnDisabled="True" />
+                          </StackPanel>
                           <StackPanel Margin="0,10,0,0">
                             <TextBlock Text="Rectifica a la factura" Style="{StaticResource Etiqueta.Campo}" />
                             <ComboBox ItemsSource="{Binding Rectificables}" SelectedItem="{Binding Rectifica}" IsEnabled="{Binding Editable}"
@@ -402,6 +414,16 @@
                       <Border Style="{StaticResource Tarjeta.Compra}">
                         <StackPanel>
                           <TextBlock Text="Imputación" Style="{StaticResource Titulo.Tarjeta}" />
+                          <!-- ¿Es activo? (activos/alta-desde-compra): marcarla abre el asistente que da de alta el activo y pone su subcuenta. -->
+                          <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Asistente…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AsistenteActivoCommand}"
+                                    Visibility="{Binding EsActivo, Converter={StaticResource Visible}}"
+                                    ToolTip="Abre el asistente del activo: qué es (activo nuevo, mejora de uno que ya tienes o no es un activo), sus datos y la revisión antes de crearlo" />
+                            <CheckBox Content="¿Es activo?" IsChecked="{Binding EsActivo}" IsEnabled="{Binding Editable}" VerticalAlignment="Center"
+                                      ToolTip="{Binding AyudaEsActivo}" ToolTipService.ShowOnDisabled="True" />
+                          </DockPanel>
+                          <TextBlock Text="Falta terminar el asistente del activo: hasta entonces la factura no tiene cuenta y no se puede exportar." Foreground="{StaticResource Pincel.RojoError}"
+                                     TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding CuentaPendienteActivo, Converter={StaticResource Visible}}" />
                           <TextBlock Text="Cuenta de gasto" Style="{StaticResource Etiqueta.Campo}" />
                           <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.search}" Margin="6,0,0,0"
@@ -483,19 +505,33 @@
                                     Command="{Binding DataContext.AnadirTipoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Añade otro tipo de IVA a la factura" />
                           </StackPanel>
 
-                          <!-- Importación: un solo importe (el IVA de aduanas va en el DUA, que es otra factura) -->
+                          <!-- Importación de bienes: un solo importe sin IVA (el IVA de aduanas lo trae el DUA del transitario, que es otra factura) -->
                           <StackPanel Visibility="{Binding EsImportacion, Converter={StaticResource Visible}}" Margin="0,0,0,8">
                             <TextBlock Text="Importe" Style="{StaticResource Etiqueta.Campo}" />
                             <TextBox Text="{Binding ImporteUnico, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}" Tag="base" GotKeyboardFocus="Campo_GotKeyboardFocus"
                                      ToolTip="Importe de la factura de importación, sin desglose de IVA" />
                             <TextBlock Text="En importación no hay desglose de IVA: el IVA de aduanas lo trae el DUA, que es una factura aparte del transitario." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                            <CheckBox Content="Con IVA de importación" IsChecked="{Binding ConIvaImportacion}" IsEnabled="{Binding Editable}" Margin="0,8,0,0"
-                                      ToolTip="Marcada, el 21 % (tipo general) del importe va a la 472 de importación. Sin marcar, la factura no lleva IVA y todo el importe va al gasto." />
                           </StackPanel>
 
-                          <CheckBox Content="Inversión del sujeto pasivo" IsChecked="{Binding Isp}" IsEnabled="{Binding PuedeMarcarIsp}" Margin="0,0,0,8"
-                                    Visibility="{Binding MuestraIsp, Converter={StaticResource Visible}}"
-                                    ToolTip="{Binding AyudaIsp}" ToolTipService.ShowOnDisabled="True" />
+                          <!-- Despacho de aduanas: honorarios del agente arriba; el DUA (IVA de importación) y los aranceles aquí. -->
+                          <StackPanel Visibility="{Binding EsDespacho, Converter={StaticResource Visible}}" Margin="0,0,0,8">
+                            <TextBlock Text="DUA" Style="{StaticResource Etiqueta.Campo}" />
+                            <Grid>
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                              <TextBox Text="{Binding NumeroDua, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" IsReadOnly="{Binding SoloLectura}" MaxLength="40"
+                                       ToolTip="Número del DUA: es el número de factura del registro de importación en el libro de IVA" />
+                              <TextBox Grid.Column="2" Text="{Binding BaseDua, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}"
+                                       ToolTip="Base del IVA de importación (valor en aduana + aranceles): sale en el libro de IVA, no en el total" />
+                              <TextBox Grid.Column="4" Text="{Binding CuotaDua, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}"
+                                       ToolTip="IVA de importación que ha pagado el agente: va a la 472 de importación (4724021) y suma al total" />
+                            </Grid>
+                            <TextBlock Text="Número · base · IVA" Style="{StaticResource Texto.Apagado}" Margin="0,2,0,6" />
+                            <DockPanel>
+                              <TextBlock Text="Aranceles" Style="{StaticResource Etiqueta.Campo}" Width="110" VerticalAlignment="Center" />
+                              <TextBox Text="{Binding Aranceles, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}"
+                                       ToolTip="Derechos arancelarios del DUA: son más coste de la compra (van a compras, 6020000) y suman al total" />
+                            </DockPanel>
+                          </StackPanel>
                           <DockPanel Margin="0,0,0,8">
                             <TextBlock Text="Retención" Style="{StaticResource Etiqueta.Campo}" Width="110" VerticalAlignment="Center" />
                             <ComboBox ItemsSource="{Binding TiposRetencion}" SelectedItem="{Binding TipoRetencion}" IsEnabled="{Binding Editable}"

@@ -16,6 +16,7 @@ namespace ProConta.Compras.UI.VistaModelos;
 /// (compras/facturas-recurrentes-pendientes).
 /// <c>PendientesBanco</c>: Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco).
 /// <c>FacturasCorreo</c>: Facturas en el correo (integraciones/eudora-quickmail).
+/// <c>Activos</c>: el asistente de «¿Es activo?» de la ficha (activos/alta-desde-compra).
 /// </summary>
 public sealed record ServiciosCompras(
     ServicioFacturasCompra Facturas,
@@ -35,7 +36,8 @@ public sealed record ServiciosCompras(
     ProConta.Contabilidad.Asientos.IAsientosBancoEnlazados? AsientosBanco = null,
     ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null,
     AccesosPendientesBanco? PendientesBanco = null,
-    AccesosFacturasCorreo? FacturasCorreo = null);
+    AccesosFacturasCorreo? FacturasCorreo = null,
+    ProConta.Activos.Gestion.ServicioActivos? Activos = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
 public interface IDialogosCompras : IDialogosBase
@@ -103,6 +105,9 @@ public interface IDialogosCompras : IDialogosBase
 
     /// <summary>«Ver el correo completo…»: cabecera, cuerpo (texto, nunca se ejecuta nada) y adjuntos del correo.</summary>
     void MostrarCorreo(ProConta.Compras.Integraciones.CorreoCompleto correo, string cuenta);
+
+    /// <summary>Asistente de «¿Es activo?» (activos/alta-desde-compra): tres pasos; true si terminó con el botón final (lo hace <c>asistente.Confirmar</c>).</summary>
+    bool AsistenteActivo(AsistenteActivoCompraVM asistente);
 }
 
 /// <summary>

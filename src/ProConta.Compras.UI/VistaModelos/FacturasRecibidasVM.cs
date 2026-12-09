@@ -13,7 +13,7 @@ using ProConta.UI.Base.Modelos;
 
 namespace ProConta.Compras.UI.VistaModelos;
 
-/// <summary>Una fila del filtro de la lista (botón «Filtro»): los tipos de operación se suman entre sí; el resto se exige a la vez.</summary>
+/// <summary>Una fila del filtro de la lista (botón «Filtro»): los tipos de factura se suman entre sí; el resto se exige a la vez.</summary>
 public sealed class CriterioFiltroVM(string texto, string clave, bool esOperacion, Action cambio) : ModeloVista
 {
     private bool _marcado;
@@ -81,7 +81,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         _pestanaLista = prueba ? "todas" : "pendientes";
         Filtros =
         [
-            new("Nacionales", "nac", true, Filtrar), new("Intracomunitarias", "int", true, Filtrar), new("Extranjeras (importación)", "imp", true, Filtrar),
+            // Un filtro por tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09); se suman entre sí.
+            .. TiposFacturaCompra.Todos.Select(t => new CriterioFiltroVM(TiposFacturaCompra.Texto(t), ClaveTipo(t), true, Filtrar)),
+            new("Marcadas como activo", "act", false, Filtrar),
             new("Con retención", "ret", false, Filtrar), new("Con suplidos", "sup", false, Filtrar), new("Con inversión del sujeto pasivo", "isp", false, Filtrar),
             new("Rectificativas y abonos", "rect", false, Filtrar), new("Recibidas por email", "email", false, Filtrar),
             new("Contabilizadas hoy", "hoy", false, Filtrar) { Visible = false }
@@ -335,7 +337,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         };
         if (!ok) return false;
         var ops = Filtros.Where(x => x.EsOperacion && x.Marcado).Select(x => x.Clave).ToList();
-        if (ops.Count > 0 && !ops.Contains(d.Operacion switch { OperacionCompra.Intracomunitaria => "int", OperacionCompra.Importacion => "imp", _ => "nac" })) return false;
+        if (ops.Count > 0 && !ops.Contains(ClaveTipo(d.TipoFactura))) return false;
         foreach (var x in Filtros.Where(x => !x.EsOperacion && x.Marcado && x.Visible))
         {
             var cumple = x.Clave switch
@@ -343,6 +345,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 "ret" => d.TieneRetencion,
                 "sup" => (d.Suplido ?? 0m) != 0m,
                 "isp" => d.InversionSujetoPasivo,
+                "act" => d.EsActivo,
                 "rect" => d.EsRectificativa || _datos.Any(o => o.IdRegistroFacturaRectificada == d.IdRegistro),
                 "email" => d.OrigenDocumento == OrigenesDocumento.Email,
                 // Exportadas hoy desde ProContaVF (compras/pantallas 2026-11-07): las del ERP no tienen hora de exportación.
@@ -353,6 +356,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         return true;
     }
+
+    private static string ClaveTipo(TipoFacturaCompra t) => "t" + ((byte)t).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private void Filtrar() => Filtrar(null);
 
@@ -603,6 +608,131 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
     }
 
+    // ---------- ¿Es activo? (activos/alta-desde-compra 2026-12-09) ----------
+
+    private decimal? _importeMinimo;
+
+    private async Task PonerImporteMinimoAsync(FichaCompraVM ficha)
+    {
+        try
+        {
+            _importeMinimo ??= await _s.Facturas.ImporteMinimoActivarAsync(_s.Trabajo.IdSociedad);
+            ficha.ImporteMinimoActivar = _importeMinimo.Value;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Sin el importe de la empresa se queda el de siempre (300 €): solo cambia la propuesta de la casilla.
+        }
+    }
+
+    private static Error ErrorExportada(FichaCompraVM ficha, string accion) => new("Compras.ActivoExportada",
+        $"No puedo {accion} en una factura ya exportada.", ficha.Factura.Rotulo,
+        "El activo cambia la cuenta de la factura, y con ella su asiento.",
+        "Pulsa «Deshacer exportación», cambia la casilla «¿Es activo?» y vuelve a exportar la factura.");
+
+    /// <summary>
+    /// Marcar «¿Es activo?» o «Asistente…»: abre el asistente de tres pasos; al terminar, el activo (nuevo o el que mejora) queda enlazado a la factura y
+    /// la factura toma su subcuenta de valor, guardado al momento.
+    /// </summary>
+    private async Task AbrirAsistenteActivoAsync(FichaCompraVM ficha)
+    {
+        if (_s.Activos is not { } activos) return;
+        if (ficha.Factura.Contabilizada)
+        {
+            MostrarErrores("No he abierto el asistente del activo", [ErrorExportada(ficha, "dar de alta un activo")]);
+            ficha.NoEsActivo();
+            return;
+        }
+        if (ficha.IdActivo is not null)
+        {
+            _modulo.Avisar("Esta factura ya tiene su activo: para cambiarlo, desmarca «¿Es activo?» y vuelve a marcarla.");
+            return;
+        }
+        AsistenteActivoCompraVM asistente;
+        try
+        {
+            var tipos = await activos.TiposAsync();
+            var centros = await activos.CentrosAsync(_s.Trabajo.IdSociedad);
+            var lista = await activos.ActivosParaMejoraAsync(_s.Trabajo.IdSociedad);
+            var nombre = ficha.ConceptoAbreviado.Length > 0 ? ficha.ConceptoAbreviado : ficha.ConceptoFactura.Length > 0 ? ficha.ConceptoFactura : ficha.NombreProveedor;
+            asistente = new AsistenteActivoCompraVM(ficha.Factura.Rotulo, tipos, centros, lista, nombre.Trim(), Texto.LeerFechaHora(ficha.Fecha), ficha.BaseCalculada,
+                ficha.CentroCoste?.Valor, ficha.CodigoCuentaGasto);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MostrarErrores("No he abierto el asistente del activo", [ErrorDeExcepcion.Explicar(ex, "Compras.AsistenteActivo", "No he podido leer los tipos de activo y los centros de coste.", CausaBd,
+                "Vuelve a marcar la casilla; si se repite, da de alta el activo en Activos y elige su subcuenta como cuenta de la factura.", ficha.Factura.Rotulo)]);
+            return;
+        }
+        asistente.Confirmar = async a =>
+        {
+            try
+            {
+                if (a.QueEs == Activos.Gestion.QueEsLaCompra.NoEsActivo)
+                {
+                    ficha.NoEsActivo();
+                    await _s.Facturas.EnlazarActivoAsync(ficha.Factura.IdRegistro, false, null, ficha.Factura.CuentaGasto);
+                    return null;
+                }
+                var r = a.QueEs == Activos.Gestion.QueEsLaCompra.Mejora
+                    ? await activos.MejoraDesdeCompraAsync(_s.Trabajo, a.ActivoMejora!.IdActivo)
+                    : await activos.AltaDesdeCompraAsync(_s.Trabajo, a.Datos(ficha.Factura.IdRegistro));
+                if (!r.EsCorrecto) return string.Join(" ", r.Errores.Select(e => e.Mensaje + (e.AccionCorrectora is { } h ? " " + h : "")));
+                await _s.Facturas.EnlazarActivoAsync(ficha.Factura.IdRegistro, true, r.Valor.IdActivo, r.Valor.Cuenta);
+                ficha.ActivoCreado(r.Valor.IdActivo, r.Valor.Cuenta, r.Valor.NombreCuenta);
+                _modulo.Avisar(a.QueEs == Activos.Gestion.QueEsLaCompra.Mejora
+                    ? $"Factura enlazada al activo {a.ActivoMejora!.Codigo}: su cuenta es ahora {r.Valor.Cuenta}."
+                    : $"Activo {a.Codigo} dado de alta con su plan y sus subcuentas: la cuenta de la factura es ahora {r.Valor.Cuenta}.");
+                return null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return "No he podido terminar: " + ex.Message + " Vuelve a pulsar el botón; si se repite, copia este aviso y pásalo a quien te da soporte.";
+            }
+        };
+        _modulo.Dialogos.AsistenteActivo(asistente);
+    }
+
+    /// <summary>
+    /// Desmarcar «¿Es activo?» con el activo ya creado: pide confirmación y deshace el activo, su plan y sus subcuentas (si no tienen apuntes ni amortizaciones);
+    /// la factura vuelve a su cuenta anterior. Exportada, primero hay que deshacer la exportación.
+    /// </summary>
+    private async Task DesmarcarActivoAsync(FichaCompraVM ficha)
+    {
+        if (_s.Activos is not { } activos || ficha.IdActivo is not { } idActivo) return;
+        if (ficha.Factura.Contabilizada)
+        {
+            MostrarErrores("No he deshecho el activo", [ErrorExportada(ficha, "deshacer el activo")]);
+            return;
+        }
+        var eleccion = _modulo.Dialogos.Preguntar("¿Deshacer el activo?",
+            "Al desmarcar «¿Es activo?» se borra el activo que se dio de alta desde esta factura, con su plan de amortización y sus subcuentas propias, " +
+            "y la factura vuelve a su cuenta de gasto. Si el activo ya tiene apuntes o amortizaciones, no se borra nada.", null,
+            new OpcionMensaje("Deshacer el activo", "Borra el activo, su plan y sus subcuentas sin apuntes; la factura deja de ser un activo.", Peligro: true),
+            new OpcionMensaje("Dejarlo como está", "No cambia nada: la factura sigue siendo un activo.", Principal: true, Cancelar: true));
+        if (eleccion != 0) return;
+        try
+        {
+            var r = await activos.DeshacerDesdeCompraAsync(_s.Trabajo, idActivo, ficha.Factura.IdRegistro);
+            if (!r.EsCorrecto)
+            {
+                MostrarErrores("No he deshecho el activo", r.Errores);
+                return;
+            }
+            ficha.ActivoDeshecho();
+            var cuenta = ficha.CodigoCuentaGasto;
+            await _s.Facturas.EnlazarActivoAsync(ficha.Factura.IdRegistro, false, null, cuenta);
+            _modulo.Avisar(r.Valor
+                ? "Activo deshecho: borrado con su plan y sus subcuentas; la factura vuelve a su cuenta de gasto."
+                : "La factura ya no está enlazada al activo (era una mejora: el activo sigue dado de alta).");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MostrarErrores("No he deshecho el activo", [ErrorDeExcepcion.Explicar(ex, "Compras.DeshacerActivo", "No he podido borrar el activo.", CausaBd,
+                "Vuelve a desmarcar la casilla; si se repite, bórralo desde Activos.", ficha.Factura.Rotulo)]);
+        }
+    }
+
     private readonly Dictionary<string, string?> _razonesAeat = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool?> _viesPorNif = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _viesSinRespuesta = new(StringComparer.OrdinalIgnoreCase);
@@ -757,6 +887,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     _ = ConsultarRazonAeatAsync(value);
                 }
                 if (_s.Contabilizador is not null && _puedeEditar && !Prueba) value.ConfirmarClase = ConfirmarClaseAsync;
+                if (_s.Activos is not null && _puedeEditar && !Prueba)
+                {
+                    value.AbrirAsistenteActivo = AbrirAsistenteActivoAsync;
+                    value.DesmarcarActivo = DesmarcarActivoAsync;
+                }
+                _ = PonerImporteMinimoAsync(value);
             }
             Avisar(nameof(HayFicha), nameof(TieneCambios));
             AvisarBotonesFicha();
@@ -1317,7 +1453,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             Proveedor = _proveedores.FirstOrDefault(p => p.IdProveedor == f.IdProveedor)?.Nombre ?? o.Proveedor,
             Nif = f.NifProveedor, NumeroFactura = f.NumeroFactura, Fecha = f.Fecha, BaseImponible = f.BaseImponible, CuotaIva = f.CuotaIva,
             ImporteTotal = f.ImporteTotal, ImporteRetencion = f.ImporteRetencion, TieneRetencion = (f.ImporteRetencion ?? 0m) != 0m, Suplido = f.Suplido,
-            InversionSujetoPasivo = f.InversionSujetoPasivo, Operacion = f.Operacion, Divisa = f.Divisa, IdRegistroFacturaRectificada = f.IdRegistroFacturaRectificada,
+            InversionSujetoPasivo = f.InversionSujetoPasivo, Operacion = f.Operacion, TipoFactura = f.TipoFactura, EsActivo = f.EsActivo, IdActivo = f.IdActivo, Divisa = f.Divisa, IdRegistroFacturaRectificada = f.IdRegistroFacturaRectificada,
             Contabilizada = o.Contabilizada, Duplicada = o.Duplicada, RutaPdf = f.RutaPdf.Length > 0 ? f.RutaPdf : o.RutaPdf, Carpeta = f.RutaPdf.Length > 0 ? f.Carpeta : o.Carpeta, CuentaGasto = f.CuentaGasto,
             IdCentroCoste = f.IdCentroCoste, Confianza = o.Confianza, RequiereRevision = f.RequiereRevision, FechaHoraRegistro = o.FechaHoraRegistro, Asiento = o.Asiento,
             ConfianzaMinima = o.ConfianzaMinima, Version = f.Version, OrigenDocumento = o.OrigenDocumento, FechaHoraExportacion = o.FechaHoraExportacion,

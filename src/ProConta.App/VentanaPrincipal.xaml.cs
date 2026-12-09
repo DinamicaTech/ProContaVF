@@ -364,7 +364,9 @@ public partial class VentanaPrincipal : Window
             // Compras › Facturas recibidas › Facturas en el correo (integraciones/eudora-quickmail): «Traer» registra sin contabilizar.
             new AccesosFacturasCorreo(
                 new ProConta.Compras.FacturasCorreo.ServicioFacturasCorreo(bd, facturasCompra, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras)),
-                () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)));
+                () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)),
+            // «¿Es activo?» de la ficha (activos/alta-desde-compra): alta del activo, su plan y sus subcuentas con el permiso de activos.
+            new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;

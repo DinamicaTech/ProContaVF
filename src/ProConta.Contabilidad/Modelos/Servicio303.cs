@@ -211,10 +211,14 @@ public sealed class Servicio303(IBaseDatos bd, ServicioPresentacionAeat presenta
             "SELECT f.NumeroFactura FROM Facturas AS f INNER JOIN Asientos AS a ON f.IdAsientoContable = a.IdAsiento WHERE f.IdSociedadEjercicio = ? AND a.EstadoAsiento = 1 " +
             "AND a.FechaContable >= ? AND a.FechaContable <= ? AND NOT EXISTS (SELECT r.IdIVARepercutido FROM IVARepercutido AS r WHERE r.IdAsiento = a.IdAsiento OR r.IdFactura = f.IdFactura)",
             f => (f.Texto("NumeroFactura") ?? "").Trim(), ctx.IdSociedadEjercicio, desde, hasta);
-        var compras = s.LeerEsquema().ExisteColumna("FacturasCompra", "IdAsientoContable")
+        var esquema = s.LeerEsquema();
+        // Las de IVA de otro país (tipo 6) y los tickets sin nuestro NIF no van al libro de IVA (compras/factura-compra/tipo-de-operacion 2026-12-09).
+        var sinLibro = esquema.ExisteColumna("FacturasCompra", "TipoFactura") && esquema.ExisteColumna("FacturasCompra", "LlevaNuestroNif")
+            ? " AND NOT (c.TipoFactura = 6 OR (c.TipoFactura = 2 AND c.LlevaNuestroNif = False))" : "";
+        var compras = esquema.ExisteColumna("FacturasCompra", "IdAsientoContable")
             ? await s.ConsultarAsync(
                 "SELECT c.NumeroFactura FROM FacturasCompra AS c INNER JOIN Asientos AS a ON c.IdAsientoContable = a.IdAsiento WHERE c.IdSociedadEjercicio = ? AND a.EstadoAsiento = 1 " +
-                "AND a.FechaContable >= ? AND a.FechaContable <= ? AND NOT EXISTS (SELECT r.IdIVASoportado FROM IVASoportado AS r WHERE r.IdAsiento = a.IdAsiento)",
+                "AND a.FechaContable >= ? AND a.FechaContable <= ? AND NOT EXISTS (SELECT r.IdIVASoportado FROM IVASoportado AS r WHERE r.IdAsiento = a.IdAsiento)" + sinLibro,
                 f => (f.Texto("NumeroFactura") ?? "").Trim(), ctx.IdSociedadEjercicio, desde, hasta)
             : [];
         var r = new List<string>();

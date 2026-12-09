@@ -436,6 +436,18 @@ public sealed class ServicioFacturasCompra(
         return Resultado<IReadOnlyList<ImportacionPdf>>.Correcto(resultado);
     }
 
+    /// <summary>
+    /// El asistente de «¿Es activo?» (activos/alta-desde-compra 2026-12-09) guarda al momento la marca, el activo y la cuenta de la factura, sin cambiar su
+    /// versión: la ficha abierta los lleva ya y la guarda después sin conflicto.
+    /// </summary>
+    public Task EnlazarActivoAsync(int idRegistro, bool esActivo, int? idActivo, string? cuenta, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET EsActivo = ?, IdActivo = ?, CuentaGasto = ? WHERE IdRegistro = ?",
+            esActivo, idActivo, string.IsNullOrWhiteSpace(cuenta) ? null : cuenta.Trim(), idRegistro), cancelacion);
+
+    /// <summary>Importe mínimo para activar de la sociedad (Sociedades.ImporteMinimoActivar; 300 € sin él).</summary>
+    public Task<decimal> ImporteMinimoActivarAsync(string idSociedad, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(async s => (await PropuestaTipoCompra.DatosAsync(s, idSociedad, null)).ImporteMinimoActivar, cancelacion);
+
     public Task<FacturaCompra?> CargarAsync(int idRegistro, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(async s =>
         {

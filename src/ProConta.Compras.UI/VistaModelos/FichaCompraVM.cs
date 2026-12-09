@@ -180,10 +180,16 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private string _nif = "", _numero = "", _fecha = "", _total = "", _porcentajeRetencion = "", _suplido = "", _divisa = "EUR", _totalDivisa = "";
     private string _notas = "", _importeUnico = "", _conceptoFactura = "", _conceptoAbreviado = "";
     private OpcionFicha<byte?> _formaPago;
-    private bool _isp, _conRetencion;
+    private bool _conRetencion;
     private ProveedorFicha? _proveedor;
-    private OpcionFicha<OperacionCompra> _operacion;
-    private OpcionFicha<ProductoCompra?> _producto;
+    /// <summary>Tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09): manda sobre la operación, el producto y la ISP.</summary>
+    private TipoFacturaCompra _tipo;
+    private bool _ivaPorError, _llevaNif = true, _verTodosTipos, _esActivo;
+    private int? _idActivo;
+    private string? _motivoTipo, _cuentaAntesActivo;
+    private string _numeroDua = "", _baseDua = "", _cuotaDua = "", _aranceles = "";
+    /// <summary>Producto de la factura tal como se leyó: el de los tipos que no lo fijan (nacional, ISP, IVA de otro país), si el proveedor no tiene uno.</summary>
+    private ProductoCompra? _producto;
     private OpcionFicha<ClaseRetencion?> _claseRetencion;
     private readonly IReadOnlyList<TipoRetencionCompra> _tiposRetencionCatalogo;
     private IReadOnlyList<OpcionFicha<TipoRetencionCompra?>> _tiposRetencion;
@@ -213,8 +219,6 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         SoloLectura = soloLectura;
         _confianza = confianza ?? ConfianzaCampos.DesdeLog(factura.Log);
 
-        Operaciones = [new("Nacional", OperacionCompra.Nacional), new("Intracomunitaria", OperacionCompra.Intracomunitaria), new("Importación", OperacionCompra.Importacion)];
-        Productos = [new("Sin indicar", null), new("Servicios", ProductoCompra.Servicios), new("Bienes", ProductoCompra.Bienes)];
         ClasesRetencion = [new("Profesionales", Facturas.ClaseRetencion.Profesionales), new("Arrendamientos", Facturas.ClaseRetencion.Arrendamientos)];
         var gasto = cuentasGasto.ToList();
         if (factura.CuentaGasto is { Length: > 0 } cg && gasto.All(c => c.Valor != cg)) gasto.Add(new($"{cg} · (no está en el plan del ejercicio)", cg));
@@ -234,9 +238,19 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         _proveedor = proveedores.FirstOrDefault(p => p.IdProveedor == factura.IdProveedor) ?? BuscarPorNif(_nif);
         _numero = factura.NumeroFactura;
         _fecha = factura.Fecha is { } fe ? Formatos.Fecha(fe) : "";
-        _operacion = Operaciones.First(o => o.Valor == factura.Operacion);
-        _producto = Productos.First(p => p.Valor == factura.Producto);
-        _isp = factura.InversionSujetoPasivo;
+        _tipo = factura.TipoFactura;
+        _producto = factura.Producto;
+        _ivaPorError = factura.IvaCobradoPorError;
+        _llevaNif = factura.LlevaNuestroNif;
+        _esActivo = factura.EsActivo;
+        _idActivo = factura.IdActivo;
+        _numeroDua = factura.NumeroDua ?? "";
+        _baseDua = factura.BaseImportacion is { } bd ? Formatos.Importe(bd) : "";
+        _cuotaDua = factura.CuotaImportacion is { } cd ? Formatos.Importe(cd) : "";
+        _aranceles = factura.Aranceles is { } ar ? Formatos.Importe(ar) : "";
+        ElegirTipoCommand = new ComandoDelegado(p => { if (p is BotonTipoFactura b) Tipo = b.Tipo; }, _ => Editable);
+        VerTodosTiposCommand = new ComandoDelegado(_ => { _verTodosTipos = !_verTodosTipos; Avisar(nameof(BotonesTipo), nameof(TextoVerTodosTipos)); });
+        AsistenteActivoCommand = new ComandoDelegado(_ => _ = AbrirAsistenteActivo?.Invoke(this), _ => Editable && _esActivo && AbrirAsistenteActivo is not null);
         _conRetencion = (factura.PorcentajeRetencion ?? 0m) != 0m || (factura.ImporteRetencion ?? 0m) != 0m;
         _porcentajeRetencion = factura.PorcentajeRetencion is { } pr && pr != 0 ? pr.ToString("0.##", Formatos.Cultura) : _conRetencion ? "" : "15";
         _claseRetencion = ClasesRetencion.FirstOrDefault(c => c.Valor == factura.ClaseRetencion) ?? ClasesRetencion[0];
@@ -267,7 +281,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         {
             ProponerFormaPago();
             // Sin producto, el del proveedor o bienes (compras/pantallas 2026-11-06 13:36).
-            if (_producto.Valor is null) _producto = Productos.First(p => p.Valor == (_proveedor?.ProductoDefecto ?? ProductoCompra.Bienes));
+            _producto ??= _proveedor?.ProductoDefecto ?? ProductoCompra.Bienes;
         }
 
         if (factura.Desgloses.Count > 0)
@@ -276,6 +290,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Desgloses.Add(NuevoDesglose(TipoDeducido(factura), factura.BaseImponible, factura.CuotaIva));
         if (Desgloses.Count == 0) Desgloses.Add(NuevoDesglose(TipoGeneral));
         _importeUnico = factura.BaseImponible is { } bi ? Formatos.Importe(bi) : "";
+        // Por qué se propuso el tipo (si es el que propondría ahora), para enseñarlo bajo los botones.
+        if (!SoloLectura && !factura.Contabilizada && PropuestaTipo() is { } propuesta && propuesta.Tipo == _tipo) _motivoTipo = propuesta.Motivo;
         _cargando = false;
     }
 
@@ -320,8 +336,6 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     /// </summary>
     public bool EdicionAfectaAlAsiento => _campoEnEdicion is { } c && !CamposSinAsiento.Contains(c);
 
-    public IReadOnlyList<OpcionFicha<OperacionCompra>> Operaciones { get; }
-    public IReadOnlyList<OpcionFicha<ProductoCompra?>> Productos { get; }
     public IReadOnlyList<OpcionFicha<ClaseRetencion?>> ClasesRetencion { get; }
     /// <summary>Subcuentas del grupo 6 del ejercicio (y las que se eligen o crean con el buscador).</summary>
     public IReadOnlyList<OpcionFicha<string>> CuentasGasto => _cuentasGasto;
@@ -333,7 +347,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     public IReadOnlyList<string> Monedas { get; } = ["EUR", "USD", "GBP", "CHF"];
 
     private DesgloseVM NuevoDesglose(decimal? tipo, decimal? @base = null, decimal? cuota = null) =>
-        new(AlCambiarImportes, tipo, @base, cuota, _tiposIva, () => Autoliquida);
+        new(AlCambiarImportes, tipo, @base, cuota, _tiposIva, () => SinCuotaPropia);
 
     /// <summary>El tipo general del ejercicio para una línea nueva: el más alto de los configurados, o el 21 %.</summary>
     private decimal TipoGeneral => _tiposIva.Count > 0 ? _tiposIva.Max() : 21m;
@@ -365,6 +379,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             ProponerFormaPago();
             ProponerProducto();
             ProponerAbreviado();
+            ProponerTipo();
         }
     }
 
@@ -423,7 +438,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         _proveedores = proveedores;
         if (_proveedor is { } p) _proveedor = proveedores.FirstOrDefault(x => x.IdProveedor == p.IdProveedor) ?? p;
-        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(SinZonaProveedor));
+        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(SinZonaProveedor), nameof(BotonesTipo), nameof(Avisos), nameof(HayAvisos));
+        // Con la zona nueva, el tipo propuesto puede ser otro (si no se ha elegido a mano).
+        ProponerTipo();
     }
     public string? AvisoProveedor => _nif.Length == 0 || _proveedor is not null ? null
         : RazonSocialAeat is { } razon ? $"Según la AEAT, este NIF es de {razon}. Ningún proveedor de la empresa lo tiene."
@@ -555,6 +572,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
         ProponerFormaPago();
         ProponerProducto();
+        ProponerTipo();
     }
 
     /// <summary>Lupa, F4 o «Buscar proveedor…» junto al NIF: abre el buscador de proveedores por nombre o NIF (compras/pantallas 2026-11-25).</summary>
@@ -604,6 +622,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
         ProponerFormaPago();
         ProponerProducto();
+        ProponerTipo();
         ProponerAbreviado();
     }
 
@@ -621,67 +640,245 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     public string Fecha { get => _fecha; set { if (Cambiar(ref _fecha, value ?? "", "fecha")) Avisar(nameof(ErrorFecha)); } }
     public string? ErrorFecha => _fecha.Length > 0 && Texto.LeerFechaHora(_fecha) is null ? "Escribe la fecha como dd/mm/aaaa." : null;
 
-    public OpcionFicha<OperacionCompra> Operacion
+    // ---------- tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09) ----------
+
+    /// <summary>Tipo de factura; elegirlo con un botón lo deja como manual (ya no se propone otro).</summary>
+    public TipoFacturaCompra Tipo
     {
-        get => _operacion;
-        set
+        get => _tipo;
+        set => FijarTipo(value, manual: true);
+    }
+
+    /// <summary>Botones de tipo: los de la zona del proveedor (todos con «Ver todos los tipos» o sin zona), y siempre el elegido.</summary>
+    public IReadOnlyList<BotonTipoFactura> BotonesTipo
+    {
+        get
         {
-            if (value is null || !Cambiar(ref _operacion, value, "operacion")) return;
-            // Importación: por defecto sin IVA (revision-incidencias 2026-12-04, propietario 14:50); la marca «sin IVA» es la de ISP.
-            if (value.Valor == OperacionCompra.Importacion && !_isp) { _isp = true; Avisar(nameof(Isp), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion)); }
-            // Intracomunitaria (compras/pantallas 2026-12-06): sin IVA en la factura y sin casilla ISP; cada línea, a su «% a autoliquidar».
-            if (value.Valor == OperacionCompra.Intracomunitaria)
-            {
-                if (_isp) { _isp = false; Avisar(nameof(Isp), nameof(ConIvaImportacion)); }
-                if (!_cargando) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
-            }
-            Avisar(nameof(EsImportacion), nameof(NoEsImportacion), nameof(EsIntracomunitaria), nameof(MuestraIsp), nameof(Autoliquida),
-                nameof(RotuloTipo), nameof(AyudaTipo), nameof(CuotaBloqueada), nameof(PuedeMarcarIsp));
-            AlCambiarImportes();
+            var zona = _proveedor?.ZonaFiscal;
+            var tipos = _verTodosTipos || zona is null ? TiposFacturaCompra.Todos : TiposFacturaCompra.DeZona(zona);
+            if (!tipos.Contains(_tipo)) tipos = [.. tipos, _tipo];
+            return [.. tipos.Select(t => new BotonTipoFactura(t, TiposFacturaCompra.Boton(t), TiposFacturaCompra.Ayuda(t)
+                + (TiposFacturaCompra.EsDeZona(t, zona) ? "" : $" No es de los tipos de {Nucleo.Identificacion.ZonasFiscales.Texto(zona)}, la zona del proveedor."), t == _tipo))];
         }
     }
 
-    public bool EsImportacion => _operacion.Valor == OperacionCompra.Importacion;
+    public System.Windows.Input.ICommand ElegirTipoCommand { get; }
+    public System.Windows.Input.ICommand VerTodosTiposCommand { get; }
+    public string TextoVerTodosTipos => _verTodosTipos ? "Ver solo los de su zona" : "Ver todos los tipos";
+    /// <summary>Hay tipos fuera de la zona que «Ver todos los tipos» enseñaría (con zona fiscal en el proveedor).</summary>
+    public bool PuedeVerTodosTipos => _proveedor?.ZonaFiscal is not null;
+    public string TextoTipo => TiposFacturaCompra.Texto(_tipo);
+
+    /// <summary>Por qué se ha propuesto el tipo (vacío si lo ha elegido el operador o no se ha propuesto).</summary>
+    public string? MotivoTipo => _manuales.Contains("tipo") ? null : _motivoTipo;
+    public bool HayMotivoTipo => MotivoTipo is { Length: > 0 };
+
+    private void FijarTipo(TipoFacturaCompra tipo, bool manual)
+    {
+        if (SoloLectura) return;
+        if (manual && !_cargando) _manuales.Add("tipo");
+        if (_tipo == tipo) { Avisar(nameof(MotivoTipo), nameof(HayMotivoTipo)); return; }
+        _tipo = tipo;
+        if (!TiposFacturaCompra.EsIntracomunitaria(tipo)) _ivaPorError = false;
+        if (tipo == TipoFacturaCompra.DespachoAduanas && _aranceles.Length == 0 && _cuotaDua.Length == 0) _numeroDua = _numeroDua.Trim();
+        // Sin IVA propio (ISP, intracomunitaria, servicios de fuera de la UE): lo leído como cuota es parte de la base y cada línea se
+        // autoliquida a su tipo (compras/pantallas 2026-12-06).
+        if (!_cargando && SinCuotaPropia && tipo != TipoFacturaCompra.ImportacionBienes) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
+        // A importación de bienes: el importe único es la base y el IVA que hubiera.
+        if (!_cargando && tipo == TipoFacturaCompra.ImportacionBienes && _importeUnico.Length == 0 && Desgloses.Sum(d => (d.BaseValor ?? 0m) + (d.CuotaValor ?? 0m)) is var suma and not 0m)
+            _importeUnico = Formatos.Importe(suma);
+        if (!_cargando)
+        {
+            TieneCambios = true;
+            Avisar(nameof(Avisos), nameof(HayAvisos));
+        }
+        AvisarTipo();
+        AlCambiarImportes();
+    }
+
+    private void AvisarTipo() => Avisar(nameof(Tipo), nameof(BotonesTipo), nameof(TextoTipo), nameof(MotivoTipo), nameof(HayMotivoTipo), nameof(EsImportacion), nameof(NoEsImportacion),
+        nameof(EsIntracomunitaria), nameof(EsTicket), nameof(EsDespacho), nameof(Autoliquida), nameof(RotuloTipo), nameof(AyudaTipo), nameof(CuotaBloqueada),
+        nameof(IvaCobradoPorError), nameof(LlevaNuestroNif), nameof(AyudaLlevaNuestroNif));
+
+    /// <summary>El tipo que se propondría ahora con el proveedor, su zona, su última factura, la cuenta y las cuotas de la ficha.</summary>
+    private PropuestaTipoFactura? PropuestaTipo()
+    {
+        if (_proveedor is null && _nif.Length == 0) return null;
+        var ultimo = _proveedor is null ? null : _otras.Where(o => o.IdRegistro != Factura.IdRegistro && o.IdProveedor == _proveedor.IdProveedor)
+            .OrderByDescending(o => o.Fecha).ThenByDescending(o => o.IdRegistro).Select(o => (TipoFacturaCompra?)o.TipoFactura).FirstOrDefault();
+        var cuotas = Desgloses.Where(d => d.BaseValor is not null || d.CuotaValor is not null).Select(d => (d.TipoValor ?? 0m, d.CuotaValor ?? 0m)).ToList();
+        return TiposFacturaCompra.Proponer(_proveedor?.ZonaFiscal, _proveedor?.EstadoVies, ultimo, _cuentaGasto?.Valor, cuotas, null);
+    }
+
+    /// <summary>
+    /// Propone el tipo al cambiar el proveedor, su zona o la cuenta, solo si el operador no lo ha elegido a mano y la factura no está contabilizada
+    /// (compras/factura-compra/tipo-de-operacion 2026-12-09).
+    /// </summary>
+    private void ProponerTipo()
+    {
+        Avisar(nameof(BotonesTipo), nameof(PuedeVerTodosTipos));
+        if (SoloLectura || _cargando || _manuales.Contains("tipo") || Factura.Contabilizada || PropuestaTipo() is not { } p) return;
+        _motivoTipo = p.Motivo;
+        if (p.IvaCobradoPorError && TiposFacturaCompra.EsIntracomunitaria(p.Tipo)) _ivaPorError = true;
+        FijarTipo(p.Tipo, manual: false);
+        Avisar(nameof(MotivoTipo), nameof(HayMotivoTipo), nameof(IvaCobradoPorError));
+    }
+
+    public bool EsImportacion => _tipo == TipoFacturaCompra.ImportacionBienes;
     public bool NoEsImportacion => !EsImportacion;
-    public bool EsIntracomunitaria => _operacion.Valor == OperacionCompra.Intracomunitaria;
-    /// <summary>La casilla de inversión del sujeto pasivo no sale en importación ni en intracomunitaria (compras/pantallas 2026-12-06).</summary>
-    public bool MuestraIsp => !EsImportacion && !EsIntracomunitaria;
-    /// <summary>La factura no lleva IVA y la empresa lo autoliquida: intracomunitaria o con inversión del sujeto pasivo.</summary>
-    public bool Autoliquida => EsIntracomunitaria || (_isp && !EsImportacion);
+    public bool EsIntracomunitaria => TiposFacturaCompra.EsIntracomunitaria(_tipo);
+    public bool EsTicket => _tipo == TipoFacturaCompra.Ticket;
+    public bool EsDespacho => _tipo == TipoFacturaCompra.DespachoAduanas;
+    /// <summary>La factura no lleva IVA y la empresa lo autoliquida: ISP nacional, intracomunitaria o servicios de fuera de la UE.</summary>
+    public bool Autoliquida => TiposFacturaCompra.Autoliquida(_tipo);
+    /// <summary>La cuota escrita sobra: el tipo no lleva IVA propio (salvo el IVA cobrado por error de una intracomunitaria).</summary>
+    private bool SinCuotaPropia => TiposFacturaCompra.SinCuota(_tipo, _ivaPorError);
     /// <summary>Rótulo de la columna del tipo: con autoliquidación es el porcentaje al que se autoliquida (el del bien en España).</summary>
     public string RotuloTipo => Autoliquida ? "Autoliq. %" : "IVA %";
     public string AyudaTipo => Autoliquida
-        ? "% a autoliquidar: el tipo que tendría en España lo que se compra (21 % general, 10 % reducido, 4 % superreducido). La factura no lleva IVA."
+        ? "% a autoliquidar: el tipo que tendría en España lo que se compra (21 % general, 10 % reducido, 4 % superreducido)." +
+          (_ivaPorError ? " La cuota es la que ha cobrado el proveedor por error." : " La factura no lleva IVA.")
         : "Tipo de IVA: 0 % o uno de los tipos del ejercicio";
-    public OpcionFicha<ProductoCompra?> Producto { get => _producto; set { if (value is not null) Cambiar(ref _producto, value, "producto"); } }
+
     /// <summary>
-    /// Inversión del sujeto pasivo: la factura no lleva IVA (lo autorrepercute la empresa con el tipo general del ejercicio).
-    /// Con cuota de IVA no se puede marcar; al marcarla, la cuota de cada tipo pasa a 0.
+    /// «El proveedor ha cobrado IVA por error» (tipos 4 y 5): la cuota se escribe y va a la cuenta de IVA cobrado por error; el IVA se autoliquida
+    /// igual sobre la base.
     /// </summary>
-    public bool Isp
+    public bool IvaCobradoPorError
     {
-        get => _isp;
+        get => _ivaPorError;
         set
         {
-            if (value && !_cargando && CuotaCalculada != 0m) { Avisar(nameof(Isp)); return; }
-            if (!Cambiar(ref _isp, value, "isp")) return;
-            if (_isp) foreach (var d in Desgloses) d.QuitarCuota();
-            Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp), nameof(ConIvaImportacion), nameof(Autoliquida), nameof(RotuloTipo), nameof(AyudaTipo));
+            if (!EsIntracomunitaria || !Cambiar(ref _ivaPorError, value, "ivaPorError")) return;
+            // Con la marca, cada línea se reparte en base y cuota a su tipo; sin ella, la cuota vuelve a la base.
+            foreach (var d in Desgloses)
+                if (value) d.Total = d.Total;
+                else d.PasarAAutoliquidar(TipoGeneral);
+            Avisar(nameof(CuotaBloqueada), nameof(AyudaTipo));
             AlCambiarImportes();
         }
     }
 
-    /// <summary>
-    /// Importación con IVA de importación: el 21 % (tipo general) del importe a la 472 de importación. Sin marcar (por defecto), la factura
-    /// no lleva IVA y todo va al gasto (revision-incidencias 2026-12-04). Es la marca de ISP al revés.
-    /// </summary>
-    public bool ConIvaImportacion { get => !_isp; set => Isp = !value; }
+    public string AyudaIvaPorError =>
+        "Márcala si un proveedor de otro país de la UE te ha cobrado IVA español (21 %, 10 % o 4 %) en una compra intracomunitaria: esa cuota no se deduce, " +
+        "va a la cuenta de IVA cobrado por error del ejercicio (6290900) y el IVA se autoliquida igual sobre la base. Pide al proveedor que rectifique la factura.";
 
-    public bool CuotaBloqueada => SoloLectura || _isp || EsIntracomunitaria;
-    public bool PuedeMarcarIsp => Editable && (_isp || CuotaCalculada == 0m);
-    public string AyudaIsp => _isp || CuotaCalculada == 0m
-        ? "La cuota la autorrepercute la empresa con el tipo general del ejercicio (intracomunitarias, importación y casos de inversión); la factura no lleva IVA."
-        : "Una factura con inversión del sujeto pasivo no puede llevar IVA: deja la cuota a 0 para marcarla.";
+    /// <summary>«Lleva nuestro NIF» (solo tickets): con él, el IVA se deduce como en una nacional; sin él, todo va al gasto y no entra en el libro de IVA.</summary>
+    public bool LlevaNuestroNif { get => _llevaNif; set { if (EsTicket && Cambiar(ref _llevaNif, value, "nif")) AlCambiarImportes(); } }
+
+    public string AyudaLlevaNuestroNif => _llevaNif
+        ? "El ticket lleva el NIF de la empresa: es una factura simplificada que permite deducir el IVA (va al libro de IVA como una nacional)."
+        : "Sin el NIF de la empresa el IVA no se puede deducir: base e IVA van al gasto y el ticket no entra en el libro de IVA ni en el 303.";
+
+    // Despacho de aduanas: el DUA (IVA de importación) y los aranceles, además de los honorarios del agente.
+    public string NumeroDua { get => _numeroDua; set => Cambiar(ref _numeroDua, (value ?? "").Trim(), "dua"); }
+    public string BaseDua { get => _baseDua; set => Cambiar(ref _baseDua, DesgloseVM.Importe(value), "dua"); }
+    public string CuotaDua { get => _cuotaDua; set { if (Cambiar(ref _cuotaDua, DesgloseVM.Importe(value), "dua")) AlCambiarImportes(); } }
+    public string Aranceles { get => _aranceles; set { if (Cambiar(ref _aranceles, DesgloseVM.Importe(value), "dua")) AlCambiarImportes(); } }
+
+    /// <summary>IVA del DUA y aranceles que suma el despacho de aduanas al total.</summary>
+    private decimal ImportesDua => EsDespacho ? (Texto.LeerDecimal(_cuotaDua) ?? 0m) + (Texto.LeerDecimal(_aranceles) ?? 0m) : 0m;
+
+    public bool CuotaBloqueada => SoloLectura || SinCuotaPropia;
+
+    // ---------- ¿Es activo? (activos/alta-desde-compra 2026-12-09) ----------
+
+    /// <summary>Importe mínimo para activar de la empresa (Sociedades.ImporteMinimoActivar): lo pone la pantalla.</summary>
+    internal decimal ImporteMinimoActivar { get; set; } = PropuestaTipoCompra.ImporteMinimoActivarPorDefecto;
+
+    /// <summary>
+    /// «¿Es activo?»: la compra es un activo y su cuenta es la subcuenta del activo que crea el asistente. Marcarla abre el asistente; desmarcarla
+    /// con el activo ya creado pide confirmación y lo deshace (lo hace la pantalla).
+    /// </summary>
+    public bool EsActivo
+    {
+        get => _esActivo;
+        set
+        {
+            if (SoloLectura || value == _esActivo) return;
+            if (!value && _idActivo is not null)
+            {
+                // El activo ya existe: la pantalla pregunta y lo deshace; la casilla sigue marcada hasta que lo haga.
+                Avisar(nameof(EsActivo));
+                if (DesmarcarActivo is not null) _ = DesmarcarActivo(this);
+                return;
+            }
+            _esActivo = value;
+            Marcar("activo");
+            AvisarActivo();
+            if (value && AbrirAsistenteActivo is not null) _ = AbrirAsistenteActivo(this);
+        }
+    }
+
+    public int? IdActivo => _idActivo;
+    /// <summary>Marcada como activo sin terminar el asistente: la cuenta está pendiente y no se puede exportar.</summary>
+    public bool CuentaPendienteActivo => _esActivo && _idActivo is null;
+
+    public string AyudaEsActivo =>
+        "Un activo (inmovilizado) es un bien que la empresa compra para usarlo más de un año en su actividad, no para revenderlo ni consumirlo: " +
+        "equipos informáticos, mobiliario, maquinaria, vehículos, instalaciones o programas. No va al gasto de golpe: se registra en una subcuenta del grupo 2 " +
+        "y se va llevando a gasto con la amortización durante su vida útil. Lo pequeño, por debajo del importe mínimo para activar de la empresa " +
+        $"({Formatos.Importe(ImporteMinimoActivar)}), va directamente al gasto. Al marcarla se abre el asistente que da de alta el activo.";
+
+    public System.Windows.Input.ICommand AsistenteActivoCommand { get; }
+
+    /// <summary>Lo pone la pantalla: abre el asistente del activo de la ficha.</summary>
+    internal Func<FichaCompraVM, Task>? AbrirAsistenteActivo { get; set; }
+
+    /// <summary>Lo pone la pantalla: pregunta y deshace el activo creado desde la ficha.</summary>
+    internal Func<FichaCompraVM, Task>? DesmarcarActivo { get; set; }
+
+    /// <summary>El asistente ha dado de alta el activo (o enlazado uno existente): la factura toma su subcuenta de rol ACTIVO.</summary>
+    internal void ActivoCreado(int idActivo, string cuenta, string nombreCuenta)
+    {
+        _cuentaAntesActivo ??= _cuentaGasto.Valor;
+        _idActivo = idActivo;
+        _esActivo = true;
+        var op = _cuentasGasto.FirstOrDefault(c => c.Valor == cuenta);
+        if (op is null)
+        {
+            op = new OpcionFicha<string>($"{cuenta} · {nombreCuenta}", cuenta);
+            _cuentasGasto = [_cuentasGasto[0], .. _cuentasGasto.Skip(1).Append(op).OrderBy(c => c.Valor, StringComparer.Ordinal)];
+            Avisar(nameof(CuentasGasto));
+        }
+        _cuentaGasto = op;
+        Marcar("activo");
+        Avisar(nameof(CuentaGasto), nameof(CodigoCuentaGasto), nameof(NombreCuentaGasto));
+        AvisarActivo();
+    }
+
+    /// <summary>El operador dice en el asistente que no es un activo: la casilla se desmarca.</summary>
+    internal void NoEsActivo()
+    {
+        if (_idActivo is not null) return;
+        _esActivo = false;
+        Marcar("activo");
+        AvisarActivo();
+    }
+
+    /// <summary>El activo se ha deshecho: la factura vuelve a la cuenta que tenía antes (o sin cuenta).</summary>
+    internal void ActivoDeshecho()
+    {
+        _idActivo = null;
+        _esActivo = false;
+        _cuentaGasto = _cuentasGasto.FirstOrDefault(c => c.Valor == _cuentaAntesActivo) ?? _cuentasGasto[0];
+        _cuentaAntesActivo = null;
+        Marcar("activo");
+        Avisar(nameof(CuentaGasto), nameof(CodigoCuentaGasto), nameof(NombreCuentaGasto));
+        AvisarActivo();
+    }
+
+    private void AvisarActivo() => Avisar(nameof(EsActivo), nameof(IdActivo), nameof(CuentaPendienteActivo), nameof(Avisos), nameof(HayAvisos));
+
+    /// <summary>Con la cuenta o la base nuevas, «¿Es activo?» se propone (grupo 2 y base mayor que el mínimo) si el operador no la ha tocado.</summary>
+    private void ProponerActivo()
+    {
+        if (SoloLectura || _cargando || _manuales.Contains("activo") || _idActivo is not null) return;
+        var propuesto = PropuestaTipoCompra.ProponerActivo(_cuentaGasto.Valor, BaseCalculada, ImporteMinimoActivar);
+        if (propuesto == _esActivo) return;
+        _esActivo = propuesto;
+        AvisarActivo();
+    }
 
     /// <summary>Cuenta de gasto genérica que dejaba el ERP cuando no se sabía la buena: se trata como «sin cuenta».</summary>
     internal const string CuentaGastoGenerica = "6000000";
@@ -693,6 +890,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         {
             if (value is null || !Cambiar(ref _cuentaGasto, value, "gasto")) return;
             Avisar(nameof(CodigoCuentaGasto), nameof(NombreCuentaGasto));
+            // La cuenta dice si es una compra de bienes (grupo 60 o 2): bienes o servicios en las intracomunitarias e importaciones, y «¿Es activo?».
+            ProponerTipo();
+            ProponerActivo();
             // Subcuenta de un activo y factura sin centro: el centro del activo (activos 2026-11-17 20:35); con otro centro, el aviso de Avisos.
             if (!_cargando && PropuestaActivo().CentroPropuesto is int cc && CentrosCoste.FirstOrDefault(c => c.Valor == cc) is { } centro)
                 CentroCoste = centro;
@@ -798,17 +998,32 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         }
     }
     public OpcionFicha<int?> CentroCoste { get => _centroCoste; set { if (value is not null) Cambiar(ref _centroCoste, value, "centro"); } }
-    public OpcionFicha<int?> Rectifica { get => _rectifica; set { if (value is not null) Cambiar(ref _rectifica, value, "rectifica"); } }
+    /// <summary>
+    /// La factura a la que rectifica: la rectificativa hereda su tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09), si el operador
+    /// no ha elegido otro a mano.
+    /// </summary>
+    public OpcionFicha<int?> Rectifica
+    {
+        get => _rectifica;
+        set
+        {
+            if (value is null || !Cambiar(ref _rectifica, value, "rectifica")) return;
+            if (value.Valor is { } id && !_manuales.Contains("tipo") && _otras.FirstOrDefault(o => o.IdRegistro == id) is { } original)
+            {
+                _motivoTipo = "El de la factura a la que rectifica.";
+                if (TiposFacturaCompra.EsIntracomunitaria(original.TipoFactura)) _ivaPorError = false;
+                FijarTipo(original.TipoFactura, manual: false);
+            }
+        }
+    }
     /// <summary>Formas de pago del catálogo (organizacion/formas-pago); la elegida pasa a ser la del proveedor al guardar.</summary>
     public IReadOnlyList<OpcionFicha<byte?>> FormasPago { get; }
     public OpcionFicha<byte?> FormaPago { get => _formaPago; set { if (value is not null) Cambiar(ref _formaPago, value, "formaPago"); } }
 
-    /// <summary>Al cambiar de proveedor, su producto por defecto si el operador no ha elegido otro.</summary>
+    /// <summary>Al cambiar de proveedor, su producto por defecto (el de los tipos que no lo fijan).</summary>
     private void ProponerProducto()
     {
-        if (_manuales.Contains("producto") || _proveedor?.ProductoDefecto is not ProductoCompra pd || _producto.Valor == pd) return;
-        _producto = Productos.First(p => p.Valor == pd);
-        Avisar(nameof(Producto));
+        if (_proveedor?.ProductoDefecto is ProductoCompra pd) _producto = pd;
     }
 
     /// <summary>Sin forma de pago elegida, propone la del proveedor (compras/pantallas 2026-11-06).</summary>
@@ -933,8 +1148,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     public decimal RetencionCalculada => _conRetencion && Texto.LeerDecimal(_porcentajeRetencion) is { } p
         ? Math.Round(BaseCalculada * p / 100m, 2, MidpointRounding.AwayFromZero) : 0m;
 
-    /// <summary>Total = base + IVA − retención + suplido.</summary>
-    public decimal TotalCalculado => BaseCalculada + CuotaCalculada - RetencionCalculada + (Texto.LeerDecimal(_suplido) ?? 0m);
+    /// <summary>Total = base + IVA (+ IVA del DUA y aranceles en un despacho de aduanas) − retención + suplido.</summary>
+    public decimal TotalCalculado => BaseCalculada + CuotaCalculada + ImportesDua - RetencionCalculada + (Texto.LeerDecimal(_suplido) ?? 0m);
     public string TextoBase => Formatos.Importe(BaseCalculada);
     public string TextoCuota => Formatos.Importe(CuotaCalculada);
     public string TextoRetencion => RetencionCalculada == 0 ? "" : "−" + Formatos.Importe(RetencionCalculada);
@@ -947,8 +1162,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     private void AlCambiarImportes()
     {
-        Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre), nameof(PuedeMarcarIsp), nameof(AyudaIsp));
-        if (!_cargando) Marcar("importes");
+        Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre));
+        if (!_cargando) { Marcar("importes"); ProponerActivo(); }
     }
 
     // ---------- confianza ----------
@@ -980,7 +1195,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             else if (!f.Contabilizada && f.RequiereRevision) l.Insert(0, TextoPorRevisar(_confianza));
             if (Factura.Duplicada) l.Add("El ERP la marcó como duplicada de otra factura.");
             // Avisos que no bloquean (incidencias con la gestoría): operación frente al NIF, retención habitual y abono sin original.
-            if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras));
+            if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras, _proveedor?.ZonaFiscal));
             // Cuenta de gasto de un activo con otro centro en la factura: solo al cambiar la cuenta en la ficha, sin bloquear.
             if (!SoloLectura && _manuales.Contains("gasto") && PropuestaActivo().Aviso is { } avisoActivo) l.Add(avisoActivo);
             return l;
@@ -1054,11 +1269,10 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Numero = leida.NumeroFactura;
             Fecha = leida.Fecha is { } f ? Formatos.Fecha(f) : "";
             Total = leida.ImporteTotal is { } t ? Formatos.Importe(t) : "";
-            Isp = leida.InversionSujetoPasivo;
             Desgloses.Clear();
             foreach (var d in leida.Desgloses) Desgloses.Add(NuevoDesglose(d.TipoIva, d.BaseImponible, d.CuotaIva));
             if (Desgloses.Count == 0) Desgloses.Add(NuevoDesglose(TipoDeducido(leida), leida.BaseImponible, leida.CuotaIva));
-            if (EsIntracomunitaria) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
+            if (SinCuotaPropia && !EsImportacion) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
             ImporteUnico = leida.BaseImponible is { } b ? Formatos.Importe(b) : "";
             ConRetencion = (leida.ImporteRetencion ?? 0m) != 0m;
             if (leida.PorcentajeRetencion is { } p && p != 0) PorcentajeRetencion = p.ToString("0.##", Formatos.Cultura);
@@ -1101,7 +1315,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         TieneCambios = true;
         Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre));
         Avisar(nameof(ConfianzaNif), nameof(ConfianzaNumero), nameof(ConfianzaFecha), nameof(ConfianzaImportes), nameof(Avisos), nameof(HayAvisos), nameof(Resumen));
-        Avisar(nameof(CuotaBloqueada), nameof(PuedeMarcarIsp), nameof(AyudaIsp));
+        AvisarTipo();
     }
 
     /// <summary>
@@ -1156,7 +1370,12 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Concepto = o.Concepto, OrigenDocumento = o.OrigenDocumento,
             ConceptoFactura = _conceptoFactura.Length == 0 ? null : _conceptoFactura,
             ConceptoAbreviado = _conceptoAbreviado.Length == 0 ? null : _conceptoAbreviado,
-            Operacion = _operacion.Valor, Producto = _producto.Valor, InversionSujetoPasivo = _isp,
+            TipoFactura = _tipo, Producto = _producto, IvaCobradoPorError = _ivaPorError && EsIntracomunitaria, LlevaNuestroNif = !EsTicket || _llevaNif,
+            EsActivo = _esActivo, IdActivo = _idActivo,
+            NumeroDua = EsDespacho && _numeroDua.Length > 0 ? _numeroDua : null,
+            BaseImportacion = EsDespacho ? Texto.LeerDecimal(_baseDua) : null, CuotaImportacion = EsDespacho ? Texto.LeerDecimal(_cuotaDua) : null,
+            Aranceles = EsDespacho ? Texto.LeerDecimal(_aranceles) : null,
+            CuentaAranceles = EsDespacho ? o.CuentaAranceles ?? FacturaCompra.CuentaArancelesPorDefecto : null,
             BaseImponible = BaseCalculada, CuotaIva = CuotaCalculada, ImporteTotal = Texto.LeerDecimal(_total),
             PorcentajeRetencion = _conRetencion ? Texto.LeerDecimal(_porcentajeRetencion) : null,
             ImporteRetencion = _conRetencion ? RetencionCalculada : null,
@@ -1174,6 +1393,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Fuente = _lectura?.Fuente ?? o.Fuente, Log = _lectura?.Log ?? o.Log,
             FechaHoraRegistro = o.FechaHoraRegistro, Version = o.Version, Contabilizada = o.Contabilizada, Duplicada = o.Duplicada
         };
+        // Operación, producto e ISP salen del tipo (en un solo sitio, compras/factura-compra/tipo-de-operacion).
+        f.AplicarTipo(_proveedor?.ProductoDefecto ?? _producto);
         if (f.Concepto.Length == 0 || o.NumeroFactura.Length > 0 && f.Concepto.EndsWith(o.NumeroFactura, StringComparison.Ordinal))
             f.Concepto = $"{(_proveedor?.Nombre ?? o.Carpeta)} Fact: {f.NumeroFactura}".Trim();
         if (!EsImportacion)
@@ -1214,6 +1435,9 @@ internal static class Texto
         !string.IsNullOrWhiteSpace(texto) && DateTime.TryParseExact(texto.Trim(), ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "d-M-yyyy", "d.M.yyyy"], Formatos.Cultura, DateTimeStyles.None, out var f)
             ? f.Date : null;
 }
+
+/// <summary>Botón de tipo de factura de la ficha: el tipo, su texto corto, su ayuda y si es el elegido.</summary>
+public sealed record BotonTipoFactura(TipoFacturaCompra Tipo, string Texto, string Ayuda, bool Elegido);
 
 /// <summary>Opción del desplegable de zona fiscal de la ficha de compra.</summary>
 public sealed record OpcionZonaFiscal(Nucleo.Identificacion.ZonaFiscal Valor, string Texto);
