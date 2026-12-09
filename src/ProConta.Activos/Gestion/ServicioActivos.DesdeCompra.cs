@@ -150,8 +150,9 @@ public sealed partial class ServicioActivos
             var apuntes = 0;
             foreach (var e in propias)
                 apuntes += Convert.ToInt32(await s.EscalarAsync(
-                    "SELECT COUNT(*) FROM (Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento) INNER JOIN CuentasContables AS c " +
-                    "ON (c.IdSociedadEjercicio = a.IdSociedadEjercicio AND c.Codigo = p.CuentaContable) WHERE c.IdIdentidadContable = ?", e.IdIdentidad), CultureInfo.InvariantCulture);
+                    // Access no admite esa unión doble en ON: va en el WHERE.
+                    "SELECT COUNT(*) FROM Apuntes AS p, Asientos AS a, CuentasContables AS c WHERE p.IdAsiento = a.IdAsiento " +
+                    "AND c.IdSociedadEjercicio = a.IdSociedadEjercicio AND c.Codigo = p.CuentaContable AND c.IdIdentidadContable = ?", e.IdIdentidad), CultureInfo.InvariantCulture);
             return (otras, amort, apuntes, propias);
         });
         if (otras > 0)
