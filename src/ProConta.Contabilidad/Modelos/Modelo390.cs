@@ -89,7 +89,7 @@ public static class Modelo390
         (52, "Importaciones corrientes · base"), (53, "Importaciones corrientes · cuota"), (54, "Importaciones bienes de inversión · base"), (55, "Importaciones bienes de inversión · cuota"),
         (56, "Intracomunitarias bienes corrientes · base"), (57, "Intracomunitarias bienes corrientes · cuota"), (58, "Intracomunitarias bienes de inversión · base"),
         (59, "Intracomunitarias bienes de inversión · cuota"), (597, "Intracomunitarias servicios · base"), (598, "Intracomunitarias servicios · cuota"),
-        (63, "Regularización de bienes de inversión"), (522, "Regularización por la prorrata definitiva"), (64, "Suma de deducciones"), (65, "Resultado régimen general"), (84, "Suma de resultados"),
+        (639, "Rectificación de deducciones · base"), (62, "Rectificación de deducciones · cuota"), (63, "Regularización de bienes de inversión"), (522, "Regularización por la prorrata definitiva"), (64, "Suma de deducciones"), (65, "Resultado régimen general"), (84, "Suma de resultados"),
         (85, "Compensación de cuotas del ejercicio anterior"), (86, "Resultado de la liquidación"), (95, "Total a ingresar en las autoliquidaciones del ejercicio"),
         (97, "Resultado del último periodo a compensar"), (662, "Cuotas pendientes de compensación generadas en el ejercicio"),
         (99, "Volumen · régimen general"), (103, "Volumen · entregas intracomunitarias"), (104, "Volumen · exportaciones"), (105, "Volumen · exentas sin derecho a deducción"),
@@ -132,7 +132,7 @@ public static class Modelo390
             if (i < 0) { errores.Add($"Hay IVA repercutido al {l.TipoIva:0.##} % y el programa solo genera el 390 con el 4, el 10 y el 21 %: revisa la factura {l.Factura} de {l.Tercero}."); continue; }
             Poner(Ordinario[i].B, l.Base); Poner(Ordinario[i].C, l.Cuota);
         }
-        foreach (var l in delAno.Where(Calculo303.EsIntracomunitaria))
+        foreach (var l in delAno.Where(l => Calculo303.EsIntracomunitaria(l) && !l.Rectificativa))
         {
             var i = IndiceTipo(l.TipoIva);
             if (i < 0) { if (l.Base != 0m || l.Cuota != 0m) errores.Add($"Hay una adquisición intracomunitaria al {l.TipoIva:0.##} % ({l.Factura} de {l.Tercero}) y el programa solo tiene casillas del 4, el 10 y el 21 %."); continue; }
@@ -157,7 +157,7 @@ public static class Modelo390
             foreach (var g in GruposDeducible)
             for (var i = 0; i < Tipos.Count; i++)
             {
-                var del = delAno.Where(l => l.Trimestre == t && Calculo303.EsSoportado(l) && EnGrupo(g.Clave, l, esBienIntracomunitario) && l.TipoIva == Tipos[i]).ToList();
+                var del = delAno.Where(l => l.Trimestre == t && Calculo303.EsSoportado(l) && !l.Rectificativa && EnGrupo(g.Clave, l, esBienIntracomunitario) && l.TipoIva == Tipos[i]).ToList();
                 var cien = del.Where(l => l.Deduccion == DeduccionIva.Deducible100).ToList();
                 var pro = del.Where(l => l.Deduccion == DeduccionIva.Prorrata).ToList();
                 celdas[(g.Clave, i)] = (cien.Sum(l => l.Base) + Calculo303.Redondear(pro.Sum(l => l.Base) * p), cien.Sum(l => l.Cuota) + Calculo303.Redondear(pro.Sum(l => l.Cuota) * p));
@@ -187,7 +187,8 @@ public static class Modelo390
             c[g.Total.B] = g.PorTipo.Sum(x => c.GetValueOrDefault(x.B));
             c[g.Total.C] = g.PorTipo.Sum(x => c.GetValueOrDefault(x.C));
         }
-        c[62] = 0m; c[639] = 0m;
+        var rect = r.Linea(Calculo303.ClaveRectificacionDeducciones).En(0);
+        c[639] = rect.Base; c[62] = rect.Cuota;
         c[63] = r.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(0).Cuota;
         c[522] = r.Linea(Calculo303.ClaveRegularizacionProrrata).En(0).Cuota;
         c[64] = new[] { 49, 51, 53, 55, 57, 59, 598, 61, 661, 62, 652, 63, 522 }.Sum(n => c.GetValueOrDefault(n));

@@ -101,9 +101,13 @@ public static class Modelo349
     private static string Euros(decimal v) => v.ToString("#,##0.00", CultureInfo.GetCultureInfo("es-ES")) + " €";
 }
 
-/// <summary>Un declarado del 347: NIF, nombre, provincia (2 cifras del código postal), clave (A compras, B ventas) e importe de cada trimestre (IVA incluido).</summary>
+/// <summary>
+/// Un declarado del 347: NIF, nombre, provincia (2 cifras del código postal), clave (A compras, B ventas) e importe de cada trimestre (IVA
+/// incluido). <paramref name="Pais"/>: el código ISO del país de un no residente sin establecimiento permanente (provincia 99 y sin NIF
+/// español en el fichero); null en los residentes.
+/// </summary>
 public sealed record Declarado347(string Nif, string Nombre, string Provincia, char Clave, IReadOnlyList<decimal> Trimestres, bool InversionSujetoPasivo,
-    bool ArrendamientoLocal = false)
+    bool ArrendamientoLocal = false, string? Pais = null)
 {
     public decimal Total => Trimestres.Sum();
 }
@@ -130,22 +134,37 @@ public sealed record Declaracion347(int Ejercicio, Declarante303 Declarante, IRe
 /// inversión del sujeto pasivo, la base y la marca), por trimestres, de los que pasan de 3.005,06 € en el año. Fuera: lo que va al 349
 /// (intracomunitarias), las importaciones, los terceros sin NIF español (exportaciones, no establecidos), las facturas con retención (van
 /// en el 190 o el 180) y los registros marcados en el libro como «no incluir en el 347».
+/// <para>Servicios de fuera de la UE (contabilidad/modelos-tributarios/compras-en-modelos, propietario 2026-12-08 16:29 y 16:33): los
+/// proveedores con zona fiscal «Fuera de la UE» por las compras en las que se autorrepercute el IVA (no las importaciones de bienes, que no
+/// van), por la base y con la marca de inversión del sujeto pasivo, si pasan de 3.005,06 € en el año; van con provincia 99, el código ISO
+/// de su país y sin NIF español. De ellos no se mira la marca «no incluir en el 347» del libro (las compras grabadas antes de los tipos de
+/// factura la tienen solo por no ser nacionales); solo se quedan fuera las que llevan retención.</para>
 /// </summary>
 public static class Modelo347
 {
     public const string Modelo = "347";
     public const decimal Umbral = 3005.06m;
 
+    /// <summary>Provincia de los no residentes sin establecimiento permanente (diseño del 347, posiciones 77-78).</summary>
+    public const string ProvinciaExtranjero = "99";
+
     /// <param name="excluir">Líneas que no van: con retención o marcadas «no incluir en el 347» en el libro de IVA.</param>
     /// <param name="codigoPostal">Código postal del tercero por su NIF (la provincia son sus dos primeras cifras).</param>
     /// <param name="arrendamientos">Locales de negocio alquilados en el año, por arrendatario e inmueble: su parte de las ventas va en un registro aparte con la marca
     /// de arrendamiento de local de negocio y cada uno en un registro de inmueble.</param>
+    /// <param name="paisFueraUe">De un NIF, si es de un proveedor con zona fiscal «Fuera de la UE»: el código ISO de su país ("" si no se
+    /// sabe); null si no lo es.</param>
+    /// <param name="conRetencion">Líneas de facturas de compra con retención (no van, tampoco las de fuera de la UE).</param>
     public static Declaracion347 Calcular(IReadOnlyList<LineaIva> lineas, int ejercicio, Declarante303 declarante, Func<LineaIva, bool> excluir, Func<string, string?> codigoPostal,
-        IReadOnlyList<Arrendamiento347>? arrendamientos = null)
+        IReadOnlyList<Arrendamiento347>? arrendamientos = null, Func<string?, string?>? paisFueraUe = null, Func<LineaIva, bool>? conRetencion = null)
     {
         var errores = new List<string>();
         var avisos = new List<string>();
-        var validas = lineas.Where(l => l.Trimestre is >= 1 and <= 4 && !Calculo303.EsIntracomunitaria(l) && !Calculo303.EsImportacion(l) && !excluir(l)).ToList();
+        var delAno = lineas.Where(l => l.Trimestre is >= 1 and <= 4).ToList();
+        bool EsFueraUe(LineaIva l) => paisFueraUe is not null && Calculo303.EsSoportado(l) && paisFueraUe(l.Nif) is not null;
+        // Las importaciones de bienes (con DUA o sin IVA, sin autorrepercutir) no van; lo demás de estos proveedores son servicios.
+        var fueraUe = delAno.Where(l => EsFueraUe(l) && !Calculo303.EsImportacion(l) && !(conRetencion?.Invoke(l) ?? false)).ToList();
+        var validas = delAno.Where(l => !EsFueraUe(l) && !Calculo303.EsIntracomunitaria(l) && !Calculo303.EsImportacion(l) && !excluir(l)).ToList();
         var extranjeros = validas.Where(l => !EsNifEspanol(l.Nif)).Select(l => l.Tercero).Distinct().ToList();
         if (extranjeros.Count > 0)
             avisos.Add($"No van en el 347 {extranjeros.Count} tercero{(extranjeros.Count == 1 ? "" : "s")} sin NIF español ({string.Join(", ", extranjeros.Take(5))}{(extranjeros.Count > 5 ? "…" : "")}): " +
@@ -170,6 +189,17 @@ public static class Modelo347
             declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', deLocal, false, ArrendamientoLocal: true));
             if (resto.Any(x => x != 0m)) declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', resto, g.Any(l => l.Isp)));
         }
+        // Servicios de fuera de la UE: por la base (el IVA lo autorrepercute la sociedad) y con la marca de inversión del sujeto pasivo.
+        foreach (var g in fueraUe.GroupBy(l => RegistroInformativo.NormalizarNif(l.Nif)))
+        {
+            var t = Enumerable.Range(1, 4).Select(q => g.Where(l => l.Trimestre == q).Sum(l => l.Base)).ToList();
+            if (Math.Abs(t.Sum()) <= Umbral) continue;
+            var pais = paisFueraUe!(g.First().Nif) ?? "";
+            if (pais.Length != 2)
+                errores.Add($"{g.First().Tercero} ({g.Key}) es un proveedor de fuera de la UE y el 347 pide el código de su país, que no se sabe por su ficha ni por su NIF: " +
+                    "elige el país de su domicilio en Terceros.");
+            declarados.Add(new Declarado347(g.Key, g.First().Tercero, ProvinciaExtranjero, 'A', t, true, Pais: pais.Length == 2 ? pais : "  "));
+        }
         var inmuebles = (arrendamientos ?? []).Where(a => declarados.Any(d => d.ArrendamientoLocal && d.Nif == Nif(a.Nif))).ToList();
         foreach (var a in inmuebles.Where(a => a.Inmueble.Falta().Count > 0).DistinctBy(a => a.Inmueble.Activo))
             errores.Add($"Al local {a.Inmueble.Activo}, alquilado a {a.Nombre}, le falta {string.Join(", ", a.Inmueble.Falta())} para el registro de inmuebles del 347: complétalo en " +
@@ -178,6 +208,31 @@ public static class Modelo347
         return new Declaracion347(ejercicio, declarante, [.. declarados.OrderBy(d => d.Clave).ThenBy(d => d.Nif, StringComparer.Ordinal).ThenBy(d => d.ArrendamientoLocal)], errores, avisos,
             inmuebles);
     }
+
+    /// <summary>
+    /// Código ISO alfa-2 del país de un no residente para el 347: el de su ficha (Terceros.Pais guarda el código numérico ISO 3166, como
+    /// 840, o el alfabético de 2 o 3 letras) o, sin él, el prefijo de su NIF; "" si no se sabe.
+    /// </summary>
+    public static string PaisIso(string? pais, string? nif)
+    {
+        var p = (pais ?? "").Trim().ToUpperInvariant();
+        if (p.Length == 2 && p.All(char.IsAsciiLetterUpper) && p != "ES") return p;
+        if (p.Length > 0 && (p.All(char.IsAsciiDigit) ? _paisesNumericos.TryGetValue(p.PadLeft(3, '0'), out var n) : _paisesAlfa3.TryGetValue(p, out n))) return n;
+        var x = RegistroInformativo.NormalizarNif(nif);
+        return x.Length > 2 && char.IsAsciiLetter(x[0]) && char.IsAsciiLetter(x[1]) && x[..2] != "ES" ? x[..2] : "";
+    }
+
+    // Países de fuera de la UE más habituales: código numérico y alfa-3 → alfa-2 (Orden EHA/3496/2011, anexo II).
+    private static readonly (string Num, string A3, string A2)[] _paises =
+    [
+        ("826", "GBR", "GB"), ("756", "CHE", "CH"), ("578", "NOR", "NO"), ("352", "ISL", "IS"), ("438", "LIE", "LI"), ("020", "AND", "AD"), ("492", "MCO", "MC"),
+        ("674", "SMR", "SM"), ("840", "USA", "US"), ("124", "CAN", "CA"), ("484", "MEX", "MX"), ("032", "ARG", "AR"), ("076", "BRA", "BR"), ("152", "CHL", "CL"),
+        ("170", "COL", "CO"), ("604", "PER", "PE"), ("858", "URY", "UY"), ("156", "CHN", "CN"), ("344", "HKG", "HK"), ("392", "JPN", "JP"), ("410", "KOR", "KR"),
+        ("356", "IND", "IN"), ("702", "SGP", "SG"), ("036", "AUS", "AU"), ("554", "NZL", "NZ"), ("376", "ISR", "IL"), ("792", "TUR", "TR"), ("784", "ARE", "AE"),
+        ("504", "MAR", "MA"), ("804", "UKR", "UA"), ("643", "RUS", "RU"), ("710", "ZAF", "ZA"), ("158", "TWN", "TW"), ("682", "SAU", "SA"), ("634", "QAT", "QA"),
+    ];
+    private static readonly Dictionary<string, string> _paisesNumericos = _paises.ToDictionary(x => x.Num, x => x.A2, StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> _paisesAlfa3 = _paises.ToDictionary(x => x.A3, x => x.A2, StringComparer.Ordinal);
 
     /// <summary>Importe de una línea para el 347: IVA incluido; con inversión del sujeto pasivo, solo la base.</summary>
     public static decimal Importe(LineaIva l) => l.Isp ? l.Base : l.Base + l.Cuota;
@@ -203,9 +258,11 @@ public static class Modelo347
         var t2 = d.Declarados.Select(x =>
         {
             var r = new RegistroInformativo()
-                .Texto(1, "2").Texto(2, Modelo).Num(5, 8, d.Ejercicio).Nif(9, d.Declarante.Nif).Nif(18, x.Nif).An(36, 75, x.Nombre)
-                .Texto(76, "D").Texto(77, x.Provincia).An(79, 80, "").Texto(82, x.Clave.ToString()).ImporteConSigno(83, 98, x.Total).Texto(100, x.ArrendamientoLocal ? "X" : " ")
+                .Texto(1, "2").Texto(2, Modelo).Num(5, 8, d.Ejercicio).Nif(9, d.Declarante.Nif).An(36, 75, x.Nombre)
+                .Texto(76, "D").Texto(77, x.Provincia).An(79, 80, x.Pais ?? "").Texto(82, x.Clave.ToString()).ImporteConSigno(83, 98, x.Total).Texto(100, x.ArrendamientoLocal ? "X" : " ")
                 .Importe(101, 115, 0m).ImporteConSigno(116, 131, 0m).Num(132, 135, 0);
+            // NIF del declarado: solo los asignados en España; el no residente va sin él, con provincia 99 y su país (diseño del 347).
+            if (x.Pais is null) r.Nif(18, x.Nif);
             for (var q = 0; q < 4; q++) r.ImporteConSigno(136 + 32 * q, 151 + 32 * q, x.Trimestres[q]).ImporteConSigno(152 + 32 * q, 167 + 32 * q, 0m);
             r.An(264, 280, "").Texto(282, x.InversionSujetoPasivo ? "X" : " ").ImporteConSigno(284, 299, 0m).Num(300, 305, 0);
             return r.ToString();
