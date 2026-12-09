@@ -13,6 +13,10 @@ public static class TiposActivoPgc
     public const string Vehiculo = "VEHICULO";
     public const string Instalacion = "INSTALACION";
     public const string Aplicacion = "APLICACION";
+    /// <summary>Mobiliario (216, 10 años): lo da de alta la migración del esquema 113 para el alta desde una compra (activos/alta-desde-compra).</summary>
+    public const string Mobiliario = "MOBILIARIO";
+    /// <summary>Equipos para procesos de información (217, 4 años), como el anterior.</summary>
+    public const string Informatica = "INFORMATICA";
 
     /// <summary>Inversión financiera (ETF, fondo, acciones): se da de alta por ISIN y no se amortiza (activos/activos-financieros).</summary>
     public const string Inversion = "INVERSION";
@@ -22,7 +26,7 @@ public static class TiposActivoPgc
 
     public static bool EsCuentaCorriente(string codigo) => string.Equals(codigo?.Trim(), CuentaCorriente, StringComparison.OrdinalIgnoreCase);
 
-    public static IReadOnlyList<string> Todos { get; } = [Vivienda, Local, Parking, Turistico, Vehiculo, Instalacion, Aplicacion];
+    public static IReadOnlyList<string> Todos { get; } = [Vivienda, Local, Parking, Turistico, Vehiculo, Instalacion, Aplicacion, Mobiliario, Informatica];
 
     /// <summary>Categoría de los tipos que son inversiones financieras (TiposActivo.Categoria).</summary>
     public const string CategoriaInversion = "INVERSION";

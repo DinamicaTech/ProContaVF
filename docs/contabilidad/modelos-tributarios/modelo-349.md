@@ -20,6 +20,7 @@ Después de la Versión Mínima Viable.
 - 2026-11-18 12:40 · Sin registros de rectificaciones: un operador con la suma negativa (abonos de otro periodo) impide generar el 349 y se explica que hay que presentarlo desde la Sede. Plazo: el mes siguiente al trimestre (4T, hasta el 30 de enero). Teléfono de contacto obligatorio (la AEAT rechaza el tipo 1 sin él: error 10703; en ProConta-modelos-01 se puso uno inventado).
 - 2026-11-18 12:40 · Contraste: el 2T de 2026 de la gestoría y el programa coinciden operador a operador (IE clave I 4.344,74; NL clave I 1.810,49; DE clave A 51,88). El 3T de 2026 da 5 operadores y 670,55 €.
 - 2026-11-18 12:40 · TGVI (entorno de pruebas, que solo admite datos de prueba): se enviaron los importes del 2T con los NIF comunitarios y nombres de los operadores inventados: 3 registros correctos, vista previa en PDF y presentación con CSV AKXGZUYXAN5E8SFS, expediente 2026349009620900200013, número 3492602900001 y PDF archivado.
+- 2026-12-09 13:45 · Cumplida la línea «Derived from compras/factura-compra/tipo-de-operacion» del 2026-12-08 16:40 (rama claude/project-thread-89rit0, esquema 113, pendiente de validar): `Servicio349` toma bien o servicio del tipo de la factura de compra exportada (4 → A, 5 → I) y, sin tipo (asientos del ERP), sigue por la cuenta de IVA.
 
 ## Requirements
 - 2026-11-17 14:05 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo por TGVI Online con la pieza común.

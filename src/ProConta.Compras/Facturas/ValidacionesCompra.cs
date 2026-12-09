@@ -41,18 +41,32 @@ public static class ValidacionesCompra
     public static Task<IReadOnlyList<FilaFacturaCompra>> ListarAsync(IBaseDatos bd, ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(s => RepositorioFacturasCompra.ListarAsync(s, ctx), cancelacion);
 
-    /// <summary>Los avisos V1 a V3 de una factura, con las demás facturas del ejercicio (las del mismo proveedor se eligen aquí).</summary>
-    public static IReadOnlyList<string> Avisos(FacturaCompra f, IEnumerable<FilaFacturaCompra> otras)
+    /// <summary>
+    /// Los avisos V1 a V3 de una factura, con las demás facturas del ejercicio (las del mismo proveedor se eligen aquí). V1 compara el tipo con la
+    /// zona fiscal del proveedor (<paramref name="zona"/>); sin zona, la operación con el país de su NIF.
+    /// </summary>
+    public static IReadOnlyList<string> Avisos(FacturaCompra f, IEnumerable<FilaFacturaCompra> otras, ZonaFiscal? zona = null)
     {
         var l = new List<string>();
-        if (AvisoOperacion(f.Operacion, f.NifProveedor) is { } v1) l.Add(v1);
+        if ((zona is { } z ? AvisoTipo(f.TipoFactura, z) : AvisoOperacion(f.Operacion, f.NifProveedor)) is { } v1) l.Add(v1);
         var delProveedor = otras.Where(o => o.IdRegistro != f.IdRegistro && MismoProveedor(f.IdProveedor, f.NifProveedor, o)).ToList();
         if (AvisoRetencion(f, delProveedor) is { } v2) l.Add(v2);
         if (AvisoAbono(f) is { } v3) l.Add(v3);
         return l;
     }
 
-    /// <summary>V1: el tipo de operación no cuadra con el país del NIF del proveedor. Null si cuadra o si el país no se sabe.</summary>
+    /// <summary>
+    /// V1 (compras/factura-compra/tipo-de-operacion 2026-12-09): el tipo de factura no es de los de la zona fiscal del proveedor. Null si lo es.
+    /// </summary>
+    public static string? AvisoTipo(TipoFacturaCompra tipo, ZonaFiscal zona)
+    {
+        var deZona = TiposFacturaCompra.DeZona(zona);
+        if (deZona.Contains(tipo)) return null;
+        return $"El proveedor es de {ZonasFiscales.Texto(zona)} y la factura está como «{TiposFacturaCompra.Texto(tipo)}», que no es de su zona " +
+               $"(sus tipos son {string.Join(", ", deZona.Select(t => $"«{TiposFacturaCompra.Texto(t)}»"))}): cambia el tipo o, si la zona está mal, corrígela en la ficha del proveedor.";
+    }
+
+    /// <summary>V1 sin zona fiscal: el tipo de operación no cuadra con el país del NIF del proveedor. Null si cuadra o si el país no se sabe.</summary>
     public static string? AvisoOperacion(OperacionCompra operacion, string? nif)
     {
         if (PaisNif(nif) is not { } pais) return null;

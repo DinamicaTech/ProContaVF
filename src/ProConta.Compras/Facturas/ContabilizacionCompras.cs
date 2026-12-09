@@ -21,7 +21,8 @@ public sealed record ConfiguracionCompras(
     string? RetencionServicios, string? RetencionAlquileres,
     string? IspSoportado, string? IspRepercutido,
     string? IntraSoportadoBienes, string? IntraSoportadoServicios, string? IntraRepercutidoBienes, string? IntraRepercutidoServicios,
-    string? Importacion, string? Suplido, string? RedondeoGastos, string? RedondeoIngresos, IReadOnlyList<decimal>? TodosLosTipos = null)
+    string? Importacion, string? Suplido, string? RedondeoGastos, string? RedondeoIngresos, string? IvaCobradoPorError = null,
+    IReadOnlyList<decimal>? TodosLosTipos = null)
 {
     /// <summary>
     /// Tipos que admite una factura: todos los del catálogo TiposDeIVA, activos o no, y el 0 %. Un tipo que no está no se contabiliza
@@ -104,7 +105,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             "SELECT TipoIVAGeneral, TrimestreActivo, " +
             "CuentaRetencionServicios, CuentaRetencionAlquileres, CuentaIVAInversionSujetoPasivoSoportado, CuentaIVAInversionSujetoPasivoRepercutido, " +
             "CuentaIVAIntracomunitarioSoportadoBienes, CuentaIVAIntracomunitarioSoportadoServicios, CuentaIVAIntracomunitarioRepercutidoBienes, " +
-            "CuentaIVAIntracomunitarioRepercutidoServicios, CuentaIVAImportacion, CuentaSuplido, CuentaRedondeoGastos, CuentaRedondeoIngresos " +
+            "CuentaIVAIntracomunitarioRepercutidoServicios, CuentaIVAImportacion, CuentaSuplido, CuentaRedondeoGastos, CuentaRedondeoIngresos, CuentaIVACobradoPorError " +
             "FROM SociedadesEjercicios WHERE IdSociedadEjercicio = ?",
             f => new ConfiguracionCompras(f.EsNulo("TipoIVAGeneral") ? null : Math.Round((decimal)f.Doble("TipoIVAGeneral"), 2), tipos,
                 f.EsNulo("TrimestreActivo") ? null : f.Entero("TrimestreActivo"),
@@ -112,7 +113,8 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 Texto(f, "CuentaIVAInversionSujetoPasivoSoportado"), Texto(f, "CuentaIVAInversionSujetoPasivoRepercutido"),
                 Texto(f, "CuentaIVAIntracomunitarioSoportadoBienes"), Texto(f, "CuentaIVAIntracomunitarioSoportadoServicios"),
                 Texto(f, "CuentaIVAIntracomunitarioRepercutidoBienes"), Texto(f, "CuentaIVAIntracomunitarioRepercutidoServicios"),
-                Texto(f, "CuentaIVAImportacion"), Texto(f, "CuentaSuplido"), Texto(f, "CuentaRedondeoGastos"), Texto(f, "CuentaRedondeoIngresos"), todos),
+                Texto(f, "CuentaIVAImportacion"), Texto(f, "CuentaSuplido"), Texto(f, "CuentaRedondeoGastos"), Texto(f, "CuentaRedondeoIngresos"),
+                Texto(f, "CuentaIVACobradoPorError"), todos),
             idSociedadEjercicio);
     }
 
@@ -208,7 +210,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         if (f.Fecha is { } ff && ff.Date > hoy)
             return Fallo(new Error("Exportar.FechaFutura", $"La factura tiene fecha {ff:dd/MM/yyyy}, posterior a hoy.", registro, null, "Corrige la fecha."));
 
-        var pendiente = f.Pendiente().Where(p => p != "importes que cuadren").ToList();
+        // Marcada como activo sin terminar el asistente: la cuenta está pendiente (activos/alta-desde-compra 2026-12-09).
+        if (f.EsActivo && f.IdActivo is null)
+            return Fallo(new Error("Exportar.ActivoSinAsistente", "La factura está marcada como activo pero falta terminar su asistente.", registro,
+                "La cuenta de un activo es su subcuenta propia (o la común) y la crea el asistente al dar de alta el activo; hasta entonces la factura no tiene cuenta.",
+                "Abre la factura, pulsa «Asistente…» junto a «¿Es activo?» y termínalo; si no es un activo, desmarca la casilla y elige la cuenta de gasto."));
+        var pendiente = f.Pendiente().Where(p => p is not "importes que cuadren" and not "terminar el asistente del activo").ToList();
         if (f.ImporteTotal is not null && f.BaseImponible is null) pendiente.Add("base imponible");
         if (pendiente.Count > 0)
             return Fallo(new Error("Exportar.Incompleta", $"Falta {string.Join(", ", pendiente)}.", registro, null, "Complétalo en la ficha y vuelve a exportar."));
@@ -258,9 +265,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var gasto = await Cuenta(f.CuentaGasto, "cuenta de gasto", "gasto");
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
-        string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null;
+        string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null, porError = null, aranceles = null;
         IReadOnlyDictionary<decimal, (string, string)>? autoPorTipo = null;
-        if ((f.Operacion == OperacionCompra.Importacion && !f.ImportacionSinIva) || f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria)
+        var tipoFactura = f.TipoFactura;
+        var conDua = tipoFactura == TipoFacturaCompra.DespachoAduanas && (f.CuotaImportacion ?? 0m) != 0m;
+        if (TiposFacturaCompra.Autoliquida(tipoFactura) || conDua)
         {
             if (tipoGeneral is null)
                 errores.Add(new Error("Exportar.SinTipoGeneral", "El ejercicio no tiene tipo de IVA general ni tipos de IVA.", registro, null,
@@ -276,17 +285,19 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         string? Serie477(string? cuenta, string sufijo) => actividad?.Serie is { Length: 4 } serie && cuenta is not null ? "477" + serie[3] + sufijo : cuenta;
         string Cola(string? cuenta, int n = 3) => cuenta is { } c && c.Length >= n ? c[^n..] : "";
         string QueActividad(string que) => actividad?.Serie is null ? que : $"{que} de {actividad.Nombre}";
-        if (f.Operacion == OperacionCompra.Importacion)
-        {
-            if (!f.ImportacionSinIva) importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
-        }
-        // La operación manda sobre la marca de ISP (revision-incidencias 2026-12-04): una intracomunitaria marcada «sin IVA» usa sus cuentas.
-        else if (f.Operacion == OperacionCompra.Intracomunitaria || f.IspNacional)
+        if (conDua)
+            importacion = await Cuenta(Serie(config.Importacion, "4" + ((int)(tipoGeneral ?? 0m)).ToString("00", CultureInfo.InvariantCulture)), QueActividad("cuenta de IVA de importación"));
+        if (tipoFactura == TipoFacturaCompra.DespachoAduanas && (f.Aranceles ?? 0m) != 0m)
+            aranceles = await Cuenta(string.IsNullOrWhiteSpace(f.CuentaAranceles) ? FacturaCompra.CuentaArancelesPorDefecto : f.CuentaAranceles, "cuenta de los aranceles", "aranceles");
+        if (f.IvaCobradoPorError && TiposFacturaCompra.EsIntracomunitaria(tipoFactura) && f.Desgloses.Sum(d => d.CuotaIva) + (f.Desgloses.Count == 0 ? f.CuotaIva ?? 0m : 0m) != 0m)
+            porError = await Cuenta(config.IvaCobradoPorError, "cuenta de IVA cobrado por error");
+        // Se autoliquidan la ISP nacional, las intracomunitarias y los servicios de fuera de la UE (estos, con las cuentas de la ISP).
+        if (TiposFacturaCompra.Autoliquida(tipoFactura))
         {
             // Cada línea se autoliquida a su «% a autoliquidar» (compras/pantallas 2026-12-06): la cuenta lleva ese porcentaje en las dos
             // últimas cifras (4720121 = intracomunitario al 21 %, 4720110 al 10 %; 4720321 = ISP al 21 %). 0 % = el tipo general.
-            var intracom = f.Operacion == OperacionCompra.Intracomunitaria;
-            var servicios = f.Producto == ProductoCompra.Servicios;
+            var intracom = TiposFacturaCompra.EsIntracomunitaria(tipoFactura);
+            var servicios = tipoFactura == TipoFacturaCompra.IntraServicios;
             var deQue = intracom ? $"IVA intracomunitario {{0}} de {(servicios ? "servicios" : "bienes")}" : "IVA {0} por inversión del sujeto pasivo";
             var soportada = intracom ? (servicios ? config.IntraSoportadoServicios : config.IntraSoportadoBienes) : config.IspSoportado;
             var repercutida = intracom ? (servicios ? config.IntraRepercutidoServicios : config.IntraRepercutidoBienes) : config.IspRepercutido;
@@ -316,7 +327,8 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             }
             autoPorTipo = porTipo;
         }
-        else
+        // La importación de bienes, el ticket sin nuestro NIF y la de IVA de otro país no llevan cuentas de IVA (tipo-de-operacion 2026-12-09).
+        else if (tipoFactura != TipoFacturaCompra.ImportacionBienes && !f.SinLibro)
         {
             foreach (var (tipo, _, cuota) in bases)
             {
@@ -376,7 +388,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         }
         var nombreGasto = (await cuentas.ResolverAsync(ctx, gasto!)) is { EsCorrecto: true } g ? g.Valor.Nombre : null;
         var cuentasCompra = new CuentasCompra(proveedor!, gasto!, f.IdCentroCoste, iva, retencion, autoS, autoR, importacion, suplido,
-            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible, autoPorTipo);
+            redG ?? "", redI ?? "", tipoGeneral ?? 0m, await NombreProveedorAsync(f), nombreGasto, noDeducible, autoPorTipo, porError, aranceles);
         return new(new ComprobacionExportacion([], pregunta, explicacion, cerrado, descuadre), cuentasCompra, config, estado, porCrear);
     }
 
@@ -789,32 +801,42 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         return await s.UltimoIdAsync();
     }
 
-    /// <summary>Tipo de operación del libro de IVA soportado (TiposOperacion, catálogo técnico).</summary>
-    internal static async Task<int> TipoOperacionAsync(ISesionDatos s, FacturaCompra f)
+    /// <summary>
+    /// Tipo de operación del libro de IVA soportado (TiposOperacion, catálogo técnico), por el tipo de factura: intracomunitarias → SOPORTADO_1;
+    /// importación de bienes y el DUA del despacho de aduanas (<paramref name="dua"/>) → SOPORTADO_2; el resto, también los servicios de fuera
+    /// de la UE (interior con ISP), SOPORTADO_0.
+    /// </summary>
+    internal static async Task<int> TipoOperacionAsync(ISesionDatos s, FacturaCompra f, bool dua = false)
     {
-        var codigo = f.Operacion switch
-        {
-            OperacionCompra.Intracomunitaria => CodigoTipoIntracomunitaria,
-            OperacionCompra.Importacion => CodigoTipoImportacion,
-            _ => f.InversionSujetoPasivo ? CodigoTipoInversion : CodigoTipoInterior
-        };
+        var codigo = CodigoTipoOperacion(f.TipoFactura, dua);
         var id = await s.EscalarAsync("SELECT IdTipoOperacion FROM TiposOperacion WHERE Codigo = ?", codigo)
             ?? await s.EscalarAsync("SELECT IdTipoOperacion FROM TiposOperacion WHERE Codigo = ?", CodigoTipoInterior);
         if (id is null or DBNull) throw new InvalidOperationException($"Falta el tipo de operación «{codigo}» en TiposOperacion.");
         return Convert.ToInt32(id, CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Código del catálogo TiposOperacion del registro del libro de un tipo de factura.</summary>
+    internal static string CodigoTipoOperacion(TipoFacturaCompra tipo, bool dua = false) => dua ? CodigoTipoImportacion : tipo switch
+    {
+        TipoFacturaCompra.IntraBienes or TipoFacturaCompra.IntraServicios or TipoFacturaCompra.IvaOtroPais => CodigoTipoIntracomunitaria,
+        TipoFacturaCompra.ImportacionBienes => CodigoTipoImportacion,
+        _ => CodigoTipoInterior,
+    };
+
     // Códigos del catálogo técnico TiposOperacion (los del importador de ContaSol): nacional, intracomunitario e importación.
-    // La inversión del sujeto pasivo nacional es una operación nacional con la marca InversionSujetoPasivo.
+    // La inversión del sujeto pasivo (nacional o de servicios de fuera de la UE) es una operación interior con la marca InversionSujetoPasivo.
     internal const string CodigoTipoInterior = "SOPORTADO_0";
     internal const string CodigoTipoInversion = "SOPORTADO_0";
     internal const string CodigoTipoIntracomunitaria = "SOPORTADO_1";
     internal const string CodigoTipoImportacion = "SOPORTADO_2";
 
+    /// <summary>
+    /// Graba el registro del libro de IVA soportado del asiento. El despacho de aduanas lleva dos: el de sus honorarios (interior) y el del DUA
+    /// (importación, con el número del DUA, la base y la cuota del IVA de importación), compras/factura-compra/tipo-de-operacion 2026-12-09.
+    /// </summary>
     private static async Task GrabarLibroAsync(ISesionDatos s, FacturaCompra f, int idAsiento, int idPeriodo, LibroCompra libro, Actor actor, bool anulacion)
     {
         var ahora = DateTime.Now;
-        var tipo = await TipoOperacionAsync(s, f);
         var fecha = (f.Fecha ?? ahora).Date;
         var nif = f.NifProveedor;
         var pais = nif is { Length: > 2 } && char.IsAsciiLetter(nif[0]) && char.IsAsciiLetter(nif[1]) && !nif.StartsWith("ES", StringComparison.OrdinalIgnoreCase) && f.Operacion != OperacionCompra.Nacional
@@ -822,32 +844,48 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var nombres = await s.ConsultarPrimeroAsync("SELECT t.RazonSocial, t.Nombre FROM Proveedores AS p INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero WHERE p.IdProveedor = ?",
             r => (Razon: r.Texto("RazonSocial"), Nombre: r.Texto("Nombre")), f.IdProveedor ?? 0);
         var nombreProveedor = new[] { nombres.Razon, nombres.Nombre, f.NombreProveedorAeat, f.Carpeta }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
-        await s.EjecutarAsync(
-            "INSERT INTO IVASoportado (IdSociedadEjercicio, IdProveedor, IdAsiento, FechaExpedicion, FechaOperacion, FechaHoraRegistroContable, IdPeriodoIVA, NumeroFactura, " +
-            "NombreProveedor, IdentificacionFiscalProveedor, PaisProveedor, IdTipoOperacion, TipoBienServicio, InversionSujetoPasivo, ImporteTotalFactura, BaseImponibleTotal, " +
-            "CuotaSoportadaTotal, CuotaDevengadaAutorrepercutidaTotal, CuotaDeducibleTotal, IncluidoModelo347, Estado, Descripcion, OperadorCreacion, FechaHoraCreacion, BienInversion) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            f.Ejercicio.IdSociedadEjercicio, f.IdProveedor, idAsiento, fecha, fecha, ahora, idPeriodo, Recortar(f.NumeroFactura, 100),
-            Recortar(nombreProveedor, 150), Recortar(nif, 30), pais, tipo, f.Producto == ProductoCompra.Servicios ? "SERVICIOS" : "BIENES", f.IspNacional,
-            libro.Total, libro.Base, libro.CuotaSoportada, libro.CuotaAutorrepercutida, libro.CuotaDeducible,
-            // Modelo 347: nacionales sin retención (las que la llevan se declaran en el 190 o el 180).
-            f.Operacion == OperacionCompra.Nacional && (f.ImporteRetencion ?? 0m) == 0m,
-            anulacion ? "ANULACION" : "REGISTRADO", anulacion ? $"Anulación de la {f.Rotulo.ToLowerInvariant()}" : f.Concepto, actor.ToString(), ahora, libro.BienInversion);
-        var idLibro = await s.UltimoIdAsync();
-        var orden = 1;
-        // La marca de ISP solo cuenta en una nacional (FacturaCompra.IspNacional): en el libro, una importación marcada no es ISP.
-        var calificacion = f.IspNacional || f.Operacion == OperacionCompra.Intracomunitaria ? "S2" : "S1";
-        var clave = f.Operacion switch { OperacionCompra.Intracomunitaria => "09", OperacionCompra.Importacion => "13", _ => "01" };
-        foreach (var t in libro.Tramos)
+        var tipoFactura = f.TipoFactura;
+        var sinRetencion = (f.ImporteRetencion ?? 0m) == 0m;
+        var interiores = libro.Tramos.Where(t => !t.Importacion).ToList();
+        var dua = libro.Tramos.Where(t => t.Importacion).ToList();
+
+        async Task RegistroAsync(bool esDua, string? numero, decimal total, IReadOnlyList<TramoLibroCompra> tramos)
         {
-            var idS = t.CuentaSoportado is null ? null : await s.EscalarAsync("SELECT IdCuentaContable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, t.CuentaSoportado);
-            var idR = t.CuentaRepercutido is null ? null : await s.EscalarAsync("SELECT IdCuentaContable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, t.CuentaRepercutido);
+            var tipo = await TipoOperacionAsync(s, f, esDua);
+            var isp = !esDua && tipoFactura is TipoFacturaCompra.NacionalIsp or TipoFacturaCompra.ServiciosFueraUe;
+            // Modelo 347: las interiores sin retención (las que la llevan se declaran en el 190 o el 180), también los servicios de fuera de la UE
+            // (acuerdo con «Llevar las compras a los modelos 303 y 347», 2026-12-09); ni el DUA ni las importaciones o intracomunitarias.
+            var en347 = !esDua && sinRetencion && (f.Operacion == OperacionCompra.Nacional || tipoFactura == TipoFacturaCompra.ServiciosFueraUe);
+            var bienServicio = esDua ? "BIENES" : TiposFacturaCompra.BienServicio(tipoFactura, f.Producto);
             await s.EjecutarAsync(
-                "INSERT INTO DesglosesIVASoportado (IdIVASoportado, Orden, ClaveRegimen, CalificacionOperacion, CausaExencion, BaseImponible, TipoIVA, CuotaSoportada, " +
-                "CuotaDevengadaAutorrepercutida, PorcentajeDeducible, CuotaDeducible, IdCuentaIVASoportado, IdCuentaIVARepercutido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                idLibro, orden++, clave, t.TipoIva == 0m && t.CuotaAutorrepercutida == 0m ? "N1" : calificacion, null, t.Base, t.TipoIva, t.CuotaSoportada,
-                t.CuotaAutorrepercutida, t.PorcentajeDeducible, t.CuotaDeducible, idS is null or DBNull ? null : idS, idR is null or DBNull ? null : idR);
+                "INSERT INTO IVASoportado (IdSociedadEjercicio, IdProveedor, IdAsiento, FechaExpedicion, FechaOperacion, FechaHoraRegistroContable, IdPeriodoIVA, NumeroFactura, " +
+                "NombreProveedor, IdentificacionFiscalProveedor, PaisProveedor, IdTipoOperacion, TipoBienServicio, InversionSujetoPasivo, ImporteTotalFactura, BaseImponibleTotal, " +
+                "CuotaSoportadaTotal, CuotaDevengadaAutorrepercutidaTotal, CuotaDeducibleTotal, IncluidoModelo347, Estado, Descripcion, OperadorCreacion, FechaHoraCreacion, BienInversion) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                f.Ejercicio.IdSociedadEjercicio, f.IdProveedor, idAsiento, fecha, fecha, ahora, idPeriodo, Recortar(numero, 100),
+                Recortar(nombreProveedor, 150), Recortar(nif, 30), pais, tipo, bienServicio, isp,
+                total, tramos.Sum(t => t.Base), tramos.Sum(t => t.CuotaSoportada), tramos.Sum(t => t.CuotaAutorrepercutida), tramos.Sum(t => t.CuotaDeducible), en347,
+                anulacion ? "ANULACION" : "REGISTRADO", anulacion ? $"Anulación de la {f.Rotulo.ToLowerInvariant()}" : f.Concepto, actor.ToString(), ahora, libro.BienInversion);
+            var idLibro = await s.UltimoIdAsync();
+            var orden = 1;
+            var calificacion = !esDua && TiposFacturaCompra.Autoliquida(tipoFactura) ? "S2" : "S1";
+            var clave = esDua || tipoFactura == TipoFacturaCompra.ImportacionBienes ? "13" : TiposFacturaCompra.EsIntracomunitaria(tipoFactura) ? "09" : "01";
+            foreach (var t in tramos)
+            {
+                var idS = t.CuentaSoportado is null ? null : await s.EscalarAsync("SELECT IdCuentaContable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, t.CuentaSoportado);
+                var idR = t.CuentaRepercutido is null ? null : await s.EscalarAsync("SELECT IdCuentaContable FROM CuentasContables WHERE IdSociedadEjercicio = ? AND Codigo = ?", f.Ejercicio.IdSociedadEjercicio, t.CuentaRepercutido);
+                await s.EjecutarAsync(
+                    "INSERT INTO DesglosesIVASoportado (IdIVASoportado, Orden, ClaveRegimen, CalificacionOperacion, CausaExencion, BaseImponible, TipoIVA, CuotaSoportada, " +
+                    "CuotaDevengadaAutorrepercutida, PorcentajeDeducible, CuotaDeducible, IdCuentaIVASoportado, IdCuentaIVARepercutido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    idLibro, orden++, clave, t.TipoIva == 0m && t.CuotaAutorrepercutida == 0m ? "N1" : calificacion, null, t.Base, t.TipoIva, t.CuotaSoportada,
+                    t.CuotaAutorrepercutida, t.PorcentajeDeducible, t.CuotaDeducible, idS is null or DBNull ? null : idS, idR is null or DBNull ? null : idR);
+            }
         }
+
+        if (interiores.Count > 0 || dua.Count == 0)
+            await RegistroAsync(false, f.NumeroFactura, libro.Total - libro.PagadoDua, interiores);
+        if (dua.Count > 0)
+            await RegistroAsync(true, string.IsNullOrWhiteSpace(f.NumeroDua) ? f.NumeroFactura : f.NumeroDua.Trim(), dua.Sum(t => t.Base + t.CuotaSoportada), dua);
     }
 
     /// <summary>
@@ -873,13 +911,28 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 f => (Id: f.Entero("IdIVASoportado"), Total: f.Decimal("ImporteTotalFactura"), Bien: f.Logico("BienInversion")),
                 prov2, fecha.Date, total, factura.Ejercicio.IdSociedadEjercicio);
         if (cabecera.Id == 0) return new LibroCompra(0m, []);
-        var tramos = await s.ConsultarAsync(
+        // El despacho de aduanas tiene además el registro de importación del DUA (SOPORTADO_2): sus tramos se leen marcados para volver a su registro.
+        if (factura.TipoFactura == TipoFacturaCompra.DespachoAduanas)
+        {
+            var registros = await s.ConsultarAsync(
+                "SELECT i.IdIVASoportado, i.ImporteTotalFactura, i.BienInversion, t.Codigo FROM IVASoportado AS i LEFT JOIN TiposOperacion AS t ON t.IdTipoOperacion = i.IdTipoOperacion " +
+                "WHERE i.IdAsiento = ? ORDER BY i.IdIVASoportado",
+                f => (Id: f.Entero("IdIVASoportado"), Total: f.Decimal("ImporteTotalFactura"), Bien: f.Logico("BienInversion"), Dua: f.Texto("Codigo") == CodigoTipoImportacion), idAsiento);
+            if (registros.Count > 0)
+            {
+                var todos = new List<TramoLibroCompra>();
+                foreach (var r in registros.OrderBy(r => r.Dua)) todos.AddRange(await TramosAsync(r.Id, r.Dua));
+                return new LibroCompra(registros.Where(r => !r.Dua).Sum(r => r.Total), todos, registros[0].Bien);
+            }
+        }
+        return new LibroCompra(cabecera.Total, await TramosAsync(cabecera.Id, false), cabecera.Bien);
+
+        Task<IReadOnlyList<TramoLibroCompra>> TramosAsync(int idLibro, bool importacion) => s.ConsultarAsync(
             "SELECT d.TipoIVA, d.BaseImponible, d.CuotaSoportada, d.CuotaDevengadaAutorrepercutida, d.PorcentajeDeducible, cs.Codigo AS CuentaS, cr.Codigo AS CuentaR " +
             "FROM (DesglosesIVASoportado AS d LEFT JOIN CuentasContables AS cs ON d.IdCuentaIVASoportado = cs.IdCuentaContable) " +
             "LEFT JOIN CuentasContables AS cr ON d.IdCuentaIVARepercutido = cr.IdCuentaContable WHERE d.IdIVASoportado = ? ORDER BY d.Orden",
             f => new TramoLibroCompra(f.Decimal("TipoIVA"), f.Decimal("BaseImponible"), f.Decimal("CuotaSoportada"), f.Decimal("CuotaDevengadaAutorrepercutida"),
-                f.Texto("CuentaS"), f.Texto("CuentaR"), Deducible: f.EsNulo("PorcentajeDeducible") || f.Decimal("PorcentajeDeducible") > 0m), cabecera.Id);
-        return new LibroCompra(cabecera.Total, tramos, cabecera.Bien);
+                f.Texto("CuentaS"), f.Texto("CuentaR"), Deducible: f.EsNulo("PorcentajeDeducible") || f.Decimal("PorcentajeDeducible") > 0m, Importacion: importacion), idLibro);
     }
 
     private static string? Recortar(string? texto, int maximo) => texto is null ? null : texto.Length <= maximo ? texto : texto[..maximo];

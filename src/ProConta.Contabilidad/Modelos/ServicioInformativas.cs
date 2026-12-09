@@ -92,6 +92,20 @@ public abstract class ServicioInformativaIva(IBaseDatos bd, ServicioTgvi tgvi, I
         return new HashSet<string>(fila ?? [], StringComparer.Ordinal);
     });
 
+    /// <summary>
+    /// Asientos de las facturas de compra intracomunitarias por su tipo: true las de bienes (tipo 4), false las de servicios (tipo 5). Las exportadas
+    /// por ProContaVF (su asiento vigente); las del ERP siguen por la cuenta de IVA.
+    /// </summary>
+    protected Task<IReadOnlyDictionary<int, bool>> BienesPorTipoFacturaAsync(ContextoSociedadEjercicio ctx) => bd.EjecutarAsync<IReadOnlyDictionary<int, bool>>(async s =>
+    {
+        var e = s.LeerEsquema();
+        if (!e.ExisteColumna("FacturasCompra", "TipoFactura") || !e.ExisteColumna("FacturasCompra", "IdAsientoContable")) return new Dictionary<int, bool>();
+        var filas = await s.ConsultarAsync(
+            "SELECT IdAsientoContable, TipoFactura FROM FacturasCompra WHERE IdSociedadEjercicio = ? AND IdAsientoContable Is Not Null AND TipoFactura IN (4, 5)",
+            f => (Id: f.Entero("IdAsientoContable"), Bien: f.Entero("TipoFactura") == 4), ctx.IdSociedadEjercicio);
+        return filas.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Bien);
+    });
+
     /// <summary>Estado de un periodo de una informativa con lo presentado desde el programa en el entorno de la BD.</summary>
     protected async Task<PeriodoInformativa> PeriodoAsync(ContextoSociedadEjercicio ctx, string modelo, string periodo, DateTime desde, DateTime hasta, int registros, decimal total,
         IEnumerable<string> bloqueos, IEnumerable<string> avisos, CancellationToken c)
@@ -149,8 +163,11 @@ public sealed class Servicio349(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
         var paises = await PaisesAsync(ctx);
         var fichas = await PaisesTercerosAsync();
         var bienes = await CuentasBienesIntraAsync(ctx);
+        var porTipo = await BienesPorTipoFacturaAsync(ctx);
+        // Bien o servicio: el tipo de la factura de compra (4 → A, 5 → I; compras/factura-compra/tipo-de-operacion 2026-12-09); sin él, la cuenta de IVA.
         // El país de la ficha del tercero (por el número de su NIF comunitario) antes que el del libro de IVA, que en los datos migrados a veces es «ES».
-        return Modelo349.Calcular(lineas, r303, ctx.Ejercicio, trimestre, await DeclaranteAsync(ctx), l => l.CuentaIva is { } cta && bienes.Contains(cta.Trim()),
+        return Modelo349.Calcular(lineas, r303, ctx.Ejercicio, trimestre, await DeclaranteAsync(ctx),
+            l => porTipo.TryGetValue(l.IdAsiento, out var esBien) ? esBien : l.CuentaIva is { } cta && bienes.Contains(cta.Trim()),
             l => fichas.GetValueOrDefault(RegistroInformativo.NormalizarNif(l.Nif)) ?? paises.GetValueOrDefault(l.IdAsiento));
     }
 

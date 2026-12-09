@@ -576,4 +576,125 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cerrar } };
         dialogo.ShowDialog();
     }
+
+    // ---------- asistente de «¿Es activo?» (activos/alta-desde-compra 2026-12-09) ----------
+
+    public bool AsistenteActivo(AsistenteActivoCompraVM a)
+    {
+        var dialogo = new DialogoProConta { Title = "Asistente del activo · " + a.RotuloFactura, Owner = ventana(), Width = 620, DataContext = a };
+        var visible = new BooleanToVisibilityConverter();
+        FrameworkElement Ver(FrameworkElement e, string propiedad)
+        {
+            e.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding(propiedad) { Converter = visible });
+            return e;
+        }
+        T Enlazar<T>(T e, DependencyProperty dp, string propiedad) where T : FrameworkElement
+        {
+            e.SetBinding(dp, new System.Windows.Data.Binding(propiedad) { Mode = System.Windows.Data.BindingMode.TwoWay, UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged });
+            return e;
+        }
+        TextBlock Etiqueta(string texto) => new() { Text = texto, Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 10, 0, 4) };
+        TextBlock Nota(string texto) => new() { Text = texto, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(22, 0, 0, 6) };
+
+        var titulo = Enlazar(new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) }, TextBlock.TextProperty, nameof(a.TituloPaso));
+
+        // Paso 1: qué es.
+        var paso1 = new StackPanel();
+        paso1.Children.Add(new TextBlock { Text = "Un activo es un bien que la empresa usa más de un año en su actividad (un ordenador, una mesa, una máquina): no va al gasto de golpe, se amortiza.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        paso1.Children.Add(Enlazar(new RadioButton { Content = "Un activo nuevo", GroupName = "quees", ToolTip = "Se da de alta el activo con su plan de amortización y sus subcuentas" }, ToggleButton_IsChecked, nameof(a.EsNuevo)));
+        paso1.Children.Add(Nota("Lo compras ahora y no lo tenías: se da de alta con su plan y sus subcuentas."));
+        paso1.Children.Add(Enlazar(new RadioButton { Content = "Una mejora de un activo que ya tengo", GroupName = "quees", ToolTip = "La factura va a la subcuenta de valor de ese activo" }, ToggleButton_IsChecked, nameof(a.EsMejora)));
+        paso1.Children.Add(Nota("Amplía o mejora uno que ya está dado de alta (más memoria para un servidor, una reforma): suma a su valor."));
+        paso1.Children.Add(Enlazar(new RadioButton { Content = "No es un activo", GroupName = "quees", ToolTip = "Se desmarca «¿Es activo?» y la factura se queda en su cuenta de gasto" }, ToggleButton_IsChecked, nameof(a.EsNoActivo)));
+        paso1.Children.Add(Nota("Se gasta en el año, es una reparación o vale poco: va al gasto."));
+        Ver(paso1, nameof(a.EsPaso1));
+
+        // Paso 2 (activo nuevo): los datos.
+        var nuevo = new StackPanel();
+        nuevo.Children.Add(Etiqueta("Tipo de activo"));
+        var tipos = new ComboBox { ItemsSource = a.Tipos, DisplayMemberPath = "Nombre", ToolTip = "De él salen las subcuentas (por ejemplo 217 equipos informáticos, 216 mobiliario) y el % de amortización habitual" };
+        nuevo.Children.Add(Enlazar(tipos, System.Windows.Controls.Primitives.Selector.SelectedItemProperty, nameof(a.Tipo)));
+        var fila = new Grid();
+        fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+        fila.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        fila.ColumnDefinitions.Add(new ColumnDefinition());
+        var colCodigo = new StackPanel();
+        colCodigo.Children.Add(Etiqueta("Código"));
+        colCodigo.Children.Add(Enlazar(new TextBox { ToolTip = "Código corto y único en la empresa (por ejemplo «PortatilJuan»): sirve para buscarlo" }, TextBox.TextProperty, nameof(a.Codigo)));
+        var colNombre = new StackPanel();
+        colNombre.Children.Add(Etiqueta("Nombre"));
+        colNombre.Children.Add(Enlazar(new TextBox { ToolTip = "Nombre del activo: va en el nombre de sus subcuentas y en la amortización" }, TextBox.TextProperty, nameof(a.Nombre)));
+        Grid.SetColumn(colNombre, 2);
+        fila.Children.Add(colCodigo);
+        fila.Children.Add(colNombre);
+        nuevo.Children.Add(fila);
+        var fila2 = new Grid();
+        for (var i = 0; i < 5; i++) fila2.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 1 ? new GridLength(12) : new GridLength(1, GridUnitType.Star) });
+        void Columna(int col, string etiqueta, string propiedad, string ayuda)
+        {
+            var c = new StackPanel();
+            c.Children.Add(Etiqueta(etiqueta));
+            c.Children.Add(Enlazar(new TextBox { ToolTip = ayuda }, TextBox.TextProperty, propiedad));
+            Grid.SetColumn(c, col);
+            fila2.Children.Add(c);
+        }
+        Columna(0, "Fecha de compra", nameof(a.FechaCompra), "La de la factura (dd/mm/aaaa): desde ella se amortiza");
+        Columna(2, "Coste", nameof(a.Coste), "La base de la factura: el precio sin el IVA deducible");
+        Columna(4, "% anual", nameof(a.PorcentajeAnual), "Amortización lineal al año: 25 % equipos informáticos, 10 % mobiliario (tabla simplificada)");
+        nuevo.Children.Add(fila2);
+        nuevo.Children.Add(Enlazar(new TextBlock { Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 4, 0, 0) }, TextBlock.TextProperty, nameof(a.Vida)));
+        nuevo.Children.Add(Etiqueta("Centro de coste"));
+        nuevo.Children.Add(Enlazar(new ComboBox { ItemsSource = a.Centros, DisplayMemberPath = "Texto", ToolTip = "En él se apuntan la amortización y los gastos del activo" },
+            System.Windows.Controls.Primitives.Selector.SelectedItemProperty, nameof(a.Centro)));
+        nuevo.Children.Add(Etiqueta("Subcuentas"));
+        nuevo.Children.Add(Enlazar(new RadioButton { Content = "Comunes del tipo (2170000, 2817000, 6817000…)", GroupName = "subcuentas",
+            ToolTip = "Lo habitual en lo pequeño: todos los activos del tipo comparten subcuentas de valor, amortización acumulada y gasto" }, ToggleButton_IsChecked, nameof(a.SubcuentasComunes)));
+        nuevo.Children.Add(Enlazar(new RadioButton { Content = "Propias del activo (2170001, 2817001, 6817001…)", GroupName = "subcuentas", Margin = new Thickness(0, 4, 0, 0),
+            ToolTip = "Cada activo con sus subcuentas: su saldo se ve aparte en el Mayor" }, ToggleButton_IsChecked, nameof(a.SubcuentasPropias)));
+        Ver(nuevo, nameof(a.EsPaso2Nuevo));
+
+        // Paso 2 (mejora): el activo.
+        var mejora = new StackPanel();
+        mejora.Children.Add(Etiqueta("Activo que mejora"));
+        mejora.Children.Add(Enlazar(new ComboBox { ItemsSource = a.Activos, DisplayMemberPath = "Texto", ToolTip = "La factura irá a la subcuenta de valor de este activo" },
+            System.Windows.Controls.Primitives.Selector.SelectedItemProperty, nameof(a.ActivoMejora)));
+        Ver(mejora, nameof(a.EsPaso2Mejora));
+
+        // Paso 3: revisión.
+        var paso3 = new StackPanel();
+        paso3.Children.Add(Enlazar(new TextBlock { TextWrapping = TextWrapping.Wrap }, TextBlock.TextProperty, nameof(a.Resumen)));
+        Ver(paso3, nameof(a.EsPaso3));
+
+        var error = Ver(Enlazar(new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) },
+            TextBlock.TextProperty, nameof(a.Error)), nameof(a.HayError));
+
+        var panel = new StackPanel { MinHeight = 300 };
+        foreach (var e in new UIElement[] { titulo, paso1, nuevo, mejora, paso3, error }) panel.Children.Add(e);
+        dialogo.Content = panel;
+
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra el asistente sin crear nada: la casilla sigue marcada y la factura no se puede exportar hasta terminarlo" };
+        var anterior = new Button { Content = "Anterior", Margin = new Thickness(8, 0, 0, 0), Command = a.AnteriorCommand, ToolTip = "Vuelve al paso anterior" };
+        var siguiente = new Button { Content = "Siguiente", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), Command = a.SiguienteCommand, IsDefault = true,
+            ToolTip = "Comprueba los datos de este paso y pasa al siguiente" };
+        Ver(siguiente, nameof(a.EsPaso1));
+        var siguiente2 = new Button { Content = "Siguiente", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), Command = a.SiguienteCommand,
+            ToolTip = "Comprueba los datos de este paso y pasa a la revisión" };
+        Ver(siguiente2, nameof(a.EsPaso2));
+        var final = new Button { Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Hace lo que dice la revisión y cierra el asistente" };
+        Enlazar(final, ContentControl.ContentProperty, nameof(a.TextoBotonFinal));
+        Ver(final, nameof(a.EsPaso3));
+        final.Click += async (_, _) =>
+        {
+            final.IsEnabled = false;
+            try { if (await a.TerminarAsync()) dialogo.DialogResult = true; }
+            finally { final.IsEnabled = true; }
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, anterior, siguiente, siguiente2, final } };
+        return dialogo.ShowDialog() == true;
+    }
+
+    private static readonly DependencyProperty ToggleButton_IsChecked = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty;
 }

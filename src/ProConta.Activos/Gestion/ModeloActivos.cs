@@ -17,6 +17,8 @@ public sealed record TipoActivo(int IdTipoActivo, string Codigo, string Nombre, 
         TiposActivoPgc.Vehiculo => 0.16m,
         TiposActivoPgc.Instalacion => 0.10m,
         TiposActivoPgc.Aplicacion => 0.33m,
+        TiposActivoPgc.Mobiliario => 0.10m,
+        TiposActivoPgc.Informatica => 0.25m,
         _ when EsInversion || EsCuentaCorriente => 0m,
         _ => 0.03m,
     };

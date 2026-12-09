@@ -58,23 +58,18 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
-    public void El_producto_es_bienes_por_defecto_o_el_del_proveedor()
+    public void El_producto_sale_del_tipo_o_del_proveedor()
     {
+        // compras/factura-compra/tipo-de-operacion 2026-12-09: ya no hay selector de producto; lo fija el tipo y, en los que no lo fijan, el proveedor.
         var f = Ficha();
-        Assert.Equal("Bienes", f.Producto.Texto);
-        Assert.False(f.TieneCambios);
         Assert.Equal(ProductoCompra.Bienes, f.Construir().Producto);
+        Assert.False(f.TieneCambios);
         f.Nif = "B12345674";
-        Assert.Equal("Servicios", f.Producto.Texto);
-
-        // Si el operador ya lo eligió, cambiar de proveedor no lo pisa.
-        var g = Ficha();
-        g.Producto = g.Productos.First(p => p.Valor == ProductoCompra.Servicios);
-        g.Producto = g.Productos.First(p => p.Valor == ProductoCompra.Bienes);
-        g.Nif = "B12345674";
-        Assert.Equal("Bienes", g.Producto.Texto);
-        // En solo consulta se ve lo grabado.
-        Assert.Equal("Sin indicar", Ficha(soloLectura: true).Producto.Texto);
+        Assert.Equal(ProductoCompra.Servicios, f.Construir().Producto);
+        f.Tipo = TipoFacturaCompra.IntraBienes;
+        Assert.Equal((OperacionCompra.Intracomunitaria, ProductoCompra.Bienes), (f.Construir().Operacion, f.Construir().Producto));
+        f.Tipo = TipoFacturaCompra.ServiciosFueraUe;
+        Assert.Equal((OperacionCompra.Importacion, ProductoCompra.Servicios, true), (f.Construir().Operacion, f.Construir().Producto, f.Construir().InversionSujetoPasivo));
     }
 
     [Fact]
@@ -306,22 +301,99 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
-    public void En_importacion_hay_un_solo_importe_sin_iva_y_se_marca_la_inversion()
+    public void En_importacion_de_bienes_hay_un_solo_importe_sin_iva()
     {
         var f = Ficha();
-        f.Operacion = f.Operaciones.Single(o => o.Valor == OperacionCompra.Importacion);
+        f.Tipo = TipoFacturaCompra.ImportacionBienes;
+        Assert.True(f.EsImportacion);
         f.ImporteUnico = "300";
         f.Total = "300";
-        Assert.True(f.Isp);
         var g = f.Construir();
         Assert.Equal((300m, 0m), (g.BaseImponible!.Value, g.CuotaIva!.Value));
         Assert.Equal([(0m, 300m, 0m)], g.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)));
-        // Por defecto, sin IVA de importación (revision-incidencias 2026-12-04); marcarlo quita la marca «sin IVA».
-        Assert.False(f.ConIvaImportacion);
         Assert.True(g.ImportacionSinIva);
-        f.ConIvaImportacion = true;
-        Assert.False(f.Isp);
-        Assert.False(f.Construir().ImportacionSinIva);
+        Assert.Equal(TipoFacturaCompra.ImportacionBienes, g.TipoFactura);
+    }
+
+    [Fact]
+    public void El_despacho_de_aduanas_suma_el_iva_del_dua_y_los_aranceles_al_total()
+    {
+        var f = Ficha();
+        f.Tipo = TipoFacturaCompra.DespachoAduanas;
+        Assert.True(f.EsDespacho);
+        f.NumeroDua = "26ES00281110123456";
+        f.BaseDua = "1000";
+        f.CuotaDua = "210";
+        f.Aranceles = "35";
+        Assert.Equal(176m + 245m, f.TotalCalculado);
+        var g = f.Construir();
+        Assert.Equal(("26ES00281110123456", 1000m, 210m, 35m, FacturaCompra.CuentaArancelesPorDefecto),
+            (g.NumeroDua, g.BaseImportacion!.Value, g.CuotaImportacion!.Value, g.Aranceles!.Value, g.CuentaAranceles));
+        // Otro tipo no guarda el DUA.
+        f.Tipo = TipoFacturaCompra.Nacional;
+        Assert.Null(f.Construir().NumeroDua);
+    }
+
+    [Fact]
+    public void Los_botones_de_tipo_son_los_de_la_zona_y_ver_todos_los_ensena_todos()
+    {
+        var ue = new ProveedorFicha(9, 90, "DE123456789", "Lieferant GmbH") { ZonaFiscal = Nucleo.Identificacion.ZonaFiscal.UnionEuropea };
+        var f = new FichaCompraVM(Factura(), [Proveedor, ue], [new("6000000 · Compras", "6000000")], [], [], false, tiposIva: [21m, 10m, 4m]);
+        f.Nif = "DE123456789";
+        Assert.Equal([TipoFacturaCompra.IntraBienes, TipoFacturaCompra.IntraServicios, TipoFacturaCompra.IvaOtroPais],
+            f.BotonesTipo.Select(b => b.Tipo).Where(t => t != TipoFacturaCompra.Nacional).Take(3));
+        // Con IVA español en una intracomunitaria se propone «IVA cobrado por error» (compras/factura-compra/tipo-de-operacion).
+        Assert.True(TiposFacturaCompra.EsIntracomunitaria(f.Tipo));
+        Assert.True(f.IvaCobradoPorError);
+        Assert.True(f.HayMotivoTipo);
+        f.VerTodosTiposCommand.Execute(null);
+        Assert.Equal(9, f.BotonesTipo.Count);
+        Assert.Single(f.BotonesTipo, b => b.Elegido);
+        // Elegido a mano, cambiar la cuenta ya no lo cambia.
+        f.ElegirTipoCommand.Execute(f.BotonesTipo.Single(b => b.Tipo == TipoFacturaCompra.IvaOtroPais));
+        Assert.Equal(TipoFacturaCompra.IvaOtroPais, f.Tipo);
+        Assert.False(f.HayMotivoTipo);
+        Assert.False(f.IvaCobradoPorError);
+    }
+
+    [Fact]
+    public void Lleva_nuestro_nif_solo_cuenta_en_los_tickets()
+    {
+        var f = Ficha();
+        f.LlevaNuestroNif = false;
+        Assert.True(f.Construir().LlevaNuestroNif);
+        f.Tipo = TipoFacturaCompra.Ticket;
+        f.LlevaNuestroNif = false;
+        Assert.False(f.Construir().LlevaNuestroNif);
+        Assert.True(f.Construir().SinLibro);
+    }
+
+    [Fact]
+    public void La_rectificativa_hereda_el_tipo_de_la_factura_que_rectifica()
+    {
+        var original = new FilaFacturaCompra { IdRegistro = 40, IdProveedor = 7, NumeroFactura = "FV0", Fecha = new DateTime(2026, 1, 10), TipoFactura = TipoFacturaCompra.NacionalIsp };
+        var f = Ficha(otras: [original]);
+        f.Rectifica = f.Rectificables.Single(r => r.Valor == 40);
+        Assert.Equal(TipoFacturaCompra.NacionalIsp, f.Tipo);
+    }
+
+    [Fact]
+    public void Es_activo_se_propone_con_cuenta_del_grupo_2_y_base_mayor_que_el_minimo()
+    {
+        var f = new FichaCompraVM(Factura(), [Proveedor], [new("6000000 · Compras", "6000000"), new("2170000 · Equipos", "2170000")], [], [], false, tiposIva: [21m, 10m, 4m]);
+        Assert.False(f.EsActivo);
+        f.CuentaGasto = f.CuentasGasto.Single(c => c.Valor == "2170000");
+        // 150 € de base no llega al mínimo para activar (300 €).
+        Assert.False(f.EsActivo);
+        f.Desgloses[1].Base = "1000";
+        Assert.True(f.EsActivo);
+        Assert.True(f.CuentaPendienteActivo);
+        Assert.Contains(f.Construir().Pendiente(), p => p.Contains("asistente del activo", StringComparison.Ordinal));
+        // Al crear el activo la factura toma su subcuenta y deja de estar pendiente.
+        f.ActivoCreado(12, "2170001", "Equipos · Portátil");
+        Assert.Equal((12, "2170001", false), (f.IdActivo!.Value, f.CodigoCuentaGasto, f.CuentaPendienteActivo));
+        f.ActivoDeshecho();
+        Assert.Equal(("2170000", false, (int?)null), (f.CodigoCuentaGasto, f.EsActivo, f.IdActivo));
     }
 
     [Fact]
@@ -449,9 +521,7 @@ public sealed class FichaCompraTests
     {
         // compras/pantallas 2026-12-06: la cuota leída pasa a la base (se conserva el total) y el tipo es el «% a autoliquidar».
         var f = Ficha();
-        Assert.True(f.MuestraIsp);
-        f.Operacion = f.Operaciones.Single(o => o.Valor == OperacionCompra.Intracomunitaria);
-        Assert.False(f.MuestraIsp);
+        f.Tipo = TipoFacturaCompra.IntraBienes;
         Assert.True(f.Autoliquida);
         Assert.Equal("Autoliq. %", f.RotuloTipo);
         var d = f.Desgloses.Single(x => x.TipoValor == 21m);
@@ -546,28 +616,24 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
-    public void Con_cuota_de_iva_no_se_marca_la_inversion_y_al_marcarla_la_cuota_es_cero()
+    public void Con_inversion_del_sujeto_pasivo_la_cuota_es_cero()
     {
         var f = Ficha();
-        Assert.False(f.PuedeMarcarIsp);
-        f.Isp = true;
-        Assert.False(f.Isp);
-        foreach (var d in f.Desgloses) d.Cuota = "0";
-        Assert.True(f.PuedeMarcarIsp);
-        f.Isp = true;
-        Assert.True(f.Isp);
+        f.Tipo = TipoFacturaCompra.NacionalIsp;
         Assert.True(f.CuotaBloqueada);
+        Assert.Equal(0m, f.CuotaCalculada);
         f.Desgloses[0].Cuota = "5";
         Assert.Equal(0m, f.CuotaCalculada);
         f.Desgloses[0].Base = "60";
         Assert.Equal(0m, f.Desgloses[0].CuotaValor);
+        Assert.True(f.Construir().InversionSujetoPasivo);
     }
 
     [Fact]
     public void Una_factura_con_inversion_y_cuota_no_esta_lista()
     {
         var f = Factura();
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.NacionalIsp;
         Assert.Contains(f.Pendiente(), p => p.Contains("cuota", StringComparison.Ordinal));
     }
 

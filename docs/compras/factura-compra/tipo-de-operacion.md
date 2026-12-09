@@ -1,15 +1,15 @@
 ---
 title: Tipos de factura de compra
-status: draft
 depends_on: [compras/factura-compra, compras/pantallas, terceros/roles, contabilidad/modelos-tributarios, informes/informe-gestoria, compras/factura-compra/contabilizacion, contabilidad/modelos-tributarios/modelo-303, contabilidad/modelos-tributarios/modelo-347, contabilidad/modelos-tributarios/modelo-349, activos]
 threads:
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
   - 2026-12-08 16:40 · Tipos de factura de compra (debate) | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4qCRo1Z5uTCRyxj3DNEXab
+  - 2026-12-09 12:49 · Programar tipos de operación y alta de activos en compras | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHxqTvDj11pewujAyw94Rqt
 mockups:
   - 2026-12-07 11:27 · Ficha de factura recibida por tipo | https://claude.ai/artifact/Vt3Upy1STgNDGALTv4qu4i | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4qCRo1Z5uTCRyxj3DNEXab | mockups/tipos-factura-compra.png
 ---
 ## Summary
-La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asiento, su libro de IVA y sus modelos, y que se propone solo según la zona fiscal del proveedor, su VIES y la factura. Diseño acordado y validado con la gestoría el 2026-12-08 (documento de ejemplos y maqueta v5); sin programar. Se desarrolla en cuatro entregas, cada una con su validación: 1) zona fiscal del proveedor (terceros/tercero/zona-fiscal), 2) los tipos en la ficha de compra (este nodo), 3) «¿Es activo?» y el asistente de activo (activos/alta-desde-compra), 4) ajustes de los modelos 303 y 347 (contabilidad/modelos-tributarios/compras-en-modelos). La 2 y la 3 esperan a la 1.
+La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asiento, su libro de IVA y sus modelos, y que se propone solo según la zona fiscal del proveedor, su VIES y la factura. Diseño acordado y validado con la gestoría el 2026-12-08 (documento de ejemplos y maqueta v5); entregas 2 y 3 programadas y validadas por el propietario (PR #316, esquema 113); la 4 (modelos) va en contabilidad/modelos-tributarios/compras-en-modelos. Se desarrolla en cuatro entregas, cada una con su validación: 1) zona fiscal del proveedor (terceros/tercero/zona-fiscal), 2) los tipos en la ficha de compra (este nodo), 3) «¿Es activo?» y el asistente de activo (activos/alta-desde-compra), 4) ajustes de los modelos 303 y 347 (contabilidad/modelos-tributarios/compras-en-modelos). La 2 y la 3 esperan a la 1.
 **Aceptación:** cada tipo genera el asiento, el registro del libro de IVA y las casillas del 303/349/347 del documento de ejemplos; la propuesta acierta el tipo con la zona, el VIES y el tipo de IVA de la factura; las facturas antiguas quedan con su tipo deducido sin cambiar nada de lo contabilizado.
 
 ## Decisions
@@ -22,6 +22,12 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-08 16:40 · Campos antiguos (`TipoOperacion`, `TipoProducto`, `InversionSujetoPasivo`): se conservan para informes, filtros e histórico y se calculan del tipo al guardar, desde un único sitio del código: Nacional 0/del proveedor/No; Ticket 0/Bienes/No; Nacional con ISP 0/del proveedor/Sí; Despacho de aduanas 0/Servicios/No; Intra bienes 1/Bienes/No; Intra servicios 1/Servicios/No; Con IVA de otro país 1/del proveedor/No; Servicios de fuera de la UE 2/Servicios/Sí; Importación de bienes 2/Bienes/Sí (en importación esa casilla significa «sin IVA»). La pantalla solo edita el tipo. La migración rellena `TipoFactura` de las facturas existentes con la tabla al revés; lo que no se puede deducir (ticket, despacho, IVA de otro país) queda como Nacional, Intracomunitaria o Importación sin tocar lo contabilizado.
 - 2026-12-08 16:40 · Libro de IVA: sus campos (operación, bien o servicio, ISP) se calculan del tipo al exportar, no de los campos antiguos, para que «Servicios de fuera de la UE» vaya como interior con ISP (casillas 12-13 y 28-29). «Con IVA de otro país» y el ticket sin NIF no generan registro; el aviso del 303 de «asiento sin libro de IVA» los excluye (Derived en modelo-303).
 - 2026-12-08 16:40 · Imputación: casilla «¿Es activo?» justo antes de la cuenta, con un botón «Asistente…» y un tooltip que explique qué se considera activo; el asistente y lo que crea son de activos/alta-desde-compra. La casilla sale marcada si la cuenta propuesta es del grupo 2 y la base supera el «Importe mínimo para activar» de la sociedad (300 € por defecto). Con la casilla marcada y el asistente sin terminar, la cuenta queda pendiente y la factura no se puede exportar. A efectos de IVA, bien de inversión solo desde 3.005,06 € de base (art. 108 LIVA).
+
+- 2026-12-09 12:49 · Entregas 2 y 3 se programan juntas en una sola PR (caso b), desde el hilo «Programar tipos de operación y alta de activos en compras»; la 4 la lleva otro hilo y este no toca el cálculo de casillas del 303. Desglose aprobado por el propietario (2026-12-09 12:49) con tres precisiones: el Ticket lleva la marca «Lleva nuestro NIF» (`FacturasCompra.LlevaNuestroNif`), marcada por defecto si el PDF trae el NIF de la sociedad; sin ella el ticket va todo a gasto y sin libro de IVA. La cuenta del IVA intracomunitario cobrado por error es un parámetro del ejercicio (Parámetros y tablas › Ejercicios, con «Auto» = 6290900), como las demás cuentas de proceso. Los tipos de activo 216 y 217 los crea la migración (activos/alta-desde-compra).
+
+- 2026-12-09 13:45 · Programado (entregas 2 y 3, esquema 113): enumerado `TipoFacturaCompra` y `FacturaCompra.AplicarTipo`, único sitio que calcula `TipoOperacion`, `TipoProducto` e `InversionSujetoPasivo` del tipo. La ficha enseña los botones de la zona del proveedor (o todos con «Ver todos los tipos»), con el motivo de la propuesta; la propuesta se repite al cambiar de proveedor o de cuenta mientras el operador no haya elegido el tipo a mano, y prefiere el tipo de la última factura del proveedor (también Despacho de aduanas). Despacho de aduanas con su bloque de DUA (número, base, IVA y aranceles): graba dos registros en el libro de IVA, los honorarios como interior y el DUA como importación (`SOPORTADO_2`, número de factura = número del DUA, fuera del 347). Servicios de fuera de la UE va al libro como interior con ISP y, sin retención, al 347. Las facturas antiguas de importación sin ISP pasan a tipo 8 (Importación de bienes): si se vuelven a exportar, su asiento ya no lleva IVA de importación (ese caso es ahora un Despacho de aduanas).
+- 2026-12-09 13:45 · La cuenta del IVA cobrado por error es `SociedadesEjercicios.CuentaIVACobradoPorError` (Auto = 6290900) y entra en la propagación del plan de cuentas como las demás cuentas de proceso.
+- 2026-12-09 18:27 · Validado por el propietario (entregas 2 y 3, PR #316).
 
 ## Requirements
 - 2026-12-06 10:05 · Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
@@ -43,5 +49,10 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-08 16:29 · Rectificativas y abonos: El abono se contabiliza por sus importes completos.
 - 2026-12-08 16:29 · Es correcto si por pasar a gasto entendemos mantener la misma cuenta de gasto que la factura (no una 6341)
 
+- 2026-12-09 12:45 · Arranca las entregas 2-3 y 4 de compras
+- 2026-12-09 12:49 · answer: marca «Lleva nuestro NIF» en tickets, marcada si el PDF trae nuestro NIF → Ok
+- 2026-12-09 12:49 · answer: cuenta 6290900 de IVA cobrado por error → Ok, como parámetro
+
 ## Hand-over
+- 2026-12-09 18:27 · Entregas 2 y 3 validadas (PR #316, esquema 113). En producción, al abrir la versión nueva, el programa pedirá «Actualizar ahora» hasta la 113.
 - 2026-12-08 16:40 · Debate cerrado y validado. Queda programar la entrega 2 (este nodo) cuando esté la 1 (terceros/tercero/zona-fiscal): enumerado y columnas nuevas con su migración, botones de tipo y propuesta en la ficha, asiento y libro de IVA por tipo, 349 por tipo, aviso del 303, filtros y aviso V1 del informe de la gestoría.
