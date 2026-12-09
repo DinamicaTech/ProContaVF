@@ -35,12 +35,14 @@ Después de la Versión Mínima Viable.
 - 2026-11-18 13:45 · ServaliDos: el 390 de 2025 con los datos leídos de la BD (copia ProConta-modelos-72) es correcto, resultado 6.752,42 €, igual que con los datos a mano.
 - 2026-11-30 11:30 · [replaced by contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion 2026-12-03 18:15] Casilla 63 (contabilidad/procesos/regularizacion-bienes-inversion): la regularización de los bienes de inversión del año (la casilla 43 del 303 del 4T), que entra en la suma de deducciones (64). Antes, siempre 0.
 - 2026-12-03 18:15 · Casilla 63 (contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion): la regularización de los bienes de inversión del año, la anual del 31/12 más las únicas de las ventas (la suma de las casillas 43 de los cuatro 303), que entra en la suma de deducciones (64).
+- 2026-12-09 12:55 · Casillas 639/62 (rectificación de deducciones): la suma de las 40/41 de los cuatro 303; los abonos de compras no entran en los grupos por tipo de lo deducible ni en las intracomunitarias devengadas (contabilidad/modelos-tributarios/compras-en-modelos).
 
 ## Requirements
 - 2026-11-17 13:50 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo con la pieza común.
 - 2026-11-17 13:50 · draft: Generar el modelo 390 de cada ejercicio desde los cuatro 303 calculados: casillas, fichero con el diseño de registro del ejercicio, PDF oficial de la AEAT y presentación directa con la pieza común contabilidad/modelos-tributarios/presentacion, después de la Versión Mínima Viable.
 - 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: la casilla 63 con la regularización de los bienes de inversión.
 - 2026-12-03 18:15 · Derived from contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion: la casilla 63 suma también las regularizaciones únicas de las ventas de bienes de inversión.
+- 2026-12-09 12:55 · Derived from contabilidad/modelos-tributarios/compras-en-modelos: la rectificación de deducciones (abonos de compras) va en las casillas 639 y 62, la suma de las 40 y 41 de los cuatro 303.
 
 ## Hand-over
 - 2026-11-18 10:10 · Hecho en la rama claude/project-thread-v1z0ue (sin PR: la abre el hilo coordinador). Pendiente: validar el 2025 con su diseño (dr390e2025.xlsx) cuando el propietario dé el OK a descargarlo; validar y presentar el de 2026 en enero, cuando la AEAT lo admita; guardar por sociedad las actividades y el CNAE (cambio de esquema); revisar con la gestoría la clasificación de 2025 y la marca de prorrata especial.

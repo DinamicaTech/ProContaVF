@@ -65,9 +65,23 @@ public sealed class InformeGestoriaExcelTests : IDisposable
 
     private static readonly Dictionary<int, CentroBalance> Centros = new() { [1] = new("INMUEBLES", "3/300", "Local sintético", "Alquiler Locales"), [2] = new("EMPRESA", "1/101", "Gastos generales", "General") };
 
-    private static InformeGestoria Informe(decimal? provisional = 0.15m, decimal? definitiva = null)
+    /// <summary>
+    /// Abonos de compras (contabilidad/modelos-tributarios/compras-en-modelos): nacional al 100 % y en prorrata, uno no deducible, uno
+    /// intracomunitario y uno con inversión del sujeto pasivo; van en las casillas 40/41 y, lo autorrepercutido, en las 14/15.
+    /// </summary>
+    private static readonly IReadOnlyList<LineaIva> Abonos =
+    [
+        L(1, SentidoIva.Soportado, DeduccionIva.Deducible100, OperacionIva.Nacional, false, 21, -50m, -10.50m, "Locales", 21) with { Rectificativa = true },
+        L(2, SentidoIva.Soportado, DeduccionIva.Prorrata, OperacionIva.Nacional, false, 21, -33.33m, -7m, "General", 22) with { Rectificativa = true },
+        L(2, SentidoIva.Soportado, DeduccionIva.NoDeducible, OperacionIva.Nacional, false, 21, -20m, -4.20m, "Viviendas", 23) with { Rectificativa = true },
+        L(3, SentidoIva.Soportado, DeduccionIva.Prorrata, OperacionIva.Intracomunitaria, false, 21, -100m, -21m, "General", 24) with { Rectificativa = true },
+        L(3, SentidoIva.Soportado, DeduccionIva.Deducible100, OperacionIva.Nacional, true, 21, -10m, -2.10m, "Locales", 25) with { Rectificativa = true },
+    ];
+
+    private static InformeGestoria Informe(decimal? provisional = 0.15m, decimal? definitiva = null, bool conAbonos = false)
     {
-        var iva = CalculoIvaEjercicio.Calcular(Lineas, provisional, definitiva);
+        IReadOnlyList<LineaIva> lineas = conAbonos ? [.. Lineas, .. Abonos] : Lineas;
+        var iva = CalculoIvaEjercicio.Calcular(lineas, provisional, definitiva);
         var (r303, prorrata) = (iva.Modelo303, iva.Prorrata);
         var nombres = new Dictionary<string, string> { ["705"] = "PRESTACIONES", ["7050001"] = "Alquiler local sintético" };
         var pyg = Clasificador.Clasificar(Pyg, "Sociedad sintética", 2026, Apuntes, nombres, Centros);
@@ -75,7 +89,7 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         var mov = Apuntes.Select(a => new MovimientoRatio(a.Fecha, a.Cuenta, a.TipoAsiento, a.Debe, a.Haber)).ToList();
         var ratios = CalculoRatios.Calcular(Situacion, mov, mov, new DateTime(2026, 3, 31), sinResultado: "Faltan los datos de 2025.");
         return new InformeGestoria("Sociedad sintética", 2026, 2, new DateTime(2026, 7, 10, 18, 30, 5), new DateTime(2026, 6, 30), provisional,
-            Lineas, r303, prorrata, pyg, sit, ratios, null,
+            lineas, r303, prorrata, pyg, sit, ratios, null,
             [
                 new("A-1", new DateTime(2026, 2, 3), 1, "B00000001", "Cliente sintético", "Alquiler", 1000m, 210m, 190m, 1020m, "INMUEBLES", "Local sintético", true),
                 new("A-2", new DateTime(2026, 5, 3), 2, "B00000001", "Cliente sintético", "Alquiler", 500m, 50m, 0m, 550m, "INMUEBLES", "Local sintético", false),
@@ -135,10 +149,12 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         Assert.Equal(["Actividad", "Departamento"], tdSit.ReportFilters.Select(f => f.SourceName));
     }
 
-    [Fact]
-    public void LasFormulasDanLoMismoQueElPrograma()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LasFormulasDanLoMismoQueElPrograma(bool conAbonos)
     {
-        var inf = Informe();
+        var inf = Informe(conAbonos: conAbonos);
         var ruta = Exportar(inf);
         using var libro = new XLWorkbook(ruta);
         var iva = libro.Worksheet("IVA 303");

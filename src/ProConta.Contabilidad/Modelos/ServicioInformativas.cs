@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Presentacion;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Identificacion;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Contabilidad.Modelos;
@@ -208,24 +209,41 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
     public async Task<Declaracion347> CalcularAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default)
     {
         var (lineas, _) = await IvaAsync(ctx, c);
-        var (excluidos, cps) = await Bd.EjecutarAsync(async s =>
+        var paisesAsiento = await PaisesAsync(ctx);
+        var (excluidos, retencion, cps, fueraUe) = await Bd.EjecutarAsync(async s =>
         {
             var esquema = s.LeerEsquema();
             var ex = new HashSet<int>();
+            var ret = new HashSet<int>();
             if (esquema.ExisteColumna("IVASoportado", "IncluidoModelo347"))
             {
                 ex.UnionWith(await s.ConsultarAsync("SELECT IdAsiento FROM IVASoportado WHERE IdSociedadEjercicio = ? AND IncluidoModelo347 = False", f => f.Entero("IdAsiento"), ctx.IdSociedadEjercicio));
                 ex.UnionWith(await s.ConsultarAsync("SELECT IdAsiento FROM IVARepercutido WHERE IdSociedadEjercicio = ? AND IncluidoModelo347 = False", f => f.Entero("IdAsiento"), ctx.IdSociedadEjercicio));
             }
             if (esquema.ExisteColumna("FacturasCompra", "IdAsientoContable"))
-                ex.UnionWith(await s.ConsultarAsync(
+                ret.UnionWith(await s.ConsultarAsync(
                     "SELECT IdAsientoContable FROM FacturasCompra WHERE IdSociedadEjercicio = ? AND IdAsientoContable IS NOT NULL AND (ImporteRetencion <> 0 OR PorcentajeRetencion <> 0)",
                     f => f.Entero("IdAsientoContable"), ctx.IdSociedadEjercicio));
             var t = await s.ConsultarAsync("SELECT NIF, CodigoPostal FROM Terceros WHERE NIF IS NOT NULL", f => (Nif: Modelo347.Nif(f.Texto("NIF")), Cp: f.Texto("CodigoPostal")?.Trim()));
-            return (ex, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!));
+            // Proveedores de fuera de la UE (zona fiscal FUERA_UE, esquema 112): su país para la provincia 99 (compras-en-modelos).
+            var fuera = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (esquema.ExisteColumna("Terceros", "ZonaFiscal"))
+                foreach (var x in await s.ConsultarAsync("SELECT NIF, Pais FROM Terceros WHERE NIF IS NOT NULL AND ZonaFiscal = ?",
+                             f => (Nif: RegistroInformativo.NormalizarNif(f.Texto("NIF")), Pais: f.Texto("Pais")), ZonasFiscales.Codigo(ZonaFiscal.FueraUe)))
+                    if (x.Nif.Length > 0) fuera.TryAdd(x.Nif, Modelo347.PaisIso(x.Pais, x.Nif));
+            return (ex, ret, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!), fuera);
         }, c);
-        return Modelo347.Calcular(lineas, ctx.Ejercicio, await DeclaranteAsync(ctx), l => excluidos.Contains(l.IdAsiento), nif => cps.GetValueOrDefault(nif),
-            await ArrendamientosAsync(ctx));
+        // Sin país en la ficha ni en el NIF, el que se grabó en el libro de IVA de alguna de sus compras.
+        var paisLibro = lineas.Where(l => l.Nif is not null && paisesAsiento.ContainsKey(l.IdAsiento))
+            .GroupBy(l => RegistroInformativo.NormalizarNif(l.Nif)).ToDictionary(g => g.Key, g => Modelo347.PaisIso(paisesAsiento[g.First().IdAsiento], null));
+        string? PaisFueraUe(string? nif)
+        {
+            var n = RegistroInformativo.NormalizarNif(nif);
+            if (!fueraUe.TryGetValue(n, out var pais)) return null;
+            return pais.Length == 2 ? pais : paisLibro.GetValueOrDefault(n) ?? "";
+        }
+        return Modelo347.Calcular(lineas, ctx.Ejercicio, await DeclaranteAsync(ctx), l => excluidos.Contains(l.IdAsiento) || retencion.Contains(l.IdAsiento),
+            nif => cps.GetValueOrDefault(nif), await ArrendamientosAsync(ctx), PaisFueraUe, l => retencion.Contains(l.IdAsiento));
     }
 
     /// <summary>

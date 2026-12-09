@@ -59,8 +59,10 @@ public sealed record Declaracion303(int Ejercicio, int Trimestre, Declarante303 
 /// con el diseño de registro de 2026 (sources/aeat/DR303e26v101.xlsx). Sin BD.
 /// <list type="bullet">
 /// <item>01-09: repercutido al 4, 10 y 21 % sin rectificativas; 10/11 intracomunitarias; 12/13 inversión del sujeto pasivo; 14/15
-/// rectificativas emitidas; 27 total devengado.</item>
-/// <item>28-39: lo deducible por casilla (interiores, importaciones e intracomunitarias, corrientes o de inversión); 40/41 y 42/43 a 0;
+/// rectificativas emitidas y lo autorrepercutido de los abonos de compras intracomunitarias o con inversión del sujeto pasivo; 27 total devengado.</item>
+/// <item>28-39: lo deducible por casilla (interiores, importaciones e intracomunitarias, corrientes o de inversión); 40/41 la
+/// rectificación de deducciones por los abonos de compras, con su signo (contabilidad/modelos-tributarios/compras-en-modelos); 42 a 0;
+/// 43 la regularización de los bienes de inversión;
 /// 44 la regularización de la prorrata definitiva (4T); 45 total a deducir; 46 resultado.</item>
 /// <item>Página 3: 59, 60, 120 y 122 informativas; 64 = 46; 65 = 100 % atribuible al Estado; 66 = 64; 77 = 0 (sin pago diferido del IVA
 /// de importación); 110 cuotas a compensar pendientes de periodos anteriores (el crédito de la 4700, como la liquidación), 78 lo
@@ -152,7 +154,8 @@ public static class Modelo303
             var cifra = r.Linea(clave).En(trimestre);
             Poner(b, cifra.Base); Poner(q, cifra.Cuota);
         }
-        c[40] = 0m; c[41] = 0m; c[42] = 0m;
+        var rect = r.Linea(Calculo303.ClaveRectificacionDeducciones).En(trimestre);
+        c[40] = rect.Base; c[41] = rect.Cuota; c[42] = 0m;
         c[43] = r.Linea(Calculo303.ClaveRegularizacionBienesInversion).En(trimestre).Cuota;
         c[44] = r.Linea(Calculo303.ClaveRegularizacionProrrata).En(trimestre).Cuota;
         c[45] = new[] { 29, 31, 33, 35, 37, 39, 41, 42, 43, 44 }.Sum(n => c.GetValueOrDefault(n));

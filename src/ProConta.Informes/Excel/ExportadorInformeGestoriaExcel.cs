@@ -372,17 +372,26 @@ public static class ExportadorInformeGestoriaExcel
         var sop = (N.IvaSentido, Txt(TextosIva.Soportado));
         var rep = (N.IvaSentido, Txt(TextosIva.Repercutido));
         var noRect = (N.IvaRectificativa, Txt(TextosIva.No));
-        var intra = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Intracomunitaria)) };
-        var isp = new[] { sop, (N.IvaIsp, Txt(TextosIva.Si)), (N.IvaOperacion, Txt("<>" + TextosIva.Intracomunitaria)) };
-        var imp = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Importacion)), (N.IvaIsp, Txt(TextosIva.No)) };
-        var interior = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Nacional)), (N.IvaIsp, Txt(TextosIva.No)) };
+        var siRect = (N.IvaRectificativa, Txt(TextosIva.Si));
+        var conTipo = (N.IvaTipo, Txt(">0"));
+        // Los abonos de compras (Rectificativa = Sí en el soportado) van en la 14/15 (lo autorrepercutido) y en la 40/41 (lo deducible).
+        var intra = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Intracomunitaria)), noRect };
+        var isp = new[] { sop, (N.IvaIsp, Txt(TextosIva.Si)), (N.IvaOperacion, Txt("<>" + TextosIva.Intracomunitaria)), noRect };
+        var imp = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Importacion)), (N.IvaIsp, Txt(TextosIva.No)), noRect };
+        var interior = new[] { sop, (N.IvaOperacion, Txt(TextosIva.Nacional)), (N.IvaIsp, Txt(TextosIva.No)), noRect };
         (string, string)[] ConInversion((string, string)[] a, bool inversion) => [.. a, (N.IvaInversion, Txt(inversion ? TextosIva.Si : TextosIva.No))];
         (string, string)[][] Claves(IReadOnlyList<string> claves) => [.. claves.Select(c => new[] { rep, (N.IvaClave, Txt(c)) })];
         return clave switch
         {
             Calculo303.ClaveIntracomunitarias => [intra],
             Calculo303.ClaveIsp => [isp],
-            Calculo303.ClaveModificacion => [[rep, (N.IvaRectificativa, Txt(TextosIva.Si)), (N.IvaTipo, Txt(">0"))]],
+            Calculo303.ClaveModificacion =>
+            [
+                [rep, siRect, conTipo],
+                [sop, (N.IvaOperacion, Txt(TextosIva.Intracomunitaria)), siRect, conTipo],
+                [sop, (N.IvaIsp, Txt(TextosIva.Si)), (N.IvaOperacion, Txt("<>" + TextosIva.Intracomunitaria)), siRect, conTipo],
+            ],
+            Calculo303.ClaveRectificacionDeducciones => [[sop, siRect]],
             Calculo303.ClaveInterioresCorrientes => [ConInversion(interior, false), ConInversion(isp, false)],
             Calculo303.ClaveInterioresInversion => [ConInversion(interior, true), ConInversion(isp, true)],
             Calculo303.ClaveImportacionesCorrientes => [ConInversion(imp, false)],
@@ -421,6 +430,12 @@ public static class ExportadorInformeGestoriaExcel
         var sumandos = Criterios(clave);
         if (sumandos.Count == 0) return "0";
         var columna = cuota ? N.IvaCuota : N.IvaBase;
+        // Rectificación de deducciones (40/41): la base entera de lo deducible (100 % y prorrata) y solo la cuota por la prorrata.
+        if (clave == Calculo303.ClaveRectificacionDeducciones)
+            return cuota
+                ? $"{Sumas(columna, trimestre, ConDeduccion(clave, TextosIva.Deducible100), "")}+{FormulaProrrata(clave, trimestre)}"
+                : $"{Sumas(columna, trimestre, ConDeduccion(clave, TextosIva.Deducible100), Cond((N.IvaTipo, Txt(">0"))))}+" +
+                  Sumas(columna, trimestre, ConDeduccion(clave, TextosIva.Prorrata), Cond((N.IvaTipo, Txt(">0"))));
         if (!EsDeduccion(clave)) return Sumas(columna, trimestre, sumandos, "");
         var extra = cuota ? "" : Cond((N.IvaTipo, Txt(">0")));
         return $"{Sumas(columna, trimestre, ConDeduccion(clave, TextosIva.Deducible100), extra)}+{FormulaProrrata(clave, trimestre, cuota)}";
@@ -605,7 +620,7 @@ public static class ExportadorInformeGestoriaExcel
             var col = 2 + q;
             var l = XLHelper.GetColumnLetterFromNumber(col);
             Formula(ws, fs, col, $"SUMIFS({N.IvaCuota},{N.IvaSentido},{Txt(TextosIva.Soportado)},{N.IvaDeduccion},{Txt(TextosIva.Prorrata)},{N.IvaTrim},{q})");
-            Formula(ws, fs + 1, col, string.Join("+", Calculo303.ClavesDeduccionSoportado.Select(c => FormulaProrrata(c, q))));
+            Formula(ws, fs + 1, col, string.Join("+", Calculo303.ClavesDeduccionSoportado.Append(Calculo303.ClaveRectificacionDeducciones).Select(c => FormulaProrrata(c, q))));
             Formula(ws, fs + 2, col, $"ROUND({l}{fs}*{aplicada},2)");
             Formula(ws, fs + 3, col, $"{l}{fs + 2}-{l}{fs + 1}");
         }
@@ -880,7 +895,7 @@ public static class ExportadorInformeGestoriaExcel
         string L(string clave) => Ref(HojaIva, mapa.FilaIva[clave], ColumnaCuota(0));
         (string, string)[] reparto =
         [
-            ("Deducible al 100 %", $"{string.Join("+", Calculo303.ClavesDeduccionSoportado.Select(L))}-C17"),
+            ("Deducible al 100 %", $"{string.Join("+", Calculo303.ClavesDeduccionSoportado.Append(Calculo303.ClaveRectificacionDeducciones).Select(L))}-C17"),
             ("Deducido por prorrata", Ref(HojaProrrata, mapa.FilaRegularizacion - 2, 7)),
             ("Prorrata no deducida", $"{L(Calculo303.ClaveSujetaProrrata)}-C17"),
             ("No deducible (actividades exentas)", L(Calculo303.ClaveNoDeducible)),

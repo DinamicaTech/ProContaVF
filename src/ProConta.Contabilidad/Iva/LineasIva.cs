@@ -85,7 +85,11 @@ public sealed record LineaIva(
     /// </summary>
     public bool BienInversion { get; init; }
 
-    /// <summary>Repercutido de una factura rectificativa (TiposFactura.EsRectificativa): va en las casillas 14/15 del 303.</summary>
+    /// <summary>
+    /// De una factura rectificativa. Repercutido: TiposFactura.EsRectificativa, va en las casillas 14/15 del 303. Soportado: el abono o
+    /// la rectificativa de una compra (contabilidad/modelos-tributarios/compras-en-modelos), su deducción va en las casillas 40/41 y,
+    /// si autorrepercute el IVA (intracomunitaria o inversión del sujeto pasivo), lo devengado en las 14/15.
+    /// </summary>
     public bool Rectificativa { get; init; }
 
     /// <summary>
@@ -114,8 +118,14 @@ public sealed record RegistroIvaLeido(
     /// <summary>Marca de bien de inversión del libro de soportado (IVASoportado.BienInversion).</summary>
     public bool BienInversion { get; init; }
 
-    /// <summary>El registro repercutido es de una factura rectificativa (Facturas.TipoFactura con TiposFactura.EsRectificativa).</summary>
+    /// <summary>
+    /// El registro es de una factura rectificativa: en el repercutido, Facturas.TipoFactura con TiposFactura.EsRectificativa; en el
+    /// soportado, la factura de compra del asiento enlazada a la que rectifica (FacturasCompra.IdRegistroFacturaRectificada).
+    /// </summary>
     public bool Rectificativa { get; init; }
+
+    /// <summary>Registro de anulación (Estado = ANULACION): el que graba el contra-asiento al deshacer la exportación de una factura.</summary>
+    public bool Anulacion { get; init; }
 }
 
 /// <summary>
@@ -144,6 +154,10 @@ public sealed record CentroIva(string Raiz, string Nombre);
 /// compras/factura-compra/contabilizacion 2026-10-31 07:46). Así no depende del código del tipo de operación, que los datos
 /// importados de ContaSol traen al revés que el catálogo (ver el nodo).</item>
 /// <item>Inversión del sujeto pasivo: la marca del libro, o una operación nacional con IVA autorrepercutido en una 477.</item>
+/// <item>Abono de compra (contabilidad/modelos-tributarios/compras-en-modelos): un registro soportado enlazado a la factura que
+/// rectifica o con la base total negativa. La anulación que graba el contra-asiento al deshacer una exportación va con su signo
+/// cambiado, así que se mira al revés: anula un abono si su base total es positiva. Así la factura y su anulación caen siempre en
+/// las mismas casillas y se compensan.</item>
 /// </list>
 /// </summary>
 public static class ClasificadorLineasIva
@@ -168,6 +182,10 @@ public static class ClasificadorLineasIva
             // Bien de inversión a efectos del IVA (art. 108 LIVA): no lo es el de menos de 3.005,06 € (propietario 2026-11-30, pregunta 1 a).
             var bienInversion = soportado && (reg.BienInversion || reg.Apuntes.Any(EsCargoInmovilizado))
                 && Math.Abs(reg.Desgloses.Sum(d => d.Base)) >= CalculoBienesInversion.ImporteMinimo;
+            var baseTotal = reg.Desgloses.Sum(d => d.Base);
+            var rectificativa = soportado
+                ? reg.Rectificativa || (reg.Anulacion ? baseTotal > 0m : baseTotal < 0m)
+                : reg.Rectificativa;
             foreach (var d in reg.Desgloses)
             {
                 var apunteIva = ApunteIva(reg.Apuntes, prefijoIva, d.Cuota != 0m ? d.Cuota : d.CuotaAutorrepercutida);
@@ -191,7 +209,7 @@ public static class ClasificadorLineasIva
                 {
                     IdCentroCoste = idCentro,
                     BienInversion = soportado && bienInversion,
-                    Rectificativa = !soportado && reg.Rectificativa,
+                    Rectificativa = rectificativa,
                     ClaveOperacion = soportado ? null : Clave(d.CausaExencion) ?? Clave(d.Calificacion),
                     FechaExpedicion = reg.FechaFactura?.Date,
                 });
