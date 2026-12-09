@@ -54,7 +54,7 @@ public sealed class AsientoCompraTests
     public void Inversion_del_sujeto_pasivo_autorrepercute_el_tipo_general_en_soportado_y_repercutido()
     {
         var f = Factura(1000m, (0m, 1000m, 0m));
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.NacionalIsp;
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4721021", AutoRepercutido = "4771021" }, Hoy)!;
         Assert.Equal([("4100001", 0m, 1000m), ("6290000", 1000m, 0m), ("4721021", 210m, 0m), ("4771021", 0m, 210m)], Lineas(p.Asiento));
         // La cuota va al libro como soportada y como autorrepercutida, y se deduce una sola vez (revision-incidencias 2026-12-04).
@@ -77,7 +77,7 @@ public sealed class AsientoCompraTests
     public void Inversion_del_sujeto_pasivo_sin_IVA_deducible_autorrepercute_contra_la_472()
     {
         var f = Factura(1000m, (0m, 1000m, 0m));
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.NacionalIsp;
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4721021", AutoRepercutido = "4771021", IvaNoDeducible = true }, Hoy)!;
         Assert.Equal([("4100001", 0m, 1000m), ("6290000", 1000m, 0m), ("4721021", 210m, 0m), ("4771021", 0m, 210m)], Lineas(p.Asiento));
         Assert.Equal((210m, 0m), (p.Libro.CuotaAutorrepercutida, p.Libro.CuotaDeducible));
@@ -87,7 +87,7 @@ public sealed class AsientoCompraTests
     public void Intracomunitaria_va_a_472_y_477_al_tipo_general()
     {
         var f = Factura(200m, (0m, 200m, 0m));
-        f.Operacion = OperacionCompra.Intracomunitaria;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720221", AutoRepercutido = "4770221" }, Hoy)!;
         Assert.Equal([("4100001", 0m, 200m), ("6290000", 200m, 0m), ("4720221", 42m, 0m), ("4770221", 0m, 42m)], Lineas(p.Asiento));
         Assert.Equal((42m, 42m, 42m), (p.Libro.CuotaSoportada, p.Libro.CuotaAutorrepercutida, p.Libro.CuotaDeducible));
@@ -98,8 +98,7 @@ public sealed class AsientoCompraTests
     {
         // La marca de ISP de la ficha solo dice que la factura no lleva IVA (revision-incidencias 2026-12-04, asiento 12914).
         var f = Factura(200m, (0m, 200m, 0m));
-        f.Operacion = OperacionCompra.Intracomunitaria;
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
         Assert.False(f.IspNacional);
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720121", AutoRepercutido = "4770121" }, Hoy)!;
         Assert.Equal([("4100001", 0m, 200m), ("6290000", 200m, 0m), ("4720121", 42m, 0m), ("4770121", 0m, 42m)], Lineas(p.Asiento));
@@ -111,7 +110,7 @@ public sealed class AsientoCompraTests
     {
         // compras/pantallas 2026-12-06: «% a autoliquidar» por línea (libros al 4 %), 21 % por defecto.
         var f = Factura(300m, (21m, 100m, 0m), (4m, 150m, 0m), (0m, 50m, 0m));
-        f.Operacion = OperacionCompra.Intracomunitaria;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
         var porTipo = new Dictionary<decimal, (string, string)> { [21m] = ("4720121", "4770121"), [4m] = ("4720104", "4770104") };
         var p = AsientoCompra.Construir(f, Ctx, Cuentas with { AutoSoportado = "4720121", AutoRepercutido = "4770121", AutoPorTipo = porTipo }, Hoy)!;
         Assert.Equal(
@@ -133,22 +132,11 @@ public sealed class AsientoCompraTests
     }
 
     [Fact]
-    public void Importacion_desglosa_el_total_al_tipo_general_sin_477()
-    {
-        var f = Factura(121m, (0m, 121m, 0m));
-        f.Operacion = OperacionCompra.Importacion;
-        var p = AsientoCompra.Construir(f, Ctx, Cuentas, Hoy)!;
-        Assert.Equal([("4100001", 0m, 121m), ("6290000", 100m, 0m), ("4724001", 21m, 0m)], Lineas(p.Asiento));
-        Assert.Equal((100m, 21m), (p.Libro.Base, p.Libro.CuotaSoportada));
-    }
-
-    [Fact]
     public void Importacion_sin_IVA_lleva_todo_al_gasto()
     {
         // revision-incidencias 2026-12-04 (propietario 14:50): la importación va por defecto sin IVA (marca «la factura no lleva IVA»).
         var f = Factura(51.98m, (0m, 51.98m, 0m));
-        f.Operacion = OperacionCompra.Importacion;
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.ImportacionBienes;
         Assert.True(f.ImportacionSinIva);
         var p = AsientoCompra.Construir(f, Ctx, Cuentas, Hoy)!;
         Assert.Equal([("4100001", 0m, 51.98m), ("6290000", 51.98m, 0m)], Lineas(p.Asiento));

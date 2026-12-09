@@ -203,7 +203,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         var (_, hijo) = await CentrosConActividadAsync("4728", 2);
         var (f, _) = await FacturaAsync(total: 150m);
         f.IdCentroCoste = hijo;
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.NacionalIsp;
         f.Desgloses.Clear();
         f.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 150m, 0m));
         f.CuotaIva = 0m;
@@ -224,9 +224,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
             "CuentaIVAInversionSujetoPasivoRepercutido = ?, CuentaIVAIntracomunitarioSoportadoBienes = ?, CuentaIVAIntracomunitarioRepercutidoBienes = ? " +
             "WHERE IdSociedadEjercicio = 9001", "4720321", "4770321", "4720121", "4770121"));
         var (f, _) = await FacturaAsync(total: 150m);
-        f.Operacion = OperacionCompra.Intracomunitaria;
-        f.Producto = ProductoCompra.Bienes;
-        f.InversionSujetoPasivo = true;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
         f.Desgloses.Clear();
         f.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 150m, 0m));
         f.CuotaIva = 0m;
@@ -251,8 +249,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAIntracomunitarioSoportadoBienes = ?, " +
             "CuentaIVAIntracomunitarioRepercutidoBienes = ? WHERE IdSociedadEjercicio = 9001", "4720121", "4770121"));
         var (f, _) = await FacturaAsync(total: 150m);
-        f.Operacion = OperacionCompra.Intracomunitaria;
-        f.Producto = ProductoCompra.Bienes;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
         f.Desgloses.Clear();
         f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 100m, 0m));
         f.Desgloses.Add(new DesgloseFacturaCompra(2, 4m, 50m, 0m));

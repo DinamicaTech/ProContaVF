@@ -402,8 +402,8 @@ public sealed class FacturasCompraAccessTests : IDisposable
         var otro = (await servicio.CargarAsync(f.IdRegistro))!;
 
         f.NumeroFactura = "FV260124";
-        f.Operacion = OperacionCompra.Intracomunitaria;
-        f.Producto = ProductoCompra.Bienes;
+        f.TipoFactura = TipoFacturaCompra.IntraBienes;
+        f.IvaCobradoPorError = true;
         f.CuentaGasto = "6000000";
         f.Suplido = 4m;
         f.ImporteTotal = 180m;
@@ -417,6 +417,8 @@ public sealed class FacturasCompraAccessTests : IDisposable
         var leida = (await servicio.CargarAsync(f.IdRegistro))!;
         Assert.Equal(("FV260124", OperacionCompra.Intracomunitaria, ProductoCompra.Bienes, "6000000", 4m, "Revisada"),
             (leida.NumeroFactura, leida.Operacion, leida.Producto!.Value, leida.CuentaGasto!, leida.Suplido!.Value, leida.Notas!));
+        // El tipo y sus marcas se guardan (compras/factura-compra/tipo-de-operacion).
+        Assert.Equal((TipoFacturaCompra.IntraBienes, true, true), (leida.TipoFactura, leida.IvaCobradoPorError, leida.LlevaNuestroNif));
         Assert.Equal([(21m, 150m, 26m)], leida.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)));
         Assert.Equal(1, leida.Version);
         Assert.False(leida.RequiereRevision);
