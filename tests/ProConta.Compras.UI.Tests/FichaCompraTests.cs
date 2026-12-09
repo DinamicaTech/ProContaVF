@@ -397,6 +397,33 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Sin_desglose_el_tipo_es_el_del_catalogo_que_encaja_con_la_cuota_y_nunca_uno_inventado()
+    {
+        // Telefónica (revision-incidencias 2026-12-09): base 93,73 con IVA 15,62 daba 16,66 % y se proponía un 17 % que no existe.
+        var rara = Factura();
+        rara.Desgloses.Clear();
+        (rara.BaseImponible, rara.CuotaIva, rara.ImporteTotal) = (93.73m, 15.62m, 109.35m);
+        var f = Ficha(rara);
+        var d = Assert.Single(f.Desgloses);
+        Assert.Equal(21m, d.TipoValor);
+        Assert.DoesNotContain(d.Tipos, o => o.Valor == 17m);
+        Assert.Contains(f.Avisos, a => a.Contains("15,62", StringComparison.Ordinal) && a.Contains("no es el 21 %", StringComparison.Ordinal));
+
+        // Con la cuota de un tipo del catálogo, ese tipo y sin aviso de cuota.
+        var buena = Factura();
+        buena.Desgloses.Clear();
+        (buena.BaseImponible, buena.CuotaIva, buena.ImporteTotal) = (200m, 20m, 220m);
+        var g = Ficha(buena);
+        Assert.Equal(10m, Assert.Single(g.Desgloses).TipoValor);
+        Assert.DoesNotContain(g.Avisos, a => a.StartsWith("El IVA de", StringComparison.Ordinal));
+
+        // Corregir el desglose (parte al 21 % y parte fuera de base al 0 %) quita el aviso.
+        d.Base = "74,38";
+        d.Cuota = "15,62";
+        Assert.DoesNotContain(f.Avisos, a => a.StartsWith("El IVA de", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void La_cuota_se_propone_al_escribir_tipo_y_base()
     {
         var f = Ficha();

@@ -1,6 +1,5 @@
 ---
 title: Tipos de factura de compra
-status: draft
 depends_on: [compras/factura-compra, compras/pantallas, terceros/roles, contabilidad/modelos-tributarios, informes/informe-gestoria, compras/factura-compra/contabilizacion, contabilidad/modelos-tributarios/modelo-303, contabilidad/modelos-tributarios/modelo-347, contabilidad/modelos-tributarios/modelo-349, activos]
 threads:
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
@@ -10,7 +9,7 @@ mockups:
   - 2026-12-07 11:27 · Ficha de factura recibida por tipo | https://claude.ai/artifact/Vt3Upy1STgNDGALTv4qu4i | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4qCRo1Z5uTCRyxj3DNEXab | mockups/tipos-factura-compra.png
 ---
 ## Summary
-La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asiento, su libro de IVA y sus modelos, y que se propone solo según la zona fiscal del proveedor, su VIES y la factura. Diseño acordado y validado con la gestoría el 2026-12-08 (documento de ejemplos y maqueta v5); entregas 2 y 3 programadas en la rama claude/project-thread-89rit0 (esquema 113), pendientes de validar. Se desarrolla en cuatro entregas, cada una con su validación: 1) zona fiscal del proveedor (terceros/tercero/zona-fiscal), 2) los tipos en la ficha de compra (este nodo), 3) «¿Es activo?» y el asistente de activo (activos/alta-desde-compra), 4) ajustes de los modelos 303 y 347 (contabilidad/modelos-tributarios/compras-en-modelos). La 2 y la 3 esperan a la 1.
+La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asiento, su libro de IVA y sus modelos, y que se propone solo según la zona fiscal del proveedor, su VIES y la factura. Diseño acordado y validado con la gestoría el 2026-12-08 (documento de ejemplos y maqueta v5); entregas 2 y 3 programadas y validadas por el propietario (PR #316, esquema 113); la 4 (modelos) va en contabilidad/modelos-tributarios/compras-en-modelos. Se desarrolla en cuatro entregas, cada una con su validación: 1) zona fiscal del proveedor (terceros/tercero/zona-fiscal), 2) los tipos en la ficha de compra (este nodo), 3) «¿Es activo?» y el asistente de activo (activos/alta-desde-compra), 4) ajustes de los modelos 303 y 347 (contabilidad/modelos-tributarios/compras-en-modelos). La 2 y la 3 esperan a la 1.
 **Aceptación:** cada tipo genera el asiento, el registro del libro de IVA y las casillas del 303/349/347 del documento de ejemplos; la propuesta acierta el tipo con la zona, el VIES y el tipo de IVA de la factura; las facturas antiguas quedan con su tipo deducido sin cambiar nada de lo contabilizado.
 
 ## Decisions
@@ -28,6 +27,7 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 
 - 2026-12-09 13:45 · Programado (entregas 2 y 3, esquema 113): enumerado `TipoFacturaCompra` y `FacturaCompra.AplicarTipo`, único sitio que calcula `TipoOperacion`, `TipoProducto` e `InversionSujetoPasivo` del tipo. La ficha enseña los botones de la zona del proveedor (o todos con «Ver todos los tipos»), con el motivo de la propuesta; la propuesta se repite al cambiar de proveedor o de cuenta mientras el operador no haya elegido el tipo a mano, y prefiere el tipo de la última factura del proveedor (también Despacho de aduanas). Despacho de aduanas con su bloque de DUA (número, base, IVA y aranceles): graba dos registros en el libro de IVA, los honorarios como interior y el DUA como importación (`SOPORTADO_2`, número de factura = número del DUA, fuera del 347). Servicios de fuera de la UE va al libro como interior con ISP y, sin retención, al 347. Las facturas antiguas de importación sin ISP pasan a tipo 8 (Importación de bienes): si se vuelven a exportar, su asiento ya no lleva IVA de importación (ese caso es ahora un Despacho de aduanas).
 - 2026-12-09 13:45 · La cuenta del IVA cobrado por error es `SociedadesEjercicios.CuentaIVACobradoPorError` (Auto = 6290900) y entra en la propagación del plan de cuentas como las demás cuentas de proceso.
+- 2026-12-09 18:27 · Validado por el propietario (entregas 2 y 3, PR #316).
 
 ## Requirements
 - 2026-12-06 10:05 · Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
@@ -54,5 +54,5 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-09 12:49 · answer: cuenta 6290900 de IVA cobrado por error → Ok, como parámetro
 
 ## Hand-over
-- 2026-12-09 13:45 · Entregas 2 y 3 programadas en claude/project-thread-89rit0 sin PR: esquema 113 probado en la copia ProConta-compras-tipos-01; pruebas del área en verde. Falta que el propietario valide en la copia y abrir la PR.
+- 2026-12-09 18:27 · Entregas 2 y 3 validadas (PR #316, esquema 113). En producción, al abrir la versión nueva, el programa pedirá «Actualizar ahora» hasta la 113.
 - 2026-12-08 16:40 · Debate cerrado y validado. Queda programar la entrega 2 (este nodo) cuando esté la 1 (terceros/tercero/zona-fiscal): enumerado y columnas nuevas con su migración, botones de tipo y propuesta en la ficha, asiento y libro de IVA por tipo, 349 por tipo, aviso del 303, filtros y aviso V1 del informe de la gestoría.

@@ -21,8 +21,14 @@ public sealed record ConfiguracionCompras(
     string? RetencionServicios, string? RetencionAlquileres,
     string? IspSoportado, string? IspRepercutido,
     string? IntraSoportadoBienes, string? IntraSoportadoServicios, string? IntraRepercutidoBienes, string? IntraRepercutidoServicios,
-    string? Importacion, string? Suplido, string? RedondeoGastos, string? RedondeoIngresos, string? IvaCobradoPorError = null)
+    string? Importacion, string? Suplido, string? RedondeoGastos, string? RedondeoIngresos, string? IvaCobradoPorError = null,
+    IReadOnlyList<decimal>? TodosLosTipos = null)
 {
+    /// <summary>
+    /// Tipos que admite una factura: todos los del catálogo TiposDeIVA, activos o no, y el 0 %. Un tipo que no está no se contabiliza
+    /// ni se le crea subcuenta (revision-incidencias 2026-12-09: el programa no inventa ni da de alta tipos de IVA).
+    /// </summary>
+    public bool TipoExiste(decimal tipo) => tipo == 0m || (TodosLosTipos ?? Tipos).Contains(tipo);
 
     /// <summary>El tipo general configurado o, sin configurar, el más alto de los tipos de IVA activos del catálogo (2026-11-06 12:10).</summary>
     public decimal? TipoGeneralEfectivo => TipoGeneral is > 0m ? TipoGeneral : Tipos.Count > 0 ? Tipos.Max() : null;
@@ -94,6 +100,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     internal static async Task<ConfiguracionCompras?> ConfiguracionAsync(ISesionDatos s, int idSociedadEjercicio)
     {
         var tipos = await CatalogoTiposIva.ActivosAsync(s);
+        var todos = await CatalogoTiposIva.TodosAsync(s);
         return await s.ConsultarPrimeroAsync(
             "SELECT TipoIVAGeneral, TrimestreActivo, " +
             "CuentaRetencionServicios, CuentaRetencionAlquileres, CuentaIVAInversionSujetoPasivoSoportado, CuentaIVAInversionSujetoPasivoRepercutido, " +
@@ -107,7 +114,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 Texto(f, "CuentaIVAIntracomunitarioSoportadoBienes"), Texto(f, "CuentaIVAIntracomunitarioSoportadoServicios"),
                 Texto(f, "CuentaIVAIntracomunitarioRepercutidoBienes"), Texto(f, "CuentaIVAIntracomunitarioRepercutidoServicios"),
                 Texto(f, "CuentaIVAImportacion"), Texto(f, "CuentaSuplido"), Texto(f, "CuentaRedondeoGastos"), Texto(f, "CuentaRedondeoIngresos"),
-                Texto(f, "CuentaIVACobradoPorError")),
+                Texto(f, "CuentaIVACobradoPorError"), todos),
             idSociedadEjercicio);
     }
 
@@ -305,6 +312,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                     errores.Add(new Error("Exportar.TipoSinCuenta", CuentasIva.MotivoSinCuenta(t), "iva", null, "Corrige el % a autoliquidar en la ficha."));
                     continue;
                 }
+                if (!config.TipoExiste(t))
+                {
+                    errores.Add(TipoNoExiste(t, "% a autoliquidar"));
+                    continue;
+                }
                 var dos = terminacion[1..];
                 var pct = $"del {t:0.##} %";
                 var cs = await Cuenta(Serie(ConTipo(soportada, dos), Sufijo(soportada, dos)), QueActividad("cuenta de " + string.Format(CultureInfo.InvariantCulture, deQue, "soportado " + pct)));
@@ -331,6 +343,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 if (CuentasIva.Soportado(tipo, actividad?.Serie) is not { } calculada)
                 {
                     errores.Add(new Error("Exportar.TipoSinCuenta", CuentasIva.MotivoSinCuenta(tipo), "iva", null, "Corrige el desglose de IVA en la ficha."));
+                    continue;
+                }
+                if (!config.TipoExiste(tipo))
+                {
+                    errores.Add(TipoNoExiste(tipo, "tipo de IVA"));
                     continue;
                 }
                 if (await Cuenta(calculada, QueActividad($"cuenta de IVA soportado del {tipo:0.##} %")) is { } cc) iva[tipo] = cc;
@@ -393,6 +410,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             r => (Comercial: r.Texto("NombreComercial"), Razon: r.Texto("RazonSocial"), Nombre: r.Texto("Nombre")), f.IdProveedor ?? 0);
         return new[] { t.Comercial, t.Razon, t.Nombre, f.NombreProveedorAeat, f.Carpeta }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
     });
+
+    /// <summary>Un tipo de IVA que no está en el catálogo: no se contabiliza ni se le crea subcuenta (revision-incidencias 2026-12-09).</summary>
+    private static Error TipoNoExiste(decimal tipo, string que) => new("Exportar.TipoNoExiste",
+        $"El {que} del {tipo.ToString("0.##", CultureInfo.GetCultureInfo("es-ES"))} % no existe en el catálogo «Tipos de IVA».", "iva",
+        "Suele salir de una factura con una parte exenta o fuera de base imponible sumada a la base: el IVA leído no corresponde a ningún tipo real.",
+        "Corrige el desglose en la ficha con los tipos de la lista; la parte exenta o fuera de base imponible, en un tramo aparte al 0 %.");
 
     private static Error SinAsientoErp(string registro) => new("Exportar.SinAsientoErp", "No encuentro el asiento del ERP de esta factura.", registro,
         "Lo busco por el número de factura y la cuenta del proveedor grabados, en el apunte del proveedor que lleva el documento.",
