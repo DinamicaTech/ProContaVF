@@ -240,6 +240,13 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                 .Select(x => new TerceroSinNif(x.Tercero, x.Nombre, x.Codigo, x.EsCliente)).ToList();
         }, c);
 
+    public Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, CancellationToken c = default) =>
+        bd.EjecutarAsync<IReadOnlyList<ProveedorSinZona>>(async s => (await s.ConsultarAsync(
+            "SELECT DISTINCT t.IdTercero, t.Nombre, t.NIF FROM (Terceros AS t INNER JOIN Proveedores AS pr ON t.IdTercero = pr.IdTercero) " +
+            "INNER JOIN CuentasProveedoresSociedad AS cs ON pr.IdProveedor = cs.IdProveedor " +
+            "WHERE cs.IdSociedad = ? AND pr.Activo = True AND t.Activo = True AND (t.ZonaFiscal IS NULL OR t.ZonaFiscal = '')",
+            f => new ProveedorSinZona(f.Entero("IdTercero"), (f.Texto("Nombre") ?? "").Trim(), f.Texto("NIF")?.Trim()), idSociedad)).ToList(), c);
+
     public Task<IReadOnlyList<TerceroNif>> TercerosConNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
         bd.EjecutarAsync<IReadOnlyList<TerceroNif>>(async s => (await TercerosConApuntesAsync(s, idSociedad, ejercicio))
             .Where(x => !string.IsNullOrWhiteSpace(x.Nif)).Select(x => new TerceroNif(x.Tercero, x.Nombre, x.Codigo, x.EsCliente, x.Nif!.Trim(), x.Tipo, x.Pais)).ToList(), c);

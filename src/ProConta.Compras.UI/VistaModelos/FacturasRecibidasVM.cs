@@ -579,6 +579,30 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         _modulo.Avisar("Nombre comercial guardado en la ficha del proveedor.");
     }
 
+    /// <summary>Zona fiscal del proveedor de la ficha (terceros/tercero/zona-fiscal): se guarda en su tercero, con su historial.</summary>
+    private async Task CambiarZonaProveedorAsync(FichaCompraVM ficha, Nucleo.Identificacion.ZonaFiscal zona)
+    {
+        if (_s.AltaProveedor is not { } alta || ficha.ProveedorActual is not { } p) return;
+        try
+        {
+            var r = await alta.ZonaFiscalAsync(p.IdTercero, zona);
+            if (!r.EsCorrecto)
+            {
+                MostrarErrores("No he podido cambiar la zona fiscal del proveedor", r.Errores);
+                return;
+            }
+            _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
+            if (ReferenceEquals(_ficha, ficha)) ficha.ProveedoresRecargados(_proveedores);
+            if (r.Valor) _modulo.Avisar($"Zona fiscal guardada en la ficha del proveedor: {Nucleo.Identificacion.ZonasFiscales.Texto(zona)}.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ReferenceEquals(_ficha, ficha)) ficha.ProveedoresRecargados(_proveedores);
+            MostrarErrores("No he podido cambiar la zona fiscal del proveedor", [ErrorDeExcepcion.Explicar(ex, "Compras.ZonaFiscal", "No he podido guardar la zona fiscal en la ficha del proveedor.", CausaBd,
+                "Vuelve a intentarlo; si se repite, cámbiala en la ficha del tercero (Terceros › Identidad).", ficha.Factura.Rotulo)]);
+        }
+    }
+
     private readonly Dictionary<string, string?> _razonesAeat = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool?> _viesPorNif = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _viesSinRespuesta = new(StringComparer.OrdinalIgnoreCase);
@@ -729,6 +753,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 {
                     value.DarDeAltaProveedor = DarDeAltaProveedorAsync;
                     value.EditarNombreComercial = EditarNombreComercialAsync;
+                    value.CambiarZonaProveedor = CambiarZonaProveedorAsync;
                     _ = ConsultarRazonAeatAsync(value);
                 }
                 if (_s.Contabilizador is not null && _puedeEditar && !Prueba) value.ConfirmarClase = ConfirmarClaseAsync;

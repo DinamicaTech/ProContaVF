@@ -1,3 +1,4 @@
+using ProConta.Nucleo.Identificacion;
 using System.Globalization;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
@@ -101,7 +102,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
     private sealed record FilaTercero(int Id, string Nombre, string? Tipo, string? NombrePersona, string? PrimerApellido, string? SegundoApellido,
         string? RazonSocial, string? NombreComercial, string? Nif, string? TipoIdentificacion, string? Telefono, string? Email, string? Direccion,
-        string? CodigoPostal, string? Poblacion, string? Provincia, string? Pais, string? Notas, string? NotasInternas, bool Activo);
+        string? CodigoPostal, string? Poblacion, string? Provincia, string? Pais, string? Notas, string? NotasInternas, bool Activo, string? ZonaFiscal = null);
 
     // ---------- diagnóstico ----------
 
@@ -579,6 +580,13 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
                 "INSERT INTO DomiciliosTercero (IdTercero, TipoDomicilio, Direccion, CodigoPostal, Poblacion, Provincia, Pais, FechaInicio, FechaFin, EsPrincipal, Activo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 b.Id, "OTRO", r.Direccion!.Trim(), Vacio(r.CodigoPostal), Vacio(r.Poblacion), Vacio(r.Provincia), Vacio(r.Pais), null, null, false, true);
         }
+        // La zona fiscal de la buena se respeta; si no tiene, toma la de la repetida (terceros/tercero/zona-fiscal).
+        var zona = b.ZonaFiscal;
+        if (string.IsNullOrWhiteSpace(zona) && !string.IsNullOrWhiteSpace(r.ZonaFiscal))
+        {
+            zona = r.ZonaFiscal.Trim();
+            cambios.Add(("ZonaFiscal", null, ZonasFiscales.Texto(ZonasFiscales.Desde(zona))));
+        }
         var notas = Unir(b.Notas, r.Notas);
         if (!MismoTexto(notas, b.Notas)) cambios.Add(("Notas", b.Notas, notas));
         var internas = Unir(b.NotasInternas, r.NotasInternas);
@@ -593,9 +601,9 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         if (cambios.Count == 0) return;
         await s.EjecutarAsync(
             "UPDATE Terceros SET TipoPersona = ?, Nombre = ?, NombrePersona = ?, PrimerApellido = ?, SegundoApellido = ?, RazonSocial = ?, NombreComercial = ?, NIF = ?, " +
-            "TipoIdentificacion = ?, Telefono = ?, Email = ?, Direccion = ?, CodigoPostal = ?, Poblacion = ?, Provincia = ?, Pais = ?, Notas = ?, NotasInternas = ? WHERE IdTercero = ?",
+            "TipoIdentificacion = ?, Telefono = ?, Email = ?, Direccion = ?, CodigoPostal = ?, Poblacion = ?, Provincia = ?, Pais = ?, Notas = ?, NotasInternas = ?, ZonaFiscal = ? WHERE IdTercero = ?",
             Vacio(tipo), Recortar(nombreVisible, 200), Vacio(nombre), Vacio(ap1), Vacio(ap2), Vacio(razon), Vacio(comercial), Vacio(nif), Vacio(tipoId), Vacio(telefono),
-            Vacio(email), Vacio(dir), Vacio(cp), Vacio(pob), Vacio(prov), Vacio(pais), Vacio(notas), Vacio(internas), b.Id);
+            Vacio(email), Vacio(dir), Vacio(cp), Vacio(pob), Vacio(prov), Vacio(pais), Vacio(notas), Vacio(internas), Vacio(zona), b.Id);
         foreach (var (campo, antes, despues) in cambios)
             await RepositorioTercerosAccess.HistorialAsync(s, b.Id, operacion, ahora, actor, "Tercero", b.Id, "MODIFICACION", campo, antes, despues);
     }
@@ -661,11 +669,11 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
     private static Task<FilaTercero?> LeerAsync(ISesionDatos s, int id) => s.ConsultarPrimeroAsync(
         "SELECT IdTercero, Nombre, TipoPersona, NombrePersona, PrimerApellido, SegundoApellido, RazonSocial, NombreComercial, NIF, TipoIdentificacion, Telefono, Email, " +
-        "Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, NotasInternas, Activo FROM Terceros WHERE IdTercero = ?",
+        "Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, NotasInternas, Activo, ZonaFiscal FROM Terceros WHERE IdTercero = ?",
         f => (FilaTercero?)new FilaTercero(f.Entero("IdTercero"), f.Texto("Nombre") ?? "", f.Texto("TipoPersona"), f.Texto("NombrePersona"), f.Texto("PrimerApellido"),
             f.Texto("SegundoApellido"), f.Texto("RazonSocial"), f.Texto("NombreComercial"), f.Texto("NIF"), f.Texto("TipoIdentificacion"), f.Texto("Telefono"),
             f.Texto("Email"), f.Texto("Direccion"), f.Texto("CodigoPostal"), f.Texto("Poblacion"), f.Texto("Provincia"), f.Texto("Pais"), f.Texto("Notas"),
-            f.Texto("NotasInternas"), f.Logico("Activo")),
+            f.Texto("NotasInternas"), f.Logico("Activo"), f.Texto("ZonaFiscal")),
         id);
 
     private static async Task<RolesTercero> RolesAsync(ISesionDatos s, int id) => new(

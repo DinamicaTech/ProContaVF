@@ -59,6 +59,13 @@ public sealed class Tercero
     public string? Provincia { get; set; }
     public string? Poblacion { get; set; }
     public string? Direccion { get; set; }
+
+    /// <summary>
+    /// Zona fiscal (terceros/tercero/zona-fiscal): decide los tipos de factura de compra que se le ofrecen. Obligatoria al dar de alta
+    /// un proveedor; si se guarda vacía, el repositorio pone la que proponen el NIF y el código postal (<see cref="ZonasFiscales.Proponer"/>).
+    /// </summary>
+    public ZonaFiscal? ZonaFiscal { get; set; }
+
     public string? Notas { get; set; }
     public string? NotasInternas { get; set; }
     public bool Activo { get; set; } = true;
@@ -112,7 +119,7 @@ public sealed class Tercero
         {
             IdTercero = IdTercero, TipoPersona = TipoPersona, Nombre = Nombre, NombrePersona = NombrePersona, PrimerApellido = PrimerApellido,
             SegundoApellido = SegundoApellido, RazonSocial = RazonSocial, NombreComercial = NombreComercial, Nif = Nif, TipoIdentificacion = TipoIdentificacion,
-            Telefono = Telefono, Email = Email, Pais = Pais, CodigoPostal = CodigoPostal, Provincia = Provincia, Poblacion = Poblacion, Direccion = Direccion,
+            Telefono = Telefono, Email = Email, Pais = Pais, CodigoPostal = CodigoPostal, Provincia = Provincia, Poblacion = Poblacion, Direccion = Direccion, ZonaFiscal = ZonaFiscal,
             Notas = Notas, NotasInternas = NotasInternas, Activo = Activo, FechaAlta = FechaAlta, Version = Version,
             CuentasRoles = CuentasRoles?.Clonar(),
         };

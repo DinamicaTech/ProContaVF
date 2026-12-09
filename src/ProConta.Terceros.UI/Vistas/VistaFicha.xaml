@@ -285,6 +285,12 @@
                   <TextBox Text="{Binding Nif, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="170" Style="{StaticResource Campo.Mono}" Tag="Nif"
                            ToolTip="{Binding AyudaIdentificacion}" MaxLength="30" />
                 </StackPanel>
+                <StackPanel Margin="0,0,14,12">
+                  <TextBlock Text="{Binding EtiquetaZona}" Style="{StaticResource Etiqueta.Campo}" />
+                  <ComboBox ItemsSource="{Binding ZonasFiscalesLista}" SelectedValuePath="Valor" DisplayMemberPath="Texto"
+                            SelectedValue="{Binding ZonaFiscal, ValidatesOnNotifyDataErrors=True}" Width="200" Tag="ZonaFiscal"
+                            ToolTip="{Binding AyudaZona}" AutomationProperties.Name="Zona fiscal" />
+                </StackPanel>
                 <StackPanel Margin="0,0,14,12" VerticalAlignment="Bottom">
                   <CheckBox Content="Ficha activa" IsChecked="{Binding Activo}" Margin="0,0,0,7"
                             ToolTip="Desmarca para desactivar el tercero: no se borra ni pierde su historial, pero deja de proponerse. No afecta a las facturas ya emitidas" />

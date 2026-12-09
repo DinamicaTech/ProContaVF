@@ -155,6 +155,10 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         }
         await CargarOperadorAsync(null);
         T = t;
+        _zonaManual = false;
+        var zona = Nucleo.Identificacion.ZonasFiscales.Proponer(t.Nif, t.TipoIdentificacion, t.Pais, t.CodigoPostal);
+        t.ZonaFiscal = zona?.Zona;
+        _motivoZona = zona?.Motivo;
         Reconstruir();
         await ResolverCuentasAsync();
         Estado = EstadoVista.Contenido;
@@ -167,6 +171,9 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         _cargando = true;
         _original = t;
         T = t.Clonar();
+        // Una zona ya guardada se respeta; sin ella, se propone al tocar el NIF o el domicilio.
+        _zonaManual = t.ZonaFiscal is not null;
+        _motivoZona = null;
         _participacionTexto = null;
         _participacionesTexto = null;
         Clave = t.IdTercero;
@@ -532,6 +539,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             T.TipoIdentificacion = value;
             Avisar(nameof(TipoIdentificacion), nameof(EtiquetaIdentificacion), nameof(AyudaIdentificacion));
             CambiadoAqui(nameof(TipoIdentificacion));
+            ProponerZona();
         }
     }
 
@@ -540,7 +548,52 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         ? $"{EtiquetaIdentificacion} español: compruebo la letra o el dígito de control al guardar si lo cambias. Puede repetirse en varios terceros"
         : $"{EtiquetaIdentificacion}: se guarda tal cual, sin comprobar el formato";
 
-    public string? Nif { get => T.Nif; set => Texto(T.Nif, value, v => T.Nif = v, nameof(Nif)); }
+    public string? Nif { get => T.Nif; set { Texto(T.Nif, value, v => T.Nif = v, nameof(Nif)); ProponerZona(); } }
+
+    // ---------- zona fiscal (terceros/tercero/zona-fiscal) ----------
+
+    /// <summary>Las cuatro zonas fiscales para el desplegable de la pestaña Identidad.</summary>
+    public IReadOnlyList<Opcion> ZonasFiscalesLista { get; } =
+        [.. Nucleo.Identificacion.ZonasFiscales.Todas.Select(z => new Opcion(Nucleo.Identificacion.ZonasFiscales.Codigo(z), Nucleo.Identificacion.ZonasFiscales.Texto(z)))];
+
+    /// <summary>La zona la ha elegido el operador (o ya venía guardada): ya no se propone sola al cambiar el NIF o el domicilio.</summary>
+    private bool _zonaManual;
+    private string? _motivoZona;
+
+    public string? ZonaFiscal
+    {
+        get => Nucleo.Identificacion.ZonasFiscales.CodigoONulo(T.ZonaFiscal);
+        set
+        {
+            var zona = Nucleo.Identificacion.ZonasFiscales.Desde(value);
+            if (zona is null || zona == T.ZonaFiscal) return;
+            T.ZonaFiscal = zona;
+            _zonaManual = true;
+            _motivoZona = null;
+            Avisar(nameof(ZonaFiscal), nameof(EtiquetaZona), nameof(AyudaZona));
+            CambiadoAqui(nameof(ZonaFiscal));
+        }
+    }
+
+    public string EtiquetaZona => (T.Roles.Proveedor is { Activo: true } ? "Zona fiscal *" : "Zona fiscal") + (_motivoZona is null ? "" : " (propuesta)");
+
+    public string AyudaZona => "Zona fiscal: decide qué tipos de factura de compra se le ofrecen (obligatoria al dar de alta un proveedor). " +
+        (_motivoZona is { } m ? $"Propuesta por {m}; elige otra si no es la suya." : T.ZonaFiscal is null ? "Elígela: no la puedo deducir del NIF ni del domicilio." : "Cámbiala si no es la suya.");
+
+    /// <summary>
+    /// Propone la zona con el NIF y el domicilio principal mientras el operador no la elija: NIF español → Península (Canarias, Ceuta y
+    /// Melilla por el código postal), prefijo de la UE → Unión Europea, otro prefijo → fuera de la UE.
+    /// </summary>
+    internal void ProponerZona()
+    {
+        if (_zonaManual || _cargando) return;
+        var p = Nucleo.Identificacion.ZonasFiscales.Proponer(T.Nif, T.TipoIdentificacion, T.Pais, T.CodigoPostal);
+        _motivoZona = p?.Motivo;
+        var cambia = p?.Zona != T.ZonaFiscal;
+        T.ZonaFiscal = p?.Zona;
+        Avisar(nameof(ZonaFiscal), nameof(EtiquetaZona), nameof(AyudaZona));
+        if (cambia) Modificado();
+    }
     public string? NombrePersona { get => T.NombrePersona; set => Texto(T.NombrePersona, value, v => T.NombrePersona = v, nameof(NombrePersona)); }
     public string? PrimerApellido { get => T.PrimerApellido; set => Texto(T.PrimerApellido, value, v => T.PrimerApellido = v, nameof(PrimerApellido)); }
     public string? SegundoApellido { get => T.SegundoApellido; set => Texto(T.SegundoApellido, value, v => T.SegundoApellido = v, nameof(SegundoApellido)); }
@@ -1379,7 +1432,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         EstadoDestinatarios = DestinatariosFicha.Calcular(T.DatosContacto);
         foreach (var e in Emails) e.RefrescarImplicitos();
         RecalcularErrores();
-        Avisar(nameof(AvisoFacturas), nameof(AvisoAdministrativos), nameof(MostrarEmailAntiguo), nameof(MostrarTelefonoAntiguo), nameof(TelefonoAntiguoValido), nameof(MostrarFichaAntigua), nameof(HayGrupos), nameof(HayRelaciones), nameof(MostrarNotaFacturas));
+        Avisar(nameof(AvisoFacturas), nameof(AvisoAdministrativos), nameof(MostrarEmailAntiguo), nameof(MostrarTelefonoAntiguo), nameof(TelefonoAntiguoValido), nameof(MostrarFichaAntigua), nameof(HayGrupos), nameof(HayRelaciones), nameof(MostrarNotaFacturas), nameof(EtiquetaZona));
         Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Marcas), nameof(Titulo), nameof(Ayuda), nameof(NombreCabecera), nameof(InicialesCabecera), nameof(TipoTexto),
             nameof(LineaDatos), nameof(Insignias), nameof(PuedeActivarOperador), nameof(AyudaActivarOperador), nameof(NombreAccesoOperador), nameof(PuedePasarOperador));
     }
@@ -1405,9 +1458,9 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private void RecalcularErrores()
     {
-        _errores = ValidacionFicha.Revisar(T, Domicilios).Concat(Partes().SelectMany(p => p.ErroresPropios())).Concat(_erroresGuardado).ToList();
+        _errores = ValidacionFicha.Revisar(T, Domicilios, T.Roles.Proveedor is { Activo: true } && _original.Roles.Proveedor is not { Activo: true }).Concat(Partes().SelectMany(p => p.ErroresPropios())).Concat(_erroresGuardado).ToList();
         foreach (var p in Partes()) p.RefrescarErrores();
-        foreach (var c in new[] { "TipoPersona", nameof(NombrePersona), nameof(RazonSocial), nameof(Nif), nameof(NombreAntiguo), nameof(EmailPrincipal), nameof(IbanCliente) })
+        foreach (var c in new[] { "TipoPersona", nameof(NombrePersona), nameof(RazonSocial), nameof(Nif), nameof(NombreAntiguo), nameof(EmailPrincipal), nameof(IbanCliente), nameof(ZonaFiscal) })
             ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(c));
         if (_intentoGuardar) RellenarResumen();
         Avisar(nameof(Marcas), nameof(Cabeceras));

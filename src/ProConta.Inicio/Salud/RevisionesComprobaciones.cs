@@ -138,6 +138,36 @@ public sealed class RevisionTercerosNif : IRevisionSalud
     }
 }
 
+/// <summary>
+/// Proveedores sin zona fiscal (terceros/tercero/zona-fiscal 2026-12-08): la migración la deduce por el NIF, el VIES y el código postal;
+/// los que no se pueden deducir salen aquí para elegirla a mano. La zona decide los tipos de factura de compra que se le ofrecen.
+/// </summary>
+public sealed class RevisionProveedoresSinZona : IRevisionSalud
+{
+    public string Clave => "proveedores-sin-zona";
+    public string Nombre => "Proveedores con zona fiscal";
+    public string Nodo => "terceros/tercero/zona-fiscal";
+
+    public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c) =>
+        Evaluar(await fuente.ProveedoresSinZonaAsync(ctx.IdSociedad, c));
+
+    public static HallazgosSalud Evaluar(IReadOnlyList<ProveedorSinZona> sinZona)
+    {
+        var proveedores = sinZona.GroupBy(p => p.IdTercero).Select(g => g.First()).OrderBy(p => p.Nombre, StringComparer.CurrentCulture).ToList();
+        if (proveedores.Count == 0)
+            return HallazgosSalud.Correcta("Todos los proveedores activos tienen zona fiscal", "terceros/tercero/zona-fiscal");
+        var nombres = string.Join(", ", proveedores.Take(10).Select(p => string.IsNullOrWhiteSpace(p.Nif) ? $"{p.Nombre} (sin NIF)" : $"{p.Nombre} ({p.Nif})"))
+            + (proveedores.Count > 10 ? "…" : "");
+        return HallazgosSalud.De(new ElementoSalud("proveedores-sin-zona", TipoSalud.Aviso, GravedadSalud.Atencion,
+            $"{N(proveedores.Count, "proveedor", "proveedores")} sin zona fiscal",
+            $"{nombres}.", null, new DestinoSalud(PantallaSalud.Terceros, "Datos maestros › Terceros"), "terceros/tercero/zona-fiscal",
+            "Algún proveedor activo de la empresa no tiene zona fiscal (Península y Baleares; Canarias, Ceuta y Melilla; Unión Europea; fuera de la UE) " +
+            "y no se ha podido deducir de su NIF, su VIES ni su código postal. La zona decide qué tipos de factura de compra se le ofrecen.",
+            "Busca cada proveedor en Datos maestros › Terceros y elige su zona fiscal en la pestaña Identidad, o elígela en la ficha de una factura suya " +
+            "en Compras. El aviso desaparece cuando todos la tienen.") { Cantidad = proveedores.Count });
+    }
+}
+
 /// <summary>Comprobación 15: sin apuntes en subcuentas dadas de baja (inactivas) o que no existen en el plan del ejercicio (contabilidad/cuenta-contable).</summary>
 public sealed class RevisionCuentasBaja : IRevisionSalud
 {

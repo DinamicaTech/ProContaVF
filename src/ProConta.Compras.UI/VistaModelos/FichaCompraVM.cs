@@ -361,7 +361,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             if (!Cambiar(ref _nif, t.ToUpperInvariant(), "nif")) return;
             _proveedor = BuscarPorNif(_nif);
             _cuentaProveedorNueva = null;
-            Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
+            Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
             ProponerFormaPago();
             ProponerProducto();
             ProponerAbreviado();
@@ -386,6 +386,35 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     public bool PuedeEditarNombreComercial => !SoloLectura && _proveedor is not null && EditarNombreComercial is not null;
 
+    /// <summary>Las cuatro zonas fiscales, para el desplegable bajo el proveedor.</summary>
+    public IReadOnlyList<OpcionZonaFiscal> ZonasFiscales { get; } =
+        [.. Nucleo.Identificacion.ZonasFiscales.Todas.Select(z => new OpcionZonaFiscal(z, Nucleo.Identificacion.ZonasFiscales.Texto(z)))];
+
+    /// <summary>
+    /// Zona fiscal del proveedor de la ficha (terceros/tercero/zona-fiscal): se ve bajo su nombre y cambiarla cambia la de su tercero al momento
+    /// (no es un dato de la factura, así que no deja la ficha con cambios).
+    /// </summary>
+    public Nucleo.Identificacion.ZonaFiscal? ZonaProveedor
+    {
+        get => _proveedor?.ZonaFiscal;
+        set
+        {
+            if (value is not { } zona || _proveedor is null || zona == _proveedor.ZonaFiscal || CambiarZonaProveedor is null) return;
+            _ = CambiarZonaProveedor(this, zona);
+        }
+    }
+
+    /// <summary>Lo pone la pantalla: guarda la zona fiscal en el tercero del proveedor de la ficha.</summary>
+    internal Func<FichaCompraVM, Nucleo.Identificacion.ZonaFiscal, Task>? CambiarZonaProveedor
+    {
+        get => _cambiarZonaProveedor;
+        set { _cambiarZonaProveedor = value; Avisar(nameof(PuedeCambiarZona)); }
+    }
+    private Func<FichaCompraVM, Nucleo.Identificacion.ZonaFiscal, Task>? _cambiarZonaProveedor;
+
+    public bool PuedeCambiarZona => !SoloLectura && _proveedor is not null && CambiarZonaProveedor is not null;
+    public bool SinZonaProveedor => _proveedor is not null && _proveedor.ZonaFiscal is null;
+
     /// <summary>Proveedor de la ficha (para el diálogo del nombre comercial).</summary>
     internal ProveedorFicha? ProveedorActual => _proveedor;
 
@@ -394,7 +423,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         _proveedores = proveedores;
         if (_proveedor is { } p) _proveedor = proveedores.FirstOrDefault(x => x.IdProveedor == p.IdProveedor) ?? p;
-        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
+        Avisar(nameof(NombreProveedor), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(SinZonaProveedor));
     }
     public string? AvisoProveedor => _nif.Length == 0 || _proveedor is not null ? null
         : RazonSocialAeat is { } razon ? $"Según la AEAT, este NIF es de {razon}. Ningún proveedor de la empresa lo tiene."
@@ -523,7 +552,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         _proveedor = proveedores.FirstOrDefault(p => p.IdProveedor == idProveedor);
         _cuentaProveedorNueva = cuenta;
         Marcar("proveedor");
-        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
+        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
         ProponerFormaPago();
         ProponerProducto();
     }
@@ -572,7 +601,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         _proveedor = elegido;
         _cuentaProveedorNueva = null;
         Marcar("proveedor");
-        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase));
+        Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(AvisoProveedor), nameof(RazonSocialAeat), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
         ProponerFormaPago();
         ProponerProducto();
         ProponerAbreviado();
@@ -1185,3 +1214,6 @@ internal static class Texto
         !string.IsNullOrWhiteSpace(texto) && DateTime.TryParseExact(texto.Trim(), ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "d-M-yyyy", "d.M.yyyy"], Formatos.Cultura, DateTimeStyles.None, out var f)
             ? f.Date : null;
 }
+
+/// <summary>Opción del desplegable de zona fiscal de la ficha de compra.</summary>
+public sealed record OpcionZonaFiscal(Nucleo.Identificacion.ZonaFiscal Valor, string Texto);

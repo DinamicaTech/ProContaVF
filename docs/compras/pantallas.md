@@ -72,6 +72,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 
 - 2026-12-07 09:16 · El propietario pide fusionar la PR #298 e instalarla en producción para revisarla más fácilmente; no es la validación: las mejoras del 2026-12-06 siguen pendientes de que diga que las ha probado.
 - 2026-12-07 11:18 · Guardar en un paso (usabilidad/guardar-en-un-paso): la ficha cuenta el campo que se está escribiendo como cambio (`FichaCompraVM.CampoEnEdicion`); en una factura contabilizada, `CambiosAfectanAlAsiento` es cierto desde la primera tecla si el campo no es de los que no tocan el asiento (hoy solo Notas).
+- 2026-12-09 09:47 · Zona fiscal del proveedor (terceros/tercero/zona-fiscal): el diálogo «Dar de alta el proveedor» pide código postal y zona fiscal (obligatoria, propuesta por el NIF y el código postal); la tarjeta Proveedor de la ficha enseña la zona en un desplegable que la cambia en su tercero al momento, con «Sin zona: elígela» si no tiene.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -190,3 +191,4 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-07 09:16 · Fusiona PR298 y actualiza producción, así podré revisarlo más fácilmente y luego mirar los draft
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: Guardar, Guardar y exportar y Guardar y re-exportar se activan con la primera tecla, eligiendo el botón por el campo que se edita.
 - 2026-12-07 13:34 · Derived from integraciones/eudora-quickmail: botón «Buscar facturas en el correo…» en la cabecera de Facturas recibidas, que abre la pestaña «Facturas en el correo» (vistas con recuentos, resumen del barrido, filtros, lista con selección normal de Windows, detalle y menú contextual); «Traer a Facturas recibidas» registra los PDF como la recepción por correo, sin contabilizar.
+- 2026-12-09 09:47 · Derived from terceros/tercero/zona-fiscal: pedir la zona fiscal (obligatoria) y el código postal al dar de alta un proveedor, y enseñar y dejar cambiar la del proveedor en la ficha de la factura.

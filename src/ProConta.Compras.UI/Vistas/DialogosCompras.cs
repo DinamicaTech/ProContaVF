@@ -266,6 +266,44 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         var razon = Campo(propuesta.RazonSocial, 150, "Tal como figura en la factura o en el registro mercantil");
         var comercial = Campo(propuesta.NombreComercial ?? "", 150, "Opcional");
         var direccion = Campo(propuesta.Direccion ?? "", 255, "Opcional");
+        var codigoPostal = Campo(propuesta.CodigoPostal ?? "", 10, "Opcional; en España, con él se distingue Canarias, Ceuta y Melilla (35, 38, 51 y 52) de la Península");
+        codigoPostal.HorizontalAlignment = HorizontalAlignment.Left;
+        codigoPostal.Width = 110;
+        // Zona fiscal obligatoria (terceros/tercero/zona-fiscal), propuesta por el NIF y el código postal mientras no se elija a mano.
+        var zonas = ProConta.Nucleo.Identificacion.ZonasFiscales.Todas.ToDictionary(z => z, z => new RadioButton
+        {
+            Content = ProConta.Nucleo.Identificacion.ZonasFiscales.Texto(z), GroupName = "zonaFiscal", Margin = new Thickness(0, 2, 0, 2),
+            ToolTip = z switch
+            {
+                ProConta.Nucleo.Identificacion.ZonaFiscal.Peninsula => "Proveedor español del territorio del IVA: sus facturas llevan IVA español",
+                ProConta.Nucleo.Identificacion.ZonaFiscal.Canarias => "Proveedor de Canarias, Ceuta o Melilla: fuera del territorio del IVA, sus compras son importaciones",
+                ProConta.Nucleo.Identificacion.ZonaFiscal.UnionEuropea => "Proveedor de otro país de la Unión Europea: operaciones intracomunitarias",
+                _ => "Proveedor de fuera de la Unión Europea: importaciones y servicios del extranjero",
+            },
+        });
+        var motivoZona = new TextBlock { FontSize = 12, Foreground = System.Windows.Media.Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        var zonaManual = propuesta.ZonaFiscal is not null;
+        var proponiendo = false;
+        void ProponerZona()
+        {
+            if (zonaManual) return;
+            var p = ProConta.Compras.Proveedores.DatosAltaProveedor.Proponer(nif.Text, codigoPostal.Text);
+            proponiendo = true;
+            foreach (var (z, b) in zonas) b.IsChecked = p is not null && p.Zona == z;
+            proponiendo = false;
+            motivoZona.Text = p is null ? "No la puedo deducir del NIF: elígela." : $"Propuesta: {p.Motivo}.";
+        }
+        foreach (var (z, b) in zonas)
+            b.Checked += (_, _) =>
+            {
+                if (proponiendo) return;
+                zonaManual = true;
+                motivoZona.Text = "Elegida a mano.";
+            };
+        if (propuesta.ZonaFiscal is { } elegida) { zonas[elegida].IsChecked = true; motivoZona.Text = "Elegida a mano."; }
+        else ProponerZona();
+        nif.TextChanged += (_, _) => ProponerZona();
+        codigoPostal.TextChanged += (_, _) => ProponerZona();
         var telefono = Campo(propuesta.Telefono ?? "", 30, "Opcional");
         var email = Campo(propuesta.Email ?? "", 254, "Opcional");
         var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
@@ -298,6 +336,11 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         else Fila("Razón social *", razon);
         Fila("Nombre comercial", comercial);
         Fila("Dirección", direccion);
+        Fila("Código postal", codigoPostal);
+        var panelZona = new StackPanel();
+        foreach (var b in zonas.Values) panelZona.Children.Add(b);
+        panelZona.Children.Add(motivoZona);
+        Fila("Zona fiscal *", panelZona);
         Fila("Teléfono", telefono);
         Fila("Email", email);
         panel.Children.Add(error);
@@ -310,10 +353,13 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         {
             if (string.IsNullOrWhiteSpace(nif.Text)) { Error("Escribe el NIF."); nif.Focus(); return; }
             if (string.IsNullOrWhiteSpace(razon.Text)) { Error("Escribe la razón social."); razon.Focus(); return; }
+            var zona = zonas.Where(z => z.Value.IsChecked == true).Select(z => (ProConta.Nucleo.Identificacion.ZonaFiscal?)z.Key).FirstOrDefault();
+            if (zona is null) { Error("Elige la zona fiscal del proveedor: decide qué tipos de factura se le ofrecen."); zonas.Values.First().Focus(); return; }
             aceptar.IsEnabled = false;
             try
             {
-                var fallo = await guardar(new ProConta.Compras.Proveedores.DatosAltaProveedor(nif.Text.Trim(), razon.Text.Trim(), comercial.Text, direccion.Text, telefono.Text, email.Text));
+                var fallo = await guardar(new ProConta.Compras.Proveedores.DatosAltaProveedor(nif.Text.Trim(), razon.Text.Trim(), comercial.Text, direccion.Text, telefono.Text, email.Text,
+                    codigoPostal.Text, zona));
                 if (fallo is null) dialogo.DialogResult = true;
                 else Error(fallo);
             }

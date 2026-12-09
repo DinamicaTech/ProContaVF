@@ -1,4 +1,5 @@
 using ProConta.Datos.Persistencia;
+using ProConta.Nucleo.Identificacion;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Datos.Esquema.Migraciones;
@@ -6,6 +7,49 @@ namespace ProConta.Datos.Esquema.Migraciones;
 /// <summary>Migraciones pedidas por los nodos de terceros (docs/datos/esquema.md, Requirements).</summary>
 public static class MigracionesTerceros
 {
+    /// <summary>
+    /// Zona fiscal del tercero (terceros/tercero/zona-fiscal 2026-12-08): Península y Baleares, Canarias/Ceuta/Melilla, UE o fuera de la UE.
+    /// Decide qué tipos de factura de compra se le ofrecen. La migración la rellena en los terceros que aún no la tienen con la misma
+    /// propuesta que la ficha (<see cref="ZonasFiscales.Proponer"/>: NIF, marca VIES del proveedor, código postal y país); los que no se
+    /// pueden deducir se quedan sin ella y salen en el aviso de Inicio «Proveedores sin zona fiscal». No cambia ningún otro dato.
+    /// </summary>
+    public static Migracion ZonaFiscalTercero { get; } = new(
+        "20261209_0940_ZONA_FISCAL", 261209094,
+        "Zona fiscal del tercero (Terceros.ZonaFiscal), deducida para los existentes por su NIF, su VIES y su código postal.",
+        "terceros/tercero/zona-fiscal",
+        new AnadirColumna("Terceros", "ZonaFiscal", "TEXT(10)"),
+        new PasoPersonalizado("Deducir la zona fiscal de los terceros existentes por su NIF, su VIES y su código postal",
+            "UPDATE Terceros SET ZonaFiscal = <propuesta por NIF, VIES, código postal y país> WHERE ZonaFiscal IS NULL",
+            async (s, e) => e.ExisteColumna("Terceros", "ZonaFiscal") && (await ZonasDeduciblesAsync(s)).Count == 0,
+            async (s, _) =>
+            {
+                // Por zonas y en tandas de 200: hay miles de huéspedes.
+                foreach (var grupo in (await ZonasDeduciblesAsync(s)).GroupBy(x => x.Zona))
+                    foreach (var tanda in grupo.Select(x => x.Id).Chunk(200))
+                        await s.EjecutarAsync($"UPDATE Terceros SET ZonaFiscal = ? WHERE ZonaFiscal IS NULL AND IdTercero IN ({string.Join(", ", tanda)})",
+                            ZonasFiscales.Codigo(grupo.Key));
+            }))
+    {
+        Descripciones =
+        [
+            new("Terceros", "ZonaFiscal", "Zona fiscal del tercero: PENINSULA (Península y Baleares), CANARIAS (Canarias, Ceuta y Melilla), UE (otro país de la Unión Europea) o FUERA_UE. Decide los tipos de factura de compra que se le ofrecen; obligatoria al dar de alta un proveedor y propuesta por su NIF y su código postal."),
+        ],
+    };
+
+    /// <summary>Terceros sin zona fiscal a los que se les puede deducir, con la zona propuesta.</summary>
+    private static async Task<IReadOnlyList<(int Id, ZonaFiscal Zona)>> ZonasDeduciblesAsync(ISesionDatos s)
+    {
+        var enVies = (await s.ConsultarAsync("SELECT IdTercero, EstadoVies FROM Proveedores WHERE EstadoVies IS NOT NULL",
+                f => (Id: f.Entero("IdTercero"), Vies: f.Texto("EstadoVies"))))
+            .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => (bool?)g.Any(x => x.Vies == "VIES"));
+        var filas = await s.ConsultarAsync("SELECT IdTercero, NIF, TipoIdentificacion, Pais, CodigoPostal FROM Terceros WHERE ZonaFiscal IS NULL",
+            f => (Id: f.Entero("IdTercero"), Nif: f.Texto("NIF"), Tipo: f.Texto("TipoIdentificacion"), Pais: f.Texto("Pais"), Cp: f.Texto("CodigoPostal")));
+        var r = new List<(int, ZonaFiscal)>();
+        foreach (var t in filas)
+            if (ZonasFiscales.Proponer(t.Nif, t.Tipo, t.Pais, t.Cp, enVies.GetValueOrDefault(t.Id)) is { } p) r.Add((t.Id, p.Zona));
+        return r;
+    }
+
     /// <summary>
     /// Forma y día de pago por defecto del cliente en cada empresa (terceros/roles 2026-12-02 08:47): columnas de la fila CLIENTE de
     /// CuentasClientesSociedad, que se fijan a mano en la ficha (Roles › Cliente). Facturación las propone antes que las de la última factura

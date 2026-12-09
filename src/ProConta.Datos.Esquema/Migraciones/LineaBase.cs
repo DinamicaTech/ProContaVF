@@ -157,6 +157,7 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.NombreComercialEnSubcuentas,
         MigracionesCompras.FacturasEnElCorreo,
         MigracionesConciliacionN43.PalabrasClaveRevisadas,
+        MigracionesTerceros.ZonaFiscalTercero,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

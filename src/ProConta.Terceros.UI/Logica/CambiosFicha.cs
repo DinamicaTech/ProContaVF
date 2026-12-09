@@ -47,6 +47,7 @@ public static class CambiosFicha
         Campo(PestanaFicha.Identidad, "Segundo apellido", original.SegundoApellido, actual.SegundoApellido);
         Campo(PestanaFicha.Identidad, "Razón social", original.RazonSocial, actual.RazonSocial);
         Campo(PestanaFicha.Identidad, "Nombre comercial", original.NombreComercial, actual.NombreComercial);
+        Campo(PestanaFicha.Identidad, "Zona fiscal", Nucleo.Identificacion.ZonasFiscales.Texto(original.ZonaFiscal), Nucleo.Identificacion.ZonasFiscales.Texto(actual.ZonaFiscal));
         if (original.Activo != actual.Activo) cambios.Add(new(PestanaFicha.Identidad, actual.Activo ? "Ficha reactivada" : "Ficha desactivada"));
         Campo(PestanaFicha.Identidad, "Domicilio principal · País", original.Pais, actual.Pais);
         Campo(PestanaFicha.Identidad, "Domicilio principal · CP", original.CodigoPostal, actual.CodigoPostal);

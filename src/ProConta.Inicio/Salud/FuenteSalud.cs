@@ -72,6 +72,9 @@ public static class CuadreLibrosIva
 /// <summary>Cliente o proveedor con apuntes en el ejercicio y sin NIF en su ficha.</summary>
 public sealed record TerceroSinNif(int IdTercero, string Nombre, string Cuenta, bool EsCliente);
 
+/// <summary>Proveedor activo de la empresa cuyo tercero no tiene zona fiscal (terceros/tercero/zona-fiscal).</summary>
+public sealed record ProveedorSinZona(int IdTercero, string Nombre, string? Nif);
+
 /// <summary>Subcuenta con apuntes en el ejercicio que no existe en su plan de cuentas o está dada de baja (inactiva).</summary>
 public sealed record CuentaConProblema(string Cuenta, int Apuntes, bool Existe);
 
@@ -120,6 +123,10 @@ public interface IFuenteSalud
     Task<IReadOnlyList<NumeroFactura>> NumerosFacturasAsync(EjercicioSociedad ejercicio, CancellationToken c = default);
     Task<IReadOnlyList<IvaLibrosTrimestre>> LibrosIvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default);
     Task<IReadOnlyList<TerceroSinNif>> TercerosSinNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default);
+
+    /// <summary>Proveedores activos con cuenta en la empresa y sin zona fiscal (terceros/tercero/zona-fiscal).</summary>
+    Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<IReadOnlyList<ProveedorSinZona>>([]);
     Task<IReadOnlyList<CuentaConProblema>> CuentasConProblemaAsync(EjercicioSociedad ejercicio, CancellationToken c = default);
     Task<IReadOnlyList<NominaMes>> NominasAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default);
 
