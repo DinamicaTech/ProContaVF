@@ -133,6 +133,7 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<IReadOnlyList<NumeroFactura>> NumerosFacturasAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.NumerosFacturasAsync(ejercicio, c);
     public Task<IReadOnlyList<IvaLibrosTrimestre>> LibrosIvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.LibrosIvaAsync(ejercicio, c);
     public Task<IReadOnlyList<TerceroSinNif>> TercerosSinNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => f.TercerosSinNifAsync(idSociedad, ejercicio, c);
+    public Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => f.ProveedoresSinZonaAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyList<CuentaConProblema>> CuentasConProblemaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.CuentasConProblemaAsync(ejercicio, c);
     public Task<IReadOnlyList<NominaMes>> NominasAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) => f.NominasAsync(ejercicios, c);
     public Task<IReadOnlyList<AsientoAmortizacion>> AmortizacionesAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) => f.AmortizacionesAsync(ejercicios, c);

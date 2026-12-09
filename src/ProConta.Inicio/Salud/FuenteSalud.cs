@@ -125,8 +125,7 @@ public interface IFuenteSalud
     Task<IReadOnlyList<TerceroSinNif>> TercerosSinNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default);
 
     /// <summary>Proveedores sin zona fiscal con alguna factura de compra en el ejercicio (terceros/tercero/zona-fiscal).</summary>
-    Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
-        Task.FromResult<IReadOnlyList<ProveedorSinZona>>([]);
+    Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default);
     Task<IReadOnlyList<CuentaConProblema>> CuentasConProblemaAsync(EjercicioSociedad ejercicio, CancellationToken c = default);
     Task<IReadOnlyList<NominaMes>> NominasAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default);
 

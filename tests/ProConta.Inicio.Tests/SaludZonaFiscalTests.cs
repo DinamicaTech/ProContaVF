@@ -27,4 +27,14 @@ public sealed class SaludZonaFiscalTests
         Assert.Equal(PantallaSalud.Terceros, e.Destino.Pantalla);
         Assert.Contains("2026", e.Condicion);
     }
+
+    [Fact]
+    public async Task El_aviso_sale_en_la_revision_completa_de_Inicio()
+    {
+        // Pasa por ServicioSalud entero (y su fuente compartida), no solo por Evaluar.
+        var fuente = new FuenteSaludFija { SinZona = [new(7, "Proveedor inventado", null)] };
+        var informe = await new ServicioSalud(fuente, hoy: () => new DateTime(2026, 6, 1)).RevisarAsync("T01", 2026);
+        var e = Assert.Single(informe.Elementos, x => x.Clave == "proveedores-sin-zona");
+        Assert.Equal("1 proveedor sin zona fiscal", e.Titulo);
+    }
 }
