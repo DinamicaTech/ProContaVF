@@ -18,6 +18,7 @@ Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceu
 - 2026-12-09 09:47 · Ficha del tercero, pestaña Identidad: desplegable «Zona fiscal» tras el NIF, con «(propuesta)» y el motivo en la ayuda mientras no se elija a mano; se vuelve a proponer al cambiar el NIF, el tipo de identificación o el país o el código postal del domicilio principal. Con el rol Proveedor recién dado y sin zona, no deja guardar («Elige la zona fiscal del proveedor…»).
 - 2026-12-09 09:47 · Compras (compras/pantallas): el diálogo «Dar de alta el proveedor» pide el código postal y la zona fiscal (obligatoria, propuesta por el NIF y el código postal mientras no se elija); `ServicioAltaProveedorCompra.AltaAsync` la guarda (en un tercero que ya existía, la elegida sustituye a la suya) y falla con «AltaProveedor.SinZonaFiscal» si no la hay. La ficha de la factura enseña la zona bajo el proveedor en un desplegable que la cambia en su tercero al momento (`ZonaFiscalAsync`), con «Sin zona: elígela» si no tiene.
 - 2026-12-09 09:47 · Inicio (pantalla-de-inicio): aviso de salud «N proveedores sin zona fiscal» (`RevisionProveedoresSinZona`) con los proveedores activos de la empresa sin zona (hasta 10 nombres con su NIF) y el botón que abre Datos maestros › Terceros; no abre cada ficha.
+- 2026-12-09 11:40 · El aviso de Inicio solo lista los proveedores sin zona con alguna factura de compra en el ejercicio de trabajo (petición del propietario, 2026-12-09 11:36), con el mismo filtro de ejercicio que Compras › Facturas recibidas y sin las duplicadas; ya no mira la cuenta del proveedor en la empresa ni si está activo. Sustituye al criterio «proveedores activos de la empresa» del 09:47.
 
 ## Requirements
 - 2026-12-07 11:15 · Supongo que un sitio es en la pantalla de alta de proveedor y que sea un dato obligatorio (que puede venir pre-rellenado si por el CIF sabemos el país).
@@ -25,4 +26,5 @@ Campo nuevo del tercero con cuatro valores (Península y Baleares; Canarias, Ceu
 - 2026-12-08 16:40 · draft: Añadir al tercero la zona fiscal (Península y Baleares, Canarias/Ceuta/Melilla, UE, fuera de la UE), obligatoria en el alta de proveedor y propuesta por el NIF y el código postal, editable en la ficha del tercero y en la de compras, con una migración que la deduce para los terceros existentes.
 - 2026-12-08 16:50 · Arranca la zona fiscal
 - 2026-12-09 09:39 · Ok, adelante
+- 2026-12-09 11:36 · En inicio no encuentro el aviso de proveedores sin zona fiscal. Entiendo que este aviso es solo de proveedores de los que hay alguna factura en este ejercicio.
 
