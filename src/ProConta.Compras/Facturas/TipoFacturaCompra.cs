@@ -193,7 +193,7 @@ public static class TiposFacturaCompra
 
         // España (o sin zona): manda la última factura del proveedor, que ya sabe si es ticket o ISP.
         // Una ISP con cuota: la factura de hoy dice otra cosa.
-        if (tipoUltima is { } u && EsDeZona(u, ZonaFiscal.Peninsula) && u != TipoFacturaCompra.DespachoAduanas
+        if (tipoUltima is { } u && EsDeZona(u, ZonaFiscal.Peninsula)
             && !(u == TipoFacturaCompra.NacionalIsp && conCuota.Count > 0))
             return new(u, false, $"Su última factura era «{Texto(u)}».");
         if (PareceTicket(textoPdf))

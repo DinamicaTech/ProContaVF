@@ -773,4 +773,84 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.Contains("banco", c[1].Motivo);
         Assert.Contains("Líneas N43", c[1].QueHacer);
     }
+
+    // ---------- tipos de factura (compras/factura-compra/tipo-de-operacion 2026-12-09) ----------
+
+    private Task<List<(string Numero, decimal Total, decimal Base, decimal Cuota, bool Isp, bool En347, string? Tipo)>> LibroAsync(int idAsiento) =>
+        Bd.EjecutarAsync(async s => (await s.ConsultarAsync(
+            "SELECT i.NumeroFactura, i.ImporteTotalFactura, i.BaseImponibleTotal, i.CuotaSoportadaTotal, i.InversionSujetoPasivo, i.IncluidoModelo347, t.Codigo " +
+            "FROM IVASoportado AS i LEFT JOIN TiposOperacion AS t ON t.IdTipoOperacion = i.IdTipoOperacion WHERE i.IdAsiento = ? ORDER BY i.IdIVASoportado",
+            x => ((x.Texto("NumeroFactura") ?? "").Trim(), x.Decimal("ImporteTotalFactura"), x.Decimal("BaseImponibleTotal"), x.Decimal("CuotaSoportadaTotal"),
+                x.Logico("InversionSujetoPasivo"), x.Logico("IncluidoModelo347"), x.Texto("Codigo")?.Trim()), idAsiento)).ToList());
+
+    [Fact]
+    public async Task El_despacho_de_aduanas_graba_dos_registros_honorarios_interiores_y_el_dua_como_importacion()
+    {
+        await EmpresaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAImportacion = ? WHERE IdSociedadEjercicio = 9001", "4724021"));
+        var cuentas = new CatalogoCuentasAccess(Bd);
+        foreach (var (codigo, nombre) in new[] { ("4724021", "IVA soportado en importaciones 21 %"), ("6020000", "Compras de otros aprovisionamientos") })
+            Assert.True((await cuentas.AltaAsync(_ctx, new AltaCuenta(codigo, nombre, EsImputable: true))).EsCorrecto);
+        var (f, _) = await FacturaAsync(total: 464.96m);
+        f.TipoFactura = TipoFacturaCompra.DespachoAduanas;
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 80m, 16.80m));
+        (f.BaseImponible, f.CuotaIva) = (80m, 16.80m);
+        (f.NumeroDua, f.BaseImportacion, f.CuotaImportacion, f.Aranceles, f.CuentaAranceles) = ("26ES00281110123456", 1296m, 272.16m, 96m, "6020000");
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4724021" && a.Debe.Valor == 272.16m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "6020000" && a.Debe.Valor == 96m);
+        Assert.Contains(asiento.Apuntes, a => a.CodigoCuenta == "4720021" && a.Debe.Valor == 16.80m);
+        var libro = await LibroAsync(r.Valor.IdAsiento.Value);
+        Assert.Equal(2, libro.Count);
+        // Honorarios: interior, total sin lo pagado en la aduana (96,80), al 347. DUA: con su número, base = valor en aduana + aranceles, sin 347.
+        Assert.Equal(("FVa", 96.80m, 80m, 16.80m, true, "SOPORTADO_0"), (libro[0].Numero, libro[0].Total, libro[0].Base, libro[0].Cuota, libro[0].En347, libro[0].Tipo));
+        Assert.Equal(("26ES00281110123456", 1296m, 272.16m, false, "SOPORTADO_2"), (libro[1].Numero, libro[1].Base, libro[1].Cuota, libro[1].En347, libro[1].Tipo));
+    }
+
+    [Fact]
+    public async Task Los_servicios_de_fuera_de_la_ue_van_al_libro_como_interior_con_isp_y_al_347()
+    {
+        await EmpresaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TipoIVAGeneral = 21, CuentaIVAInversionSujetoPasivoSoportado = ?, " +
+            "CuentaIVAInversionSujetoPasivoRepercutido = ? WHERE IdSociedadEjercicio = 9001", "4720321", "4770321"));
+        var (f, _) = await FacturaAsync(total: 47.62m);
+        f.TipoFactura = TipoFacturaCompra.ServiciosFueraUe;
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 47.62m, 0m));
+        (f.BaseImponible, f.CuotaIva) = (47.62m, 0m);
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var l = Assert.Single(await LibroAsync(r.Valor.IdAsiento!.Value));
+        Assert.Equal((47.62m, true, true, "SOPORTADO_0"), (l.Base, l.Isp, l.En347, l.Tipo));
+    }
+
+    [Fact]
+    public async Task El_ticket_sin_nuestro_nif_no_entra_en_el_libro_de_iva()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        f.TipoFactura = TipoFacturaCompra.Ticket;
+        f.LlevaNuestroNif = false;
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Empty(await LibroAsync(r.Valor.IdAsiento!.Value));
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento.Value))!;
+        Assert.Equal(176m, asiento.Apuntes.Where(a => a.CodigoCuenta == "6290000").Sum(a => a.Debe.Valor));
+    }
+
+    [Fact]
+    public async Task Marcada_como_activo_sin_terminar_el_asistente_no_se_exporta_y_dice_que_hacer()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        f.EsActivo = true;
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.False(r.EsCorrecto);
+        var e = Assert.Single(r.Errores, x => x.Codigo == "Exportar.ActivoSinAsistente");
+        Assert.NotNull(e.Causa);
+        Assert.Contains("asistente", e.AccionCorrectora, StringComparison.OrdinalIgnoreCase);
+    }
 }
