@@ -200,6 +200,8 @@ public sealed class AsientoTiposFacturaTests
     [Theory]
     [InlineData("DUA 26ES00281110123456", "26ES00281110123456")]
     [InlineData("MRN: 26 ES 0028 1110 123456 fecha", "26ES00281110123456")]
+    // Correos K00290626000366: el número lleva letras.
+    [InlineData("Factura: K00290626000366 DUA: 26ESH7A129481729R5 29/06/2026", "26ESH7A129481729R5")]
     [InlineData("Factura K00290626000366 sin DUA", null)]
     [InlineData("26ES00281110123456 y 26ES00281110999999", null)]
     public void Numero_del_dua_en_el_texto_del_pdf(string texto, string? esperado) =>
