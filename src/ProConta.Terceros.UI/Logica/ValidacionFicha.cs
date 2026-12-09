@@ -63,9 +63,13 @@ public static class ValidacionFicha
     }
 
     /// <summary>Errores de la ficha completa (los que se ven en el resumen al intentar guardar).</summary>
-    public static IReadOnlyList<ErrorFicha> Revisar(Tercero t, IEnumerable<IDomicilioEditable> domicilios)
+    /// <param name="proveedorNuevo">La ficha da de alta el rol Proveedor (no lo tenía activo al abrirla): la zona fiscal es obligatoria.</param>
+    public static IReadOnlyList<ErrorFicha> Revisar(Tercero t, IEnumerable<IDomicilioEditable> domicilios, bool proveedorNuevo = false)
     {
         var errores = new List<ErrorFicha>();
+        // Zona fiscal obligatoria al dar de alta un proveedor (terceros/tercero/zona-fiscal); un proveedor antiguo sin ella sale en el aviso de Inicio.
+        if (proveedorNuevo && t.Roles.Proveedor is { Activo: true } && t.ZonaFiscal is null)
+            errores.Add(new(PestanaFicha.Identidad, t, "ZonaFiscal", "Elige la zona fiscal del proveedor: decide qué tipos de factura de compra se le ofrecen."));
         if (t.TipoPersona is null && (t.EsNuevo || string.IsNullOrWhiteSpace(t.Nombre)))
             errores.Add(new(PestanaFicha.Identidad, t, "TipoPersona", "Elige si es un particular, una empresa o una entidad."));
         if (t.TipoPersona == TipoPersona.Fisica && string.IsNullOrWhiteSpace(t.NombrePersona))

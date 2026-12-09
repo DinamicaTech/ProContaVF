@@ -240,6 +240,17 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                 .Select(x => new TerceroSinNif(x.Tercero, x.Nombre, x.Codigo, x.EsCliente)).ToList();
         }, c);
 
+    public Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
+        bd.EjecutarAsync<IReadOnlyList<ProveedorSinZona>>(async s => (await s.ConsultarAsync(
+            // Solo los proveedores con alguna factura de compra en el ejercicio (Ronald, 2026-12-09 11:36); mismo filtro de ejercicio
+            // que Compras › Facturas recibidas. No mira si el proveedor o el tercero están activos: si tiene factura, hace falta su zona.
+            "SELECT DISTINCT t.IdTercero, t.Nombre, t.NIF FROM (FacturasCompra AS fc INNER JOIN Proveedores AS pr ON fc.IdProveedor = pr.IdProveedor) " +
+            "INNER JOIN Terceros AS t ON pr.IdTercero = t.IdTercero " +
+            "WHERE (fc.IdSociedadEjercicio = ? OR (fc.IdSociedadEjercicio IS NULL AND fc.Sociedad = ? AND fc.Ejercicio = ?)) " +
+            "AND fc.Duplicada = False AND (t.ZonaFiscal IS NULL OR t.ZonaFiscal = '')",
+            f => new ProveedorSinZona(f.Entero("IdTercero"), (f.Texto("Nombre") ?? "").Trim(), f.Texto("NIF")?.Trim()),
+            ejercicio.IdSociedadEjercicio, idSociedad, ejercicio.Ejercicio.ToString(CultureInfo.InvariantCulture))).ToList(), c);
+
     public Task<IReadOnlyList<TerceroNif>> TercerosConNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
         bd.EjecutarAsync<IReadOnlyList<TerceroNif>>(async s => (await TercerosConApuntesAsync(s, idSociedad, ejercicio))
             .Where(x => !string.IsNullOrWhiteSpace(x.Nif)).Select(x => new TerceroNif(x.Tercero, x.Nombre, x.Codigo, x.EsCliente, x.Nif!.Trim(), x.Tipo, x.Pais)).ToList(), c);

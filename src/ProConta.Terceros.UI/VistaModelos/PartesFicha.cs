@@ -70,6 +70,7 @@ public sealed class DomicilioVM : ParteFicha, IDomicilioEditable
             if (EsPrincipal) _t.Pais = value; else _d = Reemplazar(_d! with { Pais = value });
             Avisar(nameof(Pais), nameof(EsEspana), nameof(AyudaProvincia), nameof(Provincias));
             Cambiado(nameof(Pais));
+            if (EsPrincipal) Ficha.ProponerZona();
         }
     }
 
@@ -84,6 +85,7 @@ public sealed class DomicilioVM : ParteFicha, IDomicilioEditable
             if (EsPrincipal) _t.CodigoPostal = value; else _d = Reemplazar(_d! with { CodigoPostal = value });
             Avisar();
             Cambiado(nameof(CodigoPostal));
+            if (EsPrincipal) Ficha.ProponerZona();
         }
     }
 

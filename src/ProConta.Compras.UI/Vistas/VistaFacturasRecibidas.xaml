@@ -336,6 +336,15 @@
                             <TextBlock Text="{Binding NombreProveedor}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding NombreProveedor}" VerticalAlignment="Center" />
                           </DockPanel>
                           <TextBlock Text="{Binding Cuenta}" FontFamily="{StaticResource Fuente.Mono}" Style="{StaticResource Texto.Apagado}" Visibility="{Binding Cuenta, Converter={StaticResource Visible}}" />
+                          <!-- Zona fiscal del proveedor (terceros/tercero/zona-fiscal): cambiarla cambia la de su ficha. -->
+                          <DockPanel Margin="0,4,0,0" Visibility="{Binding HayProveedor, Converter={StaticResource Visible}}">
+                            <TextBlock Text="Zona fiscal" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox ItemsSource="{Binding ZonasFiscales}" SelectedValuePath="Valor" DisplayMemberPath="Texto" SelectedValue="{Binding ZonaProveedor}"
+                                      IsEnabled="{Binding PuedeCambiarZona}" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Zona fiscal del proveedor"
+                                      ToolTip="Zona fiscal del proveedor: decide qué tipos de factura se le ofrecen. Si la cambias, se cambia en su ficha de Terceros" />
+                            <TextBlock Text="Sin zona: elígela" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Visibility="{Binding SinZonaProveedor, Converter={StaticResource Visible}}" ToolTip="Este proveedor aún no tiene zona fiscal: elige la suya en el desplegable" />
+                          </DockPanel>
                           <TextBlock Text="{Binding AvisoProveedor}" Foreground="{StaticResource Pincel.RojoError}" TextWrapping="Wrap" Visibility="{Binding AvisoProveedor, Converter={StaticResource Visible}}" />
                           <!-- Proveedor o acreedor sin confirmar (compras/pantallas 2026-12-06): se fija aquí y no se pregunta al exportar. -->
                           <DockPanel Margin="0,4,0,0" Visibility="{Binding PreguntarClase, Converter={StaticResource Visible}}">

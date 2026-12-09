@@ -20,7 +20,7 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionVentasAntesCambioIva(), new RevisionEjercicioSiguiente(), new RevisionPlazosIva(), new RevisionPlazosModelos(),
         new RevisionBancosCuadre(), new RevisionBancosSinAsiento(), new RevisionExtractoAntiguo(), new RevisionComprasPendientes(), new RevisionBorradoresVenta(),
         new RevisionClientesAcreedores(), new RevisionPartidasPendientes(),
-        new RevisionDiarioCuadra(), new RevisionNumeracionFacturas(), new RevisionLibrosIva(), new RevisionTercerosNif(), new RevisionCuentasBaja(), new RevisionNominas(),
+        new RevisionDiarioCuadra(), new RevisionNumeracionFacturas(), new RevisionLibrosIva(), new RevisionTercerosNif(), new RevisionProveedoresSinZona(), new RevisionCuentasBaja(), new RevisionNominas(),
         // Fase 4 (pantalla-de-inicio 2026-11-15 16:37).
         new RevisionAmortizaciones(), new RevisionCentimosResiduales(),
         // Incidencias con la gestoría (contabilidad 2026-11-15 21:10): S1 a S10.
@@ -133,6 +133,7 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<IReadOnlyList<NumeroFactura>> NumerosFacturasAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.NumerosFacturasAsync(ejercicio, c);
     public Task<IReadOnlyList<IvaLibrosTrimestre>> LibrosIvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.LibrosIvaAsync(ejercicio, c);
     public Task<IReadOnlyList<TerceroSinNif>> TercerosSinNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => f.TercerosSinNifAsync(idSociedad, ejercicio, c);
+    public Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => f.ProveedoresSinZonaAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyList<CuentaConProblema>> CuentasConProblemaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.CuentasConProblemaAsync(ejercicio, c);
     public Task<IReadOnlyList<NominaMes>> NominasAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) => f.NominasAsync(ejercicios, c);
     public Task<IReadOnlyList<AsientoAmortizacion>> AmortizacionesAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) => f.AmortizacionesAsync(ejercicios, c);

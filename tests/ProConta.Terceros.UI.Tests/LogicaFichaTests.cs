@@ -185,6 +185,19 @@ public class ValidacionFichaTests
         Assert.Contains(errores, e => e.Pestana == PestanaFicha.Contacto && e.Campo == "Valor" && e.Mensaje.Contains("administracion@talleresalbora"));
     }
 
+    [Fact]
+    public void LaZonaFiscalEsObligatoriaSoloAlDarDeAltaUnProveedor()
+    {
+        var t = new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = "Proveedor inventado SL" };
+        t.Roles.Proveedor = new RolProveedor();
+        var error = Assert.Single(ValidacionFicha.Revisar(t, [], proveedorNuevo: true), e => e.Campo == "ZonaFiscal");
+        Assert.Equal(PestanaFicha.Identidad, error.Pestana);
+        // Un proveedor antiguo sin zona no impide guardar: sale en el aviso de Inicio.
+        Assert.DoesNotContain(ValidacionFicha.Revisar(t, [], proveedorNuevo: false), e => e.Campo == "ZonaFiscal");
+        t.ZonaFiscal = ProConta.Nucleo.Identificacion.ZonaFiscal.UnionEuropea;
+        Assert.DoesNotContain(ValidacionFicha.Revisar(t, [], proveedorNuevo: true), e => e.Campo == "ZonaFiscal");
+    }
+
     [Theory]
     [InlineData("01/03/2021", 2021, 3, 1)]
     [InlineData("1-3-2021", 2021, 3, 1)]

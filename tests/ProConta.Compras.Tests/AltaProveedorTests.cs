@@ -1,3 +1,4 @@
+using ProConta.Nucleo.Identificacion;
 using ProConta.Compras.Integraciones;
 using ProConta.Compras.Proveedores;
 using ProConta.Contabilidad.Cuentas;
@@ -141,6 +142,33 @@ public sealed class AltaProveedorAccessTests : IDisposable
             .AltaAutomaticaAsync(_ctx, "B12345674", "Factura de Emisor Ficticio, S.L.", null);
         Assert.Null(otra.Creado);
         Assert.Equal("OTRA EMPRESA DISTINTA SA", otra.Aeat.RazonSocial);
+    }
+
+    [Fact]
+    public async Task El_alta_guarda_la_zona_fiscal_elegida_o_la_propuesta_por_el_nif_y_el_codigo_postal()
+    {
+        await EmpresaAsync();
+        var servicio = Servicio();
+        var terceros = new RepositorioTercerosAccess(Bd);
+        var canarias = await servicio.AltaAsync(_ctx, new DatosAltaProveedor(Documentos.NifProveedor, "Emisor Ficticio S.L.", CodigoPostal: "38001"));
+        Assert.True(canarias.EsCorrecto, canarias.Error?.ToString());
+        var t = (await terceros.ObtenerAsync(canarias.Valor.IdTercero))!;
+        Assert.Equal((ZonaFiscal.Canarias, "38001"), (t.ZonaFiscal!.Value, t.CodigoPostal!));
+
+        // Elegida en el diálogo para un tercero que ya existía: pasa a su ficha.
+        var elegida = await servicio.AltaAsync(_ctx, new DatosAltaProveedor(Documentos.NifProveedor, "Emisor Ficticio S.L.", ZonaFiscal: ZonaFiscal.Peninsula));
+        Assert.True(elegida.EsCorrecto, elegida.Error?.ToString());
+        Assert.Equal(ZonaFiscal.Peninsula, (await terceros.ObtenerAsync(elegida.Valor.IdTercero))!.ZonaFiscal);
+
+        var extranjero = await servicio.AltaAsync(_ctx, new DatosAltaProveedor("ZZ12345678", "Foreign Invented Inc"));
+        Assert.True(extranjero.EsCorrecto, extranjero.Error?.ToString());
+        Assert.Equal(ZonaFiscal.FueraUe, (await terceros.ObtenerAsync(extranjero.Valor.IdTercero))!.ZonaFiscal);
+        Assert.Equal(ZonaFiscal.UnionEuropea, DatosAltaProveedor.Proponer("FR12345678901", null)!.Zona);
+
+        // Cambiarla desde la ficha de la factura cambia la del tercero.
+        Assert.True((await servicio.ZonaFiscalAsync(extranjero.Valor.IdTercero, ZonaFiscal.UnionEuropea)).Valor);
+        Assert.Equal(ZonaFiscal.UnionEuropea, (await terceros.ObtenerAsync(extranjero.Valor.IdTercero))!.ZonaFiscal);
+        Assert.False((await servicio.ZonaFiscalAsync(extranjero.Valor.IdTercero, ZonaFiscal.UnionEuropea)).Valor);
     }
 
     [Fact]

@@ -10,8 +10,14 @@ using ProConta.Terceros.Roles;
 namespace ProConta.Compras.Proveedores;
 
 /// <summary>Lo que se sabe del proveedor al darlo de alta desde una factura de compra.</summary>
+/// <param name="ZonaFiscal">Zona fiscal elegida en el diálogo (terceros/tercero/zona-fiscal); null, la que proponen el NIF y el código postal.</param>
 public sealed record DatosAltaProveedor(string Nif, string RazonSocial, string? NombreComercial = null, string? Direccion = null,
-    string? Telefono = null, string? Email = null);
+    string? Telefono = null, string? Email = null, string? CodigoPostal = null, ZonaFiscal? ZonaFiscal = null)
+{
+    /// <summary>Zona que se propone en el diálogo de alta por el NIF y el código postal (un NIF con prefijo de país se toma como extranjero).</summary>
+    public static PropuestaZonaFiscal? Proponer(string? nif, string? codigoPostal) =>
+        ZonasFiscales.Proponer(nif, Nucleo.Identificacion.Nif.EsValido(nif) ? null : "VAT", null, codigoPostal);
+}
 
 /// <summary>Proveedor dado de alta (o el tercero que ya existía con ese NIF, ahora proveedor) y su cuenta de acreedor.</summary>
 public sealed record ProveedorCreado(int IdProveedor, int IdTercero, string Nif, string Nombre, string Cuenta, bool TerceroExistente);
@@ -179,6 +185,20 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         return r.EsCorrecto ? Resultado<bool>.Correcto(true) : Resultado<bool>.Fallo(r.Errores);
     }
 
+    /// <summary>
+    /// Cambia la zona fiscal del tercero del proveedor desde la ficha de la factura (terceros/tercero/zona-fiscal): queda en su ficha
+    /// y en su historial. Devuelve si ha cambiado.
+    /// </summary>
+    public async Task<Resultado<bool>> ZonaFiscalAsync(int idTercero, ZonaFiscal zona)
+    {
+        var t = await terceros.ObtenerAsync(idTercero);
+        if (t is null) return Resultado<bool>.Fallo(new Error("Proveedores.SinTercero", "No encuentro la ficha del proveedor.", null, null, "Vuelve a abrir la factura."));
+        if (t.ZonaFiscal == zona) return Resultado<bool>.Correcto(false);
+        t.ZonaFiscal = zona;
+        var r = await terceros.GuardarAsync(t, actor);
+        return r.EsCorrecto ? Resultado<bool>.Correcto(true) : Resultado<bool>.Fallo(r.Errores);
+    }
+
     /// <summary>Por qué no se ha podido consultar <paramref name="servicio"/>, con palabras del operador (el texto técnico no se enseña).</summary>
     private static string MotivoSinConsultar(Exception ex, string servicio) => ex switch
     {
@@ -222,6 +242,10 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
         var validado = Nif.Validar(nif);
         var extranjero = !validado.EsCorrecto && nif.Length > 2 && char.IsAsciiLetter(nif[0]) && char.IsAsciiLetter(nif[1]) && !nif.StartsWith("ES", StringComparison.Ordinal);
         if (!validado.EsCorrecto && !extranjero) return Resultado<ProveedorCreado>.Fallo(validado.Errores);
+        // La zona fiscal es obligatoria en el alta de proveedor (terceros/tercero/zona-fiscal): la elegida o la que dan el NIF y el código postal.
+        if ((datos.ZonaFiscal ?? ZonasFiscales.Proponer(nif, extranjero ? "VAT" : null, null, datos.CodigoPostal)?.Zona) is not { } zona)
+            return Fallo("AltaProveedor.SinZonaFiscal", "Falta la zona fiscal del proveedor.",
+                "Elige si es de la Península y Baleares, de Canarias, Ceuta y Melilla, de la Unión Europea o de fuera de la UE.");
 
         // Un tercero que ya tiene ese NIF no se duplica: se le da el rol de proveedor.
         var mismos = await bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdTercero, NIF FROM Terceros", f => (Id: f.Entero("IdTercero"), Nif: f.Texto("NIF"))));
@@ -237,7 +261,15 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
             idTercero = conNif[0];
             var rol = await roles.AsegurarProveedorAsync(idTercero);
             if (!rol.EsCorrecto) return Resultado<ProveedorCreado>.Fallo(rol.Errores);
-            nombre = (await terceros.ObtenerAsync(idTercero))?.Nombre ?? razon;
+            var ficha = await terceros.ObtenerAsync(idTercero);
+            nombre = ficha?.Nombre ?? razon;
+            // La zona elegida en el diálogo (o la propuesta, si la ficha no tenía) pasa a la ficha que ya existía.
+            if (ficha is not null && ficha.ZonaFiscal != zona && (datos.ZonaFiscal is not null || ficha.ZonaFiscal is null))
+            {
+                ficha.ZonaFiscal = zona;
+                var g = await terceros.GuardarAsync(ficha, actor);
+                if (!g.EsCorrecto) return Resultado<ProveedorCreado>.Fallo(g.Errores);
+            }
         }
         else
         {
@@ -253,6 +285,8 @@ public sealed class ServicioAltaProveedorCompra(IBaseDatos bd, IRepositorioTerce
                 TipoIdentificacion = extranjero ? "VAT" : null,
                 Pais = extranjero ? nif[..2] : null,
                 Direccion = Vacio(datos.Direccion),
+                CodigoPostal = Vacio(datos.CodigoPostal),
+                ZonaFiscal = zona,
                 Telefono = Vacio(datos.Telefono),
                 Email = Vacio(datos.Email),
             };

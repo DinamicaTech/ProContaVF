@@ -259,14 +259,14 @@ internal static class RepositorioFacturasCompra
     public static async Task<IReadOnlyList<ProveedorFicha>> ProveedoresFichaAsync(ISesionDatos s, string idSociedad)
     {
         var filas = await s.ConsultarAsync(
-            "SELECT p.IdProveedor, p.IdTercero, t.NIF, t.Nombre, t.RazonSocial, t.NombreComercial, cps.IdFormaPagoDefecto, cps.TipoProductoDefecto, cps.ConceptoAbreviadoDefecto, p.EstadoVies, p.ClaseConfirmada FROM (CuentasProveedoresSociedad AS cps " +
+            "SELECT p.IdProveedor, p.IdTercero, t.NIF, t.Nombre, t.RazonSocial, t.NombreComercial, cps.IdFormaPagoDefecto, cps.TipoProductoDefecto, cps.ConceptoAbreviadoDefecto, p.EstadoVies, p.ClaseConfirmada, t.ZonaFiscal FROM (CuentasProveedoresSociedad AS cps " +
             "INNER JOIN Proveedores AS p ON cps.IdProveedor = p.IdProveedor) INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero WHERE cps.IdSociedad = ?",
             r => new ProveedorFicha(r.Entero("IdProveedor"), r.Entero("IdTercero"), r.Texto("NIF")?.Trim() ?? "",
                 Primero(r.Texto("NombreComercial"), r.Texto("RazonSocial"), r.Texto("Nombre")),
                 r.EnteroNulo("IdFormaPagoDefecto") is int fp ? (byte)fp : null,
                 r.EnteroNulo("TipoProductoDefecto") is int tp && Enum.IsDefined((ProductoCompra)tp) ? (ProductoCompra)tp : null,
                 Nulo(r.Texto("ConceptoAbreviadoDefecto")), Nulo(r.Texto("RazonSocial")) ?? Nulo(r.Texto("Nombre")), Nulo(r.Texto("NombreComercial")), Nulo(r.Texto("EstadoVies")))
-                { ClaseConfirmada = !r.EsNulo("ClaseConfirmada") && r.Logico("ClaseConfirmada") }, idSociedad);
+                { ClaseConfirmada = !r.EsNulo("ClaseConfirmada") && r.Logico("ClaseConfirmada"), ZonaFiscal = Nucleo.Identificacion.ZonasFiscales.Desde(r.Texto("ZonaFiscal")) }, idSociedad);
         // Un proveedor puede tener varias cuentas en la empresa: uno por proveedor, con la forma de pago que tenga alguna.
         return filas.GroupBy(p => p.IdProveedor)
             .Select(g => g.First() with
@@ -617,6 +617,9 @@ public sealed record ProveedorFicha(int IdProveedor, int IdTercero, string Nif, 
 {
     /// <summary>Ya se sabe si es proveedor (400) o acreedor (410): no se pregunta al exportar (Proveedores.ClaseConfirmada, compras/pantallas 2026-12-06).</summary>
     public bool ClaseConfirmada { get; init; }
+
+    /// <summary>Zona fiscal de su tercero (terceros/tercero/zona-fiscal); null si aún no la tiene.</summary>
+    public Nucleo.Identificacion.ZonaFiscal? ZonaFiscal { get; init; }
 
     /// <summary>«RAZÓN SOCIAL (NOMBRE COMERCIAL)», o solo la razón social si no hay nombre comercial o es el mismo (compras/pantallas 2026-11-07 20:10).</summary>
     public string NombreCompleto
