@@ -184,6 +184,28 @@ public sealed class AsientoTiposFacturaTests
     }
 
     [Fact]
+    public void Tipo_9_el_tramo_al_0_pasa_al_dua_y_su_iva_va_a_la_4724021_no_al_gasto()
+    {
+        // Correos K00290626000366: 22,22 de IVA de importación leídos al 0 % + honorarios 10,62 con 2,23 de IVA (tipo-de-operacion 2026-12-09 19:59).
+        var f = Factura(TipoFacturaCompra.DespachoAduanas, 35.07m, "6299005", (21m, 10.62m, 2.23m), (0m, 22.22m, 0m));
+        Assert.Equal(22.22m, ReglasDua.PasarTramosSinIva(f, "Nº DUA: 26ES00281110123456"));
+        Assert.Equal((105.81m, 22.22m, "26ES00281110123456", 10.62m), (f.BaseImportacion!.Value, f.CuotaImportacion!.Value, f.NumeroDua, f.BaseImponible!.Value));
+        Assert.True(f.Cuadra);
+        var p = AsientoCompra.Construir(f, Ctx, Cuentas with { Gasto = "6299005" }, Fecha)!;
+        Assert.Equal(Esperado(("4724021", 22.22m, 0m), ("6299005", 10.62m, 0m), ("4720021", 2.23m, 0m), ("4100123", 0m, 35.07m)), Apuntes(p));
+        // Una segunda vez no hace nada: el DUA ya tiene datos.
+        Assert.Equal(0m, ReglasDua.PasarTramosSinIva(f, null));
+    }
+
+    [Theory]
+    [InlineData("DUA 26ES00281110123456", "26ES00281110123456")]
+    [InlineData("MRN: 26 ES 0028 1110 123456 fecha", "26ES00281110123456")]
+    [InlineData("Factura K00290626000366 sin DUA", null)]
+    [InlineData("26ES00281110123456 y 26ES00281110999999", null)]
+    public void Numero_del_dua_en_el_texto_del_pdf(string texto, string? esperado) =>
+        Assert.Equal(esperado, ReglasDua.NumeroEnTexto(texto));
+
+    [Fact]
     public void Tipo_9_sin_numero_de_dua_no_esta_lista()
     {
         var f = Factura(TipoFacturaCompra.DespachoAduanas, 368.16m, "6230000");

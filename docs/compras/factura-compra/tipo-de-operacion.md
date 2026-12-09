@@ -28,6 +28,8 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-09 13:45 · Programado (entregas 2 y 3, esquema 113): enumerado `TipoFacturaCompra` y `FacturaCompra.AplicarTipo`, único sitio que calcula `TipoOperacion`, `TipoProducto` e `InversionSujetoPasivo` del tipo. La ficha enseña los botones de la zona del proveedor (o todos con «Ver todos los tipos»), con el motivo de la propuesta; la propuesta se repite al cambiar de proveedor o de cuenta mientras el operador no haya elegido el tipo a mano, y prefiere el tipo de la última factura del proveedor (también Despacho de aduanas). Despacho de aduanas con su bloque de DUA (número, base, IVA y aranceles): graba dos registros en el libro de IVA, los honorarios como interior y el DUA como importación (`SOPORTADO_2`, número de factura = número del DUA, fuera del 347). Servicios de fuera de la UE va al libro como interior con ISP y, sin retención, al 347. Las facturas antiguas de importación sin ISP pasan a tipo 8 (Importación de bienes): si se vuelven a exportar, su asiento ya no lleva IVA de importación (ese caso es ahora un Despacho de aduanas).
 - 2026-12-09 13:45 · La cuenta del IVA cobrado por error es `SociedadesEjercicios.CuentaIVACobradoPorError` (Auto = 6290900) y entra en la propagación del plan de cuentas como las demás cuentas de proceso.
 - 2026-12-09 18:27 · Validado por el propietario (entregas 2 y 3, PR #316).
+- 2026-12-09 19:59 · Despacho de aduanas con el bloque DUA vacío (factura de Correos K00290626000366: el IVA de importación de 22,22 € quedó en un tramo al 0 % y el asiento lo llevó a gasto): cuando el tipo pasa a ser «Despacho de aduanas», elegido a mano o propuesto (al leer el PDF, al abrir una factura sin contabilizar o al volver a pulsar el botón), los tramos del desglose al 0 % sin cuota se quitan del desglose y su suma pasa a IVA de importación del DUA; la base del DUA es IVA / 0,21 redondeada a céntimos (tipo general) y el operador la puede cambiar; si el PDF trae un número de DUA reconocible (MRN español, p. ej. 26ES00281110123456) también se rellena. El total no cambia y la ficha sigue cuadrando. Si el DUA ya tenía datos no se toca nada; al volver a otro tipo no se deshace (`ReglasDua`).
+- 2026-12-09 20:01 · En ese despacho, los avisos del reconocimiento «El desglose suma X, pero el total etiquetado es Y» y «X del total no llevan IVA (…) tramo al 0 %» no salen en la ficha: se sustituyen por la nota «X € pasan a IVA de importación del DUA.». Con los demás tipos el aviso se queda como está.
 
 ## Requirements
 - 2026-12-06 10:05 · Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
@@ -52,6 +54,8 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-09 12:45 · Arranca las entregas 2-3 y 4 de compras
 - 2026-12-09 12:49 · answer: marca «Lleva nuestro NIF» en tickets, marcada si el PDF trae nuestro NIF → Ok
 - 2026-12-09 12:49 · answer: cuenta 6290900 de IVA cobrado por error → Ok, como parámetro
+- 2026-12-09 19:59 · Pues sí, porque es fácil equivocarse si se hace manualmente.
+- 2026-12-09 20:01 · Si puedes, de paso, revisar para que no salga este mensaje de aviso
 
 ## Hand-over
 - 2026-12-09 18:27 · Entregas 2 y 3 validadas (PR #316, esquema 113). En producción, al abrir la versión nueva, el programa pedirá «Actualizar ahora» hasta la 113.

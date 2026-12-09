@@ -293,6 +293,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         // Por qué se propuso el tipo (si es el que propondría ahora), para enseñarlo bajo los botones.
         if (!SoloLectura && !factura.Contabilizada && PropuestaTipo() is { } propuesta && propuesta.Tipo == _tipo) _motivoTipo = propuesta.Motivo;
         _cargando = false;
+        // Un despacho leído antes de que el reconocimiento pasara la parte sin IVA al DUA: se pasa al abrirla, como cambio sin guardar.
+        if (!factura.Contabilizada) PasarTramosSinIvaAlDua();
     }
 
     /// <summary>Factura tal como se leyó (o se guardó por última vez).</summary>
@@ -677,7 +679,13 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         if (SoloLectura) return;
         if (manual && !_cargando) _manuales.Add("tipo");
-        if (_tipo == tipo) { Avisar(nameof(MotivoTipo), nameof(HayMotivoTipo)); return; }
+        if (_tipo == tipo)
+        {
+            Avisar(nameof(MotivoTipo), nameof(HayMotivoTipo));
+            // Volver a pulsar «Despacho de aduanas» (p. ej. en una ya contabilizada) también pasa los tramos al 0 % al DUA.
+            if (manual && !_cargando) PasarTramosSinIvaAlDua();
+            return;
+        }
         _tipo = tipo;
         if (!TiposFacturaCompra.EsIntracomunitaria(tipo)) _ivaPorError = false;
         if (tipo == TipoFacturaCompra.DespachoAduanas && _aranceles.Length == 0 && _cuotaDua.Length == 0) _numeroDua = _numeroDua.Trim();
@@ -693,6 +701,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Avisar(nameof(Avisos), nameof(HayAvisos));
         }
         AvisarTipo();
+        if (!_cargando) PasarTramosSinIvaAlDua();
         AlCambiarImportes();
     }
 
@@ -775,6 +784,73 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     public string BaseDua { get => _baseDua; set => Cambiar(ref _baseDua, DesgloseVM.Importe(value), "dua"); }
     public string CuotaDua { get => _cuotaDua; set { if (Cambiar(ref _cuotaDua, DesgloseVM.Importe(value), "dua")) AlCambiarImportes(); } }
     public string Aranceles { get => _aranceles; set { if (Cambiar(ref _aranceles, DesgloseVM.Importe(value), "dua")) AlCambiarImportes(); } }
+
+    /// <summary>Lee el texto del PDF, para buscar en él el número del DUA; lo pone la pantalla (null en las pruebas sin PDF).</summary>
+    internal Func<Task<string?>>? LeerTextoPdf
+    {
+        get => _leerTextoPdf;
+        set
+        {
+            _leerTextoPdf = value;
+            // Si el paso al DUA se hizo al abrir la ficha, el número se busca ahora que hay PDF.
+            if (_duaDesdeTramos) _ = BuscarNumeroDuaAsync();
+        }
+    }
+    private Func<Task<string?>>? _leerTextoPdf;
+    private bool _duaDesdeTramos;
+
+    /// <summary>
+    /// Despacho de aduanas con el bloque DUA vacío (compras/factura-compra/tipo-de-operacion 2026-12-09 19:59): los tramos del desglose al 0 %
+    /// (sin cuota) salen del desglose y su suma pasa a IVA de importación del DUA, con la base al tipo general (IVA / 0,21) y el número del DUA
+    /// del PDF si lo trae. El total no cambia; con el DUA ya escrito no se toca nada. Al volver a otro tipo no se deshace.
+    /// </summary>
+    private void PasarTramosSinIvaAlDua(string? numeroLeido = null)
+    {
+        if (SoloLectura || !EsDespacho
+            || ReglasDua.DuaConDatos(_numeroDua, Texto.LeerDecimal(_baseDua), Texto.LeerDecimal(_cuotaDua), Texto.LeerDecimal(_aranceles))) return;
+        var sinIva = Desgloses.Where(d => d.TipoValor == 0m && (d.CuotaValor ?? 0m) == 0m && (d.BaseValor ?? 0m) != 0m).ToList();
+        var suma = sinIva.Sum(d => d.BaseValor ?? 0m);
+        if (sinIva.Count == 0 || suma == 0m) return;
+        foreach (var d in sinIva) Desgloses.Remove(d);
+        if (Desgloses.Count == 0) Desgloses.Add(NuevoDesglose(TipoGeneral));
+        _cuotaDua = Formatos.Importe(suma);
+        _baseDua = Formatos.Importe(ReglasDua.BaseDeCuota(suma));
+        _duaDesdeTramos = true;
+        if (!string.IsNullOrWhiteSpace(numeroLeido)) _numeroDua = numeroLeido.Trim();
+        Marcar("dua");
+        Avisar(nameof(CuotaDua), nameof(BaseDua), nameof(NumeroDua));
+        AlCambiarImportes();
+        _ = BuscarNumeroDuaAsync();
+    }
+
+    /// <summary>Rellena el número del DUA con el que traiga el PDF, si el operador no ha escrito otro mientras tanto.</summary>
+    private async Task BuscarNumeroDuaAsync()
+    {
+        if (LeerTextoPdf is not { } leer || _numeroDua.Length > 0) return;
+        try
+        {
+            if (ReglasDua.NumeroEnTexto(await leer()) is { } n && _numeroDua.Length == 0 && EsDespacho && !SoloLectura) NumeroDua = n;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Sin texto del PDF, el número del DUA se escribe a mano (lo pide «Falta número del DUA»).
+        }
+    }
+
+    /// <summary>
+    /// Avisos del reconocimiento; en un despacho cuya parte sin IVA ya es el IVA de importación del DUA (y la ficha cuadra), los de «el desglose
+    /// no suma» y «tramo al 0 %» se sustituyen por una nota (compras/factura-compra/tipo-de-operacion 2026-12-09 20:01).
+    /// </summary>
+    private IReadOnlyList<string> AvisosReconocimiento
+    {
+        get
+        {
+            if (!EsDespacho || Texto.LeerDecimal(_cuotaDua) is not { } cuota || cuota == 0m || Descuadre is not null
+                || Desgloses.Any(d => d.TipoValor == 0m && (d.BaseValor ?? 0m) != 0m)
+                || !_confianza.Avisos.Any(ReglasDua.EsAvisoParteSinIva)) return _confianza.Avisos;
+            return [.. _confianza.Avisos.Where(a => !ReglasDua.EsAvisoParteSinIva(a)), ReglasDua.NotaPasoAlDua(cuota)];
+        }
+    }
 
     /// <summary>IVA del DUA y aranceles que suma el despacho de aduanas al total.</summary>
     private decimal ImportesDua => EsDespacho ? (Texto.LeerDecimal(_cuotaDua) ?? 0m) + (Texto.LeerDecimal(_aranceles) ?? 0m) : 0m;
@@ -1181,14 +1257,14 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private MarcaConfianza Marca(string clave, string campoVisor, decimal? confianza, string campo, bool plantilla) =>
         _manuales.Contains(clave) ? MarcaConfianza.Manual
         : _elegidos.ContainsKey(campoVisor) ? MarcaConfianza.Confirmada(campo)
-        : MarcaConfianza.De(confianza, campo, _confianza.Avisos, plantilla);
+        : MarcaConfianza.De(confianza, campo, AvisosReconocimiento, plantilla);
 
     /// <summary>Avisos del reconocimiento y lo que falta para que la factura esté lista.</summary>
     public IReadOnlyList<string> Avisos
     {
         get
         {
-            var l = new List<string>(_confianza.Avisos);
+            var l = new List<string>(AvisosReconocimiento);
             var f = Construir();
             var falta = f.Pendiente();
             if (falta.Count > 0) l.Insert(0, "Falta " + string.Join(", ", falta) + ".");
@@ -1274,6 +1350,10 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             Desgloses.Clear();
             foreach (var d in leida.Desgloses) Desgloses.Add(NuevoDesglose(d.TipoIva, d.BaseImponible, d.CuotaIva));
             if (Desgloses.Count == 0) Desgloses.Add(NuevoDesglose(TipoDeducido(leida), leida.BaseImponible, leida.CuotaIva));
+            // El reconocimiento pasa la parte sin IVA de un despacho al DUA; aquí vuelve a ser un tramo al 0 % y, al final, la ficha la pasa
+            // a su DUA si es un despacho con el DUA vacío (PasarTramosSinIvaAlDua). Así no se pierde ni se cuenta dos veces.
+            if (leida.TipoFactura == TipoFacturaCompra.DespachoAduanas && (leida.CuotaImportacion ?? 0m) is var cuotaLeida and not 0m)
+                Desgloses.Add(NuevoDesglose(0m, cuotaLeida, 0m));
             if (SinCuotaPropia && !EsImportacion) foreach (var d in Desgloses) d.PasarAAutoliquidar(TipoGeneral);
             ImporteUnico = leida.BaseImponible is { } b ? Formatos.Importe(b) : "";
             ConRetencion = (leida.ImporteRetencion ?? 0m) != 0m;
@@ -1318,6 +1398,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         Avisar(nameof(TextoBase), nameof(TextoCuota), nameof(TextoRetencion), nameof(TextoTotalCalculado), nameof(Descuadre));
         Avisar(nameof(ConfianzaNif), nameof(ConfianzaNumero), nameof(ConfianzaFecha), nameof(ConfianzaImportes), nameof(Avisos), nameof(HayAvisos), nameof(Resumen));
         AvisarTipo();
+        PasarTramosSinIvaAlDua(leida.NumeroDua);
     }
 
     /// <summary>
