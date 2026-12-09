@@ -57,6 +57,7 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 - 2026-11-29 14:10 · Ficha de Parámetros y tablas › Empresas, apartado Identificación, en cuatro filas (propietario 2026-11-29 13:56): Código, CIF, Razón social (antes «Nombre»), CNAE y Valor nominal de la participación; Domicilio fiscal, Código postal, Población, Provincia y Teléfono; Certificado digital y Huella del certificado, con el botón «Probar el certificado con la AEAT» al lado (facturacion/verifactu 2026-11-29 13:50); e IBAN de domiciliación.
 - 2026-12-02 20:30 · Cuentas «Pérdidas» y «Beneficios» de la baja o venta de activos (activos 2026-12-02 20:30): en la pestaña Compras y ventas, grupo «Baja o venta de activos», con «Auto» (6710000 y 7710000; grupos 67 y 77). Como las demás, siempre asignadas: la baja se detiene si falta la que necesita.
 - 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): «Ya no se puede reactivar el trimestre anterior» dice qué hacer: registrar la corrección en el trimestre activo o consultarlo con soporte. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
+- 2026-12-09 13:45 · Cumplida la línea «Derived from compras/factura-compra/tipo-de-operacion» del 2026-12-09 13:45 (rama claude/project-thread-89rit0, esquema 113, pendiente de validar): «IVA intracomunitario cobrado por error» en las cuentas de proceso del ejercicio, con Auto = 6290900 y en la propagación del plan de cuentas; «Importe mínimo para activar» en la sociedad (300 € por defecto).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 3 RF-ARQ-04: propietario de Sociedades/SociedadesEjercicios
@@ -106,6 +107,7 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 
 - 2026-12-02 20:30 · Derived from activos: cuentas del ejercicio para el resultado de la baja o venta de activos, pérdidas (671) y beneficios (771), con «Auto».
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
+- 2026-12-09 13:45 · Derived from compras/factura-compra/tipo-de-operacion: cuenta de proceso del ejercicio «IVA intracomunitario cobrado por error» (`SociedadesEjercicios.CuentaIVACobradoPorError`, Auto = 6290900, en la propagación del plan de cuentas) y parámetro de la sociedad «Importe mínimo para activar» (`Sociedades.ImporteMinimoActivar`, 300 €).
 
 ## Hand-over
 - 2026-10-31 18:55 · Hecho: contrato y servicio sobre Access, migración de EjercicioCerrado y pruebas (contexto válido e inválido, ejercicio cerrado). Pendiente: apertura de ejercicio nuevo y cierre/reapertura (contabilidad/procesos), unicidad (IdSociedad, Ejercicio) y unicidad del NIF de sociedad (la maestra tiene dos sociedades con el mismo NIF, una de pruebas), y la regla de propagación de la razón social a los ejercicios.
