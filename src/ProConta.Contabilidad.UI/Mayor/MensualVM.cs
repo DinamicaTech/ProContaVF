@@ -89,6 +89,8 @@ public sealed class FilaSinMesVM(MovimientoMensual m)
     public int Asiento => Apunte.IdAsiento;
     public string Concepto => Apunte.Concepto ?? "";
     public string Documento => Apunte.Documento?.Trim() ?? "";
+    /// <summary>Notas del apunte: en los movimientos del banco, la descripción de la línea N43.</summary>
+    public string Notas => Apunte.Notas ?? "";
     public decimal Debe => Apunte.Debe;
     public decimal Haber => Apunte.Haber;
     public string Motivo => Movimiento.Motivo ?? "";

@@ -295,6 +295,15 @@
                                 pc:TablaProConta.Clave="fe" pc:TablaProConta.RutaExportar="Fecha" />
             <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="76" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="as" />
             <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="2*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="con" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="Notas" Binding="{Binding Notas}" Width="2*" MinWidth="160" pc:TablaProConta.Clave="nota"
+                                pc:TablaProConta.Ayuda="Notas del apunte: en los movimientos del banco, la descripción de la línea N43">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                  <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                  <Setter Property="ToolTip" Value="{Binding Notas}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
             <DataGridTextColumn Header="Documento" Binding="{Binding Documento}" Width="120" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="doc" />
             <DataGridTextColumn Header="Debe" Binding="{Binding Debe, Converter={StaticResource Importe}, ConverterParameter=vacio}" SortMemberPath="Debe" Width="110"
                                 ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="debe" pc:TablaProConta.RutaExportar="Debe" />

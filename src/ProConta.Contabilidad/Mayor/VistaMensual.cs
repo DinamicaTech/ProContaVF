@@ -152,11 +152,14 @@ public static class CalculadoraMensual
         // Las aperturas que continúan un ejercicio de la vista no cuentan, como en el Mayor.
         var apuntes = datos.Apuntes.Where(a => !(a.EsApertura && anios.Contains(a.Ejercicio - 1))).OrderBy(a => a.Fecha).ThenBy(a => a.IdAsiento).ThenBy(a => a.Orden).ToList();
 
-        // Facturas: no son del banco, llevan número y aumentan la deuda (o son una rectificativa con su fecha de factura).
+        // Facturas: llevan número y, o bien su asiento tiene fecha de factura y aumentan la deuda (también si el asiento está enlazado
+        // con una línea del banco, como la factura que nace de un cobro), o bien no son del banco y aumentan la deuda o son una
+        // rectificativa con su fecha de factura.
         bool EsFactura(ApunteMayor a)
         {
             if (a.EsApertura || EmparejadorFacturas.SinNumero(a.Documento)) return false;
             var i = Info(a);
+            if (i.FechaFactura is not null && Signo(a) > 0) return true;
             return !i.EsBanco && (Signo(a) > 0 || i.FechaFactura is not null);
         }
         DateTime FechaReal(ApunteMayor a) => Info(a).FechaFactura ?? a.Fecha;

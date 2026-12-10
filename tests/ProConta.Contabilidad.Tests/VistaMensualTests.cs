@@ -82,6 +82,24 @@ public sealed class VistaMensualTests
     }
 
     [Fact]
+    public void Una_factura_cuyo_asiento_esta_enlazado_con_el_banco_sigue_siendo_la_factura_de_su_mes()
+    {
+        Cobro(D(2026, 9, 3), 780m, "83212");
+        Apunte(D(2026, 9, 8), 778m, 0m, "Venta a INQUILINO SINTÉTICO", "83212", banco: true, fechaFactura: D(2026, 9, 8));
+
+        var r = Calcular();
+
+        var septiembre = Assert.Single(r.Meses);
+        Assert.Equal(D(2026, 9, 1), septiembre.Mes);
+        Assert.Equal(778m, septiembre.Facturado);
+        Assert.Equal(780m, septiembre.Cobrado);
+        Assert.Equal(0, septiembre.Devoluciones);
+        Assert.Equal(EstadoMes.DeMas, septiembre.Estado);
+        Assert.Empty(r.SinMes);
+        ComprobarCuadre(r);
+    }
+
+    [Fact]
     public void Estados_pendiente_parcial_y_de_mas_y_el_mes_cuenta_desde_que_se_emite_la_factura()
     {
         Factura(D(2026, 1, 3), 950m, "A1");
