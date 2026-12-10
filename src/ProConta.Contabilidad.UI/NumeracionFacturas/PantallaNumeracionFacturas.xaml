@@ -1,0 +1,101 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.NumeracionFacturas.PantallaNumeracionFacturas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <ContextMenu x:Key="Menu.Cuenta">
+      <MenuItem Header="Mayor de la subcuenta" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+                CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                ToolTip="Abre el Mayor de esta subcuenta para ver sus facturas, cobros y pagos" />
+    </ContextMenu>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="NumeracionFacturas.Grabar" Command="{Binding GrabarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Todas las subcuentas" Style="{StaticResource Boton}" Command="{Binding TodasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  Visibility="{Binding VerTodas, Converter={StaticResource Visible}}"
+                  ToolTip="Calcula la numeración de todas las subcuentas 40, 41 y 43, no solo las del Mayor desde el que la abriste" />
+          <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a leer los apuntes y las facturas y recalcula los números (F5)" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Numerar facturas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding TextoAlcance}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="500"
+                     ToolTip="{Binding TextoAlcance}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie: grabar lo que se ve -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Poner los números" Style="{StaticResource Boton.Primario}" Command="{Binding GrabarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla NumeracionFacturas.Grabar, Texto='Pone exactamente los números de la tabla a los cobros y pagos que siguen sin número. No hace asientos'}" />
+        <TextBlock Text="{Binding PorQueNoGrabar}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding PorQueNoGrabar}" />
+      </DockPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
+      <Border Padding="14,10,14,8">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" />
+            <TextBlock Text="Números que se ponen" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
+          </DockPanel>
+          <StackPanel Grid.Row="1" Margin="0,0,0,8">
+            <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left"
+                       Text="A cada cobro o pago sin número se le pone el de su factura solo cuando no hay duda: la factura enlazada con la línea N43, el número que trae el concepto del banco, la única factura pendiente con ese importe o, en facturas iguales cada mes, la única en los días habituales. Ante la duda se queda en blanco. Las plataformas solo se numeran por su enlace con la línea N43; las nóminas no se tocan." />
+            <TextBlock Text="No hay ningún número que poner sin dudas." Margin="0,6,0,0" Visibility="{Binding SinNumeros, Converter={StaticResource Visible}}" />
+          </StackPanel>
+          <DataGrid Grid.Row="2" Style="{StaticResource Tabla}" ItemsSource="{Binding Numeros}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                    SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Cuenta}" AutomationProperties.Name="Números que se ponen"
+                    Visibility="{Binding HayNumeros, Converter={StaticResource Visible}}"
+                    ToolTip="Cobros y pagos a los que se les pone el número de la factura. Clic derecho: Mayor de la subcuenta">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Factura" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Fecha factura" Binding="{Binding FechaFactura}" Width="90" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Cómo" Binding="{Binding Como}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Concepto del banco" Binding="{Binding Concepto}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Grid.Row="3" Text="{Binding TituloIncoherencias}" Style="{StaticResource Texto.Seccion}" Margin="0,14,0,8"
+                     Visibility="{Binding HayIncoherencias, Converter={StaticResource Visible}}" />
+          <DataGrid Grid.Row="4" Style="{StaticResource Tabla}" ItemsSource="{Binding Incoherencias}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                    SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Cuenta}" AutomationProperties.Name="Números que no cuadran"
+                    Visibility="{Binding HayIncoherencias, Converter={StaticResource Visible}}"
+                    ToolTip="Números ya puestos que no cuadran con las facturas de la subcuenta: no se cambian. Clic derecho: Mayor de la subcuenta, para corregirlos con Ctrl+N">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Qué pasa" Binding="{Binding Motivo}" Width="*" MinWidth="250" ElementStyle="{StaticResource Texto.Celda}" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </Border>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

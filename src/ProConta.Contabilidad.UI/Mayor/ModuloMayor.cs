@@ -65,9 +65,13 @@ public sealed class ModuloMayor(ContextoMayor contexto, IAnfitrionPestanas anfit
     /// <summary>«Ver la factura» y «Ver la línea N43» del menú y de la ventana del asiento (contabilidad/asientos 2026-11-30); los conecta la aplicación.</summary>
     public Asientos.EnlacesOrigenAsiento? Enlaces { get; set; }
 
+    /// <summary>Abre Numerar facturas con unas subcuentas (contabilidad/mayor 2026-12-10); lo conecta la aplicación.</summary>
+    public Action<IReadOnlyList<string>>? NumerarFacturas { get; set; }
+
     private void Conectar(MayorVM vm)
     {
         vm.Enlaces = Enlaces;
+        vm.NumerarFacturas = NumerarFacturas;
         if (_asientos is not { } a) return;
         vm.NuevoAsiento = (cuenta, importe) => _ = a.AbrirNuevoAsync(cuenta, importe);
         vm.AsistenteCorreccion = (id, cuenta) => _ = a.AbrirCorreccionAsync(id, cuenta);

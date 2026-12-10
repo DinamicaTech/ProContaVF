@@ -1011,5 +1011,11 @@ public static class MigracionesContabilidad
         "20261210_1100_ORIGEN_NUMERO_DOCUMENTO", 261210110,
         "Origen del número de documento del apunte (a mano o numeración automática de facturas).",
         "contabilidad/mayor",
-        new AnadirColumna("Apuntes", "OrigenNumeroDocumento", "BYTE"));
+        new AnadirColumna("Apuntes", "OrigenNumeroDocumento", "BYTE"))
+    {
+        Descripciones =
+        [
+            new("Apuntes", "OrigenNumeroDocumento", "Quién puso el número de documento: 1 a mano (la numeración automática de facturas no lo toca nunca, tampoco si se dejó vacío), 2 la numeración automática; vacío, el proceso que hizo el asiento o un dato anterior."),
+        ],
+    };
 }

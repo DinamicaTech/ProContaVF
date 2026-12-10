@@ -747,8 +747,15 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             if (!leidos.EsCorrecto) return Resultado<Guid>.Fallo(leidos.Errores);
             var idLote = Guid.NewGuid();
             var cambiados = new Dictionary<int, Asiento>();
-            foreach (var a in leidos.Valor.Where(a => !string.Equals(a.Documento?.Trim(), nuevo, StringComparison.Ordinal)))
+            foreach (var a in leidos.Valor)
             {
+                if (string.Equals(a.Documento?.Trim(), nuevo, StringComparison.Ordinal))
+                {
+                    // Mismo número (o vacío): no es un cambio, pero queda como decidido a mano y la numeración automática ya no lo toca.
+                    await s.EjecutarAsync("UPDATE Apuntes SET OrigenNumeroDocumento = ? WHERE IdApunte = ? AND (OrigenNumeroDocumento IS NULL OR OrigenNumeroDocumento <> ?)",
+                        OrigenesNumeroDocumento.Manual, a.IdApunte, OrigenesNumeroDocumento.Manual);
+                    continue;
+                }
                 if (!cambiados.ContainsKey(a.IdAsiento)) cambiados[a.IdAsiento] = (await CargarAsync(s, a.IdAsiento))!;
                 await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ?, OrigenNumeroDocumento = ? WHERE IdApunte = ?", nuevo, OrigenesNumeroDocumento.Manual, a.IdApunte);
                 await RegistrarCambioAsync(s, idLote, actor, motivo.Trim(), a.IdAsiento, a.IdApunte, a.Orden, "MODIFICACION", "NumeroDocumento", a.Documento, nuevo);
@@ -1094,7 +1101,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             anterior, (await CargarAsync(s, id))!);
         if (!diferirSaldos)
             await ActualizarSaldosAsync(s, asiento.Contexto, asiento.Apuntes.Select(a => a.CodigoCuenta).Concat(anterior?.Apuntes.Select(a => a.CodigoCuenta) ?? []));
-        CuentasTocadas.Anotar(asiento.Contexto, asiento.Apuntes.Select(a => a.CodigoCuenta));
+        CuentasTocadas.Anotar(bd, asiento.Contexto, asiento.Apuntes.Select(a => a.CodigoCuenta));
         return Resultado<int>.Correcto(id);
     }
 

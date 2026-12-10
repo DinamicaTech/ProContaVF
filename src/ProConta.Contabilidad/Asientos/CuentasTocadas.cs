@@ -1,3 +1,4 @@
+using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Contexto;
 
 namespace ProConta.Contabilidad.Asientos;
@@ -12,18 +13,18 @@ public static class CuentasTocadas
 {
     private sealed class Recolector
     {
-        public readonly Dictionary<ContextoSociedadEjercicio, HashSet<string>> Cuentas = [];
+        public readonly Dictionary<(IBaseDatos Bd, ContextoSociedadEjercicio Contexto), HashSet<string>> Cuentas = [];
     }
 
     private static readonly AsyncLocal<Recolector?> Actual = new();
 
-    /// <summary>Después de guardar: el ejercicio y las subcuentas tocadas en él. Corre en el hilo que guardó: que no tarde.</summary>
-    public static event Action<ContextoSociedadEjercicio, IReadOnlyCollection<string>>? AlGuardar;
+    /// <summary>Después de guardar: la BD (puede haber una ventana de pruebas abierta), el ejercicio y las subcuentas tocadas en él. Corre en el hilo que guardó: que no tarde.</summary>
+    public static event Action<IBaseDatos, ContextoSociedadEjercicio, IReadOnlyCollection<string>>? AlGuardar;
 
-    internal static void Anotar(ContextoSociedadEjercicio contexto, IEnumerable<string> cuentas)
+    internal static void Anotar(IBaseDatos bd, ContextoSociedadEjercicio contexto, IEnumerable<string> cuentas)
     {
         if (Actual.Value is not { } r) return;
-        if (!r.Cuentas.TryGetValue(contexto, out var set)) r.Cuentas[contexto] = set = new HashSet<string>(StringComparer.Ordinal);
+        if (!r.Cuentas.TryGetValue((bd, contexto), out var set)) r.Cuentas[(bd, contexto)] = set = new HashSet<string>(StringComparer.Ordinal);
         foreach (var c in cuentas) if (!string.IsNullOrWhiteSpace(c)) set.Add(c.Trim());
     }
 
@@ -36,8 +37,8 @@ public static class CuentasTocadas
         try { resultado = await operacion(); }
         finally { Actual.Value = null; }
         if (correcta(resultado))
-            foreach (var (contexto, cuentas) in r.Cuentas)
-                try { AlGuardar?.Invoke(contexto, cuentas); }
+            foreach (var ((bd, contexto), cuentas) in r.Cuentas)
+                try { AlGuardar?.Invoke(bd, contexto, cuentas); }
                 catch { /* Un aviso que falla nunca deshace ni estropea lo guardado. */ }
         return resultado;
     }

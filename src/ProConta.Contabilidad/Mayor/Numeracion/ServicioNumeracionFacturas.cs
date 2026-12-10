@@ -39,7 +39,7 @@ public sealed class ServicioNumeracionFacturas(IFuenteNumeracion fuente, IMotorA
 {
     public const string Motivo = "Numeración automática de facturas";
 
-    /// <summary>Propone los números de las subcuentas indicadas (null: todas las 40, 41 y 43) para el ejercicio.</summary>
+    /// <summary>Propone los números de las subcuentas indicadas (subcuentas o códigos cortos; null: todas las 40, 41 y 43) para el ejercicio.</summary>
     public async Task<PropuestaNumeracion> ProponerAsync(string idSociedad, int ejercicio, IReadOnlyCollection<string>? subcuentas = null, CancellationToken cancelacion = default)
     {
         var leidas = await fuente.LeerAsync(idSociedad, ejercicio, subcuentas, cancelacion);

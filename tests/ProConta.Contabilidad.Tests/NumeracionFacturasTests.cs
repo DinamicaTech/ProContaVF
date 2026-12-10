@@ -83,12 +83,13 @@ public sealed class NumeracionFacturasTests
         var f2 = Factura("2026-02-28", 439.23m, "261455");
         var f3 = Factura("2026-03-30", 439.23m, "261791");
         var f4 = Factura("2026-04-30", 439.23m, "261217");
+        var f5 = Factura("2026-05-30", 439.23m, "261717");
         var p1 = Pago("2026-01-30", 439.23m, "MINUTA 1/0001098");
         var p2 = Pago("2026-03-01", 439.23m, "MINUTA 1/0001455");
         var p3 = Pago("2026-03-31", 439.23m, "SIN REFERENCIA");
-        // Un pago que no cae cerca de ninguna factura pendiente (mes 4 + 20 días): en blanco.
+        // Un pago entre dos facturas pendientes del mismo importe, lejos de las dos (20 días después de una y 10 antes de la otra): en blanco.
         var p4 = Pago("2026-05-20", 439.23m, "SIN REFERENCIA");
-        var r = EmparejadorFacturas.Emparejar([f1, f2, f3, f4, p1, p2, p3, p4]);
+        var r = EmparejadorFacturas.Emparejar([f1, f2, f3, f4, f5, p1, p2, p3, p4]);
         Assert.Equal("261791", NumeroDe(r, p3));
         Assert.Equal(PasoNumeracion.Secuencia, PasoDe(r, p3));
         Assert.Null(NumeroDe(r, p4));

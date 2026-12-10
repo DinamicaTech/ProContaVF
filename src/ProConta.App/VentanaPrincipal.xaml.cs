@@ -122,6 +122,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Amortizacion.ModuloAmortizacion _amortizacion;
     private readonly ProConta.Contabilidad.UI.Saldos.ModuloRecalcularSaldos _recalcularSaldos;
     private readonly ProConta.Contabilidad.UI.ReinicioCuadre.ModuloReinicioCuadre _reinicioCuadre;
+    private readonly ProConta.Contabilidad.UI.NumeracionFacturas.ModuloNumeracionFacturas _numeracionFacturas;
     private readonly ProConta.Contabilidad.UI.Centimos.ModuloCentimos _centimos;
     private readonly ProConta.Activos.UI.ModuloActivos _activos;
     private readonly ProConta.Documentos.UI.ModuloDocumentos _documentos;
@@ -879,6 +880,19 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirReinicioCuadre = new ComandoDelegado(() => _reinicioCuadre.Abrir());
+        // Numerar facturas (contabilidad/procesos/numerar-facturas): el número de la factura en los cobros y pagos sin número de 40, 41 y 43, solo
+        // cuando no hay duda; desde el menú todas las subcuentas, desde el Mayor las de su vista. Refresca el Mayor abierto.
+        _numeracionFacturas = new ProConta.Contabilidad.UI.NumeracionFacturas.ModuloNumeracionFacturas(
+            new ProConta.Contabilidad.UI.NumeracionFacturas.ContextoNumeracionFacturas(
+                new ProConta.Contabilidad.Mayor.Numeracion.ServicioNumeracionFacturas(new ProConta.Contabilidad.Mayor.Numeracion.FuenteNumeracionAccess(bd), new MotorAsientosAccess(bd)),
+                contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
+                Cambiada = () => _mayor.RefrescarSiAbierto(),
+            },
+            _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
+        _mayor.NumerarFacturas = cuentasMayor => _numeracionFacturas.Abrir(cuentasMayor);
+        var abrirNumeracionFacturas = new ComandoDelegado(() => _numeracionFacturas.Abrir());
         // Céntimos residuales (contabilidad/procesos/centimos-residuales): saldos de menos del umbral en las subcuentas de los grupos 1 a 5 (sin 47 ni 57),
         // saldados a 31/12 contra las cuentas de redondeo, un asiento por subcuenta, como lote propio; el cierre solo mira su estado.
         _centimos = new ProConta.Contabilidad.UI.Centimos.ModuloCentimos(
@@ -990,6 +1004,11 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Reiniciar el cuadre del Mayor: en el ejercicio de trabajo, marca como cuadradas las subcuentas con saldo dentro del umbral (Configuración general, vacío 0,05 €) " +
                 "y quita la casilla a las demás; enseña antes lo que cambia, conserva las notas y no hace asientos",
                 abrirReinicioCuadre, EsHija: true),
+            new OpcionNavegacion("Numerar facturas", null, true, false,
+                "Procesos contables › Numerar facturas: pone el número de la factura a los cobros y pagos sin número de las subcuentas 40, 41 y 43 cuando no hay duda " +
+                "(enlace con la línea N43, número en el concepto del banco, importe único o secuencia mensual); enseña antes lo que pone y los números que no cuadran. " +
+                "También se hace solo al guardar asientos en esas subcuentas",
+                abrirNumeracionFacturas, EsHija: true),
             // Fin de trimestre (contabilidad/procesos 2026-11-24): las mismas pantallas de su sitio, en el orden en que se hacen al terminar cada trimestre.
             new OpcionNavegacion("Fin de trimestre", null, true, false,
                 "Procesos que se hacen al terminar cada trimestre, en este orden: compras registradas, bancos conciliados, nóminas contabilizadas, libros registro de IVA, " +

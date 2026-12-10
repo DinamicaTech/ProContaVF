@@ -15,7 +15,7 @@ public sealed record SubcuentaNumeracion(string Codigo, string Nombre, bool EsPl
 public interface IFuenteNumeracion
 {
     /// <summary>
-    /// Las subcuentas 40, 41 y 43 de la sociedad (o solo las indicadas, si son de esos grupos) con sus apuntes del ejercicio y de los dos
+    /// Las subcuentas 40, 41 y 43 de la sociedad (o solo las indicadas, subcuentas o códigos cortos, dentro de esos grupos) con sus apuntes del ejercicio y de los dos
     /// anteriores (una factura de un año se paga a veces al siguiente).
     /// </summary>
     Task<IReadOnlyList<SubcuentaNumeracion>> LeerAsync(string idSociedad, int ejercicio, IReadOnlyCollection<string>? subcuentas, CancellationToken cancelacion = default);
@@ -37,7 +37,9 @@ public sealed partial class FuenteNumeracionAccess(IBaseDatos bd) : IFuenteNumer
     public Task<IReadOnlyList<SubcuentaNumeracion>> LeerAsync(string idSociedad, int ejercicio, IReadOnlyCollection<string>? subcuentas, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(async s =>
         {
-            var pedidas = subcuentas?.Select(c => c.Trim()).Where(EsDeLosGrupos).Distinct(StringComparer.Ordinal).ToList();
+            // Subcuentas o códigos cortos (los del Mayor): los que caen en los grupos o los contienen («4» abarca 40, 41 y 43).
+            var pedidas = subcuentas?.Select(c => c.Trim()).Where(c => c.Length > 0 && Grupos.Any(g => c.StartsWith(g, StringComparison.Ordinal) || g.StartsWith(c, StringComparison.Ordinal)))
+                .Distinct(StringComparer.Ordinal).ToList();
             if (pedidas is { Count: 0 }) return (IReadOnlyList<SubcuentaNumeracion>)[];
 
             var ejercicios = (await s.ConsultarAsync("SELECT IdSociedadEjercicio, Ejercicio FROM SociedadesEjercicios WHERE IdSociedad = ?",
@@ -52,8 +54,8 @@ public sealed partial class FuenteNumeracionAccess(IBaseDatos bd) : IFuenteNumer
             string condicion;
             if (pedidas is not null)
             {
-                condicion = "p.CuentaContable IN (" + string.Join(",", pedidas.Select(_ => "?")) + ")";
-                parametros.AddRange(pedidas);
+                condicion = string.Join(" OR ", pedidas.Select(_ => "p.CuentaContable LIKE ?"));
+                parametros.AddRange(pedidas.Select(c => c + "%"));
             }
             else
             {

@@ -75,7 +75,29 @@ public static partial class EmparejadorFacturas
     /// <summary>Sin número: vacío o solo ceros («0000000000», que la N43 copia de su campo Documento).</summary>
     public static bool SinNumero(string? numero) => Clave(numero).Length == 0;
 
+    /// <summary>
+    /// Empareja hasta que no sale nada nuevo: un número puesto da por pagada su factura, y eso puede dejar única a otra
+    /// (así repetir la numeración después de grabar no propone nada más).
+    /// </summary>
     public static ResultadoEmparejamiento Emparejar(IReadOnlyList<MovimientoNumeracion> movimientos, bool esPlataforma = false)
+    {
+        var asignaciones = new List<AsignacionNumero>();
+        var actuales = movimientos;
+        ResultadoEmparejamiento r;
+        for (var vuelta = 0; ; vuelta++)
+        {
+            r = EmparejarUnaVez(actuales, esPlataforma);
+            if (r.Asignaciones.Count == 0 || vuelta == 5) break;
+            asignaciones.AddRange(r.Asignaciones);
+            var nuevos = r.Asignaciones.ToDictionary(a => a.IdApunte, a => a.Numero);
+            actuales = actuales.Select(m => nuevos.TryGetValue(m.IdApunte, out var n) ? m with { Numero = n } : m).ToList();
+        }
+        // Las incoherencias son de los números que ya estaban: las de la primera vuelta.
+        var incoherencias = asignaciones.Count == 0 ? r.Incoherencias : EmparejarUnaVez(movimientos, esPlataforma).Incoherencias;
+        return new(asignaciones.OrderBy(a => a.IdApunte).ToList(), incoherencias, r.EnBlanco);
+    }
+
+    private static ResultadoEmparejamiento EmparejarUnaVez(IReadOnlyList<MovimientoNumeracion> movimientos, bool esPlataforma)
     {
         var asignaciones = new Dictionary<int, AsignacionNumero>();
         var facturas = movimientos.Where(m => !m.EsBanco && m.Importe > 0 && !SinNumero(m.Numero)).ToList();
@@ -88,7 +110,7 @@ public static partial class EmparejadorFacturas
         {
             if (!porClave.TryGetValue(Clave(m.Numero), out var fs))
             {
-                if (m.Importe < 0) incoherencias.Add(new(m.IdApunte, m.Numero!.Trim(), "El número no es de ninguna factura de esta subcuenta."));
+                if (m.Importe < 0) incoherencias.Add(new(m.IdApunte, m.Numero!.Trim(), "El número no es de ninguna factura de esta subcuenta. Corrígelo en el Mayor con Ctrl+N, o bórralo si no sabes cuál es."));
                 continue;
             }
             Aplicar(fs, -m.Importe);
@@ -98,7 +120,7 @@ public static partial class EmparejadorFacturas
             var queda = fs.Sum(f => pendiente[f.IdApunte]);
             if (queda < -Tolerancia)
                 foreach (var m in movimientos.Where(m => m.EsBanco && m.Importe < 0 && Clave(m.Numero) == clave))
-                    incoherencias.Add(new(m.IdApunte, m.Numero!.Trim(), $"La factura {fs[0].Numero!.Trim()} tiene más pagado que facturado ({-queda:N2} €)."));
+                    incoherencias.Add(new(m.IdApunte, m.Numero!.Trim(), $"La factura {fs[0].Numero!.Trim()} tiene más pagado que facturado ({-queda:N2} €): algún cobro o pago lleva su número por error. Corrígelo en el Mayor con Ctrl+N."));
         }
 
         void Aplicar(List<MovimientoNumeracion> fs, decimal cobrado)
