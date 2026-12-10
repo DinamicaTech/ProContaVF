@@ -109,12 +109,15 @@ public partial class PanelMensual : UserControl
 
     private void Pinza_Clic(object sender, MouseButtonEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is FilaMensualVM { TieneMovimientos: true } f)
-        {
-            _vm?.Mensual.Alternar(f.Mes.Mes);
-            e.Handled = true;
-        }
+        if ((sender as FrameworkElement)?.DataContext is FilaMensualVM { TieneMovimientos: true } f) AlternarDespues(f.Mes.Mes);
     }
+
+    /// <summary>
+    /// Despliega o pliega el mes cuando la tabla ha terminado de atender el clic: cambiar sus filas en mitad del clic la deja
+    /// seleccionando una fila que ya no existe (ArgumentNullException «item»).
+    /// </summary>
+    private void AlternarDespues(DateTime mes) =>
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => _vm?.Mensual.Alternar(mes)));
 
     private static bool EnFila(object origen)
     {
@@ -127,14 +130,14 @@ public partial class PanelMensual : UserControl
     {
         if (_vm is null || !EnFila(e.OriginalSource) || TablaMeses.SelectedItem is not FilaMensualVM f) return;
         if (f.Movimiento is { } m) _ = _vm.VerAsientoAsync(m.Apunte.IdAsiento);
-        else if (f.TieneMovimientos) _vm.Mensual.Alternar(f.Mes.Mes);
+        else if (f.TieneMovimientos) AlternarDespues(f.Mes.Mes);
     }
 
     private void TablaMeses_Tecla(object sender, KeyEventArgs e)
     {
         if (_vm is null || e.Key is not (Key.Enter or Key.Space) || TablaMeses.SelectedItem is not FilaMensualVM f) return;
         if (f.Movimiento is { } m) _ = _vm.VerAsientoAsync(m.Apunte.IdAsiento);
-        else if (f.TieneMovimientos) _vm.Mensual.Alternar(f.Mes.Mes);
+        else if (f.TieneMovimientos) AlternarDespues(f.Mes.Mes);
         e.Handled = true;
     }
 
