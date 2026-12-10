@@ -65,7 +65,7 @@ public sealed class ServicioRevisionesRenta
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
             {
-                errores.Add($"no he podido leer el {indice} del INE ({ex.Message})");
+                errores.Add($"no he podido leer el {indice} del INE ({ex switch { HttpRequestException => "su servicio no responde", TaskCanceledException => "ha tardado demasiado en responder", _ => "ha devuelto datos que no entiendo" }})");
             }
         }
         var estado = await IndicesAsync();

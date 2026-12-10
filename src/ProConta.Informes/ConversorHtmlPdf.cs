@@ -56,12 +56,19 @@ public sealed class ConversorHtmlPdf
     /// <summary>El conversor de todo el programa (un solo navegador para todos los PDF).</summary>
     public static ConversorHtmlPdf Compartido => _compartido.Value;
 
+    /// <summary>
+    /// Carpeta de datos de WebView2 cuando no se pasa ninguna: la misma del visor de PDF de compras. Las pruebas ponen una
+    /// propia antes del primer PDF, para no chocar con el programa abierto en el mismo equipo (WebView2 da 0x8007139F).
+    /// </summary>
+    public static string CarpetaDatosPorOmision { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProContaVF", "WebView2");
+
     /// <param name="carpetaNavegador">Carpeta de un WebView2 fijo; null usa el que trae Windows (las pruebas pasan una vacía para simular un equipo sin él).</param>
-    /// <param name="carpetaDatos">Carpeta de datos de WebView2; por omisión la misma del visor de PDF de compras.</param>
+    /// <param name="carpetaDatos">Carpeta de datos de WebView2; por omisión <see cref="CarpetaDatosPorOmision"/>.</param>
     public ConversorHtmlPdf(string? carpetaNavegador = null, string? carpetaDatos = null)
     {
         _carpetaNavegador = carpetaNavegador;
-        _carpetaDatos = carpetaDatos ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProContaVF", "WebView2");
+        _carpetaDatos = carpetaDatos ?? CarpetaDatosPorOmision;
     }
 
     /// <summary>

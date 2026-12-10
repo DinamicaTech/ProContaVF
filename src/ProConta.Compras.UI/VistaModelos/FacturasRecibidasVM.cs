@@ -689,7 +689,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return "No he podido terminar: " + ex.Message + " Vuelve a pulsar el botón; si se repite, copia este aviso y pásalo a quien te da soporte.";
+                return ErrorDeExcepcion.Texto(ex, "No he podido terminar de enlazar la factura con el activo.",
+                    "La base de datos no ha podido guardar el activo, su plan o sus subcuentas.",
+                    "Vuelve a pulsar el botón; si se repite, copia este aviso y pásalo a quien te da soporte.");
             }
         };
         _modulo.Dialogos.AsistenteActivo(asistente);

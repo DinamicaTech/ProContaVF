@@ -174,7 +174,8 @@ public sealed class RevisionesRentaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
-            _indices = (_indices ?? new EstadoIndices(null, null, null, null)) with { Error = ex.Message };
+            _indices = (_indices ?? new EstadoIndices(null, null, null, null)) with { Error = ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "no he podido guardar los índices que ha devuelto.",
+                "La base de datos no ha respondido o el INE ha devuelto datos que no entiendo.", "") };
         }
         finally { Ocupado = false; }
         await CargarAsync(preparar: false);
@@ -332,7 +333,9 @@ public sealed class RevisionesRentaVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             if (!ReferenceEquals(_activa, fila)) return;
-            _textos = ("", "", "", "", "No he podido preparar el texto del aviso: " + ex.Message);
+            _textos = ("", "", "", "", ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido preparar el texto del aviso.",
+                "Faltan datos del contrato o del inquilino, o la base de datos no ha respondido.",
+                "Vuelve a seleccionar la revisión; si se repite, copia este aviso y pásalo a quien te da soporte."));
         }
         Avisar(nameof(DetalleAviso), nameof(CorreoPara), nameof(CorreoAsunto), nameof(CorreoCuerpo), nameof(TextoCorto), nameof(ErrorTextos));
         CommandManager.InvalidateRequerySuggested();
