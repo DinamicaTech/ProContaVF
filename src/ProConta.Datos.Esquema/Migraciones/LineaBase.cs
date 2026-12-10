@@ -159,6 +159,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.PalabrasClaveRevisadas,
         MigracionesTerceros.ZonaFiscalTercero,
         MigracionesCompras.TiposFacturaCompra,
+        MigracionesContabilidad.OrigenNumeroDocumento,
         MigracionesContratos.ContratosAlquiler,
     ];
 

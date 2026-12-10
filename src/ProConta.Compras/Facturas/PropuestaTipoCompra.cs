@@ -69,6 +69,8 @@ public static class PropuestaTipoCompra
         f.AplicarTipo(datos.ProductoProveedor ?? f.Producto);
         f.LlevaNuestroNif = p.Tipo != TipoFacturaCompra.Ticket || ContieneNif(textoPdf, datos.NifSociedad);
         if (p.Tipo == TipoFacturaCompra.DespachoAduanas) f.CuentaAranceles ??= FacturaCompra.CuentaArancelesPorDefecto;
+        // La parte sin IVA de un despacho es el IVA de importación que el transitario adelanta: va al bloque DUA (tipo-de-operacion 2026-12-09 19:59).
+        ReglasDua.PasarTramosSinIva(f, textoPdf);
         if (!f.EsActivo && ProponerActivo(f.CuentaGasto, f.BaseImponible, datos.ImporteMinimoActivar)) f.EsActivo = true;
         return p;
     }

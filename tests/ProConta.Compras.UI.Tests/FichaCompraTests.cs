@@ -1,4 +1,4 @@
-using ProConta.UI.Base.Formato;
+﻿using ProConta.UI.Base.Formato;
 using ProConta.Compras.Facturas;
 using ProConta.Compras.UI.VistaModelos;
 using ProConta.Contabilidad.CentrosCoste;
@@ -332,6 +332,72 @@ public sealed class FichaCompraTests
         // Otro tipo no guarda el DUA.
         f.Tipo = TipoFacturaCompra.Nacional;
         Assert.Null(f.Construir().NumeroDua);
+    }
+
+    /// <summary>Despacho de Correos K00290626000366: 22,22 de IVA de importación leídos como tramo al 0 % y los honorarios al 21 %.</summary>
+    private static FacturaCompra DespachoCorreos()
+    {
+        const string log = """{"version":1,"confianza":0.7,"candidato":{"ConfianzaNif":1.0,"ConfianzaNumero":1.0,"ConfianzaFecha":1.0,"ConfianzaImportes":0.7},"advertencias":["El desglose suma 12,85, pero el total etiquetado es 35,07.","22,22 del total no llevan IVA (exentos o fuera de base imponible): se ponen en un tramo al 0 %; compruébalo en el PDF."]}""";
+        var f = Factura();
+        f.NumeroFactura = "K00290626000366";
+        (f.BaseImponible, f.CuotaIva, f.ImporteTotal, f.Log, f.CuentaGasto) = (32.84m, 2.23m, 35.07m, log, "6299005");
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 10.62m, 2.23m));
+        f.Desgloses.Add(new DesgloseFacturaCompra(2, 0m, 22.22m, 0m));
+        return f;
+    }
+
+    [Fact]
+    public void Al_pasar_a_despacho_de_aduanas_el_tramo_al_0_pasa_al_dua_y_no_sale_el_aviso_del_desglose()
+    {
+        var f = Ficha(DespachoCorreos());
+        // Como nacional, el aviso del reconocimiento se queda tal cual.
+        Assert.Contains(f.Avisos, a => a.StartsWith("El desglose suma 12,85", StringComparison.Ordinal));
+        f.LeerTextoPdf = () => Task.FromResult<string?>("Despacho de aduanas · DUA 26ES 0028 1110 123456 · IVA importación 22,22");
+        f.Tipo = TipoFacturaCompra.DespachoAduanas;
+        // El tramo al 0 % sale del desglose; su importe es el IVA del DUA y la base, IVA / 0,21.
+        Assert.Equal([(21m, 10.62m, 2.23m)], f.Desgloses.Select(d => (d.TipoValor!.Value, d.BaseValor!.Value, d.CuotaValor!.Value)));
+        Assert.Equal((Formatos.Importe(22.22m), Formatos.Importe(105.81m), "26ES00281110123456"), (f.CuotaDua, f.BaseDua, f.NumeroDua));
+        Assert.Equal(35.07m, f.TotalCalculado);
+        Assert.Null(f.Descuadre);
+        // Ni «el desglose suma…» ni «tramo al 0 %»: una nota de lo que ha pasado al DUA.
+        Assert.DoesNotContain(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+        Assert.Contains("22,22 € pasan a IVA de importación del DUA.", f.Avisos);
+        var g = f.Construir();
+        Assert.Equal((10.62m, 2.23m, 35.07m, 105.81m, 22.22m), (g.BaseImponible!.Value, g.CuotaIva!.Value, g.ImporteTotal!.Value, g.BaseImportacion!.Value, g.CuotaImportacion!.Value));
+        Assert.True(g.Cuadra);
+        Assert.Empty(g.Pendiente());
+        // La base del DUA se puede cambiar; volver a otro tipo no lo deshace.
+        f.BaseDua = "110";
+        Assert.Equal(110m, f.Construir().BaseImportacion);
+        f.Tipo = TipoFacturaCompra.Nacional;
+        Assert.Single(f.Desgloses);
+    }
+
+    [Fact]
+    public void Con_el_dua_ya_escrito_el_despacho_no_toca_el_desglose()
+    {
+        var factura = DespachoCorreos();
+        factura.NumeroDua = "26ES00281110999999";
+        var f = Ficha(factura);
+        f.Tipo = TipoFacturaCompra.DespachoAduanas;
+        Assert.Equal(2, f.Desgloses.Count);
+        Assert.Equal(("", ""), (f.CuotaDua, f.BaseDua));
+        Assert.Contains(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+    }
+
+    [Fact]
+    public void Un_despacho_leido_con_el_tramo_al_0_lo_pasa_al_dua_al_abrirlo_y_suma_varios_tramos()
+    {
+        var factura = DespachoCorreos();
+        factura.TipoFactura = TipoFacturaCompra.DespachoAduanas;
+        factura.Desgloses[1] = new DesgloseFacturaCompra(2, 0m, 20m, 0m);
+        factura.Desgloses.Add(new DesgloseFacturaCompra(3, 0m, 2.22m, 0m));
+        var f = Ficha(factura);
+        Assert.Equal((Formatos.Importe(22.22m), Formatos.Importe(105.81m)), (f.CuotaDua, f.BaseDua));
+        Assert.Single(f.Desgloses);
+        Assert.True(f.TieneCambios);
+        Assert.Null(f.Descuadre);
     }
 
     [Fact]

@@ -56,6 +56,8 @@ public partial class App : Application
         principal.Activate();
     }
 
+    private ProConta.Contabilidad.Mayor.Numeracion.RepasoAutomaticoNumeracion? _repasoNumeracion;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -151,6 +153,9 @@ public partial class App : Application
             // Columnas de las tablas y paneles se guardan por operador (ProConta.UI.Base).
             UI.Base.Preferencias.PreferenciasOperador.Actual = new UI.Base.Preferencias.PreferenciasJson(_sesion.NombreOperador);
 
+            // Numeración automática de facturas (contabilidad/asientos 2026-12-10): al guardar asientos en 40, 41 o 43, se numeran sus cobros y pagos en segundo plano.
+            _repasoNumeracion ??= new ProConta.Contabilidad.Mayor.Numeracion.RepasoAutomaticoNumeracion(
+                ex => ErroresInesperados.Registro.Registrar(ex, "Numeración automática de facturas (tras guardar asientos)"));
             _crearPrincipal = contexto => new VentanaPrincipal(contexto, ubicacion, compatible.VersionBd, bd, entorno);
             var principal = AbrirPrincipal(acceso.Resultado);
             ErroresInesperados.RevisarCierresAnteriores(principal);

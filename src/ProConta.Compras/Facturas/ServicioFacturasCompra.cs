@@ -304,6 +304,16 @@ public sealed class ServicioFacturasCompra(
         return (reconocida, factura, ficha);
     }
 
+    /// <summary>Texto del PDF (sin OCR), para buscar en él el número del DUA; null si no existe o no se puede leer.</summary>
+    public async Task<string?> TextoPdfAsync(string rutaPdf, CancellationToken cancelacion = default)
+    {
+        try
+        {
+            return File.Exists(rutaPdf) ? await Task.Run(() => reconocimiento.Extraer(rutaPdf).TextoCompleto, cancelacion) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos) { return null; }
+    }
+
     /// <summary>
     /// Al abrir una factura con un NIF sin proveedor (compras/pantallas 2026-11-07 20:10): consulta la razón social en la
     /// AEAT y, si aparece en el texto del PDF, da de alta el proveedor como acreedor, como al importarla. El PDF sin texto

@@ -131,6 +131,7 @@ public sealed class MayorVM : ModeloVista
         AplicarEjerciciosCommand = new ComandoDelegado(() => _ = AplicarEjerciciosAsync());
         TodosLosEjerciciosCommand = new ComandoDelegado(() => { foreach (var e in Ejercicios) e.Marcado = true; _ = AplicarEjerciciosAsync(); });
         VerCuentaFijaCommand = new ComandoDelegado(p => _ = VerCuentasAsync(p is string c ? [c] : _cuentasFijas ?? []));
+        NumerarFacturasCommand = new ComandoDelegado(() => NumerarFacturas?.Invoke(_sesion.Cuentas), () => PorQueNoNumerar is null);
         AbrirEnMayorCommand = new ComandoDelegado(() => AbrirEnMayor?.Invoke(_sesion.Cuentas), () => Embebido && _sesion.Cuentas.Count > 0);
         _comandoEstado = ElegirCuentaCommand;
         if (!Embebido) CargarRecientes();
@@ -142,6 +143,19 @@ public sealed class MayorVM : ModeloVista
     /// </summary>
     public bool Embebido => _cuentasFijas is not null;
     public bool MostrarRecientes => !Embebido;
+
+    /// <summary>
+    /// «Numerar facturas…» de la cabecera (contabilidad/mayor 2026-12-10): abre la pantalla de numeración con las subcuentas 40, 41 y 43 de la vista.
+    /// Lo fija el contenedor.
+    /// </summary>
+    public Action<IReadOnlyList<string>>? NumerarFacturas { get; set; }
+    public ICommand NumerarFacturasCommand { get; }
+    public string? PorQueNoNumerar =>
+        NumerarFacturas is null ? "La numeración de facturas no está disponible en esta ventana"
+        : !_sesion.Cuentas.Any(c => c.Length > 0 && (c.StartsWith("40") || c.StartsWith("41") || c.StartsWith("43") || "40".StartsWith(c) || "41".StartsWith(c) || "43".StartsWith(c)))
+            ? "Solo se numeran las subcuentas de proveedores, acreedores y clientes (40, 41 y 43): elige alguna en el Mayor"
+            : null;
+    public string AyudaNumerar => PorQueNoNumerar ?? "Pone el número de la factura a los cobros y pagos sin número de las subcuentas 40, 41 y 43 de la vista cuando no hay duda; enseña antes lo que pone";
 
     /// <summary>Abre la pestaña del Mayor con unas cuentas (lo fija el contenedor; en el embebido, para salir de las cuentas del tercero).</summary>
     public Action<IReadOnlyList<string>>? AbrirEnMayor { get; set; }
@@ -496,7 +510,7 @@ public sealed class MayorVM : ModeloVista
         TextoSeleccion = "";
         Avisar(nameof(Titulo), nameof(TextoCuenta), nameof(AyudaCuenta), nameof(TextoEjercicios), nameof(TextoCerrados), nameof(HayCerrados),
             nameof(Vista), nameof(EsNormal), nameof(EsCompacto), nameof(EsSoloPendientes), nameof(EsAgrupar700), nameof(HayFiltros), nameof(AvisoParcial),
-            nameof(TextoRecuento), nameof(TotalDebe), nameof(TotalHaber), nameof(Saldo), nameof(TotalSaldo), nameof(GrupoSaldo), nameof(AyudaSaldo), nameof(CuentasVista),
+            nameof(TextoRecuento), nameof(TotalDebe), nameof(TotalHaber), nameof(Saldo), nameof(TotalSaldo), nameof(GrupoSaldo), nameof(AyudaSaldo), nameof(CuentasVista), nameof(AyudaNumerar),
             nameof(TextoCuadre), nameof(AyudaCuadre), nameof(ColorCuadre), nameof(PuedeEditarCuadre), nameof(SoloNoPunteados));
         CommandManager.InvalidateRequerySuggested();
     }

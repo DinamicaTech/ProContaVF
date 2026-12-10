@@ -167,5 +167,7 @@ public static class OperativasSinTecla
         // Reiniciar el cuadre del Mayor
         new("ReinicioCuadre.Umbral", "Cambiar el umbral…", "Abre Parámetros y tablas › Configuración general, donde está el umbral para reiniciar el cuadre del Mayor (vacío: 0,05 €). Después pulsa Actualizar", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Reiniciar el cuadre del Mayor", Ruta = "Contabilidad › Reiniciar el cuadre del Mayor", Donde = "Botón de la pantalla" },
         new("ReinicioCuadre.Reiniciar", "Reiniciar el cuadre", "Marca y desmarca exactamente las subcuentas de la tabla en el ejercicio de trabajo. Las notas no se tocan y no se hace ningún asiento", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Reiniciar el cuadre del Mayor", Ruta = "Contabilidad › Reiniciar el cuadre del Mayor", Donde = "Botón de la pantalla" },
+        new("NumeracionFacturas.Grabar", "Poner los números", "Pone exactamente los números de la tabla a los cobros y pagos que siguen sin número. No hace asientos", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Numerar facturas", Ruta = "Contabilidad › Numerar facturas", Donde = "Botón de la pantalla" },
+        new("Mayor.NumerarFacturas", "Numerar facturas…", "Pone el número de la factura a los cobros y pagos sin número de las subcuentas 40, 41 y 43 de la vista; enseña antes lo que pone", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Mayor", Ruta = "Contabilidad › Mayor", Donde = "Botón de la pantalla" },
     ];
 }

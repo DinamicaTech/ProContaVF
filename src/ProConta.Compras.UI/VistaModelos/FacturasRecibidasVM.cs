@@ -473,6 +473,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 // (compras/pantallas 2026-11-07).
                 var soloLectura = !_puedeEditar || factura.Contabilizada && _s.Contabilizador is null;
                 Ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: soloLectura, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                // El número del DUA se busca en el PDF cuando la parte sin IVA de un despacho pasa al DUA (tipo-de-operacion 2026-12-09 19:59).
+                if (!soloLectura) { var ruta = factura.RutaPdf; Ficha.LeerTextoPdf = () => _s.Facturas.TextoPdfAsync(ruta); }
                 _ = CargarPuntosPlantillaAsync(Ficha, carga);
                 return;
             }

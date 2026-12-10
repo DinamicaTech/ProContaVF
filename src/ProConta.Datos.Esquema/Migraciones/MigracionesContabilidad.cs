@@ -1001,4 +1001,21 @@ public static class MigracionesContabilidad
             }));
         return r;
     }
+
+    /// <summary>
+    /// Numeración automática de facturas (contabilidad/mayor 2026-12-10): quién puso el número de documento del apunte, para que repetir la
+    /// numeración no toque nunca lo que puso o quitó el operador. 1 = a mano, 2 = la numeración automática, vacío = el proceso que hizo el
+    /// asiento o un dato anterior. Solo añade; no guarda ninguna subcuenta.
+    /// </summary>
+    public static Migracion OrigenNumeroDocumento { get; } = new(
+        "20261210_1100_ORIGEN_NUMERO_DOCUMENTO", 261210110,
+        "Origen del número de documento del apunte (a mano o numeración automática de facturas).",
+        "contabilidad/mayor",
+        new AnadirColumna("Apuntes", "OrigenNumeroDocumento", "BYTE"))
+    {
+        Descripciones =
+        [
+            new("Apuntes", "OrigenNumeroDocumento", "Quién puso el número de documento: 1 a mano (la numeración automática de facturas no lo toca nunca, tampoco si se dejó vacío), 2 la numeración automática; vacío, el proceso que hizo el asiento o un dato anterior."),
+        ],
+    };
 }

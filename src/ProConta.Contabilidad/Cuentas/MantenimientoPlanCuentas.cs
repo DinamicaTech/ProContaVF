@@ -298,6 +298,8 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("FormasPagoSociedad", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
         ("ConexionesPayPal", "IdCuentaBancaria", "cuenta bancaria PayPal, no una subcuenta (su 572 está en ConfiguracionesContablesCuentaBancaria)"),
         ("CuentasCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
+        ("ConexionesQuickMail", "CuentasRevisadas", "cuentas de correo de Eudora QuickMail que se revisan (JSON), no una subcuenta"),
+        ("ConexionesQuickMail", "CuentasConocidas", "cuentas de correo que dio Eudora QuickMail (JSON), no una subcuenta"),
         ("MensajesCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("MensajesRecibidosCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("Actividades", "SerieCuentaIva", "principio de código de la 472 de la actividad (4 cifras, p. ej. 4728), no una subcuenta"),

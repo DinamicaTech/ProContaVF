@@ -21,7 +21,7 @@ public static class MigracionesContratos
     /// ContratosAlquiler y el enlace con la programada lo guarda el contrato (ContratosAlquiler.IdFacturaProgramada).
     /// </remarks>
     public static Migracion ContratosAlquiler { get; } = new(
-        "20261209_1930_CONTRATOS_ALQUILER", 261209193,
+        "20261210_1230_CONTRATOS_ALQUILER", 261210123,
         "Contratos de alquiler: tipos con sus secciones y cláusulas cargados de serie, contratos con sus personas y cláusulas, documento generado, programada y activo; superficies, cédula y certificado energético del inmueble.",
         "facturacion/contratos",
         new AnadirColumna("ActivosInmuebles", "SuperficieUtil", "DECIMAL(10,2)"),
