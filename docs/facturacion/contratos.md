@@ -72,3 +72,20 @@ La generación de contratos (alta y baja) está planteada y pendiente, repartida
 - 2026-12-09 19:14 · Ahora sí. Adelante con el desarrollo !
 - 2026-12-09 19:17 · Ok, adelante
 - 2026-12-09 20:10 · «un arrendatario puede ser un tercero (una persona física) que represente a una persona jurídica (lo habitual en alquiler de locales, por ejemplo)»
+- 2026-12-10 10:12 · La casilla Ocupantes máximos alinearla por la izquierda con la casilla superior (Inmueble)
+- 2026-12-10 10:12 · El combo 'Firma por la empresa' queda cortado por la derecha
+- 2026-12-10 10:12 · El campo preaviso de renuncia alinearlo con el de arriba (duración años)
+- 2026-12-10 10:12 · El campo Fianza legal alinearlo con el re 'Renta mensual'
+- 2026-12-10 10:12 · En el caso que la fecha de inicio no sea el día 1, prorratear la primera cuota proporcionalmente.
+- 2026-12-10 10:12 · Generar la factura programada con el importe de la primera cuota. Generar la primera factura de la primera cuota en borrador. Actualizar la factura programada para el importe mensual normal
+- 2026-12-10 10:12 · Al final del documento, una casilla de unos 5 cms de ancho por 3cms de alto para la firma de cada persona que participa en el contrato
+- 2026-12-10 10:12 · Antes de los paneles de firma, incluir un resumen de lo más relevante: Fecha de inicio, Fecha de fin, importe de la primera cuota, importe de las cuotas restantes, fianza, gastos a cuenta del arrendatario
+- 2026-12-10 10:12 · En el punto 10.1 habrá que añadir el email y teléfono móvil de todas las personas que participen en el contrato (si lo tienen en la ficha del tercero)
+- 2026-12-10 10:12 · Falta poder modificar las cláusulas existentes. En la pestaña cláusulas, añadir un icono de lápiz al lado de cada cláusula de la lista de cláusulas para poder modificarla. Esto requerirá una pantalla de edición específica ya que hay que poder insertar campos del contrato. Esta modificación será permanente en la BD. Esta misma pantalla será la que se usará al añadir cláusulas personalizadas.
+- 2026-12-10 10:12 · Al crear cláusulas personalizadas, si en la casilla de la cláusula se escribe un formato: [sección 1] / 1.1 [Cláusula 1.1] / 1.2 [Cláusula 1.2] / ... / [sección 2] / [2.1 Cláusula 2.1]
+- 2026-12-10 10:12 · Es decir, poder pegar el contenido de un contrato existente en la que los párrafos sin numeración se considerarán secciones y los párrafos numerados cláusulas dentro de esa sección: Eso ha de generar las secciones que no existan y luego crear las cláusulas dentro de su sección.
+- 2026-12-10 10:12 · Falta poder añadir una secciones personalizadas y poderlas reordenarlas
+- 2026-12-10 10:12 · En datos: Activo en lugar de Inmueble (podemos alquilar un coche)
+- 2026-12-10 10:12 · En datos: Firmantes en lugar de Arrendatarios (por lo mismo)
+- 2026-12-10 10:12 · Falta tres secciones al principio: Título, Reunidos y Manifiestan. Eso permite flexibilizar el contenido del contrato para permitir, por ejemplo, un contrato de servicios profesionales. Esto implica pasar a cláusulas el título + datos del activo + lugar de la firma, la lista de participantes y el Manifiestan. Cuando una cláusula contiene un campo 'Firmantes' se generará una cláusula para cada firmante y lo mismo para el campo 'Avalistas'
+- 2026-12-10 10:12 · Falta poder crear un nuevo tipo de contrato, que podrá basarse en un tipo existente, heredando todas las cláusulas (se copian, modificarlas no modifica el contrato original) o solo con las secciones Titulo, Reunidos y Manifiestan.
