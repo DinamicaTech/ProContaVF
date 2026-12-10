@@ -23,6 +23,7 @@ Apuntes.NumeroDocumento: Número del documento que justifica el apunte (factura,
 Apuntes.GeneradoAutomaticamente: Sí: el apunte lo añadió un proceso (p. ej. el ajuste de redondeo), no el operador.
 Apuntes.MotivoGeneracion: Por qué el proceso añadió el apunte.
 Apuntes.Punteado: Sí: el apunte está punteado (comprobado contra su documento o su contrapartida).
+Apuntes.OrigenNumeroDocumento: Quién puso el número de documento: 1 a mano (la numeración automática no lo toca nunca, tampoco vacío), 2 la numeración automática de facturas; vacío, el proceso del asiento o un dato anterior.
 
 Asientos: Cabeceras de los asientos contables de cada ejercicio: fecha, descripción, tipo, estado, quién los hizo y qué proceso los generó.
 Asientos.IdAsiento: Identificador autonumérico del asiento; es también su número.
