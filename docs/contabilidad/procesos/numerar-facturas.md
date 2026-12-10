@@ -18,6 +18,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 11:30 · Números existentes (propietario 2026-12-10 10:57, Q4 y Q5): solo se rellenan los vacíos, y «0000000000» cuenta como vacío. Nunca se cambia un número puesto: los que no son de ninguna factura de la subcuenta y los de facturas con más pagado que facturado se enseñan en la pantalla para corregirlos a mano en el Mayor (Ctrl+N). Un número puesto o dejado vacío a mano (`Apuntes.OrigenNumeroDocumento` = 1) no se vuelve a tocar; los que pone el proceso llevan 2 y su cambio queda en el historial del apunte con el motivo «Numeración automática de facturas».
 - 2026-12-10 11:30 · Pantalla Contabilidad › «Numerar facturas», hija de Contabilidad tras «Reiniciar el cuadre del Mayor». Cabecera: sociedad, ejercicios, alcance («Todas las subcuentas 40, 41 y 43» o las del Mayor), «Todas las subcuentas» (si se abrió desde el Mayor) y «Actualizar» (F5). Cuerpo: tabla de los números que se ponen (subcuenta, nombre, fecha, importe, factura, fecha de la factura, cómo y concepto del banco) con el recuento y los que se quedan en blanco, y debajo la de los números que no cuadran; clic derecho, Mayor de la subcuenta. Pie: «Poner los números», que pide confirmación y graba; después se refresca el Mayor abierto. Sin permiso propio (como Ctrl+N en el Mayor).
 - 2026-12-10 11:30 · En la copia de producción del 5/12 (esquema 114): 394 números en 2025 y 2026 (en 2026, 57 por referencia, 90 por importe único, 24 por secuencia y 7 devoluciones), 333 cobros y pagos en blanco y 88 números que no cuadran; repetirlo después de grabar no propone nada. Sobre los 715 pagos de 2025-2026 que ya tenían número, el método acertaba el 90 %, fallaba el 1,5 % y dejaba el resto en blanco.
+- 2026-12-10 12:05 · Fusionado por orden del propietario (2026-12-10 12:03) sin probarlo en pantalla; lo probará él en producción.
 
 ## Requirements
 - 2026-12-10 10:32 · Se trata de conciliar los apuntes del mayor entre ellos, para lo cual nos basamos en el número de factura (Documento) que se asignará al apunte de pago (una línea N43).
@@ -29,6 +30,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 10:57 · Q6. De momento en blanco, son los casos más complicados
 - 2026-12-10 10:57 · Q7. En blanco
 - 2026-12-10 10:58 · Adelante.
+- 2026-12-10 12:03 · Fusiona. Lo probaré en producción.
 
 ## Hand-over
-- 2026-12-10 11:30 · Rama `claude/conciliar-mayor-factura`, pendiente de validar por el propietario (cambia el esquema: caso b). Copia de pruebas `C:\Docs\ProContaVF-validacion\copias-conciliar-mayor\ProConta-conciliar-mayor-02.accdb` (copia de producción del 5/12 actualizada al esquema 114, sin numerar todavía).
+- 2026-12-10 11:30 · Rama `claude/conciliar-mayor-factura`, fusionada en la PR #322; pendiente de instalar y de probar en producción. Copia de pruebas `C:\Docs\ProContaVF-validacion\copias-conciliar-mayor\ProConta-conciliar-mayor-02.accdb` (copia de producción del 5/12 actualizada al esquema 114, sin numerar todavía).
