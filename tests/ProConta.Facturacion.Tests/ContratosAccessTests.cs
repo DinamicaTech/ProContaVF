@@ -271,4 +271,135 @@ public sealed class ContratosAccessTests : IDisposable
         var despues = (await servicio.CargarAsync(id))!;
         Assert.Equal(copia.TextoPlano, DocumentoContrato.DesdeJson(despues.DocumentoGenerado)!.TextoPlano);
     }
+
+    // ---------- plantillas desde la ficha (2026-12-10 10:17) ----------
+
+    [Fact]
+    public async Task Tipo_basado_en_otro_es_una_copia_independiente()
+    {
+        var servicio = Servicio();
+        var b = await servicio.BibliotecaAsync();
+        var vivienda = b.Tipo("vivienda")!;
+        var r = await servicio.CrearTipoAsync("Alquiler de trastero", vivienda.Id);
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores.Select(e => e.Mensaje)));
+        b = await servicio.BibliotecaAsync();
+        var copia = b.Tipos.Single(t => t.Id == r.Valor);
+        Assert.Equal(vivienda.DuracionAnios, copia.DuracionAnios);
+        Assert.Equal(b.Secciones(vivienda.Id).Select(x => x.Titulo), b.Secciones(copia.Id).Select(x => x.Titulo));
+        Assert.Equal(b.Secciones(vivienda.Id).Sum(x => b.De(x.Id).Count), b.Secciones(copia.Id).Sum(x => b.De(x.Id).Count));
+
+        // Cambiar una cláusula de la copia no cambia la del original.
+        var original = b.De(b.Secciones(vivienda.Id).First(x => !x.EsEspecial).Id)[0];
+        var enCopia = b.De(b.Secciones(copia.Id).First(x => !x.EsEspecial).Id)[0];
+        Assert.Equal(original.Texto, enCopia.Texto);
+        Assert.True((await servicio.GuardarClausulaAsync(enCopia with { Texto = "Texto solo del trastero." })).EsCorrecto);
+        b = await servicio.BibliotecaAsync();
+        Assert.Equal(original.Texto, b.Clausulas.Single(x => x.Id == original.Id).Texto);
+        Assert.Equal("Texto solo del trastero.", b.Clausulas.Single(x => x.Id == enCopia.Id).Texto);
+
+        // Repetido, en blanco y eliminar (sin contratos sí se puede).
+        Assert.False((await servicio.CrearTipoAsync("alquiler de TRASTERO", null)).EsCorrecto);
+        var blanco = await servicio.CrearTipoAsync("Alquiler de vehículo", null);
+        Assert.True(blanco.EsCorrecto);
+        b = await servicio.BibliotecaAsync();
+        Assert.Equal([SeccionesEspeciales.Titulo, SeccionesEspeciales.Reunidos, SeccionesEspeciales.Manifiestan], b.Secciones(blanco.Valor).Select(x => x.Especial));
+        Assert.Contains(b.Clausulas, x => x.IdBloque == b.Secciones(blanco.Valor)[1].Id && x.RepiteCada == CamposContrato.Firmante);
+        Assert.True((await servicio.EliminarTipoAsync(blanco.Valor)).EsCorrecto);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM BloquesContrato WHERE IdTipoContrato = ?", blanco.Valor));
+    }
+
+    [Fact]
+    public async Task Tipo_con_contratos_no_se_elimina()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var c = await NuevoAsync(servicio);
+        c.CrearProgramada = false;
+        Assert.True((await servicio.GuardarAsync(c, _actor, _ctx)).EsCorrecto);
+        var r = await servicio.EliminarTipoAsync(c.IdTipoContrato);
+        Assert.False(r.EsCorrecto);
+        Assert.Equal("Contratos.TipoConContratos", r.Errores[0].Codigo);
+    }
+
+    [Fact]
+    public async Task Secciones_se_crean_mueven_y_solo_se_eliminan_vacias_y_el_documento_sigue_su_orden()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var b = await servicio.BibliotecaAsync();
+        var tipo = b.Tipo("vivienda")!;
+        var nueva = await servicio.CrearSeccionAsync(tipo.Id, "Trastero");
+        Assert.True(nueva.EsCorrecto);
+        Assert.False((await servicio.CrearSeccionAsync(tipo.Id, "TRÁSTERO")).EsCorrecto);       // mismo nombre sin mayúsculas ni acentos
+        var cl = await servicio.GuardarClausulaAsync(new ClausulaBiblioteca(0, "", nueva.Valor, ClasesClausula.Fija, "Trastero", "El trastero va incluido.", null, true, 0));
+        Assert.True(cl.EsCorrecto);
+
+        // Se sube hasta la primera numerada: el documento la numera «Primera».
+        b = await servicio.BibliotecaAsync();
+        for (var i = 0; i < b.Secciones(tipo.Id).Count; i++) await servicio.MoverSeccionAsync(nueva.Valor, -1);
+        b = await servicio.BibliotecaAsync();
+        Assert.Equal(nueva.Valor, b.Secciones(tipo.Id).First(x => !x.EsEspecial).Id);
+        var c = await NuevoAsync(servicio);
+        var (doc, _) = await servicio.ComponerAsync(c, b, _ctx.IdSociedadEjercicio);
+        var texto = doc.TextoPlano;
+        Assert.True(texto.IndexOf("El trastero va incluido.", StringComparison.Ordinal) < texto.IndexOf("SETECIENTOS OCHENTA", StringComparison.Ordinal));
+        Assert.Contains("1.1. El trastero va incluido.", texto);
+
+        // Con cláusulas no se elimina; vacía sí. Las del principio nunca.
+        Assert.Equal("Contratos.SeccionConClausulas", (await servicio.EliminarSeccionAsync(nueva.Valor)).Errores[0].Codigo);
+        Assert.True((await servicio.QuitarClausulaAsync(cl.Valor)).EsCorrecto);
+        Assert.True((await servicio.EliminarSeccionAsync(nueva.Valor)).EsCorrecto);
+        Assert.Equal("Contratos.SeccionFija", (await servicio.EliminarSeccionAsync(b.Secciones(tipo.Id)[0].Id)).Errores[0].Codigo);
+    }
+
+    [Fact]
+    public async Task Cambiar_una_clausula_del_tipo_no_cambia_lo_ya_generado_y_si_los_borradores()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var c = await NuevoAsync(servicio);
+        c.CrearProgramada = false;
+        var r = await servicio.GuardarAsync(c, _actor, _ctx);
+        Assert.True(r.EsCorrecto);
+        var id = r.Valor.Contrato.Id;
+        Assert.True((await servicio.GenerarAsync(id, FormatoContrato.Word, _actor, _ctx)).EsCorrecto);
+        var generado = DocumentoContrato.DesdeJson((await servicio.CargarAsync(id))!.DocumentoGenerado)!;
+
+        var b = await servicio.BibliotecaAsync();
+        var cl = b.De(b.Secciones(c.IdTipoContrato).First(x => !x.EsEspecial).Id)[0];
+        Assert.True((await servicio.GuardarClausulaAsync(cl with { Texto = "Texto cambiado para siempre." })).EsCorrecto);
+        Assert.False((await servicio.GuardarClausulaAsync(cl with { Texto = "Con un {CampoQueNoExiste}." })).EsCorrecto);
+
+        var leido = (await servicio.CargarAsync(id))!;
+        Assert.Equal(generado.TextoPlano, DocumentoContrato.DesdeJson(leido.DocumentoGenerado)!.TextoPlano);
+        Assert.DoesNotContain("Texto cambiado para siempre.", generado.TextoPlano);
+        var (nuevo, _) = await servicio.ComponerAsync(leido, await servicio.BibliotecaAsync(), _ctx.IdSociedadEjercicio);
+        Assert.Contains("Texto cambiado para siempre.", nuevo.TextoPlano);
+    }
+
+    [Fact]
+    public async Task Pegar_un_contrato_crea_las_secciones_que_faltan_y_las_clausulas_en_su_seccion()
+    {
+        var servicio = Servicio();
+        var b = await servicio.BibliotecaAsync();
+        var tipo = b.Tipo("local")!;
+        var fianza = b.Secciones(tipo.Id).First(x => x.Titulo.Contains("ianza"));
+        var texto = $"""
+            {fianza.Titulo.ToUpperInvariant()}
+            1.1 La fianza se actualiza cada año.
+            SEGUNDA.- Obras y mejoras
+            2.1. No se permiten obras sin permiso escrito.
+            2.2) Las mejoras quedan en el local.
+            """;
+        var a = PegadoContrato.Analizar(texto, b.Secciones(tipo.Id), null);
+        Assert.Equal(2, a.Secciones.Count);
+        Assert.Equal(1, a.SeccionesNuevas);
+        var r = await servicio.AplicarPegadoAsync(tipo.Id, a, tambienEnTipo: true);
+        Assert.True(r.EsCorrecto);
+        b = await servicio.BibliotecaAsync();
+        var obras = b.Secciones(tipo.Id).Single(x => x.Titulo == "Obras y mejoras");
+        Assert.Equal(["No se permiten obras sin permiso escrito.", "Las mejoras quedan en el local."], b.De(obras.Id).Select(x => x.Texto));
+        Assert.Contains(b.De(fianza.Id), x => x.Texto == "La fianza se actualiza cada año.");
+        Assert.DoesNotContain(b.Secciones(b.Tipo("vivienda")!.Id), x => x.Titulo == "Obras y mejoras");   // solo en este tipo
+    }
 }

@@ -105,7 +105,7 @@ public sealed class ContratosTests
                 new ClausulaBiblioteca(53 + d, "REU-ARR", 2 + d, ClasesClausula.Fija, "Arrendadora", "De una parte, {NombreArrendador}, representada por {FirmanteArrendador}, en adelante **la parte arrendadora**.", null, true, 1),
                 new ClausulaBiblioteca(54 + d, "REU-FIR", 2 + d, ClasesClausula.Fija, "Firmante", "Y de otra parte, {Firmante.Comparecencia}, como **parte arrendataria**.", null, true, 2),
                 new ClausulaBiblioteca(55 + d, "REU-AVA", 2 + d, ClasesClausula.Fija, "Avalista", "Y {Avalista.Comparecencia}, en calidad de **avalista**.", null, true, 3),
-                new ClausulaBiblioteca(56 + d, "MAN", 3 + d, ClasesClausula.Fija, "Interés", "Que la parte arrendataria quiere arrendar {UsoManifiestan}.", null, true, 1),
+                new ClausulaBiblioteca(56 + d, "MAN", 3 + d, ClasesClausula.Fija, "Interés", "Que la parte arrendataria quiere arrendar {UsoManifiestan} la finca de {DireccionActivo}.", null, true, 1),
                 new ClausulaBiblioteca(1 + d, "OBJ", 10 + d, ClasesClausula.Fija, "Destino", "Se arrienda {ElInmueble}.", null, true, 1),
                 new ClausulaBiblioteca(3 + d, "ANIM", 10 + d, ClasesClausula.Opcional, "Animales", "Se prohíben los animales.", null, true, 3),
                 new ClausulaBiblioteca(4 + d, "REN", 20 + d, ClasesClausula.Fija, "Importe", "La renta es de {RentaLetra} ({Renta} €).", null, true, 1),
@@ -346,5 +346,94 @@ public sealed class ContratosTests
         using var ms = new MemoryStream(SalidaContrato.Word(borrador));
         using var paquete = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(ms, false);
         Assert.Contains("BORRADOR", paquete.MainDocumentPart!.HeaderParts.Single().Header!.OuterXml);
+    }
+
+    // ---------- Título, Reunidos y Manifiestan, repetición por persona y pegado (2026-12-10 10:12) ----------
+
+    [Fact]
+    public void Reunidos_repite_la_clausula_por_cada_firmante_y_cada_avalista()
+    {
+        var c = Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 100), new PersonaContrato(PapelesContrato.Arrendatario, 101, 102),
+            new PersonaContrato(PapelesContrato.Avalista, 200), new PersonaContrato(PapelesContrato.Avalista, 201));
+        var doc = ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));
+        var texto = doc.TextoPlano;
+        Assert.Equal(2, CuentaVeces(texto, "como parte arrendataria"));
+        Assert.Contains("Pedro Inquilino", texto);
+        Assert.Contains("representada por Laura Representante", texto);
+        Assert.Equal(2, CuentaVeces(texto, "en calidad de avalista"));
+        Assert.Equal(2, CuentaVeces(texto, "responde solidariamente"));
+        // Título primero y sin numerar; las secciones del principio van antes que la primera numerada.
+        Assert.Equal(TipoParrafo.Titulo, doc.Parrafos[0].Tipo);
+        Assert.StartsWith("Contrato de arrendamiento de vivienda", doc.Parrafos[0].TextoPlano);
+        Assert.True(texto.IndexOf("De una parte", StringComparison.Ordinal) < texto.IndexOf("Que la parte arrendataria quiere", StringComparison.Ordinal));
+        Assert.True(texto.IndexOf("Que la parte arrendataria quiere", StringComparison.Ordinal) < texto.IndexOf("1.1.", StringComparison.Ordinal));
+        Assert.DoesNotContain(doc.Parrafos, p => p.Numero is not null && p.TextoPlano.Contains("De una parte", StringComparison.Ordinal));
+
+        // Sin avalistas, ni Reunidos ni la cláusula de aval los nombran.
+        var sin = ComposicionContrato.Componer(Contrato(Vivienda), Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo)).TextoPlano;
+        Assert.DoesNotContain("avalista", sin);
+        Assert.DoesNotContain("responde solidariamente", sin);
+    }
+
+    private static int CuentaVeces(string texto, string trozo) => (texto.Length - texto.Replace(trozo, "", StringComparison.Ordinal).Length) / trozo.Length;
+
+    [Theory]
+    [InlineData("{Firmante.Nombre} firma.", "Firmante")]
+    [InlineData("{Avalista.Nombre} avala.", "Avalista")]
+    [InlineData("{NombreAvalista} avala.", "Avalista")]
+    [InlineData("Sin personas: {Renta}.", null)]
+    public void Repeticion_segun_los_campos_de_la_clausula(string texto, string? cada) => Assert.Equal(cada, CamposContrato.Repeticion(texto));
+
+    [Fact]
+    public void Campos_desconocidos_se_detectan()
+    {
+        Assert.Empty(CamposContrato.Desconocidos("{Renta} {Firmante.Movil} {Avalista.Identidad} {TituloContrato}"));
+        Assert.Equal(["Rentaa", "Firmante.Edad"], CamposContrato.Desconocidos("{Rentaa} y {Firmante.Edad}"));
+    }
+
+    [Fact]
+    public void Faltan_solo_los_datos_que_usan_las_clausulas_activas()
+    {
+        var c = Contrato(Vivienda);
+        c.Ocupantes = null;
+        // La de ocupantes no está marcada: no pide el número de ocupantes.
+        Assert.DoesNotContain(ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo)).Faltan, f => f.Campo == nameof(ContratoAlquiler.Ocupantes));
+        c.Marcadas[2] = true;
+        Assert.Contains(ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo)).Faltan, f => f.Campo == nameof(ContratoAlquiler.Ocupantes));
+        // Por transferencia no hace falta el IBAN del arrendatario aunque no lo tenga.
+        var d = Datos(Vivienda, ClasesFormaPago.Transferencia);
+        d = d with { Terceros = new Dictionary<int, TerceroContrato>(d.Terceros) { [100] = d.Terceros[100] with { Iban = null } } };
+        Assert.DoesNotContain(ComposicionContrato.Componer(Contrato(Vivienda), Biblioteca(), d).Faltan, f => f.Campo == "IBAN");
+    }
+
+    [Theory]
+    [InlineData("1.1 Texto.")]
+    [InlineData("1.1. Texto.")]
+    [InlineData("1.1.- Texto.")]
+    [InlineData("1.1) Texto.")]
+    [InlineData("1.1 - Texto.")]
+    [InlineData("  12.3 Texto.")]
+    public void Pegado_reconoce_numeraciones_variadas(string linea)
+    {
+        var a = PegadoContrato.Analizar("Objeto\n" + linea, [], null);
+        var s = Assert.Single(a.Secciones);
+        Assert.Equal("Objeto", s.Titulo);
+        Assert.Equal(["Texto."], s.Clausulas);
+    }
+
+    [Fact]
+    public void Pegado_usa_las_secciones_que_ya_existen_y_crea_las_demas()
+    {
+        var b = Biblioteca();
+        var secciones = b.Secciones(1);
+        var texto = "PRIMERA.- OBJETO Y DESTINO\n1.1 El local es para oficina.\n\nSegunda. Garantías\n2.1 Se entrega un aval bancario.\nque cubre seis meses de renta\n2.2 El aval se devuelve al final.";
+        var a = PegadoContrato.Analizar(texto, secciones, null);
+        Assert.Equal(2, a.Secciones.Count);
+        Assert.Equal(10, a.Secciones[0].IdExistente);                    // «Objeto y destino» ya existe (sin mayúsculas ni ordinal)
+        Assert.True(a.Secciones[1].EsNueva);
+        Assert.Equal("Garantías", a.Secciones[1].Titulo);
+        Assert.Equal(["Se entrega un aval bancario.\nque cubre seis meses de renta", "El aval se devuelve al final."], a.Secciones[1].Clausulas);
+        Assert.Equal(3, a.Clausulas);
+        Assert.Equal(1, a.SeccionesNuevas);
     }
 }

@@ -31,7 +31,7 @@ public static partial class PegadoContrato
     [GeneratedRegex(@"^\s*(?:(?:primera|segunda|tercera|cuarta|quinta|sexta|s[eé]ptima|octava|novena|d[eé]cima|und[eé]cima|duod[eé]cima|[ivxlc]+|\d+)\s*[\.\-–:\)]+\s*)+", RegexOptions.IgnoreCase)]
     private static partial Regex OrdinalSeccion();
 
-    /// <summary>Longitud a partir de la cual un párrafo sin numerar detrás de una cláusula es su continuación.</summary>
+    /// <summary>Longitud a partir de la cual un párrafo sin numerar detrás de una cláusula es su continuación (también si acaba en punto o empieza en minúscula).</summary>
     public const int LargoContinuacion = 120;
 
     /// <summary>
@@ -55,7 +55,7 @@ public static partial class PegadoContrato
                 ultimaFueClausula = true;
                 continue;
             }
-            if (ultimaFueClausula && actual is { } a && a.Clausulas.Count > 0 && (p.Length > LargoContinuacion || p.EndsWith('.')))
+            if (ultimaFueClausula && actual is { } a && a.Clausulas.Count > 0 && (p.Length > LargoContinuacion || p.EndsWith('.') || char.IsLower(p[0])))
             {
                 a.Clausulas[^1] += "\n" + p;
                 continue;
