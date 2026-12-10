@@ -166,6 +166,23 @@ public sealed class ContratoAlquiler
     public DateTime? FechaVencimiento => FechaInicio is { } i && DuracionAnios is int a && a > 0 ? i.Date.AddYears(a) : null;
 
     /// <summary>Fianza legal en euros: renta × mensualidades.</summary>
+    /// <summary>Si la primera cuota se prorratea: el contrato no empieza el día 1 (propietario 2026-12-10 10:12).</summary>
+    public bool PrimeraCuotaProrrateada => FechaInicio is { Day: > 1 };
+
+    /// <summary>Días que cubre la primera cuota: desde el inicio hasta el último día de ese mes, ambos incluidos.</summary>
+    public int? DiasPrimeraCuota => FechaInicio is { } i ? DateTime.DaysInMonth(i.Year, i.Month) - i.Day + 1 : null;
+
+    /// <summary>Último día del periodo de la primera cuota (fin del mes de inicio).</summary>
+    public DateTime? FinPrimeraCuota => FechaInicio is { } i ? new DateTime(i.Year, i.Month, DateTime.DaysInMonth(i.Year, i.Month)) : null;
+
+    /// <summary>
+    /// Primera cuota sin IVA: la renta entera si empieza el día 1; si no, renta × días de la primera cuota / días del mes, redondeada al céntimo
+    /// con el medio céntimo hacia arriba (AwayFromZero), como el resto de importes del programa.
+    /// </summary>
+    public decimal? PrimeraCuota => Renta is decimal r && FechaInicio is { } i
+        ? (i.Day == 1 ? r : Math.Round(r * DiasPrimeraCuota!.Value / DateTime.DaysInMonth(i.Year, i.Month), 2, MidpointRounding.AwayFromZero))
+        : null;
+
     public decimal Fianza => Math.Round((Renta ?? 0m) * FianzaMensualidades, 2, MidpointRounding.AwayFromZero);
     public decimal Garantia => Math.Round((Renta ?? 0m) * GarantiaMensualidades, 2, MidpointRounding.AwayFromZero);
 

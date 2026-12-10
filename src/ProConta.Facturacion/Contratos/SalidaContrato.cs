@@ -30,9 +30,11 @@ public static class SalidaContrato
         h.Append("p{margin:0 0 6pt;text-align:justify}");
         h.Append(".n{font-weight:bold;margin-right:4pt}");
         h.Append(".falta{background:#fde68a}");
-        h.Append(".firmas{display:flex;flex-wrap:wrap;gap:24pt;margin-top:36pt;page-break-inside:avoid}");
-        h.Append(".firmas div{flex:1 1 40%;min-width:40%;padding-top:60pt;border-bottom:0}");
-        h.Append(".firmas b{display:block}");
+        // Un recuadro de 5 × 3 cm por persona que firma, tres por fila (propietario 2026-12-10 10:12).
+        h.Append(".firmas{display:flex;flex-wrap:wrap;gap:12pt 0.8cm;margin-top:24pt}");
+        h.Append(".firma{width:5cm;page-break-inside:avoid;font-size:10pt}");
+        h.Append(".firma b{display:block;margin-bottom:3pt}");
+        h.Append(".caja{width:5cm;height:3cm;border:1px solid #000;box-sizing:border-box;margin-bottom:3pt}");
         if (doc.EsBorrador)
             h.Append(".marca{position:fixed;top:40%;left:0;right:0;text-align:center;font:bold 96pt Arial,sans-serif;color:rgba(200,0,0,.13);transform:rotate(-35deg);z-index:-1}");
         h.Append("</style></head><body>");
@@ -56,7 +58,8 @@ public static class SalidaContrato
         }
         h.Append("<div class=\"firmas\">");
         foreach (var f in doc.Firmas)
-            h.Append("<div><b>").Append(Esc(f.Papel)).Append("</b>").Append(string.Join("<br>", f.Lineas.Where(l => l.Length > 0).Select(Esc))).Append("</div>");
+            h.Append("<div class=\"firma\"><b>").Append(Esc(f.Papel)).Append("</b><div class=\"caja\"></div>")
+                .Append(string.Join("<br>", f.Lineas.Where(l => l.Length > 0).Select(Esc))).Append("</div>");
         h.Append("</div></body></html>");
         return h.ToString();
     }
@@ -114,26 +117,42 @@ public static class SalidaContrato
                 }
             }
 
-            // Firmas: una tabla de dos columnas sin bordes, con espacio para firmar encima de cada nombre.
-            var tabla = new Table(new TableProperties(new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
+            // Firmas: un recuadro de 5 × 3 cm por persona (propietario 2026-12-10 10:12), tres por fila: su papel encima y su nombre debajo.
+            const int Ancho = 2835, Alto = 1701, Hueco = 450; // twips: 5 cm, 3 cm y 0,8 cm entre recuadros
+            var tabla = new Table(new TableProperties(new TableLayout { Type = TableLayoutValues.Fixed },
                 new TableBorders(new TopBorder { Val = BorderValues.None }, new BottomBorder { Val = BorderValues.None }, new LeftBorder { Val = BorderValues.None },
-                    new RightBorder { Val = BorderValues.None }, new InsideHorizontalBorder { Val = BorderValues.None }, new InsideVerticalBorder { Val = BorderValues.None })));
-            for (var i = 0; i < doc.Firmas.Count; i += 2)
+                    new RightBorder { Val = BorderValues.None }, new InsideHorizontalBorder { Val = BorderValues.None }, new InsideVerticalBorder { Val = BorderValues.None }),
+                new TableCellMarginDefault(new TopMargin { Width = "0", Type = TableWidthUnitValues.Dxa }, new BottomMargin { Width = "0", Type = TableWidthUnitValues.Dxa },
+                    new TableCellLeftMargin { Width = 0, Type = TableWidthValues.Dxa }, new TableCellRightMargin { Width = 0, Type = TableWidthValues.Dxa })));
+            var rejilla = new TableGrid();
+            for (var k = 0; k < 3; k++) { rejilla.Append(new GridColumn { Width = Ancho.ToString() }); if (k < 2) rejilla.Append(new GridColumn { Width = Hueco.ToString() }); }
+            tabla.Append(rejilla);
+            TableCell Celda(int ancho, bool caja, params OpenXmlElement[] contenido)
             {
-                var fila = new TableRow(new TableRowProperties(new CantSplit()));
-                for (var j = i; j < i + 2; j++)
+                var pc = new TableCellProperties(new TableCellWidth { Width = ancho.ToString(), Type = TableWidthUnitValues.Dxa });
+                if (caja)
+                    pc.Append(new TableCellBorders(new TopBorder { Val = BorderValues.Single, Size = 6 }, new BottomBorder { Val = BorderValues.Single, Size = 6 },
+                        new LeftBorder { Val = BorderValues.Single, Size = 6 }, new RightBorder { Val = BorderValues.Single, Size = 6 }));
+                var celda = new TableCell(pc);
+                if (contenido.Length == 0) celda.Append(new Paragraph());
+                else celda.Append(contenido);
+                return celda;
+            }
+            for (var i = 0; i < doc.Firmas.Count; i += 3)
+            {
+                var grupo = doc.Firmas.Skip(i).Take(3).ToList();
+                var papel = new TableRow(new TableRowProperties(new CantSplit()));
+                var cajas = new TableRow(new TableRowProperties(new CantSplit(), new TableRowHeight { Val = (uint)Alto, HeightType = HeightRuleValues.Exact }));
+                var nombres = new TableRow(new TableRowProperties(new CantSplit()));
+                for (var k = 0; k < 3; k++)
                 {
-                    var celda = new TableCell(new TableCellProperties(new TableCellWidth { Width = "2500", Type = TableWidthUnitValues.Pct }));
-                    if (j < doc.Firmas.Count)
-                    {
-                        var f = doc.Firmas[j];
-                        celda.Append(Parrafo([new SegmentoContrato(f.Papel, Negrita: true)], JustificationValues.Left, antes: 480, despues: 1200));
-                        foreach (var l in f.Lineas.Where(l => l.Length > 0)) celda.Append(Parrafo([new SegmentoContrato(l)], JustificationValues.Left, despues: 0));
-                    }
-                    else celda.Append(new Paragraph());
-                    fila.Append(celda);
+                    var f = k < grupo.Count ? grupo[k] : null;
+                    papel.Append(Celda(Ancho, false, f is null ? [] : [Parrafo([new SegmentoContrato(f.Papel, Negrita: true)], JustificationValues.Left, antes: 240, despues: 60, conSiguiente: true)]));
+                    cajas.Append(Celda(Ancho, f is not null));
+                    nombres.Append(Celda(Ancho, false, f is null ? [] : f.Lineas.Where(l => l.Length > 0).Select(l => (OpenXmlElement)Parrafo([new SegmentoContrato(l)], JustificationValues.Left, antes: 40, despues: 0)).ToArray()));
+                    if (k < 2) { papel.Append(Celda(Hueco, false)); cajas.Append(Celda(Hueco, false)); nombres.Append(Celda(Hueco, false)); }
                 }
-                tabla.Append(fila);
+                tabla.Append(papel, cajas, nombres);
             }
             body.Append(tabla);
             var seccion = new SectionProperties();

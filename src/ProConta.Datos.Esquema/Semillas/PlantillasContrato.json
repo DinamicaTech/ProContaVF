@@ -602,7 +602,7 @@
     "vivienda",
     "local"
    ],
-   "texto": "A efectos de notificaciones, se designa como domicilio de la parte arrendadora el que consta en el encabezamiento (teléfono {TelefonoArrendador}, correo {EmailArrendador}) y como domicilio de la parte arrendataria {ElInmueble} arrendado ({ContactosArrendatarios}). Cuando la ley no exija una forma fehaciente, las notificaciones podrán hacerse por burofax, carta certificada con acuse de recibo o entrega en mano con firma de recepción."
+   "texto": "A efectos de notificaciones, se designa como domicilio de la parte arrendadora el que consta en el encabezamiento (teléfono {TelefonoArrendador}, correo {EmailArrendador}) y como domicilio de la parte arrendataria {ElInmueble} arrendado. Móviles y correos electrónicos de las personas que intervienen: {ContactosIntervinientes}. Cuando la ley no exija una forma fehaciente, las notificaciones podrán hacerse por burofax, carta certificada con acuse de recibo o entrega en mano con firma de recepción."
   },
   {
    "codigo": "FNL-NOTIFAVAL",

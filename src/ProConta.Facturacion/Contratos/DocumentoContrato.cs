@@ -92,7 +92,7 @@ public sealed record ActivoContrato(
     string? CedulaHabitabilidad, string? CertificadoEnergetico, string? LetraConsumo, string? LetraEmisiones);
 
 /// <summary>Un tercero del contrato (arrendatario, avalista o representante), desde su ficha.</summary>
-public sealed record TerceroContrato(int Id, string Nombre, string? Nif, bool EsEmpresa, string? Domicilio, string? Telefono, string? Email, string? Iban);
+public sealed record TerceroContrato(int Id, string Nombre, string? Nif, bool EsEmpresa, string? Domicilio, string? Telefono, string? Email, string? Iban, string? Movil = null);
 
 /// <summary>Todo lo que el documento toma de fuera del contrato.</summary>
 public sealed record DatosContrato(

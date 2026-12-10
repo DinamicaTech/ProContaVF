@@ -214,13 +214,69 @@ public static partial class ComposicionContrato
 
             Parrafo(TipoParrafo.Normal, Fijo("Y en prueba de conformidad, las partes firman este contrato por duplicado en el lugar y la fecha del encabezamiento."));
 
-            var firmas = new List<FirmaContrato>
+            // Resumen de lo más relevante, antes de las firmas (propietario 2026-12-10 10:12).
+            Resumen(arrendatarios);
+
+            // Un recuadro de firma por persona que firma (propietario 2026-12-10 10:12): el firmante de la sociedad, cada arrendatario
+            // (o quien firma por la empresa) y cada avalista, con su nombre y en calidad de qué firma.
+            var firmas = new List<FirmaContrato> { new("Por la parte arrendadora", [firmante?.Nombre ?? "", $"en representación de {s.Nombre}"]) };
+            foreach (var (p, t) in arrendatarios)
             {
-                new("La parte arrendadora", [firmante?.Nombre ?? "", s.Nombre]),
-                new("La parte arrendataria", arrendatarios.Select(x => x.T.EsEmpresa && d.Tercero(x.P.IdTerceroRepresentante) is { } r ? $"{r.Nombre}, por {x.T.Nombre}" : x.T.Nombre).ToList()),
-            };
-            firmas.AddRange(avalistas.Select(x => new FirmaContrato("Avalista", [x.T.Nombre])));
+                if (t.EsEmpresa)
+                {
+                    var rep = d.Tercero(p.IdTerceroRepresentante);
+                    firmas.Add(new("Por la parte arrendataria", [rep?.Nombre ?? "", $"en representación de {t.Nombre}"]));
+                }
+                else firmas.Add(new("La parte arrendataria", [t.Nombre, string.IsNullOrWhiteSpace(t.Nif) ? "" : $"{EtiquetaIdentidad(t.Nif, false)} {t.Nif}"]));
+            }
+            firmas.AddRange(avalistas.Select(x => new FirmaContrato("Avalista", [x.T.Nombre, string.IsNullOrWhiteSpace(x.T.Nif) ? "" : $"{EtiquetaIdentidad(x.T.Nif, false)} {x.T.Nif}"])));
             return new DocumentoContrato(_tipo.Titulo, _parrafos, firmas, _faltan, nb, total, propias, avalistas.Count);
+        }
+
+        /// <summary>«Resumen del contrato»: inicio, fin, primera cuota, cuotas restantes, fianza (y garantía) y gastos a cargo del arrendatario.</summary>
+        private void Resumen(List<(PersonaContrato P, TerceroContrato T)> arrendatarios)
+        {
+            _parrafos.Add(new(TipoParrafo.Seccion, [new("Resumen del contrato")]));
+            var faltaRenta = FaltaContrato("Renta mensual", nameof(c.Renta));
+            var faltaInicio = FaltaContrato("Fecha de inicio", nameof(c.FechaInicio));
+            var iva = c.ConIva ? $" más IVA ({TextosContrato.Porcentaje(c.PorcentajeIva)} %)" + (c.PorcentajeRetencion > 0 ? $" y menos la retención ({TextosContrato.Porcentaje(c.PorcentajeRetencion)} %)" : "") : "";
+            void Linea(string etiqueta, params SegmentoContrato[] valor) => Parrafo(TipoParrafo.Normal, [Negrita(etiqueta + ": "), .. valor]);
+
+            Linea("Fecha de inicio", Dato(c.FechaInicio is { } i ? TextosContrato.FechaLarga(i) : null, faltaInicio));
+            Linea("Fecha de fin", Dato(c.FechaVencimiento is { } v ? TextosContrato.FechaLarga(v) : null,
+                c.FechaInicio is null ? faltaInicio : FaltaContrato("Duración (años)", nameof(c.DuracionAnios))));
+            var primera = c.PrimeraCuota is decimal pc && c.Renta is > 0 ? $"{TextosContrato.Cifra(pc)} €{iva}" : null;
+            if (primera is not null && c.PrimeraCuotaProrrateada)
+                primera += $", del {c.FechaInicio!.Value.Day} al {c.FinPrimeraCuota!.Value.Day} de {TextosContrato.Mes(c.FechaInicio.Value.Month)} de {c.FechaInicio.Value.Year} " +
+                           $"({c.DiasPrimeraCuota} de {DateTime.DaysInMonth(c.FechaInicio.Value.Year, c.FechaInicio.Value.Month)} días)";
+            Linea("Importe de la primera cuota", Dato(primera, c.Renta is > 0 ? faltaInicio : faltaRenta));
+            Linea("Importe de las cuotas restantes", Dato(c.Renta is decimal r && r > 0 ? $"{TextosContrato.Cifra(r)} € mensuales{iva}" : null, faltaRenta));
+            var fianza = c.Renta is > 0 ? $"{TextosContrato.Cifra(c.Fianza)} € ({TextosContrato.Mensualidades(c.FianzaMensualidades)})" : null;
+            if (fianza is not null && c.Garantia > 0) fianza += $" y garantía adicional de {TextosContrato.Cifra(c.Garantia)} € ({TextosContrato.Mensualidades(c.GarantiaMensualidades)})";
+            Linea("Fianza", Dato(fianza, faltaRenta));
+            var gastos = ConceptoGasto.Todos.Where(g => c.ConceptosArrendatario.Contains(g.Codigo, StringComparer.OrdinalIgnoreCase)).Select(g => g.Texto).ToList();
+            Linea("Gastos a cuenta del arrendatario", Dato(gastos.Count == 0 ? "ninguno" : TextosContrato.Capitalizar(TextosContrato.Lista(gastos)), null));
+        }
+
+        /// <summary>
+        /// Móvil y correo de cada persona que interviene (arrendatarios, quien firma por una empresa y avalistas), solo los que tienen alguno
+        /// (propietario 2026-12-10 10:12): «Nombre (móvil 600 000 000, correo a@b.es); …». Sin ninguno, «no se han facilitado».
+        /// </summary>
+        private string ContactosIntervinientes(List<(PersonaContrato P, TerceroContrato T)> arr, List<(PersonaContrato P, TerceroContrato T)> av)
+        {
+            var personas = new List<TerceroContrato>();
+            foreach (var (p, t) in arr)
+            {
+                personas.Add(t);
+                if (t.EsEmpresa && d.Tercero(p.IdTerceroRepresentante) is { } rep) personas.Add(rep);
+            }
+            personas.AddRange(av.Select(x => x.T));
+            var partes = personas.DistinctBy(t => t.Id).Select(t =>
+            {
+                var datos = new[] { string.IsNullOrWhiteSpace(t.Movil) ? null : "móvil " + t.Movil.Trim(), string.IsNullOrWhiteSpace(t.Email) ? null : "correo " + t.Email.Trim() }.OfType<string>().ToList();
+                return datos.Count == 0 ? null : $"{t.Nombre} ({string.Join(", ", datos)})";
+            }).OfType<string>().ToList();
+            return partes.Count == 0 ? "no se han facilitado" : string.Join("; ", partes);
         }
 
         /// <summary>Sustituye los marcadores {Campo} del texto de una cláusula por sus datos.</summary>
@@ -289,6 +345,7 @@ public static partial class ComposicionContrato
                 "EmailArrendador" => Dato(s.Email, FaltaSociedad("Correo de la sociedad (cuenta de correo del ejercicio)", "Email")),
                 "ContactosArrendatarios" => Dato(Contactos(arr.Select(x => x.T)), FaltaContrato("Al menos un arrendatario", "Arrendatarios")),
                 "ContactosAvalistas" => Dato(Contactos(av.Select(x => x.T)), null),
+                "ContactosIntervinientes" => Dato(ContactosIntervinientes(arr, av), null),
                 "CedulaHabitabilidad" => Dato(a?.CedulaHabitabilidad, FA("Cédula de habitabilidad", "CedulaHabitabilidad")),
                 "CertificadoEnergetico" => Dato(a?.CertificadoEnergetico, FA("Certificado energético", "CertificadoEnergetico")),
                 "LetraConsumo" => Dato(a?.LetraConsumo, FA("Letra de consumo del certificado energético", "LetraConsumo")),

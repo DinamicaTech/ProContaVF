@@ -161,7 +161,9 @@ public sealed class ServicioContratos
             var iban = await s.EscalarAsync("SELECT TOP 1 IBAN FROM Clientes WHERE IdTercero = ? AND IBAN IS NOT NULL ORDER BY Activo, IdCliente", id) as string;
             var correo = t.Email ?? await s.EscalarAsync("SELECT TOP 1 Valor FROM DatosContacto WHERE IdTercero = ? AND Tipo = 'EMAIL' AND Activo = True ORDER BY EnvioFacturas, IdDatoContacto", id) as string;
             var tel = t.Telefono ?? await s.EscalarAsync("SELECT TOP 1 Valor FROM DatosContacto WHERE IdTercero = ? AND Tipo = 'TELEFONO' AND Activo = True ORDER BY IdDatoContacto", id) as string;
-            terceros[id] = t with { Iban = FormatoIban(iban), Email = Limpio(correo), Telefono = Limpio(tel) };
+            var telefonos = (await s.ConsultarAsync("SELECT Valor, Etiqueta FROM DatosContacto WHERE IdTercero = ? AND Tipo = 'TELEFONO' AND Activo = True ORDER BY IdDatoContacto",
+                f => (Valor: f.Texto("Valor"), Etiqueta: f.Texto("Etiqueta")), id)).ToList();
+            terceros[id] = t with { Iban = FormatoIban(iban), Email = Limpio(correo), Telefono = Limpio(tel), Movil = Movil(t.Telefono, telefonos) };
         }
 
         string? clase = null;
@@ -264,12 +266,17 @@ public sealed class ServicioContratos
         f.FormaDePago = c.FormaDePago ?? f.FormaDePago;
         f.TipoRetencion = c.ConIva ? c.PorcentajeRetencion : 0m;
         f.Descripcion = $"Alquiler {(tipo?.EsLocal == true ? "del local" : "de la vivienda")} {activo?.Nombre ?? ""} del {MarcadoresPeriodo.Inicio} al {MarcadoresPeriodo.Fin}".Replace("  ", " ");
+        // Primera cuota (propietario 2026-12-10 10:12): si el contrato no empieza el día 1, la programada nace con la primera cuota prorrateada y su
+        // periodo (del inicio al fin de ese mes), se genera esa primera factura en borrador y la programada pasa a la renta mensual normal, con la
+        // próxima emisión el día 1 del mes siguiente. Si empieza el día 1, la programada nace ya con la renta normal y su primera factura (la del mes
+        // de inicio) también se genera en borrador: así todo contrato nuevo deja su primera factura preparada y la programada sigue con el mes siguiente.
+        var prorrata = c.PrimeraCuotaProrrateada && c.PrimeraCuota is not null;
         var linea = new LineaFacturaVenta
         {
             Nombre = "Alquiler",
-            Descripcion = $"Renta mensual ({c.Rotulo})",
+            Descripcion = prorrata ? DescripcionPrimeraCuota(c) : $"Renta mensual ({c.Rotulo})",
             Cantidad = 1m,
-            PrecioUnitario = c.Renta ?? 0m,
+            PrecioUnitario = (prorrata ? c.PrimeraCuota : c.Renta) ?? 0m,
             TipoIva = c.ConIva ? c.PorcentajeIva : 0m,
             CausaExencion = c.ConIva ? null : "E1",
             CalificacionOperacion = "S1",
@@ -279,16 +286,27 @@ public sealed class ServicioContratos
         f.AnadirLinea(linea);
         p.Periodicidad = Periodicidad.Mensual;
         p.FechaInicio = c.FechaInicio?.Date;
-        p.DiaEmision = 1;
         p.IndiceRevision = string.IsNullOrEmpty(c.Indice) ? null : c.Indice;
         p.FechaProximaRevision = c.FechaPrimeraRevision;
-        ServicioProgramadas.ProponerPeriodo(p);
+        if (prorrata)
+        {
+            // Sin día de emisión, la primera emisión es la propia fecha de inicio, y su periodo, del inicio al fin de mes.
+            p.DiaEmision = null;
+            f.FechaInicioValidez = c.FechaInicio!.Value.Date;
+            f.FechaFinValidez = c.FinPrimeraCuota;
+        }
+        else
+        {
+            p.DiaEmision = 1;
+            ServicioProgramadas.ProponerPeriodo(p);
+        }
         p.Activa = true;
 
         var anotacion = $"Creada desde el contrato {c.Rotulo}";
         var r = await _programadas.GuardarAsync(p, actor, anotacion);
         string aviso;
-        if (r.Guardada) aviso = $"He creado la factura programada {r.Programada!.Rotulo}, activa: mensual, el día 1, desde el {c.FechaInicio:dd/MM/yyyy}.";
+        var activa = r.Guardada;
+        if (activa) aviso = $"He creado la factura programada {r.Programada!.Rotulo}: mensual, el día 1.";
         else
         {
             var motivos = r.Incidencias.Select(i => i.Mensaje).Distinct().ToList();
@@ -303,8 +321,51 @@ public sealed class ServicioContratos
         var idp = r.Programada!.IdFacturaProgramada;
         await _bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ContratosAlquiler SET IdFacturaProgramada = ? WHERE IdContratoAlquiler = ? AND IdFacturaProgramada IS NULL", idp, c.Id));
         c.IdFacturaProgramada = idp;
+
+        // Primera factura en borrador (solo si la programada está activa: una pausada no genera).
+        string? generada = null;
+        string? problema = activa ? null : "la programada está pausada";
+        if (activa)
+        {
+            var lote = await _programadas.GenerarAsync(contexto, c.FechaInicio!.Value.Date, [idp], actor);
+            if (!lote.EsCorrecto) problema = string.Join(" ", lote.Errores.Select(e => e.Mensaje));
+            else if (lote.Valor.Facturas.FirstOrDefault() is { } fg) generada = fg.Rotulo;
+            else problema = string.Join(" ", lote.Valor.Incidencias);
+        }
+        if (generada is not null)
+            aviso += $" He generado en borrador su primera factura ({generada}{(prorrata ? $", primera cuota de {TextosContrato.Cifra(c.PrimeraCuota!.Value)} € por {c.DiasPrimeraCuota} días" : "")}).";
+
+        if (prorrata)
+        {
+            // La programada pasa a la renta normal. Con la primera factura hecha, sigue el mes siguiente (inicio en el día 1 del mes de inicio, ya
+            // con un vencimiento generado); sin ella, empieza directamente el día 1 del mes siguiente y la primera cuota queda por hacer a mano.
+            var q = (await _programadas.ObtenerAsync(idp))!;
+            var mes = new DateTime(c.FechaInicio!.Value.Year, c.FechaInicio.Value.Month, 1);
+            q.FechaInicio = generada is not null ? mes : mes.AddMonths(1);
+            q.DiaEmision = 1;
+            foreach (var l in q.Plantilla.Lineas.Where(l => l.Descripcion == DescripcionPrimeraCuota(c)))
+            {
+                l.PrecioUnitario = c.Renta ?? 0m;
+                l.Descripcion = $"Renta mensual ({c.Rotulo})";
+            }
+            ServicioProgramadas.ProponerPeriodo(q);
+            var normal = await _programadas.GuardarAsync(q, actor, "Pasa a la renta mensual normal después de la primera cuota");
+            if (!normal.Guardada)
+                aviso += " No he podido pasar la programada a la renta mensual normal: " + string.Join(" ", normal.Incidencias.Select(i => i.Mensaje).Distinct()) +
+                         " Cámbiala a mano en Facturación › Facturas programadas.";
+            else aviso += $" Las cuotas siguientes, de {TextosContrato.Cifra(c.Renta ?? 0m)} €, se emiten desde el 01/{mes.AddMonths(1):MM/yyyy}.";
+            if (generada is null)
+                aviso += $" La primera cuota ({TextosContrato.Cifra(c.PrimeraCuota!.Value)} €, del {c.FechaInicio:dd/MM/yyyy} al {c.FinPrimeraCuota:dd/MM/yyyy}) no se ha generado " +
+                         $"porque {problema}: hazla a mano en Ventas › Facturas.";
+        }
+        else if (generada is null && activa)
+            aviso += $" No he podido generar su primera factura ({problema}); se generará con las demás en Facturas programadas.";
         return aviso;
     }
+
+    /// <summary>Texto de la línea de la primera cuota: «Primera cuota: 19 de 31 días (C-0001)».</summary>
+    private static string DescripcionPrimeraCuota(ContratoAlquiler c) =>
+        $"Primera cuota: {c.DiasPrimeraCuota} de {DateTime.DaysInMonth(c.FechaInicio!.Value.Year, c.FechaInicio.Value.Month)} días ({c.Rotulo})";
 
     /// <summary>Elimina el contrato. Su factura programada y sus documentos se quedan (se eliminan desde sus pantallas).</summary>
     public async Task<Resultado> EliminarAsync(int id, int versionLeida)
@@ -432,6 +493,25 @@ public sealed class ServicioContratos
     }
 
     private static bool EsEmpresa(string? tipoPersona) => string.Equals(tipoPersona?.Trim(), "JURIDICA", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Móvil del tercero para las notificaciones (propietario 2026-12-10 10:12): el teléfono de contacto etiquetado «móvil» o, si no, el primero
+    /// (de la ficha o de sus datos de contacto) que empieza por 6 o 7 tras quitar el prefijo 34; si no tiene ninguno, null.
+    /// </summary>
+    internal static string? Movil(string? telefonoFicha, IEnumerable<(string? Valor, string? Etiqueta)> contactos)
+    {
+        var lista = contactos.ToList();
+        if (lista.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.Valor) && (x.Etiqueta ?? "").Replace("ó", "o").Contains("movil", StringComparison.OrdinalIgnoreCase)) is { Valor: { } m })
+            return m.Trim();
+        foreach (var v in new[] { telefonoFicha }.Concat(lista.Select(x => x.Valor)))
+        {
+            var digitos = new string((v ?? "").Where(char.IsDigit).ToArray());
+            if (digitos.StartsWith("0034", StringComparison.Ordinal)) digitos = digitos[4..];
+            else if (digitos.Length == 11 && digitos.StartsWith("34", StringComparison.Ordinal)) digitos = digitos[2..];
+            if (digitos.Length == 9 && digitos[0] is '6' or '7') return v!.Trim();
+        }
+        return null;
+    }
 
     private static string? Limpio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

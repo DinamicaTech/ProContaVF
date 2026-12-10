@@ -49,6 +49,32 @@ public sealed class ContratosTests
         Assert.Null(c.FechaPrimeraRevision);
     }
 
+    [Theory]
+    // Propietario 2026-12-10 10:12: renta × días desde el inicio hasta fin de mes (ambos incluidos) / días del mes, al céntimo (AwayFromZero).
+    [InlineData(2027, 1, 13, 19, 478.06)]   // enero, 31 días: 780 × 19 / 31 = 478,0645…
+    [InlineData(2027, 2, 15, 14, 390.00)]   // febrero, 28 días: 780 × 14 / 28
+    [InlineData(2028, 2, 15, 15, 403.45)]   // febrero bisiesto, 29 días: 780 × 15 / 29 = 403,448…
+    [InlineData(2027, 4, 16, 15, 390.00)]   // abril, 30 días: 780 × 15 / 30
+    [InlineData(2027, 4, 30, 1, 26.00)]     // último día del mes: un día
+    public void Primera_cuota_prorrateada_por_dias_del_mes(int anio, int mes, int dia, int dias, decimal esperada)
+    {
+        var c = new ContratoAlquiler { FechaInicio = new DateTime(anio, mes, dia), Renta = 780m };
+        Assert.True(c.PrimeraCuotaProrrateada);
+        Assert.Equal(dias, c.DiasPrimeraCuota);
+        Assert.Equal(esperada, c.PrimeraCuota);
+        Assert.Equal(new DateTime(anio, mes, DateTime.DaysInMonth(anio, mes)), c.FinPrimeraCuota);
+    }
+
+    [Fact]
+    public void Sin_prorrata_si_empieza_el_dia_1()
+    {
+        var c = new ContratoAlquiler { FechaInicio = new DateTime(2027, 1, 1), Renta = 780m };
+        Assert.False(c.PrimeraCuotaProrrateada);
+        Assert.Equal(780m, c.PrimeraCuota);
+        c.Renta = null;
+        Assert.Null(c.PrimeraCuota);
+    }
+
     // ---------- composición ----------
 
     private static TipoContrato Vivienda => new(1, "vivienda", "Alquiler de vivienda", "Contrato de arrendamiento de vivienda", "la vivienda", "como vivienda habitual", ["VIVIENDA"],
@@ -174,12 +200,77 @@ public sealed class ContratosTests
         var doc = ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));
         // Requisito del propietario 2026-12-09 20:10: la empresa sale «representada por» otro tercero persona física, con su DNI, y firma esa persona.
         Assert.Contains("Inquilinos Sintéticos SL, con NIF B87654323 y domicilio en Calle Dos 2, representada por Laura Representante, con DNI 22222222J", doc.TextoPlano);
-        Assert.Equal(["Laura Representante, por Inquilinos Sintéticos SL"], doc.Firmas.Single(f => f.Papel == "La parte arrendataria").Lineas);
+        Assert.Equal(["Laura Representante", "en representación de Inquilinos Sintéticos SL"], doc.Firmas.Single(f => f.Papel == "Por la parte arrendataria").Lineas);
         Assert.DoesNotContain(doc.Faltan, f => f.Campo == "Representante");
 
         var sinRepresentante = ComposicionContrato.Componer(Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 101)), Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));
         Assert.Contains(sinRepresentante.Faltan, f => f.Origen == OrigenDato.Contrato && f.Campo == "Representante");
     }
+
+    [Fact]
+    public void Resumen_y_un_recuadro_de_firma_por_persona()
+    {
+        var c = Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 100), new PersonaContrato(PapelesContrato.Arrendatario, 101, 102), new PersonaContrato(PapelesContrato.Avalista, 200));
+        c.FechaInicio = new DateTime(2027, 1, 13);
+        c.DuracionAnios = 5;
+        c.ConceptosArrendatario = ["IBI"];
+        var doc = ComposicionContrato.Componer(c, Biblioteca(), Datos(Vivienda, ClasesFormaPago.Recibo));
+        var texto = doc.TextoPlano;
+        var resumen = texto.IndexOf("Resumen del contrato", StringComparison.Ordinal);
+        Assert.True(resumen > texto.IndexOf("Y en prueba de conformidad", StringComparison.Ordinal));
+        Assert.Contains("Fecha de inicio: 13 de enero de 2027", texto);
+        Assert.Contains("Fecha de fin: 13 de enero de 2032", texto);
+        Assert.Contains("Importe de la primera cuota: 478,06 €, del 13 al 31 de enero de 2027 (19 de 31 días)", texto);
+        Assert.Contains("Importe de las cuotas restantes: 780,00 € mensuales", texto);
+        Assert.Contains("Fianza: 780,00 €", texto);
+        Assert.Contains("Gastos a cuenta del arrendatario: ", texto);
+
+        // Sociedad, persona física, quien firma por la empresa y avalista: cuatro recuadros, cada uno con nombre y calidad.
+        Assert.Equal(["Por la parte arrendadora", "La parte arrendataria", "Por la parte arrendataria", "Avalista"], doc.Firmas.Select(f => f.Papel));
+        Assert.Equal(["Ana Administradora", "en representación de Sociedad Sintética SL"], doc.Firmas[0].Lineas);
+        Assert.Equal(["Pedro Inquilino", "DNI 11111111H"], doc.Firmas[1].Lineas);
+
+        var html = SalidaContrato.Html(doc);
+        Assert.Contains("Resumen del contrato", html);
+        Assert.Equal(4, html.Split("class=\"caja\"").Length - 1);
+        Assert.Contains(".caja{width:5cm;height:3cm", html);
+        using var word = new MemoryStream(SalidaContrato.Word(doc));
+        using var w = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(word, false);
+        var cuerpo = w.MainDocumentPart!.Document.Body!;
+        Assert.Contains("Resumen del contrato", cuerpo.InnerText);
+        var cajas = cuerpo.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableRowHeight>().Where(h => h.Val?.Value == 1701).ToList();
+        Assert.Equal(2, cajas.Count);                                    // dos filas de recuadros (tres y uno)
+        Assert.Equal(4, cuerpo.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableCellBorders>().Count());
+    }
+
+    [Fact]
+    public void Notificaciones_con_movil_y_correo_de_quien_los_tiene()
+    {
+        var b = new BibliotecaContratos([Vivienda], [new BloqueContrato(10, "fin", "Notificaciones", 1)],
+            [new ClausulaBiblioteca(1, "NOTIF", 10, ClasesClausula.Fija, "Notificaciones", "Contactos: {ContactosIntervinientes}.", [], null, true, 1)]);
+        var d = Datos(Vivienda, ClasesFormaPago.Recibo);
+        var terceros = new Dictionary<int, TerceroContrato>(d.Terceros)
+        {
+            [100] = d.Terceros[100] with { Movil = "600000001" },
+            [102] = d.Terceros[102] with { Email = "laura@ejemplo.test" },
+            [200] = d.Terceros[200] with { Movil = "+34 700 000 002", Email = "aval@ejemplo.test" },
+        };
+        var c = Contrato(Vivienda, new PersonaContrato(PapelesContrato.Arrendatario, 100), new PersonaContrato(PapelesContrato.Arrendatario, 101, 102),
+            new PersonaContrato(PapelesContrato.Avalista, 200), new PersonaContrato(PapelesContrato.Avalista, 201));
+        var doc = ComposicionContrato.Componer(c, b, d with { Terceros = terceros });
+        Assert.Contains("Contactos: Pedro Inquilino (móvil 600000001, correo pedro@ejemplo.test); Laura Representante (correo laura@ejemplo.test); " +
+                        "Avalista Primero (móvil +34 700 000 002, correo aval@ejemplo.test).", doc.TextoPlano);
+        Assert.DoesNotContain("Avalista Segundo (", doc.TextoPlano);   // sin móvil ni correo: se omite, sin «falta»
+        Assert.DoesNotContain(doc.Faltan, f => f.Etiqueta.Contains("Avalista Segundo"));
+    }
+
+    [Theory]
+    [InlineData("612 345 678", null, null, "612 345 678")]
+    [InlineData("932000000", "+34 699 111 222", null, "+34 699 111 222")]
+    [InlineData("932000000", "915000000", "Móvil", "915000000")]
+    [InlineData("932000000", null, null, null)]
+    public void Movil_por_etiqueta_o_por_prefijo(string ficha, string? contacto, string? etiqueta, string? esperado) =>
+        Assert.Equal(esperado, ServicioContratos.Movil(ficha, contacto is null ? [] : [(contacto, etiqueta)]));
 
     [Fact]
     public void Faltan_dicen_donde_se_completa_cada_dato()

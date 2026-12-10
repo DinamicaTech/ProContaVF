@@ -436,15 +436,28 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public ActivoElegible? Activo { get => _activo; set { if (Fijar(ref _activo, value)) { Cambiado(datos: true); Avisar(nameof(Subtitulo)); } } }
     public string LugarFirma { get => _lugar; set => Editar(ref _lugar, value); }
     public string FechaFirma { get => _firma; set => Editar(ref _firma, value); }
-    public string FechaInicio { get => _inicio; set { if (Editar(ref _inicio, value)) Avisar(nameof(Vencimiento), nameof(TextoProgramada)); } }
+    public string FechaInicio { get => _inicio; set { if (Editar(ref _inicio, value)) Avisar(nameof(Vencimiento), nameof(TextoProgramada), nameof(TextoPrimeraCuota)); } }
     public string Duracion { get => _duracion; set { if (Editar(ref _duracion, value)) Avisar(nameof(Vencimiento)); } }
     public string Vencimiento => Construir().FechaVencimiento is { } v ? TextosContrato.FechaLarga(v) : "—";
     public string MesesObligado { get => _obligado; set => Editar(ref _obligado, value); }
     public string DiasPreaviso { get => _preaviso; set => Editar(ref _preaviso, value); }
     public string DiasAvisoNoProrroga { get => _noProrroga; set => Editar(ref _noProrroga, value); }
-    public string Renta { get => _renta; set { if (Editar(ref _renta, value)) Avisar(nameof(TextoFianza), nameof(TextoProgramada)); } }
+    public string Renta { get => _renta; set { if (Editar(ref _renta, value)) Avisar(nameof(TextoFianza), nameof(TextoProgramada), nameof(TextoPrimeraCuota)); } }
     public FormaPagoContrato? FormaPago { get => _forma; set { if (Fijar(ref _forma, value)) { Cambiado(datos: true); Avisar(nameof(TextoProgramada)); } } }
     public OpcionContrato Indice { get => _indice; set { if (value is not null && Fijar(ref _indice, value)) { Cambiado(); Avisar(nameof(TextoProgramada)); } } }
+    /// <summary>Primera cuota (sin IVA): la renta entera si empieza el día 1; si no, prorrateada por los días que quedan del mes de inicio.</summary>
+    public string TextoPrimeraCuota
+    {
+        get
+        {
+            var c = Construir();
+            if (c.PrimeraCuota is not decimal p) return "—";
+            return c.PrimeraCuotaProrrateada
+                ? $"{Formatos.Importe(p)} ({c.DiasPrimeraCuota} de {DateTime.DaysInMonth(c.FechaInicio!.Value.Year, c.FechaInicio.Value.Month)} días)"
+                : $"{Formatos.Importe(p)} (mes completo)";
+        }
+    }
+
     public string TextoIva => _tipo is null ? "" : _tipo.ConIva
         ? $"IVA {TextosContrato.Porcentaje(_original.PorcentajeIva)} % · retención {TextosContrato.Porcentaje(_original.PorcentajeRetencion)} %"
         : "Exenta de IVA";
@@ -475,7 +488,10 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
             var c = Construir();
             var r = c.Renta ?? 0m;
             var total = c.ConIva ? r + Math.Round(r * c.PorcentajeIva / 100m, 2) - Math.Round(r * c.PorcentajeRetencion / 100m, 2) : r;
-            return $"Mensual, día 1, desde {(c.FechaInicio is { } i ? Formatos.Fecha(i) : "—")} · {Formatos.Importe(r)}" + (c.ConIva ? $" + IVA − retención = {Formatos.Importe(total)}" : "") +
+            var primera = c.PrimeraCuotaProrrateada && c.PrimeraCuota is decimal pc
+                ? $"Primera factura en borrador con la primera cuota de {Formatos.Importe(pc)} (del {Formatos.Fecha(c.FechaInicio!.Value)} al {Formatos.Fecha(c.FinPrimeraCuota!.Value)}); después, mensual, día 1, desde el {Formatos.Fecha(c.FinPrimeraCuota.Value.AddDays(1))}"
+                : $"Primera factura en borrador; mensual, día 1, desde {(c.FechaInicio is { } i ? Formatos.Fecha(i) : "—")}";
+            return $"{primera} · {Formatos.Importe(r)}" + (c.ConIva ? $" + IVA − retención = {Formatos.Importe(total)}" : "") +
                    $" · {_forma?.Descripcion ?? "sin forma de pago"} · " + (string.IsNullOrEmpty(c.Indice) ? "sin revisión" : $"revisión {c.Indice} desde {(c.FechaPrimeraRevision is { } f ? Formatos.Fecha(f) : "—")}");
         }
     }
@@ -565,7 +581,7 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         Faltan.Clear();
         foreach (var f in _documento.Faltan) Faltan.Add(new FaltaContratoVM(f, new ComandoDelegado(() => IrAFalta(f))));
         Avisar(nameof(Documento), nameof(ResumenDocumento), nameof(NumeroFaltan), nameof(HayFaltan), nameof(TextoPestanaFaltan), nameof(InfoPie), nameof(Subtitulo), nameof(TextoIva), nameof(TextoFianza),
-            nameof(TextoProgramada), nameof(EsLocal), nameof(EsVivienda), nameof(TextoEstadoContrato), nameof(TextoGenerado), nameof(Titulo), nameof(TieneProgramada), nameof(PuedeCrearProgramada));
+            nameof(TextoProgramada), nameof(TextoPrimeraCuota), nameof(EsLocal), nameof(EsVivienda), nameof(TextoEstadoContrato), nameof(TextoGenerado), nameof(Titulo), nameof(TieneProgramada), nameof(PuedeCrearProgramada));
         DocumentoCambiado?.Invoke();
     }
 

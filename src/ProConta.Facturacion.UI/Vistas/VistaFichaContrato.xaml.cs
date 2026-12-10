@@ -101,28 +101,22 @@ public partial class VistaFichaContrato : UserControl
             fd.Blocks.Add(par);
         }
 
-        // Firmas, en dos columnas.
-        var tabla = new Table { CellSpacing = 12, Margin = new Thickness(0, 24, 0, 0) };
-        tabla.Columns.Add(new TableColumn());
-        tabla.Columns.Add(new TableColumn());
+        // Firmas: un recuadro de unos 5 × 3 cm por persona, tres por fila (como en el PDF y el Word).
+        const double Cm = 96 / 2.54;
+        var tabla = new Table { CellSpacing = 0.8 * Cm, Margin = new Thickness(0, 18, 0, 0) };
+        for (var k = 0; k < 3; k++) tabla.Columns.Add(new TableColumn { Width = new GridLength(5 * Cm) });
         var grupo = new TableRowGroup();
-        for (var i = 0; i < doc.Firmas.Count; i += 2)
+        for (var i = 0; i < doc.Firmas.Count; i += 3)
         {
             var fila = new TableRow();
-            for (var j = i; j < i + 2; j++)
+            foreach (var f in doc.Firmas.Skip(i).Take(3))
             {
                 var celda = new TableCell();
-                if (j < doc.Firmas.Count)
-                {
-                    var f = doc.Firmas[j];
-                    var par = new Paragraph { TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 0, 0, 0) };
-                    par.Inlines.Add(new Run(f.Papel) { FontWeight = FontWeights.Bold });
-                    par.Inlines.Add(new LineBreak());
-                    par.Inlines.Add(new LineBreak());
-                    par.Inlines.Add(new LineBreak());
-                    foreach (var l in f.Lineas.Where(l => l.Length > 0)) { par.Inlines.Add(new Run(l)); par.Inlines.Add(new LineBreak()); }
-                    celda.Blocks.Add(par);
-                }
+                celda.Blocks.Add(new Paragraph(new Run(f.Papel) { FontWeight = FontWeights.Bold }) { TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 0, 0, 3), FontSize = 12 });
+                celda.Blocks.Add(new BlockUIContainer(new Border { Width = 5 * Cm, Height = 3 * Cm, BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left }));
+                var nombre = new Paragraph { TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 3, 0, 0), FontSize = 12 };
+                foreach (var l in f.Lineas.Where(l => l.Length > 0)) { if (nombre.Inlines.Count > 0) nombre.Inlines.Add(new LineBreak()); nombre.Inlines.Add(new Run(l)); }
+                celda.Blocks.Add(nombre);
                 fila.Cells.Add(celda);
             }
             grupo.Rows.Add(fila);

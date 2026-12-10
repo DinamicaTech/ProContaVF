@@ -28,6 +28,7 @@ public sealed class ContratosAccessTests : IDisposable
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "ProContaContratos-" + Guid.NewGuid().ToString("N"));
     private int _idInquilino;
     private int _idAvalista;
+    private int _idActivo;
 
     public void Dispose()
     {
@@ -73,6 +74,28 @@ public sealed class ContratosAccessTests : IDisposable
         var a = await repo.GuardarAsync(new Tercero { TipoPersona = TipoPersona.Fisica, NombrePersona = "Ana", PrimerApellido = "Avalista", Nif = "33333333P", Direccion = "Calle Tres 3", CodigoPostal = "08001", Poblacion = "Barcelona", Pais = "724" }, _actor);
         Assert.True(a.EsCorrecto, a.Error?.ToString());
         _idAvalista = a.Valor.IdTercero;
+
+        // Un piso con su subcuenta de ingreso por alquiler: la línea de la programada toma esa cuenta y la programada nace activa.
+        if (!(await Cuentas.ResolverAsync(_ctx, "752")).EsCorrecto)
+            Assert.True((await Cuentas.AltaAsync(_ctx, new AltaCuenta("752", "Arrendamientos", EsImputable: false))).EsCorrecto);
+        Assert.True((await Cuentas.AltaSubcuentaAsync(_ctx, "7520001", "Alquiler piso sintético")).EsCorrecto);
+        var ingreso = (await Cuentas.ResolverAsync(_ctx, "7520001")).Valor.IdIdentidadContable;
+        _idActivo = await Bd.EjecutarAsync(async s =>
+        {
+            var vivienda = Convert.ToInt32(await s.EscalarAsync("SELECT IdTipoActivo FROM TiposActivo WHERE Codigo = 'VIVIENDA'"));
+            await s.EjecutarAsync(
+                "INSERT INTO Activos (IdSociedad, IdTipoActivo, Codigo, Nombre, FechaAlta, Estado, EsAmortizable, CosteAdquisicionActual, AmortizacionAcumulada, DeterioroAcumulado, " +
+                "ValorContable, EstadoCalculo, EsAjeno, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "T01", vivienda, "PisoS", "Piso sintético", new DateTime(2020, 1, 1), (byte)1, true, 0m, 0m, 0m, 0m, (byte)0, false, 0);
+            var idActivo = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO TiposSubcuentaActivo (Nombre, Descripcion, Rol, EstaActivo) VALUES (?, ?, ?, ?)", "Alquiler [TOKEN]", "Alquiler", ReglasActivoLinea.RolIngresoAlquiler, true);
+            var tipoSub = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO PlantillasSubcuentasActivo (IdTipoActivo, IdTipoSubcuentaActivo, Prefijo, Orden, EstaActiva) VALUES (?, ?, ?, ?, ?)", vivienda, tipoSub, "7520", (short)9, true);
+            var plantilla = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO SubcuentasActivo (IdActivo, IdPlantillaSubcuentaActivo, IdIdentidadContable, FechaHoraCreacion) VALUES (?, ?, ?, ?)",
+                idActivo, plantilla, ingreso, new DateTime(2026, 1, 1));
+            return idActivo;
+        });
     }
 
     private async Task<ContratoAlquiler> NuevoAsync(ServicioContratos servicio, string tipo = "vivienda")
@@ -81,6 +104,7 @@ public sealed class ContratosAccessTests : IDisposable
         var c = await servicio.NuevoAsync("T01", biblioteca.Tipo(tipo)!);
         c.Renta = 780m;
         c.FechaInicio = new DateTime(2027, 1, 1);
+        c.IdActivo = _idActivo;
         c.Personas = [new PersonaContrato(PapelesContrato.Arrendatario, _idInquilino), new PersonaContrato(PapelesContrato.Avalista, _idAvalista)];
         return c;
     }
@@ -163,6 +187,50 @@ public sealed class ContratosAccessTests : IDisposable
             f => (f.Decimal("PrecioUnitario"), f.Fecha("FechaInicio")))));
         Assert.Equal(780m, p.Item1);
         Assert.Equal(new DateTime(2027, 1, 1), p.Item2);
+
+        // Empieza el día 1: sin prorrata; su primera factura (enero entero) sale en borrador una sola vez y la programada sigue con febrero.
+        var fact = Assert.Single(await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT EstadoFactura, FechaInicioValidez, FechaFinValidez FROM Facturas",
+            f => (Estado: f.Entero("EstadoFactura"), Desde: f.FechaNula("FechaInicioValidez"), Hasta: f.FechaNula("FechaFinValidez")))));
+        Assert.Equal((int)EstadoFactura.Borrador, fact.Estado);
+        Assert.Equal(new DateTime(2027, 1, 1), fact.Desde);
+        Assert.Equal(new DateTime(2027, 1, 31), fact.Hasta);
+        Assert.Equal(1, await Contar("SELECT FacturasGeneradas FROM FacturasProgramadas"));
+    }
+
+    [Fact]
+    public async Task Inicio_a_mitad_de_mes_primera_cuota_prorrateada_en_borrador_y_luego_renta_normal()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var c = await NuevoAsync(servicio);
+        c.FechaInicio = new DateTime(2027, 1, 13);
+        var r = await servicio.GuardarAsync(c, _actor, _ctx);
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores.Select(e => e.Mensaje)));
+        Assert.Contains("478,06", r.Valor.AvisoProgramada);
+        Assert.True(r.Valor.AvisoProgramada!.Contains("en borrador su primera factura"), r.Valor.AvisoProgramada);
+
+        // Primera factura en borrador: 780 × 19 / 31 = 478,06, del 13 al 31 de enero.
+        var fact = Assert.Single(await Bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT f.EstadoFactura, f.FechaInicioValidez, f.FechaFinValidez, f.Descripcion, l.PrecioUnitario FROM Facturas AS f INNER JOIN LineasFactura AS l ON l.IdFactura = f.IdFactura",
+            f => (Estado: f.Entero("EstadoFactura"), Desde: f.FechaNula("FechaInicioValidez"), Hasta: f.FechaNula("FechaFinValidez"), Texto: f.Texto("Descripcion"), Precio: f.Decimal("PrecioUnitario")))));
+        Assert.Equal((int)EstadoFactura.Borrador, fact.Estado);
+        Assert.Equal(478.06m, fact.Precio);
+        Assert.Equal(new DateTime(2027, 1, 13), fact.Desde);
+        Assert.Equal(new DateTime(2027, 1, 31), fact.Hasta);
+        Assert.Contains("del 13/01/2027 al 31/01/2027", fact.Texto);
+
+        // La programada queda con la renta normal y su próxima emisión el 1 de febrero, para febrero.
+        var prog = (await new ServicioProgramadas(Bd, new ServicioSociedadesAccess(Bd), null!, reloj: _reloj).ObtenerAsync(r.Valor.Contrato.IdFacturaProgramada!.Value))!;
+        Assert.Equal(780m, Assert.Single(prog.Plantilla.Lineas).PrecioUnitario);
+        Assert.Equal(new DateTime(2027, 2, 1), prog.ProximaCalculada);
+        Assert.Equal((new DateTime(2027, 2, 1), new DateTime(2027, 2, 28)), prog.Periodo(prog.FacturasGeneradas) is ({ } d, { } h) ? (d, h) : default);
+
+        // Guardar de nuevo no crea otra programada ni otra factura.
+        var leido = (await servicio.CargarAsync(r.Valor.Contrato.Id))!;
+        Assert.True((await servicio.GuardarAsync(leido, _actor, _ctx)).EsCorrecto);
+        await servicio.CrearProgramadaAsync(leido, _actor, _ctx);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasProgramadas"));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Facturas"));
     }
 
     [Fact]
