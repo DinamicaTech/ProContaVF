@@ -527,6 +527,38 @@
                       <TextBox Text="{Binding Tributo, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="120" TextAlignment="Right" ToolTip="Importe anual del tributo metropolitano" />
                     </StackPanel>
                   </WrapPanel>
+                  <WrapPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Superficie útil (m²)" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding SuperficieUtil, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
+                               ToolTip="Metros cuadrados útiles; salen en el apartado Manifiestan de los contratos de alquiler" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Superficie construida (m²)" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding SuperficieConstruida, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
+                               ToolTip="Metros cuadrados construidos; salen en los contratos de alquiler de vivienda" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Cédula de habitabilidad" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding Cedula, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
+                               ToolTip="Número de la cédula; el contrato de vivienda dice que se entrega copia" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Certificado energético" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding Certificado, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
+                               ToolTip="Número de registro del certificado de eficiencia energética" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Consumo" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding LetraConsumo, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
+                               ToolTip="Letra de consumo de energía del certificado, de la A a la G" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Emisiones" Style="{StaticResource Rotulo}" />
+                      <TextBox Text="{Binding LetraEmisiones, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
+                               ToolTip="Letra de emisiones de CO₂ del certificado, de la A a la G" />
+                    </StackPanel>
+                  </WrapPanel>
                 </StackPanel>
               </Border>
 

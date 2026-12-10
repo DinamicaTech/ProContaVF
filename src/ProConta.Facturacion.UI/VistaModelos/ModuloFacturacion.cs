@@ -78,6 +78,15 @@ public interface IDialogosFacturacion : IDialogosBase
 
     /// <summary>Copia un texto al portapapeles de Windows; devuelve si se ha podido.</summary>
     bool CopiarTexto(string texto) => false;
+
+    /// <summary>Editor de cláusula de contrato (del tipo o propia); devuelve si se acepta (con «Quitar del tipo», <c>editor.Quitar</c>).</summary>
+    bool EditarClausula(EditorClausulaVM editor) => false;
+
+    /// <summary>Pide un texto de una línea (título de sección, nombre de tipo); null si se cancela.</summary>
+    string? PedirTexto(string titulo, string explicacion, string etiqueta, string actual, string textoAceptar, int maximo) => null;
+
+    /// <summary>Tipo de contrato nuevo: nombre y tipo en que se basa (null: solo con Título, Reunidos y Manifiestan); null si se cancela.</summary>
+    (string Nombre, int? IdBase)? PedirTipoNuevo(IReadOnlyList<ProConta.Facturacion.Contratos.TipoContrato> tipos, ProConta.Facturacion.Contratos.TipoContrato? actual) => null;
 }
 
 /// <summary>
@@ -177,6 +186,68 @@ public sealed class ModuloFacturacion
     }
 
     internal void RevisionesCerrado() => _revisiones = null;
+
+    // ---------- contratos de alquiler (facturacion/contratos) ----------
+
+    private ListadoContratosVM? _contratos;
+    private readonly List<FichaContratoVM> _fichasContrato = [];
+
+    /// <summary>Contratos de alquiler. Null, la pantalla no está disponible.</summary>
+    public ProConta.Facturacion.Contratos.ServicioContratos? Contratos { get; set; }
+
+    /// <summary>Abre la ficha de un activo (para completar los datos del inmueble que le faltan a un contrato). Null, no se ofrece.</summary>
+    public Action<int>? AbrirActivo { get; set; }
+
+    /// <summary>Abre (o activa) la pestaña Contratos.</summary>
+    public void AbrirContratos()
+    {
+        if (Contratos is null) return;
+        if (_contratos is not null)
+        {
+            _anfitrion.Activar(_contratos);
+            _ = _contratos.CargarAsync();
+            return;
+        }
+        _contratos = new ListadoContratosVM(this, Contratos);
+        _anfitrion.Abrir(_contratos);
+        _ = _contratos.CargarAsync();
+    }
+
+    internal void ContratosCerrado() => _contratos = null;
+
+    /// <summary>Abre un contrato nuevo sin guardar (de vivienda; el tipo se cambia en la ficha).</summary>
+    public void NuevoContrato()
+    {
+        if (Contratos is null) return;
+        var ficha = new FichaContratoVM(this, Contratos);
+        _fichasContrato.Add(ficha);
+        _anfitrion.Abrir(ficha);
+        _ = ficha.NuevoAsync();
+    }
+
+    /// <summary>Abre la ficha de un contrato (o activa su pestaña si ya está abierta).</summary>
+    public void AbrirContrato(int id)
+    {
+        if (Contratos is null) return;
+        if (_fichasContrato.FirstOrDefault(f => f.Id == id) is { } abierta)
+        {
+            _anfitrion.Activar(abierta);
+            return;
+        }
+        var ficha = new FichaContratoVM(this, Contratos);
+        _fichasContrato.Add(ficha);
+        _anfitrion.Abrir(ficha);
+        _ = ficha.CargarAsync(id);
+    }
+
+    internal void FichaContratoCerrada(FichaContratoVM ficha) => _fichasContrato.Remove(ficha);
+
+    internal void ContratoGuardado(FichaContratoVM ficha, bool eraNuevo) => _ = _contratos?.CargarAsync(ficha.Id);
+
+    internal void ContratoEliminado(int id)
+    {
+        foreach (var f in _fichasContrato.Where(f => f.Id == id).ToList()) { _fichasContrato.Remove(f); _anfitrion.Cerrar(f); }
+    }
 
     /// <summary>Ha cambiado alguna revisión (o los precios de una programada por ella): se refrescan las pantallas abiertas.</summary>
     internal void RevisionesCambiadas()

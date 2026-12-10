@@ -231,10 +231,12 @@ public sealed partial class ServicioActivos
             var a = await s.ConsultarPrimeroAsync(SelectActivos + "WHERE a.IdActivo = ? AND a.IdSociedad = ?", LeerActivo, idActivo, ctx.IdSociedad);
             if (a is null) return null;
             var inm = await s.ConsultarPrimeroAsync(
-                "SELECT ReferenciaCatastral, ValorCatastralSuelo, ValorCatastralConstruccion, PorcentajeConstruccion, PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano " +
-                "FROM ActivosInmuebles WHERE IdActivo = ?",
+                "SELECT ReferenciaCatastral, ValorCatastralSuelo, ValorCatastralConstruccion, PorcentajeConstruccion, PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano, " +
+                "SuperficieUtil, SuperficieConstruida, CedulaHabitabilidad, CertificadoEnergetico, LetraConsumo, LetraEmisiones FROM ActivosInmuebles WHERE IdActivo = ?",
                 f => new DatosInmueble(Vacio(f.Texto("ReferenciaCatastral")), f.DecimalNulo("ValorCatastralSuelo"), f.DecimalNulo("ValorCatastralConstruccion"),
-                    f.DecimalNulo("PorcentajeConstruccion"), f.DecimalNulo("PrecioAlquiler"), f.FechaNula("FechaInicioAlquiler"), f.DecimalNulo("TributoMetropolitano")), idActivo);
+                    f.DecimalNulo("PorcentajeConstruccion"), f.DecimalNulo("PrecioAlquiler"), f.FechaNula("FechaInicioAlquiler"), f.DecimalNulo("TributoMetropolitano"),
+                    f.DecimalNulo("SuperficieUtil"), f.DecimalNulo("SuperficieConstruida"), Vacio(f.Texto("CedulaHabitabilidad")), Vacio(f.Texto("CertificadoEnergetico")),
+                    Vacio(f.Texto("LetraConsumo")), Vacio(f.Texto("LetraEmisiones"))), idActivo);
             var plan = PlanDe(await PlanesAsync(s, ctx.IdSociedad), idActivo);
             var enlaces = await EnlacesAsync(s, ctx.IdSociedad, idActivo);
             var (_, codigoDe) = await CuentasEjercicioAsync(s, ctx.IdSociedadEjercicio);
@@ -383,14 +385,17 @@ public sealed partial class ServicioActivos
         if (!d.EsInmueble || d.Inmueble is not { } i) return;
         var total = (i.ValorSuelo ?? 0m) + (i.ValorConstruccion ?? 0m);
         object?[] valores = [i.ReferenciaCatastral, i.ValorSuelo, i.ValorConstruccion, i.ValorSuelo is null && i.ValorConstruccion is null ? null : total,
-            i.PorcentajeConstruccion, d.EsAjeno ? null : d.Coste, i.AlquilerMensual, i.InicioAlquiler, i.TributoMetropolitano, d.IdActivo];
+            i.PorcentajeConstruccion, d.EsAjeno ? null : d.Coste, i.AlquilerMensual, i.InicioAlquiler, i.TributoMetropolitano, i.SuperficieUtil, i.SuperficieConstruida,
+            i.CedulaHabitabilidad, i.CertificadoEnergetico, i.LetraConsumo, i.LetraEmisiones, d.IdActivo];
         var n = await s.EjecutarAsync(
             "UPDATE ActivosInmuebles SET ReferenciaCatastral = ?, ValorCatastralSuelo = ?, ValorCatastralConstruccion = ?, ValorCatastralTotal = ?, PorcentajeConstruccion = ?, " +
-            "CosteCompra = ?, PrecioAlquiler = ?, FechaInicioAlquiler = ?, TributoMetropolitano = ? WHERE IdActivo = ?", valores);
+            "CosteCompra = ?, PrecioAlquiler = ?, FechaInicioAlquiler = ?, TributoMetropolitano = ?, SuperficieUtil = ?, SuperficieConstruida = ?, CedulaHabitabilidad = ?, " +
+            "CertificadoEnergetico = ?, LetraConsumo = ?, LetraEmisiones = ? WHERE IdActivo = ?", valores);
         if (n == 0)
             await s.EjecutarAsync(
                 "INSERT INTO ActivosInmuebles (ReferenciaCatastral, ValorCatastralSuelo, ValorCatastralConstruccion, ValorCatastralTotal, PorcentajeConstruccion, CosteCompra, " +
-                "PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano, IdActivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", valores);
+                "PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano, SuperficieUtil, SuperficieConstruida, CedulaHabitabilidad, CertificadoEnergetico, LetraConsumo, " +
+                "LetraEmisiones, IdActivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", valores);
     }
 
     /// <summary>El plan que manda se actualiza (o se crea); sin amortización (o ajeno), se desactiva.</summary>
@@ -425,6 +430,12 @@ public sealed partial class ServicioActivos
         Inmueble = d.Inmueble is { } i ? i with
         {
             ReferenciaCatastral = Vacio(i.ReferenciaCatastral),
+            SuperficieUtil = i.SuperficieUtil is decimal su ? Math.Round(su, 2, MidpointRounding.AwayFromZero) : null,
+            SuperficieConstruida = i.SuperficieConstruida is decimal sc ? Math.Round(sc, 2, MidpointRounding.AwayFromZero) : null,
+            CedulaHabitabilidad = Vacio(i.CedulaHabitabilidad),
+            CertificadoEnergetico = Vacio(i.CertificadoEnergetico),
+            LetraConsumo = Vacio(i.LetraConsumo)?.ToUpperInvariant(),
+            LetraEmisiones = Vacio(i.LetraEmisiones)?.ToUpperInvariant(),
             PorcentajeConstruccion = i.PorcentajeConstruccion is decimal p ? Math.Round(p, 4, MidpointRounding.AwayFromZero) : null,
         } : null,
     };

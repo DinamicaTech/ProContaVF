@@ -56,6 +56,8 @@ public static class DuenosTablas
         Asignar("facturacion", "facturacion/conceptos", "Conceptos", "TiposConcepto");
         Asignar("facturacion", "facturacion/contratos", "Contratos", "LineasContrato", "EstadoContratoTerceros");
         Asignar("facturacion", "facturacion/programadas", "FacturasProgramadas", "FacturasProgramadasBak", "LineasFacturasProgramadas", "LotesFacturasProgramadas");
+        Asignar("facturacion", "facturacion/contratos", "TiposContrato", "BloquesContrato", "ClausulasContrato", "ContratosAlquiler", "ContratosAlquilerPersonas",
+            "ContratosAlquilerClausulas", "ContratosAlquilerClausulasPropias");
         Asignar("facturacion", "facturacion/contratos", "RevisionesRenta", "RevisionesRentaLineas", "IndicesRevisionRenta", "PlantillasAvisoRevision");
         Asignar("facturacion", "facturacion/reservas", "OrigenesVenta", "ReglasVenta", "VentasPorFacturar", "AlojamientosAvaibook", "ConexionesAvaibook");
         Asignar("facturacion", "facturacion/verifactu", "VeriFactuConfiguracion", "VeriFactuEnvios", "VeriFactuLotesEnvio", "VeriFactuRespuestas");

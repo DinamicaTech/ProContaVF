@@ -160,6 +160,7 @@ public static class CatalogoMigraciones
         MigracionesTerceros.ZonaFiscalTercero,
         MigracionesCompras.TiposFacturaCompra,
         MigracionesContabilidad.OrigenNumeroDocumento,
+        MigracionesContratos.ContratosAlquiler,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -329,6 +329,12 @@ public partial class VentanaPrincipal : Window
         _facturacion.Ventas = ventas;
         _facturacion.Avaibook = new ProConta.Facturacion.Ventas.ImportadorAvaibook(bd, ventas, clienteAvaibook, autorizador);
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
+        // Contratos de alquiler (facturacion/contratos/ficha-contratos 2026-12-09): ficha con documento en vivo, PDF y Word, y su factura programada.
+        _facturacion.Contratos = new ProConta.Facturacion.Contratos.ServicioContratos(bd, serviciosFacturacion.Programadas, autorizador)
+        {
+            HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18)),
+        };
+        _facturacion.AbrirActivo = id => _activos.AbrirFicha(id);
         // Al abrir: índices del INE (una vez al día) y revisiones de los próximos 50 días, sin bloquear la ventana; luego se refresca la tarjeta de Inicio.
         _facturacion.RevisionesActualizadas += () => _ = inicio.Modelo.Fase4?.RevisionesAsync();
         _ = PrepararRevisionesAsync(contexto.Contexto.IdSociedad, new Actor(sesion.NombreOperador), inicio.Modelo);
@@ -960,6 +966,9 @@ public partial class VentanaPrincipal : Window
                 abrirDocumentos, EsHija: true),
             new OpcionNavegacion("Ventas", Icono("doc"), true, false, "Facturas de venta: emitidas y borradores", abrirFacturas),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
+            new OpcionNavegacion("Contratos", null, true, false,
+                "Contratos de alquiler de vivienda y de local: datos, cláusulas y el documento en vivo; genera el PDF o el Word, lo guarda en Documentos y crea su factura programada",
+                new ComandoDelegado(() => _facturacion.AbrirContratos()), EsHija: true),
             new OpcionNavegacion("Facturas", null, true, false, "Listado de facturas y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),
             new OpcionNavegacion("Revisiones IPC/IRAV", null, true, false,
                 "Revisiones anuales de renta de las programadas por IPC o IRAV: índice del INE, avisos al inquilino (correo o a mano), aplazar y modificar el incremento",
@@ -1579,6 +1588,7 @@ public partial class VentanaPrincipal : Window
             case ProConta.Documentos.TiposEntidad.Tercero when v.IdEntidad is int id: _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.Documentos); return true;
             case ProConta.Documentos.TiposEntidad.Activo when v.IdEntidad is int id: _activos.AbrirFicha(id, ProConta.Activos.UI.ApartadoFicha.Documentos); return true;
             case ProConta.Documentos.TiposEntidad.FacturaVenta when v.IdEntidad is int id: _facturacion.AbrirFactura(id); return true;
+            case ProConta.Documentos.TiposEntidad.Contrato when v.IdEntidad is int id: _facturacion.AbrirContrato(id); return true;
             case ProConta.Documentos.TiposEntidad.FacturaCompra when v.IdEntidad is int id: _compras.AbrirFactura(id); return true;
             case ProConta.Documentos.TiposEntidad.Asiento when v.IdEntidad is int id: _ = _mayor.VerAsientoAsync(id); return true;
             case ProConta.Documentos.TiposEntidad.Modelo when v.Clave?.Split('|') is [var modelo, var anio, var periodo]:

@@ -13,7 +13,7 @@ using ProConta.UI.Base.Formato;
 namespace ProConta.Facturacion.UI.Vistas;
 
 /// <summary>Diálogos de facturación con <see cref="DialogoProConta"/>: elegir cliente, elegir concepto y asignar cuenta.</summary>
-public sealed class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Contabilidad.Cuentas.ICatalogoCuentas cuentas,
+public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Contabilidad.Cuentas.ICatalogoCuentas cuentas,
     ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste centros, Func<Window?> propietario) : IDialogosFacturacion
 {
     private Window? Propietario => propietario() ?? Application.Current?.MainWindow;

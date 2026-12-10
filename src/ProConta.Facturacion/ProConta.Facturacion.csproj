@@ -21,6 +21,8 @@
     <!-- Biblioteca VeriFactu de Irene Solutions (AGPL-3.0), fijada a una versión exacta: solo se actualiza a propósito, revisando cambios
          y pasando las pruebas de facturacion/verifactu (decisión 2026-11-30 10:26). La usa solo VeriFactu/ClienteAeatBiblioteca.cs. -->
     <PackageReference Include="VeriFactu" Version="[1.0.69]" />
+    <!-- Word de los contratos (facturacion/contratos/generacion): la misma versión que ya trae ClosedXML, sin paquetes nuevos. -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.1" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProConta.Facturacion.Tests" />
