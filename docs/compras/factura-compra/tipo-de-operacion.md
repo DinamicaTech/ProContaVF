@@ -30,6 +30,7 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-09 18:27 · Validado por el propietario (entregas 2 y 3, PR #316).
 - 2026-12-09 19:59 · Despacho de aduanas con el bloque DUA vacío (factura de Correos K00290626000366: el IVA de importación de 22,22 € quedó en un tramo al 0 % y el asiento lo llevó a gasto): cuando el tipo pasa a ser «Despacho de aduanas», elegido a mano o propuesto (al leer el PDF, al abrir una factura sin contabilizar o al volver a pulsar el botón), los tramos del desglose al 0 % sin cuota se quitan del desglose y su suma pasa a IVA de importación del DUA; la base del DUA es IVA / 0,21 redondeada a céntimos (tipo general) y el operador la puede cambiar; si el PDF trae un número de DUA reconocible (MRN español, p. ej. 26ES00281110123456) también se rellena. El total no cambia y la ficha sigue cuadrando. Si el DUA ya tenía datos no se toca nada; al volver a otro tipo no se deshace (`ReglasDua`).
 - 2026-12-09 20:01 · En ese despacho, los avisos del reconocimiento «El desglose suma X, pero el total etiquetado es Y» y «X del total no llevan IVA (…) tramo al 0 %» no salen en la ficha: se sustituyen por la nota «X € pasan a IVA de importación del DUA.». Con los demás tipos el aviso se queda como está.
+- 2026-12-10 10:21 · Validado por el propietario el DUA automático en despacho de aduanas (PR #320), probado en producción con la factura de Correos K00290626000366.
 
 ## Requirements
 - 2026-12-06 10:05 · Si un proveedor es intracomunitario, el tipo de operación (nacional/intracomunitaria/importación) debería asignarse automáticamente (imagino que si no tiene VIES, debería marcarse como importación?)
@@ -56,6 +57,8 @@ La factura de compra lleva un «Tipo de factura» de 9 valores que decide su asi
 - 2026-12-09 12:49 · answer: cuenta 6290900 de IVA cobrado por error → Ok, como parámetro
 - 2026-12-09 19:59 · Pues sí, porque es fácil equivocarse si se hace manualmente.
 - 2026-12-09 20:01 · Si puedes, de paso, revisar para que no salga este mensaje de aviso
+- 2026-12-10 09:31 · ARANCEL UE es de 0€, por lo que ya vamos bien.
+- 2026-12-10 10:21 · Probado y operativo.
 
 ## Hand-over
 - 2026-12-09 18:27 · Entregas 2 y 3 validadas (PR #316, esquema 113). En producción, al abrir la versión nueva, el programa pedirá «Actualizar ahora» hasta la 113.
