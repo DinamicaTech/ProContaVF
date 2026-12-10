@@ -41,7 +41,7 @@ public sealed record ContratoGenerado(IReadOnlyList<string> Rutas, bool Borrador
 /// Contratos de alquiler (facturacion/contratos): alta y edición, documento (PDF y Word, al gestor documental, con el texto exacto guardado en el
 /// contrato) y la factura programada mensual que nace con el contrato.
 /// </summary>
-public sealed class ServicioContratos
+public sealed partial class ServicioContratos
 {
     private readonly IBaseDatos _bd;
     private readonly ServicioProgramadas _programadas;
@@ -265,7 +265,7 @@ public sealed class ServicioContratos
         f.IdCliente = idCliente;
         f.FormaDePago = c.FormaDePago ?? f.FormaDePago;
         f.TipoRetencion = c.ConIva ? c.PorcentajeRetencion : 0m;
-        f.Descripcion = $"Alquiler {(tipo?.EsLocal == true ? "del local" : "de la vivienda")} {activo?.Nombre ?? ""} del {MarcadoresPeriodo.Inicio} al {MarcadoresPeriodo.Fin}".Replace("  ", " ");
+        f.Descripcion = $"Alquiler de {tipo?.ElInmueble ?? "el inmueble"} {activo?.Nombre ?? ""} del {MarcadoresPeriodo.Inicio} al {MarcadoresPeriodo.Fin}".Replace("de el ", "del ").Replace("  ", " ");
         // Primera cuota (propietario 2026-12-10 10:12): si el contrato no empieza el día 1, la programada nace con la primera cuota prorrateada y su
         // periodo (del inicio al fin de ese mes), se genera esa primera factura en borrador y la programada pasa a la renta mensual normal, con la
         // próxima emisión el día 1 del mes siguiente. Si empieza el día 1, la programada nace ya con la renta normal y su primera factura (la del mes

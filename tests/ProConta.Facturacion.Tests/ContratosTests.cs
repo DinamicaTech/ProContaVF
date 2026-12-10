@@ -83,20 +83,41 @@ public sealed class ContratosTests
     private static TipoContrato Local => new(2, "local", "Alquiler de local", "Contrato de arrendamiento de local", "el local", "para uso distinto del de vivienda", ["LOCAL"],
         5, 12, 60, 90, ClasesFormaPago.Transferencia, IndicesContrato.Ipc, true, 21m, 19m, 2, 0, ["IBI", "Comunidad"], 2);
 
-    private static BibliotecaContratos Biblioteca() => new(
-        [Vivienda, Local],
-        [new BloqueContrato(10, "objeto", "Objeto y destino", 1), new BloqueContrato(20, "renta", "Renta", 2), new BloqueContrato(30, "fianza", "Fianza", 3), new BloqueContrato(40, "vacio", "Bloque sin cláusulas", 4)],
-        [
-            new ClausulaBiblioteca(1, "OBJ", 10, ClasesClausula.Fija, "Destino", "Se arrienda {ElInmueble}.", [], null, true, 1),
-            new ClausulaBiblioteca(2, "OCUP", 10, ClasesClausula.Opcional, "Ocupantes", "Como máximo {OcupantesLetra} personas.", ["vivienda"], null, false, 2),
-            new ClausulaBiblioteca(3, "ANIM", 10, ClasesClausula.Opcional, "Animales", "Se prohíben los animales.", [], null, true, 3),
-            new ClausulaBiblioteca(4, "REN", 20, ClasesClausula.Fija, "Importe", "La renta es de {RentaLetra} ({Renta} €).", [], null, true, 1),
-            new ClausulaBiblioteca(5, "IVA", 20, ClasesClausula.Automatica, "IVA", "Más el {PorcentajeIva} % de IVA.", [], "ConIva", true, 2),
-            new ClausulaBiblioteca(6, "RECIBO", 20, ClasesClausula.Automatica, "Recibo", "Se paga por recibo a la cuenta {IbanArrendatario}.", [], "FormaPago=Recibo", true, 3),
-            new ClausulaBiblioteca(7, "TRANSF", 20, ClasesClausula.Automatica, "Transferencia", "Se paga por transferencia a {IbanArrendador}.", [], "FormaPago=Transferencia", true, 4),
-            new ClausulaBiblioteca(8, "FIA", 30, ClasesClausula.Fija, "Fianza", "Fianza de {FianzaMensualidadesLetra}.", [], null, true, 1),
-            new ClausulaBiblioteca(9, "AVAL", 30, ClasesClausula.Automatica, "Aval", "{NombreAvalista} responde solidariamente.", [], "PorCadaAvalista", true, 2),
-        ]);
+    /// <summary>
+    /// Cada tipo tiene sus propias secciones y cláusulas (2026-12-10 10:17). Vivienda: secciones 1-3 (especiales) y 10-40, cláusulas 1-9 y 51-56.
+    /// Local: las mismas más 100 en los Id, sin la de ocupantes.
+    /// </summary>
+    private static BibliotecaContratos Biblioteca()
+    {
+        var bloques = new List<BloqueContrato>();
+        var clausulas = new List<ClausulaBiblioteca>();
+        foreach (var (tipo, d) in new[] { (1, 0), (2, 100) })
+        {
+            bloques.AddRange([
+                new BloqueContrato(1 + d, tipo, "titulo", "Título", 0, SeccionesEspeciales.Titulo),
+                new BloqueContrato(2 + d, tipo, "reunidos", "Reunidos", 0, SeccionesEspeciales.Reunidos),
+                new BloqueContrato(3 + d, tipo, "manifiestan", "Manifiestan", 0, SeccionesEspeciales.Manifiestan),
+                new BloqueContrato(10 + d, tipo, "objeto", "Objeto y destino", 1), new BloqueContrato(20 + d, tipo, "renta", "Renta", 2),
+                new BloqueContrato(30 + d, tipo, "fianza", "Fianza", 3), new BloqueContrato(40 + d, tipo, "vacio", "Bloque sin cláusulas", 4)]);
+            clausulas.AddRange([
+                new ClausulaBiblioteca(51 + d, "TIT", 1 + d, ClasesClausula.Fija, "Título", "{TituloContrato}", null, true, 1),
+                new ClausulaBiblioteca(52 + d, "LUGAR", 1 + d, ClasesClausula.Fija, "Lugar", "En {LugarFirma}, a {FechaFirmaLarga}.", null, true, 2),
+                new ClausulaBiblioteca(53 + d, "REU-ARR", 2 + d, ClasesClausula.Fija, "Arrendadora", "De una parte, {NombreArrendador}, representada por {FirmanteArrendador}, en adelante **la parte arrendadora**.", null, true, 1),
+                new ClausulaBiblioteca(54 + d, "REU-FIR", 2 + d, ClasesClausula.Fija, "Firmante", "Y de otra parte, {Firmante.Comparecencia}, como **parte arrendataria**.", null, true, 2),
+                new ClausulaBiblioteca(55 + d, "REU-AVA", 2 + d, ClasesClausula.Fija, "Avalista", "Y {Avalista.Comparecencia}, en calidad de **avalista**.", null, true, 3),
+                new ClausulaBiblioteca(56 + d, "MAN", 3 + d, ClasesClausula.Fija, "Interés", "Que la parte arrendataria quiere arrendar {UsoManifiestan}.", null, true, 1),
+                new ClausulaBiblioteca(1 + d, "OBJ", 10 + d, ClasesClausula.Fija, "Destino", "Se arrienda {ElInmueble}.", null, true, 1),
+                new ClausulaBiblioteca(3 + d, "ANIM", 10 + d, ClasesClausula.Opcional, "Animales", "Se prohíben los animales.", null, true, 3),
+                new ClausulaBiblioteca(4 + d, "REN", 20 + d, ClasesClausula.Fija, "Importe", "La renta es de {RentaLetra} ({Renta} €).", null, true, 1),
+                new ClausulaBiblioteca(5 + d, "IVA", 20 + d, ClasesClausula.Automatica, "IVA", "Más el {PorcentajeIva} % de IVA.", "ConIva", true, 2),
+                new ClausulaBiblioteca(6 + d, "RECIBO", 20 + d, ClasesClausula.Automatica, "Recibo", "Se paga por recibo a la cuenta {IbanArrendatario}.", "FormaPago=Recibo", true, 3),
+                new ClausulaBiblioteca(7 + d, "TRANSF", 20 + d, ClasesClausula.Automatica, "Transferencia", "Se paga por transferencia a {IbanArrendador}.", "FormaPago=Transferencia", true, 4),
+                new ClausulaBiblioteca(8 + d, "FIA", 30 + d, ClasesClausula.Fija, "Fianza", "Fianza de {FianzaMensualidadesLetra}.", null, true, 1),
+                new ClausulaBiblioteca(9 + d, "AVAL", 30 + d, ClasesClausula.Fija, "Aval", "{Avalista.Nombre} responde solidariamente.", null, true, 2)]);
+            if (tipo == 1) clausulas.Add(new ClausulaBiblioteca(2, "OCUP", 10, ClasesClausula.Opcional, "Ocupantes", "Como máximo {OcupantesLetra} personas.", null, false, 2));
+        }
+        return new BibliotecaContratos([Vivienda, Local], bloques, clausulas);
+    }
 
     private static DatosContrato Datos(TipoContrato tipo, string? clase, bool completo = true) => new(
         tipo,
@@ -246,8 +267,8 @@ public sealed class ContratosTests
     [Fact]
     public void Notificaciones_con_movil_y_correo_de_quien_los_tiene()
     {
-        var b = new BibliotecaContratos([Vivienda], [new BloqueContrato(10, "fin", "Notificaciones", 1)],
-            [new ClausulaBiblioteca(1, "NOTIF", 10, ClasesClausula.Fija, "Notificaciones", "Contactos: {ContactosIntervinientes}.", [], null, true, 1)]);
+        var b = new BibliotecaContratos([Vivienda], [new BloqueContrato(10, 1, "fin", "Notificaciones", 1)],
+            [new ClausulaBiblioteca(1, "NOTIF", 10, ClasesClausula.Fija, "Notificaciones", "Contactos: {ContactosIntervinientes}.", null, true, 1)]);
         var d = Datos(Vivienda, ClasesFormaPago.Recibo);
         var terceros = new Dictionary<int, TerceroContrato>(d.Terceros)
         {

@@ -1,5 +1,5 @@
 {
- "_leeme": "Carga inicial de tipos de contrato, bloques y cláusulas (facturacion/contratos/plantillas-de-contrato). Textos PROVISIONALES, pendientes de la revisión del propietario. Los campos van entre llaves. Clases: fija, opcional (casilla por contrato), automatica (sale si se cumple su condición). Condiciones: ConIva, FormaPago=Recibo|Transferencia, Indice=IRAV|IPC, ConIndice, ConGarantia, ConAvalistas, PorCadaAvalista (se repite una vez por avalista), Tipo=vivienda. Las cláusulas propias de cada contrato no están aquí: se guardan en el contrato.",
+ "_leeme": "Carga inicial de los tipos de contrato con sus secciones y cláusulas (facturacion/contratos/plantillas-de-contrato). Cada tipo recibe su propia copia de las secciones y de las cláusulas cuyo «tipos» lo incluye; después se cambian en la ficha del contrato y son de cada tipo. Textos PROVISIONALES, pendientes de la revisión del propietario. Los campos van entre llaves; los de una persona llevan delante «Firmante.» o «Avalista.» y la cláusula se repite por cada uno. **texto** sale en negrita. Clases: fija, opcional (casilla por contrato), automatica (sale si se cumple su condición). Condiciones: ConIva, FormaPago=Recibo|Transferencia, Indice=IRAV|IPC, ConIndice, ConGarantia, ConAvalistas, Tipo=vivienda. Las secciones con «especial» (TITULO, REUNIDOS, MANIFIESTAN) van delante y sin numerar.",
  "tipos": [
   {
    "codigo": "vivienda",
@@ -51,6 +51,24 @@
   }
  ],
  "bloques": [
+  {
+   "codigo": "titulo",
+   "titulo": "Título",
+   "orden": 0,
+   "especial": "TITULO"
+  },
+  {
+   "codigo": "reunidos",
+   "titulo": "Reunidos",
+   "orden": 0,
+   "especial": "REUNIDOS"
+  },
+  {
+   "codigo": "manifiestan",
+   "titulo": "Manifiestan",
+   "orden": 0,
+   "especial": "MANIFIESTAN"
+  },
   {
    "codigo": "objeto",
    "titulo": "Objeto y destino",
@@ -107,15 +125,115 @@
    "orden": 11
   }
  ],
- "estructuraDocumento": [
-  "Título del tipo y dirección del inmueble",
-  "Lugar y fecha de firma",
-  "Reunidos: sociedad activa y su firmante (empleado administrador); cada arrendatario (con su representante si es empresa); cada avalista «en calidad de avalista (fiador solidario)»",
-  "Manifiestan: titularidad, dirección, superficie útil (y construida en vivienda), referencia catastral; interés en arrendar",
-  "Cláusulas: bloques numerados con ordinal (Primera, Segunda…) y cláusulas n.m; se omite el bloque sin cláusulas",
-  "Cierre y firmas: arrendadora, arrendataria y un hueco por avalista"
- ],
  "clausulas": [
+  {
+   "codigo": "TIT-TITULO",
+   "bloque": "titulo",
+   "clase": "fija",
+   "nombre": "Título del contrato",
+   "texto": "{TituloContrato}",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "TIT-DIRECCION",
+   "bloque": "titulo",
+   "clase": "fija",
+   "nombre": "Dirección del activo",
+   "texto": "{DireccionActivo}, {MunicipioActivo}",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "TIT-LUGAR",
+   "bloque": "titulo",
+   "clase": "fija",
+   "nombre": "Lugar y fecha de firma",
+   "texto": "En {LugarFirma}, a {FechaFirmaLarga}.",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "REU-ARRENDADOR",
+   "bloque": "reunidos",
+   "clase": "fija",
+   "nombre": "La sociedad arrendadora",
+   "texto": "De una parte, {NombreArrendador}, con NIF {NifArrendador} y domicilio en {DomicilioArrendador}, representada por {FirmanteArrendador}, con {IdentidadFirmanteArrendador}, en adelante **la parte arrendadora**.",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "REU-FIRMANTE",
+   "bloque": "reunidos",
+   "clase": "fija",
+   "nombre": "Cada firmante (arrendatario)",
+   "texto": "Y de otra parte, {Firmante.Comparecencia}, como **parte arrendataria**.",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "REU-AVALISTA",
+   "bloque": "reunidos",
+   "clase": "fija",
+   "nombre": "Cada avalista",
+   "texto": "Y {Avalista.Comparecencia}, en calidad de **avalista** (fiador solidario).",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "REU-CAPACIDAD",
+   "bloque": "reunidos",
+   "clase": "fija",
+   "nombre": "Capacidad",
+   "texto": "Las partes se reconocen capacidad legal para firmar este contrato.",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
+  {
+   "codigo": "MAN-TITULAR-VIV",
+   "bloque": "manifiestan",
+   "clase": "fija",
+   "nombre": "Titularidad y datos de la vivienda",
+   "texto": "Que la parte arrendadora es titular de la finca situada en {DireccionActivo}, {MunicipioActivo}, con una superficie útil de {SuperficieUtil} m² y construida de {SuperficieConstruida} m² y referencia catastral {ReferenciaCatastral}.",
+   "tipos": [
+    "vivienda"
+   ]
+  },
+  {
+   "codigo": "MAN-TITULAR-LOC",
+   "bloque": "manifiestan",
+   "clase": "fija",
+   "nombre": "Titularidad y datos del local",
+   "texto": "Que la parte arrendadora es titular de la finca situada en {DireccionActivo}, {MunicipioActivo}, con una superficie útil de {SuperficieUtil} m² y referencia catastral {ReferenciaCatastral}.",
+   "tipos": [
+    "local"
+   ]
+  },
+  {
+   "codigo": "MAN-INTERES",
+   "bloque": "manifiestan",
+   "clase": "fija",
+   "nombre": "Interés en arrendar",
+   "texto": "Que la parte arrendataria está interesada en arrendarla {UsoManifiestan}, y ambas partes lo acuerdan con las siguientes",
+   "tipos": [
+    "vivienda",
+    "local"
+   ]
+  },
   {
    "codigo": "OBJ-VIV",
    "bloque": "objeto",
@@ -425,14 +543,13 @@
   {
    "codigo": "FIA-AVAL",
    "bloque": "fianza",
-   "clase": "automatica",
+   "clase": "fija",
    "nombre": "Avalista (una por cada avalista)",
    "tipos": [
     "vivienda",
     "local"
    ],
-   "texto": "{TratamientoAvalista} {NombreAvalista} firma el presente contrato en calidad de AVALISTA, constituyéndose como fiador personal y solidario de todas las obligaciones derivadas del presente contrato de arrendamiento suscrito entre el arrendador y el arrendatario, comprometiéndose a satisfacer al arrendador, a primer requerimiento y sin que sea necesario agotar la vía contra el arrendatario, cualquier deuda derivada del mismo —incluyendo rentas, suministros, desperfectos y cuantos conceptos puedan corresponder—, así como los gastos judiciales derivados de una eventual reclamación. Dicha fianza permanecerá en vigor durante toda la vigencia del contrato, incluidas prórrogas y, en su caso, la tácita reconducción, hasta la completa extinción y liquidación de todas las obligaciones contractuales. El avalista renuncia expresamente a los beneficios de orden, excusión y división previstos en la legislación vigente.",
-   "condicion": "PorCadaAvalista"
+   "texto": "{Avalista.Tratamiento} {Avalista.Nombre} firma el presente contrato en calidad de AVALISTA, constituyéndose como fiador personal y solidario de todas las obligaciones derivadas del presente contrato de arrendamiento suscrito entre el arrendador y el arrendatario, comprometiéndose a satisfacer al arrendador, a primer requerimiento y sin que sea necesario agotar la vía contra el arrendatario, cualquier deuda derivada del mismo —incluyendo rentas, suministros, desperfectos y cuantos conceptos puedan corresponder—, así como los gastos judiciales derivados de una eventual reclamación. Dicha fianza permanecerá en vigor durante toda la vigencia del contrato, incluidas prórrogas y, en su caso, la tácita reconducción, hasta la completa extinción y liquidación de todas las obligaciones contractuales. El avalista renuncia expresamente a los beneficios de orden, excusión y división previstos en la legislación vigente."
   },
   {
    "codigo": "CON-ACCESO",

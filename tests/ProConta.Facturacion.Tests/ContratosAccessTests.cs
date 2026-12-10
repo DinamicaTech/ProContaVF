@@ -116,7 +116,11 @@ public sealed class ContratosAccessTests : IDisposable
         Assert.NotNull(b.Tipo("vivienda"));
         Assert.NotNull(b.Tipo("local"));
         Assert.True(b.Bloques.Count >= 10);
-        Assert.Contains(b.Clausulas, c => c.EsPorAvalista);
+        Assert.Contains(b.Clausulas, c => c.RepiteCada == CamposContrato.Avalista);
+        Assert.Contains(b.Clausulas, c => c.RepiteCada == CamposContrato.Firmante);
+        // Cada tipo tiene su propia copia, que empieza por Título, Reunidos y Manifiestan.
+        foreach (var t in b.Tipos) Assert.Equal([SeccionesEspeciales.Titulo, SeccionesEspeciales.Reunidos, SeccionesEspeciales.Manifiestan], b.Secciones(t.Id).Take(3).Select(x => x.Especial));
+        Assert.Empty(b.Secciones(b.Tipo("vivienda")!.Id).Select(x => x.Id).Intersect(b.Secciones(b.Tipo("local")!.Id).Select(x => x.Id)));
         Assert.Contains(b.Clausulas, c => c.EsOpcional);
         Assert.Contains(b.Clausulas, c => c.Condicion == "FormaPago=Recibo");
         Assert.False(b.Tipo("vivienda")!.ConIva);
@@ -132,9 +136,10 @@ public sealed class ContratosAccessTests : IDisposable
         var c = await NuevoAsync(servicio);
         c.CrearProgramada = false;
         var b = await servicio.BibliotecaAsync();
-        var opcional = b.Clausulas.First(x => x.EsOpcional && x.ParaTipo("vivienda"));
+        var secciones = b.Secciones(b.Tipo("vivienda")!.Id);
+        var opcional = b.Clausulas.First(x => x.EsOpcional && secciones.Any(s => s.Id == x.IdBloque));
         c.Marcadas[opcional.Id] = !opcional.MarcadaPorDefecto;
-        c.Propias = [new ClausulaPropia(b.Bloques[0].Id, "Trastero", "El trastero se incluye en el arrendamiento.")];
+        c.Propias = [new ClausulaPropia(secciones.First(x => !x.EsEspecial).Id, "Trastero", "El trastero se incluye en el arrendamiento.")];
         c.ConceptosArrendatario = ["IBI", "Suministros"];
 
         var r = await servicio.GuardarAsync(c, _actor, _ctx);

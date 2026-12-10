@@ -78,6 +78,15 @@ public interface IDialogosFacturacion : IDialogosBase
 
     /// <summary>Copia un texto al portapapeles de Windows; devuelve si se ha podido.</summary>
     bool CopiarTexto(string texto) => false;
+
+    /// <summary>Editor de cláusula de contrato (del tipo o propia); devuelve si se acepta (con «Quitar del tipo», <c>editor.Quitar</c>).</summary>
+    bool EditarClausula(EditorClausulaVM editor) => false;
+
+    /// <summary>Pide un texto de una línea (título de sección, nombre de tipo); null si se cancela.</summary>
+    string? PedirTexto(string titulo, string explicacion, string etiqueta, string actual, string textoAceptar, int maximo) => null;
+
+    /// <summary>Tipo de contrato nuevo: nombre y tipo en que se basa (null: solo con Título, Reunidos y Manifiestan); null si se cancela.</summary>
+    (string Nombre, int? IdBase)? PedirTipoNuevo(IReadOnlyList<ProConta.Facturacion.Contratos.TipoContrato> tipos, ProConta.Facturacion.Contratos.TipoContrato? actual) => null;
 }
 
 /// <summary>

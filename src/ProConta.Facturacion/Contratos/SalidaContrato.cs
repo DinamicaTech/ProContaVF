@@ -69,7 +69,7 @@ public static class SalidaContrato
         var sb = new StringBuilder();
         foreach (var s in segmentos)
         {
-            var t = Esc(s.Texto);
+            var t = Esc(s.Texto).Replace("\n", "<br>");
             if (s.Falta is not null) t = "<span class=\"falta\">[" + t + "]</span>";
             if (s.Negrita) t = "<b>" + t + "</b>";
             sb.Append(t);
@@ -181,7 +181,15 @@ public static class SalidaContrato
             if (tamano is int t) rp.Append(new FontSize { Val = t.ToString() });
             if (s.Falta is not null) rp.Append(new Highlight { Val = HighlightColorValues.Yellow });
             var texto = s.Falta is not null ? "[" + s.Texto + "]" : s.Texto;
-            p.Append(new Run(rp, new Text(texto) { Space = SpaceProcessingModeValues.Preserve }));
+            // Un salto de línea dentro de una cláusula (un contrato pegado con varios párrafos en una cláusula) es un salto en Word.
+            var run = new Run(rp);
+            var lineas = texto.Split('\n');
+            for (var i = 0; i < lineas.Length; i++)
+            {
+                if (i > 0) run.Append(new Break());
+                run.Append(new Text(lineas[i]) { Space = SpaceProcessingModeValues.Preserve });
+            }
+            p.Append(run);
         }
         return p;
     }

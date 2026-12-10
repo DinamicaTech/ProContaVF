@@ -18,15 +18,122 @@ internal static class RepositorioContratos
                 (f.Texto("ClaseFormaPago") ?? "").Trim().ToUpperInvariant(), (f.Texto("Indice") ?? "").Trim().ToUpperInvariant(), f.Logico("ConIva"),
                 f.DecimalNulo("PorcentajeIva") ?? 0m, f.DecimalNulo("PorcentajeRetencion") ?? 0m, f.EnteroNulo("FianzaMensualidades") ?? 0,
                 f.EnteroNulo("GarantiaMensualidades") ?? 0, ConceptoGasto.Leer(f.Texto("ConceptosArrendatario")), f.Entero("Orden")));
-        var bloques = await s.ConsultarAsync("SELECT IdBloqueContrato, Codigo, Titulo, Orden FROM BloquesContrato ORDER BY Orden",
-            f => new BloqueContrato(f.Entero("IdBloqueContrato"), (f.Texto("Codigo") ?? "").Trim(), f.Texto("Titulo") ?? "", f.Entero("Orden")));
+        var bloques = await s.ConsultarAsync("SELECT IdBloqueContrato, IdTipoContrato, Codigo, Titulo, Orden, Especial FROM BloquesContrato ORDER BY IdTipoContrato, Orden",
+            f => new BloqueContrato(f.Entero("IdBloqueContrato"), f.Entero("IdTipoContrato"), (f.Texto("Codigo") ?? "").Trim(), f.Texto("Titulo") ?? "", f.Entero("Orden"),
+                Nulo(f.Texto("Especial"))?.ToUpperInvariant()));
         var clausulas = await s.ConsultarAsync(
             "SELECT * FROM ClausulasContrato WHERE EstaActiva = True ORDER BY IdBloqueContrato, Orden",
             f => new ClausulaBiblioteca(f.Entero("IdClausulaContrato"), (f.Texto("Codigo") ?? "").Trim(), f.Entero("IdBloqueContrato"),
-                (f.Texto("Clase") ?? ClasesClausula.Fija).Trim().ToUpperInvariant(), f.Texto("Nombre") ?? "", f.Texto("Texto") ?? "", Lista(f.Texto("Tipos")),
+                (f.Texto("Clase") ?? ClasesClausula.Fija).Trim().ToUpperInvariant(), f.Texto("Nombre") ?? "", f.Texto("Texto") ?? "",
                 Nulo(f.Texto("Condicion")), f.Logico("MarcadaPorDefecto"), f.Entero("Orden")));
         return new BibliotecaContratos(tipos, bloques, clausulas);
     }
+
+    // ---------- mantenimiento de tipos, secciones y cláusulas (propietario 2026-12-10 10:12 y 10:17) ----------
+
+    /// <summary>Código libre dentro de su ámbito a partir de un texto: «Pactos particulares» → «pactos-particul», «pactos-particul2»…</summary>
+    internal static string CodigoLibre(string texto, IEnumerable<string> usados, int maximo = 20)
+    {
+        var limpio = new string(Normalizar(texto).Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
+        while (limpio.Contains("--", StringComparison.Ordinal)) limpio = limpio.Replace("--", "-", StringComparison.Ordinal);
+        if (limpio.Length == 0) limpio = "x";
+        var set = usados.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var baseCodigo = limpio.Length > maximo - 3 ? limpio[..(maximo - 3)].TrimEnd('-') : limpio;
+        if (!set.Contains(baseCodigo)) return baseCodigo;
+        for (var n = 2; ; n++) if (!set.Contains(baseCodigo + n)) return baseCodigo + n;
+    }
+
+    /// <summary>Texto sin acentos y en minúsculas, para comparar nombres de sección.</summary>
+    internal static string Normalizar(string texto)
+    {
+        var d = (texto ?? "").Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(d.Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray())
+            .Normalize(System.Text.NormalizationForm.FormC);
+    }
+
+    public static async Task<int> InsertarSeccionAsync(ISesionDatos s, int idTipo, string titulo, string? especial = null, int? orden = null)
+    {
+        var usados = await s.ConsultarAsync("SELECT Codigo FROM BloquesContrato WHERE IdTipoContrato = ?", f => (f.Texto("Codigo") ?? "").Trim(), idTipo);
+        var o = orden ?? Convert.ToInt32(await s.EscalarAsync("SELECT MAX(Orden) FROM BloquesContrato WHERE IdTipoContrato = ?", idTipo) is { } m and not DBNull ? m : 0) + 1;
+        await s.EjecutarAsync("INSERT INTO BloquesContrato (IdTipoContrato, Codigo, Titulo, Orden, Especial) VALUES (?, ?, ?, ?, ?)",
+            idTipo, CodigoLibre(titulo, usados), titulo.Trim(), (short)o, especial);
+        return await s.UltimoIdAsync();
+    }
+
+    public static async Task<int> InsertarClausulaAsync(ISesionDatos s, ClausulaBiblioteca c, string? codigo = null)
+    {
+        var usados = await s.ConsultarAsync("SELECT Codigo FROM ClausulasContrato WHERE IdBloqueContrato = ?", f => (f.Texto("Codigo") ?? "").Trim(), c.IdBloque);
+        var orden = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(Orden) FROM ClausulasContrato WHERE IdBloqueContrato = ?", c.IdBloque) is { } m and not DBNull ? m : 0) + 1;
+        await s.EjecutarAsync(
+            "INSERT INTO ClausulasContrato (Codigo, IdBloqueContrato, Clase, Nombre, Texto, Condicion, MarcadaPorDefecto, Orden, EstaActiva, Provisional) VALUES (?, ?, ?, ?, ?, ?, ?, ?, True, False)",
+            codigo is not null && !usados.Contains(codigo, StringComparer.OrdinalIgnoreCase) ? codigo : CodigoLibre(c.Nombre, usados), c.IdBloque, c.Clase,
+            Recortar(c.Nombre, 120), c.Texto, Nulo(c.Condicion), c.MarcadaPorDefecto, (short)(c.Orden > 0 && codigo is not null ? c.Orden : orden));
+        return await s.UltimoIdAsync();
+    }
+
+    private static string Recortar(string? s, int n) => (s ?? "").Trim() is var t && t.Length > n ? t[..n] : (s ?? "").Trim();
+
+    /// <summary>
+    /// Copia de un tipo para un tipo nuevo: sus valores por defecto, todas sus secciones y cláusulas (activas), o solo las tres especiales vacías…
+    /// Devuelve el Id del tipo nuevo. La copia es independiente: cambiarla no cambia el original.
+    /// </summary>
+    public static async Task<int> CrearTipoAsync(ISesionDatos s, string nombre, int? idBase, bool copiarClausulas)
+    {
+        var usados = await s.ConsultarAsync("SELECT Codigo FROM TiposContrato", f => (f.Texto("Codigo") ?? "").Trim());
+        var codigo = CodigoLibre(nombre, usados);
+        var orden = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(Orden) FROM TiposContrato") is { } m and not DBNull ? m : 0) + 1;
+        if (idBase is int b)
+            await s.EjecutarAsync(
+                "INSERT INTO TiposContrato (Codigo, Nombre, Titulo, ElInmueble, UsoManifiestan, TiposActivo, DuracionAnios, MesesObligado, DiasPreaviso, DiasAvisoNoProrroga, " +
+                "ClaseFormaPago, Indice, ConIva, PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, Orden, EstaActivo) " +
+                "SELECT ?, ?, Titulo, ElInmueble, UsoManifiestan, TiposActivo, DuracionAnios, MesesObligado, DiasPreaviso, DiasAvisoNoProrroga, ClaseFormaPago, Indice, ConIva, " +
+                "PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, ?, True FROM TiposContrato WHERE IdTipoContrato = ?",
+                codigo, Recortar(nombre, 60), (short)orden, b);
+        else
+            await s.EjecutarAsync(
+                "INSERT INTO TiposContrato (Codigo, Nombre, Titulo, ElInmueble, UsoManifiestan, TiposActivo, DuracionAnios, MesesObligado, DiasPreaviso, DiasAvisoNoProrroga, " +
+                "ClaseFormaPago, Indice, ConIva, PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, Orden, EstaActivo) " +
+                "VALUES (?, ?, ?, 'el objeto', '', '', 1, 0, 30, 30, 'TRANSFERENCIA', NULL, False, 0, 0, 0, 0, NULL, ?, True)",
+                codigo, Recortar(nombre, 60), Recortar("Contrato de " + nombre.Trim().ToLowerInvariant(), 150), (short)orden);
+        var id = await s.UltimoIdAsync();
+
+        if (idBase is int origen && copiarClausulas)
+        {
+            var secciones = await s.ConsultarAsync("SELECT IdBloqueContrato, Codigo, Titulo, Orden, Especial FROM BloquesContrato WHERE IdTipoContrato = ? ORDER BY Orden",
+                f => (Id: f.Entero("IdBloqueContrato"), Codigo: (f.Texto("Codigo") ?? "").Trim(), Titulo: f.Texto("Titulo") ?? "", Orden: f.Entero("Orden"), Especial: Nulo(f.Texto("Especial"))), origen);
+            foreach (var sec in secciones)
+            {
+                await s.EjecutarAsync("INSERT INTO BloquesContrato (IdTipoContrato, Codigo, Titulo, Orden, Especial) VALUES (?, ?, ?, ?, ?)", id, sec.Codigo, sec.Titulo, (short)sec.Orden, sec.Especial);
+                var nueva = await s.UltimoIdAsync();
+                await s.EjecutarAsync(
+                    "INSERT INTO ClausulasContrato (Codigo, IdBloqueContrato, Clase, Nombre, Texto, Condicion, MarcadaPorDefecto, Orden, EstaActiva, Provisional) " +
+                    "SELECT Codigo, ?, Clase, Nombre, Texto, Condicion, MarcadaPorDefecto, Orden, True, Provisional FROM ClausulasContrato WHERE IdBloqueContrato = ? AND EstaActiva = True",
+                    nueva, sec.Id);
+            }
+        }
+        else
+        {
+            // Solo las tres del principio, con su texto de partida (título, partes y manifiestan) para que el documento no salga vacío.
+            var titulo = await InsertarSeccionAsync(s, id, "Título", SeccionesEspeciales.Titulo, 0);
+            var reunidos = await InsertarSeccionAsync(s, id, "Reunidos", SeccionesEspeciales.Reunidos, 0);
+            var manifiestan = await InsertarSeccionAsync(s, id, "Manifiestan", SeccionesEspeciales.Manifiestan, 0);
+            foreach (var (bloque, cod, nom, texto) in ClausulasIniciales(titulo, reunidos, manifiestan))
+                await InsertarClausulaAsync(s, new ClausulaBiblioteca(0, cod, bloque, ClasesClausula.Fija, nom, texto, null, true, 0), cod);
+        }
+        return id;
+    }
+
+    /// <summary>Texto de partida de las tres secciones del principio en un tipo nuevo «solo con Título, Reunidos y Manifiestan».</summary>
+    internal static IEnumerable<(int Bloque, string Codigo, string Nombre, string Texto)> ClausulasIniciales(int titulo, int reunidos, int manifiestan) =>
+    [
+        (titulo, "TIT-TITULO", "Título del contrato", "{TituloContrato}"),
+        (titulo, "TIT-LUGAR", "Lugar y fecha de firma", "En {LugarFirma}, a {FechaFirmaLarga}."),
+        (reunidos, "REU-ARRENDADOR", "La sociedad", "De una parte, {NombreArrendador}, con NIF {NifArrendador} y domicilio en {DomicilioArrendador}, representada por {FirmanteArrendador}, con {IdentidadFirmanteArrendador}."),
+        (reunidos, "REU-FIRMANTE", "Cada firmante", "Y de otra parte, {Firmante.Comparecencia}."),
+        (reunidos, "REU-AVALISTA", "Cada avalista", "Y {Avalista.Comparecencia}, en calidad de **avalista** (fiador solidario)."),
+        (reunidos, "REU-CAPACIDAD", "Capacidad", "Las partes se reconocen capacidad legal para firmar este contrato."),
+        (manifiestan, "MAN-ACUERDO", "Acuerdo", "Que ambas partes acuerdan firmar este contrato con las siguientes"),
+    ];
 
     private const string Columnas =
         "IdSociedad, IdTipoContrato, IdActivo, Estado, LugarFirma, FechaFirma, FechaInicio, DuracionAnios, FechaVencimiento, MesesObligado, DiasPreaviso, " +

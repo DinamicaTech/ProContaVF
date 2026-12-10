@@ -80,32 +80,56 @@ public sealed record TipoContrato(
     bool ConIva, decimal PorcentajeIva, decimal PorcentajeRetencion, int FianzaMensualidades, int GarantiaMensualidades,
     IReadOnlyList<string> ConceptosArrendatario, int Orden)
 {
-    /// <summary>Vivienda: superficie construida, cédula y certificado energético en el documento; sin IVA por defecto.</summary>
-    public bool EsVivienda => string.Equals(Codigo, "vivienda", StringComparison.OrdinalIgnoreCase);
-    public bool EsLocal => string.Equals(Codigo, "local", StringComparison.OrdinalIgnoreCase);
     public override string ToString() => Nombre;
 }
 
-/// <summary>Bloque de cláusulas (BloquesContrato): sale con su ordinal si tiene alguna cláusula.</summary>
-public sealed record BloqueContrato(int Id, string Codigo, string Titulo, int Orden);
+/// <summary>
+/// Sección de un tipo de contrato (BloquesContrato). Las normales salen con su ordinal («Primera. Objeto») si tienen alguna cláusula; las
+/// especiales (Título, Reunidos, Manifiestan) van delante y sin numerar.
+/// </summary>
+public sealed record BloqueContrato(int Id, int IdTipo, string Codigo, string Titulo, int Orden, string? Especial = null)
+{
+    public bool EsEspecial => !string.IsNullOrEmpty(Especial);
+    /// <summary>Orden en el documento: las especiales primero (en su orden fijo), después las demás por su orden.</summary>
+    public (int, int) Posicion => EsEspecial ? (0, SeccionesEspeciales.Indice(Especial!)) : (1, Orden);
+}
 
-/// <summary>Cláusula de la biblioteca (ClausulasContrato).</summary>
+/// <summary>
+/// Las tres secciones con que empieza todo tipo de contrato (propietario 2026-12-10 10:12): sus cláusulas no se numeran y van siempre delante,
+/// en este orden (BloquesContrato.Especial).
+/// </summary>
+public static class SeccionesEspeciales
+{
+    public const string Titulo = "TITULO";
+    public const string Reunidos = "REUNIDOS";
+    public const string Manifiestan = "MANIFIESTAN";
+    public static IReadOnlyList<string> Todas { get; } = [Titulo, Reunidos, Manifiestan];
+    public static int Indice(string especial) => Math.Max(0, Todas.ToList().IndexOf(especial.ToUpperInvariant()));
+    public static string Nombre(string especial) => especial switch { Titulo => "Título", Reunidos => "Reunidos", Manifiestan => "Manifiestan", _ => especial };
+}
+
+/// <summary>Cláusula de un tipo de contrato (ClausulasContrato), dentro de una de sus secciones.</summary>
 public sealed record ClausulaBiblioteca(
-    int Id, string Codigo, int IdBloque, string Clase, string Nombre, string Texto, IReadOnlyList<string> Tipos, string? Condicion,
-    bool MarcadaPorDefecto, int Orden)
+    int Id, string Codigo, int IdBloque, string Clase, string Nombre, string Texto, string? Condicion, bool MarcadaPorDefecto, int Orden)
 {
     public bool EsFija => Clase == ClasesClausula.Fija;
     public bool EsOpcional => Clase == ClasesClausula.Opcional;
     public bool EsAutomatica => Clase == ClasesClausula.Automatica;
-    public bool EsPorAvalista => EsAutomatica && string.Equals(Condicion, "PorCadaAvalista", StringComparison.OrdinalIgnoreCase);
-    public bool ParaTipo(string codigoTipo) => Tipos.Count == 0 || Tipos.Contains(codigoTipo, StringComparer.OrdinalIgnoreCase);
+    /// <summary>Por quién se repite: una vez por firmante, por avalista o null (sale una vez). Lo deciden sus campos (CamposContrato).</summary>
+    public string? RepiteCada => CamposContrato.Repeticion(Texto, Condicion);
 }
 
-/// <summary>Toda la biblioteca: tipos, bloques y cláusulas activas.</summary>
+/// <summary>Los tipos de contrato con sus secciones y sus cláusulas activas.</summary>
 public sealed record BibliotecaContratos(IReadOnlyList<TipoContrato> Tipos, IReadOnlyList<BloqueContrato> Bloques, IReadOnlyList<ClausulaBiblioteca> Clausulas)
 {
     public TipoContrato? Tipo(int id) => Tipos.FirstOrDefault(t => t.Id == id);
     public TipoContrato? Tipo(string codigo) => Tipos.FirstOrDefault(t => string.Equals(t.Codigo, codigo, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Las secciones de un tipo en el orden del documento.</summary>
+    public IReadOnlyList<BloqueContrato> Secciones(int idTipo) => Bloques.Where(b => b.IdTipo == idTipo).OrderBy(b => b.Posicion).ToList();
+
+    /// <summary>Las cláusulas de una sección, en su orden.</summary>
+    public IReadOnlyList<ClausulaBiblioteca> De(int idBloque) => Clausulas.Where(c => c.IdBloque == idBloque).OrderBy(c => c.Orden).ToList();
 }
 
 /// <summary>Arrendatario o avalista del contrato. Un arrendatario empresa firma por medio de su representante.</summary>
@@ -212,7 +236,6 @@ public sealed class ContratoAlquiler
         ConceptosArrendatario = [.. t.ConceptosArrendatario];
         FormaDePago = formaPago;
         Marcadas.Clear();
-        if (!t.EsLocal) Actividad = null;
     }
 
     public ContratoAlquiler Clonar()

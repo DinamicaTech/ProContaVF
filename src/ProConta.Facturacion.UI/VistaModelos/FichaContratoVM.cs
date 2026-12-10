@@ -64,7 +64,10 @@ public sealed class PersonaContratoVM : ModeloVista
     internal PersonaContrato Modelo => new(Papel, Tercero.Id, EsEmpresa ? _representante?.Id : null);
 }
 
-/// <summary>Cláusula de la biblioteca en la pestaña Cláusulas: las opcionales con casilla; fijas y automáticas, informativas.</summary>
+/// <summary>
+/// Cláusula del tipo en la pestaña Cláusulas: las opcionales con casilla; fijas y automáticas, informativas. El lápiz la cambia en el tipo y las
+/// flechas la mueven dentro de su sección.
+/// </summary>
 public sealed class ClausulaContratoVM : ModeloVista
 {
     private readonly FichaContratoVM _ficha;
@@ -76,16 +79,22 @@ public sealed class ClausulaContratoVM : ModeloVista
         _ficha = ficha;
         Clausula = c;
         Nombre = nombre ?? c.Nombre;
+        EditarCommand = new ComandoDelegado(() => _ficha.EditarClausula(this), () => _ficha.PuedeEditar);
+        SubirCommand = new ComandoDelegado(() => _ficha.MoverClausula(this, -1), () => _ficha.PuedeEditar);
+        BajarCommand = new ComandoDelegado(() => _ficha.MoverClausula(this, 1), () => _ficha.PuedeEditar);
     }
 
     public ClausulaBiblioteca Clausula { get; }
     public string Nombre { get; }
     public string Clase => Clausula.EsOpcional ? "OPCIONAL" : Clausula.EsAutomatica ? "AUTO" : "FIJA";
     public bool EsOpcional => Clausula.EsOpcional;
-    public string Ayuda => Clausula.EsFija ? "Cláusula fija de la plantilla: sale siempre"
+    public string Ayuda => Clausula.EsFija ? "Cláusula fija del tipo: sale siempre"
         : Clausula.EsOpcional ? "Marca o desmarca para este contrato"
         : "Sale sola según los datos del contrato (" + ComposicionContrato.ExplicarCondicion(Clausula.Condicion) + ")";
     public string Explicacion => Clausula.EsAutomatica ? (_sale ? "Sale " : "No sale: solo ") + ComposicionContrato.ExplicarCondicion(Clausula.Condicion) : "";
+    public ICommand EditarCommand { get; }
+    public ICommand SubirCommand { get; }
+    public ICommand BajarCommand { get; }
 
     /// <summary>Si sale en el documento (en una opcional, su casilla).</summary>
     public bool Marcada
@@ -106,7 +115,7 @@ public sealed class ClausulaContratoVM : ModeloVista
     }
 }
 
-/// <summary>Cláusula escrita solo para este contrato.</summary>
+/// <summary>Cláusula escrita solo para este contrato; se crea y se cambia con el editor de cláusula.</summary>
 public sealed class ClausulaPropiaVM : ModeloVista
 {
     private readonly FichaContratoVM _ficha;
@@ -120,28 +129,47 @@ public sealed class ClausulaPropiaVM : ModeloVista
         _nombre = nombre;
         _texto = texto;
         QuitarCommand = new ComandoDelegado(() => _ficha.QuitarPropia(this), () => _ficha.PuedeEditar);
+        EditarCommand = new ComandoDelegado(() => _ficha.EditarPropia(this), () => _ficha.PuedeEditar);
     }
 
-    public int IdBloque { get; }
-    public string Nombre { get => _nombre; set { if (Fijar(ref _nombre, value ?? "")) _ficha.Cambiado(componer: false); } }
-    public string Texto { get => _texto; set { if (Fijar(ref _texto, value ?? "")) _ficha.Cambiado(); } }
+    public int IdBloque { get; internal set; }
+    public string Nombre { get => _nombre; internal set => Fijar(ref _nombre, value ?? ""); }
+    public string Texto { get => _texto; internal set { if (Fijar(ref _texto, value ?? "")) Avisar(nameof(Extracto)); } }
+    public string Extracto => _texto.Replace('\n', ' ') is var t && t.Length > 160 ? t[..160] + "…" : _texto.Replace('\n', ' ');
     public ICommand QuitarCommand { get; }
+    public ICommand EditarCommand { get; }
 }
 
-/// <summary>Bloque de la pestaña Cláusulas: sus cláusulas de biblioteca, las de avalista y las propias.</summary>
+/// <summary>
+/// Sección de la pestaña Cláusulas: sus cláusulas del tipo, las de cada firmante o avalista y las propias. Las numeradas se renombran, se
+/// mueven y, vacías, se eliminan; las del principio (Título, Reunidos, Manifiestan) solo se renombran.
+/// </summary>
 public sealed class BloqueContratoVM : ModeloVista
 {
     internal BloqueContratoVM(FichaContratoVM ficha, BloqueContrato b)
     {
         Bloque = b;
         AnadirPropiaCommand = new ComandoDelegado(() => ficha.AnadirPropia(this), () => ficha.PuedeEditar);
+        AnadirClausulaCommand = new ComandoDelegado(() => ficha.AnadirClausulaTipo(this), () => ficha.PuedeEditar);
+        RenombrarCommand = new ComandoDelegado(() => ficha.RenombrarSeccion(this), () => ficha.PuedeEditar);
+        SubirCommand = new ComandoDelegado(() => ficha.MoverSeccion(this, -1), () => ficha.PuedeEditar && !b.EsEspecial);
+        BajarCommand = new ComandoDelegado(() => ficha.MoverSeccion(this, 1), () => ficha.PuedeEditar && !b.EsEspecial);
+        EliminarCommand = new ComandoDelegado(() => ficha.EliminarSeccion(this), () => ficha.PuedeEditar && !b.EsEspecial);
     }
 
     public BloqueContrato Bloque { get; }
     public string Titulo => Bloque.Titulo;
+    public bool EsEspecial => Bloque.EsEspecial;
+    public bool EsNumerada => !Bloque.EsEspecial;
+    public string Ayuda => Bloque.EsEspecial ? "Sección del principio: va siempre delante y sus cláusulas no se numeran" : "Sección numerada: sale con su ordinal si tiene alguna cláusula";
     public ObservableCollection<ClausulaContratoVM> Clausulas { get; } = [];
     public ObservableCollection<ClausulaPropiaVM> Propias { get; } = [];
     public ICommand AnadirPropiaCommand { get; }
+    public ICommand AnadirClausulaCommand { get; }
+    public ICommand RenombrarCommand { get; }
+    public ICommand SubirCommand { get; }
+    public ICommand BajarCommand { get; }
+    public ICommand EliminarCommand { get; }
 }
 
 /// <summary>Dato que falta, con su botón para completarlo donde vive.</summary>
@@ -158,7 +186,7 @@ public sealed class FaltaContratoVM(DatoQueFalta falta, ICommand completar)
 /// Ficha de un contrato de alquiler (facturacion/contratos/ficha-contratos, maqueta v2 de 2026-12-09): pestañas Datos, Cláusulas y Faltan a la
 /// izquierda y el documento en vivo a la derecha; al pie, el formato, «Generar documento», «Enviar por correo…», Cancelar y Guardar.
 /// </summary>
-public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
+public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
 {
     private readonly ModuloFacturacion _modulo;
     private readonly ServicioContratos _servicio;
@@ -354,11 +382,12 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
                     (p.Papel == PapelesContrato.Avalista ? Avalistas : Arrendatarios).Add(vm);
 
             Bloques.Clear();
-            foreach (var b in _biblioteca.Bloques.OrderBy(b => b.Orden))
+            var secciones = _biblioteca.Secciones(_tipo.Id);
+            foreach (var b in secciones) Bloques.Add(new BloqueContratoVM(this, b));
+            foreach (var p in c.Propias)
             {
-                var bvm = new BloqueContratoVM(this, b);
-                foreach (var p in c.Propias.Where(p => p.IdBloque == b.Id)) bvm.Propias.Add(new ClausulaPropiaVM(this, b.Id, p.Nombre, p.Texto));
-                Bloques.Add(bvm);
+                var destino = SeccionPara(p.IdBloque, secciones);
+                if (destino is not null) Bloques.First(x => x.Bloque.Id == destino.Id).Propias.Add(new ClausulaPropiaVM(this, destino.Id, p.Nombre, p.Texto));
             }
             ReconstruirClausulas();
 
@@ -370,6 +399,19 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         finally { _cargando = false; }
         await RecomponerAsync(recargarDatos: true);
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>
+    /// La sección de este tipo para una cláusula propia: la misma si es del tipo; si viene de otro tipo (se ha cambiado el tipo), la que se
+    /// llama igual o, si no hay, la última numerada.
+    /// </summary>
+    private BloqueContrato? SeccionPara(int idBloque, IReadOnlyList<BloqueContrato> secciones)
+    {
+        if (secciones.FirstOrDefault(s => s.Id == idBloque) is { } misma) return misma;
+        var origen = _biblioteca?.Bloques.FirstOrDefault(b => b.Id == idBloque);
+        return (origen is null ? null : secciones.FirstOrDefault(s => s.Codigo.Equals(origen.Codigo, StringComparison.OrdinalIgnoreCase)
+                   || ProConta.Facturacion.Contratos.PegadoContrato.LimpiarTitulo(s.Titulo).Equals(ProConta.Facturacion.Contratos.PegadoContrato.LimpiarTitulo(origen.Titulo), StringComparison.OrdinalIgnoreCase)))
+               ?? secciones.LastOrDefault(s => !s.EsEspecial) ?? secciones.LastOrDefault();
     }
 
     private async Task<PersonaContratoVM?> CrearPersonaAsync(string papel, int idTercero, int? idRepresentante)
@@ -471,8 +513,6 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
             return c.Renta is null ? "—" : $"{Formatos.Importe(c.Fianza + c.Garantia)} ({Formatos.Importe(c.Fianza)} de fianza" + (c.Garantia > 0 ? $" + {Formatos.Importe(c.Garantia)} de garantía)" : ")");
         }
     }
-    public bool EsLocal => _tipo?.EsLocal == true;
-    public bool EsVivienda => _tipo?.EsVivienda == true;
     public string Actividad { get => _actividad; set => Editar(ref _actividad, value); }
     public string Ocupantes { get => _ocupantes; set => Editar(ref _ocupantes, value); }
     public string Juzgado { get => _juzgado; set => Editar(ref _juzgado, value); }
@@ -581,7 +621,7 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         Faltan.Clear();
         foreach (var f in _documento.Faltan) Faltan.Add(new FaltaContratoVM(f, new ComandoDelegado(() => IrAFalta(f))));
         Avisar(nameof(Documento), nameof(ResumenDocumento), nameof(NumeroFaltan), nameof(HayFaltan), nameof(TextoPestanaFaltan), nameof(InfoPie), nameof(Subtitulo), nameof(TextoIva), nameof(TextoFianza),
-            nameof(TextoProgramada), nameof(TextoPrimeraCuota), nameof(EsLocal), nameof(EsVivienda), nameof(TextoEstadoContrato), nameof(TextoGenerado), nameof(Titulo), nameof(TieneProgramada), nameof(PuedeCrearProgramada));
+            nameof(TextoProgramada), nameof(TextoPrimeraCuota), nameof(TextoEstadoContrato), nameof(TextoGenerado), nameof(Titulo), nameof(TieneProgramada), nameof(PuedeCrearProgramada));
         DocumentoCambiado?.Invoke();
     }
 
@@ -594,19 +634,30 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         {
             var existentes = b.Clausulas.ToList();
             var deseadas = new List<ClausulaContratoVM>();
-            foreach (var cl in _biblioteca.Clausulas.Where(x => x.IdBloque == b.Bloque.Id && x.ParaTipo(_tipo.Codigo)).OrderBy(x => x.Orden))
+            foreach (var cl in _biblioteca.De(b.Bloque.Id))
             {
-                if (cl.EsPorAvalista)
+                // Las que se repiten por persona salen una vez por cada firmante o avalista, con su nombre.
+                if (cl.RepiteCada is { } cada)
                 {
-                    foreach (var av in Avalistas)
+                    var personas = cada == CamposContrato.Avalista ? Avalistas : Arrendatarios;
+                    var sale = ComposicionContrato.Sale(cl, c, _tipo, _datos?.ClaseFormaPago ?? _forma?.Clase);
+                    foreach (var pe in personas)
                     {
-                        var vm = existentes.FirstOrDefault(e => e.Clausula.Id == cl.Id && e.Nombre.EndsWith(av.Nombre, StringComparison.Ordinal)) ?? new ClausulaContratoVM(this, cl, $"Avalista: {av.Nombre}");
-                        vm.Fijar(true, true);
+                        var rotulo = $"{cl.Nombre}: {pe.Nombre}";
+                        var vm = existentes.FirstOrDefault(e => e.Clausula == cl && e.Nombre == rotulo) ?? new ClausulaContratoVM(this, cl, rotulo);
+                        vm.Fijar(c.EstaMarcada(cl), sale);
+                        deseadas.Add(vm);
+                    }
+                    if (personas.Count == 0)
+                    {
+                        var rotulo = $"{cl.Nombre} (sin {(cada == CamposContrato.Avalista ? "avalistas" : "firmantes")}: no sale)";
+                        var vm = existentes.FirstOrDefault(e => e.Clausula == cl && e.Nombre == rotulo) ?? new ClausulaContratoVM(this, cl, rotulo);
+                        vm.Fijar(c.EstaMarcada(cl), false);
                         deseadas.Add(vm);
                     }
                     continue;
                 }
-                var v = existentes.FirstOrDefault(e => e.Clausula.Id == cl.Id) ?? new ClausulaContratoVM(this, cl);
+                var v = existentes.FirstOrDefault(e => e.Clausula == cl) ?? new ClausulaContratoVM(this, cl);
                 v.Fijar(c.EstaMarcada(cl), ComposicionContrato.Sale(cl, c, _tipo, _datos?.ClaseFormaPago ?? _forma?.Clase));
                 deseadas.Add(v);
             }
@@ -638,7 +689,7 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         c.Indice = _indice.Valor;
         c.FianzaMensualidades = Entero(_fianza) ?? 0;
         c.GarantiaMensualidades = Entero(_garantia) ?? 0;
-        c.Actividad = _tipo?.EsLocal == true ? Vacio(_actividad) : null;
+        c.Actividad = Vacio(_actividad);
         c.Ocupantes = Entero(_ocupantes);
         c.Juzgado = Vacio(_juzgado);
         c.Notas = Vacio(_notas);
@@ -716,11 +767,6 @@ public sealed class FichaContratoVM : ModeloVista, IPestanaTrabajo
         Cambiado(datos: true);
     }
 
-    internal void AnadirPropia(BloqueContratoVM b)
-    {
-        b.Propias.Add(new ClausulaPropiaVM(this, b.Bloque.Id, "", ""));
-        Cambiado(componer: false);
-    }
 
     internal void QuitarPropia(ClausulaPropiaVM p)
     {

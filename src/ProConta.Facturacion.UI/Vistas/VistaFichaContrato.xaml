@@ -40,7 +40,13 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="Tipo de contrato" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox Width="220" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" DisplayMemberPath="Nombre" IsEnabled="{Binding PuedeEditar}"
-                      ToolTip="Cada tipo tiene su plantilla y sus valores por defecto (duración, preavisos, forma de pago, índice, IVA, fianza y gastos)" />
+                      ToolTip="Cada tipo tiene sus secciones, sus cláusulas y sus valores por defecto (duración, preavisos, forma de pago, índice, IVA, fianza y gastos)" />
+            <Button Content="Nuevo tipo…" Style="{StaticResource Boton.Pequeno}" Command="{Binding NuevoTipoCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Crea un tipo de contrato basado en otro (copia sus secciones y cláusulas) o solo con Título, Reunidos y Manifiestan" />
+            <Button Content="Renombrar…" Style="{StaticResource Boton.Pequeno}" Command="{Binding RenombrarTipoCommand}" Margin="6,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Cambia el nombre con que se elige este tipo de contrato" />
+            <Button Content="Eliminar" Style="{StaticResource Boton.Pequeno}" Command="{Binding EliminarTipoCommand}" Margin="6,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Elimina este tipo con sus secciones y cláusulas; solo si no tiene contratos" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
@@ -91,12 +97,12 @@
                             ToolTip="Solo se ofrecen los activos de los tipos que admite el tipo de contrato (vivienda o local)" />
                 </DockPanel>
                 <WrapPanel Margin="0,10,0,0">
-                  <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsLocal, Converter={StaticResource Visible}}">
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Actividad a la que se destina" Style="{StaticResource Etiqueta.Campo}" />
                     <TextBox x:Name="C_Actividad" Text="{Binding Actividad, UpdateSourceTrigger=PropertyChanged}" Width="500" MaxLength="200"
-                             ToolTip="El local solo puede usarse para esta actividad (cláusula de destino)" />
+                             ToolTip="Uso o actividad a la que se destina el activo (cláusula de destino); en una vivienda puede quedar vacío" />
                   </StackPanel>
-                  <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding EsVivienda, Converter={StaticResource Visible}}">
+                  <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Ocupantes máximos" Style="{StaticResource Etiqueta.Campo}" />
                     <TextBox x:Name="C_Ocupantes" Text="{Binding Ocupantes, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right"
                              ToolTip="Número máximo de personas que vivirán en la vivienda (cláusula opcional de ocupantes)" />
@@ -275,23 +281,48 @@
           <TabItem Header="Cláusulas" ToolTip="Qué cláusulas lleva este contrato y las escritas solo para él">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="12,8">
-                <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,8"
-                           Text="FIJA sale siempre · OPCIONAL la marcas tú · AUTO sale según un dato del contrato · PROPIA escrita solo para este contrato. Los textos de la biblioteca no se cambian aquí: así todos los contratos del mismo tipo dicen lo mismo." />
+                <DockPanel Margin="0,0,0,8">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Nueva sección…" Style="{StaticResource Boton.Pequeno}" Command="{Binding NuevaSeccionCommand}" Margin="8,0,0,0"
+                            ToolTip="Añade una sección numerada a este tipo de contrato; sale al final y se mueve con las flechas" />
+                    <Button Content="Pegar un contrato…" Style="{StaticResource Boton.Pequeno}" Command="{Binding PegarContratoCommand}" Margin="6,0,0,0"
+                            ToolTip="Pega el texto de un contrato: los párrafos sin numerar son secciones y los numerados (1.1, 1.2…), cláusulas de esa sección" />
+                  </StackPanel>
+                  <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}"
+                             Text="FIJA sale siempre · OPCIONAL la marcas tú · AUTO sale según un dato del contrato · PROPIA escrita solo para este contrato. El lápiz cambia la cláusula en el tipo para siempre: los contratos ya generados no cambian y los que están en borrador la recogen." />
+                </DockPanel>
                 <ItemsControl ItemsSource="{Binding Bloques}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,10">
                         <StackPanel>
                           <DockPanel Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="Añadir cláusula propia" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirPropiaCommand}"
-                                    ToolTip="Escribe una cláusula solo para este contrato, dentro de este bloque" />
-                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                              <Button Content="▲" Style="{StaticResource Boton.Pequeno}" Command="{Binding SubirCommand}" Margin="4,0,0,0" ToolTip="Sube la sección (cambia el orden en el documento)"
+                                      Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
+                              <Button Content="▼" Style="{StaticResource Boton.Pequeno}" Command="{Binding BajarCommand}" Margin="4,0,0,0" ToolTip="Baja la sección (cambia el orden en el documento)"
+                                      Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
+                              <Button Content="Renombrar…" Style="{StaticResource Boton.Pequeno}" Command="{Binding RenombrarCommand}" Margin="4,0,0,0" ToolTip="Cambia el título de la sección en el tipo" />
+                              <Button Content="Eliminar" Style="{StaticResource Boton.Pequeno}" Command="{Binding EliminarCommand}" Margin="4,0,0,0" ToolTip="Elimina la sección del tipo; solo si está vacía"
+                                      Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
+                              <Button Content="Cláusula del tipo…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirClausulaCommand}" Margin="12,0,0,0"
+                                      ToolTip="Añade una cláusula a esta sección del tipo, para todos sus contratos" />
+                              <Button Content="Cláusula propia…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirPropiaCommand}" Margin="4,0,0,0"
+                                      ToolTip="Escribe una cláusula solo para este contrato, dentro de esta sección" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding Ayuda}" />
                           </DockPanel>
                           <ItemsControl ItemsSource="{Binding Clausulas}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <DockPanel Margin="0,2">
-                                  <Border DockPanel.Dock="Right" Style="{StaticResource Clase.Pildora}"><TextBlock Text="{Binding Clase}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <Border Style="{StaticResource Clase.Pildora}" VerticalAlignment="Center"><TextBlock Text="{Binding Clase}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                    <Button Content="✎" Style="{StaticResource Boton.Pequeno}" Command="{Binding EditarCommand}" Margin="6,0,0,0"
+                                            ToolTip="Cambia el texto, la sección o la clase de esta cláusula en el tipo (cambio permanente)" />
+                                    <Button Content="▲" Style="{StaticResource Boton.Pequeno}" Command="{Binding SubirCommand}" Margin="4,0,0,0" ToolTip="Sube la cláusula dentro de su sección" />
+                                    <Button Content="▼" Style="{StaticResource Boton.Pequeno}" Command="{Binding BajarCommand}" Margin="4,0,0,0" ToolTip="Baja la cláusula dentro de su sección" />
+                                  </StackPanel>
                                   <CheckBox IsChecked="{Binding Marcada}" IsEnabled="{Binding EsOpcional}" ToolTip="{Binding Ayuda}" VerticalAlignment="Top">
                                     <StackPanel>
                                       <TextBlock Text="{Binding Nombre}" TextWrapping="Wrap" />
@@ -307,14 +338,17 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <Border BorderBrush="{StaticResource Pincel.Ambar}" BorderThickness="3,0,0,0" Padding="8,4" Margin="0,6,0,0">
-                                  <StackPanel>
-                                    <DockPanel>
-                                      <Button DockPanel.Dock="Right" Content="Quitar" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarCommand}" Margin="6,0,0,0" ToolTip="Quita esta cláusula propia" />
-                                      <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" MaxLength="120" ToolTip="Nombre para reconocerla; no sale en el documento" />
-                                    </DockPanel>
-                                    <TextBox Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=300}" HorizontalAlignment="Stretch" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" Margin="0,4,0,0"
-                                             ToolTip="Texto de la cláusula, tal como saldrá en el contrato" />
-                                  </StackPanel>
+                                  <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                      <Border Style="{StaticResource Clase.Pildora}" VerticalAlignment="Center"><TextBlock Text="PROPIA" FontSize="10" FontWeight="SemiBold" /></Border>
+                                      <Button Content="✎" Style="{StaticResource Boton.Pequeno}" Command="{Binding EditarCommand}" Margin="6,0,0,0" ToolTip="Cambia esta cláusula propia o la guarda también en el tipo" />
+                                      <Button Content="Quitar" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarCommand}" Margin="4,0,0,0" ToolTip="Quita esta cláusula propia del contrato" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                      <TextBlock Text="{Binding Extracto}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextWrapping="Wrap" ToolTip="{Binding Texto}" />
+                                    </StackPanel>
+                                  </DockPanel>
                                 </Border>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>

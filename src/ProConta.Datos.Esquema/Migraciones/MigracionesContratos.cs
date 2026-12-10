@@ -11,7 +11,7 @@ namespace ProConta.Datos.Esquema.Migraciones;
 public static class MigracionesContratos
 {
     /// <summary>
-    /// Tipos de contrato, bloques y biblioteca de cláusulas (cargados de serie desde <c>Semillas/PlantillasContrato.json</c>); el contrato con sus
+    /// Tipos de contrato, cada uno con sus secciones y sus cláusulas (cargados de serie desde <c>Semillas/PlantillasContrato.json</c>); el contrato con sus
     /// arrendatarios y avalistas, sus cláusulas opcionales marcadas y sus cláusulas propias, el documento generado (instantánea), su factura
     /// programada y su activo; y en el inmueble del activo, las superficies, la cédula de habitabilidad y el certificado energético.
     /// </summary>
@@ -22,7 +22,7 @@ public static class MigracionesContratos
     /// </remarks>
     public static Migracion ContratosAlquiler { get; } = new(
         "20261209_1930_CONTRATOS_ALQUILER", 261209193,
-        "Contratos de alquiler: tipos, bloques y biblioteca de cláusulas cargados de serie, contratos con sus personas y cláusulas, documento generado, programada y activo; superficies, cédula y certificado energético del inmueble.",
+        "Contratos de alquiler: tipos con sus secciones y cláusulas cargados de serie, contratos con sus personas y cláusulas, documento generado, programada y activo; superficies, cédula y certificado energético del inmueble.",
         "facturacion/contratos",
         new AnadirColumna("ActivosInmuebles", "SuperficieUtil", "DECIMAL(10,2)"),
         new AnadirColumna("ActivosInmuebles", "SuperficieConstruida", "DECIMAL(10,2)"),
@@ -37,14 +37,16 @@ public static class MigracionesContratos
             "PorcentajeRetencion CURRENCY, FianzaMensualidades SHORT, GarantiaMensualidades SHORT, ConceptosArrendatario TEXT(255), Orden SHORT NOT NULL, EstaActivo YESNO NOT NULL)"),
         new CrearIndice("TiposContrato", "UX_TiposContrato_Codigo", "CREATE UNIQUE INDEX UX_TiposContrato_Codigo ON TiposContrato (Codigo)"),
         new CrearTabla("BloquesContrato",
-            "CREATE TABLE BloquesContrato (IdBloqueContrato COUNTER CONSTRAINT PK_BloquesContrato PRIMARY KEY, Codigo TEXT(20) NOT NULL, Titulo TEXT(120) NOT NULL, Orden SHORT NOT NULL)"),
-        new CrearIndice("BloquesContrato", "UX_BloquesContrato_Codigo", "CREATE UNIQUE INDEX UX_BloquesContrato_Codigo ON BloquesContrato (Codigo)"),
+            "CREATE TABLE BloquesContrato (IdBloqueContrato COUNTER CONSTRAINT PK_BloquesContrato PRIMARY KEY, " +
+            "IdTipoContrato LONG NOT NULL CONSTRAINT FK_BloquesContrato_Tipo REFERENCES TiposContrato (IdTipoContrato), Codigo TEXT(20) NOT NULL, " +
+            "Titulo TEXT(120) NOT NULL, Orden SHORT NOT NULL, Especial TEXT(12))"),
+        new CrearIndice("BloquesContrato", "UX_BloquesContrato_Codigo", "CREATE UNIQUE INDEX UX_BloquesContrato_Codigo ON BloquesContrato (IdTipoContrato, Codigo)"),
         new CrearTabla("ClausulasContrato",
             "CREATE TABLE ClausulasContrato (IdClausulaContrato COUNTER CONSTRAINT PK_ClausulasContrato PRIMARY KEY, Codigo TEXT(20) NOT NULL, " +
             "IdBloqueContrato LONG NOT NULL CONSTRAINT FK_ClausulasContrato_Bloque REFERENCES BloquesContrato (IdBloqueContrato), Clase TEXT(12) NOT NULL, " +
-            "Nombre TEXT(120) NOT NULL, Texto MEMO NOT NULL, Tipos TEXT(100) NOT NULL, Condicion TEXT(40), MarcadaPorDefecto YESNO NOT NULL, Orden SHORT NOT NULL, " +
+            "Nombre TEXT(120) NOT NULL, Texto MEMO NOT NULL, Condicion TEXT(40), MarcadaPorDefecto YESNO NOT NULL, Orden SHORT NOT NULL, " +
             "EstaActiva YESNO NOT NULL, Provisional YESNO NOT NULL)"),
-        new CrearIndice("ClausulasContrato", "UX_ClausulasContrato_Codigo", "CREATE UNIQUE INDEX UX_ClausulasContrato_Codigo ON ClausulasContrato (Codigo)"),
+        new CrearIndice("ClausulasContrato", "UX_ClausulasContrato_Codigo", "CREATE UNIQUE INDEX UX_ClausulasContrato_Codigo ON ClausulasContrato (IdBloqueContrato, Codigo)"),
         new CrearTabla("ContratosAlquiler",
             "CREATE TABLE ContratosAlquiler (IdContratoAlquiler COUNTER CONSTRAINT PK_ContratosAlquiler PRIMARY KEY, IdSociedad TEXT(10) NOT NULL, " +
             "IdTipoContrato LONG NOT NULL CONSTRAINT FK_ContratosAlquiler_Tipo REFERENCES TiposContrato (IdTipoContrato), " +
@@ -73,7 +75,7 @@ public static class MigracionesContratos
             "IdBloqueContrato LONG NOT NULL CONSTRAINT FK_ContratosAlquilerClausulasPropias_Bloque REFERENCES BloquesContrato (IdBloqueContrato), " +
             "Orden SHORT NOT NULL, Nombre TEXT(120), Texto MEMO)"),
         new PasoPersonalizado(
-            "Cargar los tipos de contrato, los bloques y la biblioteca de cláusulas de serie (textos provisionales)",
+            "Cargar los tipos de contrato, cada uno con sus secciones y cláusulas de serie (textos provisionales)",
             "INSERT TiposContrato, BloquesContrato y ClausulasContrato que falten desde " + SemillaContratos.Huella,
             async (s, e) => e.Tabla("ClausulasContrato") is not null && await SemillaContratos.CompletaAsync(s),
             async (s, _) => await SemillaContratos.CargarAsync(s)))
@@ -110,21 +112,22 @@ public static class MigracionesContratos
             new("TiposContrato", "Orden", "Orden en la lista de tipos."),
             new("TiposContrato", "EstaActivo", "Si se ofrece para contratos nuevos."),
 
-            new("BloquesContrato", null, "Bloques en que se agrupan y numeran las cláusulas de los contratos (Primera, Segunda…)."),
-            new("BloquesContrato", "IdBloqueContrato", "Identificador del bloque."),
-            new("BloquesContrato", "Codigo", "Código del bloque («renta», «fianza»…)."),
-            new("BloquesContrato", "Titulo", "Título del bloque en el documento («Renta y forma de pago»)."),
-            new("BloquesContrato", "Orden", "Orden del bloque en el documento."),
+            new("BloquesContrato", null, "Secciones de cada tipo de contrato, en que se agrupan y numeran sus cláusulas (Primera, Segunda…)."),
+            new("BloquesContrato", "IdBloqueContrato", "Identificador de la sección."),
+            new("BloquesContrato", "IdTipoContrato", "Tipo de contrato al que pertenece la sección (TiposContrato): cada tipo tiene las suyas."),
+            new("BloquesContrato", "Codigo", "Código de la sección dentro de su tipo («renta», «fianza»…)."),
+            new("BloquesContrato", "Titulo", "Título de la sección en el documento («Renta y forma de pago»)."),
+            new("BloquesContrato", "Orden", "Orden de la sección en el documento."),
+            new("BloquesContrato", "Especial", "TITULO, REUNIDOS o MANIFIESTAN en las tres secciones del principio, que van delante y sin numerar; vacío en las demás."),
 
-            new("ClausulasContrato", null, "Biblioteca común de cláusulas de los contratos de alquiler, con sus campos entre llaves."),
+            new("ClausulasContrato", null, "Cláusulas de cada tipo de contrato (en las secciones del tipo), con sus campos entre llaves."),
             new("ClausulasContrato", "IdClausulaContrato", "Identificador de la cláusula."),
-            new("ClausulasContrato", "Codigo", "Código de la cláusula («REN-IMP»)."),
-            new("ClausulasContrato", "IdBloqueContrato", "Bloque en que sale (BloquesContrato)."),
+            new("ClausulasContrato", "Codigo", "Código de la cláusula dentro de su sección («REN-IMP»)."),
+            new("ClausulasContrato", "IdBloqueContrato", "Sección en que sale (BloquesContrato); de ella sale su tipo de contrato."),
             new("ClausulasContrato", "Clase", "FIJA (sale siempre), OPCIONAL (casilla en cada contrato) o AUTOMATICA (sale si se cumple su condición)."),
             new("ClausulasContrato", "Nombre", "Nombre para reconocerla en la pantalla; no sale en el documento."),
-            new("ClausulasContrato", "Texto", "Texto de la cláusula, con los campos del contrato entre llaves ({Renta}, {FechaInicioLarga}…)."),
-            new("ClausulasContrato", "Tipos", "Tipos de contrato en que sale (códigos de TiposContrato separados por «;»)."),
-            new("ClausulasContrato", "Condicion", "Condición de una automática: ConIva, FormaPago=Recibo|Transferencia, Indice=IRAV|IPC, ConIndice, ConGarantia, ConAvalistas, PorCadaAvalista o Tipo=…"),
+            new("ClausulasContrato", "Texto", "Texto de la cláusula, con los campos del contrato entre llaves ({Renta}, {Firmante.Nombre}…); con un campo de firmante o de avalista se repite por cada uno."),
+            new("ClausulasContrato", "Condicion", "Condición de una automática: ConIva, FormaPago=Recibo|Transferencia, Indice=IRAV|IPC, ConIndice, ConGarantia, ConAvalistas o Tipo=…"),
             new("ClausulasContrato", "MarcadaPorDefecto", "En una opcional, si nace marcada en los contratos nuevos."),
             new("ClausulasContrato", "Orden", "Orden dentro de su bloque."),
             new("ClausulasContrato", "EstaActiva", "Si se usa en los contratos (las inactivas no salen)."),
@@ -158,7 +161,7 @@ public static class MigracionesContratos
             new("ContratosAlquiler", "Juzgado", "Juzgados a los que se someten las partes (por defecto, los del municipio del inmueble)."),
             new("ContratosAlquiler", "CrearProgramada", "Si al guardar el contrato se crea su factura programada mensual (casilla de la ficha)."),
             new("ContratosAlquiler", "IdFacturaProgramada", "Factura programada de la renta creada desde el contrato (FacturasProgramadas)."),
-            new("ContratosAlquiler", "DocumentoGenerado", "Texto exacto del último documento generado (instantánea): cambiar después la biblioteca no lo cambia."),
+            new("ContratosAlquiler", "DocumentoGenerado", "Texto exacto del último documento generado (instantánea): cambiar después las cláusulas del tipo no lo cambia."),
             new("ContratosAlquiler", "FechaGeneracion", "Fecha y hora en que se generó el último documento."),
             new("ContratosAlquiler", "OperadorGeneracion", "Operador que generó el último documento."),
             new("ContratosAlquiler", "GeneradoComoBorrador", "Si el último documento salió con la marca «BORRADOR» porque faltaban datos."),
@@ -178,7 +181,7 @@ public static class MigracionesContratos
             new("ContratosAlquilerPersonas", "IdTercero", "Tercero que firma (Terceros)."),
             new("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Si el arrendatario es una empresa, la persona que firma por ella (Terceros)."),
 
-            new("ContratosAlquilerClausulas", null, "Cláusulas opcionales de la biblioteca marcadas o desmarcadas en cada contrato."),
+            new("ContratosAlquilerClausulas", null, "Cláusulas opcionales del tipo marcadas o desmarcadas en cada contrato."),
             new("ContratosAlquilerClausulas", "IdContratoAlquiler", "Contrato (ContratosAlquiler)."),
             new("ContratosAlquilerClausulas", "IdClausulaContrato", "Cláusula opcional (ClausulasContrato)."),
             new("ContratosAlquilerClausulas", "Marcada", "Si la cláusula sale en este contrato."),
@@ -186,7 +189,7 @@ public static class MigracionesContratos
             new("ContratosAlquilerClausulasPropias", null, "Cláusulas escritas solo para un contrato, dentro de un bloque."),
             new("ContratosAlquilerClausulasPropias", "IdClausulaPropia", "Identificador de la cláusula propia."),
             new("ContratosAlquilerClausulasPropias", "IdContratoAlquiler", "Contrato (ContratosAlquiler)."),
-            new("ContratosAlquilerClausulasPropias", "IdBloqueContrato", "Bloque en que sale (BloquesContrato), detrás de las de la biblioteca."),
+            new("ContratosAlquilerClausulasPropias", "IdBloqueContrato", "Sección en que sale (BloquesContrato), detrás de las del tipo."),
             new("ContratosAlquilerClausulasPropias", "Orden", "Orden dentro del bloque entre las propias."),
             new("ContratosAlquilerClausulasPropias", "Nombre", "Nombre para reconocerla; no sale en el documento."),
             new("ContratosAlquilerClausulasPropias", "Texto", "Texto de la cláusula tal como sale en el contrato."),
@@ -195,7 +198,7 @@ public static class MigracionesContratos
 }
 
 /// <summary>
-/// Carga inicial de los tipos de contrato, los bloques y la biblioteca de cláusulas (facturacion/contratos/plantillas-de-contrato), desde la
+/// Carga inicial de los tipos de contrato, con sus secciones y cláusulas (facturacion/contratos/plantillas-de-contrato), desde la
 /// semilla incrustada <c>Semillas/PlantillasContrato.json</c> (copia de <c>sources/contratos/plantillas-iniciales.json</c> con la retención del
 /// local al 19 %). Solo añade lo que falta por código: no pisa lo que se haya cambiado después.
 /// </summary>
@@ -219,7 +222,7 @@ public static class SemillaContratos
         short MesesObligado, short DiasPreaviso, short DiasAvisoNoProrroga, string ClaseFormaPago, string? Indice, bool ConIva, decimal? PorcentajeIva,
         decimal? PorcentajeRetencion, short FianzaMensualidades, short GarantiaMensualidades, string ConceptosArrendatario, short Orden);
 
-    public sealed record Bloque(string Codigo, string Titulo, short Orden);
+    public sealed record Bloque(string Codigo, string Titulo, short Orden, string? Especial);
 
     public sealed record Clausula(string Codigo, string Bloque, string Clase, string Nombre, string Texto, string Tipos, string? Condicion, bool MarcadaPorDefecto, short Orden);
 
@@ -242,7 +245,7 @@ public static class SemillaContratos
                 string.Join(";", d.TryGetProperty("GastosArrendatario", out var g) ? g.EnumerateArray().Select(x => x.GetString()) : []), ++orden));
         }
         var bloques = raiz.GetProperty("bloques").EnumerateArray()
-            .Select(b => new Bloque(b.GetProperty("codigo").GetString()!, b.GetProperty("titulo").GetString()!, (short)b.GetProperty("orden").GetInt32())).ToList();
+            .Select(b => new Bloque(b.GetProperty("codigo").GetString()!, b.GetProperty("titulo").GetString()!, (short)b.GetProperty("orden").GetInt32(), Cadena(b, "especial"))).ToList();
         var clausulas = new List<Clausula>();
         var porBloque = new Dictionary<string, short>(StringComparer.Ordinal);
         foreach (var c in raiz.GetProperty("clausulas").EnumerateArray())
@@ -264,17 +267,40 @@ public static class SemillaContratos
     private static async Task<HashSet<string>> CodigosAsync(ISesionDatos s, string tabla) =>
         (await s.ConsultarAsync($"SELECT Codigo FROM {tabla}", f => (f.Texto("Codigo") ?? "").Trim())).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Si ya están todos los códigos de la semilla.</summary>
+    private static bool EnTipo(Clausula c, string tipo) => c.Tipos.Split(';', StringSplitOptions.TrimEntries).Contains(tipo, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Lo que ya hay de los tipos de la semilla: por tipo, sus secciones (código → id) y sus cláusulas («sección/código»).</summary>
+    private static async Task<Dictionary<string, (int IdTipo, Dictionary<string, int> Bloques, HashSet<string> Clausulas)>> EstadoAsync(ISesionDatos s)
+    {
+        var r = new Dictionary<string, (int, Dictionary<string, int>, HashSet<string>)>(StringComparer.OrdinalIgnoreCase);
+        var tipos = await s.ConsultarAsync("SELECT IdTipoContrato, Codigo FROM TiposContrato", f => (Id: f.Entero("IdTipoContrato"), Codigo: (f.Texto("Codigo") ?? "").Trim()));
+        var bloques = await s.ConsultarAsync("SELECT IdBloqueContrato, IdTipoContrato, Codigo FROM BloquesContrato",
+            f => (Id: f.Entero("IdBloqueContrato"), Tipo: f.Entero("IdTipoContrato"), Codigo: (f.Texto("Codigo") ?? "").Trim()));
+        var clausulas = await s.ConsultarAsync("SELECT IdBloqueContrato, Codigo FROM ClausulasContrato", f => (Bloque: f.Entero("IdBloqueContrato"), Codigo: (f.Texto("Codigo") ?? "").Trim()));
+        foreach (var t in tipos)
+        {
+            var bl = bloques.Where(b => b.Tipo == t.Id).ToDictionary(b => b.Codigo, b => b.Id, StringComparer.OrdinalIgnoreCase);
+            var porId = bl.ToDictionary(x => x.Value, x => x.Key);
+            var cl = clausulas.Where(c => porId.ContainsKey(c.Bloque)).Select(c => porId[c.Bloque] + "/" + c.Codigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            r[t.Codigo] = (t.Id, bl, cl);
+        }
+        return r;
+    }
+
+    /// <summary>Si ya están todos los tipos de la semilla, cada uno con sus secciones y sus cláusulas.</summary>
     public static async Task<bool> CompletaAsync(ISesionDatos s)
     {
         var (tipos, bloques, clausulas) = Leer();
-        var t = await CodigosAsync(s, "TiposContrato");
-        var b = await CodigosAsync(s, "BloquesContrato");
-        var c = await CodigosAsync(s, "ClausulasContrato");
-        return tipos.All(x => t.Contains(x.Codigo)) && bloques.All(x => b.Contains(x.Codigo)) && clausulas.All(x => c.Contains(x.Codigo));
+        var e = await EstadoAsync(s);
+        return tipos.All(t => e.TryGetValue(t.Codigo, out var x)
+            && bloques.All(b => x.Bloques.ContainsKey(b.Codigo))
+            && clausulas.Where(c => EnTipo(c, t.Codigo)).All(c => x.Clausulas.Contains(c.Bloque + "/" + c.Codigo)));
     }
 
-    /// <summary>Inserta los tipos, bloques y cláusulas de la semilla que falten (por código).</summary>
+    /// <summary>
+    /// Inserta los tipos de la semilla que falten y, en cada uno, su copia de las secciones y de las cláusulas que lo incluyen (por código):
+    /// las secciones y cláusulas son de cada tipo (propietario 2026-12-10 10:17).
+    /// </summary>
     public static async Task CargarAsync(ISesionDatos s)
     {
         var (tipos, bloques, clausulas) = Leer();
@@ -286,16 +312,28 @@ public static class SemillaContratos
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, True)",
                 x.Codigo, x.Nombre, x.Titulo, x.ElInmueble, x.UsoManifiestan, x.TiposActivo, x.DuracionAnios, x.MesesObligado, x.DiasPreaviso, x.DiasAvisoNoProrroga,
                 x.ClaseFormaPago, x.Indice, x.ConIva, x.PorcentajeIva, x.PorcentajeRetencion, x.FianzaMensualidades, x.GarantiaMensualidades, x.ConceptosArrendatario, x.Orden);
-        var b = await CodigosAsync(s, "BloquesContrato");
-        foreach (var x in bloques.Where(x => !b.Contains(x.Codigo)))
-            await s.EjecutarAsync("INSERT INTO BloquesContrato (Codigo, Titulo, Orden) VALUES (?, ?, ?)", x.Codigo, x.Titulo, x.Orden);
-        var idBloque = (await s.ConsultarAsync("SELECT IdBloqueContrato, Codigo FROM BloquesContrato", f => (Id: f.Entero("IdBloqueContrato"), Codigo: (f.Texto("Codigo") ?? "").Trim())))
-            .ToDictionary(x => x.Codigo, x => x.Id, StringComparer.OrdinalIgnoreCase);
-        var c = await CodigosAsync(s, "ClausulasContrato");
-        foreach (var x in clausulas.Where(x => !c.Contains(x.Codigo)))
-            await s.EjecutarAsync(
-                "INSERT INTO ClausulasContrato (Codigo, IdBloqueContrato, Clase, Nombre, Texto, Tipos, Condicion, MarcadaPorDefecto, Orden, EstaActiva, Provisional) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, True, True)",
-                x.Codigo, idBloque[x.Bloque], x.Clase, x.Nombre, x.Texto, x.Tipos, x.Condicion, x.MarcadaPorDefecto, x.Orden);
+        foreach (var tipo in tipos)
+        {
+            var e = (await EstadoAsync(s))[tipo.Codigo];
+            foreach (var x in bloques.Where(x => !e.Bloques.ContainsKey(x.Codigo)))
+            {
+                await s.EjecutarAsync("INSERT INTO BloquesContrato (IdTipoContrato, Codigo, Titulo, Orden, Especial) VALUES (?, ?, ?, ?, ?)", e.IdTipo, x.Codigo, x.Titulo, x.Orden, x.Especial);
+                e.Bloques[x.Codigo] = await s.UltimoIdAsync();
+            }
+            // Orden dentro de su sección entre las del tipo (la semilla numera entre todas).
+            foreach (var grupo in clausulas.Where(x => EnTipo(x, tipo.Codigo)).GroupBy(x => x.Bloque))
+            {
+                short orden = 0;
+                foreach (var x in grupo)
+                {
+                    orden++;
+                    if (e.Clausulas.Contains(x.Bloque + "/" + x.Codigo)) continue;
+                    await s.EjecutarAsync(
+                        "INSERT INTO ClausulasContrato (Codigo, IdBloqueContrato, Clase, Nombre, Texto, Condicion, MarcadaPorDefecto, Orden, EstaActiva, Provisional) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, True, True)",
+                        x.Codigo, e.Bloques[x.Bloque], x.Clase, x.Nombre, x.Texto, x.Condicion, x.MarcadaPorDefecto, orden);
+                }
+            }
+        }
     }
 }
