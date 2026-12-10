@@ -180,6 +180,28 @@ public sealed class ActivosAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task La_direccion_de_la_ficha_es_la_misma_que_la_de_los_modelos()
+    {
+        await PrepararAsync();
+        var id = await AltaAsync(Piso() with { IdCentroCoste = _centroA });
+        var ficha = (await Servicio.FichaAsync(_ctx, id))!;
+        var dir = new DomicilioInmueble("avda", "del roble", "NUM", "14", Planta: "2", Puerta: "1", CodigoPostal: "08860", Municipio: "Castelldefels");
+        var r = await Servicio.GuardarAsync(_ctx, ficha.Datos with { Inmueble = ficha.Datos.Inmueble! with { Direccion = dir } }, ficha.Version);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var leida = (await Servicio.FichaAsync(_ctx, id))!.Datos.Inmueble!.Direccion!;
+        // En mayúsculas, con la provincia del código postal y el municipio de la tabla, porque su nombre solo tiene uno en la provincia.
+        Assert.Equal(("AVDA", "DEL ROBLE", "14", "2", "1"), (leida.TipoVia, leida.NombreVia, leida.NumeroCasa, leida.Planta, leida.Puerta));
+        Assert.Equal(("08860", "08", "08056", "CASTELLDEFELS"), (leida.CodigoPostal, leida.CodigoProvincia, leida.CodigoMunicipio, leida.Municipio));
+        // Parámetros y tablas › «Inmuebles para los modelos» ve la misma dirección.
+        var enModelos = (await new ProConta.Activos.Mantenimiento.ProveedorInmueblesModelos(Bd).ListarAsync(new ProConta.Mantenimiento.ContextoMantenimiento(_ctx, "Sociedad", new ProConta.Nucleo.Auditoria.Actor("Pruebas"))))
+            .First(x => Convert.ToInt32(x.Clave, System.Globalization.CultureInfo.InvariantCulture) == id);
+        Assert.Equal(("DEL ROBLE", "08056"), (enModelos.Texto("NombreVia"), enModelos.Texto("CodigoMunicipio")));
+        // Un código mal escrito no se guarda.
+        var mal = await Servicio.GuardarAsync(_ctx, ficha.Datos with { Inmueble = ficha.Datos.Inmueble! with { Direccion = dir with { CodigoPostal = "8860" } } }, ficha.Version + 1);
+        Assert.False(mal.EsCorrecto);
+    }
+
+    [Fact]
     public async Task Cambiar_el_tipo_sin_apuntes_cambia_sus_subcuentas_y_con_apuntes_recientes_se_bloquea()
     {
         await PrepararAsync();

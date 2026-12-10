@@ -144,14 +144,17 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
 
     /// <summary>
     /// Abre (o activa) la ficha de un activo en un apartado; sin apartado, en el primero de su clase (Cotización en un activo financiero, Datos en los
-    /// demás) o, si ya estaba abierta, en el que estaba.
+    /// demás) o, si ya estaba abierta, en el que estaba. Con <paramref name="dato"/> (un dato que falta en un contrato: Direccion, Municipio,
+    /// SuperficieUtil…) abre Datos con el cursor en su campo.
     /// </summary>
-    public void AbrirFicha(int idActivo, ApartadoFicha? apartado = null)
+    public void AbrirFicha(int idActivo, ApartadoFicha? apartado = null, string? dato = null)
     {
+        if (FichaActivoVM.CampoDeDato(dato) is not null) apartado = ApartadoFicha.Datos;
         if (_fichas.FirstOrDefault(f => f.IdActivo == idActivo) is { } abierta)
         {
             if (apartado is { } a) abierta.Apartado = a;
             anfitrion.Activar(abierta);
+            abierta.IrADato(dato);
             return;
         }
         FichaActivoVM? sustituida = null;
@@ -169,6 +172,7 @@ public sealed class ModuloActivos(ContextoActivos contexto, IAnfitrionPestanas a
             _fichas.Remove(sustituida);
         }
         var ficha = new FichaActivoVM(this, idActivo, ++_orden, apartado);
+        ficha.IrADato(dato);
         _fichas.Add(ficha);
         anfitrion.Abrir(ficha, sustituida);
         if (sustituida is not null) contexto.Avisar($"He cerrado la ficha de {sustituida.Titulo}, la abierta hace más tiempo sin cambios, para no pasar de {MaximoFichas} fichas.");

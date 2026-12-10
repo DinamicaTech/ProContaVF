@@ -238,7 +238,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => _modulo.Correo is not null && !_cargando && !_original.EsNuevo);
         AnadirArrendatarioCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Arrendatario), () => _puedeEditar && _nuevoArrendatario is not null);
         AnadirAvalistaCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Avalista), () => _puedeEditar && _nuevoAvalista is not null);
-        AbrirActivoCommand = new ComandoDelegado(() => { if (_activo is not null) _modulo.AbrirActivo?.Invoke(_activo.Id); }, () => _activo is not null && _modulo.AbrirActivo is not null);
+        AbrirActivoCommand = new ComandoDelegado(() => { if (_activo is not null) _modulo.AbrirActivo?.Invoke(_activo.Id, null); }, () => _activo is not null && _modulo.AbrirActivo is not null);
         VerProgramadaCommand = new ComandoDelegado(() => { if (_original.IdFacturaProgramada is int p) _modulo.AbrirProgramada(p); }, () => _original.IdFacturaProgramada is not null);
         ReleerDatosCommand = new ComandoDelegado(() => _ = RecomponerAsync(recargarDatos: true));
     }
@@ -783,7 +783,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         switch (f.Origen)
         {
             case OrigenDato.Activo when f.IdEntidad is int a && _modulo.AbrirActivo is not null:
-                _modulo.AbrirActivo(a);
+                // Abre la ficha en Datos con el cursor en el campo que falta (dirección del activo 2026-12-10 18:35).
+                _modulo.AbrirActivo(a, f.Campo);
                 _modulo.Avisar($"Completa «{f.Etiqueta}» en la ficha del activo y guárdala; después pulsa «Volver a leer los datos» en la pestaña Faltan.");
                 break;
             case OrigenDato.Tercero when f.IdEntidad is int t:

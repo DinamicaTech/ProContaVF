@@ -4,11 +4,13 @@ namespace ProConta.Activos.Gestion;
 
 /// <summary>
 /// Datos del inmueble (ActivosInmuebles). Los porcentajes, en tanto por uno (0,4851 = 48,51 %). Superficies, cédula de habitabilidad y certificado
-/// energético (con sus letras de consumo y emisiones, A a G) los usan los contratos de alquiler (facturacion/contratos/generacion).
+/// energético (con sus letras de consumo y emisiones, A a G) los usan los contratos de alquiler (facturacion/contratos/generacion); también la
+/// dirección (<see cref="DomicilioInmueble"/>), la misma que la de Parámetros y tablas para los modelos 180 y 347.
 /// </summary>
 public sealed record DatosInmueble(string? ReferenciaCatastral = null, decimal? ValorSuelo = null, decimal? ValorConstruccion = null, decimal? PorcentajeConstruccion = null,
     decimal? AlquilerMensual = null, DateTime? InicioAlquiler = null, decimal? TributoMetropolitano = null, decimal? SuperficieUtil = null, decimal? SuperficieConstruida = null,
-    string? CedulaHabitabilidad = null, string? CertificadoEnergetico = null, string? LetraConsumo = null, string? LetraEmisiones = null);
+    string? CedulaHabitabilidad = null, string? CertificadoEnergetico = null, string? LetraConsumo = null, string? LetraEmisiones = null,
+    DomicilioInmueble? Direccion = null);
 
 /// <summary>
 /// Lo que se escribe en el apartado Datos de la ficha y en el alta (activos 2026-11-17 18:50): identificación, compra, inmueble y amortización. El %
@@ -155,6 +157,8 @@ public static class ReglasFichaActivo
             if ((i.CertificadoEnergetico ?? "").Trim().Length > 40) e.Add(new("Inmueble.CertificadoEnergetico", "En el número del certificado energético caben 40 caracteres."));
             if (!LetraEnergetica(i.LetraConsumo)) e.Add(new("Inmueble.LetraConsumo", $"La letra de consumo del certificado energético va de la A a la G y es «{i.LetraConsumo?.Trim()}»."));
             if (!LetraEnergetica(i.LetraEmisiones)) e.Add(new("Inmueble.LetraEmisiones", $"La letra de emisiones del certificado energético va de la A a la G y es «{i.LetraEmisiones?.Trim()}»."));
+            if (i.Direccion is { } dir)
+                foreach (var (columna, texto) in dir.Validar()) e.Add(new("Inmueble.Direccion." + columna, texto));
         }
         if (d.SeAmortiza && !d.EsAjeno)
         {

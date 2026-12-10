@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
              xmlns:v="clr-namespace:ProConta.Activos.UI.Vistas"
+             xmlns:ui="clr-namespace:ProConta.Activos.UI"
              Background="White">
   <UserControl.Resources>
     <pc:VisibleSiConverter x:Key="Visible" />
@@ -492,7 +493,7 @@
                   <WrapPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Referencia catastral" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding Referencia, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="200" MaxLength="30" Style="{StaticResource Campo.Mono}"
+                      <TextBox x:Name="CampoReferencia" Text="{Binding Referencia, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="200" MaxLength="30" Style="{StaticResource Campo.Mono}"
                                ToolTip="Los 20 caracteres de la referencia catastral del recibo del IBI" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
@@ -530,33 +531,134 @@
                   <WrapPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Superficie útil (m²)" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding SuperficieUtil, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
+                      <TextBox x:Name="CampoSuperficieUtil" Text="{Binding SuperficieUtil, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
                                ToolTip="Metros cuadrados útiles; salen en el apartado Manifiestan de los contratos de alquiler" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Superficie construida (m²)" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding SuperficieConstruida, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
+                      <TextBox x:Name="CampoSuperficieConstruida" Text="{Binding SuperficieConstruida, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Width="90" TextAlignment="Right"
                                ToolTip="Metros cuadrados construidos; salen en los contratos de alquiler de vivienda" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Cédula de habitabilidad" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding Cedula, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
+                      <TextBox x:Name="CampoCedula" Text="{Binding Cedula, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
                                ToolTip="Número de la cédula; el contrato de vivienda dice que se entrega copia" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Certificado energético" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding Certificado, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
+                      <TextBox x:Name="CampoCertificado" Text="{Binding Certificado, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="160" MaxLength="40"
                                ToolTip="Número de registro del certificado de eficiencia energética" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Consumo" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding LetraConsumo, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
+                      <TextBox x:Name="CampoLetraConsumo" Text="{Binding LetraConsumo, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
                                ToolTip="Letra de consumo de energía del certificado, de la A a la G" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Emisiones" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding LetraEmisiones, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
+                      <TextBox x:Name="CampoLetraEmisiones" Text="{Binding LetraEmisiones, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="40" MaxLength="1" CharacterCasing="Upper"
                                ToolTip="Letra de emisiones de CO₂ del certificado, de la A a la G" />
+                    </StackPanel>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="BloqueDireccion" Style="{StaticResource Bloque}" Visibility="{Binding VerInmueble, Converter={StaticResource Visible}}">
+                <StackPanel>
+                  <TextBlock Text="Dirección" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,2" />
+                  <TextBlock Text="La que piden los modelos 180 y 347 y la que sale en los contratos de alquiler. Es la misma que la de Parámetros y tablas › «Inmuebles para los modelos (180 y 347)»: cambiarla aquí la cambia allí." Style="{StaticResource Texto.Apagado}"
+                             Margin="0,0,0,8" TextWrapping="Wrap" />
+                  <WrapPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Tipo de vía" Style="{StaticResource Rotulo}" />
+                      <ComboBox x:Name="CampoTipoVia" ItemsSource="{x:Static ui:FichaActivoVM.OpcionesTipoVia}" IsEditable="True" IsTextSearchEnabled="True" Width="200"
+                                Text="{Binding TipoVia, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                ToolTip="Código del INE del tipo de vía. Elige uno de la lista o escribe el código" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Nombre de la vía" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoNombreVia" Text="{Binding NombreVia, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="320" MaxLength="50"
+                               ToolTip="Nombre de la calle, avenida…, sin el tipo de vía" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Numeración" Style="{StaticResource Rotulo}" />
+                      <ComboBox x:Name="CampoTipoNumeracion" ItemsSource="{x:Static ui:FichaActivoVM.OpcionesTipoNumeracion}" IsEditable="True" IsTextSearchEnabled="True" Width="170"
+                                Text="{Binding TipoNumeracion, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                ToolTip="NUM (número), KM. (punto kilométrico) o S/N (sin número)" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Número" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoNumeroCasa" Text="{Binding NumeroCasa, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="70" MaxLength="5" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Número de casa o punto kilométrico" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Calificador" Style="{StaticResource Rotulo}" />
+                      <ComboBox x:Name="CampoCalificador" ItemsSource="{x:Static ui:FichaActivoVM.OpcionesCalificador}" IsEditable="True" IsTextSearchEnabled="True" Width="150"
+                                Text="{Binding Calificador, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                ToolTip="BIS, DUP, MOD, ANT… Vacío si no tiene. Con numeración KM., los metros" />
+                    </StackPanel>
+                  </WrapPanel>
+                  <WrapPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Bloque" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoBloque" Text="{Binding Bloque, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="60" MaxLength="3" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Vacío si no tiene" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Portal" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoPortal" Text="{Binding Portal, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="60" MaxLength="3" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Vacío si no tiene" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Escalera" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoEscalera" Text="{Binding Escalera, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="60" MaxLength="3" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Vacía si no tiene" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Planta" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoPlanta" Text="{Binding Planta, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="60" MaxLength="3" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Planta o piso: BJ, 01, AT…" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Puerta" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoPuerta" Text="{Binding Puerta, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="60" MaxLength="3" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Vacía si no tiene" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Complemento" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoComplemento" Text="{Binding Complemento, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="260" MaxLength="40"
+                               ToolTip="Urbanización, centro comercial, local…" />
+                    </StackPanel>
+                  </WrapPanel>
+                  <WrapPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Código postal" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoCodigoPostal" Text="{Binding CodigoPostal, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="70" MaxLength="5" Style="{StaticResource Campo.Mono}"
+                               ToolTip="Cinco cifras. Las dos primeras dan la provincia y, si es seguro, propone el municipio" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Municipio" Style="{StaticResource Rotulo}" />
+                      <ComboBox x:Name="CampoMunicipioTexto" ItemsSource="{Binding OpcionesMunicipio}" IsEditable="True" IsTextSearchEnabled="True" Width="300"
+                                Text="{Binding MunicipioTexto, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                ToolTip="Municipio de la lista oficial (código del INE y nombre) de la provincia del código postal. Escribe el principio del código o elígelo; al elegirlo se guardan su código y su nombre">
+                        <ComboBox.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                          </ItemsPanelTemplate>
+                        </ComboBox.ItemsPanel>
+                      </ComboBox>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Localidad" Style="{StaticResource Rotulo}" />
+                      <TextBox x:Name="CampoLocalidad" Text="{Binding Localidad, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="200" MaxLength="30"
+                               ToolTip="Solo si es distinta del municipio" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Campo.Bloque}">
+                      <TextBlock Text="Provincia" Style="{StaticResource Rotulo}" />
+                      <TextBlock VerticalAlignment="Center" Margin="0,4,0,0" ToolTip="Sale de las dos primeras cifras del código postal">
+                        <Run Text="{Binding CodigoProvincia, Mode=OneWay}" FontFamily="Consolas" />
+                        <Run Text="{Binding NombreProvincia, Mode=OneWay}" />
+                      </TextBlock>
                     </StackPanel>
                   </WrapPanel>
                 </StackPanel>

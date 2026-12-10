@@ -334,7 +334,7 @@ public partial class VentanaPrincipal : Window
         {
             HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18)),
         };
-        _facturacion.AbrirActivo = id => _activos.AbrirFicha(id);
+        _facturacion.AbrirActivo = (id, dato) => _activos.AbrirFicha(id, null, dato);
         // Al abrir: índices del INE (una vez al día) y revisiones de los próximos 50 días, sin bloquear la ventana; luego se refresca la tarjeta de Inicio.
         _facturacion.RevisionesActualizadas += () => _ = inicio.Modelo.Fase4?.RevisionesAsync();
         _ = PrepararRevisionesAsync(contexto.Contexto.IdSociedad, new Actor(sesion.NombreOperador), inicio.Modelo);

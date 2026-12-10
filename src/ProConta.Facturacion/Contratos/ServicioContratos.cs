@@ -1,4 +1,3 @@
-using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Facturacion.Facturas;
 using ProConta.Facturacion.Programadas;
@@ -532,20 +531,14 @@ public sealed partial class ServicioContratos
         return r;
     }
 
-    private static readonly Dictionary<string, string> TiposVia = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["CALLE"] = "Calle", ["CL"] = "Calle", ["C"] = "Calle", ["AVDA"] = "Avenida", ["AV"] = "Avenida", ["PZA"] = "Plaza", ["PL"] = "Plaza", ["CTRA"] = "Carretera",
-        ["CR"] = "Carretera", ["PSO"] = "Paseo", ["PS"] = "Paseo", ["RBLA"] = "Rambla", ["RB"] = "Rambla", ["CMNO"] = "Camino", ["CM"] = "Camino", ["TRAV"] = "Travesía",
-        ["TR"] = "Travesía", ["RONDA"] = "Ronda", ["RD"] = "Ronda", ["PJE"] = "Pasaje", ["PJ"] = "Pasaje", ["URB"] = "Urbanización", ["GV"] = "Gran Vía",
-    };
-
     /// <summary>Dirección del inmueble desde los campos del activo: «Calle Mayor, 5, escalera B, planta 2, puerta 1».</summary>
     internal static string? Direccion(IFilaDatos f)
     {
         var via = Limpio(f.Texto("NombreVia"));
         if (via is null) return null;
         var tipo = Limpio(f.Texto("TipoVia"));
-        var r = (tipo is null ? "" : (TiposVia.TryGetValue(tipo, out var t) ? t : CultureInfo.GetCultureInfo("es-ES").TextInfo.ToTitleCase(tipo.ToLowerInvariant())) + " ") + via;
+        // El nombre del tipo de vía sale de la tabla oficial de la AEAT, la misma de los desplegables de la dirección (activos/ficha-de-activo 2026-12-10 18:37).
+        var r = (tipo is null ? "" : ProConta.Contabilidad.Modelos.CodigosDireccion.NombreTipoVia(tipo) + " ") + via;
         if (Limpio(f.Texto("NumeroCasa")) is { } n) r += ", " + n;
         foreach (var (campo, texto) in new[] { ("Bloque", "bloque"), ("Portal", "portal"), ("Escalera", "escalera"), ("Planta", "planta"), ("Puerta", "puerta") })
             if (Limpio(f.Texto(campo)) is { } v) r += $", {texto} {v}";

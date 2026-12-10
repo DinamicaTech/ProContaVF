@@ -223,6 +223,10 @@ public sealed partial class ServicioActivos
 
     // ---------- ficha ----------
 
+    /// <summary>Códigos de municipio de los demás inmuebles con ese código postal (para proponer el municipio en la ficha).</summary>
+    public Task<IReadOnlyList<string>> MunicipiosConocidosAsync(string? codigoPostal, int idActivo) =>
+        _bd.EjecutarAsync(s => MunicipioInmueble.ConocidosAsync(s, codigoPostal, idActivo));
+
     public async Task<FichaActivo?> FichaAsync(ContextoSociedadEjercicio ctx, int idActivo)
     {
         var leido = await _bd.EjecutarAsync(async s =>
@@ -232,11 +236,12 @@ public sealed partial class ServicioActivos
             if (a is null) return null;
             var inm = await s.ConsultarPrimeroAsync(
                 "SELECT ReferenciaCatastral, ValorCatastralSuelo, ValorCatastralConstruccion, PorcentajeConstruccion, PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano, " +
-                "SuperficieUtil, SuperficieConstruida, CedulaHabitabilidad, CertificadoEnergetico, LetraConsumo, LetraEmisiones FROM ActivosInmuebles WHERE IdActivo = ?",
+                "SuperficieUtil, SuperficieConstruida, CedulaHabitabilidad, CertificadoEnergetico, LetraConsumo, LetraEmisiones, " +
+                string.Join(", ", DomicilioInmueble.Columnas.Select(x => x.Columna)) + " FROM ActivosInmuebles WHERE IdActivo = ?",
                 f => new DatosInmueble(Vacio(f.Texto("ReferenciaCatastral")), f.DecimalNulo("ValorCatastralSuelo"), f.DecimalNulo("ValorCatastralConstruccion"),
                     f.DecimalNulo("PorcentajeConstruccion"), f.DecimalNulo("PrecioAlquiler"), f.FechaNula("FechaInicioAlquiler"), f.DecimalNulo("TributoMetropolitano"),
                     f.DecimalNulo("SuperficieUtil"), f.DecimalNulo("SuperficieConstruida"), Vacio(f.Texto("CedulaHabitabilidad")), Vacio(f.Texto("CertificadoEnergetico")),
-                    Vacio(f.Texto("LetraConsumo")), Vacio(f.Texto("LetraEmisiones"))), idActivo);
+                    Vacio(f.Texto("LetraConsumo")), Vacio(f.Texto("LetraEmisiones")), DomicilioInmueble.Desde(f.Texto)), idActivo);
             var plan = PlanDe(await PlanesAsync(s, ctx.IdSociedad), idActivo);
             var enlaces = await EnlacesAsync(s, ctx.IdSociedad, idActivo);
             var (_, codigoDe) = await CuentasEjercicioAsync(s, ctx.IdSociedadEjercicio);
@@ -396,6 +401,14 @@ public sealed partial class ServicioActivos
                 "INSERT INTO ActivosInmuebles (ReferenciaCatastral, ValorCatastralSuelo, ValorCatastralConstruccion, ValorCatastralTotal, PorcentajeConstruccion, CosteCompra, " +
                 "PrecioAlquiler, FechaInicioAlquiler, TributoMetropolitano, SuperficieUtil, SuperficieConstruida, CedulaHabitabilidad, CertificadoEnergetico, LetraConsumo, " +
                 "LetraEmisiones, IdActivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", valores);
+        // La dirección es la misma que la de Parámetros y tablas › «Inmuebles para los modelos (180 y 347)»: solo se escribe si la ficha la trae.
+        // La provincia sale del código postal y, sin código de municipio, se propone el seguro (activos/ficha-de-activo 2026-12-10 18:41).
+        if (i.Direccion is { } dir)
+        {
+            dir = MunicipioInmueble.Completar(dir.Normalizada(), await MunicipioInmueble.ConocidosAsync(s, dir.CodigoPostal, d.IdActivo));
+            await s.EjecutarAsync($"UPDATE ActivosInmuebles SET {string.Join(", ", DomicilioInmueble.Columnas.Select(x => x.Columna + " = ?"))} WHERE IdActivo = ?",
+                [.. dir.Normalizada().Valores, d.IdActivo]);
+        }
     }
 
     /// <summary>El plan que manda se actualiza (o se crea); sin amortización (o ajeno), se desactiva.</summary>
@@ -436,6 +449,7 @@ public sealed partial class ServicioActivos
             CertificadoEnergetico = Vacio(i.CertificadoEnergetico),
             LetraConsumo = Vacio(i.LetraConsumo)?.ToUpperInvariant(),
             LetraEmisiones = Vacio(i.LetraEmisiones)?.ToUpperInvariant(),
+            Direccion = i.Direccion?.Normalizada(),
             PorcentajeConstruccion = i.PorcentajeConstruccion is decimal p ? Math.Round(p, 4, MidpointRounding.AwayFromZero) : null,
         } : null,
     };
