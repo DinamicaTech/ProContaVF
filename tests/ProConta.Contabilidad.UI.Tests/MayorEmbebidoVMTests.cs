@@ -60,7 +60,7 @@ public class MayorEmbebidoVMTests
         Assert.Equal(["6000001"], Assert.Single(abiertas));
     }
 
-    private sealed class PreferenciasMemoria : IPreferenciasOperador
+    internal sealed class PreferenciasMemoria : IPreferenciasOperador
     {
         private readonly Dictionary<string, object?> _valores = [];
         public T? Leer<T>(string clave) => _valores.TryGetValue(clave, out var v) ? (T?)v : default;
@@ -68,7 +68,7 @@ public class MayorEmbebidoVMTests
         public void Borrar(string clave) => _valores.Remove(clave);
     }
 
-    private sealed class SinDialogos : IDialogosMayor
+    internal sealed class SinDialogos : IDialogosMayor
     {
         public string? ElegirCuenta(SelectorCuentasVM selector, string titulo) => null;
         public void VerAsiento(AsientoMayor asiento, Action<string> abrirMayor) { }
