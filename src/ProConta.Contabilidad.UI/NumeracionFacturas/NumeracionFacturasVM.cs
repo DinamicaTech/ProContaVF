@@ -117,7 +117,7 @@ public sealed class NumeracionFacturasVM : ModeloVista, IPestanaTrabajo
             Numeros = value?.Numeros.Select(n => new FilaNumeroVM(n)).ToList() ?? [];
             Incoherencias = value?.Incoherencias.Select(n => new FilaIncoherenciaVM(n)).ToList() ?? [];
             Avisar(nameof(Propuesta), nameof(Numeros), nameof(Incoherencias), nameof(Resumen), nameof(HayNumeros), nameof(SinNumeros), nameof(HayIncoherencias),
-                nameof(TituloIncoherencias), nameof(PorQueNoGrabar));
+                nameof(TituloIncoherencias), nameof(PorQueNoGrabar), nameof(AltoNumeros), nameof(AltoIncoherencias));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -127,6 +127,21 @@ public sealed class NumeracionFacturasVM : ModeloVista, IPestanaTrabajo
     public bool HayNumeros => Numeros.Count > 0;
     public bool SinNumeros => _propuesta is not null && Numeros.Count == 0;
     public bool HayIncoherencias => Incoherencias.Count > 0;
+
+    /// <summary>
+    /// Alto de cada tabla: la que no tiene filas no ocupa sitio y, si las dos tienen, se reparten el alto según sus filas
+    /// (cada una, al menos una cuarta parte), para no dejar zonas vacías (propietario 2026-12-10 13:06).
+    /// </summary>
+    public System.Windows.GridLength AltoNumeros => Alto(Numeros.Count, Incoherencias.Count);
+    public System.Windows.GridLength AltoIncoherencias => Alto(Incoherencias.Count, Numeros.Count);
+
+    private static System.Windows.GridLength Alto(int filas, int otras)
+    {
+        if (filas == 0) return System.Windows.GridLength.Auto;
+        if (otras == 0) return new(1, System.Windows.GridUnitType.Star);
+        var parte = Math.Clamp((double)filas / (filas + otras), 0.25, 0.75);
+        return new(parte, System.Windows.GridUnitType.Star);
+    }
     public string TituloIncoherencias => $"Números ya puestos que no cuadran ({Formatos.Recuento(Incoherencias.Count)}): no se cambian, revísalos en el Mayor";
 
     public string Resumen => _propuesta is not { } p ? ""
