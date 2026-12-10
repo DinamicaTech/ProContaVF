@@ -88,6 +88,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" MinHeight="120" />
         <RowDefinition Height="Auto" />
+        <RowDefinition x:Name="FilaSinMes" Height="230" MinHeight="90" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
@@ -276,7 +277,11 @@
       </Grid>
 
       <!-- Movimientos sin mes -->
-      <DockPanel Grid.Row="3" Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}">
+      <!-- Separador: arrastrándolo se reparte el alto entre los meses y los movimientos sin mes -->
+      <GridSplitter x:Name="SeparadorSinMes" Grid.Row="3" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+                    Cursor="SizeNS" ToolTip="Arrastra para dar más o menos alto a los movimientos sin mes"
+                    Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}" />
+      <DockPanel Grid.Row="4" Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}">
         <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="{Binding Mensual.TituloSinMes}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Tinta}" VerticalAlignment="Center" />
@@ -285,7 +290,7 @@
           </StackPanel>
         </Border>
         <pc:TablaProConta x:Name="TablaSinMes" ClavePreferencias="mayor.mensual.sinmes" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False"
-                          ItemsSource="{Binding Mensual.SinMes}" MaxHeight="230" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0"
+                          ItemsSource="{Binding Mensual.SinMes}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0"
                           AutomationProperties.Name="Movimientos sin mes" MouseDoubleClick="TablaSinMes_DobleClic" ContextMenuOpening="TablaSinMes_Menu">
           <pc:TablaProConta.ContextMenu>
             <ContextMenu />
@@ -330,7 +335,7 @@
       </DockPanel>
 
       <!-- Cuadre con el saldo del Mayor -->
-      <Border Grid.Row="4" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
+      <Border Grid.Row="5" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
         <TextBlock Text="{Binding Mensual.TextoCuadre}" ToolTip="{Binding Mensual.AyudaCuadre}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" />
       </Border>
     </Grid>

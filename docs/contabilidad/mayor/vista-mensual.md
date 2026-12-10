@@ -1,6 +1,5 @@
 ---
 title: Vista mensual del Mayor
-status: draft
 depends_on: [contabilidad/procesos/numerar-facturas]
 threads:
   - 2026-12-10 12:46 · Visión del mayor por meses | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GUJV34XbEXCjP5Krqw2wm2V
@@ -9,8 +8,8 @@ mockups:
 ---
 ## Summary
 Vista «Mensual» del Mayor para clientes y proveedores que funcionan por meses (alquileres, suministros): una fila por mes de factura con lo facturado, lo cobrado o pagado, lo pendiente y su estado, para ver de un vistazo qué meses están bien y decir a un inquilino qué meses debe. Los movimientos que no se sabe de qué mes son se enseñan aparte.
-Borrador: la maqueta (versión 2 del 2026-12-10, `sources/maquetas/MayorMensual/`) está validada por el propietario. El análisis de mayores con facturación cíclica está hecho (Decisions 2026-12-10 13:25): la vista resume bien las subcuentas con cobros numerados y deja en «Movimientos sin mes» los de los inquilinos que pagan de forma irregular. El propietario aceptó los ajustes del análisis, sin la acción de repartir (Decisions 2026-12-10 13:50).
-Programada en la rama `claude/mayor-mensual-vista`: el cálculo está en `src/ProConta.Contabilidad/Mayor/VistaMensual.cs` (`CalculadoraMensual`) y la pantalla en `src/ProConta.Contabilidad.UI/Mayor` (`PanelMensual`, `MensualVM`), dentro de `PantallaMayor`. No cambia el esquema ni graba nada por su cuenta: asignar un movimiento a un mes es poner el número de factura al apunte por el motor de asientos. Sigue en borrador hasta que el propietario la valide en pantalla.
+La maqueta (versión 2 del 2026-12-10, `sources/maquetas/MayorMensual/`) y la vista programada están validadas por el propietario (2026-12-10). El análisis de mayores con facturación cíclica está hecho (Decisions 2026-12-10 13:25): la vista resume bien las subcuentas con cobros numerados y deja en «Movimientos sin mes» los de los inquilinos que pagan de forma irregular. El propietario aceptó los ajustes del análisis, sin la acción de repartir (Decisions 2026-12-10 13:50).
+El cálculo está en `src/ProConta.Contabilidad/Mayor/VistaMensual.cs` (`CalculadoraMensual`) y la pantalla en `src/ProConta.Contabilidad.UI/Mayor` (`PanelMensual`, `MensualVM`), dentro de `PantallaMayor`. No cambia el esquema ni graba nada por su cuenta: asignar un movimiento a un mes es poner el número de factura al apunte por el motor de asientos. El panel de movimientos sin mes cambia de alto con un separador. Imprimir y exportar la vista quedan fuera.
 **Aceptación:** en cada subcuenta, la suma del pendiente de los meses más el neto de los movimientos sin mes es igual al saldo del Mayor con los mismos ejercicios; los meses que la vista da por pendientes en los mayores cíclicos analizados coinciden con los que el propietario reclamaría.
 
 ## Decisions
@@ -36,6 +35,7 @@ Programada en la rama `claude/mayor-mensual-vista`: el cálculo está en `src/Pr
 - 2026-12-10 13:50 · En la tabla de meses los movimientos de un mes desplegado son filas de la misma tabla, debajo del mes, para que sus importes caigan bajo Facturado y Cobrado; por eso esa tabla no se ordena por columnas. La tabla de movimientos sin mes sí se ordena. El texto de «Copiar meses pendientes» usa el nombre de la subcuenta y la fecha del día.
 - 2026-12-10 13:50 · Fuera de esta entrega: imprimir y exportar la vista Mensual. Los botones «Imprimir…» y «Excel» avisan y proponen usar «Copiar meses pendientes» o la vista Normal. Queda como propuesta de borrador aparte si el propietario lo quiere.
 - 2026-12-10 18:35 · Correcciones tras la primera prueba del propietario (18:12 y 18:27). (1) Desplegar un mes fallaba («Algo ha fallado», ArgumentNullException «item»): las filas de la tabla se cambiaban en mitad del clic; ahora el mes se despliega cuando la tabla ha terminado de atender el clic. (2) Una factura cuyo asiento está enlazado con una línea del banco salía como devolución sin mes y dejaba su mes en «Sin factura»: el apunte con número cuyo asiento tiene fecha de factura y aumenta la deuda es siempre la factura de su mes, sea o no del banco. (3) La tabla «Movimientos sin mes» gana la columna Notas, que en los movimientos del banco tiene la descripción de la línea N43.
+- 2026-12-10 19:28 · Validado por el propietario (19:28, «Ok, ahora mucho mejor», tras probar la vista con las correcciones de las 18:35). Pidió además poder cambiar el alto del panel inferior: entre la tabla de meses y «Movimientos sin mes» hay un separador que se arrastra; el panel nace con 230 px, no baja de 90 px, la tabla de meses no baja de 120 px, y sin movimientos sin mes el panel no ocupa sitio. El alto no se recuerda entre sesiones. El separador se añadió después de su prueba y se fusionó por su instrucción sin verlo en pantalla.
 
 ## Requirements
 - 2026-12-10 12:26 · Muchos clientes y proveedores funcionan por meses (factura mensual, pago mensual). Normalmente es bastante limpio (una factura y cobro en el mismo mes), pero otras veces es complicado tener una visión limpia de cada mes (por ejemplo, 4300012).
@@ -54,6 +54,8 @@ Programada en la rama `claude/mayor-mensual-vista`: el cálculo está en `src/Pr
 - 2026-12-10 13:25 · No hace falta. Un movimiento que deba llevar más de un número de factura no se le asigna ninguno y aparece en la grid de abajo. Son casos muy excepcionales.
 - 2026-12-10 18:27 · En la misma subcuenta, hay una venta el 8/9/2026, pero en la vista semanal, sale que no hay factura en este mes.
 - 2026-12-10 18:27 · En la lista de movimientos sin mes, sería útil tener la columna notas que es la que contiene la descripción del movimiento N43
+- 2026-12-10 19:28 · Ok, ahora mucho mejor. Solo falta poder hacer 'resizable' verticalmente el panel inferior. Aplica este cambio y fusiona.
 
 ## Hand-over
 - 2026-12-10 13:50 · Rama `claude/mayor-mensual-vista`. Hecho: `CalculadoraMensual` con `VistaMensualTests` (9 pruebas con datos inventados: mes por fecha de factura, estados, movimientos sin mes con motivo y propuesta, «Sin factura» solo en regulares, varias facturas y abonos, proveedores, plataformas y cuadre con el saldo), `MensualVM` y `PanelMensual` dentro de `PantallaMayor`, con `MayorMensualVMTests` (3 pruebas). Comprobado sobre una copia de la producción del 5/12 con la numeración aplicada: en cinco subcuentas (dos clientes de alquiler, dos proveedores y una plataforma) el pendiente por meses más los movimientos sin mes da el saldo del Mayor. Copia de pruebas: `C:\Docs\ProContaVF-validacion\copias-mayor-mensual\ProConta-mayor-mensual-01.accdb`. Falta: la validación del propietario en pantalla.
+- 2026-12-10 19:28 · Validado y fusionado (PR 329). Nada pendiente en este nodo; imprimir y exportar la vista Mensual sería un borrador aparte si el propietario lo pide.

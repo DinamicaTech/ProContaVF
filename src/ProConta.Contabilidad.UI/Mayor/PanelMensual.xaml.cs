@@ -31,12 +31,37 @@ public partial class PanelMensual : UserControl
         vm.Mensual.PropertyChanged += CambioMensual;
         PonerFilas();
         PonerCabeceras();
+        AjustarSinMes();
+    }
+
+    private double _altoSinMes = 230;
+
+    /// <summary>
+    /// El panel de movimientos sin mes tiene el alto que le da el operador con el separador; sin movimientos sin mes no ocupa sitio,
+    /// y al volver a haberlos recupera el alto que tenía.
+    /// </summary>
+    private void AjustarSinMes()
+    {
+        if (_vm is null) return;
+        if (_vm.Mensual.HaySinMes)
+        {
+            if (FilaSinMes.Height.Value > 0) return;
+            FilaSinMes.MinHeight = 90;
+            FilaSinMes.Height = new GridLength(_altoSinMes);
+        }
+        else if (FilaSinMes.Height.Value > 0 || FilaSinMes.Height.IsStar)
+        {
+            if (FilaSinMes.ActualHeight > 0) _altoSinMes = FilaSinMes.ActualHeight;
+            FilaSinMes.MinHeight = 0;
+            FilaSinMes.Height = new GridLength(0);
+        }
     }
 
     private void CambioMensual(object? s, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MensualVM.Filas)) PonerFilas();
         else if (e.PropertyName == nameof(MensualVM.EsCliente)) PonerCabeceras();
+        else if (e.PropertyName == nameof(MensualVM.HaySinMes)) AjustarSinMes();
     }
 
     private void PonerCabeceras()
