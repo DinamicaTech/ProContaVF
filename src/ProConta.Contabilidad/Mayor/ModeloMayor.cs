@@ -15,7 +15,12 @@ public enum VistaMayor
     /// <summary>Como Compacto, pero sin las facturas que netean a cero (±0,05 €).</summary>
     SoloPendientes,
     /// <summary>Una fila por cuenta, fecha, factura (o asiento) y lado: las líneas de una misma factura y cuenta juntas.</summary>
-    Agrupar700
+    Agrupar700,
+    /// <summary>
+    /// Una fila por mes de factura, para clientes y proveedores que trabajan por meses (contabilidad/mayor/vista-mensual). La calcula
+    /// <see cref="CalculadoraMensual"/>; los totales del pie siguen siendo los del Mayor.
+    /// </summary>
+    Mensual
 }
 
 /// <summary>Una línea de un asiento: lo que hace falta para decidir la contrapartida de los apuntes de la vista.</summary>

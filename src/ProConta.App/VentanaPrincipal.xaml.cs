@@ -259,7 +259,7 @@ public partial class VentanaPrincipal : Window
         // Mayor (contabilidad/mayor): pestaña Contabilidad › Mayor y el mismo control embebido en la ficha de terceros.
         _mayor = new ProConta.Contabilidad.UI.Mayor.ModuloMayor(
             new ProConta.Contabilidad.UI.Mayor.ContextoMayor(new ProConta.Contabilidad.Mayor.FuenteMayorAccess(bd), contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial,
-                new MotorAsientosAccess(bd), new Actor(sesion.NombreOperador)),
+                new MotorAsientosAccess(bd), new Actor(sesion.NombreOperador), new ProConta.Contabilidad.Mayor.Numeracion.FuenteNumeracionAccess(bd)),
             _area, new ProConta.Contabilidad.UI.Mayor.DialogosMayor(() => this));
         _enlacesOrigen = new ProConta.Contabilidad.UI.Asientos.EnlacesOrigenAsiento(new DocumentosOrigenAsiento(bd), Avisar)
         {

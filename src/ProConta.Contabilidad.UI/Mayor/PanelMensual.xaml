@@ -1,0 +1,329 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.Mayor.PanelMensual"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- Vista «Mensual» del Mayor (contabilidad/mayor/vista-mensual). DataContext: MayorVM; lo propio de la vista está en su propiedad Mensual. -->
+  <UserControl.Resources>
+    <pc:ImporteConverter x:Key="Importe" />
+    <pc:FechaConverter x:Key="Fecha" />
+    <pc:VisibleSiConverter x:Key="Visible" />
+
+    <!-- Pastilla de estado: verde al día, rojo pendiente, ámbar parcial, azul de más, gris sin factura -->
+    <Style x:Key="Mensual.Pastilla" TargetType="Border">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="ok"><Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="pend"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="parcial"><Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="demas"><Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="sinfactura"><Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Mensual.Pastilla.Texto" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="ok"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="pend"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="parcial"><Setter Property="Foreground" Value="{StaticResource Pincel.Aviso}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="demas"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="sinfactura"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Mes del calendario: mismo código de colores; en blanco, fuera del periodo con facturas -->
+    <Style x:Key="Mensual.Celda" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Fondo" Width="40" Height="22" Margin="0,0,3,0" CornerRadius="4" BorderThickness="1" Background="White" BorderBrush="{StaticResource Pincel.Linea}">
+              <TextBlock x:Name="Texto" Text="{Binding Texto}" FontSize="{StaticResource Letra.Mini}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Pincel.Apagado2}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding Clave}" Value="ok">
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.VerdeBorde}" />
+                <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Clave}" Value="pend">
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.RojoSuave}" /><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.RojoBorde}" />
+                <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /><Setter TargetName="Texto" Property="FontWeight" Value="SemiBold" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Clave}" Value="parcial">
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.AvisoSuave}" /><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.AvisoBorde}" />
+                <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Pincel.Aviso}" /><Setter TargetName="Texto" Property="FontWeight" Value="SemiBold" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Clave}" Value="demas">
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.AzulSuave}" /><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Azul}" />
+                <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Pincel.Azul}" />
+              </DataTrigger>
+              <DataTrigger Binding="{Binding Clave}" Value="sinfactura">
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.Fondo2}" /><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Apagado}" />
+                <Setter TargetName="Texto" Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <!-- No se aplica: qué pasa y qué hacer -->
+    <pc:Nota Tipo="Info" Margin="12,10" VerticalAlignment="Top" Visibility="{Binding Mensual.PorQueNo, Converter={StaticResource Visible}}">
+      <StackPanel>
+        <TextBlock Text="{Binding Mensual.PorQueNo}" TextWrapping="Wrap" />
+        <Button Style="{StaticResource Boton.Enlace}" Content="Ver la vista Normal" Command="{Binding VistaCommand}" CommandParameter="Normal" HorizontalAlignment="Left" Margin="0,6,0,0" />
+      </StackPanel>
+    </pc:Nota>
+
+    <Grid Visibility="{Binding Mensual.Aplicable, Converter={StaticResource Visible}}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" MinHeight="120" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+
+      <!-- Resumen para reclamar y calendario -->
+      <Border Grid.Row="0" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,10,12,8">
+        <DockPanel>
+          <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Mensual.Calendario}" Margin="16,0,0,0" VerticalAlignment="Top">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                  <TextBlock Text="{Binding Anio}" Width="38" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" />
+                  <ItemsControl ItemsSource="{Binding Meses}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Style="{StaticResource Mensual.Celda}" ToolTip="{Binding Ayuda}" Click="Celda_Click" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" x:Name="BotonCopiar" Content="Copiar meses pendientes" Click="Copiar_Click" VerticalAlignment="Center" Margin="12,0,0,0"
+                      IsEnabled="{Binding Mensual.HayPendientes}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="Copia al portapapeles el texto de los meses pendientes, con su importe, su factura y el total, listo para pegarlo en un correo" />
+              <TextBlock Text="{Binding Mensual.Titular}" FontSize="{StaticResource Letra.Destacada}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Tinta}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Mensual.Pendientes}" Margin="0,6,0,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Click="Pendiente_Click" ToolTip="{Binding Ayuda}" Cursor="Hand" Focusable="False" Margin="0,0,6,4">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="10" Padding="9,2" Background="{StaticResource Pincel.RojoSuave}" BorderBrush="{StaticResource Pincel.RojoBorde}" BorderThickness="1">
+                          <TextBlock Text="{Binding Texto}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Rojo}" />
+                        </Border>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding Mensual.Otros}" Style="{StaticResource Texto.Apagado}" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Visibility="{Binding Mensual.Otros, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Filtro de meses -->
+      <DockPanel Grid.Row="1" Margin="12,0,12,8">
+        <Border Style="{StaticResource Segmentado}" VerticalAlignment="Center" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Style="{StaticResource Segmento}" Content="{Binding Mensual.TextoTodos}" IsChecked="{Binding Mensual.Todos, Mode=OneWay}" Click="Todos_Click"
+                         ToolTip="Todos los meses desde la primera factura hasta la última" />
+            <RadioButton Style="{StaticResource Segmento}" Content="{Binding Mensual.TextoSoloIncidencias}" IsChecked="{Binding Mensual.SoloIncidencias, Mode=OneWay}" Click="Incidencias_Click"
+                         ToolTip="Oculta los meses con pendiente 0,00 €: quedan los pendientes, los parciales, los cobrados o pagados de más y los meses sin factura" />
+          </StackPanel>
+        </Border>
+        <TextBlock Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextTrimming="CharacterEllipsis"
+                   Text="El mes es el de la fecha de la factura, no el del cobro. Doble clic en un mes: ver sus movimientos · clic derecho: acciones" />
+      </DockPanel>
+
+      <!-- Meses, con sus movimientos al desplegar -->
+      <Grid Grid.Row="2">
+        <pc:TablaProConta x:Name="TablaMeses" ClavePreferencias="mayor.mensual" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False"
+                          BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" AutomationProperties.Name="Meses del mayor"
+                          MouseDoubleClick="TablaMeses_DobleClic" ContextMenuOpening="TablaMeses_Menu" PreviewKeyDown="TablaMeses_Tecla">
+          <pc:TablaProConta.ContextMenu>
+            <ContextMenu />
+          </pc:TablaProConta.ContextMenu>
+          <pc:TablaProConta.RowStyle>
+            <Style TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding EsMovimiento}" Value="True">
+                  <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+                  <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </pc:TablaProConta.RowStyle>
+          <pc:TablaProConta.GroupStyle>
+            <GroupStyle>
+              <GroupStyle.HeaderTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="10,5">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" />
+                  </Border>
+                </DataTemplate>
+              </GroupStyle.HeaderTemplate>
+            </GroupStyle>
+          </pc:TablaProConta.GroupStyle>
+          <pc:TablaProConta.Columns>
+            <DataGridTemplateColumn Header="Mes" Width="170" CanUserSort="False" pc:TablaProConta.Clave="mes" pc:TablaProConta.SiempreVisible="True" pc:TablaProConta.RutaExportar="TextoMes">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Pinza}" Width="18" TextAlignment="Center" Cursor="Hand" MouseLeftButtonDown="Pinza_Clic" Foreground="{StaticResource Pincel.Apagado}"
+                               ToolTip="Ver o plegar los movimientos del mes" />
+                    <TextBlock Text="{Binding TextoMes}" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding EsMovimiento}" Value="True">
+                              <Setter Property="FontWeight" Value="Normal" />
+                              <Setter Property="Margin" Value="10,0,0,0" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="140" CanUserSort="False" pc:TablaProConta.Clave="fac">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Mono}">
+                  <Setter Property="ToolTip" Value="{Binding AyudaFactura}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*" MinWidth="180" CanUserSort="False" pc:TablaProConta.Clave="con">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                  <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding EsMes}" Value="True">
+                      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Facturado" Binding="{Binding Facturado}" Width="116" CanUserSort="False" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="fdo" />
+            <DataGridTextColumn x:Name="ColumnaCobrado" Header="Cobrado" Binding="{Binding Cobrado}" Width="116" CanUserSort="False" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cob"
+                                pc:TablaProConta.Ayuda="Lo cobrado o pagado del mes, ya descontados los recibos devueltos. En los movimientos, la devolución sale en negativo" />
+            <DataGridTextColumn Header="Devol." Binding="{Binding Devoluciones}" Width="64" CanUserSort="False" pc:TablaProConta.Clave="dev"
+                                pc:TablaProConta.Ayuda="Número de recibos devueltos del mes">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                  <Setter Property="HorizontalAlignment" Value="Center" />
+                  <Setter Property="ToolTip" Value="{Binding AyudaDevoluciones}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Pendiente" Binding="{Binding Pendiente}" Width="116" CanUserSort="False" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="pen"
+                                pc:TablaProConta.Ayuda="Facturado menos cobrado (o pagado). En negativo, cobrado o pagado de más">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HayPendiente}" Value="True">
+                      <Setter Property="FontWeight" Value="SemiBold" />
+                      <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTemplateColumn Header="Estado" Width="134" CanUserSort="False" pc:TablaProConta.Clave="est" pc:TablaProConta.RutaExportar="Estado">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource Mensual.Pastilla}">
+                    <TextBlock Text="{Binding Estado}" Style="{StaticResource Mensual.Pastilla.Texto}" />
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn x:Name="ColumnaUltimo" Header="Último cobro" Binding="{Binding UltimoCobro}" Width="164" CanUserSort="False" pc:TablaProConta.Clave="ult">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                  <Setter Property="ToolTip" Value="{Binding AyudaUltimoCobro}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+        <TextBlock Text="{Binding Mensual.TextoNingunMes}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextAlignment="Center" Visibility="{Binding Mensual.NingunMes, Converter={StaticResource Visible}}" />
+      </Grid>
+
+      <!-- Movimientos sin mes -->
+      <DockPanel Grid.Row="3" Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}">
+        <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Mensual.TituloSinMes}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Tinta}" VerticalAlignment="Center" />
+            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}"
+                       Text="No se sabe de qué mes son. Nada se asigna solo: clic derecho para asignarlos a un mes" />
+          </StackPanel>
+        </Border>
+        <pc:TablaProConta x:Name="TablaSinMes" ClavePreferencias="mayor.mensual.sinmes" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False"
+                          ItemsSource="{Binding Mensual.SinMes}" MaxHeight="230" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0"
+                          AutomationProperties.Name="Movimientos sin mes" MouseDoubleClick="TablaSinMes_DobleClic" ContextMenuOpening="TablaSinMes_Menu">
+          <pc:TablaProConta.ContextMenu>
+            <ContextMenu />
+          </pc:TablaProConta.ContextMenu>
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, Converter={StaticResource Fecha}}" SortMemberPath="Fecha" Width="96" ElementStyle="{StaticResource Texto.Celda}"
+                                pc:TablaProConta.Clave="fe" pc:TablaProConta.RutaExportar="Fecha" />
+            <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="76" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="as" />
+            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="2*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="con" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="Documento" Binding="{Binding Documento}" Width="120" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="doc" />
+            <DataGridTextColumn Header="Debe" Binding="{Binding Debe, Converter={StaticResource Importe}, ConverterParameter=vacio}" SortMemberPath="Debe" Width="110"
+                                ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="debe" pc:TablaProConta.RutaExportar="Debe" />
+            <DataGridTextColumn Header="Haber" Binding="{Binding Haber, Converter={StaticResource Importe}, ConverterParameter=vacio}" SortMemberPath="Haber" Width="110"
+                                ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="haber" pc:TablaProConta.RutaExportar="Haber" />
+            <DataGridTextColumn Header="Por qué no tiene mes" Binding="{Binding Motivo}" Width="3*" MinWidth="220" pc:TablaProConta.Clave="mot">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                  <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                  <Setter Property="ToolTip" Value="{Binding Motivo}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTemplateColumn Header="Propuesta" Width="210" pc:TablaProConta.Clave="prop" pc:TablaProConta.RutaExportar="TextoAsignar">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource Boton.Pequeno}" Content="{Binding TextoAsignar}" ToolTip="{Binding AyudaAsignar}" Click="AsignarPropuesto_Click" HorizontalAlignment="Left"
+                          VerticalAlignment="Center" Visibility="{Binding TienePropuesta, Converter={StaticResource Visible}}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </DockPanel>
+
+      <!-- Cuadre con el saldo del Mayor -->
+      <Border Grid.Row="4" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
+        <TextBlock Text="{Binding Mensual.TextoCuadre}" ToolTip="{Binding Mensual.AyudaCuadre}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" />
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

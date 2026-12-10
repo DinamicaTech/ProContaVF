@@ -13,8 +13,11 @@ namespace ProConta.Contabilidad.UI.Mayor;
 /// <summary>Lo que necesita una pantalla del Mayor: la fuente, la sociedad y el ejercicio de trabajo.</summary>
 /// <param name="Motor">Motor de asientos para las acciones que cambian apuntes (punteo, número de factura, concepto y cuenta); sin él, el Mayor es de solo consulta.</param>
 /// <param name="Actor">Operador que firma los cambios y las marcas de cuadre.</param>
+/// <param name="Numeracion">Lectura de la numeración de facturas, para la vista Mensual: qué apuntes son del banco, la fecha de cada factura y las
+/// subcuentas de plataformas. Sin ella, la vista lo deduce del concepto y de la fecha del libro de IVA.</param>
 public sealed record ContextoMayor(IFuenteMayor Fuente, string IdSociedad, int EjercicioTrabajo, string RazonSocial,
-    ProConta.Contabilidad.Asientos.IMotorAsientos? Motor = null, ProConta.Nucleo.Auditoria.Actor? Actor = null);
+    ProConta.Contabilidad.Asientos.IMotorAsientos? Motor = null, ProConta.Nucleo.Auditoria.Actor? Actor = null,
+    ProConta.Contabilidad.Mayor.Numeracion.IFuenteNumeracion? Numeracion = null);
 
 /// <summary>Diálogos del Mayor (los implementa <see cref="DialogosMayor"/>; las pruebas pueden sustituirlos).</summary>
 public interface IDialogosMayor
@@ -279,10 +282,21 @@ public sealed class MayorVM : ModeloVista
     public bool EsCompacto => Vista == VistaMayor.Compacto;
     public bool EsSoloPendientes => Vista == VistaMayor.SoloPendientes;
     public bool EsAgrupar700 => Vista == VistaMayor.Agrupar700;
+    public bool EsMensual => Vista == VistaMayor.Mensual;
+    /// <summary>La vista Mensual ocupa el sitio de la tabla cuando hay apuntes; sin ellos (o cargando) se ve el estado de siempre.</summary>
+    public bool MostrarMensual => EsMensual && Estado == EstadoVista.Contenido;
+    public bool MostrarTabla => !MostrarMensual;
+    /// <summary>Los filtros de filas (no punteados, texto) no se aplican a la vista Mensual, que siempre trabaja con todos los apuntes.</summary>
+    public bool MostrarFiltros => !EsMensual;
+
+    /// <summary>Vista «Mensual» (contabilidad/mayor/vista-mensual): se calcula al elegirla y tras cada carga.</summary>
+    public MensualVM Mensual { get; } = new();
+    private IReadOnlyDictionary<int, InfoApunteMensual>? _infoMensual;
+    private bool _plataformaMensual;
 
     public bool HayFiltros => _sesion.Etiquetas.Count > 0 || !string.IsNullOrWhiteSpace(_texto);
     public string? AvisoParcial => _sesion.Resultado.AvisoParcial;
-    public string TextoRecuento => _sesion.Vista == VistaMayor.Normal
+    public string TextoRecuento => _sesion.Vista is VistaMayor.Normal or VistaMayor.Mensual
         ? Formatos.Plural(_sesion.Resultado.NumeroApuntes, "apunte", "apuntes")
         : $"{Formatos.Plural(_sesion.Resultado.Filas.Count, "fila", "filas")} · {Formatos.Plural(_sesion.Resultado.NumeroApuntes, "apunte", "apuntes")}";
     public string TotalDebe => Formatos.Importe(_sesion.Resultado.TotalDebe);
@@ -405,6 +419,58 @@ public sealed class MayorVM : ModeloVista
     public void CambiarVista(VistaMayor v)
     {
         _sesion.CambiarVista(v);
+        // La vista Mensual lee además qué apuntes son del banco y la fecha de cada factura.
+        if (v == VistaMayor.Mensual && _sesion.Cuentas.Count > 0) _ = Ejecutar(() => Task.CompletedTask);
+        else Refrescar();
+    }
+
+    /// <summary>Lee lo que la vista Mensual necesita además de los apuntes (solo con la vista elegida y una sola subcuenta 40, 41 o 43).</summary>
+    private async Task CargarInfoMensualAsync()
+    {
+        _infoMensual = null;
+        _plataformaMensual = false;
+        if (!EsMensual || _ctx.Numeracion is null || _sesion.Elegidos.Count == 0) return;
+        var cuentas = _sesion.Datos.Apuntes.Select(a => a.Cuenta).Distinct().ToList();
+        if (cuentas.Count != 1) return;
+        var leido = await _ctx.Numeracion.LeerAsync(_ctx.IdSociedad, _sesion.Elegidos.Max(e => e.Ejercicio), [cuentas[0]]);
+        (_infoMensual, _plataformaMensual) = CalculadoraMensual.InfoDe(leido, cuentas[0]);
+    }
+
+    private void RefrescarMensual()
+    {
+        if (!EsMensual) return;
+        var cuenta = _sesion.Datos.Apuntes.Select(a => a.Cuenta).FirstOrDefault() ?? "";
+        Mensual.Poner(CalculadoraMensual.Calcular(_sesion.Datos, _sesion.Elegidos, _infoMensual, _plataformaMensual), _sesion.Nombre(cuenta) is { Length: > 0 } n ? n : cuenta);
+    }
+
+    /// <summary>
+    /// «Asignar a un mes»: pone a los apuntes el número de la factura de ese mes, como «Asignar número de factura…» (queda marcado como
+    /// puesto a mano y en el historial del apunte).
+    /// </summary>
+    public async Task AsignarAMesAsync(IReadOnlyList<ApunteMayor> apuntes, DateTime mes, string numero)
+    {
+        if (!PuedeEscribir || apuntes.Count == 0) return;
+        var ids = apuntes.Select(a => a.IdApunte).Distinct().ToList();
+        var nombre = CalculadoraMensual.NombreMes(mes);
+        if (await Escribir("No he podido asignar el movimiento al mes", () => _ctx.Motor!.AsignarNumeroDocumentoAsync(ids, numero, _ctx.Actor!, $"Vista mensual del Mayor: asignado a {nombre}"), catalogo: false))
+            _avisar($"{Formatos.Plural(ids.Count, "movimiento asignado", "movimientos asignados")} a {nombre} (factura {numero}).");
+    }
+
+    /// <summary>«Quitar del mes»: deja los apuntes sin número de factura; pasan a los movimientos sin mes.</summary>
+    public async Task QuitarDelMesAsync(IReadOnlyList<ApunteMayor> apuntes, DateTime mes)
+    {
+        if (!PuedeEscribir || apuntes.Count == 0) return;
+        var ids = apuntes.Select(a => a.IdApunte).Distinct().ToList();
+        var nombre = CalculadoraMensual.NombreMes(mes);
+        if (await Escribir("No he podido quitar el movimiento del mes", () => _ctx.Motor!.AsignarNumeroDocumentoAsync(ids, "", _ctx.Actor!, $"Vista mensual del Mayor: quitado de {nombre}"), catalogo: false))
+            _avisar($"{Formatos.Plural(ids.Count, "movimiento quitado", "movimientos quitados")} de {nombre}: ahora {(ids.Count == 1 ? "está" : "están")} en «Movimientos sin mes».");
+    }
+
+    /// <summary>De la vista Mensual a la Normal, con las filas de unas facturas.</summary>
+    public void VerEnNormal(IReadOnlyList<string> facturas)
+    {
+        _sesion.CambiarVista(VistaMayor.Normal);
+        if (facturas.Count > 0) _sesion.FiltrarFacturas(facturas);
         Refrescar();
     }
 
@@ -450,6 +516,7 @@ public sealed class MayorVM : ModeloVista
         try
         {
             await trabajo();
+            await CargarInfoMensualAsync();
             if (Enlaces is { } enlaces) await enlaces.ActualizarAsync();
             Refrescar();
         }
@@ -507,9 +574,10 @@ public sealed class MayorVM : ModeloVista
             ComandoEstado = TodosLosEjerciciosCommand;
         }
         else Estado = EstadoVista.Contenido;
+        RefrescarMensual();
         TextoSeleccion = "";
         Avisar(nameof(Titulo), nameof(TextoCuenta), nameof(AyudaCuenta), nameof(TextoEjercicios), nameof(TextoCerrados), nameof(HayCerrados),
-            nameof(Vista), nameof(EsNormal), nameof(EsCompacto), nameof(EsSoloPendientes), nameof(EsAgrupar700), nameof(HayFiltros), nameof(AvisoParcial),
+            nameof(Vista), nameof(EsNormal), nameof(EsCompacto), nameof(EsSoloPendientes), nameof(EsAgrupar700), nameof(EsMensual), nameof(MostrarMensual), nameof(MostrarTabla), nameof(MostrarFiltros), nameof(HayFiltros), nameof(AvisoParcial),
             nameof(TextoRecuento), nameof(TotalDebe), nameof(TotalHaber), nameof(Saldo), nameof(TotalSaldo), nameof(GrupoSaldo), nameof(AyudaSaldo), nameof(CuentasVista), nameof(AyudaNumerar),
             nameof(TextoCuadre), nameof(AyudaCuadre), nameof(ColorCuadre), nameof(PuedeEditarCuadre), nameof(SoloNoPunteados));
         CommandManager.InvalidateRequerySuggested();
@@ -850,7 +918,7 @@ public sealed class MayorVM : ModeloVista
     /// <summary>Texto que describe la vista para imprimir o exportar: cuentas, ejercicios, vista y filtros.</summary>
     public string DescripcionVista()
     {
-        var vista = Vista switch { VistaMayor.Compacto => "Compacto", VistaMayor.SoloPendientes => "Solo pendientes", VistaMayor.Agrupar700 => "Agrupar 700", _ => "Normal" };
+        var vista = Vista switch { VistaMayor.Compacto => "Compacto", VistaMayor.SoloPendientes => "Solo pendientes", VistaMayor.Agrupar700 => "Agrupar 700", VistaMayor.Mensual => "Mensual", _ => "Normal" };
         var partes = new List<string> { TextoCuenta.Replace("  ", " "), TextoEjercicios, "vista " + vista };
         partes.AddRange(_sesion.Etiquetas.Select(e => e.Texto));
         if (!string.IsNullOrWhiteSpace(_texto)) partes.Add($"texto «{_texto}»");

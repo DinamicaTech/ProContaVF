@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
+             xmlns:local="clr-namespace:ProConta.Contabilidad.UI.Mayor"
              Background="White">
   <UserControl.Resources>
     <pc:ImporteConverter x:Key="Importe" />
@@ -138,11 +139,13 @@
                              ToolTip="Como Compacto, pero solo las facturas que no netean a cero (±0,05 €). F2026001 y 2026001 son la misma factura" />
                 <RadioButton Style="{StaticResource Segmento}" Content="Agrupar 700" IsChecked="{Binding EsAgrupar700, Mode=OneWay}" Command="{Binding VistaCommand}" CommandParameter="Agrupar700"
                              ToolTip="Agrupa por cuenta, fecha, factura y lado: una factura con varias líneas de la misma cuenta sale en una sola fila" />
+                <RadioButton Style="{StaticResource Segmento}" Content="Mensual" IsChecked="{Binding EsMensual, Mode=OneWay}" Command="{Binding VistaCommand}" CommandParameter="Mensual"
+                             ToolTip="Una fila por mes de factura, para clientes y proveedores que trabajan por meses: qué meses están cobrados o pagados y cuáles pendientes. Con una sola subcuenta 40, 41 o 43" />
               </StackPanel>
             </Border>
-            <CheckBox Content="Solo no punteados" Margin="14,0,0,0" VerticalAlignment="Center" IsChecked="{Binding SoloNoPunteados}"
+            <CheckBox Content="Solo no punteados" Margin="14,0,0,0" VerticalAlignment="Center" IsChecked="{Binding SoloNoPunteados}" Visibility="{Binding MostrarFiltros, Converter={StaticResource Visible}}"
                       ToolTip="Oculta las filas punteadas (F4 puntea o quita el punteo de la selección). El saldo pasa a ser parcial" />
-            <Grid Width="300" Margin="14,0,0,0" VerticalAlignment="Center">
+            <Grid Width="300" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="{Binding MostrarFiltros, Converter={StaticResource Visible}}">
               <TextBox Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" Padding="28,0,6,0" AutomationProperties.Name="Filtrar el mayor"
                        ToolTip="Filtra por concepto o documento (contiene), número de asiento o importe exacto con decimales (600,00). El saldo pasa a ser parcial" />
               <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
@@ -214,7 +217,10 @@
           </DockPanel>
         </Border>
 
-        <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
+        <Grid>
+        <local:PanelMensual Visibility="{Binding MostrarMensual, Converter={StaticResource Visible}}" />
+        <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}"
+                        Visibility="{Binding MostrarTabla, Converter={StaticResource Visible}}">
           <pc:TablaProConta x:Name="Tabla" ClavePreferencias="mayor" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False"
                             BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" AutomationProperties.Name="Apuntes del mayor"
                             VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -339,6 +345,7 @@
             </pc:TablaProConta.Columns>
           </pc:TablaProConta>
         </pc:VistaEstado>
+        </Grid>
       </DockPanel>
     </Border>
   </DockPanel>

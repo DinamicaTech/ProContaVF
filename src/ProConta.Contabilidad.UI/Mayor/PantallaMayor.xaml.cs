@@ -269,8 +269,17 @@ public partial class PantallaMayor : UserControl
     // Imprimir y exportar no actúan sobre las filas seleccionadas: son botones de la cabecera (contabilidad/mayor 2026-11-14 21:50).
     private void Imprimir_Click(object sender, RoutedEventArgs e) => Imprimir();
 
+    /// <summary>La vista Mensual todavía no se imprime ni se exporta: lo dice y propone qué hacer.</summary>
+    private bool AvisarSiMensual()
+    {
+        if (_vm is not { EsMensual: true }) return false;
+        _vm.Aviso("La vista Mensual todavía no se imprime ni se exporta. Usa «Copiar meses pendientes» o cambia a la vista Normal o Compacto para imprimir o exportar.");
+        return true;
+    }
+
     private void Exportar_Click(object sender, RoutedEventArgs e)
     {
+        if (AvisarSiMensual()) return;
         if (Tabla.Items.Count == 0) { _vm?.Aviso("No hay filas que exportar: elige una cuenta o quita los filtros."); return; }
         Tabla.ExportarAExcel();
     }
@@ -335,6 +344,7 @@ public partial class PantallaMayor : UserControl
 
     private void Imprimir()
     {
+        if (AvisarSiMensual()) return;
         if (_vm is null) return;
         if (Tabla.Items.Count == 0) { _vm.Aviso("No hay filas que imprimir: elige una cuenta o quita los filtros."); return; }
         ImpresionMayor.Imprimir(Tabla, _vm.Titulo, _vm.DescripcionVista(),
