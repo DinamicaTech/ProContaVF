@@ -19,6 +19,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 11:30 · Pantalla Contabilidad › «Numerar facturas», hija de Contabilidad tras «Reiniciar el cuadre del Mayor». Cabecera: sociedad, ejercicios, alcance («Todas las subcuentas 40, 41 y 43» o las del Mayor), «Todas las subcuentas» (si se abrió desde el Mayor) y «Actualizar» (F5). Cuerpo: tabla de los números que se ponen (subcuenta, nombre, fecha, importe, factura, fecha de la factura, cómo y concepto del banco) con el recuento y los que se quedan en blanco, y debajo la de los números que no cuadran; clic derecho, Mayor de la subcuenta. Pie: «Poner los números», que pide confirmación y graba; después se refresca el Mayor abierto. Sin permiso propio (como Ctrl+N en el Mayor).
 - 2026-12-10 11:30 · En la copia de producción del 5/12 (esquema 114): 394 números en 2025 y 2026 (en 2026, 57 por referencia, 90 por importe único, 24 por secuencia y 7 devoluciones), 333 cobros y pagos en blanco y 88 números que no cuadran; repetirlo después de grabar no propone nada. Sobre los 715 pagos de 2025-2026 que ya tenían número, el método acertaba el 90 %, fallaba el 1,5 % y dejaba el resto en blanco.
 - 2026-12-10 12:05 · Fusionado por orden del propietario (2026-12-10 12:03) sin probarlo en pantalla; lo probará él en producción.
+- 2026-12-10 13:20 · Probado por el propietario en producción (2026-12-10 13:06, «Ok, probado»). Las dos tablas pasan a ser la tabla común de ProConta (columnas que se redimensionan, ordenan, mueven y exportan, con su ancho guardado por operador) y su alto se reparte según sus filas: la que no tiene filas no ocupa sitio y, con filas en las dos, cada una ocupa su parte (entre un cuarto y tres cuartos).
 
 ## Requirements
 - 2026-12-10 10:32 · Se trata de conciliar los apuntes del mayor entre ellos, para lo cual nos basamos en el número de factura (Documento) que se asignará al apunte de pago (una línea N43).
@@ -31,6 +32,8 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 10:57 · Q7. En blanco
 - 2026-12-10 10:58 · Adelante.
 - 2026-12-10 12:03 · Fusiona. Lo probaré en producción.
+- 2026-12-10 13:06 · Lo único es que no me deja redimensionar columnas en las dos listas de facturas a numerar (los que se ponen y los que no cuadran).
+- 2026-12-10 13:06 · Ya de paso, ajustar el alto de la grid inferior (los que no cuadran) si en la grid de arriba hay pocos registros (o ninguno) ya que ahora queda toda una zona vacía desaprovechada.
 
 ## Hand-over
 - 2026-12-10 11:30 · Rama `claude/conciliar-mayor-factura`, fusionada en la PR #322; pendiente de instalar y de probar en producción. Copia de pruebas `C:\Docs\ProContaVF-validacion\copias-conciliar-mayor\ProConta-conciliar-mayor-02.accdb` (copia de producción del 5/12 actualizada al esquema 114, sin numerar todavía).

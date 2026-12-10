@@ -51,9 +51,9 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" />
+            <RowDefinition Height="{Binding AltoNumeros}" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="{Binding AltoIncoherencias}" />
           </Grid.RowDefinitions>
           <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <TextBlock DockPanel.Dock="Right" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="18,0,0,0" />
@@ -64,36 +64,36 @@
                        Text="A cada cobro o pago sin número se le pone el de su factura solo cuando no hay duda: la factura enlazada con la línea N43, el número que trae el concepto del banco, la única factura pendiente con ese importe o, en facturas iguales cada mes, la única en los días habituales. Ante la duda se queda en blanco. Las plataformas solo se numeran por su enlace con la línea N43; las nóminas no se tocan." />
             <TextBlock Text="No hay ningún número que poner sin dudas." Margin="0,6,0,0" Visibility="{Binding SinNumeros, Converter={StaticResource Visible}}" />
           </StackPanel>
-          <DataGrid Grid.Row="2" Style="{StaticResource Tabla}" ItemsSource="{Binding Numeros}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+          <pc:TablaProConta Grid.Row="2" ClavePreferencias="contabilidad.numerar-facturas.numeros" TituloExportacion="Números que se ponen" ItemsSource="{Binding Numeros}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                     SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Cuenta}" AutomationProperties.Name="Números que se ponen"
                     Visibility="{Binding HayNumeros, Converter={StaticResource Visible}}"
                     ToolTip="Cobros y pagos a los que se les pone el número de la factura. Clic derecho: Mayor de la subcuenta">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-              <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-              <DataGridTextColumn Header="Factura" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-              <DataGridTextColumn Header="Fecha factura" Binding="{Binding FechaFactura}" Width="90" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Cómo" Binding="{Binding Como}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Concepto del banco" Binding="{Binding Concepto}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" />
-            </DataGrid.Columns>
-          </DataGrid>
+            <pc:TablaProConta.Columns>
+              <DataGridTextColumn Header="Subcuenta" pc:TablaProConta.Clave="subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Nombre" pc:TablaProConta.Clave="nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Fecha" pc:TablaProConta.Clave="fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Importe" pc:TablaProConta.Clave="importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Factura" pc:TablaProConta.Clave="factura" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Fecha factura" pc:TablaProConta.Clave="fecha-factura" Binding="{Binding FechaFactura}" Width="90" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Cómo" pc:TablaProConta.Clave="como" Binding="{Binding Como}" Width="260" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Concepto del banco" pc:TablaProConta.Clave="concepto" Binding="{Binding Concepto}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" />
+            </pc:TablaProConta.Columns>
+          </pc:TablaProConta>
           <TextBlock Grid.Row="3" Text="{Binding TituloIncoherencias}" Style="{StaticResource Texto.Seccion}" Margin="0,14,0,8"
                      Visibility="{Binding HayIncoherencias, Converter={StaticResource Visible}}" />
-          <DataGrid Grid.Row="4" Style="{StaticResource Tabla}" ItemsSource="{Binding Incoherencias}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+          <pc:TablaProConta Grid.Row="4" ClavePreferencias="contabilidad.numerar-facturas.no-cuadran" TituloExportacion="Números que no cuadran" ItemsSource="{Binding Incoherencias}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                     SelectionMode="Single" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Cuenta}" AutomationProperties.Name="Números que no cuadran"
                     Visibility="{Binding HayIncoherencias, Converter={StaticResource Visible}}"
                     ToolTip="Números ya puestos que no cuadran con las facturas de la subcuenta: no se cambian. Clic derecho: Mayor de la subcuenta, para corregirlos con Ctrl+N">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-              <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-              <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-              <DataGridTextColumn Header="Qué pasa" Binding="{Binding Motivo}" Width="*" MinWidth="250" ElementStyle="{StaticResource Texto.Celda}" />
-            </DataGrid.Columns>
-          </DataGrid>
+            <pc:TablaProConta.Columns>
+              <DataGridTextColumn Header="Subcuenta" pc:TablaProConta.Clave="subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Nombre" pc:TablaProConta.Clave="nombre" Binding="{Binding Nombre}" Width="220" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Fecha" pc:TablaProConta.Clave="fecha" Binding="{Binding Fecha}" Width="85" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Importe" pc:TablaProConta.Clave="importe" Binding="{Binding Importe}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Número" pc:TablaProConta.Clave="numero" Binding="{Binding Numero}" Width="140" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+              <DataGridTextColumn Header="Qué pasa" pc:TablaProConta.Clave="motivo" Binding="{Binding Motivo}" Width="*" MinWidth="250" ElementStyle="{StaticResource Texto.Celda}" />
+            </pc:TablaProConta.Columns>
+          </pc:TablaProConta>
         </Grid>
       </Border>
     </pc:VistaEstado>
