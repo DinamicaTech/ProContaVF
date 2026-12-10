@@ -296,8 +296,11 @@
                     <DataTemplate>
                       <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,10">
                         <StackPanel>
+                          <!-- El título va primero y los botones se reparten en lo que queda (bajan de línea si no caben): con siete botones el título quedaba sin sitio. -->
                           <DockPanel Margin="0,0,0,6">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding Ayuda}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="320" Margin="0,0,12,0" />
+                            <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                               <Button Content="▲" Style="{StaticResource Boton.Pequeno}" Command="{Binding SubirCommand}" Margin="4,0,0,0" ToolTip="Sube la sección (cambia el orden en el documento)"
                                       Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
                               <Button Content="▼" Style="{StaticResource Boton.Pequeno}" Command="{Binding BajarCommand}" Margin="4,0,0,0" ToolTip="Baja la sección (cambia el orden en el documento)"
@@ -309,8 +312,7 @@
                                       ToolTip="Añade una cláusula a esta sección del tipo, para todos sus contratos" />
                               <Button Content="Cláusula propia…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirPropiaCommand}" Margin="4,0,0,0"
                                       ToolTip="Escribe una cláusula solo para este contrato, dentro de esta sección" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding Ayuda}" />
+                            </WrapPanel>
                           </DockPanel>
                           <ItemsControl ItemsSource="{Binding Clausulas}">
                             <ItemsControl.ItemTemplate>
