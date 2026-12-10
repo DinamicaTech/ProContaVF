@@ -108,4 +108,56 @@ public sealed class InmueblesModelosAccessTests : IDisposable
         Assert.True(g3.EsCorrecto, g3.Error?.ToString());
         Assert.Equal(("99999", "PUEBLO ANTIGUO", "41"), (g3.Valor.Texto("CodigoMunicipio"), g3.Valor.Texto("Municipio"), g3.Valor.Texto("CodigoProvincia")));
     }
+
+    private sealed class CatastroFijo(string json) : ProConta.Activos.Gestion.IConsultaCatastro
+    {
+        public int Consultas { get; private set; }
+
+        public Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Activos.Gestion.InmuebleCatastro>> ConsultarAsync(string referencia, CancellationToken cancelacion = default)
+        {
+            Consultas++;
+            return Task.FromResult(ProConta.Activos.Gestion.ConsultaCatastro.Interpretar(json, referencia));
+        }
+    }
+
+    [Fact]
+    public async Task Rellenar_desde_el_Catastro_propone_y_rellena_solo_lo_vacio()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética");
+        await DatosSinteticos.EjercicioAsync(Bd, 9001, "T01", 2025);
+        await ActivoAsync("VIVIENDA", "Piso sintético", ajeno: false);
+        var catastro = new CatastroFijo(CatastroTests.UnInmueble);
+        var p = new ProveedorInmueblesModelos(Bd, catastro);
+        Assert.Single(p.Acciones);
+        Assert.Empty(new ProveedorInmueblesModelos(Bd).Acciones);                                        // sin servicio, no hay acción
+
+        var r = Assert.Single(await p.ListarAsync(_ctx));
+        var sin = await p.ProponerAsync(ProveedorInmueblesModelos.AccionCatastro, r, _ctx);
+        Assert.Equal("Inmuebles.SinReferencia", sin.Error!.Codigo);
+        Assert.Equal(0, catastro.Consultas);
+
+        r["SituacionInmueble"] = (byte)1;
+        r["ReferenciaCatastral"] = CatastroTests.Referencia;
+        r["NombreVia"] = "Mayor de Madrid";
+        r["Localidad"] = "Centro";
+        r = (await p.GuardarAsync(r, _ctx)).Valor;
+
+        var propuesta = await p.ProponerAsync(ProveedorInmueblesModelos.AccionCatastro, r, _ctx);
+        Assert.True(propuesta.EsCorrecto, propuesta.Error?.ToString());
+        Assert.False(propuesta.Valor.NadaQueHacer);
+        Assert.Contains(propuesta.Valor.Detalle!, x => x.StartsWith("Nombre de la vía: tienes «MAYOR DE MADRID»; el Catastro dice «MAYOR» (no lo cambio)", StringComparison.Ordinal));
+        Assert.Contains(propuesta.Valor.Detalle!, x => x == "Municipio: (vacío) → 28079 · MADRID");
+        Assert.Equal(1, await Bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM ActivosInmuebles WHERE CodigoPostal IS NULL"), CultureInfo.InvariantCulture)));
+
+        var hecho = await p.EjecutarAsync(ProveedorInmueblesModelos.AccionCatastro, r, _ctx);
+        Assert.True(hecho.EsCorrecto, hecho.Error?.ToString());
+        Assert.Equal(r.Clave, hecho.Valor.ClaveAbrir);
+        var g = Assert.Single(await p.ListarAsync(_ctx));
+        Assert.Equal(("CALLE", "MAYOR DE MADRID", "NUM", "5", "02", "B", "28013", "28079", "MADRID", "28", "CENTRO"),
+            (g.Texto("TipoVia"), g.Texto("NombreVia"), g.Texto("TipoNumeracion"), g.Texto("NumeroCasa"), g.Texto("Planta"), g.Texto("Puerta"), g.Texto("CodigoPostal"),
+             g.Texto("CodigoMunicipio"), g.Texto("Municipio"), g.Texto("CodigoProvincia"), g.Texto("Localidad")));
+
+        var otra = await p.ProponerAsync(ProveedorInmueblesModelos.AccionCatastro, g, _ctx);           // ya no queda nada vacío
+        Assert.True(otra.Valor.NadaQueHacer);
+    }
 }

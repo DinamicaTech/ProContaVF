@@ -138,6 +138,9 @@ public partial class VentanaPrincipal : Window
     private readonly CoordinadorCorreo _coordinadorCorreo;
     private static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     /// <summary>PayPal devuelve páginas de hasta 500 movimientos: más margen que el resto de integraciones.</summary>
+    /// <summary>Servicio libre del Catastro, sin clave (activos/ficha-de-activo 2026-12-10 19:42).</summary>
+    private static readonly ProConta.Activos.Gestion.ConsultaCatastro Catastro = new(Http);
+
     private static readonly System.Net.Http.HttpClient HttpPayPal = new() { Timeout = TimeSpan.FromSeconds(60) };
     private readonly Func<PantallaMantenimientoVM> _crearMantenimiento;
     private PantallaMantenimientoVM? _mantenimiento;
@@ -373,7 +376,7 @@ public partial class VentanaPrincipal : Window
                 new ProConta.Compras.FacturasCorreo.ServicioFacturasCorreo(bd, facturasCompra, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras)),
                 () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)),
             // «¿Es activo?» de la ficha (activos/alta-desde-compra): alta del activo, su plan y sus subcuentas con el permiso de activos.
-            new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)));
+            new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)) { Catastro = Catastro });
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
@@ -554,7 +557,7 @@ public partial class VentanaPrincipal : Window
         var mantenimiento = new ServicioMantenimiento(
             new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
-                .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
+                .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd, Catastro)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
                     new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias),
                     // Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento 2026-12-08): con los servicios y diálogos de Líneas N43.
@@ -914,7 +917,7 @@ public partial class VentanaPrincipal : Window
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirCentimos = new ComandoDelegado(() => _centimos.Abrir());
         // Activos (activos 2026-11-17 18:50): listado, fichas en pestañas y alta paso a paso, en Datos maestros; abre el Mayor y la amortización.
-        var servicioActivos = new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos));
+        var servicioActivos = new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)) { Catastro = Catastro };
         _activos = new ProConta.Activos.UI.ModuloActivos(
             new ProConta.Activos.UI.ContextoActivos(servicioActivos, contexto.Contexto, contexto.RazonSocial, Avisar)
             {

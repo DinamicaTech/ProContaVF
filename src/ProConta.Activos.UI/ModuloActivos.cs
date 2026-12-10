@@ -93,6 +93,9 @@ public interface IDialogosActivos : IDialogosBase
 
     /// <summary>Pide el motivo de una acción con una explicación y el texto del botón que la hace; null si se cancela.</summary>
     string? PedirMotivo(string titulo, string explicacion, string textoAceptar);
+
+    /// <summary>«Rellenar desde el Catastro»: los datos distintos con su casilla; devuelve los campos marcados, o null si se cancela.</summary>
+    IReadOnlyList<string>? ElegirDatosCatastro(string titulo, string explicacion, IReadOnlyList<CambioCatastro> cambios) => null;
 }
 
 /// <summary>

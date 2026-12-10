@@ -12,7 +12,8 @@ namespace ProConta.Activos.Mantenimiento;
 /// propios y ajenos, con su referencia catastral, la situación (1 a 4, como la pide el 180) y la dirección estructurada como la piden los
 /// diseños de la AEAT. No da de alta ni de baja activos: eso se hace en Activos.
 /// </summary>
-public sealed class ProveedorInmueblesModelos(IBaseDatos bd) : ProveedorBase
+/// <param name="catastro">Servicio libre del Catastro para «Rellenar desde el Catastro» (sin él, la acción no sale).</param>
+public sealed class ProveedorInmueblesModelos(IBaseDatos bd, IConsultaCatastro? catastro = null) : ProveedorBase
 {
     public override string Clave => "inmueblesmodelos";
     public override string Titulo => "Inmuebles para los modelos (180 y 347)";
@@ -96,6 +97,65 @@ public sealed class ProveedorInmueblesModelos(IBaseDatos bd) : ProveedorBase
         new("CodigoMunicipio", "Código del municipio (INE)", TipoCampo.Codigo) { SoloLectura = true, Ancho = "xs", Ayuda = "Sale del municipio elegido." },
         new("CodigoProvincia", "Código de la provincia", TipoCampo.Codigo) { SoloLectura = true, Ancho = "xs", Ayuda = "Sale de las dos primeras cifras del código postal." },
     ];
+
+    public const string AccionCatastro = "rellenar-catastro";
+
+    public override IReadOnlyList<AccionMantenimiento> Acciones => catastro is null ? [] :
+    [
+        new(AccionCatastro, "Rellenar desde el Catastro",
+            "Consulta la referencia catastral en la Sede del Catastro y rellena los datos de la dirección que están vacíos, después de enseñarte lo que dice. Los que ya tienen algo no los cambia.",
+            Modifica: true, ConPropuesta: true),
+    ];
+
+    /// <summary>
+    /// «Rellenar desde el Catastro» (activos/ficha-de-activo 2026-12-10 19:42): enseña lo que tienes y lo que dice el Catastro y propone rellenar solo lo
+    /// vacío; lo que ya tiene algo y el Catastro dice distinto se enseña, pero no se cambia (aquí no hay casillas: se cambia a mano o en la ficha del activo).
+    /// </summary>
+    public override async Task<Resultado<ResultadoAccion>> ProponerAsync(string accion, RegistroMantenimiento r, ContextoMantenimiento c)
+    {
+        if (accion != AccionCatastro) return await base.ProponerAsync(accion, r, c);
+        var consulta = await ConsultarCatastroAsync(r);
+        if (!consulta.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(consulta.Errores);
+        var (dato, cambios) = consulta.Valor;
+        var detalle = cambios.Select(x => x.Marcado ? $"{x.Rotulo}: (vacío) → {x.Catastro}" : $"{x.Rotulo}: tienes «{x.Actual}»; el Catastro dice «{x.Catastro}» (no lo cambio)").ToList();
+        if (!cambios.Any(x => x.Marcado))
+            return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(cambios.Count == 0
+                ? $"El Catastro dice de {dato.Referencia} lo mismo que ya tienes: {dato.Descripcion}. No hay nada que rellenar."
+                : $"El Catastro dice de {dato.Referencia}: {dato.Descripcion}. No hay datos vacíos que rellenar; lo que dice distinto te lo dejo abajo por si quieres cambiarlo a mano.",
+                null, detalle.Count == 0 ? null : detalle) { NadaQueHacer = true });
+        var n = cambios.Count(x => x.Marcado);
+        return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(
+            $"El Catastro dice de {dato.Referencia}: {dato.Descripcion}. Voy a rellenar {n} {(n == 1 ? "dato vacío" : "datos vacíos")} con lo del Catastro; los que ya tienen algo no los cambio. ¿Confirmas?",
+            null, detalle));
+    }
+
+    public override async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento r, ContextoMantenimiento c)
+    {
+        if (accion != AccionCatastro) return await base.EjecutarAsync(accion, r, c);
+        var consulta = await ConsultarCatastroAsync(r);
+        if (!consulta.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(consulta.Errores);
+        var (dato, cambios) = consulta.Valor;
+        var aceptados = cambios.Where(x => x.Marcado).Select(x => x.Campo).ToList();
+        if (aceptados.Count == 0) return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion("No había datos vacíos que rellenar.", r.Clave));
+        var d = ComparacionCatastro.Aplicar(Domicilio(r).Normalizada(), dato, aceptados);
+        var nuevo = new RegistroMantenimiento(r.Clave, r.Valores);
+        foreach (var (columna, valor) in DomicilioInmueble.Columnas.Zip(d.Valores)) nuevo[columna.Columna] = valor;
+        nuevo[CampoMunicipio] = MunicipioGuardado(d.CodigoMunicipio, d.Municipio);
+        var guardado = await GuardarAsync(nuevo, c);
+        if (!guardado.EsCorrecto) return Resultado<ResultadoAccion>.Fallo(guardado.Errores);
+        return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"He rellenado {aceptados.Count} {(aceptados.Count == 1 ? "dato" : "datos")} con lo que dice el Catastro.", r.Clave));
+    }
+
+    private async Task<Resultado<(InmuebleCatastro Dato, IReadOnlyList<CambioCatastro> Cambios)>> ConsultarCatastroAsync(RegistroMantenimiento r)
+    {
+        var referencia = r.Texto("ReferenciaCatastral");
+        if (catastro is null || string.IsNullOrWhiteSpace(referencia))
+            return Resultado<(InmuebleCatastro, IReadOnlyList<CambioCatastro>)>.Fallo(new Error("Inmuebles.SinReferencia", "Este inmueble no tiene referencia catastral.", TituloRegistro(r), null,
+                "Escribe la referencia catastral, guarda y vuelve a pedirlo."));
+        var q = await catastro.ConsultarAsync(referencia);
+        if (!q.EsCorrecto) return Resultado<(InmuebleCatastro, IReadOnlyList<CambioCatastro>)>.Fallo(q.Errores);
+        return Resultado<(InmuebleCatastro, IReadOnlyList<CambioCatastro>)>.Correcto((q.Valor, ComparacionCatastro.Comparar(Domicilio(r).Normalizada(), q.Valor)));
+    }
 
     public override IReadOnlyList<ColumnaLista> Columnas => [new("Activo", "Inmueble"), new("ReferenciaCatastral", "Referencia catastral", 170), new("Falta", "Falta", 220)];
 

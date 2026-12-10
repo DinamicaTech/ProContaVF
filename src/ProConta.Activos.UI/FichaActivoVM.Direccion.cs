@@ -3,6 +3,9 @@ using ProConta.Contabilidad.Modelos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Modelos;
+using ProConta.Nucleo.Resultados;
+using System.Windows.Input;
+using ProConta.UI.Base.Comandos;
 
 namespace ProConta.Activos.UI;
 
@@ -105,6 +108,46 @@ public sealed partial class FichaActivoVM
         var texto = valor ?? "";
         if (CodigosDireccion.Codigo(lista, texto) is { } codigo && lista.Any(c => c.Codigo == codigo)) texto = CodigosDireccion.Texto(lista, codigo);
         Editar(ref campo, texto, propiedad);
+    }
+
+    private ICommand? _rellenarCatastro;
+    private bool _consultandoCatastro;
+
+    /// <summary>
+    /// «Rellenar desde el Catastro» (activos/ficha-de-activo 2026-12-10 19:42): consulta el servicio libre del Catastro con la referencia catastral y
+    /// enseña «lo que tienes → lo que dice el Catastro»; solo rellena en la ficha lo que el operador acepta (por defecto, lo vacío) y no guarda nada.
+    /// </summary>
+    public ICommand RellenarCatastroCommand => _rellenarCatastro ??= new ComandoDelegado(() => _ = RellenarCatastroAsync(),
+        () => !_consultandoCatastro && EsInmueble && !string.IsNullOrWhiteSpace(Referencia) && _modulo.Contexto.Servicio.Catastro is not null);
+
+    public bool ConsultandoCatastro { get => _consultandoCatastro; private set => Fijar(ref _consultandoCatastro, value, nameof(ConsultandoCatastro)); }
+
+    private async Task RellenarCatastroAsync()
+    {
+        if (_modulo.Contexto.Servicio.Catastro is not { } catastro || string.IsNullOrWhiteSpace(Referencia)) return;
+        const string titulo = "Rellenar desde el Catastro";
+        ConsultandoCatastro = true;
+        Resultado<InmuebleCatastro> r;
+        try { r = await catastro.ConsultarAsync(Referencia); }
+        finally { ConsultandoCatastro = false; }
+        if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores(titulo, r.Errores, "La dirección se puede seguir escribiendo a mano."); return; }
+        var actual = LeerDireccion();
+        var cambios = ComparacionCatastro.Comparar(actual, r.Valor, SuperficieConstruida, conSuperficie: true);
+        if (cambios.Count == 0)
+        {
+            _modulo.Dialogos.Preguntar(titulo, "El Catastro dice lo mismo que ya tiene la ficha: no hay nada que rellenar.", [r.Valor.Descripcion],
+                new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            return;
+        }
+        var elegidos = _modulo.Dialogos.ElegirDatosCatastro(titulo,
+            $"El Catastro dice de {r.Valor.Referencia}: {r.Valor.Descripcion}. Marca lo que quieres pasar a la ficha; están marcados los datos que tienes vacíos. " +
+            "No se guarda nada hasta que pulses Guardar.", cambios);
+        if (elegidos is null || elegidos.Count == 0) return;
+        var nueva = ComparacionCatastro.Aplicar(actual, r.Valor, elegidos);
+        PonerDireccion(nueva);
+        if (elegidos.Contains(ComparacionCatastro.Superficie) && r.Valor.SuperficieConstruida is { } sup) SuperficieConstruida = TextoImporte(sup);
+        Cambio();
+        _modulo.Contexto.Avisar($"He rellenado {elegidos.Count} {(elegidos.Count == 1 ? "dato" : "datos")} del Catastro; revisa y pulsa Guardar.");
     }
 
     /// <summary>La vista pone el cursor en este campo (nombre de la propiedad) cuando se lo pide la ficha.</summary>

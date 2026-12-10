@@ -27,6 +27,9 @@ public sealed partial class ServicioActivos
     private readonly ServicioImpuestoSociedades _impuesto;
     private readonly IMotorAsientos _motor;
 
+    /// <summary>Servicio libre del Catastro para «Rellenar desde el Catastro» en la ficha (sin él, el botón no se activa).</summary>
+    public IConsultaCatastro? Catastro { get; init; }
+
     public ServicioActivos(IBaseDatos bd, ICatalogoCuentas cuentas, Func<Task<bool>>? puede = null)
     {
         _bd = bd;

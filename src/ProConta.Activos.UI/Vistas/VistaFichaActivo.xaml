@@ -565,7 +565,13 @@
 
               <Border x:Name="BloqueDireccion" Style="{StaticResource Bloque}" Visibility="{Binding VerInmueble, Converter={StaticResource Visible}}">
                 <StackPanel>
-                  <TextBlock Text="Dirección" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,2" />
+                  <DockPanel Margin="0,0,0,2">
+                    <Button DockPanel.Dock="Right" Content="Rellenar desde el Catastro" Style="{StaticResource Boton.Pequeno}" Command="{Binding RellenarCatastroCommand}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Consulta la referencia catastral en la Sede del Catastro y te enseña lo que tienes y lo que dice el Catastro; rellena solo lo que marques. Hace falta la referencia catastral (bloque «Datos del inmueble»)" />
+                    <TextBlock DockPanel.Dock="Right" Text="Consultando el Catastro…" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0"
+                               Visibility="{Binding ConsultandoCatastro, Converter={StaticResource Visible}}" />
+                    <TextBlock Text="Dirección" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
+                  </DockPanel>
                   <TextBlock Text="La que piden los modelos 180 y 347 y la que sale en los contratos de alquiler. Es la misma que la de Parámetros y tablas › «Inmuebles para los modelos (180 y 347)»: cambiarla aquí la cambia allí." Style="{StaticResource Texto.Apagado}"
                              Margin="0,0,0,8" TextWrapping="Wrap" />
                   <WrapPanel>
