@@ -198,9 +198,10 @@ public static class AccionDeclaracionResponsable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                return Resultado<ResultadoAccion>.Fallo(new Error("Declaracion.NoGuardada", $"No he podido guardar la declaración responsable en {carpeta}.",
-                    "Declaración responsable de VeriFactu", ex.Message,
-                    "Comprueba que la carpeta de datos de VeriFactu existe y se puede escribir, y que el PDF no está abierto en otro programa; luego vuelve a pulsar la acción."));
+                return Resultado<ResultadoAccion>.Fallo(ErrorDeExcepcion.Explicar(ex, "Declaracion.NoGuardada", $"No he podido guardar la declaración responsable en {carpeta}.",
+                    ex is InvalidOperationException ? "No he podido convertir la declaración a PDF." : "No he podido escribir el fichero en esa carpeta.",
+                    "Comprueba que la carpeta de datos de VeriFactu existe y se puede escribir, y que el PDF no está abierto en otro programa; luego vuelve a pulsar la acción.",
+                    "Declaración responsable de VeriFactu"));
             }
             abrir(ruta);
             return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion($"Declaración responsable de {datos.Valor!.NombreSistema} {datos.Valor.Version} guardada en {ruta}."));

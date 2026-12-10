@@ -443,7 +443,7 @@ public sealed class ServicioFacturasCorreo(
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                resultado.Add(new PdfTraido(p, false, $"{p.Adjunto.Nombre}: no he podido copiarlo a la carpeta de compras ({ex.Message}). Comprueba que la carpeta compartida está conectada y vuelve a traerlo."));
+                resultado.Add(new PdfTraido(p, false, $"{p.Adjunto.Nombre}: no he podido copiarlo a la carpeta de compras ({(ex is UnauthorizedAccessException ? "no tengo permiso para escribir en ella" : "la carpeta no responde o el fichero está en uso")}). Comprueba que la carpeta compartida está conectada y vuelve a traerlo."));
                 continue;
             }
             if (r.IdFacturaCompra is int id)
