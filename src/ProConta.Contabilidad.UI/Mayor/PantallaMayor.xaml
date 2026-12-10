@@ -80,6 +80,8 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock Text="Cargando…" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0"
                          Visibility="{Binding Ocupado, Converter={StaticResource Visible}}" />
+              <Button Content="Numerar facturas…" Command="{Binding NumerarFacturasCommand}" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="{Binding AyudaNumerar}" />
               <Button Content="Imprimir…" pc:Iconos.Icono="{StaticResource Icono.print}" Click="Imprimir_Click" Margin="0,0,8,0"
                       ToolTip="{pc:Tecla Pantalla.Imprimir, Texto='Imprime la vista con sus cuentas, ejercicios, filtros, columnas visibles y totales. Con «Microsoft Print to PDF» sale un PDF'}" />
               <Button Content="Excel" pc:Iconos.Icono="{StaticResource Icono.xls}" Click="Exportar_Click" Margin="0,0,8,0"

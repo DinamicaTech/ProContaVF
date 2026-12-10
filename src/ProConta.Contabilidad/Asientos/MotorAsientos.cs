@@ -187,6 +187,15 @@ public interface IMotorAsientos
     /// </summary>
     Task<Resultado<Guid>> AsignarNumeroDocumentoAsync(IReadOnlyCollection<int> idsApunte, string? numero, Actor actor, string motivo);
 
+    /// <summary>
+    /// Numeración automática de facturas (contabilidad/mayor 2026-12-10): pone a cada apunte su número y lo marca como automático, solo si
+    /// sigue sin número («0000000000» cuenta como vacío) y el operador no lo dejó vacío a mano; los demás se saltan sin error. Un solo IdLote
+    /// en el registro de cambios; no cambia la versión de los asientos. Devuelve cuántos apuntes ha numerado.
+    /// </summary>
+    Task<Resultado<int>> AsignarNumerosAutomaticosAsync(IReadOnlyList<(int IdApunte, string Numero)> numeros, Actor actor, string motivo) =>
+        Task.FromResult(Resultado<int>.Fallo(new Error("Asientos.NoDisponible", "Este motor no numera facturas automáticamente.", "Apuntes", null,
+            "Usa el motor de asientos de la base de datos.")));
+
     /// <summary>Cambia el concepto de unos apuntes (vacío: el del asiento), también en automáticos; nunca en un ejercicio cerrado.</summary>
     Task<Resultado<Guid>> CambiarConceptoApuntesAsync(IReadOnlyCollection<int> idsApunte, string? concepto, Actor actor, string motivo);
 
@@ -336,13 +345,20 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             return Resultado<int>.Correcto(marcados);
         });
 
+    /// <summary>
+    /// Transacción de un guardado de asientos que, si va bien, avisa al final de las subcuentas tocadas (<see cref="CuentasTocadas"/>):
+    /// una sola vez por operación, también cuando graba un lote entero (contabilidad/asientos 2026-12-10).
+    /// </summary>
+    private Task<R> EnTransaccionConAvisoAsync<R>(Func<ISesionDatos, Task<R>> trabajo) where R : Resultado =>
+        CuentasTocadas.RecogerAsync(() => bd.EnTransaccionAsync(trabajo), r => r.EsCorrecto);
+
     private const string ColumnasApunte =
-        "IdApunte, IdAsiento, Orden, CuentaContable, ImporteDebe, ImporteHaber, Descripcion, NumeroDocumento, IdCliente, IdProveedor, FechaVencimiento, IdCentroCoste, TipoApunte, GeneradoAutomaticamente, MotivoGeneracion, Punteado";
+        "IdApunte, IdAsiento, Orden, CuentaContable, ImporteDebe, ImporteHaber, Descripcion, NumeroDocumento, IdCliente, IdProveedor, FechaVencimiento, IdCentroCoste, TipoApunte, GeneradoAutomaticamente, MotivoGeneracion, Punteado, OrigenNumeroDocumento";
 
     public Task<Asiento?> ObtenerAsync(int idAsiento) => bd.EjecutarAsync(s => CargarAsync(s, idAsiento));
 
     public Task<Resultado<Asiento>> GuardarManualAsync(Asiento asiento, Actor actor, string? motivo = null) =>
-        bd.EnTransaccionAsync(async s =>
+        EnTransaccionConAvisoAsync(async s =>
         {
             if (asiento.EsAutomatico) return Resultado<Asiento>.Fallo(AutomaticoNoManual(asiento));
             if (!asiento.EsNuevo && string.IsNullOrWhiteSpace(motivo))
@@ -354,7 +370,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         });
 
     public Task<Resultado<IReadOnlyList<int>>> GuardarManualesAsync(IReadOnlyList<Asiento> asientos, Actor actor, string motivo, OpcionesAltaManual? opciones = null) =>
-        bd.EnTransaccionAsync(async s =>
+        EnTransaccionConAvisoAsync(async s =>
         {
             if (string.IsNullOrWhiteSpace(motivo)) return Resultado<IReadOnlyList<int>>.Fallo(SinMotivo("Asientos nuevos"));
             if (asientos.Count == 0)
@@ -443,7 +459,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
 
     public Task<Resultado<IReadOnlyList<int>>> ReemplazarLoteAsync(ContextoSociedadEjercicio contexto, IdentidadLote lote, IReadOnlyList<Asiento> asientos, Actor actor, string motivo,
         TrabajoLote? enLaTransaccion = null, OpcionesLote? opciones = null) =>
-        bd.EnTransaccionAsync(async s =>
+        EnTransaccionConAvisoAsync(async s =>
         {
             var hecho = await ReemplazarEnSesionAsync(s, contexto, lote, asientos, actor, motivo, Guid.NewGuid(), enLaTransaccion, opciones);
             if (!hecho.EsCorrecto) return Resultado<IReadOnlyList<int>>.Fallo(hecho.Errores);
@@ -453,7 +469,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
 
     public Task<Resultado<IReadOnlyList<IReadOnlyList<int>>>> ReemplazarLotesAsync(IReadOnlyList<LoteAsientos> lotes, Actor actor, string motivo,
         Func<ISesionDatos, Task<Resultado>>? alPrincipio = null, Func<ISesionDatos, Task<Resultado>>? alFinal = null, OpcionesLote? opciones = null) =>
-        bd.EnTransaccionAsync(async s =>
+        EnTransaccionConAvisoAsync(async s =>
         {
             Resultado<IReadOnlyList<IReadOnlyList<int>>> Fallo(IReadOnlyList<Error> e) => Resultado<IReadOnlyList<IReadOnlyList<int>>>.Fallo(e);
             if (alPrincipio is not null && await alPrincipio(s) is { EsCorrecto: false } previo) return Fallo(previo.Errores);
@@ -731,14 +747,42 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             if (!leidos.EsCorrecto) return Resultado<Guid>.Fallo(leidos.Errores);
             var idLote = Guid.NewGuid();
             var cambiados = new Dictionary<int, Asiento>();
-            foreach (var a in leidos.Valor.Where(a => !string.Equals(a.Documento?.Trim(), nuevo, StringComparison.Ordinal)))
+            foreach (var a in leidos.Valor)
             {
+                if (string.Equals(a.Documento?.Trim(), nuevo, StringComparison.Ordinal))
+                {
+                    // Mismo número (o vacío): no es un cambio, pero queda como decidido a mano y la numeración automática ya no lo toca.
+                    await s.EjecutarAsync("UPDATE Apuntes SET OrigenNumeroDocumento = ? WHERE IdApunte = ? AND (OrigenNumeroDocumento IS NULL OR OrigenNumeroDocumento <> ?)",
+                        OrigenesNumeroDocumento.Manual, a.IdApunte, OrigenesNumeroDocumento.Manual);
+                    continue;
+                }
                 if (!cambiados.ContainsKey(a.IdAsiento)) cambiados[a.IdAsiento] = (await CargarAsync(s, a.IdAsiento))!;
-                await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ? WHERE IdApunte = ?", nuevo, a.IdApunte);
+                await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ?, OrigenNumeroDocumento = ? WHERE IdApunte = ?", nuevo, OrigenesNumeroDocumento.Manual, a.IdApunte);
                 await RegistrarCambioAsync(s, idLote, actor, motivo.Trim(), a.IdAsiento, a.IdApunte, a.Orden, "MODIFICACION", "NumeroDocumento", a.Documento, nuevo);
             }
             await CerrarModificacionAsync(s, cambiados, actor, motivo.Trim());
             return Resultado<Guid>.Correcto(idLote);
+        });
+
+    public Task<Resultado<int>> AsignarNumerosAutomaticosAsync(IReadOnlyList<(int IdApunte, string Numero)> numeros, Actor actor, string motivo) =>
+        bd.EnTransaccionAsync(async s =>
+        {
+            if (string.IsNullOrWhiteSpace(motivo)) return Resultado<int>.Fallo(SinMotivo("Numeración automática de facturas"));
+            var idLote = Guid.NewGuid();
+            var hechos = 0;
+            foreach (var (idApunte, numero) in numeros)
+            {
+                var nuevo = numero?.Trim();
+                if (string.IsNullOrEmpty(nuevo) || nuevo.Length > 100) continue;
+                var actual = await s.ConsultarPrimeroAsync("SELECT IdAsiento, Orden, NumeroDocumento, OrigenNumeroDocumento FROM Apuntes WHERE IdApunte = ?",
+                    f => (Ok: true, IdAsiento: f.Entero("IdAsiento"), Orden: f.EsNulo("Orden") ? 0 : f.Entero("Orden"), Numero: f.Texto("NumeroDocumento"),
+                        Origen: f.EnteroNulo("OrigenNumeroDocumento")), idApunte);
+                if (!actual.Ok || actual.Origen == OrigenesNumeroDocumento.Manual || (actual.Numero ?? "").Trim().TrimStart('0').Length > 0) continue;
+                await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ?, OrigenNumeroDocumento = ? WHERE IdApunte = ?", nuevo, OrigenesNumeroDocumento.Automatico, idApunte);
+                await RegistrarCambioAsync(s, idLote, actor, motivo.Trim(), actual.IdAsiento, idApunte, actual.Orden, "MODIFICACION", "NumeroDocumento", actual.Numero, nuevo);
+                hechos++;
+            }
+            return Resultado<int>.Correcto(hechos);
         });
 
     public Task<Resultado<Guid>> CambiarConceptoApuntesAsync(IReadOnlyCollection<int> idsApunte, string? concepto, Actor actor, string motivo) =>
@@ -805,7 +849,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                 }
                 if (documentoCambia)
                 {
-                    await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ? WHERE IdApunte = ?", documento, a.IdApunte);
+                    await s.EjecutarAsync("UPDATE Apuntes SET NumeroDocumento = ?, OrigenNumeroDocumento = ? WHERE IdApunte = ?", documento, OrigenesNumeroDocumento.Manual, a.IdApunte);
                     await RegistrarCambioAsync(s, idLote, actor, texto, a.IdAsiento, a.IdApunte, a.Orden, "MODIFICACION", "NumeroDocumento", a.Documento, documento);
                 }
                 if (vencimientoCambia)
@@ -830,7 +874,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         });
 
     public Task<Resultado<Asiento>> CorregirAutomaticoAsync(Asiento asiento, Actor actor, string motivo) =>
-        bd.EnTransaccionAsync(async s =>
+        EnTransaccionConAvisoAsync(async s =>
         {
             if (string.IsNullOrWhiteSpace(motivo)) return Resultado<Asiento>.Fallo(SinMotivo(asiento.ToString()));
             if (asiento.EsNuevo) return Resultado<Asiento>.Fallo(NoExiste(0));
@@ -951,7 +995,13 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             if (!viejos.TryGetValue(a.Orden, out var v) || !string.Equals(v.CodigoCuenta.Trim(), a.CodigoCuenta.Trim(), StringComparison.Ordinal)
                 || v.Debe != a.Debe || v.Haber != a.Haber) continue;
             if (v.Punteado) a.Punteado = true;
-            if (numeroDocumento && string.IsNullOrWhiteSpace(a.NumeroDocumento) && !string.IsNullOrWhiteSpace(v.NumeroDocumento)) a.NumeroDocumento = v.NumeroDocumento;
+            if (numeroDocumento && string.IsNullOrWhiteSpace(a.NumeroDocumento) && !string.IsNullOrWhiteSpace(v.NumeroDocumento))
+            {
+                a.NumeroDocumento = v.NumeroDocumento;
+                a.OrigenNumeroDocumento = v.OrigenNumeroDocumento;
+            }
+            else if (a.OrigenNumeroDocumento is null && string.Equals(a.NumeroDocumento?.Trim(), v.NumeroDocumento?.Trim(), StringComparison.Ordinal))
+                a.OrigenNumeroDocumento = v.OrigenNumeroDocumento;
         }
     }
 
@@ -1041,15 +1091,17 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         if (anterior is not null) ConservarDelMayor(anterior, asiento, numeroDocumento: !manual);
         foreach (var a in asiento.Apuntes)
             await s.EjecutarAsync(
-                $"INSERT INTO Apuntes ({ColumnasApunte.Replace("IdApunte, ", "")}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                $"INSERT INTO Apuntes ({ColumnasApunte.Replace("IdApunte, ", "")}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, (short)a.Orden, a.CodigoCuenta, a.Debe.EsCero ? null : a.Debe, a.Haber.EsCero ? null : a.Haber, a.Descripcion, a.NumeroDocumento,
-                a.IdCliente, a.IdProveedor, a.FechaVencimiento, a.IdCentroCoste, (byte)a.Tipo, a.GeneradoAutomaticamente, a.MotivoGeneracion, a.Punteado);
+                a.IdCliente, a.IdProveedor, a.FechaVencimiento, a.IdCentroCoste, (byte)a.Tipo, a.GeneradoAutomaticamente, a.MotivoGeneracion, a.Punteado,
+                a.OrigenNumeroDocumento is byte o ? o : null);
 
         await RegistrarDiferenciasAsync(s, idLote, actor, motivo, id, anterior, asiento);
         await RevisionAsync(s, id, anterior is null ? (manual ? OperacionRevision.Alta : OperacionRevision.Lote) : OperacionRevision.Modificacion, motivo, actor,
             anterior, (await CargarAsync(s, id))!);
         if (!diferirSaldos)
             await ActualizarSaldosAsync(s, asiento.Contexto, asiento.Apuntes.Select(a => a.CodigoCuenta).Concat(anterior?.Apuntes.Select(a => a.CodigoCuenta) ?? []));
+        CuentasTocadas.Anotar(bd, asiento.Contexto, asiento.Apuntes.Select(a => a.CodigoCuenta));
         return Resultado<int>.Correcto(id);
     }
 
@@ -1265,6 +1317,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             GeneradoAutomaticamente = f.Logico("GeneradoAutomaticamente"),
             MotivoGeneracion = f.Texto("MotivoGeneracion"),
             Punteado = !f.EsNulo("Punteado") && f.Logico("Punteado"),
+            OrigenNumeroDocumento = f.EnteroNulo("OrigenNumeroDocumento") is int o ? (byte)o : null,
         }, idAsiento));
         return cabecera;
     }

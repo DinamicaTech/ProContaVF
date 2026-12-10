@@ -61,6 +61,12 @@ public sealed class Apunte
     /// al guardar o regenerar el asiento se conserva en el apunte que sigue en el mismo orden con la misma cuenta e importe.
     /// </summary>
     public bool Punteado { get; set; }
+    /// <summary>
+    /// Quién puso el número de documento (contabilidad/mayor 2026-12-10): <see cref="OrigenesNumeroDocumento.Manual"/> el operador (nunca lo
+    /// toca la numeración automática, tampoco si lo dejó vacío), <see cref="OrigenesNumeroDocumento.Automatico"/> la numeración automática de
+    /// facturas, o null (el proceso que generó el asiento o un dato anterior a la marca).
+    /// </summary>
+    public byte? OrigenNumeroDocumento { get; set; }
 
     public static Apunte AlDebe(string cuenta, decimal importe, string? descripcion = null) =>
         new() { CodigoCuenta = cuenta, Debe = Importe.Redondear(importe), Descripcion = descripcion };
@@ -346,3 +352,12 @@ public static class ReglasAsiento
 
 /// <summary>Cuenta fiscal del trimestre: prefijo de código, modelo que la declara y por qué bloquea el trimestre cerrado.</summary>
 public sealed record CuentaFiscalTrimestre(string Prefijo, string Modelos, string Motivo);
+
+/// <summary>Valores de <see cref="Apunte.OrigenNumeroDocumento"/> (Apuntes.OrigenNumeroDocumento).</summary>
+public static class OrigenesNumeroDocumento
+{
+    /// <summary>Lo puso (o lo quitó) el operador con «Asignar número de factura…» o al cambiar los datos del apunte.</summary>
+    public const byte Manual = 1;
+    /// <summary>Lo puso la numeración automática de facturas.</summary>
+    public const byte Automatico = 2;
+}

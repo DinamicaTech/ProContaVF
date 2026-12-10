@@ -159,6 +159,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.PalabrasClaveRevisadas,
         MigracionesTerceros.ZonaFiscalTercero,
         MigracionesCompras.TiposFacturaCompra,
+        MigracionesContabilidad.OrigenNumeroDocumento,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
