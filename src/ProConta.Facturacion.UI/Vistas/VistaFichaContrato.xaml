@@ -296,23 +296,33 @@
                     <DataTemplate>
                       <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,10">
                         <StackPanel>
-                          <!-- El título va primero y los botones se reparten en lo que queda (bajan de línea si no caben): con siete botones el título quedaba sin sitio. -->
+                          <!-- Una sola línea: flechas a la izquierda, título en el centro (recortado con «…» si no cabe) y a la derecha renombrar, eliminar y
+                               «Añadir cláusula ▾»; con los siete botones en texto el título se quedaba sin sitio (propietario 2026-12-10 12:29). -->
                           <DockPanel Margin="0,0,0,6">
-                            <TextBlock DockPanel.Dock="Left" Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding Ayuda}"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="320" Margin="0,0,12,0" />
-                            <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
-                              <Button Content="▲" Style="{StaticResource Boton.Pequeno}" Command="{Binding SubirCommand}" Margin="4,0,0,0" ToolTip="Sube la sección (cambia el orden en el documento)"
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0"
+                                        Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}">
+                              <Button Content="▲" Style="{StaticResource Boton.Pequeno}" Command="{Binding SubirCommand}" ToolTip="Sube la sección (cambia el orden en el documento)" />
+                              <Button Content="▼" Style="{StaticResource Boton.Pequeno}" Command="{Binding BajarCommand}" Margin="4,0,0,0" ToolTip="Baja la sección (cambia el orden en el documento)" />
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                              <Button Content="✎" Style="{StaticResource Boton.Pequeno}" Command="{Binding RenombrarCommand}" ToolTip="Renombrar la sección: cambia su título en el tipo" />
+                              <Button Content="✕" Style="{StaticResource Boton.Pequeno}" Command="{Binding EliminarCommand}" Margin="4,0,0,0" ToolTip="Eliminar la sección del tipo; solo si está vacía"
                                       Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
-                              <Button Content="▼" Style="{StaticResource Boton.Pequeno}" Command="{Binding BajarCommand}" Margin="4,0,0,0" ToolTip="Baja la sección (cambia el orden en el documento)"
-                                      Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
-                              <Button Content="Renombrar…" Style="{StaticResource Boton.Pequeno}" Command="{Binding RenombrarCommand}" Margin="4,0,0,0" ToolTip="Cambia el título de la sección en el tipo" />
-                              <Button Content="Eliminar" Style="{StaticResource Boton.Pequeno}" Command="{Binding EliminarCommand}" Margin="4,0,0,0" ToolTip="Elimina la sección del tipo; solo si está vacía"
-                                      Visibility="{Binding EsNumerada, Converter={StaticResource Visible}}" />
-                              <Button Content="Cláusula del tipo…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirClausulaCommand}" Margin="12,0,0,0"
-                                      ToolTip="Añade una cláusula a esta sección del tipo, para todos sus contratos" />
-                              <Button Content="Cláusula propia…" Style="{StaticResource Boton.Pequeno}" Command="{Binding AnadirPropiaCommand}" Margin="4,0,0,0"
-                                      ToolTip="Escribe una cláusula solo para este contrato, dentro de esta sección" />
-                            </WrapPanel>
+                              <Button Content="Añadir cláusula ▾" Style="{StaticResource Boton.Pequeno}" Margin="4,0,0,0" Click="AnadirClausula_Click"
+                                      ToolTip="Añade una cláusula a esta sección: del tipo (para todos sus contratos) o propia de este contrato">
+                                <Button.ContextMenu>
+                                  <ContextMenu>
+                                    <MenuItem Header="Cláusula del tipo…" Command="{Binding AnadirClausulaCommand}" ToolTip="Para todos los contratos de este tipo" />
+                                    <MenuItem Header="Cláusula propia de este contrato…" Command="{Binding AnadirPropiaCommand}" ToolTip="Solo para este contrato" />
+                                  </ContextMenu>
+                                </Button.ContextMenu>
+                              </Button>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                              <TextBlock.ToolTip>
+                                <TextBlock><Run Text="{Binding Titulo, Mode=OneWay}" FontWeight="SemiBold" /><LineBreak /><Run Text="{Binding Ayuda, Mode=OneWay}" /></TextBlock>
+                              </TextBlock.ToolTip>
+                            </TextBlock>
                           </DockPanel>
                           <ItemsControl ItemsSource="{Binding Clausulas}">
                             <ItemsControl.ItemTemplate>

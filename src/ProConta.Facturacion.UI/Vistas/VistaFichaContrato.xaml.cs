@@ -155,4 +155,14 @@ public partial class VistaFichaContrato : UserControl
         }
         return null;
     }
+
+    /// <summary>«Añadir cláusula ▾»: abre su menú (del tipo o propia) debajo del botón.</summary>
+    private void AnadirClausula_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } boton) return;
+        menu.PlacementTarget = boton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.DataContext = boton.DataContext;
+        menu.IsOpen = true;
+    }
 }
