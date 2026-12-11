@@ -89,7 +89,11 @@ public sealed class DesgloseVM : ModeloVista
             _cambio();
         }
     }
-    public string Base { get => _base; set { if (Fijar(ref _base, Importe(value))) { ProponerCuota(); Avisar(nameof(Total)); _cambio(); } } }
+    /// <summary>
+    /// Cambiar la base a mano recalcula el IVA con el tipo de la fila (redondeado a céntimos, alejándose de cero) y con él el total
+    /// de la línea y el calculado (compras/pantallas 2026-12-11); el IVA se puede corregir después a mano.
+    /// </summary>
+    public string Base { get => _base; set { if (Fijar(ref _base, Importe(value))) { RecalcularCuota(); Avisar(nameof(Total)); _cambio(); } } }
     public string Cuota { get => _cuota; set { if (!_sinCuota() && Fijar(ref _cuota, Importe(value))) { Avisar(nameof(Total)); _cambio(); } } }
 
     /// <summary>
@@ -148,6 +152,15 @@ public sealed class DesgloseVM : ModeloVista
     public decimal? TipoValor => Texto.LeerDecimal(_tipo);
     public decimal? BaseValor => Texto.LeerDecimal(_base);
     public decimal? CuotaValor => Texto.LeerDecimal(_cuota);
+
+    /// <summary>Con tipo y base, la cuota pasa a base × tipo redondeada a céntimos (alejándose de cero); sin base, se vacía.</summary>
+    private void RecalcularCuota()
+    {
+        if (_sinCuota()) return;
+        if (TipoValor is not { } t) { ProponerCuota(); return; }
+        _cuota = BaseValor is { } b ? Formatos.Importe(Math.Round(b * t / 100m, 2, MidpointRounding.AwayFromZero)) : "";
+        Avisar(nameof(Cuota), nameof(Total));
+    }
 
     /// <summary>Con tipo y base, la cuota se propone redondeada a céntimos (alejándose de cero) si estaba vacía.</summary>
     private void ProponerCuota()

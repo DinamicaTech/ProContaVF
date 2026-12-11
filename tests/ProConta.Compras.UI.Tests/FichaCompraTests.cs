@@ -500,6 +500,43 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Cambiar_la_base_a_mano_recalcula_el_iva_el_total_de_la_linea_y_el_calculado()
+    {
+        // compras/pantallas 2026-12-11: antes la cuota solo se proponía si estaba vacía.
+        var f = Ficha();
+        f.AnadirTipo();
+        var d = f.Desgloses[^1];
+        d.TipoElegido = d.Tipos.Single(o => o.Valor == 21m);
+        d.Base = "100";
+        Assert.Equal("21,00 €", d.Cuota);
+        var antes = f.TotalCalculado;
+        d.Base = "200";
+        Assert.Equal(("42,00 €", "242,00 €"), (d.Cuota, d.Total));
+        Assert.Equal(antes + 121m, f.TotalCalculado);
+        // El IVA se puede corregir a mano después; vaciar la base vacía el IVA.
+        d.Cuota = "41,99";
+        Assert.Equal("41,99 €", d.Cuota);
+        d.Base = "";
+        Assert.Equal(("", ""), (d.Cuota, d.Total));
+    }
+
+    [Fact]
+    public void El_total_del_pdf_se_puede_rellenar_con_el_total_calculado()
+    {
+        var f = Ficha();
+        f.Total = f.TextoTotalCalculado;
+        Assert.Null(f.Descuadre);
+    }
+
+    [Theory]
+    [InlineData(@"D:\Datos\2026\Proveedores\AMAZON\Factura 1.pdf", @"D:\Datos\2026\Proveedores", @"\AMAZON\Factura 1.pdf")]
+    [InlineData(@"D:\Datos\2026\Proveedores\AMAZON\Factura 1.pdf", @"d:\datos\2026\proveedores\", @"\AMAZON\Factura 1.pdf")]
+    [InlineData(@"E:\Otra\Factura 1.pdf", @"D:\Datos\2026\Proveedores", @"E:\Otra\Factura 1.pdf")]
+    [InlineData(@"D:\Datos\2026\Proveedores\Factura 1.pdf", null, @"D:\Datos\2026\Proveedores\Factura 1.pdf")]
+    public void La_cabecera_del_visor_ensena_la_ruta_relativa_a_la_carpeta_de_compras(string ruta, string? carpeta, string esperada) =>
+        Assert.Equal(esperada, FacturasRecibidasVM.RutaRelativa(ruta, carpeta));
+
+    [Fact]
     public void Una_factura_por_revisar_dice_por_que_aunque_no_le_falte_nada()
     {
         var factura = Factura();

@@ -560,7 +560,8 @@
                           <DockPanel Margin="0,8,0,0">
                             <TextBlock Text="Total del PDF" Style="{StaticResource Etiqueta.Campo}" Width="110" />
                             <TextBox Text="{Binding Total, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" IsReadOnly="{Binding SoloLectura}" Tag="total" GotKeyboardFocus="Campo_GotKeyboardFocus"
-                                     ToolTip="Total a pagar que dice el PDF; selecciona el importe en el PDF para rellenarlo" />
+                                     MouseDoubleClick="TotalPdf_MouseDoubleClick"
+                                     ToolTip="Total a pagar que dice el PDF; selecciona el importe en el PDF para rellenarlo, o haz doble clic para poner el total calculado" />
                           </DockPanel>
                           <TextBlock Text="{Binding Descuadre}" Foreground="{StaticResource Pincel.RojoError}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Descuadre, Converter={StaticResource Visible}}" />
 
@@ -656,7 +657,28 @@
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Desacoplar" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.undock}" Click="Desacoplar_Click"
                     ToolTip="Lleva el visor a una ventana aparte (por ejemplo, a la segunda pantalla); su hueco pasa a la lista" />
-            <TextBlock Text="{Binding TituloVisor}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding RutaPdf}" />
+            <!-- Ruta relativa a la carpeta de compras del ejercicio; un clic abre el PDF con el lector de Windows (compras/pantallas 2026-12-11) -->
+            <TextBlock Text="{Binding RotuloVisor}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MouseLeftButtonUp="RotuloVisor_MouseLeftButtonUp"
+                       AutomationProperties.Name="Abrir el PDF con el lector de Windows">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HayPdf}" Value="True">
+                      <Setter Property="Cursor" Value="Hand" />
+                      <Setter Property="ToolTip" Value="{Binding RutaPdf, StringFormat='{}{0}&#x0a;Clic: abre el PDF con el lector de PDF de Windows'}" />
+                    </DataTrigger>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding HayPdf}" Value="True" />
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="TextDecorations" Value="Underline" />
+                      <Setter Property="Foreground" Value="{StaticResource Pincel.Acento}" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
           </DockPanel>
         </Border>
         <v:VisorPdf x:Name="Visor" Ruta="{Binding RutaPdf}" />
