@@ -6,6 +6,7 @@ threads:
   - 2026-12-11 19:30 · Avisar de lo que hace el programa en esperas largas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GVnAkU8J79eCEoTbbmwpb83
 mockups:
   - 2026-12-11 19:30 · Aviso de espera | https://claude.ai/artifact/W4nqWRrat5bEyofX1Wv4U4 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GVnAkU8J79eCEoTbbmwpb83 | mockups/aviso-espera.png
+  - 2026-12-11 21:02 · Aviso de espera v2 (fase 2) | https://claude.ai/artifact/W4nqWRrat5bEyofX1Wv4U4 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GVnAkU8J79eCEoTbbmwpb83 | mockups/aviso-espera-v2.png
 ---
 ## Summary
 Aviso de espera: cuando una pantalla o un proceso tarda más de 2 segundos, una ventanita centrada sobre ProConta dice qué está haciendo el programa y cuánto lleva, y se cierra sola al terminar. Va en su propio hilo de interfaz para que se mueva aunque la ventana principal esté ocupada (la lectura de Access bloquea la ventana).
@@ -25,6 +26,7 @@ Estado: fase 1 validada por el propietario (2026-12-11 20:59). Código en `src/P
   - Lo que no detecta: las esperas en que la ventana sigue respondiendo (trabajos ya hechos en segundo plano, con su propia barra de «Cargando»); no congelan el programa.
 - 2026-12-11 21:00 · Fase 1 validada por el propietario («Probado. Funciona.», 20:57; «Ya puedes fusionar», 20:59).
 - 2026-12-11 21:00 · El vigilante no ve las esperas de validar facturas ni de generar programadas: casi todo su tiempo es la respuesta de la AEAT (VeriFactu), los PDF y los correos, que corren en segundo plano con la ventana respondiendo (el registro del propietario solo anotó 2,8 s de «Emitir igualmente» y nada de validar). Fase 2 redefinida con el propietario: esos procesos sacan el aviso ellos mismos, a los 0,5 s (no a los 2 s, para no parpadear en lo que acaba enseguida), y le pasan el paso, el contador y la barra de progreso; sin contador, queda la barra indeterminada. Procesos: validar facturas (una o varias), generar programadas, enviar y reenviar a VeriFactu, envío de facturas por correo y contabilizar líneas N43. Sigue sin Cancelar y sin bloquear la ventana. Maqueta antes de programar.
+- 2026-12-11 21:02 · Maqueta v2 (fase 2), mismo fichero y artifact que la v1: casos validar varias facturas («Factura 3 de 10 · F-2026-0143», paso «Esperando respuesta de la AEAT», barra que se llena), validar una factura (sin contador, barra que va y viene), generar programadas (crear, AEAT, PDF), enviar por correo y contabilizar líneas N43; el genérico de la fase 1 se queda igual. Preguntas abiertas: textos, si el correo que sigue a validar o generar va en el mismo aviso o en uno propio, y si estos procesos se anotan en el registro.
 
 ## Requirements
 - 2026-12-11 16:47 · Hay pantallas (por ejemplo, modelos tributarios, facturas pendientes, etc.) y procesos (contabilizar varias líneas N43, generar facturas programadas, etc.) que tardan más de dos segundos. Valorar la posibilidad de una splash screen que informe de lo que está haciendo el programa en el tiempo de espera.
