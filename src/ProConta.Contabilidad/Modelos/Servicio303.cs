@@ -227,7 +227,7 @@ public sealed class Servicio303(IBaseDatos bd, ServicioPresentacionAeat presenta
                 $"({string.Join(", ", ventas.Take(5))}{(ventas.Count > 5 ? "…" : "")}): no entrarían en el 303. Vuelve a contabilizarlas desde Ventas › Facturas.");
         if (compras.Count > 0)
             r.Add($"Hay {compras.Count} factura{(compras.Count == 1 ? "" : "s")} de compra del {trimestre}T con asiento y sin registro en el libro de IVA soportado " +
-                $"({string.Join(", ", compras.Take(5))}{(compras.Count > 5 ? "…" : "")}): no entrarían en el 303. Vuelve a registrarlas desde Compras › Facturas recibidas.");
+                $"({string.Join(", ", compras.Take(5))}{(compras.Count > 5 ? "…" : "")}): no entrarían en el 303. Vuelve a registrarlas desde Compras › Facturas de compra.");
         return r;
     });
 

@@ -25,7 +25,7 @@ public sealed class ProveedorConexionQuickMail(IBaseDatos bd, Func<string, strin
     public override string Titulo => "Eudora QuickMail";
     public override string Categoria => "Integraciones";
     public override string Finalidad =>
-        "Conexión con el correo de Eudora QuickMail (solo lectura) para «Facturas en el correo»: busca en las cuentas marcadas los PDF del ejercicio que no están en Facturas recibidas.";
+        "Conexión con el correo de Eudora QuickMail (solo lectura) para «Facturas en el correo»: busca en las cuentas marcadas los PDF del ejercicio que no están en Facturas de compra.";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
     public override bool PermiteAlta => false;

@@ -28,7 +28,7 @@
                   ToolTip="Vuelve a leer los apuntes y las facturas y recalcula los números (F5)" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Numerar facturas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="Conciliar N43 con facturas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBlock Text="{Binding TextoAlcance}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="500"
                      ToolTip="{Binding TextoAlcance}" />

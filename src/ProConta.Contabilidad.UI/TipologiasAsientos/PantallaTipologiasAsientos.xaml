@@ -145,7 +145,7 @@
           <Button Content="Exportar…" Command="{Binding ExportarCommand}" pc:Iconos.Icono="{StaticResource Icono.dl}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="{pc:Tecla Tipologias.Exportar, Texto='Exporta a Excel las formas de la lista, con su firma, sus recuentos, su revisión y el asiento de muestra'}" />
         </StackPanel>
-        <TextBlock Text="Tipologías de asientos" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+        <TextBlock Text="Auditoría de asientos" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
         <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Border>
@@ -218,7 +218,7 @@
       <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding TextoAccionEstado}"
                       AyudaAccion="Quita la búsqueda, la vista y el filtro «Generado por»" ComandoAccion="{Binding QuitarFiltrosCommand}">
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding FilaSeleccionada, Mode=TwoWay}" ClavePreferencias="tipologias-asientos"
-                          TituloExportacion="Tipologías de asientos" RowStyle="{StaticResource Fila.Formas}" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                          TituloExportacion="Auditoría de asientos" RowStyle="{StaticResource Fila.Formas}" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
                           AutomationProperties.Name="Formas de asiento" HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Formas}" CanUserSortColumns="False"
                           MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown">
           <pc:TablaProConta.Columns>

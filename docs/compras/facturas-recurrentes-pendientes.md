@@ -3,9 +3,10 @@ title: Facturas recurrentes de proveedores pendientes de recibir
 depends_on: [compras/factura-compra, terceros/tercero, pantalla-de-inicio]
 threads:
   - 2026-11-17 10:35 · Proyectar facturas de proveedores pendientes | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GLgEfj973aef2DkS5nYqTVW
+  - 2026-12-11 11:40 · Incluir pagos de proveedores sin factura | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GU5neCJbTSYSeLT93wu4xQh
 ---
 ## Summary
-Pantalla informativa de Compras que lista las facturas de proveedores recurrentes (mensuales, bimestrales o trimestrales) que deberían haber llegado y no están registradas, con el importe estimado de la última factura. Sustituye a frmFacturasPendientes del ERP. No genera asientos: es distinta del proceso de cierre contabilidad/procesos/facturas-pendientes-recibir (4009).
+Detección de Compras (desde el 2026-12-11 sin pantalla propia: se ve en Compras › «Facturas pendientes», vista «Recurrentes», de compras/facturas-pendientes-desde-banco) de las facturas de proveedores recurrentes (mensuales, bimestrales o trimestrales) que deberían haber llegado y no están registradas, con el importe estimado de la última factura. Sustituye a frmFacturasPendientes del ERP. No genera asientos: es distinta del proceso de cierre contabilidad/procesos/facturas-pendientes-recibir (4009).
 **Aceptación:** con facturas de prueba de un proveedor mensual, uno bimestral y uno trimestral, la lista muestra solo los periodos que faltan, con el importe y la fecha de la última factura; un proveedor excluido en su ficha no aparece; «No llegará» quita ese periodo y no vuelve al refrescar; abrir la pantalla no escribe ningún asiento.
 
 ## Decisions
@@ -23,6 +24,7 @@ Pantalla informativa de Compras que lista las facturas de proveedores recurrente
 - 2026-11-23 20:10 · Validado por el propietario (PR #144); el nodo pasa a estable.
 - 2026-11-29 10:20 · Selección (usabilidad 2026-11-29 10:20): Facturas recurrentes pendientes sin casilla de marca; selección normal de Windows (clic elige solo esa fila, Ctrl+clic añade o quita, Mayús+clic un tramo, flechas, Ctrl+A) y el menú contextual actúa sobre lo seleccionado; el clic derecho sobre una fila no seleccionada la selecciona a ella sola. Sustituye en eso a lo que decían las decisiones anteriores de este nodo sobre la casilla y el clic que marcaba o desmarcaba.
 - 2026-12-04 20:30 · Su lista de proveedores con facturas pendientes la lee compras/facturas-pendientes-desde-banco para marcar como «recurrente» los cargos del banco de esos proveedores; esta pantalla no cambia.
+- 2026-12-11 11:40 · La pantalla Compras › «Facturas recurrentes pendientes» y su opción de menú desaparecen: sus filas, «No llegará», «Volver a esperarla», el PDF y la ficha del proveedor pasan a Compras › «Facturas pendientes», vista «Recurrentes» (compras/facturas-pendientes-desde-banco 2026-12-11 11:40). La detección, la periodicidad de la ficha y los descartes no cambian. El aviso de Inicio y el botón de la ficha del proveedor abren esa vista.
 
 ## Requirements
 - 2026-11-16 19:15 · El ERP actual tiene un proceso que muestra facturas recurrentes (normalmente mensuales) no recibidas. Está en el formulario frmFacturasPendientes. ¿Puedes analizarlo?
@@ -45,3 +47,4 @@ Pantalla informativa de Compras que lista las facturas de proveedores recurrente
 - 2026-11-23 20:09 · Ok, validada. Puedes fusionar y cerrar hilo (ya no es draft)
 - 2026-11-29 10:20 · Derived from usabilidad: Facturas recurrentes pendientes seleccionan como Windows, sin casilla de marca, con la selección común de la tabla (plataforma/ui-base).
 - 2026-12-04 20:30 · Derived from compras/facturas-pendientes-desde-banco: ofrecer la lista de proveedores con facturas recurrentes pendientes para marcar como «recurrente» sus cargos del banco.
+- 2026-12-11 11:40 · Derived from compras/facturas-pendientes-desde-banco: sus periodos se enseñan en Compras › «Facturas pendientes» (vista «Recurrentes») en lugar de en una pantalla propia.

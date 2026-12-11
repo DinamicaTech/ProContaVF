@@ -294,7 +294,7 @@ public sealed class ServicioConector
     {
         (true, true, _) => "Es un asiento importado de ContaSol con libro de IVA: su IVA no se cambia con asientos sueltos, porque el 303 y los libros saldrían descuadrados. " +
             "Las cuentas que no son de IVA se pueden cambiar con «Corregir a mano» en el Diario de ProContaVF; para el IVA, consulta antes con la gestoría.",
-        (true, false, _) => "Es de una factura: corrige la factura (compras: en Compras › Facturas recibidas, se regenera su asiento; ventas: con una factura rectificativa en Facturación). " +
+        (true, false, _) => "Es de una factura: corrige la factura (compras: en Compras › Facturas de compra, se regenera su asiento; ventas: con una factura rectificativa en Facturación). " +
             "Para cambiar solo una cuenta que no sea de IVA, usa «Corregir a mano» en el Diario.",
         (false, true, _) or (false, false, false) => "Se corrige con un asiento que lo anula (las mismas cuentas con Debe y Haber cambiados, anula = true) y, si hace falta, otro con los importes correctos, los dos con asientoOrigen.",
         _ => "Lo genera un proceso automático: corrígelo en su proceso de origen (se regenera el asiento) o con «Corregir a mano» en el Diario de ProContaVF.",

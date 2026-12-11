@@ -443,7 +443,7 @@ public sealed class ServicioRecepcionCorreo
                 {
                     return (EstadoAdjuntoRecibido.Error, null, null, ErrorDeExcepcion.Texto(ex, $"No he podido procesar la factura «{a.Nombre}».",
                         "Suele pasar si el PDF está dañado o protegido, o si la base de datos no estaba disponible en ese momento.",
-                        "Vuelve a procesarlo desde Correo › Correo recibido (menú contextual «Volver a procesar»); si sigue igual, regístrala desde Compras › Facturas recibidas."));
+                        "Vuelve a procesarlo desde Correo › Correo recibido (menú contextual «Volver a procesar»); si sigue igual, regístrala desde Compras › Facturas de compra."));
                 }
             case TipoAdjuntoRecibido.Norma43:
                 if (_extractos is null) return (EstadoAdjuntoRecibido.MotorPendiente, null, null, "Extracto Norma 43: la importación de extractos no está disponible en esta sesión; el fichero se conserva hasta entonces.");

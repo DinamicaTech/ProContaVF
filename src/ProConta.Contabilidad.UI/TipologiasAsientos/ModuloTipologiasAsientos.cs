@@ -23,8 +23,8 @@ public sealed class PestanaTipologiasAsientos : IPestanaTrabajo
 #pragma warning disable CS0067 // la interfaz lo pide; esta pestaña no cambia de título ni de estado
     public event PropertyChangedEventHandler? PropertyChanged;
 #pragma warning restore CS0067
-    public string Titulo => "Tipologías de asientos";
-    public string Ayuda => "Tipologías de asientos: un asiento de muestra por cada forma distinta, para revisar pocos y dar por buenos los de su forma";
+    public string Titulo => "Auditoría de asientos";
+    public string Ayuda => "Auditoría de asientos: un asiento de muestra por cada forma distinta, para revisar pocos y dar por buenos los de su forma";
     public string Icono => "list";
     public bool TieneCambios => false;
     public bool GuardadoFallido => false;

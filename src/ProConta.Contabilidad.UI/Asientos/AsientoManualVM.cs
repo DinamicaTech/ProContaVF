@@ -698,7 +698,7 @@ public sealed class AsientoManualVM : ModeloVista, IEdicionEnCurso
     /// <summary>Texto del aviso de un asiento automático: quién lo generó y desde dónde se corrige.</summary>
     public static string AvisoAutomatico(IdentidadLote lote) => lote.MotorPropietario switch
     {
-        "compras/factura-compra" => $"Este asiento lo generó la exportación de la factura de compra {lote.ClaveEjecucion}: se corrige desde Compras › Facturas recibidas (deshaz su exportación, corrige la factura y vuelve a exportarla).",
+        "compras/factura-compra" => $"Este asiento lo generó la exportación de la factura de compra {lote.ClaveEjecucion}: se corrige desde Compras › Facturas de compra (deshaz su exportación, corrige la factura y vuelve a exportarla).",
         "facturacion/factura-venta" => $"Este asiento lo generó la contabilización de la factura de venta {lote.ClaveEjecucion}: se corrige desde Ventas › Facturas emitidas (con una rectificativa o deshaciendo su contabilización).",
         OpcionesLote.MotorImportadorContaSol => "Este asiento viene de la importación de ContaSol: se corrige en ContaSol y se vuelve a importar el ejercicio (Configuración › Importar ContaSol).",
         _ => $"Este asiento es automático (lo generó {lote}): se corrige desde el proceso que lo generó, no a mano.",

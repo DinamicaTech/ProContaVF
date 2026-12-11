@@ -134,7 +134,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña ----------
     public string Titulo => "Facturas en el correo";
-    public string Ayuda => $"PDF recibidos en Eudora QuickMail durante {_modulo.Servicios.Trabajo.Ejercicio} que no están en Facturas recibidas de {_modulo.Servicios.RazonSocial}";
+    public string Ayuda => $"PDF recibidos en Eudora QuickMail durante {_modulo.Servicios.Trabajo.Ejercicio} que no están en Facturas de compra de {_modulo.Servicios.RazonSocial}";
     public string Icono => "mail";
     public bool TieneCambios => false;
     public bool GuardadoFallido => false;
@@ -157,7 +157,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
     public ICommand VolverAMostrarCommand { get; }
 
     // ---------- estado ----------
-    public string Subtitulo => $"PDF recibidos en Eudora QuickMail durante el ejercicio que no están en Facturas recibidas · no registra nada hasta que pulses «Traer»";
+    public string Subtitulo => $"PDF recibidos en Eudora QuickMail durante el ejercicio que no están en Facturas de compra · no registra nada hasta que pulses «Traer»";
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
     public string MensajeEstado { get => _mensajeEstado; private set => Fijar(ref _mensajeEstado, value); }
     public bool Ocupado { get => _ocupado; private set { if (Fijar(ref _ocupado, value)) { Avisar(nameof(HayResumen)); CommandManager.InvalidateRequerySuggested(); } } }
@@ -254,7 +254,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
             if (p.PorRevisar && p.Lectura?.ProveedorNuevo == true)
                 notas.Add("El proveedor no está en Terceros: al traerla se consulta el NIF en la AEAT/VIES y se da de alta como acreedor (410), como con cualquier PDF nuevo.");
             if (p.PorRevisar && p.Lectura?.Intracomunitario == true)
-                notas.Add("Proveedor extranjero sin IVA en la factura: al revisarla en Facturas recibidas, elige el tipo de operación.");
+                notas.Add("Proveedor extranjero sin IVA en la factura: al revisarla en Facturas de compra, elige el tipo de operación.");
             return notas;
         }
     }
@@ -279,13 +279,13 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
 
     public static string AyudaEstado(EstadoPdfCorreo e) => e switch
     {
-        EstadoPdfCorreo.Nueva => "Falta en Facturas recibidas",
+        EstadoPdfCorreo.Nueva => "Falta en Facturas de compra",
         EstadoPdfCorreo.PosibleDuplicada => "Mismo proveedor y número que una ya registrada, con otro PDF",
         EstadoPdfCorreo.SinTexto => "PDF escaneado: se leerá con el OCR al traerlo",
         EstadoPdfCorreo.NoPareceFactura => "Sin total, o sin NIF ni número de factura: presupuesto, albarán, publicidad…",
         EstadoPdfCorreo.NoDisponible => "QuickMail no da el fichero (aún no lo ha descargado o es demasiado grande): no se ha comparado",
-        EstadoPdfCorreo.Traida => "Registrada hoy en Facturas recibidas, sin contabilizar",
-        EstadoPdfCorreo.YaRegistrada => "El mismo PDF (misma huella) ya está en Facturas recibidas o en la carpeta de compras",
+        EstadoPdfCorreo.Traida => "Registrada hoy en Facturas de compra, sin contabilizar",
+        EstadoPdfCorreo.YaRegistrada => "El mismo PDF (misma huella) ya está en Facturas de compra o en la carpeta de compras",
         _ => "No se volverá a proponer",
     };
 
@@ -367,7 +367,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         Estado = _filas.Count > 0 ? EstadoVista.Contenido : _resumen is null && _errorBarrido is not null ? EstadoVista.Vacio : EstadoVista.Vacio;
         MensajeEstado = _filas.Count > 0 ? ""
             : _resumen is null ? (_errorBarrido is not null ? "Sin barrido: arriba dice por qué y qué hacer." : "Sin barrido todavía.")
-            : _vistaActiva.Clave == "rev" ? "No queda nada por revisar: todos los PDF del correo de este ejercicio están en Facturas recibidas o descartados."
+            : _vistaActiva.Clave == "rev" ? "No queda nada por revisar: todos los PDF del correo de este ejercicio están en Facturas de compra o descartados."
             : "No hay PDF en esta vista con estos filtros.";
         AlMarcar();
     }
@@ -448,10 +448,10 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         if (scan > 0) avisos.Add($"{Formatos.Plural(scan, "está escaneada", "están escaneadas")}: se leerán con el OCR de AWS, que cuesta por página.");
         if (nof > 0) avisos.Add($"{Formatos.Plural(nof, "no parece factura", "no parecen factura")}: se registrarán igualmente para que las revises.");
         avisos.Add("Se copian a la carpeta de compras del ejercicio y se registran como la recepción por correo, con alta automática del proveedor si no existe. No se contabiliza nada.");
-        var opcion = _modulo.Dialogos.Preguntar("Traer a Facturas recibidas",
-            filas.Count == 1 ? $"¿Traigo {filas[0].NombrePdf} a Facturas recibidas, sin contabilizar?" : $"¿Traigo estos {filas.Count} PDF a Facturas recibidas, sin contabilizar?",
+        var opcion = _modulo.Dialogos.Preguntar("Traer a Facturas de compra",
+            filas.Count == 1 ? $"¿Traigo {filas[0].NombrePdf} a Facturas de compra, sin contabilizar?" : $"¿Traigo estos {filas.Count} PDF a Facturas de compra, sin contabilizar?",
             avisos,
-            new OpcionMensaje("Traer", "Registra los PDF en Facturas recibidas sin contabilizar", Principal: true),
+            new OpcionMensaje("Traer", "Registra los PDF en Facturas de compra sin contabilizar", Principal: true),
             new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
         if (opcion != 0) return;
         _cancelar = new CancellationTokenSource();
@@ -462,18 +462,18 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         {
             resultado = await Task.Run(() => _accesos.Servicio.TraerAsync(_modulo.Servicios.Trabajo, filas.Select(f => f.Pdf).ToList(), progreso, _cancelar.Token));
         }
-        catch (OperationCanceledException) { _modulo.Avisar("Cancelado: los PDF ya traídos se quedan en Facturas recibidas."); }
+        catch (OperationCanceledException) { _modulo.Avisar("Cancelado: los PDF ya traídos se quedan en Facturas de compra."); }
         catch (Exception ex)
         {
             _modulo.Dialogos.MostrarErrores("No he podido traer los PDF", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "FacturasCorreo.TraerFallo",
-                "No he podido terminar de traer los PDF: los que ya estaban traídos se quedan en Facturas recibidas.",
+                "No he podido terminar de traer los PDF: los que ya estaban traídos se quedan en Facturas de compra.",
                 "No he podido comunicarme con la base de datos o la carpeta de compras, o ha fallado algo inesperado.",
-                "Mira en Facturas recibidas cuáles han llegado y vuelve a traer el resto; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.")]);
+                "Mira en Facturas de compra cuáles han llegado y vuelve a traer el resto; si se repite, pulsa «Copiar» y pásaselo a quien te da soporte.")]);
         }
         finally { _cancelar?.Dispose(); _cancelar = null; Ocupado = false; Progreso = ""; }
         var traidos = resultado.Count(r => r.Traido);
         var fallidos = resultado.Where(r => !r.Traido).Select(r => r.Mensaje).ToList();
-        if (traidos > 0) _modulo.Avisar($"{traidos} PDF {(traidos == 1 ? "traído" : "traídos")} a Facturas recibidas, sin contabilizar. Revísalos allí.");
+        if (traidos > 0) _modulo.Avisar($"{traidos} PDF {(traidos == 1 ? "traído" : "traídos")} a Facturas de compra, sin contabilizar. Revísalos allí.");
         if (fallidos.Count > 0)
             _modulo.Dialogos.Preguntar("Algunos PDF no se han traído", $"{Formatos.Plural(fallidos.Count, "PDF no se ha traído", "PDF no se han traído")}; los demás sí.", fallidos,
                 new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));

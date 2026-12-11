@@ -224,11 +224,11 @@ public sealed class ServicioRetenciones(IBaseDatos bd, ServicioPresentacionAeat 
         var sinClase = del.Where(p => p.Clase is null).ToList();
         if (sinClase.Count > 0)
             r.Add($"Hay {Cuantas(sinClase.Count, "factura")} de compra del {trimestre}T con retención que no dice si es de servicios profesionales (111) o de alquileres (115) " +
-                $"({Ejemplos(sinClase.Select(p => p.Documento))}): elige el tipo de retención en Compras › Facturas recibidas.");
+                $"({Ejemplos(sinClase.Select(p => p.Documento))}): elige el tipo de retención en Compras › Facturas de compra.");
         var sinContabilizar = del.Where(p => p.Clase is not null && p.SinContabilizar).ToList();
         if (sinContabilizar.Count > 0)
             r.Add($"Hay {Cuantas(sinContabilizar.Count, "factura")} de compra del {trimestre}T con retención sin contabilizar ({Ejemplos(sinContabilizar.Select(p => p.Documento))}, " +
-                $"{Euros(sinContabilizar.Sum(p => p.Retencion))} retenidos): contabilízalas desde Compras › Facturas recibidas para que entren en el {Modelo}.");
+                $"{Euros(sinContabilizar.Sum(p => p.Retencion))} retenidos): contabilízalas desde Compras › Facturas de compra para que entren en el {Modelo}.");
         return r;
     }
 

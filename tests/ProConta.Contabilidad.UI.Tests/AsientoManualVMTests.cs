@@ -400,7 +400,7 @@ public class AsientoManualVMTests
         var (vm, fuente, _) = Crear();
         Assert.True((await vm.IniciarModificarAsync(2)).EsCorrecto);
         Assert.True(vm.SoloLectura);
-        Assert.Contains("Compras › Facturas recibidas", vm.AvisoSoloLectura);
+        Assert.Contains("Compras › Facturas de compra", vm.AvisoSoloLectura);
         Assert.False(vm.PuedeGuardar);
         Assert.False(await vm.GuardarAsync());
         Assert.Equal(0, fuente.Escrituras);

@@ -271,7 +271,7 @@ public sealed class ServicioCierreEjercicio(IBaseDatos bd, IMotorAsientos motor,
     /// </summary>
     private async Task<ComprobacionCierre> ComprobarFacturasPendientesAsync(ContextoSociedadEjercicio ctx)
     {
-        const string Clave = "facturas-pendientes", Titulo = "Facturas pendientes de recibir";
+        const string Clave = "facturas-pendientes", Titulo = "Provisión facturas";
         var situacion = await new ServicioFacturasPendientes(bd, motor, cuentas, null, _reloj).SituacionAsync(ctx);
         var p = situacion.Propuesta;
         var n = p.Incluidas.Count();

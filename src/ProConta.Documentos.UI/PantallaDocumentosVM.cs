@@ -402,8 +402,8 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
 
     private async Task EnviarComprasAsync(IReadOnlyList<FilaDocumentoVM> filas)
     {
-        if (_modulo.Dialogos.Preguntar("Enviar a Facturas recibidas",
-                "Se copian a la carpeta de facturas de compra del ejercicio, donde las recoge Compras › Facturas recibidas para leerlas y registrarlas, y se quitan de «Por clasificar».",
+        if (_modulo.Dialogos.Preguntar("Enviar a Facturas de compra",
+                "Se copian a la carpeta de facturas de compra del ejercicio, donde las recoge Compras › Facturas de compra para leerlas y registrarlas, y se quitan de «Por clasificar».",
                 filas.Select(f => f.Fichero).ToList(),
                 new OpcionMensaje("Enviar", "Los lleva a Compras", Principal: true), new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0)
             return;
@@ -417,7 +417,7 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         }
         if (enviados.Count > 0) await _modulo.Contexto.Servicio.EliminarAsync(enviados.Select(f => f.Id).ToList());
         if (errores.Count > 0) _modulo.Dialogos.Error("Algunos no se han enviado", "Siguen en «Por clasificar»:", errores);
-        else _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(enviados.Count, "factura enviada", "facturas enviadas")} a Compras › Facturas recibidas.");
+        else _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(enviados.Count, "factura enviada", "facturas enviadas")} a Compras › Facturas de compra.");
         await CargarAsync();
     }
 }

@@ -117,7 +117,6 @@ public interface IDialogosCompras : IDialogosBase
 public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas anfitrion, IDialogosCompras dialogos, Action<int> abrirFichaTercero)
 {
     private FacturasRecibidasVM? _recibidas;
-    private RecurrentesPendientesVM? _recurrentes;
     private PendientesBancoVM? _pendientesBanco;
     private FacturasEnElCorreoVM? _facturasCorreo;
 
@@ -160,43 +159,31 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
     }
 
     /// <summary>
-    /// Abre (o activa y actualiza) Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes). Sin el servicio, avisa.
+    /// Abre Compras › Facturas pendientes en su vista «Recurrentes» (compras/facturas-pendientes-desde-banco 2026-12-11: absorbe la antigua
+    /// pantalla de facturas recurrentes pendientes). Desde Inicio y la ficha del proveedor.
     /// </summary>
-    public void AbrirRecurrentes()
-    {
-        if (_recurrentes is not null)
-        {
-            anfitrion.Activar(_recurrentes);
-            _ = _recurrentes.CargarAsync();
-            return;
-        }
-        if (servicios.Recurrentes is not { } servicio)
-        {
-            anfitrion.Avisar("Facturas recurrentes pendientes no está disponible en este puesto.");
-            return;
-        }
-        _recurrentes = new RecurrentesPendientesVM(this, servicio);
-        anfitrion.Abrir(_recurrentes);
-        _ = _recurrentes.CargarAsync();
-    }
+    public void AbrirRecurrentes() => AbrirPendientesBanco(PendientesBancoVM.VistaRecurrentes);
 
     /// <summary>
-    /// Abre (o activa y actualiza) Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco). Sin el servicio, avisa.
+    /// Abre (o activa y actualiza) Compras › Facturas pendientes (compras/facturas-pendientes-desde-banco), en la vista <paramref name="vista"/>
+    /// si se da. Sin el servicio de los cargos del banco, avisa.
     /// </summary>
-    public void AbrirPendientesBanco()
+    public void AbrirPendientesBanco(string? vista = null)
     {
         if (_pendientesBanco is not null)
         {
+            if (vista is not null) _pendientesBanco.IrAVista(vista);
             anfitrion.Activar(_pendientesBanco);
             _ = _pendientesBanco.CargarAsync();
             return;
         }
         if (servicios.PendientesBanco is not { } accesos)
         {
-            anfitrion.Avisar("Facturas pendientes desde el banco no está disponible en este puesto.");
+            anfitrion.Avisar("Facturas pendientes no está disponible en este puesto.");
             return;
         }
         _pendientesBanco = new PendientesBancoVM(this, accesos);
+        if (vista is not null) _pendientesBanco.IrAVista(vista);
         anfitrion.Abrir(_pendientesBanco);
         _ = _pendientesBanco.CargarAsync();
     }
@@ -233,11 +220,6 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
     internal void Cerrada(PendientesBancoVM pestana)
     {
         if (ReferenceEquals(pestana, _pendientesBanco)) _pendientesBanco = null;
-    }
-
-    internal void Cerrada(RecurrentesPendientesVM pestana)
-    {
-        if (ReferenceEquals(pestana, _recurrentes)) _recurrentes = null;
     }
 
     internal void Cerrada(FacturasRecibidasVM pestana)

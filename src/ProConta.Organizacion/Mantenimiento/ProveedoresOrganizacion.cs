@@ -97,7 +97,7 @@ public static class ProveedoresOrganizacion
         new("TipoIvaFacturasPendientes", "IVA supuesto de las facturas pendientes (%)", TipoCampo.Porcentaje) { Grupo = "fin", Ancho = "xs",
             Sinonimos = ["pendientes", "recibir", "4009", "iva supuesto"],
             Ayuda = "Tipo de IVA con que se saca la base de un proveedor pagado sin factura que aún no tiene ninguna factura contabilizada: base = saldo / (1 + tipo), en porcentaje: 21 es el 21 %. " +
-                "Vacío: 21 %. Si el proveedor tiene facturas, la base sale de la proporción base / total de la última (Contabilidad › Facturas pendientes de recibir)." },
+                "Vacío: 21 %. Si el proveedor tiene facturas, la base sale de la proporción base / total de la última (Contabilidad › Fin de ejercicio › Provisión facturas)." },
     ];
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace ProConta.Compras.UI.Atajos;
 public static class OperativasCompras
 {
     private static Operativa C(string id, string t, string d, string c, string tecla, string donde) =>
-        new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Facturas recibidas", Ruta = "Compras › Facturas recibidas", Donde = donde };
+        new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = donde };
 
     public static IReadOnlyList<Operativa> Todas { get; } =
     [

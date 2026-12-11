@@ -653,7 +653,7 @@ public sealed class ServicioFacturasCompra(
         if (factura.Contabilizada) return Fallo("Compras.SepararContabilizada", "La factura está contabilizada y no se separa desde aquí.", "Deshaz antes su contabilización.");
         var ruta = factura.RutaPdf;
         if (!File.Exists(ruta)) return Fallo("Compras.PdfNoEncontrado", $"No encuentro el PDF. Ruta intentada: {ruta}.",
-            "Puede que lo hayan movido o borrado de la carpeta de compras: vuelve a dejarlo allí y pulsa Actualizar (F5) en Facturas recibidas.");
+            "Puede que lo hayan movido o borrado de la carpeta de compras: vuelve a dejarlo allí y pulsa Actualizar (F5) en Facturas de compra.");
         // En pruebas, un PDF de la carpeta de producción (el NAS) se separa sobre su copia en datospruebas\externas, que pasa a ser su ruta.
         var editable = ProConta.Nucleo.Ficheros.EntornoFicheros.CopiaEditable(ruta);
         if (!string.Equals(editable, ruta, StringComparison.OrdinalIgnoreCase))

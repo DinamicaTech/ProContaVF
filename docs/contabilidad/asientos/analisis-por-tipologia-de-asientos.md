@@ -38,6 +38,7 @@ Maqueta v3: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.ht
 - 2026-12-06 09:10 · Fusionada sin validar (PR #284) a petición del propietario («Puedes fusionar.», 09:08). Las nóminas se siguen comparando como las demás tipologías hasta que él lo revise (propuesta pendiente: compararlas solo por la 640 y la 4751). El nodo sigue en borrador hasta que diga que lo ha probado.
 - 2026-12-09 13:26 · Una forma igual en ProConta y en ContaSol se sigue viendo en dos filas, una por programa, cada una con su marca de revisión (propietario, «Está bien así», sobre la propuesta de juntarlas en una fila «ProConta y ContaSol»). La firma «± 4··· · ± 5···» de un cobro de acreedor es la misma tenga el banco al Debe o al Haber, así que el orden de los apuntes no separa formas.
 - 2026-12-09 13:44 · Validado por el propietario («Desarrollo validado.»).
+- 2026-12-11 11:40 · La opción y la pantalla «Tipologías de asientos» pasan a llamarse «Auditoría de asientos» (menú, pestaña, título y exportación), por plataforma/contenedor 2026-12-11 11:40; los nombres de las tipologías no cambian.
 
 ## Requirements
 - 2026-12-04 17:51 · Cara a revisar el funcionamiento de los asientos contables, necesito una pantalla en la que aparezca un asiento de cada tipología (factura de compra nacional, factura de compra importación, factura de compra con retención, ..., factura de venta con IVA, factura de venta sin IVA, factura con retención. ..., nómina, liquidación de IVA, reparto dividendos, etc.).
@@ -64,6 +65,7 @@ Maqueta v3: `sources/maquetas/TipologiasAsientos/proconta-tipologias-asientos.ht
 - 2026-12-05 17:10 · Ok, adelante
 - 2026-12-06 09:08 · Bueno, deja a nóminas como está, cuando lo revise te confirmo.
 - 2026-12-06 09:08 · Puedes fusionar.
+- 2026-12-11 11:40 · Derived from plataforma/contenedor: la pantalla pasa a llamarse «Auditoría de asientos».
 
 ## Hand-over
 - 2026-12-04 19:05 · Hecho en la rama `claude/project-thread-b7c5h3`: núcleo (`ClasificadorTipologias`, `FirmaAsiento`, `CalculadoraFormas`, `FuenteTipologiasAccess`), migración del esquema 105, pantalla con su menú y atajos (F4 «Marcar la forma como revisada»), la pantalla Asientos filtrable por una lista de asientos y `ApunteDiario.TipoApunte` leído por el Diario. Pruebas: `TipologiasAsientosTests` (11, sin BD, incluidos los criterios de aceptación) y `TipologiasAsientosAccessTests` (2). En la copia ProConta-tipologias-01 (solo asientos de ContaSol): 2026 da 1.606 asientos en 46 formas de 26 tipologías, 10 con varias formas; 2025, 2.855 asientos en 130 formas de 60 tipologías. Algunas sospechosas: facturas de compra con el tercero al Debe y el IVA al Haber (abonos sin marca de rectificativa en el ERP) y compras a Booking que el ERP da como importación. Falta: la validación del propietario y la batería completa (la rama toca Datos.Esquema).

@@ -544,7 +544,7 @@ public sealed class InicioVM : ModeloVista
             : $" Sin las cuentas de inversión ({string.Join(", ", p.Inversiones.Select(b => b.Cuenta))}, {Imp(p.TotalInversiones)}), que se marcan en «Personalizar…».";
         Indicadores.Add(new IndicadorVM("Tesorería operativa", Imp(t.Valor), Var(t), TonoDe(t.Variacion, true), Vs(t), null, t.Evolucion,
             $"Saldo contable de las cuentas bancarias (572 y las cuentas de los bancos de Norma 43) {HastaCorte(p)}." + notaInversion + comparadoTexto + " El minigráfico es el saldo a fin de cada uno de los últimos 12 meses." +
-            Pulsa(cmdT, "Bancos › Cuentas bancarias"), cmdT));
+            Pulsa(cmdT, "Bancos › Importar movimientos"), cmdT));
 
         var cb = p.PendienteCobro;
         var cmdC = Mayor("430", "431", "432", "433", "434", "435", "436");

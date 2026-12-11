@@ -591,8 +591,7 @@ public partial class VentanaPrincipal : Window
         var abrirVentas = new ComandoDelegado(_facturacion.AbrirVentas);
         var abrirParametros = new ComandoDelegado(() => AbrirParametros());
         var abrirRecibidas = new ComandoDelegado(_compras.AbrirRecibidas);
-        var abrirRecurrentes = new ComandoDelegado(_compras.AbrirRecurrentes);
-        var abrirPendientesBanco = new ComandoDelegado(_compras.AbrirPendientesBanco);
+                var abrirPendientesBanco = new ComandoDelegado(() => _compras.AbrirPendientesBanco());
         var abrirContaSol = new ComandoDelegado(AbrirImportacionContaSol);
         var abrirCorreo = new ComandoDelegado(() => _correo.AbrirRegistro());
         var abrirMayor = new ComandoDelegado(() => _mayor.Abrir());
@@ -976,27 +975,28 @@ public partial class VentanaPrincipal : Window
                 "archívalos de una vez y vincúlalos a modelos, ejercicios, terceros, activos, facturas o asientos; vista previa, versiones y búsqueda",
                 abrirDocumentos, EsHija: true),
             new OpcionNavegacion("Ventas", Icono("doc"), true, false, "Facturas de venta: emitidas y borradores", abrirFacturas),
-            new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Contratos", null, true, false,
                 "Contratos de alquiler de vivienda y de local: datos, cláusulas y el documento en vivo; genera el PDF o el Word, lo guarda en Documentos y crea su factura programada",
                 new ComandoDelegado(() => _facturacion.AbrirContratos()), EsHija: true),
-            new OpcionNavegacion("Facturas", null, true, false, "Listado de facturas y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),
             new OpcionNavegacion("Revisiones IPC/IRAV", null, true, false,
                 "Revisiones anuales de renta de las programadas por IPC o IRAV: índice del INE, avisos al inquilino (correo o a mano), aplazar y modificar el incremento",
                 new ComandoDelegado(() => _facturacion.AbrirRevisiones()), EsHija: true),
+            new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
+            new OpcionNavegacion("Facturas de venta", null, true, false, "Listado de facturas de venta y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),
             new OpcionNavegacion("Compras", Icono("scan"), true, false, "Facturas de compra: los PDF de la carpeta de proveedores, su revisión y el modo prueba del reconocimiento", abrirRecibidas),
-            new OpcionNavegacion("Facturas recibidas", null, true, false, "Facturas de compra del ejercicio reconocidas de sus PDF: revisión, corrección y registro (y el modo prueba, en el menú contextual)", abrirRecibidas, EsHija: true),
-            new OpcionNavegacion("Facturas recurrentes pendientes", null, true, false,
-                "Facturas de proveedores mensuales, bimestrales o trimestrales que deberían haber llegado y no están registradas, con el importe de la última; «No llegará» las descarta. Solo para revisar: no genera asientos",
-                abrirRecurrentes, EsHija: true),
-            new OpcionNavegacion("Facturas pendientes desde el banco", null, true, false,
-                "Cargos del banco sin contabilizar o aparcados en la 555 que probablemente esperan una factura de compra no registrada, con sus pistas y los datos para pedirla. Solo para revisar y reclamar: no genera asientos",
+            new OpcionNavegacion("Facturas de compra", null, true, false, "Facturas de compra del ejercicio reconocidas de sus PDF: revisión, corrección y registro (y el modo prueba, en el menú contextual)", abrirRecibidas, EsHija: true),
+            new OpcionNavegacion("Facturas pendientes", null, true, false,
+                "Facturas de compra que faltan: cargos del banco sin contabilizar, en la 555 o pagados a un proveedor sin casar que esperan factura, con sus pistas, " +
+                "y facturas de proveedores mensuales, bimestrales o trimestrales que deberían haber llegado (vista «Recurrentes»), con los datos para pedirlas. Solo para revisar y reclamar: no genera asientos",
                 abrirPendientesBanco, EsHija: true),
             new OpcionNavegacion("Correo", Icono("mail"), true, false, "Correo enviado por ProContaVF: estado de cada mensaje, contenido, adjuntos e intentos", abrirCorreo),
             new OpcionNavegacion("Correo enviado", null, true, false, "Registro común del correo enviado (facturas y demás), con reintentos y reenvíos en el menú contextual", abrirCorreo, EsHija: true),
             new OpcionNavegacion("Correo recibido", null, true, false, "Correo que llega a la cuenta del ejercicio: facturas de compra importadas, documentos en espera y remitentes no autorizados", new ComandoDelegado(() => _correo.AbrirRecibido()), EsHija: true),
             new OpcionNavegacion("Contabilidad", Icono("book"), true, false, "Contabilidad: Mayor, Diario, liquidación de IVA, modelos tributarios, procesos contables, fin de trimestre, fin de ejercicio y asientos manuales", abrirMayor),
+            new OpcionNavegacion("Asiento manual", null, true, false,
+                "Asiento nuevo hecho a mano o desde una plantilla, con su vista previa; para corregir un apunte, ábrelo desde el Mayor con «Asistente de corrección…»",
+                new ComandoDelegado(() => _ = _asientos.AbrirNuevoAsync()), EsHija: true),
             new OpcionNavegacion("Mayor", null, true, false,
                 "Mayor de una o varias cuentas (o de un código corto) en los ejercicios que elijas: vistas Normal, Compacto, Solo pendientes y Agrupar 700, filtros, asiento e historial de cada apunte",
                 abrirMayor, EsHija: true),
@@ -1006,7 +1006,7 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Asientos", null, true, false,
                 "Los asientos por fecha de grabación, para revisar lo que se ha hecho: vistas rápidas (hoy, para revisar, sin revisar…), marca de revisado (F4), filtros, agrupación y el origen de cada asiento",
                 abrirListaAsientos, EsHija: true),
-            new OpcionNavegacion("Tipologías de asientos", null, true, false,
+            new OpcionNavegacion("Auditoría de asientos", null, true, false,
                 "Una fila por cada forma distinta de asiento (programa, tipología y lado y cuenta de cada apunte) con un asiento de muestra: revisar pocos y dar por buenos todos los de su forma (F4); " +
                 "varias formas en una tipología, contraste con ContaSol y formas nuevas tras revisar",
                 abrirTipologias, EsHija: true),
@@ -1024,20 +1024,24 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Reiniciar el cuadre del Mayor: en el ejercicio de trabajo, marca como cuadradas las subcuentas con saldo dentro del umbral (Configuración general, vacío 0,05 €) " +
                 "y quita la casilla a las demás; enseña antes lo que cambia, conserva las notas y no hace asientos",
                 abrirReinicioCuadre, EsHija: true),
-            new OpcionNavegacion("Numerar facturas", null, true, false,
-                "Procesos contables › Numerar facturas: pone el número de la factura a los cobros y pagos sin número de las subcuentas 40, 41 y 43 cuando no hay duda " +
+            new OpcionNavegacion("Conciliar N43 con facturas", null, true, false,
+                "Procesos contables › Conciliar N43 con facturas: pone el número de la factura a los cobros y pagos sin número de las subcuentas 40, 41 y 43 cuando no hay duda " +
                 "(enlace con la línea N43, número en el concepto del banco, importe único o secuencia mensual); enseña antes lo que pone y los números que no cuadran. " +
                 "También se hace solo al guardar asientos en esas subcuentas",
                 abrirNumeracionFacturas, EsHija: true),
+            new OpcionNavegacion("Recalcular saldos", null, true, false,
+                "Procesos contables › Recalcular saldos: compara el saldo y el número de apuntes guardados de cada cuenta del ejercicio con sus apuntes, lista las diferencias " +
+                "y los códigos con apuntes que no están en el plan, y «Recalcular» los rehace. No crea ni cambia asientos",
+                abrirRecalcularSaldos, EsHija: true),
             // Fin de trimestre (contabilidad/procesos 2026-11-24): las mismas pantallas de su sitio, en el orden en que se hacen al terminar cada trimestre.
             new OpcionNavegacion("Fin de trimestre", null, true, false,
                 "Procesos que se hacen al terminar cada trimestre, en este orden: compras registradas, bancos conciliados, nóminas contabilizadas, libros registro de IVA, " +
                 "informe para la gestoría, modelos tributarios y, con el 303 presentado, la liquidación de IVA. Abre la Liquidación de IVA",
                 abrirLiquidacionIva, EsHija: true),
-            new OpcionNavegacion("Facturas recurrentes pendientes", null, true, false,
-                "Procesos contables › Fin de trimestre › Facturas recurrentes pendientes: facturas de proveedores habituales que deberían haber llegado y no están registradas; " +
+            new OpcionNavegacion("Facturas pendientes", null, true, false,
+                "Procesos contables › Fin de trimestre › Facturas pendientes: facturas de compra que faltan, desde los cargos del banco y de los proveedores habituales; " +
                 "que el trimestre tenga todas sus compras antes de liquidar el IVA",
-                abrirRecurrentes, EsNieta: true),
+                abrirPendientesBanco, EsNieta: true),
             new OpcionNavegacion("Líneas N43", null, true, false,
                 "Procesos contables › Fin de trimestre › Líneas N43: extractos importados hasta el último día del trimestre y cada movimiento con su cuenta y su asiento",
                 new ComandoDelegado(() => _lineasN43.Abrir()), EsNieta: true),
@@ -1057,15 +1061,15 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Fin de trimestre › Liquidación de IVA: el asiento del trimestre, ajustado al importe del 303 presentado, que activa el trimestre siguiente",
                 abrirLiquidacionIva, EsNieta: true),
             new OpcionNavegacion("Fin de ejercicio", null, true, false,
-                "Procesos contables que se hacen al terminar el año, en este orden: amortización, facturas pendientes de recibir, céntimos residuales, prorrata, liquidación del IVA del 4T, Impuesto sobre Sociedades y cierre; y, en el ejercicio siguiente, la aplicación del resultado, las cuentas anuales y la legalización de los libros. " +
+                "Procesos contables que se hacen al terminar el año, en este orden: amortización, provisión de facturas, céntimos residuales, prorrata, liquidación del IVA del 4T, Impuesto sobre Sociedades y cierre; y, en el ejercicio siguiente, la aplicación del resultado, las cuentas anuales y la legalización de los libros. " +
                 "El Cierre del ejercicio tiene una comprobación previa que dice qué falta de cada paso",
                 abrirCierreEjercicio, EsHija: true),
             new OpcionNavegacion("Amortización de activos", null, true, false,
                 "Procesos contables › Fin de ejercicio › Amortización de activos: cuota de cada activo según su plan (días reales, tope en lo pendiente, descontando lo ya contabilizado), " +
                 "un asiento por periodo (68 contra 28, con el centro del activo) con casilla para excluir activos; repetir o deshacer con motivo",
                 abrirAmortizacion, EsNieta: true),
-            new OpcionNavegacion("Facturas pendientes de recibir", null, true, false,
-                "Procesos contables › Fin de ejercicio › Facturas pendientes de recibir: proveedores y acreedores cuadrados en el Mayor con saldo deudor a 31/12 (pagado sin factura), su base supuesta y cuenta de gasto; " +
+            new OpcionNavegacion("Provisión facturas", null, true, false,
+                "Procesos contables › Fin de ejercicio › Provisión facturas: proveedores y acreedores cuadrados en el Mayor con saldo deudor a 31/12 (pagado sin factura), su base supuesta y cuenta de gasto; " +
                 "provisión a 31/12 contra la 4009 y su reversión el 1/1 del ejercicio siguiente, con casilla para excluir y base editable",
                 abrirFacturasPendientes, EsNieta: true),
             new OpcionNavegacion("Céntimos residuales", null, true, false,
@@ -1100,17 +1104,10 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Fin de ejercicio › Legalización de libros: genera DIARIO_001.pdf (libro Diario con suma y sigue) e INV_CUEN_001.pdf (balance inicial, sumas y saldos " +
                 "trimestrales, inventario de cierre y cuentas anuales) del ejercicio cerrado, con sus huellas SHA-256, y explica cómo presentarlos en el Registro Mercantil antes del 30 de abril",
                 abrirLegalizacion, EsNieta: true),
-            new OpcionNavegacion("Recalcular saldos", null, true, false,
-                "Procesos contables › Recalcular saldos: compara el saldo y el número de apuntes guardados de cada cuenta del ejercicio con sus apuntes, lista las diferencias " +
-                "y los códigos con apuntes que no están en el plan, y «Recalcular» los rehace. No crea ni cambia asientos",
-                abrirRecalcularSaldos, EsHija: true),
-            new OpcionNavegacion("Asiento manual", null, true, false,
-                "Asiento nuevo hecho a mano o desde una plantilla, con su vista previa; para corregir un apunte, ábrelo desde el Mayor con «Asistente de corrección…»",
-                new ComandoDelegado(() => _ = _asientos.AbrirNuevoAsync()), EsHija: true),
             new OpcionNavegacion("Bancos", Icono("bank"), true, false,
                 "Cuentas bancarias de la sociedad: saldo según el banco y según su 572, movimientos, extractos Norma 43 importados, «Importar N43» y reversión de lotes",
                 new ComandoDelegado(() => _bancos.Abrir())),
-            new OpcionNavegacion("Cuentas bancarias", null, true, false,
+            new OpcionNavegacion("Importar movimientos", null, true, false,
                 "Cuentas bancarias de la sociedad: saldos según el banco y según su 572, extractos importados, «Importar N43» y reversión de lotes",
                 new ComandoDelegado(() => _bancos.Abrir()), EsHija: true),
             new OpcionNavegacion("Líneas N43", null, true, false,
@@ -1506,13 +1503,13 @@ public partial class VentanaPrincipal : Window
         if (string.IsNullOrWhiteSpace(f.RutaPdf))
         {
             OfrecerAbrirFactura("La factura no tiene PDF", $"La factura de compra {nombre} no tiene ningún PDF registrado (pasa con algunas migradas del ERP).",
-                "Abre la factura en Compras › Facturas recibidas, donde puedes ver sus datos", Abrir);
+                "Abre la factura en Compras › Facturas de compra, donde puedes ver sus datos", Abrir);
             return;
         }
         if (!System.IO.File.Exists(f.RutaPdf))
         {
             OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta.",
-                "Abre la factura en Compras › Facturas recibidas, donde puedes ver su ruta y sus datos", Abrir);
+                "Abre la factura en Compras › Facturas de compra, donde puedes ver su ruta y sus datos", Abrir);
             return;
         }
         AbrirPdf(f.RutaPdf, Abrir);

@@ -615,7 +615,7 @@ public sealed class TipologiasAsientosVM : ModeloVista
         var subtitulo = $"{Periodo?.Texto} · {TextoTipologias.Nivel(_nivel)} · {Generado.Texto} · generado el {ahora:dd/MM/yyyy HH:mm}";
         try
         {
-            await Task.Run(() => ExportadorExcel.Exportar(ruta, columnas, _visibles, "Formas", $"Tipologías de asientos · {_ctx.RazonSocial} · {subtitulo}"));
+            await Task.Run(() => ExportadorExcel.Exportar(ruta, columnas, _visibles, "Formas", $"Auditoría de asientos · {_ctx.RazonSocial} · {subtitulo}"));
         }
         catch (Exception ex)
         {
