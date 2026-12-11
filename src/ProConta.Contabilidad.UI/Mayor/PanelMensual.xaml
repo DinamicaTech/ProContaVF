@@ -278,9 +278,28 @@
 
       <!-- Movimientos sin mes -->
       <!-- Separador: arrastrándolo se reparte el alto entre los meses y los movimientos sin mes -->
-      <GridSplitter x:Name="SeparadorSinMes" Grid.Row="3" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
-                    Cursor="SizeNS" ToolTip="Arrastra para dar más o menos alto a los movimientos sin mes"
-                    Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}" />
+      <!-- El estilo común de GridSplitter es vertical (8 px de ancho y plantilla transparente): aquí va a lo ancho, con su propia plantilla y un tirador a la vista -->
+      <GridSplitter x:Name="SeparadorSinMes" Grid.Row="3" Width="Auto" Height="9" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Rows"
+                    ResizeBehavior="PreviousAndNext" Cursor="SizeNS" ToolTip="Arrastra para dar más o menos alto a los movimientos sin mes"
+                    AutomationProperties.Name="Separador de los movimientos sin mes"
+                    Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}">
+        <GridSplitter.Template>
+          <ControlTemplate TargetType="GridSplitter">
+            <Border x:Name="Fondo" Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0">
+              <Border x:Name="Tirador" Width="44" Height="3" CornerRadius="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Pincel.Apagado}" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Tirador" Property="Background" Value="{StaticResource Pincel.Acento2}" />
+                <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.Hover}" />
+              </Trigger>
+              <Trigger Property="IsDragging" Value="True">
+                <Setter TargetName="Tirador" Property="Background" Value="{StaticResource Pincel.Acento2}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </GridSplitter.Template>
+      </GridSplitter>
       <DockPanel Grid.Row="4" Visibility="{Binding Mensual.HaySinMes, Converter={StaticResource Visible}}">
         <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo2}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="12,6">
           <StackPanel Orientation="Horizontal">
