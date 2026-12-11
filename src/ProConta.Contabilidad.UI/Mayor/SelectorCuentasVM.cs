@@ -78,9 +78,39 @@ public sealed class SelectorCuentasVM : ModeloVista
         ? $"Ver todas las que empiezan por {c} ({_catalogo.Count(x => x.EsSubcuenta && x.Codigo.StartsWith(c, StringComparison.Ordinal))})"
         : "";
 
+    /// <summary>Tope de «Rellenar con…» de las recientes (contabilidad/mayor 2026-12-11): como mucho estas subcuentas.</summary>
+    public const int MaximoRelleno = 500;
+
+    /// <summary>
+    /// Subcuentas con que «Rellenar con…» llena las recientes: las de la lista filtrada que admiten apuntes (las cuentas de grupo no entran),
+    /// por código y hasta <see cref="MaximoRelleno"/>.
+    /// </summary>
+    public IReadOnlyList<string> SubcuentasRelleno =>
+        Resultados.Where(r => r.Cuenta.EsSubcuenta).Select(r => r.Codigo).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(MaximoRelleno).ToList();
+
+    /// <summary>Subcuentas de la lista filtrada, sin el tope.</summary>
+    public int TotalSubcuentasRelleno => Resultados.Where(r => r.Cuenta.EsSubcuenta).Select(r => r.Codigo).Distinct(StringComparer.Ordinal).Count();
+
+    public bool PuedeRellenar => TotalSubcuentasRelleno > 0;
+
+    /// <summary>Texto del botón de «Rellenar con…»: cuántas subcuentas entran en la lista.</summary>
+    public string TextoRellenar => TotalSubcuentasRelleno switch
+    {
+        0 => "Rellenar la lista",
+        > MaximoRelleno => $"Rellenar con las {MaximoRelleno} primeras (de {TotalSubcuentasRelleno})",
+        1 => "Rellenar la lista con 1 subcuenta",
+        var n => $"Rellenar la lista con {n} subcuentas",
+    };
+
+    public string AyudaRellenar => PuedeRellenar
+        ? "Pone en las recientes las subcuentas de esta lista (sin las cuentas de grupo), ordenadas por código, para revisarlas una a una" +
+          (TotalSubcuentasRelleno > MaximoRelleno ? $". Solo caben {MaximoRelleno}: afina los filtros para que entren todas." : "")
+        : "Ninguna subcuenta cumple los filtros: quita alguno o cambia el texto";
+
     private void Filtrar()
     {
         Resultados = SelectorCuentasMayor.Filtrar(_catalogo, Filtro with { Texto = _texto }).Select(c => new CuentaSelectorVM(c)).ToList();
-        Avisar(nameof(Estado), nameof(CodigoCorto), nameof(TextoCodigoCorto));
+        Avisar(nameof(Estado), nameof(CodigoCorto), nameof(TextoCodigoCorto), nameof(SubcuentasRelleno), nameof(TotalSubcuentasRelleno),
+            nameof(PuedeRellenar), nameof(TextoRellenar), nameof(AyudaRellenar));
     }
 }

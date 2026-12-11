@@ -21,10 +21,25 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
     public void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
         ServicioMensajes.MostrarErrores(propietario(), titulo, errores);
 
-    public string? ElegirCuenta(SelectorCuentasVM vm, string titulo)
+    public string? ElegirCuenta(SelectorCuentasVM vm, string titulo) => Selector(vm, titulo, rellenar: false);
+
+    /// <summary>
+    /// «Rellenar con…» de las recientes (contabilidad/mayor 2026-12-11): el mismo selector, con el botón «Rellenar la lista con N subcuentas»
+    /// en lugar de «Ver su mayor»; devuelve las subcuentas de la lista filtrada.
+    /// </summary>
+    public IReadOnlyList<string>? ElegirCuentasParaRellenar(SelectorCuentasVM vm, string titulo) =>
+        Selector(vm, titulo, rellenar: true) is not null ? vm.SubcuentasRelleno : null;
+
+    /// <summary>El selector de cuentas; con <paramref name="rellenar"/>, acepta la lista filtrada entera (devuelve "" si se acepta) en lugar de una cuenta.</summary>
+    private string? Selector(SelectorCuentasVM vm, string titulo, bool rellenar)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 1200, Height = 680, MinWidth = 640, MinHeight = 360, SizeToContent = SizeToContent.Manual, Redimensionable = true };
-        var busqueda = new TextBox { ToolTip = "Código (empieza por) o parte del nombre o de la descripción. Un código corto, como 572, se puede elegir tal cual para ver todas sus subcuentas. ↓: ir a la lista · Intro: elegir" };
+        var busqueda = new TextBox
+        {
+            ToolTip = rellenar
+                ? "Código (empieza por) o parte del nombre o de la descripción: las subcuentas que salgan en la lista rellenan las recientes. Intro: rellenar"
+                : "Código (empieza por) o parte del nombre o de la descripción. Un código corto, como 572, se puede elegir tal cual para ver todas sus subcuentas. ↓: ir a la lista · Intro: elegir",
+        };
         busqueda.SetBinding(TextBox.TextProperty, new Binding(nameof(SelectorCuentasVM.Texto)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Delay = 150 });
         CheckBox Casilla(string texto, string propiedad, string ayuda)
         {
@@ -95,19 +110,25 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         corto.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(SelectorCuentasVM.CodigoCorto)) { Converter = new VisibleSiConverter() });
 
         var cuerpo = new DockPanel { DataContext = vm };
-        foreach (var e in new UIElement[] { busqueda, filtros, estado, corto }) { DockPanel.SetDock(e, Dock.Top); cuerpo.Children.Add(e); }
+        // Al rellenar no se elige un código corto: la lista filtrada ya trae todas las subcuentas que empiezan por él.
+        foreach (var e in rellenar ? new UIElement[] { busqueda, filtros, estado } : [busqueda, filtros, estado, corto]) { DockPanel.SetDock(e, Dock.Top); cuerpo.Children.Add(e); }
         cuerpo.Children.Add(tabla);
         d.Content = cuerpo;
 
         string? elegida = null;
         void Aceptar()
         {
+            if (rellenar)
+            {
+                if (vm.PuedeRellenar) { elegida = ""; d.DialogResult = true; }
+                return;
+            }
             if (tabla.SelectedItem is CuentaSelectorVM c) { elegida = c.Codigo; d.DialogResult = true; }
             else if (vm.CodigoCorto is { } cc) { elegida = cc; d.DialogResult = true; }
             else if (vm.Resultados.Count == 1) { elegida = vm.Resultados[0].Codigo; d.DialogResult = true; }
         }
         corto.Click += (_, _) => { elegida = vm.CodigoCorto; d.DialogResult = elegida is not null; };
-        tabla.MouseDoubleClick += (_, e) => { if (tabla.SelectedItem is not null) { Aceptar(); e.Handled = true; } };
+        tabla.MouseDoubleClick += (_, e) => { if (!rellenar && tabla.SelectedItem is not null) { Aceptar(); e.Handled = true; } };
         tabla.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; } };
         busqueda.PreviewKeyDown += (_, e) =>
         {
@@ -121,7 +142,15 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
             else if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; }
         };
         var elegir = new Button { Content = "Ver su mayor", Style = (Style)d.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Abre el mayor de la cuenta seleccionada (también doble clic o Intro)" };
-        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar la vista" };
+        if (rellenar)
+        {
+            elegir.DataContext = vm;
+            elegir.SetBinding(ContentControl.ContentProperty, new Binding(nameof(SelectorCuentasVM.TextoRellenar)));
+            elegir.SetBinding(UIElement.IsEnabledProperty, new Binding(nameof(SelectorCuentasVM.PuedeRellenar)));
+            elegir.SetBinding(FrameworkElement.ToolTipProperty, new Binding(nameof(SelectorCuentasVM.AyudaRellenar)));
+            ToolTipService.SetShowOnDisabled(elegir, true);
+        }
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = rellenar ? "Cierra sin rellenar la lista de recientes" : "Cierra sin cambiar la vista" };
         elegir.Click += (_, _) => Aceptar();
         cancelar.Click += (_, _) => d.DialogResult = false;
         d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, elegir } };
