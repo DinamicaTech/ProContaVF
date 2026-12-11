@@ -10,8 +10,8 @@ using System.Windows.Threading;
 namespace ProConta.UI.Base.Espera;
 
 /// <summary>
-/// El aviso de espera (usabilidad/splash-screen, maqueta v1 caso A): una ventanita blanca centrada sobre ProConta con un
-/// círculo que gira, el título, el detalle, una barra en movimiento, «ProConta sigue trabajando; no lo cierres.» y los segundos
+/// El aviso de espera (usabilidad/splash-screen, maquetas v1 y v2): una ventanita blanca centrada sobre ProConta con un
+/// círculo que gira, el título, el detalle, el paso, una barra (en movimiento o llena según el progreso), «ProConta sigue trabajando; no lo cierres.» y los segundos
 /// que lleva. Vive en su propio hilo de interfaz para moverse aunque la ventana principal esté ocupada (la lectura de Access la
 /// bloquea), no coge el foco y no tiene botones. Los colores son los de los tokens de ui-base, copiados aquí porque los recursos
 /// de la aplicación pertenecen al hilo de la ventana principal.
@@ -29,7 +29,9 @@ public sealed class VentanaEspera : IAvisoEspera
     private readonly object _cerrojo = new();
     private Dispatcher? _hilo;
     private Window? _ventana;
-    private TextBlock _titulo = null!, _detalle = null!, _segundos = null!;
+    private TextBlock _titulo = null!, _detalle = null!, _paso = null!, _segundos = null!;
+    private Border _tramo = null!, _lleno = null!;
+    private const double AnchoBarra = 358; // 432 de ventana menos margen, borde y relleno de la tarjeta
     private DispatcherTimer? _reloj;
     private DateTime _inicio;
     private int _turno;
@@ -77,6 +79,12 @@ public sealed class VentanaEspera : IAvisoEspera
     {
         _titulo.Text = texto.Titulo;
         _detalle.Text = texto.Detalle;
+        _paso.Text = texto.Paso ?? "";
+        _paso.Visibility = string.IsNullOrWhiteSpace(texto.Paso) ? Visibility.Collapsed : Visibility.Visible;
+        // Con progreso, la barra se llena en proporción; sin él, el tramo va y viene.
+        _lleno.Visibility = texto.Progreso is null ? Visibility.Collapsed : Visibility.Visible;
+        _tramo.Visibility = texto.Progreso is null ? Visibility.Visible : Visibility.Collapsed;
+        _lleno.Width = AnchoBarra * Math.Clamp(texto.Progreso ?? 0, 0, 1);
         _segundos.Text = $"{(int)Math.Max(0, (DateTime.Now - _inicio).TotalSeconds)} s";
     }
 
@@ -128,18 +136,24 @@ public sealed class VentanaEspera : IAvisoEspera
         var textos = new StackPanel();
         textos.Children.Add(_titulo);
         textos.Children.Add(_detalle);
+        _paso = new TextBlock { FontSize = 12.5, Foreground = Pincel(Apagado), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), Visibility = Visibility.Collapsed };
+        textos.Children.Add(_paso);
         var arriba = new DockPanel();
         DockPanel.SetDock(giro, Dock.Left);
         arriba.Children.Add(giro);
         arriba.Children.Add(textos);
 
-        // Barra en movimiento (no se sabe cuánto falta).
-        var tramo = new Border { Width = 108, CornerRadius = new CornerRadius(3), Background = Pincel(Acento2), HorizontalAlignment = HorizontalAlignment.Left };
+        // Barra: en movimiento si no se sabe cuánto falta; llena en proporción si el proceso da su progreso.
+        var tramo = _tramo = new Border { Width = 108, CornerRadius = new CornerRadius(3), Background = Pincel(Acento2), HorizontalAlignment = HorizontalAlignment.Left };
         var desplaza = new TranslateTransform();
         tramo.RenderTransform = desplaza;
         desplaza.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-108, 360, TimeSpan.FromSeconds(1.4))
         { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
-        var barra = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Pincel(Linea), Margin = new Thickness(0, 12, 0, 0), ClipToBounds = true, Child = tramo };
+        _lleno = new Border { Width = 0, CornerRadius = new CornerRadius(3), Background = Pincel(Acento2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+        var dentro = new Grid();
+        dentro.Children.Add(tramo);
+        dentro.Children.Add(_lleno);
+        var barra = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Pincel(Linea), Margin = new Thickness(0, 12, 0, 0), ClipToBounds = true, Child = dentro };
 
         var nota = new TextBlock { Text = "ProConta sigue trabajando; no lo cierres.", FontSize = 11.5, Foreground = Pincel(Apagado) };
         _segundos = new TextBlock { FontSize = 11.5, Foreground = Pincel(Apagado), HorizontalAlignment = HorizontalAlignment.Right };

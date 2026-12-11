@@ -333,25 +333,30 @@ public sealed class ServicioProgramadas
     /// otra); si otro proceso ya la avanzó, esa programada no genera nada y se informa. Un fallo en una programada se
     /// anota como incidencia y el lote sigue con las demás. Las programadas que validan pasan después cada factura por
     /// la validación normal (número, instantánea, paso fiscal y asiento); si no se puede validar, queda en borrador.
+    /// <para><paramref name="avance"/> recibe, para el aviso de espera, el número de la programada (desde 1), su rótulo y el paso
+    /// («Creando la factura», «Validando y esperando respuesta de la AEAT»).</para>
     /// </summary>
-    public Task<Resultado<ResultadoLote>> GenerarAsync(ContextoSociedadEjercicio contexto, DateTime hasta, IReadOnlyList<int> ids, Actor actor) =>
-        GenerarLoteAsync(contexto, hasta, _ => hasta, ids, actor);
+    public Task<Resultado<ResultadoLote>> GenerarAsync(ContextoSociedadEjercicio contexto, DateTime hasta, IReadOnlyList<int> ids, Actor actor,
+        Action<int, string, string>? avance = null) =>
+        GenerarLoteAsync(contexto, hasta, _ => hasta, ids, actor, avance);
 
     /// <summary>
     /// «Generar las seleccionadas» (facturacion/programadas 2026-12-03 19:35): emite sin más pasos las programadas elegidas,
     /// cada una con lo vencido hasta hoy o, si no tiene nada vencido, con su próximo vencimiento aunque sea futuro
     /// (<see cref="HastaSeleccion"/>). Por lo demás es el mismo lote que <see cref="GenerarAsync"/>.
     /// </summary>
-    public async Task<Resultado<ResultadoLote>> GenerarSeleccionadasAsync(ContextoSociedadEjercicio contexto, IReadOnlyList<int> ids, Actor actor)
+    public async Task<Resultado<ResultadoLote>> GenerarSeleccionadasAsync(ContextoSociedadEjercicio contexto, IReadOnlyList<int> ids, Actor actor,
+        Action<int, string, string>? avance = null)
     {
         var hoy = _reloj.Ahora.Date;
         var hastaLote = hoy;
         foreach (var id in ids.Distinct())
             if (await ObtenerAsync(id) is { } p && HastaSeleccion(p, hoy) is { } h && h > hastaLote) hastaLote = h;
-        return await GenerarLoteAsync(contexto, hastaLote, p => HastaSeleccion(p, hoy) ?? hoy, ids, actor);
+        return await GenerarLoteAsync(contexto, hastaLote, p => HastaSeleccion(p, hoy) ?? hoy, ids, actor, avance);
     }
 
-    private async Task<Resultado<ResultadoLote>> GenerarLoteAsync(ContextoSociedadEjercicio contexto, DateTime hasta, Func<FacturaProgramada, DateTime> hastaDe, IReadOnlyList<int> ids, Actor actor)
+    private async Task<Resultado<ResultadoLote>> GenerarLoteAsync(ContextoSociedadEjercicio contexto, DateTime hasta, Func<FacturaProgramada, DateTime> hastaDe, IReadOnlyList<int> ids, Actor actor,
+        Action<int, string, string>? avance)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<ResultadoLote>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para generar facturas programadas.", null, null, "Pídeselo a quien administra los permisos."));
@@ -373,11 +378,14 @@ public sealed class ServicioProgramadas
 
         var generadas = new List<FacturaGenerada>();
         var incidencias = new List<string>();
+        var numero = 0;
         foreach (var id in ids.Distinct())
         {
+            numero++;
+            var avanceProgramada = avance is null ? null : new Action<string, string>((rotulo, paso) => avance(numero, rotulo, paso));
             try
             {
-                await GenerarProgramadaAsync(id, hastaDe, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias);
+                await GenerarProgramadaAsync(id, hastaDe, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias, avanceProgramada);
             }
             catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
             {
@@ -401,7 +409,7 @@ public sealed class ServicioProgramadas
     }
 
     private async Task GenerarProgramadaAsync(int id, Func<FacturaProgramada, DateTime> hastaDe, int idLote, int destino, IReadOnlyList<SociedadEjercicio> ejercicios, bool veriFactu, Actor actor,
-        List<FacturaGenerada> generadas, List<string> incidencias)
+        List<FacturaGenerada> generadas, List<string> incidencias, Action<string, string>? avance = null)
     {
         var hasta = DateTime.MinValue;
         for (var n = 0; n < MaximoPorProgramada; n++)
@@ -431,6 +439,7 @@ public sealed class ServicioProgramadas
             }
             var ejercicio = ejercicios.First(e => e.Ejercicio == destino);
 
+            avance?.Invoke(p.Rotulo, "Creando la factura");
             Resultado<FacturaVenta> resultado;
             try
             {
@@ -501,6 +510,7 @@ public sealed class ServicioProgramadas
             var validada = false;
             if (p.AlGenerar == AlGenerar.Validar)
             {
+                avance?.Invoke(p.Rotulo, veriFactu ? "Validando y esperando respuesta de la AEAT" : "Validando y contabilizando");
                 var v = await _facturas.ValidarAsync(creada.IdFactura, creada.Version, actor);
                 // Con VeriFactu, una factura numerada que la AEAT no ha aceptado sigue pendiente: no cuenta como validada ni se envía por correo,
                 // y el lote sigue con las demás (facturacion/verifactu/recuperacion-rectificativas).

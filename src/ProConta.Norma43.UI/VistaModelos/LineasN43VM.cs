@@ -1225,8 +1225,16 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
                 $"{Formatos.Plural(regenera, "línea ya está contabilizada", "líneas ya están contabilizadas")}: se sustituirá su asiento por uno nuevo con el mismo número, con las cuentas que tienen ahora.",
                 null, new OpcionMensaje(regenera == ids.Count ? "Recontabilizar" : "Contabilizar y recontabilizar", "Genera los asientos", Principal: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
-        var r = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor);
-        await RefrescarLineasAsync(ids);
+        ResultadoConciliacionN43 r;
+        // Aviso de espera con el contador de líneas (usabilidad/splash-screen, fase 2).
+        using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Contabilizando líneas N43", ids.Count, "Línea", "Contabilizar líneas N43"))
+        {
+            proceso.Paso("Preparando los asientos");
+            r = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor, (n, rotulo) => proceso.Elemento(n, rotulo));
+            proceso.Elemento(ids.Count);
+            proceso.Paso("Actualizando la lista");
+            await RefrescarLineasAsync(ids);
+        }
         var hecho = $"{Formatos.Plural(r.Hechas, "línea contabilizada", "líneas contabilizadas")}";
         _contexto.Avisar(hecho + (r.Rechazadas.Count > 0 ? $"; {r.Rechazadas.Count} con avisos." : "."));
         InformarRechazos("Algunas líneas no se han contabilizado", r.Rechazadas, r.Hechas, hecho);

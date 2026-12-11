@@ -1085,7 +1085,13 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
             new OpcionMensaje("Cancelar", "Vuelve al borrador sin validar", Cancelar: true),
             new OpcionMensaje(avisos.Count > 0 ? "Validar con total cero" : "Validar", "Numera la factura y genera el asiento", Principal: true));
         if (opcion != 1) return;
-        var r = await _s.Facturas.ValidarAsync(_f.IdFactura, _f.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo);
+        ResultadoValidacion r;
+        // Aviso de espera sin contador (usabilidad/splash-screen, fase 2): la respuesta de la AEAT no congela la ventana.
+        using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Validando la factura", anotacion: "Validar la factura"))
+        {
+            proceso.Paso(await _s.Facturas.VeriFactuActivoAsync() ? "Esperando respuesta de la AEAT" : "Numerando y contabilizando");
+            r = await _s.Facturas.ValidarAsync(_f.IdFactura, _f.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo);
+        }
         if (!r.Validada) { MostrarIncidencias(r.Incidencias); return; }
         await MostrarResultadoAsync(r);
     }
@@ -1096,7 +1102,12 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         _enviandoVeriFactu = true;
         try
         {
-            var r = await _s.Facturas.EnviarAVeriFactuAsync(_f.IdFactura, _s.Actor);
+            ResultadoValidacion r;
+            using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso($"Enviando {_f.NumeroFactura} a VeriFactu", anotacion: "Enviar a VeriFactu"))
+            {
+                proceso.Paso("Esperando respuesta de la AEAT");
+                r = await _s.Facturas.EnviarAVeriFactuAsync(_f.IdFactura, _s.Actor);
+            }
             if (!r.Validada) { MostrarIncidencias(r.Incidencias); return; }
             await MostrarResultadoAsync(r);
         }
