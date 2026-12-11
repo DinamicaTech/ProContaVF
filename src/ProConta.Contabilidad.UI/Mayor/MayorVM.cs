@@ -40,6 +40,12 @@ public interface IDialogosMayor
     void MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores) =>
         Error(titulo, string.Join(Environment.NewLine, errores.Select(e => e.TextoOperador())));
 
+    /// <summary>
+    /// «Rellenar con…» de las recientes (contabilidad/mayor 2026-12-11): el selector de cuentas con sus filtros, que devuelve las subcuentas de la
+    /// lista filtrada (<see cref="SelectorCuentasVM.SubcuentasRelleno"/>) en lugar de una sola. Null si se cancela.
+    /// </summary>
+    IReadOnlyList<string>? ElegirCuentasParaRellenar(SelectorCuentasVM selector, string titulo) => null;
+
     /// <summary>Pide un texto (número de factura, concepto o comentario) y, si <paramref name="pideMotivo"/>, el motivo. Null si se cancela.</summary>
     (string Valor, string Motivo)? PedirTexto(string titulo, string explicacion, string etiqueta, string? inicial, int longitud, bool pideMotivo, bool valorObligatorio);
 
@@ -53,10 +59,26 @@ public interface IDialogosMayor
     (bool Cuadrada, string Notas)? EditarCuadre(string cuenta, bool cuadrada, string? notas, string informacion);
 }
 
-/// <summary>Cuenta de la lista de recientes del operador.</summary>
-public sealed record CuentaReciente(string Codigo, string Nombre)
+/// <summary>
+/// Cuenta de la lista de recientes del operador. Se guardan el código y el nombre; el saldo (el de los ejercicios elegidos en la vista, con la
+/// apertura, como la columna Saldo del selector) se calcula al cargar el Mayor y no se guarda (contabilidad/mayor 2026-12-11).
+/// </summary>
+public sealed class CuentaReciente(string codigo, string nombre) : ModeloVista
 {
-    public string Ayuda => $"{Codigo} {Nombre} · clic: ver solo esta · Ctrl+clic: añadirla o quitarla del mayor combinado · Supr: quitarla de las recientes";
+    private decimal? _saldo;
+
+    public string Codigo { get; } = codigo;
+    public string Nombre { get; } = nombre;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? Saldo { get => _saldo; set { if (Fijar(ref _saldo, value)) Avisar(nameof(TextoSaldo), nameof(Ayuda)); } }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string TextoSaldo => _saldo is { } s ? Formatos.Saldo(s) : "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Ayuda => $"{Codigo} {Nombre}" + (_saldo is { } s ? $" · saldo {Formatos.Saldo(s)} en los ejercicios elegidos" : "") +
+                           " · clic: ver solo esta · Ctrl+clic: añadirla o quitarla del mayor combinado · Supr: quitarla de las recientes";
 }
 
 /// <summary>Subcuenta del tercero en el panel del Mayor embebido, con su papel (Cliente, Acreedor, Retención dividendos…).</summary>
@@ -89,6 +111,10 @@ public sealed record EtiquetaVM(EtiquetaMayor Etiqueta, ICommand Quitar)
 /// </summary>
 public sealed class MayorVM : ModeloVista
 {
+    /// <summary>
+    /// Tope de la lista de recientes en el uso normal. Si «Rellenar con…» la ha dejado más larga, mientras pase de este número las cuentas que se
+    /// abren se añaden arriba sin quitar ninguna (hasta <see cref="SelectorCuentasVM.MaximoRelleno"/>); con 30 o menos vuelve el recorte.
+    /// </summary>
     public const int MaximoRecientes = 30;
     private const string ClaveRecientes = "mayor.recientes";
     private const string ClaveEjercicios = "mayor.ejercicios";
@@ -130,6 +156,8 @@ public sealed class MayorVM : ModeloVista
         QuitarFiltrosCommand = new ComandoDelegado(() => _ = Ejecutar(() => _sesion.QuitarFiltrosAsync()), () => HayFiltros);
         VaciarRecientesCommand = new ComandoDelegado(VaciarRecientes, () => Recientes.Count > 0);
         QuitarRecienteCommand = new ComandoDelegado(p => { if (p is CuentaReciente r) QuitarReciente(r); });
+        RellenarRecientesCommand = new ComandoDelegado(() => _ = RellenarRecientesAsync(), () => !Embebido && Recientes.Count == 0);
+        Recientes.CollectionChanged += (_, _) => Avisar(nameof(MostrarRellenar));
         VistaCommand = new ComandoDelegado(p => { if (p is string s && Enum.TryParse<VistaMayor>(s, out var v)) CambiarVista(v); });
         AplicarEjerciciosCommand = new ComandoDelegado(() => _ = AplicarEjerciciosAsync());
         TodosLosEjerciciosCommand = new ComandoDelegado(() => { foreach (var e in Ejercicios) e.Marcado = true; _ = AplicarEjerciciosAsync(); });
@@ -200,6 +228,10 @@ public sealed class MayorVM : ModeloVista
     public ICommand QuitarFiltrosCommand { get; }
     public ICommand VaciarRecientesCommand { get; }
     public ICommand QuitarRecienteCommand { get; }
+    /// <summary>«Rellenar con…»: con la lista vacía, la llena con las subcuentas que cumplen los criterios del selector.</summary>
+    public ICommand RellenarRecientesCommand { get; }
+    /// <summary>La lista de recientes está vacía: su primera línea es «Rellenar con…».</summary>
+    public bool MostrarRellenar => !Embebido && Recientes.Count == 0;
     public ICommand VistaCommand { get; }
     public ICommand AplicarEjerciciosCommand { get; }
     public ICommand TodosLosEjerciciosCommand { get; }
@@ -516,6 +548,7 @@ public sealed class MayorVM : ModeloVista
         try
         {
             await trabajo();
+            ActualizarSaldosRecientes();
             await CargarInfoMensualAsync();
             if (Enlaces is { } enlaces) await enlaces.ActualizarAsync();
             Refrescar();
@@ -655,10 +688,52 @@ public sealed class MayorVM : ModeloVista
         var existente = Recientes.FirstOrDefault(r => r.Codigo == codigo);
         var nombre = _sesion.Nombre(codigo);
         if (nombre.Length == 0 && !SelectorCuentasMayor.EsExacta(codigo, _sesion.Catalogo)) nombre = "Todas las que empiezan por " + codigo;
+        var larga = Recientes.Count > MaximoRecientes;
         if (existente is not null) Recientes.Remove(existente);
-        Recientes.Insert(0, new CuentaReciente(codigo, nombre.Length > 0 ? nombre : existente?.Nombre ?? ""));
-        while (Recientes.Count > MaximoRecientes) Recientes.RemoveAt(Recientes.Count - 1);
+        Recientes.Insert(0, new CuentaReciente(codigo, nombre.Length > 0 ? nombre : existente?.Nombre ?? "") { Saldo = SaldoDe(codigo) });
+        var tope = larga ? SelectorCuentasVM.MaximoRelleno : MaximoRecientes;
+        while (Recientes.Count > tope) Recientes.RemoveAt(Recientes.Count - 1);
         GuardarRecientes();
+    }
+
+    /// <summary>
+    /// Saldo de una reciente en los ejercicios elegidos, con la apertura (la columna Saldo del selector): el de la cuenta del catálogo o, si es
+    /// un código corto que no está en el plan, la suma de sus subcuentas. Null antes de la primera carga.
+    /// </summary>
+    private decimal? SaldoDe(string codigo)
+    {
+        if (_sesion.Catalogo.Count == 0) return null;
+        if (_sesion.Catalogo.FirstOrDefault(c => c.Codigo == codigo) is { } c) return c.Saldo;
+        var subcuentas = _sesion.Catalogo.Where(x => x.EsSubcuenta && x.Codigo.StartsWith(codigo, StringComparison.Ordinal)).ToList();
+        return subcuentas.Count > 0 ? subcuentas.Sum(x => x.Saldo) : 0m;
+    }
+
+    /// <summary>Recalcula el saldo de cada reciente tras cada carga (cambian los ejercicios o los apuntes).</summary>
+    private void ActualizarSaldosRecientes()
+    {
+        if (Embebido || Recientes.Count == 0 || _sesion.Catalogo.Count == 0) return;
+        var catalogo = _sesion.Catalogo.GroupBy(c => c.Codigo, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Saldo, StringComparer.Ordinal);
+        foreach (var r in Recientes) r.Saldo = catalogo.TryGetValue(r.Codigo, out var s) ? s : SaldoDe(r.Codigo);
+    }
+
+    /// <summary>
+    /// «Rellenar con…» (contabilidad/mayor 2026-12-11): con la lista vacía, el selector de cuentas con sus filtros elige las subcuentas que la llenan
+    /// (por código, sin las de grupo, hasta 500), para revisarlas una a una (p. ej. los proveedores con saldo).
+    /// </summary>
+    public async Task RellenarRecientesAsync()
+    {
+        if (Embebido || Recientes.Count > 0) return;
+        if (!_iniciado) await IniciarAsync();
+        var selector = NuevoSelector();
+        var codigos = _dialogos.ElegirCuentasParaRellenar(selector, "Rellenar las recientes");
+        _filtroSelector = selector.Filtro;
+        if (codigos is not { Count: > 0 }) return;
+        Recientes.Clear();
+        foreach (var c in codigos.Take(SelectorCuentasVM.MaximoRelleno)) Recientes.Add(new CuentaReciente(c, _sesion.Nombre(c)) { Saldo = SaldoDe(c) });
+        GuardarRecientes();
+        var total = selector.TotalSubcuentasRelleno;
+        _avisar($"Recientes rellenadas con {Formatos.Plural(Recientes.Count, "subcuenta", "subcuentas")}" +
+                (total > Recientes.Count ? $" de las {total} que cumplen los criterios: solo caben {SelectorCuentasVM.MaximoRelleno}." : ". Clic en cada una para revisarla; Supr la quita de la lista."));
     }
 
     /// <summary>Clic en recientes: las seleccionadas forman la vista (una, o varias = mayor combinado).</summary>

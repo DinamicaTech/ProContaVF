@@ -32,22 +32,40 @@
         <TextBlock Margin="10,6" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Mini}" TextWrapping="Wrap"
                    Text="Clic: ver solo esa cuenta · Ctrl+clic: añadirla al mayor combinado · Supr: quitarla de la lista" />
       </pc:PanelPlegable.Pie>
-      <ListBox x:Name="ListaRecientes" ItemsSource="{Binding Recientes}" SelectionMode="Extended" AutomationProperties.Name="Cuentas recientes"
-               PreviewMouseLeftButtonUp="Recientes_Clic" KeyDown="Recientes_Tecla" BorderThickness="0" HorizontalContentAlignment="Stretch">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <DockPanel ToolTip="{Binding Ayuda}" Background="Transparent">
-              <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Aspa}" Width="20" Height="20" VerticalAlignment="Center"
-                      Command="{Binding DataContext.QuitarRecienteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
-                      ToolTip="Quitar esta cuenta de las recientes" />
-              <StackPanel>
-                <TextBlock Text="{Binding Codigo}" Style="{StaticResource Texto.Mono}" />
-                <TextBlock Text="{Binding Nombre}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Apagado}" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-            </DockPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <DockPanel>
+        <!-- Con la lista vacía, su primera línea es «Rellenar con…» (contabilidad/mayor 2026-12-11) -->
+        <Button DockPanel.Dock="Top" Style="{StaticResource Boton.Enlace}" Content="Rellenar con…" Margin="10,8" HorizontalAlignment="Left"
+                Command="{Binding RellenarRecientesCommand}" Visibility="{Binding MostrarRellenar, Converter={StaticResource Visible}}"
+                AutomationProperties.Name="Rellenar las recientes"
+                ToolTip="Abre el selector de cuentas para elegir criterios (texto, con saldo, con movimientos, no cuadradas…) y llena la lista con las subcuentas que los cumplen, para revisarlas una a una" />
+        <ListBox x:Name="ListaRecientes" ItemsSource="{Binding Recientes}" SelectionMode="Extended" AutomationProperties.Name="Cuentas recientes"
+                 PreviewMouseLeftButtonUp="Recientes_Clic" KeyDown="Recientes_Tecla" BorderThickness="0" HorizontalContentAlignment="Stretch">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <DockPanel ToolTip="{Binding Ayuda}" Background="Transparent">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Aspa}" Width="20" Height="20" VerticalAlignment="Center"
+                        Command="{Binding DataContext.QuitarRecienteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                        ToolTip="Quitar esta cuenta de las recientes" />
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding TextoSaldo}" Style="{StaticResource Texto.Mono}" FontSize="{StaticResource Letra.Pequena}"
+                               Margin="8,0,4,0" VerticalAlignment="Center">
+                      <TextBlock.Foreground>
+                        <MultiBinding Converter="{StaticResource SaldoPincel}">
+                          <Binding Path="Saldo" />
+                          <Binding Path="Codigo" />
+                        </MultiBinding>
+                      </TextBlock.Foreground>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Codigo}" Style="{StaticResource Texto.Mono}" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding Nombre}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Apagado}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
     </pc:PanelPlegable>
 
     <!-- Embebido (ficha de terceros): las subcuentas del tercero, con el mismo aspecto que Recientes y sin aspa (terceros/pantallas 2026-11-23) -->
