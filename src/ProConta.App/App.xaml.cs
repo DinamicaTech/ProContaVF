@@ -63,6 +63,8 @@ public partial class App : Application
         base.OnStartup(e);
         ErroresInesperados.Instalar(this, e.Args);
         ProConta.UI.Base.Tablas.ExportacionTablas.Registrar();
+        // Aviso de espera (usabilidad/splash-screen): si la ventana deja de responder más de 2 s, dice qué hace y lo anota.
+        ProConta.UI.Base.Espera.VigilanteEsperas.Iniciar();
         try
         {
             var resuelta = ResolverUbicacion(e.Args);

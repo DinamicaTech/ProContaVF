@@ -2156,6 +2156,8 @@ public partial class VentanaPrincipal : Window
     {
         TextoAviso.Text = texto;
         TextoAviso.ToolTip = texto;
+        // Si se pone durante una espera larga, es lo que dice el aviso de espera (usabilidad/splash-screen).
+        ProConta.UI.Base.Espera.VigilanteEsperas.Estado(texto);
         _borrarAviso.Stop();
         _borrarAviso.Start();
     }
