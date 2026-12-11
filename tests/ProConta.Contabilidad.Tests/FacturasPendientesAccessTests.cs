@@ -116,6 +116,9 @@ public sealed class FacturasPendientesAccessTests : IDisposable
         Assert.Equal(("6230000", 100m, OrigenBase.UltimaFactura), (p.Filas[0].CuentaGasto, p.Filas[0].Base, p.Filas[0].Origen));
         Assert.Equal(("6299000", 200m, OrigenBase.TipoSupuesto), (p.Filas[1].CuentaGasto, p.Filas[1].Base, p.Filas[1].Origen));
         Assert.Equal(300m, p.Total);
+        // Pendientes de revisar: la 4000002 (deudora, sin cuadrar); la 4000003 (acreedora) no sale en ningún sitio.
+        var pendiente = Assert.Single(p.PendientesRevisar);
+        Assert.Equal(("4000002", "Proveedor sin cuadrar", 50m, EstadoPendienteRevisar.SinCuadrar), (pendiente.Cuenta, pendiente.Nombre, pendiente.Saldo, pendiente.Estado));
 
         var r = await servicio.ConfirmarAsync(_ctx, p.Ajustes, null, _actor, p);
         Assert.True(r.EsCorrecto, r.Error?.Mensaje);
@@ -174,7 +177,9 @@ public sealed class FacturasPendientesAccessTests : IDisposable
         Assert.True((await motor.GuardarManualesAsync([pago], _actor, "Datos sintéticos")).EsCorrecto);
         var s = await servicio.SituacionAsync(_ctx);
         Assert.Equal(EstadoFacturasPendientes.Desactualizado, s.Estado);
-        Assert.Contains(s.Propuesta.Avisos, a => a.Contains("4000001"));
+        Assert.DoesNotContain(s.Propuesta.Avisos, a => a.Contains("4000001"));
+        Assert.Equal([("4000001", 131m, EstadoPendienteRevisar.CuadradaConOtroSaldo), ("4000002", 50m, EstadoPendienteRevisar.SinCuadrar)],
+            s.Propuesta.PendientesRevisar.Select(x => (x.Cuenta, x.Saldo, x.Estado)));
     }
 
     [Fact]

@@ -102,13 +102,85 @@ public sealed class FacturasPendientesTests
         ]);
         var f = Assert.Single(p.Filas);
         Assert.Equal("4110001", f.Cuenta);
-        Assert.Contains(p.Avisos, a => a.Contains("4000011"));
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("4000011"));
+        Assert.Equal([("4000010", EstadoPendienteRevisar.SinCuadrar), ("4000011", EstadoPendienteRevisar.CuadradaConOtroSaldo)],
+            p.PendientesRevisar.Select(s => (s.Cuenta, s.Estado)));
         Invariantes(p);
 
         var vacia = CalculoFacturasPendientes.Calcular(2026, Cfg, [new SubcuentaProveedor("4000010", "Sin cuadrar", 121m, false)]);
         Assert.Empty(vacia.Filas);
         Assert.Empty(vacia.Provision);
         Assert.Contains(vacia.Avisos, a => a.Contains("Ningún proveedor"));
+    }
+
+    [Fact]
+    public void Sin_marcar_con_saldo_deudor_sale_en_pendientes_de_revisar_y_no_en_la_propuesta()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg, [new SubcuentaProveedor("4100030", "Acreedor sin cuadrar", 80.456m, false)]);
+        Assert.Empty(p.Filas);
+        Assert.Empty(p.Provision);
+        var s = Assert.Single(p.PendientesRevisar);
+        Assert.Equal(("4100030", "Acreedor sin cuadrar", 80.46m, EstadoPendienteRevisar.SinCuadrar), (s.Cuenta, s.Nombre, s.Saldo, s.Estado));
+        Assert.Equal(80.46m, p.TotalPendientesRevisar);
+        Assert.Contains(p.Avisos, a => a.Contains("Ningún proveedor") && a.Contains("pendientes de revisar"));
+    }
+
+    [Fact]
+    public void Marcada_con_el_mismo_saldo_sale_en_la_propuesta_y_no_en_pendientes_de_revisar()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg, [new SubcuentaProveedor("4000031", "Cuadrado", 121m, true)]);
+        Assert.Equal("4000031", Assert.Single(p.Filas).Cuenta);
+        Assert.Empty(p.PendientesRevisar);
+        Assert.Equal(0m, p.TotalPendientesRevisar);
+        Invariantes(p);
+    }
+
+    [Fact]
+    public void Con_saldo_acreedor_o_a_cero_no_sale_en_ningun_sitio()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg,
+        [
+            new SubcuentaProveedor("4000032", "Acreedor sin cuadrar", -50m, false),
+            new SubcuentaProveedor("4000033", "Acreedor cuadrado", -50m, true),
+            new SubcuentaProveedor("4000034", "A cero", 0.004m, false),
+            new SubcuentaProveedor("4000035", "Acreedor con otro saldo", -10m, false, CuadradaConOtroSaldo: true),
+        ]);
+        Assert.Empty(p.Filas);
+        Assert.Empty(p.PendientesRevisar);
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("pendientes de revisar"));
+    }
+
+    [Fact]
+    public void Marcada_con_otro_saldo_sale_en_pendientes_con_su_estado_ordenadas_por_codigo()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg,
+        [
+            new SubcuentaProveedor("4100040", "Otro saldo", 30m, false, CuadradaConOtroSaldo: true),
+            new SubcuentaProveedor("4000040", "Sin cuadrar", 20m, false),
+        ]);
+        Assert.Empty(p.Filas);
+        Assert.Equal([("4000040", EstadoPendienteRevisar.SinCuadrar), ("4100040", EstadoPendienteRevisar.CuadradaConOtroSaldo)], p.PendientesRevisar.Select(s => (s.Cuenta, s.Estado)));
+        Assert.Equal(50m, p.TotalPendientesRevisar);
+        // Ya no hay aviso de texto para las cuadradas con otro saldo: están en la sección.
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("4100040"));
+        // La sección sobrevive a los ajustes de la pantalla y a los avisos del servicio, y no cambia lo que se graba.
+        var q = CalculoFacturasPendientes.ConAvisos(CalculoFacturasPendientes.Aplicar(p, []), ["Aviso"]);
+        Assert.Equal(p.PendientesRevisar, q.PendientesRevisar);
+        Assert.True(p.Igual(q));
+    }
+
+    [Fact]
+    public void La_4009_las_407_y_las_que_no_son_40_41_de_7_digitos_no_salen_en_pendientes()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg,
+        [
+            new SubcuentaProveedor("4009000", "La propia 4009", 50m, false),
+            new SubcuentaProveedor("4009001", "Otra 4009", 50m, false),
+            new SubcuentaProveedor("4070001", "Anticipo", 50m, false),
+            new SubcuentaProveedor("400001", "Seis dígitos", 50m, false),
+            new SubcuentaProveedor("4300001", "Cliente", 50m, false),
+        ]);
+        Assert.Empty(p.PendientesRevisar);
     }
 
     [Fact]

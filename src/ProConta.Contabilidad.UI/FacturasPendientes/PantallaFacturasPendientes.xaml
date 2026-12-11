@@ -15,6 +15,11 @@
                 CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                 ToolTip="Abre el Mayor de la cuenta de esta línea del asiento" />
     </ContextMenu>
+    <ContextMenu x:Key="Menu.PendienteRevisar">
+      <MenuItem Header="Abrir el Mayor de la subcuenta" Command="{Binding MayorCommand}" ToolTipService.ShowOnDisabled="True"
+                CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                ToolTip="Abre el Mayor de la subcuenta para revisar su saldo y, si toca, marcarla como cuadrada; al volver, «Actualizar» la pasa a la propuesta" />
+    </ContextMenu>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
@@ -177,6 +182,36 @@
                      ToolTip="{Binding AyudaMotivo}" AutomationProperties.Name="Motivo" />
             <TextBlock Text="{Binding AyudaMotivo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" />
           </StackPanel>
+
+          <!-- Subcuentas pendientes de revisar: solo informa, no entra en el asiento -->
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,10,0,0">
+            <StackPanel HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="Subcuentas pendientes de revisar" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <TextBlock Text="Proveedores y acreedores con saldo deudor a 31/12 que no entran en la propuesta porque no están cuadrados en el Mayor. Solo informa: no entra en el asiento."
+                           Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="760" />
+              </StackPanel>
+              <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding PendientesRevisar}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                        SelectionMode="Single" MaxHeight="240" HorizontalAlignment="Left" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.PendienteRevisar}"
+                        AutomationProperties.Name="Subcuentas pendientes de revisar" Visibility="{Binding HayPendientesRevisar, Converter={StaticResource Visible}}"
+                        ToolTip="Subcuentas 40 y 41 de 7 dígitos (sin la 4009 ni las 407) con saldo deudor a 31/12 sin la casilla «Cuadrada» del Mayor, o marcadas con otro saldo. Clic derecho: abrir el Mayor de la subcuenta">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="Auto" MinWidth="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="Auto" MinWidth="200" MaxWidth="420" ElementStyle="{StaticResource Texto.Celda}" />
+                  <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo}" Width="Auto" MinWidth="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTemplateColumn Header="Estado" Width="Auto" MinWidth="110">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Estado}" ToolTip="{Binding AyudaEstado}" Style="{StaticResource Texto.Celda}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="{Binding ResumenPendientesRevisar}" Style="{StaticResource Texto.Apagado}" Margin="0,6,0,0"
+                         ToolTip="Número de subcuentas pendientes de revisar y suma de sus saldos deudores a 31/12 (los mismos saldos que usa la propuesta)" />
+            </StackPanel>
+          </Border>
           <Grid />
         </DockPanel>
       </Border>
