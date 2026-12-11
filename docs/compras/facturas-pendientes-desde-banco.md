@@ -64,3 +64,4 @@ Desde el 2026-12-11 (pendiente de validar) también entran los pagos a proveedor
 - 2026-12-11 10:43 · El de contabilidad lo llamaremos: 'Provisión facturas'
 - 2026-12-11 10:43 · El de compras 'Facturas pendientes'
 - 2026-12-11 10:53 · Ok, el selector funciona. A por la segunda PR.
+- 2026-12-11 11:55 · Ok, funciona. Puedes fusionar.
