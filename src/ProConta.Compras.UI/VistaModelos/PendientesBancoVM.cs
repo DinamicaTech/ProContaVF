@@ -108,6 +108,7 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     private string _banco = TodosBancos;
     private string _tipo = TodosTipos;
     private string _contable = TodaSituacion;
+    private string _ejercicio = "";
     private DateTime? _desde;
     private DateTime? _hasta;
     private IReadOnlyList<string> _bancos = [TodosBancos];
@@ -131,6 +132,9 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
             new("todas", "Todas", "Todos los cargos sin contabilizar, en la 555 o pagados a un proveedor sin casar con una factura", _ => true),
         ];
         _vistaActiva = Vistas[0];
+        var trabajo = _modulo.Servicios.Trabajo.Ejercicio;
+        Ejercicios = [EtiquetaEjercicio(trabajo), EtiquetaEjercicio(trabajo - 1), $"{trabajo - 1} y {trabajo}"];
+        _ejercicio = Ejercicios[0];
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(), () => !_ocupado);
         ReglasCommand = new ComandoDelegado(() => _ = ReglasAsync(), () => !_ocupado);
         CopiarDatosCommand = new ComandoDelegado(p => CopiarDatos(p), p => Elegidas(p).Count > 0);
@@ -193,6 +197,15 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<string> Tipos { get => _tipos; private set { _tipos = value; Avisar(nameof(Tipos)); } }
     public string Tipo { get => _tipo; set { if (Fijar(ref _tipo, value ?? TodosTipos)) Filtrar(); } }
     public IReadOnlyList<string> Contables { get; } = [TodaSituacion, SinContabilizar, EnLa555, EnProveedor];
+
+    /// <summary>
+    /// Ejercicio de los cargos que se ven (2026-12-11): el de trabajo (por defecto), el anterior o los dos. Solo filtra lo que se enseña: la lista
+    /// se calcula siempre con los dos años, para que un pago de enero pueda casar con una factura de diciembre.
+    /// </summary>
+    public IReadOnlyList<string> Ejercicios { get; }
+    public string Ejercicio { get => _ejercicio; set { if (Fijar(ref _ejercicio, value ?? Ejercicios[0])) Filtrar(); } }
+
+    private static string EtiquetaEjercicio(int anio) => anio.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public string Contable { get => _contable; set { if (Fijar(ref _contable, value ?? TodaSituacion)) Filtrar(); } }
     public DateTime? Desde { get => _desde; set { if (Fijar(ref _desde, value)) { _desdeTexto = value is { } d ? Formatos.Fecha(d) : ""; Avisar(nameof(DesdeTexto), nameof(ErrorFechas)); Filtrar(); } } }
     public DateTime? Hasta { get => _hasta; set { if (Fijar(ref _hasta, value)) { _hastaTexto = value is { } h ? Formatos.Fecha(h) : ""; Avisar(nameof(HastaTexto), nameof(ErrorFechas)); Filtrar(); } } }
@@ -326,6 +339,7 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
 
     private bool PasaFiltros(FacturaPendienteBanco d)
     {
+        if (_ejercicio != Ejercicios[2] && EtiquetaEjercicio(d.Linea.Ejercicio) != _ejercicio) return false;
         if (_banco != TodosBancos && !string.Equals(d.Linea.NombreBanco, _banco, StringComparison.Ordinal)) return false;
         if (_tipo != TodosTipos && !string.Equals(d.Lectura.Tipo, _tipo, StringComparison.Ordinal)) return false;
         if (_contable == SinContabilizar && d.SituacionContable != SituacionContableBanco.SinContabilizar

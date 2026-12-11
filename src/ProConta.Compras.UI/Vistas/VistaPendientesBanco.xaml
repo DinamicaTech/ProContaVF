@@ -95,6 +95,8 @@
         <TextBlock Text="Buscar" Style="{StaticResource Etiqueta.Filtro}" />
         <TextBox Width="220" Margin="0,0,14,0" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar texto" VerticalContentAlignment="Center"
                  ToolTip="Busca en el texto del banco, el emisor, el tercero y el importe" />
+        <ComboBox Width="110" Margin="0,0,10,0" ItemsSource="{Binding Ejercicios}" SelectedItem="{Binding Ejercicio}" AutomationProperties.Name="Ejercicio"
+                  ToolTip="Solo los cargos de ese ejercicio (por la fecha contable del movimiento), o los de los dos" />
         <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" AutomationProperties.Name="Banco" ToolTip="Solo los cargos de ese banco" />
         <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Contables}" SelectedItem="{Binding Contable}" AutomationProperties.Name="Situación contable"
                   ToolTip="Sin contabilizar, aparcados en la 555 de su banco, pagados a la subcuenta de un proveedor sin casar con ninguna de sus facturas, o todos" />
