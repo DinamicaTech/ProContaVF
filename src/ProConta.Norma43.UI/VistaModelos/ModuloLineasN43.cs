@@ -29,23 +29,41 @@ public sealed class ModuloLineasN43(ConsultaLineasN43 consulta, ServicioLineasN4
     }
 
     /// <summary>
-    /// Abre (o activa) Líneas N43 con unas líneas seleccionadas y la primera en el detalle: «Ver la línea N43» de un asiento
-    /// (contabilidad/asientos 2026-11-30).
+    /// Abre (o activa) Líneas N43 con unas líneas seleccionadas y la primera en el detalle: «Ir a la línea N43» de un asiento
+    /// (contabilidad/asientos 2026-11-30). Lee antes esas líneas para saber su ejercicio y carga solo ese (norma43/pantallas 2026-12-11 10:40):
+    /// leer todos los años era lento.
     /// </summary>
     public async Task AbrirLineasAsync(IReadOnlyList<int> ids)
     {
+        var anios = await EjerciciosDeAsync(ids);
         if (_lineas is not null)
         {
             anfitrion.Activar(_lineas);
-            await _lineas.CargarAsync();
+            await _lineas.IrALineasAsync(ids, anios, releer: true);
+            return;
         }
-        else
+        _lineas = new LineasN43VM(consulta, servicio, conciliacion, asignador, dialogos, contexto, () => _lineas = null, busqueda, remesas, ajustes, similares, activos, plataformas);
+        anfitrion.Abrir(_lineas);
+        await _lineas.IniciarAsync(anios);
+        await _lineas.IrALineasAsync(ids, anios);
+    }
+
+    /// <summary>
+    /// Los ejercicios de esas líneas, o null si no se han podido leer: entonces la pantalla vuelve a lo de antes (marca todos los ejercicios
+    /// si la línea no está entre las leídas).
+    /// </summary>
+    private async Task<IReadOnlyCollection<int>?> EjerciciosDeAsync(IReadOnlyList<int> ids)
+    {
+        if (ids.Count == 0) return null;
+        try
         {
-            _lineas = new LineasN43VM(consulta, servicio, conciliacion, asignador, dialogos, contexto, () => _lineas = null, busqueda, remesas, ajustes, similares, activos, plataformas);
-            anfitrion.Abrir(_lineas);
-            await _lineas.IniciarAsync();
+            var anios = (await consulta.LineasAsync(contexto.Trabajo.IdSociedad, null, ids)).Select(l => l.Ejercicio).Distinct().ToList();
+            return anios.Count == 0 ? null : anios;
         }
-        await _lineas.IrALineasAsync(ids);
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
