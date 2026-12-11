@@ -1,3 +1,4 @@
+using ProConta.Contabilidad.Mayor.Numeracion;
 using ProConta.Norma43.FacturasPendientes;
 
 namespace ProConta.Norma43.Tests;
@@ -189,4 +190,57 @@ public sealed class FacturasPendientesBancoTests
     [InlineData(20, SituacionFacturaBanco.Probable)]
     [InlineData(19, SituacionFacturaBanco.NoNecesita)]
     public void Umbrales(int confianza, SituacionFacturaBanco esperada) => Assert.Equal(esperada, ClasificadorFacturasBanco.Umbral(confianza));
+
+    // ---------- pagos a proveedores sin casar (2026-12-11) ----------
+
+    private static PagoSinCasar Pago(decimal importe, decimal cubierto, params FacturaSinPagar[] facturas) =>
+        new("4100001", "SUMINISTROS FICTICIOS SAU", 1, 1, new DateTime(2026, 7, 31), importe, null, cubierto, facturas);
+
+    private static ClasificacionFacturaBanco ClasificarPago(MovimientoBancoN43 m, PagoSinCasar pago, FacturaCompraBanco? encontrada = null)
+    {
+        var l = Leer(m);
+        var t = new TerceroEncontrado(Tercero("SUMINISTROS FICTICIOS SAU", "A00000002"), false, false);
+        return ClasificadorFacturasBanco.Clasificar(new DatosFacturaBanco(m, l, t, [], encontrada, null, null, null, null, encontrada is null ? null : true, pago));
+    }
+
+    [Fact]
+    public void Un_pago_a_un_proveedor_sin_facturas_sin_pagar_es_falta_factura()
+    {
+        var m = Cargo("03", "Recibo de SUMINISTROS FICTICIOS", 44.89m);
+        var c = ClasificarPago(m, Pago(44.89m, 0m));
+        Assert.Equal(SituacionFacturaBanco.FaltaFactura, c.Situacion);
+        Assert.Contains(c.Pistas, p => p.Puntos == ClasificadorFacturasBanco.PuntosPagoProveedor && p.Texto.Contains("4100001", StringComparison.Ordinal));
+        Assert.Contains(c.Pistas, p => p.Puntos == ClasificadorFacturasBanco.PuntosPagoSinFacturas);
+        // El tercero viene de la subcuenta: no se cuenta otra vez por el nombre.
+        Assert.DoesNotContain(c.Pistas, p => p.Texto.StartsWith("El nombre", StringComparison.Ordinal) || p.Texto.StartsWith("El NIF", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Un_pago_cubierto_por_facturas_sin_pagar_de_su_subcuenta_es_factura_encontrada_aunque_tenga_muchas_pistas()
+    {
+        // Recibo SEPA de empresa: sin el saldo sería «Falta factura».
+        var m = Cargo("03", ".COR SUMINISTROS FICTICIOS SAU ES12000A00000002 RECIBO", 124.25m);
+        var c = ClasificarPago(m, Pago(124.25m, 124.25m, new FacturaSinPagar("F-9", new DateTime(2026, 7, 30), 124.25m)));
+        Assert.Equal(SituacionFacturaBanco.FacturaEncontrada, c.Situacion);
+        Assert.StartsWith("La factura está registrada", c.Pistas[0].Texto, StringComparison.Ordinal);
+        Assert.Contains("F-9", c.Pistas[0].Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Un_pago_cubierto_solo_en_parte_dice_cuanto_falta()
+    {
+        var m = Cargo("12", "COMPRA EN SUMINISTROS FICTICIOS, TARJ. :*123456", 63.84m);
+        var c = ClasificarPago(m, Pago(63.84m, 5.83m, new FacturaSinPagar("F-3", new DateTime(2026, 7, 1), 5.83m)));
+        var saldo = Assert.Single(c.Pistas, p => p.Puntos == ClasificadorFacturasBanco.PuntosPagoParcial && p.Texto.Contains("solo cubren", StringComparison.Ordinal));
+        Assert.Contains("58,01", saldo.Texto, StringComparison.Ordinal);
+        Assert.Equal(SituacionFacturaBanco.FaltaFactura, c.Situacion);
+    }
+
+    [Fact]
+    public void En_un_pago_a_un_proveedor_la_factura_encontrada_sin_enlazar_manda()
+    {
+        var m = Cargo("04", "TRANSFERENCIA A SUMINISTROS FICTICIOS", 50m);
+        var c = ClasificarPago(m, Pago(50m, 0m), new FacturaCompraBanco(5, "F-50", new DateTime(2026, 7, 29), 50m, "SUMINISTROS FICTICIOS SAU"));
+        Assert.Equal(SituacionFacturaBanco.FacturaEncontrada, c.Situacion);
+    }
 }

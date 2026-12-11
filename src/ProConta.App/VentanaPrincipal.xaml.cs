@@ -364,13 +364,21 @@ public partial class VentanaPrincipal : Window
             asientosBanco,
             // Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).
             new ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes(bd),
-            // Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): tras enlazar, los textos del asiento como en Líneas N43.
+            // Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): tras enlazar, los textos del asiento como en Líneas N43
+            // y, en un pago a un proveedor, el repaso de la numeración de su subcuenta (contabilidad/procesos/numerar-facturas).
             new AccesosPendientesBanco(
                 new ProConta.Norma43.FacturasPendientes.ServicioFacturasPendientesBanco(bd,
-                    (idSociedad, lineas, actor) => new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd).ActualizarTextosAsync(idSociedad, lineas, actor)),
+                    (idSociedad, lineas, actor) => new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd).ActualizarTextosAsync(idSociedad, lineas, actor),
+                    async (idSociedad, ejercicio, cuentas, actor) =>
+                    {
+                        await new ProConta.Contabilidad.Mayor.Numeracion.ServicioNumeracionFacturas(new ProConta.Contabilidad.Mayor.Numeracion.FuenteNumeracionAccess(bd), new MotorAsientosAccess(bd))
+                            .RepasarAsync(idSociedad, ejercicio, cuentas, actor);
+                        _mayor.RefrescarSiAbierto();
+                    }),
                 ids => _lineasN43!.AbrirLineasAsync(ids),
                 ids => _lineasN43!.BuscarPorImporteAsync(ids),
-                id => _mayor.VerAsientoAsync(id)),
+                id => _mayor.VerAsientoAsync(id),
+                cuenta => _mayor.Abrir([cuenta])),
             // Compras › Facturas recibidas › Facturas en el correo (integraciones/eudora-quickmail): «Traer» registra sin contabilizar.
             new AccesosFacturasCorreo(
                 new ProConta.Compras.FacturasCorreo.ServicioFacturasCorreo(bd, facturasCompra, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras)),

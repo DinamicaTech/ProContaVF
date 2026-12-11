@@ -1,4 +1,5 @@
 using System.Globalization;
+using ProConta.Contabilidad.Mayor.Numeracion;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Busqueda;
 using ProConta.Norma43.Conciliacion;
@@ -18,12 +19,20 @@ public sealed record UltimaFacturaBanco(int IdRegistro, string Numero, DateTime 
 /// <summary>Un cargo de la lista con todo lo que enseña la pantalla.</summary>
 public sealed record FacturaPendienteBanco(
     LineaN43 Linea, MovimientoBancoN43 Movimiento, LecturaBancoN43 Lectura, TerceroEncontrado? Tercero, UltimaFacturaBanco? Ultima,
-    FacturaCompraBanco? Encontrada, ReglaEmisorSinFactura? Regla, MarcaFacturaLinea? Marca, ClasificacionFacturaBanco Clasificacion)
+    FacturaCompraBanco? Encontrada, ReglaEmisorSinFactura? Regla, MarcaFacturaLinea? Marca, ClasificacionFacturaBanco Clasificacion,
+    PagoSinCasar? Pago = null)
 {
     public SituacionFacturaBanco Situacion => Clasificacion.Situacion;
 
-    /// <summary>Aparcada en la 555 de su banco con asiento (si no, está sin contabilizar).</summary>
-    public bool En555 => Linea.EnPendientes && Linea.IdAsiento is not null;
+    /// <summary>Aparcada en la 555 de su banco con asiento (si no, está sin contabilizar o pagada a un proveedor).</summary>
+    public bool En555 => Pago is null && Linea.EnPendientes && Linea.IdAsiento is not null;
+
+    /// <summary>Contabilizada contra la subcuenta 40/41 de un proveedor o acreedor sin casar con ninguna de sus facturas.</summary>
+    public bool EnProveedor => Pago is not null;
+
+    /// <summary>Dónde está: sin contabilizar, aparcada en la 555 o pagada a un proveedor sin factura casada.</summary>
+    public SituacionContableBanco SituacionContable =>
+        Pago is not null ? SituacionContableBanco.EnProveedor : En555 ? SituacionContableBanco.En555 : SituacionContableBanco.SinContabilizar;
 
     public string DatosParaPedir => ClasificadorFacturasBanco.DatosParaPedir(Movimiento, Lectura);
 
@@ -44,9 +53,20 @@ public sealed record FacturaPendienteBanco(
     }
 }
 
+/// <summary>Dónde está un cargo de la lista.</summary>
+public enum SituacionContableBanco
+{
+    SinContabilizar,
+    En555,
+    /// <summary>Contabilizado contra la 40/41 de un proveedor o acreedor sin casar con ninguna de sus facturas.</summary>
+    EnProveedor,
+}
+
 /// <summary>
 /// Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco): lee los cargos N43 de la sociedad del ejercicio de
-/// trabajo y del anterior que siguen sin contabilizar o aparcados en la 555 de su banco (norma43/conciliacion), sin los enlazados a una factura,
+/// trabajo y del anterior que siguen sin contabilizar o aparcados en la 555 de su banco (norma43/conciliacion), y los contabilizados contra la
+/// subcuenta 40/41 de un proveedor o acreedor cuyo pago no está casado con ninguna factura de la subcuenta (<see cref="PagosSinCasar"/>, con la
+/// numeración de contabilidad/procesos/numerar-facturas hecha en memoria, sin grabar; sin las subcuentas de plataformas), sin los enlazados a una factura,
 /// los traspasos (5729999), las remesas, las devoluciones de recibos y sus recibos, y los clasifica con <see cref="ClasificadorFacturasBanco"/>
 /// usando el historial de movimientos parecidos (<see cref="ReglasSimilaresN43"/>), los terceros proveedores y acreedores, la búsqueda por importe
 /// (<see cref="ReglasBusquedaImporteN43"/>) y las reglas y marcas del operador. Leer no escribe nada; las reglas y marcas van a EmisoresSinFacturaN43
@@ -55,7 +75,13 @@ public sealed record FacturaPendienteBanco(
 /// <param name="actualizarTextos">
 /// Tras enlazar, actualiza los textos del asiento de las líneas contabilizadas por ProContaVF (lo hace la conciliación, como en Líneas N43); null, no.
 /// </param>
-public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, IReadOnlyCollection<int>, Actor, Task>? actualizarTextos = null)
+/// <param name="repasarNumeracion">
+/// Tras enlazar un pago a un proveedor, repasa la numeración de facturas de su subcuenta (sociedad, ejercicio, subcuentas) para que el pago tome el
+/// número de la factura enlazada; null, no.
+/// </param>
+/// <param name="numeracion">De dónde se leen las subcuentas 40/41 para saber qué pagos están casados; null, de la BD.</param>
+public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, IReadOnlyCollection<int>, Actor, Task>? actualizarTextos = null,
+    Func<string, int, IReadOnlyCollection<string>, Actor, Task>? repasarNumeracion = null, IFuenteNumeracion? numeracion = null)
 {
     private const string Tabla = "EmisoresSinFacturaN43";
     private const string TablaMarcas = "MarcasFacturaLineaN43";
@@ -72,11 +98,38 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
         return l.IdAsiento is null || l.EnPendientes;
     }
 
+    /// <summary>
+    /// ¿Entra el cargo como pago a un proveedor sin casar? Contabilizado (no en la 555), sin facturas enlazadas, que no sea traspaso, remesa ni
+    /// línea especial, y cuyo pago no está casado con ninguna factura de su subcuenta 40/41 (<paramref name="pagos"/>).
+    /// </summary>
+    public static bool EntraComoPago(LineaN43 l, IReadOnlyDictionary<int, PagoSinCasar> pagos)
+    {
+        ArgumentNullException.ThrowIfNull(l);
+        ArgumentNullException.ThrowIfNull(pagos);
+        if (!l.EsCargo || l.EsRecibo || l.Explotada || l.Especial is not null || l.Facturas is not null) return false;
+        return l.IdAsiento is not null && !l.EnPendientes && pagos.ContainsKey(l.Id);
+    }
+
+    /// <summary>
+    /// Pagos con línea N43 de las subcuentas 40 y 41 sin casar con una factura, por línea (contabilidad/procesos/numerar-facturas, en memoria).
+    /// Si una línea paga a varias subcuentas, la primera; solo los de los años de <see cref="Anios"/>.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, PagoSinCasar>> PagosSinCasarAsync(string idSociedad, int ejercicio)
+    {
+        var subcuentas = await (numeracion ?? new FuenteNumeracionAccess(bd)).LeerAsync(idSociedad, ejercicio, ["40", "41"]);
+        var anios = Anios(ejercicio);
+        var r = new Dictionary<int, PagoSinCasar>();
+        foreach (var p in subcuentas.SelectMany(PagosSinCasar.Buscar).Where(p => anios.Contains(p.Fecha.Year)).OrderBy(p => p.Subcuenta, StringComparer.Ordinal))
+            r.TryAdd(p.IdLineaN43, p);
+        return r;
+    }
+
     public async Task<IReadOnlyList<FacturaPendienteBanco>> ListarAsync(string idSociedad, int ejercicio)
     {
         var consulta = new ConsultaLineasN43(bd);
         var todas = await consulta.LineasAsync(idSociedad, Anios(ejercicio));
-        var entran = todas.Where(Entra).ToList();
+        var pagos = await PagosSinCasarAsync(idSociedad, ejercicio);
+        var entran = todas.Where(l => Entra(l) || EntraComoPago(l, pagos)).ToList();
         if (entran.Count == 0) return [];
 
         var (nombreSociedad, nifSociedad, excluidas) = await SociedadAsync(idSociedad);
@@ -99,7 +152,11 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
         {
             var m = Movimiento(l);
             var lectura = LectorTextoBancoN43.Leer(m, nombreSociedad, nifs);
-            var tercero = ClasificadorFacturasBanco.BuscarTercero(m, lectura, datos.Terceros, excluidas);
+            var pago = l.IdAsiento is not null && !l.EnPendientes ? pagos.GetValueOrDefault(l.Id) : null;
+            // Pagado a un proveedor: el tercero es el de su subcuenta, aunque el texto del banco no lo nombre.
+            var tercero = pago is not null && TerceroDeSubcuenta(l, pago, datos.Terceros) is { } delPago
+                ? new TerceroEncontrado(delPago, false, false)
+                : ClasificadorFacturasBanco.BuscarTercero(m, lectura, datos.Terceros, excluidas);
             var parecidos = new List<ParecidoFacturaBanco>();
             if (ReglasSimilaresN43.Motivo(l) is null)
             {
@@ -130,12 +187,18 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
                 else if (MismoNumero(lectura.NumeroFactura, doc.Numero)) delEmisor = true;
                 else if (tercero is not null || lectura.EmisorUtil) delEmisor = false;
             }
-            var clasificacion = ClasificadorFacturasBanco.Clasificar(new DatosFacturaBanco(m, lectura, tercero, parecidos, encontrada, regla, marca, anulacion, asignada, delEmisor));
+            var clasificacion = ClasificadorFacturasBanco.Clasificar(new DatosFacturaBanco(m, lectura, tercero, parecidos, encontrada, regla, marca, anulacion, asignada, delEmisor, pago));
             var ultima = tercero is not null ? datos.Ultimas.GetValueOrDefault(tercero.Tercero.IdProveedor) : null;
-            r.Add(new FacturaPendienteBanco(l, m, lectura, tercero, ultima, encontrada, regla, marca, clasificacion));
+            r.Add(new FacturaPendienteBanco(l, m, lectura, tercero, ultima, encontrada, regla, marca, clasificacion, pago));
         }
         return r.OrderBy(x => x.Linea.FechaOperacion).ThenBy(x => x.Linea.Id).ToList();
     }
+
+    /// <summary>Tercero proveedor o acreedor dueño de la subcuenta a la que fue el pago (por su identidad contable en la línea); null si no tiene ficha.</summary>
+    private static TerceroFacturaBanco? TerceroDeSubcuenta(LineaN43 l, PagoSinCasar pago, IReadOnlyList<TerceroFacturaBanco> terceros) =>
+        l.Destinos.FirstOrDefault(d => d.Cuenta == pago.Subcuenta) is { } destino
+            ? terceros.FirstOrDefault(t => t.Identidades.Contains(destino.IdIdentidadContable))
+            : null;
 
     public static MovimientoBancoN43 Movimiento(LineaN43 l)
     {
@@ -226,12 +289,16 @@ public sealed class ServicioFacturasPendientesBanco(IBaseDatos bd, Func<string, 
 
     /// <summary>
     /// «Enlazar con la factura encontrada»: enlaza la factura con la línea como «Buscar por importe» (norma43/busqueda-por-importe) y, si la línea
-    /// está contabilizada por ProContaVF, actualiza los textos de su asiento. La línea sale de la lista (ya tiene factura enlazada).
+    /// está contabilizada por ProContaVF, actualiza los textos de su asiento. Si es un pago a un proveedor sin casar (<paramref name="pago"/>),
+    /// repasa la numeración de su subcuenta en el <paramref name="ejercicio"/> para que tome el número de la factura. La línea sale de la lista
+    /// (ya tiene factura enlazada).
     /// </summary>
-    public async Task<ResultadoEnlaceN43> EnlazarAsync(string idSociedad, int idLinea, int idRegistro, Actor actor)
+    public async Task<ResultadoEnlaceN43> EnlazarAsync(string idSociedad, int idLinea, int idRegistro, Actor actor, PagoSinCasar? pago = null, int ejercicio = 0)
     {
         var r = await new BusquedaPorImporteN43(bd).EnlazarAsync(idSociedad, [new CambioEnlaceN43(idLinea, TipoDocumentoN43.Compra, idRegistro, true)], actor);
         if (r.Lineas.Count > 0 && actualizarTextos is not null) await actualizarTextos(idSociedad, r.Lineas, actor);
+        if (r.Lineas.Count > 0 && pago is not null && ejercicio > 0 && repasarNumeracion is not null)
+            await repasarNumeracion(idSociedad, ejercicio, [pago.Subcuenta], actor);
         return r;
     }
 

@@ -6,7 +6,7 @@ threads:
 ---
 ## Summary
 Proceso contable que pone el número de la factura (Documento, `Apuntes.NumeroDocumento`) a los cobros y pagos sin número de las subcuentas 40, 41 y 43, para que el Mayor concilie cada factura con su cobro o pago. Solo numera cuando no hay duda; ante la duda deja el número en blanco. Se lanza desde Contabilidad › «Numerar facturas» (todas las subcuentas), desde el botón «Numerar facturas…» del Mayor (las subcuentas de la vista) y solo al guardar asientos que tocan esas subcuentas (contabilidad/asientos). Las dos pantallas enseñan antes los números que se ponen, cómo se ha sacado cada uno y los números ya puestos que no cuadran, y graban exactamente eso. No hace asientos.
-Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, `FuenteNumeracionAccess`, `ServicioNumeracionFacturas`, `RepasoAutomaticoNumeracion`); pantalla en `src/ProConta.Contabilidad.UI/NumeracionFacturas`; grabado por `IMotorAsientos.AsignarNumerosAutomaticosAsync`.
+Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, `FuenteNumeracionAccess`, `ServicioNumeracionFacturas`, `RepasoAutomaticoNumeracion` y `PagosSinCasar`, que dice sin grabar qué pagos de las 40/41 quedan sin casar para compras/facturas-pendientes-desde-banco); pantalla en `src/ProConta.Contabilidad.UI/NumeracionFacturas`; grabado por `IMotorAsientos.AsignarNumerosAutomaticosAsync`.
 **Aceptación:** en una copia nueva de la BD numera al menos los 168 pagos de 2026 del análisis sin cambiar ningún número que ya estuviera puesto; repetirlo no cambia nada; un número puesto o borrado a mano no se toca; las plataformas y las nóminas se quedan como estaban.
 
 ## Decisions
@@ -21,6 +21,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 12:05 · Fusionado por orden del propietario (2026-12-10 12:03) sin probarlo en pantalla; lo probará él en producción.
 - 2026-12-10 13:20 · Probado por el propietario en producción (2026-12-10 13:06, «Ok, probado»). Las dos tablas pasan a ser la tabla común de ProConta (columnas que se redimensionan, ordenan, mueven y exportan, con su ancho guardado por operador) y su alto se reparte según sus filas: la que no tiene filas no ocupa sitio y, con filas en las dos, cada una ocupa su parte (entre un cuarto y tres cuartos).
 - 2026-12-10 13:12 · Validado por el propietario tras probar en producción la numeración y los ajustes de las tablas (2026-12-10 13:10).
+- 2026-12-11 10:20 · Para compras/facturas-pendientes-desde-banco (2026-12-11 10:20): `PagosSinCasar.Buscar` numera una subcuenta 40/41 en memoria con el emparejador (sin grabar) y devuelve sus pagos con línea N43 sin casar (sin número o con uno que no es de ninguna factura de la subcuenta), cada uno con las facturas sin pagar que lo cubren, repartidas por orden de fecha (de 365 días antes a 60 después del pago). Las plataformas no dan ninguno. `MovimientoNumeracion` lleva la línea N43 del asiento. La numeración no cambia.
 
 ## Requirements
 - 2026-12-10 10:32 · Se trata de conciliar los apuntes del mayor entre ellos, para lo cual nos basamos en el número de factura (Documento) que se asignará al apunte de pago (una línea N43).
@@ -36,6 +37,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 13:06 · Lo único es que no me deja redimensionar columnas en las dos listas de facturas a numerar (los que se ponen y los que no cuadran).
 - 2026-12-10 13:06 · Ya de paso, ajustar el alto de la grid inferior (los que no cuadran) si en la grid de arriba hay pocos registros (o ninguno) ya que ahora queda toda una zona vacía desaprovechada.
 - 2026-12-10 13:10 · Ok, probados los dos cambios. Ok!
+- 2026-12-11 09:39 · Derived from compras/facturas-pendientes-desde-banco: decir, sin grabar, qué pagos de las subcuentas 40/41 quedan sin casar con una factura y qué facturas sin pagar los cubren.
 
 ## Hand-over
 - 2026-12-10 11:30 · Rama `claude/conciliar-mayor-factura`, fusionada en la PR #322, con los ajustes de las tablas en la PR #327; validado en producción el 2026-12-10. Copia de pruebas `C:\Docs\ProContaVF-validacion\copias-conciliar-mayor\ProConta-conciliar-mayor-02.accdb` (copia de producción del 5/12 actualizada al esquema 114, sin numerar todavía).

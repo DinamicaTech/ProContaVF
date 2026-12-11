@@ -12,13 +12,14 @@ namespace ProConta.Compras.UI.VistaModelos;
 
 /// <summary>
 /// Lo que necesita Facturas pendientes desde el banco además de los servicios de compras: su servicio (norma43) y cómo abrir lo de otras pantallas
-/// (Líneas N43 con unas líneas, su «Buscar por importe…» y el asiento de la 555). Lo monta la ventana principal.
+/// (Líneas N43 con unas líneas, su «Buscar por importe…», el asiento de la línea y el Mayor de una subcuenta). Lo monta la ventana principal.
 /// </summary>
 public sealed record AccesosPendientesBanco(
     ServicioFacturasPendientesBanco Servicio,
     Func<IReadOnlyList<int>, Task>? VerLineas = null,
     Func<IReadOnlyList<int>, Task>? BuscarPorImporte = null,
-    Func<int, Task>? VerAsiento = null);
+    Func<int, Task>? VerAsiento = null,
+    Action<string>? AbrirMayor = null);
 
 /// <summary>Una pista del detalle, con sus puntos con signo.</summary>
 public sealed record PistaPendienteVM(PistaFacturaBanco Pista)
@@ -63,7 +64,12 @@ public sealed class FilaPendienteBancoVM(FacturaPendienteBanco datos, bool recur
     public string SituacionTexto => ClasificacionFacturaBanco.Texto(Datos.Situacion) + (Recurrente ? " · recurrente" : "");
     public int Confianza => Datos.Clasificacion.Confianza;
     public string Pista => Datos.Clasificacion.Principal?.Texto ?? "";
-    public string EstaEn => Datos.En555 ? $"{Datos.Linea.Destinos.FirstOrDefault()?.Cuenta ?? "555"}" : "Sin contabilizar";
+    public string EstaEn => Datos.SituacionContable switch
+    {
+        SituacionContableBanco.EnProveedor => $"{Datos.Pago!.Subcuenta} sin casar",
+        SituacionContableBanco.En555 => Datos.Linea.Destinos.FirstOrDefault()?.Cuenta ?? "555",
+        _ => "Sin contabilizar",
+    };
 
     public string AyudaFila => $"{Emisor} · {Importe} el {Fecha}: {SituacionTexto} ({Confianza} de 100). " +
         (Recurrente ? "El proveedor sale también en Facturas recurrentes pendientes: no lo persigas dos veces. " : "") +
@@ -73,17 +79,18 @@ public sealed class FilaPendienteBancoVM(FacturaPendienteBanco datos, bool recur
 }
 
 /// <summary>
-/// Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco 2026-12-04 20:30): cargos N43 sin contabilizar o aparcados
-/// en la 555 que probablemente esperan una factura de compra que no está registrada, clasificados por puntos con sus pistas. Solo para revisar y
+/// Compras › Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco 2026-12-04 20:30): cargos N43 sin contabilizar, aparcados
+/// en la 555 o pagados a un proveedor sin casar con ninguna de sus facturas (2026-12-11) que probablemente esperan una factura de compra que no está registrada, clasificados por puntos con sus pistas. Solo para revisar y
 /// reclamar: no genera asientos. Guarda las reglas y marcas de «No necesita factura…» y enlaza la factura encontrada como «Buscar por importe».
 /// </summary>
 public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
 {
     public const string TodosBancos = "Todos los bancos";
     public const string TodosTipos = "Todos los tipos";
-    public const string TodaSituacion = "Sin contabilizar y en la 555";
+    public const string TodaSituacion = "Todas las situaciones";
     public const string SinContabilizar = "Sin contabilizar";
     public const string EnLa555 = "En la 555";
+    public const string EnProveedor = "En un proveedor sin casar";
 
     private readonly ModuloCompras _modulo;
     private readonly AccesosPendientesBanco _accesos;
@@ -101,6 +108,7 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     private string _banco = TodosBancos;
     private string _tipo = TodosTipos;
     private string _contable = TodaSituacion;
+    private string _ejercicio = "";
     private DateTime? _desde;
     private DateTime? _hasta;
     private IReadOnlyList<string> _bancos = [TodosBancos];
@@ -116,13 +124,17 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
                 d => d.Situacion is SituacionFacturaBanco.FaltaFactura or SituacionFacturaBanco.Probable),
             new("falta", "Falta factura", $"Confianza de {ClasificadorFacturasBanco.UmbralFalta} o más: casi seguro que espera una factura", d => d.Situacion == SituacionFacturaBanco.FaltaFactura),
             new("probable", "Probable", $"Confianza de {ClasificadorFacturasBanco.UmbralProbable} a {ClasificadorFacturasBanco.UmbralFalta - 1}: revisa las pistas", d => d.Situacion == SituacionFacturaBanco.Probable),
-            new("encontrada", "Factura encontrada sin enlazar", "Hay una factura de compra del mismo importe sin enlazar: enlázala desde el menú contextual",
+            new("encontrada", "Factura encontrada sin enlazar",
+                "Hay una factura de compra del mismo importe sin enlazar (enlázala desde el menú contextual) o, en un pago a un proveedor, facturas suyas sin pagar que lo cubren (ponle el número en su Mayor)",
                 d => d.Situacion == SituacionFacturaBanco.FacturaEncontrada),
             new("no", "No necesita factura", "Impuestos, Seguridad Social, nóminas, comisiones, traspasos y lo que marcaste: no esperan factura",
                 d => d.Situacion == SituacionFacturaBanco.NoNecesita),
-            new("todas", "Todas", "Todos los cargos sin contabilizar o en la 555", _ => true),
+            new("todas", "Todas", "Todos los cargos sin contabilizar, en la 555 o pagados a un proveedor sin casar con una factura", _ => true),
         ];
         _vistaActiva = Vistas[0];
+        var trabajo = _modulo.Servicios.Trabajo.Ejercicio;
+        Ejercicios = [EtiquetaEjercicio(trabajo), EtiquetaEjercicio(trabajo - 1), $"{trabajo - 1} y {trabajo}"];
+        _ejercicio = Ejercicios[0];
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(), () => !_ocupado);
         ReglasCommand = new ComandoDelegado(() => _ = ReglasAsync(), () => !_ocupado);
         CopiarDatosCommand = new ComandoDelegado(p => CopiarDatos(p), p => Elegidas(p).Count > 0);
@@ -134,7 +146,9 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
         AltaProveedorCommand = new ComandoDelegado(p => _ = AltaProveedorAsync(p), p => !_ocupado && _modulo.Servicios.AltaProveedor is not null && Unica(p) is { Datos.Tercero: null });
         VerLineaCommand = new ComandoDelegado(p => _ = Llamar(_accesos.VerLineas, Elegidas(p).Select(f => f.IdLinea).ToList()), p => _accesos.VerLineas is not null && Elegidas(p).Count > 0);
         VerAsientoCommand = new ComandoDelegado(p => { if (Unica(p)?.Datos.Linea.IdAsiento is int id && _accesos.VerAsiento is { } ver) _ = ver(id); },
-            p => _accesos.VerAsiento is not null && Unica(p)?.Datos is { En555: true });
+            p => _accesos.VerAsiento is not null && Unica(p)?.Datos.SituacionContable is SituacionContableBanco.En555 or SituacionContableBanco.EnProveedor);
+        AbrirMayorCommand = new ComandoDelegado(p => { if (Unica(p)?.Datos.Pago is { } pago) _accesos.AbrirMayor?.Invoke(pago.Subcuenta); },
+            p => _accesos.AbrirMayor is not null && Unica(p)?.Datos.Pago is not null);
         NoNecesitaCommand = new ComandoDelegado(p => _ = NoNecesitaAsync(p), p => !_ocupado && Elegidas(p).Any(f => f.Situacion != SituacionFacturaBanco.NoNecesita || f.Datos.Marca is null && f.Datos.Regla is null));
         VolverAEsperarCommand = new ComandoDelegado(p => _ = VolverAEsperarAsync(p), p => !_ocupado && Elegidas(p).Any(f => f.Datos.Marca is { NecesitaFactura: false } || f.Datos.Regla is not null && f.Datos.Marca is null));
         CopiarSeleccionadaCommand = new ComandoDelegado(() => CopiarDatos(_seleccionada), () => _seleccionada is not null);
@@ -163,12 +177,13 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     public ICommand AltaProveedorCommand { get; }
     public ICommand VerLineaCommand { get; }
     public ICommand VerAsientoCommand { get; }
+    public ICommand AbrirMayorCommand { get; }
     public ICommand NoNecesitaCommand { get; }
     public ICommand VolverAEsperarCommand { get; }
     public ICommand CopiarSeleccionadaCommand { get; }
 
     // ---------- estado ----------
-    public string Subtitulo => $"{_modulo.Servicios.RazonSocial} · cargos de {_modulo.Servicios.Trabajo.Ejercicio - 1} y {_modulo.Servicios.Trabajo.Ejercicio} sin contabilizar o en la 555";
+    public string Subtitulo => $"{_modulo.Servicios.RazonSocial} · cargos de {_modulo.Servicios.Trabajo.Ejercicio - 1} y {_modulo.Servicios.Trabajo.Ejercicio} sin contabilizar, en la 555 o pagados a un proveedor sin casar";
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
     public string MensajeEstado { get => _mensajeEstado; private set => Fijar(ref _mensajeEstado, value); }
     public bool Ocupado { get => _ocupado; private set { if (Fijar(ref _ocupado, value)) CommandManager.InvalidateRequerySuggested(); } }
@@ -181,7 +196,16 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
     public string Banco { get => _banco; set { if (Fijar(ref _banco, value ?? TodosBancos)) Filtrar(); } }
     public IReadOnlyList<string> Tipos { get => _tipos; private set { _tipos = value; Avisar(nameof(Tipos)); } }
     public string Tipo { get => _tipo; set { if (Fijar(ref _tipo, value ?? TodosTipos)) Filtrar(); } }
-    public IReadOnlyList<string> Contables { get; } = [TodaSituacion, SinContabilizar, EnLa555];
+    public IReadOnlyList<string> Contables { get; } = [TodaSituacion, SinContabilizar, EnLa555, EnProveedor];
+
+    /// <summary>
+    /// Ejercicio de los cargos que se ven (2026-12-11): el de trabajo (por defecto), el anterior o los dos. Solo filtra lo que se enseña: la lista
+    /// se calcula siempre con los dos años, para que un pago de enero pueda casar con una factura de diciembre.
+    /// </summary>
+    public IReadOnlyList<string> Ejercicios { get; }
+    public string Ejercicio { get => _ejercicio; set { if (Fijar(ref _ejercicio, value ?? Ejercicios[0])) Filtrar(); } }
+
+    private static string EtiquetaEjercicio(int anio) => anio.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public string Contable { get => _contable; set { if (Fijar(ref _contable, value ?? TodaSituacion)) Filtrar(); } }
     public DateTime? Desde { get => _desde; set { if (Fijar(ref _desde, value)) { _desdeTexto = value is { } d ? Formatos.Fecha(d) : ""; Avisar(nameof(DesdeTexto), nameof(ErrorFechas)); Filtrar(); } } }
     public DateTime? Hasta { get => _hasta; set { if (Fijar(ref _hasta, value)) { _hastaTexto = value is { } h ? Formatos.Fecha(h) : ""; Avisar(nameof(HastaTexto), nameof(ErrorFechas)); Filtrar(); } } }
@@ -308,16 +332,19 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
         AvisarDetalle();
         Estado = _filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
         MensajeEstado = _filas.Count > 0 ? ""
-            : _datos.Count == 0 ? "No hay cargos del banco sin contabilizar ni aparcados en la 555: nada que reclamar."
+            : _datos.Count == 0 ? "No hay cargos del banco sin contabilizar, aparcados en la 555 ni pagados a un proveedor sin casar: nada que reclamar."
             : $"Ningún cargo en «{_vistaActiva.Nombre}» con estos filtros. Prueba la vista «Todas» o quita filtros.";
         AlMarcar();
     }
 
     private bool PasaFiltros(FacturaPendienteBanco d)
     {
+        if (_ejercicio != Ejercicios[2] && EtiquetaEjercicio(d.Linea.Ejercicio) != _ejercicio) return false;
         if (_banco != TodosBancos && !string.Equals(d.Linea.NombreBanco, _banco, StringComparison.Ordinal)) return false;
         if (_tipo != TodosTipos && !string.Equals(d.Lectura.Tipo, _tipo, StringComparison.Ordinal)) return false;
-        if (_contable == SinContabilizar && d.En555 || _contable == EnLa555 && !d.En555) return false;
+        if (_contable == SinContabilizar && d.SituacionContable != SituacionContableBanco.SinContabilizar
+            || _contable == EnLa555 && d.SituacionContable != SituacionContableBanco.En555
+            || _contable == EnProveedor && d.SituacionContable != SituacionContableBanco.EnProveedor) return false;
         if (_desde is { } desde && d.Movimiento.Fecha < desde.Date) return false;
         if (_hasta is { } hasta && d.Movimiento.Fecha > hasta.Date) return false;
         var t = _texto.Trim();
@@ -385,14 +412,17 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
         var opcion = _modulo.Dialogos.Preguntar("Enlazar con la factura encontrada",
             $"¿Enlazo el cargo de {fila.Importe} del {fila.Fecha} ({fila.Emisor}) con la factura {enc.Numero} del {Formatos.Fecha(enc.Fecha)}{(enc.Proveedor is { } pv ? " de " + pv : "")}?",
             ["Es el mismo enlace que «Buscar por importe» en Líneas N43: la línea sale de esta lista y, si está contabilizada por ProContaVF, se actualizan los textos de su asiento.",
-             "No cambia la cuenta de la línea: si sigue en la 555, ponle la del proveedor en Líneas N43."],
+             fila.Datos.Pago is { } pago
+                 ? $"Después repaso la numeración de la {pago.Subcuenta}: si el pago no lleva otro número, toma el de esta factura."
+                 : "No cambia la cuenta de la línea: si sigue en la 555, ponle la del proveedor en Líneas N43."],
             new OpcionMensaje("Enlazar", "Enlaza la factura con la línea N43", Principal: true),
             new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
         if (opcion != 0) return;
         Ocupado = true;
         try
         {
-            var r = await _accesos.Servicio.EnlazarAsync(_modulo.Servicios.Trabajo.IdSociedad, fila.IdLinea, enc.IdRegistro, Operador);
+            var r = await _accesos.Servicio.EnlazarAsync(_modulo.Servicios.Trabajo.IdSociedad, fila.IdLinea, enc.IdRegistro, Operador,
+                fila.Datos.Pago, _modulo.Servicios.Trabajo.Ejercicio);
             if (r.Rechazadas.Count > 0) _modulo.Dialogos.MostrarErrores("No he podido enlazar la factura", r.Rechazadas.Values.ToList());
             else _modulo.Avisar($"Factura {enc.Numero} enlazada con el cargo de {fila.Importe} del {fila.Fecha}." + (r.Avisos.Count > 0 ? " " + string.Join(" ", r.Avisos) : ""));
         }

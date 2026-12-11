@@ -83,14 +83,25 @@ public sealed record FiltroLineasN43(
 
     /// <summary>
     /// El texto se busca, sin distinguir mayúsculas, acentos ni signos, en el concepto, las referencias, el documento, el tipo, el banco y
-    /// las cuentas de origen y destino (código y nombre); varias palabras separadas por espacios deben aparecer todas.
+    /// las cuentas de origen y destino (código y nombre); varias palabras separadas por espacios deben aparecer todas. Una palabra «#Id»
+    /// (p. ej. «#12345») busca la línea con ese Id exacto; con varias, encaja cualquiera de ellas (norma43/pantallas 2026-12-11 10:40).
     /// </summary>
     private static bool CumpleTexto(LineaN43 l, string texto)
     {
+        var palabras = texto.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var ids = palabras.Select(IdDePalabra).Where(i => i is not null).ToList();
+        if (ids.Count > 0 && !ids.Contains(l.Id)) return false;
         var donde = ReglasPalabrasClave.Normalizar(string.Join(" ", l.TextoBusqueda, l.Tipo, l.NombreBanco, l.CuentaOrigen, l.NombreCuentaOrigen,
             string.Join(" ", l.Destinos.Select(d => $"{d.Cuenta} {d.Nombre}"))));
-        return texto.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ReglasPalabrasClave.Normalizar).Where(p => p.Length > 0).All(p => donde.Contains(p, StringComparison.Ordinal));
+        return palabras.Where(p => IdDePalabra(p) is null).Select(ReglasPalabrasClave.Normalizar).Where(p => p.Length > 0).All(p => donde.Contains(p, StringComparison.Ordinal));
     }
+
+    /// <summary>El Id de una palabra «#12345» del filtro de texto, o null si no lo es.</summary>
+    public static int? IdDePalabra(string palabra) =>
+        palabra.Length > 1 && palabra[0] == '#' && int.TryParse(palabra.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    /// <summary>El texto del filtro que enseña solo esas líneas: «#12345 #12346».</summary>
+    public static string TextoIds(IEnumerable<int> ids) => string.Join(" ", ids.Distinct().Select(i => "#" + i.ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>Fichas de los filtros activos, en orden, con el texto que se ve y la clave para quitarlas.</summary>
     public IReadOnlyList<(string Clave, string Texto)> Fichas(Func<int, string>? nombreBanco = null)
