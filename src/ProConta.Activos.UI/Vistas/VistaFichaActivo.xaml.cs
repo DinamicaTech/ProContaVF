@@ -13,8 +13,8 @@ public partial class VistaFichaActivo : UserControl
         // Los títulos de las columnas del año y del anterior llevan el ejercicio elegido («2026», «2025»).
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is FichaActivoVM viejo) viejo.PropertyChanged -= Cambio;
-            if (e.NewValue is FichaActivoVM nuevo) { nuevo.PropertyChanged += Cambio; Anios(nuevo); Monedas(nuevo); }
+            if (e.OldValue is FichaActivoVM viejo) { viejo.PropertyChanged -= Cambio; viejo.EnfocarCampo -= Enfocar; }
+            if (e.NewValue is FichaActivoVM nuevo) { nuevo.PropertyChanged += Cambio; nuevo.EnfocarCampo += Enfocar; Anios(nuevo); Monedas(nuevo); }
         };
         TablaAmortizacion.IsVisibleChanged += (_, e) => { if (e.NewValue is true && DataContext is FichaActivoVM vm) IrAlEjercicio(vm); };
     }
@@ -55,6 +55,20 @@ public partial class VistaFichaActivo : UserControl
         // Sin comparación (o sin ejercicio anterior en la sociedad) no se ven sus columnas.
         ColAnterior.Visibility = ColDiferencia.Visibility = vm.VerAnterior ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>
+    /// Pone el cursor en un campo del apartado Datos (desde «Faltan» de un contrato, dirección del activo 2026-12-10 18:35): espera a que la pestaña
+    /// se pinte, lo trae a la vista y lo enfoca.
+    /// </summary>
+    private void Enfocar(string campo) => Dispatcher.BeginInvoke(() =>
+    {
+        if (FindName("Campo" + campo) is not Control c) return;
+        UpdateLayout();
+        c.BringIntoView();
+        c.Focus();
+        Keyboard.Focus(c);
+        if (c is TextBox t) t.SelectAll();
+    }, System.Windows.Threading.DispatcherPriority.ContextIdle);
 
     private static object? Fila(object sender, MouseButtonEventArgs e) =>
         sender is DataGrid tabla && e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(tabla, o) is DataGridRow fila ? fila.Item : null;

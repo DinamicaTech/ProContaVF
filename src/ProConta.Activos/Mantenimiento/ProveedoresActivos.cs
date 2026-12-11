@@ -16,10 +16,11 @@ public static class ProveedoresActivos
     public const string Categoria = "Activos";
 
     /// <param name="eodhd">Cliente de EODHD para «Probar la clave» de Integraciones › «Cotizaciones · EODHD» (activos/activos-financieros).</param>
-    public static IReadOnlyList<IProveedorMantenimiento> Todos(IBaseDatos bd, ICatalogoCuentas cuentas, Financieros.ClienteEodhd? eodhd = null)
+    /// <param name="catastro">Servicio libre del Catastro para «Rellenar desde el Catastro» de «Inmuebles para los modelos».</param>
+    public static IReadOnlyList<IProveedorMantenimiento> Todos(IBaseDatos bd, ICatalogoCuentas cuentas, Financieros.ClienteEodhd? eodhd = null, Gestion.IConsultaCatastro? catastro = null)
     {
         var generador = new GeneradorSubcuentasActivo(bd, cuentas);
-        return [new ProveedorTiposActivo(bd, generador), new ProveedorTiposSubcuentaActivo(bd), new ProveedorPlantillasSubcuentasActivo(bd, generador), new ProveedorInmueblesModelos(bd),
+        return [new ProveedorTiposActivo(bd, generador), new ProveedorTiposSubcuentaActivo(bd), new ProveedorPlantillasSubcuentasActivo(bd, generador), new ProveedorInmueblesModelos(bd, catastro),
             new ProveedorConexionCotizaciones(bd, eodhd)];
     }
 

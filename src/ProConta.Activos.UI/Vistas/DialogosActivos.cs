@@ -100,6 +100,47 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         return d.ShowDialog() == true;
     }
 
+    /// <summary>«Rellenar desde el Catastro»: una fila por dato con su casilla, lo que hay y lo que dice el Catastro; Cancelar y «Rellenar lo marcado».</summary>
+    public IReadOnlyList<string>? ElegirDatosCatastro(string titulo, string explicacion, IReadOnlyList<CambioCatastro> cambios)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 760 };
+        panel.Children.Add(new TextBox { Text = explicacion, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, BorderThickness = new Thickness(0),
+            Background = System.Windows.Media.Brushes.Transparent, Margin = new Thickness(0, 0, 0, 10), ToolTip = "Puedes seleccionarlo y copiarlo" });
+        var rejilla = new Grid();
+        foreach (var ancho in new[] { 230d, 230d, 24d, 260d }) rejilla.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ancho) });
+        void Celda(UIElement e, int fila, int col) { Grid.SetRow(e, fila); Grid.SetColumn(e, col); rejilla.Children.Add(e); }
+        rejilla.RowDefinitions.Add(new RowDefinition());
+        var apagado = (Style)d.FindResource("Texto.Apagado");
+        Celda(new TextBlock { Text = "Dato", Style = apagado, Margin = new Thickness(0, 0, 8, 4) }, 0, 0);
+        Celda(new TextBlock { Text = "Lo que tienes", Style = apagado, Margin = new Thickness(0, 0, 8, 4) }, 0, 1);
+        Celda(new TextBlock { Text = "Lo que dice el Catastro", Style = apagado, Margin = new Thickness(0, 0, 0, 4) }, 0, 3);
+        var casillas = new List<(CheckBox Casilla, string Campo)>();
+        for (var i = 0; i < cambios.Count; i++)
+        {
+            var c = cambios[i];
+            rejilla.RowDefinitions.Add(new RowDefinition());
+            var casilla = new CheckBox { Content = c.Rotulo, IsChecked = c.Marcado, Margin = new Thickness(0, 3, 8, 3), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = c.Marcado ? "Lo tienes vacío: se rellena con lo del Catastro" : "Ya tiene un dato: márcalo solo si quieres cambiarlo por el del Catastro" };
+            casillas.Add((casilla, c.Campo));
+            Celda(casilla, i + 1, 0);
+            Celda(new TextBlock { Text = c.Actual.Length == 0 ? "(vacío)" : c.Actual, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 8, 3),
+                VerticalAlignment = VerticalAlignment.Center, Style = c.Actual.Length == 0 ? apagado : null }, i + 1, 1);
+            Celda(new TextBlock { Text = "→", VerticalAlignment = VerticalAlignment.Center }, i + 1, 2);
+            Celda(new TextBlock { Text = c.Catastro, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 3),
+                VerticalAlignment = VerticalAlignment.Center }, i + 1, 3);
+        }
+        panel.Children.Add(rejilla);
+        d.Content = panel;
+        var aceptar = new Button { Content = "Rellenar lo marcado", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Pasa a la ficha los datos marcados. No se guarda nada hasta que pulses Guardar" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) => d.DialogResult = true;
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        return d.ShowDialog() == true ? [.. casillas.Where(x => x.Casilla.IsChecked == true).Select(x => x.Campo)] : null;
+    }
+
     public string? PedirMotivo(string titulo, string explicacion, string textoAceptar)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };

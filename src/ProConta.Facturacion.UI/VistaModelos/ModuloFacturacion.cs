@@ -196,7 +196,7 @@ public sealed class ModuloFacturacion
     public ProConta.Facturacion.Contratos.ServicioContratos? Contratos { get; set; }
 
     /// <summary>Abre la ficha de un activo (para completar los datos del inmueble que le faltan a un contrato). Null, no se ofrece.</summary>
-    public Action<int>? AbrirActivo { get; set; }
+    public Action<int, string?>? AbrirActivo { get; set; }
 
     /// <summary>Abre (o activa) la pestaña Contratos.</summary>
     public void AbrirContratos()

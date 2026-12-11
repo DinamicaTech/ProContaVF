@@ -234,6 +234,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             _primeraCarga = false;
             Avisar(nameof(Apartado), nameof(IndiceApartado), nameof(EnDatos));
             await CargarApartadoAsync();
+            FocoPendiente();
             if (EsFinanciero) _ = ActualizarCotizacionesAsync();
         }
         catch (Exception ex)
@@ -455,6 +456,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             Certificado = i.CertificadoEnergetico ?? "";
             LetraConsumo = i.LetraConsumo ?? "";
             LetraEmisiones = i.LetraEmisiones ?? "";
+            PonerDireccion(i.Direccion);
             SeAmortiza = d.SeAmortiza;
             InicioAmortizacion = TextoFecha(d.InicioAmortizacion);
             Base = Formatos.Numero(d.BaseAmortizable);
@@ -471,7 +473,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         var b = _original ?? new DatosActivo();
         var inmueble = _tipo?.EsInmueble == true
             ? new DatosInmueble(Vacio(_referencia), Importe(_suelo), Importe(_construccion), Porcentaje(_porcentajeConstruccion), Importe(_alquiler), Fecha(_inicioAlquiler), Importe(_tributo),
-                Importe(_superficieUtil), Importe(_superficieConstruida), Vacio(_cedula), Vacio(_certificado), Vacio(_letraConsumo), Vacio(_letraEmisiones))
+                Importe(_superficieUtil), Importe(_superficieConstruida), Vacio(_cedula), Vacio(_certificado), Vacio(_letraConsumo), Vacio(_letraEmisiones), LeerDireccion())
             : b.Inmueble;
         return b with
         {
@@ -510,7 +512,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
                 "Inmueble.PorcentajeConstruccion" => nameof(PorcentajeConstruccion), "Inmueble.AlquilerMensual" => nameof(Alquiler), "Inmueble.TributoMetropolitano" => nameof(Tributo),
                 "Inmueble.SuperficieUtil" => nameof(SuperficieUtil), "Inmueble.SuperficieConstruida" => nameof(SuperficieConstruida), "Inmueble.CedulaHabitabilidad" => nameof(Cedula),
                 "Inmueble.CertificadoEnergetico" => nameof(Certificado), "Inmueble.LetraConsumo" => nameof(LetraConsumo), "Inmueble.LetraEmisiones" => nameof(LetraEmisiones),
-                var c => c,
+                var c => CampoDireccion(c) ?? c,
             }, x.Texto);
         var antes = _errores.Keys.Concat(e.Keys).Distinct().ToList();
         _errores = e;
