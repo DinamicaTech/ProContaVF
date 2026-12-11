@@ -16,7 +16,7 @@ public static class OperativasContabilidad
         new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Asientos", Ruta = "Contabilidad › Asientos", Donde = donde };
 
     private static Operativa T(string id, string t, string d, string c, string tecla, string donde) =>
-        new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Tipologías de asientos", Ruta = "Contabilidad › Tipologías de asientos", Donde = donde };
+        new(id, t, d, AmbitoAtajo.Pantalla, c, tecla) { Pantalla = "Auditoría de asientos", Ruta = "Contabilidad › Auditoría de asientos", Donde = donde };
 
     public static IReadOnlyList<Operativa> Todas { get; } =
     [
@@ -36,7 +36,7 @@ public static class OperativasContabilidad
         M("Mayor.QuitarCuenta", "Quitar del Mayor", "Quita las cuentas seleccionadas del Mayor agrupado", "Una o varias filas", "Supr", "Menú contextual"),
         M("Mayor.VerHistorial", "Ver historial del apunte", "Cambios guardados del apunte: fecha, operador, motivo, campo, antes y después", "Una fila", "", "Menú contextual"),
         M("Mayor.VerFactura", "Ver la factura de venta o de compra", "Abre el PDF de la factura de venta o de compra que generó el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
-        M("Mayor.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas recibidas con la factura del asiento de la fila elegida", "Filas de un asiento", "", "Menú contextual"),
+        M("Mayor.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas de compra con la factura del asiento de la fila elegida", "Filas de un asiento", "", "Menú contextual"),
         M("Mayor.VerLineaN43", "Ir a la línea N43", "Abre Líneas N43 con el movimiento bancario que contabiliza el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
         M("Mayor.IrNominas", "Ir a la importación de nóminas", "Abre Nóminas con la importación que generó el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
         M("Mayor.IrProceso", "Ir al proceso", "Abre la pantalla del proceso que grabó el asiento de la fila", "Filas de un asiento", "", "Menú contextual"),
@@ -52,7 +52,7 @@ public static class OperativasContabilidad
         A("Asientos.Modificar", "Modificar el asiento…", "Abre el asiento para cambiarlo: pide el motivo y solo guarda si cuadra", "Un asiento", "", "Menú contextual"),
         A("Asientos.Base", "Usar como base de uno nuevo…", "Abre un asiento nuevo con las mismas cuentas e importes, sin guardar hasta que lo confirmes", "Un asiento", "", "Menú contextual"),
         A("Asientos.Factura", "Ver la factura de venta o de compra", "Abre el PDF de la factura de venta o de compra que generó este asiento", "Un asiento", "", "Menú contextual"),
-        A("Asientos.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas recibidas con la factura de este asiento elegida", "Un asiento", "", "Menú contextual"),
+        A("Asientos.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas de compra con la factura de este asiento elegida", "Un asiento", "", "Menú contextual"),
         A("Asientos.LineaN43", "Ir a la línea N43", "Abre Líneas N43 con el movimiento bancario que contabiliza este asiento", "Un asiento", "", "Menú contextual"),
         A("Asientos.IrNominas", "Ir a la importación de nóminas", "Abre Nóminas con la importación que generó este asiento", "Un asiento", "", "Menú contextual"),
         A("Asientos.IrProceso", "Ir al proceso", "Abre la pantalla del proceso que grabó este asiento", "Un asiento", "", "Menú contextual"),
@@ -73,7 +73,7 @@ public static class OperativasContabilidad
         T("Tipologias.Contrastar", "Contrastar con ContaSol o ProConta", "Pone debajo el asiento de muestra del otro programa para la misma tipología", "Una forma", "", "Menú contextual"),
         T("Tipologias.VerAsientos", "Ver los asientos en la pantalla Asientos", "Abre la pantalla Asientos con solo los asientos de la forma", "Una forma", "", "Menú contextual"),
         T("Tipologias.Factura", "Ver la factura de venta o de compra", "Abre el PDF de la factura del asiento de muestra", "Una forma", "", "Menú contextual"),
-        T("Tipologias.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas recibidas con la factura del asiento de muestra", "Una forma", "", "Menú contextual"),
+        T("Tipologias.IrFactura", "Ir a la factura de venta o de compra", "Abre Facturación o Compras › Facturas de compra con la factura del asiento de muestra", "Una forma", "", "Menú contextual"),
         T("Tipologias.LineaN43", "Ir a la línea N43", "Abre Líneas N43 con el movimiento bancario del asiento de muestra", "Una forma", "", "Menú contextual"),
         T("Tipologias.IrNominas", "Ir a la importación de nóminas", "Abre Nóminas con la importación del asiento de muestra", "Una forma", "", "Menú contextual"),
         T("Tipologias.IrProceso", "Ir al proceso", "Abre la pantalla del proceso que grabó el asiento de muestra", "Una forma", "", "Menú contextual"),

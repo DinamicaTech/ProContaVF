@@ -104,7 +104,7 @@ public sealed class EnlacesOrigenAsiento(IDocumentosOrigenAsiento documentos, Ac
                 "Abre el PDF de la factura de compra que generó este asiento",
                 VerFacturaCompra is null ? "No disponible aquí" : sin, () => VerFacturaAsync(idAsiento, venta: false)));
             opciones.Add(new(TipoOpcionOrigen.IrFactura, "Ir a la factura de compra",
-                "Abre Compras › Facturas recibidas con la factura de este asiento elegida",
+                "Abre Compras › Facturas de compra con la factura de este asiento elegida",
                 IrFacturaCompra is null ? "No disponible aquí" : sin, () => IrFacturaAsync(idAsiento, venta: false)));
         }
         if (origen == OrigenesDiario.Bancos || d.TieneLineaN43)

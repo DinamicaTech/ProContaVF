@@ -119,8 +119,8 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
     }
 
     // ---------- pestaña ----------
-    public string Titulo => "Facturas pendientes de recibir";
-    public string Ayuda => $"Facturas pendientes de recibir de {_ctx.RazonSocial} · {_ctx.Trabajo.Ejercicio}";
+    public string Titulo => "Provisión facturas";
+    public string Ayuda => $"Provisión de facturas pendientes de recibir de {_ctx.RazonSocial} · {_ctx.Trabajo.Ejercicio}";
     public string Icono => "doc";
     public bool TieneCambios => false;
     public bool GuardadoFallido => false;

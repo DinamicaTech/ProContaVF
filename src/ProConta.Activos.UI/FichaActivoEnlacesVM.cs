@@ -22,7 +22,7 @@ public sealed record OpcionEjercicioFiltro(int? Ejercicio, string Texto)
 public sealed record FilaCompraActivoVM(string Fecha, string Numero, string Proveedor, string Concepto, string Base, string Iva, string Total, string Estado,
     ICommand? AbrirCommand) : IFilaAbrible
 {
-    public string Ayuda => AbrirCommand is null ? "" : "Doble clic: abre la factura de compra en Compras › Facturas recibidas";
+    public string Ayuda => AbrirCommand is null ? "" : "Doble clic: abre la factura de compra en Compras › Facturas de compra";
 }
 
 /// <summary>Una factura programada del apartado Ventas.</summary>

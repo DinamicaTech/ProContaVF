@@ -22,6 +22,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 13:20 · Probado por el propietario en producción (2026-12-10 13:06, «Ok, probado»). Las dos tablas pasan a ser la tabla común de ProConta (columnas que se redimensionan, ordenan, mueven y exportan, con su ancho guardado por operador) y su alto se reparte según sus filas: la que no tiene filas no ocupa sitio y, con filas en las dos, cada una ocupa su parte (entre un cuarto y tres cuartos).
 - 2026-12-10 13:12 · Validado por el propietario tras probar en producción la numeración y los ajustes de las tablas (2026-12-10 13:10).
 - 2026-12-11 10:20 · Para compras/facturas-pendientes-desde-banco (2026-12-11 10:20): `PagosSinCasar.Buscar` numera una subcuenta 40/41 en memoria con el emparejador (sin grabar) y devuelve sus pagos con línea N43 sin casar (sin número o con uno que no es de ninguna factura de la subcuenta), cada uno con las facturas sin pagar que lo cubren, repartidas por orden de fecha (de 365 días antes a 60 después del pago). Las plataformas no dan ninguno. `MovimientoNumeracion` lleva la línea N43 del asiento. La numeración no cambia.
+- 2026-12-11 11:40 · La opción y la pantalla del proceso pasan a llamarse «Conciliar N43 con facturas» (plataforma/contenedor 2026-12-11 11:40). El botón «Numerar facturas…» del Mayor no cambia.
 
 ## Requirements
 - 2026-12-10 10:32 · Se trata de conciliar los apuntes del mayor entre ellos, para lo cual nos basamos en el número de factura (Documento) que se asignará al apunte de pago (una línea N43).
@@ -38,6 +39,7 @@ Lógica en `src/ProConta.Contabilidad/Mayor/Numeracion` (`EmparejadorFacturas`, 
 - 2026-12-10 13:06 · Ya de paso, ajustar el alto de la grid inferior (los que no cuadran) si en la grid de arriba hay pocos registros (o ninguno) ya que ahora queda toda una zona vacía desaprovechada.
 - 2026-12-10 13:10 · Ok, probados los dos cambios. Ok!
 - 2026-12-11 09:39 · Derived from compras/facturas-pendientes-desde-banco: decir, sin grabar, qué pagos de las subcuentas 40/41 quedan sin casar con una factura y qué facturas sin pagar los cubren.
+- 2026-12-11 11:40 · Derived from plataforma/contenedor: la opción de menú y la pantalla pasan a llamarse «Conciliar N43 con facturas».
 
 ## Hand-over
 - 2026-12-10 11:30 · Rama `claude/conciliar-mayor-factura`, fusionada en la PR #322, con los ajustes de las tablas en la PR #327; validado en producción el 2026-12-10. Copia de pruebas `C:\Docs\ProContaVF-validacion\copias-conciliar-mayor\ProConta-conciliar-mayor-02.accdb` (copia de producción del 5/12 actualizada al esquema 114, sin numerar todavía).

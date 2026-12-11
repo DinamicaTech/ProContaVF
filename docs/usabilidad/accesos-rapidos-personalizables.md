@@ -24,6 +24,7 @@ Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/Acc
 
 - 2026-12-04 16:10 · Hecho (rama claude/project-thread-z5hniv): migración 20261204_1500_ACCESOS_RAPIDOS al final del catálogo (esquema 100 en la rama; si otra rama con esquema se fusiona antes, pasa al siguiente libre al mezclar main). La opción marcable es la que no tiene hijas en el menú y abre algo; si sale en dos sitios, el acceso usa la ruta y el icono del menos profundo (Líneas N43 en Bancos, Nóminas en su área). La tabla enlaza con OperadoresSeguridad sin borrado en cascada: los operadores no se borran, se desactivan. Compilado y probado en el equipo del propietario: 521 pruebas de las áreas tocadas bien (la batería completa queda pendiente porque toca código compartido); comprobado en pantalla añadir, abrir, Alt+1, mover, quitar, «Más» con la ventana estrecha y que siguen al volver a entrar.
 - 2026-12-04 18:05 · Validado por el propietario (PR #266).
+- 2026-12-11 11:40 · Como el acceso se guarda por el título de la opción, al leer los de un operador se traducen los nombres antiguos de las opciones renombradas el 2026-12-11 (plataforma/contenedor) a los nuevos y se guardan así; las dos opciones de facturas pendientes de Compras quedan en una.
 
 ## Requirements
 - 2026-12-04 14:25 · Poder marcar ciertas opciones de menú como con acceso rápido (botón derecho) y que eso muestre un acceso en la barra de arriba (Ejercicio, trimestre activo, etc.).
@@ -35,3 +36,4 @@ Maqueta v1 aceptada por el propietario (2026-12-04 14:45): `sources/maquetas/Acc
 - 2026-12-04 14:45 · Adelante
 - 2026-12-04 17:33 · Ya puedes fusionar
 - 2026-12-04 18:05 · Probado. Todo perfecto.
+- 2026-12-11 11:40 · Derived from plataforma/contenedor: los accesos guardados con el nombre antiguo de una opción renombrada siguen funcionando.

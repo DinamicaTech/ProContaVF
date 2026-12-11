@@ -120,7 +120,7 @@ public static class ControlesGestoria
                 "del trimestre el apunte sin registro en el libro (asiento manual con IVA) o el registro sin apunte, y corrígelo en el Diario.", Tolerancia: 0.01m));
             c.Add(new($"Libro de IVA soportado frente a las 472 · {q.Trimestre}T", q.LibroSoportado, q.Cuentas472, ReglaControl.Igual, EstadoControl.Revisar,
                 "Cuotas del libro de soportado frente al saldo de las 472 (sin la liquidación). Si no coinciden, busca en el Mayor de las 472 del trimestre el apunte " +
-                "sin registro en el libro o con otro importe, y corrígelo en el Diario o en Compras › Facturas recibidas.", Tolerancia: 0.01m));
+                "sin registro en el libro o con otro importe, y corrígelo en el Diario o en Compras › Facturas de compra.", Tolerancia: 0.01m));
         }
 
         // 4. Bases de emitidas frente al libro de repercutido, por trimestre.

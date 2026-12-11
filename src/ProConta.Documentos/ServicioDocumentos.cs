@@ -423,7 +423,7 @@ public sealed partial class ServicioDocumentos
     /// <summary>Qué le falta a un documento de la bandeja para archivarlo, en palabras.</summary>
     public static string QueFalta(DocumentoListado d)
     {
-        if (d.Confianza == Confianza.FacturaCompra) return "es una factura de compra; regístrala en Compras › Facturas recibidas.";
+        if (d.Confianza == Confianza.FacturaCompra) return "es una factura de compra; regístrala en Compras › Facturas de compra.";
         var falta = new List<string>();
         if (string.IsNullOrWhiteSpace(d.Tipo)) falta.Add("el tipo");
         if (d.FechaDocumento is null) falta.Add("la fecha");

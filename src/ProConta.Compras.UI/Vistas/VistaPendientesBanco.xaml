@@ -15,7 +15,7 @@
     </Style>
     <ContextMenu x:Key="Menu.PendientesBanco">
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.CopiarDatos}" Header="Copiar datos para pedir la factura" Command="{Binding CopiarDatosCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Copia la fecha, el importe, el banco, la referencia y el texto del banco de las líneas seleccionadas, para pegarlos en el correo al proveedor" />
+                ToolTip="Copia los datos de las filas seleccionadas (del cargo: fecha, importe, banco, referencia y texto del banco; del periodo recurrente: proveedor, periodo e importe aproximado), para pegarlos en el correo al proveedor" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.Enlazar}" Header="Enlazar con la factura encontrada" Command="{Binding EnlazarCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Enlaza la factura de compra del mismo importe que se ha encontrado con la línea, como «Buscar por importe» (solo con una seleccionada que tenga factura encontrada)" />
@@ -23,9 +23,11 @@
                 ToolTip="Abre Líneas N43 con las líneas seleccionadas y su «Buscar por importe…», para elegir la factura a mano" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AbrirFicha}" Header="Abrir la ficha del proveedor" Command="{Binding AbrirFichaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre la ficha del tercero que coincide con el emisor (solo con una seleccionada que tenga tercero)" />
+                ToolTip="Abre la ficha del proveedor (solo con una seleccionada que tenga tercero). En Roles › Proveedor › «Facturas periódicas» se fija su periodicidad o se quita del control de recurrentes" />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AbrirPdf}" Header="Abrir el PDF de su última factura" Command="{Binding AbrirPdfCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre con el visor de Windows el PDF de la última factura de compra del proveedor, para ver cómo y a quién la pide (solo con una seleccionada)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerFactura}" Header="Ver su última factura en Facturas de compra" Command="{Binding VerFacturaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Compras › Facturas de compra con la última factura del proveedor a la vista (solo con una seleccionada)" />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AltaProveedor}" Header="Dar de alta el proveedor…" Command="{Binding AltaProveedorCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Da de alta como acreedor (410) al emisor del banco con el nombre y el NIF leídos, que puedes corregir (solo con una seleccionada sin tercero)" />
       <Separator />
@@ -40,6 +42,10 @@
                 ToolTip="Marca las líneas seleccionadas, o todo lo de su emisor como regla, como que no necesitan factura, con el motivo. Se deshace con «Volver a esperar factura»" />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VolverAEsperar}" Header="Volver a esperar factura" Command="{Binding VolverAEsperarCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Quita la marca de «No necesita factura» de las líneas seleccionadas; si las quita una regla del emisor, las marca como que sí esperan factura" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.NoLlegara}" Header="No llegará" Command="{Binding NoLlegaraCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Descarta los periodos recurrentes seleccionados (sin cargo del banco): pasan a «No necesita factura» y dejan de contar en Inicio, con tu nombre y la hora. Se deshace con «Volver a esperarla»" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VolverAEsperarla}" Header="Volver a esperarla" Command="{Binding VolverAEsperarlaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Quita el descarte de los periodos recurrentes seleccionados que dijiste que no llegarían: vuelven a salir como pendientes" />
     </ContextMenu>
     <Style x:Key="Fila" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
       <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
@@ -68,6 +74,9 @@
     <pc:Atajo Id="PendientesBanco.VerAsiento" Command="{Binding VerAsientoCommand}" />
     <pc:Atajo Id="PendientesBanco.NoNecesita" Command="{Binding NoNecesitaCommand}" />
     <pc:Atajo Id="PendientesBanco.VolverAEsperar" Command="{Binding VolverAEsperarCommand}" />
+    <pc:Atajo Id="PendientesBanco.VerFactura" Command="{Binding VerFacturaCommand}" />
+    <pc:Atajo Id="PendientesBanco.NoLlegara" Command="{Binding NoLlegaraCommand}" />
+    <pc:Atajo Id="PendientesBanco.VolverAEsperarla" Command="{Binding VolverAEsperarlaCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -78,12 +87,12 @@
           <Button Content="Reglas aprendidas…" Style="{StaticResource Boton}" Command="{Binding ReglasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTip="Emisores que marcaste «No necesita factura» para todo lo suyo: revisarlos o quitarlos" />
           <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Margin="0,0,8,0" VerticalAlignment="Center"
-                  ToolTip="Guarda en Excel las líneas que se ven, con las mismas columnas, para reclamarlas o enviarlas" />
+                  ToolTip="Guarda en Excel las filas que se ven, con las mismas columnas, para reclamarlas o enviarlas" />
           <Button Content="Refrescar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
-                  ToolTip="Vuelve a leer los movimientos del banco y a clasificarlos (F5)" />
+                  ToolTip="Vuelve a leer los movimientos del banco y las facturas de compra, y a clasificarlos (F5)" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Facturas pendientes desde el banco" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="Facturas pendientes" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
         </StackPanel>
       </DockPanel>
@@ -94,14 +103,14 @@
       <WrapPanel>
         <TextBlock Text="Buscar" Style="{StaticResource Etiqueta.Filtro}" />
         <TextBox Width="220" Margin="0,0,14,0" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar texto" VerticalContentAlignment="Center"
-                 ToolTip="Busca en el texto del banco, el emisor, el tercero y el importe" />
+                 ToolTip="Busca en el texto del banco, el emisor, el tercero o proveedor y el importe" />
         <ComboBox Width="110" Margin="0,0,10,0" ItemsSource="{Binding Ejercicios}" SelectedItem="{Binding Ejercicio}" AutomationProperties.Name="Ejercicio"
-                  ToolTip="Solo los cargos de ese ejercicio (por la fecha contable del movimiento), o los de los dos" />
-        <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" AutomationProperties.Name="Banco" ToolTip="Solo los cargos de ese banco" />
+                  ToolTip="Solo lo de ese ejercicio (los cargos por la fecha contable del movimiento, los recurrentes por el mes en que se esperaba la factura), o lo de los dos" />
+        <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" AutomationProperties.Name="Banco" ToolTip="Solo los cargos de ese banco (quita los periodos recurrentes sin cargo)" />
         <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Contables}" SelectedItem="{Binding Contable}" AutomationProperties.Name="Situación contable"
-                  ToolTip="Sin contabilizar, aparcados en la 555 de su banco, pagados a la subcuenta de un proveedor sin casar con ninguna de sus facturas, o todos" />
+                  ToolTip="Cargos sin contabilizar, aparcados en la 555 de su banco o pagados a la subcuenta de un proveedor sin casar con ninguna de sus facturas; periodos recurrentes sin cargo en el banco; o todo" />
         <ComboBox Width="140" Margin="0,0,14,0" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" AutomationProperties.Name="Tipo"
-                  ToolTip="Tipo de movimiento leído del banco: recibo, transferencia, tarjeta, cargo…" />
+                  ToolTip="Tipo de movimiento leído del banco: recibo, transferencia, tarjeta, cargo… (quita los periodos recurrentes sin cargo)" />
         <TextBlock Text="Desde" Style="{StaticResource Etiqueta.Filtro}" />
         <TextBox Width="100" Margin="0,0,10,0" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Desde"
                  ToolTip="Fecha de operación desde (dd/mm/aaaa); se aplica al salir del campo" />
@@ -144,6 +153,7 @@
           <TextBlock Text="{Binding DetalleTitulo}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
           <TextBlock Text="{Binding DetalleSituacion}" Style="{StaticResource Texto.Apagado}" Margin="0,2,0,8" />
 
+          <StackPanel Visibility="{Binding DetalleEsBanco, Converter={StaticResource Visible}}">
           <TextBlock Text="Texto del banco" Style="{StaticResource Texto.Seccion}" Margin="0,4,0,4" />
           <Border Background="{StaticResource Pincel.Fondo2}" Padding="8,6" CornerRadius="3">
             <TextBox Text="{Binding DetalleTexto, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Height="Auto" Padding="0" FontFamily="Consolas" FontSize="12"
@@ -176,16 +186,17 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Text="{Binding DetalleRegla}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,4,0,0" />
+          </StackPanel>
+
+          <StackPanel Visibility="{Binding DetalleRecurrente, Converter={StaticResource Visible}}">
+            <TextBlock Text="Factura recurrente" Style="{StaticResource Texto.Seccion}" Margin="0,10,0,4" />
+            <TextBlock Text="{Binding DetalleRecurrenteTexto}" Style="{StaticResource Detalle.Texto}" />
+          </StackPanel>
 
           <TextBlock Text="Proveedor" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
           <TextBlock Text="{Binding DetalleProveedor}" Style="{StaticResource Detalle.Texto}" />
           <TextBlock Text="{Binding DetalleUltima}" Style="{StaticResource Detalle.Texto}" />
           <TextBlock Text="{Binding DetalleCorreo}" Style="{StaticResource Detalle.Texto}" />
-          <Border Background="{StaticResource Pincel.AzulSuave}" CornerRadius="3" Padding="6,2" Margin="0,4,0,0" HorizontalAlignment="Left"
-                  Visibility="{Binding DetalleRecurrente, Converter={StaticResource Visible}}"
-                  ToolTip="El proveedor sale también en Compras › Facturas recurrentes pendientes: no lo persigas dos veces">
-            <TextBlock Text="recurrente" />
-          </Border>
           <TextBlock Text="{Binding DetalleEncontrada}" Style="{StaticResource Detalle.Texto}" Foreground="{StaticResource Pincel.Azul}" />
 
           <TextBlock Text="Datos para pedir la factura" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
@@ -200,31 +211,33 @@
     <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Refrescar" ComandoAccion="{Binding RefrescarCommand}">
       <Grid Margin="10,8,10,8">
         <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" ClavePreferencias="compras.pendientes-banco"
-                          TituloExportacion="Facturas pendientes desde el banco" IsReadOnly="True" pc:SeleccionMarcada.Activa="True"
-                          AutomationProperties.Name="Facturas pendientes desde el banco" HorizontalScrollBarVisibility="Auto"
+                          TituloExportacion="Facturas pendientes" IsReadOnly="True" pc:SeleccionMarcada.Activa="True"
+                          AutomationProperties.Name="Facturas pendientes" HorizontalScrollBarVisibility="Auto"
                           ContextMenu="{StaticResource Menu.PendientesBanco}" RowStyle="{StaticResource Fila}">
           <pc:TablaProConta.Columns>
             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="102" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
-                                pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de operación del cargo" />
+                                pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de operación del cargo; en un periodo recurrente, la fecha en que se esperaba la factura" />
+            <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen"
+                                pc:TablaProConta.Ayuda="Banco: un cargo que espera su factura. Recurrente: un periodo de un proveedor mensual, bimestral o trimestral sin factura ni cargo en el banco" />
             <DataGridTextColumn Header="Banco" Binding="{Binding Banco}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="banco"
                                 pc:TablaProConta.Ayuda="Cuenta bancaria del extracto" />
             <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo"
                                 pc:TablaProConta.Ayuda="Tipo de movimiento leído del código N43 y del texto: recibo, transferencia, tarjeta, cargo, reintegro…" />
-            <DataGridTextColumn Header="Emisor según el banco" Binding="{Binding Emisor}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="emisor"
-                                pc:TablaProConta.Ayuda="Quién cobra, leído del texto del banco (en PayPal, el del final del texto)" />
+            <DataGridTextColumn Header="Emisor" Binding="{Binding Emisor}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="emisor"
+                                pc:TablaProConta.Ayuda="Quién cobra, leído del texto del banco (en PayPal, el del final del texto); en un periodo recurrente, el proveedor" />
             <DataGridTextColumn Header="Tercero" Binding="{Binding Tercero}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tercero"
                                 pc:TablaProConta.Ayuda="Proveedor o acreedor que coincide por NIF o nombre; vacío, ninguno" />
             <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" SortMemberPath="ImporteOrden" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" pc:TablaProConta.RutaExportar="ImporteOrden"
-                                pc:TablaProConta.Ayuda="Importe del cargo" />
+                                pc:TablaProConta.Ayuda="Importe del cargo; en un periodo recurrente, el de su última factura (aproximado)" />
             <DataGridTextColumn Header="Situación" Binding="{Binding SituacionTexto}" Width="200" ElementStyle="{StaticResource Celda.Situacion}" pc:TablaProConta.Clave="situacion"
-                                pc:TablaProConta.Ayuda="Falta factura, Probable, Factura encontrada sin enlazar o No necesita factura; «recurrente» si el proveedor sale en Facturas recurrentes pendientes" />
-            <DataGridTextColumn Header="Confianza" Binding="{Binding Confianza}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
-                                pc:TablaProConta.Clave="confianza" pc:TablaProConta.Ayuda="Suma de los puntos de las pistas, de 0 a 100: 60 o más, falta factura; de 20 a 59, probable" />
+                                pc:TablaProConta.Ayuda="Falta factura, Probable, Factura encontrada sin enlazar o No necesita factura (o No llegará); «recurrente» si es la factura de un periodo de un proveedor recurrente" />
+            <DataGridTextColumn Header="Confianza" Binding="{Binding ConfianzaTexto}" SortMemberPath="Confianza" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                pc:TablaProConta.Clave="confianza" pc:TablaProConta.Ayuda="Suma de los puntos de las pistas de un cargo, de 0 a 100: 60 o más, falta factura; de 20 a 59, probable. Vacía en los periodos recurrentes" />
             <DataGridTextColumn Header="Pista principal" Binding="{Binding Pista}" Width="1.3*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pista"
                                 pc:TablaProConta.Ayuda="La pista que más pesa; todas, con sus puntos, en el detalle" />
             <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
-                                pc:TablaProConta.Ayuda="Sin contabilizar, aparcada con asiento en la 555 de partidas pendientes de su banco, o pagada a la subcuenta de un proveedor sin casar con ninguna de sus facturas" />
+                                pc:TablaProConta.Ayuda="Sin contabilizar, aparcada con asiento en la 555 de partidas pendientes de su banco, pagada a la subcuenta de un proveedor sin casar con ninguna de sus facturas, o sin cargo en el banco (periodo recurrente)" />
           </pc:TablaProConta.Columns>
         </pc:TablaProConta>
       </Grid>

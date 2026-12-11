@@ -23,7 +23,7 @@
         <MenuItem InputGestureText="{pc:Tecla Documentos.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Copia al portapapeles la ruta completa del fichero (solo con uno seleccionado)" />
         <Separator />
-        <MenuItem InputGestureText="{pc:Tecla Documentos.EnviarCompras}" Header="Enviar a Facturas recibidas…" Command="{Binding EnviarComprasCommand}" ToolTipService.ShowOnDisabled="True"
+        <MenuItem InputGestureText="{pc:Tecla Documentos.EnviarCompras}" Header="Enviar a Facturas de compra…" Command="{Binding EnviarComprasCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Para las facturas de compra que se han colado: las copia a la carpeta de facturas del ejercicio para que Compras las registre, y las quita de aquí" />
         <MenuItem InputGestureText="{pc:Tecla Documentos.Eliminar}" Header="Quitar de la bandeja…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Quita los seleccionados de «Por clasificar» y manda su copia a la papelera de Windows" />
@@ -191,10 +191,10 @@
                             </TextBlock.Style>
                           </TextBlock>
                         </Button>
-                        <Button DockPanel.Dock="Right" Content="Enviar a Facturas recibidas" Style="{StaticResource Boton.Pequeno}"
+                        <Button DockPanel.Dock="Right" Content="Enviar a Facturas de compra" Style="{StaticResource Boton.Pequeno}"
                                 Command="{Binding DataContext.EnviarCompraFilaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                 Visibility="{Binding EsCompra, Converter={StaticResource Visible}}"
-                                ToolTip="La copia a la carpeta de facturas de compra del ejercicio, donde la recoge Compras › Facturas recibidas, y la quita de aquí" />
+                                ToolTip="La copia a la carpeta de facturas de compra del ejercicio, donde la recoge Compras › Facturas de compra, y la quita de aquí" />
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Vinculos.Lectura}" Focusable="False" ClipToBounds="True" VerticalAlignment="Center" />
                       </DockPanel>
                     </DataTemplate>

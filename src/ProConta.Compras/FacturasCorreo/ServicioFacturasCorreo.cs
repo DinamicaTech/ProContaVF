@@ -246,8 +246,8 @@ public sealed class ServicioFacturasCorreo(
             p.IdRegistro = reg.IdRegistro;
             p.Estado = _traidas.ContainsKey(md5) ? EstadoPdfCorreo.Traida : EstadoPdfCorreo.YaRegistrada;
             p.Nota = p.Estado == EstadoPdfCorreo.Traida
-                ? "Traída: registrada en Facturas recibidas sin contabilizar. Revísala y contabilízala allí."
-                : $"Ya está en Facturas recibidas: {reg.Texto}.";
+                ? "Traída: registrada en Facturas de compra sin contabilizar. Revísala y contabilízala allí."
+                : $"Ya está en Facturas de compra: {reg.Texto}.";
             return;
         }
         if (enCarpetas.Contains(md5))
@@ -287,7 +287,7 @@ public sealed class ServicioFacturasCorreo(
         if (leida.SinTexto)
         {
             p.Estado = EstadoPdfCorreo.SinTexto;
-            p.Nota = "PDF sin texto. No se ha leído para no gastar OCR: al traerlo se lee con el OCR de AWS (coste por página) y se queda en Facturas recibidas para revisar.";
+            p.Nota = "PDF sin texto. No se ha leído para no gastar OCR: al traerlo se lee con el OCR de AWS (coste por página) y se queda en Facturas de compra para revisar.";
         }
         else if (l.Total is null || (l.Nif is null && l.Numero is null) || !leida.PareceFactura)
         {
@@ -450,7 +450,7 @@ public sealed class ServicioFacturasCorreo(
             {
                 p.IdRegistro = id;
                 p.Estado = EstadoPdfCorreo.Traida;
-                p.Nota = "Traída: registrada en Facturas recibidas sin contabilizar. Revísala y contabilízala allí.";
+                p.Nota = "Traída: registrada en Facturas de compra sin contabilizar. Revísala y contabilízala allí.";
                 if (p.Md5 is { } md5) _traidas[md5] = id;
                 resultado.Add(new PdfTraido(p, true, r.Explicacion));
             }

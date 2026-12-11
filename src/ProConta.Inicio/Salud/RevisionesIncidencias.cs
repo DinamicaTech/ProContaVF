@@ -462,9 +462,9 @@ public sealed class RevisionComprasDuplicadas : IRevisionSalud
         return HallazgosSalud.De(new ElementoSalud("compras-duplicadas", TipoSalud.Aviso, GravedadSalud.Aviso,
             $"{N(grupos.Count, "posible compra duplicada", "posibles compras duplicadas")}",
             $"{detalle}. Pueden ser correctas: revísalas antes de tocar nada.",
-            null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas recibidas"), "compras/factura-compra",
+            null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas de compra"), "compras/factura-compra",
             "Hay facturas de compra del ejercicio del mismo proveedor, con el mismo total, fechas a menos de 7 días y número distinto (sin las marcadas como duplicadas).",
-            "En Compras › Facturas recibidas, compara los PDF: si una sobra, márcala como duplicada; si las dos son correctas (dos servicios iguales), no hagas nada. " +
+            "En Compras › Facturas de compra, compara los PDF: si una sobra, márcala como duplicada; si las dos son correctas (dos servicios iguales), no hagas nada. " +
             "Este aviso solo informa y sigue mientras se cumpla la condición.")
         { Cantidad = n });
     }

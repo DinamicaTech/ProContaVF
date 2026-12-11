@@ -26,15 +26,15 @@
       <Setter Property="FontFamily" Value="Consolas" />
     </Style>
     <ContextMenu x:Key="Menu.FacturasCorreo">
-      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.Traer}" Header="Traer a Facturas recibidas" Command="{Binding TraerCommand}" ToolTipService.ShowOnDisabled="True" FontWeight="SemiBold"
-                ToolTip="Registra los PDF seleccionados en Facturas recibidas, sin contabilizar, tras confirmar. Solo los que están por revisar" />
+      <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.Traer}" Header="Traer a Facturas de compra" Command="{Binding TraerCommand}" ToolTipService.ShowOnDisabled="True" FontWeight="SemiBold"
+                ToolTip="Registra los PDF seleccionados en Facturas de compra, sin contabilizar, tras confirmar. Solo los que están por revisar" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.VerPdf}" Header="Ver PDF" Command="{Binding VerPdfCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el PDF con el visor de Windows (también con doble clic; solo con uno seleccionado)" />
       <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.VerCorreo}" Header="Ver el correo completo…" Command="{Binding VerCorreoCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Enseña el correo del que viene el PDF: remitente, destinatarios, asunto, texto y adjuntos (solo con uno seleccionado)" />
       <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.AbrirRegistrada}" Header="Abrir la factura registrada" Command="{Binding AbrirRegistradaCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre Facturas recibidas con la factura de ese PDF (solo en Ya registrada, Traída o Posible duplicada)" />
+                ToolTip="Abre Facturas de compra con la factura de ese PDF (solo en Ya registrada, Traída o Posible duplicada)" />
       <MenuItem InputGestureText="{pc:Tecla FacturasCorreo.CopiarRuta}" Header="Copiar la ruta del PDF" Command="{Binding CopiarRutaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Copia la ruta del PDF en el disco de QuickMail (solo con uno seleccionado)" />
       <Separator />
@@ -89,7 +89,7 @@
           <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarExcelCommand, ElementName=Tabla}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTip="Guarda en Excel los PDF que se ven, con las mismas columnas" />
           <Button Content="Buscar de nuevo" Style="{StaticResource Boton.Primario}" Command="{Binding BuscarCommand}" VerticalAlignment="Center"
-                  ToolTip="Vuelve a preguntar a QuickMail por los correos del ejercicio con PDF y a compararlos con Facturas recibidas (F5)" />
+                  ToolTip="Vuelve a preguntar a QuickMail por los correos del ejercicio con PDF y a compararlos con Facturas de compra (F5)" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Facturas en el correo" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -138,7 +138,7 @@
             <TextBlock Text="{Binding ResumenPdf}" Style="{StaticResource Resumen.Cifra}" />
             <TextBlock Text="PDF distintos" Style="{StaticResource Texto.Apagado}" />
           </StackPanel>
-          <StackPanel Margin="0,0,28,0" ToolTip="El mismo PDF ya está en Facturas recibidas o en la carpeta de compras">
+          <StackPanel Margin="0,0,28,0" ToolTip="El mismo PDF ya está en Facturas de compra o en la carpeta de compras">
             <TextBlock Text="{Binding ResumenRegistrados}" Style="{StaticResource Resumen.Cifra}" Foreground="{StaticResource Pincel.Verde}" />
             <TextBlock Text="ya registrados" Style="{StaticResource Texto.Apagado}" />
           </StackPanel>
@@ -251,7 +251,7 @@
               <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding DetalleTotal, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontWeight="SemiBold" />
               <TextBlock Grid.Row="8" Text="Confianza" Style="{StaticResource Detalle.Etiqueta}" />
               <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding DetalleConfianza, Mode=OneWay}" Style="{StaticResource Detalle.Valor}"
-                       ToolTip="Cuánto se fía el lector de lo leído; al traerla, se revisa en Facturas recibidas como cualquier PDF" />
+                       ToolTip="Cuánto se fía el lector de lo leído; al traerla, se revisa en Facturas de compra como cualquier PDF" />
             </Grid>
             <TextBlock Text="No se ha leído: mira la nota de abajo." Style="{StaticResource Texto.Apagado}" Visibility="{Binding DetalleLeido, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
             <ItemsControl ItemsSource="{Binding DetalleNotas}" Margin="0,8,0,0">
@@ -267,7 +267,7 @@
             <TextBlock Text="Fichero" Style="{StaticResource Texto.Seccion}" Margin="0,12,0,4" />
             <TextBox Text="{Binding DetalleRuta, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontSize="11" ToolTip="Dónde guarda QuickMail el PDF" />
             <TextBox Text="{Binding DetalleMd5, Mode=OneWay}" Style="{StaticResource Detalle.Valor}" FontFamily="Consolas" FontSize="11"
-                     ToolTip="Huella MD5 del PDF: es la que se compara con Facturas recibidas y con los descartes" />
+                     ToolTip="Huella MD5 del PDF: es la que se compara con Facturas de compra y con los descartes" />
           </StackPanel>
         </ScrollViewer>
       </Grid>

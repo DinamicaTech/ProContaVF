@@ -31,7 +31,7 @@ public sealed class OrigenAsientoCompras : IOrigenAsiento
                 return Resultado<EstadoOrigen>.Fallo(new Error("Compras.CambioBienInversion",
                     $"El gasto de la factura {factura.Numero} no puede pasar de {factura.Gasto} a {nueva} desde el asiento.", $"Asiento {asiento.IdAsiento}",
                     "Entre el grupo 2 y otro grupo cambia si la compra es un bien de inversión, que consta en el libro de IVA y va en otras casillas del 303.",
-                    "Cambia la cuenta de gasto en la propia factura de compra (Compras › Facturas recibidas): rehace el asiento y el libro de IVA."));
+                    "Cambia la cuenta de gasto en la propia factura de compra (Compras › Facturas de compra): rehace el asiento y el libro de IVA."));
         if (nuevas.Count == 1 && apuntesGasto.SetEquals(deGasto.Select(c => c.Orden)))
         {
             var nueva = nuevas[0];

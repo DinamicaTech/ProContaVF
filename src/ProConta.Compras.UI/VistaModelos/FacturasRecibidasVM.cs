@@ -149,7 +149,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña del contenedor ----------
 
-    public string Titulo => "Facturas recibidas";
+    public string Titulo => "Facturas de compra";
     public string Ayuda => Prueba
         ? $"Modo prueba: vuelve a reconocer los PDF de compras de {_s.RazonSocial} y compara con lo grabado, sin guardar nada"
         : $"Facturas de compra de {_s.RazonSocial} en {_s.Trabajo.Ejercicio}: revisión de lo reconocido en los PDF";

@@ -33,12 +33,12 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
         var motivos = MotivosRevision(factura, campos);
         if (motivos.Count > 0)
             return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Revisar, factura.IdRegistro, null,
-                $"{Rotulo(factura)}: registrada en Facturas recibidas, sin contabilizar porque {string.Join("; ", motivos)}. Revísala allí y contabilízala.", campos);
+                $"{Rotulo(factura)}: registrada en Facturas de compra, sin contabilizar porque {string.Join("; ", motivos)}. Revísala allí y contabilízala.", campos);
 
         var exportada = await contabilizador.ExportarAsync(factura, actor, new OpcionesExportacion(Masiva: true));
         if (!exportada.EsCorrecto || exportada.Valor.IdAsiento is null)
             return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Revisar, factura.IdRegistro, null,
-                $"{Rotulo(factura)}: registrada, pero no se ha podido contabilizar: {exportada.Error?.Mensaje ?? exportada.Valor.Aviso} Revísala en Facturas recibidas.", campos);
+                $"{Rotulo(factura)}: registrada, pero no se ha podido contabilizar: {exportada.Error?.Mensaje ?? exportada.Valor.Aviso} Revísala en Facturas de compra.", campos);
         return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Procesado, factura.IdRegistro, exportada.Valor.IdAsiento,
             $"{Rotulo(factura)}: registrada y contabilizada (asiento {exportada.Valor.IdAsiento}).", campos);
     }
@@ -53,7 +53,7 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
         var (factura, fallo) = await RegistrarAsync(ctx, rutaPdf, nombre, cancelacion);
         if (factura is null) return fallo!;
         return new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Revisar, factura.IdRegistro, null,
-            $"{Rotulo(factura)}: registrada en Facturas recibidas, sin contabilizar. Revísala allí.", Campos(factura));
+            $"{Rotulo(factura)}: registrada en Facturas de compra, sin contabilizar. Revísala allí.", Campos(factura));
     }
 
     /// <summary>La factura del PDF (la ya registrada con su MD5 o una nueva registrada ahora), o el resultado de error que lo explica.</summary>
@@ -80,7 +80,7 @@ public sealed class ProcesadorFacturasCompraCorreo(IBaseDatos bd, ServicioFactur
         catch (Exception ex) when (ex is not OperationCanceledException and not ExcepcionDatos)
         {
             return (null, new ResultadoFacturaRecibida(EstadoAdjuntoRecibido.Error, null, null,
-                $"No he podido leer el PDF. {ServicioFacturasCompra.CausaLecturaPdf(ex).Causa} Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas recibidas.", []));
+                $"No he podido leer el PDF. {ServicioFacturasCompra.CausaLecturaPdf(ex).Causa} Lo he dejado en {carpeta.Valor} para que lo recoja el escaneo de Facturas de compra.", []));
         }
         leida.OrigenDocumento = OrigenesDocumento.Email;
         var registrada = await facturas.RegistrarAsync(leida, cancelacion);

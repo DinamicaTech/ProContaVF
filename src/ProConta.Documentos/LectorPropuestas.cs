@@ -57,7 +57,7 @@ public static class LectorPropuestas
         // 2. Factura de compra: se registra en Compras.
         if (EsFacturaCompra(sinAcentos, plano, datos.CifSociedad))
             return new Propuesta(null, BuscarFecha(plano), nombre, [], Confianza.FacturaCompra,
-                "Parece una factura de compra (dice «factura», con base imponible o IVA y total, y el NIF de la empresa). Las facturas de compra se registran en Compras › Facturas recibidas.");
+                "Parece una factura de compra (dice «factura», con base imponible o IVA y total, y el NIF de la empresa). Las facturas de compra se registran en Compras › Facturas de compra.");
 
         // 3. Tipo por palabras clave, modelo citado y tercero por su NIF.
         var tipo = Tipo(sinAcentos);

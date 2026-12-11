@@ -76,8 +76,8 @@ public sealed class NumeracionFacturasVM : ModeloVista, IPestanaTrabajo
     private static string? CuentaDe(object? p) => p switch { FilaNumeroVM f => f.Cuenta, FilaIncoherenciaVM i => i.Cuenta, _ => null };
 
     // ---------- pestaña ----------
-    public string Titulo => "Numerar facturas";
-    public string Ayuda => $"Numerar facturas de {_ctx.RazonSocial} · {_ctx.EjercicioTrabajo}";
+    public string Titulo => "Conciliar N43 con facturas";
+    public string Ayuda => $"Conciliar N43 con facturas de {_ctx.RazonSocial} · {_ctx.EjercicioTrabajo}";
     public string Icono => "book";
     public bool TieneCambios => false;
     public bool GuardadoFallido => false;
@@ -179,7 +179,7 @@ public sealed class NumeracionFacturasVM : ModeloVista, IPestanaTrabajo
             "Un número que ya está puesto, o que alguien puso o borró a mano, no se toca nunca.",
             "No se hace ningún asiento. Cada número queda en el historial del apunte.",
         };
-        if (_dialogos.Preguntar("Numerar facturas", "Se graban exactamente los números de la tabla.", detalles,
+        if (_dialogos.Preguntar("Conciliar N43 con facturas", "Se graban exactamente los números de la tabla.", detalles,
                 new OpcionMensaje("Poner los números", "Graba los números de la tabla", Principal: true), new OpcionMensaje("Cancelar", "No graba nada", Cancelar: true)) != 0)
             return;
         Ocupado = true;

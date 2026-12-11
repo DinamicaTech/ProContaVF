@@ -12,7 +12,7 @@ internal static class ReglasBancos
     public static bool EnUso(BancoSalud b) => b.Activa && b.Cuenta is { Length: > 0 } && (b.ApuntesEnEjercicio || b.SaldoContableCorte != 0);
 
     public static readonly DestinoSalud Lineas = new(PantallaSalud.LineasN43, "Bancos › Líneas N43");
-    public static readonly DestinoSalud Cuentas = new(PantallaSalud.Bancos, "Bancos › Cuentas bancarias");
+    public static readonly DestinoSalud Cuentas = new(PantallaSalud.Bancos, "Bancos › Importar movimientos");
 }
 
 /// <summary>
@@ -131,7 +131,7 @@ public sealed class RevisionExtractoAntiguo : IRevisionSalud
                 $"El último fichero N43 importado de {b.Nombre} ({b.Cuenta}) llega hasta el {Fecha(f)}.", null, ReglasBancos.Cuentas, "norma43",
                 $"La fecha final del último extracto N43 importado de {b.Nombre} tiene más de {Dias} días. Las cuentas marcadas como inversión no se miran, " +
                     $"ni las que no han tenido movimiento (apuntes en el Mayor o movimientos de extracto) en los últimos {MesesSinMovimiento} meses.",
-                "Descarga del banco el fichero Norma 43 (cuaderno 43) de los días que faltan e impórtalo en Bancos › Cuentas bancarias. El aviso desaparece con el extracto al día."));
+                "Descarga del banco el fichero Norma 43 (cuaderno 43) de los días que faltan e impórtalo en Bancos › Importar movimientos. El aviso desaparece con el extracto al día."));
         }
         return new HallazgosSalud(elementos, [], [], []);
     }
@@ -152,9 +152,9 @@ public sealed class RevisionComprasPendientes : IRevisionSalud
         if (p.Numero == 0) return HallazgosSalud.Nada;
         return HallazgosSalud.De(new ElementoSalud("compras-pendientes", TipoSalud.Aviso, GravedadSalud.Atencion, $"{N(p.Numero, "factura de compra", "facturas de compra")} sin contabilizar",
             $"Total {Imp(p.Total)}." + (p.MasAntigua is DateTime f ? $" La más antigua es del {Fecha(f)}." : ""),
-            null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas recibidas"), "compras",
+            null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas de compra"), "compras",
             "Hay facturas de compra del ejercicio registradas y sin contabilizar (sin marcar como duplicadas).",
-            "En Compras › Facturas recibidas, filtra las pendientes, revísalas y contabilízalas (F12). El aviso desaparece cuando no queda ninguna.") { Cantidad = p.Numero, Importe = p.Total });
+            "En Compras › Facturas de compra, filtra las pendientes, revísalas y contabilízalas (F12). El aviso desaparece cuando no queda ninguna.") { Cantidad = p.Numero, Importe = p.Total });
     }
 }
 
@@ -263,12 +263,12 @@ public sealed class RevisionFacturasRecurrentes : IRevisionSalud
         return HallazgosSalud.De(new ElementoSalud("facturas-recurrentes", TipoSalud.Aviso, GravedadSalud.Atencion,
             $"{N(vivas.Count, "factura recurrente sin recibir", "facturas recurrentes sin recibir")}",
             $"{detalle}. Importe estimado {Imp(importe)} (el de la última factura de cada proveedor).",
-            null, new DestinoSalud(PantallaSalud.FacturasRecurrentes, "Compras › Facturas recurrentes pendientes"), "compras/facturas-recurrentes-pendientes",
+            null, new DestinoSalud(PantallaSalud.FacturasRecurrentes, "Compras › Facturas pendientes"), "compras/facturas-recurrentes-pendientes",
             "Un proveedor con al menos 3 facturas seguidas cada 1, 2 o 3 meses en los últimos 12 meses (o con esa periodicidad fijada en su ficha) no tiene " +
             "registrada la factura que tocaba: la fecha de su última factura más su periodo ya ha pasado. No cuentan los periodos marcados «No llegará» ni los " +
             "proveedores con «No controlar» en su ficha.",
-            "Cuando llegue el PDF, regístralo en Compras › Facturas recibidas y el periodo desaparece. Si esa factura no va a llegar, márcala «No llegará» en " +
-            "Compras › Facturas recurrentes pendientes; si el proveedor no factura con regularidad, pon «No controlar» en su ficha (Roles › Proveedor › Facturas periódicas).")
+            "Cuando llegue el PDF, regístralo en Compras › Facturas de compra y el periodo desaparece. Si esa factura no va a llegar, márcala «No llegará» en " +
+            "Compras › Facturas pendientes; si el proveedor no factura con regularidad, pon «No controlar» en su ficha (Roles › Proveedor › Facturas periódicas).")
         { Cantidad = vivas.Count, Importe = importe });
     }
 }

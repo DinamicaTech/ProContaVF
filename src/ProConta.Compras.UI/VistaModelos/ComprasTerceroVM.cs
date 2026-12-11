@@ -150,7 +150,7 @@ public sealed class ComprasTerceroVM : ModeloVista
         foreach (var f in _todas.Where(Cumple)) Filas.Add(f);
         if (Estado != EstadoVista.Error && Estado != EstadoVista.Cargando || _todas.Count > 0)
             Estado = Filas.Count == 0 ? EstadoVista.Vacio : EstadoVista.Contenido;
-        MensajeEstado = _todas.Count == 0 ? "Sus facturas aparecerán aquí al registrarlas en Compras › Facturas recibidas." : "Elige otros ejercicios o cambia la búsqueda para ver más facturas.";
+        MensajeEstado = _todas.Count == 0 ? "Sus facturas aparecerán aquí al registrarlas en Compras › Facturas de compra." : "Elige otros ejercicios o cambia la búsqueda para ver más facturas.";
         Avisar(nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
     }
 

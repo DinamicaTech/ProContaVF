@@ -25,8 +25,8 @@
   <DockPanel Margin="12,10">
     <!-- Cabecera: ejercicios, búsqueda y acción general -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <Button DockPanel.Dock="Right" Content="Ver en Facturas recibidas…" Command="{Binding VerEnRecibidasCommand}"
-              ToolTip="Abre Compras › Facturas recibidas buscando las facturas de este proveedor" />
+      <Button DockPanel.Dock="Right" Content="Ver en Facturas de compra…" Command="{Binding VerEnRecibidasCommand}"
+              ToolTip="Abre Compras › Facturas de compra buscando las facturas de este proveedor" />
       <StackPanel Orientation="Horizontal">
         <TextBlock Text="Ejercicios" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
         <ItemsControl ItemsSource="{Binding Ejercicios}" VerticalAlignment="Center">
@@ -53,8 +53,8 @@
     <!-- Facturas periódicas que faltan -->
     <pc:Nota DockPanel.Dock="Top" Tipo="Aviso" Margin="0,0,0,10" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Ver en Facturas recurrentes pendientes" Command="{Binding VerRecurrentesCommand}" Style="{StaticResource Boton.Enlace}" Margin="12,0,0,0"
-                VerticalAlignment="Center" ToolTip="Abre Compras › Facturas recurrentes pendientes, donde se puede descartar el aviso" />
+        <Button DockPanel.Dock="Right" Content="Ver en Facturas pendientes" Command="{Binding VerRecurrentesCommand}" Style="{StaticResource Boton.Enlace}" Margin="12,0,0,0"
+                VerticalAlignment="Center" ToolTip="Abre Compras › Facturas pendientes en su vista «Recurrentes», donde se puede descartar el aviso con «No llegará»" />
         <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </DockPanel>
     </pc:Nota>
@@ -113,7 +113,7 @@
     <Border Style="{StaticResource Tarjeta}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="12,8">
-          <TextBlock DockPanel.Dock="Right" Text="Doble clic o Intro: abrir en Facturas recibidas · clic derecho: acciones" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+          <TextBlock DockPanel.Dock="Right" Text="Doble clic o Intro: abrir en Facturas de compra · clic derecho: acciones" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
           <TextBlock Text="Facturas recibidas" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
         </DockPanel>
         <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
@@ -127,7 +127,7 @@
             <pc:TablaProConta.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}"
-                          ToolTip="Abre la factura en Compras › Facturas recibidas, donde se cambia, se exporta o se separa (solo con una seleccionada)" />
+                          ToolTip="Abre la factura en Compras › Facturas de compra, donde se cambia, se exporta o se separa (solo con una seleccionada)" />
                 <Separator />
                 <MenuItem Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
                 <MenuItem Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />

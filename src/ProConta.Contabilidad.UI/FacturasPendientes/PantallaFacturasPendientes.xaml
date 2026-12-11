@@ -43,7 +43,7 @@
                   ToolTip="Vuelve a leer los saldos, los cuadres del Mayor y lo grabado, y recalcula la propuesta (F5). Descarta lo cambiado sin confirmar" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Facturas pendientes de recibir" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="Provisión facturas" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0" />
           <Border CornerRadius="{StaticResource Radio.Pastilla}" Padding="8,1" VerticalAlignment="Center" ToolTip="{Binding AyudaEstado}">
             <Border.Style>

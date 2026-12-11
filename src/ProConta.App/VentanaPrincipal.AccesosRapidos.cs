@@ -86,12 +86,31 @@ public partial class VentanaPrincipal
         return orden.Select(id => elegidas[id].Opcion).ToList();
     }
 
+    /// <summary>
+    /// Opciones del menú que han cambiado de nombre (plataforma/contenedor 2026-12-11): el acceso rápido se guarda por el título de la opción,
+    /// así que el guardado con el nombre antiguo se lee con el nuevo. Las dos pantallas de facturas pendientes de Compras son ya una.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> OpcionesRenombradas = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Facturas"] = "Facturas de venta",
+        ["Facturas recibidas"] = "Facturas de compra",
+        ["Facturas recurrentes pendientes"] = "Facturas pendientes",
+        ["Facturas pendientes desde el banco"] = "Facturas pendientes",
+        ["Tipologías de asientos"] = "Auditoría de asientos",
+        ["Numerar facturas"] = "Conciliar N43 con facturas",
+        ["Facturas pendientes de recibir"] = "Provisión facturas",
+        ["Cuentas bancarias"] = "Importar movimientos",
+    };
+
     private async Task CargarAccesosAsync()
     {
         try
         {
-            var ids = await _almacenAccesos!.LeerAsync(_idOperadorAccesos);
+            var leidos = await _almacenAccesos!.LeerAsync(_idOperadorAccesos);
+            var ids = leidos.Select(id => OpcionesRenombradas.GetValueOrDefault(id, id)).Distinct(StringComparer.Ordinal).ToList();
             _accesos!.Cargar(ids);
+            // Los accesos guardados con el nombre antiguo de su opción se guardan ya con el nuevo.
+            if (!leidos.SequenceEqual(ids, StringComparer.Ordinal)) _ = GuardarAccesosAsync();
         }
         catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
         {
