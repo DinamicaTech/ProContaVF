@@ -114,6 +114,7 @@ public sealed class AreaTrabajo : IAnfitrionPestanas, INotifyPropertyChanged
             p.Activa = ReferenceEquals(p.Pantalla, pestana);
             ((FrameworkElement)p.Pantalla.Vista).Visibility = p.Activa ? Visibility.Visible : Visibility.Collapsed;
         }
+        ProConta.UI.Base.Espera.VigilanteEsperas.Pantalla = pestana.Titulo;
         EstadoCambiado();
     }
 

@@ -10,12 +10,19 @@ mockups:
 ## Summary
 Aviso de espera: cuando una pantalla o un proceso tarda más de 2 segundos, una ventanita centrada sobre ProConta dice qué está haciendo el programa y cuánto lleva, y se cierra sola al terminar. Va en su propio hilo de interfaz para que se mueva aunque la ventana principal esté ocupada (la lectura de Access bloquea la ventana).
 Fase 1: un vigilante detecta cualquier espera de más de 2 s, saca el aviso genérico («Trabajando en <pantalla>…») y la anota en un registro de esperas (CSV mensual en Documentos\ProContaVF\Registro de esperas). Fase 2: con lo que diga el registro, mensajes concretos con contador o pasos en los puntos lentos.
-Estado: maqueta v1 pendiente de validar por el propietario; nada programado aún.
+Estado: maqueta v1 aceptada (2026-12-11 19:31); fase 1 programada y pendiente de validar por el propietario. Código en `src/ProConta.UI.Base/Espera` (`VigilanteEsperas`, `VentanaEspera`, `RegistroEsperas`); lo arranca `App.OnStartup`. Fase 2 pendiente: mensajes concretos según el registro.
 
 ## Decisions
 - 2026-12-11 19:30 · Enfoque acordado con el propietario (respuestas 19:27 a la propuesta del hilo): dos fases. Fase 1, aviso común y vigilante que detecta cualquier espera de más de 2 s y la anota; fase 2, mensajes concretos («X de Y», pasos) en los puntos que señale el registro, y propuestas aparte donde la lentitud se arregle barata. Sin botón Cancelar en la fase 1 (cortar a medias una contabilización es arriesgado). El registro de esperas es un fichero en el equipo, sin tocar la BD.
 - 2026-12-11 19:30 · El aviso es una ventana propia en un hilo de interfaz aparte: las lecturas de Access (OleDb) son síncronas aunque se llamen con await, así que la ventana principal no se repinta mientras esperan y un aviso dentro de ella se quedaría congelado (como hoy la barra de «Cargando» de VistaEstado).
 - 2026-12-11 19:30 · Maqueta v1: `sources/maquetas/AvisoEspera/proconta-aviso-espera.html`, artifact https://claude.ai/artifact/W4nqWRrat5bEyofX1Wv4U4. Tres casos: A genérico del vigilante (fase 1), B proceso con contador y barra (contabilizar líneas N43, generar programadas), C cálculo por pasos (modelos tributarios). Aviso blanco centrado sin oscurecer la ventana de detrás, sin botones, con los segundos que lleva. Registro CSV con fecha y hora, pantalla, qué hacía y segundos.
+- 2026-12-11 19:45 · Maqueta v1 aceptada por el propietario («Ok, perfecto», 19:31): aviso blanco centrado sin oscurecer la ventana de detrás, umbral de 2 s, y registro con fecha y hora, pantalla, qué hacía y segundos (sin operador ni equipo).
+- 2026-12-11 19:45 · Fase 1 programada:
+  - Vigilante (`VigilanteEsperas`): un hilo aparte manda cada 200 ms una tarea vacía a la ventana con la prioridad del teclado y el ratón; si pasa más de 2 s sin hacerse, saca el aviso, y al hacerse lo cierra y anota la espera. La duración se mide desde que se mandó la tarea, así que puede quedarse corta en unas décimas.
+  - Texto del aviso: título «Trabajando en <pantalla activa>…» («Trabajando…» si aún no hay pantalla); debajo, por este orden, el texto que se haya puesto en la barra de estado durante la espera (se actualiza en el aviso), «Abriendo la pantalla» si la opción pulsada se llama como la pantalla, «Opción «<opción pulsada>»» o «Un momento, por favor». La pantalla activa la pone el área de pestañas; las opciones pulsadas (botones, opciones de menú, Intro, teclas de función y Ctrl/Alt+tecla) se recogen solas en todas las ventanas.
+  - Aviso (`VentanaEspera`): ventana propia en un hilo de interfaz aparte, sin foco ni botones, que pertenece a la ventana de ProConta que está delante (se centra sobre ella y se esconde con ella); si ProConta no está delante, va centrada en la pantalla y encima de todo.
+  - Registro (`RegistroEsperas`): `Documentos\ProContaVF\Registro de esperas\esperas-aaaa-mm.csv`, punto y coma, UTF-8 con BOM y coma decimal para abrirlo en Excel; columnas «Fecha y hora;Pantalla;Qué hacía;Segundos». Si el fichero está abierto en Excel, las líneas esperan en memoria y se escriben en la siguiente espera.
+  - Lo que no detecta: las esperas en que la ventana sigue respondiendo (trabajos ya hechos en segundo plano, con su propia barra de «Cargando»); no congelan el programa.
 
 ## Requirements
 - 2026-12-11 16:47 · Hay pantallas (por ejemplo, modelos tributarios, facturas pendientes, etc.) y procesos (contabilizar varias líneas N43, generar facturas programadas, etc.) que tardan más de dos segundos. Valorar la posibilidad de una splash screen que informe de lo que está haciendo el programa en el tiempo de espera.
@@ -23,5 +30,6 @@ Estado: maqueta v1 pendiente de validar por el propietario; nada programado aún
 - 2026-12-11 19:27 · answer: ¿enfoque en dos fases, vigilante y registro primero y mensajes concretos después? → Ok
 - 2026-12-11 19:27 · answer: ¿botón Cancelar en el aviso? → Ok (sin Cancelar en la fase 1)
 - 2026-12-11 19:27 · answer: ¿dónde se guarda el registro de esperas? → Ok, sería una especie de LOG (fichero en el equipo)
+- 2026-12-11 19:31 · answer: ¿aspecto del aviso, umbral de 2 s y columnas del registro? → Ok, perfecto
 
 **Aceptación (fase 1):** abrir Modelos tributarios (unos 5 s) muestra el aviso genérico pasados 2 s, con la animación moviéndose y los segundos contando, y se cierra al abrirse la pantalla; una acción rápida no lo muestra; cada espera de más de 2 s deja una línea en el CSV del mes con fecha y hora, pantalla, acción y segundos.
