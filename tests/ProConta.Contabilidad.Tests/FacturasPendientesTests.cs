@@ -184,6 +184,28 @@ public sealed class FacturasPendientesTests
     }
 
     [Fact]
+    public void Las_notas_del_cuadre_van_a_la_fila_y_a_las_notas_del_asiento_solo_de_los_incluidos()
+    {
+        var p = CalculoFacturasPendientes.Calcular(2026, Cfg,
+        [
+            new SubcuentaProveedor("4000050", "Con nota", 121m, true, NotasCuadre: "  Pagado el 20/12;\r\nla factura llega en enero  "),
+            new SubcuentaProveedor("4000051", "Sin nota", 121m, true),
+            new SubcuentaProveedor("4000052", "Excluido con nota", 121m, true, NotasCuadre: "No toca"),
+        ], [new AjusteFacturaPendiente("4000052", true, null)]);
+        Assert.Equal(["Pagado el 20/12;\r\nla factura llega en enero", "", "No toca"], p.Filas.Select(f => f.NotasCuadre));
+        // Los ajustes de la pantalla conservan las notas.
+        Assert.Equal(p.Filas.Select(f => f.NotasCuadre), CalculoFacturasPendientes.Aplicar(p, []).Filas.Select(f => f.NotasCuadre));
+        var lineas = CalculoFacturasPendientes.Notas(p, "Antes del cierre").Split(Environment.NewLine);
+        Assert.Equal(2, lineas.Length);
+        Assert.StartsWith("2 proveedores", lineas[0]);
+        Assert.Contains("Motivo: Antes del cierre", lineas[0]);
+        Assert.Equal("4000050 Con nota: Pagado el 20/12; la factura llega en enero", lineas[1]);
+        // Sin notas en los cuadres, solo el resumen.
+        var sin = CalculoFacturasPendientes.Calcular(2026, Cfg, [new SubcuentaProveedor("4000051", "Sin nota", 121m, true)]);
+        Assert.DoesNotContain(Environment.NewLine, CalculoFacturasPendientes.Notas(sin, null));
+    }
+
+    [Fact]
     public void Las_exclusiones_y_bases_a_mano_se_respetan_y_se_aplican_sin_volver_a_leer()
     {
         var subcuentas = new[]

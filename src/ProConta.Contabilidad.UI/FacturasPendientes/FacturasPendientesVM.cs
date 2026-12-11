@@ -58,6 +58,12 @@ public sealed class FilaProveedorPendienteVM : ModeloVista
     public string Centro { get; }
     public bool Manual => Datos.BaseManual is not null;
 
+    /// <summary>Texto del cuadre del Mayor en una línea (el completo, en <see cref="AyudaNotasCuadre"/>).</summary>
+    public string NotasCuadre => string.Join(" ", Datos.NotasCuadre.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    public string AyudaNotasCuadre => Datos.NotasCuadre.Length == 0
+        ? "Sin texto en el cuadre del Mayor. Escríbelo en el Mayor de la subcuenta (casilla «Cuadrada») para explicar el saldo: va a las notas del asiento."
+        : Datos.NotasCuadre + "\n\nTexto del cuadre del Mayor: va a las notas del asiento, junto a esta subcuenta.";
+
     /// <summary>La casilla: entra en la provisión. Un clic la cambia.</summary>
     public bool Incluido { get => _incluido; set { if (Fijar(ref _incluido, value)) _alCambiar(); } }
 
@@ -114,6 +120,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<FilaProveedorPendienteVM> _filas = [];
     private string? _errorBase;
     private string _motivo = "";
+    private bool _asientoDesplegado;
 
     public FacturasPendientesVM(ContextoFacturasPendientes ctx, IDialogosLiquidacionIva dialogos, Action? alCerrar = null)
     {
@@ -201,7 +208,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
             _propuesta = value;
             Avisar(nameof(Propuesta), nameof(HayPropuesta), nameof(Lineas), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen),
                 nameof(TituloPropuesta), nameof(TextoReversion), nameof(PorQueNoConfirmar), nameof(HayFilas), nameof(PendientesRevisar), nameof(HayPendientesRevisar),
-                nameof(ResumenPendientesRevisar));
+                nameof(ResumenPendientesRevisar), nameof(ResumenAsiento), nameof(HayAsiento));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -231,6 +238,13 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
     public string ResumenPendientesRevisar => _propuesta is not { } p ? ""
         : p.PendientesRevisar.Count == 0 ? "Ningún proveedor ni acreedor tiene saldo deudor a 31/12 sin cuadrar en el Mayor."
         : $"{Formatos.Plural(p.PendientesRevisar.Count, "subcuenta", "subcuentas")} · total {Formatos.Importe(p.TotalPendientesRevisar)}";
+
+    /// <summary>El asiento de ejemplo, plegado por defecto (2026-12-11): con varios proveedores son líneas casi iguales.</summary>
+    public bool AsientoDesplegado { get => _asientoDesplegado; set => Fijar(ref _asientoDesplegado, value); }
+    public bool HayAsiento => _propuesta is { Provision.Count: > 0 };
+
+    public string ResumenAsiento => _propuesta is not { Provision.Count: > 0 } p ? "" :
+        $"Asiento del {Formatos.Fecha(p.Fecha)}: {Formatos.Plural(p.Provision.Count, "apunte", "apuntes")}, {Formatos.Importe(p.TotalDebe)} al Debe y al Haber";
 
     public string TotalDebe => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalDebe);
     public string TotalHaber => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalHaber);

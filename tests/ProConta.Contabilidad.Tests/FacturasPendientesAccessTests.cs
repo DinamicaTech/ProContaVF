@@ -88,14 +88,14 @@ public sealed class FacturasPendientesAccessTests : IDisposable
             Apunte.AlHaber("5720001", 383m)]);
         var r = await motor.GuardarManualesAsync([capital, pagos], _actor, "Datos sintéticos");
         Assert.True(r.EsCorrecto, r.Error?.Mensaje);
-        await CuadrarAsync("4000001", 121m);
+        await CuadrarAsync("4000001", 121m, "Pagado sin factura: llega en enero");
         await CuadrarAsync("4100001", 242m);
         await CuadrarAsync("4000003", -30m);
     }
 
-    private Task CuadrarAsync(string cuenta, decimal saldo) => Bd.EjecutarAsync(s => s.EjecutarAsync(
+    private Task CuadrarAsync(string cuenta, decimal saldo, string? notas = null) => Bd.EjecutarAsync(s => s.EjecutarAsync(
         "INSERT INTO CuadresCuentas (IdSociedadEjercicio, CuentaContable, Cuadrada, Saldo, Notas, Operador, FechaHora) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        9001, cuenta, true, saldo, null, "operador.prueba", new DateTime(2027, 1, 5, 10, 0, 0)));
+        9001, cuenta, true, saldo, notas, "operador.prueba", new DateTime(2027, 1, 5, 10, 0, 0)));
 
     private async Task<(int Id, DateTime Fecha, decimal Debe, decimal Haber, int Apuntes)> AsientoAsync(string proceso, int idEjercicio) =>
         await Bd.EjecutarAsync(async s => await s.ConsultarPrimeroAsync(
@@ -116,6 +116,7 @@ public sealed class FacturasPendientesAccessTests : IDisposable
         Assert.Equal(("6230000", 100m, OrigenBase.UltimaFactura), (p.Filas[0].CuentaGasto, p.Filas[0].Base, p.Filas[0].Origen));
         Assert.Equal(("6299000", 200m, OrigenBase.TipoSupuesto), (p.Filas[1].CuentaGasto, p.Filas[1].Base, p.Filas[1].Origen));
         Assert.Equal(300m, p.Total);
+        Assert.Equal(("Pagado sin factura: llega en enero", ""), (p.Filas[0].NotasCuadre, p.Filas[1].NotasCuadre));
         // Pendientes de revisar: la 4000002 (deudora, sin cuadrar); la 4000003 (acreedora) no sale en ningún sitio.
         var pendiente = Assert.Single(p.PendientesRevisar);
         Assert.Equal(("4000002", "Proveedor sin cuadrar", 50m, EstadoPendienteRevisar.SinCuadrar), (pendiente.Cuenta, pendiente.Nombre, pendiente.Saldo, pendiente.Estado));
@@ -131,6 +132,9 @@ public sealed class FacturasPendientesAccessTests : IDisposable
 
         var provision = await AsientoAsync(ServicioFacturasPendientes.ProcesoProvision, 9001);
         Assert.Equal((new DateTime(2026, 12, 31), 300m, 300m, 4), (provision.Fecha, provision.Debe, provision.Haber, provision.Apuntes));
+        // Las notas del cuadre del Mayor van a las notas del asiento, junto a su subcuenta.
+        Assert.Contains("4000001 Proveedor Ficticio S.L.: Pagado sin factura: llega en enero",
+            Convert.ToString(await LeerAsync("SELECT Notas FROM Asientos WHERE IdAsiento = ?", provision.Id)));
         var reversion = await AsientoAsync(ServicioFacturasPendientes.ProcesoReversion, 9002);
         Assert.Equal((new DateTime(2027, 1, 1), 300m, 300m, 4), (reversion.Fecha, reversion.Debe, reversion.Haber, reversion.Apuntes));
         Assert.Equal(300m, Convert.ToDecimal(await LeerAsync(

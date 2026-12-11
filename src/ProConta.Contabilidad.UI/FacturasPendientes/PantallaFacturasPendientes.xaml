@@ -103,11 +103,11 @@
           </pc:Nota>
 
           <!-- Proveedores -->
-          <DataGrid DockPanel.Dock="Top" Style="{StaticResource Tabla}" ItemsSource="{Binding Filas}" AutoGenerateColumns="False" HeadersVisibility="Column"
+          <DataGrid x:Name="TablaProveedores" DockPanel.Dock="Top" Style="{StaticResource Tabla}" ItemsSource="{Binding Filas}" AutoGenerateColumns="False" HeadersVisibility="Column"
                     CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single" MaxHeight="320" Margin="0,0,0,10" RowStyle="{StaticResource Tabla.Fila}"
                     HorizontalAlignment="Left" ContextMenu="{StaticResource Menu.Proveedor}" AutomationProperties.Name="Proveedores con saldo deudor"
                     Visibility="{Binding HayFilas, Converter={StaticResource Visible}}"
-                    ToolTip="Proveedores y acreedores cuadrados en el Mayor con saldo deudor a 31/12 (pagado sin factura recibida). Clic derecho: Mayor de la subcuenta">
+                    ToolTip="Proveedores y acreedores cuadrados en el Mayor con saldo deudor a 31/12 (pagado sin factura recibida). «Motivo (Mayor)» es el texto de su cuadre, que va a las notas del asiento. Clic derecho: Mayor de la subcuenta">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="34">
                 <DataGridTemplateColumn.CellTemplate>
@@ -148,31 +148,44 @@
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" IsReadOnly="True" Width="170" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTemplateColumn Header="Motivo (Mayor)" Width="240">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding NotasCuadre}" ToolTip="{Binding AyudaNotasCuadre}" Style="{StaticResource Texto.Celda}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
 
-          <!-- Asiento resumido de la provisión -->
-          <DataGrid DockPanel.Dock="Top" Style="{StaticResource Tabla}" ItemsSource="{Binding Lineas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" HorizontalAlignment="Left"
-                    RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Linea}" AutomationProperties.Name="Asiento de la provisión"
-                    ToolTip="Asiento del 31/12 resumido por cuenta y centro (grabado lleva un par de líneas por proveedor con su nombre). Clic derecho: Mayor de la cuenta">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-              <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" Width="170" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="340" ElementStyle="{StaticResource Texto.Celda}" />
-              <DataGridTextColumn Header="Debe" Binding="{Binding Debe}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-              <DataGridTextColumn Header="Haber" Binding="{Binding Haber}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-            </DataGrid.Columns>
-          </DataGrid>
-
-
-
-
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,6,0,0">
-            <TextBlock Text="Total Debe" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
-            <TextBlock Text="{Binding TotalDebe}" Style="{StaticResource Texto.Importe}" Margin="0,0,18,0" />
-            <TextBlock Text="Total Haber" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
-            <TextBlock Text="{Binding TotalHaber}" Style="{StaticResource Texto.Importe}" />
-          </StackPanel>
+          <!-- Asiento resumido de la provisión: plegado por defecto -->
+          <Expander DockPanel.Dock="Top" IsExpanded="{Binding AsientoDesplegado}" Visibility="{Binding HayAsiento, Converter={StaticResource Visible}}" Padding="0"
+                    BorderThickness="0" HorizontalAlignment="Left" AutomationProperties.Name="Asiento de la provisión"
+                    ToolTip="Clic para ver u ocultar las líneas del asiento del 31/12, resumidas por cuenta y centro (con varios proveedores son casi iguales)">
+            <Expander.Header>
+              <TextBlock Text="{Binding ResumenAsiento}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Texto2}" Margin="2,4" />
+            </Expander.Header>
+            <StackPanel Margin="0,4,0,0">
+              <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Lineas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" HorizontalAlignment="Left"
+                        RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.Linea}" AutomationProperties.Name="Líneas del asiento de la provisión"
+                        Width="{Binding ActualWidth, ElementName=TablaProveedores}"
+                        ToolTip="Asiento del 31/12 resumido por cuenta y centro (grabado lleva un par de líneas por proveedor con su nombre). Clic derecho: Mayor de la cuenta">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTextColumn Header="Centro de coste" Binding="{Binding Centro}" Width="170" ElementStyle="{StaticResource Texto.Celda}" />
+                  <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*" MinWidth="300" ElementStyle="{StaticResource Texto.Celda}" />
+                  <DataGridTextColumn Header="Debe" Binding="{Binding Debe}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTextColumn Header="Haber" Binding="{Binding Haber}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,6,0,0">
+                <TextBlock Text="Total Debe" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding TotalDebe}" Style="{StaticResource Texto.Importe}" Margin="0,0,18,0" />
+                <TextBlock Text="Total Haber" Style="{StaticResource Texto.Apagado}" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding TotalHaber}" Style="{StaticResource Texto.Importe}" />
+              </StackPanel>
+            </StackPanel>
+          </Expander>
 
           <TextBlock DockPanel.Dock="Top" Text="{Binding TextoReversion}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
 
@@ -183,23 +196,36 @@
             <TextBlock Text="{Binding AyudaMotivo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" />
           </StackPanel>
 
-          <!-- Subcuentas pendientes de revisar: solo informa, no entra en el asiento -->
-          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,10,0,0">
-            <StackPanel HorizontalAlignment="Left">
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+          <!-- Subcuentas pendientes de revisar: solo informa, no entra en el asiento. Último hijo: ocupa el alto libre -->
+          <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,10,0,0">
+            <DockPanel HorizontalAlignment="Left">
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="Subcuentas pendientes de revisar" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <TextBlock Text="Con saldo deudor a 31/12 y sin cuadrar en el Mayor: no entran en la propuesta. Solo informa, no entra en el asiento."
                            Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="900" />
               </StackPanel>
-              <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding PendientesRevisar}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                        SelectionMode="Single" MaxHeight="240" HorizontalAlignment="Left" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.PendienteRevisar}"
+              <TextBlock DockPanel.Dock="Bottom" Text="{Binding ResumenPendientesRevisar}" Style="{StaticResource Texto.Apagado}" Margin="0,6,0,0"
+                         ToolTip="Número de subcuentas pendientes de revisar y suma de sus saldos deudores a 31/12 (los mismos saldos que usa la propuesta)" />
+              <DataGrid ItemsSource="{Binding PendientesRevisar}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                        SelectionMode="Single" VerticalAlignment="Top" HorizontalAlignment="Left" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.PendienteRevisar}"
                         AutomationProperties.Name="Subcuentas pendientes de revisar" Visibility="{Binding HayPendientesRevisar, Converter={StaticResource Visible}}"
                         ToolTip="Subcuentas 40 y 41 de 7 dígitos (sin la 4009 ni las 407) con saldo deudor a 31/12 sin la casilla «Cuadrada» del Mayor, o marcadas con otro saldo. Clic derecho: abrir el Mayor de la subcuenta">
+                <DataGrid.Style>
+                  <!-- Mismo ancho que la tabla de la propuesta cuando la hay -->
+                  <Style TargetType="DataGrid" BasedOn="{StaticResource Tabla}">
+                    <Setter Property="MinWidth" Value="640" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding HayFilas}" Value="True">
+                        <Setter Property="Width" Value="{Binding ActualWidth, ElementName=TablaProveedores}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.Style>
                 <DataGrid.Columns>
-                  <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="Auto" MinWidth="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-                  <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="Auto" MinWidth="200" MaxWidth="420" ElementStyle="{StaticResource Texto.Celda}" />
-                  <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo}" Width="Auto" MinWidth="105" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-                  <DataGridTemplateColumn Header="Estado" Width="Auto" MinWidth="110">
+                  <DataGridTextColumn Header="Subcuenta" Binding="{Binding Cuenta}" Width="80" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" />
+                  <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTemplateColumn Header="Estado" Width="Auto" MinWidth="170">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
                         <TextBlock Text="{Binding Estado}" ToolTip="{Binding AyudaEstado}" Style="{StaticResource Texto.Celda}" />
@@ -208,11 +234,8 @@
                   </DataGridTemplateColumn>
                 </DataGrid.Columns>
               </DataGrid>
-              <TextBlock Text="{Binding ResumenPendientesRevisar}" Style="{StaticResource Texto.Apagado}" Margin="0,6,0,0"
-                         ToolTip="Número de subcuentas pendientes de revisar y suma de sus saldos deudores a 31/12 (los mismos saldos que usa la propuesta)" />
-            </StackPanel>
+            </DockPanel>
           </Border>
-          <Grid />
         </DockPanel>
       </Border>
     </pc:VistaEstado>

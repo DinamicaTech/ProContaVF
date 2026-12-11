@@ -29,8 +29,9 @@ public sealed record FacturaReferencia(DateTime Fecha, string? Numero, decimal B
 /// mismo saldo) y sus datos de imputación.
 /// </summary>
 /// <param name="CuadradaConOtroSaldo">Tiene la casilla «Cuadrada», pero su saldo ha cambiado desde que se marcó (no entra; sale en las pendientes de revisar).</param>
+/// <param name="NotasCuadre">Texto del cuadre del Mayor (casilla «Cuadrada»): suele explicar el descuadre; la propuesta lo enseña y va a las notas del asiento.</param>
 public sealed record SubcuentaProveedor(string Cuenta, string Nombre, decimal Saldo, bool Cuadrada, bool CuadradaConOtroSaldo = false,
-    FacturaReferencia? UltimaFactura = null, string? CuentaGastoDefecto = null, int? IdCentroDefecto = null);
+    FacturaReferencia? UltimaFactura = null, string? CuentaGastoDefecto = null, int? IdCentroDefecto = null, string? NotasCuadre = null);
 
 /// <summary>Por qué una subcuenta con saldo deudor está pendiente de revisar.</summary>
 public enum EstadoPendienteRevisar
@@ -66,6 +67,9 @@ public enum OrigenGasto { Proveedor, UltimaFactura, Ejercicio }
 public sealed record FilaFacturaPendiente(string Cuenta, string Nombre, decimal Saldo, OrigenBase Origen, string OrigenTexto, decimal BaseCalculada, decimal? BaseManual,
     bool Incluido, string CuentaGasto, OrigenGasto OrigenGasto, int? IdCentroCoste)
 {
+    /// <summary>Texto del cuadre del Mayor de la subcuenta (vacío si no tiene).</summary>
+    public string NotasCuadre { get; init; } = "";
+
     public decimal Base => BaseManual ?? BaseCalculada;
 }
 
@@ -185,7 +189,10 @@ public static class CalculoFacturasPendientes
                 (cuentaGasto, origenGasto, centro) = (cfg.CuentaGasto, OrigenGasto.Ejercicio, null);
             porCuenta.TryGetValue(s.Cuenta.Trim(), out var ajuste);
             var manual = ajuste?.BaseManual is decimal m && m != calculada ? Math.Round(m, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
-            filas.Add(new FilaFacturaPendiente(s.Cuenta.Trim(), s.Nombre.Trim(), saldo, origen, origenTexto, calculada, manual, ajuste?.Excluido != true, cuentaGasto, origenGasto, centro));
+            filas.Add(new FilaFacturaPendiente(s.Cuenta.Trim(), s.Nombre.Trim(), saldo, origen, origenTexto, calculada, manual, ajuste?.Excluido != true, cuentaGasto, origenGasto, centro)
+            {
+                NotasCuadre = (s.NotasCuadre ?? "").Trim(),
+            });
         }
 
         return Componer(ejercicio, cfg, filas, [], pendientes);
@@ -238,17 +245,24 @@ public static class CalculoFacturasPendientes
         };
     }
 
-    /// <summary>Texto para las notas de los asientos: proveedores, total y motivo.</summary>
+    /// <summary>
+    /// Texto para las notas de los asientos: proveedores, total y motivo y, debajo, una línea por proveedor incluido con texto en su cuadre del
+    /// Mayor («subcuenta nombre: texto», 2026-12-11), porque los apuntes no tienen notas propias. Asientos.Notas es memo: se corta a 4.000
+    /// caracteres solo por prudencia.
+    /// </summary>
     public static string Notas(PropuestaFacturasPendientes p, string? motivo)
     {
         var n = p.Incluidas.Count();
-        var partes = new List<string> { $"{n} {(n == 1 ? "proveedor" : "proveedores")} pagados sin factura recibida; base supuesta {Euros(p.Total)}." };
+        var partes = new List<string> { $"{n} {(n == 1 ? "proveedor pagado" : "proveedores pagados")} sin factura recibida; base supuesta {Euros(p.Total)}." };
         var excluidos = p.Filas.Count(f => !f.Incluido);
         if (excluidos > 0) partes.Add($"{excluidos} excluido{(excluidos == 1 ? "" : "s")} a mano.");
         var manuales = p.Incluidas.Count(f => f.BaseManual is not null);
         if (manuales > 0) partes.Add($"{manuales} con la base escrita a mano.");
         if (!string.IsNullOrWhiteSpace(motivo)) partes.Add($"Motivo: {motivo.Trim()}");
-        var texto = string.Join(" ", partes);
-        return texto.Length <= 255 ? texto : texto[..255];
+        var lineas = new List<string> { string.Join(" ", partes) };
+        lineas.AddRange(p.Incluidas.Where(f => !string.IsNullOrWhiteSpace(f.NotasCuadre))
+            .Select(f => $"{f.Cuenta} {f.Nombre}: {string.Join(" ", f.NotasCuadre.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))}"));
+        var texto = string.Join(Environment.NewLine, lineas);
+        return texto.Length <= 4000 ? texto : texto[..3999] + "…";
     }
 }
