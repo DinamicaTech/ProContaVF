@@ -11,7 +11,8 @@ using ProConta.UI.Base.Preferencias;
 namespace ProConta.Compras.UI.Vistas;
 
 /// <summary>Anchos de la lista y de la ficha guardados por operador (null: ancho de fábrica).</summary>
-public sealed record AnchosCompras(double? Lista, double? Ficha);
+/// <summary>Anchos guardados por operador. <paramref name="Version"/> 2 desde el 2026-12-11: los de antes pierden el ancho de la ficha una vez, para que vuelva a abrirse a dos columnas.</summary>
+public sealed record AnchosCompras(double? Lista, double? Ficha, int? Version = null);
 
 /// <summary>
 /// Vista de Facturas recibidas (prototipo sources/maquetas/Contenedor, escenario «compras», versión 26): lista, ficha y
@@ -38,7 +39,8 @@ public partial class VistaFacturasRecibidas : UserControl
         AlternarListaCommand = new ComandoDelegado(AlternarLista);
         InitializeComponent();
         var guardados = Leer();
-        (_lista, _ficha) = (guardados?.Lista, guardados?.Ficha);
+        // Un ancho de ficha guardado antes del 2026-12-11 se descarta una vez: podía dejar la ficha a una columna con scroll (compras/pantallas 2026-12-11).
+        (_lista, _ficha) = (guardados?.Lista, guardados?.Version >= 2 ? guardados!.Ficha : null);
         Loaded += (_, _) => AplicarAnchos();
         Zonas.SizeChanged += (_, _) => AplicarAnchos();
         Visor.TextoSeleccionado += (_, s) => Capturar(s);
@@ -55,6 +57,24 @@ public partial class VistaFacturasRecibidas : UserControl
     public ICommand AlternarListaCommand { get; }
 
     private FacturasRecibidasVM? Vm => DataContext as FacturasRecibidasVM;
+
+    /// <summary>Clic en la ruta de la cabecera del visor: abre el PDF con el lector de Windows (compras/pantallas 2026-12-11).</summary>
+    private void RotuloVisor_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (Vm?.AbrirPdfCommand is { } abrir && abrir.CanExecute(null)) { abrir.Execute(null); e.Handled = true; }
+    }
+
+    /// <summary>Doble clic en «Total del PDF»: lo rellena con el total calculado (compras/pantallas 2026-12-11).</summary>
+    private void TotalPdf_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is TextBox { IsReadOnly: false, DataContext: FichaCompraVM ficha } caja)
+        {
+            ficha.Total = ficha.TextoTotalCalculado;
+            caja.Text = ficha.Total;
+            caja.SelectAll();
+            e.Handled = true;
+        }
+    }
 
     // ---------- tabla ----------
 
@@ -235,13 +255,23 @@ public partial class VistaFacturasRecibidas : UserControl
     private void Guardar()
     {
         if (_lista is null && _ficha is null) PreferenciasOperador.Actual.Borrar(ClaveAnchos);
-        else PreferenciasOperador.Actual.Guardar(ClaveAnchos, new AnchosCompras(_lista, _ficha));
+        else PreferenciasOperador.Actual.Guardar(ClaveAnchos, new AnchosCompras(_lista, _ficha, 2));
     }
 
     private bool VisorAcoplado => _ventanaVisor is null;
 
-    /// <summary>De fábrica: a partir de 2000 px de ancho, ficha en dos columnas; por debajo, en una.</summary>
-    private double FichaFabrica => Zonas.ActualWidth >= 2000 ? 860 : 440;
+    /// <summary>
+    /// Ancho de la ficha a dos columnas de 400 px con su separación de 12, los márgenes de 14 a cada lado y el hueco de la barra
+    /// de desplazamiento: si aparece la barra, la ficha no salta a una columna (compras/pantallas 2026-12-11).
+    /// </summary>
+    private static double FichaDosColumnas => Math.Ceiling(400 + 12 + 400 + 2 * 14 + SystemParameters.VerticalScrollBarWidth + 4);
+
+    /// <summary>
+    /// De fábrica, la ficha a dos columnas siempre que quepa junto a la lista y al visor (antes solo a partir de 2000 px);
+    /// si no cabe, a una. La lista, más ancha a partir de 2000 px.
+    /// </summary>
+    private double FichaFabrica => Zonas.ActualWidth - SepLista.ActualWidth - SepFicha.ActualWidth
+        - (_listaOculta ? 0 : MinLista) - (VisorAcoplado ? MinVisor : 0) >= FichaDosColumnas ? FichaDosColumnas : 440;
     private double ListaFabrica => Zonas.ActualWidth >= 2000 ? 560 : 420;
 
     private void AplicarAnchos()

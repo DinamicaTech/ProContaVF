@@ -224,6 +224,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         {
             _modulo.Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los proveedores o las cuentas: la ficha no podrá proponerlos.", CausaBd, ReintentarSinCopiar));
         }
+        // Carpeta de compras del ejercicio, para enseñar en el visor la ruta del PDF relativa a ella (compras/pantallas 2026-12-11).
+        try { if (await _s.Facturas.CarpetaComprasAsync(_s.Trabajo) is { EsCorrecto: true } carpeta) _carpetaCompras = carpeta.Valor; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _carpetaCompras = null; }
         await CargarAsync();
         if (!Prueba && _puedeEditar) await BuscarPdfNuevosAsync(silencioso: true);
         // Aviso si hoy no cae en el trimestre contable activo (compras/pantallas 2026-11-06 10:48).
@@ -426,7 +429,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             if (ReferenceEquals(_activa, value)) return;
             var anterior = _activa;
             _activa = value;
-            Avisar(nameof(Activa), nameof(RutaPdf), nameof(HayPdf), nameof(TituloVisor));
+            Avisar(nameof(Activa), nameof(RutaPdf), nameof(HayPdf), nameof(TituloVisor), nameof(RotuloVisor));
             _ = CambiarActivaAsync(anterior, value);
             CommandManager.InvalidateRequerySuggested();
         }
@@ -1304,6 +1307,24 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public string? RutaPdf => _activa is { PdfExiste: true } a ? a.Datos.RutaPdf : null;
     public bool HayPdf => RutaPdf is not null;
     public string TituloVisor => _activa is null ? "Visor del PDF" : _activa.PdfExiste ? _activa.Fichero : $"{_activa.Fichero} (no encontrado)";
+
+    private string? _carpetaCompras;
+
+    /// <summary>
+    /// Cabecera del visor: la ruta del PDF relativa a la carpeta de compras del ejercicio (p. ej. «\AMAZON\Factura.pdf»);
+    /// fuera de esa carpeta, la ruta completa. Un clic la abre con el lector de PDF de Windows (compras/pantallas 2026-12-11).
+    /// </summary>
+    public string RotuloVisor => _activa is null ? "Visor del PDF"
+        : RutaRelativa(_activa.Datos.RutaPdf, _carpetaCompras) is { Length: > 0 } r ? (_activa.PdfExiste ? r : $"{r} (no encontrado)") : TituloVisor;
+
+    /// <summary>Ruta relativa a la carpeta, empezando por «\»; la completa si no está dentro de ella.</summary>
+    internal static string RutaRelativa(string ruta, string? carpeta)
+    {
+        if (string.IsNullOrWhiteSpace(ruta)) return "";
+        if (string.IsNullOrWhiteSpace(carpeta)) return ruta;
+        var raiz = carpeta.TrimEnd('\\', '/') + "\\";
+        return ruta.StartsWith(raiz, StringComparison.OrdinalIgnoreCase) ? "\\" + ruta[raiz.Length..] : ruta;
+    }
 
     // ---------- guardar ----------
 
