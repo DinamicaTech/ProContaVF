@@ -28,9 +28,25 @@ public sealed record FacturaReferencia(DateTime Fecha, string? Numero, decimal B
 /// contabilizados del ejercicio sin el cierre ni los lotes de este proceso), si está cuadrada en el Mayor (casilla «Cuadrada» con ese
 /// mismo saldo) y sus datos de imputación.
 /// </summary>
-/// <param name="CuadradaConOtroSaldo">Tiene la casilla «Cuadrada», pero su saldo ha cambiado desde que se marcó (no entra, se avisa).</param>
+/// <param name="CuadradaConOtroSaldo">Tiene la casilla «Cuadrada», pero su saldo ha cambiado desde que se marcó (no entra; sale en las pendientes de revisar).</param>
+/// <param name="NotasCuadre">Texto del cuadre del Mayor (casilla «Cuadrada»): suele explicar el descuadre; la propuesta lo enseña y va a las notas del asiento.</param>
 public sealed record SubcuentaProveedor(string Cuenta, string Nombre, decimal Saldo, bool Cuadrada, bool CuadradaConOtroSaldo = false,
-    FacturaReferencia? UltimaFactura = null, string? CuentaGastoDefecto = null, int? IdCentroDefecto = null);
+    FacturaReferencia? UltimaFactura = null, string? CuentaGastoDefecto = null, int? IdCentroDefecto = null, string? NotasCuadre = null);
+
+/// <summary>Por qué una subcuenta con saldo deudor está pendiente de revisar.</summary>
+public enum EstadoPendienteRevisar
+{
+    /// <summary>No tiene la casilla «Cuadrada» en el Mayor del ejercicio.</summary>
+    SinCuadrar,
+    /// <summary>Tiene la casilla, pero su saldo ha cambiado desde que se marcó.</summary>
+    CuadradaConOtroSaldo,
+}
+
+/// <summary>
+/// Subcuenta de proveedor o acreedor con saldo deudor a 31/12 que no entra en la propuesta porque no está cuadrada (o lo estaba con otro
+/// saldo): solo informa, no entra en el asiento ni en lo que se graba.
+/// </summary>
+public sealed record SubcuentaPendienteRevisar(string Cuenta, string Nombre, decimal Saldo, EstadoPendienteRevisar Estado);
 
 /// <summary>Lo que el operador ha cambiado a mano en la propuesta de un proveedor (tabla FacturasPendientesAjustes).</summary>
 public sealed record AjusteFacturaPendiente(string Cuenta, bool Excluido, decimal? BaseManual);
@@ -51,6 +67,9 @@ public enum OrigenGasto { Proveedor, UltimaFactura, Ejercicio }
 public sealed record FilaFacturaPendiente(string Cuenta, string Nombre, decimal Saldo, OrigenBase Origen, string OrigenTexto, decimal BaseCalculada, decimal? BaseManual,
     bool Incluido, string CuentaGasto, OrigenGasto OrigenGasto, int? IdCentroCoste)
 {
+    /// <summary>Texto del cuadre del Mayor de la subcuenta (vacío si no tiene).</summary>
+    public string NotasCuadre { get; init; } = "";
+
     public decimal Base => BaseManual ?? BaseCalculada;
 }
 
@@ -61,11 +80,19 @@ public sealed record LineaFacturaPendiente(string Cuenta, decimal Debe, decimal 
 /// Propuesta de las facturas pendientes de recibir de un ejercicio: las filas (incluidas y excluidas), la provisión del 31/12, su
 /// reversión del 1/1 del siguiente y los avisos.
 /// </summary>
-/// <param name="Fijos">Avisos que no dependen de lo marcado ni de las bases (ejercicio sin terminar, cuadres con otro saldo…).</param>
+/// <param name="Fijos">Avisos que no dependen de lo marcado ni de las bases (ejercicio sin terminar, falta el siguiente…).</param>
 public sealed record PropuestaFacturasPendientes(int Ejercicio, DateTime Fecha, DateTime FechaReversion, ConfiguracionFacturasPendientes Configuracion,
     IReadOnlyList<FilaFacturaPendiente> Filas, IReadOnlyList<LineaFacturaPendiente> Provision, IReadOnlyList<LineaFacturaPendiente> Reversion, IReadOnlyList<string> Avisos,
     IReadOnlyList<string> Fijos)
 {
+    /// <summary>
+    /// Subcuentas 40X y 41X con saldo deudor a 31/12 sin cuadrar en el Mayor o cuadradas con otro saldo, por código: la sección
+    /// informativa «Subcuentas pendientes de revisar» (no cambia los asientos ni <see cref="Igual"/>).
+    /// </summary>
+    public IReadOnlyList<SubcuentaPendienteRevisar> PendientesRevisar { get; init; } = [];
+
+    public decimal TotalPendientesRevisar => PendientesRevisar.Sum(s => s.Saldo);
+
     /// <summary>Ajustes a mano de la propuesta (lo que se guarda en FacturasPendientesAjustes).</summary>
     public IReadOnlyList<AjusteFacturaPendiente> Ajustes => Filas.Where(f => !f.Incluido || f.BaseManual is not null)
         .Select(f => new AjusteFacturaPendiente(f.Cuenta, !f.Incluido, f.BaseManual)).ToList();
@@ -84,7 +111,8 @@ public sealed record PropuestaFacturasPendientes(int Ejercicio, DateTime Fecha, 
 /// Cálculo de las facturas pendientes de recibir (contabilidad/procesos/facturas-pendientes-recibir 2026-11-17 16:40), sin BD.
 /// <list type="bullet">
 /// <item>Entran las subcuentas de 7 dígitos de las 40 y 41 (sin la propia cuenta de facturas pendientes, ni las 4009 ni las 407 de
-/// anticipos) cuadradas en el Mayor del ejercicio y con saldo deudor a 31/12.</item>
+/// anticipos) cuadradas en el Mayor del ejercicio y con saldo deudor a 31/12. Las de saldo deudor sin cuadrar, o cuadradas con otro
+/// saldo, no entran: salen aparte en <see cref="PropuestaFacturasPendientes.PendientesRevisar"/> (2026-12-11).</item>
 /// <item>Base: saldo × base / total de la última factura contabilizada del proveedor (acierta con el IVA reducido y con la retención); sin
 /// facturas, saldo / (1 + tipo de IVA supuesto). Redondeo a céntimos alejándose de cero, por proveedor. El operador puede escribir otra
 /// base o excluir el proveedor, y se respeta mientras siga en la lista.</item>
@@ -135,7 +163,7 @@ public static class CalculoFacturasPendientes
     {
         var porCuenta = (ajustes ?? []).GroupBy(a => a.Cuenta.Trim(), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
         var filas = new List<FilaFacturaPendiente>();
-        var cambiadas = new List<string>();
+        var pendientes = new List<SubcuentaPendienteRevisar>();
 
         foreach (var s in subcuentas.Where(s => EsCandidata(s.Cuenta, cfg)).OrderBy(s => s.Cuenta, StringComparer.Ordinal))
         {
@@ -143,7 +171,7 @@ public static class CalculoFacturasPendientes
             if (saldo <= 0m) continue;
             if (!s.Cuadrada)
             {
-                if (s.CuadradaConOtroSaldo) cambiadas.Add($"{s.Cuenta} {s.Nombre}".Trim());
+                pendientes.Add(new(s.Cuenta.Trim(), s.Nombre.Trim(), saldo, s.CuadradaConOtroSaldo ? EstadoPendienteRevisar.CuadradaConOtroSaldo : EstadoPendienteRevisar.SinCuadrar));
                 continue;
             }
             var (calculada, origen) = BaseSupuesta(saldo, s.UltimaFactura, cfg.TipoIva);
@@ -161,13 +189,13 @@ public static class CalculoFacturasPendientes
                 (cuentaGasto, origenGasto, centro) = (cfg.CuentaGasto, OrigenGasto.Ejercicio, null);
             porCuenta.TryGetValue(s.Cuenta.Trim(), out var ajuste);
             var manual = ajuste?.BaseManual is decimal m && m != calculada ? Math.Round(m, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
-            filas.Add(new FilaFacturaPendiente(s.Cuenta.Trim(), s.Nombre.Trim(), saldo, origen, origenTexto, calculada, manual, ajuste?.Excluido != true, cuentaGasto, origenGasto, centro));
+            filas.Add(new FilaFacturaPendiente(s.Cuenta.Trim(), s.Nombre.Trim(), saldo, origen, origenTexto, calculada, manual, ajuste?.Excluido != true, cuentaGasto, origenGasto, centro)
+            {
+                NotasCuadre = (s.NotasCuadre ?? "").Trim(),
+            });
         }
 
-        var fijos = new List<string>();
-        if (cambiadas.Count > 0)
-            fijos.Add($"Marcadas como cuadradas, pero su saldo ha cambiado desde entonces (no entran hasta que se vuelvan a cuadrar en el Mayor): {string.Join("; ", cambiadas.Take(5))}{(cambiadas.Count > 5 ? "…" : "")}.");
-        return Componer(ejercicio, cfg, filas, fijos);
+        return Componer(ejercicio, cfg, filas, [], pendientes);
     }
 
     /// <summary>
@@ -183,14 +211,15 @@ public static class CalculoFacturasPendientes
             var manual = a?.BaseManual is decimal m && Math.Round(m, 2, MidpointRounding.AwayFromZero) != f.BaseCalculada ? Math.Round(m, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
             return f with { Incluido = a?.Excluido != true, BaseManual = manual };
         }).ToList();
-        return Componer(p.Ejercicio, p.Configuracion, filas, p.Fijos);
+        return Componer(p.Ejercicio, p.Configuracion, filas, p.Fijos, p.PendientesRevisar);
     }
 
     /// <summary>La misma propuesta con más avisos fijos delante.</summary>
     public static PropuestaFacturasPendientes ConAvisos(PropuestaFacturasPendientes p, IReadOnlyList<string> avisos) =>
-        avisos.Count == 0 ? p : Componer(p.Ejercicio, p.Configuracion, p.Filas, [.. avisos, .. p.Fijos]);
+        avisos.Count == 0 ? p : Componer(p.Ejercicio, p.Configuracion, p.Filas, [.. avisos, .. p.Fijos], p.PendientesRevisar);
 
-    private static PropuestaFacturasPendientes Componer(int ejercicio, ConfiguracionFacturasPendientes cfg, IReadOnlyList<FilaFacturaPendiente> filas, IReadOnlyList<string> fijos)
+    private static PropuestaFacturasPendientes Componer(int ejercicio, ConfiguracionFacturasPendientes cfg, IReadOnlyList<FilaFacturaPendiente> filas, IReadOnlyList<string> fijos,
+        IReadOnlyList<SubcuentaPendienteRevisar> pendientes)
     {
         var provision = new List<LineaFacturaPendiente>();
         foreach (var f in filas.Where(f => f.Incluido && f.Base != 0m))
@@ -203,26 +232,37 @@ public static class CalculoFacturasPendientes
 
         var avisos = new List<string>(fijos);
         if (filas.Count == 0)
-            avisos.Add("Ningún proveedor ni acreedor cuadrado en el Mayor tiene saldo deudor a 31/12: no hay facturas pendientes de recibir que provisionar.");
+            avisos.Add("Ningún proveedor ni acreedor cuadrado en el Mayor tiene saldo deudor a 31/12: no hay facturas pendientes de recibir que provisionar." +
+                (pendientes.Count > 0 ? " Revisa abajo las subcuentas pendientes de revisar." : ""));
         else if (provision.Count == 0)
             avisos.Add("Todos los proveedores de la lista están excluidos: al confirmar no se graba ningún asiento (y se borran los que hubiera).");
         foreach (var f in filas.Where(f => f.Incluido && f.Base > f.Saldo))
             avisos.Add($"{f.Cuenta} {f.Nombre}: la base ({Euros(f.Base)}) es mayor que el saldo ({Euros(f.Saldo)}).");
 
-        return new PropuestaFacturasPendientes(ejercicio, FechaProvision(ejercicio), FechaReversion(ejercicio), cfg, filas, provision, reversion, avisos, fijos);
+        return new PropuestaFacturasPendientes(ejercicio, FechaProvision(ejercicio), FechaReversion(ejercicio), cfg, filas, provision, reversion, avisos, fijos)
+        {
+            PendientesRevisar = pendientes,
+        };
     }
 
-    /// <summary>Texto para las notas de los asientos: proveedores, total y motivo.</summary>
+    /// <summary>
+    /// Texto para las notas de los asientos: proveedores, total y motivo y, debajo, una línea por proveedor incluido con texto en su cuadre del
+    /// Mayor («subcuenta nombre: texto», 2026-12-11), porque los apuntes no tienen notas propias. Asientos.Notas es memo: se corta a 4.000
+    /// caracteres solo por prudencia.
+    /// </summary>
     public static string Notas(PropuestaFacturasPendientes p, string? motivo)
     {
         var n = p.Incluidas.Count();
-        var partes = new List<string> { $"{n} {(n == 1 ? "proveedor" : "proveedores")} pagados sin factura recibida; base supuesta {Euros(p.Total)}." };
+        var partes = new List<string> { $"{n} {(n == 1 ? "proveedor pagado" : "proveedores pagados")} sin factura recibida; base supuesta {Euros(p.Total)}." };
         var excluidos = p.Filas.Count(f => !f.Incluido);
         if (excluidos > 0) partes.Add($"{excluidos} excluido{(excluidos == 1 ? "" : "s")} a mano.");
         var manuales = p.Incluidas.Count(f => f.BaseManual is not null);
         if (manuales > 0) partes.Add($"{manuales} con la base escrita a mano.");
         if (!string.IsNullOrWhiteSpace(motivo)) partes.Add($"Motivo: {motivo.Trim()}");
-        var texto = string.Join(" ", partes);
-        return texto.Length <= 255 ? texto : texto[..255];
+        var lineas = new List<string> { string.Join(" ", partes) };
+        lineas.AddRange(p.Incluidas.Where(f => !string.IsNullOrWhiteSpace(f.NotasCuadre))
+            .Select(f => $"{f.Cuenta} {f.Nombre}: {string.Join(" ", f.NotasCuadre.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))}"));
+        var texto = string.Join(Environment.NewLine, lineas);
+        return texto.Length <= 4000 ? texto : texto[..3999] + "…";
     }
 }

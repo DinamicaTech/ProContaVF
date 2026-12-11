@@ -58,6 +58,12 @@ public sealed class FilaProveedorPendienteVM : ModeloVista
     public string Centro { get; }
     public bool Manual => Datos.BaseManual is not null;
 
+    /// <summary>Texto del cuadre del Mayor en una línea (el completo, en <see cref="AyudaNotasCuadre"/>).</summary>
+    public string NotasCuadre => string.Join(" ", Datos.NotasCuadre.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    public string AyudaNotasCuadre => Datos.NotasCuadre.Length == 0
+        ? "Sin texto en el cuadre del Mayor. Escríbelo en el Mayor de la subcuenta (casilla «Cuadrada») para explicar el saldo: va a las notas del asiento."
+        : Datos.NotasCuadre + "\n\nTexto del cuadre del Mayor: va a las notas del asiento, junto a esta subcuenta.";
+
     /// <summary>La casilla: entra en la provisión. Un clic la cambia.</summary>
     public bool Incluido { get => _incluido; set { if (Fijar(ref _incluido, value)) _alCambiar(); } }
 
@@ -76,6 +82,18 @@ public sealed class FilaProveedorPendienteVM : ModeloVista
         Datos = datos;
         Avisar(nameof(Manual), nameof(AyudaBase));
     }
+}
+
+/// <summary>Fila de la sección «Subcuentas pendientes de revisar»: solo informa (no entra en el asiento).</summary>
+public sealed record FilaPendienteRevisarVM(SubcuentaPendienteRevisar Datos)
+{
+    public string Cuenta => Datos.Cuenta;
+    public string Nombre => Datos.Nombre;
+    public string Saldo => Formatos.Importe(Datos.Saldo);
+    public string Estado => Datos.Estado == EstadoPendienteRevisar.CuadradaConOtroSaldo ? "Cuadrada con otro saldo" : "Sin cuadrar";
+    public string AyudaEstado => Datos.Estado == EstadoPendienteRevisar.CuadradaConOtroSaldo
+        ? "Tiene marcada la casilla «Cuadrada» en el Mayor, pero su saldo ha cambiado desde que se marcó: vuelve a cuadrarla en el Mayor para que entre en la propuesta"
+        : "No tiene marcada la casilla «Cuadrada» en el Mayor del ejercicio: revísala y, si el saldo deudor es un pago sin factura recibida, márcala para que entre en la propuesta";
 }
 
 /// <summary>Línea del asiento resumido (por cuenta y centro).</summary>
@@ -102,6 +120,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<FilaProveedorPendienteVM> _filas = [];
     private string? _errorBase;
     private string _motivo = "";
+    private bool _asientoDesplegado;
 
     public FacturasPendientesVM(ContextoFacturasPendientes ctx, IDialogosLiquidacionIva dialogos, Action? alCerrar = null)
     {
@@ -115,7 +134,7 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         VerReversionCommand = new ComandoDelegado(() => _ = VerAsync(_situacion?.IdReversion), () => _situacion?.IdReversion is not null && _ctx.VerAsiento is not null);
         DeshacerCommand = new ComandoDelegado(() => _ = DeshacerAsync(), () => !_ocupado && _situacion is { Estado: not EstadoFacturasPendientes.Pendiente });
         CrearSiguienteCommand = new ComandoDelegado(() => _ = CrearSiguienteAsync(), () => !_ocupado && _situacion is { ExisteSiguiente: false });
-        MayorCommand = new ComandoDelegado(p => AbrirMayor(p), p => _ctx.AbrirMayor is not null && p is FilaProveedorPendienteVM or FilaLineaPendienteVM);
+        MayorCommand = new ComandoDelegado(p => AbrirMayor(p), p => _ctx.AbrirMayor is not null && p is FilaProveedorPendienteVM or FilaLineaPendienteVM or FilaPendienteRevisarVM);
     }
 
     // ---------- pestaña ----------
@@ -188,7 +207,8 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         {
             _propuesta = value;
             Avisar(nameof(Propuesta), nameof(HayPropuesta), nameof(Lineas), nameof(Avisos), nameof(HayAvisos), nameof(TotalDebe), nameof(TotalHaber), nameof(Resumen),
-                nameof(TituloPropuesta), nameof(TextoReversion), nameof(PorQueNoConfirmar), nameof(HayFilas));
+                nameof(TituloPropuesta), nameof(TextoReversion), nameof(PorQueNoConfirmar), nameof(HayFilas), nameof(PendientesRevisar), nameof(HayPendientesRevisar),
+                nameof(ResumenPendientesRevisar), nameof(ResumenAsiento), nameof(HayAsiento));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -210,6 +230,21 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
             g.Count() == 1 ? g.First().Concepto : $"Facturas pendientes de recibir de {Formatos.Recuento(g.Count())} proveedores",
             Formatos.ImporteOVacio(g.Sum(l => l.Debe)), Formatos.ImporteOVacio(g.Sum(l => l.Haber))))
         .ToList();
+
+    /// <summary>Sección informativa del pie: 40X y 41X con saldo deudor sin cuadrar o cuadradas con otro saldo, por código.</summary>
+    public IReadOnlyList<FilaPendienteRevisarVM> PendientesRevisar => _propuesta is not { } p ? [] : p.PendientesRevisar.Select(s => new FilaPendienteRevisarVM(s)).ToList();
+    public bool HayPendientesRevisar => _propuesta is { PendientesRevisar.Count: > 0 };
+
+    public string ResumenPendientesRevisar => _propuesta is not { } p ? ""
+        : p.PendientesRevisar.Count == 0 ? "Ningún proveedor ni acreedor tiene saldo deudor a 31/12 sin cuadrar en el Mayor."
+        : $"{Formatos.Plural(p.PendientesRevisar.Count, "subcuenta", "subcuentas")} · total {Formatos.Importe(p.TotalPendientesRevisar)}";
+
+    /// <summary>El asiento de ejemplo, plegado por defecto (2026-12-11): con varios proveedores son líneas casi iguales.</summary>
+    public bool AsientoDesplegado { get => _asientoDesplegado; set => Fijar(ref _asientoDesplegado, value); }
+    public bool HayAsiento => _propuesta is { Provision.Count: > 0 };
+
+    public string ResumenAsiento => _propuesta is not { Provision.Count: > 0 } p ? "" :
+        $"Asiento del {Formatos.Fecha(p.Fecha)}: {Formatos.Plural(p.Provision.Count, "apunte", "apuntes")}, {Formatos.Importe(p.TotalDebe)} al Debe y al Haber";
 
     public string TotalDebe => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalDebe);
     public string TotalHaber => _propuesta is null ? "" : Formatos.Importe(_propuesta.TotalHaber);
@@ -393,5 +428,6 @@ public sealed class FacturasPendientesVM : ModeloVista, IPestanaTrabajo
         if (_ctx.AbrirMayor is not { } abrir) return;
         if (fila is FilaProveedorPendienteVM p) abrir([p.Cuenta]);
         else if (fila is FilaLineaPendienteVM l) abrir([l.Cuenta]);
+        else if (fila is FilaPendienteRevisarVM r) abrir([r.Cuenta]);
     }
 }
