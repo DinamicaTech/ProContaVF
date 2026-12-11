@@ -246,8 +246,9 @@ public sealed class ServicioFacturasPendientes(IBaseDatos bd, IMotorAsientos mot
             if (saldos.Count == 0) return [];
 
             var cuadres = s.LeerEsquema().ExisteTabla("CuadresCuentas")
-                ? (await s.ConsultarAsync("SELECT CuentaContable, Cuadrada, Saldo FROM CuadresCuentas WHERE IdSociedadEjercicio = ?",
-                    f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Cuadrada: f.Logico("Cuadrada"), Saldo: f.DecimalNulo("Saldo")), ctx.IdSociedadEjercicio))
+                ? (await s.ConsultarAsync("SELECT CuentaContable, Cuadrada, Saldo, Notas FROM CuadresCuentas WHERE IdSociedadEjercicio = ?",
+                    f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Cuadrada: f.Logico("Cuadrada"), Saldo: f.DecimalNulo("Saldo"), Notas: f.Texto("Notas")),
+                    ctx.IdSociedadEjercicio))
                     .GroupBy(x => x.Cuenta, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal)
                 : [];
             var cuentasEjercicio = (await s.ConsultarAsync("SELECT Codigo, Nombre, IdIdentidadContable, EsImputable FROM CuentasContables WHERE IdSociedadEjercicio = ?",
@@ -295,7 +296,7 @@ public sealed class ServicioFacturasPendientes(IBaseDatos bd, IMotorAsientos mot
                 var ultima = ultimas.GetValueOrDefault(cuenta);
                 if (ultima is not null) ultima = ultima with { IdCentroCoste = Centro(ultima.IdCentroCoste) };
                 r.Add(new SubcuentaProveedor(cuenta, cuentasEjercicio.TryGetValue(cuenta, out var c) ? c.Nombre : "", saldo, marcada && mismoSaldo, marcada && !mismoSaldo,
-                    ultima, gasto, Centro(centro)));
+                    ultima, gasto, Centro(centro), cuadre.Notas));
             }
             return r;
         });
