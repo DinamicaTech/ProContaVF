@@ -2,6 +2,7 @@
 title: Facturas pendientes de recibir
 depends_on: [contabilidad/procesos, compras/factura-compra, contabilidad/procesos/cierre-ejercicio, contabilidad/mayor, terceros/roles, organizacion/sociedades-ejercicios, datos/esquema, seguridad/permisos]
 threads:
+  - 2026-12-11 09:58 · Mostrar subcuentas pendientes de revisar | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G1vr3yEoPiBr3owc7XUYHvU
   - 2026-11-17 16:40 · Contabilizar facturas pendientes de recibir | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G1vr3yEoPiBr3owc7XUYHvU
 ---
 ## Summary
@@ -32,6 +33,7 @@ Hecho y validado (PR #104): pantalla Contabilidad › Facturas pendientes de rec
 - 2026-11-17 17:24 · Ok, validado. Ya puedes fusionar.
 - 2026-11-18 05:30 · Derived from organizacion/sociedades-ejercicios: la cuenta de facturas pendientes y la de gasto por defecto ya no valen 4009000 y 6299000 cuando están vacías: con alguna vacía, la propuesta se detiene y pide asignarla en la pestaña Fin de ejercicio de Ejercicios.
 - 2026-12-04 20:30 · Derived from compras/facturas-pendientes-desde-banco: ninguno; este proceso sigue igual y la estimación desde el banco no alimenta la 4009.
+- 2026-12-11 09:51 · Ok, estaría bien añadir una sección en la parte inferior que muestre todas las subcuentas 40X y 41X con saldo >0 y que no estén marcadas como cuadradas como aviso de subcuentas pendientes de revisión.
 
 ## Hand-over
 - 2026-11-17 17:05 · Hecho en la rama claude/project-thread-3q149z (la PR la abre el hilo): código, esquema 67, permiso, comprobación del cierre, pruebas sin BD y contra Access y docs. Falta que el propietario lo valide en la copia C:\Docs\ProContaVF-validacion\ProConta-pendientes-01.accdb; después, status stable.
