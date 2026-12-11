@@ -188,8 +188,8 @@
             <StackPanel HorizontalAlignment="Left">
               <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="Subcuentas pendientes de revisar" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <TextBlock Text="Proveedores y acreedores con saldo deudor a 31/12 que no entran en la propuesta porque no están cuadrados en el Mayor. Solo informa: no entra en el asiento."
-                           Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="760" />
+                <TextBlock Text="Con saldo deudor a 31/12 y sin cuadrar en el Mayor: no entran en la propuesta. Solo informa, no entra en el asiento."
+                           Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="900" />
               </StackPanel>
               <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding PendientesRevisar}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
                         SelectionMode="Single" MaxHeight="240" HorizontalAlignment="Left" RowStyle="{StaticResource Tabla.Fila}" ContextMenu="{StaticResource Menu.PendienteRevisar}"
