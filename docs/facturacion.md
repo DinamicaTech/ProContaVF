@@ -9,6 +9,7 @@ Facturación de ventas compatible con VeriFactu: conceptos, contratos, facturas,
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
+- 2026-12-11 12:20 · Nuevo borrador facturacion/remesas-sepa: emitir remesas SEPA Core (cuaderno 19) de las facturas de venta domiciliadas; viene del laboratorio (creative-lab/remesas-cuaderno-19).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 30 paso 4: facturación manual, numeración, instantáneas, VeriFactu de pruebas, PDF y recuperación

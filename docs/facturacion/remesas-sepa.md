@@ -1,12 +1,12 @@
 ---
-title: Remesas cuaderno 19
-status: idea
+title: Remesas SEPA (cuaderno 19)
+status: draft
 depends_on: [norma43/remesas, terceros/roles/mandato-sepa, organizacion/formas-pago, facturacion/factura-venta, facturacion/programadas, facturacion/contratos]
 threads:
   - 2026-12-11 12:05 · Analizar envío de remesas cuaderno 19 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GKFyujtP2PGPMj2hpi4BiS1
 ---
 ## Summary
-Emitir desde ProContaVF los ficheros de adeudos domiciliados (cuaderno 19, SEPA Core, XML pain.008.001.08) de las facturas de venta con forma de pago SEPA, para subirlos a la banca electrónica en lugar de mantener a mano la remesa programada en la web del banco. Solo esquema Core; remesas bajo demanda. Cuando salga del laboratorio irá a un nodo nuevo, facturacion/remesas-sepa.
+Emitir desde ProContaVF los ficheros de adeudos domiciliados (cuaderno 19, SEPA Core, XML pain.008.001.08) de las facturas de venta con forma de pago SEPA, para subirlos a la banca electrónica en lugar de mantener a mano la remesa programada en la web del banco. Solo esquema Core; remesas bajo demanda. Borrador salido del laboratorio (creative-lab/remesas-cuaderno-19) el 2026-12-11, pendiente de desglose y de la conformidad del propietario antes de programar.
 **Análisis (2026-12-11):** el formato vigente es el XML ISO 20022 pain.008.001.08 (el 19.14 plano está en desuso). Desde noviembre de 2026 la dirección postal solo se admite estructurada o híbrida (como mínimo población y país); en adeudos la dirección del deudor solo es obligatoria si su banco está fuera del EEE. Desde 2016 el BIC no es obligatorio y el primer adeudo puede ir como recurrente (RCUR).
 Ya existe y encaja: las facturas validadas con forma de pago SEPA (110) y su día de pago, también en programadas y contratos (fecha de cargo); el IBAN validado del cliente y su forma y día de pago por defecto; la cuenta bancaria de cobro de cada forma de pago y empresa (FormasPagoSociedad.IdCuentaBancaria, la cuenta del acreedor); el identificador de acreedor que ya calcula el mandato en PDF; y, del lado del banco, la explosión de remesas, la conciliación de devoluciones y ReintentosSEPA (norma43/remesas). Con una remesa emitida, la explosión de la línea N43 deja de adivinar: casa con la remesa y sus recibos exactos.
 Falta:
@@ -22,6 +22,8 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-11 12:05 · Respuestas del propietario (11:59): Q1 se cargan los mandatos que ya tiene el banco con su referencia y fecha de firma, sin pedir mandatos nuevos; Q2 solo SEPA Core; Q3 remesas bajo demanda, desde una pantalla que enseña los recibos pendientes (p. ej. una puntual y, una semana después, la del mes); Q4 al salir del laboratorio irá al nodo nuevo facturacion/remesas-sepa. Queda abierta la pregunta de la tabla de vencimientos (recomendación: no hace falta por ahora).
 - 2026-12-11 12:15 · Respuestas del propietario (12:13): sin tabla de vencimientos, basta la tabla de recibos de las remesas; el sufijo del identificador de acreedor es un dato de la empresa, 000 (lo confirma la remesa programada del banco). Su captura de la remesa del banco muestra que la referencia de mandato es casi siempre la subcuenta 430 del cliente, no el código de cliente: se carga tal cual y el mandato en PDF deberá usar la misma referencia. La captura tiene datos reales y no entra en el repositorio.
 
+- 2026-12-11 12:20 · Sale del laboratorio: borrador. Antes estaba en creative-lab/remesas-cuaderno-19; pasa a facturacion/remesas-sepa como acordó el propietario (Q4).
+
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19
@@ -36,3 +38,5 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-11 12:20 · Fecha de firma de los mandatos que ya tiene el banco (propietario 12:14-12:14): el banco no la guarda; se toma la del mandato firmado si se tiene, si no la de firma del contrato del cliente y, a falta de contrato, la de su primera factura SEPA en ProContaVF; se puede corregir a mano. Sin preguntas abiertas.
 - 2026-12-11 12:14 · No, al modificar no aparece información de la firma del mandato.
 - 2026-12-11 12:14 · answer: ¿Fecha de firma de los mandatos antiguos? → Ok a la propuesta (mandato firmado si se tiene; si no, primera factura SEPA). En un principio, coincide con la fecha de firma del contrato, pero aún no los he cargado en el sistema.
+- 2026-12-11 12:19 · Pásalo a borrador
+- 2026-12-11 12:20 · draft: Emitir desde ProContaVF las remesas de recibos domiciliados SEPA Core (fichero XML pain.008.001.08, cuaderno 19) de las facturas de venta con forma de pago SEPA, con mandatos guardados por cliente y empresa, sufijo de acreedor por empresa y tablas de remesas y recibos, según el análisis del Summary. Aceptación: con datos de prueba, una remesa generada pasa la validación del esquema XSD pain.008.001.08, sus recibos suman el total y cada uno lleva el mandato, el IBAN y el número de factura; al explotar en Norma 43 la línea de esa remesa, se casa con sus recibos exactos.
