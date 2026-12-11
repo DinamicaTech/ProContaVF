@@ -8,7 +8,7 @@ threads:
 ## Summary
 Proceso de cierre para los proveedores y acreedores cuadrados con saldo deudor (pagado sin factura recibida): propone el gasto por la base supuesta (saldo / (1 + tipo de IVA configurable)) en la cuenta de gasto por defecto del proveedor contra la 4009 (facturas pendientes de recibir), y lo revierte en la apertura del ejercicio siguiente para que la factura real se contabilice con normalidad.
 Hecho y validado (PR #104): pantalla Contabilidad › Facturas pendientes de recibir (`src/ProConta.Contabilidad.UI/FacturasPendientes`), cálculo y servicio en `src/ProConta.Contabilidad/FacturasPendientes`, parámetros del ejercicio y tabla FacturasPendientesAjustes (esquema 67) y permiso PROCESOS.FACTURAS_PENDIENTES.
-Al pie, la sección informativa «Subcuentas pendientes de revisar» (2026-12-11, pendiente de validar en la rama claude/subcuentas-pendientes-revisar-1796979559): las 40X y 41X de 7 dígitos con saldo deudor a 31/12 sin cuadrar en el Mayor o cuadradas con otro saldo, que no entran en el asiento. La propuesta enseña el texto del cuadre del Mayor de cada proveedor («Motivo (Mayor)»), que va a las notas del asiento, y el asiento de ejemplo sale plegado.
+Al pie, la sección informativa «Subcuentas pendientes de revisar» (2026-12-11, validado, PR #334): las 40X y 41X de 7 dígitos con saldo deudor a 31/12 sin cuadrar en el Mayor o cuadradas con otro saldo, que no entran en el asiento. La propuesta enseña el texto del cuadre del Mayor de cada proveedor («Motivo (Mayor)»), que va a las notas del asiento, y el asiento de ejemplo sale plegado.
 **Aceptación:** repetirlo no duplica; la apertura del ejercicio siguiente lleva su reversión; el proveedor no se realimenta en una segunda ejecución.
 
 ## Decisions
