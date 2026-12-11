@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aviso de espera ProConta</title>
+<meta name="claude:search" content="Maqueta del aviso de espera de ProContaVF: una ventanita centrada sobre el programa que dice qué está haciendo cuando una pantalla o un proceso tarda más de dos segundos. Se puede cambiar entre tres casos (aviso genérico, proceso con contador y cálculo por pasos) y ver un ejemplo del registro de esperas. También llamada pantalla de espera o splash screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de la ventana principal de ProContaVF con el aviso de espera encima.
+   Tokens de ProConta: marino #14213A, acento #F4A259, fondo #F1EEE7; IBM Plex Sans y Bricolage solo en la marca, como el programa. */
+:root{color-scheme:light;--marino:#14213A;--acento:#F4A259;--acento2:#D9622B;--fondo:#F1EEE7;--fondo2:#FBFAF7;--linea:#ECE8DE;--linea3:#E1DDD2;--tinta:#16213A;--texto2:#3B4252;--apagado:#646A78;--azul:#1D5C8C;--sel:#E8F0F9;--aviso:#FFF6E0;--avisob:#E2CF8F;--verde:#1E6B45}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--fondo);color:var(--tinta);font:12.5px/1.45 "IBM Plex Sans","Segoe UI",sans-serif}
+button{font:inherit;color:inherit}
+.ven{height:640px;display:flex;flex-direction:column;overflow:hidden;position:relative;border-bottom:1px solid var(--linea3)}
+.cab{height:44px;background:var(--marino);color:#fff;display:flex;align-items:center;padding:0 12px;flex:none;gap:12px}
+.logo{width:24px;height:24px;border-radius:6px;background:var(--acento);display:grid;place-items:center;font-weight:700;color:var(--marino)}
+.marca{font:700 16px "Bricolage Grotesque","Segoe UI",sans-serif;margin-right:8px}
+.ctx{border:1px solid #ffffff33;border-radius:6px;padding:4px 10px;white-space:nowrap}
+.op{margin-left:auto;display:flex;align-items:center;gap:8px}
+.op i{width:26px;height:26px;border-radius:50%;background:var(--acento);color:var(--marino);display:grid;place-items:center;font:700 11px sans-serif}
+.cuerpo{flex:1;display:flex;overflow:hidden}
+nav{width:210px;background:var(--marino);color:#E6EAF2;padding:10px 8px;flex:none;overflow:hidden}
+nav div{padding:7px 10px;border-radius:6px;margin:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav .g{color:#AEB8CC;font-size:11.5px;margin-top:8px}
+nav .act{background:var(--acento);color:var(--tinta)}
+main{flex:1;display:flex;flex-direction:column;background:var(--fondo2);overflow:hidden}
+.pest{display:flex;gap:2px;padding:6px 8px 0;background:var(--fondo);border-bottom:1px solid var(--linea3);flex:none}
+.pe{padding:6px 12px;border-radius:6px 6px 0 0;border:1px solid transparent;border-bottom:0;white-space:nowrap}
+.pe.act{background:var(--fondo2);border-color:var(--linea3);font-weight:600}
+.area{flex:1;padding:18px 22px;overflow:hidden}
+.area h1{font-size:17px;margin:0 0 12px}
+.fila{height:28px;border-bottom:1px solid var(--linea);display:flex;gap:14px;align-items:center}
+.fila i{display:block;height:8px;border-radius:4px;background:var(--linea3)}
+.pie{flex:none;background:var(--fondo);border-top:1px solid var(--linea);padding:4px 12px;display:flex;gap:14px;font-size:11.5px;color:var(--apagado)}
+.pie b{font-weight:400;color:var(--tinta);flex:1}
+/* El aviso */
+.av{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:400px;background:#fff;border:1px solid var(--linea3);border-radius:10px;box-shadow:0 12px 40px #14213a40,0 2px 6px #14213a1a;padding:18px 20px 14px;display:grid;grid-template-columns:36px 1fr;gap:4px 14px}
+.giro{grid-row:span 2;width:32px;height:32px;border-radius:50%;border:3px solid var(--linea3);border-top-color:var(--acento2);animation:g 0.9s linear infinite;margin-top:2px}
+@keyframes g{to{transform:rotate(360deg)}}
+.av h2{font-size:14px;margin:0;line-height:1.35}
+.av .det{color:var(--texto2)}
+.barra{grid-column:1/-1;height:6px;border-radius:3px;background:var(--linea);overflow:hidden;margin-top:10px;position:relative}
+.barra s{position:absolute;inset:0 auto 0 0;background:var(--acento2);border-radius:3px;transition:width .4s}
+.barra.ind s{width:30%;animation:ind 1.4s ease-in-out infinite}
+@keyframes ind{0%{left:-30%}100%{left:100%}}
+.pasos{grid-column:1/-1;margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+.pasos li{display:flex;gap:6px;align-items:center;color:var(--apagado)}
+.pasos li.ok{color:var(--verde)}.pasos li.ya{color:var(--tinta);font-weight:600}
+.pasos li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--linea3);flex:none}
+.pasos li.ok::before{background:var(--verde)}.pasos li.ya::before{background:var(--acento2)}
+.pieav{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--apagado);font-size:11.5px;margin-top:10px;border-top:1px solid var(--linea);padding-top:8px}
+@media (prefers-reduced-motion:reduce){.giro,.barra.ind s{animation:none}.barra.ind s{left:35%}}
+/* Notas de la maqueta */
+.notas{max-width:1240px;margin:0 auto;padding:22px 16px 40px}
+.notas h1{font-size:20px;margin:0 0 4px}
+.ver{color:var(--apagado);margin:0 0 14px}
+.casos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.casos button{min-height:36px;padding:6px 14px;border-radius:6px;border:1px solid var(--linea3);background:#fff;cursor:pointer}
+.casos button[aria-pressed=true]{background:var(--marino);color:#fff;border-color:var(--marino)}
+.casos button:focus-visible{outline:2px solid var(--acento2);outline-offset:2px}
+.rej{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.tarj{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:14px 16px;font-size:13px}
+.tarj h2{font-size:14px;margin:0 0 8px}
+.tarj ol,.tarj ul{margin:0;padding-left:18px}.tarj li{margin:4px 0}
+.preg{background:var(--aviso);border-color:var(--avisob)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:12px;width:100%}
+th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+th{color:var(--apagado);font-weight:500}
+td.n{text-align:right}
+code{font-size:12px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="ven" aria-label="Ventana principal de ProConta con el aviso de espera">
+  <div class="cab"><span class="logo">P</span><span class="marca">ProConta</span><span class="ctx">Inmuebles Ejemplo, S.L. · Ejercicio 2026</span><span class="op">Ronald <i>R</i></span></div>
+  <div class="cuerpo">
+    <nav>
+      <div>Inicio</div><div class="g">Contabilidad</div><div>Diario</div><div>Mayor</div>
+      <div id="navMod">Modelos tributarios</div><div class="g">Bancos</div><div id="navN43">Líneas N43</div>
+      <div class="g">Facturación</div><div>Facturas</div><div>Programadas</div><div class="g">Compras</div><div>Facturas recibidas</div>
+    </nav>
+    <main>
+      <div class="pest"><span class="pe">Inicio</span><span class="pe act" id="pest">Modelos tributarios</span></div>
+      <div class="area"><h1 id="tit">Modelos tributarios</h1><div id="filas"></div></div>
+      <div class="pie"><b id="estado">Cargando los modelos tributarios…</b><span>Ronald</span><span>BD de pruebas</span></div>
+    </main>
+  </div>
+  <div class="av" role="status" aria-live="polite">
+    <div class="giro" aria-hidden="true"></div>
+    <h2 id="avTit"></h2>
+    <div class="det" id="avDet"></div>
+    <div id="avExtra" style="display:contents"></div>
+    <div class="pieav"><span id="avNota"></span><span id="avSeg">0 s</span></div>
+  </div>
+</div>
+
+<section class="notas">
+  <h1>Aviso de espera</h1>
+  <p class="ver">Maqueta v1 · 11/12/2026 · nodo usabilidad/splash-screen. Los datos son de ejemplo.</p>
+  <div class="casos" role="group" aria-label="Caso que se ve en la maqueta">
+    <button id="c0" aria-pressed="true">A · Aviso genérico (vigilante)</button>
+    <button id="c1" aria-pressed="false">B · Proceso con contador</button>
+    <button id="c2" aria-pressed="false">C · Cálculo por pasos</button>
+  </div>
+  <div class="rej">
+    <div class="tarj">
+      <h2>Cómo funciona</h2>
+      <ul>
+        <li>Solo aparece si la espera pasa de <b>2 segundos</b>; lo rápido no parpadea.</li>
+        <li>Es una ventanita propia, centrada sobre ProConta, que se mueve aunque el programa esté ocupado. Se cierra sola al terminar.</li>
+        <li>No tiene botones: no se puede cancelar (fase 1).</li>
+        <li>Abajo a la derecha, los segundos que lleva.</li>
+      </ul>
+    </div>
+    <div class="tarj">
+      <h2>Los tres casos</h2>
+      <ol type="A">
+        <li><b>Genérico</b>: el vigilante ve que ProConta no responde y dice en qué pantalla y con qué opción está trabajando. Cubre cualquier punto lento, aunque no lo conozcamos.</li>
+        <li><b>Proceso con contador</b>: en los procesos de varias filas (contabilizar líneas N43, generar programadas…), «14 de 40» y una barra que avanza.</li>
+        <li><b>Por pasos</b>: en cálculos de varias partes (modelos tributarios), qué parte va y cuáles ya están.</li>
+      </ol>
+      <p>A sale en la fase 1. B y C, en la fase 2, en los puntos que señale el registro.</p>
+    </div>
+    <div class="tarj">
+      <h2>Registro de esperas</h2>
+      <p>Cada espera de más de 2 s se anota en un fichero que se abre con Excel, uno por mes: <code>Documentos\ProContaVF\Registro de esperas\esperas-2026-12.csv</code></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Fecha y hora</th><th>Pantalla</th><th>Qué hacía</th><th>Seg.</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table></div>
+    </div>
+    <div class="tarj preg">
+      <h2>Para que lo valides</h2>
+      <ol>
+        <li>¿Te encaja el aspecto del aviso (blanco, centrado, sin oscurecer la ventana de detrás)?</li>
+        <li>¿Ves bien el umbral de 2 s para que aparezca?</li>
+        <li>¿Quieres que el registro anote también el operador y el equipo, o con pantalla, acción y segundos basta?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const casos = [
+    { tit: 'Trabajando en Modelos tributarios…', det: 'Abriendo la pantalla', nota: 'ProConta sigue trabajando; no lo cierres.', pest: 'Modelos tributarios', nav: 'navMod', barra: 'ind', inicio: 3 },
+    { tit: 'Contabilizando líneas N43', det: 'Línea 14 de 40 · Transferencia Arrendatario 3', nota: 'Se graba línea a línea.', pest: 'Líneas N43', nav: 'navN43', barra: 'det', total: 40, inicio: 6 },
+    { tit: 'Calculando los modelos tributarios', det: 'Modelo 115 · 3 de 7', nota: 'Los cálculos comunes se leen una sola vez.', pest: 'Modelos tributarios', nav: 'navMod', barra: 'pasos', inicio: 4,
+      pasos: ['303 · IVA', '390 · Resumen IVA', '115 · Retenciones alquileres', '111 · Retenciones', '180 · Resumen 115', '190 · Resumen 111', '347 · Terceros'] }
+  ];
+  const log = [
+    ['11/12/2026 09:12:40', 'Modelos tributarios', 'Abrir la pantalla', '5,4'],
+    ['11/12/2026 09:31:05', 'Líneas N43', 'Contabilizar (40 líneas)', '18,2'],
+    ['11/12/2026 10:02:51', 'Programadas', 'Generar facturas programadas', '7,9'],
+    ['11/12/2026 10:15:12', 'Facturas recurrentes pendientes', 'Abrir la pantalla', '3,1']
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('log').innerHTML = log.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${esc(r[3])}</td></tr>`).join('');
+  document.getElementById('filas').innerHTML = Array.from({ length: 14 }, (_, i) => `<div class="fila"><i style="width:${60 + (i * 37) % 90}px"></i><i style="width:${140 + (i * 53) % 160}px"></i><i style="width:70px;margin-left:auto"></i></div>`).join('');
+  const $ = id => document.getElementById(id);
+  let caso = 0, seg = 0, paso = 0, n = 0;
+  const pintar = () => {
+    const c = casos[caso];
+    $('avTit').textContent = c.tit; $('avNota').textContent = c.nota; $('avSeg').textContent = seg + ' s';
+    $('pest').textContent = c.pest; $('tit').textContent = c.pest;
+    $('estado').textContent = c.tit;
+    for (const id of ['navMod', 'navN43']) $(id).classList.toggle('act', id === c.nav);
+    if (c.barra === 'ind') { $('avDet').textContent = c.det; $('avExtra').innerHTML = '<div class="barra ind"><s></s></div>'; }
+    if (c.barra === 'det') {
+      $('avDet').textContent = `Línea ${n} de ${c.total} · Transferencia Arrendatario ${1 + n % 6}`;
+      $('avExtra').innerHTML = `<div class="barra"><s style="width:${Math.round(100 * n / c.total)}%"></s></div>`;
+    }
+    if (c.barra === 'pasos') {
+      $('avDet').textContent = `Modelo ${c.pasos[paso].split(' ')[0]} · ${paso + 1} de ${c.pasos.length}`;
+      $('avExtra').innerHTML = '<ul class="pasos">' + c.pasos.map((p, i) => `<li class="${i < paso ? 'ok' : i === paso ? 'ya' : ''}">${esc(p)}</li>`).join('') + '</ul>';
+    }
+  };
+  const elegir = i => {
+    caso = i; seg = casos[i].inicio; paso = 2; n = 14;
+    for (let k = 0; k < 3; k++) $('c' + k).setAttribute('aria-pressed', String(k === i));
+    pintar();
+  };
+  for (let k = 0; k < 3; k++) $('c' + k).addEventListener('click', () => elegir(k));
+  const reloj = setInterval(() => {
+    seg++;
+    if (caso === 1) n = n >= 40 ? 1 : n + 2;
+    if (caso === 2 && seg % 2 === 0) paso = (paso + 1) % casos[2].pasos.length;
+    pintar();
+  }, 1000);
+  elegir(0);
+}
+</script>
+</body>
+</html>
