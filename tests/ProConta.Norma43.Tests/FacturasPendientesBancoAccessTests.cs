@@ -1,8 +1,12 @@
 using System.Globalization;
+using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Cuentas;
+using ProConta.Contabilidad.Plantillas;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.FacturasPendientes;
+using ProConta.Norma43.Conciliacion;
 using ProConta.Norma43.Importacion;
+using ProConta.Norma43.Lineas;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Pruebas.Access;
@@ -184,5 +188,40 @@ public sealed class FacturasPendientesBancoAccessTests : IDisposable
         Assert.Equal(ids[1], await ContarAsync("SELECT LineaN43 FROM FacturasCompra WHERE NumeroFactura = ?", "F-50"));
         Assert.DoesNotContain(ids[1], (await ListarAsync()).Keys);
         Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos"));
+    }
+
+    /// <summary>Asigna la línea a la subcuenta del acreedor y la contabiliza (asiento 572 → 4100001), como hacen las reglas de asignación automática.</summary>
+    private async Task PagarAlAcreedorAsync(int idLinea)
+    {
+        Assert.Empty((await new ServicioLineasN43(Bd).AsignarCuentaAsync("T01", [idLinea], _identidades["4100001"], _actor)).Rechazadas);
+        var conciliacion = new ServicioConciliacionN43(Bd, new MotorAsientosAccess(Bd), new ServicioPlantillasAsiento(Bd));
+        Assert.Empty((await conciliacion.ContabilizarLineasAsync("T01", [idLinea], _actor)).Rechazadas);
+    }
+
+    [Fact]
+    public async Task Un_pago_contabilizado_al_proveedor_sin_casar_entra_y_sale_cuando_su_factura_esta_en_la_subcuenta()
+    {
+        var ids = await PrepararAsync();
+        await PagarAlAcreedorAsync(ids[0]);
+        var asientos = await ContarAsync("SELECT COUNT(*) FROM Asientos");
+
+        // Sin ninguna factura en la 4100001, el recibo pagado al acreedor sigue esperando factura.
+        var recibo = (await ListarAsync())[ids[0]];
+        Assert.Equal(SituacionContableBanco.EnProveedor, recibo.SituacionContable);
+        Assert.Equal("4100001", recibo.Pago?.Subcuenta);
+        Assert.Equal(SituacionFacturaBanco.FaltaFactura, recibo.Situacion);
+        Assert.Equal("SUMINISTROS FICTICIOS SAU", recibo.Tercero?.Tercero.Nombre);
+        Assert.Contains(recibo.Clasificacion.Pistas, p => p.Puntos == ClasificadorFacturasBanco.PuntosPagoSinFacturas);
+        Assert.Equal(asientos, await ContarAsync("SELECT COUNT(*) FROM Asientos"));
+
+        // Con la factura contabilizada en la subcuenta, la numeración la casaría con el pago (el texto trae su número): sale de la lista sin grabar nada.
+        var a = new Asiento(_ctx, new DateTime(2026, 3, 9), "Fact: FE26000012345");
+        var haber = Apunte.AlHaber("4100001", 87.12m, "Fact: FE26000012345");
+        haber.NumeroDocumento = "FE26000012345";
+        a.Apuntes.AddRange([Apunte.AlDebe("6280001", 87.12m, "Suministros"), haber]);
+        var g = await new MotorAsientosAccess(Bd).GuardarManualAsync(a, _actor);
+        Assert.True(g.EsCorrecto, string.Join(" | ", g.Errores));
+        Assert.DoesNotContain(ids[0], (await ListarAsync()).Keys);
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Apuntes WHERE CuentaContable = ? AND NumeroDocumento = ? AND ImporteDebe > 0", "4100001", "FE26000012345"));
     }
 }
