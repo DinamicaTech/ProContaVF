@@ -433,4 +433,57 @@ public sealed class LineasN43Tests
         Assert.Contains(abono.Apuntes, x => x is { Cuenta: "5550015", AlDebe: true, Importe: 200m });
         Assert.Contains("5550015", abono.Descripcion);
     }
+
+    // ---------- ir a unas líneas (norma43/pantallas 2026-12-11 10:40) ----------
+
+    [Fact]
+    public void El_filtro_de_texto_con_almohadilla_busca_por_Id_exacto()
+    {
+        var lineas = new[] { L(5, 10m, concepto: "RECIBO 15"), L(15, 10m, concepto: "RECIBO LUZ"), L(150, 20m, concepto: "RECIBO AGUA", fecha: new DateTime(2026, 4, 1)) };
+        Assert.Equal([15], lineas.Where(new FiltroLineasN43(Texto: "#15").Cumple).Select(l => l.Id));
+        Assert.Equal([5, 150], lineas.Where(new FiltroLineasN43(Texto: "#5 #150").Cumple).Select(l => l.Id));
+        // Con otras palabras, se combinan en Y.
+        Assert.Equal([150], lineas.Where(new FiltroLineasN43(Texto: "#5 #150 agua").Cumple).Select(l => l.Id));
+        Assert.Null(FiltroLineasN43.IdDePalabra("#"));
+        Assert.Null(FiltroLineasN43.IdDePalabra("#12a"));
+        Assert.Equal("#3 #7", FiltroLineasN43.TextoIds([3, 7, 3]));
+    }
+
+    [Fact]
+    public void Ir_a_unas_lineas_deja_marcados_solo_sus_ejercicios()
+    {
+        var vm = Pantalla(L(1, 10m));
+        Assert.Equal([2026], vm.AniosMarcados);
+        Assert.True(vm.MarcarSoloEjercicios([2025]));
+        Assert.Equal([2025], vm.AniosMarcados);
+        // Ya estaban así: no hace falta volver a leer.
+        Assert.False(vm.MarcarSoloEjercicios([2025]));
+        // Un año que la sociedad no tiene no cambia nada.
+        Assert.False(vm.MarcarSoloEjercicios([2019]));
+        Assert.Equal([2025], vm.AniosMarcados);
+    }
+
+    [Fact]
+    public void Ir_a_unas_lineas_quita_los_filtros_y_escribe_sus_Id_en_la_busqueda()
+    {
+        var vm = Pantalla(L(1, 10m, concepto: "RECIBO LUZ"), L(2, 10m, cargo: false, banco: 2), L(3, 30m, concepto: "RECIBO AGUA"));
+        vm.TextoFiltro = "luz";
+        vm.MostrarLineas([3, 2]);
+        Assert.Equal("#2 #3", vm.TextoFiltro);
+        Assert.Equal(new HashSet<int> { 2, 3 }, vm.Filas.Select(f => f.Id).ToHashSet());
+        Assert.Equal(new HashSet<int> { 2, 3 }, vm.IdsSeleccionados.ToHashSet());
+        Assert.Contains(vm.Actual?.Id ?? 0, new[] { 2, 3 });
+    }
+
+    [Fact]
+    public void Con_mas_de_veinte_lineas_no_se_escriben_en_la_busqueda()
+    {
+        var lineas = Enumerable.Range(1, LineasN43VM.MaximoLineasEnBusqueda + 2).Select(i => L(i, i)).ToArray();
+        var vm = Pantalla(lineas);
+        var ids = lineas.Take(LineasN43VM.MaximoLineasEnBusqueda + 1).Select(l => l.Id).ToList();
+        vm.MostrarLineas(ids);
+        Assert.Equal("", vm.TextoFiltro);
+        Assert.Equal(lineas.Length, vm.Filas.Count);
+        Assert.Equal(ids.Count, vm.IdsSeleccionados.Count);
+    }
 }

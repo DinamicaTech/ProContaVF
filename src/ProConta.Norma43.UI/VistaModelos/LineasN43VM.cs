@@ -498,15 +498,19 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
 
     // ---------- carga ----------
 
-    /// <summary>Primera carga: los ejercicios (marcado el de trabajo) y sus líneas.</summary>
-    public async Task IniciarAsync()
+    /// <summary>
+    /// Primera carga: los ejercicios (marcado el de trabajo o, si se dan <paramref name="anios"/>, solo esos: los de las líneas a las que se va,
+    /// norma43/pantallas 2026-12-11 10:40) y sus líneas.
+    /// </summary>
+    public async Task IniciarAsync(IReadOnlyCollection<int>? anios = null)
     {
         try
         {
             _ejercicios = await _consulta.EjerciciosAsync(_contexto.Trabajo.IdSociedad);
+            var soloEsos = anios is { Count: > 0 } && _ejercicios.Any(e => anios.Contains(e.Ejercicio));
             Ejercicios.Clear();
             foreach (var e in _ejercicios)
-                Ejercicios.Add(new OpcionEjercicioN43VM(e, e.Ejercicio == _contexto.Trabajo.Ejercicio, () => _ = CambiarEjerciciosAsync()));
+                Ejercicios.Add(new OpcionEjercicioN43VM(e, soloEsos ? anios!.Contains(e.Ejercicio) : e.Ejercicio == _contexto.Trabajo.Ejercicio, () => _ = CambiarEjerciciosAsync()));
             if (Ejercicios.Count > 0 && !Ejercicios.Any(e => e.Marcado)) Ejercicios[0].FijarSinAvisar(true);
             Avisar(nameof(TextoEjercicios));
         }
@@ -878,33 +882,72 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         }
     }, "buscar los movimientos similares");
 
+    /// <summary>Hasta cuántas líneas se escriben como «#Id» en la casilla de búsqueda al ir a ellas (norma43/pantallas 2026-12-11 10:40).</summary>
+    public const int MaximoLineasEnBusqueda = 20;
+
     /// <summary>
-    /// «Ver la línea N43» de un asiento (contabilidad/asientos 2026-11-30): selecciona estas líneas y pone la primera en el detalle. Si
-    /// alguna no está entre las leídas, marca todos los ejercicios y vuelve a leer (no se sabe de qué año es); si los filtros las ocultan,
-    /// los quita.
+    /// Va a unas líneas («Ir a la línea N43» de un asiento, «Ver las líneas» de una palabra clave, PayPal, facturas pendientes desde el banco):
+    /// las selecciona y pone la primera en el detalle (norma43/pantallas 2026-12-11 10:40). Con <paramref name="anios"/> (los ejercicios de esas
+    /// líneas) deja marcados solo esos y vuelve a leer si cambian; sin ellos, si alguna no está entre las leídas, marca todos. Hasta
+    /// <see cref="MaximoLineasEnBusqueda"/> líneas, quita los filtros y escribe sus «#Id» en la casilla de búsqueda para que solo se vean ellas;
+    /// con más, solo quita los filtros si las ocultan. <paramref name="releer"/> vuelve a leer aunque no cambien los ejercicios (pestaña ya abierta).
     /// </summary>
-    public async Task IrALineasAsync(IReadOnlyList<int> ids)
+    public async Task IrALineasAsync(IReadOnlyList<int> ids, IReadOnlyCollection<int>? anios = null, bool releer = false)
     {
         if (ids.Count == 0) return;
-        if (ids.Any(id => _todas.All(f => f.Id != id)) && Ejercicios.Any(e => !e.Marcado))
+        if (anios is { Count: > 0 } && MarcarSoloEjercicios(anios))
+        {
+            await CargarAsync();
+            var marcados = AniosMarcados;
+            _contexto.Avisar(marcados.Count == 1 ? $"He dejado marcado solo el ejercicio {marcados[0]} para enseñarte la línea."
+                : $"He dejado marcados solo los ejercicios {string.Join(", ", marcados)} para enseñarte las líneas.");
+        }
+        else if (releer) await CargarAsync();
+        if (anios is not { Count: > 0 } && ids.Any(id => _todas.All(f => f.Id != id)) && Ejercicios.Any(e => !e.Marcado))
         {
             foreach (var e in Ejercicios) e.FijarSinAvisar(true);
             Avisar(nameof(TextoEjercicios));
             await CargarAsync();
-            _contexto.Avisar("He marcado todos los ejercicios para enseñarte la línea del asiento.");
+            _contexto.Avisar("He marcado todos los ejercicios para enseñarte la línea.");
         }
+        MostrarLineas(ids);
+    }
+
+    /// <summary>
+    /// Deja marcados solo los ejercicios de <paramref name="anios"/> que tiene la sociedad. False si ya estaban así o si la sociedad no tiene
+    /// ninguno de ellos (entonces no cambia nada).
+    /// </summary>
+    internal bool MarcarSoloEjercicios(IReadOnlyCollection<int> anios)
+    {
+        if (!Ejercicios.Any(e => anios.Contains(e.Anio))) return false;
+        if (Ejercicios.All(e => e.Marcado == anios.Contains(e.Anio))) return false;
+        foreach (var e in Ejercicios) e.FijarSinAvisar(anios.Contains(e.Anio));
+        Avisar(nameof(TextoEjercicios));
+        return true;
+    }
+
+    /// <summary>Selecciona las líneas leídas de <paramref name="ids"/>, con la primera en el detalle, y las deja a la vista (ver <see cref="IrALineasAsync"/>).</summary>
+    internal void MostrarLineas(IReadOnlyList<int> ids)
+    {
         var filas = _todas.Where(f => ids.Contains(f.Id)).ToList();
         if (filas.Count == 0)
         {
-            _contexto.Avisar("La línea del asiento ya no está en la lista: puede que se haya revertido su importación. Pulsa Actualizar (F5).");
+            _contexto.Avisar("La línea ya no está en la lista: puede que se haya revertido su importación. Pulsa Actualizar (F5).");
             return;
         }
-        if (filas.Any(f => !_filas.Contains(f)))
+        if (filas.Count <= MaximoLineasEnBusqueda)
         {
             QuitarFiltros();
+            _textoFiltro = FiltroLineasN43.TextoIds(filas.Select(f => f.Id));
+            Avisar(nameof(TextoFiltro));
             // Una recarga o retirada de PayPal está oculta por defecto: se enseñan (norma43/integracion-con-paypal 2026-12-06 09:05).
             if (filas.Any(f => f.Datos.EsTraspasoPayPal)) { _verTraspasosPayPal = true; Avisar(nameof(VerTraspasosPayPal)); }
-            _contexto.Avisar("He quitado los filtros para enseñarte la línea del asiento.");
+        }
+        else if (filas.Any(f => !_filas.Contains(f)))
+        {
+            QuitarFiltros();
+            if (filas.Any(f => f.Datos.EsTraspasoPayPal)) { _verTraspasosPayPal = true; Avisar(nameof(VerTraspasosPayPal)); }
+            _contexto.Avisar("He quitado los filtros para enseñarte las líneas.");
         }
         _seleccion.Clear();
         foreach (var f in filas) _seleccion.Add(f.Id);
