@@ -14,7 +14,7 @@ threads:
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
 Mejoras de usabilidad del 2026-12-06 (PR #298, fusionadas e instaladas el 2026-12-07; validadas por el propietario el 2026-12-11): motivo de la «!», volver a reconocer varias, «Página entera» y «Ajustar al ancho» en el visor, proveedor o acreedor confirmado (esquema 108), cambiar el % de IVA conserva el total, confirmar en el visor pone el campo al 100 %, lectura general de «qué se compra» y formulario de alta con nombre comercial. Intracomunitarias sin cuota ni casilla ISP, con «% a autoliquidar» por línea (21 % por defecto). La operación automática por NIF (punto 6) va al borrador compras/factura-compra/tipo-de-operacion.
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
-Ficha a dos columnas sin scroll, ruta relativa del PDF que lo abre con un clic en la cabecera del visor, base que recalcula el IVA y doble clic en «Total del PDF» con el total calculado (2026-12-11, pendiente de validar).
+Ficha a dos columnas sin scroll, ruta relativa del PDF que lo abre con un clic en la cabecera del visor, base que recalcula el IVA y doble clic en «Total del PDF» con el total calculado (PR #343, instalado el 2026-12-11; validado por el propietario el 2026-12-11).
 Guardar se activa con la primera tecla en un campo de la ficha; en una contabilizada, si el campo toca el asiento (todos menos las notas), sale «Guardar y re-exportar» desde esa tecla.
 
 ## Decisions
@@ -82,6 +82,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-11 11:41 · Validado por el propietario: las mejoras de usabilidad del 2026-12-06 (PR #298), probadas en producción.
 
 - 2026-12-11 12:40 · Hecho, pendiente de validar (acordado con el propietario, 11:36): (1) la ficha abre de fábrica a dos columnas siempre que quepan junto a la lista mínima y el visor mínimo, sin el umbral de 2000 px de la zona (precisa 2026-11-05 18:00 y 2026-10-30 18:33), y el ancho de dos columnas incluye el hueco de la barra de desplazamiento, para que al aparecer no la haga saltar a una columna; los anchos de ficha guardados antes de este cambio se descartan una vez (los anchos pasan a la versión 2), la lista conserva el suyo. (2) La cabecera del visor enseña la ruta del PDF relativa a la carpeta de compras del ejercicio (p. ej. «\AMAZON\Factura.pdf»; fuera de ella, la completa) y un clic la abre con el lector de PDF de Windows, como «Abrir el PDF». (3) Cambiar a mano la base de una línea recalcula su IVA (base × tipo, a céntimos alejándose de cero), su total y el total calculado; el IVA se puede corregir después a mano (antes solo se proponía si estaba vacío). (4) Doble clic en «Total del PDF» lo rellena con el total calculado.
+- 2026-12-11 16:43 · Validado por el propietario: la ficha a dos columnas sin scroll, la ruta del PDF clicable en el visor, el recálculo del IVA al cambiar la base y el doble clic en «Total del PDF» (PR #343), probados en producción.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -209,3 +210,4 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-11 12:36 · Si modifico manualmente la base imponible, no recalcula el IVA ni el total
 - 2026-12-11 12:36 · Hacer doble click en la casilla 'Total PDF' lo rellena con el Total Calculado
 - 2026-12-11 12:36 · Cuando acabes, actualiza producción
+- 2026-12-11 16:43 · Funciona ok
