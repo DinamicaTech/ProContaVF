@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ProConta.Contabilidad.Mayor.Numeracion;
 using ProConta.Norma43.Similares;
 
 namespace ProConta.Norma43.FacturasPendientes;
@@ -56,10 +57,11 @@ public sealed record FacturaCompraBanco(int IdRegistro, string Numero, DateTime 
 /// La factura encontrada es del emisor del cargo (su NIF o su proveedor están en el texto, o es del tercero que encaja): true; de otro
 /// proveedor distinto del tercero que encaja: false; sin saberlo: null.
 /// </param>
+/// <param name="Pago">Contabilizado contra la 40/41 de un proveedor sin casar con ninguna de sus facturas; null si no.</param>
 public sealed record DatosFacturaBanco(
     MovimientoBancoN43 Movimiento, LecturaBancoN43 Lectura, TerceroEncontrado? Tercero, IReadOnlyList<ParecidoFacturaBanco> Parecidos,
     FacturaCompraBanco? Encontrada = null, ReglaEmisorSinFactura? Regla = null, MarcaFacturaLinea? Marca = null, string? Anulacion = null,
-    string? CuentaAsignada = null, bool? EncontradaDelEmisor = null);
+    string? CuentaAsignada = null, bool? EncontradaDelEmisor = null, PagoSinCasar? Pago = null);
 
 /// <summary>Resultado: situación, confianza (0 a 100), pistas con sus puntos y, si no necesita factura, el motivo.</summary>
 public sealed record ClasificacionFacturaBanco(SituacionFacturaBanco Situacion, int Confianza, IReadOnlyList<PistaFacturaBanco> Pistas, string? Motivo)
@@ -115,6 +117,9 @@ public static class ClasificadorFacturasBanco
     public const int PuntosAnulada = -100;
     public const int PuntosCuentaAsignadaTercero = 20;
     public const int PuntosCuentaAsignadaSinFactura = -40;
+    public const int PuntosPagoProveedor = 30;
+    public const int PuntosPagoSinFacturas = 40;
+    public const int PuntosPagoParcial = 20;
 
     /// <summary>Similitud mínima de un movimiento parecido para el historial: la del avance del detalle de Líneas N43.</summary>
     public const int MinimoParecido = ReglasSimilaresN43.MinimoAvance;
@@ -190,8 +195,18 @@ public static class ClasificadorFacturasBanco
                 pistas.Add(new(PuntosSepaEmpresa, $"Identificador de acreedor SEPA con NIF de empresa o profesional ({nif})", nif));
         }
 
+        // Pagado a un proveedor sin casar: el proveedor se conoce por la subcuenta, y su saldo dice si hay facturas sin pagar que lo cubran.
+        PistaFacturaBanco? saldo = null;
+        if (d.Pago is { } pago)
+        {
+            var nombre = pago.Nombre is { Length: > 0 } n ? $" ({n})" : "";
+            pistas.Add(new(PuntosPagoProveedor, $"Pagado a la {pago.Subcuenta}{nombre} sin casar con ninguna de sus facturas" +
+                (pago.Numero is { } num ? $": lleva el número {num}, que no es de ninguna factura de la subcuenta" : "")));
+            saldo = PistaSaldo(pago);
+            pistas.Add(saldo);
+        }
         // Tercero con rol Proveedor o Acreedor.
-        if (d.Tercero is { } t)
+        else if (d.Tercero is { } t)
             pistas.Add(t.PorNif
                 ? new(PuntosTerceroNif, $"El NIF coincide con el tercero {t.Tercero.Nombre}", t.Tercero.Nif)
                 : new(t.NombreExacto ? PuntosTerceroNombreExacto : PuntosTerceroNombre,
@@ -201,7 +216,7 @@ public static class ClasificadorFacturasBanco
         if (Historial(d.Parecidos, d.Tercero?.Tercero) is { } h) pistas.Add(h);
 
         // Cuenta que ya tiene puesta la línea sin contabilizar.
-        if (d.CuentaAsignada is { Length: > 0 } cuenta)
+        if (d.Pago is null && d.CuentaAsignada is { Length: > 0 } cuenta)
         {
             if (cuenta.StartsWith("40", StringComparison.Ordinal) || cuenta.StartsWith("41", StringComparison.Ordinal))
                 pistas.Add(new(PuntosCuentaAsignadaTercero, $"Ya tiene puesta la cuenta de proveedor o acreedor {cuenta}"));
@@ -233,11 +248,19 @@ public static class ClasificadorFacturasBanco
             _ => new(0, "Tipo de movimiento sin pista"),
         });
         if (l.PayPal) pistas.Add(new(0, "Cobro a través de PayPal: el emisor real es el que va al final del texto", "PayPal"));
-        if (d.Tercero is null && pistas.Sum(p => p.Puntos) >= UmbralProbable && l.EmisorUtil)
+        if (d.Tercero is null && d.Pago is null && pistas.Sum(p => p.Puntos) >= UmbralProbable && l.EmisorUtil)
             pistas.Add(new(0, "Ningún proveedor ni acreedor con ese nombre o NIF: se puede dar de alta"));
 
         pistas = pistas.Where(p => p.Puntos != 0 || p.Texto != "Tipo de movimiento sin pista").ToList();
         var confianza = Math.Clamp(pistas.Sum(p => p.Puntos), 0, 100);
+        // Pago a un proveedor cubierto por facturas suyas sin pagar: la factura está registrada, solo falta casarla (o enlazar la encontrada).
+        if (d.Pago is { CubiertoDelTodo: true } && saldo is not null)
+        {
+            pistas.Remove(saldo);
+            pistas.Insert(0, saldo);
+            if (d.Encontrada is { } suya && d.EncontradaDelEmisor != false) pistas.Insert(1, PistaEncontrada(suya));
+            return new(SituacionFacturaBanco.FacturaEncontrada, confianza, pistas, null);
+        }
         if (d.Encontrada is { } enc)
         {
             // Con importes pequeños hay facturas del mismo importe de cualquiera: cuenta si es del emisor o, sin saberlo, si el cargo ya parece una compra.
@@ -254,6 +277,25 @@ public static class ClasificadorFacturasBanco
         if (situacion == SituacionFacturaBanco.NoNecesita)
             motivo = pistas.Where(p => p.Puntos < 0 && p.Motivo is not null).OrderBy(p => p.Puntos).Select(p => p.Motivo).FirstOrDefault() ?? "Sin indicios de factura";
         return new(situacion, confianza, pistas, motivo);
+    }
+
+    /// <summary>
+    /// Pista del saldo de la subcuenta de un pago sin casar: sin facturas sin pagar que lo cubran, casi seguro falta la factura (+40); si cubren
+    /// solo una parte, falta la del resto (+20); si lo cubren del todo, la factura está registrada y solo falta casarla (sin puntos: la línea va a
+    /// «Factura encontrada sin enlazar», ver <see cref="Clasificar"/>).
+    /// </summary>
+    public static PistaFacturaBanco PistaSaldo(PagoSinCasar pago)
+    {
+        ArgumentNullException.ThrowIfNull(pago);
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        if (pago.Facturas.Count == 0 || pago.Cubierto <= 0m)
+            return new(PuntosPagoSinFacturas, $"La {pago.Subcuenta} no tiene ninguna factura sin pagar que cubra el pago: falta la factura");
+        var lista = string.Join(", ", pago.Facturas.Take(4).Select(f => $"{f.Numero} del {f.Fecha:dd/MM/yyyy}")) + (pago.Facturas.Count > 4 ? $" y {pago.Facturas.Count - 4} más" : "");
+        if (pago.CubiertoDelTodo)
+            return new(0, $"La factura está registrada: la {pago.Subcuenta} tiene facturas sin pagar que cubren el pago ({lista}). " +
+                "Pon su número al pago en el Mayor de la subcuenta (Ctrl+N)");
+        return new(PuntosPagoParcial, $"Las facturas sin pagar de la {pago.Subcuenta} ({lista}) solo cubren {pago.Cubierto.ToString("N2", es)} €: " +
+            $"falta factura por {(pago.Importe - pago.Cubierto).ToString("N2", es)} €");
     }
 
     private static PistaFacturaBanco PistaEncontrada(FacturaCompraBanco f) =>

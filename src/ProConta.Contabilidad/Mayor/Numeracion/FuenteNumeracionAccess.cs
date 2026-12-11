@@ -119,7 +119,7 @@ public sealed partial class FuenteNumeracionAccess(IBaseDatos bd) : IFuenteNumer
                     return new MovimientoNumeracion(a.IdApunte, a.Fecha, acreedora ? a.Haber - a.Debe : a.Debe - a.Haber, a.Numero,
                         a.Origen == ProConta.Contabilidad.Asientos.OrigenesNumeroDocumento.Manual, linea is not null || EsConceptoDeBanco(a.Concepto), linea?.Concepto,
                         linea is { } ln && enlazadas.TryGetValue(ln.Linea, out var n) ? n : null,
-                        fechas.TryGetValue(a.IdAsiento, out var fd) ? fd : null, a.Concepto);
+                        fechas.TryGetValue(a.IdAsiento, out var fd) ? fd : null, a.Concepto, linea?.Linea);
                 }).ToList();
                 return new SubcuentaNumeracion(g.Key, nombres.GetValueOrDefault(g.Key, ""), plataformas.Contains(g.Key), movimientos);
             }).ToList();

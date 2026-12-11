@@ -31,8 +31,10 @@
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerLinea}" Header="Ver la línea N43" Command="{Binding VerLineaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre Bancos › Líneas N43 con las líneas seleccionadas" />
-      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerAsiento}" Header="Ver el asiento de la 555" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Abre el asiento con que se aparcó la línea en la 555 de su banco (solo con una seleccionada que esté en la 555)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.VerAsiento}" Header="Ver el asiento" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el asiento de la línea: con el que se aparcó en la 555 de su banco o con el que se pagó al proveedor (solo con una seleccionada que esté contabilizada)" />
+      <MenuItem InputGestureText="{pc:Tecla PendientesBanco.AbrirMayor}" Header="Abrir el Mayor de la subcuenta" Command="{Binding AbrirMayorCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el Mayor de la subcuenta del proveedor al que se pagó, para ver sus facturas y ponerle el número al pago con Ctrl+N (solo con una seleccionada pagada a un proveedor sin casar)" />
       <Separator />
       <MenuItem InputGestureText="{pc:Tecla PendientesBanco.NoNecesita}" Header="No necesita factura…" Command="{Binding NoNecesitaCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Marca las líneas seleccionadas, o todo lo de su emisor como regla, como que no necesitan factura, con el motivo. Se deshace con «Volver a esperar factura»" />
@@ -95,7 +97,7 @@
                  ToolTip="Busca en el texto del banco, el emisor, el tercero y el importe" />
         <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" AutomationProperties.Name="Banco" ToolTip="Solo los cargos de ese banco" />
         <ComboBox Width="200" Margin="0,0,10,0" ItemsSource="{Binding Contables}" SelectedItem="{Binding Contable}" AutomationProperties.Name="Situación contable"
-                  ToolTip="Sin contabilizar, aparcados en la 555 de su banco o los dos" />
+                  ToolTip="Sin contabilizar, aparcados en la 555 de su banco, pagados a la subcuenta de un proveedor sin casar con ninguna de sus facturas, o todos" />
         <ComboBox Width="140" Margin="0,0,14,0" ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" AutomationProperties.Name="Tipo"
                   ToolTip="Tipo de movimiento leído del banco: recibo, transferencia, tarjeta, cargo…" />
         <TextBlock Text="Desde" Style="{StaticResource Etiqueta.Filtro}" />
@@ -219,8 +221,8 @@
                                 pc:TablaProConta.Clave="confianza" pc:TablaProConta.Ayuda="Suma de los puntos de las pistas, de 0 a 100: 60 o más, falta factura; de 20 a 59, probable" />
             <DataGridTextColumn Header="Pista principal" Binding="{Binding Pista}" Width="1.3*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="pista"
                                 pc:TablaProConta.Ayuda="La pista que más pesa; todas, con sus puntos, en el detalle" />
-            <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
-                                pc:TablaProConta.Ayuda="Sin contabilizar o aparcada con asiento en la 555 de partidas pendientes de su banco" />
+            <DataGridTextColumn Header="Está en" Binding="{Binding EstaEn}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="esta-en"
+                                pc:TablaProConta.Ayuda="Sin contabilizar, aparcada con asiento en la 555 de partidas pendientes de su banco, o pagada a la subcuenta de un proveedor sin casar con ninguna de sus facturas" />
           </pc:TablaProConta.Columns>
         </pc:TablaProConta>
       </Grid>

@@ -17,8 +17,9 @@ namespace ProConta.Contabilidad.Mayor.Numeracion;
 /// <param name="NumeroEnlazado">Número de la factura enlazada a mano con la línea N43 (Facturas.LineaN43, FacturasCompra.LineaN43).</param>
 /// <param name="FechaFactura">Fecha de la factura (la de compra puede contabilizarse meses después); null = la del asiento.</param>
 /// <param name="Concepto">Concepto del apunte.</param>
+/// <param name="IdLineaN43">Línea N43 del asiento (ContabilizacionesLineaExtracto), si la tiene.</param>
 public sealed record MovimientoNumeracion(int IdApunte, DateTime Fecha, decimal Importe, string? Numero, bool Manual, bool EsBanco, string? ConceptoBanco,
-    string? NumeroEnlazado, DateTime? FechaFactura, string? Concepto = null)
+    string? NumeroEnlazado, DateTime? FechaFactura, string? Concepto = null, int? IdLineaN43 = null)
 {
     /// <summary>La fecha con que se compara: la de la factura si se conoce.</summary>
     public DateTime FechaReal => FechaFactura ?? Fecha;
