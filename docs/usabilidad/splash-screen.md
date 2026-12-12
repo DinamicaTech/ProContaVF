@@ -1,7 +1,6 @@
 ---
 title: Splash screen
 depends_on: []
-status: draft
 threads:
   - 2026-12-11 19:30 · Avisar de lo que hace el programa en esperas largas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GVnAkU8J79eCEoTbbmwpb83
 mockups:
@@ -11,7 +10,7 @@ mockups:
 ## Summary
 Aviso de espera: cuando una pantalla o un proceso tarda más de 2 segundos, una ventanita centrada sobre ProConta dice qué está haciendo el programa y cuánto lleva, y se cierra sola al terminar. Va en su propio hilo de interfaz para que se mueva aunque la ventana principal esté ocupada (la lectura de Access bloquea la ventana).
 Fase 1: un vigilante detecta cualquier espera de más de 2 s, saca el aviso genérico («Trabajando en <pantalla>…») y la anota en un registro de esperas (CSV mensual en Documentos\ProContaVF\Registro de esperas). Fase 2: con lo que diga el registro, mensajes concretos con contador o pasos en los puntos lentos.
-Estado: fase 1 validada por el propietario (2026-12-11 20:59). Código en `src/ProConta.UI.Base/Espera` (`VigilanteEsperas`, `VentanaEspera`, `RegistroEsperas`); lo arranca `App.OnStartup`. Fase 2 programada y pendiente de validar (maqueta v2 aceptada 2026-12-11 21:03): validar facturas, enviar a VeriFactu, generar programadas, envío de facturas por correo y contabilizar líneas N43 sacan ellos mismos el aviso a los 0,5 s con el contador, el paso y la barra de progreso (`ProcesoEspera`).
+Estado: fase 1 validada por el propietario (2026-12-11 20:59). Código en `src/ProConta.UI.Base/Espera` (`VigilanteEsperas`, `VentanaEspera`, `RegistroEsperas`); lo arranca `App.OnStartup`. Fase 2 validada por el propietario (2026-12-12 08:39; maqueta v2 aceptada 2026-12-11 21:03): validar facturas, enviar a VeriFactu, generar programadas, envío de facturas por correo y contabilizar líneas N43 sacan ellos mismos el aviso a los 0,5 s con el contador, el paso y la barra de progreso (`ProcesoEspera`).
 
 ## Decisions
 - 2026-12-11 19:30 · Enfoque acordado con el propietario (respuestas 19:27 a la propuesta del hilo): dos fases. Fase 1, aviso común y vigilante que detecta cualquier espera de más de 2 s y la anota; fase 2, mensajes concretos («X de Y», pasos) en los puntos que señale el registro, y propuestas aparte donde la lentitud se arregle barata. Sin botón Cancelar en la fase 1 (cortar a medias una contabilización es arriesgado). El registro de esperas es un fichero en el equipo, sin tocar la BD.
@@ -33,6 +32,7 @@ Estado: fase 1 validada por el propietario (2026-12-11 20:59). Código en `src/P
   - `ProcesoEspera` (`VigilanteEsperas.Proceso`): el proceso dice título, total y unidad, y va pasando el elemento y el paso. El aviso sale a los 0,5 s; con total, «Factura 3 de 10 · F-2026-0143», el paso debajo y la barra llena en proporción; sin total, el paso y la barra que va y viene. Un proceso dentro de otro (el correo tras generar) cambia el texto del mismo aviso. Un diálogo modal abierto encima (resumen, compositor, preguntas) lo esconde, y ese tiempo no cuenta en el registro. Si la ventana se congela dentro de un proceso, sigue su aviso y no se anota aparte.
   - Dónde: Facturas (validar y «Enviar a VeriFactu») y la ficha de la factura (validar y reenviar a la AEAT); Facturas programadas (generar vencidas y seleccionadas, con el envío por correo que sigue); el envío de correos en lote; Líneas N43 (contabilizar). Generar programadas y contabilizar líneas N43 informan del avance desde su servicio con un parámetro opcional.
   - Registro: «Qué hacía» es el proceso con el número de elementos («Validar facturas (10)»).
+- 2026-12-12 08:40 · Fase 2 validada por el propietario («Ok, fusiona y pasa a producción», 08:39).
 
 ## Requirements
 - 2026-12-11 16:47 · Hay pantallas (por ejemplo, modelos tributarios, facturas pendientes, etc.) y procesos (contabilizar varias líneas N43, generar facturas programadas, etc.) que tardan más de dos segundos. Valorar la posibilidad de una splash screen que informe de lo que está haciendo el programa en el tiempo de espera.
@@ -48,6 +48,7 @@ Estado: fase 1 validada por el propietario (2026-12-11 20:59). Código en `src/P
 - 2026-12-11 21:03 · answer: ¿textos de cada caso de la maqueta v2? → Ok
 - 2026-12-11 21:03 · answer: ¿el correo que sigue a validar o generar, en el mismo aviso o en uno propio? → El mismo aviso
 - 2026-12-11 21:03 · answer: ¿se anotan estos procesos en el registro de esperas? → Ok
+- 2026-12-12 08:39 · Ok, fusiona y pasa a producción
 
 **Aceptación (fase 1):** abrir Modelos tributarios (unos 5 s) muestra el aviso genérico pasados 2 s, con la animación moviéndose y los segundos contando, y se cierra al abrirse la pantalla; una acción rápida no lo muestra; cada espera de más de 2 s deja una línea en el CSV del mes con fecha y hora, pantalla, acción y segundos.
 
