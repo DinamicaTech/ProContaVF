@@ -260,9 +260,12 @@ public static class AsientoCompra
     public static string ExplicarDescuadre(FacturaCompra f)
     {
         var d = Descuadre(f);
+        // Con las cifras (compras/pantallas 2026-12-12): qué suma cada importe y cuánto sobra o falta.
         var partes = new List<string>
         {
-            d > 0m ? $"Las bases y cuotas suman {d:0.00} € más que el total." : $"Faltan {-d:0.00} € en las bases y cuotas para llegar al total."
+            f.BaseImponible is not null && f.CuotaIva is not null && f.ImporteTotal is not null
+                ? $"Los importes no cuadran: {CuadreImportesCompra.Detalle(f.ImportesCuadre)}."
+                : d > 0m ? $"Las bases y cuotas suman {d:0.00} € más que el total." : $"Faltan {-d:0.00} € en las bases y cuotas para llegar al total."
         };
         if (f.TipoFactura is TipoFacturaCompra.Nacional or TipoFacturaCompra.Ticket or TipoFacturaCompra.DespachoAduanas)
             foreach (var (tipo, b, c) in Bases(f))

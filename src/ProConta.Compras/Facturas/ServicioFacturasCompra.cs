@@ -475,6 +475,10 @@ public sealed partial class ServicioFacturasCompra(
             return filas;
         }, cancelacion);
 
+    /// <summary>Facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas (compras/factura-compra 2026-12-12).</summary>
+    public Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(string idSociedad, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, idSociedad), cancelacion);
+
     /// <summary>
     /// Facturas recibidas de un tercero (sus proveedores en la sociedad, o su NIF si la factura no tiene proveedor) en unos
     /// ejercicios, con el PDF localizado: pestaña Compras de la ficha del tercero (terceros/pantallas 2026-12-01).

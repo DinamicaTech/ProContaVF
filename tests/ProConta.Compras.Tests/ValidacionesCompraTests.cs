@@ -85,4 +85,63 @@ public sealed class ValidacionesCompraTests
         Assert.NotEmpty(ValidacionesCompra.Avisos(f, []));
         Assert.True(f.Validar().EsCorrecto);
     }
+
+    // ---------- posibles duplicadas (compras/factura-compra 2026-12-12) ----------
+
+    private static FacturaParaDuplicados D(int id, string numero, DateTime fecha, decimal total, int? proveedor = 7, string? nif = "B00000000",
+        int ejercicio = 2026, bool duplicada = false) => new(id, proveedor, nif, numero, fecha, total, ejercicio, Duplicada: duplicada);
+
+    [Fact]
+    public void Duplicadas_mismo_numero_del_mismo_proveedor_sin_mirar_importe_ni_fecha_bloquea()
+    {
+        var f = D(100, "FA-003 070", new(2026, 5, 22), 1490m);
+        var d = ValidacionesCompra.Duplicadas(f, [D(1, "fa003070", new(2026, 1, 3), 50m), D(2, "FA003070", new(2026, 5, 22), 1490m, proveedor: 8)]);
+        var unica = Assert.Single(d);
+        Assert.Equal(1, unica.Otra.IdRegistro);
+        Assert.Equal(TipoDuplicada.MismoNumero, unica.Tipo);
+        Assert.True(unica.Bloquea);
+        Assert.Contains("No se podrá contabilizar", ValidacionesCompra.TextoDuplicada(unica), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Duplicadas_mismo_numero_de_otro_ejercicio_solo_pide_confirmacion()
+    {
+        var d = Assert.Single(ValidacionesCompra.Duplicadas(D(100, "1", new(2026, 2, 1), 10m), [D(1, "1", new(2025, 2, 1), 10m, ejercicio: 2025)]));
+        Assert.Equal(TipoDuplicada.MismoNumeroOtroEjercicio, d.Tipo);
+        Assert.False(d.Bloquea);
+        Assert.Contains("ejercicio 2025", ValidacionesCompra.TextoDuplicada(d), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Duplicadas_misma_fecha_y_total_con_dos_centimos_de_margen_y_otro_numero()
+    {
+        var f = D(100, "FA003070", new(2026, 5, 22), 1490m);
+        var d = ValidacionesCompra.Duplicadas(f,
+        [
+            D(1, "630101125", new(2026, 5, 22), 1490.02m),   // sí
+            D(2, "630101126", new(2026, 5, 22), 1490.03m),   // más de 2 céntimos
+            D(3, "630101127", new(2026, 5, 23), 1490m),      // otro día
+            D(4, "630101128", new(2026, 5, 22), 1490m, duplicada: true), // ya marcada
+            D(100, "X", new(2026, 5, 22), 1490m),            // ella misma
+        ]);
+        var unica = Assert.Single(d);
+        Assert.Equal((1, TipoDuplicada.MismaFechaYTotal), (unica.Otra.IdRegistro, unica.Tipo));
+        Assert.False(unica.Bloquea);
+    }
+
+    [Fact]
+    public void Duplicadas_sin_proveedor_compara_por_nif_y_sin_nif_ni_proveedor_no_compara()
+    {
+        Assert.Single(ValidacionesCompra.Duplicadas(D(100, "7", new(2026, 3, 1), 5m, proveedor: null, nif: "B-00000000"), [D(1, "7", new(2026, 3, 9), 9m, proveedor: null, nif: "b00000000")]));
+        Assert.Empty(ValidacionesCompra.Duplicadas(D(100, "7", new(2026, 3, 1), 5m, proveedor: null, nif: null), [D(1, "7", new(2026, 3, 1), 5m, proveedor: null, nif: null)]));
+    }
+
+    [Fact]
+    public void Duplicadas_de_cada_marca_las_dos_y_el_mismo_numero_va_primero()
+    {
+        var lista = new[] { D(1, "A", new(2026, 5, 22), 100m), D(2, "A", new(2026, 5, 22), 100m), D(3, "B", new(2026, 5, 22), 100m), D(4, "C", new(2026, 6, 1), 7m) };
+        var r = ValidacionesCompra.DuplicadasDeCada(lista, lista);
+        Assert.Equal([1, 2, 3], r.Keys.Order());
+        Assert.Equal([TipoDuplicada.MismoNumero, TipoDuplicada.MismaFechaYTotal], r[1].Select(x => x.Tipo));
+    }
 }

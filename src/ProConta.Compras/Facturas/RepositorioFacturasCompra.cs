@@ -219,7 +219,7 @@ internal static class RepositorioFacturasCompra
         }
         var filas = await s.ConsultarAsync(
             "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteBI, fc.ImporteIVA, fc.ImporteTotal, fc.ImporteRetencion, " +
-            "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.TipoProducto, fc.TipoFactura, fc.EsActivo, fc.IdActivo, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
+            "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.TipoProducto, fc.TipoFactura, fc.CuotaImportacion, fc.Aranceles, fc.EsActivo, fc.IdActivo, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
             "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConfianzaImportacion, " +
             "fc.RequiereRevisionImportacion, fc.FechaHoraRegistro, fc.ASIAPU, fc.IdAsientoContable, fc.LOGImportacion, fc.Version, fc.OrigenDocumento, fc.FechaHoraExportacion, t.Nombre AS NombreTercero, t.RazonSocial, t.NombreComercial, fc.NombreProveedorAeat " +
             "FROM (FacturasCompra AS fc LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
@@ -243,6 +243,8 @@ internal static class RepositorioFacturasCompra
                 TipoFactura = r.EnteroNulo("TipoFactura") is int tf && Enum.IsDefined((TipoFacturaCompra)tf) ? (TipoFacturaCompra)tf
                     : TiposFacturaCompra.DesdeCampos(r.EnteroNulo("TipoOperacion") is int op2 && Enum.IsDefined((OperacionCompra)op2) ? (OperacionCompra)op2 : OperacionCompra.Nacional,
                         r.EnteroNulo("TipoProducto") is int tp && Enum.IsDefined((ProductoCompra)tp) ? (ProductoCompra)tp : null, r.Logico("InversionSujetoPasivo")),
+                CuotaImportacion = r.DecimalNulo("CuotaImportacion"),
+                Aranceles = r.DecimalNulo("Aranceles"),
                 EsActivo = !r.EsNulo("EsActivo") && r.Logico("EsActivo"),
                 IdActivo = r.EnteroNulo("IdActivo"),
                 Divisa = r.Texto("Divisa")?.Trim() is { Length: 3 } d ? d : "EUR",
@@ -265,6 +267,35 @@ internal static class RepositorioFacturasCompra
             },
             parametros.ToArray());
         return filas;
+    }
+
+    /// <summary>
+    /// Facturas de compra de la empresa de todos los ejercicios, con lo justo para buscar duplicadas (compras/factura-compra
+    /// 2026-12-12). Con <paramref name="idProveedor"/> o <paramref name="nif"/>, solo las de ese proveedor o ese NIF (el filtro fino
+    /// lo hace <see cref="ValidacionesCompra.Duplicadas(FacturaParaDuplicados, IEnumerable{FacturaParaDuplicados})"/>).
+    /// </summary>
+    public static async Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(ISesionDatos s, string idSociedad, int? idProveedor = null, string? nif = null)
+    {
+        var parametros = new List<object?> { idSociedad, idSociedad };
+        var filtro = "";
+        var condiciones = new List<string>();
+        if (idProveedor is int id) { condiciones.Add("fc.IdProveedor = ?"); parametros.Add(id); }
+        if (!string.IsNullOrWhiteSpace(nif))
+        {
+            var compacto = new string(nif.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+            condiciones.Add("fc.NIF = ?"); parametros.Add(nif.Trim());
+            if (compacto.Length > 0 && compacto != nif.Trim()) { condiciones.Add("fc.NIF = ?"); parametros.Add(compacto); }
+        }
+        if (condiciones.Count > 0) filtro = " AND (" + string.Join(" OR ", condiciones) + ")";
+        return await s.ConsultarAsync(
+            "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteTotal, fc.Exportada, fc.Duplicada, fc.Ejercicio, se.Ejercicio AS AnioEjercicio " +
+            "FROM FacturasCompra AS fc LEFT JOIN SociedadesEjercicios AS se ON fc.IdSociedadEjercicio = se.IdSociedadEjercicio " +
+            "WHERE (se.IdSociedad = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ?))" + filtro,
+            r => new FacturaParaDuplicados(r.Entero("IdRegistro"), r.EnteroNulo("IdProveedor"), r.Texto("NIF")?.Trim(), r.Texto("NumeroFactura")?.Trim() ?? "",
+                r.FechaNula("Fecha"), r.DecimalNulo("ImporteTotal"),
+                int.TryParse(r.Texto("AnioEjercicio") ?? r.Texto("Ejercicio"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var e) ? e : 0,
+                r.Logico("Exportada"), !r.EsNulo("Duplicada") && r.Logico("Duplicada")),
+            parametros.ToArray());
     }
 
     /// <summary>
@@ -722,8 +753,16 @@ public sealed class FilaFacturaCompra
 
     public string NombreFichero => Path.GetFileName(RutaPdf);
 
-    /// <summary>Base + cuota − retención + suplido = total, cuando los tres importes están.</summary>
-    public bool Cuadra => BaseImponible is { } b && CuotaIva is { } c && ImporteTotal is { } t && b + c - (ImporteRetencion ?? 0m) + (Suplido ?? 0m) == t;
+    /// <summary>IVA de importación y aranceles del DUA (solo en Despacho de aduanas), que también suman al total.</summary>
+    public decimal? CuotaImportacion { get; init; }
+    public decimal? Aranceles { get; init; }
+
+    /// <summary>Misma regla de cuadre que la ficha (<see cref="CuadreImportesCompra"/>): con el DUA y la tolerancia de redondeo.</summary>
+    public bool Cuadra => CuadreImportesCompra.Cuadra(ImportesCuadre);
+
+    public CuadreImportesCompra.Importes ImportesCuadre => new(BaseImponible, CuotaIva,
+        TipoFactura == TipoFacturaCompra.DespachoAduanas ? CuotaImportacion ?? 0m : 0m, TipoFactura == TipoFacturaCompra.DespachoAduanas ? Aranceles ?? 0m : 0m,
+        ImporteRetencion, Suplido, ImporteTotal);
 
     /// <summary>Con proveedor, número, fecha e importes que cuadran.</summary>
     public bool Lista => Pendiente().Count == 0;
@@ -736,7 +775,7 @@ public sealed class FilaFacturaCompra
         if (NumeroFactura.Length == 0) l.Add("número");
         if (Fecha is null) l.Add("fecha");
         if (ImporteTotal is null) l.Add("total");
-        else if (!Cuadra) l.Add("importes que cuadren");
+        else if (!Cuadra) l.Add(CuadreImportesCompra.TextoPendiente(ImportesCuadre));
         return l;
     }
 
