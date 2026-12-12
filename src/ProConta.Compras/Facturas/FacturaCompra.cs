@@ -157,29 +157,72 @@ public sealed class FacturaCompra
     public bool ExportadaEnErp => Contabilizada && IdAsientoContable is null;
 
     /// <summary>
-    /// El cambio de <paramref name="antes"/> a <paramref name="despues"/> cambia el asiento o el libro de IVA: proveedor,
-    /// número, fecha, importes, cuentas, centro de coste (lo usa la prorrata del IVA), operación, producto, retención,
-    /// suplido, divisa o concepto. Las notas y la forma de pago, no (compras/pantallas 2026-11-07).
+    /// Copia de la factura para guardar unos campos sobre lo guardado (compras/pantallas 2026-12-12). Los desgloses son los mismos: no se
+    /// cambian en la copia.
     /// </summary>
-    public static bool AfectaAlAsiento(FacturaCompra antes, FacturaCompra despues)
+    public FacturaCompra Copiar() => (FacturaCompra)MemberwiseClone();
+
+    /// <summary>
+    /// El cambio de <paramref name="antes"/> a <paramref name="despues"/> cambia el asiento o el libro de IVA (<see cref="Efecto"/> desde
+    /// <see cref="EfectoCambioCompra.AsientoSinEfectoFiscal"/>). Las notas, la forma de pago y la factura que rectifica, no.
+    /// </summary>
+    public static bool AfectaAlAsiento(FacturaCompra antes, FacturaCompra despues) => Efecto(antes, despues) >= EfectoCambioCompra.AsientoSinEfectoFiscal;
+
+    /// <summary>
+    /// Qué supone el cambio de <paramref name="antes"/> a <paramref name="despues"/> en una contabilizada (compras/pantallas 2026-12-12): el
+    /// mayor de <see cref="Cambios"/>, o <see cref="EfectoCambioCompra.Ninguno"/> si no cambia nada que se guarde.
+    /// </summary>
+    public static EfectoCambioCompra Efecto(FacturaCompra antes, FacturaCompra despues, Func<int, string?>? actividadDe = null)
+    {
+        var cambios = Cambios(antes, despues, actividadDe);
+        return cambios.Count == 0 ? EfectoCambioCompra.Ninguno : cambios.Max(c => c.Efecto);
+    }
+
+    /// <summary>
+    /// Los campos que cambian y su efecto (compras/pantallas 2026-12-12, propietario 11:36):
+    /// <list type="bullet">
+    /// <item>sin asiento: notas, forma de pago y la factura que rectifica (el 303 trata como rectificación todo abono de compra);</item>
+    /// <item>asiento sin efecto fiscal: número, qué se compra, abreviado y concepto (textos del asiento y número del libro de IVA), la cuenta
+    /// de gasto dentro del mismo grupo (sin el grupo 2, de bienes de inversión) y el centro de coste de la misma actividad de IVA
+    /// (<paramref name="actividadDe"/>, código de la actividad de un centro; sin él, cambiar de centro es fiscal);</item>
+    /// <item>fiscal: todo lo demás que lleva el asiento o el libro de IVA (proveedor, fecha, importes, tipos, retención, cuenta de otro grupo…).</item>
+    /// </list>
+    /// </summary>
+    public static IReadOnlyList<(string Campo, EfectoCambioCompra Efecto)> Cambios(FacturaCompra antes, FacturaCompra despues, Func<int, string?>? actividadDe = null)
     {
         static string? T(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-        return antes.IdProveedor != despues.IdProveedor || T(antes.CuentaContableProveedor) != T(despues.CuentaContableProveedor)
-            || T(antes.NumeroFactura) != T(despues.NumeroFactura) || antes.Fecha?.Date != despues.Fecha?.Date
-            || antes.BaseImponible != despues.BaseImponible || antes.CuotaIva != despues.CuotaIva || antes.ImporteTotal != despues.ImporteTotal
-            || !antes.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)).SequenceEqual(despues.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)))
-            || T(antes.CuentaGasto) != T(despues.CuentaGasto) || antes.IdCentroCoste != despues.IdCentroCoste
-            || antes.Operacion != despues.Operacion || antes.Producto != despues.Producto || antes.InversionSujetoPasivo != despues.InversionSujetoPasivo
-            || antes.PorcentajeRetencion != despues.PorcentajeRetencion || antes.ImporteRetencion != despues.ImporteRetencion || antes.ClaseRetencion != despues.ClaseRetencion
-            || antes.Suplido != despues.Suplido || !string.Equals(antes.Divisa, despues.Divisa, StringComparison.OrdinalIgnoreCase)
-            || antes.ImporteTotalDivisa != despues.ImporteTotalDivisa || T(antes.Concepto) != T(despues.Concepto)
-            || T(antes.ConceptoAbreviado) != T(despues.ConceptoAbreviado)
-            || antes.IdRegistroFacturaRectificada != despues.IdRegistroFacturaRectificada
-            || antes.TipoFactura != despues.TipoFactura || antes.IvaCobradoPorError != despues.IvaCobradoPorError || antes.LlevaNuestroNif != despues.LlevaNuestroNif
-            || antes.EsActivo != despues.EsActivo || antes.IdActivo != despues.IdActivo || T(antes.NumeroDua) != T(despues.NumeroDua)
-            || antes.BaseImportacion != despues.BaseImportacion || antes.CuotaImportacion != despues.CuotaImportacion || antes.Aranceles != despues.Aranceles
-            || T(antes.CuentaAranceles) != T(despues.CuentaAranceles);
+        var l = new List<(string, EfectoCambioCompra)>();
+        void Si(bool cambia, string campo, EfectoCambioCompra efecto) { if (cambia) l.Add((campo, efecto)); }
+        const EfectoCambioCompra F = EfectoCambioCompra.Fiscal, A = EfectoCambioCompra.AsientoSinEfectoFiscal, S = EfectoCambioCompra.SinAsiento;
+
+        Si(antes.IdProveedor != despues.IdProveedor || T(antes.CuentaContableProveedor) != T(despues.CuentaContableProveedor), "proveedor", F);
+        Si(antes.Fecha?.Date != despues.Fecha?.Date, "fecha", F);
+        Si(antes.BaseImponible != despues.BaseImponible || antes.CuotaIva != despues.CuotaIva || antes.ImporteTotal != despues.ImporteTotal
+           || !antes.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva)).SequenceEqual(despues.Desgloses.Select(d => (d.TipoIva, d.BaseImponible, d.CuotaIva))), "importes", F);
+        Si(antes.Operacion != despues.Operacion || antes.Producto != despues.Producto || antes.InversionSujetoPasivo != despues.InversionSujetoPasivo
+           || antes.TipoFactura != despues.TipoFactura || antes.IvaCobradoPorError != despues.IvaCobradoPorError || antes.LlevaNuestroNif != despues.LlevaNuestroNif, "tipo de factura", F);
+        Si(antes.PorcentajeRetencion != despues.PorcentajeRetencion || antes.ImporteRetencion != despues.ImporteRetencion || antes.ClaseRetencion != despues.ClaseRetencion, "retención", F);
+        Si(antes.Suplido != despues.Suplido, "suplido", F);
+        Si(!string.Equals(antes.Divisa, despues.Divisa, StringComparison.OrdinalIgnoreCase) || antes.ImporteTotalDivisa != despues.ImporteTotalDivisa, "divisa", F);
+        Si(antes.EsActivo != despues.EsActivo || antes.IdActivo != despues.IdActivo, "activo", F);
+        Si(T(antes.NumeroDua) != T(despues.NumeroDua) || antes.BaseImportacion != despues.BaseImportacion || antes.CuotaImportacion != despues.CuotaImportacion
+           || antes.Aranceles != despues.Aranceles || T(antes.CuentaAranceles) != T(despues.CuentaAranceles), "DUA", F);
+        if (T(antes.CuentaGasto) != T(despues.CuentaGasto))
+            l.Add(("cuenta de gasto", MismoGrupo(T(antes.CuentaGasto), T(despues.CuentaGasto)) ? A : F));
+        if (antes.IdCentroCoste != despues.IdCentroCoste)
+            l.Add(("centro de coste", actividadDe is not null && Actividad(antes.IdCentroCoste) == Actividad(despues.IdCentroCoste) ? A : F));
+        Si(T(antes.NumeroFactura) != T(despues.NumeroFactura), "número", A);
+        Si(T(antes.Concepto) != T(despues.Concepto) || T(antes.ConceptoFactura) != T(despues.ConceptoFactura), "qué se compra", A);
+        Si(T(antes.ConceptoAbreviado) != T(despues.ConceptoAbreviado), "abreviado", A);
+        Si(T(antes.Notas) != T(despues.Notas), "notas", S);
+        Si(antes.IdFormaPago != despues.IdFormaPago, "forma de pago", S);
+        Si(antes.IdRegistroFacturaRectificada != despues.IdRegistroFacturaRectificada, "factura que rectifica", S);
+        return l;
+
+        string? Actividad(int? centro) => centro is int c ? actividadDe!(c) : null;
+        static bool MismoGrupo(string? a, string? b) => a is { Length: > 0 } && b is { Length: > 0 } && a[0] == b[0] && a[0] != '2';
     }
+
     /// <summary>Marcada como duplicada en el ERP.</summary>
     public bool Duplicada { get; set; }
 
@@ -419,4 +462,17 @@ public static class OrigenesDocumento
     public const string Raiz = "raiz";
     /// <summary>Recibido por la cuenta de correo de ProContaVF (lo rellenará el módulo de correo).</summary>
     public const string Email = "email";
+}
+
+/// <summary>Qué supone un cambio en una factura de compra contabilizada (compras/pantallas 2026-12-12), de menos a más.</summary>
+public enum EfectoCambioCompra
+{
+    /// <summary>No cambia nada que se guarde.</summary>
+    Ninguno,
+    /// <summary>Solo se guarda: el asiento no lo lleva (notas, forma de pago, factura que rectifica).</summary>
+    SinAsiento,
+    /// <summary>Cambia textos o cuentas del asiento sin efectos fiscales: se actualiza el asiento en su sitio.</summary>
+    AsientoSinEfectoFiscal,
+    /// <summary>Cambia algo con efectos fiscales: hay que re-exportar.</summary>
+    Fiscal,
 }

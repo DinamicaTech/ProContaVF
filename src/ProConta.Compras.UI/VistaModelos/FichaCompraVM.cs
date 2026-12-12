@@ -310,6 +310,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         // Por qué se propuso el tipo (si es el que propondría ahora), para enseñarlo bajo los botones.
         if (!SoloLectura && !factura.Contabilizada && PropuestaTipo() is { } propuesta && propuesta.Tipo == _tipo) _motivoTipo = propuesta.Motivo;
         _cargando = false;
+        // Lo que la ficha construiría sin tocar nada: los cambios del operador se miden contra esto, no contra lo grabado, que puede
+        // diferir en valores por defecto (producto, número sin separadores…) que no son un cambio suyo (compras/pantallas 2026-12-12).
+        _base = Construir();
         // Un despacho leído antes de que el reconocimiento pasara la parte sin IVA al DUA: se pasa al abrirla, como cambio sin guardar.
         if (!factura.Contabilizada) PasarTramosSinIvaAlDua();
     }
@@ -349,11 +352,56 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     /// <summary>Campos de texto cuyo cambio no toca el asiento de la factura (el resto sí: NIF, número, fecha, importes, cuentas, concepto…).</summary>
     private static readonly HashSet<string> CamposSinAsiento = new(StringComparer.Ordinal) { nameof(Notas) };
 
+    /// <summary>Campos de texto cuyo cambio toca el asiento sin efectos fiscales: se actualiza en su sitio (compras/pantallas 2026-12-12).</summary>
+    private static readonly HashSet<string> CamposSinEfectoFiscal = new(StringComparer.Ordinal) { nameof(Numero), nameof(ConceptoFactura), nameof(ConceptoAbreviado) };
+
+    /// <summary>La ficha tal como se abrió (o se guardó): referencia de los cambios del operador.</summary>
+    private FacturaCompra? _base;
+
     /// <summary>
-    /// Se está escribiendo un campo que, al guardarlo, cambiaría el asiento: en una factura contabilizada, Guardar pasa a «Guardar y
-    /// re-exportar» desde la primera tecla (usabilidad/guardar-en-un-paso).
+    /// Qué suponen los cambios sin guardar en una contabilizada (compras/pantallas 2026-12-12, propietario 11:36): sin asiento, solo se guardan;
+    /// sin efecto fiscal, se actualiza el asiento en su sitio (solo en las exportadas por ProContaVF: el asiento del ERP no se rehace);
+    /// fiscal, «Guardar y re-exportar». El campo que se está escribiendo cuenta desde la primera tecla.
     /// </summary>
-    public bool EdicionAfectaAlAsiento => _campoEnEdicion is { } c && !CamposSinAsiento.Contains(c);
+    internal EfectoCambioCompra EfectoCambios(Func<int, string?>? actividadDe)
+    {
+        var efecto = FacturaCompra.Efecto(_base ?? Factura, Construir(), actividadDe);
+        if (_campoEnEdicion is { } c)
+        {
+            var delCampo = CamposSinAsiento.Contains(c) ? EfectoCambioCompra.SinAsiento
+                : CamposSinEfectoFiscal.Contains(c) ? EfectoCambioCompra.AsientoSinEfectoFiscal : EfectoCambioCompra.Fiscal;
+            if (delCampo > efecto) efecto = delCampo;
+        }
+        if (efecto == EfectoCambioCompra.AsientoSinEfectoFiscal && !Factura.ExportadaAqui) efecto = EfectoCambioCompra.Fiscal;
+        return efecto;
+    }
+
+    /// <summary>Los campos que cambian, para la ayuda del botón de guardar.</summary>
+    internal string CamposCambiados(Func<int, string?>? actividadDe) =>
+        string.Join(", ", FacturaCompra.Cambios(_base ?? Factura, Construir(), actividadDe).Select(x => x.Campo).Distinct());
+
+    /// <summary>
+    /// La factura guardada con solo los cambios sin efecto fiscal del operador (notas, forma de pago, factura que rectifica, número, qué se
+    /// compra, abreviado, cuenta de gasto y centro de coste): así no se cuela en el asiento ningún valor por defecto de la ficha.
+    /// </summary>
+    internal FacturaCompra ConstruirCambiosSinEfectoFiscal()
+    {
+        var b = _base ?? Factura;
+        var n = Construir();
+        var c = Factura.Copiar();
+        static bool Distinto(string? x, string? y) => !string.Equals(string.IsNullOrWhiteSpace(x) ? null : x.Trim(), string.IsNullOrWhiteSpace(y) ? null : y.Trim(), StringComparison.Ordinal);
+        if (Distinto(b.Notas, n.Notas)) c.Notas = n.Notas;
+        if (b.IdFormaPago != n.IdFormaPago) c.IdFormaPago = n.IdFormaPago;
+        if (b.IdRegistroFacturaRectificada != n.IdRegistroFacturaRectificada) c.IdRegistroFacturaRectificada = n.IdRegistroFacturaRectificada;
+        if (Distinto(b.NumeroFactura, n.NumeroFactura)) c.NumeroFactura = n.NumeroFactura;
+        if (Distinto(b.Concepto, n.Concepto)) c.Concepto = n.Concepto;
+        if (Distinto(b.ConceptoFactura, n.ConceptoFactura)) c.ConceptoFactura = n.ConceptoFactura;
+        if (Distinto(b.ConceptoAbreviado, n.ConceptoAbreviado)) c.ConceptoAbreviado = n.ConceptoAbreviado;
+        if (Distinto(b.CuentaGasto, n.CuentaGasto)) c.CuentaGasto = n.CuentaGasto;
+        if (b.IdCentroCoste != n.IdCentroCoste) c.IdCentroCoste = n.IdCentroCoste;
+        return c;
+    }
+
 
     public IReadOnlyList<OpcionFicha<ClaseRetencion?>> ClasesRetencion { get; }
     /// <summary>Subcuentas del grupo 6 del ejercicio (y las que se eligen o crean con el buscador).</summary>
@@ -1315,7 +1363,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     }
 
     public string Resumen => Factura.ExportadaAqui
-            ? (SoloLectura ? $"Exportada (asiento {Factura.IdAsientoContable}): solo se consulta." : $"Exportada (asiento {Factura.IdAsientoContable}): si cambias algo del asiento, «Guardar y re-exportar» lo actualiza; las notas y la forma de pago, con «Guardar».")
+            ? (SoloLectura ? $"Exportada (asiento {Factura.IdAsientoContable}): solo se consulta." : $"Exportada (asiento {Factura.IdAsientoContable}): «Guardar» guarda las notas, la forma de pago y la factura que rectifica, y actualiza el asiento en su sitio con el número, qué se compra, el abreviado, la cuenta del mismo grupo o el centro de la misma actividad; lo que tiene efectos fiscales pide «Guardar y re-exportar».")
         : Factura.Contabilizada ? (SoloLectura ? "Contabilizada en el ERP: solo se consulta."
             : "Contabilizada en el ERP: si cambias algo del asiento, «Guardar y re-exportar» hace un contra-asiento del suyo y un asiento nuevo.")
         : _confianza.Global is { } g ? $"Reconocida con confianza {Math.Round(g * 100m):0} %{(_confianza.Fuente == "ocr" ? " (con OCR)" : "")}." : "Sin datos del reconocimiento.";
@@ -1527,6 +1575,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         Factura = guardada;
         TieneCambios = false;
+        _base = Construir();
         _elegidos.Clear();
         Avisar(nameof(Cuenta), nameof(Resumen), nameof(Avisos), nameof(HayAvisos));
     }
