@@ -885,29 +885,19 @@ public sealed class ServicioFacturasCompra(
     }
 
     /// <summary>
-    /// Carpeta histórica que corresponde a la ruta, como el ERP: coincidencia exacta (1) o una contenida en la otra (0,85)
-    /// con algún tramo de la ruta, sin acentos ni signos; vale desde 0,75 y si no empatan dos proveedores distintos.
+    /// Carpeta histórica que corresponde a la ruta: la que coincide exactamente con algún tramo de la ruta, sin acentos ni signos, y solo si
+    /// no hay dos proveedores distintos con ella. Sin coincidencias parciales: «Miele» no es «Mielectro» (compras/pantallas 2026-12-12).
     /// </summary>
     internal static AliasCarpeta? ElegirCarpeta(string rutaPdf, IReadOnlyList<AliasCarpeta> alias)
     {
         var partes = rutaPdf.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).Select(Normalizar).Where(p => p.Length >= 3).ToArray();
         if (partes.Length == 0) return null;
-        var candidatos = alias
-            .Select(a => (Alias: a, Puntos: partes.Max(p => Puntuar(p, Normalizar(a.Carpeta)))))
-            .Where(c => c.Puntos >= 0.75m).OrderByDescending(c => c.Puntos).ToList();
+        var candidatos = alias.Where(a => Normalizar(a.Carpeta) is { Length: > 0 } n && partes.Contains(n, StringComparer.Ordinal)).ToList();
         if (candidatos.Count == 0) return null;
-        if (candidatos.Count > 1 && candidatos[0].Puntos == candidatos[1].Puntos && Clave(candidatos[0].Alias) != Clave(candidatos[1].Alias)) return null;
-        return candidatos[0].Alias;
+        return candidatos.Select(Clave).Distinct().Count() > 1 ? null : candidatos[0];
     }
 
     private static string Clave(AliasCarpeta a) => a.Proveedor is { } p ? $"P{p.IdProveedor}" : $"C{a.Cuenta?.ToUpperInvariant()}";
-
-    private static decimal Puntuar(string ruta, string alias)
-    {
-        if (alias.Length == 0) return 0m;
-        if (ruta == alias) return 1m;
-        return ruta.Contains(alias, StringComparison.Ordinal) || alias.Contains(ruta, StringComparison.Ordinal) ? 0.85m : 0m;
-    }
 
     private static string Normalizar(string valor)
     {

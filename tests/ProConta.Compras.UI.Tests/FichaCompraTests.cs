@@ -128,6 +128,37 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Volver_a_reconocer_cambia_el_proveedor_que_tiene_otro_nif()
+    {
+        // La factura quedó con el proveedor 7 (B61465332) por la carpeta, pero el PDF trae otro NIF (compras/pantallas 2026-12-12).
+        var factura = Factura();
+        factura.NifProveedor = "B12345674";
+        var f = Ficha(factura);
+        Assert.True(f.ProveedorConOtroNif);
+        var leida = Factura();
+        leida.NifProveedor = "B12345674";
+        leida.IdProveedor = null;
+        f.AplicarLectura(leida);
+        Assert.False(f.ProveedorConOtroNif);
+        Assert.Equal(8, f.Construir().IdProveedor);
+
+        // Un NIF sin proveedor deja la ficha sin él, para darlo de alta.
+        var otra = Factura();
+        otra.NifProveedor = "B99999999";
+        var g = Ficha(otra);
+        var sinFicha = Factura();
+        sinFicha.NifProveedor = "B99999999";
+        g.AplicarLectura(sinFicha);
+        Assert.False(g.HayProveedor);
+
+        // Con el mismo NIF se queda el que tenía.
+        var h = Ficha();
+        Assert.False(h.ProveedorConOtroNif);
+        h.AplicarLectura(Factura());
+        Assert.Equal(7, h.Construir().IdProveedor);
+    }
+
+    [Fact]
     public void Volver_a_reconocer_deja_cambios_con_la_confianza_de_la_nueva_lectura_no_manual()
     {
         var f = Ficha();
