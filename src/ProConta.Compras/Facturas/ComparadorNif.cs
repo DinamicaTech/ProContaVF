@@ -5,7 +5,7 @@ namespace ProConta.Compras.Facturas;
 /// guiones ni otros separadores, sin distinguir mayúsculas y sin el prefijo de país ES delante de un NIF español
 /// («ESW0184081H» es el mismo que «W0184081H»). Los prefijos de otros países se conservan: ahí el número de IVA es otro.
 /// </summary>
-public static class NifProveedor
+public static class ComparadorNif
 {
     /// <summary>Clave de comparación del NIF: solo letras y cifras, en mayúsculas y sin el prefijo ES; vacía si no hay NIF.</summary>
     public static string Clave(string? nif)

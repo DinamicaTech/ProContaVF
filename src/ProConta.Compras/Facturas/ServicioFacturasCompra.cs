@@ -386,7 +386,7 @@ public sealed partial class ServicioFacturasCompra(
              "Ábrelo con un visor de PDF; si no se abre, pide al proveedor otra copia y sustituye el fichero en la carpeta de compras."),
     };
 
-    private static bool MismoNif(string a, string b) => NifProveedor.Mismo(a, b);
+    private static bool MismoNif(string a, string b) => ComparadorNif.Mismo(a, b);
 
     /// <summary>Reconoce un PDF y lo registra con sus desgloses en una sola transacción. Un PDF ya registrado no crea otra factura.</summary>
     public async Task<ImportacionPdf> ImportarAsync(ContextoSociedadEjercicio ctx, string rutaPdf, CancellationToken cancelacion = default)

@@ -371,7 +371,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private static bool MismoProveedor(FacturaCompra f, FilaFacturaCompra o)
     {
         if (f.IdProveedor is { } id && o.IdProveedor is { } otro) return id == otro;
-        if (NifProveedor.Clave(f.NifProveedor).Length > 0 && NifProveedor.Clave(o.Nif).Length > 0) return NifProveedor.Mismo(f.NifProveedor, o.Nif);
+        if (ComparadorNif.Clave(f.NifProveedor).Length > 0 && ComparadorNif.Clave(o.Nif).Length > 0) return ComparadorNif.Mismo(f.NifProveedor, o.Nif);
         return f.Carpeta.Length > 0 && string.Equals(f.Carpeta, o.Carpeta, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -647,8 +647,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     private ProveedorFicha? BuscarPorNif(string nif)
     {
-        if (NifProveedor.Clave(nif).Length == 0) return null;
-        var candidatos = _proveedores.Where(p => NifProveedor.Mismo(p.Nif, nif)).ToList();
+        if (ComparadorNif.Clave(nif).Length == 0) return null;
+        var candidatos = _proveedores.Where(p => ComparadorNif.Mismo(p.Nif, nif)).ToList();
         return candidatos.FirstOrDefault(p => p.IdProveedor == Factura.IdProveedor) ?? candidatos.FirstOrDefault();
     }
 

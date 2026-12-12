@@ -453,7 +453,7 @@ internal static class RepositorioFacturasCompra
                 "SELECT DISTINCT p.IdProveedor, t.NIF FROM (Proveedores AS p INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero) " +
                 "INNER JOIN CuentasProveedoresSociedad AS cps ON cps.IdProveedor = p.IdProveedor WHERE cps.IdSociedad = ?",
                 r => (Id: r.Entero("IdProveedor"), Nif: r.Texto("NIF")), f.Ejercicio.IdSociedad);
-            var porNif = deLaSociedad.Where(p => NifProveedor.Mismo(p.Nif, nif)).Select(p => p.Id).Distinct().ToList();
+            var porNif = deLaSociedad.Where(p => ComparadorNif.Mismo(p.Nif, nif)).Select(p => p.Id).Distinct().ToList();
             if (porNif.Count == 1) return porNif[0];
         }
         return null;

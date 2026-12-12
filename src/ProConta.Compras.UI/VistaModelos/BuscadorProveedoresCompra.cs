@@ -24,8 +24,8 @@ public static class BuscadorProveedoresCompra
     {
         if (Contiene(p.RazonSocial ?? p.Nombre, palabra) || Contiene(p.NombreComercial, palabra) || Contiene(p.Nombre, palabra)) return true;
         // El NIF con o sin el prefijo ES (compras/pantallas 2026-12-12).
-        var nif = NifProveedor.Clave(palabra);
-        return nif.Length > 0 && NifProveedor.Clave(p.Nif).Contains(nif, StringComparison.Ordinal);
+        var nif = ComparadorNif.Clave(palabra);
+        return nif.Length > 0 && ComparadorNif.Clave(p.Nif).Contains(nif, StringComparison.Ordinal);
     }
 
     private static bool Contiene(string? campo, string palabra) => !string.IsNullOrEmpty(campo) && Comparador.IndexOf(campo, palabra, Opciones) >= 0;

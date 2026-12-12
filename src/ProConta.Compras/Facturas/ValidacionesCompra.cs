@@ -114,7 +114,7 @@ public static class ValidacionesCompra
     public static bool MismoProveedor(int? idProveedor, string? nif, FilaFacturaCompra o)
     {
         if (idProveedor is { } id && o.IdProveedor is { } otro) return id == otro;
-        return NifProveedor.Mismo(nif, o.Nif);
+        return ComparadorNif.Mismo(nif, o.Nif);
     }
 
     private static string Compacto(string? t) => new((t ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
