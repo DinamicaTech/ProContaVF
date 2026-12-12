@@ -20,7 +20,7 @@ Mejoras de usabilidad del 2026-12-06 (PR #298, fusionadas e instaladas el 2026-1
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 Ficha a dos columnas sin scroll, ruta relativa del PDF que lo abre con un clic en la cabecera del visor, base que recalcula el IVA y doble clic en «Total del PDF» con el total calculado (PR #343, instalado el 2026-12-11; validado por el propietario el 2026-12-11).
 Guardar se activa con la primera tecla en un campo de la ficha; en una contabilizada, si el campo toca el asiento (todos menos las notas), sale «Guardar y re-exportar» desde esa tecla.
-«Cambiar carpeta…» y «Cambiar nombre de carpeta…» en el menú contextual de Facturas recibidas (2026-12-12, pendiente de validar): mueven el PDF a otra carpeta relativa a la de compras del ejercicio o renombran la carpeta que lo contiene, y actualizan las rutas de todas las facturas afectadas, del gestor documental y de las plantillas.
+«Cambiar carpeta…» y «Cambiar nombre de carpeta…» en el menú contextual de Facturas recibidas (PR #349, validados por el propietario el 2026-12-12): mueven el PDF a otra carpeta relativa a la de compras del ejercicio o renombran la carpeta que lo contiene, y actualizan las rutas de todas las facturas afectadas, del gestor documental y de las plantillas.
 Proveedor por carpeta (2026-12-12, sin validar): solo con la carpeta exacta, y si el NIF del PDF es otro manda el NIF (ficha existente o alta); la columna Carpeta es la carpeta real del PDF; «Volver a reconocer» cambia un proveedor con otro NIF.
 Mismo NIF con o sin el prefijo ES (2026-12-12, validado por el propietario): en todo compras el proveedor se reconoce por el NIF sin separadores, sin distinguir mayúsculas y sin el prefijo ES delante de un NIF español («ESW0184081H» = «W0184081H»); los prefijos de otros países se conservan.
 
@@ -100,6 +100,8 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 11:14 · Validado por el propietario: el proveedor se reconoce por el NIF con o sin el prefijo ES (PR #353), probado en producción.
 
 - 2026-12-12 11:14 · Validado por el propietario: el cuadre de importes único de la lista y la ficha, el detalle del descuadre y todos los errores en la «Propuesta de asiento» (PR #351).
+- 2026-12-12 12:01 · Validado por el propietario: «Cambiar carpeta…» y «Cambiar nombre de carpeta…» de Facturas recibidas (PR #349).
+
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
 - 2026-10-28 12:28 · draft: Construir la pantalla de revisión de facturas de compra y la de pruebas del reconocimiento.
