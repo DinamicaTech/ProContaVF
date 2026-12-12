@@ -195,6 +195,32 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task El_apunte_del_proveedor_lleva_el_centro_de_la_factura_y_la_migracion_lo_pone_en_las_ya_contabilizadas()
+    {
+        // compras/factura-compra/contabilizacion 2026-12-12: el Mayor del proveedor muestra el centro de su apunte.
+        await EmpresaAsync();
+        var (_, hijo) = await CentrosConActividadAsync("4728", 2);
+        var (f, prov) = await FacturaAsync();
+        f.IdCentroCoste = hijo;
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var idAsiento = r.Valor.IdAsiento!.Value;
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(idAsiento))!;
+        Assert.Equal(hijo, Assert.Single(asiento.Apuntes, a => a.CodigoCuenta == prov.Cuenta).IdCentroCoste);
+        Assert.All(asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("472", StringComparison.Ordinal)), a => Assert.Null(a.IdCentroCoste));
+
+        // Como las contabilizadas antes del cambio: el proveedor sin centro. La migración le pone el del gasto y no toca el IVA.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Apuntes SET IdCentroCoste = NULL WHERE IdAsiento = ? AND IdProveedor IS NOT NULL", idAsiento));
+        var paso = ProConta.Datos.Esquema.Migraciones.MigracionesCompras.CentroApunteProveedor.Pasos[0];
+        Assert.False(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        await Bd.EnTransaccionAsync(async s => { await paso.AplicarAsync(s, ProConta.Datos.Esquema.Migraciones.ContextoMigracion.Vacio); return true; });
+        Assert.True(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(idAsiento))!;
+        Assert.Equal(hijo, Assert.Single(asiento.Apuntes, a => a.CodigoCuenta == prov.Cuenta).IdCentroCoste);
+        Assert.All(asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("472", StringComparison.Ordinal)), a => Assert.Null(a.IdCentroCoste));
+    }
+
+    [Fact]
     public async Task La_inversion_del_sujeto_pasivo_autorrepercute_en_la_472_y_la_477_de_la_actividad()
     {
         await EmpresaAsync();

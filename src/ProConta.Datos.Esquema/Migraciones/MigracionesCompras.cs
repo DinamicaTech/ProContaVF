@@ -1,4 +1,6 @@
-﻿namespace ProConta.Datos.Esquema.Migraciones;
+﻿using ProConta.Datos.Persistencia;
+
+namespace ProConta.Datos.Esquema.Migraciones;
 
 /// <summary>Migraciones pedidas por los nodos de compras (docs/compras.md).</summary>
 public static class MigracionesCompras
@@ -503,4 +505,44 @@ public static class MigracionesCompras
             new("Sociedades", "ImporteMinimoActivar", "Importe mínimo para activar: una compra con cuenta del grupo 2 y base mayor sale marcada como activo (300 € por defecto)."),
         ],
     };
+
+    /// <summary>
+    /// Apuntes del proveedor de las compras contabilizadas por ProContaVF (lotes «compras/factura-compra»/«COMPRA») sin centro de coste cuyo
+    /// asiento tiene un solo centro en sus demás apuntes (el del gasto): «IdApunte → IdCentroCoste» que les toca.
+    /// </summary>
+    internal static async Task<IReadOnlyList<(int IdApunte, int IdCentroCoste)>> ProveedoresSinCentroAsync(ISesionDatos s)
+    {
+        var apuntes = await s.ConsultarAsync(
+            "SELECT p.IdApunte, p.IdAsiento, p.IdProveedor, p.IdCentroCoste FROM Apuntes AS p INNER JOIN Asientos AS a ON p.IdAsiento = a.IdAsiento " +
+            "WHERE a.EsAutomatico = True AND a.MotorPropietario = 'compras/factura-compra' AND a.CodigoProceso = 'COMPRA'",
+            f => (Id: f.Entero("IdApunte"), Asiento: f.Entero("IdAsiento"), Proveedor: f.EnteroNulo("IdProveedor"), Centro: f.EnteroNulo("IdCentroCoste")));
+        var r = new List<(int, int)>();
+        foreach (var asiento in apuntes.GroupBy(x => x.Asiento))
+        {
+            var centros = asiento.Where(x => x.Centro is not null).Select(x => x.Centro!.Value).Distinct().ToList();
+            if (centros.Count != 1) continue;
+            r.AddRange(asiento.Where(x => x.Proveedor is not null && x.Centro is null).Select(x => (x.Id, centros[0])));
+        }
+        return r;
+    }
+
+    /// <summary>
+    /// Centro de coste en el apunte del proveedor de las compras (compras/factura-compra/contabilizacion 2026-12-12, propietario: «Grabarlo en el
+    /// apunte del proveedor»): las compras contabilizadas por ProContaVF llevaban el centro solo en el gasto, y el Mayor del proveedor salía sin
+    /// centro. Pone en el apunte del proveedor el centro del gasto de su mismo asiento, si el asiento tiene uno solo y el apunte no tiene ninguno;
+    /// también en trimestres cerrados, porque el centro de este apunte no tiene efectos fiscales. No toca los asientos del ERP ni de ContaSol.
+    /// Solo datos.
+    /// </summary>
+    public static Migracion CentroApunteProveedor { get; } = new(
+        "20261212_1500_CENTRO_APUNTE_PROVEEDOR", 261212150,
+        "Centro de coste en el apunte del proveedor de las compras contabilizadas por ProContaVF (el mismo que su gasto).",
+        "compras/factura-compra/contabilizacion",
+        new PasoPersonalizado("Poner en el apunte del proveedor de las compras contabilizadas el centro de coste del gasto de su asiento",
+            "UPDATE Apuntes SET IdCentroCoste = <centro único del asiento> WHERE IdProveedor IS NOT NULL AND IdCentroCoste IS NULL AND asiento de compras/factura-compra/COMPRA",
+            async (s, _) => (await ProveedoresSinCentroAsync(s)).Count == 0,
+            async (s, _) =>
+            {
+                foreach (var (apunte, centro) in await ProveedoresSinCentroAsync(s))
+                    await s.EjecutarAsync("UPDATE Apuntes SET IdCentroCoste = ? WHERE IdApunte = ? AND IdCentroCoste IS NULL", centro, apunte);
+            }));
 }
