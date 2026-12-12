@@ -316,8 +316,12 @@ public sealed class FacturaCompra
     /// Base + cuota − retención + suplido = total, cuando los tres importes están, con hasta 0,03 € de diferencia, que el
     /// asiento ajusta con un apunte de redondeo (compras/pantallas 2026-11-05 20:29).
     /// </summary>
-    public bool Cuadra => BaseImponible is { } b && CuotaIva is { } c && ImporteTotal is { } t
-        && Math.Abs(b + c + ImportesDua - (ImporteRetencion ?? 0m) + (Suplido ?? 0m) - t) <= AsientoCompra.ToleranciaRedondeo;
+    public bool Cuadra => CuadreImportesCompra.Cuadra(ImportesCuadre);
+
+    /// <summary>Importes que entran en el cuadre (<see cref="CuadreImportesCompra"/>), los mismos que en la lista.</summary>
+    public CuadreImportesCompra.Importes ImportesCuadre => new(BaseImponible, CuotaIva,
+        TipoFactura == TipoFacturaCompra.DespachoAduanas ? CuotaImportacion ?? 0m : 0m, TipoFactura == TipoFacturaCompra.DespachoAduanas ? Aranceles ?? 0m : 0m,
+        ImporteRetencion, Suplido, ImporteTotal);
 
     /// <summary>Lo que el despacho de aduanas suma al total además de sus honorarios: el IVA de importación del DUA y los aranceles.</summary>
     public decimal ImportesDua => TipoFactura == TipoFacturaCompra.DespachoAduanas ? (CuotaImportacion ?? 0m) + (Aranceles ?? 0m) : 0m;
@@ -330,7 +334,7 @@ public sealed class FacturaCompra
         if (string.IsNullOrWhiteSpace(NumeroFactura)) l.Add("número");
         if (Fecha is null) l.Add("fecha");
         if (ImporteTotal is null) l.Add("total");
-        else if (!Cuadra) l.Add("importes que cuadren");
+        else if (!Cuadra) l.Add(CuadreImportesCompra.TextoPendiente(ImportesCuadre));
         // Sin cuota propia (ISP, servicios de fuera de la UE, importación, intracomunitaria sin IVA por error) la cuota sobra: el IVA lo
         // autoliquida la empresa o llega en el DUA (compras/pantallas 2026-11-06 12:10; tipo-de-operacion 2026-12-09).
         if (TiposFacturaCompra.SinCuota(TipoFactura, IvaCobradoPorError) && ((CuotaIva ?? 0m) != 0m || Desgloses.Any(d => d.CuotaIva != 0m)))

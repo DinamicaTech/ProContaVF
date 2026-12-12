@@ -200,7 +200,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     {
         var registro = f.Rotulo;
         var errores = new List<Error>();
-        Preparacion Fallo(params Error[] e) => new(new ComprobacionExportacion(e, PreguntaExportacion.Ninguna, null, false, 0m), null, null, null);
+        Preparacion Fallo(params Error[] e) => new(new ComprobacionExportacion([.. errores, .. e], PreguntaExportacion.Ninguna, null, false, 0m), null, null, null);
 
         var ctx = f.Ejercicio;
         var hoy = _reloj.Ahora.Date;
@@ -210,15 +210,18 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         if (f.Fecha is { } ff && ff.Date > hoy)
             return Fallo(new Error("Exportar.FechaFutura", $"La factura tiene fecha {ff:dd/MM/yyyy}, posterior a hoy.", registro, null, "Corrige la fecha."));
 
+        // Lo que falta en la ficha y el asistente del activo no paran la comprobación: se sigue para decir a la vez todo lo que
+        // impide exportar, también las cuentas (compras/pantallas 2026-12-12). El descuadre no está aquí: se pregunta el motivo al exportar.
+        var activoSinAsistente = f.EsActivo && f.IdActivo is null;
         // Marcada como activo sin terminar el asistente: la cuenta está pendiente (activos/alta-desde-compra 2026-12-09).
-        if (f.EsActivo && f.IdActivo is null)
-            return Fallo(new Error("Exportar.ActivoSinAsistente", "La factura está marcada como activo pero falta terminar su asistente.", registro,
+        if (activoSinAsistente)
+            errores.Add(new Error("Exportar.ActivoSinAsistente", "La factura está marcada como activo pero falta terminar su asistente.", registro,
                 "La cuenta de un activo es su subcuenta propia (o la común) y la crea el asistente al dar de alta el activo; hasta entonces la factura no tiene cuenta.",
                 "Abre la factura, pulsa «Asistente…» junto a «¿Es activo?» y termínalo; si no es un activo, desmarca la casilla y elige la cuenta de gasto."));
-        var pendiente = f.Pendiente().Where(p => p is not "importes que cuadren" and not "terminar el asistente del activo").ToList();
+        var pendiente = f.Pendiente().Where(p => !CuadreImportesCompra.EsPendienteImportes(p) && p is not "terminar el asistente del activo").ToList();
         if (f.ImporteTotal is not null && f.BaseImponible is null) pendiente.Add("base imponible");
         if (pendiente.Count > 0)
-            return Fallo(new Error("Exportar.Incompleta", $"Falta {string.Join(", ", pendiente)}.", registro, null, "Complétalo en la ficha y vuelve a exportar."));
+            errores.Add(new Error("Exportar.Incompleta", $"Falta {string.Join(", ", pendiente)}.", registro, null, "Complétalo en la ficha y vuelve a exportar."));
         if (f.Duplicada)
             return Fallo(new Error("Exportar.Duplicada", "Esta factura está marcada como duplicada.", registro, null, "Exporta la original."));
 
@@ -262,7 +265,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         // Con proveedor pero sin su cuenta en la factura (se reconoció por el NIF), la de su ficha en este ejercicio.
         if (string.IsNullOrWhiteSpace(f.CuentaContableProveedor) && await CuentaDeLaFichaAsync(f) is { } deFicha) f.CuentaContableProveedor = deFicha;
         var proveedor = await Cuenta(f.CuentaContableProveedor, "cuenta del proveedor", "proveedor");
-        var gasto = await Cuenta(f.CuentaGasto, "cuenta de gasto", "gasto");
+        var gasto = await Cuenta(f.CuentaGasto, "cuenta de gasto", "gasto", obligatoria: !activoSinAsistente);
         var bases = AsientoCompra.Bases(f);
         var iva = new Dictionary<decimal, string>();
         string? retencion = null, autoS = null, autoR = null, importacion = null, suplido = null, porError = null, aranceles = null;
@@ -279,7 +282,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         // siempre a su 472, también si la actividad no lo deduce (propietario 2026-11-24 18:27): el libro lo marca como no deducible con la
         // deducción vigente en la fecha de la factura y la liquidación del trimestre lo lleva a la 6341 (contabilidad/procesos/liquidacion-iva).
         var actividad = f.IdCentroCoste is int idCentro ? (await new LectorActividadesIva(bd).PorCentroAsync(ctx.IdSociedad)).GetValueOrDefault(idCentro) : null;
-        var noDeducible = actividad is not null && actividad.DeducibleEn(f.Fecha!.Value) == 0;
+        var noDeducible = actividad is not null && f.Fecha is { } fechaFactura && actividad.DeducibleEn(fechaFactura) == 0;
         string? Serie(string? cuenta, string sufijo) => actividad?.Serie is { } serie && cuenta is not null ? serie + sufijo : cuenta;
         // La 477 de la actividad sale de su serie de la 472 con el 2 cambiado por el 7 (4728 → 4778; propietario 2026-11-08 09:40).
         string? Serie477(string? cuenta, string sufijo) => actividad?.Serie is { Length: 4 } serie && cuenta is not null ? "477" + serie[3] + sufijo : cuenta;
@@ -453,16 +456,23 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     {
         ArgumentNullException.ThrowIfNull(f);
         var validacion = f.Validar();
-        if (!validacion.EsCorrecto) return (null, "Para exportarla: " + string.Join(" ", validacion.Errores.Select(e => e.Mensaje)));
         var prep = await PrepararAsync(f, new OpcionesExportacion());
         var comp = prep.Comprobacion;
-        if (!comp.Lista) return (null, "Aún no se puede exportar: " + string.Join(" ", comp.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje)));
+        // Todo lo que impide exportarla a la vez, una línea por error, y el descuadre con sus cifras (compras/pantallas 2026-12-12).
+        var errores = validacion.Errores.Concat(comp.Errores).ToList();
+        if (errores.Count > 0)
+        {
+            var lineas = errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje).Distinct().ToList();
+            if (Math.Abs(AsientoCompra.Descuadre(f)) > AsientoCompra.ToleranciaRedondeo)
+                lineas.Add(AsientoCompra.ExplicarDescuadre(f) + " Al exportar te pediré el motivo del ajuste.");
+            return (null, "Aún no se puede exportar:" + string.Concat(lineas.Select(l => "\n• " + l)));
+        }
         var avisos = new List<string>();
         string? motivo = null;
         if (comp.Pregunta == PreguntaExportacion.MotivoAjuste)
         {
             motivo = "propuesta";
-            avisos.Add($"Descuadra {Math.Abs(comp.Descuadre):0.00} €: al exportar te pediré el motivo del ajuste.");
+            avisos.Add(AsientoCompra.ExplicarDescuadre(f) + " Al exportar te pediré el motivo del ajuste.");
         }
         else if (comp.Pregunta == PreguntaExportacion.ProveedorOAcreedor) avisos.Add("Al exportar te preguntaré si es proveedor (400) o acreedor (410).");
         var hoy = _reloj.Ahora.Date;

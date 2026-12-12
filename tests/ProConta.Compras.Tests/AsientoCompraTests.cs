@@ -162,7 +162,7 @@ public sealed class AsientoCompraTests
         var f = Factura(125m, (21m, 100m, 21m));
         Assert.Null(AsientoCompra.Construir(f, Ctx, Cuentas, Hoy));
         Assert.False(f.Cuadra);
-        Assert.Contains("Faltan 4,00", AsientoCompra.ExplicarDescuadre(f).Replace('.', ','));
+        Assert.Contains("base 100,00 + IVA 21,00 = 121,00 €, y el total es 125,00 € (faltan 4,00 €)", AsientoCompra.ExplicarDescuadre(f));
         var p = AsientoCompra.Construir(f, Ctx, Cuentas, Hoy, "Portes sin IVA no desglosados")!;
         var ajuste = p.Asiento.Apuntes.Last();
         Assert.Equal(("6590000", 4m), (ajuste.CodigoCuenta, ajuste.Debe.Valor));

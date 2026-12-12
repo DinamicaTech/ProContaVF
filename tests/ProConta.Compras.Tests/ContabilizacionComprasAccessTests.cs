@@ -704,6 +704,25 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.True(conMotivo.EsCorrecto, conMotivo.Error?.ToString());
     }
 
+    [Fact]
+    public async Task La_propuesta_dice_a_la_vez_todo_lo_que_impide_exportar_y_el_descuadre_con_sus_cifras()
+    {
+        // compras/pantallas 2026-12-12: sin cuenta de gasto, sin número y con un total que no cuadra, salen las tres cosas.
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync(total: 180m);
+        f.CuentaGasto = null;
+        f.NumeroFactura = "";
+        var (asiento, mensaje) = await Servicio().ProponerAsync(f);
+        Assert.Null(asiento);
+        Assert.NotNull(mensaje);
+        var lineas = mensaje!.Split('\n');
+        Assert.StartsWith("Aún no se puede exportar", lineas[0], StringComparison.Ordinal);
+        Assert.Contains(lineas, l => l.Contains("Falta número", StringComparison.Ordinal));
+        Assert.Contains(lineas, l => l.Contains("Falta la cuenta de gasto", StringComparison.Ordinal));
+        Assert.Contains(lineas, l => l.Contains("base 150,00 + IVA 26,00 = 176,00 €, y el total es 180,00 € (faltan 4,00 €)", StringComparison.Ordinal)
+            && l.Contains("motivo del ajuste", StringComparison.Ordinal));
+    }
+
     // ---------- eliminar una factura registrada por error (compras/pantallas 2026-11-25) ----------
 
     private sealed class ExtractorVacio : ProConta.Compras.Reconocimiento.IExtractorDocumentoFacturaCompra
