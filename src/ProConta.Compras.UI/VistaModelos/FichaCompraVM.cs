@@ -913,12 +913,20 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         get
         {
+            // Los avisos de importes los escribió la lectura del PDF y se guardan con la factura: si la ficha ya cuadra y los importes los ha
+            // confirmado o escrito el operador, o ya no hay tramo al 0 % con base, no se enseñan (compras/pantallas 2026-12-12 12:28).
+            if (ImportesYaRevisados) return [.. _confianza.Avisos.Where(a => !ReglasDua.EsAvisoParteSinIva(a))];
             if (!EsDespacho || Texto.LeerDecimal(_cuotaDua) is not { } cuota || cuota == 0m || Descuadre is not null
                 || Desgloses.Any(d => d.TipoValor == 0m && (d.BaseValor ?? 0m) != 0m)
                 || !_confianza.Avisos.Any(ReglasDua.EsAvisoParteSinIva)) return _confianza.Avisos;
             return [.. _confianza.Avisos.Where(a => !ReglasDua.EsAvisoParteSinIva(a)), ReglasDua.NotaPasoAlDua(cuota)];
         }
     }
+
+    /// <summary>La ficha cuadra con el total del PDF y los importes no dependen ya de lo leído: confirmados, escritos a mano o sin tramo al 0 % con base.</summary>
+    private bool ImportesYaRevisados =>
+        Texto.LeerDecimal(_total) is not null && Descuadre is null && !EsDespacho && _confianza.Avisos.Any(ReglasDua.EsAvisoParteSinIva)
+        && (_manuales.Contains("importes") || _elegidos.ContainsKey("total") || !Desgloses.Any(d => (d.TipoValor ?? 0m) == 0m && (d.BaseValor ?? 0m) != 0m));
 
     /// <summary>IVA del DUA y aranceles que suma el despacho de aduanas al total.</summary>
     private decimal ImportesDua => EsDespacho ? (Texto.LeerDecimal(_cuotaDua) ?? 0m) + (Texto.LeerDecimal(_aranceles) ?? 0m) : 0m;

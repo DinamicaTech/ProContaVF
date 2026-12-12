@@ -405,6 +405,41 @@ public sealed class FichaCompraTests
         Assert.Single(f.Desgloses);
     }
 
+    /// <summary>
+    /// Reparación de Miele en garantía: la lectura tomó «Importe total 146,58» (antes de «Cubierto por garantía») y dejó 31,22 en un tramo al 0 %;
+    /// el operador lo corrige a 95,34 + 20,02 = 115,36 (compras/pantallas 2026-12-12 12:28).
+    /// </summary>
+    [Fact]
+    public void Con_los_importes_corregidos_y_la_ficha_cuadrada_no_salen_los_avisos_de_importes_de_la_lectura()
+    {
+        const string log = """{"version":1,"confianza":0.82,"candidato":{"ConfianzaNif":1.0,"ConfianzaNumero":1.0,"ConfianzaFecha":1.0,"ConfianzaImportes":0.7},"advertencias":["El desglose suma 115,36, pero el total etiquetado es 146,58.","31,22 del total no llevan IVA (exentos o fuera de base imponible): se ponen en un tramo al 0 %; compruébalo en el PDF."]}""";
+        var leida = Factura();
+        (leida.BaseImponible, leida.CuotaIva, leida.ImporteTotal, leida.Log) = (126.56m, 20.02m, 146.58m, log);
+        leida.Desgloses.Clear();
+        leida.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 31.22m, 0m));
+        leida.Desgloses.Add(new DesgloseFacturaCompra(2, 21m, 95.34m, 20.02m));
+
+        // Tal como se leyó (cuadra con el tramo al 0 %), los avisos se ven.
+        var f = Ficha(leida);
+        Assert.Null(f.Descuadre);
+        Assert.Equal(2, f.Avisos.Count(ReglasDua.EsAvisoParteSinIva));
+
+        // El operador quita el tramo al 0 % y escribe el total: la ficha cuadra y los avisos desaparecen.
+        f.QuitarTipo(f.Desgloses.First(d => d.TipoValor == 0m));
+        f.Total = "115,36";
+        Assert.Null(f.Descuadre);
+        Assert.DoesNotContain(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+
+        // Guardada así y vuelta a abrir (sin marcas de esta sesión), siguen sin salir.
+        var guardada = f.Construir();
+        Assert.DoesNotContain(Ficha(guardada).Avisos, ReglasDua.EsAvisoParteSinIva);
+
+        // Si no cuadra, vuelven: entonces sí ayudan.
+        f.Total = "146,58";
+        Assert.NotNull(f.Descuadre);
+        Assert.Contains(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+    }
+
     [Fact]
     public void Con_el_dua_ya_escrito_el_despacho_no_toca_el_desglose()
     {

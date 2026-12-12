@@ -43,6 +43,10 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{Binding TextoOcupado}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0"
                      Visibility="{Binding Ocupado, Converter={StaticResource Visible}}" />
+          <!-- compras/pantallas 2026-12-12 12:28: buscar otra vez los PDF nuevos sin cerrar la pantalla (también en el menú contextual) -->
+          <Button Content="Buscar PDF nuevos" Style="{StaticResource Boton.Pequeno}" Command="{Binding BuscarPdfNuevosCommand}" Margin="0,0,6,0"
+                  Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}"
+                  ToolTip="{pc:Tecla Compras.BuscarPdfNuevos, Texto='Recorre otra vez la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado'}" />
           <Button Content="Buscar facturas en el correo…" Style="{StaticResource Boton.Pequeno}" Command="{Binding BuscarEnCorreoCommand}" Margin="0,0,6,0"
                   Visibility="{Binding HayFacturasCorreo, Converter={StaticResource Visible}}"
                   ToolTip="Busca en Eudora QuickMail los PDF recibidos este ejercicio que no están aquí, y te deja traerlos sin contabilizar" />
