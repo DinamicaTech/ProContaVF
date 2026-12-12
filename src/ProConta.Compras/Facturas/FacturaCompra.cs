@@ -226,6 +226,10 @@ public sealed class FacturaCompra
         ArgumentNullException.ThrowIfNull(reconocida);
         ArgumentNullException.ThrowIfNull(ejercicio);
         var r = reconocida.Lectura;
+        // Si el NIF leído no es el del proveedor de la carpeta, manda el del PDF (compras/reconocimiento 2026-11-05 19:55): el PDF puede estar en
+        // otra carpeta, y la factura queda sin proveedor para buscarlo por su NIF o darlo de alta (compras/pantallas 2026-12-12).
+        if (proveedor is { Nif: { Length: > 0 } nifCarpeta } && !string.IsNullOrWhiteSpace(r.NifProveedor) && !MismoNif(nifCarpeta, r.NifProveedor)) proveedor = null;
+        var carpetaPdf = CarpetaDe(reconocida.RutaPdf);
         var f = new FacturaCompra
         {
             Ejercicio = ejercicio,
@@ -233,7 +237,8 @@ public sealed class FacturaCompra
             Md5 = reconocida.Md5,
             IdProveedor = proveedor?.IdProveedor,
             CuentaContableProveedor = proveedor?.CuentaContable,
-            Carpeta = proveedor?.Carpeta ?? CarpetaDe(reconocida.RutaPdf),
+            // La carpeta real del PDF, no la del proveedor de la carpeta (compras/pantallas 2026-12-12).
+            Carpeta = carpetaPdf.Length > 0 ? carpetaPdf : proveedor?.Carpeta ?? string.Empty,
             NifProveedor = Vacio(r.NifProveedor),
             NumeroFactura = reconocida.NumeroFactura,
             Fecha = r.FechaFactura,
@@ -382,6 +387,13 @@ public sealed class FacturaCompra
             texto += " " + p;
         }
         return texto.TrimEnd(',', ';', ':', '-', '.');
+    }
+
+    /// <summary>Mismo NIF sin espacios, puntos ni guiones y sin distinguir mayúsculas.</summary>
+    internal static bool MismoNif(string a, string b)
+    {
+        static string Compacto(string t) => new(t.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        return Compacto(a) == Compacto(b);
     }
 
     public static string CarpetaDe(string rutaPdf)

@@ -9,6 +9,7 @@ threads:
   - 2026-11-29 10:30 · Maquetar la configuración de atajos de teclado | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G3NRdXWsWfhg1yLiJXAD6Zh
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
   - 2026-12-11 12:40 · Quitar el scroll de la ficha de compras | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJvGBAEMsr5uWUtYDy8jm6P
+  - 2026-12-12 09:45 · Corregir proveedor de la factura de Mielectro | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4W6ayUckJz2Hhz7RcFRSnN
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
@@ -16,6 +17,7 @@ Mejoras de usabilidad del 2026-12-06 (PR #298, fusionadas e instaladas el 2026-1
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 Ficha a dos columnas sin scroll, ruta relativa del PDF que lo abre con un clic en la cabecera del visor, base que recalcula el IVA y doble clic en «Total del PDF» con el total calculado (PR #343, instalado el 2026-12-11; validado por el propietario el 2026-12-11).
 Guardar se activa con la primera tecla en un campo de la ficha; en una contabilizada, si el campo toca el asiento (todos menos las notas), sale «Guardar y re-exportar» desde esa tecla.
+Proveedor por carpeta (2026-12-12, sin validar): solo con la carpeta exacta, y si el NIF del PDF es otro manda el NIF (ficha existente o alta); la columna Carpeta es la carpeta real del PDF; «Volver a reconocer» cambia un proveedor con otro NIF.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -83,6 +85,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 
 - 2026-12-11 12:40 · Hecho, pendiente de validar (acordado con el propietario, 11:36): (1) la ficha abre de fábrica a dos columnas siempre que quepan junto a la lista mínima y el visor mínimo, sin el umbral de 2000 px de la zona (precisa 2026-11-05 18:00 y 2026-10-30 18:33), y el ancho de dos columnas incluye el hueco de la barra de desplazamiento, para que al aparecer no la haga saltar a una columna; los anchos de ficha guardados antes de este cambio se descartan una vez (los anchos pasan a la versión 2), la lista conserva el suyo. (2) La cabecera del visor enseña la ruta del PDF relativa a la carpeta de compras del ejercicio (p. ej. «\AMAZON\Factura.pdf»; fuera de ella, la completa) y un clic la abre con el lector de PDF de Windows, como «Abrir el PDF». (3) Cambiar a mano la base de una línea recalcula su IVA (base × tipo, a céntimos alejándose de cero), su total y el total calculado; el IVA se puede corregir después a mano (antes solo se proponía si estaba vacío). (4) Doble clic en «Total del PDF» lo rellena con el total calculado.
 - 2026-12-11 16:43 · Validado por el propietario: la ficha a dos columnas sin scroll, la ruta del PDF clicable en el visor, el recálculo del IVA al cambiar la base y el doble clic en «Total del PDF» (PR #343), probados en producción.
+- 2026-12-12 09:45 · Proveedor de la carpeta al importar y al volver a reconocer (acordado con el propietario, caso b): (1) la carpeta del PDF solo da proveedor si coincide exactamente (sin acentos ni signos) con una carpeta de facturas anteriores; se quita la coincidencia parcial heredada del ERP («Miele» casaba con «Mielectro»); (2) si el NIF leído no es el del proveedor de la carpeta, la carpeta no asigna proveedor y se busca por el NIF leído (o se da de alta como con cualquier NIF desconocido), como pide compras/reconocimiento 2026-11-05 19:55; (3) la columna Carpeta guarda la carpeta real del PDF, no la del proveedor de la carpeta; (4) «Volver a reconocer» sobre una factura cuyo proveedor tiene otro NIF que el leído lo cambia por el del NIF leído, o lo quita y hace el alta automática.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -211,3 +214,5 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-11 12:36 · Hacer doble click en la casilla 'Total PDF' lo rellena con el Total Calculado
 - 2026-12-11 12:36 · Cuando acabes, actualiza producción
 - 2026-12-11 16:43 · Funciona ok
+- 2026-12-12 09:35 · La factura D:\SynologyBox\SynologyDrive\2026\Proveedores\Mielectro\2609073544.pdf aparece como en la carpeta 'Miele' (que es un prefijo de su ruta). El NIF asignado es el de la factura, pero no hay ficha de tercero ni tampoco propone crear el proveedor. Muestra los datos de MIELE SAU, que no es el proveedor de esta factura.
+- 2026-12-12 09:42 · Quita la correspondencia parcial de carpetas, ahora mismo no veo ninguna otra carpeta que tenga correspondencia y puede ser una fuente de problemas.
