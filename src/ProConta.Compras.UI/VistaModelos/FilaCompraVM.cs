@@ -37,6 +37,16 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     public string Asiento => _datos.Asiento is { } a ? a.ToString(Formatos.Cultura) : _datos.Contabilizada ? "Sí" : "";
     public bool PdfExiste => _pdfExiste;
 
+    // Columnas «Cuenta de gasto», «Centro de coste» y «Abreviado» (compras/pantallas 2026-12-12 13:26): los nombres los pone la lista.
+    /// <summary>Nombre de una subcuenta del ejercicio, para la ayuda de la columna «Cuenta de gasto».</summary>
+    internal Func<string, string?>? NombreCuenta { get; set; }
+    /// <summary>«Código · Nombre» de un centro de coste, para la columna «Centro de coste».</summary>
+    internal Func<int, string?>? TextoCentro { get; set; }
+    public string CuentaGasto => _datos.CuentaGasto ?? "";
+    public string NombreCuentaGasto => _datos.CuentaGasto is { Length: > 0 } c ? NombreCuenta?.Invoke(c) ?? "" : "";
+    public string CentroCoste => _datos.IdCentroCoste is { } id ? TextoCentro?.Invoke(id) ?? id.ToString(Formatos.Cultura) : "";
+    public string Abreviado => _datos.ConceptoAbreviado ?? "";
+
     private IReadOnlyList<PosibleDuplicada> _duplicadas = [];
 
     /// <summary>Sus posibles duplicadas con lo grabado (compras/factura-compra 2026-12-12): las pone la lista al cargar o guardar.</summary>

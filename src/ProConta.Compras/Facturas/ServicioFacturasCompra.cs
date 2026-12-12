@@ -415,8 +415,10 @@ public sealed partial class ServicioFacturasCompra(
     public async Task<ImportacionPdf> RegistrarAsync(FacturaCompra factura, CancellationToken cancelacion = default)
     {
         ArgumentNullException.ThrowIfNull(factura);
-        var validacion = factura.Validar();
+        // Lo que se registra es lo leído (o lo corregido en la pantalla del modo prueba): los signos distintos se corrigen después en la ficha.
+        var validacion = factura.Validar(deLectura: true);
         if (!validacion.EsCorrecto) return new ImportacionPdf(factura.RutaPdf, null, validacion.Error);
+        if (factura.SignosDistintos) factura.RequiereRevision = true;
         var ahora = _reloj.Ahora;
         var id = await bd.EnTransaccionAsync(s => RepositorioFacturasCompra.InsertarAsync(s, factura, ahora), cancelacion);
         if (!id.EsCorrecto) return new ImportacionPdf(factura.RutaPdf, null, id.Error);
@@ -617,8 +619,9 @@ public sealed partial class ServicioFacturasCompra(
     {
         ArgumentNullException.ThrowIfNull(factura);
         if (factura.IdRegistro <= 0) throw new ArgumentException("Solo se guardan facturas ya registradas.", nameof(factura));
-        var validacion = factura.Validar();
+        var validacion = factura.Validar(deLectura: !revisada);
         if (!validacion.EsCorrecto) return validacion;
+        if (!revisada && factura.SignosDistintos) factura.RequiereRevision = true;
         if (revisada && factura.Lista) factura.RequiereRevision = false;
         var r = await bd.EnTransaccionAsync(s => RepositorioFacturasCompra.ActualizarAsync(s, factura), cancelacion);
         if (!r.EsCorrecto) return Resultado.Fallo(r.Errores);

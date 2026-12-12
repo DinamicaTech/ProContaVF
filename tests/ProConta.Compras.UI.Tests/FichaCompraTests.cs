@@ -606,6 +606,7 @@ public sealed class FichaCompraTests
     public void Una_factura_por_revisar_dice_por_que_aunque_no_le_falte_nada()
     {
         var factura = Factura();
+        factura.CuentaGasto = "6000000";
         factura.RequiereRevision = true;
         var f = Ficha(factura);
         var primero = f.Avisos[0];
@@ -633,8 +634,26 @@ public sealed class FichaCompraTests
     public void La_fila_dice_lo_que_falta_con_las_palabras_de_la_ficha()
     {
         var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "", Fecha = null, BaseImponible = 10m, CuotaIva = 2.1m, ImporteTotal = 12m };
-        Assert.Equal(["número", "fecha", "importes que cuadren (base 10,00 + IVA 2,10 = 12,10 €, y el total es 12,00 € (sobran 0,10 €))"], fila.Pendiente());
+        Assert.Equal(["número", "fecha", "importes que cuadren (base 10,00 + IVA 2,10 = 12,10 €, y el total es 12,00 € (sobran 0,10 €))", "cuenta de gasto"], fila.Pendiente());
         Assert.False(fila.Lista);
+    }
+
+    /// <summary>compras/pantallas 2026-12-12 13:26: sin cuenta de gasto sale «!»; columnas de cuenta, centro y abreviado.</summary>
+    [Fact]
+    public void Sin_cuenta_de_gasto_la_fila_sale_por_revisar_y_enseña_cuenta_centro_y_abreviado()
+    {
+        var datos = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "FV1", Fecha = new DateTime(2026, 1, 1), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m, RutaPdf = @"X:\no-existe.pdf" };
+        // (sin PDF en disco el estado sería «PDF no encontrado»: se mira lo que falta, que es lo que da «Por revisar» y la «!»)
+        Assert.Equal(["cuenta de gasto"], datos.Pendiente());
+        Assert.False(datos.Lista);
+        var con = new FilaCompraVM(new FilaFacturaCompra
+        {
+            Nif = "B61465332", NumeroFactura = "FV1", Fecha = new DateTime(2026, 1, 1), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m,
+            CuentaGasto = "6220003", IdCentroCoste = 3, ConceptoAbreviado = "Reparación"
+        })
+        { NombreCuenta = c => c == "6220003" ? "Reparaciones" : null, TextoCentro = id => id == 3 ? "3 · COCHES" : null };
+        Assert.Equal(("6220003", "Reparaciones", "3 · COCHES", "Reparación"), (con.CuentaGasto, con.NombreCuentaGasto, con.CentroCoste, con.Abreviado));
+        Assert.True(con.Datos.Lista);
     }
 
     [Fact]
@@ -644,7 +663,7 @@ public sealed class FichaCompraTests
         var despacho = new FilaFacturaCompra
         {
             Nif = "B61465332", NumeroFactura = "K1", Fecha = new DateTime(2026, 6, 1), TipoFactura = TipoFacturaCompra.DespachoAduanas,
-            BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m
+            BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m, CuentaGasto = "6299005"
         };
         Assert.True(despacho.Cuadra);
         Assert.Empty(despacho.Pendiente());
