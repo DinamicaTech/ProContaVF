@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aviso de espera ProConta</title>
-<meta name="claude:search" content="Maqueta del aviso de espera de ProContaVF: una ventanita centrada sobre el programa que dice qué está haciendo cuando una pantalla o un proceso tarda más de dos segundos. Se puede cambiar entre tres casos (aviso genérico, proceso con contador y cálculo por pasos) y ver un ejemplo del registro de esperas. También llamada pantalla de espera o splash screen.">
+<meta name="claude:search" content="Maqueta v2 del aviso de espera de ProContaVF: una ventanita centrada sobre el programa que dice qué está haciendo. Fase 2: los procesos largos (validar facturas, generar programadas, enviar por correo, contabilizar líneas N43) sacan el aviso ellos mismos a los 0,5 segundos con el paso, el contador y una barra de progreso. Se puede cambiar entre los casos y ver el registro de esperas. También llamada pantalla de espera o splash screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -82,7 +82,7 @@ code{font-size:12px;overflow-wrap:anywhere}
     <nav>
       <div>Inicio</div><div class="g">Contabilidad</div><div>Diario</div><div>Mayor</div>
       <div id="navMod">Modelos tributarios</div><div class="g">Bancos</div><div id="navN43">Líneas N43</div>
-      <div class="g">Facturación</div><div>Facturas</div><div>Programadas</div><div class="g">Compras</div><div>Facturas recibidas</div>
+      <div class="g">Facturación</div><div id="navFac">Facturas</div><div id="navProg">Programadas</div><div class="g">Compras</div><div>Facturas recibidas</div>
     </nav>
     <main>
       <div class="pest"><span class="pe">Inicio</span><span class="pe act" id="pest">Modelos tributarios</span></div>
@@ -101,34 +101,39 @@ code{font-size:12px;overflow-wrap:anywhere}
 
 <section class="notas">
   <h1>Aviso de espera</h1>
-  <p class="ver">Maqueta v1 · 11/12/2026 · nodo usabilidad/splash-screen. Los datos son de ejemplo.</p>
+  <p class="ver">Maqueta v2 · 11/12/2026 · nodo usabilidad/splash-screen · fase 2. Los datos son de ejemplo. Cambia respecto a la v1: los procesos largos sacan el aviso ellos mismos a los 0,5 s y le pasan el paso y el progreso.</p>
   <div class="casos" role="group" aria-label="Caso que se ve en la maqueta">
-    <button id="c0" aria-pressed="true">A · Aviso genérico (vigilante)</button>
-    <button id="c1" aria-pressed="false">B · Proceso con contador</button>
-    <button id="c2" aria-pressed="false">C · Cálculo por pasos</button>
+    <button id="c0" aria-pressed="true">Validar varias facturas</button>
+    <button id="c1" aria-pressed="false">Validar una factura</button>
+    <button id="c2" aria-pressed="false">Generar programadas</button>
+    <button id="c3" aria-pressed="false">Enviar por correo</button>
+    <button id="c4" aria-pressed="false">Contabilizar líneas N43</button>
+    <button id="c5" aria-pressed="false">Genérico (fase 1, sin cambios)</button>
   </div>
   <div class="rej">
     <div class="tarj">
-      <h2>Cómo funciona</h2>
+      <h2>Cómo funciona (fase 2)</h2>
       <ul>
-        <li>Solo aparece si la espera pasa de <b>2 segundos</b>; lo rápido no parpadea.</li>
-        <li>Es una ventanita propia, centrada sobre ProConta, que se mueve aunque el programa esté ocupado. Se cierra sola al terminar.</li>
-        <li>No tiene botones: no se puede cancelar (fase 1).</li>
-        <li>Abajo a la derecha, los segundos que lleva.</li>
+        <li>El proceso saca el aviso él mismo: aparece a los <b>0,5 s</b>, aunque la ventana siga respondiendo. Si acaba antes, no se ve.</li>
+        <li>Título: el proceso. Debajo: en qué va («Factura 3 de 10 · F-2026-0143») y, en otra línea, el paso de ahora («Esperando respuesta de la AEAT»).</li>
+        <li>Con contador, la barra se llena en proporción; sin contador (una sola factura), la barra va y viene.</li>
+        <li>Sin botones y sin bloquear la ventana. Se cierra sola al terminar; el resumen del final sale como hoy.</li>
+        <li>Lo que no cubren estos procesos lo sigue cubriendo el aviso genérico de la fase 1, a los 2 s.</li>
       </ul>
     </div>
     <div class="tarj">
-      <h2>Los tres casos</h2>
-      <ol type="A">
-        <li><b>Genérico</b>: el vigilante ve que ProConta no responde y dice en qué pantalla y con qué opción está trabajando. Cubre cualquier punto lento, aunque no lo conozcamos.</li>
-        <li><b>Proceso con contador</b>: en los procesos de varias filas (contabilizar líneas N43, generar programadas…), «14 de 40» y una barra que avanza.</li>
-        <li><b>Por pasos</b>: en cálculos de varias partes (modelos tributarios), qué parte va y cuáles ya están.</li>
-      </ol>
-      <p>A sale en la fase 1. B y C, en la fase 2, en los puntos que señale el registro.</p>
+      <h2>Dónde se pone</h2>
+      <ul>
+        <li><b>Validar facturas</b>, una o varias (Facturas y la ficha de la factura).</li>
+        <li><b>Generar programadas</b> (vencidas y seleccionadas).</li>
+        <li><b>Enviar y reenviar a VeriFactu</b> («Enviar pendientes a VeriFactu»).</li>
+        <li><b>Enviar facturas por correo</b>, también el envío que sigue a validar o generar.</li>
+        <li><b>Contabilizar líneas N43</b>.</li>
+      </ul>
     </div>
     <div class="tarj">
       <h2>Registro de esperas</h2>
-      <p>Cada espera de más de 2 s se anota en un fichero que se abre con Excel, uno por mes: <code>Documentos\ProContaVF\Registro de esperas\esperas-2026-12.csv</code></p>
+      <p>Estos procesos también se anotan si pasan de 2 s, con el proceso en «Qué hacía» y el número de facturas o líneas: <code>Documentos\ProContaVF\Registro de esperas\esperas-2026-12.csv</code></p>
       <div class="scroll"><table>
         <thead><tr><th>Fecha y hora</th><th>Pantalla</th><th>Qué hacía</th><th>Seg.</th></tr></thead>
         <tbody id="log"></tbody>
@@ -137,9 +142,9 @@ code{font-size:12px;overflow-wrap:anywhere}
     <div class="tarj preg">
       <h2>Para que lo valides</h2>
       <ol>
-        <li>¿Te encaja el aspecto del aviso (blanco, centrado, sin oscurecer la ventana de detrás)?</li>
-        <li>¿Ves bien el umbral de 2 s para que aparezca?</li>
-        <li>¿Quieres que el registro anote también el operador y el equipo, o con pantalla, acción y segundos basta?</li>
+        <li>¿Te encajan los textos de cada caso (título, en qué va y paso de ahora)?</li>
+        <li>Cuando un proceso lleva detrás el envío por correo (validar o generar con «Enviar por email»), ¿sigue el mismo aviso con «Enviando correo 2 de 5», como en la maqueta, o prefieres que el correo saque su propio aviso?</li>
+        <li>¿Anoto también estos procesos en el registro de esperas, como en el ejemplo?</li>
       </ol>
     </div>
   </div>
@@ -148,48 +153,52 @@ code{font-size:12px;overflow-wrap:anywhere}
 <script>
 {
   const casos = [
-    { tit: 'Trabajando en Modelos tributarios…', det: 'Abriendo la pantalla', nota: 'ProConta sigue trabajando; no lo cierres.', pest: 'Modelos tributarios', nav: 'navMod', barra: 'ind', inicio: 3 },
-    { tit: 'Contabilizando líneas N43', det: 'Línea 14 de 40 · Transferencia Arrendatario 3', nota: 'Se graba línea a línea.', pest: 'Líneas N43', nav: 'navN43', barra: 'det', total: 40, inicio: 6 },
-    { tit: 'Calculando los modelos tributarios', det: 'Modelo 115 · 3 de 7', nota: 'Los cálculos comunes se leen una sola vez.', pest: 'Modelos tributarios', nav: 'navMod', barra: 'pasos', inicio: 4,
-      pasos: ['303 · IVA', '390 · Resumen IVA', '115 · Retenciones alquileres', '111 · Retenciones', '180 · Resumen 115', '190 · Resumen 111', '347 · Terceros'] }
+    { tit: 'Validando facturas', pest: 'Facturas', nav: 'navFac', total: 10, inicio: 1,
+      det: n => `Factura ${n} de 10 · F-2026-${String(140 + n).padStart(4, '0')}`, paso: n => n % 2 ? 'Esperando respuesta de la AEAT' : 'Grabando y numerando' },
+    { tit: 'Validando la factura F-2026-0151', pest: 'F-2026-0151', nav: 'navFac', inicio: 1,
+      det: () => 'Esperando respuesta de la AEAT', paso: () => '' },
+    { tit: 'Generando facturas programadas', pest: 'Facturas programadas', nav: 'navProg', total: 8, inicio: 2,
+      det: n => `Factura ${n} de 8 · Alquiler local Gran Vía · Arrendatario ${1 + n % 4}`, paso: n => ['Creando la factura', 'Esperando respuesta de la AEAT', 'Creando el PDF'][n % 3] },
+    { tit: 'Enviando facturas por correo', pest: 'Facturas', nav: 'navFac', total: 5, inicio: 3,
+      det: n => `Correo ${n} de 5 · Arrendatario ${n}`, paso: () => 'Adjuntando el PDF y enviando' },
+    { tit: 'Contabilizando líneas N43', pest: 'Líneas N43', nav: 'navN43', total: 40, inicio: 6,
+      det: n => `Línea ${n} de 40 · Transferencia Arrendatario ${1 + n % 6}`, paso: () => '' },
+    { tit: 'Trabajando en Modelos tributarios…', pest: 'Modelos tributarios', nav: 'navMod', inicio: 3, generico: true,
+      det: () => 'Abriendo la pantalla', paso: () => '' }
   ];
   const log = [
-    ['11/12/2026 09:12:40', 'Modelos tributarios', 'Abrir la pantalla', '5,4'],
-    ['11/12/2026 09:31:05', 'Líneas N43', 'Contabilizar (40 líneas)', '18,2'],
-    ['11/12/2026 10:02:51', 'Programadas', 'Generar facturas programadas', '7,9'],
-    ['11/12/2026 10:15:12', 'Facturas recurrentes pendientes', 'Abrir la pantalla', '3,1']
+    ['11/12/2026 21:12:40', 'Facturas', 'Validar facturas (10)', '14,6'],
+    ['11/12/2026 21:20:05', 'Facturas programadas', 'Generar facturas programadas (8)', '19,2'],
+    ['11/12/2026 21:20:24', 'Facturas programadas', 'Enviar facturas por correo (5)', '6,8'],
+    ['11/12/2026 21:31:51', 'Líneas N43', 'Contabilizar líneas N43 (40)', '18,2'],
+    ['11/12/2026 21:40:12', 'Modelos tributarios', 'Abrir la pantalla', '5,4']
   ];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   document.getElementById('log').innerHTML = log.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${esc(r[3])}</td></tr>`).join('');
   document.getElementById('filas').innerHTML = Array.from({ length: 14 }, (_, i) => `<div class="fila"><i style="width:${60 + (i * 37) % 90}px"></i><i style="width:${140 + (i * 53) % 160}px"></i><i style="width:70px;margin-left:auto"></i></div>`).join('');
   const $ = id => document.getElementById(id);
-  let caso = 0, seg = 0, paso = 0, n = 0;
+  let caso = 0, seg = 0, n = 0;
   const pintar = () => {
     const c = casos[caso];
-    $('avTit').textContent = c.tit; $('avNota').textContent = c.nota; $('avSeg').textContent = seg + ' s';
-    $('pest').textContent = c.pest; $('tit').textContent = c.pest;
-    $('estado').textContent = c.tit;
-    for (const id of ['navMod', 'navN43']) $(id).classList.toggle('act', id === c.nav);
-    if (c.barra === 'ind') { $('avDet').textContent = c.det; $('avExtra').innerHTML = '<div class="barra ind"><s></s></div>'; }
-    if (c.barra === 'det') {
-      $('avDet').textContent = `Línea ${n} de ${c.total} · Transferencia Arrendatario ${1 + n % 6}`;
-      $('avExtra').innerHTML = `<div class="barra"><s style="width:${Math.round(100 * n / c.total)}%"></s></div>`;
-    }
-    if (c.barra === 'pasos') {
-      $('avDet').textContent = `Modelo ${c.pasos[paso].split(' ')[0]} · ${paso + 1} de ${c.pasos.length}`;
-      $('avExtra').innerHTML = '<ul class="pasos">' + c.pasos.map((p, i) => `<li class="${i < paso ? 'ok' : i === paso ? 'ya' : ''}">${esc(p)}</li>`).join('') + '</ul>';
-    }
+    $('avTit').textContent = c.tit; $('avSeg').textContent = seg + ' s';
+    $('avNota').textContent = c.generico ? 'ProConta sigue trabajando; no lo cierres.' : 'ProConta sigue trabajando; no lo cierres.';
+    $('pest').textContent = c.pest; $('tit').textContent = c.pest; $('estado').textContent = c.tit;
+    for (const id of ['navMod', 'navN43', 'navFac', 'navProg']) $(id).classList.toggle('act', id === c.nav);
+    $('avDet').textContent = c.det(n);
+    const paso = c.paso(n);
+    $('avExtra').innerHTML = (paso ? `<div class="det" style="grid-column:2;color:var(--apagado)">${esc(paso)}</div>` : '') +
+      (c.total ? `<div class="barra"><s style="width:${Math.round(100 * n / c.total)}%"></s></div>` : '<div class="barra ind"><s></s></div>');
   };
   const elegir = i => {
-    caso = i; seg = casos[i].inicio; paso = 2; n = 14;
-    for (let k = 0; k < 3; k++) $('c' + k).setAttribute('aria-pressed', String(k === i));
+    caso = i; seg = casos[i].inicio; n = casos[i].total ? Math.max(1, Math.round(casos[i].total * 0.3)) : 0;
+    for (let k = 0; k < casos.length; k++) $('c' + k).setAttribute('aria-pressed', String(k === i));
     pintar();
   };
-  for (let k = 0; k < 3; k++) $('c' + k).addEventListener('click', () => elegir(k));
-  const reloj = setInterval(() => {
+  for (let k = 0; k < casos.length; k++) $('c' + k).addEventListener('click', () => elegir(k));
+  setInterval(() => {
     seg++;
-    if (caso === 1) n = n >= 40 ? 1 : n + 2;
-    if (caso === 2 && seg % 2 === 0) paso = (paso + 1) % casos[2].pasos.length;
+    const c = casos[caso];
+    if (c.total) n = n >= c.total ? 1 : n + (c.total > 20 ? 2 : 1);
     pintar();
   }, 1000);
   elegir(0);

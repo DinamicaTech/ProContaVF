@@ -517,23 +517,28 @@ public sealed class ServicioConciliacionN43(IBaseDatos bd, IMotorAsientos motor,
 
     // ---------- contabilizar ----------
 
-    /// <summary>Propone y contabiliza las líneas indicadas; las que no se pueden contabilizar quedan en <see cref="ResultadoConciliacionN43.Rechazadas"/>.</summary>
-    public async Task<ResultadoConciliacionN43> ContabilizarLineasAsync(string idSociedad, IReadOnlyCollection<int> idsLineas, Actor actor) =>
-        await ContabilizarAsync(await ProponerAsync(idSociedad, idsLineas), actor);
+    /// <summary>
+    /// Propone y contabiliza las líneas indicadas; las que no se pueden contabilizar quedan en <see cref="ResultadoConciliacionN43.Rechazadas"/>.
+    /// <paramref name="avance"/> recibe, antes de cada línea, su número (desde 1) y su rótulo, para el aviso de espera.
+    /// </summary>
+    public async Task<ResultadoConciliacionN43> ContabilizarLineasAsync(string idSociedad, IReadOnlyCollection<int> idsLineas, Actor actor, Action<int, string>? avance = null) =>
+        await ContabilizarAsync(await ProponerAsync(idSociedad, idsLineas), actor, avance);
 
     /// <summary>
     /// Contabiliza las propuestas (tal cual o con los apuntes corregidos): cada línea en su transacción, con su asiento como lote automático
     /// propio y su fila en ContabilizacionesLineaExtracto. Si una falla, las demás siguen. Antes de grabar se vuelve a comprobar que la línea
     /// sigue igual (sin contabilizar fuera, mismo importe) y que el asiento lleva el movimiento entero en la cuenta del banco.
     /// </summary>
-    public async Task<ResultadoConciliacionN43> ContabilizarAsync(IReadOnlyList<PropuestaLineaN43> propuestas, Actor actor)
+    public async Task<ResultadoConciliacionN43> ContabilizarAsync(IReadOnlyList<PropuestaLineaN43> propuestas, Actor actor, Action<int, string>? avance = null)
     {
         ArgumentNullException.ThrowIfNull(propuestas);
         var hechas = new Dictionary<int, int>();
         var rechazadas = new Dictionary<int, IReadOnlyList<Error>>();
         var actuales = await LeerLineasAsync(propuestas.Select(p => p.IdLineaExtractoBancario).ToList());
+        var numero = 0;
         foreach (var p in propuestas)
         {
+            avance?.Invoke(++numero, p.Rotulo);
             if (!p.Contabilizable)
             {
                 rechazadas[p.IdLineaExtractoBancario] = p.Errores.Count > 0 ? p.Errores

@@ -78,3 +78,4 @@ Desde el 2026-11-29 (pendiente de la prueba del propietario): «Contabilizar pen
 - 2026-11-29 09:29 · Ok a las propuestas y a quitar 621 y 623 de la lista de cuentas fiscales.
 - 2026-11-29 09:29 · Cada banco tiene una cuenta para movimientos pendientes de aplicación (por ejemplo, La Caixa 5550015).
 - 2026-12-02 19:56 · Derived from contabilidad/cuenta-contable/mantenimiento: al cambiar el código de una subcuenta o fusionarla con otra, sus imputaciones N43 y palabras clave bancarias pasan a la subcuenta nueva en los ejercicios abiertos desde el de trabajo.
+- 2026-12-11 21:20 · Derived from usabilidad/splash-screen: contabilizar líneas saca el aviso de espera a los 0,5 s con «Línea n de N · movimiento». El servicio informa del avance con un parámetro opcional.

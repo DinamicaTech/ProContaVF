@@ -536,16 +536,24 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
                     if (confirmacion != 1) return;
                 }
             }
-            var r = seleccionadas
-                ? await _s.Programadas.GenerarSeleccionadasAsync(_s.Trabajo, ids, _s.Actor)
-                : await _s.Programadas.GenerarAsync(_s.Trabajo, DateTime.Today, ids, _s.Actor);
-            if (!r.EsCorrecto) { Error("No se ha generado el lote", r.Errores.Select(x => x.Mensaje + (x.AccionCorrectora is { } a ? " " + a : "")).ToList()); return; }
-            var lote = r.Valor;
-            await CargarAsync();
-            _modulo.FacturaCambiada();
-            // Las validadas de programadas con «Enviar por email» salen en un lote de correo, con su resumen al final.
-            var aEnviar = lote.Facturas.Where(f => f.Validada && f.EnviarPorEmail).Select(f => (f.IdFactura, f.Rotulo)).ToList();
-            if (aEnviar.Count > 0 && _modulo.Correo is not null) await _modulo.EnviarPorCorreoAsync(aEnviar, $"Facturas programadas · lote {lote.IdLote}");
+            // Aviso de espera con el contador de programadas y el paso (usabilidad/splash-screen, fase 2); el envío por correo que sigue
+            // va en el mismo aviso. Se cierra antes del resumen del lote.
+            ResultadoLote lote;
+            using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Generando facturas programadas", ids.Count, "Programada", "Generar facturas programadas"))
+            {
+                void Avance(int n, string rotulo, string paso) { proceso.Elemento(n, rotulo); proceso.Paso(paso); }
+                var r = seleccionadas
+                    ? await _s.Programadas.GenerarSeleccionadasAsync(_s.Trabajo, ids, _s.Actor, Avance)
+                    : await _s.Programadas.GenerarAsync(_s.Trabajo, DateTime.Today, ids, _s.Actor, Avance);
+                if (!r.EsCorrecto) { proceso.Dispose(); Error("No se ha generado el lote", r.Errores.Select(x => x.Mensaje + (x.AccionCorrectora is { } a ? " " + a : "")).ToList()); return; }
+                lote = r.Valor;
+                proceso.Paso("Actualizando la lista");
+                await CargarAsync();
+                _modulo.FacturaCambiada();
+                // Las validadas de programadas con «Enviar por email» salen en un lote de correo, con su resumen al final.
+                var aEnviar = lote.Facturas.Where(f => f.Validada && f.EnviarPorEmail).Select(f => (f.IdFactura, f.Rotulo)).ToList();
+                if (aEnviar.Count > 0 && _modulo.Correo is not null) await _modulo.EnviarPorCorreoAsync(aEnviar, $"Facturas programadas · lote {lote.IdLote}");
+            }
             var creadas = lote.Facturas.Select(f => $"{f.Programada} · {Formatos.Fecha(f.Vencimiento)} → {(f.Validada ? f.Rotulo : f.PendienteAeat ? f.Rotulo + " (pendiente de la AEAT)" : f.Rotulo + " (borrador)")}").ToList();
             var titulo = lote.Facturas.Count == 0 ? "No se ha creado ninguna factura" : $"Lote {lote.IdLote}: {Formatos.Plural(lote.Facturas.Count, "factura creada", "facturas creadas")}";
             if (lote.Facturas.Count == 0)

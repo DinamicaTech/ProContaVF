@@ -535,14 +535,22 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         var problemas = new List<string>();
         // Las aceptadas que vienen de una programada con «Enviar por correo» no se enviaron al validarlas (facturacion/verifactu/pdf-qr, P2).
         var conEnvio = new List<(int IdFactura, string Rotulo)>();
-        foreach (var b in pendientes)
+        // Aviso de espera con el contador (usabilidad/splash-screen, fase 2): la respuesta de la AEAT no congela la ventana.
+        using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Enviando facturas a VeriFactu", pendientes.Count, "Factura", "Enviar a VeriFactu"))
         {
-            var r = await _s.Facturas.EnviarAVeriFactuAsync(b.Datos.IdFactura, _s.Actor);
-            Anotar(b, r, correctas, problemas);
-            if (r.Validada && !r.PendienteAeat && _modulo.Correo is not null && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p))
-                conEnvio.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
+            var n = 0;
+            foreach (var b in pendientes)
+            {
+                proceso.Elemento(++n, b.Numero);
+                proceso.Paso("Esperando respuesta de la AEAT");
+                var r = await _s.Facturas.EnviarAVeriFactuAsync(b.Datos.IdFactura, _s.Actor);
+                Anotar(b, r, correctas, problemas);
+                if (r.Validada && !r.PendienteAeat && _modulo.Correo is not null && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p))
+                    conEnvio.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
+            }
+            proceso.Paso("Actualizando la lista");
+            await CargarAsync(_activa?.Datos.IdFactura);
         }
-        await CargarAsync(_activa?.Datos.IdFactura);
         Informar(correctas.Count == 1 ? $"Aceptada por la AEAT {correctas[0]}" : $"{Formatos.Plural(correctas.Count, "factura aceptada", "facturas aceptadas")} por la AEAT", correctas, problemas);
         await OfrecerCorreoAceptadasAsync(conEnvio);
     }
@@ -638,24 +646,41 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
             // Una pendiente de la AEAT no se envía: sin aceptar no lleva el QR (facturacion/verifactu/pdf-qr); se ofrece al aceptarla.
             if (enviar && r.Validada && !r.PendienteAeat && b.Datos.IdFacturaProgramada is int p && _programadasConEnvio.Contains(p)) aEnviar.Add((r.Factura!.IdFactura, r.Factura.NumeroFactura!));
         }
-        foreach (var b in borradores)
+        // Aviso de espera con el contador y el paso (usabilidad/splash-screen, fase 2): la respuesta de la AEAT no congela la ventana.
+        using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Validando facturas", borradores.Count, "Factura", "Validar facturas"))
         {
-            var r = await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, trabajo: _s.Trabajo);
-            if (r.SoloAvisos && r.Incidencias.All(i => i.Codigo == Incidencia.ImporteCero)) { ceros.Add(b); continue; }
-            Hecho(b, r);
-        }
-        if (ceros.Count > 0 && _modulo.Dialogos.Preguntar("Facturas con total cero",
-                $"{Formatos.Plural(ceros.Count, "borrador tiene", "borradores tienen")} total 0,00 €. Comprueba que no falte ningún precio o línea; si es correcto, valídalos igualmente.",
-                ceros.Select(c => $"{c.Numero} · {c.Cliente}").ToList(),
-                new OpcionMensaje("No validarlos", "Los deja como borradores", Cancelar: true),
-                new OpcionMensaje("Validar con total cero", "Los numera igualmente", Principal: true)) == 1)
-            foreach (var b in ceros)
-                Hecho(b, await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo));
-        else
-            problemas.AddRange(ceros.Select(c => $"{c.Numero}: no validado (total cero)."));
+            var paso = await _s.Facturas.VeriFactuActivoAsync() ? "Validando y esperando respuesta de la AEAT" : "Validando y contabilizando";
+            var n = 0;
+            foreach (var b in borradores)
+            {
+                proceso.Elemento(++n, b.Numero);
+                proceso.Paso(paso);
+                var r = await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, trabajo: _s.Trabajo);
+                if (r.SoloAvisos && r.Incidencias.All(i => i.Codigo == Incidencia.ImporteCero)) { ceros.Add(b); continue; }
+                Hecho(b, r);
+            }
+            if (ceros.Count > 0 && _modulo.Dialogos.Preguntar("Facturas con total cero",
+                    $"{Formatos.Plural(ceros.Count, "borrador tiene", "borradores tienen")} total 0,00 €. Comprueba que no falte ningún precio o línea; si es correcto, valídalos igualmente.",
+                    ceros.Select(c => $"{c.Numero} · {c.Cliente}").ToList(),
+                    new OpcionMensaje("No validarlos", "Los deja como borradores", Cancelar: true),
+                    new OpcionMensaje("Validar con total cero", "Los numera igualmente", Principal: true)) == 1)
+            {
+                proceso.Contar(ceros.Count);
+                n = 0;
+                foreach (var b in ceros)
+                {
+                    proceso.Elemento(++n, b.Numero);
+                    proceso.Paso(paso);
+                    Hecho(b, await _s.Facturas.ValidarAsync(b.Datos.IdFactura, b.Datos.Version, _s.Actor, aceptarAvisos: true, trabajo: _s.Trabajo));
+                }
+            }
+            else
+                problemas.AddRange(ceros.Select(c => $"{c.Numero}: no validado (total cero)."));
 
-        // Las validadas dejan de ser borradores: si la vista era la de borradores, las del conjunto o el resto siguen a la vista.
-        await CargarAsync(_activa?.Datos.IdFactura);
+            // Las validadas dejan de ser borradores: si la vista era la de borradores, las del conjunto o el resto siguen a la vista.
+            proceso.Paso("Actualizando la lista");
+            await CargarAsync(_activa?.Datos.IdFactura);
+        }
         Informar(correctas.Count == 1 ? $"Validada {correctas[0]}" : $"{Formatos.Plural(correctas.Count, "factura validada", "facturas validadas")}", correctas, problemas);
         if (aEnviar.Count == 0) return;
         try

@@ -107,20 +107,26 @@ public sealed class ModuloCorreo : IEnvioCorreoInteractivo
                 new ProConta.UI.Base.Controles.OpcionMensaje("Entendido", "Configúrala en Configuración › Parámetros y tablas › Cuenta de correo y vuelve a enviar: no se ha enviado nada", Principal: true, Cancelar: true));
             return;
         }
+        // Aviso de espera con el contador de correos (usabilidad/splash-screen, fase 2); si sigue a validar o generar, va en el mismo aviso.
+        using var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso(
+            origen == "Facturas" ? "Enviando facturas por correo" : "Enviando correos", mensajes.Count, "Correo",
+            origen == "Facturas" ? "Enviar facturas por correo" : "Enviar correos");
         var lote = await _servicio.CrearLoteAsync(idSociedadEjercicio, descripcion, origen, _contexto.Actor);
         var noPreparados = new List<string>();
-        var encolados = new List<int>();
+        var encolados = new List<(int Id, string Referencia)>();
         var hechos = 0;
         foreach (var p in mensajes)
         {
             hechos++;
             _contexto.Avisar($"Preparando el correo {hechos} de {mensajes.Count} ({p.Referencia})…");
+            proceso.Elemento(hechos, p.Referencia);
+            proceso.Paso("Preparando el correo y su PDF");
             try
             {
                 var preparado = await p.Preparar();
                 if (!preparado.EsCorrecto) { noPreparados.Add($"{p.Referencia}: {Explicar(preparado.Errores)}"); continue; }
                 var e = await _servicio.EncolarAsync(preparado.Valor, _contexto.Actor, lote);
-                if (e.EsCorrecto) encolados.Add(e.Valor); else noPreparados.Add($"{p.Referencia}: {Explicar(e.Errores)}");
+                if (e.EsCorrecto) encolados.Add((e.Valor, p.Referencia)); else noPreparados.Add($"{p.Referencia}: {Explicar(e.Errores)}");
             }
             catch (Exception ex)
             {
@@ -129,13 +135,17 @@ public sealed class ModuloCorreo : IEnvioCorreoInteractivo
             }
         }
         hechos = 0;
-        foreach (var id in encolados)
+        proceso.Contar(encolados.Count);
+        foreach (var (id, referencia) in encolados)
         {
             hechos++;
             _contexto.Avisar($"Enviando el correo {hechos} de {encolados.Count}…");
+            proceso.Elemento(hechos, referencia);
+            proceso.Paso("Enviando al servidor de correo");
             try { await _servicio.EnviarAhoraAsync(id); }
             catch (Exception) { /* sigue en la cola: lo enviará el coordinador */ }
         }
+        proceso.Dispose();
         _ = _registro?.CargarAsync();
         _contexto.Avisar($"Lote de correo terminado: {encolados.Count} {(encolados.Count == 1 ? "mensaje" : "mensajes")}{(noPreparados.Count > 0 ? $", {noPreparados.Count} sin preparar" : "")}.");
         MostrarModal(new FiltroRegistro(IdLote: lote), $"Lote {lote}: {descripcion}", noPreparados);
