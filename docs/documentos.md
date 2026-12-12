@@ -64,6 +64,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-11-29 10:20 · Derived from usabilidad: Documentos (Por clasificar y Archivados) seleccionan como Windows, sin casilla de marca, con la selección común de la tabla (plataforma/ui-base).
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 - 2026-12-04 10:05 · Derived from contabilidad/procesos/aplicacion-resultado: tipo de entidad nuevo «Reparto de dividendos» (REPARTO_DIVIDENDOS, Id = IdRepartoDividendos) en los vínculos, en el buscador de «Vincular a…» y en las etiquetas; la bandeja propone vincular un acta al reparto de su fecha (como versión «Firmada» si el reparto ya tiene acta).
+- 2026-12-12 10:05 · Derived from compras/pantallas: cuando Compras mueve un PDF o renombra su carpeta («Cambiar carpeta…», «Cambiar nombre de carpeta…»), las versiones de documento que apuntan a esos ficheros pasan a la ruta nueva en la misma transacción (`ServicioDocumentos.ReubicarFicherosAsync`).
 
 ## Hand-over
 - 2026-12-04 10:45 · Hecho, pendiente de validar (rama claude/project-thread-ebvdid, esquema 98): tipo REPARTO_DIVIDENDOS en `TiposEntidad` y `Vinculo.Reparto`, buscador de «Vincular a…», `LectorPropuestas` (acta → reparto de su fecha) y `ServicioDocumentos` (ActasDeRepartosAsync; al archivar un acta de un reparto que ya tiene acta, versión «Firmada»). Pruebas en `LectorPropuestasTests` y `DividendosPagosACuentaAccessTests`.

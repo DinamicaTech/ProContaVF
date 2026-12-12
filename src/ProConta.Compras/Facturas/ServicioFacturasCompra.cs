@@ -26,7 +26,7 @@ public sealed record ImportacionPdf(string Ruta, FacturaCompra? Factura, Error? 
 /// Un PDF es nuevo si su MD5 no está en FacturasCompra. Leer el PDF, el OCR y el cambio de divisa se hacen sin conexión
 /// abierta (RF-TEC-01); la inserción comprueba otra vez el MD5 en su transacción, así que repetir no duplica.
 /// </summary>
-public sealed class ServicioFacturasCompra(
+public sealed partial class ServicioFacturasCompra(
     IBaseDatos bd,
     ServicioReconocimientoFacturaCompra reconocimiento,
     IReloj? reloj = null)

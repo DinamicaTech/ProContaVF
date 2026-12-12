@@ -171,6 +171,71 @@ public sealed class DialogosCompras(Func<Window?> ventana) : IDialogosCompras
         return dialogo.ShowDialog() == true ? (n, nombre.Text.Trim()) : null;
     }
 
+    public string? PedirCarpetaPdf(string actual, IReadOnlyList<string> existentes, int facturas, Func<string, string?> validar)
+    {
+        var dialogo = new DialogoProConta { Title = "Cambiar carpeta", Owner = ventana(), Width = 600 };
+        var carpeta = new ComboBox { IsEditable = true, IsTextSearchEnabled = true, ItemsSource = existentes, Text = actual, Width = 460, HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Carpeta relativa a la carpeta de compras del ejercicio, p. ej. «AMAZON» o «AMAZON\\Devoluciones». Elige una de la lista o escribe una nueva, que se crea" };
+        AutomationProperties.SetName(carpeta, "Carpeta nueva del PDF");
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = (facturas == 1 ? "Muevo el PDF de la factura" : $"Muevo el PDF de las {facturas} facturas seleccionadas") +
+                   " a esta carpeta, dentro de la carpeta de compras del ejercicio; si no existe, la creo. Si allí ya hay un PDF con el mismo nombre, añado « (2)». " +
+                   "La ruta nueva se graba en todas las facturas que usan ese PDF.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        panel.Children.Add(new TextBlock { Text = "Carpeta nueva *", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(carpeta);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var mover = new Button { Content = "Mover", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Mueve el PDF a la carpeta y graba la ruta nueva" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        mover.Click += (_, _) =>
+        {
+            if (validar(carpeta.Text) is { } e) { error.Text = e; error.Visibility = Visibility.Visible; carpeta.Focus(); return; }
+            dialogo.DialogResult = true;
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, mover } };
+        dialogo.Loaded += (_, _) => { carpeta.Focus(); if (carpeta.Template.FindName("PART_EditableTextBox", carpeta) is TextBox t) t.SelectAll(); };
+        return dialogo.ShowDialog() == true ? carpeta.Text.Trim() : null;
+    }
+
+    public string? PedirNombreCarpeta(string actual, string ruta, Func<string, string?> validar)
+    {
+        var dialogo = new DialogoProConta { Title = "Cambiar nombre de carpeta", Owner = ventana(), Width = 560 };
+        var nombre = new TextBox { Text = actual, Width = 380, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 120,
+            ToolTip = "Nombre nuevo de la carpeta, sin «\\»; las facturas con el PDF dentro pasan a la ruta nueva" };
+        AutomationProperties.SetName(nombre, "Nombre nuevo de la carpeta");
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Cambio el nombre de la carpeta {ruta}. Las rutas se actualizan en todas las facturas que tienen su PDF dentro, no solo en esta. " +
+                   "Si ya hay una carpeta con el nombre nuevo, te pregunto si fusionarlas.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        panel.Children.Add(new TextBlock { Text = "Nombre nuevo *", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(nombre);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var renombrar = new Button { Content = "Cambiar nombre", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Renombra la carpeta y graba las rutas nuevas" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        renombrar.Click += (_, _) =>
+        {
+            if (validar(nombre.Text) is { } e) { error.Text = e; error.Visibility = Visibility.Visible; nombre.Focus(); return; }
+            dialogo.DialogResult = true;
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, renombrar } };
+        dialogo.Loaded += (_, _) => { nombre.Focus(); nombre.SelectAll(); };
+        return dialogo.ShowDialog() == true ? nombre.Text.Trim() : null;
+    }
+
     public bool PedirTextoClave(string? cuenta, string? centro, Func<string, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null)
     {
         var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = ventana(), Width = 560 };

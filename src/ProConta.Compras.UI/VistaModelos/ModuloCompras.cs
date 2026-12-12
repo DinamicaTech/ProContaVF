@@ -51,6 +51,19 @@ public interface IDialogosCompras : IDialogosBase
     /// <summary>«Separar facturas»: página en la que empieza la segunda factura y su nombre de fichero; null si se cancela.</summary>
     (int Pagina, string Nombre)? PedirSeparacion(string fichero, string nombrePropuesto);
 
+    /// <summary>
+    /// «Cambiar carpeta…» (compras/pantallas 2026-12-12): carpeta relativa a la carpeta de compras del ejercicio a la que mover el PDF de
+    /// <paramref name="facturas"/> facturas, empezando por <paramref name="actual"/> y proponiendo las <paramref name="existentes"/>.
+    /// <paramref name="validar"/> devuelve el error que se enseña o null. Null si se cancela.
+    /// </summary>
+    string? PedirCarpetaPdf(string actual, IReadOnlyList<string> existentes, int facturas, Func<string, string?> validar);
+
+    /// <summary>
+    /// «Cambiar nombre de carpeta…» (compras/pantallas 2026-12-12): nombre nuevo de la carpeta <paramref name="ruta"/> (relativa, para enseñarla),
+    /// que ahora se llama <paramref name="actual"/>. <paramref name="validar"/> devuelve el error que se enseña o null. Null si se cancela.
+    /// </summary>
+    string? PedirNombreCarpeta(string actual, string ruta, Func<string, string?> validar);
+
     /// <summary>Buscador de cuentas común (contabilidad/cuenta-contable): la cuenta elegida o creada, o null si se cancela.</summary>
     ProConta.Contabilidad.Cuentas.CuentaContable? ElegirCuenta(ProConta.Contabilidad.UI.BuscadorCuentasVM buscador, string titulo);
 

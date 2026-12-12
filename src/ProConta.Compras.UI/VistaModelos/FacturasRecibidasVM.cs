@@ -108,6 +108,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         CopiarRutaCommand = new ComandoDelegado(CopiarRuta, () => _activa is not null && _activa.Datos.RutaPdf.Length > 0);
         SepararCommand = new ComandoDelegado(() => _ = SepararAsync(), () => !Prueba && _puedeEditar && _activa is { PdfExiste: true } && !_activa.Datos.Contabilizada && !Ocupado);
         AbrirCarpetaCommand = new ComandoDelegado(() => { if (_activa is { } a && Path.GetDirectoryName(a.Datos.RutaPdf) is { } d) _modulo.Dialogos.Abrir(d); }, () => _activa is not null);
+        CambiarCarpetaCommand = new ComandoDelegado(() => _ = CambiarCarpetaAsync(),
+            () => !Prueba && _puedeEditar && !Ocupado && (_seleccion.Count > 1 ? _seleccion.Any(f => f.PdfExiste) : _activa is { PdfExiste: true }));
+        RenombrarCarpetaCommand = new ComandoDelegado(() => _ = RenombrarCarpetaAsync(), () => !Prueba && _puedeEditar && !Ocupado && _seleccion.Count <= 1 && _activa is { PdfExiste: true });
         VerRelacionadasCommand = new ComandoDelegado(VerRelacionadas, () => _activa is not null && (_activa.Datos.IdRegistroFacturaRectificada is not null || _datos.Any(d => d.IdRegistroFacturaRectificada == _activa.IdRegistro)));
         QuitarRelacionadasCommand = new ComandoDelegado(() => { _relacionadasDe = null; Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas)); Filtrar(); }, () => _relacionadasDe is not null);
         AbrirProveedorCommand = new ComandoDelegado(() => { if (_ficha?.IdTerceroProveedor is int t) _modulo.AbrirFichaTercero(t); }, () => _ficha?.IdTerceroProveedor is not null);
@@ -1414,6 +1417,121 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         if (_activa is not null) await AbrirFichaAsync(_activa, guardarAntes: false);
     }
 
+    // ---------- cambiar la carpeta del PDF y renombrar su carpeta (compras/pantallas 2026-12-12) ----------
+
+    /// <summary>
+    /// «Cambiar carpeta…»: pide la carpeta, relativa a la carpeta de compras del ejercicio, y mueve allí el PDF de las facturas seleccionadas
+    /// (o de la activa). La ruta nueva se graba en todas las facturas que usan cada PDF.
+    /// </summary>
+    private async Task CambiarCarpetaAsync()
+    {
+        var filas = (_seleccion.Count > 1 ? _seleccion.ToList() : _activa is { } a ? [a] : []).Where(f => f.PdfExiste).ToList();
+        if (filas.Count == 0) return;
+        if (TieneCambios && !await GuardarFichaAsync()) return;
+        var actual = RutaRelativa(Path.GetDirectoryName(filas[0].Datos.RutaPdf) ?? "", _carpetaCompras).TrimStart('\\');
+        if (Path.IsPathFullyQualified(actual)) actual = "";
+        var carpetaCompras = _carpetaCompras;
+        IReadOnlyList<string> existentes = carpetaCompras is null ? [] : await Task.Run(() => ServicioFacturasCompra.Subcarpetas(carpetaCompras));
+        if (_modulo.Dialogos.PedirCarpetaPdf(actual, existentes, filas.Count, t => ServicioFacturasCompra.CarpetaRelativa(t).Error is { } e ? TextoError(e) : null) is not { } carpeta)
+            return;
+        var idActiva = _activa?.IdRegistro;
+        TextoOcupado = filas.Count == 1 ? "Moviendo el PDF…" : $"Moviendo {filas.Count} PDF…";
+        try
+        {
+            var r = await _s.Facturas.CambiarCarpetaAsync(filas.Select(f => f.IdRegistro).ToList(), carpeta);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido cambiar la carpeta", r.Errores); return; }
+            var hecho = r.Valor.Movidos.Count == 0 ? "No he movido ningún PDF."
+                : $"{Formatos.Plural(r.Valor.Movidos.Count, "PDF movido", "PDF movidos")} a «{ServicioFacturasCompra.CarpetaRelativa(carpeta).Valor}»" +
+                  (r.Valor.FacturasActualizadas > r.Valor.Movidos.Count ? $" ({r.Valor.FacturasActualizadas} facturas con la ruta nueva)." : ".");
+            if (r.Valor.Avisos.Count == 0) _modulo.Avisar(hecho);
+            else _modulo.Dialogos.Preguntar("Cambiar carpeta", $"{hecho} Revisa lo siguiente:", r.Valor.Avisos, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido cambiar la carpeta", [ErrorDeExcepcion.Explicar(ex, "Compras.CambiarCarpetaFallo",
+                "No he podido grabar la ruta nueva del PDF; lo he dejado donde estaba.", CausaBd, ReintentarSinCopiar, filas[0].Fichero)]);
+        }
+        finally
+        {
+            TextoOcupado = "";
+        }
+        await RecargarTrasMoverAsync(idActiva);
+    }
+
+    /// <summary>
+    /// «Cambiar nombre de carpeta…»: pide el nombre nuevo de la carpeta que contiene el PDF de la activa y la renombra; las rutas cambian en todas
+    /// las facturas con el PDF dentro. Si ya hay una carpeta con ese nombre, pregunta si fusionarlas o poner otro nombre.
+    /// </summary>
+    private async Task RenombrarCarpetaAsync()
+    {
+        if (_activa is not { PdfExiste: true } fila) return;
+        if (TieneCambios && !await GuardarFichaAsync()) return;
+        var carpeta = Path.GetDirectoryName(fila.Datos.RutaPdf) ?? "";
+        var nombre = Path.GetFileName(carpeta);
+        var fusionar = false;
+        while (true)
+        {
+            if (_modulo.Dialogos.PedirNombreCarpeta(nombre, RutaRelativa(carpeta, _carpetaCompras),
+                    t => ServicioFacturasCompra.NombreCarpetaNuevo(t).Error is { } e ? TextoError(e) : null) is not { } nuevo)
+                return;
+            nombre = nuevo;
+            TextoOcupado = "Renombrando la carpeta…";
+            Resultado<CambioCarpetaPdf> r;
+            try
+            {
+                r = await _s.Facturas.RenombrarCarpetaAsync(fila.IdRegistro, nombre, fusionar);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _modulo.Dialogos.MostrarErrores("No he podido renombrar la carpeta", [ErrorDeExcepcion.Explicar(ex, "Compras.RenombrarCarpetaFallo",
+                    "No he podido grabar las rutas nuevas; la carpeta ha vuelto a su nombre.", CausaBd, ReintentarSinCopiar, carpeta)]);
+                break;
+            }
+            finally
+            {
+                TextoOcupado = "";
+            }
+            if (!r.EsCorrecto && r.Error?.Codigo == ServicioFacturasCompra.CodigoCarpetaYaExiste && !fusionar)
+            {
+                var eleccion = _modulo.Dialogos.Preguntar("La carpeta ya existe",
+                    $"Ya hay una carpeta «{ServicioFacturasCompra.NombreCarpetaNuevo(nombre).Valor}» junto a «{Path.GetFileName(carpeta)}». ¿Quieres fusionarlas o poner otro nombre?", null,
+                    new OpcionMensaje("Fusionar las carpetas", $"Los PDF de «{Path.GetFileName(carpeta)}» pasan a la que ya existe (si coincide algún nombre, con « (2)») y la vieja se borra si queda vacía", Principal: true),
+                    new OpcionMensaje("Poner otro nombre", "Vuelve a pedir el nombre"),
+                    new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
+                if (eleccion == 0) { fusionar = true; nombre = ServicioFacturasCompra.NombreCarpetaNuevo(nombre).Valor; }
+                else if (eleccion == 1) continue;
+                else return;
+                // Con «Fusionar» se repite con el mismo nombre, sin volver a pedirlo.
+                TextoOcupado = "Fusionando las carpetas…";
+                try { r = await _s.Facturas.RenombrarCarpetaAsync(fila.IdRegistro, nombre, fusionar: true); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _modulo.Dialogos.MostrarErrores("No he podido fusionar las carpetas", [ErrorDeExcepcion.Explicar(ex, "Compras.FusionarCarpetaFallo",
+                        "No he podido grabar las rutas nuevas; los PDF han vuelto a su carpeta.", CausaBd, ReintentarSinCopiar, carpeta)]);
+                    break;
+                }
+                finally { TextoOcupado = ""; }
+            }
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido renombrar la carpeta", r.Errores); break; }
+            var hecho = $"Carpeta «{Path.GetFileName(carpeta)}» {(fusionar ? "fusionada con" : "renombrada a")} «{Path.GetFileName(r.Valor.Destino)}»: " +
+                        $"{Formatos.Plural(r.Valor.FacturasActualizadas, "factura con la ruta nueva", "facturas con la ruta nueva")}.";
+            if (r.Valor.Avisos.Count == 0) _modulo.Avisar(hecho);
+            else _modulo.Dialogos.Preguntar("Cambiar nombre de carpeta", $"{hecho} Revisa lo siguiente:", r.Valor.Avisos, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            break;
+        }
+        await RecargarTrasMoverAsync(fila.IdRegistro);
+    }
+
+    private static string TextoError(Error e) => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje;
+
+    /// <summary>Tras mover PDF: vuelve a leer la lista (las rutas y la columna Carpeta han cambiado) y abre otra vez la ficha de la activa.</summary>
+    private async Task RecargarTrasMoverAsync(int? idActiva)
+    {
+        await CargarAsync(idActiva);
+        if (_activa is not null) await AbrirFichaAsync(_activa, guardarAntes: false);
+        _modulo.FacturaCambiada(this);
+    }
+
     private async Task<bool> GuardarFichaAsync(bool confirmar = false)
     {
         if (_ficha is not { Editable: true } ficha || !ficha.TieneCambios && !confirmar) return true;
@@ -1736,6 +1854,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public ICommand AbrirCarpetaCommand { get; }
     public ICommand CopiarRutaCommand { get; }
     public ICommand SepararCommand { get; }
+    public ICommand CambiarCarpetaCommand { get; }
+    public ICommand RenombrarCarpetaCommand { get; }
     public ICommand VerRelacionadasCommand { get; }
     public ICommand QuitarRelacionadasCommand { get; }
     public ICommand AbrirProveedorCommand { get; }
