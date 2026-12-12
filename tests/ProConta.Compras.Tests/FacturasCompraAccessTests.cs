@@ -557,6 +557,10 @@ public sealed class FacturasCompraAccessTests : IDisposable
         await FacturaAntiguaAsync("FV260098", new DateTime(2026, 1, 10), "44444444444444444444444444444444");
         var servicio = Servicio();
         var r = await servicio.ImportarAsync(_ctx, Pdf("Ficticio", "l.pdf", "lista"));
+        // Sin cuenta de gasto no estaría lista: se le pone una, como haría el operador.
+        var leida = (await servicio.CargarAsync(r.Factura!.IdRegistro))!;
+        leida.CuentaGasto = "6000000";
+        Assert.True((await servicio.GuardarAsync(leida)).EsCorrecto);
         var filas = await servicio.ListarAsync(_ctx);
         Assert.Equal(2, filas.Count);
         var nueva = filas.Single(x => x.IdRegistro == r.Factura!.IdRegistro);

@@ -220,7 +220,7 @@ internal static class RepositorioFacturasCompra
         var filas = await s.ConsultarAsync(
             "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteBI, fc.ImporteIVA, fc.ImporteTotal, fc.ImporteRetencion, " +
             "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.TipoProducto, fc.TipoFactura, fc.CuotaImportacion, fc.Aranceles, fc.EsActivo, fc.IdActivo, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
-            "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConfianzaImportacion, " +
+            "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConceptoAbreviado, fc.ConfianzaImportacion, " +
             "fc.RequiereRevisionImportacion, fc.FechaHoraRegistro, fc.ASIAPU, fc.IdAsientoContable, fc.LOGImportacion, fc.Version, fc.OrigenDocumento, fc.FechaHoraExportacion, t.Nombre AS NombreTercero, t.RazonSocial, t.NombreComercial, fc.NombreProveedorAeat " +
             "FROM (FacturasCompra AS fc LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
             "WHERE (fc.IdSociedadEjercicio = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ? AND fc.Ejercicio = ?))" + filtro,
@@ -256,6 +256,7 @@ internal static class RepositorioFacturasCompra
                 Carpeta = r.Texto("Carpeta")?.Trim() ?? "",
                 CuentaGasto = r.Texto("ConceptoGasto")?.Trim(),
                 IdCentroCoste = r.EnteroNulo("IdCentroCoste"),
+                ConceptoAbreviado = r.Texto("ConceptoAbreviado")?.Trim(),
                 Confianza = r.DecimalNulo("ConfianzaImportacion"),
                 RequiereRevision = !r.EsNulo("RequiereRevisionImportacion") && r.Logico("RequiereRevisionImportacion"),
                 FechaHoraRegistro = r.FechaNula("FechaHoraRegistro"),
@@ -741,6 +742,8 @@ public sealed class FilaFacturaCompra
     public DateTime? FechaHoraExportacion { get; init; }
     public string? CuentaGasto { get; init; }
     public int? IdCentroCoste { get; init; }
+    /// <summary>Texto abreviado que va en los apuntes (columna «Abreviado» de la lista).</summary>
+    public string? ConceptoAbreviado { get; init; }
     public decimal? Confianza { get; init; }
     public bool RequiereRevision { get; init; }
     public DateTime? FechaHoraRegistro { get; init; }
@@ -776,6 +779,9 @@ public sealed class FilaFacturaCompra
         if (Fecha is null) l.Add("fecha");
         if (ImporteTotal is null) l.Add("total");
         else if (!Cuadra) l.Add(CuadreImportesCompra.TextoPendiente(ImportesCuadre));
+        if (BaseImponible is { } bi && ImporteTotal is { } it && bi != 0 && it != 0 && bi < 0 != it < 0)
+            l.Add("el mismo signo en la base y el total (en un abono, los dos en negativo)");
+        if (string.IsNullOrWhiteSpace(CuentaGasto)) l.Add("cuenta de gasto");
         return l;
     }
 
