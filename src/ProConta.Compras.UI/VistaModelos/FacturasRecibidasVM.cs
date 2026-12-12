@@ -1678,7 +1678,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         try
         {
             var ficha = _ficha;
-            var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor);
+            var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor || ficha.ProveedorConOtroNif);
             ficha.AplicarLectura(leida);
             // Alta automática del proveedor (su razón social de la AEAT está en el PDF): la ficha lo toma.
             if (leida.IdProveedor is int nuevo && !_proveedores.Any(p => p.IdProveedor == nuevo))

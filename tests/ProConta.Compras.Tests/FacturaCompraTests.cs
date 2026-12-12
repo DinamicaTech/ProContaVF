@@ -112,6 +112,31 @@ public sealed class FacturaCompraTests
     }
 
     [Fact]
+    public void Una_carpeta_que_solo_empieza_igual_no_es_la_del_proveedor()
+    {
+        // «Ficticio» no es «FicticioElectro» ni «Fic»: solo vale la coincidencia exacta (compras/pantallas 2026-12-12).
+        var alias = ServicioFacturasCompra.ResolverCarpetas([("Ficticio", "4000007", null), ("Fic", "4000009", null)], []);
+        Assert.Null(ServicioFacturasCompra.ElegirCarpeta(@"X:\D\2026\Proveedores\FicticioElectro\f.pdf", alias));
+        Assert.Equal(alias[0], ServicioFacturasCompra.ElegirCarpeta(@"X:\D\2026\Proveedores\Ficticío\f.pdf", alias));
+    }
+
+    [Fact]
+    public void Con_otro_nif_que_el_del_proveedor_de_la_carpeta_manda_el_nif_del_pdf_y_la_carpeta_real()
+    {
+        var r = new ResultadoReconocimientoFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m, FechaFactura = new DateTime(2026, 9, 7), NifProveedor = "B12345674" };
+        var f = FacturaCompra.DesdeReconocimiento(Reconocida(r, @"X:\D\2026\Proveedores\Ficticio Electro\f.pdf"), Ctx, new ProveedorCarpeta(7, "4000007", "B61465332", "Ficticio"));
+        Assert.Null(f.IdProveedor);
+        Assert.Null(f.CuentaContableProveedor);
+        Assert.Equal(("B12345674", "Ficticio Electro"), (f.NifProveedor!, f.Carpeta));
+
+        // Mismo NIF (con otro formato) o sin NIF leído: se queda el de la carpeta.
+        r.NifProveedor = "b-61465332";
+        Assert.Equal(7, FacturaCompra.DesdeReconocimiento(Reconocida(r), Ctx, new ProveedorCarpeta(7, "4000007", "B61465332", "Ficticio")).IdProveedor);
+        r.NifProveedor = "";
+        Assert.Equal(7, FacturaCompra.DesdeReconocimiento(Reconocida(r), Ctx, new ProveedorCarpeta(7, "4000007", "B61465332", "Ficticio")).IdProveedor);
+    }
+
+    [Fact]
     public void Carpeta_con_dos_proveedores_distintos_no_se_asigna()
     {
         var alias = ServicioFacturasCompra.ResolverCarpetas([("Ficticio", "4000007", null), ("Ficticio", "4000008", null)], []);

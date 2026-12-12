@@ -399,6 +399,12 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     }
 
     public bool HayProveedor => _proveedor is not null;
+
+    /// <summary>El proveedor de la ficha tiene un NIF distinto del escrito: «Volver a reconocer» lo cambia por el del NIF leído.</summary>
+    internal bool ProveedorConOtroNif =>
+        _proveedor is { Nif: { Length: > 0 } nif } && _nif.Length > 0 && !string.Equals(Compactar(nif), Compactar(_nif), StringComparison.OrdinalIgnoreCase);
+
+    private static string Compactar(string nif) => new(nif.Where(char.IsAsciiLetterOrDigit).ToArray());
     public int? IdTerceroProveedor => _proveedor?.IdTercero;
     public string NombreProveedor => _proveedor?.NombreCompleto ?? (Factura.Carpeta.Length > 0 ? $"Carpeta «{Factura.Carpeta}»" : "");
 
@@ -1357,6 +1363,16 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             _nifLeido = leida.NifProveedor;
             if (!string.IsNullOrWhiteSpace(leida.NombreProveedorAeat)) _razonAeat = leida.NombreProveedorAeat.Trim();
             Nif = leida.NifProveedor ?? "";
+            // Un proveedor con otro NIF (p. ej. el de una carpeta parecida) deja paso al del NIF leído, o a ninguno para darlo de alta
+            // (compras/pantallas 2026-12-12). Con el mismo NIF, el setter no cambia nada y se queda el que había.
+            if (ProveedorConOtroNif)
+            {
+                _proveedor = BuscarPorNif(_nif);
+                _cuentaProveedorNueva = null;
+                Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
+                ProponerProducto();
+                ProponerTipo();
+            }
             Numero = leida.NumeroFactura;
             Fecha = leida.Fecha is { } f ? Formatos.Fecha(f) : "";
             Total = leida.ImporteTotal is { } t ? Formatos.Importe(t) : "";
