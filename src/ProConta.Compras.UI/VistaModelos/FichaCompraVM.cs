@@ -216,14 +216,18 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>> _activosCuentas;
     /// <summary>Las facturas del ejercicio, para los avisos V1 a V3 (<see cref="ValidacionesCompra"/>).</summary>
     private readonly IReadOnlyList<FilaFacturaCompra> _otras;
+    /// <summary>Las facturas de la empresa de todos los ejercicios, para las posibles duplicadas (compras/factura-compra 2026-12-12).</summary>
+    private readonly IReadOnlyList<FacturaParaDuplicados> _paraDuplicados;
     private readonly Dictionary<string, Compras.Reconocimiento.PuntoDocumento> _elegidos = new(StringComparer.Ordinal);
 
     internal FichaCompraVM(FacturaCompra factura, IReadOnlyList<ProveedorFicha> proveedores, IReadOnlyList<OpcionFicha<string>> cuentasGasto,
         IReadOnlyList<CentroCoste> centros, IReadOnlyList<FilaFacturaCompra> otras, bool soloLectura, ConfianzaCampos? confianza = null,
         IReadOnlyList<decimal>? tiposIva = null, IReadOnlyList<(byte Id, string Descripcion)>? formasPago = null,
-        IReadOnlyList<TipoRetencionCompra>? tiposRetencion = null, IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>>? activosCuentas = null)
+        IReadOnlyList<TipoRetencionCompra>? tiposRetencion = null, IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>>? activosCuentas = null,
+        IReadOnlyList<FacturaParaDuplicados>? paraDuplicados = null)
     {
         Factura = factura;
+        _paraDuplicados = paraDuplicados ?? otras.Select(o => FacturaParaDuplicados.De(o, factura.Ejercicio.Ejercicio)).ToList();
         _activosCuentas = activosCuentas ?? new Dictionary<string, IReadOnlyList<ActivoDeCuenta>>();
         _otras = otras;
         _tiposIva = tiposIva ?? [];
@@ -1291,6 +1295,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             else if (!f.Contabilizada && f.RequiereRevision) l.Insert(0, TextoPorRevisar(_confianza));
             if (Factura.Duplicada) l.Add("El ERP la marcó como duplicada de otra factura.");
             // Avisos que no bloquean (incidencias con la gestoría): operación frente al NIF, retención habitual y abono sin original.
+            // Posibles duplicadas (compras/factura-compra 2026-12-12): mismo número del proveedor, o misma fecha y total; solo antes de contabilizarla.
+            if (!SoloLectura && !Factura.Contabilizada) l.InsertRange(0, ValidacionesCompra.Duplicadas(f, _paraDuplicados).Select(ValidacionesCompra.TextoDuplicada));
             if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras, _proveedor?.ZonaFiscal));
             if (!SoloLectura) l.AddRange(AvisosCuota());
             // Cuenta de gasto de un activo con otro centro en la factura: solo al cambiar la cuenta en la ficha, sin bloquear.

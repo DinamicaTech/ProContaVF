@@ -443,7 +443,10 @@ public sealed class RevisionSeguridadSocial : IRevisionSalud
     }
 }
 
-/// <summary>S10 «Posibles compras duplicadas» (compras/factura-compra), aviso: mismo proveedor y total, fechas a menos de 7 días y número distinto.</summary>
+/// <summary>
+/// S10 «Posibles compras duplicadas» (compras/factura-compra), aviso: mismo proveedor y total, fechas a menos de 7 días y número distinto; y,
+/// desde el 2026-12-12, mismo proveedor y mismo número.
+/// </summary>
 public sealed class RevisionComprasDuplicadas : IRevisionSalud
 {
     public string Clave => "compras-duplicadas";
@@ -455,7 +458,7 @@ public sealed class RevisionComprasDuplicadas : IRevisionSalud
 
     public static HallazgosSalud Evaluar(IReadOnlyList<FilaFacturaCompra> facturas)
     {
-        var grupos = ValidacionesCompra.PosiblesDuplicadas(facturas);
+        var grupos = ValidacionesCompra.MismoNumero(facturas).Concat(ValidacionesCompra.PosiblesDuplicadas(facturas)).ToList();
         if (grupos.Count == 0) return HallazgosSalud.Nada;
         var n = grupos.Sum(g => g.Count);
         var detalle = Apuntes.Lista(grupos.Select(g => $"{g[0].Proveedor}: {string.Join(" y ", g.Select(f => f.NumeroFactura.Length > 0 ? f.NumeroFactura : "sin número"))} ({Imp(g[0].ImporteTotal ?? 0m)})"), 3);
@@ -463,8 +466,9 @@ public sealed class RevisionComprasDuplicadas : IRevisionSalud
             $"{N(grupos.Count, "posible compra duplicada", "posibles compras duplicadas")}",
             $"{detalle}. Pueden ser correctas: revísalas antes de tocar nada.",
             null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas de compra"), "compras/factura-compra",
-            "Hay facturas de compra del ejercicio del mismo proveedor, con el mismo total, fechas a menos de 7 días y número distinto (sin las marcadas como duplicadas).",
-            "En Compras › Facturas de compra, compara los PDF: si una sobra, márcala como duplicada; si las dos son correctas (dos servicios iguales), no hagas nada. " +
+            "Hay facturas de compra del ejercicio del mismo proveedor con el mismo número, o con el mismo total, fechas a menos de 7 días y número distinto (sin las marcadas como duplicadas).",
+            "En Compras › Facturas de compra, clic derecho › «Ver posibles duplicadas» y compara los PDF: si una sobra, elimínala (o, si ya está contabilizada, deshaz antes su exportación); " +
+            "si el número está mal leído, corrígelo; si las dos son correctas (dos servicios iguales), no hagas nada. " +
             "Este aviso solo informa y sigue mientras se cumpla la condición.")
         { Cantidad = n });
     }

@@ -22,6 +22,7 @@
     <pc:Atajo Id="Compras.DeshacerExportacion" Command="{Binding DeshacerExportacionCommand}" />
     <pc:Atajo Id="Compras.DarDeAltaProveedor" Command="{Binding Ficha.DarDeAltaProveedorCommand}" />
     <pc:Atajo Id="Compras.VerRelacionadas" Command="{Binding VerRelacionadasCommand}" />
+    <pc:Atajo Id="Compras.VerDuplicadas" Command="{Binding VerDuplicadasCommand}" />
     <pc:Atajo Id="Compras.AbrirPdf" Command="{Binding AbrirPdfCommand}" />
     <pc:Atajo Id="Compras.AbrirCarpeta" Command="{Binding AbrirCarpetaCommand}" />
     <pc:Atajo Id="Compras.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
@@ -139,6 +140,8 @@
             <MenuItem InputGestureText="{pc:Tecla Compras.DarDeAltaProveedor}" Header="Dar de alta el proveedor…" Command="{Binding Ficha.DarDeAltaProveedorCommand}"
                       ToolTip="Crea el proveedor con el NIF de la factura (confirmado con la AEAT si la empresa tiene certificado) y su cuenta de acreedor 410" />
             <MenuItem InputGestureText="{pc:Tecla Compras.VerRelacionadas}" Header="Ver relacionadas" Command="{Binding VerRelacionadasCommand}" ToolTip="Muestra la factura original y sus rectificativas, en los dos sentidos" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.VerDuplicadas}" Header="Ver posibles duplicadas" Command="{Binding VerDuplicadasCommand}"
+                      ToolTip="Deja en la lista la factura y sus posibles duplicadas del ejercicio: mismo proveedor y número, o misma fecha y total" />
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirPdf}" Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirCarpeta}" Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
             <MenuItem InputGestureText="{pc:Tecla Compras.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
@@ -267,11 +270,25 @@
                     <TextBlock Text="{Binding Resumen}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" />
                   </DockPanel>
                   <pc:Nota Tipo="Aviso" Margin="0,0,0,10" Visibility="{Binding HayAvisos, Converter={StaticResource Visible}}">
-                    <ItemsControl ItemsSource="{Binding Avisos}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" /></DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <StackPanel>
+                      <ItemsControl ItemsSource="{Binding Avisos}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <!-- Posibles duplicadas del ejercicio (compras/factura-compra 2026-12-12): solo si la lista las tiene -->
+                      <Button Content="Ver posibles duplicadas" HorizontalAlignment="Left" Margin="0,4,0,0"
+                              Command="{Binding DataContext.VerDuplicadasCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              ToolTip="Deja en la lista esta factura y sus posibles duplicadas del ejercicio, para compararlas">
+                        <Button.Style>
+                          <Style TargetType="Button" BasedOn="{StaticResource Boton.Enlace}">
+                            <Style.Triggers>
+                              <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Button.Style>
+                      </Button>
+                    </StackPanel>
                   </pc:Nota>
 
                   <!-- Dos columnas si cabe: proveedor, factura e imputación a la izquierda; importes, notas y registro a la derecha -->

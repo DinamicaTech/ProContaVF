@@ -150,4 +150,126 @@ public static class ValidacionesCompra
         }
         return grupos.OrderBy(g => g[0].Fecha).ToList();
     }
+    // ---------- facturas duplicadas (compras/factura-compra 2026-12-12) ----------
+
+    /// <summary>Margen de importe para «mismo total» en las posibles duplicadas por fecha y total (como el ERP).</summary>
+    public const decimal ToleranciaDuplicada = 0.02m;
+
+    /// <summary>
+    /// Posibles duplicadas de una factura (propietario 2026-12-12): con el mismo proveedor (<see cref="MismoProveedor"/>) y, entre las
+    /// demás facturas de la empresa de todos los ejercicios (sin las marcadas como duplicadas),
+    /// <list type="bullet">
+    /// <item>mismo número, sin mirar importe ni fecha (el número se compara sin espacios, guiones ni barras y en mayúsculas):
+    /// del mismo ejercicio, <see cref="TipoDuplicada.MismoNumero"/>; de otro, <see cref="TipoDuplicada.MismoNumeroOtroEjercicio"/>;</item>
+    /// <item>número distinto, misma fecha y el mismo total (±<see cref="ToleranciaDuplicada"/>): <see cref="TipoDuplicada.MismaFechaYTotal"/>.</item>
+    /// </list>
+    /// Las de mismo número van primero.
+    /// </summary>
+    public static IReadOnlyList<PosibleDuplicada> Duplicadas(FacturaParaDuplicados f, IEnumerable<FacturaParaDuplicados> otras)
+    {
+        if (f.Duplicada) return [];
+        var numero = Compacto(f.NumeroFactura);
+        var nif = Compacto(f.Nif);
+        if (f.IdProveedor is null && nif.Length == 0) return [];
+        var l = new List<PosibleDuplicada>();
+        foreach (var o in otras)
+        {
+            if (o.IdRegistro == f.IdRegistro || o.Duplicada) continue;
+            if (!(f.IdProveedor is { } a && o.IdProveedor is { } b ? a == b : nif.Length > 0 && nif == Compacto(o.Nif))) continue;
+            var otroNumero = Compacto(o.NumeroFactura);
+            if (numero.Length > 0 && numero == otroNumero)
+                l.Add(new(o.Ejercicio == f.Ejercicio ? TipoDuplicada.MismoNumero : TipoDuplicada.MismoNumeroOtroEjercicio, o));
+            else if (f.Fecha is { } fa && o.Fecha is { } fb && fa.Date == fb.Date && f.ImporteTotal is { } ta && ta != 0m && o.ImporteTotal is { } tb
+                     && Math.Abs(ta - tb) <= ToleranciaDuplicada)
+                l.Add(new(TipoDuplicada.MismaFechaYTotal, o));
+        }
+        return l.OrderBy(d => d.Tipo).ThenBy(d => d.Otra.Fecha).ThenBy(d => d.Otra.IdRegistro).ToList();
+    }
+
+    /// <summary>Las posibles duplicadas de la factura de la ficha (con lo que tenga escrito ahora).</summary>
+    public static IReadOnlyList<PosibleDuplicada> Duplicadas(FacturaCompra f, IEnumerable<FacturaParaDuplicados> otras) =>
+        Duplicadas(FacturaParaDuplicados.De(f), otras);
+
+    /// <summary>
+    /// Las posibles duplicadas de cada factura de <paramref name="facturas"/> (la lista de la pantalla) frente a
+    /// <paramref name="todas"/> (las de la empresa de todos los ejercicios): solo las que tienen alguna.
+    /// </summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<PosibleDuplicada>> DuplicadasDeCada(IEnumerable<FacturaParaDuplicados> facturas, IReadOnlyList<FacturaParaDuplicados> todas)
+    {
+        // Por proveedor y por NIF, para no comparar cada factura con todas.
+        var porProveedor = todas.Where(o => o.IdProveedor is not null).ToLookup(o => o.IdProveedor!.Value);
+        var porNif = todas.Where(o => Compacto(o.Nif).Length > 0).ToLookup(o => Compacto(o.Nif));
+        var r = new Dictionary<int, IReadOnlyList<PosibleDuplicada>>();
+        foreach (var f in facturas)
+        {
+            var nif = Compacto(f.Nif);
+            var candidatas = (f.IdProveedor is int id ? porProveedor[id] : Enumerable.Empty<FacturaParaDuplicados>())
+                .Concat(nif.Length > 0 ? porNif[nif] : Enumerable.Empty<FacturaParaDuplicados>()).Distinct();
+            var d = Duplicadas(f, candidatas);
+            if (d.Count > 0) r[f.IdRegistro] = d;
+        }
+        return r;
+    }
+
+    /// <summary>Texto del aviso de una posible duplicada, para la ficha y la lista.</summary>
+    public static string TextoDuplicada(PosibleDuplicada d)
+    {
+        var o = d.Otra;
+        var cual = $"la factura {(o.NumeroFactura.Length > 0 ? o.NumeroFactura : "sin número")}" +
+                   (o.Fecha is { } f ? $" del {f.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}" : "") +
+                   (o.ImporteTotal is { } t ? $" de {t.ToString("#,##0.00", CultureInfo.GetCultureInfo("es-ES"))} €" : "") +
+                   $" ({(o.Contabilizada ? "contabilizada" : "sin contabilizar")}, registro {o.IdRegistro.ToString(CultureInfo.InvariantCulture)})";
+        return d.Tipo switch
+        {
+            TipoDuplicada.MismoNumero =>
+                $"Posible duplicada: este proveedor ya tiene {cual} con el mismo número. No se podrá contabilizar: si el número está mal leído, corrígelo; si es la misma factura, elimina una de las dos.",
+            TipoDuplicada.MismoNumeroOtroEjercicio =>
+                $"Posible duplicada: este proveedor ya tiene en el ejercicio {o.Ejercicio.ToString(CultureInfo.InvariantCulture)} {cual} con el mismo número. Si reinicia la numeración cada año puede ser correcta: al contabilizar te pediré confirmación.",
+            _ =>
+                $"Posible duplicada: este proveedor ya tiene {cual} con la misma fecha y el mismo total, con otro número. Lo habitual es que sea la misma: al contabilizar te pediré confirmación.",
+        };
+    }
+
+    /// <summary>
+    /// S10, mismo número: grupos de facturas del ejercicio del mismo proveedor con el mismo número (sin las marcadas como duplicadas),
+    /// ordenados por fecha.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<FilaFacturaCompra>> MismoNumero(IEnumerable<FilaFacturaCompra> facturas)
+    {
+        static string Clave(FilaFacturaCompra f) => f.IdProveedor is { } id ? "P" + id.ToString(CultureInfo.InvariantCulture) : "N" + Compacto(f.Nif);
+        return facturas.Where(f => !f.Duplicada && Compacto(f.NumeroFactura).Length > 0 && (f.IdProveedor is not null || Compacto(f.Nif).Length > 0))
+            .GroupBy(f => (Clave(f), Compacto(f.NumeroFactura)))
+            .Where(g => g.Count() > 1)
+            .Select(g => (IReadOnlyList<FilaFacturaCompra>)g.OrderBy(f => f.Fecha).ThenBy(f => f.IdRegistro).ToList())
+            .OrderBy(g => g[0].Fecha).ToList();
+    }
+}
+
+/// <summary>Por qué una factura de compra puede estar duplicada (compras/factura-compra 2026-12-12).</summary>
+public enum TipoDuplicada
+{
+    /// <summary>Mismo proveedor y número en el mismo ejercicio: no se contabiliza.</summary>
+    MismoNumero,
+    /// <summary>Mismo proveedor y número en otro ejercicio: se contabiliza con confirmación.</summary>
+    MismoNumeroOtroEjercicio,
+    /// <summary>Mismo proveedor, fecha y total con otro número: se contabiliza con confirmación.</summary>
+    MismaFechaYTotal,
+}
+
+/// <summary>Una posible duplicada: la otra factura y el motivo.</summary>
+public sealed record PosibleDuplicada(TipoDuplicada Tipo, FacturaParaDuplicados Otra)
+{
+    /// <summary>Impide contabilizar (las demás piden confirmación).</summary>
+    public bool Bloquea => Tipo == TipoDuplicada.MismoNumero;
+}
+
+/// <summary>Lo que hace falta de una factura de compra para buscar sus duplicadas, de cualquier ejercicio de la empresa.</summary>
+public sealed record FacturaParaDuplicados(int IdRegistro, int? IdProveedor, string? Nif, string NumeroFactura, DateTime? Fecha, decimal? ImporteTotal,
+    int Ejercicio, bool Contabilizada = false, bool Duplicada = false)
+{
+    public static FacturaParaDuplicados De(FacturaCompra f) =>
+        new(f.IdRegistro, f.IdProveedor, f.NifProveedor, f.NumeroFactura, f.Fecha, f.ImporteTotal, f.Ejercicio.Ejercicio, f.Contabilizada, f.Duplicada);
+
+    public static FacturaParaDuplicados De(FilaFacturaCompra f, int ejercicio) =>
+        new(f.IdRegistro, f.IdProveedor, f.Nif, f.NumeroFactura, f.Fecha, f.ImporteTotal, ejercicio, f.Contabilizada, f.Duplicada);
 }
