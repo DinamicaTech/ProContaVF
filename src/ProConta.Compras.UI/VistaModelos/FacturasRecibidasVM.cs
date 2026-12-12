@@ -1696,12 +1696,16 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         if (Ocupado) return;
         if (TieneCambios && !await GuardarFichaAsync()) return;
         TextoOcupado = "Buscando PDF nuevos…";
+        // Progress<T> entrega cada aviso más tarde, en el hilo de la pantalla: uno que llegue después del finally dejaba el texto puesto y la
+        // pantalla «ocupada» para siempre (Exportar desactivado). Terminada la búsqueda, los avisos que lleguen se descartan.
+        var terminada = false;
         try
         {
             var n = 0;
             var errores = new List<string>();
             var progreso = new Progress<ImportacionPdf>(r =>
             {
+                if (terminada) return;
                 if (r.Registrada) n++;
                 else if (r.Error is { } e) errores.Add($"{Path.GetFileName(r.Ruta)}: {e.Mensaje}");
                 TextoOcupado = $"Registrando PDF nuevos… {n} registrados";
@@ -1737,6 +1741,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         finally
         {
+            terminada = true;
             TextoOcupado = "";
         }
     }

@@ -12,7 +12,7 @@ public static class OperativasSinTecla
     public static IReadOnlyList<Operativa> Todas { get; } =
     [
         // Facturas recibidas
-        new("Compras.BuscarPdfNuevos", "Buscar PDF nuevos", "Recorre la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = "Menú contextual" },
+        new("Compras.BuscarPdfNuevos", "Buscar PDF nuevos", "Recorre la carpeta de compras del ejercicio y registra los PDF cuyo contenido no está registrado", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = "Botón de la pantalla y menú contextual" },
         new("Compras.CompararTodas", "Comparar todas con lo grabado", "Reconoce de nuevo los PDF de la lista y cuenta, campo a campo, cuántos coinciden con lo grabado. No guarda nada", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = "Menú contextual" },
         new("Compras.DarDeAltaProveedor", "Dar de alta el proveedor…", "Crea el proveedor con el NIF de la factura (confirmado con la AEAT si la empresa tiene certificado) y su cuenta de acreedor 410", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = "Menú contextual" },
         new("Compras.VerRelacionadas", "Ver relacionadas", "Muestra la factura original y sus rectificativas, en los dos sentidos", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Facturas de compra", Ruta = "Compras › Facturas de compra", Donde = "Menú contextual" },
