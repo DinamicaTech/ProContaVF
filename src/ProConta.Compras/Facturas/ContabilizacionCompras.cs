@@ -54,8 +54,8 @@ public enum PreguntaExportacion
     /// <summary>El descuadre pasa de 0,03 €: hace falta un motivo para el ajuste manual (2026-10-29 21:05).</summary>
     MotivoAjuste,
     /// <summary>
-    /// Posible duplicada que no bloquea (compras/factura-compra 2026-12-12): mismo número en otro ejercicio, o misma fecha y total con
-    /// otro número. Hay que confirmar que no es la misma factura.
+    /// Posible duplicada (compras/factura-compra 2026-12-12): mismo número del proveedor (en el ejercicio o en otro), o misma fecha y total
+    /// con otro número. Hay que confirmar que no es la misma factura (propietario 11:28: avisar, no prohibir).
     /// </summary>
     PosibleDuplicada
 }
@@ -76,7 +76,7 @@ public sealed record ComprobacionExportacion(IReadOnlyList<Error> Errores, Pregu
 /// pasa al lote de la factura. Para cuando el 303 presentado ya recogía la factura como queda ahora; después hay que repetir la
 /// liquidación de ese trimestre. Sin él, contra-asiento y asiento nuevo en el trimestre activo.
 /// </param>
-/// <param name="NoEsDuplicada">El operador confirma que no es la misma factura que sus posibles duplicadas que no bloquean.</param>
+/// <param name="NoEsDuplicada">El operador confirma que no es la misma factura que sus posibles duplicadas.</param>
 public sealed record OpcionesExportacion(bool? EsProveedor = null, string? MotivoAjuste = null, bool Masiva = false, bool EnSuTrimestre = false, bool NoEsDuplicada = false);
 
 /// <summary>Lo que ha hecho la exportación o su deshacer, para avisar al operador.</summary>
@@ -130,6 +130,13 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     public static int Trimestre(DateTime fecha) => TrimestreContable.De(fecha);
 
     private static string Nombre(DateTime fecha) => TrimestreContable.De(fecha) switch { 1 => "ene-mar", 2 => "abr-jun", 3 => "jul-sep", _ => "oct-dic" };
+
+    /// <summary>
+    /// Código de la actividad de IVA de cada centro de coste de la empresa (heredada por el árbol): cambiar el centro de una contabilizada
+    /// sin cambiar de actividad no tiene efectos fiscales (compras/pantallas 2026-12-12).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<int, string>> ActividadesPorCentroAsync(string idSociedad) =>
+        (await new LectorActividadesIva(bd).PorCentroAsync(idSociedad)).ToDictionary(x => x.Key, x => x.Value.Codigo);
 
     // ---------- estado ----------
 
@@ -231,16 +238,13 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         if (f.Duplicada)
             return Fallo(new Error("Exportar.Duplicada", "Esta factura está marcada como duplicada.", registro, null, "Exporta la original."));
 
-        // Duplicadas (compras/factura-compra 2026-12-12): mismo número del mismo proveedor en el ejercicio, bloquea; mismo número en otro
-        // ejercicio o misma fecha y total, se pregunta. Solo al exportar por primera vez: re-exportar corrige una ya contabilizada.
+        // Duplicadas (compras/factura-compra 2026-12-12): mismo número del proveedor, o misma fecha y total; se pregunta (propietario 11:28:
+        // avisar, no prohibir). Solo al exportar por primera vez: re-exportar corrige una ya contabilizada.
         IReadOnlyList<PosibleDuplicada> dudosas = [];
         if (!f.Contabilizada)
         {
             var otras = await bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, ctx.IdSociedad, f.IdProveedor, f.NifProveedor));
-            var duplicadas = ValidacionesCompra.Duplicadas(f, otras);
-            if (duplicadas.FirstOrDefault(d => d.Bloquea) is { } mismoNumero)
-                return Fallo(MismoNumero(registro, mismoNumero));
-            dudosas = duplicadas;
+            dudosas = ValidacionesCompra.Duplicadas(f, otras);
         }
 
         var estado = await EstadoAsync(f.IdRegistro);
@@ -443,23 +447,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         "Suele salir de una factura con una parte exenta o fuera de base imponible sumada a la base: el IVA leído no corresponde a ningún tipo real.",
         "Corrige el desglose en la ficha con los tipos de la lista; la parte exenta o fuera de base imponible, en un tramo aparte al 0 %.");
 
-    /// <summary>Mismo proveedor y número en el mismo ejercicio: no se contabiliza (compras/factura-compra 2026-12-12).</summary>
-    internal static Error MismoNumero(string registro, PosibleDuplicada d)
-    {
-        var o = d.Otra;
-        var fecha = o.Fecha is { } fo ? $" del {fo:dd/MM/yyyy}" : "";
-        var total = o.ImporteTotal is { } t ? $" de {t.ToString("#,##0.00", CultureInfo.GetCultureInfo("es-ES"))} €" : "";
-        return new Error("Exportar.MismoNumero",
-            $"Este proveedor ya tiene la factura {o.NumeroFactura}{fecha}{total} ({(o.Contabilizada ? "contabilizada" : "sin contabilizar")}, registro {o.IdRegistro}) con el mismo número.",
-            registro,
-            "Un proveedor no repite el número de factura dentro del ejercicio: contabilizarla otra vez duplicaría el gasto y el IVA.",
-            "Si el número está mal leído, corrígelo en la ficha. Si es la misma factura, elimina la que sobra con «Eliminar factura…» (clic derecho en la lista); «Ver posibles duplicadas» te las pone juntas.");
-    }
-
-    /// <summary>Texto de la pregunta de las posibles duplicadas que no bloquean.</summary>
+    /// <summary>Texto de la pregunta de las posibles duplicadas.</summary>
     internal static string ExplicarDuplicadas(IReadOnlyList<PosibleDuplicada> dudosas) =>
-        string.Join(" ", dudosas.Take(3).Select(ValidacionesCompra.TextoDuplicada)) +
+        string.Join(" ", dudosas.Take(3).Select(ValidacionesCompra.DescribirDuplicada)) +
         (dudosas.Count > 3 ? $" Y {dudosas.Count - 3} más." : "") +
+        (dudosas.Any(d => d.Tipo == TipoDuplicada.MismoNumero) ? " Un proveedor no suele repetir el número en el ejercicio: si es la misma, contabilizarla otra vez duplicaría el gasto y el IVA." : "") +
         " ¿Es otra factura distinta y la contabilizo igualmente?";
 
     private static Error SinAsientoErp(string registro) => new("Exportar.SinAsientoErp", "No encuentro el asiento del ERP de esta factura.", registro,

@@ -159,7 +159,8 @@ public static class ValidacionesCompra
     /// demás facturas de la empresa de todos los ejercicios (sin las marcadas como duplicadas),
     /// <list type="bullet">
     /// <item>mismo número, sin mirar importe ni fecha (el número se compara sin espacios, guiones ni barras y en mayúsculas):
-    /// del mismo ejercicio, <see cref="TipoDuplicada.MismoNumero"/>; de otro, <see cref="TipoDuplicada.MismoNumeroOtroEjercicio"/>;</item>
+    /// del mismo ejercicio, <see cref="TipoDuplicada.MismoNumero"/>; de otro, <see cref="TipoDuplicada.MismoNumeroOtroEjercicio"/>
+    /// (ninguna bloquea: al exportar se pide confirmación, propietario 2026-12-12 11:28);</item>
     /// <item>número distinto, misma fecha y el mismo total (±<see cref="ToleranciaDuplicada"/>): <see cref="TipoDuplicada.MismaFechaYTotal"/>.</item>
     /// </list>
     /// Las de mismo número van primero.
@@ -211,7 +212,15 @@ public static class ValidacionesCompra
     }
 
     /// <summary>Texto del aviso de una posible duplicada, para la ficha y la lista.</summary>
-    public static string TextoDuplicada(PosibleDuplicada d)
+    public static string TextoDuplicada(PosibleDuplicada d) => "Posible duplicada: " + d.Tipo switch
+    {
+        TipoDuplicada.MismoNumero => $"{DescribirDuplicada(d)} Si el número está mal leído, corrígelo; si es la misma factura, elimina una de las dos. Al contabilizar te pediré confirmación.",
+        TipoDuplicada.MismoNumeroOtroEjercicio => $"{DescribirDuplicada(d)} Si reinicia la numeración cada año puede ser correcta: al contabilizar te pediré confirmación.",
+        _ => $"{DescribirDuplicada(d)} Lo habitual es que sea la misma: al contabilizar te pediré confirmación.",
+    };
+
+    /// <summary>Qué otra factura del proveedor se parece y en qué (frase que empieza por «Este proveedor ya tiene…»).</summary>
+    public static string DescribirDuplicada(PosibleDuplicada d)
     {
         var o = d.Otra;
         var cual = $"la factura {(o.NumeroFactura.Length > 0 ? o.NumeroFactura : "sin número")}" +
@@ -220,12 +229,9 @@ public static class ValidacionesCompra
                    $" ({(o.Contabilizada ? "contabilizada" : "sin contabilizar")}, registro {o.IdRegistro.ToString(CultureInfo.InvariantCulture)})";
         return d.Tipo switch
         {
-            TipoDuplicada.MismoNumero =>
-                $"Posible duplicada: este proveedor ya tiene {cual} con el mismo número. No se podrá contabilizar: si el número está mal leído, corrígelo; si es la misma factura, elimina una de las dos.",
-            TipoDuplicada.MismoNumeroOtroEjercicio =>
-                $"Posible duplicada: este proveedor ya tiene en el ejercicio {o.Ejercicio.ToString(CultureInfo.InvariantCulture)} {cual} con el mismo número. Si reinicia la numeración cada año puede ser correcta: al contabilizar te pediré confirmación.",
-            _ =>
-                $"Posible duplicada: este proveedor ya tiene {cual} con la misma fecha y el mismo total, con otro número. Lo habitual es que sea la misma: al contabilizar te pediré confirmación.",
+            TipoDuplicada.MismoNumero => $"Este proveedor ya tiene {cual} con el mismo número en este ejercicio.",
+            TipoDuplicada.MismoNumeroOtroEjercicio => $"Este proveedor ya tiene en el ejercicio {o.Ejercicio.ToString(CultureInfo.InvariantCulture)} {cual} con el mismo número.",
+            _ => $"Este proveedor ya tiene {cual} con la misma fecha y el mismo total, con otro número.",
         };
     }
 
@@ -247,7 +253,7 @@ public static class ValidacionesCompra
 /// <summary>Por qué una factura de compra puede estar duplicada (compras/factura-compra 2026-12-12).</summary>
 public enum TipoDuplicada
 {
-    /// <summary>Mismo proveedor y número en el mismo ejercicio: no se contabiliza.</summary>
+    /// <summary>Mismo proveedor y número en el mismo ejercicio: se contabiliza con confirmación (la pregunta lo dice más claro).</summary>
     MismoNumero,
     /// <summary>Mismo proveedor y número en otro ejercicio: se contabiliza con confirmación.</summary>
     MismoNumeroOtroEjercicio,
@@ -255,12 +261,8 @@ public enum TipoDuplicada
     MismaFechaYTotal,
 }
 
-/// <summary>Una posible duplicada: la otra factura y el motivo.</summary>
-public sealed record PosibleDuplicada(TipoDuplicada Tipo, FacturaParaDuplicados Otra)
-{
-    /// <summary>Impide contabilizar (las demás piden confirmación).</summary>
-    public bool Bloquea => Tipo == TipoDuplicada.MismoNumero;
-}
+/// <summary>Una posible duplicada: la otra factura y el motivo. Ninguna impide contabilizar: se confirma al exportar.</summary>
+public sealed record PosibleDuplicada(TipoDuplicada Tipo, FacturaParaDuplicados Otra);
 
 /// <summary>Lo que hace falta de una factura de compra para buscar sus duplicadas, de cualquier ejercicio de la empresa.</summary>
 public sealed record FacturaParaDuplicados(int IdRegistro, int? IdProveedor, string? Nif, string NumeroFactura, DateTime? Fecha, decimal? ImporteTotal,

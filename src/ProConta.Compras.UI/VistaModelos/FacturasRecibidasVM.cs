@@ -72,6 +72,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private bool _soloDuplicadas;
     /// <summary>Facturas de los otros ejercicios de la empresa, para las posibles duplicadas (compras/factura-compra 2026-12-12).</summary>
     private IReadOnlyList<FacturaParaDuplicados> _otrosEjercicios = [];
+    /// <summary>Actividad de IVA de cada centro de coste: cambiar de centro sin cambiar de actividad no es fiscal (compras/pantallas 2026-12-12).</summary>
+    private IReadOnlyDictionary<int, string>? _actividades;
+    private string? ActividadDe(int idCentro) => _actividades is { } a && a.TryGetValue(idCentro, out var c) ? c : null;
     private bool _puedeEditar;
     private string? _errorFicha;
     private int _cargaFicha;
@@ -262,6 +265,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             var ejercicio = _s.Trabajo.Ejercicio;
             _otrosEjercicios = (await _s.Facturas.ParaDuplicadosAsync(_s.Trabajo.IdSociedad)).Where(x => x.Ejercicio != ejercicio).ToList();
             MarcarDuplicadas();
+            if (_s.Contabilizador is { } conta) _actividades = await conta.ActividadesPorCentroAsync(_s.Trabajo.IdSociedad);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -962,11 +966,17 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool FichaExportada => _ficha?.Factura.Contabilizada == true;
 
     /// <summary>
-    /// Los cambios de la ficha de una contabilizada tocan su asiento: se guardan re-exportando. El campo que se está escribiendo cuenta
-    /// desde la primera tecla si es de los que tocan el asiento (usabilidad/guardar-en-un-paso).
+    /// Qué suponen los cambios de la ficha de una contabilizada (compras/pantallas 2026-12-12): solo guardar, actualizar el asiento en su
+    /// sitio (los dos con «Guardar») o re-exportar. El campo que se está escribiendo cuenta desde la primera tecla (usabilidad/guardar-en-un-paso).
     /// </summary>
-    public bool CambiosAfectanAlAsiento => _ficha is { TieneCambios: true } f && FichaExportada
-        && (f.EdicionAfectaAlAsiento || FacturaCompra.AfectaAlAsiento(f.Factura, f.Construir()));
+    private EfectoCambioCompra EfectoFicha => _ficha is { TieneCambios: true } f && FichaExportada ? f.EfectoCambios(ActividadDe) : EfectoCambioCompra.Ninguno;
+
+    /// <summary>Los cambios de la ficha de una contabilizada tienen efectos fiscales: se guardan re-exportando.</summary>
+    public bool CambiosAfectanAlAsiento => EfectoFicha == EfectoCambioCompra.Fiscal;
+
+    /// <summary>Junto a «Guardar y re-exportar»: qué cambios lo piden (compras/pantallas 2026-12-12).</summary>
+    public string AyudaReexportar => _ficha is { } f && CambiosAfectanAlAsiento && f.CamposCambiados(ActividadDe) is { Length: > 0 } campos
+        ? $"Cambia: {campos}" : "";
 
     /// <summary>Pie de la ficha: los botones de los campos en edición y, sin cambios, Exportar o Deshacer exportación.</summary>
     public bool HayBotonesFicha => _ficha is { Editable: true } f && (f.TieneCambios || PuedeContabilizar);
@@ -977,7 +987,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool MostrarExportar => _ficha is { Editable: true, TieneCambios: false } && !_ficha.Factura.Contabilizada && PuedeContabilizar;
     public bool MostrarDeshacer => _ficha is { Editable: true, TieneCambios: false } && FichaExportada && PuedeContabilizar;
 
-    private void AvisarBotonesFicha() => Avisar(nameof(HayBotonesFicha), nameof(FichaExportada), nameof(CambiosAfectanAlAsiento), nameof(MostrarGuardar), nameof(MostrarGuardarYExportar),
+    private void AvisarBotonesFicha() => Avisar(nameof(HayBotonesFicha), nameof(FichaExportada), nameof(CambiosAfectanAlAsiento), nameof(AyudaReexportar), nameof(MostrarGuardar), nameof(MostrarGuardarYExportar),
         nameof(MostrarGuardarYReexportar), nameof(MostrarExportar), nameof(MostrarDeshacer));
 
     private bool PuedeExportar => PuedeContabilizar && !Ocupado && (_seleccion.Count > 1
@@ -1006,11 +1016,16 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     /// falta: proveedor o acreedor en la primera de un acreedor, el motivo de un descuadre de más de 0,03 € y, al
     /// re-exportar una de un trimestre cerrado, avisa del contra-asiento.
     /// </summary>
-    private async Task ExportarFichaAsync(bool guardarCambios)
+    /// <param name="factura">La factura que se exporta, si no es la que construye la ficha (la de los cambios sin efecto fiscal).</param>
+    /// <param name="enSuSitio">
+    /// Cambios sin efecto fiscal de una contabilizada (compras/pantallas 2026-12-12): se rehace el asiento con su número y su fecha, también en
+    /// un trimestre cerrado, sin contra-asiento ni preguntas del trimestre.
+    /// </param>
+    private async Task<bool> ExportarFichaAsync(bool guardarCambios, FacturaCompra? factura = null, bool enSuSitio = false)
     {
-        if (_s.Contabilizador is not { } conta || _ficha is not { Editable: true } ficha) return;
-        var f = ficha.Construir();
-        var opciones = new OpcionesExportacion();
+        if (_s.Contabilizador is not { } conta || _ficha is not { Editable: true } ficha) return false;
+        var f = factura ?? ficha.Construir();
+        var opciones = new OpcionesExportacion(EnSuTrimestre: enSuSitio);
         var reexportar = f.Contabilizada;
         TextoOcupado = reexportar ? "Re-exportando la factura…" : "Exportando la factura…";
         try
@@ -1021,7 +1036,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 if (!c.Lista)
                 {
                     MostrarErrores("No he podido exportar la factura", c.Errores);
-                    return;
+                    return false;
                 }
                 if (c.Pregunta == PreguntaExportacion.PosibleDuplicada)
                 {
@@ -1029,14 +1044,14 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     var eleccion = _modulo.Dialogos.Preguntar("¿Es la misma factura?", c.Explicacion ?? "", null,
                         new OpcionMensaje("No exportar", "La deja sin contabilizar para que compares las dos", Principal: true, Cancelar: true),
                         new OpcionMensaje("Es otra: exportar", "La contabiliza igualmente"));
-                    if (eleccion != 1) return;
+                    if (eleccion != 1) return false;
                     opciones = opciones with { NoEsDuplicada = true };
                     continue;
                 }
                 if (c.Pregunta == PreguntaExportacion.MotivoAjuste)
                 {
                     TextoOcupado = "";
-                    if (_modulo.Dialogos.PedirMotivoAjuste(c.Explicacion ?? "") is not { } motivo) return;
+                    if (_modulo.Dialogos.PedirMotivoAjuste(c.Explicacion ?? "") is not { } motivo) return false;
                     opciones = opciones with { MotivoAjuste = motivo };
                     continue;
                 }
@@ -1047,11 +1062,11 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         new OpcionMensaje("Dejar como acreedor (410)", "Exporta con su cuenta 410", Principal: true),
                         new OpcionMensaje("Pasar a proveedor (400)", "Le crea una cuenta 400 con el mismo nombre y exporta con ella"),
                         new OpcionMensaje("Cancelar", "No exporta", Cancelar: true));
-                    if (eleccion is not (0 or 1)) return;
+                    if (eleccion is not (0 or 1)) return false;
                     opciones = opciones with { EsProveedor = eleccion == 1 };
                     continue;
                 }
-                if (reexportar && c.TrimestreCerrado)
+                if (reexportar && c.TrimestreCerrado && !enSuSitio)
                 {
                     TextoOcupado = "";
                     var seguir = _modulo.Dialogos.Preguntar(f.ExportadaEnErp ? "La factura se contabilizó en el ERP" : "El asiento es de un trimestre cerrado",
@@ -1062,7 +1077,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         new OpcionMensaje("Corregir en su trimestre", "Rehace el asiento actual en su trimestre cerrado, con su número y su fecha: " +
                             "úsalo si el 303 presentado ya la declaraba así. Después repite la liquidación del IVA de ese trimestre"),
                         new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
-                    if (seguir is not (0 or 1)) return;
+                    if (seguir is not (0 or 1)) return false;
                     if (seguir == 1) opciones = opciones with { EnSuTrimestre = true };
                 }
                 break;
@@ -1072,16 +1087,23 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             if (!r.EsCorrecto)
             {
                 MostrarErrores("No he podido exportar la factura", r.Errores);
-                return;
+                return false;
             }
             ErrorFicha = null;
-            _modulo.Avisar(await AsientosBancoAsync(f.IdRegistro) is { } avisoBanco ? $"{r.Valor.Aviso} {avisoBanco}" : r.Valor.Aviso);
+            var aviso = enSuSitio
+                ? $"Guardado. El asiento {r.Valor.IdAsiento} se ha actualizado en su sitio, con su número y su fecha: los cambios no tienen efectos fiscales."
+                : r.Valor.Aviso;
+            _modulo.Avisar(await AsientosBancoAsync(f.IdRegistro) is { } avisoBanco ? $"{aviso} {avisoBanco}" : aviso);
             if (r.Valor.CuentaProveedor is not null) _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
+            // Lo guardado pasa a ser la referencia de la ficha: al recargar no se vuelve a guardar.
+            if (enSuSitio) ficha.Guardada(f);
             await RecargarTrasExportarAsync(f.IdRegistro);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             MostrarErrores("No he podido exportar la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.ExportarFallo", "No he podido exportar la factura: no se ha grabado ningún asiento.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", f.Rotulo)]);
+            return false;
         }
         finally
         {
@@ -1588,7 +1610,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> GuardarFichaAsync(bool confirmar = false)
     {
         if (_ficha is not { Editable: true } ficha || !ficha.TieneCambios && !confirmar) return true;
-        var f = ficha.Construir();
+        // En una contabilizada (compras/pantallas 2026-12-12): sin efecto fiscal, el asiento se actualiza en su sitio; sin asiento, se guardan
+        // solo esos cambios sobre lo grabado. Los que tienen efecto fiscal siguen pidiendo «Guardar y re-exportar» (lo rechaza el repositorio).
+        var efecto = ficha.Factura.Contabilizada && ficha.TieneCambios ? ficha.EfectoCambios(ActividadDe) : EfectoCambioCompra.Ninguno;
+        if (efecto == EfectoCambioCompra.AsientoSinEfectoFiscal && PuedeContabilizar)
+            return await ExportarFichaAsync(guardarCambios: true, ficha.ConstruirCambiosSinEfectoFiscal(), enSuSitio: true);
+        var f = efecto == EfectoCambioCompra.SinAsiento ? ficha.ConstruirCambiosSinEfectoFiscal() : ficha.Construir();
         Resultado r;
         try
         {

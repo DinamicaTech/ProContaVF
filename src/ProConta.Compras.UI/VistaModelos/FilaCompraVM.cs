@@ -114,6 +114,8 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
             var resto = t[2..].Trim();
             return resto.Length > 0 && _datos.RutaPdf.Contains(resto, StringComparison.OrdinalIgnoreCase);
         }
+        // El número de registro, entero (lo citan los avisos de posibles duplicadas).
+        if (t == _datos.IdRegistro.ToString(System.Globalization.CultureInfo.InvariantCulture)) return true;
         return new[] { _datos.NombreFichero, _datos.NumeroFactura, _datos.Nif, Proveedor, _datos.Carpeta }
             .Any(x => x is not null && x.Contains(t, StringComparison.CurrentCultureIgnoreCase));
     }

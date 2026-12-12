@@ -92,15 +92,14 @@ public sealed class ValidacionesCompraTests
         int ejercicio = 2026, bool duplicada = false) => new(id, proveedor, nif, numero, fecha, total, ejercicio, Duplicada: duplicada);
 
     [Fact]
-    public void Duplicadas_mismo_numero_del_mismo_proveedor_sin_mirar_importe_ni_fecha_bloquea()
+    public void Duplicadas_mismo_numero_del_mismo_proveedor_sin_mirar_importe_ni_fecha()
     {
         var f = D(100, "FA-003 070", new(2026, 5, 22), 1490m);
         var d = ValidacionesCompra.Duplicadas(f, [D(1, "fa003070", new(2026, 1, 3), 50m), D(2, "FA003070", new(2026, 5, 22), 1490m, proveedor: 8)]);
         var unica = Assert.Single(d);
         Assert.Equal(1, unica.Otra.IdRegistro);
         Assert.Equal(TipoDuplicada.MismoNumero, unica.Tipo);
-        Assert.True(unica.Bloquea);
-        Assert.Contains("No se podrá contabilizar", ValidacionesCompra.TextoDuplicada(unica), StringComparison.Ordinal);
+        Assert.Contains("con el mismo número en este ejercicio", ValidacionesCompra.TextoDuplicada(unica), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -108,7 +107,6 @@ public sealed class ValidacionesCompraTests
     {
         var d = Assert.Single(ValidacionesCompra.Duplicadas(D(100, "1", new(2026, 2, 1), 10m), [D(1, "1", new(2025, 2, 1), 10m, ejercicio: 2025)]));
         Assert.Equal(TipoDuplicada.MismoNumeroOtroEjercicio, d.Tipo);
-        Assert.False(d.Bloquea);
         Assert.Contains("ejercicio 2025", ValidacionesCompra.TextoDuplicada(d), StringComparison.Ordinal);
     }
 
@@ -126,7 +124,6 @@ public sealed class ValidacionesCompraTests
         ]);
         var unica = Assert.Single(d);
         Assert.Equal((1, TipoDuplicada.MismaFechaYTotal), (unica.Otra.IdRegistro, unica.Tipo));
-        Assert.False(unica.Bloquea);
     }
 
     [Fact]
