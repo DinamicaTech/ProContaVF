@@ -241,8 +241,9 @@ public sealed partial class ServicioFacturasCompra
         }
 
         // Plantillas: solo cuando se renombra una carpeta de proveedor (la de primer nivel), que es su clave junto con la empresa.
-        var plantillas = !protegido && string.Equals(Path.TrimEndingDirectorySeparator(padre), compras, StringComparison.OrdinalIgnoreCase)
-            ? (Vieja: Path.GetFileName(vieja), Nueva: nombre.Valor, Sociedad: f.Ejercicio.IdSociedad) : ((string, string, string)?)null;
+        (string Vieja, string Nueva, string Sociedad)? plantillas = null;
+        if (!protegido && string.Equals(Path.TrimEndingDirectorySeparator(padre), compras, StringComparison.OrdinalIgnoreCase))
+            plantillas = (Path.GetFileName(vieja), nombre.Valor, f.Ejercicio.IdSociedad);
         int actualizadas;
         try
         {
