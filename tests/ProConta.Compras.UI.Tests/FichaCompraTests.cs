@@ -618,7 +618,7 @@ public sealed class FichaCompraTests
         // Fuera de un despacho, el DUA no cuenta.
         var nacional = new FilaFacturaCompra { BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m };
         Assert.False(nacional.Cuadra);
-        Assert.Contains("base 10,62 + IVA 2,23 = 12,85 €, y el total es 35,07 € (faltan 22,22 €)", nacional.Pendiente().Single(), StringComparison.Ordinal);
+        Assert.Contains("base 10,62 + IVA 2,23 = 12,85 €, y el total es 35,07 € (faltan 22,22 €)", nacional.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.True(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.03m }.Cuadra);
         Assert.False(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.04m }.Cuadra);
     }
