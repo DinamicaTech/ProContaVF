@@ -277,7 +277,7 @@
                   <DataGridTextColumn Header="Int." Binding="{Binding Intento}" Width="38" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="intento" />
                   <DataGridTextColumn Header="Ref. mandato" Binding="{Binding ReferenciaMandato}" Width="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="mandato" />
                   <DataGridTextColumn Header="IBAN" Binding="{Binding Iban}" Width="210" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="iban" />
-                  <DataGridCheckBoxColumn Header="Mod." Binding="{Binding MandatoModificado}" Width="45" pc:TablaProConta.Clave="modificado" />
+                  <DataGridCheckBoxColumn Header="Mod." Binding="{Binding MandatoModificado, Mode=OneWay}" Width="45" pc:TablaProConta.Clave="modificado" />
                   <DataGridTextColumn Header="Identificador" Binding="{Binding Identificador}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="identificador" />
                   <DataGridTextColumn Header="Estado" Binding="{Binding TextoEstado}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
                   <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="motivo" />
