@@ -59,10 +59,13 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
         var (cuentas, propuesta, acreedor) = await bd.EjecutarAsync(async s =>
         {
             var cuentas = await CuentasAsync(s, idSociedad);
+            // La cuenta de la última remesa de la empresa (propietario 2026-12-12); si no hay, la de la forma de pago SEPA.
+            var ultima = await s.ConsultarPrimeroAsync("SELECT TOP 1 IdCuentaBancaria FROM RemesasSEPA WHERE IdSociedad = ? ORDER BY FechaAlta DESC, IdRemesaSEPA DESC",
+                f => f.EnteroNulo("IdCuentaBancaria"), idSociedad);
             var propuesta = await s.ConsultarPrimeroAsync("SELECT fps.IdCuentaBancaria FROM FormasPagoSociedad AS fps INNER JOIN FormasPago AS fp ON fps.IdFormaPago = fp.Id " +
                 "WHERE fps.IdSociedad = ? AND fp.SEPA = True AND fps.IdCuentaBancaria IS NOT NULL ORDER BY IIF(fps.IdFormaPago = ?, 0, 1), fps.IdFormaPago",
                 f => f.EnteroNulo("IdCuentaBancaria"), idSociedad, FormaPagoRecibo);
-            return (cuentas, propuesta, await AcreedorAsync(s, idSociedad, null));
+            return (cuentas, ultima is int u && cuentas.Any(c => c.Id == u) ? u : propuesta, await AcreedorAsync(s, idSociedad, null));
         });
         var id = propuesta is int p && cuentas.Any(c => c.Id == p) ? p : cuentas.FirstOrDefault()?.Id;
         return new DatosNuevaRemesa(cuentas, id, ReglasRemesasSepa.FechaCargoPropuesta(_reloj.Ahora), acreedor.Acreedor?.Identificador ?? "", acreedor.Falta);
@@ -347,7 +350,19 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
             (todas ? "" : " AND Activa = True AND Cuenta NOT IN ('0000000000', '0000000001')") + " ORDER BY Nombre",
             f => new CuentaCobroSepa(f.Entero("IdCuentaBancaria"),
                 (f.Texto("Nombre") ?? "").Trim() is { Length: > 0 } n ? n : $"{f.Texto("EntidadOriginal")} {f.Texto("Oficina")} {f.Texto("Cuenta")}",
-                Ibanes.Normalizar(f.Texto("Iban"))), idSociedad);
+                IbanCuenta(f)), idSociedad);
+
+    /// <summary>
+    /// IBAN de la cuenta: el guardado o, si no lo tiene (las cuentas del ERP no lo traen), el calculado con la entidad, la oficina y la
+    /// cuenta, como lo propone la ficha de la cuenta bancaria (norma43). Las ficticias de remesas y devoluciones no tienen.
+    /// </summary>
+    private static string? IbanCuenta(IFilaDatos f)
+    {
+        if (Ibanes.Normalizar(f.Texto("Iban")) is { Length: > 0 } guardado) return guardado;
+        var cuenta = (f.Texto("Cuenta") ?? "").Trim();
+        if (cuenta is ServicioRemesasN43.CuentaRemesas or ServicioRemesasN43.CuentaDevueltos) return null;
+        return Ibanes.Normalizar(ProConta.Norma43.Cuaderno43.LectorCuaderno43.Iban((f.Texto("EntidadOriginal") ?? "").Trim(), (f.Texto("Oficina") ?? "").Trim(), cuenta));
+    }
 
     private static async Task<(AcreedorRemesa? Acreedor, string? Falta)> AcreedorAsync(ISesionDatos s, string idSociedad, CuentaCobroSepa? cuenta)
     {
