@@ -17,9 +17,13 @@
           </DataTrigger>
         </Style.Triggers>
       </Style>
-      <Style x:Key="Fila.Candidata" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <!-- Basada en la fila de las tablas del programa: la fila seleccionada (marcada) se ve entera -->
+      <Style x:Key="Fila.Candidata" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
         <Setter Property="ToolTip" Value="{Binding AyudaMarca}" />
         <Style.Triggers>
+          <DataTrigger Binding="{Binding Marcado}" Value="True">
+            <Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" />
+          </DataTrigger>
           <DataTrigger Binding="{Binding Bloqueada}" Value="True">
             <Setter Property="Opacity" Value="0.75" />
           </DataTrigger>
