@@ -74,6 +74,10 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<FacturaParaDuplicados> _otrosEjercicios = [];
     /// <summary>Actividad de IVA de cada centro de coste: cambiar de centro sin cambiar de actividad no es fiscal (compras/pantallas 2026-12-12).</summary>
     private IReadOnlyDictionary<int, string>? _actividades;
+    /// <summary>Nombre de la subcuenta de gasto y «código · nombre» del centro, para las columnas de la lista (compras/pantallas 2026-12-12 13:26).</summary>
+    private string? NombreCuenta(string codigo) =>
+        _cuentasGasto.FirstOrDefault(o => o.Valor == codigo) is { } o && o.Texto.IndexOf(" · ", StringComparison.Ordinal) is var i and >= 0 ? o.Texto[(i + 3)..] : null;
+    private string? TextoCentro(int id) => _centros.FirstOrDefault(c => c.IdCentroCoste == id) is { } c ? $"{c.Codigo} · {c.Nombre}" : null;
     private string? ActividadDe(int idCentro) => _actividades is { } a && a.TryGetValue(idCentro, out var c) ? c : null;
     private bool _puedeEditar;
     private string? _errorFicha;
@@ -261,7 +265,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         try
         {
             _datos = await _s.Facturas.ListarAsync(_s.Trabajo);
-            _todas = await Task.Run(() => _datos.Select(d => new FilaCompraVM(d)).ToList());
+            _todas = await Task.Run(() => _datos.Select(d => new FilaCompraVM(d) { NombreCuenta = NombreCuenta, TextoCentro = TextoCentro }).ToList());
             var ejercicio = _s.Trabajo.Ejercicio;
             _otrosEjercicios = (await _s.Facturas.ParaDuplicadosAsync(_s.Trabajo.IdSociedad)).Where(x => x.Ejercicio != ejercicio).ToList();
             MarcarDuplicadas();
@@ -1678,7 +1682,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             ImporteTotal = f.ImporteTotal, ImporteRetencion = f.ImporteRetencion, TieneRetencion = (f.ImporteRetencion ?? 0m) != 0m, Suplido = f.Suplido,
             InversionSujetoPasivo = f.InversionSujetoPasivo, Operacion = f.Operacion, TipoFactura = f.TipoFactura, EsActivo = f.EsActivo, IdActivo = f.IdActivo, Divisa = f.Divisa, IdRegistroFacturaRectificada = f.IdRegistroFacturaRectificada,
             Contabilizada = o.Contabilizada, Duplicada = o.Duplicada, RutaPdf = f.RutaPdf.Length > 0 ? f.RutaPdf : o.RutaPdf, Carpeta = f.RutaPdf.Length > 0 ? f.Carpeta : o.Carpeta, CuentaGasto = f.CuentaGasto,
-            IdCentroCoste = f.IdCentroCoste, Confianza = o.Confianza, RequiereRevision = f.RequiereRevision, FechaHoraRegistro = o.FechaHoraRegistro, Asiento = o.Asiento,
+            IdCentroCoste = f.IdCentroCoste, ConceptoAbreviado = f.ConceptoAbreviado, Confianza = o.Confianza, RequiereRevision = f.RequiereRevision, FechaHoraRegistro = o.FechaHoraRegistro, Asiento = o.Asiento,
             ConfianzaMinima = o.ConfianzaMinima, Version = f.Version, OrigenDocumento = o.OrigenDocumento, FechaHoraExportacion = o.FechaHoraExportacion,
             RutasGuardadas = f.RutaPdf != o.RutaPdf && f.RutaPdf.Length > 0 ? [f.RutaPdf] : o.RutasGuardadas
         };

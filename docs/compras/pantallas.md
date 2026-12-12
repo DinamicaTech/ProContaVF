@@ -109,6 +109,8 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 12:29 · Botón «Buscar PDF nuevos» en la cabecera de Facturas recibidas (propietario 12:28, OK 12:29), junto a «Buscar facturas en el correo…»: vuelve a recorrer la carpeta de compras del ejercicio sin cerrar la pantalla, como la opción del menú contextual; desactivado mientras la pantalla está ocupada y oculto en el modo prueba.
 - 2026-12-12 12:29 · Avisos de importes de la lectura (propietario 12:28, OK 12:29): «El desglose suma X, pero el total etiquetado es Y» y «X del total no llevan IVA… tramo al 0 %» los escribe el reconocimiento al registrar el PDF y se guardan con la factura; no se enseñan cuando la ficha tiene total, cuadra y los importes están confirmados en el PDF, escritos a mano o ya sin tramo al 0 % con base (los despachos de aduanas siguen con su nota del DUA). Si la ficha no cuadra, vuelven a salir.
 - 2026-12-12 13:22 · Signos distintos en lo leído (propietario 13:22): un PDF leído con la base y el total de signos distintos ya no se rechaza al registrarlo ni al volver a reconocerlo; se registra por revisar, la ficha pide «el mismo signo en la base y el total (en un abono, los dos en negativo)» y no se puede exportar hasta corregirlo. Al guardar lo revisado la regla sigue impidiendo grabar los signos distintos.
+- 2026-12-12 13:27 · Cuenta de gasto obligatoria para estar lista (propietario 13:26, OK 13:27): sin cuenta de gasto la factura sale «Por revisar» con la «!» y «falta cuenta de gasto» en su ayuda y en los avisos de la ficha; no se exporta sin ella.
+- 2026-12-12 13:27 · Columnas «Cuenta de gasto» (código, con el nombre en la ayuda), «Centro de coste» (código · nombre) y «Abreviado» en la lista de Facturas recibidas (propietario 13:26, OK 13:27), visibles de fábrica, tras «Total».
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -262,3 +264,5 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 12:29 · Adelante y actualiza producción
 - 2026-12-12 12:34 · Validado
 - 2026-12-12 13:22 · Es como si no cargase esa factura en 'Pendientes' porque no le cuadran los importes, pero claro, si no la carga, no puedo corregirlo
+- 2026-12-12 13:26 · Y ya que estás tocando esa pantalla, si una factura no tiene cuenta de gasto vinculado, que aparezca como '!'.
+- 2026-12-12 13:26 · Y añadir las columnas:  Cuenta de Gasto, Centro de Coste y Abreviado,

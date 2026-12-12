@@ -387,6 +387,8 @@ public sealed class FacturaCompra
         if (ImporteTotal is null) l.Add("total");
         else if (!Cuadra) l.Add(CuadreImportesCompra.TextoPendiente(ImportesCuadre));
         if (SignosDistintos) l.Add("el mismo signo en la base y el total (en un abono, los dos en negativo)");
+        // Sin cuenta de gasto no hay asiento: la factura sale «Por revisar» con la «!» (compras/pantallas 2026-12-12 13:26).
+        if (string.IsNullOrWhiteSpace(CuentaGasto)) l.Add("cuenta de gasto");
         // Sin cuota propia (ISP, servicios de fuera de la UE, importación, intracomunitaria sin IVA por error) la cuota sobra: el IVA lo
         // autoliquida la empresa o llega en el DUA (compras/pantallas 2026-11-06 12:10; tipo-de-operacion 2026-12-09).
         if (TiposFacturaCompra.SinCuota(TipoFactura, IvaCobradoPorError) && ((CuotaIva ?? 0m) != 0m || Desgloses.Any(d => d.CuotaIva != 0m)))

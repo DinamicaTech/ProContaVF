@@ -15,7 +15,7 @@ public sealed class PantallaComprasTests
     private static FacturaCompra Factura(string numero = "FV1", string? nif = "B61465332", DateTime? fecha = null, decimal? total = 121m) => new()
     {
         Ejercicio = Ctx, RutaPdf = @"X:\f.pdf", Md5 = "0123456789abcdef0123456789abcdef", NumeroFactura = numero, NifProveedor = nif,
-        Fecha = fecha ?? new DateTime(2026, 2, 10), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = total
+        Fecha = fecha ?? new DateTime(2026, 2, 10), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = total, CuentaGasto = "6000000"
     };
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class PantallaComprasTests
     public void Lo_que_falta_para_estar_lista()
     {
         var f = new FacturaCompra { Ejercicio = Ctx, RutaPdf = @"X:\f.pdf", Md5 = "0123456789abcdef0123456789abcdef" };
-        Assert.Equal(["proveedor", "número", "fecha", "total"], f.Pendiente());
+        Assert.Equal(["proveedor", "número", "fecha", "total", "cuenta de gasto"], f.Pendiente());
     }
 
     [Fact]
@@ -103,8 +103,10 @@ public sealed class PantallaComprasTests
     [Fact]
     public void La_fila_esta_lista_con_proveedor_numero_fecha_e_importes_que_cuadran()
     {
-        var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "FV1", Fecha = new DateTime(2026, 1, 1), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m };
+        var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "FV1", Fecha = new DateTime(2026, 1, 1), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m, CuentaGasto = "6000000" };
         Assert.True(fila.Lista);
+        // Sin cuenta de gasto no está lista (compras/pantallas 2026-12-12 13:26).
+        Assert.Equal(["cuenta de gasto"], new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "FV1", Fecha = new DateTime(2026, 1, 1), BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121m }.Pendiente());
         Assert.False(fila.Vacia);
         Assert.True(new FilaFacturaCompra().Vacia);
         Assert.True(new FilaFacturaCompra { ImporteTotal = -5m }.EsRectificativa);
