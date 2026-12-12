@@ -755,7 +755,9 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         await EmpresaAsync();
         var (f, _) = await FacturaAsync();
         var (o, _) = await FacturaAsync(md5Letra: "b");
-        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        // Las dos tienen la misma fecha y total: se responde que no es duplicada, como haría el operador.
+        var e = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false, NoEsDuplicada: true));
+        Assert.True(e.EsCorrecto, e.Error?.ToString());
         var g = (await RecargarAsync(f.IdRegistro)).Copiar();
         g.Notas = "Abono de la b";
         g.IdRegistroFacturaRectificada = o.IdRegistro;
