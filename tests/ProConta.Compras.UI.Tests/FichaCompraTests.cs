@@ -598,8 +598,42 @@ public sealed class FichaCompraTests
     public void La_fila_dice_lo_que_falta_con_las_palabras_de_la_ficha()
     {
         var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "", Fecha = null, BaseImponible = 10m, CuotaIva = 2.1m, ImporteTotal = 12m };
-        Assert.Equal(["número", "fecha", "importes que cuadren"], fila.Pendiente());
+        Assert.Equal(["número", "fecha", "importes que cuadren (base 10,00 + IVA 2,10 = 12,10 €, y el total es 12,00 € (sobran 0,10 €))"], fila.Pendiente());
         Assert.False(fila.Lista);
+    }
+
+    [Fact]
+    public void La_fila_cuadra_con_la_misma_regla_que_la_ficha_DUA_y_redondeo()
+    {
+        // compras/pantallas 2026-12-12: un despacho de aduanas suma el IVA del DUA y los aranceles, y se admiten 3 céntimos de redondeo.
+        var despacho = new FilaFacturaCompra
+        {
+            Nif = "B61465332", NumeroFactura = "K1", Fecha = new DateTime(2026, 6, 1), TipoFactura = TipoFacturaCompra.DespachoAduanas,
+            BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m
+        };
+        Assert.True(despacho.Cuadra);
+        Assert.Empty(despacho.Pendiente());
+        var conAranceles = new FilaFacturaCompra { BaseImponible = 10m, CuotaIva = 2.1m, CuotaImportacion = 5m, Aranceles = 3m, ImporteTotal = 20.1m, TipoFactura = TipoFacturaCompra.DespachoAduanas };
+        Assert.True(conAranceles.Cuadra);
+        // Fuera de un despacho, el DUA no cuenta.
+        var nacional = new FilaFacturaCompra { BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m };
+        Assert.False(nacional.Cuadra);
+        Assert.Contains("base 10,62 + IVA 2,23 = 12,85 €, y el total es 35,07 € (faltan 22,22 €)", nacional.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.True(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.03m }.Cuadra);
+        Assert.False(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.04m }.Cuadra);
+    }
+
+    [Fact]
+    public void La_ficha_y_la_fila_dicen_lo_mismo_de_los_importes()
+    {
+        var factura = new FacturaCompra
+        {
+            Ejercicio = Ctx, RutaPdf = @"X:\f.pdf", Md5 = new string('a', 32),
+            TipoFactura = TipoFacturaCompra.DespachoAduanas, BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, Aranceles = 1m, ImporteTotal = 35.07m
+        };
+        var fila = new FilaFacturaCompra { TipoFactura = TipoFacturaCompra.DespachoAduanas, BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, Aranceles = 1m, ImporteTotal = 35.07m };
+        Assert.Equal(factura.ImportesCuadre, fila.ImportesCuadre);
+        Assert.Equal(factura.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)), fila.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)));
     }
 
     [Fact]
