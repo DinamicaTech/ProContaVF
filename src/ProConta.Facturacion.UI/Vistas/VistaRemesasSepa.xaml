@@ -29,6 +29,14 @@
           </DataTrigger>
         </Style.Triggers>
       </Style>
+      <!-- Filas que se eligen con clic, Ctrl y Mayús (recibos de la remesa y recibos devueltos) -->
+      <Style x:Key="Fila.Marcable" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Marcado}" Value="True">
+            <Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.InputBindings>
@@ -159,6 +167,8 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
               <Button Content="Nueva remesa…" Command="{Binding NuevaRemesaCommand}" Style="{StaticResource Boton.Primario}"
                       ToolTip="Prepara una remesa nueva con las facturas SEPA pendientes de cobro y las devueltas para reintentar" />
+              <Button Content="Importar devoluciones…" Command="{Binding ImportarDevolucionesCommand}" Style="{StaticResource Boton.Pequeno}" Margin="8,0,0,0"
+                      ToolTip="Lee el fichero de devoluciones que da el banco (XML pain.002) y marca como devueltos los recibos que casan" />
             </StackPanel>
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="Remesas SEPA" Style="{StaticResource Texto.TituloPantalla}" />
@@ -248,9 +258,15 @@
                 </WrapPanel>
               </StackPanel>
               <pc:TablaProConta ItemsSource="{Binding Recibos}" SelectedItem="{Binding ReciboActivo}" ClavePreferencias="facturacion.remesassepa.recibos" TituloExportacion="Recibos de la remesa"
-                                IsReadOnly="True" SelectionMode="Single" Margin="14,0,14,10" AutomationProperties.Name="Recibos de la remesa">
+                                IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Marcable}" pc:SeleccionMarcada.Activa="True"
+                                Margin="14,0,14,10" AutomationProperties.Name="Recibos de la remesa">
                 <pc:TablaProConta.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="Marcar como devuelto…" Command="{Binding MarcarDevueltoReciboCommand}"
+                              ToolTip="El banco ha devuelto los recibos elegidos: pide la fecha y el motivo. Vale aunque aún no haya llegado el N43. No hace asiento" />
+                    <MenuItem Header="Deshacer la devolución" Command="{Binding DeshacerDevolucionReciboCommand}"
+                              ToolTip="Quita la marca de devuelto (si no está ya conciliada con su línea N43 ni se ha vuelto a girar)" />
+                    <Separator />
                     <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaReciboCommand}" ToolTip="Abre la factura del recibo en su editor" />
                   </ContextMenu>
                 </pc:TablaProConta.ContextMenu>
@@ -264,9 +280,127 @@
                   <DataGridCheckBoxColumn Header="Mod." Binding="{Binding MandatoModificado}" Width="45" pc:TablaProConta.Clave="modificado" />
                   <DataGridTextColumn Header="Identificador" Binding="{Binding Identificador}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="identificador" />
                   <DataGridTextColumn Header="Estado" Binding="{Binding TextoEstado}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+                  <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="motivo" />
                 </pc:TablaProConta.Columns>
               </pc:TablaProConta>
             </DockPanel>
+          </Grid>
+        </Grid>
+      </DockPanel>
+    </TabItem>
+
+    <!-- ================= RECIBOS DEVUELTOS ================= -->
+    <TabItem Header="{Binding TituloDevueltos}" ToolTip="Recibos que el banco del cliente ha devuelto, con su motivo y lo que se hace con cada uno">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="Importar devoluciones…" Command="{Binding ImportarDevolucionesCommand}" Style="{StaticResource Boton.Primario}"
+                      ToolTip="Lee el fichero de devoluciones que da el banco (XML pain.002) y marca como devueltos los recibos que casan" />
+              <Button Content="Marcar una devolución…" Command="{Binding MarcarDevolucionCommand}" Style="{StaticResource Boton.Pequeno}" Margin="8,0,0,0"
+                      ToolTip="Busca un recibo de una remesa por factura o cliente y lo marca como devuelto a mano" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Recibos devueltos" Style="{StaticResource Texto.TituloPantalla}" />
+              <TextBlock Text="Una devolución llega por el fichero del banco, a mano o al conciliar la línea N43. Marcarla no hace asientos: los hace siempre la línea N43 de la devolución."
+                         Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="Clic, Ctrl y Mayús para elegir varios · clic derecho: qué se hace" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding PieDevueltos}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo}">
+            <DockPanel Margin="8,10">
+              <TextBlock DockPanel.Dock="Top" Text="Vistas" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,6" />
+              <ListBox ItemsSource="{Binding VistasDevueltos}" SelectedItem="{Binding VistaDevueltos}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Vistas de recibos devueltos">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+                    <Setter Property="Padding" Value="6,5" />
+                  </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Width="170">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Cuenta}" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Text="{Binding Texto}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+
+          <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*" MinHeight="160" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <pc:TablaProConta ItemsSource="{Binding Devueltos}" SelectedItem="{Binding DevueltoActivo}" ClavePreferencias="facturacion.remesassepa.devueltos" TituloExportacion="Recibos devueltos"
+                              IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Marcable}" pc:SeleccionMarcada.Activa="True"
+                              AutomationProperties.Name="Recibos devueltos">
+              <pc:TablaProConta.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Reintentar en la próxima remesa" Command="{Binding ReintentarCommand}" ToolTip="Saldrán marcados en la próxima remesa como un intento más" />
+                  <MenuItem Header="Cobrar por otra vía (transferencia, efectivo)" Command="{Binding OtraViaCommand}"
+                            ToolTip="No vuelven a salir en las remesas; quedan pendientes de cobro en la 430 del cliente" />
+                  <MenuItem Header="Quitar la decisión" Command="{Binding QuitarDecisionCommand}" ToolTip="Vuelven a estar por decidir" />
+                  <Separator />
+                  <MenuItem Header="Abrir la ficha del cliente (IBAN y mandato)" Command="{Binding AbrirFichaDevueltoCommand}" ToolTip="Para cambiar el IBAN o revisar el mandato (pestaña Roles › Cliente)" />
+                  <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaDevueltoCommand}" />
+                  <Separator />
+                  <MenuItem Header="Deshacer la devolución" Command="{Binding DeshacerDevolucionCommand}"
+                            ToolTip="Quita la marca de devuelto (si no está ya conciliada con su línea N43 ni se ha vuelto a girar)" />
+                  <Separator />
+                  <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" />
+                </ContextMenu>
+              </pc:TablaProConta.ContextMenu>
+              <pc:TablaProConta.Columns>
+                <DataGridTextColumn Header="Devuelto" Binding="{Binding Devuelto}" SortMemberPath="FechaOrden" Width="85" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="devuelto" />
+                <DataGridTextColumn Header="Remesa" Binding="{Binding Remesa}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="remesa" />
+                <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="factura" pc:TablaProConta.SiempreVisible="True" />
+                <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="*" MinWidth="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" />
+                <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" SortMemberPath="Importe" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
+                <DataGridTextColumn Header="Int." Binding="{Binding Intento}" Width="38" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="intento" />
+                <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="230" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="motivo" />
+                <DataGridTextColumn Header="Llegó por" Binding="{Binding Origen}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
+                <DataGridTextColumn Header="Línea N43" Binding="{Binding LineaN43}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="linea" />
+                <DataGridTextColumn Header="Qué se hace" Binding="{Binding QueSeHace}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="decision" />
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+
+            <Border Grid.Row="1" Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="14,8">
+              <StackPanel>
+                <TextBlock Text="Elige un recibo para ver qué conviene hacer." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayDevuelto, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                <StackPanel Visibility="{Binding HayDevuelto, Converter={StaticResource Visible}}">
+                  <TextBlock Text="{Binding DevueltoTitulo}" Style="{StaticResource Texto.Titulo}" />
+                  <TextBlock Text="{Binding DevueltoDatos}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,6" />
+                  <pc:Nota Tipo="Info">
+                    <TextBlock Text="{Binding DevueltoConsejo}" TextWrapping="Wrap" />
+                  </pc:Nota>
+                  <TextBlock Text="{Binding DevueltoN43}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Reintentar en la próxima remesa" Command="{Binding ReintentarCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
+                            ToolTip="Saldrá marcado en la próxima remesa como un intento más" />
+                    <Button Content="Cobrar por otra vía" Command="{Binding OtraViaCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
+                            ToolTip="No vuelve a salir en las remesas; queda pendiente de cobro en la 430 del cliente" />
+                    <Button Content="Abrir la ficha del cliente" Command="{Binding AbrirFichaDevueltoCommand}" Style="{StaticResource Boton.Pequeno}"
+                            ToolTip="Para cambiar el IBAN o revisar el mandato" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </Grid>
         </Grid>
       </DockPanel>

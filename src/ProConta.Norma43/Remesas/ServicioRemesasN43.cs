@@ -87,7 +87,10 @@ public sealed partial class ServicioRemesasN43
         {
             var delMes = await FacturasDelMesAsync(s, idSociedad, l.FechaOperacion);
             if (await RemesaSepaDeLineaAsync(s, idSociedad, l) is { } sepa)
-                return new PropuestaRemesaN43(l, await CandidatasRemesaSepaAsync(s, idSociedad, sepa, delMes), null, TextoRemesaSepa(sepa));
+            {
+                var candidatas = await CandidatasRemesaSepaAsync(s, idSociedad, sepa, delMes);
+                return new PropuestaRemesaN43(l, candidatas, null, TextoRemesaSepa(sepa, candidatas.Count(c => c.Marcada)));
+            }
             return new PropuestaRemesaN43(l, ReglasRemesasN43.ProponerRemesa(l, delMes), null);
         });
     }
@@ -188,11 +191,25 @@ public sealed partial class ServicioRemesasN43
         return await _bd.EjecutarAsync(async s =>
         {
             var remesas = await RemesasAnterioresAsync(s, idSociedad, l);
+            if (idExtractoRemesa is null)
+            {
+                // Recibos SEPA ya marcados como devueltos (a mano o con el fichero del banco) que suman el cargo: vienen elegidos.
+                foreach (var r in remesas)
+                {
+                    var cobrados = await RecibosCobradosAsync(s, idSociedad, r.IdExtracto);
+                    var marcados = await RecibosSepaDevueltosAsync(s, cobrados);
+                    if (marcados.Count > 0 && cobrados.Where(x => marcados.Contains(x.IdLineaRecibo)).Sum(x => x.Importe) == l.Importe)
+                        return new PropuestaDevolucionN43(l, remesas, r, cobrados.Select(x => new CandidataDevolucion(x, marcados.Contains(x.IdLineaRecibo))).ToList(), null);
+                }
+            }
             var remesa = idExtractoRemesa is int id ? remesas.FirstOrDefault(r => r.IdExtracto == id) : remesas.FirstOrDefault();
             if (remesa is null)
                 return new PropuestaDevolucionN43(l, remesas, null, [], new Error("Remesas.SinRemesaAnterior", "No hay ninguna remesa explotada anterior a este movimiento.", l.Rotulo,
                     "Los recibos devueltos se buscan entre los de las remesas explotadas.", "Explota antes la remesa en que se cobraron (menú contextual, «Explotar remesa…»)."));
             var recibos = await RecibosCobradosAsync(s, idSociedad, remesa.IdExtracto);
+            var sepa = await RecibosSepaDevueltosAsync(s, recibos);
+            if (sepa.Count > 0 && recibos.Where(x => sepa.Contains(x.IdLineaRecibo)).Sum(x => x.Importe) == l.Importe)
+                return new PropuestaDevolucionN43(l, remesas, remesa, recibos.Select(x => new CandidataDevolucion(x, sepa.Contains(x.IdLineaRecibo))).ToList(), null);
             return new PropuestaDevolucionN43(l, remesas, remesa, ReglasRemesasN43.ProponerDevolucion(l.Importe, recibos), null);
         });
     }
@@ -251,6 +268,7 @@ public sealed partial class ServicioRemesasN43
                 await ImputarAsync(s, l.Id, identidad, l.Sentido, l.Importe, OrigenDevolucion, ReglasRemesasN43.ConceptoRecibo(r.Factura, devolucion: true));
                 if (!await CobrosFacturasN43.RegistrarDevolucionAsync(s, r.Factura.Id, r.IdLineaRecibo, l.Id))
                     throw new InvalidOperationException($"El recibo de la factura {r.Factura.Numero} dejó de estar cobrado durante la conciliación.");
+                await AnotarDevolucionSepaAsync(s, r.Factura.Id, r.IdLineaRecibo, l.Id, l.FechaOperacion);
                 return new ResultadoRemesaN43(null, [], $"{l.Rotulo} conciliado con la factura {r.Factura.Numero}: va a la cuenta del cliente y la factura queda pendiente de cobro.", null);
             }
 
@@ -259,8 +277,11 @@ public sealed partial class ServicioRemesasN43
             var (idExtracto, ids) = await EscribirDesgloseAsync(s, idSociedad, l, ficticia.Id, devolucion: true,
                 recibos.Select(r => (r.Recibo.Factura, r.Recibo.Importe, r.Identidad)).ToList(), actor);
             for (var i = 0; i < ids.Count; i++)
+            {
                 if (!await CobrosFacturasN43.RegistrarDevolucionAsync(s, recibos[i].Recibo.Factura.Id, recibos[i].Recibo.IdLineaRecibo, ids[i]))
                     throw new InvalidOperationException($"El recibo de la factura {recibos[i].Recibo.Factura.Numero} dejó de estar cobrado durante la conciliación.");
+                await AnotarDevolucionSepaAsync(s, recibos[i].Recibo.Factura.Id, recibos[i].Recibo.IdLineaRecibo, ids[i], l.FechaOperacion);
+            }
             await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenDevolucion);
             return new ResultadoRemesaN43(idExtracto, ids,
                 $"{l.Rotulo} conciliado con {ids.Count} facturas devueltas, desglosado en «{ficticia.Nombre}»; las facturas quedan pendientes de cobro.", null);
@@ -312,7 +333,11 @@ public sealed partial class ServicioRemesasN43
                     }
                 }
                 foreach (var (f, h) in cobros) await CobrosFacturasN43.QuitarCobroAsync(s, f, h);
-                foreach (var (f, h) in devoluciones) await CobrosFacturasN43.QuitarDevolucionAsync(s, f, h);
+                foreach (var (f, h) in devoluciones)
+                {
+                    await CobrosFacturasN43.QuitarDevolucionAsync(s, f, h);
+                    await QuitarDevolucionSepaAsync(s, f, h);
+                }
                 await ReabrirRemesaSepaAsync(s, l.Id);
                 await s.EjecutarAsync($"UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE Estado <> 'DESCARTADA' AND IdLineaExtractoBancario IN ({lista})");
                 var idLote = Convert.ToInt32(await s.EscalarAsync("SELECT IdLoteImportacionBancaria FROM ExtractosBancarios WHERE IdExtractoBancario = ?", idExtracto), CultureInfo.InvariantCulture);
@@ -336,9 +361,12 @@ public sealed partial class ServicioRemesasN43
                 return ResultadoRemesaN43.Fallo(new Error("Remesas.Contabilizada", "La devolución ya está contabilizada.", l.Rotulo, "Su asiento lleva la cuenta del cliente.",
                     "Deshaz antes su asiento («Deshacer contabilización») y vuelve a intentarlo."));
             foreach (var f in devueltas)
+            {
                 if (!await CobrosFacturasN43.QuitarDevolucionAsync(s, f, l.Id))
                     return ResultadoRemesaN43.Fallo(new Error("Remesas.DevueltaRecobrada", $"La factura {await NumeroAsync(s, f)} se volvió a cobrar después de esta devolución.", l.Rotulo,
                         null, "Deshaz antes ese cobro y vuelve a intentarlo."));
+                await QuitarDevolucionSepaAsync(s, f, l.Id);
+            }
             await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA' AND Origen = ?", l.Id, OrigenDevolucion);
             return new ResultadoRemesaN43(null, [], $"Deshecha: {l.Rotulo} queda sin cuenta; ponle la suya con «Reasignar por palabras clave» o «Asignar cuenta…».", null);
         });

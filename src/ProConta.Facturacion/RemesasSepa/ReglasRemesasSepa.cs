@@ -46,10 +46,19 @@ public static class EstadosRemesaSepa
 /// <param name="EnOtraRemesa">Número de la remesa generada o enviada en que ya está con un recibo pendiente; null si no está en ninguna.</param>
 /// <param name="IdTercero">Tercero del cliente, para abrir su ficha.</param>
 /// <param name="MarcaCobrada">Si está marcada a mano como ya cobrada, cuándo y quién («el 12/12/2026 por Ronald»); null si no.</param>
+/// <param name="Devolucion">Si su último recibo de una remesa se devolvió: motivo, IBAN al que se giró y decisión; null si no.</param>
 public sealed record FacturaSepa(int IdFactura, string Numero, DateTime Fecha, decimal Importe, int? DiaDePago, int IdCliente, string Cliente, string? Subcuenta,
-    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0, string? MarcaCobrada = null)
+    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0, string? MarcaCobrada = null, DevolucionAnterior? Devolucion = null)
 {
     public bool Reintento => Intento > 1;
+}
+
+/// <summary>Último recibo devuelto de una factura: con qué motivo, a qué IBAN se giró y qué se ha decidido hacer.</summary>
+public sealed record DevolucionAnterior(string? Motivo, string Iban, string? Decision)
+{
+    public MotivoDevolucionSepa? DatosMotivo => MotivosDevolucionSepa.Buscar(Motivo);
+    /// <summary>Viene marcada para la próxima remesa: decidido reintentar o, sin decidir, el motivo se suele cobrar al reintentar (o no hay motivo).</summary>
+    public bool Proponer => Decision == DecisionesDevolucionSepa.Reintentar || (Decision is null && (DatosMotivo?.Reintentable ?? true));
 }
 
 /// <summary>Factura propuesta en «Nueva remesa»: su día de cargo, su mandato y, si no se puede girar, por qué y cómo se arregla.</summary>
@@ -178,9 +187,20 @@ public static class ReglasRemesasSepa
             if (!f.Reintento && f.MarcaCobrada is null && hasta is { } h && venc > h.Date) continue;
             mandatos.TryGetValue(f.IdCliente, out var m);
             var (bloqueo, arreglo, aviso) = Evaluar(f, m, fechaCargo);
-            r.Add(new CandidataSepa(f, venc, m, bloqueo, arreglo, aviso, bloqueo is null));
+            r.Add(new CandidataSepa(f, venc, m, bloqueo, arreglo, aviso, bloqueo is null && Proponer(f, m)));
         }
         return r.OrderBy(c => c.Factura.Reintento).ThenBy(c => c.Vencimiento).ThenBy(c => c.Factura.Numero, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Si una factura devuelta viene marcada: decidido reintentar, o sin decidir con un motivo que se suele cobrar al reintentar, o
+    /// devuelta por la cuenta y el cliente ya tiene otro IBAN. Las no devueltas, siempre.
+    /// </summary>
+    private static bool Proponer(FacturaSepa f, MandatoSepaGuardado? m)
+    {
+        if (f.Devolucion is not { } d || d.Proponer) return true;
+        var iban = f.IbanCliente is { Length: > 0 } i ? i : m?.Iban;
+        return d.Decision is null && d.DatosMotivo is { CuentaNueva: true } && !string.Equals(Ibanes.Normalizar(d.Iban), Ibanes.Normalizar(iban), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Por qué no se puede girar la factura (y cómo se arregla) o qué avisar.</summary>
@@ -203,12 +223,23 @@ public static class ReglasRemesasSepa
             return ("El IBAN del cliente no es válido.", "Corrígelo en su ficha (Roles › Cliente).", null);
         if (m.Tipo == ValoresMandatoSepa.Unico && m.FechaUltimoCargo is not null)
             return ($"El mandato {m.Referencia} es de pago único y ya se usó.", "Dale a firmar un mandato periódico.", null);
+        if (f.Devolucion is { DatosMotivo: { } motivo } dev)
+        {
+            if (motivo.Codigo == "MD07")
+                return ($"Devuelto con {motivo.Codigo} «{motivo.Texto}».", "No se vuelve a girar: en «Recibos devueltos», márcalo «Cobrar por otra vía».", null);
+            if (motivo.CuentaNueva && string.Equals(Ibanes.Normalizar(dev.Iban), Ibanes.Normalizar(iban), StringComparison.OrdinalIgnoreCase))
+                return ($"Devuelto con {motivo.Codigo} «{motivo.Texto}»: falta la cuenta nueva del cliente.",
+                    "Escribe el IBAN nuevo en su ficha (Roles › Cliente) o, si no lo va a tener, márcalo «Cobrar por otra vía» en «Recibos devueltos».", null);
+        }
         string? aviso = null;
         if (!string.Equals(iban, m.Iban, StringComparison.OrdinalIgnoreCase))
             aviso = "IBAN cambiado desde el mandato: irá con la marca de modificación.";
         else if (m.OrigenFechaFirma is ValoresMandatoSepa.Contrato or ValoresMandatoSepa.Factura)
             aviso = $"Fecha de firma estimada ({ValoresMandatoSepa.TextoOrigen(m.OrigenFechaFirma)}).";
-        if (f.Reintento) aviso = $"Reintento: intento {f.Intento}." + (aviso is null ? "" : " " + aviso);
+        if (f.Reintento)
+            aviso = $"Reintento: intento {f.Intento}." +
+                (f.Devolucion?.DatosMotivo is { } mot ? $" Devuelto con {mot.Codigo} «{mot.Texto}»." + (f.Devolucion.Proponer ? "" : $" {mot.Consejo}") : "") +
+                (aviso is null ? "" : " " + aviso);
         return (null, null, aviso);
     }
 
