@@ -4,14 +4,20 @@ using ProConta.Norma43.Lineas;
 
 namespace ProConta.Norma43.Remesas;
 
-/// <summary>Remesa SEPA emitida desde ProContaVF que puede ser la de una línea N43: su número y las facturas de sus recibos pendientes.</summary>
-public sealed record RemesaSepaEmitida(int Id, string Numero, DateTime FechaCargo, decimal Importe, IReadOnlyList<int> Facturas);
+/// <summary>
+/// Remesa SEPA emitida desde ProContaVF que puede ser la de una línea N43: su número y las facturas que cobra la línea. Si el banco
+/// abona el total (lo normal), entran también los recibos marcados como devueltos antes del cargo: su devolución llega después como
+/// cargo aparte. Si abona el total menos los devueltos (<paramref name="Neto"/>), solo los no devueltos.
+/// </summary>
+public sealed record RemesaSepaEmitida(int Id, string Numero, DateTime FechaCargo, decimal Importe, IReadOnlyList<int> Facturas, bool Neto = false);
 
 /// <summary>
 /// Enlace con las remesas SEPA emitidas (facturacion/remesas-sepa, derivado en norma43/remesas 2026-12-12): con una remesa emitida
-/// la explosión deja de adivinar. Una remesa generada o enviada de la misma cuenta bancaria, por el mismo importe y con la fecha de
-/// cargo a ±<see cref="DiasRemesaSepa"/> días del abono es la de la línea: la propuesta marca exactamente sus facturas; al explotar,
-/// la remesa queda CARGADA y sus recibos COBRADOS con su línea; deshacer la explosión la devuelve a ENVIADA.
+/// la explosión deja de adivinar. Una remesa generada o enviada de la misma cuenta bancaria, por el mismo importe (o por ese importe
+/// menos sus recibos ya marcados como devueltos) y con la fecha de cargo a ±<see cref="DiasRemesaSepa"/> días del abono es la de la
+/// línea: la propuesta marca exactamente sus facturas; al explotar, la remesa queda CARGADA y sus recibos COBRADOS con su línea (los
+/// marcados como devueltos siguen devueltos, con su línea de cobro); deshacer la explosión la devuelve a ENVIADA. Al conciliar la línea
+/// de una devolución, los recibos marcados como devueltos vienen ya elegidos y quedan con su línea de devolución.
 /// </summary>
 public sealed partial class ServicioRemesasN43
 {
@@ -23,14 +29,20 @@ public sealed partial class ServicioRemesasN43
     {
         if (l.IdCuentaBancaria is not int cuenta) return null;
         var remesas = await s.ConsultarAsync(
-            "SELECT IdRemesaSEPA, Numero, FechaCargo, Importe FROM RemesasSEPA WHERE IdSociedad = ? AND Estado IN ('GENERADA', 'ENVIADA') AND IdCuentaBancaria = ? " +
-            "AND Importe = ? AND LineaN43 IS NULL",
-            f => (Id: f.Entero("IdRemesaSEPA"), Numero: f.Texto("Numero") ?? "", Fecha: f.Fecha("FechaCargo").Date, Importe: f.Decimal("Importe")), idSociedad, cuenta, l.Importe);
-        var r = remesas.Where(x => Math.Abs((x.Fecha - l.FechaOperacion.Date).TotalDays) <= DiasRemesaSepa)
-            .OrderBy(x => Math.Abs((x.Fecha - l.FechaOperacion.Date).TotalDays)).ThenBy(x => x.Id).FirstOrDefault();
-        if (r.Numero is null or "") return null;
-        var facturas = await s.ConsultarAsync("SELECT IdFactura FROM RecibosSEPA WHERE IdRemesaSEPA = ? AND Estado = 'PENDIENTE'", f => f.Entero("IdFactura"), r.Id);
-        return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, r.Importe, facturas);
+            "SELECT IdRemesaSEPA, Numero, FechaCargo, Importe FROM RemesasSEPA WHERE IdSociedad = ? AND Estado IN ('GENERADA', 'ENVIADA') AND IdCuentaBancaria = ? AND LineaN43 IS NULL",
+            f => (Id: f.Entero("IdRemesaSEPA"), Numero: f.Texto("Numero") ?? "", Fecha: f.Fecha("FechaCargo").Date, Importe: f.Decimal("Importe")), idSociedad, cuenta);
+        foreach (var r in remesas.Where(x => Math.Abs((x.Fecha - l.FechaOperacion.Date).TotalDays) <= DiasRemesaSepa)
+                     .OrderBy(x => Math.Abs((x.Fecha - l.FechaOperacion.Date).TotalDays)).ThenBy(x => x.Id))
+        {
+            var recibos = await s.ConsultarAsync("SELECT IdFactura, Importe, Estado FROM RecibosSEPA WHERE IdRemesaSEPA = ? AND Estado IN ('PENDIENTE', 'DEVUELTO') AND LineaN43 IS NULL",
+                f => (Factura: f.Entero("IdFactura"), Importe: f.Decimal("Importe"), Devuelto: f.Texto("Estado") == "DEVUELTO"), r.Id);
+            if (r.Importe == l.Importe)
+                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, r.Importe, recibos.Select(x => x.Factura).ToList());
+            var netos = recibos.Where(x => !x.Devuelto).ToList();
+            if (netos.Count > 0 && netos.Count < recibos.Count && netos.Sum(x => x.Importe) == l.Importe)
+                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, l.Importe, netos.Select(x => x.Factura).ToList(), Neto: true);
+        }
+        return null;
     }
 
     /// <summary>
@@ -51,29 +63,72 @@ public sealed partial class ServicioRemesasN43
     }
 
     /// <summary>
-    /// Tras explotar la línea: si casa con una remesa emitida y todas sus facturas pendientes se han cobrado con ella, la remesa queda
-    /// CARGADA con la línea y sus recibos COBRADOS, cada uno con su línea de recibo.
+    /// Tras explotar la línea: si casa con una remesa emitida y todas sus facturas se han cobrado con ella, la remesa queda CARGADA con
+    /// la línea y sus recibos COBRADOS, cada uno con su línea de recibo; los marcados como devueltos siguen DEVUELTOS, con su línea.
     /// </summary>
     private static async Task<string?> CerrarRemesaSepaAsync(ISesionDatos s, string idSociedad, LineaN43 l, IReadOnlyDictionary<int, int> lineaPorFactura)
     {
         if (await RemesaSepaDeLineaAsync(s, idSociedad, l) is not { } r || r.Facturas.Count == 0 || !r.Facturas.All(lineaPorFactura.ContainsKey)) return null;
         await s.EjecutarAsync("UPDATE RemesasSEPA SET Estado = 'CARGADA', LineaN43 = ? WHERE IdRemesaSEPA = ?", l.Id, r.Id);
         foreach (var f in r.Facturas)
+        {
             await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'COBRADO', LineaN43 = ? WHERE IdRemesaSEPA = ? AND IdFactura = ? AND Estado = 'PENDIENTE'", lineaPorFactura[f], r.Id, f);
+            await s.EjecutarAsync("UPDATE RecibosSEPA SET LineaN43 = ? WHERE IdRemesaSEPA = ? AND IdFactura = ? AND Estado = 'DEVUELTO' AND LineaN43 IS NULL", lineaPorFactura[f], r.Id, f);
+        }
         return r.Numero;
     }
 
-    /// <summary>Al deshacer la explosión de la línea: su remesa emitida vuelve a ENVIADA y sus recibos cobrados a PENDIENTE.</summary>
+    /// <summary>Al deshacer la explosión de la línea: su remesa emitida vuelve a ENVIADA, sus recibos cobrados a PENDIENTE y los devueltos pierden su línea de cobro.</summary>
     private static async Task ReabrirRemesaSepaAsync(ISesionDatos s, int idLinea)
     {
         var ids = await s.ConsultarAsync("SELECT IdRemesaSEPA FROM RemesasSEPA WHERE LineaN43 = ?", f => f.Entero("IdRemesaSEPA"), idLinea);
         foreach (var id in ids)
         {
             await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'PENDIENTE', LineaN43 = NULL WHERE IdRemesaSEPA = ? AND Estado = 'COBRADO'", id);
+            await s.EjecutarAsync("UPDATE RecibosSEPA SET LineaN43 = NULL WHERE IdRemesaSEPA = ? AND Estado = 'DEVUELTO'", id);
             await s.EjecutarAsync("UPDATE RemesasSEPA SET Estado = 'ENVIADA', LineaN43 = NULL WHERE IdRemesaSEPA = ?", id);
         }
     }
 
-    private static string TextoRemesaSepa(RemesaSepaEmitida r) => string.Create(CultureInfo.GetCultureInfo("es-ES"),
-        $"Casa con la remesa {r.Numero} emitida desde ProContaVF (cargo del {r.FechaCargo:dd/MM/yyyy}, {r.Importe:N2} €): vienen marcados exactamente sus {r.Facturas.Count} recibos.");
+    /// <summary>
+    /// Líneas de recibo (de las cobradas por <paramref name="recibos"/>) cuyo recibo SEPA está marcado como devuelto y aún sin su línea
+    /// de devolución: son las que se proponen al conciliar una devolución.
+    /// </summary>
+    private static async Task<IReadOnlySet<int>> RecibosSepaDevueltosAsync(ISesionDatos s, IReadOnlyList<ReciboCobrado> recibos)
+    {
+        var r = new HashSet<int>();
+        if (recibos.Count == 0) return r;
+        var lista = ConsultaLineasN43.Lista(recibos.Select(x => x.IdLineaRecibo));
+        foreach (var id in await s.ConsultarAsync($"SELECT LineaN43 FROM RecibosSEPA WHERE Estado = 'DEVUELTO' AND LineaN43Devolucion IS NULL AND LineaN43 IN ({lista})", f => f.Entero("LineaN43")))
+            r.Add(id);
+        return r;
+    }
+
+    /// <summary>
+    /// Al conciliar la devolución: el recibo SEPA cobrado por <paramref name="idLineaCobro"/> queda con su línea de devolución; si no
+    /// estaba marcado como devuelto (la devolución solo ha llegado por N43), se marca con esa fecha y sin motivo.
+    /// </summary>
+    private static async Task AnotarDevolucionSepaAsync(ISesionDatos s, int idFactura, int idLineaCobro, int idLineaDevolucion, DateTime fecha)
+    {
+        if (await s.EjecutarAsync("UPDATE RecibosSEPA SET LineaN43Devolucion = ? WHERE IdFactura = ? AND LineaN43 = ? AND Estado = 'DEVUELTO' AND LineaN43Devolucion IS NULL",
+                idLineaDevolucion, idFactura, idLineaCobro) > 0) return;
+        await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'DEVUELTO', LineaN43Devolucion = ?, FechaDevolucion = ?, OrigenDevolucion = 'N43' WHERE IdFactura = ? AND LineaN43 = ? AND Estado = 'COBRADO'",
+            idLineaDevolucion, fecha.Date, idFactura, idLineaCobro);
+    }
+
+    /// <summary>Al deshacer la conciliación de la devolución: el recibo SEPA pierde su línea de devolución; si solo se supo por N43, vuelve a cobrado.</summary>
+    private static async Task QuitarDevolucionSepaAsync(ISesionDatos s, int idFactura, int idLineaDevolucion)
+    {
+        await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'COBRADO', LineaN43Devolucion = NULL, FechaDevolucion = NULL, OrigenDevolucion = NULL, MotivoDevolucion = NULL, Decision = NULL " +
+            "WHERE IdFactura = ? AND LineaN43Devolucion = ? AND OrigenDevolucion = 'N43'", idFactura, idLineaDevolucion);
+        await s.EjecutarAsync("UPDATE RecibosSEPA SET LineaN43Devolucion = NULL WHERE IdFactura = ? AND LineaN43Devolucion = ?", idFactura, idLineaDevolucion);
+    }
+
+    private static string TextoRemesaSepa(RemesaSepaEmitida r, int marcadas) =>
+        string.Create(CultureInfo.GetCultureInfo("es-ES"),
+            $"Casa con la remesa {r.Numero} emitida desde ProContaVF (cargo del {r.FechaCargo:dd/MM/yyyy}, {r.Importe:N2} €): vienen marcados exactamente sus {r.Facturas.Count} recibos") +
+        (r.Neto ? ", sin los marcados como devueltos, que el banco no ha abonado." : ".") +
+        (marcadas < r.Facturas.Count
+            ? $" Atención: {r.Facturas.Count - marcadas} de sus facturas siguen cobradas por un recibo anterior cuya devolución no se ha conciliado: concilia antes la línea de esa devolución («Conciliar facturas devueltas…») y vuelve a abrir esta remesa."
+            : "");
 }

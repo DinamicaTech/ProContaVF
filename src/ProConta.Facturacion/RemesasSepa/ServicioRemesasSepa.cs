@@ -44,7 +44,7 @@ public sealed record RemesaGuardada(int Id, string Numero, int Recibos, decimal 
 /// las devueltas, genera el fichero pain.008.001.08 con los mandatos guardados, y lleva la vida de la remesa (borrador, generada,
 /// enviada; la cierra la explosión de su línea N43, norma43/remesas).
 /// </summary>
-public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
+public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
 {
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
     private readonly IReloj _reloj = reloj ?? RelojSistema.Instancia;
@@ -396,7 +396,7 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
             "FROM (((Facturas AS f INNER JOIN SociedadesEjercicios AS se ON f.IdSociedadEjercicio = se.IdSociedadEjercicio) INNER JOIN FormasPago AS fp ON f.FormaDePago = fp.Id) " +
             "LEFT JOIN SeriesFacturacion AS sf ON f.IdSerie = sf.IdSerie) LEFT JOIN Clientes AS c ON f.IdCliente = c.IdCliente " +
             "WHERE se.IdSociedad = ? AND fp.SEPA = True AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 4) AND f.ImporteTotal > 0 AND f.IdCliente IS NOT NULL " +
-            "AND (f.LineaN43 IS NULL OR f.LineaN43 = 0 OR f.LineaN43Devolucion > 0)",
+            "AND (f.LineaN43 IS NULL OR f.LineaN43 = 0 OR f.LineaN43Devolucion > 0 OR f.IdFactura IN (SELECT IdFactura FROM RecibosSEPA WHERE Estado = 'DEVUELTO'))",
             f => (Id: f.Entero("IdFactura"), Numero: NumeroFactura(f), Fecha: f.Fecha("FechaFactura").Date, Importe: f.Decimal("ImporteTotal"), Dia: f.EnteroNulo("DiaDePago"),
                 Cliente: f.Entero("IdCliente"), Nombre: Cliente(f), Iban: Ibanes.Normalizar(f.Texto("IBAN")), Tercero: f.EnteroNulo("IdTercero") ?? 0), idSociedad);
         var intentos = await CobrosFacturasN43.IntentosPendientesAsync(s, filas.Select(f => f.Id).ToList(), conMarcadas);
@@ -416,10 +416,27 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
                      "INNER JOIN SociedadesEjercicios AS se ON cc.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE ccs.IdSociedad = ? AND se.IdSociedad = ? AND ccs.Clase = 'CLIENTE' ORDER BY se.Ejercicio",
                      f => (Id: f.Entero("IdCliente"), Codigo: f.Texto("Codigo") ?? ""), idSociedad, idSociedad))
             subcuentas[x.Id] = x.Codigo;
-        return filas.Where(f => intentos.ContainsKey(f.Id))
-            .Select(f => new FacturaSepa(f.Id, f.Numero, f.Fecha, f.Importe, f.Dia, f.Cliente, f.Nombre, subcuentas.GetValueOrDefault(f.Cliente), f.Iban, intentos[f.Id],
-                vivas.GetValueOrDefault(f.Id), f.Tercero, marcas.GetValueOrDefault(f.Id)))
-            .ToList();
+        // Último recibo de cada factura en una remesa emitida: si se devolvió, la factura se puede volver a girar aunque la devolución aún
+        // no se haya conciliado con su línea N43 (propietario 2026-12-12), salvo que se haya decidido cobrarla por otra vía.
+        var ultimos = (await s.ConsultarAsync("SELECT r.IdReciboSEPA, r.IdFactura, r.Estado, r.Intento, r.MotivoDevolucion, r.Decision, r.Iban FROM RecibosSEPA AS r " +
+                "INNER JOIN RemesasSEPA AS m ON r.IdRemesaSEPA = m.IdRemesaSEPA WHERE m.IdSociedad = ? AND m.Estado <> ?",
+                f => (Id: f.Entero("IdReciboSEPA"), Factura: f.Entero("IdFactura"), Estado: f.Texto("Estado") ?? "", Intento: f.Entero("Intento"), Motivo: f.Texto("MotivoDevolucion"),
+                    Decision: f.Texto("Decision"), Iban: f.Texto("Iban") ?? ""), idSociedad, EstadosRemesaSepa.Borrador))
+            .GroupBy(x => x.Factura).ToDictionary(g => g.Key, g => g.MaxBy(x => x.Id));
+        var marcadas = (await s.ConsultarAsync("SELECT IdFactura FROM FacturasMarcadasCobradas", f => f.Entero("IdFactura"))).ToHashSet();
+        var r = new List<FacturaSepa>();
+        foreach (var f in filas)
+        {
+            var u = ultimos.GetValueOrDefault(f.Id);
+            var devuelta = u.Estado == EstadosRemesaSepa.ReciboDevuelto;
+            if (devuelta && u.Decision == DecisionesDevolucionSepa.OtraVia) continue;
+            if (marcadas.Contains(f.Id) && !conMarcadas) continue;
+            var intento = Math.Max(intentos.GetValueOrDefault(f.Id), devuelta ? u.Intento + 1 : 0);
+            if (intento == 0) continue;
+            r.Add(new FacturaSepa(f.Id, f.Numero, f.Fecha, f.Importe, f.Dia, f.Cliente, f.Nombre, subcuentas.GetValueOrDefault(f.Cliente), f.Iban, intento,
+                vivas.GetValueOrDefault(f.Id), f.Tercero, marcas.GetValueOrDefault(f.Id), devuelta ? new DevolucionAnterior(u.Motivo, u.Iban, u.Decision) : null));
+        }
+        return r;
     }
 
     /// <summary>Datos del fichero de una remesa guardada; null si falta el acreedor o la cuenta.</summary>

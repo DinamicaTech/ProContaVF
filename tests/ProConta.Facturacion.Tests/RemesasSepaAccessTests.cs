@@ -47,6 +47,8 @@ public sealed class RemesasSepaAccessTests : IDisposable
     }
 
     private ServicioRemesasSepa Servicio => new(Bd, new Reloj(new DateTime(2026, 12, 1, 10, 0, 0)));
+    /// <summary>El servicio unos días después del cargo, cuando llegan las devoluciones.</summary>
+    private ServicioRemesasSepa Despues => new(Bd, new Reloj(new DateTime(2026, 12, 10, 10, 0, 0)));
 
     private Task<T> ValorAsync<T>(string sql, params object?[] p) => Bd.EjecutarAsync(async s => (T)Convert.ChangeType((await s.EscalarAsync(sql, p))!, typeof(T), CultureInfo.InvariantCulture));
 
@@ -248,5 +250,134 @@ public sealed class RemesasSepaAccessTests : IDisposable
         Assert.Empty(await Servicio.CandidatasAsync("T01", cargo, null));
         Assert.True((await Servicio.VolverABorradorAsync("T01", r.Valor.Id, _actor)).EsCorrecto);
         Assert.Equal(3, (await Servicio.CandidatasAsync("T01", cargo, null)).Count);
+    }
+
+    /// <summary>Mandatos de los dos clientes, remesa de las tres facturas domiciliadas (500 €, cargo el 4/12) generada y enviada.</summary>
+    private async Task<RemesaGuardada> RemesaEnviadaAsync()
+    {
+        await PrepararAsync();
+        var repo = new RepositorioMandatosSepa(Bd);
+        Assert.True((await repo.CrearInicialesAsync("T01", await repo.ProponerInicialesAsync("T01"), _actor)).EsCorrecto);
+        var cargo = new DateTime(2026, 12, 4);
+        var ids = (await Servicio.CandidatasAsync("T01", cargo, null)).Select(c => c.Factura.IdFactura).ToList();
+        var r = await Servicio.GenerarAsync("T01", new PeticionRemesaSepa(null, _cuentaCobro, cargo, ids), Path.Combine(_carpeta, "remesa.xml"), _actor);
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores.Select(e => e.TextoOperador())));
+        Assert.True((await Servicio.MarcarEnviadaAsync("T01", r.Valor.Id, _actor)).EsCorrecto);
+        return r.Valor;
+    }
+
+    private Task<string> IdentificadorAsync(string factura) =>
+        ValorAsync<string>("SELECT IdentificadorRecibo FROM RecibosSEPA WHERE IdFactura = ?", _facturas[factura]);
+
+    private async Task<int> ImportarN43Async(params Mov[] movs)
+    {
+        var bytes = new FicheroSintetico().Cuenta("0049", "1500", "0012345678", movs[0].Fecha, movs[^1].Fecha, 1000m, "EMPRESA FICTICIA", movs).Bytes();
+        Assert.Equal(VeredictoImportacion.Importable, (await new ServicioImportacionN43(Bd).ImportarAsync(_ctx, bytes, $"n43-{movs[0].Fecha:yyyyMMdd}.n43", null, _actor)).Veredicto);
+        return await ValorAsync<int>("SELECT MAX(IdLineaExtractoBancario) FROM LineasExtractoBancario");
+    }
+
+    [Fact]
+    public async Task Devolucion_del_fichero_con_la_remesa_enviada_se_reintenta_y_casa_despues_con_el_n43()
+    {
+        var remesa = await RemesaEnviadaAsync();
+        var id2 = await IdentificadorAsync("0002");
+
+        // Fichero del banco antes del N43: una devolución nuestra (S0002, AM04) y una que no es de ProContaVF.
+        var a = await Servicio.AnalizarDevolucionesAsync("T01", RemesasSepaDevolucionesTests.Pain002("10", (id2, 300m, "AM04"), ("OTRO-BANCO-77", 45m, "AC04")));
+        Assert.True(a.Fichero.Leido, a.Fichero.Error);
+        Assert.Equal("S0002", a.AMarcar.Single().Factura);
+        Assert.Contains("No casa", a.Devoluciones.Single(d => d.IdRecibo is null).Resultado, StringComparison.Ordinal);
+        var m = await Despues.MarcarDevueltosAsync("T01", a.AMarcar.Select(d => new DevolucionRecibo(d.IdRecibo!.Value, d.Leida.Fecha!.Value, d.Leida.Motivo!)).ToList(), OrigenesDevolucionSepa.Fichero);
+        Assert.True(m.EsCorrecto);
+        Assert.Equal("Devolucion.YaDevuelto", (await Servicio.MarcarDevueltosAsync("T01", [new DevolucionRecibo(a.AMarcar[0].IdRecibo!.Value, new DateTime(2026, 12, 1), "AM04")],
+            OrigenesDevolucionSepa.Manual)).Errores.Single().Codigo);
+
+        // Sin esperar al N43, la factura vuelve a salir en «Nueva remesa» como intento 2, marcada (AM04 se suele cobrar al reintentar).
+        var cargo = new DateTime(2026, 12, 14);
+        var c = (await Servicio.CandidatasAsync("T01", cargo, null)).Single();
+        Assert.Equal(("S0002", 2, true), (c.Factura.Numero, c.Factura.Intento, c.Marcada));
+        var dev = (await Servicio.DevueltosAsync("T01")).Single();
+        Assert.True(dev.FaltaN43);
+        Assert.Equal(OrigenesDevolucionSepa.Fichero, dev.Origen);
+        // «Cobrar por otra vía» la saca de las remesas; quitar la decisión la devuelve.
+        Assert.True((await Servicio.DecidirAsync("T01", [dev.IdRecibo], DecisionesDevolucionSepa.OtraVia)).EsCorrecto);
+        Assert.Empty(await Servicio.CandidatasAsync("T01", cargo, null));
+        Assert.True((await Servicio.DecidirAsync("T01", [dev.IdRecibo], null)).EsCorrecto);
+        Assert.Single(await Servicio.CandidatasAsync("T01", cargo, null));
+
+        // Llega el N43: el banco abonó la remesa por el total (500) y después cargó la devolución (300).
+        var n43 = new ServicioRemesasN43(Bd);
+        var abono = await ImportarN43Async(new Mov(new DateTime(2026, 12, 4), 500m, false, "REMESA RECIBOS SEPA"));
+        var p = await n43.ProponerRemesaAsync("T01", abono);
+        Assert.Equal(["S0001", "S0002", "S0003"], p!.Candidatas.Where(x => x.Marcada).Select(x => x.Factura.Numero).Order());
+        Assert.True((await n43.ExplotarRemesaAsync("T01", abono, p.Candidatas.Where(x => x.Marcada).Select(x => new ReciboRemesa(x.Factura.Id, x.Factura.Importe)).ToList(), _actor)).Hecho);
+        Assert.Equal(EstadosRemesaSepa.Cargada, await ValorAsync<string>("SELECT Estado FROM RemesasSEPA WHERE IdRemesaSEPA = ?", remesa.Id));
+        Assert.Equal(EstadosRemesaSepa.ReciboDevuelto, await ValorAsync<string>("SELECT Estado FROM RecibosSEPA WHERE IdFactura = ? AND LineaN43 > 0", _facturas["0002"]));
+
+        // La línea de la devolución propone exactamente el recibo marcado, y al conciliarla queda con su línea.
+        var cargoDev = await ImportarN43Async(new Mov(new DateTime(2026, 12, 9), 300m, true, "DEVOLUCION RECIBO"));
+        var pd = await n43.ProponerDevolucionAsync("T01", cargoDev);
+        Assert.Null(pd!.Bloqueo);
+        var marcado = pd.Candidatas.Single(x => x.Marcada);
+        Assert.Equal("S0002", marcado.Recibo.Factura.Numero);
+        Assert.True((await n43.ConciliarDevolucionAsync("T01", cargoDev, [marcado.Recibo.IdLineaRecibo], _actor)).Hecho);
+        Assert.Equal(cargoDev, await ValorAsync<int>("SELECT LineaN43Devolucion FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0002"]));
+        Assert.Equal("Devolucion.ConciliadaN43", (await Servicio.DeshacerDevolucionesAsync("T01", [dev.IdRecibo])).Errores.Single().Codigo);
+
+        // Deshacer la conciliación quita la línea, pero el recibo sigue devuelto (lo dijo el fichero).
+        Assert.True((await n43.DeshacerAsync("T01", cargoDev, _actor)).Hecho);
+        Assert.Equal(0, await ValorAsync<int>("SELECT COUNT(*) FROM RecibosSEPA WHERE LineaN43Devolucion IS NOT NULL"));
+        Assert.Equal(EstadosRemesaSepa.ReciboDevuelto, await ValorAsync<string>("SELECT Estado FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0002"]));
+    }
+
+    [Fact]
+    public async Task Si_el_banco_abona_la_remesa_sin_los_devueltos_casa_igual_y_la_cuenta_cancelada_pide_iban_nuevo()
+    {
+        var remesa = await RemesaEnviadaAsync();
+        var r3 = await ValorAsync<int>("SELECT IdReciboSEPA FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0003"]);
+        Assert.True((await Servicio.MarcarDevueltosAsync("T01", [new DevolucionRecibo(r3, new DateTime(2026, 12, 1), "AC04")], OrigenesDevolucionSepa.Manual)).EsCorrecto);
+
+        // Cuenta cancelada con el mismo IBAN: sale, pero no se puede girar hasta tener la cuenta nueva.
+        var cargo = new DateTime(2026, 12, 14);
+        var c = (await Servicio.CandidatasAsync("T01", cargo, null)).Single();
+        Assert.False(c.Girable);
+        Assert.Contains("cuenta nueva", c.Bloqueo, StringComparison.Ordinal);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Clientes SET IBAN = ? WHERE IBAN = ?", "ES3300491500051234567893", IbanDos));
+        Assert.True((await Servicio.CandidatasAsync("T01", cargo, null)).Single().Girable);
+
+        // El banco abona 421,50 (500 menos el devuelto): casa con la remesa sin ese recibo.
+        var n43 = new ServicioRemesasN43(Bd);
+        var abono = await ImportarN43Async(new Mov(new DateTime(2026, 12, 4), 421.50m, false, "REMESA RECIBOS SEPA"));
+        var p = await n43.ProponerRemesaAsync("T01", abono);
+        Assert.Contains("sin los marcados como devueltos", p!.RemesaSepa, StringComparison.Ordinal);
+        Assert.Equal(["S0001", "S0002"], p.Candidatas.Where(x => x.Marcada).Select(x => x.Factura.Numero).Order());
+        Assert.True((await n43.ExplotarRemesaAsync("T01", abono, p.Candidatas.Where(x => x.Marcada).Select(x => new ReciboRemesa(x.Factura.Id, x.Factura.Importe)).ToList(), _actor)).Hecho);
+        Assert.Equal(EstadosRemesaSepa.Cargada, await ValorAsync<string>("SELECT Estado FROM RemesasSEPA WHERE IdRemesaSEPA = ?", remesa.Id));
+        var dev = (await Servicio.DevueltosAsync("T01")).Single();
+        Assert.False(dev.FaltaN43);
+        Assert.Equal("Devolucion.NoCobrado", (await Servicio.DeshacerDevolucionesAsync("T01", [r3])).Errores.Single().Codigo);
+
+        // Se vuelve a girar en otra remesa: ya no se puede decidir ni deshacer la devolución anterior.
+        var g = await Servicio.GenerarAsync("T01", new PeticionRemesaSepa(null, _cuentaCobro, cargo, [_facturas["0003"]]), Path.Combine(_carpeta, "otra.xml"), _actor);
+        Assert.True(g.EsCorrecto, string.Join(" | ", g.Errores.Select(e => e.TextoOperador())));
+        Assert.Equal(2, await ValorAsync<int>("SELECT Intento FROM RecibosSEPA WHERE IdRemesaSEPA = ?", g.Valor.Id));
+        Assert.Equal(g.Valor.Numero, (await Servicio.DevueltosAsync("T01")).Single().ReintentadoEn);
+        Assert.Equal("Devolucion.Reintentada", (await Servicio.DecidirAsync("T01", [r3], DecisionesDevolucionSepa.OtraVia)).Errores.Single().Codigo);
+    }
+
+    [Fact]
+    public async Task Marcar_a_mano_y_deshacer_con_la_remesa_enviada()
+    {
+        await RemesaEnviadaAsync();
+        var r1 = await ValorAsync<int>("SELECT IdReciboSEPA FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0001"]);
+        Assert.Equal(3, (await Servicio.RecibosParaDevolverAsync("T01")).Count);
+        Assert.Equal("Devolucion.Fecha", (await Servicio.MarcarDevueltosAsync("T01", [new DevolucionRecibo(r1, new DateTime(2026, 12, 2), "AM04")], OrigenesDevolucionSepa.Manual)).Errores.Single().Codigo);
+        Assert.True((await Servicio.MarcarDevueltosAsync("T01", [new DevolucionRecibo(r1, new DateTime(2026, 12, 1), "MD06")], OrigenesDevolucionSepa.Manual)).EsCorrecto);
+        Assert.Equal(2, (await Servicio.RecibosParaDevolverAsync("T01")).Count);
+        // MD06 (reembolso pedido por el cliente) sale sin marcar para la próxima remesa.
+        Assert.False((await Servicio.CandidatasAsync("T01", new DateTime(2026, 12, 14), null)).Single().Marcada);
+        Assert.True((await Servicio.DeshacerDevolucionesAsync("T01", [r1])).EsCorrecto);
+        Assert.Equal(EstadosRemesaSepa.ReciboPendiente, await ValorAsync<string>("SELECT Estado FROM RecibosSEPA WHERE IdReciboSEPA = ?", r1));
+        Assert.Empty(await Servicio.DevueltosAsync("T01"));
     }
 }

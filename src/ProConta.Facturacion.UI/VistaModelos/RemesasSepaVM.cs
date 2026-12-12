@@ -78,6 +78,68 @@ public sealed record VistaRemesasSepa(string Texto, string? Estado, string Ayuda
     public string Cuenta { get; init; } = "";
 }
 
+/// <summary>Recibo de la remesa elegida en «Remesas»; se eligen varios con clic, Ctrl y Mayús para marcarlos como devueltos.</summary>
+public sealed class FilaReciboSepaVM(ReciboSepa r) : ModeloVista, IFilaMarcable
+{
+    private bool _marcado;
+    public ReciboSepa Datos { get; } = r;
+    public bool Marcado { get => _marcado; set => Fijar(ref _marcado, value); }
+    public int Id => Datos.Id;
+    public int IdFactura => Datos.IdFactura;
+    public string Factura => Datos.Factura;
+    public string Cliente => Datos.Cliente;
+    public decimal Importe => Datos.Importe;
+    public int Intento => Datos.Intento;
+    public string ReferenciaMandato => Datos.ReferenciaMandato;
+    public string Iban => Ibanes.Agrupar(Datos.Iban) ?? Datos.Iban;
+    public bool MandatoModificado => Datos.MandatoModificado;
+    public string Identificador => Datos.Identificador;
+    public string TextoEstado => Datos.TextoEstado;
+    public string Motivo => MotivosDevolucionSepa.Buscar(Datos.Motivo)?.TextoCompleto ?? "";
+    public bool Devuelto => Datos.Estado == EstadosRemesaSepa.ReciboDevuelto;
+    public string Linea => $"{Factura} · {Cliente} · {Formatos.Importe(Importe)}";
+}
+
+/// <summary>Recibo devuelto en «Recibos devueltos»: su motivo, por dónde llegó, si falta su línea N43 y qué se hace con él.</summary>
+public sealed class FilaDevueltoSepaVM(ReciboDevueltoSepa r) : ModeloVista, IFilaMarcable
+{
+    private bool _marcado;
+    public ReciboDevueltoSepa Datos { get; } = r;
+    public bool Marcado { get => _marcado; set => Fijar(ref _marcado, value); }
+    public int Id => Datos.IdRecibo;
+    public DateTime FechaOrden => Datos.FechaDevolucion ?? DateTime.MinValue;
+    public string Devuelto => Datos.FechaDevolucion is DateTime f ? Formatos.Fecha(f) : "—";
+    public string Remesa => Datos.Remesa;
+    public string Factura => Datos.Factura;
+    public string Cliente => Datos.Cliente;
+    public decimal Importe => Datos.Importe;
+    public string TextoImporte => Formatos.Importe(Importe);
+    public int Intento => Datos.Intento;
+    public string Motivo => Datos.DatosMotivo?.TextoCompleto ?? "Sin motivo (solo llegó por N43)";
+    public string Origen => OrigenesDevolucionSepa.Texto(Datos.Origen);
+    public string LineaN43 => Datos.TextoN43;
+    public string QueSeHace => Datos.TextoDecision;
+    public bool Vivo => !Datos.Reintentado;
+    public bool PorDecidir => Vivo && Datos.Decision is null;
+    public string Linea => $"{Factura} · {Cliente} · {TextoImporte}";
+}
+
+/// <summary>Vista del rail de «Recibos devueltos».</summary>
+public sealed record VistaDevueltosSepa(string Texto, string Clave, string Ayuda)
+{
+    public string Cuenta { get; init; } = "";
+
+    public bool Incluye(ReciboDevueltoSepa r) => Clave switch
+    {
+        "pend" => !r.Reintentado && r.Decision is null,
+        "reint" => !r.Reintentado && r.Decision == DecisionesDevolucionSepa.Reintentar,
+        "otra" => !r.Reintentado && r.Decision == DecisionesDevolucionSepa.OtraVia,
+        "sinN43" => r.FaltaN43,
+        "hist" => r.Reintentado,
+        _ => true,
+    };
+}
+
 /// <summary>
 /// Pantalla «Remesas SEPA» (facturacion/remesas-sepa, maqueta aprobada 2026-12-12): dos pestañas. «Nueva remesa» propone las facturas
 /// de venta SEPA pendientes de cobro y las devueltas, con su mandato y por qué no se puede girar una, y genera el fichero
@@ -115,7 +177,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         NuevaRemesaCommand = new ComandoDelegado(() => { _idBorrador = null; Pagina = 0; _ = PrepararAsync(); });
 
         // F5 (y «Actualizar»): vuelve a leer la pestaña que se ve; en «Nueva remesa», mandatos e IBAN incluidos (propietario 2026-12-12).
-        RefrescarCommand = new ComandoDelegado(() => _ = Pagina == 0 ? ProponerAsync() : CargarRemesasAsync());
+        RefrescarCommand = new ComandoDelegado(() => _ = Pagina switch { 0 => ProponerAsync(), 1 => CargarRemesasAsync(), _ => CargarDevueltosAsync() });
         EnviadaCommand = new ComandoDelegado(() => _ = AccionAsync(r => _servicio.MarcarEnviadaAsync(Sociedad, r.Id, _modulo.Servicios.Actor), $"marcada como enviada"),
             () => RemesaActiva?.Datos.Estado == EstadosRemesaSepa.Generada);
         VolverBorradorCommand = new ComandoDelegado(() => _ = VolverABorradorAsync(),
@@ -126,6 +188,27 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         VerFicheroCommand = new ComandoDelegado(() => { if (RemesaActiva?.Datos.Fichero is { } f) _modulo.Dialogos.MostrarEnCarpeta(f); },
             () => !string.IsNullOrEmpty(RemesaActiva?.Datos.Fichero));
         AbrirFacturaReciboCommand = new ComandoDelegado(() => { if (ReciboActivo is { } r) _modulo.AbrirFactura(r.IdFactura); }, () => ReciboActivo is not null);
+        MarcarDevueltoReciboCommand = new ComandoDelegado(() => _ = MarcarDevueltosAsync(RecibosElegidos.Select(r => (r.Id, r.Linea)).ToList()),
+            () => !_ocupado && RemesaActiva?.Datos.Estado is EstadosRemesaSepa.Generada or EstadosRemesaSepa.Enviada or EstadosRemesaSepa.Cargada
+                && RecibosElegidos.Count > 0 && RecibosElegidos.All(r => !r.Devuelto));
+        DeshacerDevolucionReciboCommand = new ComandoDelegado(() => _ = DeshacerDevolucionesAsync(RecibosElegidos.Select(r => (r.Id, r.Linea)).ToList()),
+            () => !_ocupado && RecibosElegidos.Count > 0 && RecibosElegidos.All(r => r.Devuelto));
+
+        VistasDevueltos = [new("Pendientes de decidir", "pend", "Devueltos que aún no has decidido si se reintentan o se cobran por otra vía"),
+            new("Para reintentar", "reint", "Saldrán en la próxima remesa"), new("Cobrar por otra vía", "otra", "No vuelven a salir en las remesas; quedan pendientes en la 430 del cliente"),
+            new("Sin línea N43 todavía", "sinN43", "Aún no se ha conciliado la línea N43 de la devolución: al hacerlo, estos recibos vendrán ya elegidos"),
+            new("Ya reintentados", "hist", "Facturas que ya se han vuelto a girar en otra remesa"), new("Todos", "todas", "Todos los recibos devueltos")];
+        _vistaDevueltos = VistasDevueltos[0];
+        ImportarDevolucionesCommand = new ComandoDelegado(() => _ = ImportarDevolucionesAsync(), () => !_ocupado);
+        MarcarDevolucionCommand = new ComandoDelegado(() => _ = ElegirYMarcarDevolucionAsync(), () => !_ocupado);
+        ReintentarCommand = new ComandoDelegado(() => _ = DecidirAsync(DecisionesDevolucionSepa.Reintentar), () => !_ocupado && DevueltosElegidos.Count > 0 && DevueltosElegidos.All(d => d.Vivo));
+        OtraViaCommand = new ComandoDelegado(() => _ = DecidirAsync(DecisionesDevolucionSepa.OtraVia), () => !_ocupado && DevueltosElegidos.Count > 0 && DevueltosElegidos.All(d => d.Vivo));
+        QuitarDecisionCommand = new ComandoDelegado(() => _ = DecidirAsync(null),
+            () => !_ocupado && DevueltosElegidos.Count > 0 && DevueltosElegidos.All(d => d.Vivo) && DevueltosElegidos.Any(d => d.Datos.Decision is not null));
+        DeshacerDevolucionCommand = new ComandoDelegado(() => _ = DeshacerDevolucionesAsync(DevueltosElegidos.Select(d => (d.Id, d.Linea)).ToList()),
+            () => !_ocupado && DevueltosElegidos.Count > 0);
+        AbrirFichaDevueltoCommand = new ComandoDelegado(() => { if (DevueltoActivo?.Datos.IdTercero is int t and > 0) _modulo.AbrirFichaTercero(t); }, () => DevueltoActivo?.Datos.IdTercero > 0);
+        AbrirFacturaDevueltoCommand = new ComandoDelegado(() => { if (DevueltoActivo is { } d) _modulo.AbrirFactura(d.Datos.IdFactura); }, () => DevueltoActivo is not null);
     }
 
     private string Sociedad => _modulo.Servicios.Trabajo.IdSociedad;
@@ -143,8 +226,17 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     public void Descartar() { }
     public void AlCerrar() => _modulo.RemesasSepaCerrado();
 
-    /// <summary>0: «Nueva remesa»; 1: «Remesas».</summary>
-    public int Pagina { get => _pagina; set { if (Fijar(ref _pagina, value) && value == 1) _ = CargarRemesasAsync(); } }
+    /// <summary>0: «Nueva remesa»; 1: «Remesas»; 2: «Recibos devueltos».</summary>
+    public int Pagina
+    {
+        get => _pagina;
+        set
+        {
+            if (!Fijar(ref _pagina, value)) return;
+            if (value == 1) _ = CargarRemesasAsync();
+            else if (value == 2) _ = CargarDevueltosAsync();
+        }
+    }
 
     private bool _ocupado;
     private bool Ocupado { get => _ocupado; set { _ocupado = value; Avisar(nameof(TextoOcupado)); } }
@@ -446,12 +538,13 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     private List<FilaRemesaSepaVM> _remesas = [];
     private VistaRemesasSepa _vistaElegida;
     private FilaRemesaSepaVM? _remesaActiva;
-    private ReciboSepa? _reciboActivo;
+    private FilaReciboSepaVM? _reciboActivo;
 
     public ObservableCollection<VistaRemesasSepa> Vistas { get; }
     public VistaRemesasSepa VistaElegida { get => _vistaElegida; set { if (value is not null && Fijar(ref _vistaElegida, value)) FiltrarRemesas(); } }
     public ObservableCollection<FilaRemesaSepaVM> Remesas { get; } = [];
-    public ObservableCollection<ReciboSepa> Recibos { get; } = [];
+    public ObservableCollection<FilaReciboSepaVM> Recibos { get; } = [];
+    private List<FilaReciboSepaVM> RecibosElegidos => Recibos.Where(r => r.Marcado).ToList();
     public string PieRemesas => $"Remesas: {Remesas.Count} · importe {Formatos.Importe(Remesas.Sum(r => r.Importe))}";
 
     public FilaRemesaSepaVM? RemesaActiva
@@ -459,7 +552,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         get => _remesaActiva;
         set { if (Fijar(ref _remesaActiva, value)) { Avisar(nameof(HayRemesa), nameof(DetalleTitulo), nameof(DetalleEstado), nameof(DetalleSubtitulo)); _ = CargarRecibosAsync(); } }
     }
-    public ReciboSepa? ReciboActivo { get => _reciboActivo; set => Fijar(ref _reciboActivo, value); }
+    public FilaReciboSepaVM? ReciboActivo { get => _reciboActivo; set => Fijar(ref _reciboActivo, value); }
     public bool HayRemesa => _remesaActiva is not null;
     public string DetalleTitulo => _remesaActiva is { } r ? $"{r.Numero} · {r.TextoImporte}" : "";
     public string DetalleEstado => _remesaActiva?.Estado ?? "";
@@ -475,6 +568,8 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     public ICommand GuardarFicheroCommand { get; }
     public ICommand VerFicheroCommand { get; }
     public ICommand AbrirFacturaReciboCommand { get; }
+    public ICommand MarcarDevueltoReciboCommand { get; }
+    public ICommand DeshacerDevolucionReciboCommand { get; }
 
     public async Task CargarRemesasAsync(int? activar = null)
     {
@@ -512,7 +607,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         Recibos.Clear();
         if (_remesaActiva is not { } r) return;
         foreach (var x in await _servicio.RecibosAsync(Sociedad, r.Id))
-            if (_remesaActiva?.Id == r.Id) Recibos.Add(x);
+            if (_remesaActiva?.Id == r.Id) Recibos.Add(new FilaReciboSepaVM(x));
     }
 
     private async Task AccionAsync(Func<FilaRemesaSepaVM, Task<Resultado>> accion, string hecho)
@@ -569,5 +664,218 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         if (!res.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido guardar el fichero", res.Errores); return; }
         _modulo.Avisar(res.Valor.Texto);
         await CargarRemesasAsync(r.Id);
+    }
+
+    // ---------- recibos devueltos ----------
+
+    private List<FilaDevueltoSepaVM> _devueltos = [];
+    private VistaDevueltosSepa _vistaDevueltos;
+    private FilaDevueltoSepaVM? _devueltoActivo;
+
+    public ObservableCollection<VistaDevueltosSepa> VistasDevueltos { get; }
+    public VistaDevueltosSepa VistaDevueltos { get => _vistaDevueltos; set { if (value is not null && Fijar(ref _vistaDevueltos, value)) FiltrarDevueltos(); } }
+    public ObservableCollection<FilaDevueltoSepaVM> Devueltos { get; } = [];
+    private List<FilaDevueltoSepaVM> DevueltosElegidos => Devueltos.Where(d => d.Marcado).ToList();
+    public string PieDevueltos => $"Recibos: {Devueltos.Count} · importe {Formatos.Importe(Devueltos.Sum(d => d.Importe))}";
+    /// <summary>Título de la pestaña: con cuántos están por decidir.</summary>
+    public string TituloDevueltos => _devueltos.Count(d => d.PorDecidir) is var n and > 0 ? $"Recibos devueltos ({n})" : "Recibos devueltos";
+
+    public FilaDevueltoSepaVM? DevueltoActivo
+    {
+        get => _devueltoActivo;
+        set { if (Fijar(ref _devueltoActivo, value)) Avisar(nameof(HayDevuelto), nameof(DevueltoTitulo), nameof(DevueltoDatos), nameof(DevueltoConsejo), nameof(DevueltoN43)); }
+    }
+    public bool HayDevuelto => _devueltoActivo is not null;
+    public string DevueltoTitulo => _devueltoActivo is { } d ? $"{d.Factura} · {d.Cliente} · {d.TextoImporte}" : "";
+    public string DevueltoDatos => _devueltoActivo is { } d
+        ? $"Remesa {d.Remesa} (intento {d.Intento}) · devuelto el {d.Devuelto} · llegó por: {d.Origen} · mandato {d.Datos.ReferenciaMandato} · {Ibanes.Agrupar(d.Datos.Iban)} · recibo {d.Datos.Identificador}"
+        : "";
+    public string DevueltoConsejo => _devueltoActivo is { } d
+        ? $"{d.Motivo}. {d.Datos.DatosMotivo?.Consejo ?? "El banco no ha dicho el motivo: consúltalo con el cliente antes de reintentar."} Ahora: {d.QueSeHace}."
+        : "";
+    public string DevueltoN43 => _devueltoActivo is not { } d ? ""
+        : d.Datos.LineaN43Devolucion is int l ? $"La línea N43 de la devolución (línea {l}) ya está conciliada: la factura ha vuelto a quedar pendiente de cobro en la 430 del cliente."
+        : d.Datos.FaltaN43 ? "Aún no se ha conciliado la línea N43 de la devolución. Al conciliarla en Líneas N43 («Conciliar facturas devueltas…»), este recibo saldrá ya elegido y se hará el asiento. Si vuelves a girar la factura, concilia esa línea antes de explotar la remesa nueva."
+        : "El banco abonó la remesa sin este recibo: no habrá línea de devolución.";
+
+    public ICommand ImportarDevolucionesCommand { get; }
+    public ICommand MarcarDevolucionCommand { get; }
+    public ICommand ReintentarCommand { get; }
+    public ICommand OtraViaCommand { get; }
+    public ICommand QuitarDecisionCommand { get; }
+    public ICommand DeshacerDevolucionCommand { get; }
+    public ICommand AbrirFichaDevueltoCommand { get; }
+    public ICommand AbrirFacturaDevueltoCommand { get; }
+
+    public async Task CargarDevueltosAsync(IReadOnlyCollection<int>? elegir = null)
+    {
+        try
+        {
+            var antes = elegir ?? DevueltosElegidos.Select(d => d.Id).ToList();
+            _devueltos = (await _servicio.DevueltosAsync(Sociedad)).Select(d => new FilaDevueltoSepaVM(d)).ToList();
+            for (var i = 0; i < VistasDevueltos.Count; i++)
+            {
+                var v = VistasDevueltos[i];
+                VistasDevueltos[i] = v with { Cuenta = _devueltos.Count(d => v.Incluye(d.Datos)).ToString(Formatos.Cultura) };
+            }
+            _vistaDevueltos = VistasDevueltos.FirstOrDefault(v => v.Clave == _vistaDevueltos.Clave) ?? VistasDevueltos[0];
+            if (elegir is { Count: > 0 } && _devueltos.Where(d => elegir.Contains(d.Id)).ToList() is { Count: > 0 } nuevos && !nuevos.All(d => _vistaDevueltos.Incluye(d.Datos)))
+                _vistaDevueltos = VistasDevueltos[^1];
+            Avisar(nameof(VistaDevueltos), nameof(TituloDevueltos));
+            FiltrarDevueltos(antes);
+        }
+        catch (Exception ex)
+        {
+            _modulo.Avisar("No he podido leer los recibos devueltos: " + ex.Message);
+        }
+    }
+
+    private void FiltrarDevueltos(IReadOnlyCollection<int>? elegir = null)
+    {
+        var ids = elegir ?? DevueltosElegidos.Select(d => d.Id).ToList();
+        Devueltos.Clear();
+        foreach (var d in _devueltos.Where(d => _vistaDevueltos.Incluye(d.Datos)))
+        {
+            d.Marcado = ids.Contains(d.Id);
+            Devueltos.Add(d);
+        }
+        DevueltoActivo = Devueltos.FirstOrDefault(d => d.Marcado) ?? Devueltos.FirstOrDefault();
+        Avisar(nameof(PieDevueltos));
+    }
+
+    /// <summary>Marca como devueltos los recibos elegidos, pidiendo la fecha y el motivo. No hace asientos.</summary>
+    private async Task MarcarDevueltosAsync(IReadOnlyList<(int Id, string Linea)> recibos)
+    {
+        if (recibos.Count == 0) return;
+        if (_modulo.Dialogos.PedirDevolucion(recibos.Count == 1 ? "Marcar como devuelto" : $"Marcar como devueltos · {recibos.Count} recibos",
+                "El banco ha devuelto estos recibos. Se puede marcar aunque aún no haya llegado el extracto N43 del mes.", recibos.Select(r => r.Linea).ToList(), DateTime.Today) is not { } d) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _servicio.MarcarDevueltosAsync(Sociedad, recibos.Select(x => new DevolucionRecibo(x.Id, d.Fecha, d.Motivo)).ToList(), OrigenesDevolucionSepa.Manual);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido marcar la devolución", r.Errores); return; }
+            _modulo.Avisar($"{Formatos.Plural(r.Valor, "recibo marcado", "recibos marcados")} como devueltos. Decide si se reintentan o se cobran por otra vía.");
+            Pagina = 2;
+            await CargarDevueltosAsync(recibos.Select(x => x.Id).ToList());
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    /// <summary>«Marcar una devolución…»: elige los recibos en las remesas emitidas y los marca.</summary>
+    private async Task ElegirYMarcarDevolucionAsync()
+    {
+        var recibos = await _servicio.RecibosParaDevolverAsync(Sociedad);
+        if (recibos.Count == 0)
+        {
+            _modulo.Dialogos.Preguntar("Marcar una devolución", "No hay recibos de remesas emitidas pendientes del cargo o cobrados.", null, AvisoErrores.Entendido);
+            return;
+        }
+        if (_modulo.Dialogos.ElegirRecibosDevueltos(recibos) is not { Count: > 0 } ids) return;
+        await MarcarDevueltosAsync(recibos.Where(r => ids.Contains(r.IdRecibo)).Select(r => (r.IdRecibo, $"{r.Factura} · {r.Cliente} · {Formatos.Importe(r.Importe)} (remesa {r.Remesa})")).ToList());
+    }
+
+    /// <summary>«Importar devoluciones…»: lee el fichero del banco, enseña con qué casa cada devolución y marca las que casan.</summary>
+    private async Task ImportarDevolucionesAsync()
+    {
+        var ruta = _modulo.Dialogos.PedirRutaAbrir("Fichero de devoluciones del banco", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+            "Fichero XML del banco (*.xml)|*.xml|Todos los ficheros (*.*)|*.*");
+        if (ruta is null) return;
+        byte[] contenido;
+        try
+        {
+            contenido = await File.ReadAllBytesAsync(ruta);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _modulo.Dialogos.Preguntar("No he podido leer el fichero", $"No he podido abrir {ruta}: {ex.Message}", null, AvisoErrores.Entendido);
+            return;
+        }
+        var a = await _servicio.AnalizarDevolucionesAsync(Sociedad, contenido);
+        if (!a.Fichero.Leido)
+        {
+            _modulo.Dialogos.Preguntar("Importar devoluciones", $"{Path.GetFileName(ruta)}: {a.Fichero.Error}", null, AvisoErrores.Entendido);
+            return;
+        }
+        var detalles = a.Devoluciones.Select(d =>
+            $"{d.Leida.Identificador} · {d.Factura ?? "—"} · {d.Cliente ?? "—"} · {(d.Leida.Importe is decimal i ? Formatos.Importe(i) : "sin importe")} · " +
+            $"{(d.Leida.Fecha is DateTime f ? Formatos.Fecha(f) : "sin fecha")} · {MotivosDevolucionSepa.Buscar(d.Leida.Motivo)?.TextoCompleto ?? "sin motivo"} — {d.Resultado}").ToList();
+        var marcar = a.AMarcar;
+        var mensaje = $"{Path.GetFileName(ruta)} ({a.Fichero.Descripcion}): {Formatos.Plural(a.Devoluciones.Count, "devolución", "devoluciones")}; " +
+            (marcar.Count == 0 ? "ninguna se puede marcar." : $"se {(marcar.Count == 1 ? "marcará" : "marcarán")} {Formatos.Plural(marcar.Count, "recibo", "recibos")} como devueltos. No se hace ningún asiento: lo hace la línea N43 de cada devolución, que después casará sola con estos recibos.");
+        if (marcar.Count == 0)
+        {
+            _modulo.Dialogos.Preguntar("Importar devoluciones", mensaje, detalles, AvisoErrores.Entendido);
+            return;
+        }
+        if (_modulo.Dialogos.Preguntar("Importar devoluciones", mensaje, detalles,
+                new OpcionMensaje($"Marcar {Formatos.Plural(marcar.Count, "recibo", "recibos")}", "Marca como devueltos los recibos que casan", Principal: true),
+                new OpcionMensaje("Cancelar", "No marca nada", Cancelar: true)) != 0) return;
+        Ocupado = true;
+        try
+        {
+            var hoy = DateTime.Today;
+            var r = await _servicio.MarcarDevueltosAsync(Sociedad,
+                marcar.Select(d => new DevolucionRecibo(d.IdRecibo!.Value, d.Leida.Fecha is DateTime f && f <= hoy ? f : hoy, d.Leida.Motivo ?? "MS03")).ToList(), OrigenesDevolucionSepa.Fichero);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido marcar las devoluciones", r.Errores); return; }
+            _modulo.Avisar($"{Formatos.Plural(r.Valor, "recibo marcado", "recibos marcados")} como devueltos. Decide qué se hace con cada uno.");
+            Pagina = 2;
+            _vistaDevueltos = VistasDevueltos[0];
+            await CargarDevueltosAsync(marcar.Select(d => d.IdRecibo!.Value).ToList());
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    private async Task DeshacerDevolucionesAsync(IReadOnlyList<(int Id, string Linea)> recibos)
+    {
+        if (recibos.Count == 0) return;
+        if (_modulo.Dialogos.Preguntar("Deshacer la devolución",
+                $"{(recibos.Count == 1 ? "El recibo vuelve" : "Los recibos vuelven")} a estar pendientes del cargo (o cobrados, si su remesa ya se cargó con ellos).", recibos.Select(r => r.Linea).ToList(),
+                new OpcionMensaje("Deshacer", "Quita la marca de devuelto", Principal: true), new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _servicio.DeshacerDevolucionesAsync(Sociedad, recibos.Select(x => x.Id).ToList());
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido deshacer la devolución", r.Errores); return; }
+            _modulo.Avisar($"Deshecha la devolución de {Formatos.Plural(r.Valor, "recibo", "recibos")}.");
+            if (Pagina == 1) await CargarRemesasAsync(); else await CargarDevueltosAsync([]);
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    private async Task DecidirAsync(string? decision)
+    {
+        var sel = DevueltosElegidos;
+        if (sel.Count == 0) return;
+        if (decision == DecisionesDevolucionSepa.Reintentar && sel.Where(d => d.Datos.DatosMotivo is { Reintentable: false }).ToList() is { Count: > 0 } dudosos
+            && _modulo.Dialogos.Preguntar("Reintentar en la próxima remesa",
+                $"{Formatos.Plural(dudosos.Count, "recibo se devolvió", "recibos se devolvieron")} con un motivo que no se suele cobrar al reintentar.",
+                dudosos.Select(d => $"{d.Linea} — {d.Motivo}: {d.Datos.DatosMotivo!.Consejo}").ToList(),
+                new OpcionMensaje("Reintentar igualmente", "Saldrán en la próxima remesa", Principal: true), new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _servicio.DecidirAsync(Sociedad, sel.Select(d => d.Id).ToList(), decision);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha podido hacer", r.Errores); return; }
+            _modulo.Avisar(decision switch
+            {
+                DecisionesDevolucionSepa.Reintentar => $"{Formatos.Plural(r.Valor, "recibo saldrá", "recibos saldrán")} marcados en la próxima remesa.",
+                DecisionesDevolucionSepa.OtraVia => $"{Formatos.Plural(r.Valor, "recibo sale", "recibos salen")} de las remesas: quedan pendientes de cobro en la 430 del cliente.",
+                _ => $"{Formatos.Plural(r.Valor, "recibo vuelve", "recibos vuelven")} a estar por decidir.",
+            });
+            await CargarDevueltosAsync(sel.Select(d => d.Id).ToList());
+        }
+        finally
+        {
+            Ocupado = false;
+        }
     }
 }
