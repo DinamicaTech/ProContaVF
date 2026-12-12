@@ -748,7 +748,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         await DatosSinteticos.EjercicioAsync(Bd, 9000, "T01", 2025);
         var (f, _) = await FacturaAsync(md5Letra: "a");
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET IdSociedadEjercicio = 9000, Fecha = ? WHERE IdRegistro = ?", new DateTime(2025, 7, 10), f.IdRegistro));
-        var (g, _) = await FacturaAsync(total: 99m, md5Letra: "b");
+        var (g, _) = await FacturaAsync(md5Letra: "b");   // total que cuadra con su desglose: sin pregunta de ajuste
         g.NumeroFactura = "FVa";
         var c = await Servicio().ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false));
         Assert.True(c.Lista, string.Join(" ", c.Errores.Select(e => e.Mensaje)));
