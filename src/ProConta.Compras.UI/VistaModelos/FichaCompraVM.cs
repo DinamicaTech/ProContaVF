@@ -374,10 +374,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     /// <summary>Las facturas que puede rectificar: del mismo proveedor (por su id, su NIF o, sin ninguno, su carpeta).</summary>
     private static bool MismoProveedor(FacturaCompra f, FilaFacturaCompra o)
     {
-        static string Compacto(string? t) => new((t ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
         if (f.IdProveedor is { } id && o.IdProveedor is { } otro) return id == otro;
-        var nif = Compacto(f.NifProveedor);
-        if (nif.Length > 0 && Compacto(o.Nif).Length > 0) return nif == Compacto(o.Nif);
+        if (ComparadorNif.Clave(f.NifProveedor).Length > 0 && ComparadorNif.Clave(o.Nif).Length > 0) return ComparadorNif.Mismo(f.NifProveedor, o.Nif);
         return f.Carpeta.Length > 0 && string.Equals(f.Carpeta, o.Carpeta, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -653,9 +651,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     private ProveedorFicha? BuscarPorNif(string nif)
     {
-        var compacto = new string(nif.Where(char.IsAsciiLetterOrDigit).ToArray());
-        if (compacto.Length == 0) return null;
-        var candidatos = _proveedores.Where(p => string.Equals(new string(p.Nif.Where(char.IsAsciiLetterOrDigit).ToArray()), compacto, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (ComparadorNif.Clave(nif).Length == 0) return null;
+        var candidatos = _proveedores.Where(p => ComparadorNif.Mismo(p.Nif, nif)).ToList();
         return candidatos.FirstOrDefault(p => p.IdProveedor == Factura.IdProveedor) ?? candidatos.FirstOrDefault();
     }
 

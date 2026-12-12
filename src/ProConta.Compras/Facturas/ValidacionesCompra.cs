@@ -110,12 +110,11 @@ public static class ValidacionesCompra
             ? "Es un abono (total negativo) y no tiene enlazada la factura que rectifica: elígela en «Rectifica a la factura» para poder seguirla. Si la original es de otro ejercicio, anótalo en las notas."
             : null;
 
-    /// <summary>Mismo proveedor: por su Id si las dos lo tienen; si no, por el NIF sin separadores.</summary>
+    /// <summary>Mismo proveedor: por su Id si las dos lo tienen; si no, por el NIF sin separadores ni prefijo ES.</summary>
     public static bool MismoProveedor(int? idProveedor, string? nif, FilaFacturaCompra o)
     {
         if (idProveedor is { } id && o.IdProveedor is { } otro) return id == otro;
-        var a = Compacto(nif);
-        return a.Length > 0 && a == Compacto(o.Nif);
+        return ComparadorNif.Mismo(nif, o.Nif);
     }
 
     private static string Compacto(string? t) => new((t ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());

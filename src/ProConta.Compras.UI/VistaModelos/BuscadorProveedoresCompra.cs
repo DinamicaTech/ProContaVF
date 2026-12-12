@@ -23,11 +23,10 @@ public static class BuscadorProveedoresCompra
     private static bool Coincide(ProveedorFicha p, string palabra)
     {
         if (Contiene(p.RazonSocial ?? p.Nombre, palabra) || Contiene(p.NombreComercial, palabra) || Contiene(p.Nombre, palabra)) return true;
-        var nif = Compacto(palabra);
-        return nif.Length > 0 && Compacto(p.Nif).Contains(nif, StringComparison.OrdinalIgnoreCase);
+        // El NIF con o sin el prefijo ES (compras/pantallas 2026-12-12).
+        var nif = ComparadorNif.Clave(palabra);
+        return nif.Length > 0 && ComparadorNif.Clave(p.Nif).Contains(nif, StringComparison.Ordinal);
     }
 
     private static bool Contiene(string? campo, string palabra) => !string.IsNullOrEmpty(campo) && Comparador.IndexOf(campo, palabra, Opciones) >= 0;
-
-    private static string Compacto(string? t) => new((t ?? "").Where(char.IsAsciiLetterOrDigit).ToArray());
 }

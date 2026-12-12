@@ -393,12 +393,8 @@ public sealed class FacturaCompra
         return texto.TrimEnd(',', ';', ':', '-', '.');
     }
 
-    /// <summary>Mismo NIF sin espacios, puntos ni guiones y sin distinguir mayúsculas.</summary>
-    internal static bool MismoNif(string a, string b)
-    {
-        static string Compacto(string t) => new(t.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
-        return Compacto(a) == Compacto(b);
-    }
+    /// <summary>Mismo NIF sin separadores, sin distinguir mayúsculas y sin el prefijo ES (ver <see cref="ComparadorNif"/>).</summary>
+    internal static bool MismoNif(string a, string b) => ComparadorNif.Mismo(a, b);
 
     public static string CarpetaDe(string rutaPdf)
     {
