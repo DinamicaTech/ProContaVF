@@ -7,10 +7,12 @@ threads:
   - 2026-11-05 11:24 · Construir facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GEbtcX2Z7baM2yhwHY2wJXj
   - 2026-11-18 18:45 · Diseñar el gestor documental | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GWo8SybrmKimtCP8FKpt7zw
   - 2026-11-28 20:12 · Reclasificar gastos de un trimestre cerrado | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G7hQmjZUbcj19E6QBoPhGef
+  - 2026-12-12 10:20 · Detectar facturas de compra duplicadas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G5HociJnDRQNbdpMhBKdDeh
 ---
 ## Summary
 Ente FacturaCompra con sus desgloses: inserción atómica, MD5 compatible del PDF para duplicados, configuración por sociedad y destino por sociedad/ejercicio.
 **Aceptación:** PDF duplicado no crea segunda compra; un corte no deja desgloses huérfanos.
+Posibles duplicadas (2026-12-12, pendiente de validar): mismo proveedor y número en el ejercicio, aviso en la ficha y no se contabiliza; mismo número en otro ejercicio, o misma fecha y total (±0,02 €) con otro número, aviso y confirmación al contabilizar; «!» en la lista, «Ver posibles duplicadas» y S10 en Inicio.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -32,6 +34,8 @@ Ente FacturaCompra con sus desgloses: inserción atómica, MD5 compatible del PD
 2026-11-29 09:30 · La factura sigue a su asiento (contabilidad/asientos 2026-11-29 09:30, `OrigenAsientoCompras`): al cambiar a mano la subcuenta del apunte de gasto del asiento vigente de la factura, cambia la cuenta de gasto de la factura y, si era la antigua, la cuenta de gasto por defecto del proveedor. No se admite pasar el gasto entre el grupo 2 y otro grupo desde el asiento (propietario 2026-11-29 09:11): cambiaría si es bien de inversión, que consta en el libro de IVA y en el 303; el error pide cambiarlo en la factura, que rehace el asiento y el libro. La cuenta del proveedor, el IVA y las retenciones no pasan a la factura: el asiento queda como modificado a mano.
 
 - 2026-12-06 10:58 · El nodo pasa de fichero a carpeta (factura-compra/README.md) para alojar el hijo compras/factura-compra/integracion-con-amazon-business-api-para-descarga-de-facturas (descarga de facturas de Amazon Business por API, en borrador).
+- 2026-12-12 09:53 · Posibles duplicadas, acordado con el propietario (puntos 1 a 4 de la propuesta; 09:53, «Si es de otro ejercicio, pedir confirmación»), pendiente de validar: `ValidacionesCompra.Duplicadas` compara la factura con las demás de la empresa de todos los ejercicios del mismo proveedor (por su Id si las dos lo tienen; si no, por el NIF sin separadores), sin las marcadas como duplicadas. (1) Mismo número, sin mirar importe ni fecha (el número se compara solo con letras y cifras, en mayúsculas: FA-003070 = fa003070): del mismo ejercicio, aviso en la ficha y «Exportar» lo rechaza siempre (Exportar.MismoNumero, con la otra factura y qué hacer); de otro ejercicio, aviso y pregunta al exportar (puede reiniciar la numeración cada año). (2) Número distinto, misma fecha y mismo total con ±0,02 € (como el ERP): aviso y pregunta al exportar («¿Es la misma factura?»; PreguntaExportacion.PosibleDuplicada, OpcionesExportacion.NoEsDuplicada). Solo al exportar por primera vez: re-exportar una contabilizada no lo mira. La exportación masiva deja pendientes las que necesitan confirmación. Cuentan también las pendientes: la primera que se exporta pasa y la segunda se para. (3) En la lista, la fila pendiente con posibles duplicadas pasa a «Posible duplicada» con la «!» y el motivo en su ayuda; «Ver posibles duplicadas» (menú contextual y botón en los avisos de la ficha) deja en la lista la factura y sus posibles duplicadas del ejercicio. (4) S10 de Inicio también avisa de los grupos con el mismo número en el ejercicio. Sin cambio de esquema.
+
 ## Requirements
 - 2026-10-28 12:28 · Y, por supuesto, hay que encapsular los diferentes 'entes' que aparecen en el proyecto (CuentaContable, Tercero -> Cliente/Proveedor/Asociacion/Particular..., FacturaCompra, FacturaVenta, etc.).
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-05: duplicados, persistencia atómica, configuración
@@ -56,3 +60,5 @@ Ente FacturaCompra con sus desgloses: inserción atómica, MD5 compatible del PD
 - 2026-11-18 18:45 · Derived from documentos: el PDF de cada factura registrada queda en el gestor documental donde está (sin moverlo), vinculado a la factura y al proveedor; moverlo a la carpeta del proveedor, cambiar el proveedor o separar la factura lo actualizan.
 - 2026-11-18 20:20 · Derived from terceros/roles/cambio-subcuenta: la cuenta de proveedor de sus facturas sigue a la subcuenta nueva cuando se pasan sus apuntes.
 - 2026-11-29 09:30 · Derived from contabilidad/asientos: seguir en la factura el cambio de la cuenta de gasto hecho en su asiento, sin dejar pasar el gasto entre el grupo 2 y otro grupo.
+- 2026-12-12 09:47 · La detección de facturas duplicadas es importante para evitar descuadres en la contabilidad. En el ERP antiguo hacía validación por número de factura dentro del mismo proveedor (independiente de importe y fecha) y una segunda validación por importe/fecha (en algunos casos puntuales puede ser correcto, pero lo habitual es que dos facturas con mismo importe y fecha son la misma).
+- 2026-12-12 09:53 · Si es de otro ejercicio, pedir confirmación.

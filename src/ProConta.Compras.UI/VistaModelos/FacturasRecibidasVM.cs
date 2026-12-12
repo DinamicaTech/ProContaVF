@@ -68,6 +68,10 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private FichaCompraVM? _ficha;
     private IReadOnlyList<ComparacionCampo> _comparacion = [];
     private int? _relacionadasDe;
+    /// <summary>Con <see cref="_relacionadasDe"/>, la lista muestra sus posibles duplicadas en lugar de la original y sus rectificativas.</summary>
+    private bool _soloDuplicadas;
+    /// <summary>Facturas de los otros ejercicios de la empresa, para las posibles duplicadas (compras/factura-compra 2026-12-12).</summary>
+    private IReadOnlyList<FacturaParaDuplicados> _otrosEjercicios = [];
     private bool _puedeEditar;
     private string? _errorFicha;
     private int _cargaFicha;
@@ -112,6 +116,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             () => !Prueba && _puedeEditar && !Ocupado && (_seleccion.Count > 1 ? _seleccion.Any(f => f.PdfExiste) : _activa is { PdfExiste: true }));
         RenombrarCarpetaCommand = new ComandoDelegado(() => _ = RenombrarCarpetaAsync(), () => !Prueba && _puedeEditar && !Ocupado && _seleccion.Count <= 1 && _activa is { PdfExiste: true });
         VerRelacionadasCommand = new ComandoDelegado(VerRelacionadas, () => _activa is not null && (_activa.Datos.IdRegistroFacturaRectificada is not null || _datos.Any(d => d.IdRegistroFacturaRectificada == _activa.IdRegistro)));
+        VerDuplicadasCommand = new ComandoDelegado(VerDuplicadas, () => _activa is not null && _activa.Duplicadas.Any(d => _datos.Any(x => x.IdRegistro == d.Otra.IdRegistro)));
         QuitarRelacionadasCommand = new ComandoDelegado(() => { _relacionadasDe = null; Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas)); Filtrar(); }, () => _relacionadasDe is not null);
         AbrirProveedorCommand = new ComandoDelegado(() => { if (_ficha?.IdTerceroProveedor is int t) _modulo.AbrirFichaTercero(t); }, () => _ficha?.IdTerceroProveedor is not null);
         AnadirTipoCommand = new ComandoDelegado(() => _ficha?.AnadirTipo(), () => _ficha is { Editable: true });
@@ -254,6 +259,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         {
             _datos = await _s.Facturas.ListarAsync(_s.Trabajo);
             _todas = await Task.Run(() => _datos.Select(d => new FilaCompraVM(d)).ToList());
+            var ejercicio = _s.Trabajo.Ejercicio;
+            _otrosEjercicios = (await _s.Facturas.ParaDuplicadosAsync(_s.Trabajo.IdSociedad)).Where(x => x.Ejercicio != ejercicio).ToList();
+            MarcarDuplicadas();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -323,6 +331,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private bool Cumple(FilaCompraVM f, bool conPestana)
     {
         var d = f.Datos;
+        if (_relacionadasDe is int conDuplicadas && _soloDuplicadas)
+            return d.IdRegistro == conDuplicadas || _todas.FirstOrDefault(x => x.IdRegistro == conDuplicadas)?.Duplicadas.Any(x => x.Otra.IdRegistro == d.IdRegistro) == true;
         if (_relacionadasDe is int rel)
         {
             var origen = _datos.FirstOrDefault(x => x.IdRegistro == rel);
@@ -410,15 +420,48 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     public bool HayRelacionadas => _relacionadasDe is not null;
     public string? TextoRelacionadas => _relacionadasDe is int id && _datos.FirstOrDefault(d => d.IdRegistro == id) is { } d
-        ? $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus relacionadas (la original y sus rectificativas)." : null;
+        ? _soloDuplicadas ? $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus posibles duplicadas del ejercicio."
+        : $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus relacionadas (la original y sus rectificativas)." : null;
 
     private void VerRelacionadas()
     {
         if (_activa is null) return;
         _relacionadasDe = _activa.IdRegistro;
+        _soloDuplicadas = false;
         Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas));
         Filtrar(_activa.IdRegistro);
     }
+
+    // ---------- posibles duplicadas (compras/factura-compra 2026-12-12) ----------
+
+    /// <summary>Las facturas de la empresa de todos los ejercicios con lo grabado: las de otros ejercicios y las de la lista.</summary>
+    private IReadOnlyList<FacturaParaDuplicados> ParaDuplicados() =>
+        _otrosEjercicios.Concat(_datos.Select(d => FacturaParaDuplicados.De(d, _s.Trabajo.Ejercicio))).ToList();
+
+    /// <summary>Pone a cada fila sus posibles duplicadas (la «!» y su motivo).</summary>
+    private void MarcarDuplicadas()
+    {
+        var ejercicio = _s.Trabajo.Ejercicio;
+        var mias = _datos.Select(d => FacturaParaDuplicados.De(d, ejercicio)).ToList();
+        var duplicadas = ValidacionesCompra.DuplicadasDeCada(mias, _otrosEjercicios.Concat(mias).ToList());
+        foreach (var fila in _todas)
+        {
+            var nuevas = duplicadas.TryGetValue(fila.IdRegistro, out var d) ? d : [];
+            if (nuevas.Count > 0 || fila.Duplicadas.Count > 0) fila.Duplicadas = nuevas;
+        }
+    }
+
+    /// <summary>«Ver posibles duplicadas»: deja en la lista la factura activa y sus posibles duplicadas del ejercicio.</summary>
+    private void VerDuplicadas()
+    {
+        if (_activa is null) return;
+        _relacionadasDe = _activa.IdRegistro;
+        _soloDuplicadas = true;
+        Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas));
+        Filtrar(_activa.IdRegistro);
+    }
+
+    public ICommand VerDuplicadasCommand { get; }
 
     // ---------- filas, activa y selección ----------
 
@@ -478,7 +521,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 // Una contabilizada (aquí o en el ERP) se puede cambiar: lo que no toca el asiento se guarda; lo demás, al re-exportar
                 // (compras/pantallas 2026-11-07).
                 var soloLectura = !_puedeEditar || factura.Contabilizada && _s.Contabilizador is null;
-                Ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: soloLectura, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                Ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: soloLectura, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas, paraDuplicados: ParaDuplicados());
                 // El número del DUA se busca en el PDF cuando la parte sin IVA de un despacho pasa al DUA (tipo-de-operacion 2026-12-09 19:59).
                 if (!soloLectura) { var ruta = factura.RutaPdf; Ficha.LeerTextoPdf = () => _s.Facturas.TextoPdfAsync(ruta); }
                 _ = CargarPuntosPlantillaAsync(Ficha, carga);
@@ -972,13 +1015,23 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         TextoOcupado = reexportar ? "Re-exportando la factura…" : "Exportando la factura…";
         try
         {
-            for (var vuelta = 0; vuelta < 3; vuelta++)
+            for (var vuelta = 0; vuelta < 4; vuelta++)
             {
                 var c = await conta.ComprobarAsync(f, opciones);
                 if (!c.Lista)
                 {
                     MostrarErrores("No he podido exportar la factura", c.Errores);
                     return;
+                }
+                if (c.Pregunta == PreguntaExportacion.PosibleDuplicada)
+                {
+                    TextoOcupado = "";
+                    var eleccion = _modulo.Dialogos.Preguntar("¿Es la misma factura?", c.Explicacion ?? "", null,
+                        new OpcionMensaje("No exportar", "La deja sin contabilizar para que compares las dos", Principal: true, Cancelar: true),
+                        new OpcionMensaje("Es otra: exportar", "La contabiliza igualmente"));
+                    if (eleccion != 1) return;
+                    opciones = opciones with { NoEsDuplicada = true };
+                    continue;
                 }
                 if (c.Pregunta == PreguntaExportacion.MotivoAjuste)
                 {
@@ -1604,6 +1657,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         };
         _datos = _datos.Select(d => d.IdRegistro == nueva.IdRegistro ? nueva : d).ToList();
         fila.Datos = nueva;
+        MarcarDuplicadas();
         Avisar(nameof(Pie));
     }
 
@@ -1739,7 +1793,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         altas.Add($"{leida.NombreProveedorAeat} ({leida.CuentaContableProveedor})");
                     }
                     // La misma ficha que con una sola: así se aplican igual lo leído, la cuenta y el centro ya elegidos y la forma de pago.
-                    var ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: false, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                    var ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: false, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas, paraDuplicados: ParaDuplicados());
                     ficha.AplicarLectura(leida);
                     if (leida.IdProveedor is int idNuevo && leida.CuentaContableProveedor is { } cuenta && ficha.ProveedorActual is null)
                         ficha.ProveedorDadoDeAlta(_proveedores, idNuevo, cuenta);
