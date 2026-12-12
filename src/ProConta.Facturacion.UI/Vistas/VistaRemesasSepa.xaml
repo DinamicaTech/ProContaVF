@@ -132,7 +132,7 @@
               <Separator />
               <MenuItem Header="Seleccionar todas las que se pueden girar" Command="{Binding MarcarTodasCommand}" />
               <Separator />
-              <MenuItem Header="Actualizar" Command="{Binding ProponerCommand}" ToolTip="Vuelve a leer las facturas pendientes" />
+              <MenuItem Header="Actualizar" Command="{Binding ProponerCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas pendientes, con los mandatos e IBAN que hayas cambiado en las fichas" />
             </ContextMenu>
           </pc:TablaProConta.ContextMenu>
           <pc:TablaProConta.Columns>

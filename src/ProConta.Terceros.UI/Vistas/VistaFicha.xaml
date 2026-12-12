@@ -657,6 +657,18 @@
                                ToolTip="Cuenta del cliente en la que se cargan los recibos domiciliados (ES y 22 dígitos). En sus facturas sale enmascarada, con solo los cuatro últimos dígitos. Vacío si no paga por recibo." />
                       <Button Content="Mandato SEPA…" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.print}" Margin="8,0,0,0" VerticalAlignment="Center"
                               Command="{Binding MandatoSepaCommand}" ToolTip="{Binding AyudaMandatoSepa}" ToolTipService.ShowOnDisabled="True" />
+                      <TextBlock Text="{Binding EstadoMandatoSepa}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                                 ToolTip="Mandato SEPA del cliente en esta empresa. Para darlo por firmado, pulsa «Mandato SEPA…» y escribe la fecha en que lo firmó">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding SinMandatoSepa}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Pincel.RojoSaldo}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                       <StackPanel Margin="0,0,16,0">

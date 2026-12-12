@@ -114,7 +114,8 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         CargarMandatosCommand = new ComandoDelegado(() => _ = CargarMandatosAsync(), () => _mandatos is not null && !_ocupado);
         NuevaRemesaCommand = new ComandoDelegado(() => { _idBorrador = null; Pagina = 0; _ = PrepararAsync(); });
 
-        RefrescarCommand = new ComandoDelegado(() => _ = CargarRemesasAsync());
+        // F5 (y «Actualizar»): vuelve a leer la pestaña que se ve; en «Nueva remesa», mandatos e IBAN incluidos (propietario 2026-12-12).
+        RefrescarCommand = new ComandoDelegado(() => _ = Pagina == 0 ? ProponerAsync() : CargarRemesasAsync());
         EnviadaCommand = new ComandoDelegado(() => _ = AccionAsync(r => _servicio.MarcarEnviadaAsync(Sociedad, r.Id, _modulo.Servicios.Actor), $"marcada como enviada"),
             () => RemesaActiva?.Datos.Estado == EstadosRemesaSepa.Generada);
         VolverBorradorCommand = new ComandoDelegado(() => _ = VolverABorradorAsync(),

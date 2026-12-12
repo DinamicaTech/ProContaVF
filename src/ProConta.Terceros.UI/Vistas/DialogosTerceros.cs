@@ -127,6 +127,8 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
         }
         Campo("Referencia del mandato *", referencia);
         Campo("Fecha de firma", fecha);
+        panel.Children.Add(new TextBlock { Text = "Escribir esta fecha es lo que da el mandato por firmado: desde entonces sus facturas entran en las remesas. «Imprimir» solo prepara el PDF para firmar.",
+            TextWrapping = TextWrapping.Wrap, Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(0, 4, 0, 0) });
         Campo("Tipo", tipo);
         panel.Children.Add(error);
         dialogo.Content = panel;

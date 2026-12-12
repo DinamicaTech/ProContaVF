@@ -124,6 +124,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             t.Roles.Socio = await Servicios.Roles.SocioAsync(idTercero, Servicios.Contexto.IdSociedad);
             await CargarOperadorAsync(idTercero);
             await MostrarAsync(t);
+            await CargarMandatoSepaAsync();
         }
         catch (ExcepcionDatos ex)
         {
@@ -763,6 +764,48 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         ? "El mandato SEPA no está disponible en esta pantalla."
         : "Mandato SEPA del cliente en esta empresa: su referencia, la fecha en que lo firmó y el PDF de la orden de domiciliación para firmar. Sin mandato firmado, sus facturas no entran en las remesas SEPA. Necesita el IBAN.";
 
+    private string _estadoMandatoSepa = "";
+    private bool _sinMandatoSepa;
+
+    /// <summary>
+    /// Estado del mandato SEPA del cliente en la empresa, junto al botón (propietario 2026-12-12): referencia, fecha de firma (y si es
+    /// estimada) y estado; si no tiene, que sus facturas no se pueden girar. Vacío si no es cliente o no hay mandatos en esta pantalla.
+    /// </summary>
+    public string EstadoMandatoSepa { get => _estadoMandatoSepa; private set => Fijar(ref _estadoMandatoSepa, value); }
+    /// <summary>No tiene mandato o le falta la fecha de firma: la línea sale en rojo.</summary>
+    public bool SinMandatoSepa { get => _sinMandatoSepa; private set => Fijar(ref _sinMandatoSepa, value); }
+
+    private async Task CargarMandatoSepaAsync()
+    {
+        try
+        {
+            if (Servicios.Mandatos is not { } repo || T.EsNuevo || T.Roles.Cliente?.IdCliente is not int idCliente)
+            {
+                EstadoMandatoSepa = "";
+                SinMandatoSepa = false;
+                return;
+            }
+            var m = await repo.ActivoAsync(Servicios.Contexto.IdSociedad, idCliente);
+            (EstadoMandatoSepa, SinMandatoSepa) = TextoMandatoSepa(m, DateTime.Today);
+        }
+        catch (Exception)
+        {
+            EstadoMandatoSepa = "";
+            SinMandatoSepa = false;
+        }
+    }
+
+    /// <summary>Texto de la línea del mandato y si va en rojo (sin mandato, sin fecha de firma o caducado).</summary>
+    internal static (string Texto, bool Falta) TextoMandatoSepa(MandatoSepaGuardado? m, DateTime hoy)
+    {
+        if (m is null) return ("Sin mandato SEPA: sus facturas no se pueden girar en remesas.", true);
+        if (m.FechaFirma is not { } f) return ($"Mandato {m.Referencia} sin fecha de firma: escríbela cuando lo devuelva firmado.", true);
+        if (ReglasMandatosSepa.Caducado(m, hoy)) return ($"Mandato {m.Referencia} caducado: más de {ReglasMandatosSepa.MesesCaducidad} meses sin cargos.", true);
+        var estimada = m.OrigenFechaFirma is ValoresMandatoSepa.Contrato or ValoresMandatoSepa.Factura ? $" (fecha estimada: {ValoresMandatoSepa.TextoOrigen(m.OrigenFechaFirma)})" : "";
+        var tipo = m.Tipo == ValoresMandatoSepa.Unico ? "pago único" : "periódico";
+        return ($"Mandato {m.Referencia} · firmado el {f:dd/MM/yyyy}{estimada} · {tipo} · activo", false);
+    }
+
     private async Task MandatoSepaAsync()
     {
         if (_modulo?.HtmlAPdf is not { } aPdf || Servicios.AcreedorSepa is not { } lector) return;
@@ -823,6 +866,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                     return;
                 }
                 _modulo.Avisar(cambiaReferencia ? $"Mandato nuevo {edicion.Referencia} guardado; el anterior queda de baja." : $"Mandato {edicion.Referencia} guardado.");
+                await CargarMandatoSepaAsync();
                 if (!edicion.Imprimir) return;
             }
             var acreedor = await lector.LeerAsync(sociedad);
