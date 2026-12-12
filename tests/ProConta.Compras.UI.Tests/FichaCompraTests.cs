@@ -606,6 +606,7 @@ public sealed class FichaCompraTests
     public void Una_factura_por_revisar_dice_por_que_aunque_no_le_falte_nada()
     {
         var factura = Factura();
+        factura.CuentaGasto = "6000000";
         factura.RequiereRevision = true;
         var f = Ficha(factura);
         var primero = f.Avisos[0];
