@@ -45,8 +45,9 @@ public static class EstadosRemesaSepa
 /// <param name="Intento">Intento de cobro que sería este recibo: 1 si la factura nunca se cobró, el siguiente si se devolvió.</param>
 /// <param name="EnOtraRemesa">Número de la remesa generada o enviada en que ya está con un recibo pendiente; null si no está en ninguna.</param>
 /// <param name="IdTercero">Tercero del cliente, para abrir su ficha.</param>
+/// <param name="MarcaCobrada">Si está marcada a mano como ya cobrada, cuándo y quién («el 12/12/2026 por Ronald»); null si no.</param>
 public sealed record FacturaSepa(int IdFactura, string Numero, DateTime Fecha, decimal Importe, int? DiaDePago, int IdCliente, string Cliente, string? Subcuenta,
-    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0)
+    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0, string? MarcaCobrada = null)
 {
     public bool Reintento => Intento > 1;
 }
@@ -174,7 +175,7 @@ public static class ReglasRemesasSepa
         foreach (var f in facturas.Where(f => f.EnOtraRemesa is null).GroupBy(f => f.IdFactura).Select(g => g.First()))
         {
             var venc = Vencimiento(f.Fecha, f.DiaDePago);
-            if (!f.Reintento && hasta is { } h && venc > h.Date) continue;
+            if (!f.Reintento && f.MarcaCobrada is null && hasta is { } h && venc > h.Date) continue;
             mandatos.TryGetValue(f.IdCliente, out var m);
             var (bloqueo, arreglo, aviso) = Evaluar(f, m, fechaCargo);
             r.Add(new CandidataSepa(f, venc, m, bloqueo, arreglo, aviso, bloqueo is null));
@@ -186,6 +187,8 @@ public static class ReglasRemesasSepa
     public static (string? Bloqueo, string? Arreglo, string? Aviso) Evaluar(FacturaSepa f, MandatoSepaGuardado? m, DateTime fechaCargo)
     {
         ArgumentNullException.ThrowIfNull(f);
+        if (f.MarcaCobrada is { } marca)
+            return ($"Marcada como cobrada {marca}.", "Si aún hay que cobrarla, quítale la marca (clic derecho › «Quitar la marca de cobrada»).", null);
         if (m is null)
             return f.IbanCliente is { Length: > 0 }
                 ? ("El cliente no tiene mandato SEPA guardado en esta empresa.", "Créalo en su ficha (Roles › Cliente › Mandato SEPA…) o con «Cargar mandatos…».", null)

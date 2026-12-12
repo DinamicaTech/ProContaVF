@@ -14,23 +14,22 @@ using ProConta.UI.Base.Modelos;
 
 namespace ProConta.Facturacion.UI.VistaModelos;
 
-/// <summary>Factura propuesta en «Nueva remesa»: se marca o desmarca si se puede girar; si no, dice por qué y cómo se arregla.</summary>
+/// <summary>
+/// Factura propuesta en «Nueva remesa». Entra en la remesa si su fila está seleccionada (clic, Ctrl y Shift, como en el resto del
+/// programa; propietario 2026-12-12) y se puede girar; si no se puede, dice por qué y cómo se arregla.
+/// </summary>
 public sealed class FilaCandidataSepaVM(CandidataSepa c, Action alCambiar) : ModeloVista
 {
-    private bool _marcada = c.Marcada && c.Girable;
+    private bool _seleccionada = c.Marcada && c.Girable;
 
     public CandidataSepa Datos { get; } = c;
     public int IdFactura => Datos.Factura.IdFactura;
     public bool Girable => Datos.Girable;
-    public bool Marcada
-    {
-        get => _marcada;
-        set
-        {
-            if (!Girable) value = false;
-            if (Fijar(ref _marcada, value)) alCambiar();
-        }
-    }
+    /// <summary>Fila seleccionada en la tabla (la vista la mantiene al día en los dos sentidos).</summary>
+    public bool Seleccionada { get => _seleccionada; set { if (Fijar(ref _seleccionada, value)) alCambiar(); } }
+    /// <summary>Entra en la remesa: seleccionada y se puede girar.</summary>
+    public bool Marcada => _seleccionada && Girable;
+    public bool MarcadaCobrada => Datos.Factura.MarcaCobrada is not null;
     public string Grupo => Datos.Factura.Reintento ? "Devueltas para reintentar" : "Pendientes de cobro";
     public string Factura => Datos.Factura.Numero;
     public DateTime FechaOrden => Datos.Factura.Fecha;
@@ -46,7 +45,7 @@ public sealed class FilaCandidataSepaVM(CandidataSepa c, Action alCambiar) : Mod
     public int Intento => Datos.Factura.Intento;
     public string Avisos => Datos.Bloqueo is { } b ? $"{b} {Datos.Arreglo}" : Datos.Aviso ?? "";
     public bool Bloqueada => !Girable;
-    public string AyudaMarca => Girable ? "Marca o desmarca la factura para esta remesa" : "No se puede girar: " + Datos.Bloqueo;
+    public string? AyudaMarca => Girable ? null : "No se puede girar: " + Datos.Bloqueo;
 
     public bool Contiene(string texto) =>
         string.IsNullOrWhiteSpace(texto) || new[] { Factura, Cliente, Subcuenta, Mandato }.Any(x => x.Contains(texto.Trim(), StringComparison.CurrentCultureIgnoreCase));
@@ -106,8 +105,9 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(), () => !_ocupado && Marcadas.Count > 0 && _plazo?.Valida == true && CuentaElegida is not null);
         BorradorCommand = new ComandoDelegado(() => _ = GuardarBorradorAsync(), () => !_ocupado && Marcadas.Count > 0 && CuentaElegida is not null);
         ProponerCommand = new ComandoDelegado(() => _ = ProponerAsync());
-        MarcarTodasCommand = new ComandoDelegado(() => MarcarTodas(true), () => Candidatas.Any(c => c.Girable && !c.Marcada));
-        DesmarcarTodasCommand = new ComandoDelegado(() => MarcarTodas(false), () => Candidatas.Any(c => c.Marcada));
+        MarcarTodasCommand = new ComandoDelegado(SeleccionarGirables, () => Candidatas.Any(c => c.Girable));
+        CobradaCommand = new ComandoDelegado(() => _ = MarcarCobradasAsync(), () => !_ocupado && Candidatas.Any(c => c.Seleccionada && !c.MarcadaCobrada));
+        QuitarCobradaCommand = new ComandoDelegado(() => _ = QuitarMarcaCobradaAsync(), () => !_ocupado && Candidatas.Any(c => c.Seleccionada && c.MarcadaCobrada));
         AbrirFichaCommand = new ComandoDelegado(() => { if (CandidataActiva?.Datos.Factura.IdTercero is int t and > 0) _modulo.AbrirFichaTercero(t); }, () => CandidataActiva?.Datos.Factura.IdTercero > 0);
         AbrirFacturaCommand = new ComandoDelegado(() => { if (CandidataActiva is { } c) _modulo.AbrirFactura(c.IdFactura); }, () => CandidataActiva is not null);
         CargarMandatosCommand = new ComandoDelegado(() => _ = CargarMandatosAsync(), () => _mandatos is not null && !_ocupado);
@@ -185,6 +185,15 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
 
     public string Texto { get => _texto; set { if (Fijar(ref _texto, value)) Filtrar(); } }
 
+    private bool _verCobradas;
+    /// <summary>«Ver las marcadas como cobradas»: salen también, sin poder girarse, para quitarles la marca.</summary>
+    public bool VerCobradas { get => _verCobradas; set { if (Fijar(ref _verCobradas, value)) _ = ProponerAsync(); } }
+
+    /// <summary>La vista sincroniza la selección de la tabla con <see cref="FilaCandidataSepaVM.Seleccionada"/> al recibirlo.</summary>
+    public event Action? SeleccionCambiada;
+    /// <summary>Mientras se rellena la tabla: los cambios de selección de la vista no se pasan a las filas.</summary>
+    internal bool Sincronizando { get; private set; }
+
     public string TextoPlazo => _plazo is null ? "Escribe la fecha de cargo (dd/mm/aaaa)." : _plazo.Error is { } e ? $"{e.Mensaje} {e.AccionCorrectora}" : _plazo.Texto;
     public bool PlazoMal => _plazo?.Valida != true;
     public string Aviso { get => _aviso; private set => Fijar(ref _aviso, value); }
@@ -195,9 +204,11 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         get
         {
             var m = Marcadas;
+            var fuera = _todas.Count(c => c.Seleccionada && !c.Girable);
             var bloqueadas = _todas.Count(c => !c.Girable);
             return $"En la remesa: {Formatos.Plural(m.Count, "recibo", "recibos")} · total {Formatos.Importe(m.Sum(c => c.Importe))}" +
-                (bloqueadas > 0 ? $" · {Formatos.Plural(bloqueadas, "factura no se puede girar", "facturas no se pueden girar")} (ver «Avisos»)" : "");
+                (fuera > 0 ? $" · {Formatos.Plural(fuera, "seleccionada no se puede girar y queda fuera", "seleccionadas no se pueden girar y quedan fuera")}"
+                    : bloqueadas > 0 ? $" · {Formatos.Plural(bloqueadas, "factura no se puede girar", "facturas no se pueden girar")} (ver «Avisos»)" : "");
         }
     }
 
@@ -205,7 +216,8 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     public ICommand BorradorCommand { get; }
     public ICommand ProponerCommand { get; }
     public ICommand MarcarTodasCommand { get; }
-    public ICommand DesmarcarTodasCommand { get; }
+    public ICommand CobradaCommand { get; }
+    public ICommand QuitarCobradaCommand { get; }
     public ICommand AbrirFichaCommand { get; }
     public ICommand AbrirFacturaCommand { get; }
     public ICommand CargarMandatosCommand { get; }
@@ -250,10 +262,10 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         if (LeerFecha(_fechaCargo) is not { } cargo) return;
         var hasta = string.IsNullOrWhiteSpace(_hasta) ? null : LeerFecha(_hasta);
         var carga = ++_cargas;
-        var antes = _todas.ToDictionary(c => c.IdFactura, c => c.Marcada);
+        var antes = _todas.ToDictionary(c => c.IdFactura, c => c.Seleccionada);
         try
         {
-            var r = await _servicio.CandidatasAsync(Sociedad, cargo, hasta, _idBorrador);
+            var r = await _servicio.CandidatasAsync(Sociedad, cargo, hasta, _idBorrador, _verCobradas);
             if (carga != _cargas) return;
             _todas = r.Select(c => new FilaCandidataSepaVM(antes.TryGetValue(c.Factura.IdFactura, out var m) && c.Girable ? c with { Marcada = m } : c, Cambio)).ToList();
             Filtrar();
@@ -268,16 +280,70 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
 
     private void Filtrar()
     {
-        Candidatas.Clear();
-        foreach (var c in _todas.Where(c => c.Contiene(_texto))) Candidatas.Add(c);
+        Sincronizando = true;
+        try
+        {
+            Candidatas.Clear();
+            foreach (var c in _todas.Where(c => c.Contiene(_texto))) Candidatas.Add(c);
+        }
+        finally
+        {
+            Sincronizando = false;
+        }
+        SeleccionCambiada?.Invoke();
         Cambio();
     }
 
     private void Cambio() => Avisar(nameof(Resumen));
 
-    private void MarcarTodas(bool marcar)
+    private void SeleccionarGirables()
     {
-        foreach (var c in Candidatas.Where(c => c.Girable)) c.Marcada = marcar;
+        foreach (var c in Candidatas) c.Seleccionada = c.Girable;
+        SeleccionCambiada?.Invoke();
+    }
+
+    private static string Linea(FilaCandidataSepaVM c) => $"{c.Factura} · {c.Fecha} · {c.Cliente} · {c.TextoImporte}";
+
+    /// <summary>«Esta factura ya se ha cobrado»: las seleccionadas dejan de proponerse aquí y en la conciliación N43, sin asiento.</summary>
+    private async Task MarcarCobradasAsync()
+    {
+        var sel = Candidatas.Where(c => c.Seleccionada && !c.MarcadaCobrada).ToList();
+        if (sel.Count == 0) return;
+        if (_modulo.Dialogos.Preguntar("Esta factura ya se ha cobrado",
+                $"Se {(sel.Count == 1 ? "marca" : "marcan")} como {(sel.Count == 1 ? "cobrada" : "cobradas")} {Formatos.Plural(sel.Count, "factura", "facturas")} por {Formatos.Importe(sel.Sum(c => c.Importe))}. " +
+                "No se hace ningún asiento: solo dejan de proponerse en las remesas y en la conciliación N43. Se deshace con «Ver las marcadas como cobradas» › «Quitar la marca de cobrada».",
+                sel.Select(Linea).ToList(), new OpcionMensaje("Marcar como cobradas", "Las quita de la lista de pendientes", Principal: true),
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        Ocupado = true;
+        try
+        {
+            var r = await _servicio.MarcarCobradasAsync(Sociedad, sel.Select(c => c.IdFactura).ToList(), _modulo.Servicios.Actor);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido marcarlas como cobradas", r.Errores); return; }
+            _modulo.Avisar($"{Formatos.Plural(r.Valor, "factura marcada", "facturas marcadas")} como cobradas.");
+            await ProponerAsync();
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    /// <summary>«Quitar la marca de cobrada»: las seleccionadas vuelven a estar pendientes de cobro.</summary>
+    private async Task QuitarMarcaCobradaAsync()
+    {
+        var sel = Candidatas.Where(c => c.Seleccionada && c.MarcadaCobrada).ToList();
+        if (sel.Count == 0) return;
+        Ocupado = true;
+        try
+        {
+            var n = await _servicio.QuitarMarcaCobradaAsync(sel.Select(c => c.IdFactura).ToList());
+            _modulo.Avisar($"{Formatos.Plural(n, "factura vuelve", "facturas vuelven")} a estar pendientes de cobro.");
+            await ProponerAsync();
+        }
+        finally
+        {
+            Ocupado = false;
+        }
     }
 
     private PeticionRemesaSepa Peticion() =>
@@ -302,6 +368,12 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
             "Esquema: SEPA Core, secuencia recurrente (RCUR), un bloque con una sola fecha de cargo; cada recibo lleva su número de factura como concepto.",
             "Al generar, las facturas quedan en esta remesa y no se ofrecen en otra. Si te equivocas, «Volver a borrador» las libera mientras no se haya cargado.",
         };
+        var fuera = _todas.Where(c => c.Seleccionada && !c.Girable).ToList();
+        if (fuera.Count > 0)
+        {
+            detalles.Add($"Quedan fuera {Formatos.Plural(fuera.Count, "factura seleccionada que no se puede girar", "facturas seleccionadas que no se pueden girar")}:");
+            detalles.AddRange(fuera.Select(c => $"{Linea(c)} — {c.Datos.Bloqueo}"));
+        }
         if (_modulo.Dialogos.Preguntar("Generar la remesa", $"Se va a generar el fichero XML con {Formatos.Plural(m.Count, "recibo", "recibos")} por {Formatos.Importe(total)}.", detalles,
                 new OpcionMensaje("Generar y guardar…", "Genera la remesa y pide dónde guardar el fichero XML", Principal: true),
                 new OpcionMensaje("Cancelar", "Vuelve a la lista sin generar nada", Cancelar: true)) != 0) return;

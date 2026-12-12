@@ -196,6 +196,37 @@ public sealed class RemesasSepaAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Marcar_como_cobrada_la_quita_de_la_remesa_y_de_la_conciliacion_n43_y_se_deshace()
+    {
+        await PrepararAsync();
+        var cargo = new DateTime(2026, 12, 4);
+        var todas = await Servicio.CandidatasAsync("T01", cargo, null);
+        var vieja = todas.First().Factura;
+
+        var r = await Servicio.MarcarCobradasAsync("T01", [vieja.IdFactura], _actor);
+        Assert.True(r.EsCorrecto);
+        Assert.Equal(1, r.Valor);
+        Assert.DoesNotContain(await Servicio.CandidatasAsync("T01", cargo, null), c => c.Factura.IdFactura == vieja.IdFactura);
+        Assert.DoesNotContain(vieja.IdFactura, await Bd.EjecutarAsync(s => CobrosFacturasN43.PendientesAsync(s, [vieja.IdFactura])));
+        // Volver a marcarla no la duplica.
+        Assert.Equal(0, (await Servicio.MarcarCobradasAsync("T01", [vieja.IdFactura], _actor)).Valor);
+
+        // Con «Ver las marcadas como cobradas» sale, sin poder girarse; al quitar la marca vuelve a estar pendiente.
+        var vista = (await Servicio.CandidatasAsync("T01", cargo, null, verCobradas: true)).Single(c => c.Factura.IdFactura == vieja.IdFactura);
+        Assert.False(vista.Girable);
+        Assert.StartsWith("Marcada como cobrada el ", vista.Bloqueo, StringComparison.Ordinal);
+        Assert.Equal(1, await Servicio.QuitarMarcaCobradaAsync([vieja.IdFactura]));
+        Assert.Contains(await Servicio.CandidatasAsync("T01", cargo, null), c => c.Factura.IdFactura == vieja.IdFactura);
+
+        // Una factura de una remesa generada sin cargar no se marca.
+        var repo = new RepositorioMandatosSepa(Bd);
+        Assert.True((await repo.CrearInicialesAsync("T01", await repo.ProponerInicialesAsync("T01"), _actor)).EsCorrecto);
+        var g = await Servicio.GenerarAsync("T01", new PeticionRemesaSepa(null, _cuentaCobro, cargo, [vieja.IdFactura]), Path.Combine(_carpeta, "m.xml"), _actor);
+        Assert.True(g.EsCorrecto, string.Join(" | ", g.Errores.Select(e => e.TextoOperador())));
+        Assert.Equal("Remesa.FacturaEnOtra", (await Servicio.MarcarCobradasAsync("T01", [vieja.IdFactura], _actor)).Errores.Single().Codigo);
+    }
+
+    [Fact]
     public async Task Sin_mandato_no_se_genera_y_volver_a_borrador_libera_las_facturas()
     {
         await PrepararAsync();

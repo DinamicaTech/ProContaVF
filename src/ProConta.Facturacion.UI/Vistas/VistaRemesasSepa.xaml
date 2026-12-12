@@ -71,6 +71,8 @@
                 <TextBox Width="200" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=200}" Style="{StaticResource Campo}" AutomationProperties.Name="Buscar facturas"
                          ToolTip="Filtra por número de factura, cliente, subcuenta o referencia del mandato" />
               </StackPanel>
+              <CheckBox Content="Ver las marcadas como cobradas" IsChecked="{Binding VerCobradas}" VerticalAlignment="Bottom" Margin="0,0,14,6"
+                        ToolTip="Enseña también las facturas marcadas a mano como ya cobradas, para quitarles la marca (clic derecho)" />
               <StackPanel Margin="0,0,14,0">
                 <TextBlock Text="Identificador de acreedor" Style="{StaticResource Etiqueta.Campo}" />
                 <TextBlock Text="{Binding Identificador}" FontFamily="Consolas" Margin="0,4,0,0"
@@ -113,27 +115,23 @@
 
         <pc:TablaProConta x:Name="TablaCandidatas" ItemsSource="{Binding Candidatas}" SelectedItem="{Binding CandidataActiva}" ClavePreferencias="facturacion.remesassepa.nueva"
                           TituloExportacion="Nueva remesa SEPA" SelectionMode="Extended" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Candidata}"
-                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" AutomationProperties.Name="Facturas de la remesa">
+                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" SelectionChanged="Candidatas_SelectionChanged" AutomationProperties.Name="Facturas de la remesa">
           <pc:TablaProConta.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Abrir la ficha del cliente" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del cliente para escribir su IBAN o su mandato (pestaña Roles › Cliente)" />
               <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaCommand}" ToolTip="Abre la factura en su editor" />
               <Separator />
-              <MenuItem Header="Marcar todas las que se pueden girar" Command="{Binding MarcarTodasCommand}" />
-              <MenuItem Header="Desmarcar todas" Command="{Binding DesmarcarTodasCommand}" />
+              <MenuItem Header="Esta factura ya se ha cobrado" Command="{Binding CobradaCommand}"
+                        ToolTip="Para las cobradas antes de conciliar con N43: dejan de proponerse aquí y en la conciliación N43. No hace asiento" />
+              <MenuItem Header="Quitar la marca de cobrada" Command="{Binding QuitarCobradaCommand}"
+                        ToolTip="La factura vuelve a estar pendiente de cobro (sale con «Ver las marcadas como cobradas»)" />
+              <Separator />
+              <MenuItem Header="Seleccionar todas las que se pueden girar" Command="{Binding MarcarTodasCommand}" />
               <Separator />
               <MenuItem Header="Actualizar" Command="{Binding ProponerCommand}" ToolTip="Vuelve a leer las facturas pendientes" />
             </ContextMenu>
           </pc:TablaProConta.ContextMenu>
           <pc:TablaProConta.Columns>
-            <DataGridTemplateColumn Header="" Width="34" pc:TablaProConta.Clave="marca" pc:TablaProConta.SiempreVisible="True">
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <CheckBox IsChecked="{Binding Marcada, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Girable}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            ToolTip="{Binding AyudaMarca}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="En la remesa" />
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="factura" pc:TablaProConta.SiempreVisible="True" />
             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="85" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fecha" />
             <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="200" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" />

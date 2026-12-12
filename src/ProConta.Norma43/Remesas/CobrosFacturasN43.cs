@@ -111,9 +111,10 @@ public static class CobrosFacturasN43
 
     /// <summary>
     /// De las facturas indicadas, las pendientes de cobro con el número del intento que sería su próximo recibo: 1 si nunca se cobró,
-    /// el siguiente al último si se devolvió (facturacion/remesas-sepa).
+    /// el siguiente al último si se devolvió (facturacion/remesas-sepa). Las marcadas a mano como cobradas (FacturasMarcadasCobradas)
+    /// no están pendientes, salvo con <paramref name="incluirMarcadas"/>.
     /// </summary>
-    public static async Task<IReadOnlyDictionary<int, int>> IntentosPendientesAsync(ISesionDatos s, IReadOnlyCollection<int> ids)
+    public static async Task<IReadOnlyDictionary<int, int>> IntentosPendientesAsync(ISesionDatos s, IReadOnlyCollection<int> ids, bool incluirMarcadas = false)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ids);
@@ -126,7 +127,9 @@ public static class CobrosFacturasN43
             var reintentos = (await s.ConsultarAsync($"SELECT IdFactura, Intento, LineaN43Devolucion FROM ReintentosSEPA WHERE IdFactura IN ({lista})",
                     f => (Id: f.Entero("IdFactura"), Intento: f.Entero("Intento"), Devolucion: f.EnteroNulo("LineaN43Devolucion"))))
                 .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Intento).First());
-            foreach (var p in primeros)
+            var marcadas = incluirMarcadas ? []
+                : (await s.ConsultarAsync($"SELECT IdFactura FROM FacturasMarcadasCobradas WHERE IdFactura IN ({lista})", f => f.Entero("IdFactura"))).ToHashSet();
+            foreach (var p in primeros.Where(p => !marcadas.Contains(p.Id)))
             {
                 if (p.Cobro is not int c || c <= 0) { r[p.Id] = 1; continue; }
                 var hay = reintentos.TryGetValue(p.Id, out var ultimo);

@@ -284,7 +284,9 @@ public static class MigracionesFacturacion
             "OrigenDevolucion TEXT(10), Decision TEXT(10), LineaN43Devolucion LONG)"),
         new CrearIndice("RecibosSEPA", "IX_RecibosSEPA_Remesa", "CREATE INDEX IX_RecibosSEPA_Remesa ON RecibosSEPA (IdRemesaSEPA)"),
         new CrearIndice("RecibosSEPA", "IX_RecibosSEPA_Factura", "CREATE INDEX IX_RecibosSEPA_Factura ON RecibosSEPA (IdFactura)"),
-        new CrearIndice("RecibosSEPA", "UX_RecibosSEPA_Identificador", "CREATE UNIQUE INDEX UX_RecibosSEPA_Identificador ON RecibosSEPA (IdentificadorRecibo)"))
+        new CrearIndice("RecibosSEPA", "UX_RecibosSEPA_Identificador", "CREATE UNIQUE INDEX UX_RecibosSEPA_Identificador ON RecibosSEPA (IdentificadorRecibo)"),
+        new CrearTabla("FacturasMarcadasCobradas",
+            "CREATE TABLE FacturasMarcadasCobradas (IdFactura LONG CONSTRAINT PK_FacturasMarcadasCobradas PRIMARY KEY, FechaMarca DATETIME NOT NULL, Operador TEXT(30))"))
     {
         Descripciones =
         [
@@ -324,6 +326,11 @@ public static class MigracionesFacturacion
             new("RemesasSEPA", "OperadorAlta", "Operador que la creó."),
             new("RemesasSEPA", "FechaModificacion", "Fecha y hora del último cambio."),
             new("RemesasSEPA", "OperadorModificacion", "Operador del último cambio."),
+
+            new("FacturasMarcadasCobradas", null, "Facturas de venta marcadas a mano como ya cobradas aunque no estén casadas con un cobro del extracto N43 (las cobradas antes de conciliar con N43): no se proponen en las remesas SEPA ni en la conciliación N43."),
+            new("FacturasMarcadasCobradas", "IdFactura", "Factura de venta marcada (Facturas)."),
+            new("FacturasMarcadasCobradas", "FechaMarca", "Fecha y hora en que se marcó como cobrada."),
+            new("FacturasMarcadasCobradas", "Operador", "Operador que la marcó."),
 
             new("RecibosSEPA", null, "Recibos de cada remesa SEPA: una factura de venta, con los datos del mandato con que se giró y lo que ha pasado con el recibo."),
             new("RecibosSEPA", "IdReciboSEPA", "Identificador del recibo."),

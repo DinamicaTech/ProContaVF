@@ -68,12 +68,15 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
         return new DatosNuevaRemesa(cuentas, id, ReglasRemesasSepa.FechaCargoPropuesta(_reloj.Ahora), acreedor.Acreedor?.Identificador ?? "", acreedor.Falta);
     }
 
-    /// <summary>Facturas propuestas para la remesa (ver <see cref="ReglasRemesasSepa.Proponer"/>); con un borrador, vienen marcadas las suyas.</summary>
-    public async Task<IReadOnlyList<CandidataSepa>> CandidatasAsync(string idSociedad, DateTime fechaCargo, DateTime? hasta, int? idBorrador = null)
+    /// <summary>
+    /// Facturas propuestas para la remesa (ver <see cref="ReglasRemesasSepa.Proponer"/>); con un borrador, vienen marcadas las suyas.
+    /// Con <paramref name="verCobradas"/> salen también las marcadas a mano como cobradas, sin poder girarse.
+    /// </summary>
+    public async Task<IReadOnlyList<CandidataSepa>> CandidatasAsync(string idSociedad, DateTime fechaCargo, DateTime? hasta, int? idBorrador = null, bool verCobradas = false)
     {
         var (facturas, mandatos, delBorrador) = await bd.EjecutarAsync(async s =>
         {
-            var f = await FacturasAsync(s, idSociedad, idBorrador);
+            var f = await FacturasAsync(s, idSociedad, idBorrador, verCobradas);
             var m = await MandatosAsync(s, idSociedad);
             var b = idBorrador is int id
                 ? (await s.ConsultarAsync("SELECT IdFactura FROM RecibosSEPA WHERE IdRemesaSEPA = ?", x => x.Entero("IdFactura"), id)).ToHashSet()
@@ -257,6 +260,48 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
         CambiarEstadoAsync(idSociedad, idRemesa, [EstadosRemesaSepa.Generada, EstadosRemesaSepa.Enviada], EstadosRemesaSepa.Borrador, actor,
             "Solo vuelve a borrador una remesa generada o enviada que aún no se ha cargado (su línea N43 no se ha explotado).", null);
 
+    /// <summary>
+    /// «Esta factura ya se ha cobrado» (propietario 2026-12-12): marca a mano facturas SEPA pendientes como cobradas aunque no estén
+    /// casadas con un cobro N43 (las de antes de conciliar con N43). No hace asiento: solo dejan de proponerse en las remesas y en la
+    /// conciliación N43. Una factura en una remesa generada o enviada sin cargar no se marca. Devuelve cuántas se han marcado.
+    /// </summary>
+    public async Task<Resultado<int>> MarcarCobradasAsync(string idSociedad, IReadOnlyCollection<int> idsFacturas, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(idsFacturas);
+        ArgumentNullException.ThrowIfNull(actor);
+        var ahora = _reloj.Ahora;
+        return await bd.EnTransaccionAsync(async s =>
+        {
+            var facturas = (await FacturasAsync(s, idSociedad, null, true)).ToDictionary(f => f.IdFactura);
+            var n = 0;
+            foreach (var id in idsFacturas.Distinct())
+            {
+                if (!facturas.TryGetValue(id, out var f))
+                    return Resultado<int>.Fallo(new Error("Remesa.FacturaNoPendiente", "Una de las facturas ya no está pendiente de cobro o ya no es SEPA.", null,
+                        "Se ha cambiado desde otro puesto.", "Pulsa «Actualizar» y vuelve a elegirlas."));
+                if (f.EnOtraRemesa is { } otra)
+                    return Resultado<int>.Fallo(new Error("Remesa.FacturaEnOtra", $"La factura {f.Numero} está en la remesa {otra}, que aún no se ha cargado.", f.Numero,
+                        "Una factura que va en una remesa no se puede dar por cobrada aparte.", $"Si no se va a cobrar con esa remesa, vuelve antes la remesa {otra} a borrador."));
+                if (f.MarcaCobrada is not null) continue;
+                await s.EjecutarAsync("INSERT INTO FacturasMarcadasCobradas (IdFactura, FechaMarca, Operador) VALUES (?, ?, ?)", id, ahora, actor.Nombre);
+                n++;
+            }
+            return Resultado<int>.Correcto(n);
+        });
+    }
+
+    /// <summary>«Quitar la marca de cobrada»: las facturas vuelven a estar pendientes de cobro. Devuelve cuántas tenían la marca.</summary>
+    public Task<int> QuitarMarcaCobradaAsync(IReadOnlyCollection<int> idsFacturas)
+    {
+        ArgumentNullException.ThrowIfNull(idsFacturas);
+        return bd.EnTransaccionAsync(async s =>
+        {
+            var n = 0;
+            foreach (var id in idsFacturas.Distinct()) n += await s.EjecutarAsync("DELETE FROM FacturasMarcadasCobradas WHERE IdFactura = ?", id);
+            return n;
+        });
+    }
+
     /// <summary>Borra un borrador con sus recibos.</summary>
     public async Task<Resultado> BorrarBorradorAsync(string idSociedad, int idRemesa)
     {
@@ -326,9 +371,10 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
 
     /// <summary>
     /// Facturas de venta SEPA de la empresa con número, pendientes de cobro (nunca cobradas o con el último recibo devuelto), con el
-    /// intento que sería su recibo y la remesa viva en que ya estén (sin contar <paramref name="salvoRemesa"/>).
+    /// intento que sería su recibo y la remesa viva en que ya estén (sin contar <paramref name="salvoRemesa"/>). Con
+    /// <paramref name="conMarcadas"/>, también las marcadas a mano como cobradas, con su marca.
     /// </summary>
-    private static async Task<IReadOnlyList<FacturaSepa>> FacturasAsync(ISesionDatos s, string idSociedad, int? salvoRemesa)
+    private static async Task<IReadOnlyList<FacturaSepa>> FacturasAsync(ISesionDatos s, string idSociedad, int? salvoRemesa, bool conMarcadas = false)
     {
         var filas = await s.ConsultarAsync(
             "SELECT f.IdFactura, sf.Prefijo, f.NumeroFactura, f.FechaFactura, f.ImporteTotal, f.DiaDePago, f.IdCliente, f.RazonSocial, f.Nombre, c.IBAN, c.IdTercero " +
@@ -338,7 +384,13 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
             "AND (f.LineaN43 IS NULL OR f.LineaN43 = 0 OR f.LineaN43Devolucion > 0)",
             f => (Id: f.Entero("IdFactura"), Numero: NumeroFactura(f), Fecha: f.Fecha("FechaFactura").Date, Importe: f.Decimal("ImporteTotal"), Dia: f.EnteroNulo("DiaDePago"),
                 Cliente: f.Entero("IdCliente"), Nombre: Cliente(f), Iban: Ibanes.Normalizar(f.Texto("IBAN")), Tercero: f.EnteroNulo("IdTercero") ?? 0), idSociedad);
-        var intentos = await CobrosFacturasN43.IntentosPendientesAsync(s, filas.Select(f => f.Id).ToList());
+        var intentos = await CobrosFacturasN43.IntentosPendientesAsync(s, filas.Select(f => f.Id).ToList(), conMarcadas);
+        var marcas = new Dictionary<int, string>();
+        if (conMarcadas)
+            foreach (var x in await s.ConsultarAsync("SELECT m.IdFactura, m.FechaMarca, m.Operador FROM (FacturasMarcadasCobradas AS m INNER JOIN Facturas AS f ON m.IdFactura = f.IdFactura) " +
+                         "INNER JOIN SociedadesEjercicios AS se ON f.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE se.IdSociedad = ?",
+                         f => (Id: f.Entero("IdFactura"), Texto: $"el {f.Fecha("FechaMarca"):dd/MM/yyyy}" + (f.Texto("Operador") is { Length: > 0 } o ? $" por {o}" : "")), idSociedad))
+                marcas[x.Id] = x.Texto;
         var vivas = (await s.ConsultarAsync("SELECT r.IdFactura, m.Numero, m.IdRemesaSEPA FROM RecibosSEPA AS r INNER JOIN RemesasSEPA AS m ON r.IdRemesaSEPA = m.IdRemesaSEPA " +
                 "WHERE m.IdSociedad = ? AND m.Estado IN (?, ?) AND r.Estado = ?", f => (Id: f.Entero("IdFactura"), Numero: f.Texto("Numero") ?? "", Remesa: f.Entero("IdRemesaSEPA")),
                 idSociedad, EstadosRemesaSepa.Generada, EstadosRemesaSepa.Enviada, EstadosRemesaSepa.ReciboPendiente))
@@ -351,7 +403,7 @@ public sealed class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = null)
             subcuentas[x.Id] = x.Codigo;
         return filas.Where(f => intentos.ContainsKey(f.Id))
             .Select(f => new FacturaSepa(f.Id, f.Numero, f.Fecha, f.Importe, f.Dia, f.Cliente, f.Nombre, subcuentas.GetValueOrDefault(f.Cliente), f.Iban, intentos[f.Id],
-                vivas.GetValueOrDefault(f.Id), f.Tercero))
+                vivas.GetValueOrDefault(f.Id), f.Tercero, marcas.GetValueOrDefault(f.Id)))
             .ToList();
     }
 

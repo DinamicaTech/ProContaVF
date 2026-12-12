@@ -71,7 +71,7 @@ public static class DuenosTablas
             "IncidenciasImportacionBancaria", "LotesImportacionBancaria", "PalabrasClaveBancarias");
         Asignar("norma43", "norma43/conciliacion", "ConceptosN43");
         Asignar("norma43", "norma43/remesas", "ReintentosSEPA");
-        Asignar("facturacion", "facturacion/remesas-sepa", "RemesasSEPA", "RecibosSEPA");
+        Asignar("facturacion", "facturacion/remesas-sepa", "RemesasSEPA", "RecibosSEPA", "FacturasMarcadasCobradas");
         Asignar("terceros", "terceros/roles/mandato-sepa", "MandatosSEPA");
         Asignar("norma43", "norma43/conciliacion/plataformas", "CobrosParcialesN43");
         Asignar("norma43", "norma43/integracion-con-paypal", "ConexionesPayPal", "MovimientosPayPal");
