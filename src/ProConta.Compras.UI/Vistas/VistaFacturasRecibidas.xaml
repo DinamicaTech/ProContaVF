@@ -26,6 +26,8 @@
     <pc:Atajo Id="Compras.AbrirCarpeta" Command="{Binding AbrirCarpetaCommand}" />
     <pc:Atajo Id="Compras.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
     <pc:Atajo Id="Compras.Separar" Command="{Binding SepararCommand}" />
+    <pc:Atajo Id="Compras.CambiarCarpeta" Command="{Binding CambiarCarpetaCommand}" />
+    <pc:Atajo Id="Compras.RenombrarCarpeta" Command="{Binding RenombrarCarpetaCommand}" />
     <pc:Atajo Id="Compras.Eliminar" Command="{Binding EliminarCommand}" />
     <pc:Atajo Id="Compras.LimpiarFiltros" Command="{Binding LimpiarFiltrosCommand}" />
     <pc:Atajo Id="Compras.QuitarRelacionadas" Command="{Binding QuitarRelacionadasCommand}" />
@@ -140,6 +142,12 @@
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirPdf}" Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirCarpeta}" Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
             <MenuItem InputGestureText="{pc:Tecla Compras.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.CambiarCarpeta}" Header="Cambiar carpeta…" Command="{Binding CambiarCarpetaCommand}"
+                      Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}"
+                      ToolTip="Pregunta la carpeta nueva, relativa a la carpeta de compras del ejercicio, y mueve allí el PDF (de una o varias seleccionadas); la ruta cambia en todas las facturas que usan ese PDF" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.RenombrarCarpeta}" Header="Cambiar nombre de carpeta…" Command="{Binding RenombrarCarpetaCommand}"
+                      Visibility="{Binding Prueba, Converter={StaticResource Visible}, ConverterParameter=invertir}"
+                      ToolTip="Pregunta el nombre nuevo de la carpeta donde está el PDF y la renombra; las rutas cambian en todas las facturas con el PDF dentro (solo con una seleccionada)" />
             <MenuItem InputGestureText="{pc:Tecla Compras.Separar}" Header="Separar facturas…" Command="{Binding SepararCommand}"
                       ToolTip="El PDF trae dos facturas: pregunta desde qué página empieza la segunda y su nombre, deja el original como .BAK y registra la segunda" />
             <Separator />

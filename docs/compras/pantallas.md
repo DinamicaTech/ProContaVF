@@ -1,6 +1,6 @@
 ---
 title: Pantallas de compras
-depends_on: [compras/reconocimiento, plataforma/contenedor]
+depends_on: [compras/reconocimiento, plataforma/contenedor, documentos]
 threads:
   - 2026-10-28 12:30 · Carga de requisitos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRNMH95h9tnQp4dmEPHmw1w
   - 2026-10-29 10:15 · Validar prototipos de pantallas principales | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GGPu88XoVeXWyHsuxbrF2kK
@@ -9,6 +9,7 @@ threads:
   - 2026-11-29 10:30 · Maquetar la configuración de atajos de teclado | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G3NRdXWsWfhg1yLiJXAD6Zh
   - 2026-12-06 10:05 · Mejorar la usabilidad de facturas de compra | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHsjpJmvxktctD3g3xf6cp5
   - 2026-12-11 12:40 · Quitar el scroll de la ficha de compras | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJvGBAEMsr5uWUtYDy8jm6P
+  - 2026-12-12 09:28 · Cambiar carpeta del PDF de compras | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GUWwqcJLDKRhxeGtQeYPeg2
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
@@ -16,6 +17,7 @@ Mejoras de usabilidad del 2026-12-06 (PR #298, fusionadas e instaladas el 2026-1
 **Aceptación:** se puede corregir cada campo antes de registrar; la pantalla de pruebas no escribe.
 Ficha a dos columnas sin scroll, ruta relativa del PDF que lo abre con un clic en la cabecera del visor, base que recalcula el IVA y doble clic en «Total del PDF» con el total calculado (PR #343, instalado el 2026-12-11; validado por el propietario el 2026-12-11).
 Guardar se activa con la primera tecla en un campo de la ficha; en una contabilizada, si el campo toca el asiento (todos menos las notas), sale «Guardar y re-exportar» desde esa tecla.
+«Cambiar carpeta…» y «Cambiar nombre de carpeta…» en el menú contextual de Facturas recibidas (2026-12-12, pendiente de validar): mueven el PDF a otra carpeta relativa a la de compras del ejercicio o renombran la carpeta que lo contiene, y actualizan las rutas de todas las facturas afectadas, del gestor documental y de las plantillas.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -83,6 +85,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 
 - 2026-12-11 12:40 · Hecho, pendiente de validar (acordado con el propietario, 11:36): (1) la ficha abre de fábrica a dos columnas siempre que quepan junto a la lista mínima y el visor mínimo, sin el umbral de 2000 px de la zona (precisa 2026-11-05 18:00 y 2026-10-30 18:33), y el ancho de dos columnas incluye el hueco de la barra de desplazamiento, para que al aparecer no la haga saltar a una columna; los anchos de ficha guardados antes de este cambio se descartan una vez (los anchos pasan a la versión 2), la lista conserva el suyo. (2) La cabecera del visor enseña la ruta del PDF relativa a la carpeta de compras del ejercicio (p. ej. «\AMAZON\Factura.pdf»; fuera de ella, la completa) y un clic la abre con el lector de PDF de Windows, como «Abrir el PDF». (3) Cambiar a mano la base de una línea recalcula su IVA (base × tipo, a céntimos alejándose de cero), su total y el total calculado; el IVA se puede corregir después a mano (antes solo se proponía si estaba vacío). (4) Doble clic en «Total del PDF» lo rellena con el total calculado.
 - 2026-12-11 16:43 · Validado por el propietario: la ficha a dos columnas sin scroll, la ruta del PDF clicable en el visor, el recálculo del IVA al cambiar la base y el doble clic en «Total del PDF» (PR #343), probados en producción.
+- 2026-12-12 10:05 · Hecho, pendiente de validar (acordado con el propietario, 09:31: A fusionar u otro nombre, B a, C ok): dos opciones nuevas en el menú contextual de Facturas recibidas, que no salen en el modo prueba ni sin permiso de edición y valen también para las contabilizadas (el asiento no depende de la ruta). (1) «Cambiar carpeta…», con una o varias seleccionadas: pide la carpeta relativa a la carpeta de compras del ejercicio (desplegable editable con las subcarpetas que ya hay, hasta dos niveles; se limpia de caracteres que Windows no admite, sin «..» ni rutas completas), la crea si no existe y mueve allí cada PDF; con otro PDF del mismo nombre añade « (2)». (2) «Cambiar nombre de carpeta…», con una seleccionada: pide el nombre nuevo de la carpeta que contiene el PDF y la renombra; no se renombra la carpeta de compras del ejercicio ni una carpeta fuera de ella, ni si algún fichero de dentro está abierto en otro programa (el aviso dice cuáles cerrar). Si ya hay una carpeta con ese nombre, pregunta si fusionarlas (sus ficheros pasan a la existente con « (2)» si coincide el nombre y la vieja se borra si queda vacía) o poner otro nombre. En los dos casos la ruta nueva se graba en todas las facturas cuyo PDF se ha movido, de cualquier ejercicio y también las antiguas del ERP (se localizan como en la lista antes de mover), con su carpeta de proveedor (primer tramo dentro de la carpeta de compras); en las versiones del gestor documental que apuntan a esos ficheros; y, al renombrar una carpeta de proveedor (primer nivel), en las plantillas aprendidas de esa carpeta. Si la BD falla, los ficheros vuelven a su sitio. En el entorno de pruebas, un PDF de una carpeta de producción se copia a datospruebas\externas en lugar de moverse, como al mover desde la raíz. Código: `ServicioFacturasCompra.CambiarCarpetaAsync` y `RenombrarCarpetaAsync` (CarpetasPdfCompra.cs) y `ServicioDocumentos.ReubicarFicherosAsync`.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -211,3 +214,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 - 2026-12-11 12:36 · Hacer doble click en la casilla 'Total PDF' lo rellena con el Total Calculado
 - 2026-12-11 12:36 · Cuando acabes, actualiza producción
 - 2026-12-11 16:43 · Funciona ok
+- 2026-12-12 09:28 · Nuevo contextual sobre una factura de compra: 'Cambiar carpeta'. Pregunta el nombre de la nueva carpeta relativa y mueve el PDF de la carpeta actual a la nueva carpeta relativa
+- 2026-12-12 09:28 · Nuevo contextual sobre una factura de compra: 'Cambiar nombre de carpeta'. Pregunta el nuevo nombre y cambia el nombre de la carpeta donde se encuentra el PDF seleccionado
+- 2026-12-12 09:31 · A. Preguntar si quiere proponer otro nombre o fusionar la carpeta original con la propuesta
+- 2026-12-12 09:31 · B. a
