@@ -79,6 +79,15 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Pide dónde guardar un fichero (diálogo «Guardar como» de Windows), empezando en <paramref name="carpeta"/>; null si se cancela.</summary>
     string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro) => null;
 
+    /// <summary>Elige un fichero para abrir; null si se cancela.</summary>
+    string? PedirRutaAbrir(string titulo, string carpeta, string filtro) => null;
+
+    /// <summary>Fecha y motivo de la devolución de los recibos; null si se cancela.</summary>
+    (DateTime Fecha, string Motivo)? PedirDevolucion(string titulo, string explicacion, IReadOnlyList<string> recibos, DateTime hoy) => null;
+
+    /// <summary>«Marcar una devolución…»: elige los recibos de las remesas emitidas que ha devuelto el banco; null si se cancela.</summary>
+    IReadOnlyList<int>? ElegirRecibosDevueltos(IReadOnlyList<ProConta.Facturacion.RemesasSepa.ReciboParaDevolver> recibos) => null;
+
     /// <summary>Abre el Explorador de Windows en la carpeta del fichero, con el fichero seleccionado.</summary>
     void MostrarEnCarpeta(string ruta) { }
 
