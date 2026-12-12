@@ -1,6 +1,5 @@
 ---
 title: Remesas SEPA (cuaderno 19)
-status: draft
 depends_on: [norma43/remesas, terceros/roles/mandato-sepa, organizacion/formas-pago, facturacion/factura-venta, facturacion/programadas, facturacion/contratos]
 threads:
   - 2026-12-11 12:05 · Analizar envío de remesas cuaderno 19 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GKFyujtP2PGPMj2hpi4BiS1
@@ -48,6 +47,8 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 13:50 · Qué se hace con un devuelto, en la pestaña «Recibos devueltos» (vistas: por decidir, a reintentar, por otra vía, sin N43, histórico, todos): «Reintentar en la próxima remesa» o «Cobrar por otra vía» (deja de salir en las remesas y queda pendiente en la 430 del cliente). Sin decidir, la factura sale en «Nueva remesa» como intento siguiente y viene marcada si el motivo se suele cobrar al reintentar (AM04, MS03, AG02, FF01, CNOR) o si era de la cuenta y el cliente ya tiene otro IBAN; si no, sale sin marcar y su aviso dice el motivo y el consejo. No se puede girar si el motivo es MD07 (deudor fallecido) o es de la cuenta (AC04, AC01, AC06, AG01, RC01, DNOR) y el IBAN sigue siendo el mismo. «Deshacer la devolución» vuelve el recibo a pendiente (o a cobrado si la remesa ya se cargó en N43), salvo si ya está conciliada con su línea N43, llegó por N43 o ya se ha vuelto a girar.
 - 2026-12-12 13:50 · Casado con N43 de las devoluciones: la línea de la remesa casa con la remesa emitida por su total o por el total sin los recibos marcados como devueltos (el banco abona a veces solo lo cobrado); los devueltos quedan con la línea de la remesa sin darse por cobrados. La línea N43 de la devolución propone ya elegidos los recibos marcados que suman su importe, y al conciliarla el recibo guarda esa línea; deshacer la conciliación la quita. Si una devuelta se vuelve a girar, la línea N43 de la devolución anterior se tiene que conciliar antes de explotar la de la remesa nueva: la propuesta lo avisa. Sin cambios de esquema (los campos ya venían en el 116).
 
+- 2026-12-12 14:30 · Validado por el propietario («la devolución funciona ok», «De momento, fusiona»; PR #352 y #361): deja de ser borrador. Queda fuera, a la espera de su OK como borrador aparte, ver los recibos SEPA en la ficha del cliente.
+
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19
@@ -74,3 +75,4 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 12:46 · que F5 actualice la pantalla de la remesa
 - 2026-12-12 12:54 · guarda la última entidad bancaria seleccionada para remesar para que aparezca por defecto al volver a abrir la pantalla
 - 2026-12-12 13:19 · El fichero N43 se carga a principios del mes siguiente, por lo que debería aceptar una devolución pese a no tener el cargo en N43.
+- 2026-12-12 14:30 · en terceros no tengo una visual de los recibos emitidos, devueltos, etc.
