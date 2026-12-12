@@ -704,6 +704,122 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.True(conMotivo.EsCorrecto, conMotivo.Error?.ToString());
     }
 
+    [Fact]
+    public async Task La_propuesta_dice_a_la_vez_todo_lo_que_impide_exportar_y_el_descuadre_con_sus_cifras()
+    {
+        // compras/pantallas 2026-12-12: sin cuenta de gasto, sin número y con un total que no cuadra, salen las tres cosas.
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync(total: 180m);
+        f.CuentaGasto = null;
+        f.NumeroFactura = "";
+        var (asiento, mensaje) = await Servicio().ProponerAsync(f);
+        Assert.Null(asiento);
+        Assert.NotNull(mensaje);
+        var lineas = mensaje!.Split('\n');
+        Assert.StartsWith("Aún no se puede exportar", lineas[0], StringComparison.Ordinal);
+        Assert.Contains(lineas, l => l.Contains("Falta número", StringComparison.Ordinal));
+        Assert.Contains(lineas, l => l.Contains("Falta la cuenta de gasto", StringComparison.Ordinal));
+        Assert.Contains(lineas, l => l.Contains("base 150,00 + IVA 26,00 = 176,00 €, y el total es 180,00 € (faltan 4,00 €)", StringComparison.Ordinal)
+            && l.Contains("motivo del ajuste", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Un_cambio_sin_efecto_fiscal_actualiza_el_asiento_en_su_sitio_aunque_el_trimestre_este_cerrado()
+    {
+        // compras/pantallas 2026-12-12 (propietario 11:36): el abreviado cambia la descripción de los apuntes, sin contra-asiento.
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        var original = (await RecargarAsync(f.IdRegistro)).IdAsientoContable!.Value;
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        var antes = await RecargarAsync(f.IdRegistro);
+        var g = antes.Copiar();
+        g.ConceptoAbreviado = "Abreviado nuevo";
+        Assert.Equal(EfectoCambioCompra.AsientoSinEfectoFiscal, FacturaCompra.Efecto(antes, g));
+        var asientos = await Contar("SELECT COUNT(*) FROM Asientos");
+        var r = await Servicio().ExportarAsync(g, _actor, new OpcionesExportacion(EnSuTrimestre: true), guardarCambios: true);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Null(r.Valor.IdContraAsiento);
+        Assert.Equal(asientos, await Contar("SELECT COUNT(*) FROM Asientos"));
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        Assert.Equal(new DateTime(2026, 7, 10), asiento.FechaContable);
+        Assert.Equal(176m, asiento.TotalDebe.Valor);
+        Assert.Equal("Abreviado nuevo", (await RecargarAsync(f.IdRegistro)).ConceptoAbreviado);
+        Assert.Equal(original, (await RecargarAsync(f.IdRegistro)).IdAsientoContable);
+    }
+
+    [Fact]
+    public async Task Las_notas_y_la_factura_que_rectifica_de_una_contabilizada_se_guardan_sin_reexportar()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        var (o, _) = await FacturaAsync(md5Letra: "b");
+        // Las dos tienen la misma fecha y total: se responde que no es duplicada, como haría el operador.
+        var e = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false, NoEsDuplicada: true));
+        Assert.True(e.EsCorrecto, e.Error?.ToString());
+        var g = (await RecargarAsync(f.IdRegistro)).Copiar();
+        g.Notas = "Abono de la b";
+        g.IdRegistroFacturaRectificada = o.IdRegistro;
+        var r = await Bd.EnTransaccionAsync(s => RepositorioFacturasCompra.ActualizarAsync(s, g));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(o.IdRegistro, (await RecargarAsync(f.IdRegistro)).IdRegistroFacturaRectificada);
+    }
+
+    // ---------- posibles duplicadas (compras/factura-compra 2026-12-12) ----------
+
+    [Fact]
+    public async Task El_mismo_numero_del_mismo_proveedor_en_el_ejercicio_pide_confirmacion()
+    {
+        // Propietario 2026-12-12 11:28: un abono con el número de la factura que anula es correcto; se avisa, no se prohíbe.
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync(md5Letra: "a");
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        var (g, _) = await FacturaAsync(md5Letra: "b");
+        g.NumeroFactura = "FV-A";   // el de la primera, escrito de otra forma
+        g.Fecha = new DateTime(2026, 8, 1);
+        var c = await Servicio().ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(c.Lista, string.Join(" ", c.Errores.Select(e => e.Mensaje)));
+        Assert.Equal(PreguntaExportacion.PosibleDuplicada, c.Pregunta);
+        Assert.Contains("FVa", c.Explicacion, StringComparison.Ordinal);
+        Assert.Contains("duplicaría el gasto", c.Explicacion, StringComparison.Ordinal);
+        var r = await Servicio().ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false, NoEsDuplicada: true));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+    }
+
+    [Fact]
+    public async Task La_misma_fecha_y_total_con_otro_numero_pide_confirmacion()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync(md5Letra: "a");
+        var r = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var (g, _) = await FacturaAsync(total: 176.02m, md5Letra: "b");   // misma fecha, dos céntimos más
+        var c = await Servicio().ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(c.Lista, string.Join(" ", c.Errores.Select(e => e.Mensaje)));
+        Assert.Equal(PreguntaExportacion.PosibleDuplicada, c.Pregunta);
+        Assert.Contains("FVa", c.Explicacion, StringComparison.Ordinal);
+        Assert.Equal("Exportar.PosibleDuplicada", (await Servicio().ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false, Masiva: true))).Error!.Codigo);
+        var confirmada = await Servicio().ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false, NoEsDuplicada: true));
+        Assert.True(confirmada.EsCorrecto, confirmada.Error?.ToString());
+    }
+
+    [Fact]
+    public async Task El_mismo_numero_en_otro_ejercicio_pide_confirmacion()
+    {
+        await EmpresaAsync();
+        await DatosSinteticos.EjercicioAsync(Bd, 9000, "T01", 2025);
+        var (f, _) = await FacturaAsync(md5Letra: "a");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET IdSociedadEjercicio = 9000, Fecha = ? WHERE IdRegistro = ?", new DateTime(2025, 7, 10), f.IdRegistro));
+        var (g, _) = await FacturaAsync(md5Letra: "b");   // total que cuadra con su desglose: sin pregunta de ajuste
+        g.NumeroFactura = "FVa";
+        var c = await Servicio().ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(c.Lista, string.Join(" ", c.Errores.Select(e => e.Mensaje)));
+        Assert.Equal(PreguntaExportacion.PosibleDuplicada, c.Pregunta);
+        Assert.Contains("ejercicio 2025", c.Explicacion, StringComparison.Ordinal);
+        Assert.Equal(PreguntaExportacion.Ninguna, (await Servicio().ComprobarAsync(g, new OpcionesExportacion(EsProveedor: false, NoEsDuplicada: true))).Pregunta);
+    }
+
     // ---------- eliminar una factura registrada por error (compras/pantallas 2026-11-25) ----------
 
     private sealed class ExtractorVacio : ProConta.Compras.Reconocimiento.IExtractorDocumentoFacturaCompra

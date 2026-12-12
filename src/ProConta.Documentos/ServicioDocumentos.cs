@@ -104,6 +104,35 @@ public sealed partial class ServicioDocumentos
         return await s.ConsultarAsync("SELECT * FROM DocumentosVersiones WHERE IdDocumento = ? ORDER BY NumeroVersion DESC", f => Version(f, raiz), idDocumento);
     });
 
+    /// <summary>
+    /// Otro módulo ha movido o renombrado ficheros (p. ej. «Cambiar carpeta…» de Facturas recibidas, compras/pantallas 2026-12-12): graba la ruta
+    /// nueva en las versiones de documento que apuntan a cada ruta vieja de <paramref name="cambios"/> (ruta completa vieja → nueva), relativa a la
+    /// carpeta de documentos de su empresa cuando cae dentro. Va en la transacción del que llama. Devuelve cuántas versiones ha cambiado.
+    /// </summary>
+    public static async Task<int> ReubicarFicherosAsync(ISesionDatos s, string rutaBd, IReadOnlyDictionary<string, string> cambios)
+    {
+        if (cambios.Count == 0) return 0;
+        var nombres = new HashSet<string>(cambios.Keys.Select(Path.GetFileName).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        var raices = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (soc, ruta) in await s.ConsultarAsync("SELECT IdSociedad, RutaDocumentos FROM Sociedades", f => ((f.Texto("IdSociedad") ?? "").Trim(), f.Texto("RutaDocumentos"))))
+            if (!string.IsNullOrWhiteSpace(ruta)) raices[soc] = RutasDocumentos.Raiz(ruta, rutaBd);
+        var versiones = await s.ConsultarAsync(
+            "SELECT v.IdVersionDocumento, v.Ruta, d.IdSociedad FROM DocumentosVersiones v INNER JOIN Documentos d ON v.IdDocumento = d.IdDocumento",
+            f => (Id: f.Entero("IdVersionDocumento"), Ruta: f.Texto("Ruta") ?? "", Soc: (f.Texto("IdSociedad") ?? "").Trim()));
+        var n = 0;
+        foreach (var v in versiones)
+        {
+            if (v.Ruta.Length == 0 || !nombres.Contains(Path.GetFileName(v.Ruta))) continue;
+            var raiz = raices.GetValueOrDefault(v.Soc);
+            if (raiz is null && !Path.IsPathFullyQualified(v.Ruta)) continue;
+            var completa = raiz is null ? Path.GetFullPath(v.Ruta) : RutasDocumentos.Completa(raiz, v.Ruta);
+            if (!cambios.TryGetValue(completa, out var nueva)) continue;
+            await s.EjecutarAsync("UPDATE DocumentosVersiones SET Ruta = ? WHERE IdVersionDocumento = ?", raiz is null ? nueva : RutasDocumentos.ParaGuardar(raiz, nueva), v.Id);
+            n++;
+        }
+        return n;
+    }
+
     private static (string Filtro, object?[] Parametros) FiltroDestino(Vinculo v) => v.IdEntidad is int id
         ? ("v.TipoEntidad = ? AND v.IdEntidad = ?", [v.TipoEntidad, id])
         : ("v.TipoEntidad = ? AND v.ClaveEntidad = ?", [v.TipoEntidad, v.Clave ?? ""]);

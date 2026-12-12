@@ -128,6 +128,37 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Volver_a_reconocer_cambia_el_proveedor_que_tiene_otro_nif()
+    {
+        // La factura quedó con el proveedor 7 (B61465332) por la carpeta, pero el PDF trae otro NIF (compras/pantallas 2026-12-12).
+        var factura = Factura();
+        factura.NifProveedor = "B12345674";
+        var f = Ficha(factura);
+        Assert.True(f.ProveedorConOtroNif);
+        var leida = Factura();
+        leida.NifProveedor = "B12345674";
+        leida.IdProveedor = null;
+        f.AplicarLectura(leida);
+        Assert.False(f.ProveedorConOtroNif);
+        Assert.Equal(8, f.Construir().IdProveedor);
+
+        // Un NIF sin proveedor deja la ficha sin él, para darlo de alta.
+        var otra = Factura();
+        otra.NifProveedor = "B99999999";
+        var g = Ficha(otra);
+        var sinFicha = Factura();
+        sinFicha.NifProveedor = "B99999999";
+        g.AplicarLectura(sinFicha);
+        Assert.False(g.HayProveedor);
+
+        // Con el mismo NIF se queda el que tenía.
+        var h = Ficha();
+        Assert.False(h.ProveedorConOtroNif);
+        h.AplicarLectura(Factura());
+        Assert.Equal(7, h.Construir().IdProveedor);
+    }
+
+    [Fact]
     public void Volver_a_reconocer_deja_cambios_con_la_confianza_de_la_nueva_lectura_no_manual()
     {
         var f = Ficha();
@@ -374,6 +405,41 @@ public sealed class FichaCompraTests
         Assert.Single(f.Desgloses);
     }
 
+    /// <summary>
+    /// Reparación de Miele en garantía: la lectura tomó «Importe total 146,58» (antes de «Cubierto por garantía») y dejó 31,22 en un tramo al 0 %;
+    /// el operador lo corrige a 95,34 + 20,02 = 115,36 (compras/pantallas 2026-12-12 12:28).
+    /// </summary>
+    [Fact]
+    public void Con_los_importes_corregidos_y_la_ficha_cuadrada_no_salen_los_avisos_de_importes_de_la_lectura()
+    {
+        const string log = """{"version":1,"confianza":0.82,"candidato":{"ConfianzaNif":1.0,"ConfianzaNumero":1.0,"ConfianzaFecha":1.0,"ConfianzaImportes":0.7},"advertencias":["El desglose suma 115,36, pero el total etiquetado es 146,58.","31,22 del total no llevan IVA (exentos o fuera de base imponible): se ponen en un tramo al 0 %; compruébalo en el PDF."]}""";
+        var leida = Factura();
+        (leida.BaseImponible, leida.CuotaIva, leida.ImporteTotal, leida.Log) = (126.56m, 20.02m, 146.58m, log);
+        leida.Desgloses.Clear();
+        leida.Desgloses.Add(new DesgloseFacturaCompra(1, 0m, 31.22m, 0m));
+        leida.Desgloses.Add(new DesgloseFacturaCompra(2, 21m, 95.34m, 20.02m));
+
+        // Tal como se leyó (cuadra con el tramo al 0 %), los avisos se ven.
+        var f = Ficha(leida);
+        Assert.Null(f.Descuadre);
+        Assert.Equal(2, f.Avisos.Count(ReglasDua.EsAvisoParteSinIva));
+
+        // El operador quita el tramo al 0 % y escribe el total: la ficha cuadra y los avisos desaparecen.
+        f.QuitarTipo(f.Desgloses.First(d => d.TipoValor == 0m));
+        f.Total = "115,36";
+        Assert.Null(f.Descuadre);
+        Assert.DoesNotContain(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+
+        // Guardada así y vuelta a abrir (sin marcas de esta sesión), siguen sin salir.
+        var guardada = f.Construir();
+        Assert.DoesNotContain(Ficha(guardada).Avisos, ReglasDua.EsAvisoParteSinIva);
+
+        // Si no cuadra, vuelven: entonces sí ayudan.
+        f.Total = "146,58";
+        Assert.NotNull(f.Descuadre);
+        Assert.Contains(f.Avisos, ReglasDua.EsAvisoParteSinIva);
+    }
+
     [Fact]
     public void Con_el_dua_ya_escrito_el_despacho_no_toca_el_desglose()
     {
@@ -567,8 +633,42 @@ public sealed class FichaCompraTests
     public void La_fila_dice_lo_que_falta_con_las_palabras_de_la_ficha()
     {
         var fila = new FilaFacturaCompra { Nif = "B61465332", NumeroFactura = "", Fecha = null, BaseImponible = 10m, CuotaIva = 2.1m, ImporteTotal = 12m };
-        Assert.Equal(["número", "fecha", "importes que cuadren"], fila.Pendiente());
+        Assert.Equal(["número", "fecha", "importes que cuadren (base 10,00 + IVA 2,10 = 12,10 €, y el total es 12,00 € (sobran 0,10 €))"], fila.Pendiente());
         Assert.False(fila.Lista);
+    }
+
+    [Fact]
+    public void La_fila_cuadra_con_la_misma_regla_que_la_ficha_DUA_y_redondeo()
+    {
+        // compras/pantallas 2026-12-12: un despacho de aduanas suma el IVA del DUA y los aranceles, y se admiten 3 céntimos de redondeo.
+        var despacho = new FilaFacturaCompra
+        {
+            Nif = "B61465332", NumeroFactura = "K1", Fecha = new DateTime(2026, 6, 1), TipoFactura = TipoFacturaCompra.DespachoAduanas,
+            BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m
+        };
+        Assert.True(despacho.Cuadra);
+        Assert.Empty(despacho.Pendiente());
+        var conAranceles = new FilaFacturaCompra { BaseImponible = 10m, CuotaIva = 2.1m, CuotaImportacion = 5m, Aranceles = 3m, ImporteTotal = 20.1m, TipoFactura = TipoFacturaCompra.DespachoAduanas };
+        Assert.True(conAranceles.Cuadra);
+        // Fuera de un despacho, el DUA no cuenta.
+        var nacional = new FilaFacturaCompra { BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, ImporteTotal = 35.07m };
+        Assert.False(nacional.Cuadra);
+        Assert.Contains("base 10,62 + IVA 2,23 = 12,85 €, y el total es 35,07 € (faltan 22,22 €)", nacional.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.True(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.03m }.Cuadra);
+        Assert.False(new FilaFacturaCompra { BaseImponible = 100m, CuotaIva = 21m, ImporteTotal = 121.04m }.Cuadra);
+    }
+
+    [Fact]
+    public void La_ficha_y_la_fila_dicen_lo_mismo_de_los_importes()
+    {
+        var factura = new FacturaCompra
+        {
+            Ejercicio = Ctx, RutaPdf = @"X:\f.pdf", Md5 = new string('a', 32),
+            TipoFactura = TipoFacturaCompra.DespachoAduanas, BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, Aranceles = 1m, ImporteTotal = 35.07m
+        };
+        var fila = new FilaFacturaCompra { TipoFactura = TipoFacturaCompra.DespachoAduanas, BaseImponible = 10.62m, CuotaIva = 2.23m, CuotaImportacion = 22.22m, Aranceles = 1m, ImporteTotal = 35.07m };
+        Assert.Equal(factura.ImportesCuadre, fila.ImportesCuadre);
+        Assert.Equal(factura.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)), fila.Pendiente().Single(p => p.StartsWith("importes", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -765,5 +865,16 @@ public sealed class FichaCompraTests
         Assert.Equal(["fecha"], f.Elegidos.Keys);
         f.Guardada(f.Construir());
         Assert.Empty(f.Elegidos);
+    }
+
+    [Fact]
+    public void El_nif_leido_con_prefijo_ES_encuentra_al_proveedor_sin_prefijo()
+    {
+        // compras/pantallas 2026-12-12: la factura de Amazon trae «ESW0184081H» y el tercero tiene «W0184081H» (aquí, inventado).
+        var f = Ficha(new FacturaCompra { IdRegistro = 6, Ejercicio = Ctx, RutaPdf = @"X:\D\2026\Proveedores\Otra\g.pdf", Md5 = "0123456789abcdef0123456789abcdef", Version = 1, NifProveedor = "ESB61465332" });
+        Assert.Equal("Ficticio S.L.", f.NombreProveedor);
+        Assert.Null(f.AvisoProveedor);
+        f.Nif = "es-b61465332";
+        Assert.Equal("Ficticio S.L.", f.NombreProveedor);
     }
 }

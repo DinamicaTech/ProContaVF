@@ -37,10 +37,27 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     public string Asiento => _datos.Asiento is { } a ? a.ToString(Formatos.Cultura) : _datos.Contabilizada ? "Sí" : "";
     public bool PdfExiste => _pdfExiste;
 
+    private IReadOnlyList<PosibleDuplicada> _duplicadas = [];
+
+    /// <summary>Sus posibles duplicadas con lo grabado (compras/factura-compra 2026-12-12): las pone la lista al cargar o guardar.</summary>
+    public IReadOnlyList<PosibleDuplicada> Duplicadas
+    {
+        get => _duplicadas;
+        set
+        {
+            _duplicadas = value;
+            Avisar(nameof(Duplicadas), nameof(Estado), nameof(Marca), nameof(MotivoEstado));
+        }
+    }
+
+    private string TextoDuplicadas => string.Join(" ", _duplicadas.Select(ValidacionesCompra.TextoDuplicada)) +
+        " Clic derecho › «Ver posibles duplicadas» las pone juntas.";
+
     /// <summary>Situación de la factura para la columna de estado y los filtros rápidos.</summary>
     public string Estado => !_pdfExiste ? "PDF no encontrado"
         : _datos.Contabilizada ? "Contabilizada"
         : _datos.Duplicada ? "Duplicada"
+        : _duplicadas.Count > 0 ? "Posible duplicada"
         : _datos.Vacia ? "Sin rellenar"
         : _datos.Lista && !_datos.RequiereRevision ? "Lista"
         : "Por revisar";
@@ -57,6 +74,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
             ". Ábrela: el primer aviso de la ficha dice el motivo. Se quita al guardarla o con «Dar por revisada».",
         "Lista" => "Lista para exportar: tiene proveedor, número, fecha e importes que cuadran.",
         "Contabilizada" => "Contabilizada: tiene su asiento.",
+        "Posible duplicada" => TextoDuplicadas,
         "Sin rellenar" => "Sin rellenar: no se ha leído nada del PDF todavía.",
         "PDF no encontrado" => "No encuentro el PDF en la ruta guardada.",
         "Duplicada" => "El ERP la marcó como duplicada de otra factura.",
@@ -67,7 +85,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     public string Marca => Estado switch
     {
         "Lista" or "Contabilizada" => "✓",
-        "Por revisar" => "!",
+        "Por revisar" or "Posible duplicada" => "!",
         "Sin rellenar" => "○",
         "PDF no encontrado" => "×",
         _ => "·"
@@ -96,6 +114,8 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
             var resto = t[2..].Trim();
             return resto.Length > 0 && _datos.RutaPdf.Contains(resto, StringComparison.OrdinalIgnoreCase);
         }
+        // El número de registro, entero (lo citan los avisos de posibles duplicadas).
+        if (t == _datos.IdRegistro.ToString(System.Globalization.CultureInfo.InvariantCulture)) return true;
         return new[] { _datos.NombreFichero, _datos.NumeroFactura, _datos.Nif, Proveedor, _datos.Carpeta }
             .Any(x => x is not null && x.Contains(t, StringComparison.CurrentCultureIgnoreCase));
     }

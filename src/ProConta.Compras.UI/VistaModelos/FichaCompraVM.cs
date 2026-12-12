@@ -216,14 +216,18 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>> _activosCuentas;
     /// <summary>Las facturas del ejercicio, para los avisos V1 a V3 (<see cref="ValidacionesCompra"/>).</summary>
     private readonly IReadOnlyList<FilaFacturaCompra> _otras;
+    /// <summary>Las facturas de la empresa de todos los ejercicios, para las posibles duplicadas (compras/factura-compra 2026-12-12).</summary>
+    private readonly IReadOnlyList<FacturaParaDuplicados> _paraDuplicados;
     private readonly Dictionary<string, Compras.Reconocimiento.PuntoDocumento> _elegidos = new(StringComparer.Ordinal);
 
     internal FichaCompraVM(FacturaCompra factura, IReadOnlyList<ProveedorFicha> proveedores, IReadOnlyList<OpcionFicha<string>> cuentasGasto,
         IReadOnlyList<CentroCoste> centros, IReadOnlyList<FilaFacturaCompra> otras, bool soloLectura, ConfianzaCampos? confianza = null,
         IReadOnlyList<decimal>? tiposIva = null, IReadOnlyList<(byte Id, string Descripcion)>? formasPago = null,
-        IReadOnlyList<TipoRetencionCompra>? tiposRetencion = null, IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>>? activosCuentas = null)
+        IReadOnlyList<TipoRetencionCompra>? tiposRetencion = null, IReadOnlyDictionary<string, IReadOnlyList<ActivoDeCuenta>>? activosCuentas = null,
+        IReadOnlyList<FacturaParaDuplicados>? paraDuplicados = null)
     {
         Factura = factura;
+        _paraDuplicados = paraDuplicados ?? otras.Select(o => FacturaParaDuplicados.De(o, factura.Ejercicio.Ejercicio)).ToList();
         _activosCuentas = activosCuentas ?? new Dictionary<string, IReadOnlyList<ActivoDeCuenta>>();
         _otras = otras;
         _tiposIva = tiposIva ?? [];
@@ -306,6 +310,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         // Por qué se propuso el tipo (si es el que propondría ahora), para enseñarlo bajo los botones.
         if (!SoloLectura && !factura.Contabilizada && PropuestaTipo() is { } propuesta && propuesta.Tipo == _tipo) _motivoTipo = propuesta.Motivo;
         _cargando = false;
+        // Lo que la ficha construiría sin tocar nada: los cambios del operador se miden contra esto, no contra lo grabado, que puede
+        // diferir en valores por defecto (producto, número sin separadores…) que no son un cambio suyo (compras/pantallas 2026-12-12).
+        _base = Construir();
         // Un despacho leído antes de que el reconocimiento pasara la parte sin IVA al DUA: se pasa al abrirla, como cambio sin guardar.
         if (!factura.Contabilizada) PasarTramosSinIvaAlDua();
     }
@@ -345,11 +352,56 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     /// <summary>Campos de texto cuyo cambio no toca el asiento de la factura (el resto sí: NIF, número, fecha, importes, cuentas, concepto…).</summary>
     private static readonly HashSet<string> CamposSinAsiento = new(StringComparer.Ordinal) { nameof(Notas) };
 
+    /// <summary>Campos de texto cuyo cambio toca el asiento sin efectos fiscales: se actualiza en su sitio (compras/pantallas 2026-12-12).</summary>
+    private static readonly HashSet<string> CamposSinEfectoFiscal = new(StringComparer.Ordinal) { nameof(Numero), nameof(ConceptoFactura), nameof(ConceptoAbreviado) };
+
+    /// <summary>La ficha tal como se abrió (o se guardó): referencia de los cambios del operador.</summary>
+    private FacturaCompra? _base;
+
     /// <summary>
-    /// Se está escribiendo un campo que, al guardarlo, cambiaría el asiento: en una factura contabilizada, Guardar pasa a «Guardar y
-    /// re-exportar» desde la primera tecla (usabilidad/guardar-en-un-paso).
+    /// Qué suponen los cambios sin guardar en una contabilizada (compras/pantallas 2026-12-12, propietario 11:36): sin asiento, solo se guardan;
+    /// sin efecto fiscal, se actualiza el asiento en su sitio (solo en las exportadas por ProContaVF: el asiento del ERP no se rehace);
+    /// fiscal, «Guardar y re-exportar». El campo que se está escribiendo cuenta desde la primera tecla.
     /// </summary>
-    public bool EdicionAfectaAlAsiento => _campoEnEdicion is { } c && !CamposSinAsiento.Contains(c);
+    internal EfectoCambioCompra EfectoCambios(Func<int, string?>? actividadDe)
+    {
+        var efecto = FacturaCompra.Efecto(_base ?? Factura, Construir(), actividadDe);
+        if (_campoEnEdicion is { } c)
+        {
+            var delCampo = CamposSinAsiento.Contains(c) ? EfectoCambioCompra.SinAsiento
+                : CamposSinEfectoFiscal.Contains(c) ? EfectoCambioCompra.AsientoSinEfectoFiscal : EfectoCambioCompra.Fiscal;
+            if (delCampo > efecto) efecto = delCampo;
+        }
+        if (efecto == EfectoCambioCompra.AsientoSinEfectoFiscal && !Factura.ExportadaAqui) efecto = EfectoCambioCompra.Fiscal;
+        return efecto;
+    }
+
+    /// <summary>Los campos que cambian, para la ayuda del botón de guardar.</summary>
+    internal string CamposCambiados(Func<int, string?>? actividadDe) =>
+        string.Join(", ", FacturaCompra.Cambios(_base ?? Factura, Construir(), actividadDe).Select(x => x.Campo).Distinct());
+
+    /// <summary>
+    /// La factura guardada con solo los cambios sin efecto fiscal del operador (notas, forma de pago, factura que rectifica, número, qué se
+    /// compra, abreviado, cuenta de gasto y centro de coste): así no se cuela en el asiento ningún valor por defecto de la ficha.
+    /// </summary>
+    internal FacturaCompra ConstruirCambiosSinEfectoFiscal()
+    {
+        var b = _base ?? Factura;
+        var n = Construir();
+        var c = Factura.Copiar();
+        static bool Distinto(string? x, string? y) => !string.Equals(string.IsNullOrWhiteSpace(x) ? null : x.Trim(), string.IsNullOrWhiteSpace(y) ? null : y.Trim(), StringComparison.Ordinal);
+        if (Distinto(b.Notas, n.Notas)) c.Notas = n.Notas;
+        if (b.IdFormaPago != n.IdFormaPago) c.IdFormaPago = n.IdFormaPago;
+        if (b.IdRegistroFacturaRectificada != n.IdRegistroFacturaRectificada) c.IdRegistroFacturaRectificada = n.IdRegistroFacturaRectificada;
+        if (Distinto(b.NumeroFactura, n.NumeroFactura)) c.NumeroFactura = n.NumeroFactura;
+        if (Distinto(b.Concepto, n.Concepto)) c.Concepto = n.Concepto;
+        if (Distinto(b.ConceptoFactura, n.ConceptoFactura)) c.ConceptoFactura = n.ConceptoFactura;
+        if (Distinto(b.ConceptoAbreviado, n.ConceptoAbreviado)) c.ConceptoAbreviado = n.ConceptoAbreviado;
+        if (Distinto(b.CuentaGasto, n.CuentaGasto)) c.CuentaGasto = n.CuentaGasto;
+        if (b.IdCentroCoste != n.IdCentroCoste) c.IdCentroCoste = n.IdCentroCoste;
+        return c;
+    }
+
 
     public IReadOnlyList<OpcionFicha<ClaseRetencion?>> ClasesRetencion { get; }
     /// <summary>Subcuentas del grupo 6 del ejercicio (y las que se eligen o crean con el buscador).</summary>
@@ -370,10 +422,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     /// <summary>Las facturas que puede rectificar: del mismo proveedor (por su id, su NIF o, sin ninguno, su carpeta).</summary>
     private static bool MismoProveedor(FacturaCompra f, FilaFacturaCompra o)
     {
-        static string Compacto(string? t) => new((t ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
         if (f.IdProveedor is { } id && o.IdProveedor is { } otro) return id == otro;
-        var nif = Compacto(f.NifProveedor);
-        if (nif.Length > 0 && Compacto(o.Nif).Length > 0) return nif == Compacto(o.Nif);
+        if (ComparadorNif.Clave(f.NifProveedor).Length > 0 && ComparadorNif.Clave(o.Nif).Length > 0) return ComparadorNif.Mismo(f.NifProveedor, o.Nif);
         return f.Carpeta.Length > 0 && string.Equals(f.Carpeta, o.Carpeta, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -399,6 +449,12 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     }
 
     public bool HayProveedor => _proveedor is not null;
+
+    /// <summary>El proveedor de la ficha tiene un NIF distinto del escrito: «Volver a reconocer» lo cambia por el del NIF leído.</summary>
+    internal bool ProveedorConOtroNif =>
+        _proveedor is { Nif: { Length: > 0 } nif } && _nif.Length > 0 && !string.Equals(Compactar(nif), Compactar(_nif), StringComparison.OrdinalIgnoreCase);
+
+    private static string Compactar(string nif) => new(nif.Where(char.IsAsciiLetterOrDigit).ToArray());
     public int? IdTerceroProveedor => _proveedor?.IdTercero;
     public string NombreProveedor => _proveedor?.NombreCompleto ?? (Factura.Carpeta.Length > 0 ? $"Carpeta «{Factura.Carpeta}»" : "");
 
@@ -643,9 +699,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     private ProveedorFicha? BuscarPorNif(string nif)
     {
-        var compacto = new string(nif.Where(char.IsAsciiLetterOrDigit).ToArray());
-        if (compacto.Length == 0) return null;
-        var candidatos = _proveedores.Where(p => string.Equals(new string(p.Nif.Where(char.IsAsciiLetterOrDigit).ToArray()), compacto, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (ComparadorNif.Clave(nif).Length == 0) return null;
+        var candidatos = _proveedores.Where(p => ComparadorNif.Mismo(p.Nif, nif)).ToList();
         return candidatos.FirstOrDefault(p => p.IdProveedor == Factura.IdProveedor) ?? candidatos.FirstOrDefault();
     }
 
@@ -858,12 +913,20 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         get
         {
+            // Los avisos de importes los escribió la lectura del PDF y se guardan con la factura: si la ficha ya cuadra y los importes los ha
+            // confirmado o escrito el operador, o ya no hay tramo al 0 % con base, no se enseñan (compras/pantallas 2026-12-12 12:28).
+            if (ImportesYaRevisados) return [.. _confianza.Avisos.Where(a => !ReglasDua.EsAvisoParteSinIva(a))];
             if (!EsDespacho || Texto.LeerDecimal(_cuotaDua) is not { } cuota || cuota == 0m || Descuadre is not null
                 || Desgloses.Any(d => d.TipoValor == 0m && (d.BaseValor ?? 0m) != 0m)
                 || !_confianza.Avisos.Any(ReglasDua.EsAvisoParteSinIva)) return _confianza.Avisos;
             return [.. _confianza.Avisos.Where(a => !ReglasDua.EsAvisoParteSinIva(a)), ReglasDua.NotaPasoAlDua(cuota)];
         }
     }
+
+    /// <summary>La ficha cuadra con el total del PDF y los importes no dependen ya de lo leído: confirmados, escritos a mano o sin tramo al 0 % con base.</summary>
+    private bool ImportesYaRevisados =>
+        Texto.LeerDecimal(_total) is not null && Descuadre is null && !EsDespacho && _confianza.Avisos.Any(ReglasDua.EsAvisoParteSinIva)
+        && (_manuales.Contains("importes") || _elegidos.ContainsKey("total") || !Desgloses.Any(d => (d.TipoValor ?? 0m) == 0m && (d.BaseValor ?? 0m) != 0m));
 
     /// <summary>IVA del DUA y aranceles que suma el despacho de aduanas al total.</summary>
     private decimal ImportesDua => EsDespacho ? (Texto.LeerDecimal(_cuotaDua) ?? 0m) + (Texto.LeerDecimal(_aranceles) ?? 0m) : 0m;
@@ -1285,6 +1348,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             else if (!f.Contabilizada && f.RequiereRevision) l.Insert(0, TextoPorRevisar(_confianza));
             if (Factura.Duplicada) l.Add("El ERP la marcó como duplicada de otra factura.");
             // Avisos que no bloquean (incidencias con la gestoría): operación frente al NIF, retención habitual y abono sin original.
+            // Posibles duplicadas (compras/factura-compra 2026-12-12): mismo número del proveedor, o misma fecha y total; solo antes de contabilizarla.
+            if (!SoloLectura && !Factura.Contabilizada) l.InsertRange(0, ValidacionesCompra.Duplicadas(f, _paraDuplicados).Select(ValidacionesCompra.TextoDuplicada));
             if (!SoloLectura) l.AddRange(ValidacionesCompra.Avisos(f, _otras, _proveedor?.ZonaFiscal));
             if (!SoloLectura) l.AddRange(AvisosCuota());
             // Cuenta de gasto de un activo con otro centro en la factura: solo al cambiar la cuenta en la ficha, sin bloquear.
@@ -1306,7 +1371,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     }
 
     public string Resumen => Factura.ExportadaAqui
-            ? (SoloLectura ? $"Exportada (asiento {Factura.IdAsientoContable}): solo se consulta." : $"Exportada (asiento {Factura.IdAsientoContable}): si cambias algo del asiento, «Guardar y re-exportar» lo actualiza; las notas y la forma de pago, con «Guardar».")
+            ? (SoloLectura ? $"Exportada (asiento {Factura.IdAsientoContable}): solo se consulta." : $"Exportada (asiento {Factura.IdAsientoContable}): «Guardar» guarda las notas, la forma de pago y la factura que rectifica, y actualiza el asiento en su sitio con el número, qué se compra, el abreviado, la cuenta del mismo grupo o el centro de la misma actividad; lo que tiene efectos fiscales pide «Guardar y re-exportar».")
         : Factura.Contabilizada ? (SoloLectura ? "Contabilizada en el ERP: solo se consulta."
             : "Contabilizada en el ERP: si cambias algo del asiento, «Guardar y re-exportar» hace un contra-asiento del suyo y un asiento nuevo.")
         : _confianza.Global is { } g ? $"Reconocida con confianza {Math.Round(g * 100m):0} %{(_confianza.Fuente == "ocr" ? " (con OCR)" : "")}." : "Sin datos del reconocimiento.";
@@ -1357,6 +1422,16 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             _nifLeido = leida.NifProveedor;
             if (!string.IsNullOrWhiteSpace(leida.NombreProveedorAeat)) _razonAeat = leida.NombreProveedorAeat.Trim();
             Nif = leida.NifProveedor ?? "";
+            // Un proveedor con otro NIF (p. ej. el de una carpeta parecida) deja paso al del NIF leído, o a ninguno para darlo de alta
+            // (compras/pantallas 2026-12-12). Con el mismo NIF, el setter no cambia nada y se queda el que había.
+            if (ProveedorConOtroNif)
+            {
+                _proveedor = BuscarPorNif(_nif);
+                _cuentaProveedorNueva = null;
+                Avisar(nameof(NombreProveedor), nameof(HayProveedor), nameof(PuedeDarDeAltaProveedor), nameof(IdTerceroProveedor), nameof(Cuenta), nameof(PuedeEditarNombreComercial), nameof(MarcaVies), nameof(AyudaVies), nameof(PreguntarClase), nameof(ZonaProveedor), nameof(PuedeCambiarZona), nameof(SinZonaProveedor));
+                ProponerProducto();
+                ProponerTipo();
+            }
             Numero = leida.NumeroFactura;
             Fecha = leida.Fecha is { } f ? Formatos.Fecha(f) : "";
             Total = leida.ImporteTotal is { } t ? Formatos.Importe(t) : "";
@@ -1508,6 +1583,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     {
         Factura = guardada;
         TieneCambios = false;
+        _base = Construir();
         _elegidos.Clear();
         Avisar(nameof(Cuenta), nameof(Resumen), nameof(Avisos), nameof(HayAvisos));
     }

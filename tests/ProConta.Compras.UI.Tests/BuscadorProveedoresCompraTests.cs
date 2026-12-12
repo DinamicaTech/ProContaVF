@@ -27,6 +27,7 @@ public sealed class BuscadorProveedoresCompraTests
     [InlineData("luz facil", 1)]          // nombre comercial, varias palabras
     [InlineData("gestoria norte", 3)]     // todas las palabras
     [InlineData("b-22222222", 3)]         // NIF con guion: los dos de ese NIF, por nombre («NORTE» antes)
+    [InlineData("ESA11111111", 1)]        // NIF con el prefijo ES (compras/pantallas 2026-12-12)
     public void Filtra_por_razon_social_nombre_comercial_o_nif(string texto, int primero)
     {
         var r = BuscadorProveedoresCompra.Filtrar([Electrica, Gestoria, GestoriaGemela], texto);

@@ -68,6 +68,13 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private FichaCompraVM? _ficha;
     private IReadOnlyList<ComparacionCampo> _comparacion = [];
     private int? _relacionadasDe;
+    /// <summary>Con <see cref="_relacionadasDe"/>, la lista muestra sus posibles duplicadas en lugar de la original y sus rectificativas.</summary>
+    private bool _soloDuplicadas;
+    /// <summary>Facturas de los otros ejercicios de la empresa, para las posibles duplicadas (compras/factura-compra 2026-12-12).</summary>
+    private IReadOnlyList<FacturaParaDuplicados> _otrosEjercicios = [];
+    /// <summary>Actividad de IVA de cada centro de coste: cambiar de centro sin cambiar de actividad no es fiscal (compras/pantallas 2026-12-12).</summary>
+    private IReadOnlyDictionary<int, string>? _actividades;
+    private string? ActividadDe(int idCentro) => _actividades is { } a && a.TryGetValue(idCentro, out var c) ? c : null;
     private bool _puedeEditar;
     private string? _errorFicha;
     private int _cargaFicha;
@@ -108,7 +115,11 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         CopiarRutaCommand = new ComandoDelegado(CopiarRuta, () => _activa is not null && _activa.Datos.RutaPdf.Length > 0);
         SepararCommand = new ComandoDelegado(() => _ = SepararAsync(), () => !Prueba && _puedeEditar && _activa is { PdfExiste: true } && !_activa.Datos.Contabilizada && !Ocupado);
         AbrirCarpetaCommand = new ComandoDelegado(() => { if (_activa is { } a && Path.GetDirectoryName(a.Datos.RutaPdf) is { } d) _modulo.Dialogos.Abrir(d); }, () => _activa is not null);
+        CambiarCarpetaCommand = new ComandoDelegado(() => _ = CambiarCarpetaAsync(),
+            () => !Prueba && _puedeEditar && !Ocupado && (_seleccion.Count > 1 ? _seleccion.Any(f => f.PdfExiste) : _activa is { PdfExiste: true }));
+        RenombrarCarpetaCommand = new ComandoDelegado(() => _ = RenombrarCarpetaAsync(), () => !Prueba && _puedeEditar && !Ocupado && _seleccion.Count <= 1 && _activa is { PdfExiste: true });
         VerRelacionadasCommand = new ComandoDelegado(VerRelacionadas, () => _activa is not null && (_activa.Datos.IdRegistroFacturaRectificada is not null || _datos.Any(d => d.IdRegistroFacturaRectificada == _activa.IdRegistro)));
+        VerDuplicadasCommand = new ComandoDelegado(VerDuplicadas, () => _activa is not null && _activa.Duplicadas.Any(d => _datos.Any(x => x.IdRegistro == d.Otra.IdRegistro)));
         QuitarRelacionadasCommand = new ComandoDelegado(() => { _relacionadasDe = null; Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas)); Filtrar(); }, () => _relacionadasDe is not null);
         AbrirProveedorCommand = new ComandoDelegado(() => { if (_ficha?.IdTerceroProveedor is int t) _modulo.AbrirFichaTercero(t); }, () => _ficha?.IdTerceroProveedor is not null);
         AnadirTipoCommand = new ComandoDelegado(() => _ficha?.AnadirTipo(), () => _ficha is { Editable: true });
@@ -251,6 +262,10 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         {
             _datos = await _s.Facturas.ListarAsync(_s.Trabajo);
             _todas = await Task.Run(() => _datos.Select(d => new FilaCompraVM(d)).ToList());
+            var ejercicio = _s.Trabajo.Ejercicio;
+            _otrosEjercicios = (await _s.Facturas.ParaDuplicadosAsync(_s.Trabajo.IdSociedad)).Where(x => x.Ejercicio != ejercicio).ToList();
+            MarcarDuplicadas();
+            if (_s.Contabilizador is { } conta) _actividades = await conta.ActividadesPorCentroAsync(_s.Trabajo.IdSociedad);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -320,6 +335,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private bool Cumple(FilaCompraVM f, bool conPestana)
     {
         var d = f.Datos;
+        if (_relacionadasDe is int conDuplicadas && _soloDuplicadas)
+            return d.IdRegistro == conDuplicadas || _todas.FirstOrDefault(x => x.IdRegistro == conDuplicadas)?.Duplicadas.Any(x => x.Otra.IdRegistro == d.IdRegistro) == true;
         if (_relacionadasDe is int rel)
         {
             var origen = _datos.FirstOrDefault(x => x.IdRegistro == rel);
@@ -407,15 +424,48 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     public bool HayRelacionadas => _relacionadasDe is not null;
     public string? TextoRelacionadas => _relacionadasDe is int id && _datos.FirstOrDefault(d => d.IdRegistro == id) is { } d
-        ? $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus relacionadas (la original y sus rectificativas)." : null;
+        ? _soloDuplicadas ? $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus posibles duplicadas del ejercicio."
+        : $"Solo la factura {(d.NumeroFactura.Length > 0 ? d.NumeroFactura : d.NombreFichero)} y sus relacionadas (la original y sus rectificativas)." : null;
 
     private void VerRelacionadas()
     {
         if (_activa is null) return;
         _relacionadasDe = _activa.IdRegistro;
+        _soloDuplicadas = false;
         Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas));
         Filtrar(_activa.IdRegistro);
     }
+
+    // ---------- posibles duplicadas (compras/factura-compra 2026-12-12) ----------
+
+    /// <summary>Las facturas de la empresa de todos los ejercicios con lo grabado: las de otros ejercicios y las de la lista.</summary>
+    private IReadOnlyList<FacturaParaDuplicados> ParaDuplicados() =>
+        _otrosEjercicios.Concat(_datos.Select(d => FacturaParaDuplicados.De(d, _s.Trabajo.Ejercicio))).ToList();
+
+    /// <summary>Pone a cada fila sus posibles duplicadas (la «!» y su motivo).</summary>
+    private void MarcarDuplicadas()
+    {
+        var ejercicio = _s.Trabajo.Ejercicio;
+        var mias = _datos.Select(d => FacturaParaDuplicados.De(d, ejercicio)).ToList();
+        var duplicadas = ValidacionesCompra.DuplicadasDeCada(mias, _otrosEjercicios.Concat(mias).ToList());
+        foreach (var fila in _todas)
+        {
+            var nuevas = duplicadas.TryGetValue(fila.IdRegistro, out var d) ? d : [];
+            if (nuevas.Count > 0 || fila.Duplicadas.Count > 0) fila.Duplicadas = nuevas;
+        }
+    }
+
+    /// <summary>«Ver posibles duplicadas»: deja en la lista la factura activa y sus posibles duplicadas del ejercicio.</summary>
+    private void VerDuplicadas()
+    {
+        if (_activa is null) return;
+        _relacionadasDe = _activa.IdRegistro;
+        _soloDuplicadas = true;
+        Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas));
+        Filtrar(_activa.IdRegistro);
+    }
+
+    public ICommand VerDuplicadasCommand { get; }
 
     // ---------- filas, activa y selección ----------
 
@@ -475,7 +525,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 // Una contabilizada (aquí o en el ERP) se puede cambiar: lo que no toca el asiento se guarda; lo demás, al re-exportar
                 // (compras/pantallas 2026-11-07).
                 var soloLectura = !_puedeEditar || factura.Contabilizada && _s.Contabilizador is null;
-                Ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: soloLectura, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                Ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: soloLectura, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas, paraDuplicados: ParaDuplicados());
                 // El número del DUA se busca en el PDF cuando la parte sin IVA de un despacho pasa al DUA (tipo-de-operacion 2026-12-09 19:59).
                 if (!soloLectura) { var ruta = factura.RutaPdf; Ficha.LeerTextoPdf = () => _s.Facturas.TextoPdfAsync(ruta); }
                 _ = CargarPuntosPlantillaAsync(Ficha, carga);
@@ -916,11 +966,17 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool FichaExportada => _ficha?.Factura.Contabilizada == true;
 
     /// <summary>
-    /// Los cambios de la ficha de una contabilizada tocan su asiento: se guardan re-exportando. El campo que se está escribiendo cuenta
-    /// desde la primera tecla si es de los que tocan el asiento (usabilidad/guardar-en-un-paso).
+    /// Qué suponen los cambios de la ficha de una contabilizada (compras/pantallas 2026-12-12): solo guardar, actualizar el asiento en su
+    /// sitio (los dos con «Guardar») o re-exportar. El campo que se está escribiendo cuenta desde la primera tecla (usabilidad/guardar-en-un-paso).
     /// </summary>
-    public bool CambiosAfectanAlAsiento => _ficha is { TieneCambios: true } f && FichaExportada
-        && (f.EdicionAfectaAlAsiento || FacturaCompra.AfectaAlAsiento(f.Factura, f.Construir()));
+    private EfectoCambioCompra EfectoFicha => _ficha is { TieneCambios: true } f && FichaExportada ? f.EfectoCambios(ActividadDe) : EfectoCambioCompra.Ninguno;
+
+    /// <summary>Los cambios de la ficha de una contabilizada tienen efectos fiscales: se guardan re-exportando.</summary>
+    public bool CambiosAfectanAlAsiento => EfectoFicha == EfectoCambioCompra.Fiscal;
+
+    /// <summary>Junto a «Guardar y re-exportar»: qué cambios lo piden (compras/pantallas 2026-12-12).</summary>
+    public string AyudaReexportar => _ficha is { } f && CambiosAfectanAlAsiento && f.CamposCambiados(ActividadDe) is { Length: > 0 } campos
+        ? $"Cambia: {campos}" : "";
 
     /// <summary>Pie de la ficha: los botones de los campos en edición y, sin cambios, Exportar o Deshacer exportación.</summary>
     public bool HayBotonesFicha => _ficha is { Editable: true } f && (f.TieneCambios || PuedeContabilizar);
@@ -931,7 +987,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool MostrarExportar => _ficha is { Editable: true, TieneCambios: false } && !_ficha.Factura.Contabilizada && PuedeContabilizar;
     public bool MostrarDeshacer => _ficha is { Editable: true, TieneCambios: false } && FichaExportada && PuedeContabilizar;
 
-    private void AvisarBotonesFicha() => Avisar(nameof(HayBotonesFicha), nameof(FichaExportada), nameof(CambiosAfectanAlAsiento), nameof(MostrarGuardar), nameof(MostrarGuardarYExportar),
+    private void AvisarBotonesFicha() => Avisar(nameof(HayBotonesFicha), nameof(FichaExportada), nameof(CambiosAfectanAlAsiento), nameof(AyudaReexportar), nameof(MostrarGuardar), nameof(MostrarGuardarYExportar),
         nameof(MostrarGuardarYReexportar), nameof(MostrarExportar), nameof(MostrarDeshacer));
 
     private bool PuedeExportar => PuedeContabilizar && !Ocupado && (_seleccion.Count > 1
@@ -960,27 +1016,42 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     /// falta: proveedor o acreedor en la primera de un acreedor, el motivo de un descuadre de más de 0,03 € y, al
     /// re-exportar una de un trimestre cerrado, avisa del contra-asiento.
     /// </summary>
-    private async Task ExportarFichaAsync(bool guardarCambios)
+    /// <param name="factura">La factura que se exporta, si no es la que construye la ficha (la de los cambios sin efecto fiscal).</param>
+    /// <param name="enSuSitio">
+    /// Cambios sin efecto fiscal de una contabilizada (compras/pantallas 2026-12-12): se rehace el asiento con su número y su fecha, también en
+    /// un trimestre cerrado, sin contra-asiento ni preguntas del trimestre.
+    /// </param>
+    private async Task<bool> ExportarFichaAsync(bool guardarCambios, FacturaCompra? factura = null, bool enSuSitio = false)
     {
-        if (_s.Contabilizador is not { } conta || _ficha is not { Editable: true } ficha) return;
-        var f = ficha.Construir();
-        var opciones = new OpcionesExportacion();
+        if (_s.Contabilizador is not { } conta || _ficha is not { Editable: true } ficha) return false;
+        var f = factura ?? ficha.Construir();
+        var opciones = new OpcionesExportacion(EnSuTrimestre: enSuSitio);
         var reexportar = f.Contabilizada;
         TextoOcupado = reexportar ? "Re-exportando la factura…" : "Exportando la factura…";
         try
         {
-            for (var vuelta = 0; vuelta < 3; vuelta++)
+            for (var vuelta = 0; vuelta < 4; vuelta++)
             {
                 var c = await conta.ComprobarAsync(f, opciones);
                 if (!c.Lista)
                 {
                     MostrarErrores("No he podido exportar la factura", c.Errores);
-                    return;
+                    return false;
+                }
+                if (c.Pregunta == PreguntaExportacion.PosibleDuplicada)
+                {
+                    TextoOcupado = "";
+                    var eleccion = _modulo.Dialogos.Preguntar("¿Es la misma factura?", c.Explicacion ?? "", null,
+                        new OpcionMensaje("No exportar", "La deja sin contabilizar para que compares las dos", Principal: true, Cancelar: true),
+                        new OpcionMensaje("Es otra: exportar", "La contabiliza igualmente"));
+                    if (eleccion != 1) return false;
+                    opciones = opciones with { NoEsDuplicada = true };
+                    continue;
                 }
                 if (c.Pregunta == PreguntaExportacion.MotivoAjuste)
                 {
                     TextoOcupado = "";
-                    if (_modulo.Dialogos.PedirMotivoAjuste(c.Explicacion ?? "") is not { } motivo) return;
+                    if (_modulo.Dialogos.PedirMotivoAjuste(c.Explicacion ?? "") is not { } motivo) return false;
                     opciones = opciones with { MotivoAjuste = motivo };
                     continue;
                 }
@@ -991,11 +1062,11 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         new OpcionMensaje("Dejar como acreedor (410)", "Exporta con su cuenta 410", Principal: true),
                         new OpcionMensaje("Pasar a proveedor (400)", "Le crea una cuenta 400 con el mismo nombre y exporta con ella"),
                         new OpcionMensaje("Cancelar", "No exporta", Cancelar: true));
-                    if (eleccion is not (0 or 1)) return;
+                    if (eleccion is not (0 or 1)) return false;
                     opciones = opciones with { EsProveedor = eleccion == 1 };
                     continue;
                 }
-                if (reexportar && c.TrimestreCerrado)
+                if (reexportar && c.TrimestreCerrado && !enSuSitio)
                 {
                     TextoOcupado = "";
                     var seguir = _modulo.Dialogos.Preguntar(f.ExportadaEnErp ? "La factura se contabilizó en el ERP" : "El asiento es de un trimestre cerrado",
@@ -1006,7 +1077,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         new OpcionMensaje("Corregir en su trimestre", "Rehace el asiento actual en su trimestre cerrado, con su número y su fecha: " +
                             "úsalo si el 303 presentado ya la declaraba así. Después repite la liquidación del IVA de ese trimestre"),
                         new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
-                    if (seguir is not (0 or 1)) return;
+                    if (seguir is not (0 or 1)) return false;
                     if (seguir == 1) opciones = opciones with { EnSuTrimestre = true };
                 }
                 break;
@@ -1016,16 +1087,23 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             if (!r.EsCorrecto)
             {
                 MostrarErrores("No he podido exportar la factura", r.Errores);
-                return;
+                return false;
             }
             ErrorFicha = null;
-            _modulo.Avisar(await AsientosBancoAsync(f.IdRegistro) is { } avisoBanco ? $"{r.Valor.Aviso} {avisoBanco}" : r.Valor.Aviso);
+            var aviso = enSuSitio
+                ? $"Guardado. El asiento {r.Valor.IdAsiento} se ha actualizado en su sitio, con su número y su fecha: los cambios no tienen efectos fiscales."
+                : r.Valor.Aviso;
+            _modulo.Avisar(await AsientosBancoAsync(f.IdRegistro) is { } avisoBanco ? $"{aviso} {avisoBanco}" : aviso);
             if (r.Valor.CuentaProveedor is not null) _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
+            // Lo guardado pasa a ser la referencia de la ficha: al recargar no se vuelve a guardar.
+            if (enSuSitio) ficha.Guardada(f);
             await RecargarTrasExportarAsync(f.IdRegistro);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             MostrarErrores("No he podido exportar la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.ExportarFallo", "No he podido exportar la factura: no se ha grabado ningún asiento.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", f.Rotulo)]);
+            return false;
         }
         finally
         {
@@ -1414,10 +1492,130 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         if (_activa is not null) await AbrirFichaAsync(_activa, guardarAntes: false);
     }
 
+    // ---------- cambiar la carpeta del PDF y renombrar su carpeta (compras/pantallas 2026-12-12) ----------
+
+    /// <summary>
+    /// «Cambiar carpeta…»: pide la carpeta, relativa a la carpeta de compras del ejercicio, y mueve allí el PDF de las facturas seleccionadas
+    /// (o de la activa). La ruta nueva se graba en todas las facturas que usan cada PDF.
+    /// </summary>
+    private async Task CambiarCarpetaAsync()
+    {
+        var filas = (_seleccion.Count > 1 ? _seleccion.ToList() : _activa is { } a ? [a] : []).Where(f => f.PdfExiste).ToList();
+        if (filas.Count == 0) return;
+        if (TieneCambios && !await GuardarFichaAsync()) return;
+        var actual = RutaRelativa(Path.GetDirectoryName(filas[0].Datos.RutaPdf) ?? "", _carpetaCompras).TrimStart('\\');
+        if (Path.IsPathFullyQualified(actual)) actual = "";
+        var carpetaCompras = _carpetaCompras;
+        IReadOnlyList<string> existentes = carpetaCompras is null ? [] : await Task.Run(() => ServicioFacturasCompra.Subcarpetas(carpetaCompras));
+        if (_modulo.Dialogos.PedirCarpetaPdf(actual, existentes, filas.Count, t => ServicioFacturasCompra.CarpetaRelativa(t).Error is { } e ? TextoError(e) : null) is not { } carpeta)
+            return;
+        var idActiva = _activa?.IdRegistro;
+        TextoOcupado = filas.Count == 1 ? "Moviendo el PDF…" : $"Moviendo {filas.Count} PDF…";
+        try
+        {
+            var r = await _s.Facturas.CambiarCarpetaAsync(filas.Select(f => f.IdRegistro).ToList(), carpeta);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido cambiar la carpeta", r.Errores); return; }
+            var hecho = r.Valor.Movidos.Count == 0 ? "No he movido ningún PDF."
+                : $"{Formatos.Plural(r.Valor.Movidos.Count, "PDF movido", "PDF movidos")} a «{ServicioFacturasCompra.CarpetaRelativa(carpeta).Valor}»" +
+                  (r.Valor.FacturasActualizadas > r.Valor.Movidos.Count ? $" ({r.Valor.FacturasActualizadas} facturas con la ruta nueva)." : ".");
+            if (r.Valor.Avisos.Count == 0) _modulo.Avisar(hecho);
+            else _modulo.Dialogos.Preguntar("Cambiar carpeta", $"{hecho} Revisa lo siguiente:", r.Valor.Avisos, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido cambiar la carpeta", [ErrorDeExcepcion.Explicar(ex, "Compras.CambiarCarpetaFallo",
+                "No he podido grabar la ruta nueva del PDF; lo he dejado donde estaba.", CausaBd, ReintentarSinCopiar, filas[0].Fichero)]);
+        }
+        finally
+        {
+            TextoOcupado = "";
+        }
+        await RecargarTrasMoverAsync(idActiva);
+    }
+
+    /// <summary>
+    /// «Cambiar nombre de carpeta…»: pide el nombre nuevo de la carpeta que contiene el PDF de la activa y la renombra; las rutas cambian en todas
+    /// las facturas con el PDF dentro. Si ya hay una carpeta con ese nombre, pregunta si fusionarlas o poner otro nombre.
+    /// </summary>
+    private async Task RenombrarCarpetaAsync()
+    {
+        if (_activa is not { PdfExiste: true } fila) return;
+        if (TieneCambios && !await GuardarFichaAsync()) return;
+        var carpeta = Path.GetDirectoryName(fila.Datos.RutaPdf) ?? "";
+        var nombre = Path.GetFileName(carpeta);
+        var fusionar = false;
+        while (true)
+        {
+            if (_modulo.Dialogos.PedirNombreCarpeta(nombre, RutaRelativa(carpeta, _carpetaCompras),
+                    t => ServicioFacturasCompra.NombreCarpetaNuevo(t).Error is { } e ? TextoError(e) : null) is not { } nuevo)
+                return;
+            nombre = nuevo;
+            TextoOcupado = "Renombrando la carpeta…";
+            Resultado<CambioCarpetaPdf> r;
+            try
+            {
+                r = await _s.Facturas.RenombrarCarpetaAsync(fila.IdRegistro, nombre, fusionar);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _modulo.Dialogos.MostrarErrores("No he podido renombrar la carpeta", [ErrorDeExcepcion.Explicar(ex, "Compras.RenombrarCarpetaFallo",
+                    "No he podido grabar las rutas nuevas; la carpeta ha vuelto a su nombre.", CausaBd, ReintentarSinCopiar, carpeta)]);
+                break;
+            }
+            finally
+            {
+                TextoOcupado = "";
+            }
+            if (!r.EsCorrecto && r.Error?.Codigo == ServicioFacturasCompra.CodigoCarpetaYaExiste && !fusionar)
+            {
+                var eleccion = _modulo.Dialogos.Preguntar("La carpeta ya existe",
+                    $"Ya hay una carpeta «{ServicioFacturasCompra.NombreCarpetaNuevo(nombre).Valor}» junto a «{Path.GetFileName(carpeta)}». ¿Quieres fusionarlas o poner otro nombre?", null,
+                    new OpcionMensaje("Fusionar las carpetas", $"Los PDF de «{Path.GetFileName(carpeta)}» pasan a la que ya existe (si coincide algún nombre, con « (2)») y la vieja se borra si queda vacía", Principal: true),
+                    new OpcionMensaje("Poner otro nombre", "Vuelve a pedir el nombre"),
+                    new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
+                if (eleccion == 0) { fusionar = true; nombre = ServicioFacturasCompra.NombreCarpetaNuevo(nombre).Valor; }
+                else if (eleccion == 1) continue;
+                else return;
+                // Con «Fusionar» se repite con el mismo nombre, sin volver a pedirlo.
+                TextoOcupado = "Fusionando las carpetas…";
+                try { r = await _s.Facturas.RenombrarCarpetaAsync(fila.IdRegistro, nombre, fusionar: true); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _modulo.Dialogos.MostrarErrores("No he podido fusionar las carpetas", [ErrorDeExcepcion.Explicar(ex, "Compras.FusionarCarpetaFallo",
+                        "No he podido grabar las rutas nuevas; los PDF han vuelto a su carpeta.", CausaBd, ReintentarSinCopiar, carpeta)]);
+                    break;
+                }
+                finally { TextoOcupado = ""; }
+            }
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido renombrar la carpeta", r.Errores); break; }
+            var hecho = $"Carpeta «{Path.GetFileName(carpeta)}» {(fusionar ? "fusionada con" : "renombrada a")} «{Path.GetFileName(r.Valor.Destino)}»: " +
+                        $"{Formatos.Plural(r.Valor.FacturasActualizadas, "factura con la ruta nueva", "facturas con la ruta nueva")}.";
+            if (r.Valor.Avisos.Count == 0) _modulo.Avisar(hecho);
+            else _modulo.Dialogos.Preguntar("Cambiar nombre de carpeta", $"{hecho} Revisa lo siguiente:", r.Valor.Avisos, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
+            break;
+        }
+        await RecargarTrasMoverAsync(fila.IdRegistro);
+    }
+
+    private static string TextoError(Error e) => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje;
+
+    /// <summary>Tras mover PDF: vuelve a leer la lista (las rutas y la columna Carpeta han cambiado) y abre otra vez la ficha de la activa.</summary>
+    private async Task RecargarTrasMoverAsync(int? idActiva)
+    {
+        await CargarAsync(idActiva);
+        if (_activa is not null) await AbrirFichaAsync(_activa, guardarAntes: false);
+        _modulo.FacturaCambiada(this);
+    }
+
     private async Task<bool> GuardarFichaAsync(bool confirmar = false)
     {
         if (_ficha is not { Editable: true } ficha || !ficha.TieneCambios && !confirmar) return true;
-        var f = ficha.Construir();
+        // En una contabilizada (compras/pantallas 2026-12-12): sin efecto fiscal, el asiento se actualiza en su sitio; sin asiento, se guardan
+        // solo esos cambios sobre lo grabado. Los que tienen efecto fiscal siguen pidiendo «Guardar y re-exportar» (lo rechaza el repositorio).
+        var efecto = ficha.Factura.Contabilizada && ficha.TieneCambios ? ficha.EfectoCambios(ActividadDe) : EfectoCambioCompra.Ninguno;
+        if (efecto == EfectoCambioCompra.AsientoSinEfectoFiscal && PuedeContabilizar)
+            return await ExportarFichaAsync(guardarCambios: true, ficha.ConstruirCambiosSinEfectoFiscal(), enSuSitio: true);
+        var f = efecto == EfectoCambioCompra.SinAsiento ? ficha.ConstruirCambiosSinEfectoFiscal() : ficha.Construir();
         Resultado r;
         try
         {
@@ -1486,6 +1684,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         };
         _datos = _datos.Select(d => d.IdRegistro == nueva.IdRegistro ? nueva : d).ToList();
         fila.Datos = nueva;
+        MarcarDuplicadas();
         Avisar(nameof(Pie));
     }
 
@@ -1497,12 +1696,16 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         if (Ocupado) return;
         if (TieneCambios && !await GuardarFichaAsync()) return;
         TextoOcupado = "Buscando PDF nuevos…";
+        // Progress<T> entrega cada aviso más tarde, en el hilo de la pantalla: uno que llegue después del finally dejaba el texto puesto y la
+        // pantalla «ocupada» para siempre (Exportar desactivado). Terminada la búsqueda, los avisos que lleguen se descartan.
+        var terminada = false;
         try
         {
             var n = 0;
             var errores = new List<string>();
             var progreso = new Progress<ImportacionPdf>(r =>
             {
+                if (terminada) return;
                 if (r.Registrada) n++;
                 else if (r.Error is { } e) errores.Add($"{Path.GetFileName(r.Ruta)}: {e.Mensaje}");
                 TextoOcupado = $"Registrando PDF nuevos… {n} registrados";
@@ -1538,6 +1741,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         }
         finally
         {
+            terminada = true;
             TextoOcupado = "";
         }
     }
@@ -1560,7 +1764,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         try
         {
             var ficha = _ficha;
-            var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor);
+            var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor || ficha.ProveedorConOtroNif);
             ficha.AplicarLectura(leida);
             // Alta automática del proveedor (su razón social de la AEAT está en el PDF): la ficha lo toma.
             if (leida.IdProveedor is int nuevo && !_proveedores.Any(p => p.IdProveedor == nuevo))
@@ -1621,7 +1825,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         altas.Add($"{leida.NombreProveedorAeat} ({leida.CuentaContableProveedor})");
                     }
                     // La misma ficha que con una sola: así se aplican igual lo leído, la cuenta y el centro ya elegidos y la forma de pago.
-                    var ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: false, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas);
+                    var ficha = new FichaCompraVM(factura, _proveedores, _cuentasGasto, _centros, _datos, soloLectura: false, tiposIva: _tiposIva, formasPago: _formasPago, tiposRetencion: _tiposRetencion, activosCuentas: _activosCuentas, paraDuplicados: ParaDuplicados());
                     ficha.AplicarLectura(leida);
                     if (leida.IdProveedor is int idNuevo && leida.CuentaContableProveedor is { } cuenta && ficha.ProveedorActual is null)
                         ficha.ProveedorDadoDeAlta(_proveedores, idNuevo, cuenta);
@@ -1736,6 +1940,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public ICommand AbrirCarpetaCommand { get; }
     public ICommand CopiarRutaCommand { get; }
     public ICommand SepararCommand { get; }
+    public ICommand CambiarCarpetaCommand { get; }
+    public ICommand RenombrarCarpetaCommand { get; }
     public ICommand VerRelacionadasCommand { get; }
     public ICommand QuitarRelacionadasCommand { get; }
     public ICommand AbrirProveedorCommand { get; }

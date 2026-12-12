@@ -66,7 +66,9 @@ public sealed class PantallaComprasTests
         Assert.True(f.Cuadra);
         Assert.True(f.Lista);
         f.ImporteTotal = 121m;
-        Assert.Equal(["importes que cuadren"], f.Pendiente());
+        var falta = Assert.Single(f.Pendiente());
+        Assert.StartsWith("importes que cuadren (", falta, StringComparison.Ordinal);
+        Assert.Contains("+ suplido 4,00 = 125,00 €, y el total es 121,00 € (sobran 4,00 €)", falta, StringComparison.Ordinal);
     }
 
     [Fact]

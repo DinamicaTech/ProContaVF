@@ -26,7 +26,7 @@ public sealed record ImportacionPdf(string Ruta, FacturaCompra? Factura, Error? 
 /// Un PDF es nuevo si su MD5 no está en FacturasCompra. Leer el PDF, el OCR y el cambio de divisa se hacen sin conexión
 /// abierta (RF-TEC-01); la inserción comprueba otra vez el MD5 en su transacción, así que repetir no duplica.
 /// </summary>
-public sealed class ServicioFacturasCompra(
+public sealed partial class ServicioFacturasCompra(
     IBaseDatos bd,
     ServicioReconocimientoFacturaCompra reconocimiento,
     IReloj? reloj = null)
@@ -386,11 +386,7 @@ public sealed class ServicioFacturasCompra(
              "Ábrelo con un visor de PDF; si no se abre, pide al proveedor otra copia y sustituye el fichero en la carpeta de compras."),
     };
 
-    private static bool MismoNif(string a, string b)
-    {
-        static string Compacto(string t) => new(t.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
-        return Compacto(a) == Compacto(b);
-    }
+    private static bool MismoNif(string a, string b) => ComparadorNif.Mismo(a, b);
 
     /// <summary>Reconoce un PDF y lo registra con sus desgloses en una sola transacción. Un PDF ya registrado no crea otra factura.</summary>
     public async Task<ImportacionPdf> ImportarAsync(ContextoSociedadEjercicio ctx, string rutaPdf, CancellationToken cancelacion = default)
@@ -478,6 +474,10 @@ public sealed class ServicioFacturasCompra(
             foreach (var f in filas.Where(f => f.RutasGuardadas.Count > 0)) f.RutaPdf = LocalizarPdf(f.RutasGuardadas, raiz, carpeta);
             return filas;
         }, cancelacion);
+
+    /// <summary>Facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas (compras/factura-compra 2026-12-12).</summary>
+    public Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(string idSociedad, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, idSociedad), cancelacion);
 
     /// <summary>
     /// Facturas recibidas de un tercero (sus proveedores en la sociedad, o su NIF si la factura no tiene proveedor) en unos
@@ -885,29 +885,19 @@ public sealed class ServicioFacturasCompra(
     }
 
     /// <summary>
-    /// Carpeta histórica que corresponde a la ruta, como el ERP: coincidencia exacta (1) o una contenida en la otra (0,85)
-    /// con algún tramo de la ruta, sin acentos ni signos; vale desde 0,75 y si no empatan dos proveedores distintos.
+    /// Carpeta histórica que corresponde a la ruta: la que coincide exactamente con algún tramo de la ruta, sin acentos ni signos, y solo si
+    /// no hay dos proveedores distintos con ella. Sin coincidencias parciales: «Miele» no es «Mielectro» (compras/pantallas 2026-12-12).
     /// </summary>
     internal static AliasCarpeta? ElegirCarpeta(string rutaPdf, IReadOnlyList<AliasCarpeta> alias)
     {
         var partes = rutaPdf.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).Select(Normalizar).Where(p => p.Length >= 3).ToArray();
         if (partes.Length == 0) return null;
-        var candidatos = alias
-            .Select(a => (Alias: a, Puntos: partes.Max(p => Puntuar(p, Normalizar(a.Carpeta)))))
-            .Where(c => c.Puntos >= 0.75m).OrderByDescending(c => c.Puntos).ToList();
+        var candidatos = alias.Where(a => Normalizar(a.Carpeta) is { Length: > 0 } n && partes.Contains(n, StringComparer.Ordinal)).ToList();
         if (candidatos.Count == 0) return null;
-        if (candidatos.Count > 1 && candidatos[0].Puntos == candidatos[1].Puntos && Clave(candidatos[0].Alias) != Clave(candidatos[1].Alias)) return null;
-        return candidatos[0].Alias;
+        return candidatos.Select(Clave).Distinct().Count() > 1 ? null : candidatos[0];
     }
 
     private static string Clave(AliasCarpeta a) => a.Proveedor is { } p ? $"P{p.IdProveedor}" : $"C{a.Cuenta?.ToUpperInvariant()}";
-
-    private static decimal Puntuar(string ruta, string alias)
-    {
-        if (alias.Length == 0) return 0m;
-        if (ruta == alias) return 1m;
-        return ruta.Contains(alias, StringComparison.Ordinal) || alias.Contains(ruta, StringComparison.Ordinal) ? 0.85m : 0m;
-    }
 
     private static string Normalizar(string valor)
     {
