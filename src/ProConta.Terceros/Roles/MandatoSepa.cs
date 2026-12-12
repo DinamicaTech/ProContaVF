@@ -11,10 +11,13 @@ namespace ProConta.Terceros.Roles;
 public sealed record DomicilioSepa(string Direccion, string CodigoPostal, string Poblacion, string Provincia, string Pais);
 
 /// <summary>Acreedor del mandato: la sociedad activa (tabla Sociedades).</summary>
-public sealed record AcreedorSepa(string Nombre, string Nif, DomicilioSepa Domicilio)
+public sealed record AcreedorSepa(string Nombre, string Nif, DomicilioSepa Domicilio, string Sufijo = "000")
 {
-    /// <summary>Identificador SEPA del acreedor (AT-02) con el sufijo 000: ES + dígitos de control + 000 + NIF.</summary>
-    public string Identificador => MandatoSepa.IdentificadorAcreedor(Nif);
+    /// <summary>
+    /// Identificador SEPA del acreedor (AT-02): ES + dígitos de control + sufijo de la empresa (Sociedades.SufijoAcreedorSepa, 000 si no
+    /// tiene; facturacion/remesas-sepa 2026-12-12) + NIF.
+    /// </summary>
+    public string Identificador => MandatoSepa.IdentificadorAcreedor(Nif, string.IsNullOrWhiteSpace(Sufijo) ? "000" : Sufijo.Trim());
 }
 
 /// <summary>
@@ -111,8 +114,8 @@ public static class MandatoSepa
 public sealed class LectorAcreedorSepa(IBaseDatos bd)
 {
     public Task<AcreedorSepa?> LeerAsync(string idSociedad) => bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-        "SELECT Nombre, CIF, DireccionFiscal, CodigoPostalFiscal, PoblacionFiscal, ProvinciaFiscal FROM Sociedades WHERE IdSociedad = ?",
+        "SELECT Nombre, CIF, DireccionFiscal, CodigoPostalFiscal, PoblacionFiscal, ProvinciaFiscal, SufijoAcreedorSepa FROM Sociedades WHERE IdSociedad = ?",
         f => (AcreedorSepa?)new AcreedorSepa((f.Texto("Nombre") ?? "").Trim(), (f.Texto("CIF") ?? "").Trim(),
             new DomicilioSepa((f.Texto("DireccionFiscal") ?? "").Trim(), (f.Texto("CodigoPostalFiscal") ?? "").Trim(), (f.Texto("PoblacionFiscal") ?? "").Trim(),
-                (f.Texto("ProvinciaFiscal") ?? "").Trim(), "España")), idSociedad));
+                (f.Texto("ProvinciaFiscal") ?? "").Trim(), "España"), (f.Texto("SufijoAcreedorSepa") ?? "").Trim()), idSociedad));
 }

@@ -106,11 +106,18 @@ public static class CobrosFacturasN43
     /// <summary>
     /// De las facturas indicadas, las pendientes de cobro (sin recibos o con el último devuelto), en pocas consultas.
     /// </summary>
-    public static async Task<IReadOnlySet<int>> PendientesAsync(ISesionDatos s, IReadOnlyCollection<int> ids)
+    public static async Task<IReadOnlySet<int>> PendientesAsync(ISesionDatos s, IReadOnlyCollection<int> ids) =>
+        (await IntentosPendientesAsync(s, ids)).Keys.ToHashSet();
+
+    /// <summary>
+    /// De las facturas indicadas, las pendientes de cobro con el número del intento que sería su próximo recibo: 1 si nunca se cobró,
+    /// el siguiente al último si se devolvió (facturacion/remesas-sepa).
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<int, int>> IntentosPendientesAsync(ISesionDatos s, IReadOnlyCollection<int> ids)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ids);
-        var r = new HashSet<int>();
+        var r = new Dictionary<int, int>();
         foreach (var bloque in ids.Distinct().Chunk(300))
         {
             var lista = string.Join(",", bloque.Select(i => i.ToString(CultureInfo.InvariantCulture)));
@@ -121,9 +128,10 @@ public static class CobrosFacturasN43
                 .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Intento).First());
             foreach (var p in primeros)
             {
-                if (p.Cobro is not int c || c <= 0) { r.Add(p.Id); continue; }
-                var devuelto = reintentos.TryGetValue(p.Id, out var ultimo) ? ultimo.Devolucion is int d1 && d1 > 0 : p.Devolucion is int d2 && d2 > 0;
-                if (devuelto) r.Add(p.Id);
+                if (p.Cobro is not int c || c <= 0) { r[p.Id] = 1; continue; }
+                var hay = reintentos.TryGetValue(p.Id, out var ultimo);
+                var devuelto = hay ? ultimo.Devolucion is int d1 && d1 > 0 : p.Devolucion is int d2 && d2 > 0;
+                if (devuelto) r[p.Id] = (hay ? ultimo.Intento : 1) + 1;
             }
         }
         return r;

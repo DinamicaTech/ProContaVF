@@ -250,4 +250,100 @@ public static class MigracionesFacturacion
             new("FacturasProgramadas", "DescripcionAbreviada", "Descripción corta que pasa a cada factura generada; admite %FECHAINICIO% y %FECHAFIN%, que se sustituyen por su periodo."),
         ],
     };
+
+    /// <summary>
+    /// Remesas SEPA (facturacion/remesas-sepa 2026-12-12): mandatos de los clientes en cada empresa, sufijo del identificador de
+    /// acreedor de la empresa, remesas emitidas (fichero pain.008.001.08) y sus recibos, con lo que pasa con cada uno (cobrado o devuelto).
+    /// Las tablas cuelgan de Sociedades y Facturas sin relación: las dos están en el máximo de índices y relaciones de Access.
+    /// </summary>
+    public static Migracion RemesasSepa { get; } = new(
+        "20261212_0930_REMESAS_SEPA", 261212093,
+        "Remesas SEPA: mandatos de los clientes por empresa, sufijo del acreedor, remesas emitidas y sus recibos.",
+        "facturacion/remesas-sepa",
+        new AnadirColumna("Sociedades", "SufijoAcreedorSepa", "TEXT(3)"),
+        new CrearTabla("MandatosSEPA",
+            "CREATE TABLE MandatosSEPA (IdMandatoSEPA COUNTER CONSTRAINT PK_MandatosSEPA PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdCliente LONG NOT NULL CONSTRAINT FK_MandatosSEPA_Cliente REFERENCES Clientes (IdCliente), Referencia TEXT(35) NOT NULL, FechaFirma DATETIME, " +
+            "OrigenFechaFirma TEXT(10), Iban TEXT(34) NOT NULL, Tipo TEXT(4) NOT NULL, Estado TEXT(10) NOT NULL, FechaUltimoCargo DATETIME, " +
+            "FechaAlta DATETIME NOT NULL, OperadorAlta TEXT(30), FechaModificacion DATETIME, OperadorModificacion TEXT(30))"),
+        new CrearIndice("MandatosSEPA", "UX_MandatosSEPA_Referencia", "CREATE UNIQUE INDEX UX_MandatosSEPA_Referencia ON MandatosSEPA (IdSociedad, Referencia)"),
+        new CrearIndice("MandatosSEPA", "IX_MandatosSEPA_Cliente", "CREATE INDEX IX_MandatosSEPA_Cliente ON MandatosSEPA (IdSociedad, IdCliente)"),
+        new CrearTabla("RemesasSEPA",
+            "CREATE TABLE RemesasSEPA (IdRemesaSEPA COUNTER CONSTRAINT PK_RemesasSEPA PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, Numero TEXT(20) NOT NULL, " +
+            "Estado TEXT(10) NOT NULL, FechaCargo DATETIME NOT NULL, IdCuentaBancaria LONG NOT NULL, NumeroRecibos LONG NOT NULL, Importe CURRENCY NOT NULL, " +
+            "IdMensaje TEXT(35), Fichero TEXT(255), FechaGeneracion DATETIME, FechaEnvio DATETIME, LineaN43 LONG, " +
+            "FechaAlta DATETIME NOT NULL, OperadorAlta TEXT(30), FechaModificacion DATETIME, OperadorModificacion TEXT(30))"),
+        new CrearIndice("RemesasSEPA", "UX_RemesasSEPA_Numero", "CREATE UNIQUE INDEX UX_RemesasSEPA_Numero ON RemesasSEPA (IdSociedad, Numero)"),
+        new CrearIndice("RemesasSEPA", "IX_RemesasSEPA_LineaN43", "CREATE INDEX IX_RemesasSEPA_LineaN43 ON RemesasSEPA (LineaN43)"),
+        new CrearTabla("RecibosSEPA",
+            "CREATE TABLE RecibosSEPA (IdReciboSEPA COUNTER CONSTRAINT PK_RecibosSEPA PRIMARY KEY, " +
+            "IdRemesaSEPA LONG NOT NULL CONSTRAINT FK_RecibosSEPA_Remesa REFERENCES RemesasSEPA (IdRemesaSEPA) ON DELETE CASCADE, IdFactura LONG NOT NULL, " +
+            "Intento SHORT NOT NULL, Importe CURRENCY NOT NULL, IdMandatoSEPA LONG CONSTRAINT FK_RecibosSEPA_Mandato REFERENCES MandatosSEPA (IdMandatoSEPA), " +
+            "ReferenciaMandato TEXT(35) NOT NULL, FechaFirmaMandato DATETIME NOT NULL, Iban TEXT(34) NOT NULL, IbanAnterior TEXT(34), " +
+            "IdentificadorRecibo TEXT(35) NOT NULL, Estado TEXT(10) NOT NULL, LineaN43 LONG, FechaDevolucion DATETIME, MotivoDevolucion TEXT(4), " +
+            "OrigenDevolucion TEXT(10), Decision TEXT(10), LineaN43Devolucion LONG)"),
+        new CrearIndice("RecibosSEPA", "IX_RecibosSEPA_Remesa", "CREATE INDEX IX_RecibosSEPA_Remesa ON RecibosSEPA (IdRemesaSEPA)"),
+        new CrearIndice("RecibosSEPA", "IX_RecibosSEPA_Factura", "CREATE INDEX IX_RecibosSEPA_Factura ON RecibosSEPA (IdFactura)"),
+        new CrearIndice("RecibosSEPA", "UX_RecibosSEPA_Identificador", "CREATE UNIQUE INDEX UX_RecibosSEPA_Identificador ON RecibosSEPA (IdentificadorRecibo)"))
+    {
+        Descripciones =
+        [
+            new("Sociedades", "SufijoAcreedorSepa", "Sufijo comercial (3 caracteres) del identificador de acreedor SEPA de la empresa: ES + control + sufijo + NIF. Vacío = 000."),
+
+            new("MandatosSEPA", null, "Mandatos SEPA Core (orden de domiciliación firmada) de cada cliente en cada empresa: la referencia y la fecha de firma que lleva cada recibo de las remesas."),
+            new("MandatosSEPA", "IdMandatoSEPA", "Identificador del mandato."),
+            new("MandatosSEPA", "IdSociedad", "Empresa acreedora del mandato."),
+            new("MandatosSEPA", "IdCliente", "Cliente que firma el mandato (deudor)."),
+            new("MandatosSEPA", "Referencia", "Referencia única del mandato para esta empresa (hasta 35 caracteres): la que ya tiene el banco, normalmente la subcuenta 430 del cliente."),
+            new("MandatosSEPA", "FechaFirma", "Fecha en que el cliente firmó el mandato. Vacía mientras no se sabe: el mandato no se puede usar en una remesa."),
+            new("MandatosSEPA", "OrigenFechaFirma", "De dónde sale la fecha de firma: FIRMADO (mandato firmado), CONTRATO (firma del contrato), FACTURA (primera factura SEPA) o MANUAL."),
+            new("MandatosSEPA", "Iban", "Cuenta del cliente en la que se cargan los recibos de este mandato, sin espacios."),
+            new("MandatosSEPA", "Tipo", "RCUR (pago periódico) u OOFF (pago único)."),
+            new("MandatosSEPA", "Estado", "ACTIVO o BAJA (cancelado por el cliente o sustituido por otro)."),
+            new("MandatosSEPA", "FechaUltimoCargo", "Fecha de cargo de la última remesa en que se usó. Un mandato sin cargos en 36 meses caduca."),
+            new("MandatosSEPA", "FechaAlta", "Fecha y hora en que se dio de alta en ProContaVF."),
+            new("MandatosSEPA", "OperadorAlta", "Operador que lo dio de alta."),
+            new("MandatosSEPA", "FechaModificacion", "Fecha y hora del último cambio."),
+            new("MandatosSEPA", "OperadorModificacion", "Operador del último cambio."),
+
+            new("RemesasSEPA", null, "Remesas de recibos domiciliados SEPA Core emitidas desde ProContaVF (fichero pain.008.001.08 que se sube a la banca electrónica)."),
+            new("RemesasSEPA", "IdRemesaSEPA", "Identificador de la remesa."),
+            new("RemesasSEPA", "IdSociedad", "Empresa acreedora."),
+            new("RemesasSEPA", "Numero", "Número de la remesa en la empresa (REM-2026-014), que también va en el fichero."),
+            new("RemesasSEPA", "Estado", "BORRADOR (se está preparando), GENERADA (fichero creado), ENVIADA (subida al banco) o CARGADA (su línea N43 se ha explotado)."),
+            new("RemesasSEPA", "FechaCargo", "Día en que el banco carga los recibos a los clientes (una sola fecha por remesa)."),
+            new("RemesasSEPA", "IdCuentaBancaria", "Cuenta bancaria de la empresa en la que se cobran los recibos (CuentasBancarias)."),
+            new("RemesasSEPA", "NumeroRecibos", "Número de recibos de la remesa."),
+            new("RemesasSEPA", "Importe", "Suma de los importes de los recibos."),
+            new("RemesasSEPA", "IdMensaje", "Identificador del mensaje del último fichero generado (MsgId)."),
+            new("RemesasSEPA", "Fichero", "Ruta en que se guardó el último fichero XML generado."),
+            new("RemesasSEPA", "FechaGeneracion", "Fecha y hora en que se generó el fichero."),
+            new("RemesasSEPA", "FechaEnvio", "Fecha y hora en que se marcó como enviada al banco."),
+            new("RemesasSEPA", "LineaN43", "Movimiento bancario (LineasExtractoBancario) del abono de la remesa, al explotarlo. Nulo hasta entonces."),
+            new("RemesasSEPA", "FechaAlta", "Fecha y hora en que se creó."),
+            new("RemesasSEPA", "OperadorAlta", "Operador que la creó."),
+            new("RemesasSEPA", "FechaModificacion", "Fecha y hora del último cambio."),
+            new("RemesasSEPA", "OperadorModificacion", "Operador del último cambio."),
+
+            new("RecibosSEPA", null, "Recibos de cada remesa SEPA: una factura de venta, con los datos del mandato con que se giró y lo que ha pasado con el recibo."),
+            new("RecibosSEPA", "IdReciboSEPA", "Identificador del recibo."),
+            new("RecibosSEPA", "IdRemesaSEPA", "Remesa a la que pertenece."),
+            new("RecibosSEPA", "IdFactura", "Factura de venta que cobra el recibo (Facturas)."),
+            new("RecibosSEPA", "Intento", "Número de intento de cobro de la factura: 1 la primera vez, 2 al reintentar tras una devolución…"),
+            new("RecibosSEPA", "Importe", "Importe del recibo."),
+            new("RecibosSEPA", "IdMandatoSEPA", "Mandato con que se giró."),
+            new("RecibosSEPA", "ReferenciaMandato", "Referencia del mandato tal como fue en el fichero."),
+            new("RecibosSEPA", "FechaFirmaMandato", "Fecha de firma del mandato tal como fue en el fichero."),
+            new("RecibosSEPA", "Iban", "Cuenta del cliente en que se carga el recibo."),
+            new("RecibosSEPA", "IbanAnterior", "IBAN que tenía el mandato si cambió desde el recibo anterior: el recibo lleva la marca de modificación del mandato. Nulo si no cambió."),
+            new("RecibosSEPA", "IdentificadorRecibo", "Identificador del recibo en el fichero (EndToEndId): con él se casan las devoluciones del banco."),
+            new("RecibosSEPA", "Estado", "PENDIENTE (aún no se ha cargado), COBRADO (casado con la línea N43 de la remesa) o DEVUELTO."),
+            new("RecibosSEPA", "LineaN43", "Línea de recibo del extracto ficticio que desglosa la remesa, al explotarla."),
+            new("RecibosSEPA", "FechaDevolucion", "Fecha en que el banco devolvió el recibo."),
+            new("RecibosSEPA", "MotivoDevolucion", "Código ISO del motivo de la devolución (AM04 fondos insuficientes, AC04 cuenta cancelada…)."),
+            new("RecibosSEPA", "OrigenDevolucion", "Cómo se supo de la devolución: FICHERO (fichero del banco), MANUAL o N43 (al conciliar la línea del banco)."),
+            new("RecibosSEPA", "Decision", "Qué se hace con un recibo devuelto: REINTENTAR (en la próxima remesa) u OTRAVIA (se cobra de otra forma). Nulo mientras no se decide."),
+            new("RecibosSEPA", "LineaN43Devolucion", "Movimiento bancario con que se devolvió el recibo, al conciliar la devolución."),
+        ],
+    };
 }

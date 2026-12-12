@@ -18,5 +18,6 @@
     <ProjectReference Include="..\..\src\ProConta.Correo\ProConta.Correo.csproj" />
     <ProjectReference Include="..\..\src\ProConta.Activos\ProConta.Activos.csproj" />
     <ProjectReference Include="..\ProConta.Pruebas.Access\ProConta.Pruebas.Access.csproj" />
+    <Compile Include="..\ProConta.Norma43.Tests\FicheroSintetico.cs" Link="Norma43\FicheroSintetico.cs" />
   </ItemGroup>
 </Project>

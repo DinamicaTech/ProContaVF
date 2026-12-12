@@ -253,7 +253,9 @@ public partial class VentanaPrincipal : Window
             new CatalogoCentrosCosteAccess(bd),
             // Eliminar y fusionar fichas desde el menú contextual del buscador (terceros/tercero 2026-11-30), con su permiso.
             new BajasFusionesTerceros(bd, cuentas, new CambioSubcuentaTercero(bd, cuentas, new MotorAsientosAccess(bd), asientosBanco),
-                () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar)));
+                () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar)),
+            // Mandatos SEPA guardados por cliente y empresa (facturacion/remesas-sepa 2026-12-12).
+            new ProConta.Terceros.Roles.RepositorioMandatosSepa(bd));
         _terceros = new ModuloTerceros(servicios, _area, new DialogosTerceros(servicios))
         {
             PuedeEliminarOFusionar = () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar),
@@ -338,6 +340,9 @@ public partial class VentanaPrincipal : Window
             HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18)),
         };
         _facturacion.AbrirActivo = (id, dato) => _activos.AbrirFicha(id, null, dato);
+        // Remesas SEPA (facturacion/remesas-sepa 2026-12-12): fichero pain.008.001.08 de las facturas SEPA pendientes, con los mandatos guardados.
+        _facturacion.RemesasSepa = new ProConta.Facturacion.RemesasSepa.ServicioRemesasSepa(bd);
+        _facturacion.MandatosSepa = new ProConta.Terceros.Roles.RepositorioMandatosSepa(bd);
         // Al abrir: índices del INE (una vez al día) y revisiones de los próximos 50 días, sin bloquear la ventana; luego se refresca la tarjeta de Inicio.
         _facturacion.RevisionesActualizadas += () => _ = inicio.Modelo.Fase4?.RevisionesAsync();
         _ = PrepararRevisionesAsync(contexto.Contexto.IdSociedad, new Actor(sesion.NombreOperador), inicio.Modelo);
@@ -981,6 +986,9 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Revisiones IPC/IRAV", null, true, false,
                 "Revisiones anuales de renta de las programadas por IPC o IRAV: índice del INE, avisos al inquilino (correo o a mano), aplazar y modificar el incremento",
                 new ComandoDelegado(() => _facturacion.AbrirRevisiones()), EsHija: true),
+            new OpcionNavegacion("Remesas SEPA", null, true, false,
+                "Recibos domiciliados SEPA: prepara la remesa con las facturas SEPA pendientes de cobro y las devueltas, genera el fichero XML para la banca electrónica y sigue cada remesa hasta que se carga",
+                new ComandoDelegado(() => _facturacion.AbrirRemesasSepa()), EsHija: true),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
             new OpcionNavegacion("Facturas de venta", null, true, false, "Listado de facturas de venta y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),

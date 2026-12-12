@@ -164,6 +164,12 @@ public static class ProveedoresOrganizacion
                 Ayuda = "Cuenta en la que se domicilian los modelos de la AEAT que salen a ingresar (el 303 y los demás que se presenten desde el programa), " +
                     "por ejemplo ES91 2100 0418 4502 0005 1332. Si es de una entidad que no colabora con la AEAT, el cargo puede tener comisiones.",
             },
+            new("SufijoAcreedorSepa", "Sufijo de acreedor SEPA", TipoCampo.Codigo)
+            {
+                Grupo = "ident", Longitud = 3, Ancho = "xs", Sinonimos = ["sepa", "remesa", "acreedor", "sufijo", "domiciliacion", "recibos"],
+                Ayuda = "Tres caracteres que el banco te asigna con el contrato de remesas para formar tu identificador de acreedor SEPA (ES + control + sufijo + NIF). " +
+                    "Vacío: 000, el habitual. Si el banco te dio otro, escríbelo aquí: va en los mandatos y en las remesas SEPA.",
+            },
             new("ImporteMinimoActivar", "Importe mínimo para activar (€)", TipoCampo.Importe)
             {
                 Grupo = "cuentas", Ancho = "xs", Sinonimos = ["activo", "activar", "inmovilizado", "300"],
@@ -202,6 +208,8 @@ public static class ProveedoresOrganizacion
         if (r.Texto("IdSociedad") is string c && c.Length != 3) errores.Add(new ErrorCampo("IdSociedad", "El código de la empresa tiene tres caracteres."));
         if (r.Texto("IbanDomiciliacion") is { Length: > 0 } iban && !Ibanes.EsValido(iban))
             errores.Add(new ErrorCampo("IbanDomiciliacion", "El IBAN no es válido: revisa que esté bien copiado (el español tiene 24 caracteres: ES y 22 cifras)."));
+        if (r.Texto("SufijoAcreedorSepa") is { Length: > 0 } sufijo && (sufijo.Trim().Length != 3 || !sufijo.Trim().All(char.IsLetterOrDigit)))
+            errores.Add(new ErrorCampo("SufijoAcreedorSepa", "El sufijo de acreedor SEPA son tres letras o cifras (por ejemplo 000 o 001): cópialo tal como te lo dio el banco."));
         return errores;
     }
 

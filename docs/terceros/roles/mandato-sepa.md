@@ -24,3 +24,4 @@ Orden de domiciliación de adeudo directo SEPA Core que firma el cliente, en PDF
 - 2026-11-23 10:28 · 3. Ok
 - 2026-11-23 10:28 · 4. Ok a periódico. Localidad la de la sociedad.
 - 2026-11-23 11:44 · Ok, está perfecto. Ya puedes fusionar.
+- 2026-12-12 13:30 · Derived from facturacion/remesas-sepa: mandato guardado por cliente y empresa (tabla `MandatosSEPA`: referencia única en la empresa, fecha de firma con su origen, IBAN, tipo, estado y último cargo). El botón «Mandato SEPA…» de la ficha lo enseña y lo guarda (sin mandato propone como referencia la subcuenta del cliente y como firma estimada la del contrato o la de su primera factura SEPA; cambiar la referencia crea uno nuevo y da de baja el anterior) y el PDF lleva esa referencia. «Cargar mandatos…» en Remesas SEPA crea de una vez los de los clientes SEPA con IBAN que no lo tienen.

@@ -76,6 +76,12 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Fecha del aviso y, opcional, cómo se avisó (WhatsApp, carta…); null si se cancela.</summary>
     (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy) => null;
 
+    /// <summary>Pide dónde guardar un fichero (diálogo «Guardar como» de Windows), empezando en <paramref name="carpeta"/>; null si se cancela.</summary>
+    string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro) => null;
+
+    /// <summary>Abre el Explorador de Windows en la carpeta del fichero, con el fichero seleccionado.</summary>
+    void MostrarEnCarpeta(string ruta) { }
+
     /// <summary>Copia un texto al portapapeles de Windows; devuelve si se ha podido.</summary>
     bool CopiarTexto(string texto) => false;
 
@@ -186,6 +192,32 @@ public sealed class ModuloFacturacion
     }
 
     internal void RevisionesCerrado() => _revisiones = null;
+
+    // ---------- remesas SEPA (facturacion/remesas-sepa) ----------
+
+    private RemesasSepaVM? _remesasSepa;
+
+    /// <summary>Remesas de recibos domiciliados SEPA. Null, la pantalla no está disponible.</summary>
+    public ProConta.Facturacion.RemesasSepa.ServicioRemesasSepa? RemesasSepa { get; set; }
+
+    /// <summary>Mandatos SEPA guardados por cliente y empresa (para «Cargar mandatos…»).</summary>
+    public RepositorioMandatosSepa? MandatosSepa { get; set; }
+
+    /// <summary>Abre (o activa) la pestaña «Remesas SEPA», en «Nueva remesa».</summary>
+    public void AbrirRemesasSepa()
+    {
+        if (RemesasSepa is null) return;
+        if (_remesasSepa is not null)
+        {
+            _anfitrion.Activar(_remesasSepa);
+            return;
+        }
+        _remesasSepa = new RemesasSepaVM(this, RemesasSepa, MandatosSepa);
+        _anfitrion.Abrir(_remesasSepa);
+        _ = _remesasSepa.PrepararAsync();
+    }
+
+    internal void RemesasSepaCerrado() => _remesasSepa = null;
 
     // ---------- contratos de alquiler (facturacion/contratos) ----------
 
