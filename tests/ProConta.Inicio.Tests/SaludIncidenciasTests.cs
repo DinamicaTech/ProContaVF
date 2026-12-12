@@ -244,12 +244,24 @@ public sealed class SaludIncidenciasTests
         [
             F(1, "A-1", new(2026, 3, 1), 121m), F(2, "A-2", new(2026, 3, 4), 121m),     // posible duplicada
             F(3, "A-3", new(2026, 4, 1), 121m),                                           // a un mes: no
-            F(4, "A-1", new(2026, 3, 2), 121m),                                           // mismo número: no es este caso
+            F(4, "A-1", new(2026, 3, 2), 121m),                                           // mismo número que la 1: grupo aparte
             F(5, "B-1", new(2026, 3, 2), 121m, proveedor: 8),                             // otro proveedor
             F(6, "A-9", new(2026, 3, 3), 121m, duplicada: true),                          // ya marcada
         ]));
         Assert.Equal(GravedadSalud.Aviso, e.Gravedad);
+        Assert.Equal(4, e.Cantidad);
+    }
+
+    [Fact]
+    public void S10_AvisaDelMismoNumeroDelMismoProveedorSinMirarImporteNiFecha()
+    {
+        var e = Unico(RevisionComprasDuplicadas.Evaluar(
+        [
+            F(1, "FA-3070", new(2026, 1, 10), 50m), F(2, "fa3070", new(2026, 11, 2), 1490m),   // mismo número
+            F(3, "FA-3070", new(2026, 5, 1), 9m, proveedor: 8),                                 // otro proveedor
+        ]));
         Assert.Equal(2, e.Cantidad);
+        Assert.Contains("FA-3070 y fa3070", e.Explicacion, StringComparison.Ordinal);
     }
 
     [Fact]

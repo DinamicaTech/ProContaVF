@@ -268,6 +268,35 @@ internal static class RepositorioFacturasCompra
     }
 
     /// <summary>
+    /// Facturas de compra de la empresa de todos los ejercicios, con lo justo para buscar duplicadas (compras/factura-compra
+    /// 2026-12-12). Con <paramref name="idProveedor"/> o <paramref name="nif"/>, solo las de ese proveedor o ese NIF (el filtro fino
+    /// lo hace <see cref="ValidacionesCompra.Duplicadas(FacturaParaDuplicados, IEnumerable{FacturaParaDuplicados})"/>).
+    /// </summary>
+    public static async Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(ISesionDatos s, string idSociedad, int? idProveedor = null, string? nif = null)
+    {
+        var parametros = new List<object?> { idSociedad, idSociedad };
+        var filtro = "";
+        var condiciones = new List<string>();
+        if (idProveedor is int id) { condiciones.Add("fc.IdProveedor = ?"); parametros.Add(id); }
+        if (!string.IsNullOrWhiteSpace(nif))
+        {
+            var compacto = new string(nif.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+            condiciones.Add("fc.NIF = ?"); parametros.Add(nif.Trim());
+            if (compacto.Length > 0 && compacto != nif.Trim()) { condiciones.Add("fc.NIF = ?"); parametros.Add(compacto); }
+        }
+        if (condiciones.Count > 0) filtro = " AND (" + string.Join(" OR ", condiciones) + ")";
+        return await s.ConsultarAsync(
+            "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteTotal, fc.Exportada, fc.Duplicada, fc.Ejercicio, se.Ejercicio AS AnioEjercicio " +
+            "FROM FacturasCompra AS fc LEFT JOIN SociedadesEjercicios AS se ON fc.IdSociedadEjercicio = se.IdSociedadEjercicio " +
+            "WHERE (se.IdSociedad = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ?))" + filtro,
+            r => new FacturaParaDuplicados(r.Entero("IdRegistro"), r.EnteroNulo("IdProveedor"), r.Texto("NIF")?.Trim(), r.Texto("NumeroFactura")?.Trim() ?? "",
+                r.FechaNula("Fecha"), r.DecimalNulo("ImporteTotal"),
+                int.TryParse(r.Texto("AnioEjercicio") ?? r.Texto("Ejercicio"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var e) ? e : 0,
+                r.Logico("Exportada"), !r.EsNulo("Duplicada") && r.Logico("Duplicada")),
+            parametros.ToArray());
+    }
+
+    /// <summary>
     /// Proveedores de la empresa con su tercero, su nombre y su forma de pago por defecto, para buscar por NIF, abrir la
     /// ficha y proponer la forma de pago.
     /// </summary>

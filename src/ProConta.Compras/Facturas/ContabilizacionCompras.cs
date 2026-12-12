@@ -52,7 +52,12 @@ public enum PreguntaExportacion
     /// <summary>Primera exportación de un acreedor (410): ¿proveedor (400) o acreedor (410)? (2026-11-06 12:06)</summary>
     ProveedorOAcreedor,
     /// <summary>El descuadre pasa de 0,03 €: hace falta un motivo para el ajuste manual (2026-10-29 21:05).</summary>
-    MotivoAjuste
+    MotivoAjuste,
+    /// <summary>
+    /// Posible duplicada que no bloquea (compras/factura-compra 2026-12-12): mismo número en otro ejercicio, o misma fecha y total con
+    /// otro número. Hay que confirmar que no es la misma factura.
+    /// </summary>
+    PosibleDuplicada
 }
 
 /// <summary>Resultado de comprobar si una factura se puede exportar.</summary>
@@ -71,7 +76,8 @@ public sealed record ComprobacionExportacion(IReadOnlyList<Error> Errores, Pregu
 /// pasa al lote de la factura. Para cuando el 303 presentado ya recogía la factura como queda ahora; después hay que repetir la
 /// liquidación de ese trimestre. Sin él, contra-asiento y asiento nuevo en el trimestre activo.
 /// </param>
-public sealed record OpcionesExportacion(bool? EsProveedor = null, string? MotivoAjuste = null, bool Masiva = false, bool EnSuTrimestre = false);
+/// <param name="NoEsDuplicada">El operador confirma que no es la misma factura que sus posibles duplicadas que no bloquean.</param>
+public sealed record OpcionesExportacion(bool? EsProveedor = null, string? MotivoAjuste = null, bool Masiva = false, bool EnSuTrimestre = false, bool NoEsDuplicada = false);
 
 /// <summary>Lo que ha hecho la exportación o su deshacer, para avisar al operador.</summary>
 public sealed record ResultadoExportacionCompra(int? IdAsiento, int? IdContraAsiento, string Aviso, string? CuentaProveedor = null);
@@ -221,6 +227,18 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             return Fallo(new Error("Exportar.Incompleta", $"Falta {string.Join(", ", pendiente)}.", registro, null, "Complétalo en la ficha y vuelve a exportar."));
         if (f.Duplicada)
             return Fallo(new Error("Exportar.Duplicada", "Esta factura está marcada como duplicada.", registro, null, "Exporta la original."));
+
+        // Duplicadas (compras/factura-compra 2026-12-12): mismo número del mismo proveedor en el ejercicio, bloquea; mismo número en otro
+        // ejercicio o misma fecha y total, se pregunta. Solo al exportar por primera vez: re-exportar corrige una ya contabilizada.
+        IReadOnlyList<PosibleDuplicada> dudosas = [];
+        if (!f.Contabilizada)
+        {
+            var otras = await bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, ctx.IdSociedad, f.IdProveedor, f.NifProveedor));
+            var duplicadas = ValidacionesCompra.Duplicadas(f, otras);
+            if (duplicadas.FirstOrDefault(d => d.Bloquea) is { } mismoNumero)
+                return Fallo(MismoNumero(registro, mismoNumero));
+            dudosas = duplicadas;
+        }
 
         var estado = await EstadoAsync(f.IdRegistro);
         if (estado is { DelErp: true, IdAsiento: null })
@@ -376,7 +394,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
 
         var pregunta = PreguntaExportacion.Ninguna;
         string? explicacion = null;
-        if (Math.Abs(descuadre) > AsientoCompra.ToleranciaRedondeo && string.IsNullOrWhiteSpace(opciones.MotivoAjuste))
+        if (dudosas.Count > 0 && !opciones.NoEsDuplicada)
+        {
+            pregunta = PreguntaExportacion.PosibleDuplicada;
+            explicacion = ExplicarDuplicadas(dudosas);
+        }
+        else if (Math.Abs(descuadre) > AsientoCompra.ToleranciaRedondeo && string.IsNullOrWhiteSpace(opciones.MotivoAjuste))
         {
             pregunta = PreguntaExportacion.MotivoAjuste;
             explicacion = AsientoCompra.ExplicarDescuadre(f);
@@ -416,6 +439,25 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         $"El {que} del {tipo.ToString("0.##", CultureInfo.GetCultureInfo("es-ES"))} % no existe en el catálogo «Tipos de IVA».", "iva",
         "Suele salir de una factura con una parte exenta o fuera de base imponible sumada a la base: el IVA leído no corresponde a ningún tipo real.",
         "Corrige el desglose en la ficha con los tipos de la lista; la parte exenta o fuera de base imponible, en un tramo aparte al 0 %.");
+
+    /// <summary>Mismo proveedor y número en el mismo ejercicio: no se contabiliza (compras/factura-compra 2026-12-12).</summary>
+    internal static Error MismoNumero(string registro, PosibleDuplicada d)
+    {
+        var o = d.Otra;
+        var fecha = o.Fecha is { } fo ? $" del {fo:dd/MM/yyyy}" : "";
+        var total = o.ImporteTotal is { } t ? $" de {t.ToString("#,##0.00", CultureInfo.GetCultureInfo("es-ES"))} €" : "";
+        return new Error("Exportar.MismoNumero",
+            $"Este proveedor ya tiene la factura {o.NumeroFactura}{fecha}{total} ({(o.Contabilizada ? "contabilizada" : "sin contabilizar")}, registro {o.IdRegistro}) con el mismo número.",
+            registro,
+            "Un proveedor no repite el número de factura dentro del ejercicio: contabilizarla otra vez duplicaría el gasto y el IVA.",
+            "Si el número está mal leído, corrígelo en la ficha. Si es la misma factura, elimina la que sobra con «Eliminar factura…» (clic derecho en la lista); «Ver posibles duplicadas» te las pone juntas.");
+    }
+
+    /// <summary>Texto de la pregunta de las posibles duplicadas que no bloquean.</summary>
+    internal static string ExplicarDuplicadas(IReadOnlyList<PosibleDuplicada> dudosas) =>
+        string.Join(" ", dudosas.Take(3).Select(ValidacionesCompra.TextoDuplicada)) +
+        (dudosas.Count > 3 ? $" Y {dudosas.Count - 3} más." : "") +
+        " ¿Es otra factura distinta y la contabilizo igualmente?";
 
     private static Error SinAsientoErp(string registro) => new("Exportar.SinAsientoErp", "No encuentro el asiento del ERP de esta factura.", registro,
         "Lo busco por el número de factura y la cuenta del proveedor grabados, en el apunte del proveedor que lleva el documento.",
@@ -465,6 +507,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             avisos.Add($"Descuadra {Math.Abs(comp.Descuadre):0.00} €: al exportar te pediré el motivo del ajuste.");
         }
         else if (comp.Pregunta == PreguntaExportacion.ProveedorOAcreedor) avisos.Add("Al exportar te preguntaré si es proveedor (400) o acreedor (410).");
+        else if (comp.Pregunta == PreguntaExportacion.PosibleDuplicada) avisos.Add("Puede estar duplicada: al exportar te pediré confirmación.");
         var hoy = _reloj.Ahora.Date;
         var config = prep.Config!;
         var ejercicio = f.Ejercicio.Ejercicio;
@@ -500,7 +543,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         var comp = prep.Comprobacion;
         if (!comp.Lista) return Resultado<ResultadoExportacionCompra>.Fallo(comp.Errores);
         if (comp.Pregunta != PreguntaExportacion.Ninguna)
-            return Resultado<ResultadoExportacionCompra>.Fallo(new Error(comp.Pregunta == PreguntaExportacion.MotivoAjuste ? "Exportar.NecesitaMotivo" : "Exportar.Pregunta400",
+            return Resultado<ResultadoExportacionCompra>.Fallo(new Error(comp.Pregunta switch
+                {
+                    PreguntaExportacion.MotivoAjuste => "Exportar.NecesitaMotivo",
+                    PreguntaExportacion.PosibleDuplicada => "Exportar.PosibleDuplicada",
+                    _ => "Exportar.Pregunta400",
+                },
                 opciones.Masiva ? "Necesita una respuesta del operador: queda pendiente de exportar." : comp.Explicacion ?? "", registro, comp.Explicacion,
                 "Expórtala sola para responder."));
 
