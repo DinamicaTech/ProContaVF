@@ -510,7 +510,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     /// Como las del ERP real: la factura sin IdSociedadEjercicio (solo Sociedad y Ejercicio) ni IdProveedor y, con libro, su registro de
     /// IVA soportado sin IdAsiento.
     /// </summary>
-    private async Task<int> ContabilizarEnErpAsync(FacturaCompra f, bool conLibro = false)
+    private async Task<int> ContabilizarEnErpAsync(FacturaCompra f, bool conLibro = false, bool comoContaSol = false)
     {
         var id = await Bd.EnTransaccionAsync(async s =>
         {
@@ -518,7 +518,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
             const string apunte = "INSERT INTO Apuntes (IdAsiento, Orden, CuentaContable, ImporteDebe, ImporteHaber, TipoApunte, GeneradoAutomaticamente, NumeroDocumento, Documento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
             await s.EjecutarAsync(asiento, 9001, new DateTime(2026, 5, 12), "Emisor Ficticio S.L.", (byte)1, (byte)1, "erp", DateTime.Now, 176m, 176m, 1);
             var a = await s.UltimoIdAsync();
-            await s.EjecutarAsync(apunte, a, (short)1, f.CuentaContableProveedor, null, 176m, (byte)0, false, f.NumeroFactura, f.RutaPdf);
+            await s.EjecutarAsync(apunte, a, (short)1, f.CuentaContableProveedor, null, 176m, (byte)0, false, f.NumeroFactura, comoContaSol ? null : f.RutaPdf);
             await s.EjecutarAsync(apunte, a, (short)2, "6290000", 150m, null, (byte)0, false, f.NumeroFactura, null);
             await s.EjecutarAsync(apunte, a, (short)3, "4720021", 26m, null, (byte)0, false, f.NumeroFactura, null);
             await s.EjecutarAsync("UPDATE FacturasCompra SET Exportada = ?, Fecha = ?, IdSociedadEjercicio = Null, IdProveedor = Null WHERE IdRegistro = ?", true, new DateTime(2026, 5, 12), f.IdRegistro);
@@ -605,6 +605,34 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.NotNull(await new MotorAsientosAccess(Bd).ObtenerAsync(erp));
         Assert.Equal(new DateTime(2026, 7, 1), (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!.FechaContable);
         Assert.Equal(("Corregida", r.Valor.IdAsiento), ((await RecargarAsync(f.IdRegistro)).Concepto, (await RecargarAsync(f.IdRegistro)).IdAsientoContable));
+    }
+
+    [Fact]
+    public async Task Una_del_erp_sin_enlace_encuentra_su_asiento_de_contasol_por_el_libro_de_iva_y_no_el_del_pago()
+    {
+        // contabilidad/mayor 2026-12-12 (CONRAD 9789882199): al reimportar ContaSol el asiento se regrabó y la factura perdió
+        // IdAsientoContable; los apuntes de ContaSol no llevan Documento, así que se busca el asiento con registro de IVA.
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        var pago = await Bd.EnTransaccionAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO Asientos (IdSociedadEjercicio, FechaContable, Descripcion, TipoAsiento, EstadoAsiento, OperadorCreacion, FechaHoraCreacion, TotalDebe, TotalHaber, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                9001, new DateTime(2026, 5, 2), "Pago", (byte)1, (byte)1, "erp", DateTime.Now, 176m, 176m, 1);
+            var a = await s.UltimoIdAsync();
+            const string apunte = "INSERT INTO Apuntes (IdAsiento, Orden, CuentaContable, ImporteDebe, ImporteHaber, TipoApunte, GeneradoAutomaticamente, NumeroDocumento, Documento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            await s.EjecutarAsync(apunte, a, (short)1, f.CuentaContableProveedor, 176m, null, (byte)0, false, f.NumeroFactura, null);
+            await s.EjecutarAsync(apunte, a, (short)2, "5720000", null, 176m, (byte)0, false, f.NumeroFactura, null);
+            return Resultado<int>.Correcto(a);
+        });
+        var erp = await ContabilizarEnErpAsync(f, conLibro: true, comoContaSol: true);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE IVASoportado SET IdAsiento = ? WHERE IdAsiento Is Null", erp));
+        Assert.True(erp > pago.Valor);
+
+        var estado = await Servicio().EstadoAsync(f.IdRegistro);
+        Assert.Equal((erp, true), (estado.IdAsiento, estado.DelErp));
+        var g = await RecargarAsync(f.IdRegistro);
+        Assert.Null(g.IdAsientoContable);
+        Assert.Equal(erp, (await Bd.EjecutarAsync(s => RepositorioFacturasCompra.AsientoErpAsync(s, 9001, f.NumeroFactura, f.CuentaContableProveedor)))!.IdAsiento);
     }
 
     [Fact]

@@ -142,18 +142,25 @@ internal static class RepositorioFacturasCompra
 
     /// <summary>
     /// Asiento de una factura contabilizada en el ERP (compras/pantallas 2026-11-05 20:29). ASIAPU no es el IdAsiento: el
-    /// enlace fiable es el apunte del proveedor con el número de la factura y con Documento (la ruta del PDF), que solo
-    /// lleva el apunte de la factura, no el del pago.
+    /// enlace es el apunte del proveedor con el número de la factura. Entre los asientos que lo llevan, el de la factura es el
+    /// que tiene Documento (la ruta del PDF, que el pago no lleva) o, en los importados de ContaSol, que no lo rellenan, el que
+    /// tiene registro en el libro de IVA soportado (contabilidad/mayor 2026-12-12: CONRAD 9789882199 perdió su enlace al
+    /// reimportar ContaSol y la ficha no lo encontraba).
     /// </summary>
     public static async Task<AsientoFactura?> AsientoErpAsync(ISesionDatos s, int idSociedadEjercicio, string numeroFactura, string cuentaProveedor)
     {
-        var cabecera = await s.ConsultarPrimeroAsync(
-            "SELECT TOP 1 a.IdAsiento, a.FechaContable, a.Descripcion FROM Apuntes AS ap INNER JOIN Asientos AS a ON ap.IdAsiento = a.IdAsiento " +
-            "WHERE a.IdSociedadEjercicio = ? AND ap.NumeroDocumento = ? AND ap.CuentaContable = ? AND ap.Documento Is Not Null AND ap.Documento <> '' ORDER BY a.IdAsiento",
-            r => (Id: r.Entero("IdAsiento"), Fecha: r.FechaNula("FechaContable"), Descripcion: r.Texto("Descripcion") ?? ""),
+        var candidatos = await s.ConsultarAsync(
+            "SELECT a.IdAsiento, a.FechaContable, a.Descripcion, ap.Documento FROM Apuntes AS ap INNER JOIN Asientos AS a ON ap.IdAsiento = a.IdAsiento " +
+            "WHERE a.IdSociedadEjercicio = ? AND ap.NumeroDocumento = ? AND ap.CuentaContable = ? ORDER BY a.IdAsiento",
+            r => (Id: r.Entero("IdAsiento"), Fecha: r.FechaNula("FechaContable"), Descripcion: r.Texto("Descripcion") ?? "", ConRuta: !string.IsNullOrWhiteSpace(r.Texto("Documento"))),
             idSociedadEjercicio, numeroFactura, cuentaProveedor);
-        if (cabecera.Id == 0) return null;
-        return await AsientoAsync(s, idSociedadEjercicio, cabecera.Id, cabecera.Fecha, cabecera.Descripcion);
+        if (candidatos.Count == 0) return null;
+        var elegido = candidatos.FirstOrDefault(c => c.ConRuta);
+        if (elegido.Id == 0)
+            foreach (var c in candidatos.DistinctBy(c => c.Id))
+                if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM IVASoportado WHERE IdAsiento = ?", c.Id), CultureInfo.InvariantCulture) > 0) { elegido = c; break; }
+        if (elegido.Id == 0) return null;
+        return await AsientoAsync(s, idSociedadEjercicio, elegido.Id, elegido.Fecha, elegido.Descripcion);
     }
 
     /// <summary>Asiento exportado por ProContaVF (FacturasCompra.IdAsientoContable).</summary>
@@ -260,7 +267,8 @@ internal static class RepositorioFacturasCompra
                 Confianza = r.DecimalNulo("ConfianzaImportacion"),
                 RequiereRevision = !r.EsNulo("RequiereRevisionImportacion") && r.Logico("RequiereRevisionImportacion"),
                 FechaHoraRegistro = r.FechaNula("FechaHoraRegistro"),
-                Asiento = r.Logico("Exportada") ? r.EnteroNulo("IdAsientoContable") ?? r.EnteroNulo("ASIAPU") : null,
+                // Solo el asiento de ProContaVF: ASIAPU es el número de ContaSol y se confundía con otro asiento (contabilidad/mayor 2026-12-12).
+                Asiento = r.Logico("Exportada") ? r.EnteroNulo("IdAsientoContable") : null,
                 ConfianzaMinima = ConfianzaMinima(r.Texto("LOGImportacion")),
                 Version = r.EnteroNulo("Version") ?? 0,
                 OrigenDocumento = r.Texto("OrigenDocumento")?.Trim(),
