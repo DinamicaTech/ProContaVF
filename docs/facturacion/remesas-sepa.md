@@ -49,6 +49,8 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 
 - 2026-12-12 14:30 · Validado por el propietario («la devolución funciona ok», «De momento, fusiona»; PR #352 y #361): deja de ser borrador. Queda fuera, a la espera de su OK como borrador aparte, ver los recibos SEPA en la ficha del cliente.
 
+- 2026-12-12 14:36 · Ver los cobros y recibos SEPA en la ficha del cliente queda como borrador aparte, facturacion/cobros-cliente (pestaña «Cobros»), a petición del propietario.
+
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19
