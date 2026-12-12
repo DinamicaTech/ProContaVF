@@ -114,8 +114,8 @@
         </Border>
 
         <pc:TablaProConta x:Name="TablaCandidatas" ItemsSource="{Binding Candidatas}" SelectedItem="{Binding CandidataActiva}" ClavePreferencias="facturacion.remesassepa.nueva"
-                          TituloExportacion="Nueva remesa SEPA" SelectionMode="Extended" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Candidata}"
-                          PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" SelectionChanged="Candidatas_SelectionChanged" AutomationProperties.Name="Facturas de la remesa">
+                          TituloExportacion="Nueva remesa SEPA" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Candidata}"
+                          pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas de la remesa">
           <pc:TablaProConta.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Abrir la ficha del cliente" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del cliente para escribir su IBAN o su mandato (pestaña Roles › Cliente)" />
