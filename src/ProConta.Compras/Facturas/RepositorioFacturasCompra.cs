@@ -448,10 +448,12 @@ internal static class RepositorioFacturasCompra
         }
         if (Nulo(f.NifProveedor) is { } nif)
         {
-            var porNif = await s.ConsultarAsync(
-                "SELECT DISTINCT p.IdProveedor FROM (Proveedores AS p INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero) " +
-                "INNER JOIN CuentasProveedoresSociedad AS cps ON cps.IdProveedor = p.IdProveedor WHERE t.NIF = ? AND cps.IdSociedad = ?",
-                r => r.Entero("IdProveedor"), nif, f.Ejercicio.IdSociedad);
+            // Con o sin el prefijo ES y los separadores (compras/pantallas 2026-12-12): se compara fuera de la consulta.
+            var deLaSociedad = await s.ConsultarAsync(
+                "SELECT DISTINCT p.IdProveedor, t.NIF FROM (Proveedores AS p INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero) " +
+                "INNER JOIN CuentasProveedoresSociedad AS cps ON cps.IdProveedor = p.IdProveedor WHERE cps.IdSociedad = ?",
+                r => (Id: r.Entero("IdProveedor"), Nif: r.Texto("NIF")), f.Ejercicio.IdSociedad);
+            var porNif = deLaSociedad.Where(p => NifProveedor.Mismo(p.Nif, nif)).Select(p => p.Id).Distinct().ToList();
             if (porNif.Count == 1) return porNif[0];
         }
         return null;

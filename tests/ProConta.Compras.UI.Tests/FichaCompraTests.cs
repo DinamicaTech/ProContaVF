@@ -797,4 +797,15 @@ public sealed class FichaCompraTests
         f.Guardada(f.Construir());
         Assert.Empty(f.Elegidos);
     }
+
+    [Fact]
+    public void El_nif_leido_con_prefijo_ES_encuentra_al_proveedor_sin_prefijo()
+    {
+        // compras/pantallas 2026-12-12: la factura de Amazon trae «ESW0184081H» y el tercero tiene «W0184081H» (aquí, inventado).
+        var f = Ficha(new FacturaCompra { IdRegistro = 6, Ejercicio = Ctx, RutaPdf = @"X:\D\2026\Proveedores\Otra\g.pdf", Md5 = "0123456789abcdef0123456789abcdef", Version = 1, NifProveedor = "ESB61465332" });
+        Assert.Equal("Ficticio S.L.", f.NombreProveedor);
+        Assert.Null(f.AvisoProveedor);
+        f.Nif = "es-b61465332";
+        Assert.Equal("Ficticio S.L.", f.NombreProveedor);
+    }
 }
