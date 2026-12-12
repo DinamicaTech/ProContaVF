@@ -109,7 +109,7 @@ public sealed class RemesasSepaReglasTests
         Assert.Equal("2", cabecera.Element(ns + "NbOfTxs")!.Value);
         Assert.Equal("421.50", cabecera.Element(ns + "CtrlSum")!.Value);
         var pago = doc.Descendants(ns + "PmtInf").Single();
-        Assert.Equal("2026-12-15", pago.Element(ns + "ReqdColltnDt")!.Element(ns + "Dt")!.Value);
+        Assert.Equal("2026-12-15", pago.Element(ns + "ReqdColltnDt")!.Value);
         Assert.Equal("RCUR", pago.Descendants(ns + "SeqTp").Single().Value);
         Assert.Equal(MandatoSepa.IdentificadorAcreedor("B12345678"), pago.Element(ns + "CdtrSchmeId")!.Descendants(ns + "Id").Last().Value);
         var recibos = pago.Elements(ns + "DrctDbtTxInf").ToList();
@@ -126,18 +126,28 @@ public sealed class RemesasSepaReglasTests
         Assert.Equal("Cliente Uno Ñandu, S.L.", recibos[0].Element(ns + "Dbtr")!.Element(ns + "Nm")!.Value);
     }
 
-    [Fact]
-    public void El_fichero_valida_contra_el_esquema_si_esta_en_el_repositorio()
+    /// <summary>Errores del fichero contra el esquema oficial ISO 20022 pain.008.001.08 (tests/ProConta.Facturacion.Tests/Esquemas).</summary>
+    internal static IReadOnlyList<string> ErroresEsquema(byte[] fichero)
     {
-        // El esquema oficial (ISO 20022) se guarda en tests/Esquemas cuando se añade; mientras tanto se comprueba la estructura arriba.
-        var xsd = Path.Combine(AppContext.BaseDirectory, "Esquemas", "pain.008.001.08.xsd");
-        if (!File.Exists(xsd)) return;
-        var esquemas = new System.Xml.Schema.XmlSchemaSet();
-        esquemas.Add(FicheroPain008.EspacioNombres, xsd);
+        var esquemas = new XmlSchemaSet();
+        esquemas.Add(FicheroPain008.EspacioNombres, Path.Combine(AppContext.BaseDirectory, "Esquemas", "pain.008.001.08.xsd"));
         var errores = new List<string>();
-        using var ms = new MemoryStream(FicheroPain008.Bytes(Remesa()));
+        using var ms = new MemoryStream(fichero);
         XDocument.Load(ms).Validate(esquemas, (_, e) => errores.Add(e.Message));
-        Assert.Empty(errores);
+        return errores;
+    }
+
+    [Fact]
+    public void El_fichero_valida_contra_el_esquema_xsd()
+    {
+        var errores = ErroresEsquema(FicheroPain008.Bytes(Remesa()));
+        Assert.True(errores.Count == 0, string.Join(" | ", errores));
+        // Y el esquema de verdad se aplica: un importe sin decimales válidos no pasa.
+        var mal = FicheroPain008.Documento(Remesa());
+        mal.Descendants(XName.Get("InstdAmt", FicheroPain008.EspacioNombres)).First().Value = "12,5";
+        using var ms = new MemoryStream();
+        mal.Save(ms);
+        Assert.NotEmpty(ErroresEsquema(ms.ToArray()));
     }
 
     [Theory]

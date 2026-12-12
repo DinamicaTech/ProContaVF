@@ -53,7 +53,7 @@ public static class FicheroPain008
                 new XElement(Ns + "SvcLvl", new XElement(Ns + "Cd", "SEPA")),
                 new XElement(Ns + "LclInstrm", new XElement(Ns + "Cd", "CORE")),
                 new XElement(Ns + "SeqTp", "RCUR")),
-            new XElement(Ns + "ReqdColltnDt", new XElement(Ns + "Dt", Fecha(r.FechaCargo))),
+            new XElement(Ns + "ReqdColltnDt", Fecha(r.FechaCargo)),
             new XElement(Ns + "Cdtr",
                 new XElement(Ns + "Nm", Texto(a.Nombre, 70)),
                 Direccion(a)),

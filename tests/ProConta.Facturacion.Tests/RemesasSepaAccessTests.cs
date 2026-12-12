@@ -156,6 +156,7 @@ public sealed class RemesasSepaAccessTests : IDisposable
 
         // El fichero: tres recibos que suman el total, cada uno con su mandato, su IBAN y su factura.
         XNamespace ns = FicheroPain008.EspacioNombres;
+        Assert.Empty(RemesasSepaReglasTests.ErroresEsquema(File.ReadAllBytes(ruta)));
         var doc = XDocument.Load(ruta);
         var recibos = doc.Descendants(ns + "DrctDbtTxInf").ToList();
         Assert.Equal("500.00", doc.Descendants(ns + "GrpHdr").Single().Element(ns + "CtrlSum")!.Value);

@@ -66,7 +66,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
-        ("VentasPorFacturar", "IdCliente", "Clientes"),
+        ("VentasPorFacturar", "IdCliente", "Clientes"), ("MandatosSEPA", "IdCliente", "Clientes"),
         ("Apuntes", "IdProveedor", "Proveedores"), ("ApuntesBorrados", "IdProveedor", "Proveedores"), ("CuentasProveedoresSociedad", "IdProveedor", "Proveedores"),
         ("FacturasCompra", "IdProveedor", "Proveedores"), ("FacturasRecurrentesDescartadas", "IdProveedor", "Proveedores"), ("IVASoportado", "IdProveedor", "Proveedores"),
         ("ReglasVenta", "IdAcreedor", "Proveedores"),
@@ -83,6 +83,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("Facturas", "IdCliente", 'C', "factura de venta", "facturas de venta"),
         ("FacturasProgramadas", "IdCliente", 'C', "factura programada", "facturas programadas"),
         ("Contratos", "IdCliente", 'C', "contrato", "contratos"),
+        ("MandatosSEPA", "IdCliente", 'C', "mandato SEPA", "mandatos SEPA"),
         ("VentasPorFacturar", "IdCliente", 'C', "venta por facturar", "ventas por facturar"),
         ("ReglasVenta", "IdCliente", 'C', "regla de venta como cliente", "reglas de venta como cliente"),
         ("IVARepercutido", "IdCliente", 'C', "registro de IVA repercutido", "registros de IVA repercutido"),
@@ -395,6 +396,10 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             {
                 foreach (var tabla in new[] { "Facturas", "FacturasProgramadas", "FacturasProgramadasBak", "Contratos", "VentasPorFacturar", "ReglasVenta", "IVARepercutido", "Apuntes", "ApuntesBorrados" })
                     await s.EjecutarAsync($"UPDATE {tabla} SET IdCliente = ? WHERE IdCliente = ?", cb, cr);
+                // Mandatos SEPA (facturacion/remesas-sepa): pasan a la buena; donde la buena ya tiene uno activo en la empresa, el de la repetida queda de baja.
+                await s.EjecutarAsync("UPDATE MandatosSEPA SET Estado = 'BAJA' WHERE IdCliente = ? AND Estado = 'ACTIVO' AND IdSociedad IN " +
+                    "(SELECT m.IdSociedad FROM MandatosSEPA AS m WHERE m.IdCliente = ? AND m.Estado = 'ACTIVO')", cr, cb);
+                await s.EjecutarAsync("UPDATE MandatosSEPA SET IdCliente = ? WHERE IdCliente = ?", cb, cr);
                 await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'CLIENTE' AND IdDestino = ?", cb, cr);
                 await s.EjecutarAsync("UPDATE MapasIdentidadContaSol SET IdDestino = ? WHERE TipoEntidad = 'CLIENTE' AND IdDestino = ?", cb, cr);
                 await PasarCuentasRolAsync(s, "CuentasClientesSociedad", "IdCliente", "IdCuentaClienteSociedad", cb, cr, ClaseCliente, cambios);
