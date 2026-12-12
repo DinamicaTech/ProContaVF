@@ -46,6 +46,9 @@ public sealed class AsientoCompraTests
             Lineas(p.Asiento));
         Assert.All(p.Asiento.Apuntes.Where(a => a.CodigoCuenta == "6290000"), a => Assert.Equal(3, a.IdCentroCoste));
         Assert.Equal(7, p.Asiento.Apuntes[0].IdProveedor);
+        // El proveedor lleva el centro de la factura; el IVA y la retención, no (compras/factura-compra/contabilizacion 2026-12-12).
+        Assert.Equal(3, p.Asiento.Apuntes[0].IdCentroCoste);
+        Assert.All(p.Asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("47", StringComparison.Ordinal)), a => Assert.Null(a.IdCentroCoste));
         Assert.Equal((150m, 26m, 0m), (p.Libro.Base, p.Libro.CuotaSoportada, p.Libro.CuotaAutorrepercutida));
         Assert.True(ReglasAsiento.ValidarYCuadrar(p.Asiento, PoliticaCuadre.Estricta).EsCorrecto);
     }
