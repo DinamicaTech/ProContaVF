@@ -4,6 +4,9 @@ status: draft
 depends_on: [norma43/remesas, terceros/roles/mandato-sepa, organizacion/formas-pago, facturacion/factura-venta, facturacion/programadas, facturacion/contratos]
 threads:
   - 2026-12-11 12:05 · Analizar envío de remesas cuaderno 19 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GKFyujtP2PGPMj2hpi4BiS1
+  - 2026-12-11 12:22 · Emitir remesas SEPA y gestionar devoluciones | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GBnjGuLPchsH1huFey6ACBh
+mockups:
+  - 2026-12-11 12:29 · Remesas SEPA y recibos devueltos (v1) | https://claude.ai/artifact/VFiTDym3a7hdv2ynneY66F | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GBnjGuLPchsH1huFey6ACBh | mockups/remesas-sepa.png
 ---
 ## Summary
 Emitir desde ProContaVF los ficheros de adeudos domiciliados (cuaderno 19, SEPA Core, XML pain.008.001.08) de las facturas de venta con forma de pago SEPA, para subirlos a la banca electrónica en lugar de mantener a mano la remesa programada en la web del banco. Solo esquema Core; remesas bajo demanda. Borrador salido del laboratorio (creative-lab/remesas-cuaderno-19) el 2026-12-11, pendiente de desglose y de la conformidad del propietario antes de programar.
@@ -24,6 +27,12 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 
 - 2026-12-11 12:20 · Sale del laboratorio: borrador. Antes estaba en creative-lab/remesas-cuaderno-19; pasa a facturacion/remesas-sepa como acordó el propietario (Q4).
 
+- 2026-12-12 09:16 · Maqueta v1 «Remesas SEPA y recibos devueltos» (https://claude.ai/artifact/VFiTDym3a7hdv2ynneY66F), aprobada por el propietario («Ok, está perfecta»): pestaña «Nueva remesa» (cuenta de cobro, fecha de cargo con aviso de fin de semana y de plazo, «Vencen hasta», facturas SEPA pendientes y devueltas para reintentar con casilla; las que no se pueden girar, sin mandato, con mandato caducado o devueltas por cuenta cancelada, salen desactivadas con el enlace que lo arregla; «Guardar borrador» y «Generar fichero XML…»), pestaña «Remesas SEPA» (historial generada, enviada, cargada, con sus recibos; clic derecho en un recibo para marcarlo devuelto) y pestaña «Recibos devueltos» (motivo ISO del banco, qué conviene hacer, decisión reintentar o cobrar por otra vía; «Importar devoluciones…» con el fichero del banco y «Marcar una devolución…» a mano).
+- 2026-12-12 09:16 · Devoluciones (propietario, P1): marcarlas a mano o con el fichero del banco no hace asiento; el asiento lo sigue haciendo la línea N43 de la devolución al conciliarla, que propone ya esos recibos. Mientras tanto se puede decidir si se reintenta.
+- 2026-12-12 09:16 · Una sola fecha de cargo por remesa (propietario, P2): el XML lleva un único bloque de pago por remesa.
+- 2026-12-12 09:16 · Fichero de devoluciones (propietario, P3): el banco lo deja descargar pero hoy no hay ninguno de ejemplo; se lee según el estándar de la AEB (XML pain.002, guía de octubre de 2025) y se prueba con ficheros inventados.
+- 2026-12-12 09:16 · Desglose aprobado: remesa, tablas de remesas y recibos, XML y devoluciones en este nodo; mandatos guardados por cliente y empresa en terceros/roles/mandato-sepa; sufijo del acreedor como dato de la empresa en organizacion; casar la línea N43 con la remesa emitida y con las devoluciones marcadas en norma43/remesas; tablas nuevas en datos/esquema. Caso b. Dos PR en este hilo: la 1 con mandatos, sufijo y remesa; la 2 con las devoluciones.
+
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19
@@ -40,3 +49,8 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-11 12:14 · answer: ¿Fecha de firma de los mandatos antiguos? → Ok a la propuesta (mandato firmado si se tiene; si no, primera factura SEPA). En un principio, coincide con la fecha de firma del contrato, pero aún no los he cargado en el sistema.
 - 2026-12-11 12:19 · Pásalo a borrador
 - 2026-12-11 12:20 · draft: Emitir desde ProContaVF las remesas de recibos domiciliados SEPA Core (fichero XML pain.008.001.08, cuaderno 19) de las facturas de venta con forma de pago SEPA, con mandatos guardados por cliente y empresa, sufijo de acreedor por empresa y tablas de remesas y recibos, según el análisis del Summary. Aceptación: con datos de prueba, una remesa generada pasa la validación del esquema XSD pain.008.001.08, sus recibos suman el total y cada uno lleva el mandato, el IBAN y el número de factura; al explotar en Norma 43 la línea de esa remesa, se casa con sus recibos exactos.
+- 2026-12-11 12:22 · El primer paso es el diseño de una maqueta de la pantalla de domiciliación así como la gestión de recibos devueltos (ya sea manualmente o importando un fichero de devolución).
+- 2026-12-12 09:16 · Ok, está perfecta.
+- 2026-12-12 09:16 · answer: ¿Marcar una devolución hace asiento? → P1. Ok (no; lo hace la línea N43)
+- 2026-12-12 09:16 · answer: ¿Una fecha de cargo por remesa o la de cada factura? → P2. Una sola fecha.
+- 2026-12-12 09:16 · answer: ¿Hay un fichero de devoluciones de ejemplo? → P3. Sí, el banco permite descargarlo, pero ahora mismo no tengo acceso a ninguno. Tendremos que suponer que la lectura del fichero de devoluciones es correcta.
