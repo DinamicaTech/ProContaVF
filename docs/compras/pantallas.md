@@ -24,7 +24,7 @@ Guardar se activa con la primera tecla en un campo de la ficha; en una contabili
 Proveedor por carpeta (2026-12-12, sin validar): solo con la carpeta exacta, y si el NIF del PDF es otro manda el NIF (ficha existente o alta); la columna Carpeta es la carpeta real del PDF; «Volver a reconocer» cambia un proveedor con otro NIF.
 Mismo NIF con o sin el prefijo ES (2026-12-12, validado por el propietario): en todo compras el proveedor se reconoce por el NIF sin separadores, sin distinguir mayúsculas y sin el prefijo ES delante de un NIF español («ESW0184081H» = «W0184081H»); los prefijos de otros países se conservan.
 
-Cuadre de importes (2026-12-12, pendiente de validar): la lista y la ficha usan la misma regla (con el IVA del DUA, los aranceles y 3 céntimos de redondeo), el aviso dice qué importes no cuadran con sus cifras y la «Propuesta de asiento» lista a la vez todo lo que impide exportar, con el descuadre.
+Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-12): la lista y la ficha usan la misma regla (con el IVA del DUA, los aranceles y 3 céntimos de redondeo), el aviso dice qué importes no cuadran con sus cifras y la «Propuesta de asiento» lista a la vez todo lo que impide exportar, con el descuadre.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -99,6 +99,7 @@ Cuadre de importes (2026-12-12, pendiente de validar): la lista y la ficha usan 
 - 2026-12-12 10:30 · Regla única de «mismo NIF» para reconocer al proveedor en compras (acordado con el propietario, 10:22, caso b, sin esquema): sin espacios, puntos ni guiones, sin distinguir mayúsculas y sin el prefijo ES cuando va delante de un NIF español (11 caracteres); los prefijos de otros países no se quitan porque su número de IVA es otro. Se aplica en la ficha al leer o escribir el NIF, al importar y en «Volver a reconocer», en la comprobación de carpeta frente a NIF, en Facturas en el correo, en el buscador de proveedores, en «Rectifica a la factura» y en el proveedor de las facturas del ERP sin proveedor. No cambia ningún NIF grabado. El alta ya quitaba el ES, así que «Dar de alta…» daba el rol al tercero existente sin duplicarlo. El aviso de duplicadas y el de importes quedan para sus hilos. Fusionado por orden del propietario sin probar: falta que lo valide.
 - 2026-12-12 11:14 · Validado por el propietario: el proveedor se reconoce por el NIF con o sin el prefijo ES (PR #353), probado en producción.
 
+- 2026-12-12 11:14 · Validado por el propietario: el cuadre de importes único de la lista y la ficha, el detalle del descuadre y todos los errores en la «Propuesta de asiento» (PR #351).
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
 - 2026-10-28 12:28 · draft: Construir la pantalla de revisión de facturas de compra y la de pruebas del reconocimiento.
@@ -239,3 +240,4 @@ Cuadre de importes (2026-12-12, pendiente de validar): la lista y la ficha usan 
 - 2026-12-12 09:53 · Derived from compras/factura-compra: avisar en la ficha y en la lista de Facturas recibidas de las posibles duplicadas, con una forma de verlas juntas, y preguntar al exportar las que no bloquean.
 - 2026-12-12 10:08 · Estoy dando de alta una factura de Amazon. Me lee correctamente el CIF y me propone darlo de alta, sin embargo, ya existe un tercero con ese CIF, aunque sin el prefijo 'ES'
 - 2026-12-12 10:22 · Cuando acabes, fusiona y actualiza producción
+- 2026-12-12 11:14 · Validado
