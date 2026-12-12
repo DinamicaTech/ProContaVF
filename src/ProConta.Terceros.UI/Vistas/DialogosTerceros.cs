@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ProConta.Terceros.Busqueda;
 using ProConta.Terceros.Perfiles;
+using ProConta.Terceros.Roles;
 using ProConta.Terceros.UI.VistaModelos;
 using ProConta.UI.Base.Controles;
 
@@ -103,5 +104,58 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, crear } };
         dialogo.Loaded += (_, _) => nombre.Focus();
         return dialogo.ShowDialog() == true ? (nombre.Text.Trim(), string.IsNullOrWhiteSpace(descripcion.Text) ? null : descripcion.Text.Trim()) : null;
+    }
+
+    /// <summary>Mandato SEPA del cliente: referencia, fecha de firma y tipo, con «Guardar» y «Guardar e imprimir para firmar».</summary>
+    public EdicionMandatoSepa? EditarMandatoSepa(string titulo, string explicacion, EdicionMandatoSepa actual)
+    {
+        var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        var dialogo = new DialogoProConta { Title = titulo, Owner = Propietario, Width = 620 };
+        var referencia = new TextBox { Text = actual.Referencia, Width = 300, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ReglasMandatosSepa.LongitudReferencia,
+            ToolTip = "Hasta 35 caracteres, única en la empresa. Por defecto la subcuenta del cliente, como las que ya tiene el banco. Si la cambias, se guarda como un mandato nuevo y el cliente tiene que firmarlo" };
+        var fecha = new TextBox { Text = actual.FechaFirma?.ToString("dd/MM/yyyy", es) ?? "", Width = 110, HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Fecha en que el cliente firmó el mandato (dd/mm/aaaa). Vacía mientras no lo haya firmado: hasta entonces sus facturas no entran en las remesas" };
+        var tipo = new ComboBox { Width = 220, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = new[] { "Periódico (cuotas y facturas mensuales)", "Único (un solo cargo)" },
+            SelectedIndex = actual.Tipo == ProConta.Terceros.Roles.ValoresMandatoSepa.Unico ? 1 : 0, ToolTip = "Periódico para cargos repetidos; único para un solo cargo" };
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        void Campo(string etiqueta, FrameworkElement control)
+        {
+            panel.Children.Add(new TextBlock { Text = etiqueta, Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 8, 0, 4) });
+            panel.Children.Add(control);
+        }
+        Campo("Referencia del mandato *", referencia);
+        Campo("Fecha de firma", fecha);
+        panel.Children.Add(new TextBlock { Text = "Escribir esta fecha es lo que da el mandato por firmado: desde entonces sus facturas entran en las remesas. «Imprimir» solo prepara el PDF para firmar.",
+            TextWrapping = TextWrapping.Wrap, Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(0, 4, 0, 0) });
+        Campo("Tipo", tipo);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        EdicionMandatoSepa? resultado = null;
+        bool Leer(bool imprimir)
+        {
+            var r = referencia.Text.Trim();
+            if (ReglasMandatosSepa.ErrorReferencia(r) is { } e) { error.Text = e.Mensaje + " " + e.AccionCorrectora; error.Visibility = Visibility.Visible; referencia.Focus(); return false; }
+            DateTime? f = null;
+            if (fecha.Text.Trim().Length > 0)
+            {
+                if (!DateTime.TryParseExact(fecha.Text.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy"], es, System.Globalization.DateTimeStyles.None, out var d))
+                { error.Text = "La fecha de firma no es válida: escríbela como dd/mm/aaaa."; error.Visibility = Visibility.Visible; fecha.Focus(); return false; }
+                if (d.Date > DateTime.Today) { error.Text = "La fecha de firma no puede ser posterior a hoy."; error.Visibility = Visibility.Visible; fecha.Focus(); return false; }
+                f = d.Date;
+            }
+            resultado = new EdicionMandatoSepa(r, f, tipo.SelectedIndex == 1 ? ProConta.Terceros.Roles.ValoresMandatoSepa.Unico : ProConta.Terceros.Roles.ValoresMandatoSepa.Periodico, imprimir);
+            return true;
+        }
+        var guardar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true, ToolTip = "Guarda el mandato del cliente en esta empresa" };
+        var imprimir = new Button { Content = "Guardar e imprimir para firmar", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda el mandato y abre el PDF de la orden de domiciliación con esta referencia para que la firme el cliente" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        guardar.Click += (_, _) => { if (Leer(false)) dialogo.DialogResult = true; };
+        imprimir.Click += (_, _) => { if (Leer(true)) dialogo.DialogResult = true; };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, imprimir, guardar } };
+        dialogo.Loaded += (_, _) => (actual.FechaFirma is null ? fecha : referencia).Focus();
+        return dialogo.ShowDialog() == true ? resultado : null;
     }
 }

@@ -12,7 +12,8 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.Norma43.Remesas;
 
 /// <summary>Propuesta para explotar una remesa: la línea, las facturas candidatas y, si no se puede, por qué.</summary>
-public sealed record PropuestaRemesaN43(LineaN43 Linea, IReadOnlyList<CandidataRemesa> Candidatas, Error? Bloqueo);
+/// <param name="RemesaSepa">Si la línea casa con una remesa SEPA emitida desde ProContaVF, el texto que lo explica; null si no.</param>
+public sealed record PropuestaRemesaN43(LineaN43 Linea, IReadOnlyList<CandidataRemesa> Candidatas, Error? Bloqueo, string? RemesaSepa = null);
 
 /// <summary>Remesa explotada anterior a una devolución, para elegir de cuál salen los recibos devueltos.</summary>
 public sealed record RemesaAnteriorN43(int IdExtracto, int IdLineaRemesa, DateTime Fecha, decimal Importe, int Recibos)
@@ -82,8 +83,13 @@ public sealed partial class ServicioRemesasN43
     {
         if (await LineaAsync(idSociedad, idLinea) is not { } l) return null;
         if (BloqueoRemesa(l) is { } e) return new PropuestaRemesaN43(l, [], e);
-        var facturas = await _bd.EjecutarAsync(s => FacturasDelMesAsync(s, idSociedad, l.FechaOperacion));
-        return new PropuestaRemesaN43(l, ReglasRemesasN43.ProponerRemesa(l, facturas), null);
+        return await _bd.EjecutarAsync(async s =>
+        {
+            var delMes = await FacturasDelMesAsync(s, idSociedad, l.FechaOperacion);
+            if (await RemesaSepaDeLineaAsync(s, idSociedad, l) is { } sepa)
+                return new PropuestaRemesaN43(l, await CandidatasRemesaSepaAsync(s, idSociedad, sepa, delMes), null, TextoRemesaSepa(sepa));
+            return new PropuestaRemesaN43(l, ReglasRemesasN43.ProponerRemesa(l, delMes), null);
+        });
     }
 
     /// <summary>Por qué no se puede explotar la línea como remesa (null si se puede).</summary>
@@ -131,9 +137,13 @@ public sealed partial class ServicioRemesasN43
             for (var i = 0; i < ids.Count; i++)
                 if (!await CobrosFacturasN43.RegistrarCobroAsync(s, preparados[i].Factura.Id, ids[i]))
                     throw new InvalidOperationException($"La factura {preparados[i].Factura.Numero} dejó de estar pendiente durante la explosión.");
+            var porFactura = new Dictionary<int, int>();
+            for (var i = 0; i < ids.Count; i++) porFactura[preparados[i].Factura.Id] = ids[i];
+            var sepa = await CerrarRemesaSepaAsync(s, idSociedad, l, porFactura);
             await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenRemesa);
             return new ResultadoRemesaN43(idExtracto, ids,
-                $"{l.Rotulo} explotado en {ids.Count} recibo(s) en «{ficticia.Nombre}»; las facturas quedan cobradas.", null);
+                $"{l.Rotulo} explotado en {ids.Count} recibo(s) en «{ficticia.Nombre}»; las facturas quedan cobradas." +
+                (sepa is null ? "" : $" La remesa {sepa} queda cargada."), null);
         });
     }
 
@@ -303,6 +313,7 @@ public sealed partial class ServicioRemesasN43
                 }
                 foreach (var (f, h) in cobros) await CobrosFacturasN43.QuitarCobroAsync(s, f, h);
                 foreach (var (f, h) in devoluciones) await CobrosFacturasN43.QuitarDevolucionAsync(s, f, h);
+                await ReabrirRemesaSepaAsync(s, l.Id);
                 await s.EjecutarAsync($"UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE Estado <> 'DESCARTADA' AND IdLineaExtractoBancario IN ({lista})");
                 var idLote = Convert.ToInt32(await s.EscalarAsync("SELECT IdLoteImportacionBancaria FROM ExtractosBancarios WHERE IdExtractoBancario = ?", idExtracto), CultureInfo.InvariantCulture);
                 await s.EjecutarAsync("UPDATE LotesImportacionBancaria SET Estado = ?, FechaHoraReversion = ?, OperadorReversion = ?, MotivoReversion = ? WHERE IdLoteImportacionBancaria = ?",

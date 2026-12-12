@@ -108,6 +108,7 @@ Sociedad permanente y su instancia por ejercicio (SociedadEjercicio), con consul
 - 2026-12-02 20:30 · Derived from activos: cuentas del ejercicio para el resultado de la baja o venta de activos, pérdidas (671) y beneficios (771), con «Auto».
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 - 2026-12-09 13:45 · Derived from compras/factura-compra/tipo-de-operacion: cuenta de proceso del ejercicio «IVA intracomunitario cobrado por error» (`SociedadesEjercicios.CuentaIVACobradoPorError`, Auto = 6290900, en la propagación del plan de cuentas) y parámetro de la sociedad «Importe mínimo para activar» (`Sociedades.ImporteMinimoActivar`, 300 €).
+- 2026-12-12 13:30 · Derived from facturacion/remesas-sepa: «Sufijo de acreedor SEPA» de cada empresa en Parámetros y tablas › Empresas (tres letras o cifras; vacío, 000), que forma el identificador de acreedor de los mandatos y de las remesas.
 
 ## Hand-over
 - 2026-10-31 18:55 · Hecho: contrato y servicio sobre Access, migración de EjercicioCerrado y pruebas (contexto válido e inválido, ejercicio cerrado). Pendiente: apertura de ejercicio nuevo y cierre/reapertura (contabilidad/procesos), unicidad (IdSociedad, Ejercicio) y unicidad del NIF de sociedad (la maestra tiene dos sociedades con el mismo NIF, una de pruebas), y la regla de propagación de la razón social a los ejercicios.

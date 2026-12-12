@@ -207,7 +207,7 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd, ServicioConciliacionN43
     {
         var docs = (await s.ConsultarAsync(
             $"SELECT {ColumnasVenta} FROM {DesdeVenta} WHERE se.IdSociedad = ? AND {VentasConNumero} AND f.ImporteTotal >= ? AND f.ImporteTotal <= ? " +
-            "AND f.FechaFactura >= ? AND f.FechaFactura < ?",
+            "AND f.FechaFactura >= ? AND f.FechaFactura < ? AND f.IdFactura NOT IN (SELECT IdFactura FROM FacturasMarcadasCobradas)",
             Venta, idSociedad, l.Importe - ReglasBusquedaImporteN43.Tolerancia, l.Importe + ReglasBusquedaImporteN43.Tolerancia, desde, hasta.AddDays(1))).ToList();
         docs.AddRange(await s.ConsultarAsync($"SELECT {ColumnasVenta} FROM {DesdeVenta} WHERE se.IdSociedad = ? AND f.LineaN43 = ?", Venta, idSociedad, l.Id));
         docs.AddRange(await s.ConsultarAsync($"SELECT {ColumnasVenta} FROM ({DesdeVenta}) INNER JOIN ReintentosSEPA AS r ON f.IdFactura = r.IdFactura WHERE se.IdSociedad = ? AND r.LineaN43 = ?",

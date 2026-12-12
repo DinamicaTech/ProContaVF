@@ -1,0 +1,275 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaRemesasSepa"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Una factura que no se puede girar sale atenuada y su aviso en rojo -->
+      <Style x:Key="Texto.Celda.Aviso" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Bloqueada}" Value="True">
+            <Setter Property="Foreground" Value="{StaticResource Pincel.RojoSaldo}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <!-- Basada en la fila de las tablas del programa: la fila seleccionada (marcada) se ve entera -->
+      <Style x:Key="Fila.Candidata" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+        <Setter Property="ToolTip" Value="{Binding AyudaMarca}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Marcado}" Value="True">
+            <Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding Bloqueada}" Value="True">
+            <Setter Property="Opacity" Value="0.75" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+  </UserControl.InputBindings>
+
+  <TabControl SelectedIndex="{Binding Pagina}" BorderThickness="0" Padding="0">
+    <!-- ================= NUEVA REMESA ================= -->
+    <TabItem Header="Nueva remesa" ToolTip="Prepara una remesa con las facturas SEPA pendientes de cobro y las devueltas para reintentar, y genera su fichero XML">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="Cargar mandatos…" Command="{Binding CargarMandatosCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
+                      ToolTip="Guarda de una vez el mandato de los clientes SEPA con IBAN que aún no lo tienen: referencia = su subcuenta, firma = la del contrato o la de su primera factura SEPA" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding TituloNueva}" Style="{StaticResource Texto.TituloPantalla}" />
+              <TextBlock Text="Recibos domiciliados SEPA Core · fichero XML pain.008.001.08 (cuaderno 19) para subir a la banca electrónica" Style="{StaticResource Texto.Apagado}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+          <StackPanel>
+            <WrapPanel>
+              <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="Cuenta de cobro" Style="{StaticResource Etiqueta.Campo}" />
+                <ComboBox Width="320" ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaElegida}" DisplayMemberPath="Texto" AutomationProperties.Name="Cuenta de cobro"
+                          ToolTip="Cuenta bancaria de la empresa donde se cobran los recibos; se propone la de la forma de pago «Recibo domiciliado»" />
+              </StackPanel>
+              <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="Fecha de cargo" Style="{StaticResource Etiqueta.Campo}" />
+                <TextBox Width="100" Text="{Binding FechaCargo, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo}" AutomationProperties.Name="Fecha de cargo"
+                         ToolTip="Día en que el banco carga los recibos a los clientes (dd/mm/aaaa). Una sola fecha para toda la remesa; tiene que ser día hábil y el banco debe tener la remesa al menos un día hábil antes" />
+              </StackPanel>
+              <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="Vencen hasta" Style="{StaticResource Etiqueta.Campo}" />
+                <TextBox Width="100" Text="{Binding Hasta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo}" AutomationProperties.Name="Vencen hasta"
+                         ToolTip="Propone las facturas SEPA pendientes cuyo día de pago llega hasta esta fecha (vacía: todas). Las devueltas para reintentar salen siempre" />
+              </StackPanel>
+              <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="Buscar" Style="{StaticResource Etiqueta.Campo}" />
+                <TextBox Width="200" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=200}" Style="{StaticResource Campo}" AutomationProperties.Name="Buscar facturas"
+                         ToolTip="Filtra por número de factura, cliente, subcuenta o referencia del mandato" />
+              </StackPanel>
+              <CheckBox Content="Ver las marcadas como cobradas" IsChecked="{Binding VerCobradas}" VerticalAlignment="Bottom" Margin="0,0,14,6"
+                        ToolTip="Enseña también las facturas marcadas a mano como ya cobradas, para quitarles la marca (clic derecho)" />
+              <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="Identificador de acreedor" Style="{StaticResource Etiqueta.Campo}" />
+                <TextBlock Text="{Binding Identificador}" FontFamily="Consolas" Margin="0,4,0,0"
+                           ToolTip="Calculado del NIF de la empresa con su sufijo (Parámetros y tablas › Empresas y ejercicios)" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock Text="{Binding TextoPlazo}" TextWrapping="Wrap" Margin="0,4,0,0">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding PlazoMal}" Value="True">
+                      <Setter Property="Foreground" Value="{StaticResource Pincel.RojoSaldo}" />
+                      <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+            <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding FaltaAcreedor, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding FaltaAcreedor}" TextWrapping="Wrap" />
+            </pc:Nota>
+            <pc:Nota Tipo="Info" Margin="0,6,0,0" Visibility="{Binding Aviso, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" />
+            </pc:Nota>
+          </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <TextBlock Text="{Binding TextoOcupado}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <Button Content="Guardar borrador" Command="{Binding BorradorCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
+                      ToolTip="Guarda la selección como borrador para seguir otro día; las facturas no quedan reservadas hasta generar el fichero" />
+              <Button Content="Generar fichero XML…" Command="{Binding GenerarCommand}" Style="{StaticResource Boton.Primario}"
+                      ToolTip="Comprueba los recibos, genera el XML pain.008.001.08 y lo guarda para subirlo a la banca electrónica" ToolTipService.ShowOnDisabled="True" />
+            </StackPanel>
+            <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <pc:TablaProConta x:Name="TablaCandidatas" ItemsSource="{Binding Candidatas}" SelectedItem="{Binding CandidataActiva}" ClavePreferencias="facturacion.remesassepa.nueva"
+                          TituloExportacion="Nueva remesa SEPA" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" RowStyle="{StaticResource Fila.Candidata}"
+                          pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas de la remesa">
+          <pc:TablaProConta.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Abrir la ficha del cliente" Command="{Binding AbrirFichaCommand}" ToolTip="Abre la ficha del cliente para escribir su IBAN o su mandato (pestaña Roles › Cliente)" />
+              <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaCommand}" ToolTip="Abre la factura en su editor" />
+              <Separator />
+              <MenuItem Header="Esta factura ya se ha cobrado" Command="{Binding CobradaCommand}"
+                        ToolTip="Para las cobradas antes de conciliar con N43: dejan de proponerse aquí y en la conciliación N43. No hace asiento" />
+              <MenuItem Header="Quitar la marca de cobrada" Command="{Binding QuitarCobradaCommand}"
+                        ToolTip="La factura vuelve a estar pendiente de cobro (sale con «Ver las marcadas como cobradas»)" />
+              <Separator />
+              <MenuItem Header="Seleccionar todas las que se pueden girar" Command="{Binding MarcarTodasCommand}" />
+              <Separator />
+              <MenuItem Header="Actualizar" Command="{Binding ProponerCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las facturas pendientes, con los mandatos e IBAN que hayas cambiado en las fichas" />
+            </ContextMenu>
+          </pc:TablaProConta.ContextMenu>
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="110" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="factura" pc:TablaProConta.SiempreVisible="True" />
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="85" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fecha" />
+            <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="200" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" />
+            <DataGridTextColumn Header="Subcuenta" Binding="{Binding Subcuenta}" Width="85" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="subcuenta" />
+            <DataGridTextColumn Header="Día de pago" Binding="{Binding Vencimiento}" SortMemberPath="VencimientoOrden" Width="85" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="vencimiento" />
+            <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" SortMemberPath="Importe" Width="95" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
+            <DataGridTextColumn Header="Ref. mandato" Binding="{Binding Mandato}" Width="100" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="mandato" />
+            <DataGridTextColumn Header="IBAN" Binding="{Binding Iban}" Width="215" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="iban" />
+            <DataGridTextColumn Header="Int." Binding="{Binding Intento}" Width="38" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="intento" />
+            <DataGridTextColumn Header="Avisos" Binding="{Binding Avisos}" Width="*" MinWidth="220" IsReadOnly="True" ElementStyle="{StaticResource Texto.Celda.Aviso}" pc:TablaProConta.Clave="avisos" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </DockPanel>
+    </TabItem>
+
+    <!-- ================= REMESAS ================= -->
+    <TabItem Header="Remesas" ToolTip="Remesas emitidas de la empresa con sus recibos y lo que ha pasado con cada uno">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="Nueva remesa…" Command="{Binding NuevaRemesaCommand}" Style="{StaticResource Boton.Primario}"
+                      ToolTip="Prepara una remesa nueva con las facturas SEPA pendientes de cobro y las devueltas para reintentar" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Remesas SEPA" Style="{StaticResource Texto.TituloPantalla}" />
+              <TextBlock Text="La remesa pasa a «Cargada» sola cuando se explota su línea N43: casa con estos recibos exactos." Style="{StaticResource Texto.Apagado}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="Clic derecho: acciones" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding PieRemesas}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo}">
+            <DockPanel Margin="8,10">
+              <TextBlock DockPanel.Dock="Top" Text="Vistas" Style="{StaticResource Etiqueta.Campo}" Margin="6,0,0,6" />
+              <ListBox ItemsSource="{Binding Vistas}" SelectedItem="{Binding VistaElegida}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Vistas de remesas">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+                    <Setter Property="Padding" Value="6,5" />
+                  </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Width="170">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Cuenta}" Style="{StaticResource Texto.Apagado}" />
+                      <TextBlock Text="{Binding Texto}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+
+          <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*" MinHeight="140" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" MinHeight="160" />
+            </Grid.RowDefinitions>
+            <pc:TablaProConta x:Name="TablaRemesas" ItemsSource="{Binding Remesas}" SelectedItem="{Binding RemesaActiva}" ClavePreferencias="facturacion.remesassepa.lista"
+                              TituloExportacion="Remesas SEPA" IsReadOnly="True" SelectionMode="Single" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" AutomationProperties.Name="Remesas SEPA">
+              <pc:TablaProConta.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Marcar como enviada" Command="{Binding EnviadaCommand}" ToolTip="Marca que ya la has subido a la banca electrónica" />
+                  <MenuItem Header="Guardar otra vez el fichero XML…" Command="{Binding GuardarFicheroCommand}" ToolTip="Vuelve a escribir el fichero de la remesa, por ejemplo en otra carpeta" />
+                  <MenuItem Header="Ver el fichero" Command="{Binding VerFicheroCommand}" ToolTip="Abre la carpeta del fichero XML con el fichero seleccionado" />
+                  <Separator />
+                  <MenuItem Header="Seguir con el borrador" Command="{Binding ContinuarBorradorCommand}" ToolTip="Abre el borrador en «Nueva remesa» con sus facturas marcadas" />
+                  <MenuItem Header="Volver a borrador" Command="{Binding VolverBorradorCommand}" ToolTip="Libera sus facturas para otra remesa, mientras no se haya cargado (su línea N43 no esté explotada)" />
+                  <MenuItem Header="Borrar el borrador" Command="{Binding BorrarBorradorCommand}" ToolTip="Borra el borrador; las facturas no cambian" />
+                  <Separator />
+                  <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" />
+                </ContextMenu>
+              </pc:TablaProConta.ContextMenu>
+              <pc:TablaProConta.Columns>
+                <DataGridTextColumn Header="Remesa" Binding="{Binding Numero}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="numero" pc:TablaProConta.SiempreVisible="True" />
+                <DataGridTextColumn Header="Creada" Binding="{Binding Creada}" SortMemberPath="CreadaOrden" Width="85" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="creada" />
+                <DataGridTextColumn Header="Fecha de cargo" Binding="{Binding Cargo}" SortMemberPath="CargoOrden" Width="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cargo" />
+                <DataGridTextColumn Header="Cuenta" Binding="{Binding Cuenta}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cuenta" />
+                <DataGridTextColumn Header="Recibos" Binding="{Binding Recibos}" Width="65" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="recibos" />
+                <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" SortMemberPath="Importe" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
+                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+                <DataGridTextColumn Header="Devueltos" Binding="{Binding Devueltos}" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="devueltos" />
+                <DataGridTextColumn Header="Línea N43" Binding="{Binding LineaN43}" Width="85" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="linea" />
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+
+            <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+                          ToolTip="Arrastra para repartir el alto entre las remesas y sus recibos" />
+
+            <DockPanel Grid.Row="2" Background="{StaticResource Pincel.Fondo}">
+              <StackPanel DockPanel.Dock="Top" Margin="14,8">
+                <TextBlock Text="Elige una remesa para ver sus recibos." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayRemesa, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                <WrapPanel Visibility="{Binding HayRemesa, Converter={StaticResource Visible}}">
+                  <TextBlock Text="{Binding DetalleTitulo}" Style="{StaticResource Texto.Titulo}" Margin="0,0,10,0" />
+                  <TextBlock Text="{Binding DetalleEstado}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                  <TextBlock Text="{Binding DetalleSubtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </WrapPanel>
+              </StackPanel>
+              <pc:TablaProConta ItemsSource="{Binding Recibos}" SelectedItem="{Binding ReciboActivo}" ClavePreferencias="facturacion.remesassepa.recibos" TituloExportacion="Recibos de la remesa"
+                                IsReadOnly="True" SelectionMode="Single" Margin="14,0,14,10" AutomationProperties.Name="Recibos de la remesa">
+                <pc:TablaProConta.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaReciboCommand}" ToolTip="Abre la factura del recibo en su editor" />
+                  </ContextMenu>
+                </pc:TablaProConta.ContextMenu>
+                <pc:TablaProConta.Columns>
+                  <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="factura" pc:TablaProConta.SiempreVisible="True" />
+                  <DataGridTextColumn Header="Cliente" Binding="{Binding Cliente}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="cliente" />
+                  <DataGridTextColumn Header="Importe" Binding="{Binding Importe, StringFormat=N2, ConverterCulture=es-ES}" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
+                  <DataGridTextColumn Header="Int." Binding="{Binding Intento}" Width="38" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="intento" />
+                  <DataGridTextColumn Header="Ref. mandato" Binding="{Binding ReferenciaMandato}" Width="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="mandato" />
+                  <DataGridTextColumn Header="IBAN" Binding="{Binding Iban}" Width="210" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="iban" />
+                  <DataGridCheckBoxColumn Header="Mod." Binding="{Binding MandatoModificado}" Width="45" pc:TablaProConta.Clave="modificado" />
+                  <DataGridTextColumn Header="Identificador" Binding="{Binding Identificador}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="identificador" />
+                  <DataGridTextColumn Header="Estado" Binding="{Binding TextoEstado}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+                </pc:TablaProConta.Columns>
+              </pc:TablaProConta>
+            </DockPanel>
+          </Grid>
+        </Grid>
+      </DockPanel>
+    </TabItem>
+  </TabControl>
+</UserControl>

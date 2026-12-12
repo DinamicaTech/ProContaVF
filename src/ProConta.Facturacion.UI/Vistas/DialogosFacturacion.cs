@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -392,6 +393,27 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         d.Loaded += (_, _) => { fecha.Focus(); fecha.SelectAll(); };
         return d.ShowDialog() == true ? (leida!.Value, string.IsNullOrWhiteSpace(medio.Text) ? null : medio.Text.Trim()) : null;
+    }
+
+    public string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro)
+    {
+        try { Directory.CreateDirectory(carpeta); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        var d = new Microsoft.Win32.SaveFileDialog { Title = titulo, FileName = nombre, Filter = filtro, InitialDirectory = Directory.Exists(carpeta) ? carpeta : "", OverwritePrompt = true, AddExtension = true };
+        return d.ShowDialog(Propietario) == true ? d.FileName : null;
+    }
+
+    public void MostrarEnCarpeta(string ruta)
+    {
+        try
+        {
+            if (File.Exists(ruta)) System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{ruta}\"");
+            else if (Path.GetDirectoryName(ruta) is { } c && Directory.Exists(c)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(c) { UseShellExecute = true });
+            else Preguntar("No encuentro el fichero", $"El fichero {ruta} ya no está en esa carpeta. Guárdalo otra vez con «Guardar otra vez el fichero XML…».", null, AvisoErrores.Entendido);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            Preguntar("No he podido abrir la carpeta", $"No he podido abrir el Explorador en {ruta}: {ex.Message}", null, AvisoErrores.Entendido);
+        }
     }
 
     public bool CopiarTexto(string texto)

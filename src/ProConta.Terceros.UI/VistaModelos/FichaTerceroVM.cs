@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
 using ProConta.Datos.Persistencia;
+using ProConta.Nucleo.Identificacion;
 using ProConta.Nucleo.Resultados;
 using ProConta.Organizacion.Geografia;
 using ProConta.Terceros.Busqueda;
@@ -123,6 +124,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             t.Roles.Socio = await Servicios.Roles.SocioAsync(idTercero, Servicios.Contexto.IdSociedad);
             await CargarOperadorAsync(idTercero);
             await MostrarAsync(t);
+            await CargarMandatoSepaAsync();
         }
         catch (ExcepcionDatos ex)
         {
@@ -752,12 +754,57 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     // ---------- mandato SEPA (terceros/roles/mandato-sepa 2026-11-23) ----------
 
-    /// <summary>Botón «Mandato SEPA…» junto al IBAN del cliente: genera la orden de domiciliación en PDF para que la firme.</summary>
+    /// <summary>
+    /// Botón «Mandato SEPA…» junto al IBAN del cliente: enseña y guarda su mandato en la empresa de trabajo (referencia, fecha de firma y
+    /// tipo; facturacion/remesas-sepa 2026-12-12) y, si se pide, genera la orden de domiciliación en PDF con esa referencia para que la firme.
+    /// </summary>
     public ICommand MandatoSepaCommand { get; }
 
     public string AyudaMandatoSepa => _modulo?.HtmlAPdf is null || Servicios.AcreedorSepa is null
         ? "El mandato SEPA no está disponible en esta pantalla."
-        : "Genera en PDF la orden de domiciliación SEPA (pago periódico) con los datos guardados del cliente y los de la sociedad, para que la firme. Necesita el IBAN.";
+        : "Mandato SEPA del cliente en esta empresa: su referencia, la fecha en que lo firmó y el PDF de la orden de domiciliación para firmar. Sin mandato firmado, sus facturas no entran en las remesas SEPA. Necesita el IBAN.";
+
+    private string _estadoMandatoSepa = "";
+    private bool _sinMandatoSepa;
+
+    /// <summary>
+    /// Estado del mandato SEPA del cliente en la empresa, junto al botón (propietario 2026-12-12): referencia, fecha de firma (y si es
+    /// estimada) y estado; si no tiene, que sus facturas no se pueden girar. Vacío si no es cliente o no hay mandatos en esta pantalla.
+    /// </summary>
+    public string EstadoMandatoSepa { get => _estadoMandatoSepa; private set => Fijar(ref _estadoMandatoSepa, value); }
+    /// <summary>No tiene mandato o le falta la fecha de firma: la línea sale en rojo.</summary>
+    public bool SinMandatoSepa { get => _sinMandatoSepa; private set => Fijar(ref _sinMandatoSepa, value); }
+
+    private async Task CargarMandatoSepaAsync()
+    {
+        try
+        {
+            if (Servicios.Mandatos is not { } repo || T.EsNuevo || T.Roles.Cliente?.IdCliente is not int idCliente)
+            {
+                EstadoMandatoSepa = "";
+                SinMandatoSepa = false;
+                return;
+            }
+            var m = await repo.ActivoAsync(Servicios.Contexto.IdSociedad, idCliente);
+            (EstadoMandatoSepa, SinMandatoSepa) = TextoMandatoSepa(m, DateTime.Today);
+        }
+        catch (Exception)
+        {
+            EstadoMandatoSepa = "";
+            SinMandatoSepa = false;
+        }
+    }
+
+    /// <summary>Texto de la línea del mandato y si va en rojo (sin mandato, sin fecha de firma o caducado).</summary>
+    internal static (string Texto, bool Falta) TextoMandatoSepa(MandatoSepaGuardado? m, DateTime hoy)
+    {
+        if (m is null) return ("Sin mandato SEPA: sus facturas no se pueden girar en remesas.", true);
+        if (m.FechaFirma is not { } f) return ($"Mandato {m.Referencia} sin fecha de firma: escríbela cuando lo devuelva firmado.", true);
+        if (ReglasMandatosSepa.Caducado(m, hoy)) return ($"Mandato {m.Referencia} caducado: más de {ReglasMandatosSepa.MesesCaducidad} meses sin cargos.", true);
+        var estimada = m.OrigenFechaFirma is ValoresMandatoSepa.Contrato or ValoresMandatoSepa.Factura ? $" (fecha estimada: {ValoresMandatoSepa.TextoOrigen(m.OrigenFechaFirma)})" : "";
+        var tipo = m.Tipo == ValoresMandatoSepa.Unico ? "pago único" : "periódico";
+        return ($"Mandato {m.Referencia} · firmado el {f:dd/MM/yyyy}{estimada} · {tipo} · activo", false);
+    }
 
     private async Task MandatoSepaAsync()
     {
@@ -765,15 +812,64 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         if (T.EsNuevo || TieneCambios || T.Roles.Cliente?.IdCliente is null)
         {
             var opcion = Dialogos.Preguntar("Guarda la ficha antes",
-                "El mandato se hace con los datos guardados del cliente (nombre, domicilio, IBAN y su código, que es la referencia de la orden). Guarda la ficha y lo genero.",
+                "El mandato se hace con los datos guardados del cliente (nombre, domicilio e IBAN). Guarda la ficha y lo abro.",
                 null,
-                new OpcionMensaje("Guardar y generar", "Guarda los cambios de la ficha y genera el mandato", Principal: true),
+                new OpcionMensaje("Guardar y seguir", "Guarda los cambios de la ficha y abre el mandato", Principal: true),
                 new OpcionMensaje("Cancelar", "Vuelve a la ficha sin guardar", Cancelar: true));
             if (opcion != 0 || !await GuardarAsync() || T.Roles.Cliente?.IdCliente is null) return;
         }
+        var idCliente = T.Roles.Cliente!.IdCliente!.Value;
+        var ibanFicha = Ibanes.Normalizar(T.Roles.Cliente.Iban) ?? "";
+        var sociedad = Servicios.Contexto.IdSociedad;
         try
         {
-            var acreedor = await lector.LeerAsync(Servicios.Contexto.IdSociedad);
+            MandatoSepaGuardado? guardado = null;
+            EdicionMandatoSepa? edicion = new(idCliente.ToString(System.Globalization.CultureInfo.InvariantCulture), null, ValoresMandatoSepa.Periodico, true);
+            if (Servicios.Mandatos is { } repo)
+            {
+                guardado = await repo.ActivoAsync(sociedad, idCliente);
+                string explicacion;
+                if (guardado is null)
+                {
+                    var p = await repo.ProponerAsync(sociedad, idCliente, T.IdTercero, NombreCabecera, ibanFicha);
+                    edicion = new EdicionMandatoSepa(p.Referencia, null, ValoresMandatoSepa.Periodico);
+                    explicacion = $"{NombreCabecera} aún no tiene mandato SEPA en {NombreSociedad}. La referencia que se propone es su subcuenta, como la que ya tiene el banco. " +
+                        (p.FechaFirma is { } ff ? $"Si lo firmó con su contrato, su fecha estimada es el {ff:dd/MM/yyyy} ({ValoresMandatoSepa.TextoOrigen(p.OrigenFechaFirma)}): escríbela si es la buena. " : "") +
+                        "Sin fecha de firma, sus facturas no entran en las remesas: imprímelo para que lo firme y escribe la fecha cuando vuelva firmado.";
+                }
+                else
+                {
+                    edicion = new EdicionMandatoSepa(guardado.Referencia, guardado.FechaFirma, guardado.Tipo);
+                    explicacion = $"Mandato de {NombreCabecera} en {NombreSociedad}" +
+                        (guardado.FechaFirma is { } f ? $", firmado el {f:dd/MM/yyyy}" + (guardado.OrigenFechaFirma is ValoresMandatoSepa.Contrato or ValoresMandatoSepa.Factura ? $" (fecha estimada: {ValoresMandatoSepa.TextoOrigen(guardado.OrigenFechaFirma)})" : "") : ", sin fecha de firma") +
+                        (guardado.FechaUltimoCargo is { } u ? $"; último cargo el {u:dd/MM/yyyy}" : "; aún sin cargos") + "." +
+                        (!string.Equals(guardado.Iban, ibanFicha, StringComparison.OrdinalIgnoreCase) && ibanFicha.Length > 0
+                            ? $" El IBAN de la ficha ha cambiado desde el mandato ({Ibanes.Enmascarar(guardado.Iban)}): el próximo recibo irá con la marca de modificación del mandato, como pide el esquema SEPA."
+                            : "") +
+                        (ReglasMandatosSepa.Caducado(guardado, DateTime.Today) ? $" Ha caducado (más de {ReglasMandatosSepa.MesesCaducidad} meses sin cargos): cambia la referencia, imprímelo y que lo firme otra vez." : "");
+                }
+                edicion = Dialogos.EditarMandatoSepa($"Mandato SEPA de {NombreCabecera}", explicacion, edicion);
+                if (edicion is null) return;
+                var cambiaReferencia = guardado is not null && !string.Equals(guardado.Referencia, edicion.Referencia.Trim(), StringComparison.Ordinal);
+                var nuevo = guardado is null || cambiaReferencia
+                    ? new MandatoSepaGuardado(0, sociedad, idCliente, edicion.Referencia, edicion.FechaFirma, edicion.FechaFirma is null ? null : ValoresMandatoSepa.Firmado, ibanFicha,
+                        edicion.Tipo, ValoresMandatoSepa.Activo, null)
+                    : guardado with
+                    {
+                        FechaFirma = edicion.FechaFirma, Tipo = edicion.Tipo,
+                        OrigenFechaFirma = edicion.FechaFirma is null ? null : edicion.FechaFirma == guardado.FechaFirma ? guardado.OrigenFechaFirma : ValoresMandatoSepa.Firmado,
+                    };
+                var r = await repo.GuardarAsync(nuevo, Servicios.Actor);
+                if (!r.EsCorrecto)
+                {
+                    Dialogos.MostrarErrores("No he podido guardar el mandato", r.Errores);
+                    return;
+                }
+                _modulo.Avisar(cambiaReferencia ? $"Mandato nuevo {edicion.Referencia} guardado; el anterior queda de baja." : $"Mandato {edicion.Referencia} guardado.");
+                await CargarMandatoSepaAsync();
+                if (!edicion.Imprimir) return;
+            }
+            var acreedor = await lector.LeerAsync(sociedad);
             var faltan = acreedor is null ? ["el nombre", "el NIF", "el domicilio fiscal", "la población fiscal"]
                 : new[] { (acreedor.Nombre, "el nombre"), (acreedor.Nif, "el NIF"), (acreedor.Domicilio.Direccion, "el domicilio fiscal"), (acreedor.Domicilio.Poblacion, "la población fiscal") }
                     .Where(x => x.Item1.Length == 0).Select(x => x.Item2).ToArray();
@@ -784,7 +880,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                     null, new OpcionMensaje("Entendido", "Cierra este mensaje", Principal: true, Cancelar: true));
                 return;
             }
-            var datos = new DatosMandatoSepa(T.Roles.Cliente!.IdCliente!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), NombreCabecera,
+            var datos = new DatosMandatoSepa(edicion.Referencia.Trim(), NombreCabecera,
                 new DomicilioSepa(T.Direccion?.Trim() ?? "", T.CodigoPostal?.Trim() ?? "", T.Poblacion?.Trim() ?? "", T.Provincia?.Trim() ?? "",
                     Paises.EsEspana(T.Pais) ? "España" : Paises.Nombre(T.Pais)),
                 T.Roles.Cliente.Iban!, acreedor!, DateTime.Today);
@@ -798,10 +894,10 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         catch (Exception ex)
         {
             MostrarError("No he podido generar el mandato", ErrorDeExcepcion.Explicar(ex, "Terceros.MandatoSepa",
-                "No he podido generar el PDF del mandato SEPA. La ficha no ha cambiado.",
+                "No he podido guardar el mandato SEPA o generar su PDF.",
                 ex is IOException or UnauthorizedAccessException
                     ? "No he podido escribir el PDF en la carpeta temporal: puede que un mandato anterior con el mismo nombre siga abierto en otro programa."
-                    : "Ha fallado la creación del PDF con los datos del mandato.",
+                    : "Ha fallado la lectura o el guardado del mandato, o la creación del PDF.",
                 "Cierra el PDF del mandato si lo tienes abierto y vuelve a pulsar «Mandato SEPA…». Si sigue fallando, pulsa «Copiar» y pásaselo a quien te da soporte.",
                 Titulo));
         }

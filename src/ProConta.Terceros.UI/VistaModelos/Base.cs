@@ -86,7 +86,14 @@ public sealed record ServiciosTerceros(
     CambioSubcuentaTercero? CambioSubcuenta = null,
     LectorAcreedorSepa? AcreedorSepa = null,
     ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste? CentrosCoste = null,
-    BajasFusionesTerceros? BajasFusiones = null);
+    BajasFusionesTerceros? BajasFusiones = null,
+    RepositorioMandatosSepa? Mandatos = null);
+
+/// <summary>
+/// Mandato SEPA en su diálogo (facturacion/remesas-sepa 2026-12-12): referencia, fecha de firma y tipo; <paramref name="Imprimir"/>, si
+/// además de guardarlo se quiere el PDF para que lo firme el cliente.
+/// </summary>
+public sealed record EdicionMandatoSepa(string Referencia, DateTime? FechaFirma, string Tipo, bool Imprimir = false);
 
 /// <summary>Diálogos que piden una decisión al operador (en pruebas se sustituyen por respuestas fijas).</summary>
 public interface IDialogos : IDialogosBase
@@ -105,4 +112,10 @@ public interface IDialogos : IDialogosBase
     /// <paramref name="recomendada"/> marcada; devuelve su índice o null si se cancela.
     /// </summary>
     int? ElegirFichaBuena(string titulo, string mensaje, IReadOnlyList<(string Titulo, string Detalle)> fichas, int recomendada) => null;
+
+    /// <summary>
+    /// Mandato SEPA del cliente: enseña <paramref name="explicacion"/> y deja cambiar la referencia, la fecha de firma y el tipo;
+    /// null si se cancela.
+    /// </summary>
+    EdicionMandatoSepa? EditarMandatoSepa(string titulo, string explicacion, EdicionMandatoSepa actual) => null;
 }

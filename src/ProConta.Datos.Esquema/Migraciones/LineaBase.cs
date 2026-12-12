@@ -161,6 +161,7 @@ public static class CatalogoMigraciones
         MigracionesCompras.TiposFacturaCompra,
         MigracionesContabilidad.OrigenNumeroDocumento,
         MigracionesContratos.ContratosAlquiler,
+        MigracionesFacturacion.RemesasSepa,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
