@@ -108,6 +108,7 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 12:27 · Corregido (propietario 12:25, pendiente de validar): un aviso de progreso de «Buscar PDF nuevos» que llegaba después de terminar la búsqueda dejaba «Registrando PDF nuevos…» en la cabecera y la pantalla ocupada, con «Exportar» desactivado en todas las facturas; ahora los avisos que llegan con la búsqueda terminada se descartan.
 - 2026-12-12 12:29 · Botón «Buscar PDF nuevos» en la cabecera de Facturas recibidas (propietario 12:28, OK 12:29), junto a «Buscar facturas en el correo…»: vuelve a recorrer la carpeta de compras del ejercicio sin cerrar la pantalla, como la opción del menú contextual; desactivado mientras la pantalla está ocupada y oculto en el modo prueba.
 - 2026-12-12 12:29 · Avisos de importes de la lectura (propietario 12:28, OK 12:29): «El desglose suma X, pero el total etiquetado es Y» y «X del total no llevan IVA… tramo al 0 %» los escribe el reconocimiento al registrar el PDF y se guardan con la factura; no se enseñan cuando la ficha tiene total, cuadra y los importes están confirmados en el PDF, escritos a mano o ya sin tramo al 0 % con base (los despachos de aduanas siguen con su nota del DUA). Si la ficha no cuadra, vuelven a salir.
+- 2026-12-12 13:22 · Signos distintos en lo leído (propietario 13:22): un PDF leído con la base y el total de signos distintos ya no se rechaza al registrarlo ni al volver a reconocerlo; se registra por revisar, la ficha pide «el mismo signo en la base y el total (en un abono, los dos en negativo)» y no se puede exportar hasta corregirlo. Al guardar lo revisado la regla sigue impidiendo grabar los signos distintos.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -260,3 +261,4 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 12:28 · No mostrar avisos de importes si se han modificado a mano (sigo sin entender porqué en la factura de ejemplo muestra errores de importes que no están en el panel de importes)
 - 2026-12-12 12:29 · Adelante y actualiza producción
 - 2026-12-12 12:34 · Validado
+- 2026-12-12 13:22 · Es como si no cargase esa factura en 'Pendientes' porque no le cuadran los importes, pero claro, si no la carga, no puedo corregirlo

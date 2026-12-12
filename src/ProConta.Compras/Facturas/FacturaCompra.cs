@@ -327,8 +327,16 @@ public sealed class FacturaCompra
         return f;
     }
 
+    /// <summary>La base y el total tienen signos distintos (en un abono, los dos van en negativo).</summary>
+    public bool SignosDistintos => BaseImponible is { } bi && ImporteTotal is { } it && bi != 0 && it != 0 && bi < 0 != it < 0;
+
     /// <summary>Reglas que impiden guardar: lo que falte o no cuadre por el reconocimiento se marca para revisión, no se rechaza.</summary>
-    public Resultado Validar()
+    /// <param name="deLectura">
+    /// Lo que se graba es lo leído del PDF, sin revisar (registrar un PDF nuevo o volver a reconocerlo): la base y el total con signos distintos
+    /// no lo rechazan, porque es un error de lectura que el operador corrige en la ficha (compras/pantallas 2026-12-12 13:22); la factura queda
+    /// por revisar y no se puede exportar hasta corregirlo.
+    /// </param>
+    public Resultado Validar(bool deLectura = false)
     {
         var errores = new List<Error>();
         if (Md5.Length != 32 || !Md5.All(Uri.IsHexDigit))
@@ -344,7 +352,7 @@ public sealed class FacturaCompra
             errores.Add(new Error("Compras.RectificaASiMisma", "Una factura no puede rectificarse a sí misma.", Rotulo, null, "Elige la factura original."));
         if (Fecha is { } fecha && Ejercicio.Ejercicio > 0 && Math.Abs(fecha.Year - Ejercicio.Ejercicio) > 1)
             errores.Add(new Error("Compras.FechaFuera", $"La fecha {fecha:dd/MM/yyyy} está muy lejos del ejercicio {Ejercicio.Ejercicio}.", Rotulo, null, "Comprueba el año de la fecha."));
-        if (BaseImponible is { } bi && ImporteTotal is { } it && bi != 0 && it != 0 && bi < 0 != it < 0)
+        if (!deLectura && SignosDistintos)
             errores.Add(new Error("Compras.Signos", "La base y el total tienen signos distintos.", Rotulo, "En un abono, los dos van en negativo.", "Corrige el signo."));
         if (CuentaGasto is { Length: > 10 })
             errores.Add(new Error("Compras.CuentaGasto", $"La cuenta de gasto «{CuentaGasto}» es demasiado larga.", Rotulo, null, "Elige una cuenta del plan."));
@@ -378,6 +386,7 @@ public sealed class FacturaCompra
         if (Fecha is null) l.Add("fecha");
         if (ImporteTotal is null) l.Add("total");
         else if (!Cuadra) l.Add(CuadreImportesCompra.TextoPendiente(ImportesCuadre));
+        if (SignosDistintos) l.Add("el mismo signo en la base y el total (en un abono, los dos en negativo)");
         // Sin cuota propia (ISP, servicios de fuera de la UE, importación, intracomunitaria sin IVA por error) la cuota sobra: el IVA lo
         // autoliquida la empresa o llega en el DUA (compras/pantallas 2026-11-06 12:10; tipo-de-operacion 2026-12-09).
         if (TiposFacturaCompra.SinCuota(TipoFactura, IvaCobradoPorError) && ((CuotaIva ?? 0m) != 0m || Desgloses.Any(d => d.CuotaIva != 0m)))

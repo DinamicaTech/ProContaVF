@@ -86,6 +86,20 @@ public sealed class PantallaComprasTests
         Assert.Equal(["Compras.FechaFuera", "Compras.Signos"], f.Validar().Errores.Select(e => e.Codigo));
     }
 
+    /// <summary>PDF 2331054096 (2).pdf: leído con la base y el total de signos distintos, no se registraba y no se podía corregir (compras/pantallas 2026-12-12 13:22).</summary>
+    [Fact]
+    public void Lo_leido_con_signos_distintos_se_registra_y_queda_pendiente_de_corregir()
+    {
+        var f = Factura(fecha: new DateTime(2026, 3, 1));
+        f.BaseImponible = -100m;
+        Assert.True(f.SignosDistintos);
+        Assert.True(f.Validar(deLectura: true).EsCorrecto);
+        Assert.Contains("el mismo signo en la base y el total (en un abono, los dos en negativo)", f.Pendiente());
+        Assert.False(f.Lista);
+        // Al guardar lo revisado sigue sin dejarse.
+        Assert.Equal(["Compras.Signos"], f.Validar().Errores.Select(e => e.Codigo));
+    }
+
     [Fact]
     public void La_fila_esta_lista_con_proveedor_numero_fecha_e_importes_que_cuadran()
     {
