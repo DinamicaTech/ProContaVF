@@ -20,6 +20,15 @@ internal static class SemillaBalances
     public static int Nodos => _filas.Value.Nodos.Length;
     public static int Reglas => _filas.Value.Reglas.Length;
 
+    /// <summary>Prefijos de las reglas de la semilla con el código del modelo al que pertenecen (para comprobar qué cuentas clasifica).</summary>
+    public static IEnumerable<(string Modelo, string Prefijo)> PrefijosPorModelo()
+    {
+        var (modelos, nodos, reglas) = _filas.Value;
+        var codigoModelo = modelos.ToDictionary(m => m[0], m => m[1]);
+        var modeloDeNodo = nodos.ToDictionary(n => n[0], n => codigoModelo[n[1]]);
+        return reglas.Select(r => (modeloDeNodo[r[1]], r[2]));
+    }
+
     /// <summary>El paso está hecho si alguna de las tres tablas tiene filas (no se mezcla la semilla con un modelo ya cargado).</summary>
     public static async Task<bool> HayModeloAsync(ISesionDatos s)
     {

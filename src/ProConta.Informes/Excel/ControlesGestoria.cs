@@ -233,7 +233,8 @@ public static class ControlesGestoria
         var sinClasificar = inf.Situacion.SinClasificar.Select(s => s.Cuenta).Concat(inf.PyG.SinClasificar.Select(s => s.Cuenta)).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
         c.Add(new("Cuentas con apuntes que los balances no clasifican", sinClasificar.Count, 0m, ReglaControl.Cero, EstadoControl.Revisar,
             sinClasificar.Count == 0 ? "El modelo de balance clasifica todas las cuentas con apuntes." :
-            $"Cuentas {Lista(sinClasificar)}: no están en PyG ni en Situación. Corrige la cuenta de esos apuntes en el Diario o añade su prefijo al modelo de balance (reglas de cuentas).",
+            $"Cuentas {Lista(sinClasificar)}: no están en PyG ni en Situación porque el modelo de balance del programa no tiene sitio para su prefijo. " +
+            "Si la cuenta de esos apuntes está mal, corrígela en el Diario; si está bien, pide en un hilo que se añada ese prefijo al modelo de balance (contabilidad/balances): no se cambia desde ninguna pantalla.",
             EsImporte: false));
         return c;
     }

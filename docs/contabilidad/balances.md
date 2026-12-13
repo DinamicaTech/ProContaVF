@@ -5,11 +5,13 @@ threads:
   - 2026-10-28 12:30 · Carga de requisitos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRNMH95h9tnQp4dmEPHmw1w
   - 2026-10-31 16:58 · Cerrar preguntas pendientes del proyecto | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G7UyrP5eDJV4Ds6CCBozdbu
   - 2026-11-11 15:00 · Generar balances en Excel | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRuPaDaEwyqkxbhZeBADiWX
+  - 2026-12-13 13:20 · Completar el modelo de balance | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GDQjnB16uK2aEvY1YirWJRC
 ---
 ## Summary
 Balance de sumas y saldos, de situación, pérdidas y ganancias y comparativos, con trazabilidad al origen; los presenta informes/reporting.
 Hechos el balance de situación y la cuenta de pérdidas y ganancias del ejercicio de trabajo, como en el ProConta anterior: `src/ProConta.Contabilidad/Balances` clasifica cada apunte contabilizado con el modelo PGC Pymes 2008 de ModelosBalance, NodosBalance y ReglasCuentasBalance y los presenta informes/excel en un libro con tabla dinámica (menú Informes). El balance de sumas y saldos, entre fechas y en PDF o Excel, lo lleva su hijo contabilidad/balances/sumas-y-saldos. Pendientes: comparativos y PyG detallado.
 **Aceptación:** cada cifra enlaza a su origen (asiento y orden del apunte en la hoja de datos); el activo cuadra con el patrimonio neto y el pasivo, y el resultado de pérdidas y ganancias con el que la regularización lleva a la 129.
+El modelo clasifica todas las cuentas de 3 dígitos del PGC Pymes (versión 118 del esquema): una cuenta del plan que se empiece a usar ya tiene sitio en los dos balances.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -21,6 +23,8 @@ Hechos el balance de situación y la cuenta de pérdidas y ganancias del ejercic
 - 2026-11-15 13:55 · Cada regla del modelo lleva además el código de su apartado y de su título (NodosBalance.Codigo, por ejemplo «ACT.B» y «ACT.B.6.017»), para que informes/ratios clasifique las masas del balance de situación sin listas de cuentas fijas (ver informes/ratios 2026-11-15 13:55). El balance en Excel no cambia.
 - 2026-11-15 19:00 · Cumplida la línea «Derived from informes/informe-gestoria» del 2026-11-15 18:10: `GeneradorBalances.GenerarAsync` admite una fecha de corte, y el informe para la gestoría agrega con ella pérdidas y ganancias por centro de coste raíz y situación por apartado, título y subtítulo, sin duplicar reglas.
 - 2026-11-15 19:34 · Cada fila clasificada de los balances lleva además la actividad de IVA de su centro de coste, para que el informe para la gestoría presente pérdidas y ganancias por actividad (informes/informe-gestoria 2026-11-15 19:24); el libro de balances del menú Informes no cambia.
+- 2026-12-13 13:20 · Modelo completo con el PGC Pymes (propietario 2026-12-13 12:56): el modelo heredado solo traía reglas para las cuentas que usaba el ProConta anterior, y la 250 (2501001 y 2501002, inversiones financieras a largo plazo) y la 759 (7590000, ingresos por servicios diversos) se quedaban fuera de los balances. La migración `20261213_1210_REGLAS_BALANCES_PGC_PYMES` (versión 118, `MigracionesContabilidad.ReglasBalancesPgcPymes`) añade 276 reglas, solo las de los prefijos que el modelo no cubría: en situación, las cuentas de los grupos 1 a 5 en su apartado del modelo oficial (activo +1; patrimonio neto y pasivo −1; los grupos 6 y 7 ya iban al resultado del ejercicio); en pérdidas y ganancias, las de los grupos 6 y 7 (−1), con 6930/7930 y 7951 a 7956 aparte porque el modelo separa esas subcuentas. Prioridad = longitud del prefijo, como las de ContaSol. La 250 va a «V. Inversiones financieras a largo plazo» y la 759 a «Otros ingresos de explotación». No cambia ninguna regla que ya existiera. La prueba `ModeloBalancePgcTests` comprueba que el modelo (semilla más migraciones) clasifica todas las cuentas de 3 dígitos del PGC Pymes. Comprobado en una copia de la BD de pruebas: 2024, 2025 y 2026 quedan sin cuentas sin clasificar (antes, 7590000 en pérdidas y ganancias y 2501001 y 2501002 en situación en 2026).
+- 2026-12-13 13:27 · Validado por el propietario («Ok, validado»): modelo completo con el PGC Pymes (PR #372, esquema 118).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 15 RF-BAL-01: balances por contrato y ejemplos esperados
@@ -37,3 +41,7 @@ Hechos el balance de situación y la cuenta de pérdidas y ganancias del ejercic
 - 2026-11-11 16:51 · im-presionante, cuadra al céntimo :-)
 - 2026-11-15 11:57 · Derived from pantalla-de-inicio: cifras consultables sin pasar por Excel, a una fecha y por mes, del ejercicio de trabajo y del comparado: resultado antes de impuestos, ingresos y gastos por mes y gastos por naturaleza (por cuenta de 3 dígitos). Fase 1.
 - 2026-11-15 18:10 · Derived from informes/informe-gestoria: pérdidas y ganancias y balance de situación del ejercicio de trabajo a fin de un trimestre, con el importe por centro de coste raíz, consultables sin pasar por su Excel, para las hojas PyG y Situación del informe.
+- 2026-12-13 12:50 · Qué quiere decir: Cuentas 2501001, 2501002, 7590000: no están en PyG ni en Situación. Corrige la cuenta de esos apuntes en el Diario o añade su prefijo al modelo de balance (reglas de cuentas).
+- 2026-12-13 12:56 · answer: ¿añadir con una migración las reglas 250 y 759? → Ok
+- 2026-12-13 12:56 · answer: ¿repasar el modelo contra todas las cuentas de 3 dígitos del PGC Pymes? → Ok
+- 2026-12-13 12:56 · answer: ¿cambiar el texto del control para que diga qué falta y a quién pedirlo? → Ok
