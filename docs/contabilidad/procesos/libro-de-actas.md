@@ -1,14 +1,13 @@
 ---
 title: Libro de actas
 depends_on: [contabilidad/procesos/legalizacion-libros, contabilidad/procesos/aplicacion-resultado, documentos]
-status: draft
 threads:
   - 2026-12-13 10:46 · Generar el libro de actas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GH9Bw6yWCc2ZZKk9h44bY1M
 ---
 ## Summary
 Componer el libro de actas de la junta de cada ejercicio con las actas firmadas a lo largo del año, en el formato de legalización telemática del Registro Mercantil (`ACTASCON_001.pdf` con su huella SHA-256), para presentarlo junto al Diario y al de Inventarios antes del 30 de abril del año siguiente.
 Lo genera Contabilidad › Fin de ejercicio › Legalización de libros como tercer libro, con las actas del gestor documental (tipo Acta) cuya fecha de junta cae en el ejercicio, en su versión firmada y por fecha; si no hay ninguna, no se genera. Las actas se suben en Datos maestros › Documentos o, las del reparto de dividendos, con «Adjuntar el acta firmada…».
-Código: `LibroActasReglas` (src/ProConta.Contabilidad/Legalizacion/LibroActas.cs), `InformeLegalizacion.Actas` y la pantalla de legalización; sin esquema nuevo. Hecho, pendiente de validar por el propietario. El acta de la junta ordinaria generada por el programa es el borrador contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria.
+Código: `LibroActasReglas` (src/ProConta.Contabilidad/Legalizacion/LibroActas.cs), `InformeLegalizacion.Actas` y la pantalla de legalización; sin esquema nuevo. Hecho y validado por el propietario (2026-12-13). El acta de la junta ordinaria generada por el programa es el borrador contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria.
 **Aceptación:** con dos actas del ejercicio en el gestor documental (una firmada y otra sin firmar), la pantalla genera `ACTASCON_001.pdf` con portada, índice y las dos actas en orden de fecha, folio al pie de cada página y su huella, y avisa de la que no tiene versión firmada; un acta de otro ejercicio no entra.
 
 ## Decisions
@@ -26,6 +25,7 @@ Código: `LibroActasReglas` (src/ProConta.Contabilidad/Legalizacion/LibroActas.c
 - 2026-12-13 12:20 · PDF: portada A4 con la sociedad y su NIF, «Libro de actas de la Junta General», el ejercicio con sus fechas de apertura y cierre, el número de actas y de folios y el índice (nº, fecha de la junta, título del documento, páginas y folio en que empieza); después, las páginas de cada acta copiadas de su PDF. Pie y folio como el Diario (`InformeLegalizacion.Foliar`). Se guarda con los otros dos en «<año>\Legalización\<fecha-hora>» como «Informe contable» vinculado al ejercicio. Los pasos de la pantalla piden añadirlo como «Libro de Actas» y recuerdan que su número de libro sigue al del año anterior.
 - 2026-12-13 12:20 · Acta de la junta ordinaria (propietario Q3 «La genera el programa», y su OK al borrador 2026-12-13 12:15): la genera el programa, como el acta del reparto de dividendos; es una tarea aparte, guardada como borrador en contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria.
 - 2026-12-13 12:20 · Hecho, pendiente de validar por el propietario: `LibroActasReglas` (qué actas entran, qué fichero, comprobaciones y lectura del gestor documental), `DatosLegalizacion.Actas`, `InformeLegalizacion.Actas` y `HtmlPortadaActas`, y la pantalla y la ventana principal generan el tercer fichero. Pruebas sin BD en `LibroActasTests` (contabilidad) y `LegalizacionInformeTests` (informes).
+- 2026-12-13 13:27 · Validado por el propietario («Ok, validado», tras probarlo con una copia y sus actas de 2025): deja de ser borrador.
 
 ## Requirements
 - 2026-12-13 10:46 · Generar un libro de actas. Este se compondrá de las diversas actas que se han firmado a lo largo del año. Analiza primero en qué formato y cómo se ha de presentar.
@@ -36,3 +36,4 @@ Código: `LibroActasReglas` (src/ProConta.Contabilidad/Legalizacion/LibroActas.c
 - 2026-12-13 10:59 · Q5. Sí, cada año se han presentado
 - 2026-12-13 11:15 · ¿Cómo subiré las actas firmadas al programa?
 - 2026-12-13 12:15 · Ok, adelante
+- 2026-12-13 13:27 · Ok, validado
