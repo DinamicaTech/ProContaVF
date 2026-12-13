@@ -33,6 +33,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionFacturasRecurrentes(),
         // Cuadre de PayPal con el banco (norma43/integracion-con-paypal 2026-12-06 09:05).
         new RevisionCuadrePayPal(),
+        // Controles del informe para la gestoría (pantalla-de-inicio 2026-12-13 14:20).
+        new RevisionControlesGestoria(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -114,6 +116,9 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
 /// <summary>Comparte entre las revisiones de una misma pasada las lecturas que usan varias (los bancos).</summary>
 internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
 {
+    public Task<IReadOnlyList<ProConta.Informes.Excel.ControlInforme>?> ControlesGestoriaAsync(ContextoSalud contexto, int trimestre, CancellationToken c = default) =>
+        f.ControlesGestoriaAsync(contexto, trimestre, c);
+
     private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<BancoSalud>>>> _bancos = new();
 
     public Task<IReadOnlyList<BancoSalud>> BancosAsync(string idSociedad, ContextoSalud contexto, CancellationToken c = default) =>
