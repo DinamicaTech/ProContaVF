@@ -34,6 +34,10 @@
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="MinWidth" Value="22" />
     </Style>
+    <!-- Filas con dos líneas (el tercero y debajo su detalle) -->
+    <Style x:Key="Fila.DosLineas" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="Height" Value="40" />
+    </Style>
     <DataTemplate x:Key="Celda.Menu">
       <Button Content="⋯" Style="{StaticResource Boton.Fantasma}" Padding="6,0" Click="BotonMenu_Click" Focusable="False"
               ToolTip="Acciones sobre este documento (las mismas del botón derecho)" AutomationProperties.Name="Acciones del documento" />
@@ -172,7 +176,7 @@
 
             <Grid>
               <DataGrid x:Name="Tabla" Style="{StaticResource Tabla}" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                        pc:SeleccionMarcada.Activa="True" RowStyle="{StaticResource Tabla.Fila}" AutomationProperties.Name="Documentos por tercero"
+                        pc:SeleccionMarcada.Activa="True" RowStyle="{StaticResource Fila.DosLineas}" RowHeight="40" AutomationProperties.Name="Documentos por tercero"
                         ContextMenuOpening="Tabla_ContextMenuOpening" MouseDoubleClick="Tabla_MouseDoubleClick">
                 <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
                 <DataGrid.Columns>
@@ -194,9 +198,9 @@
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
                   <DataGridTextColumn Header="NIF" Binding="{Binding Nif}" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-                  <DataGridTextColumn x:Name="ColumnaImporte" Header="Importe" Binding="{Binding Importe}" Width="118" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                  <DataGridTextColumn x:Name="ColumnaImporte" Header="Importe" Binding="{Binding Importe}" Width="130" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                       HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
-                  <DataGridTextColumn x:Name="ColumnaRetencion" Header="Retención" Binding="{Binding Retencion}" Width="112" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                  <DataGridTextColumn x:Name="ColumnaRetencion" Header="Retención" Binding="{Binding Retencion}" Width="150" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                       HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
                   <DataGridTemplateColumn Header="Estado" Width="120">
                     <DataGridTemplateColumn.CellTemplate>
@@ -207,8 +211,8 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTextColumn Header="Generado" Binding="{Binding Generado}" Width="84" ElementStyle="{StaticResource Texto.Celda.Mono}" />
-                  <DataGridTemplateColumn Header="Enviado" Width="92">
+                  <DataGridTextColumn Header="Generado" Binding="{Binding Generado}" Width="104" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTemplateColumn Header="Enviado" Width="104">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
                         <TextBlock x:Name="T" Text="{Binding Enviado}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaEnviado}" />

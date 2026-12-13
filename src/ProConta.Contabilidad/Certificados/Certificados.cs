@@ -150,6 +150,8 @@ public static class DocumentoCertificado
             table.cuadro th { background: #eef1f5; font-weight: bold; } table.cuadro td.n, table.cuadro th.n { text-align: right; white-space: nowrap; }
             table.cuadro tr.t td { font-weight: bold; border-top: 1pt solid #000; border-bottom: none; }
             .nota { font-size: 9pt; color: #444; margin-top: 8pt; }
+            table.facturas { table-layout: fixed; font-size: 8.5pt; } table.facturas th, table.facturas td { padding: 1.5pt 4pt; }
+            table.facturas td.c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .firma { margin-top: 28pt; } .firma .linea { margin-top: 34pt; }
             </style></head><body>
             """);
@@ -209,9 +211,11 @@ public static class DocumentoCertificado
     private static void Relacion(StringBuilder sb, Certificado c, int ejercicio)
     {
         sb.Append($"<p>Relación de las facturas de alquiler emitidas en el ejercicio {ejercicio}, con la retención que lleva cada una:</p>");
-        sb.Append("<table class=\"cuadro\"><tr><th>Factura</th><th>Fecha</th><th>Concepto</th><th class=\"n\">Base</th><th class=\"n\">IVA</th><th class=\"n\">Retención</th><th class=\"n\">Total</th></tr>");
+        // Compacta y con el concepto en una línea, para que un inquilino de todo el año (24 facturas o más) quepa en una página.
+        sb.Append("<table class=\"cuadro facturas\"><colgroup><col style=\"width:11%\"><col style=\"width:12%\"><col><col style=\"width:13%\"><col style=\"width:11%\"><col style=\"width:12%\"><col style=\"width:13%\"></colgroup>" +
+            "<tr><th>Factura</th><th>Fecha</th><th>Concepto</th><th class=\"n\">Base</th><th class=\"n\">IVA</th><th class=\"n\">Retención</th><th class=\"n\">Total</th></tr>");
         foreach (var f in c.Facturas)
-            sb.Append($"<tr><td>{H(f.Numero)}</td><td>{f.Fecha:dd/MM/yyyy}</td><td>{H(f.Concepto)}</td><td class=\"n\">{Euros(f.Base)}</td><td class=\"n\">{Euros(f.Iva)}</td>" +
+            sb.Append($"<tr><td>{H(f.Numero)}</td><td>{f.Fecha:dd/MM/yyyy}</td><td class=\"c\" title=\"{H(f.Concepto)}\">{H(f.Concepto)}</td><td class=\"n\">{Euros(f.Base)}</td><td class=\"n\">{Euros(f.Iva)}</td>" +
                       $"<td class=\"n\">{Euros(f.Retencion)}</td><td class=\"n\">{Euros(f.Total)}</td></tr>");
         sb.Append($"<tr class=\"t\"><td colspan=\"3\">Total ({c.Facturas.Count} {(c.Facturas.Count == 1 ? "factura" : "facturas")})</td>" +
                   $"<td class=\"n\">{Euros(c.Facturas.Sum(f => f.Base))}</td><td class=\"n\">{Euros(c.Facturas.Sum(f => f.Iva))}</td>" +
