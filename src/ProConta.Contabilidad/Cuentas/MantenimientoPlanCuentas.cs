@@ -296,6 +296,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("ExtractosBancarios", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
         ("ExtractosBancarios", "Cuenta", "número de la cuenta bancaria del extracto, no una subcuenta"),
         ("FormasPagoSociedad", "IdCuentaBancaria", "cuenta bancaria (IBAN), no una subcuenta"),
+        ("RemesasSEPA", "IdCuentaBancaria", "cuenta bancaria (IBAN) en la que se cobra la remesa, no una subcuenta"),
         ("ConexionesPayPal", "IdCuentaBancaria", "cuenta bancaria PayPal, no una subcuenta (su 572 está en ConfiguracionesContablesCuentaBancaria)"),
         ("CuentasCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("ConexionesQuickMail", "CuentasRevisadas", "cuentas de correo de Eudora QuickMail que se revisan (JSON), no una subcuenta"),
