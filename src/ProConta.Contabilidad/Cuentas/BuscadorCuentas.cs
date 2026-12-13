@@ -5,7 +5,7 @@ namespace ProConta.Contabilidad.Cuentas;
 
 /// <summary>
 /// Reglas del buscador de cuentas (contabilidad/cuenta-contable 2026-11-06): búsqueda por código, con el punto de relleno
-/// («628.11» = 6280011), o por cualquier parte del nombre; filtro por grupos que se puede quitar; y siguiente código libre
+/// («628.11» = 6280011), o por cualquier parte del nombre, con criterios encadenados por «;» (2026-12-13); filtro por grupos que se puede quitar; y siguiente código libre
 /// de una cuenta para dar de alta una subcuenta.
 /// </summary>
 public static class BuscadorCuentas
@@ -30,29 +30,45 @@ public static class BuscadorCuentas
 
     /// <summary>
     /// Las cuentas que admiten apuntes (activas, no bloqueadas e imputables), de los <paramref name="grupos"/> si se dan
-    /// (prefijos de código), que coinciden con <paramref name="texto"/>: por el principio del código (con el punto
-    /// expandido) si son cifras, o por cualquier parte del nombre o de la descripción sin distinguir mayúsculas ni acentos.
+    /// (prefijos de código), que cumplen todos los criterios de <paramref name="texto"/> (separados por «;», ver
+    /// <see cref="Coincide"/>).
     /// </summary>
     public static IReadOnlyList<CuentaContable> Filtrar(IEnumerable<CuentaContable> cuentas, string? texto, IReadOnlyList<string>? grupos, bool soloSubcuentas = false)
     {
-        var t = (texto ?? "").Trim();
+        var criterios = Criterios(texto);
         var conGrupos = grupos is { Count: > 0 };
-        var q = cuentas.Where(c => c.EstaActiva && !c.EstaBloqueada && c.EsImputable && (!soloSubcuentas || EsSubcuenta(c.Codigo))
-            && (!conGrupos || grupos!.Any(g => c.Codigo.StartsWith(g, StringComparison.Ordinal))));
-        if (t.Length > 0)
-        {
-            if (t.All(char.IsAsciiDigit))
-                q = q.Where(c => c.Codigo.StartsWith(t, StringComparison.Ordinal));
-            else if (t.Contains('.') && t.Replace(".", "").All(char.IsAsciiDigit))
-                q = q.Where(c => ExpandirPunto(t, c.Codigo.Length) is { } codigo && c.Codigo == codigo);
-            else
-            {
-                var buscado = Plano(t);
-                q = q.Where(c => Plano(c.Nombre).Contains(buscado, StringComparison.Ordinal) || Plano(c.Descripcion).Contains(buscado, StringComparison.Ordinal)
-                    || c.Codigo.StartsWith(t, StringComparison.Ordinal));
-            }
-        }
-        return q.OrderBy(c => c.Codigo, StringComparer.Ordinal).ToList();
+        return cuentas.Where(c => c.EstaActiva && !c.EstaBloqueada && c.EsImputable && (!soloSubcuentas || EsSubcuenta(c.Codigo))
+                && (!conGrupos || grupos!.Any(g => c.Codigo.StartsWith(g, StringComparison.Ordinal)))
+                && criterios.All(t => CumpleCriterio(c.Codigo, c.Nombre, c.Descripcion, t)))
+            .OrderBy(c => c.Codigo, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Los criterios de una búsqueda de cuentas: el texto partido por «;», sin espacios a los lados y sin los vacíos
+    /// («6;agua» da «6» y «agua»; «6;» da «6») (contabilidad/cuenta-contable 2026-12-13).
+    /// </summary>
+    public static IReadOnlyList<string> Criterios(string? texto) =>
+        (texto ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// Si una cuenta cumple la búsqueda: todos sus criterios separados por «;» a la vez (AND; contabilidad/cuenta-contable
+    /// 2026-12-13). Sin criterios, cualquiera. Lo usan el buscador de subcuentas común y el plan de cuentas.
+    /// </summary>
+    public static bool Coincide(string codigo, string? nombre, string? descripcion, string? texto) =>
+        Criterios(texto).All(t => CumpleCriterio(codigo, nombre, descripcion, t));
+
+    /// <summary>
+    /// Un criterio: si son cifras, el código empieza por ellas («6» es el grupo 6); con punto, el código abreviado
+    /// («628.11» = 6280011, con la longitud de la cuenta); si no, cualquier parte del nombre o de la descripción sin
+    /// distinguir mayúsculas ni acentos, o el principio del código.
+    /// </summary>
+    private static bool CumpleCriterio(string codigo, string? nombre, string? descripcion, string t)
+    {
+        if (t.All(char.IsAsciiDigit)) return codigo.StartsWith(t, StringComparison.Ordinal);
+        if (t.Contains('.') && t.Replace(".", "").All(char.IsAsciiDigit)) return ExpandirPunto(t, codigo.Length) is { } c && c == codigo;
+        var buscado = Plano(t);
+        return Plano(nombre).Contains(buscado, StringComparison.Ordinal) || Plano(descripcion).Contains(buscado, StringComparison.Ordinal)
+            || codigo.StartsWith(t, StringComparison.Ordinal);
     }
 
     /// <summary>

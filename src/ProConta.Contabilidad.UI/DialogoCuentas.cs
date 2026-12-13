@@ -24,7 +24,7 @@ public static class DialogoCuentas
         var dialogo = new DialogoProConta { Title = titulo, Owner = propietario, Width = 1180, Height = 680, MinWidth = 600, MinHeight = 360, SizeToContent = SizeToContent.Manual, Redimensionable = true };
         var apagado = (Brush)dialogo.FindResource("Pincel.Apagado");
         var mono = (FontFamily)dialogo.FindResource("Fuente.Mono");
-        var busqueda = new TextBox { Text = vm.Texto, ToolTip = "Código (628.11 = 6280011) o parte del nombre o de la descripción; ↓ para ir a la lista, Intro para elegir" };
+        var busqueda = new TextBox { Text = vm.Texto, ToolTip = "Código (628.11 = 6280011) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción); ↓ para ir a la lista, Intro para elegir" };
         var soloGrupos = new CheckBox
         {
             Content = vm.TextoGrupos, IsChecked = vm.SoloGrupos, Margin = new Thickness(0, 8, 16, 0),

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using ProConta.Contabilidad.Cuentas;
@@ -317,30 +316,12 @@ public sealed class PlanCuentasVM : ModeloVista, IPestanaTrabajo
         Reconstruir();
     }
 
-    private static string SinAcentos(string s)
-    {
-        var d = s.Normalize(NormalizationForm.FormD);
-        var b = new StringBuilder(d.Length);
-        foreach (var ch in d) if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) b.Append(ch);
-        return b.ToString().ToLowerInvariant();
-    }
-
-    /// <summary>Si la cuenta cumple la búsqueda: el código empieza por lo escrito, el nombre o la descripción lo contienen (sin acentos), o «628.1» es la 6280001.</summary>
-    public static bool CumpleBusqueda(CuentaDelPlan c, string busqueda)
-    {
-        var q = busqueda.Trim();
-        if (q.Length == 0) return true;
-        if (c.Codigo.StartsWith(q, StringComparison.Ordinal)) return true;
-        if (SinAcentos($"{c.Nombre} {c.Descripcion}").Contains(SinAcentos(q), StringComparison.Ordinal)) return true;
-        var punto = q.IndexOf('.');
-        if (punto > 0 && c.EsSubcuenta)
-        {
-            var (p, r) = (q[..punto], q[(punto + 1)..]);
-            return c.Codigo.StartsWith(p, StringComparison.Ordinal) && c.Codigo.EndsWith(r, StringComparison.Ordinal) && c.Codigo.Length >= p.Length + r.Length
-                   && c.Codigo[p.Length..^r.Length].All(ch => ch == '0');
-        }
-        return false;
-    }
+    /// <summary>
+    /// Si la cuenta cumple la búsqueda, con las mismas reglas que el buscador de subcuentas común (criterios separados por
+    /// «;» que se cumplen todos: cifras = el código empieza por ellas, «628.1» = 6280001, texto = nombre o descripción sin
+    /// acentos; contabilidad/cuenta-contable 2026-12-13).
+    /// </summary>
+    public static bool CumpleBusqueda(CuentaDelPlan c, string busqueda) => BuscadorCuentas.Coincide(c.Codigo, c.Nombre, c.Descripcion, busqueda);
 
     private bool Pasa(CuentaDelPlan c)
     {
