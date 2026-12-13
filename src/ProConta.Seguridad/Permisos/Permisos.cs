@@ -87,6 +87,11 @@ public static class Acciones
     /// <summary>Presentar modelos a la AEAT, también complementarias (contabilidad/modelos-tributarios 2026-11-18; pendiente desde el 303).</summary>
     public const string ModelosPresentar = "MODELOS.PRESENTAR";
     /// <summary>
+    /// Generar, ver y enviar por correo los certificados anuales para terceros en Contabilidad › Certificados (contabilidad/modelos-tributarios/certificados
+    /// 2026-12-13): sin grupos, quien puede ver los modelos tributarios.
+    /// </summary>
+    public const string Certificados = "MODELOS.CERTIFICADOS";
+    /// <summary>
     /// Añadir, archivar, vincular, versionar y eliminar documentos en el gestor documental (documentos 2026-11-18). Verlos y abrirlos lo puede cualquiera;
     /// sin grupos asignados, cualquier operador (sin respaldo).
     /// </summary>
@@ -135,6 +140,8 @@ public static class Acciones
         TercerosEliminarFusionar => MantenimientoEditar,
         // Presentar un modelo lo envía a la AEAT con el certificado de la sociedad: mientras no tenga grupos, lo tienen quienes pueden liquidar el IVA.
         ModelosPresentar => LiquidacionIva,
+        // Los certificados salen de los modelos anuales y se envían a los terceros: mientras no tenga grupos, la tienen quienes pueden ver los modelos.
+        Certificados => ModelosVer,
         // Ver los modelos no cambia nada: sin grupos, cualquier operador (sin respaldo).
         _ => null
     };

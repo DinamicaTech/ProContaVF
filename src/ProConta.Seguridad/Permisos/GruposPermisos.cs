@@ -37,6 +37,7 @@ public static class CatalogoAcciones
         new(Acciones.TercerosEliminarFusionar, "Eliminar y fusionar terceros", "Datos maestros", "Eliminar fichas que nada usa y fusionar una ficha repetida en la buena"),
         new(Acciones.ModelosVer, "Ver los modelos tributarios", "Modelos tributarios", "Borradores, ficheros, justificantes y consulta a la AEAT"),
         new(Acciones.ModelosPresentar, "Presentar modelos a la AEAT", "Modelos tributarios", "Presentar modelos y complementarias con el certificado"),
+        new(Acciones.Certificados, "Certificados para terceros", "Modelos tributarios", "Generar, ver y enviar por correo los certificados anuales de retenciones, la relación de los inquilinos y el 347"),
         new(Acciones.Documentos, "Gestionar documentos", "Documentos", "Añadir, archivar, vincular, versionar y eliminar documentos"),
         new(Acciones.Operadores, "Gestionar operadores, grupos y permisos", "Seguridad", "El rol de operador en Terceros, sus grupos y contraseñas, y la pantalla Grupos y permisos"),
     ];

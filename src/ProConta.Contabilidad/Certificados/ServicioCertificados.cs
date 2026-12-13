@@ -325,6 +325,12 @@ public sealed class ServicioCertificados
     private sealed record LineaVenta(int IdFactura, string Numero, DateTime Fecha, string? Descripcion, string? Cif, string? NombreFactura, decimal Base, decimal Iva, decimal Retencion,
         int? IdTercero, decimal LBase, decimal? LIva, int? Centro, int? Activo, bool Suplido, string? DescripcionLinea);
 
+    /// <summary>Nombre de las actividades activas marcadas para la relación de los inquilinos (lo que dice el aviso de la pantalla).</summary>
+    public Task<IReadOnlyList<string>> ActividadesMarcadasAsync(string idSociedad) => _bd.EjecutarAsync<IReadOnlyList<string>>(async s =>
+        !s.LeerEsquema().ExisteColumna("Actividades", "RelacionInquilinos") ? []
+            : await s.ConsultarAsync("SELECT Nombre, Codigo FROM Actividades WHERE IdSociedad = ? AND RelacionInquilinos = True AND Activa = True ORDER BY Codigo",
+                f => (f.Texto("Nombre") ?? f.Texto("Codigo") ?? "").Trim(), idSociedad));
+
     // ---------- terceros y emisor ----------
 
     /// <summary>Un tercero de la ficha, por su NIF normalizado.</summary>
@@ -555,6 +561,15 @@ public sealed class ServicioCertificados
         return Resultado<CorreoCertificados>.Correcto(new CorreoCertificados(destino.IdTercero, nombre, destino.Para, asunto, cuerpo, adjuntos, origenes, borradores));
     }
 
+    /// <summary>Anota los envíos que el servidor ha aceptado después (los que se quedaron en la cola) de los documentos generados y sin enviar del ejercicio.</summary>
+    public async Task<int> RegistrarPendientesAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default)
+    {
+        var ids = await _bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT IdCertificadoTercero FROM CertificadosTerceros WHERE IdSociedadEjercicio = ? AND FechaEnvio Is Null AND IdDocumento Is Not Null",
+            f => f.Entero("IdCertificadoTercero"), ctx.IdSociedadEjercicio), c);
+        return ids.Count == 0 ? 0 : await RegistrarEnviosAsync(ids, c);
+    }
+
     /// <summary>
     /// Anota el envío de los documentos cuyo correo ya ha aceptado el servidor (estado Aceptado o AceptadoEnParte, desde que se generaron): la fecha,
     /// el mensaje y a quién. Devuelve cuántos ha anotado.
@@ -566,11 +581,17 @@ public sealed class ServicioCertificados
         {
             var generado = await s.EscalarAsync("SELECT FechaGeneracion FROM CertificadosTerceros WHERE IdCertificadoTercero = ?", id);
             if (generado is not DateTime desde) continue;
-            var m = await s.ConsultarPrimeroAsync(
-                "SELECT TOP 1 m.IdMensajeCorreo, m.FechaCreacion FROM MensajesCorreo AS m WHERE m.Estado IN ('Aceptado', 'AceptadoEnParte') AND m.FechaCreacion >= ? AND " +
-                "((m.TipoOrigen = ? AND m.IdOrigen = ?) OR m.IdMensajeCorreo IN (SELECT o.IdMensajeCorreo FROM OrigenesMensajeCorreo AS o WHERE o.TipoOrigen = ? AND o.IdOrigen = ?)) " +
-                "ORDER BY m.IdMensajeCorreo DESC",
-                f => (Id: f.Entero("IdMensajeCorreo"), Fecha: f.Fecha("FechaCreacion")), desde.AddSeconds(-1), OrigenCorreo, id, OrigenCorreo, id);
+            // Los mensajes de este documento: el suyo propio o, con varios documentos en un correo, por sus orígenes.
+            var candidatos = (await s.ConsultarAsync("SELECT IdMensajeCorreo FROM MensajesCorreo WHERE TipoOrigen = ? AND IdOrigen = ?", f => f.Entero("IdMensajeCorreo"), OrigenCorreo, id))
+                .Concat(await s.ConsultarAsync("SELECT IdMensajeCorreo FROM OrigenesMensajeCorreo WHERE TipoOrigen = ? AND IdOrigen = ?", f => f.Entero("IdMensajeCorreo"), OrigenCorreo, id))
+                .Distinct().OrderDescending().ToList();
+            (int Id, DateTime Fecha) m = default;
+            foreach (var idMensaje in candidatos)
+            {
+                var x = await s.ConsultarPrimeroAsync("SELECT Estado, FechaCreacion FROM MensajesCorreo WHERE IdMensajeCorreo = ?",
+                    f => (Estado: (f.Texto("Estado") ?? "").Trim(), Fecha: f.Fecha("FechaCreacion")), idMensaje);
+                if (x.Estado is "Aceptado" or "AceptadoEnParte" && x.Fecha >= desde.AddSeconds(-1)) { m = (idMensaje, x.Fecha); break; }
+            }
             if (m.Id == 0) continue;
             var para = await s.ConsultarAsync("SELECT Direccion FROM DestinatariosMensajeCorreo WHERE IdMensajeCorreo = ?", f => (f.Texto("Direccion") ?? "").Trim(), m.Id);
             n += await s.EjecutarAsync("UPDATE CertificadosTerceros SET FechaEnvio = ?, IdMensajeCorreo = ?, EnviadoA = ? WHERE IdCertificadoTercero = ?",
