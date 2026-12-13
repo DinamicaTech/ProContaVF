@@ -129,6 +129,13 @@ public abstract class ServicioInformativaIva(IBaseDatos bd, ServicioTgvi tgvi, I
         return new PeriodoInformativa(periodo, desde, hasta, estado, registros, total, ultima, del, b, a);
     }
 
+    /// <summary>
+    /// Estado del año («0A») de una informativa anual ya calculada, con lo presentado en el entorno de la BD, sin volver a calcularla
+    /// (contabilidad/modelos-tributarios/certificados: un certificado sale definitivo cuando su modelo está presentado con el mismo total).
+    /// </summary>
+    public Task<PeriodoInformativa> EstadoAnualAsync(ContextoSociedadEjercicio ctx, string modelo, DateTime desde, DateTime hasta, int registros, decimal total,
+        CancellationToken c = default) => PeriodoAsync(ctx, modelo, "0A", desde, hasta, registros, total, [], [], c);
+
     protected async Task<PresentacionGuardada?> AnteriorAsync(ContextoSociedadEjercicio ctx, string modelo, string periodo, CancellationToken c)
     {
         var entorno = await tgvi.EntornoAsync(c);
