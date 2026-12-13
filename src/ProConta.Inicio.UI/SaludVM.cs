@@ -277,6 +277,7 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.FacturasVenta => _acciones.AbrirFacturas,
         PantallaSalud.Mayor => _acciones.AbrirMayor is { } m && d.Cuentas is { Count: > 0 } c ? () => m(c) : null,
         PantallaSalud.Diario => _acciones.AbrirDiario,
+        PantallaSalud.InformeGestoria => _acciones.AbrirInformeGestoria is { } g && int.TryParse(d.Periodo, out var t) ? () => g(t) : null,
         PantallaSalud.Terceros => _acciones.AbrirTerceros,
         PantallaSalud.Nominas => _acciones.AbrirNominas,
         PantallaSalud.Programadas => _acciones.AbrirProgramadas,

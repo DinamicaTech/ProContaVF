@@ -213,6 +213,8 @@ public partial class VentanaPrincipal : Window
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),
                 AbrirDiario = () => _diario!.Abrir(),
+                // Controles del informe para la gestoría en la salud: genera el informe de ese trimestre y lo abre.
+                AbrirInformeGestoria = trimestre => _ = GenerarInformeGestoriaAsync(trimestre),
                 AbrirLiquidacionIva = () => _liquidacionIva!.Abrir(),
                 AbrirAmortizacion = () => _amortizacion!.Abrir(),
                 AbrirCentimosResiduales = () => _centimos!.Abrir(),

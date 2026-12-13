@@ -20,7 +20,9 @@ public enum PantallaSalud { Ninguna, VentasPorFacturar, Ejercicios, LineasN43, B
     /// <summary>Contabilidad › Modelos tributarios, en el periodo del destino (contabilidad/modelos-tributarios).</summary>
     ModelosTributarios,
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>
-    FacturasRecurrentes }
+    FacturasRecurrentes,
+    /// <summary>Informes › Informe para la gestoría del trimestre del destino (<see cref="DestinoSalud.Periodo"/>, «1» a «4»).</summary>
+    InformeGestoria }
 
 /// <summary>Dónde se resuelve: la pantalla, su nombre en el menú y, para el Mayor, las cuentas con las que se abre.</summary>
 public sealed record DestinoSalud(PantallaSalud Pantalla, string Nombre, IReadOnlyList<string>? Cuentas = null, string? Modelo = null, string? Periodo = null)

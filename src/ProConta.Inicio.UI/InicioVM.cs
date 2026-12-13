@@ -30,6 +30,8 @@ public sealed record AccionesInicio(
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>
     public Action? AbrirFacturasRecurrentes { get; init; }
     public Action? AbrirDiario { get; init; }
+    /// <summary>Informes › Informe para la gestoría de un trimestre (1 a 4) del ejercicio de trabajo (informes/informe-gestoria).</summary>
+    public Action<int>? AbrirInformeGestoria { get; init; }
     /// <summary>Contabilidad › Procesos contables › Liquidación de IVA (contabilidad/procesos/liquidacion-iva).</summary>
     public Action? AbrirLiquidacionIva { get; init; }
     /// <summary>Contabilidad › Procesos contables › Fin de ejercicio › Amortización de activos (contabilidad/procesos/amortizacion-de-activos).</summary>

@@ -11,6 +11,15 @@ namespace ProConta.Inicio.Salud;
 /// </summary>
 public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
 {
+    /// <summary>Compone el informe para la gestoría del trimestre (sin generar el Excel) y calcula sus controles, como el menú Informes.</summary>
+    public async Task<IReadOnlyList<ProConta.Informes.Excel.ControlInforme>?> ControlesGestoriaAsync(ContextoSalud contexto, int trimestre, CancellationToken c = default)
+    {
+        var e = contexto.Ejercicio;
+        var informe = await new ProConta.Inicio.Gestoria.ComposicionInformeGestoria(bd).ComponerAsync(
+            new ContextoSociedadEjercicio(contexto.IdSociedad, e.IdSociedadEjercicio, e.Ejercicio), "", trimestre, DateTime.Now, contexto.Inversiones, c);
+        return ProConta.Informes.Excel.ControlesGestoria.Calcular(informe);
+    }
+
     private const string Contabilizados = "a.EstadoAsiento = 1 AND a.TipoAsiento <> 3";
     private const string NoAnulados = "a.EstadoAsiento <> 2";
     private readonly FuenteInicioAccess _inicio = new(bd);
