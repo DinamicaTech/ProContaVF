@@ -68,7 +68,7 @@ public sealed class CobrosClienteTests
                 R(10, "2026-05-01", 50m, EstadoReciboCliente.Cobrado, linea: 40),
                 R(11, "2026-04-01", 50m, EstadoReciboCliente.Devuelto, linea: 41, lineaDevolucion: 4, fechaDevolucion: "2026-04-10"),
                 R(12, "2026-07-01", 70m, EstadoReciboCliente.Cobrado), // sin conciliar
-                R(13, "2026-08-01", 80m, EstadoReciboCliente.Devuelto, fechaDevolucion: "2026-08-05"), // marcado a mano
+                R(13, "2026-08-01", 80m, EstadoReciboCliente.Devuelto, linea: 43, fechaDevolucion: "2026-08-05"), // devolución marcada a mano, sin su línea N43
                 R(null, "2026-01-01", 40m, EstadoReciboCliente.Cobrado, linea: 42), // remesa del banco: siempre conciliado
             ]);
         var r = ReglasCobrosCliente.Resumir(cobros, [], new Dictionary<int, SituacionCobro>(), 2026);

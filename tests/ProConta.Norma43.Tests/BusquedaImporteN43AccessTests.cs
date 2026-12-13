@@ -256,7 +256,7 @@ public sealed class BusquedaImporteN43AccessTests : IDisposable
     {
         // facturacion/cobros-cliente 2026-12-13: «desenlazar una línea N43 (eliminar la subcuenta de destino y des-exportarla)».
         var ids = await PrepararAsync();
-        var venta = await IdVentaAsync("S0001");
+        var venta = await IdVentaAsync("0001");
         var conciliacion = new ServicioConciliacionN43(Bd, new MotorAsientosAccess(Bd), new ServicioPlantillasAsiento(Bd));
         Assert.Empty((await new BusquedaPorImporteN43(Bd, conciliacion).EnlazarAsync("T01", [new(ids[1], TipoDocumentoN43.Venta, venta, true)], _actor)).Rechazadas);
         Assert.Empty((await conciliacion.ContabilizarLineasAsync("T01", [ids[1]], _actor)).Rechazadas);
