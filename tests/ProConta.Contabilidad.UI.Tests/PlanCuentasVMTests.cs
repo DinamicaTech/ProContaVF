@@ -150,6 +150,12 @@ public class PlanCuentasVMTests
         Assert.Equal(["6", "62", "628", "6280002"], vm.Filas.Select(f => f.Codigo));
         vm.Busqueda = "nave"; // en la descripción
         Assert.Equal("6280001", vm.Filas[^1].Codigo);
+        // Criterios encadenados con «;»: se cumplen todos (contabilidad/cuenta-contable 2026-12-13).
+        vm.Busqueda = "629;mensaj";
+        Assert.Equal("6290001", vm.Filas[^1].Codigo);
+        Assert.DoesNotContain(vm.Filas, f => f.Codigo.StartsWith("628", StringComparison.Ordinal));
+        vm.Busqueda = "628;mensaj";
+        Assert.Empty(vm.Filas);
         vm.Busqueda = "";
         vm.SoloSubcuentas = true;
         Assert.Equal(["6280001", "6280002", "6290001"], vm.Filas.Select(f => f.Codigo));

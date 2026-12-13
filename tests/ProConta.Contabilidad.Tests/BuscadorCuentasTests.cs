@@ -37,6 +37,31 @@ public class BuscadorCuentasTests
     }
 
     [Fact]
+    public void Los_criterios_separados_por_punto_y_coma_se_cumplen_todos()
+    {
+        CuentaContable D(string codigo, string nombre, string? descripcion) =>
+            new(0, 0, 9001, null, codigo, nombre, true, false, true, null, 0m, 0m, 0, descripcion);
+        CuentaContable[] plan =
+        [
+            D("6280011", "Suministros: electricidad", null), D("6280012", "Suministros: agua", null), D("6290005", "Otros", "Garrafas de AGUA"),
+            D("4100003", "Aguas de Barcelona", "Aigües de Barcelona"), D("4300006", "Cliente", null), D("5720600", "Banco", null),
+        ];
+        // «6;agua»: código que empieza por 6 y «agua» en el nombre o la descripción, sin mayúsculas ni acentos.
+        Assert.Equal(["6280012", "6290005"], BuscadorCuentas.Filtrar(plan, "6;agua", null).Select(c => c.Codigo));
+        Assert.Equal(["6280012", "6290005"], BuscadorCuentas.Filtrar(plan, " 6 ; ÁGUA ", null).Select(c => c.Codigo));
+        // «6» es el principio del código, no cualquier posición: ni la 4300006 ni la 5720600.
+        Assert.Equal(["6280011", "6280012", "6290005"], BuscadorCuentas.Filtrar(plan, "6;", null).Select(c => c.Codigo));
+        // Punto y texto a la vez, y dos textos.
+        Assert.Equal(["6280012"], BuscadorCuentas.Filtrar(plan, "628.12;agua", null).Select(c => c.Codigo));
+        Assert.Equal(["4100003"], BuscadorCuentas.Filtrar(plan, "aguas;aigues", null).Select(c => c.Codigo));
+        Assert.Empty(BuscadorCuentas.Filtrar(plan, "410;electricidad", null));
+        // Solo «;» o vacío: sin criterios, todas.
+        Assert.Equal(6, BuscadorCuentas.Filtrar(plan, ";;", null).Count);
+        Assert.True(BuscadorCuentas.Coincide("6280012", "Suministros: agua", null, "62;sumin;agua"));
+        Assert.False(BuscadorCuentas.Coincide("6280012", "Suministros: agua", null, "62;sumin;gas"));
+    }
+
+    [Fact]
     public void El_siguiente_codigo_es_uno_mas_que_el_mas_alto_y_salta_los_reservados()
     {
         Assert.Equal("6290003", BuscadorCuentas.SiguienteCodigo("629", ["629", "6290001", "6290002"]));

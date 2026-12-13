@@ -50,7 +50,7 @@ public sealed class HerramientasConector(ServicioConector servicio)
     [McpServerTool(Name = "buscar_cuentas", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("Busca cuentas del plan de la sociedad y ejercicio por código, prefijo o nombre. Solo las imputables (subcuentas) admiten apuntes.")]
     public Task<string> BuscarCuentas(string idSociedad, int ejercicio,
-        [Description("Código, prefijo (430, 4300.) o parte del nombre.")] string texto,
+        [Description("Código, prefijo (430, 4300.) o parte del nombre o de la descripción; varios criterios separados por «;» se cumplen todos (6;agua: grupo 6 con «agua» en el nombre o la descripción).")] string texto,
         [Description("Máximo de cuentas (1-200).")] int maximo = 50) =>
         Proteger("buscar_cuentas", idSociedad, ejercicio, async () => Texto(await servicio.BuscarCuentasAsync(idSociedad, ejercicio, texto, maximo)));
 

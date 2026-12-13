@@ -93,7 +93,7 @@
         <DockPanel Grid.Column="0">
           <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
             <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=250}" Width="210" Margin="0,0,12,4" VerticalAlignment="Center"
-                     ToolTip="Escribe el principio del código, parte del nombre o de la descripción (sin importar los acentos), o 628.1 para la 6280001; se ven también las cuentas de las que cuelgan"
+                     ToolTip="Escribe el principio del código, parte del nombre o de la descripción (sin importar los acentos), o 628.1 para la 6280001; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción); se ven también las cuentas de las que cuelgan"
                      AutomationProperties.Name="Buscar cuentas" />
             <Border Style="{StaticResource Segmentado}" Margin="0,0,12,4" VerticalAlignment="Center"
                     ToolTip="Activas: las que reciben apuntes. De baja: las inactivas o bloqueadas, que conservan su historia">
