@@ -163,6 +163,7 @@ public static class CatalogoMigraciones
         MigracionesContratos.ContratosAlquiler,
         MigracionesFacturacion.RemesasSepa,
         MigracionesCompras.CentroApunteProveedor,
+        MigracionesContabilidad.ReglasBalancesPgcPymesCompleto,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

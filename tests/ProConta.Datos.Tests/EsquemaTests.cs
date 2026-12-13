@@ -348,7 +348,7 @@ public sealed class EsquemaAccessTests : IDisposable
                 "SELECT r.PrefijoCuenta, r.Multiplicador, r.Prioridad, n.Codigo, n.Nombre FROM ReglasCuentasBalance AS r INNER JOIN NodosBalance AS n ON r.IdNodoBalance = n.IdNodoBalance ORDER BY n.Codigo, r.PrefijoCuenta",
                 f => $"{f.Texto("PrefijoCuenta")}:{f.Valor("Multiplicador")}:{f.Valor("Prioridad")}:{f.Texto("Codigo")}:{f.Texto("Nombre")}"))));
         var maestra = await leer();
-        var completas = MigracionesContabilidad.ReglasBalancesContaSol.Length;
+        var completas = MigracionesContabilidad.ReglasBalancesContaSol.Length + MigracionesContabilidad.ReglasBalancesPgcPymes.Length;
         Assert.Equal((SemillaBalances.Modelos, SemillaBalances.Nodos, SemillaBalances.Reglas + completas), (maestra.Modelos, maestra.Nodos, maestra.Reglas));
         Assert.True(await _copia.Bd().EjecutarAsync(s => SemillaBalances.HayModeloAsync(s)));
 
@@ -366,6 +366,7 @@ public sealed class EsquemaAccessTests : IDisposable
         Assert.False(await _copia.Bd().EjecutarAsync(s => SemillaBalances.HayModeloAsync(s)));
         var paso = MigracionesContabilidad.EsquemaBalances.Pasos.Single();
         var reglas = MigracionesContabilidad.ReglasBalancesCompletas.Pasos.Single();
+        var pgc = MigracionesContabilidad.ReglasBalancesPgcPymesCompleto.Pasos.Single();
         await _copia.Bd().EnTransaccionAsync(async s => { await paso.AplicarAsync(s, ContextoMigracion.Vacio); return true; });
         Assert.Equal((SemillaBalances.Modelos, SemillaBalances.Nodos, SemillaBalances.Reglas), ((await leer()).Modelos, (await leer()).Nodos, (await leer()).Reglas));
         Assert.True(await _copia.Bd().EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
@@ -374,7 +375,12 @@ public sealed class EsquemaAccessTests : IDisposable
         // Las reglas de las cuentas de ContaSol se añaden una vez: repetir el paso no duplica nada.
         for (var i = 0; i < 2; i++)
             await _copia.Bd().EnTransaccionAsync(async s => { await reglas.AplicarAsync(s, ContextoMigracion.Vacio); return true; });
-        Assert.Equal(maestra, await leer());
         Assert.True(await _copia.Bd().EjecutarAsync(s => reglas.YaAplicadoAsync(s, s.LeerEsquema())));
+        // Y las del resto del PGC Pymes (contabilidad/balances 2026-12-13), también una sola vez.
+        Assert.False(await _copia.Bd().EjecutarAsync(s => pgc.YaAplicadoAsync(s, s.LeerEsquema())));
+        for (var i = 0; i < 2; i++)
+            await _copia.Bd().EnTransaccionAsync(async s => { await pgc.AplicarAsync(s, ContextoMigracion.Vacio); return true; });
+        Assert.Equal(maestra, await leer());
+        Assert.True(await _copia.Bd().EjecutarAsync(s => pgc.YaAplicadoAsync(s, s.LeerEsquema())));
     }
 }
