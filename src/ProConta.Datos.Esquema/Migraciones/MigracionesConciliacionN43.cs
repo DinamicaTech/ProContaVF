@@ -260,4 +260,29 @@ public static class MigracionesConciliacionN43
             new("PalabrasClaveBancarias", "RevisadaPor", "Operador que marcó la palabra clave como revisada."),
         ],
     };
+
+    /// <summary>
+    /// Carpeta de trabajo de los extractos bancarios de cada ejercicio (norma43/bancos 2026-12-13 13:49): relativa a la carpeta de documentos
+    /// de la empresa (Sociedades.RutaDocumentos), por defecto «&lt;año&gt;\Bancos», como la de facturas de compra. La pantalla Bancos la barre
+    /// para ver qué ficheros Norma 43 faltan por importar, y el correo y «Importar un fichero…» guardan ahí una copia. Se rellena así en
+    /// los ejercicios que ya existen.
+    /// </summary>
+    public static Migracion CarpetaBancos { get; } = new(
+        "20261213_1400_CARPETA_BANCOS", 261213140,
+        "Carpeta de trabajo de los extractos bancarios de cada ejercicio, relativa a la carpeta de documentos de la empresa.",
+        "norma43/bancos",
+        new AnadirColumna("SociedadesEjercicios", "CarpetaBancos", "TEXT(255)"),
+        new PasoPersonalizado("Rellenar la carpeta de bancos de los ejercicios con «<año>\\Bancos»",
+            "UPDATE SociedadesEjercicios SET CarpetaBancos = Ejercicio & '\\Bancos' WHERE CarpetaBancos IS NULL AND Ejercicio IS NOT NULL",
+            // Hecho si algún ejercicio la tiene (o no hay ninguno): un ejercicio creado después puede dejarla vacía, que vale «<año>\Bancos».
+            async (s, e) => e.ExisteColumna("SociedadesEjercicios", "CarpetaBancos") && (
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM SociedadesEjercicios WHERE CarpetaBancos IS NOT NULL"), System.Globalization.CultureInfo.InvariantCulture) > 0 ||
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM SociedadesEjercicios WHERE Ejercicio IS NOT NULL"), System.Globalization.CultureInfo.InvariantCulture) == 0),
+            (s, _) => s.EjecutarAsync("UPDATE SociedadesEjercicios SET CarpetaBancos = Ejercicio & '\\Bancos' WHERE CarpetaBancos IS NULL AND Ejercicio IS NOT NULL")))
+    {
+        Descripciones =
+        [
+            new("SociedadesEjercicios", "CarpetaBancos", "Carpeta de trabajo de los ficheros Norma 43 del ejercicio, relativa a la carpeta de documentos de la empresa (p. ej. 2026\\Bancos). Bancos la revisa para ver qué ficheros faltan por importar."),
+        ],
+    };
 }

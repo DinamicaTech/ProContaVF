@@ -1,4 +1,4 @@
-using ProConta.UI.Base.Preferencias;
+﻿using ProConta.UI.Base.Preferencias;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -470,6 +470,8 @@ public partial class VentanaPrincipal : Window
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.
         // Bancos (norma43 y norma43/bancos): cuentas, saldos y extractos Norma 43; los recibidos por correo usan el mismo motor.
         var importacionN43 = new ProConta.Norma43.Importacion.ServicioImportacionN43(bd);
+        // Carpeta de bancos del ejercicio (norma43/bancos 2026-12-13 13:49): Bancos la revisa para importar lo pendiente; el correo guarda ahí los N43.
+        var carpetaBancos = new ProConta.Norma43.Importacion.CarpetaBancosN43(bd, importacionN43);
         // PayPal (norma43/integracion-con-paypal, entrega 1): «Descargar PayPal…» en Bancos y su conexión en Integraciones.
         var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
         var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
@@ -483,12 +485,14 @@ public partial class VentanaPrincipal : Window
                 EditarCuenta = id => AbrirParametros(ProConta.Norma43.Bancos.ProveedorCuentasBancarias.ClaveProveedor, id),
                 // Cuadre de PayPal con el banco (norma43/integracion-con-paypal 2026-12-06 09:05): «Ver en Líneas N43».
                 VerLineasN43 = ids => _ = _lineasN43!.AbrirLineasAsync(ids),
+                // «Cambiar…» de la carpeta de bancos (norma43/bancos 2026-12-13 13:49): el ejercicio de trabajo en Parámetros y tablas › Ejercicios.
+                EditarCarpeta = () => AbrirParametros("ejercicios", contexto.Contexto.IdSociedadEjercicio),
             }, _area,
             new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
             // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
             new ProConta.Norma43.PayPal.ServiciosContablesPayPal(new ProConta.Norma43.PayPal.ServicioExtractoPayPal(bd, cuentas),
                 new ProConta.Norma43.PayPal.ServicioReasignacionPayPal(bd, new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd)), pagosConSaldoPayPal,
-                new ProConta.Norma43.PayPal.ServicioCuadrePayPal(bd)));
+                new ProConta.Norma43.PayPal.ServicioCuadrePayPal(bd)), carpetaBancos);
         cuentasBancarias.Cambiado += _bancos.Refrescar;
         // Líneas N43 (norma43/pantallas): rejilla de movimientos con su cuenta, asiento y palabras clave; abre el Mayor y el asiento.
         var conciliacionN43 = new ProConta.Norma43.Conciliacion.ServicioConciliacionN43(bd);
@@ -525,7 +529,7 @@ public partial class VentanaPrincipal : Window
             contextoNominas, _area, new ProConta.Nominas.UI.Vistas.DialogosNominas(() => this));
         _terceros.NominasEmbebidas = idTercero => ProConta.Nominas.UI.VistaModelos.NominasEmpleadoVM.CrearAsync(consultaNominas, contextoNominas, idTercero, id => _nominas.Abrir(id));
         _coordinadorCorreo.Recepcion = new ServicioRecepcionCorreo(bd, new ClientePop3MailKit(), servicioCorreo, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras),
-            extractos: new ProConta.Norma43.Importacion.ProcesadorExtractosCorreo(importacionN43),
+            extractos: new ProConta.Norma43.Importacion.ProcesadorExtractosCorreo(importacionN43, carpetaBancos),
             nominas: new ProConta.Nominas.Correo.ProcesadorNominasCorreo(importacionNominas, contabilizacionNominas));
         _coordinadorCorreo.Iniciar();
         Closed += async (_, _) => await _coordinadorCorreo.DisposeAsync();

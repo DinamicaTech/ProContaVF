@@ -234,7 +234,7 @@ public static class ProveedoresOrganizacion
     };
 
     public static ProveedorTablaAccess Ejercicios(IBaseDatos bd) => new(bd, "ejercicios", "Ejercicios", "Empresas y ejercicios",
-        "Ejercicios de la empresa de trabajo con su forma de pago predeterminada, tipo de IVA general, prorrata, Impuesto sobre Sociedades, cuentas y carpeta de compras.", AmbitoMantenimiento.Sociedad, "ejercicio",
+        "Ejercicios de la empresa de trabajo con su forma de pago predeterminada, tipo de IVA general, prorrata, Impuesto sobre Sociedades, cuentas y carpetas de compras y de bancos.", AmbitoMantenimiento.Sociedad, "ejercicio",
         "SociedadesEjercicios", "IdSociedadEjercicio", ClaveNueva.Autonumerica,
         [
             new("Ejercicio", "Ejercicio", TipoCampo.Codigo) { Grupo = "ident", Obligatorio = true, Longitud = 4, Ancho = "xs", Ayuda = "Cuatro cifras, por ejemplo 2026.", Sinonimos = ["año"] },
@@ -259,6 +259,14 @@ public static class ProveedoresOrganizacion
                     "Vacía: <año>\\Proveedores. Una ruta completa (con unidad) se usa tal cual.",
                 Sinonimos = ["proveedores", "pdf", "compras"],
             },
+            Ruta("CarpetaBancos", "Carpeta de bancos") with
+            {
+                Grupo = "compras",
+                Ayuda = "Carpeta de trabajo de los ficheros Norma 43 de este ejercicio, dentro de la carpeta de documentos de la empresa, por ejemplo 2026\\Bancos. " +
+                    "Bancos la revisa (también sus subcarpetas) para decir qué ficheros faltan por importar, y los que llegan por correo o se importan desde otra carpeta se copian aquí. " +
+                    "Vacía: <año>\\Bancos. Una ruta completa (con unidad) se usa tal cual.",
+                Sinonimos = ["bancos", "norma 43", "n43", "extractos"],
+            },
         ],
         [new("Ejercicio", "Ejercicio", 76), new("Nombre", "Nombre"), new("Activa", "Activo", 60), new("EjercicioCerrado", "Cerrado", 66)])
     {
@@ -268,7 +276,7 @@ public static class ProveedoresOrganizacion
         // Las cuentas de un ejercicio se eligen y se crean en su propio plan, no en el del ejercicio de trabajo (plataforma/mantenimiento 2026-11-18).
         EjercicioCuentas = (r, c) => r.EsNuevo || r.Texto("Ejercicio") is not string e || !int.TryParse(e, CultureInfo.InvariantCulture, out var anio) ? null
             : new ContextoSociedadEjercicio(c.Trabajo.IdSociedad, Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture), anio),
-        Alias = ["ejercicio", "año", "trimestre", "prorrata", "suplido", "retencion", "dividendos", "reservas", "sociedades", "impuesto", "pendientes", "amortizacion", "centimos"],
+        Alias = ["ejercicio", "año", "trimestre", "prorrata", "suplido", "retencion", "dividendos", "reservas", "sociedades", "impuesto", "pendientes", "amortizacion", "centimos", "extractos"],
         Usos = [new("SeriesFacturacion", "IdSociedadEjercicio", "series"), new("Facturas", "IdSociedadEjercicio", "facturas"),
             new("CuentasContables", "IdSociedadEjercicio", "cuentas contables"), new("Asientos", "IdSociedadEjercicio", "asientos")],
         Titular = r => r.EsNuevo ? "Nuevo ejercicio" : r.Texto("Nombre") ?? $"Ejercicio {r.Texto("Ejercicio")}",

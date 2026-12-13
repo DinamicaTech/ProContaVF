@@ -28,6 +28,12 @@ public sealed record ContextoBancos(ContextoSociedadEjercicio Trabajo, string Ra
 
     /// <summary>Abre Líneas N43 con estas líneas seleccionadas (desde el cuadre de PayPal); sin él, el cuadre no ofrece ir a la línea.</summary>
     public Action<IReadOnlyList<int>>? VerLineasN43 { get; init; }
+
+    /// <summary>
+    /// «Cambiar…» de la carpeta de bancos: abre el ejercicio de trabajo en Parámetros y tablas › Ejercicios, donde está «Carpeta de bancos»
+    /// (norma43/bancos 2026-12-13 13:49); sin él no se ofrece.
+    /// </summary>
+    public Action? EditarCarpeta { get; init; }
 }
 
 /// <summary>Alta propuesta de una cuenta bancaria desconocida, editable en el diálogo de la importación.</summary>
@@ -62,6 +68,10 @@ public interface IDialogosBancos : IDialogosBase
     void VerMovimientosPayPal(MovimientosPayPalVM vm);
     /// <summary>Resultado de «Comprobar el cuadre con el banco…» (norma43/integracion-con-paypal 2026-12-06 09:05).</summary>
     void VerCuadrePayPal(CuadrePayPalVM vm) => Preguntar(vm.Titulo, vm.Resumen, vm.Filas.Select(f => f.Datos.Texto).ToList(), new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+    /// <summary>«Importar pendientes»: lista con casilla de los ficheros de la carpeta sin importar (marcados); true si se acepta.</summary>
+    bool ElegirPendientes(IReadOnlyList<PendienteImportarVM> pendientes) => true;
+    /// <summary>Abre una carpeta en el Explorador de Windows.</summary>
+    void AbrirCarpeta(string ruta) { }
 }
 
 /// <summary>Fila de la tabla de cuentas bancarias.</summary>
@@ -88,6 +98,25 @@ public sealed class FilaCuentaVM(CuentaBancariaN43 c) : ModeloVista
     public string Ultimo => Datos.UltimoMovimiento is DateTime f ? Formatos.Fecha(f) : "";
     public DateTime UltimoOrden => Datos.UltimoMovimiento ?? DateTime.MinValue;
     public string Lotes => Datos.Lotes == 0 ? "" : Formatos.Recuento(Datos.Lotes);
+
+    private SituacionCarpetaCuenta? _carpeta;
+
+    /// <summary>Lo que dice de esta cuenta la revisión de la carpeta de bancos (null si no se ha hecho).</summary>
+    public SituacionCarpetaCuenta? Carpeta
+    {
+        get => _carpeta;
+        set { if (Fijar(ref _carpeta, value)) Avisar(nameof(ImportadoHasta), nameof(ImportadoHastaOrden), nameof(Pendientes), nameof(PendientesOrden), nameof(Huecos), nameof(HayHuecos), nameof(AyudaHuecos)); }
+    }
+    public string ImportadoHasta => _carpeta?.ImportadoHasta is DateTime d ? Formatos.Fecha(d) : "";
+    public DateTime ImportadoHastaOrden => _carpeta?.ImportadoHasta ?? DateTime.MinValue;
+    public string Pendientes => _carpeta is { Pendientes: > 0 } c ? Formatos.Recuento(c.Pendientes) : "";
+    public int PendientesOrden => _carpeta?.Pendientes ?? 0;
+    public bool HayHuecos => _carpeta is { Huecos.Count: > 0 };
+    public string Huecos => _carpeta is null ? "" : _carpeta.Huecos.Count == 0 ? "Ninguno"
+        : string.Join(", ", _carpeta.Huecos.Select(h => $"{h.Desde:dd/MM}–{h.Hasta:dd/MM}"));
+    public string AyudaHuecos => _carpeta is null ? "La carpeta de bancos aún no se ha revisado"
+        : _carpeta.Huecos.Count == 0 ? "Los saldos de los extractos de este ejercicio casan unos con otros: no falta ningún tramo"
+        : string.Join("\n", _carpeta.Huecos.Select(h => h.Texto));
 }
 
 /// <summary>Fila de la tabla de lotes de la cuenta elegida.</summary>
@@ -117,7 +146,7 @@ public sealed class FilaLoteVM(LoteN43 l) : ModeloVista
 /// acciones sobre los lotes (revertir, abrir el fichero) en el menú contextual. Si el fichero trae una cuenta desconocida se
 /// ofrece darla de alta en ese momento para seguir con la importación.
 /// </summary>
-public sealed class BancosVM : ModeloVista, IPestanaTrabajo
+public sealed partial class BancosVM : ModeloVista, IPestanaTrabajo
 {
     private readonly ServicioImportacionN43 _servicio;
     private readonly ConsultaBancos _consulta;
@@ -135,9 +164,10 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
     private object? _vista;
 
     public BancosVM(ServicioImportacionN43 servicio, ConsultaBancos consulta, IDialogosBancos dialogos, ContextoBancos contexto, Action? alCerrar = null,
-        ServicioPayPal? paypal = null, ServiciosContablesPayPal? paypalContable = null)
+        ServicioPayPal? paypal = null, ServiciosContablesPayPal? paypalContable = null, CarpetaBancosN43? carpeta = null)
     {
         _paypalContable = paypalContable;
+        IniciarCarpeta(carpeta);
         _servicio = servicio;
         _consulta = consulta;
         _dialogos = dialogos;
@@ -184,7 +214,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         set
         {
             if (!Fijar(ref _cuenta, value)) return;
-            Avisar(nameof(TituloLotes));
+            Avisar(nameof(TituloLotes), nameof(TituloAbajo));
             _ = CargarLotesAsync();
         }
     }
@@ -240,12 +270,16 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
             Cuenta = Cuentas.FirstOrDefault(c => c.Id == id) ?? Cuentas.FirstOrDefault();
             if (Cuenta is null) { Lotes.Clear(); Lote = null; }
             Avisar(nameof(Resumen), nameof(TituloEstado), nameof(SinLotes));
+            AplicarBarrido();
         }
         catch (Exception ex)
         {
             Estado = EstadoVista.Error;
             MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer las cuentas bancarias.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
+            return;
         }
+        // La carpeta de bancos se revisa después, fuera del hilo de la pantalla: las cuentas ya se ven mientras tanto.
+        await BarrerAsync();
     }
 
     private async Task CargarLotesAsync()
@@ -254,13 +288,14 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         var id = _lote?.Id;
         Lotes.Clear();
         Lote = null;
-        if (cuenta is null) { Avisar(nameof(SinLotes)); return; }
+        if (cuenta is null) { RellenarFilas(); Avisar(nameof(SinLotes)); return; }
         try
         {
             var lotes = await _consulta.LotesAsync(_contexto.Trabajo, cuenta.Id);
             if (_cuenta != cuenta) return;
             foreach (var l in lotes) Lotes.Add(new FilaLoteVM(l));
             Lote = Lotes.FirstOrDefault(l => l.Id == id) ?? Lotes.FirstOrDefault();
+            RellenarFilas();
         }
         catch (Exception ex)
         {
@@ -285,7 +320,10 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
 
     // ---------- importar ----------
 
-    /// <summary>Importa un fichero elegido por el operador (o <paramref name="ruta"/>, en pruebas).</summary>
+    /// <summary>
+    /// Importa un fichero elegido por el operador (o <paramref name="ruta"/>, en pruebas). Si está fuera de la carpeta de bancos, guarda antes una
+    /// copia en ella (norma43/bancos 2026-12-13 13:49), para que la carpeta tenga todos los extractos.
+    /// </summary>
     public async Task ImportarAsync(string? ruta = null)
     {
         ruta ??= _dialogos.ElegirFichero();
@@ -296,34 +334,24 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         {
             var bytes = await File.ReadAllBytesAsync(ruta);
             var nombre = Path.GetFileName(ruta);
-            var analisis = await _servicio.AnalizarAsync(_contexto.Trabajo, bytes);
-            IReadOnlyList<AltaCuentaBancaria>? altas = null;
-            if (analisis.Veredicto == VeredictoImportacion.CuentasDesconocidas)
-            {
-                var opciones = await _consulta.CuentasContablesBancoAsync(_contexto.Trabajo);
-                var propuestas = analisis.Desconocidas.Select(d => new AltaCuentaVM(d, opciones)).ToList();
-                if (!_dialogos.DarDeAlta(propuestas))
-                {
-                    _contexto.Avisar($"No se ha importado «{nombre}»: sus cuentas bancarias no están dadas de alta.");
-                    return;
-                }
-                altas = propuestas.Select(p => p.Alta).ToList();
-            }
-            var r = await _servicio.ImportarAsync(_contexto.Trabajo, bytes, nombre, ruta, _contexto.Actor, altas);
+            var copia = await CopiarALaCarpetaAsync(bytes, nombre, ruta);
+            var r = await ImportarContenidoAsync(bytes, nombre, ruta);
+            if (r is null) return;
             switch (r.Veredicto)
             {
                 case VeredictoImportacion.Importable or VeredictoImportacion.Reactivable:
                 {
                     var cuenta = await IdCuentaDeAsync(r);
+                    _ocupado = false;
                     await CargarAsync(cuenta);
-                    _contexto.Avisar(r.Explicacion);
+                    _contexto.Avisar(r.Explicacion + copia);
                     break;
                 }
                 case VeredictoImportacion.YaImportado:
-                    _dialogos.Preguntar("Ya estaba importado", r.Explicacion, null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+                    _dialogos.Preguntar("Ya estaba importado", r.Explicacion + copia, null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
                     break;
                 default:
-                    _dialogos.Preguntar($"No se ha importado «{nombre}»", r.Explicacion, Detalles(r.Analisis),
+                    _dialogos.Preguntar($"No se ha importado «{nombre}»", r.Explicacion + copia, Detalles(r.Analisis),
                         new OpcionMensaje("Entendido", "No se ha importado nada; corrige lo que dice el aviso y vuelve a importar", Principal: true, Cancelar: true));
                     break;
             }
@@ -332,7 +360,7 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         {
             _dialogos.MostrarErrores("No he podido leer el fichero", [ErrorDeExcepcion.Explicar(ex, "N43.FicheroIlegible", $"No he podido leer «{Path.GetFileName(ruta)}».",
                 ex is UnauthorizedAccessException ? "No tengo permiso para leer ese fichero o su carpeta." : "El fichero no existe, la carpeta no está disponible o lo tiene abierto otro programa.",
-                "Comprueba que el fichero existe y ciérralo en el otro programa, y vuelve a importarlo con «Importar N43…».")]);
+                "Comprueba que el fichero existe y ciérralo en el otro programa, y vuelve a importarlo con «Importar un fichero…».")]);
         }
         catch (Exception ex)
         {
@@ -343,6 +371,43 @@ public sealed class BancosVM : ModeloVista, IPestanaTrabajo
         {
             _ocupado = false;
             CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// Analiza e importa un contenido; si trae cuentas desconocidas, pide darlas de alta. Null si el operador no las da de alta (no se importa nada).
+    /// </summary>
+    private async Task<ResultadoImportacionN43?> ImportarContenidoAsync(byte[] bytes, string nombre, string ruta)
+    {
+        var analisis = await _servicio.AnalizarAsync(_contexto.Trabajo, bytes);
+        IReadOnlyList<AltaCuentaBancaria>? altas = null;
+        if (analisis.Veredicto == VeredictoImportacion.CuentasDesconocidas)
+        {
+            var opciones = await _consulta.CuentasContablesBancoAsync(_contexto.Trabajo);
+            var propuestas = analisis.Desconocidas.Select(d => new AltaCuentaVM(d, opciones)).ToList();
+            if (!_dialogos.DarDeAlta(propuestas))
+            {
+                _contexto.Avisar($"No se ha importado «{nombre}»: sus cuentas bancarias no están dadas de alta.");
+                return null;
+            }
+            altas = propuestas.Select(p => p.Alta).ToList();
+        }
+        return await _servicio.ImportarAsync(_contexto.Trabajo, bytes, nombre, ruta, _contexto.Actor, altas);
+    }
+
+    /// <summary>Copia en la carpeta de bancos un fichero que se importa desde otra carpeta; devuelve lo que hay que decir al operador.</summary>
+    private async Task<string> CopiarALaCarpetaAsync(byte[] bytes, string nombre, string ruta)
+    {
+        if (_carpeta is null) return "";
+        try
+        {
+            var copia = await _carpeta.GuardarCopiaAsync(_contexto.Trabajo, bytes, nombre, ruta);
+            return copia is null || string.Equals(copia, ruta, StringComparison.OrdinalIgnoreCase) ? "" : $" Copia guardada en la carpeta de bancos: {copia}.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return " No he podido guardar la copia en la carpeta de bancos " +
+                (ex is UnauthorizedAccessException ? "(no tengo permiso para escribir en ella)" : "(no está disponible)") + ": cópialo allí a mano.";
         }
     }
 

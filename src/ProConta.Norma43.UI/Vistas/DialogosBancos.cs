@@ -139,6 +139,68 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         return dialogo.ShowDialog() == true;
     }
 
+    /// <summary>
+    /// «Importar pendientes» (norma43/bancos 2026-12-13 13:49): los ficheros de la carpeta de bancos sin importar, con casilla y marcados, en el
+    /// orden en que se importarán (por cuenta y fecha). Un clic en la fila marca o desmarca.
+    /// </summary>
+    public bool ElegirPendientes(IReadOnlyList<PendienteImportarVM> pendientes)
+    {
+        var dialogo = new DialogoProConta { Title = "Importar los ficheros pendientes", Owner = Activa(), Width = 640 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Se importan por cuenta y por orden de fechas. Desmarca los que no quieras importar ahora. Los ya importados, los repetidos y los que no son Norma 43 no se tocan.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+        });
+        var lista = new StackPanel();
+        foreach (var p in pendientes)
+        {
+            var casilla = new CheckBox { DataContext = p, Margin = new Thickness(0, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = "Marca o desmarca este fichero" };
+            casilla.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(nameof(PendienteImportarVM.Marcado)));
+            var textos = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+            var cabecera = new DockPanel();
+            var movs = new TextBlock { Text = p.Movimientos, Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(10, 0, 0, 0) };
+            DockPanel.SetDock(movs, Dock.Right);
+            cabecera.Children.Add(movs);
+            cabecera.Children.Add(new TextBlock { Text = p.Nombre, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            textos.Children.Add(cabecera);
+            textos.Children.Add(new TextBlock { Text = p.Descripcion + (p.Nota is null ? "" : " · " + p.Nota), Style = (Style)dialogo.FindResource("Texto.Apagado"), TextWrapping = TextWrapping.Wrap });
+            var fila = new DockPanel();
+            DockPanel.SetDock(casilla, Dock.Left);
+            fila.Children.Add(casilla);
+            fila.Children.Add(textos);
+            var tarjeta = new Border { Style = (Style)dialogo.FindResource("Tarjeta"), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 6), Child = fila, Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "Clic para marcar o desmarcar" };
+            tarjeta.MouseLeftButtonUp += (_, e) => { if (e.OriginalSource is not CheckBox) p.Marcado = !p.Marcado; };
+            lista.Children.Add(tarjeta);
+        }
+        panel.Children.Add(new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 480 });
+        dialogo.Content = panel;
+        var aceptar = new Button { Content = "Importar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Importa los ficheros marcados; si alguno trae una cuenta nueva, antes te pide darla de alta" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No importa nada" };
+        aceptar.Click += (_, _) => dialogo.DialogResult = true;
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        return dialogo.ShowDialog() == true;
+    }
+
+    public void AbrirCarpeta(string ruta)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{ruta}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MostrarErrores("No he podido abrir la carpeta", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "N43.CarpetaNoSeAbre",
+                $"Windows no ha podido abrir la carpeta {ruta} en el Explorador.",
+                "La carpeta ya no existe o la unidad no está disponible.",
+                "Comprueba que la unidad está conectada y pulsa «Comprobar carpeta».", ruta)],
+                null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        }
+    }
+
     public void VerMovimientosPayPal(MovimientosPayPalVM vm) => CrearMovimientosPayPal(vm, Activa()).ShowDialog();
 
     public void VerCuadrePayPal(CuadrePayPalVM vm) => CrearCuadrePayPal(vm, Activa()).ShowDialog();
