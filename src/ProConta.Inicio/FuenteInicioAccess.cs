@@ -21,12 +21,13 @@ public sealed class FuenteInicioAccess(IBaseDatos bd) : IFuenteInicio
         bd.EjecutarAsync<IReadOnlyList<EjercicioSociedad>>(async s =>
         {
             var filas = await s.ConsultarAsync(
-                "SELECT IdSociedadEjercicio, Ejercicio, TrimestreActivo, [PorcentajeProrrataAñoAnterior] AS Prorrata FROM SociedadesEjercicios WHERE IdSociedad = ?",
+                "SELECT IdSociedadEjercicio, Ejercicio, TrimestreActivo, [PorcentajeProrrataAñoAnterior] AS Prorrata, EjercicioCerrado FROM SociedadesEjercicios WHERE IdSociedad = ?",
                 f => (Id: f.Entero("IdSociedadEjercicio"), Anio: f.Texto("Ejercicio"), Trimestre: f.EnteroNulo("TrimestreActivo"),
-                    Prorrata: f.EsNulo("Prorrata") ? (decimal?)null : Convert.ToDecimal(f.Valor("Prorrata"), CultureInfo.InvariantCulture)),
+                    Prorrata: f.EsNulo("Prorrata") ? (decimal?)null : Convert.ToDecimal(f.Valor("Prorrata"), CultureInfo.InvariantCulture),
+                    Cerrado: !f.EsNulo("EjercicioCerrado") && f.Logico("EjercicioCerrado")),
                 idSociedad);
             return filas.Where(x => int.TryParse(x.Anio, out _))
-                .Select(x => new EjercicioSociedad(x.Id, int.Parse(x.Anio!, CultureInfo.InvariantCulture), x.Trimestre, x.Prorrata))
+                .Select(x => new EjercicioSociedad(x.Id, int.Parse(x.Anio!, CultureInfo.InvariantCulture), x.Trimestre, x.Prorrata, x.Cerrado))
                 .OrderByDescending(e => e.Ejercicio).ToList();
         }, cancelacion);
 
