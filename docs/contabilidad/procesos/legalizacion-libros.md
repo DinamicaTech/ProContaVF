@@ -30,6 +30,7 @@ Hecho y validado por el propietario (2026-11-23 17:40): pantalla Contabilidad �
 - 2026-11-23 17:02 · Q4. a
 - 2026-11-23 17:02 · En la pantalla que genera los libros para el registro, mostrar las instrucciones ya la URL de dónde se ha de presentar.
 - 2026-11-23 17:40 · Ok, perfecto. Ya puedes fusionar.
+- 2026-12-13 11:05 · Derived from contabilidad/procesos/libro-de-actas: la pantalla genera también el libro de actas del ejercicio (`ACTASCON_001.pdf`) con sus comprobaciones y su huella, en la misma carpeta que el Diario y el de Inventarios.
 
 ## Hand-over
 - 2026-11-23 17:30 · Construido en la rama legalizacion-libros (clon C:\Docs\Codigo\ProContaVF-legalizacion, por borrar al fusionar) con las pruebas en verde: `LegalizacionLibrosTests` y `LegalizacionAccessTests` (contabilidad) y `LegalizacionInformeTests` (informes). Copia de pruebas: C:\Docs\ProContaVF-validacion\ProConta-legalizacion-01.accdb (de pruebas-main-02, esquema 77). En ella ningún ejercicio con datos está cerrado: con 2025 los libros salen como borrador (Diario de 211 páginas que cuadra e Inventarios de 71 folios). Validado por el propietario el 2026-11-23 17:40 y fusionado (PR #138); el clon se borra al fusionar.
