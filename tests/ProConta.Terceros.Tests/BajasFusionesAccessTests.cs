@@ -241,6 +241,61 @@ public sealed class BajasFusionesAccessTests : IDisposable
         Assert.Equal(1, await Contar("SELECT COUNT(*) FROM CuentasContables WHERE Codigo = '4300002'"));
     }
 
+    /// <summary>Contrato de alquiler sintético de T01 con sus firmantes (papel, tercero, representante). Devuelve el IdContratoAlquiler.</summary>
+    private Task<int> ContratoAsync(params (string Papel, int Tercero, int? Representante)[] personas) => Bd.EjecutarAsync(async s =>
+    {
+        if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposContrato WHERE Codigo = 'PRUEBA-BF'"), CultureInfo.InvariantCulture) == 0)
+            await s.EjecutarAsync("INSERT INTO TiposContrato (Codigo, Nombre, Titulo, ElInmueble, ConIva, Orden, EstaActivo) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "PRUEBA-BF", "Tipo inventado", "Contrato inventado", "la vivienda", false, (short)99, true);
+        var tipo = Convert.ToInt32(await s.EscalarAsync("SELECT MIN(IdTipoContrato) FROM TiposContrato WHERE Codigo = 'PRUEBA-BF'"), CultureInfo.InvariantCulture);
+        await s.EjecutarAsync("INSERT INTO ContratosAlquiler (IdSociedad, IdTipoContrato, Estado, ConIva, CrearProgramada, GeneradoComoBorrador, FechaAlta, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "T01", tipo, "BORRADOR", false, false, false, new DateTime(2026, 11, 2), 1);
+        var contrato = await s.UltimoIdAsync();
+        short orden = 0;
+        foreach (var (papel, tercero, representante) in personas)
+            await s.EjecutarAsync("INSERT INTO ContratosAlquilerPersonas (IdContratoAlquiler, Papel, Orden, IdTercero, IdTerceroRepresentante) VALUES (?, ?, ?, ?, ?)",
+                contrato, papel, ++orden, tercero, representante);
+        return contrato;
+    });
+
+    [Fact]
+    public async Task QuienFirmaUnContratoDeAlquilerNoSeElimina()
+    {
+        await PrepararAsync();
+        var empresa = await TerceroAsync("Empresa arrendataria inventada SL", tipo: "JURIDICA");
+        var representante = await TerceroAsync("Representante inventado");
+        var avalista = await TerceroAsync("Avalista inventado");
+        await ContratoAsync(("ARRENDATARIO", empresa, representante), ("AVALISTA", avalista, null));
+
+        var diags = await Servicio().DiagnosticarAsync([empresa, representante, avalista]);
+        Assert.All(diags, d => Assert.False(d.SePuedeEliminar));
+        Assert.Contains("contrato de alquiler", string.Join(" ", diags[1].Impedimentos));
+        var r = await Servicio().EliminarAsync([empresa, representante, avalista], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Empty(r.Valor.Eliminadas);
+        Assert.Equal(3, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas"));
+    }
+
+    [Fact]
+    public async Task FusionarPasaLosFirmantesDeLosContratosDeAlquilerSinRepetirlos()
+    {
+        await PrepararAsync();
+        var buena = await TerceroAsync("Avalista inventado");
+        var repetida = await TerceroAsync("Avalista inventado");
+        var empresa = await TerceroAsync("Empresa arrendataria inventada SL", tipo: "JURIDICA");
+        // En el primero firman las dos como avalistas (la repetida sobra); en el segundo la repetida representa a la empresa.
+        var uno = await ContratoAsync(("ARRENDATARIO", empresa, null), ("AVALISTA", buena, null), ("AVALISTA", repetida, null));
+        var dos = await ContratoAsync(("ARRENDATARIO", empresa, repetida));
+
+        var r = await Servicio().FusionarAsync(buena, [repetida], _actor, _ctx);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas WHERE IdTercero = ? OR IdTerceroRepresentante = ?", repetida, repetida));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas WHERE IdContratoAlquiler = ? AND Papel = 'AVALISTA' AND IdTercero = ?", uno, buena));
+        Assert.Equal(2, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas WHERE IdContratoAlquiler = ?", uno));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas WHERE IdContratoAlquiler = ? AND IdTercero = ? AND IdTerceroRepresentante = ?", dos, empresa, buena));
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Terceros WHERE IdTercero = ?", repetida));
+    }
+
     [Fact]
     public async Task DosEmpleadosNoSeFusionanSolos()
     {
