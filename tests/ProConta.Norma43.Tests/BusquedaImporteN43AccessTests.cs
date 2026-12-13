@@ -251,4 +251,46 @@ public sealed class BusquedaImporteN43AccessTests : IDisposable
         Assert.Empty(otra.Recontabilizadas);
         Assert.Equal(l.IdAsiento, (await LineaAsync(ids[0])).IdAsiento);
     }
+    [Fact]
+    public async Task Desenlazar_desde_la_ficha_borra_el_asiento_y_quita_la_factura_y_la_cuenta()
+    {
+        // facturacion/cobros-cliente 2026-12-13: «desenlazar una línea N43 (eliminar la subcuenta de destino y des-exportarla)».
+        var ids = await PrepararAsync();
+        var venta = await IdVentaAsync("S0001");
+        var conciliacion = new ServicioConciliacionN43(Bd, new MotorAsientosAccess(Bd), new ServicioPlantillasAsiento(Bd));
+        Assert.Empty((await new BusquedaPorImporteN43(Bd, conciliacion).EnlazarAsync("T01", [new(ids[1], TipoDocumentoN43.Venta, venta, true)], _actor)).Rechazadas);
+        Assert.Empty((await conciliacion.ContabilizarLineasAsync("T01", [ids[1]], _actor)).Rechazadas);
+        var antes = await LineaAsync(ids[1]);
+        Assert.NotNull(antes.IdAsiento);
+        var desenlace = new DesenlaceLineaN43(Bd, conciliacion, Consulta);
+
+        // Con asiento, el motivo es obligatorio y sin él no se toca nada.
+        var sinMotivo = await desenlace.DesenlazarAsync("T01", ids[1], _actor, null);
+        Assert.Equal("Desenlace.SinMotivo", sinMotivo.Error?.Codigo);
+        Assert.Equal(antes.IdAsiento, (await LineaAsync(ids[1])).IdAsiento);
+
+        var r = await desenlace.DesenlazarAsync("T01", ids[1], _actor, "Cobro de otro cliente");
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(antes.IdAsiento, r.Valor.AsientoBorrado);
+        Assert.Equal([venta], r.Valor.FacturasLiberadas);
+        var l = await LineaAsync(ids[1]);
+        Assert.Equal((null, (int?)null, (string?)null), (l.CuentaDestino, l.IdAsiento, l.Facturas));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Facturas WHERE IdFactura = ? AND LineaN43 IS NOT NULL", venta));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos WHERE IdAsiento = ?", antes.IdAsiento!.Value));
+    }
+
+    [Fact]
+    public async Task Desenlazar_una_linea_sin_asiento_no_pide_motivo()
+    {
+        var ids = await PrepararAsync();
+        var compra = await IdCompraAsync("C-1");
+        Assert.Empty((await Busqueda.EnlazarAsync("T01", [new(ids[0], TipoDocumentoN43.Compra, compra, true)], _actor)).Rechazadas);
+
+        var r = await new DesenlaceLineaN43(Bd).DesenlazarAsync("T01", ids[0], _actor, null);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Null(r.Valor.AsientoBorrado);
+        var l = await LineaAsync(ids[0]);
+        Assert.Equal((null, (string?)null), (l.CuentaDestino, l.Facturas));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM FacturasCompra WHERE IdRegistro = ? AND LineaN43 IS NOT NULL", compra));
+    }
 }

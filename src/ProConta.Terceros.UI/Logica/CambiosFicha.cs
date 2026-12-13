@@ -11,6 +11,7 @@ public enum PestanaFicha
     Roles,
     Perfiles,
     Ventas,
+    Cobros,
     Compras,
     Nominas,
     Contabilidad,
