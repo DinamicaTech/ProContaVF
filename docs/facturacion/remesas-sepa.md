@@ -50,6 +50,7 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 14:30 · Validado por el propietario («la devolución funciona ok», «De momento, fusiona»; PR #352 y #361): deja de ser borrador. Queda fuera, a la espera de su OK como borrador aparte, ver los recibos SEPA en la ficha del cliente.
 
 - 2026-12-12 14:36 · Ver los cobros y recibos SEPA en la ficha del cliente queda como borrador aparte, facturacion/cobros-cliente (pestaña «Cobros»), a petición del propietario.
+- 2026-12-13 11:00 · Un recibo también se marca como devuelto desde la pestaña Cobros de la ficha del cliente (facturacion/cobros-cliente), con la misma marca manual (fecha y motivo) que la pantalla de devoluciones.
 
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
@@ -78,3 +79,4 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 12:54 · guarda la última entidad bancaria seleccionada para remesar para que aparezca por defecto al volver a abrir la pantalla
 - 2026-12-12 13:19 · El fichero N43 se carga a principios del mes siguiente, por lo que debería aceptar una devolución pese a no tener el cargo en N43.
 - 2026-12-12 14:30 · en terceros no tengo una visual de los recibos emitidos, devueltos, etc.
+- 2026-12-13 11:00 · Derivado de facturacion/cobros-cliente: marcar como devuelto desde la ficha del cliente.

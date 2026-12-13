@@ -394,6 +394,34 @@ public sealed class ModuloFacturacion
         return new Vistas.VistaVentasTercero { DataContext = vm };
     }
 
+    // ---------- pestaña Cobros de la ficha del tercero (facturacion/cobros-cliente 2026-12-13) ----------
+
+    private readonly List<WeakReference<CobrosTerceroVM>> _cobrosTerceros = [];
+
+    /// <summary>Lecturas y acciones de fuera de facturación que necesita la pestaña Cobros. Null, la pestaña no está disponible.</summary>
+    public AccesosCobrosCliente? Cobros { get; set; }
+
+    /// <summary>
+    /// Contenido de la pestaña Cobros de la ficha de un tercero: los movimientos del banco del cliente que no son de remesa y sus recibos SEPA
+    /// en la sociedad de trabajo. Null si el tercero no es cliente o la pestaña no está disponible.
+    /// </summary>
+    public async Task<object?> CrearCobrosTerceroAsync(int idTercero, string nombre)
+    {
+        if (Cobros is not { } accesos || await CobrosTerceroVM.CrearAsync(this, accesos, idTercero) is not { } vm) return null;
+        _cobrosTerceros.RemoveAll(w => !w.TryGetTarget(out _));
+        _cobrosTerceros.Add(new WeakReference<CobrosTerceroVM>(vm));
+        return new Vistas.VistaCobrosTercero { DataContext = vm };
+    }
+
+    /// <summary>Una acción de la pestaña Cobros ha cambiado el cobro de facturas: se vuelven a leer las pestañas Ventas y Cobros abiertas.</summary>
+    internal void FacturasCobrosCambiados()
+    {
+        RefrescarVentasTerceros();
+        foreach (var w in _cobrosTerceros.ToList())
+            if (w.TryGetTarget(out var vm)) _ = vm.RecargarAsync();
+            else _cobrosTerceros.Remove(w);
+    }
+
     private void RefrescarVentasTerceros()
     {
         foreach (var w in _ventasTerceros.ToList())

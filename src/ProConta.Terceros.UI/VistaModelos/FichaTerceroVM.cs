@@ -21,7 +21,7 @@ namespace ProConta.Terceros.UI.VistaModelos;
 
 /// <summary>
 /// Ficha del tercero en su pestaña (terceros/pantallas): cabecera con identidad, estado e insignias de roles; pestañas
-/// Identidad, Contacto, Roles, Perfiles, Ventas, Compras, Contabilidad, Notas, Documentos e Historial; barra al pie con
+/// Identidad, Contacto, Roles, Perfiles, Ventas, Cobros, Compras, Contabilidad, Notas, Documentos e Historial; barra al pie con
 /// Guardar, Descartar y los cambios pendientes. Todo se guarda junto, en una transacción, con el repositorio del ente.
 /// </summary>
 public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotifyDataErrorInfo, IEdicionEnCurso
@@ -190,6 +190,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         ActualizarDocumentos();
         OlvidarVentasYCompras();
         if (PestanaActiva == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
+        if (PestanaActiva == (int)PestanaFicha.Cobros) _ = ActualizarCobrosAsync();
         if (PestanaActiva == (int)PestanaFicha.Compras) _ = ActualizarComprasAsync();
         if (_historialCargado) await CargarHistorialAsync();
     }
@@ -321,9 +322,10 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     /// <summary>Otra ficha o la misma recién guardada: las pestañas Ventas y Compras se vuelven a leer al abrirlas.</summary>
     private void OlvidarVentasYCompras()
     {
-        _ventas = _compras = null;
-        _ventasDe = _comprasDe = null;
+        _ventas = _compras = _cobros = null;
+        _ventasDe = _comprasDe = _cobrosDe = null;
         AvisarVentas();
+        AvisarCobros();
         AvisarCompras();
     }
 
@@ -348,6 +350,43 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             _ventasDe = id;
         }
         AvisarVentas();
+    }
+
+    // ---------- pestaña Cobros (facturacion/cobros-cliente 2026-12-13): se lee al abrirla, como Ventas ----------
+    private object? _cobros;
+    private int? _cobrosDe;
+    private bool _leyendoCobros;
+
+    /// <summary>Contenido de la pestaña Cobros (lo crea facturación); null si el tercero no es cliente o aún no se ha leído.</summary>
+    public object? CobrosCliente => _cobros;
+    public bool HayCobros => _cobros is not null;
+    public EstadoVista EstadoSinCobros => _leyendoCobros ? EstadoVista.Cargando : EstadoVista.Vacio;
+    public string TituloSinCobros => _leyendoCobros ? "Leyendo los cobros…"
+        : T.EsNuevo ? "Guarda la ficha para ver sus cobros"
+        : _modulo?.CobrosEmbebidos is null ? "Cobros no está disponible en este puesto"
+        : T.Roles.EsCliente ? "Guarda la ficha para ver sus cobros" : "Este tercero no es cliente";
+    public string MensajeSinCobros => _leyendoCobros || T.EsNuevo || _modulo?.CobrosEmbebidos is null || T.Roles.EsCliente ? ""
+        : "Sus cobros del banco y sus recibos SEPA aparecen aquí cuando tiene el rol Cliente. Dáselo en la pestaña Roles y guarda la ficha.";
+    public string? AccionSinCobros => _leyendoCobros || T.EsNuevo || _modulo?.CobrosEmbebidos is null || T.Roles.EsCliente ? null : "Ir a Roles";
+
+    private void AvisarCobros() => Avisar(nameof(CobrosCliente), nameof(HayCobros), nameof(EstadoSinCobros), nameof(TituloSinCobros), nameof(MensajeSinCobros), nameof(AccionSinCobros));
+
+    private async Task ActualizarCobrosAsync()
+    {
+        if (_modulo?.CobrosEmbebidos is not { } crear || T.EsNuevo || _leyendoCobros || _cobrosDe == T.IdTercero) { AvisarCobros(); return; }
+        var id = T.IdTercero;
+        _leyendoCobros = true;
+        AvisarCobros();
+        object? vista;
+        try { vista = await crear(id, NombreTercero); }
+        catch { vista = null; }
+        _leyendoCobros = false;
+        if (T.IdTercero == id)
+        {
+            _cobros = vista;
+            _cobrosDe = id;
+        }
+        AvisarCobros();
     }
 
     private async Task ActualizarComprasAsync()
@@ -496,6 +535,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             if (!Fijar(ref _pestana, value)) return;
             if (value == (int)PestanaFicha.Historial && !_historialCargado) _ = CargarHistorialAsync();
             if (value == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
+            if (value == (int)PestanaFicha.Cobros) _ = ActualizarCobrosAsync();
             if (value == (int)PestanaFicha.Compras) _ = ActualizarComprasAsync();
         }
     }
@@ -1562,7 +1602,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         Avisar(nameof(Marcas), nameof(Cabeceras));
     }
 
-    private static readonly string[] _nombresPestanas = ["Identidad", "Contacto", "Roles", "Perfiles", "Ventas", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Historial"];
+    private static readonly string[] _nombresPestanas = ["Identidad", "Contacto", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Historial"];
 
     /// <summary>Título, número (perfiles, movimientos) y marca de cada pestaña.</summary>
     public IReadOnlyList<CabeceraPestana> Cabeceras

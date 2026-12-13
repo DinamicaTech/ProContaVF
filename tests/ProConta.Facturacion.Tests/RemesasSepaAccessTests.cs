@@ -380,4 +380,39 @@ public sealed class RemesasSepaAccessTests : IDisposable
         Assert.Equal(EstadosRemesaSepa.ReciboPendiente, await ValorAsync<string>("SELECT Estado FROM RecibosSEPA WHERE IdReciboSEPA = ?", r1));
         Assert.Empty(await Servicio.DevueltosAsync("T01"));
     }
+    [Fact]
+    public async Task La_pestana_cobros_del_cliente_muestra_sus_recibos_conciliados_y_sus_movimientos_sin_la_remesa()
+    {
+        // facturacion/cobros-cliente 2026-12-13: dos listas, recibos conciliados o no con su línea N43, y la remesa fuera de los movimientos.
+        await RemesaEnviadaAsync();
+        var clienteUno = await ValorAsync<int>("SELECT IdCliente FROM Facturas WHERE IdFactura = ?", _facturas["0001"]);
+        var consulta = new CobrosCliente.ConsultaCobrosCliente(Bd);
+
+        var antes = await consulta.LeerAsync("T01", clienteUno);
+        Assert.Empty(antes.Movimientos);
+        Assert.Equal(["S0001", "S0002"], antes.Recibos.Select(r => r.Factura).Order());
+        Assert.All(antes.Recibos, r => Assert.Equal((CobrosCliente.EstadoReciboCliente.Pendiente, false, "REM-2026-001"), (r.Estado, r.Conciliado, r.Remesa)));
+        Assert.All(antes.Recibos, r => Assert.True(CobrosCliente.ReglasCobrosCliente.SePuedeMarcarDevuelto(r)));
+
+        // El banco abona la remesa y la explotamos; llega además una transferencia del cliente que se lleva a su 430.
+        var n43 = new ServicioRemesasN43(Bd);
+        var abono = await ImportarN43Async(new Mov(new DateTime(2026, 12, 4), 500m, false, "REMESA RECIBOS SEPA"));
+        var p = await n43.ProponerRemesaAsync("T01", abono);
+        Assert.True((await n43.ExplotarRemesaAsync("T01", abono, p!.Candidatas.Where(x => x.Marcada).Select(x => new ReciboRemesa(x.Factura.Id, x.Factura.Importe)).ToList(), _actor)).Hecho);
+        var transferencia = await ImportarN43Async(new Mov(new DateTime(2026, 12, 7), 50m, false, "TRANSFERENCIA CLIENTE UNO"));
+        var cuenta430 = await ValorAsync<int>("SELECT IdIdentidadContable FROM CuentasClientesSociedad WHERE IdCliente = ?", clienteUno);
+        Assert.Empty((await new Norma43.Lineas.ServicioLineasN43(Bd).AsignarCuentaAsync("T01", [transferencia], cuenta430, _actor)).Rechazadas);
+
+        var despues = await consulta.LeerAsync("T01", clienteUno);
+        var mov = Assert.Single(despues.Movimientos);
+        Assert.Equal((transferencia, CobrosCliente.TipoMovimientoCobro.ACuenta, 50m), (mov.IdLinea, mov.Tipo, mov.Importe));
+        Assert.All(despues.Recibos, r => Assert.Equal((CobrosCliente.EstadoReciboCliente.Cobrado, true), (r.Estado, r.Conciliado)));
+
+        // Marcar devuelto el de S0002 lo deja devuelto, sin devolución conciliada, y ya no se puede volver a marcar.
+        var s2 = despues.Recibos.Single(r => r.Factura == "S0002");
+        Assert.True((await Despues.MarcarDevueltosAsync("T01", [new DevolucionRecibo(s2.IdRecibo!.Value, new DateTime(2026, 12, 9), "AM04")], OrigenesDevolucionSepa.Manual)).EsCorrecto);
+        var devuelto = (await consulta.LeerAsync("T01", clienteUno)).Recibos.Single(r => r.Factura == "S0002");
+        Assert.Equal((CobrosCliente.EstadoReciboCliente.Devuelto, false, new DateTime(2026, 12, 9)), (devuelto.Estado, devuelto.DevolucionConciliada, devuelto.FechaDevolucion));
+        Assert.False(CobrosCliente.ReglasCobrosCliente.SePuedeMarcarDevuelto(devuelto));
+    }
 }

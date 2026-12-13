@@ -1021,8 +1021,17 @@
                             Visibility="{Binding HayVentas, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
           </Grid>
         </TabItem>
-        <TabItem ToolTip="Facturas recibidas del proveedor o acreedor en la sociedad activa, con el resumen del gasto y las facturas periódicas que faltan">
+        <TabItem ToolTip="Cobros del cliente en la sociedad activa: movimientos del banco que no son de remesa y recibos SEPA, con su conciliación">
           <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[5]}" /></TabItem.Header>
+          <Grid>
+            <ContentControl Content="{Binding CobrosCliente}" FontWeight="Normal" Visibility="{Binding HayCobros, Converter={StaticResource Visible}}" />
+            <pc:VistaEstado Estado="{Binding EstadoSinCobros}" Titulo="{Binding TituloSinCobros}" Mensaje="{Binding MensajeSinCobros}"
+                            TextoAccion="{Binding AccionSinCobros}" ComandoAccion="{Binding IrARolClienteCommand}"
+                            Visibility="{Binding HayCobros, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          </Grid>
+        </TabItem>
+        <TabItem ToolTip="Facturas recibidas del proveedor o acreedor en la sociedad activa, con el resumen del gasto y las facturas periódicas que faltan">
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[6]}" /></TabItem.Header>
           <Grid>
             <ContentControl Content="{Binding ComprasProveedor}" FontWeight="Normal" Visibility="{Binding HayCompras, Converter={StaticResource Visible}}" />
             <pc:VistaEstado Estado="{Binding EstadoSinCompras}" Titulo="{Binding TituloSinCompras}" Mensaje="{Binding MensajeSinCompras}"
@@ -1032,11 +1041,11 @@
         </TabItem>
         <TabItem ToolTip="Nóminas del empleado en la sociedad activa: código en la gestoría, cuenta 465, totales del año y cada nómina con su asiento"
                  Visibility="{Binding HayNominas, Converter={StaticResource Visible}}">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[6]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[7]}" /></TabItem.Header>
           <ContentControl Content="{Binding NominasEmpleado}" FontWeight="Normal" />
         </TabItem>
         <TabItem ToolTip="Mayor de las cuentas del tercero (cliente, proveedor y acreedor), todas juntas o una a una; lo que sale de ellas se abre en la pestaña del Mayor">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[7]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[8]}" /></TabItem.Header>
           <Grid>
             <ContentControl Content="{Binding MayorContabilidad}" FontWeight="Normal" Visibility="{Binding HayMayor, Converter={StaticResource Visible}}" Margin="12,10" />
             <pc:VistaEstado Estado="Vacio" Titulo="{Binding TituloSinMayor}" Mensaje="{Binding MensajeSinMayor}"
@@ -1046,7 +1055,7 @@
 
         <!-- ===================== Notas ===================== -->
         <TabItem ToolTip="Notas y notas internas del tercero">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[8]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[9]}" /></TabItem.Header>
           <StackPanel Margin="18,16" HorizontalAlignment="Left">
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ResumenErrores}" />
             <TextBlock Text="Notas" Style="{StaticResource Etiqueta.Campo}" />
@@ -1059,7 +1068,7 @@
         </TabItem>
 
         <TabItem ToolTip="Documentos del tercero: contratos, pólizas, certificados y demás ficheros vinculados a él en el gestor documental; arrastra aquí ficheros para archivarlos y vincularlos">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[9]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[10]}" /></TabItem.Header>
           <Grid>
             <ContentControl Content="{Binding PanelDocumentos}" FontWeight="Normal" Margin="12,10" Visibility="{Binding HayDocumentos, Converter={StaticResource Visible}}" />
             <pc:VistaEstado Estado="Vacio" Titulo="Guarda primero la ficha"
@@ -1070,7 +1079,7 @@
 
         <!-- ===================== Historial ===================== -->
         <TabItem ToolTip="Cambios guardados de la ficha: fecha, operador, sección, campo, antes y después">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[10]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[11]}" /></TabItem.Header>
           <DockPanel Margin="0">
             <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
               <StackPanel Orientation="Horizontal">

@@ -62,6 +62,12 @@ public sealed class ModuloTerceros
     public Func<int, string, Task<object?>>? VentasEmbebidas { get; set; }
 
     /// <summary>
+    /// Pestaña Cobros (facturacion/cobros-cliente 2026-12-13): crea su contenido para el tercero (su Id y su nombre) si es cliente, o null (la
+    /// pestaña lo explica con un aviso y el acceso a Roles). Lo conecta el contenedor con facturación.
+    /// </summary>
+    public Func<int, string, Task<object?>>? CobrosEmbebidos { get; set; }
+
+    /// <summary>
     /// Pestaña Compras (terceros/pantallas 2026-12-01): crea su contenido para el tercero si es proveedor o acreedor de la sociedad de
     /// trabajo, o null (aviso y acceso a Roles). Lo conecta el contenedor con compras.
     /// </summary>

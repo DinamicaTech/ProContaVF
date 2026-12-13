@@ -343,6 +343,21 @@ public partial class VentanaPrincipal : Window
         // Remesas SEPA (facturacion/remesas-sepa 2026-12-12): fichero pain.008.001.08 de las facturas SEPA pendientes, con los mandatos guardados.
         _facturacion.RemesasSepa = new ProConta.Facturacion.RemesasSepa.ServicioRemesasSepa(bd);
         _facturacion.MandatosSepa = new ProConta.Terceros.Roles.RepositorioMandatosSepa(bd);
+        // Pestaña Cobros de la ficha del cliente (facturacion/cobros-cliente 2026-12-13): movimientos N43 y recibos SEPA del cliente; «Desenlazar la línea…»
+        // borra el asiento, quita las facturas y la cuenta de la línea (norma43/conciliacion).
+        var consultaCobros = new ProConta.Facturacion.CobrosCliente.ConsultaCobrosCliente(bd);
+        var desenlace = new ProConta.Norma43.Conciliacion.DesenlaceLineaN43(bd);
+        _facturacion.Cobros = new ProConta.Facturacion.UI.VistaModelos.AccesosCobrosCliente(
+            consultaCobros.LeerAsync,
+            ids => _lineasN43!.AbrirLineasAsync(ids),
+            id => _mayor.VerAsientoAsync(id),
+            async (idSociedad, idLinea, motivo) =>
+            {
+                var r = await desenlace.DesenlazarAsync(idSociedad, idLinea, new Actor(sesion.NombreOperador), motivo);
+                if (r.EsCorrecto) _mayor.RefrescarSiAbierto();
+                return r;
+            });
+        _terceros.CobrosEmbebidos = _facturacion.CrearCobrosTerceroAsync;
         // Al abrir: índices del INE (una vez al día) y revisiones de los próximos 50 días, sin bloquear la ventana; luego se refresca la tarjeta de Inicio.
         _facturacion.RevisionesActualizadas += () => _ = inicio.Modelo.Fase4?.RevisionesAsync();
         _ = PrepararRevisionesAsync(contexto.Contexto.IdSociedad, new Actor(sesion.NombreOperador), inicio.Modelo);
