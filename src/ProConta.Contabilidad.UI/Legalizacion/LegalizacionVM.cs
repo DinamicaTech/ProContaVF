@@ -16,7 +16,7 @@ public sealed record FicheroGuardado(FicheroLegalizacion Fichero, string Ruta);
 /// <summary>Contexto de la pantalla Legalización de libros y lo que hace fuera de ella (los PDF los genera y guarda la ventana principal).</summary>
 public sealed record ContextoLegalizacion(ServicioLegalizacion Servicio, ContextoSociedadEjercicio Trabajo, string RazonSocial, Action<string> Avisar)
 {
-    /// <summary>Genera los dos libros, los guarda en la carpeta de documentos del ejercicio y devuelve dónde; null si no se ha podido (ya lo ha explicado).</summary>
+    /// <summary>Genera los libros (Diario, Inventarios y, si hay actas, el de actas), los guarda en la carpeta de documentos del ejercicio y devuelve dónde; null si no se ha podido (ya lo ha explicado).</summary>
     public Func<DatosLegalizacion, Task<IReadOnlyList<FicheroGuardado>?>>? Generar { get; init; }
     /// <summary>Abre un fichero o una carpeta con el programa de Windows que le corresponde.</summary>
     public Action<string>? Abrir { get; init; }
@@ -47,8 +47,8 @@ public sealed record FicheroVM(FicheroGuardado G)
 
 /// <summary>
 /// Pantalla Contabilidad › Fin de ejercicio › Legalización de libros (contabilidad/procesos/legalizacion-libros): para el ejercicio elegido
-/// (por defecto, el último cerrado dentro de plazo) comprueba que se puede legalizar, genera <c>DIARIO_001.pdf</c> e <c>INV_CUEN_001.pdf</c>
-/// con sus huellas SHA-256, los guarda en la carpeta de documentos del ejercicio y explica cómo y dónde presentarlos. Solo lee la contabilidad.
+/// (por defecto, el último cerrado dentro de plazo) comprueba que se puede legalizar, genera <c>DIARIO_001.pdf</c>, <c>INV_CUEN_001.pdf</c> y,
+/// si hay actas de juntas del ejercicio, <c>ACTASCON_001.pdf</c> (contabilidad/procesos/libro-de-actas), con sus huellas SHA-256, los guarda en la carpeta de documentos del ejercicio y explica cómo y dónde presentarlos. Solo lee la contabilidad.
 /// </summary>
 public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
 {
@@ -82,7 +82,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña ----------
     public string Titulo => "Legalización de libros";
-    public string Ayuda => $"Libros Diario y de Inventarios y Cuentas Anuales para legalizar en el Registro Mercantil · {_ctx.RazonSocial}";
+    public string Ayuda => $"Libros Diario, de Inventarios y Cuentas Anuales y de actas para legalizar en el Registro Mercantil · {_ctx.RazonSocial}";
     public string Icono => "book";
     public bool TieneCambios => false;
     public bool GuardadoFallido => false;
@@ -143,9 +143,9 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         : _datos.Comprobaciones.Any(c => c.Gravedad == GravedadLegalizacion.Aviso) ? "AVISO" : "CORRECTA";
 
     public string TextoGenerar => _datos?.TieneErrores == true
-        ? "Genera los dos libros como borrador para revisarlos: con los errores de arriba no conviene presentarlos"
-        : $"Genera {LegalizacionLibros.FicheroDiario} (libro Diario) e {LegalizacionLibros.FicheroInventarios} (Inventarios y Cuentas Anuales) en PDF, " +
-          "con sus huellas SHA-256, los guarda en la carpeta de documentos del ejercicio («Legalización») y los enseña aquí debajo";
+        ? "Genera los libros como borrador para revisarlos: con los errores de arriba no conviene presentarlos"
+        : $"Genera {LegalizacionLibros.FicheroDiario} (libro Diario), {LegalizacionLibros.FicheroInventarios} (Inventarios y Cuentas Anuales) y, si hay actas del ejercicio, " +
+          $"{LibroActasReglas.Fichero} (libro de actas) en PDF, con sus huellas SHA-256, los guarda en la carpeta de documentos del ejercicio («Legalización») y los enseña aquí debajo";
 
     /// <summary>Los pasos para presentar los libros, con el plazo del ejercicio elegido.</summary>
     public IReadOnlyList<string> Pasos
@@ -159,7 +159,8 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
                 $"1. Genera los libros con «Generar los libros» y ábrelos para revisarlos. No los cambies ni los vuelvas a guardar: el Registro comprueba cada fichero por su huella.",
                 "2. Entra en la web del Colegio de Registradores (botón «Abrir la web del Registro») con el certificado electrónico de la sociedad o del administrador. Hay que estar dado de alta como usuario.",
                 "3. Elige la presentación telemática de libros para legalizar (desde la sede electrónica o con el programa Legalia 2, que está en «Documentación y descargas › Manuales y programas»), en el Registro Mercantil del domicilio social.",
-                $"4. Añade {LegalizacionLibros.FicheroDiario} como libro «Diario» y {LegalizacionLibros.FicheroInventarios} como «Inventarios y Cuentas Anuales», los dos del 01/01/{anio} al 31/12/{anio}. Si te pide la huella, cópiala de la tabla (clic derecho).",
+                $"4. Añade {LegalizacionLibros.FicheroDiario} como libro «Diario», {LegalizacionLibros.FicheroInventarios} como «Inventarios y Cuentas Anuales» y {LibroActasReglas.Fichero} como «Libro de Actas», " +
+                $"todos del 01/01/{anio} al 31/12/{anio}; el número del libro de actas sigue al del que legalizaste el año anterior. Si te pide la huella, cópiala de la tabla (clic derecho).",
                 $"5. Firma y envía la solicitud antes del {plazo:dd/MM/yyyy}. Guarda el justificante y, cuando llegue, la certificación de la legalización en Datos maestros › Documentos, vinculados al ejercicio {anio}.",
             ];
         }

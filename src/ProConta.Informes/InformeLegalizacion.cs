@@ -10,12 +10,14 @@ using UglyToad.PdfPig.Writer;
 namespace ProConta.Informes;
 
 /// <summary>
-/// Los dos libros de la legalización telemática (contabilidad/procesos/legalizacion-libros), en PDF con su nombre oficial:
+/// Los libros de la legalización telemática (contabilidad/procesos/legalizacion-libros), en PDF con su nombre oficial:
 /// <list type="bullet">
 /// <item><c>DIARIO_001.pdf</c>: portada y el Diario en A4 apaisado, con número de orden y número de asiento, y «Suma anterior» y «Suma y sigue» en cada página.</item>
 /// <item><c>INV_CUEN_001.pdf</c>: portada con índice, balance inicial (la apertura), balances de sumas y saldos al final de cada trimestre
 /// (el informe de contabilidad/balances/sumas-y-saldos), inventario de cierre (saldos de los grupos 1 a 5 y activos) y cuentas anuales con
 /// su memoria (el PDF de contabilidad/procesos/cuentas-anuales), sin recalcular nada.</item>
+/// <item><c>ACTASCON_001.pdf</c>: libro de actas de la junta (contabilidad/procesos/libro-de-actas): portada con el ejercicio y el índice de
+/// actas, y las páginas de cada acta tal como se firmó, en orden de fecha.</item>
 /// </list>
 /// Cada parte se convierte a PDF por separado (HTML › PDF con WebView2), se unen con PdfPig y todas las páginas llevan al pie la sociedad,
 /// el libro y el folio («Folio 3 de 120»).
@@ -232,6 +234,73 @@ public static class InformeLegalizacion
           .Append("<p style=\"font-size:11pt\">Ejercicio ").Append(ejercicio).Append("</p><table>");
         foreach (var (k, v) in datos) sb.Append("<tr><td>").Append(E(k)).Append("</td><td><b>").Append(E(v)).Append("</b></td></tr>");
         sb.Append("</table><p class=\"apagado\" style=\"margin-top:14pt;max-width:180mm\">").Append(E(nota)).Append("</p></div>");
+    }
+
+    // ---------- Libro de actas ----------
+
+    /// <summary>
+    /// Genera <c>ACTASCON_001.pdf</c> (contabilidad/procesos/libro-de-actas): una portada con la sociedad, el ejercicio con sus fechas de
+    /// apertura y cierre y el índice de actas con el folio en que empieza cada una, y después las páginas de cada acta tal como están en su PDF
+    /// (la copia firmada), todo con el pie y el folio. Las firmas digitales de cada acta se ven, pero dejan de poder verificarse por separado.
+    /// </summary>
+    /// <param name="leer">Lee el PDF de un acta (en el programa, <see cref="File.ReadAllBytes(string)"/>).</param>
+    public static FicheroLegalizacion Actas(string razonSocial, string nif, LibroActas libro, DateTime generado, Func<string, PaginaPdf, byte[]> convertir,
+        Func<string, byte[]> leer)
+    {
+        if (libro.Actas.Count == 0)
+            throw new InvalidOperationException($"No hay actas de {libro.Ejercicio}: el libro de actas no se genera, porque no se legalizan libros en blanco.");
+        var pdfs = new List<byte[]>();
+        foreach (var a in libro.Actas)
+        {
+            byte[] pdf;
+            try
+            {
+                pdf = leer(a.Ruta);
+                ContarPaginas(pdf);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException($"No puedo leer el PDF del acta «{a.Titulo}» ({a.Ruta}): {ex.Message} Comprueba que el fichero existe y no está abierto en otro programa, y vuelve a generar.", ex);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                throw new InvalidOperationException($"El fichero del acta «{a.Titulo}» ({a.Ruta}) no es un PDF que se pueda unir al libro (¿está protegido con contraseña o dañado?). " +
+                    "Guárdala de nuevo como PDF sin contraseña, adjúntala como versión nueva en Datos maestros › Documentos y vuelve a generar.", ex);
+            }
+            pdfs.Add(pdf);
+        }
+        var indice = new List<(ActaDocumento Acta, int Folio, int Paginas)>();
+        var folio = 2;  // la portada ocupa el folio 1
+        for (var i = 0; i < pdfs.Count; i++)
+        {
+            var paginas = ContarPaginas(pdfs[i]);
+            indice.Add((libro.Actas[i], folio, paginas));
+            folio += paginas;
+        }
+        var portada = convertir(HtmlPortadaActas(razonSocial, nif, libro.Ejercicio, indice, folio - 1, generado), PaginaInventarios);
+        var (contenido, total) = Foliar([portada, .. pdfs], $"{razonSocial} · NIF {nif} · Libro de actas de la Junta General {libro.Ejercicio}");
+        return new FicheroLegalizacion(LibroActasReglas.Fichero, "Libro de actas de la Junta General", contenido, total);
+    }
+
+    /// <summary>HTML de la portada del libro de actas: sociedad, ejercicio con sus fechas de apertura y cierre, número de actas y folios, e índice.</summary>
+    public static string HtmlPortadaActas(string razonSocial, string nif, int ejercicio, IReadOnlyList<(ActaDocumento Acta, int Folio, int Paginas)> indice, int folios,
+        DateTime generado)
+    {
+        var sb = new StringBuilder();
+        sb.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Libro de actas ").Append(ejercicio).Append("</title><style>").Append(Estilo)
+          .Append(".indice{margin-top:18pt}.indice td{font-size:10pt;padding:3pt 10pt 3pt 0;border-bottom:.4pt solid #ccc}</style></head><body>");
+        sb.Append("<div class=\"portada\"><h1>LIBRO DE ACTAS DE LA JUNTA GENERAL</h1><h2>").Append(E(razonSocial)).Append(" · NIF ").Append(E(nif)).Append("</h2>")
+          .Append("<p style=\"font-size:11pt\">Ejercicio social ").Append(ejercicio).Append(": fecha de apertura 01/01/").Append(ejercicio).Append(" y fecha de cierre 31/12/")
+          .Append(ejercicio).Append(" · ").Append(indice.Count).Append(indice.Count == 1 ? " acta" : " actas").Append(" · ").Append(folios).Append(" folios</p>")
+          .Append("<table class=\"indice\"><thead><tr><th class=\"n\">Nº</th><th>Fecha de la junta</th><th>Acta</th><th class=\"n\">Páginas</th><th class=\"n\">Folio</th></tr></thead><tbody>");
+        var n = 0;
+        foreach (var (acta, folio, paginas) in indice)
+            sb.Append("<tr><td class=\"n\">").Append(++n).Append("</td><td>").Append(acta.Fecha?.ToString("dd/MM/yyyy", Es)).Append("</td><td>").Append(E(acta.Titulo))
+              .Append("</td><td class=\"n\">").Append(paginas).Append("</td><td class=\"n\">").Append(folio).Append("</td></tr>");
+        sb.Append("</tbody></table><p class=\"apagado\" style=\"margin-top:14pt;max-width:180mm\">Actas de las juntas celebradas en el ejercicio, en orden de fecha, ")
+          .Append("reproducidas tal como fueron firmadas por el secretario con el visto bueno del presidente. Generado el ")
+          .Append(generado.ToString("dd/MM/yyyy HH:mm", Es)).Append(" con ProContaVF.</p></div></body></html>");
+        return sb.ToString();
     }
 
     // ---------- unir y foliar ----------

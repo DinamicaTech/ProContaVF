@@ -1,0 +1,118 @@
+using System.Globalization;
+using System.IO;
+using ProConta.Documentos;
+
+namespace ProConta.Contabilidad.Legalizacion;
+
+/// <summary>
+/// Un acta del gestor documental (tipo <c>ACTA</c>) tal como la usa el libro de actas: su fecha (la de la junta), su título, el fichero que va
+/// en el libro (la versión «Firmada» si la tiene) y si ese fichero está firmado y existe.
+/// </summary>
+/// <param name="PorClasificar">Sigue en la bandeja «Por clasificar»: no entra en el libro hasta archivarla.</param>
+/// <param name="Firmada">El fichero elegido es el firmado: una versión «Firmada», o el PDF subido a mano (ya es el definitivo).</param>
+/// <param name="Existe">El fichero está en disco.</param>
+public sealed record ActaDocumento(int IdDocumento, string Titulo, DateTime? Fecha, bool PorClasificar, string Ruta, bool Firmada, bool Existe);
+
+/// <summary>
+/// El libro de actas de la junta de un ejercicio (contabilidad/procesos/libro-de-actas): las actas archivadas con fecha de junta dentro del
+/// ejercicio, en orden de fecha, y las que no entran por estar sin fecha o por clasificar, para avisar.
+/// </summary>
+public sealed record LibroActas(int Ejercicio, IReadOnlyList<ActaDocumento> Actas, IReadOnlyList<ActaDocumento> SinFecha, IReadOnlyList<ActaDocumento> PorClasificar)
+{
+    public IReadOnlyList<ActaDocumento> SinFirmar => Actas.Where(a => !a.Firmada).ToList();
+    public IReadOnlyList<ActaDocumento> SinFichero => Actas.Where(a => !a.Existe).ToList();
+
+    /// <summary>Se puede generar el libro: hay alguna acta y todos sus ficheros están en disco.</summary>
+    public bool SePuedeGenerar => Actas.Count > 0 && Actas.All(a => a.Existe);
+}
+
+/// <summary>
+/// Reglas del libro de actas (contabilidad/procesos/libro-de-actas), sin BD: qué actas entran, qué fichero de cada una y las comprobaciones.
+/// Marco legal: Instrucción de la DGRN de 12/02/2015 (apartados séptima y octava, Anexo I): un libro por ejercicio con las actas de las juntas
+/// celebradas en él, fichero <c>ACTASCON_NNN</c>, presentado con el Diario y el de Inventarios dentro de los cuatro meses siguientes al cierre.
+/// </summary>
+public static class LibroActasReglas
+{
+    /// <summary>Nombre oficial del fichero del libro de actas de la junta (tipo «ACTASCON» del Anexo I).</summary>
+    public const string Fichero = "ACTASCON_001.pdf";
+
+    /// <summary>Tipo de documento de las actas en el gestor documental.</summary>
+    public const string TipoActa = "ACTA";
+
+    /// <summary>
+    /// El acta tal como entra en el libro: de sus versiones, la última «Firmada»; si no tiene, la vigente, que cuenta como firmada si el acta se
+    /// subió a mano (ya es el PDF definitivo) y como sin firmar si la generó el programa (contabilidad/procesos/libro-de-actas 2026-12-13).
+    /// </summary>
+    public static ActaDocumento Acta(DocumentoListado d, IReadOnlyList<VersionDocumento> versiones, Func<string, bool> existe)
+    {
+        var firmada = versiones.Where(v => string.Equals(v.Motivo, ServicioDocumentos.MotivoFirmada, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(v => v.NumeroVersion).FirstOrDefault();
+        var version = firmada ?? d.Vigente ?? versiones.OrderByDescending(v => v.NumeroVersion).FirstOrDefault();
+        var ruta = version?.RutaCompleta ?? "";
+        var esFirmada = firmada is not null || string.Equals(d.Origen, OrigenesDocumento.Manual, StringComparison.OrdinalIgnoreCase);
+        return new ActaDocumento(d.IdDocumento, d.Titulo, d.FechaDocumento?.Date, d.PorClasificar, ruta, esFirmada, ruta.Length > 0 && existe(ruta));
+    }
+
+    /// <summary>
+    /// El libro del ejercicio: las actas archivadas con fecha de junta del 1 de enero al 31 de diciembre, por fecha (a igualdad, por orden de
+    /// alta); aparte, las archivadas sin fecha y las que siguen por clasificar con fecha del ejercicio o sin fecha.
+    /// </summary>
+    public static LibroActas Libro(int ejercicio, IEnumerable<ActaDocumento> actas)
+    {
+        var lista = actas.ToList();
+        bool DelEjercicio(ActaDocumento a) => a.Fecha is { } f && f.Year == ejercicio;
+        return new LibroActas(ejercicio,
+            lista.Where(a => !a.PorClasificar && DelEjercicio(a)).OrderBy(a => a.Fecha).ThenBy(a => a.IdDocumento).ToList(),
+            lista.Where(a => !a.PorClasificar && a.Fecha is null).OrderBy(a => a.IdDocumento).ToList(),
+            lista.Where(a => a.PorClasificar && (a.Fecha is null || DelEjercicio(a))).OrderBy(a => a.IdDocumento).ToList());
+    }
+
+    private static string Lista(IEnumerable<ActaDocumento> actas, CultureInfo es) =>
+        string.Join("; ", actas.Take(6).Select(a => a.Fecha is { } f ? $"«{a.Titulo}» ({f.ToString("dd/MM/yyyy", es)})" : $"«{a.Titulo}»"))
+        + (actas.Count() > 6 ? "…" : "");
+
+    /// <summary>Las comprobaciones del libro de actas, que la pantalla enseña junto a las de los otros dos libros.</summary>
+    public static IReadOnlyList<ComprobacionLegalizacion> Comprobar(LibroActas libro)
+    {
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        var r = new List<ComprobacionLegalizacion>();
+        if (libro.Actas.Count == 0)
+            r.Add(new(GravedadLegalizacion.Aviso, $"No hay actas de juntas de {libro.Ejercicio}",
+                $"No hay en el gestor documental ningún acta con fecha de {libro.Ejercicio}: el libro de actas no se genera, porque no se legalizan libros en blanco.",
+                "La junta ordinaria se celebra cada año: sube su acta firmada en Datos maestros › Documentos, con el tipo «Acta» y la fecha de la junta, y pulsa Actualizar."));
+        else
+            r.Add(new(GravedadLegalizacion.Correcta,
+                libro.Actas.Count == 1 ? "1 acta para el libro de actas" : $"{libro.Actas.Count} actas para el libro de actas",
+                $"Por fecha de la junta: {Lista(libro.Actas, es)}."));
+        if (libro.SinFichero is { Count: > 0 } sinFichero)
+            r.Add(new(GravedadLegalizacion.Error, sinFichero.Count == 1 ? "No encuentro el fichero de un acta" : $"No encuentro el fichero de {sinFichero.Count} actas",
+                $"{Lista(sinFichero, es)}: sin ellos no se puede generar el libro de actas ({string.Join("; ", sinFichero.Take(3).Select(a => a.Ruta))}).",
+                "Ábrelas en Datos maestros › Documentos y vuelve a adjuntar su PDF con «Nueva versión…», o devuelve el fichero a su carpeta; luego pulsa Actualizar."));
+        if (libro.SinFirmar is { Count: > 0 } sinFirmar)
+            r.Add(new(GravedadLegalizacion.Aviso, sinFirmar.Count == 1 ? "Un acta va sin la copia firmada" : $"{sinFirmar.Count} actas van sin la copia firmada",
+                $"{Lista(sinFirmar, es)}: el libro llevará el acta tal como la generó el programa, sin las firmas del presidente y del secretario.",
+                "Adjunta la firmada: en Reparto de dividendos, clic derecho sobre el reparto › «Adjuntar el acta firmada…», o suéltala en la bandeja de Datos maestros › Documentos."));
+        if (libro.PorClasificar is { Count: > 0 } porClasificar)
+            r.Add(new(GravedadLegalizacion.Aviso,
+                porClasificar.Count == 1 ? "Un acta sigue por clasificar" : $"{porClasificar.Count} actas siguen por clasificar",
+                $"{Lista(porClasificar, es)}: están en la bandeja y no entran en el libro hasta archivarlas.",
+                "Archívalas en Datos maestros › Documentos, con la fecha de la junta, y pulsa Actualizar."));
+        if (libro.SinFecha is { Count: > 0 } sinFecha)
+            r.Add(new(GravedadLegalizacion.Aviso, sinFecha.Count == 1 ? "Un acta no tiene fecha" : $"{sinFecha.Count} actas no tienen fecha",
+                $"{Lista(sinFecha, es)}: el libro elige las actas por la fecha de la junta, así que estas no entran en ninguno.",
+                "Pon la fecha de la junta en Datos maestros › Documentos (detalle del documento) y pulsa Actualizar."));
+        return r;
+    }
+
+    /// <summary>
+    /// Lee las actas de la sociedad en el gestor documental (archivadas y por clasificar) con sus versiones y monta el libro del ejercicio.
+    /// </summary>
+    public static async Task<LibroActas> LeerAsync(ServicioDocumentos documentos, string idSociedad, int ejercicio)
+    {
+        var actas = new List<ActaDocumento>();
+        foreach (var estado in new[] { EstadosDocumento.Archivado, EstadosDocumento.PorClasificar })
+            foreach (var d in (await documentos.ListarAsync(idSociedad, estado)).Where(d => string.Equals(d.Tipo, TipoActa, StringComparison.OrdinalIgnoreCase)))
+                actas.Add(Acta(d, await documentos.VersionesAsync(d.IdDocumento), File.Exists));
+        return Libro(ejercicio, actas);
+    }
+}

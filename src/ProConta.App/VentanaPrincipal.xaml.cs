@@ -835,13 +835,16 @@ public partial class VentanaPrincipal : Window
             _area);
         var abrirCuentasAnuales = new ComandoDelegado(() => _cuentasAnuales.Abrir());
         // Legalización de libros (contabilidad/procesos/legalizacion-libros): DIARIO_001.pdf e INV_CUEN_001.pdf del ejercicio cerrado para el Registro
-        // Mercantil, con sus huellas e instrucciones; toma el Diario, sumas y saldos y las cuentas anuales sin recalcular. Solo lee.
+        // Mercantil, y ACTASCON_001.pdf con las actas del ejercicio (contabilidad/procesos/libro-de-actas), con sus huellas e instrucciones; toma el
+        // Diario, sumas y saldos, las cuentas anuales y las actas sin recalcular. Solo lee.
         _legalizacion = new ProConta.Contabilidad.UI.Legalizacion.ModuloLegalizacion(
             new ProConta.Contabilidad.UI.Legalizacion.ContextoLegalizacion(
                 new ProConta.Contabilidad.Legalizacion.ServicioLegalizacion(bd, async ctx =>
                     (await new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas).ListarAsync(ctx))
                         .Where(a => !a.EsAjeno && (a.FechaBaja is null || a.FechaBaja.Value.Year >= ctx.Ejercicio))
-                        .Select(a => new ProConta.Contabilidad.Legalizacion.ActivoInventario(a.Codigo, a.Nombre, a.Tipo, a.FechaCompra, a.Coste, a.Amortizado)).ToList()),
+                        .Select(a => new ProConta.Contabilidad.Legalizacion.ActivoInventario(a.Codigo, a.Nombre, a.Tipo, a.FechaCompra, a.Coste, a.Amortizado)).ToList(),
+                    // Libro de actas (contabilidad/procesos/libro-de-actas): las actas del gestor documental con fecha de junta en el ejercicio.
+                    ctx => ProConta.Contabilidad.Legalizacion.LibroActasReglas.LeerAsync(_servicioDocumentos, ctx.IdSociedad, ctx.Ejercicio)),
                 contexto.Contexto, contexto.RazonSocial, Avisar)
             {
                 Generar = GenerarLibrosLegalizacionAsync,
@@ -1109,8 +1112,9 @@ public partial class VentanaPrincipal : Window
                 "las comprobaciones del Registro (activo igual a patrimonio neto y pasivo, mismo resultado, subcuentas sin partida), las subcuentas de cada partida y el PDF de las páginas del modelo",
                 abrirCuentasAnuales, EsNieta: true),
             new OpcionNavegacion("Legalización de libros", null, true, false,
-                "Procesos contables › Fin de ejercicio › Legalización de libros: genera DIARIO_001.pdf (libro Diario con suma y sigue) e INV_CUEN_001.pdf (balance inicial, sumas y saldos " +
-                "trimestrales, inventario de cierre y cuentas anuales) del ejercicio cerrado, con sus huellas SHA-256, y explica cómo presentarlos en el Registro Mercantil antes del 30 de abril",
+                "Procesos contables › Fin de ejercicio › Legalización de libros: genera DIARIO_001.pdf (libro Diario con suma y sigue), INV_CUEN_001.pdf (balance inicial, sumas y saldos " +
+                "trimestrales, inventario de cierre y cuentas anuales) y ACTASCON_001.pdf (las actas firmadas de las juntas del año) del ejercicio cerrado, con sus huellas SHA-256, " +
+                "y explica cómo presentarlos en el Registro Mercantil antes del 30 de abril",
                 abrirLegalizacion, EsNieta: true),
             new OpcionNavegacion("Bancos", Icono("bank"), true, false,
                 "Cuentas bancarias de la sociedad: saldo según el banco y según su 572, movimientos, extractos Norma 43 importados, «Importar N43» y reversión de lotes",
@@ -1817,7 +1821,8 @@ public partial class VentanaPrincipal : Window
     }
 
     /// <summary>
-    /// Los dos libros de la legalización (contabilidad/procesos/legalizacion-libros): DIARIO_001.pdf e INV_CUEN_001.pdf, guardados por el gestor
+    /// Los libros de la legalización (contabilidad/procesos/legalizacion-libros): DIARIO_001.pdf, INV_CUEN_001.pdf y, si hay actas del ejercicio,
+    /// ACTASCON_001.pdf (contabilidad/procesos/libro-de-actas), guardados por el gestor
     /// documental en «&lt;año&gt;\Legalización\&lt;fecha-hora&gt;» (una carpeta por generación, para que los nombres oficiales no cambien),
     /// vinculados al ejercicio. Devuelve dónde han quedado; null si no se han podido generar (ya lo ha explicado).
     /// </summary>
@@ -1830,12 +1835,20 @@ public partial class VentanaPrincipal : Window
             Avisar($"Generando los libros de {d.Ejercicio} para legalizar (el Diario tiene {d.Diario.NumeroApuntes:N0} apuntes: tarda unos segundos)…");
             var diario = await Task.Run(() => ProConta.Informes.InformeLegalizacion.Diario(d.Diario, d.Generado, ConversorHtmlPdf.Compartido.Convertir));
             var inventarios = await Task.Run(() => ProConta.Informes.InformeLegalizacion.Inventarios(d, ConversorHtmlPdf.Compartido.Convertir));
+            // Libro de actas (contabilidad/procesos/libro-de-actas): solo si hay actas del ejercicio y están todos sus ficheros; si no, la pantalla ya dice por qué.
+            var actas = d.Actas is { SePuedeGenerar: true } libroActas
+                ? await Task.Run(() => ProConta.Informes.InformeLegalizacion.Actas(d.RazonSocial, d.Nif, libroActas, d.Generado, ConversorHtmlPdf.Compartido.Convertir, System.IO.File.ReadAllBytes))
+                : null;
+            if (actas is null && d.Actas is { } sinLibro)
+                Avisar(sinLibro.Actas.Count == 0
+                    ? $"El libro de actas no se genera: no hay actas con fecha de {d.Ejercicio} en Datos maestros › Documentos."
+                    : "El libro de actas no se genera: falta el fichero de alguna acta (lo explica la pantalla).");
             var anio = d.Ejercicio.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var carpeta = System.IO.Path.Combine(anio, "Legalización", DateTime.Now.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture));
             var vinculo = new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Ejercicio, d.IdSociedadEjercicio, null, $"Ejercicio {d.Ejercicio}");
             var guardados = new List<ProConta.Contabilidad.UI.Legalizacion.FicheroGuardado>();
             var borrador = d.TieneErrores ? " (borrador con errores)" : "";
-            foreach (var f in new[] { diario, inventarios })
+            foreach (var f in actas is null ? new[] { diario, inventarios } : new[] { diario, inventarios, actas })
             {
                 var g = await _servicioDocumentos.GuardarAsync(new ProConta.Documentos.SolicitudDocumento(_ejercicioTrabajo.IdSociedad, "INFORME_CONTABLE",
                     $"{f.Libro} {d.Ejercicio} para legalizar{borrador}", carpeta, f.Nombre, DateTime.Today, d.Ejercicio, "INFORME_CONTABLE", [vinculo]), f.Contenido);
@@ -1855,7 +1868,8 @@ public partial class VentanaPrincipal : Window
                 guardados.Add(new(f, ruta));
             }
             if (guardados.All(x => string.Equals(System.IO.Path.GetFileName(x.Ruta), x.Fichero.Nombre, StringComparison.OrdinalIgnoreCase)))
-                Avisar($"Libros de {d.Ejercicio} generados{borrador}: Diario {diario.Paginas} páginas e Inventarios y Cuentas Anuales {inventarios.Paginas} folios, en {System.IO.Path.GetDirectoryName(guardados[0].Ruta)}.");
+                Avisar($"Libros de {d.Ejercicio} generados{borrador}: Diario {diario.Paginas} páginas, Inventarios y Cuentas Anuales {inventarios.Paginas} folios" +
+                    (actas is null ? "" : $" y libro de actas {actas.Paginas} folios") + $", en {System.IO.Path.GetDirectoryName(guardados[0].Ruta)}.");
             return guardados;
         }
         catch (Exception ex)

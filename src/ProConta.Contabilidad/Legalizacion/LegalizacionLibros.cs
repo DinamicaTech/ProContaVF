@@ -63,7 +63,7 @@ public enum GravedadLegalizacion : byte { Correcta, Aviso, Error }
 public sealed record ComprobacionLegalizacion(GravedadLegalizacion Gravedad, string Titulo, string Detalle, string? QueHacer = null);
 
 /// <summary>
-/// Todo lo que va en los dos libros de un ejercicio: el Diario, el balance inicial (la apertura), los balances de sumas y saldos al final de
+/// Todo lo que va en los libros de un ejercicio: el Diario, el balance inicial (la apertura), los balances de sumas y saldos al final de
 /// cada trimestre, el inventario de cierre (saldos de los grupos 1 a 5 a 31/12 y los activos) y las cuentas anuales con su memoria.
 /// </summary>
 public sealed record DatosLegalizacion(
@@ -71,6 +71,9 @@ public sealed record DatosLegalizacion(
     IReadOnlyList<SaldoInventario> InventarioCierre, IReadOnlyList<ActivoInventario> Activos, CuentasAnualesPymes CuentasAnuales,
     IReadOnlyList<ApartadoMemoria> Memoria, DateTime Generado)
 {
+    /// <summary>El libro de actas de la junta del ejercicio (contabilidad/procesos/libro-de-actas); null si no se ha leído.</summary>
+    public LibroActas? Actas { get; init; }
+
     public int Ejercicio => Diario.Ejercicio;
     public string RazonSocial => Diario.RazonSocial;
     public string Nif => Diario.Nif;
@@ -187,7 +190,8 @@ public static class LegalizacionLibros
 
     /// <summary>
     /// Lo que se comprueba antes de generar: que el ejercicio esté cerrado (los libros se legalizan cerrados), que el Diario cuadre, que el
-    /// balance de sumas y saldos a 31/12 cuadre, que las cuentas anuales no tengan errores del Registro y el plazo de presentación.
+    /// balance de sumas y saldos a 31/12 cuadre, que las cuentas anuales no tengan errores del Registro, las actas del libro de actas
+    /// (<see cref="LibroActasReglas.Comprobar"/>) y el plazo de presentación.
     /// </summary>
     public static IReadOnlyList<ComprobacionLegalizacion> Comprobar(DatosLegalizacion d, DateTime hoy)
     {
@@ -231,6 +235,7 @@ public static class LegalizacionLibros
         if (d.BalanceInicial.Count == 0)
             r.Add(new(GravedadLegalizacion.Aviso, "El ejercicio no tiene asiento de apertura",
                 "El libro de Inventarios dirá que no hay balance inicial (es lo normal en el primer ejercicio de la sociedad)."));
+        if (d.Actas is { } actas) r.AddRange(LibroActasReglas.Comprobar(actas));
         var plazo = Plazo(d.Ejercicio);
         r.Add(hoy.Date > plazo
             ? new(GravedadLegalizacion.Aviso, $"Fuera de plazo desde el {plazo:dd/MM/yyyy}",
