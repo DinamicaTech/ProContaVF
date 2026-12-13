@@ -204,4 +204,57 @@ public static class MigracionesModelosTributarios
         foreach (var (id, descripcion) in filas)
             await s.EjecutarAsync("UPDATE ImpuestosSociedadesAjustes SET Linea200 = ? WHERE IdImpuestoSociedadesAjuste = ?", Linea200(descripcion), id);
     }
+
+    /// <summary>
+    /// Certificados para terceros (esquema 120; contabilidad/modelos-tributarios/certificados 2026-12-13 20:10): la tabla CertificadosTerceros, con un
+    /// registro por certificado generado (ejercicio, tipo, tercero, borrador o definitivo, cuándo se generó, los importes y su huella para saber si se ha
+    /// quedado desactualizado, el PDF en el gestor documental y el último envío por correo), y la marca Actividades.RelacionInquilinos de las actividades
+    /// cuyas facturas de alquiler entran en la relación para los inquilinos. Solo añade; marca la actividad de Locales (código LOCALES o LOCAL).
+    /// </summary>
+    public static Migracion CertificadosTerceros { get; } = new(
+        "20261213_2100_CERTIFICADOS_TERCEROS", 261213210,
+        "Certificados para terceros: los certificados generados de cada ejercicio, con su estado, sus importes, su PDF y su envío, y la marca de las actividades " +
+        "cuyas facturas de alquiler van en la relación para los inquilinos (Locales).",
+        "contabilidad/modelos-tributarios/certificados",
+        new AnadirColumna("Actividades", "RelacionInquilinos", "YESNO"),
+        new PasoPersonalizado("Marcar la actividad de Locales para la relación de alquileres facturados a inquilinos",
+            "UPDATE Actividades SET RelacionInquilinos = True WHERE UCase(Trim(Codigo)) IN ('LOCALES', 'LOCAL')",
+            // Hecho si alguna actividad ya está marcada o no hay ninguna de Locales: después la marca se pone y se quita a mano.
+            async (s, e) => e.ExisteColumna("Actividades", "RelacionInquilinos") && (
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Actividades WHERE RelacionInquilinos = True"), System.Globalization.CultureInfo.InvariantCulture) > 0 ||
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Actividades WHERE UCase(Trim(Codigo)) IN ('LOCALES', 'LOCAL')"), System.Globalization.CultureInfo.InvariantCulture) == 0),
+            (s, _) => s.EjecutarAsync("UPDATE Actividades SET RelacionInquilinos = True WHERE UCase(Trim(Codigo)) IN ('LOCALES', 'LOCAL')")),
+        new CrearTabla("CertificadosTerceros",
+            "CREATE TABLE CertificadosTerceros (IdCertificadoTercero COUNTER CONSTRAINT PK_CertificadosTerceros PRIMARY KEY, " +
+            "IdSociedadEjercicio LONG NOT NULL, Tipo BYTE NOT NULL, Nif TEXT(20) NOT NULL, Clave TEXT(10) NOT NULL, " +
+            "IdTercero LONG CONSTRAINT FK_CertificadosTerceros_Tercero REFERENCES Terceros (IdTercero), Nombre TEXT(150), " +
+            "Definitivo YESNO NOT NULL, FechaGeneracion DATETIME NOT NULL, Operador TEXT(30), Importe CURRENCY NOT NULL, Retencion CURRENCY, Huella TEXT(64) NOT NULL, " +
+            "IdDocumento LONG CONSTRAINT FK_CertificadosTerceros_Documento REFERENCES Documentos (IdDocumento), " +
+            "FechaEnvio DATETIME, IdMensajeCorreo LONG, EnviadoA TEXT(255))"),
+        new CrearIndice("CertificadosTerceros", "UX_CertificadosTerceros_Certificado",
+            "CREATE UNIQUE INDEX UX_CertificadosTerceros_Certificado ON CertificadosTerceros (IdSociedadEjercicio, Tipo, Nif, Clave)"))
+    {
+        Descripciones =
+        [
+            new("Actividades", "RelacionInquilinos", "Sus facturas de venta de alquiler entran en la relación de alquileres facturados a cada inquilino (Contabilidad › Certificados, tipo 5); al crearla, solo Locales."),
+            new("CertificadosTerceros", null, "Certificados anuales generados para los terceros (retenciones del trabajo, de profesionales, de dividendos y de alquileres, alquileres facturados a inquilinos y operaciones del 347): uno por ejercicio, tipo y tercero."),
+            new("CertificadosTerceros", "IdCertificadoTercero", "Identificador del certificado."),
+            new("CertificadosTerceros", "IdSociedadEjercicio", "Ejercicio del que certifica los importes (sin relación: SociedadesEjercicios está en el máximo de Access)."),
+            new("CertificadosTerceros", "Tipo", "Tipo: 1 retenciones del trabajo, 2 de profesionales, 3 de dividendos, 4 de alquileres, 5 alquileres facturados a inquilinos, 6 operaciones con terceros (347)."),
+            new("CertificadosTerceros", "Nif", "NIF del tercero tal como sale en el modelo o en sus facturas (sin espacios ni guiones)."),
+            new("CertificadosTerceros", "Clave", "Clave del registro dentro del tipo cuando un tercero tiene más de uno: la clave del 190 (A, E01, G01…) o del 347 (A compras, B ventas); vacía en los demás."),
+            new("CertificadosTerceros", "IdTercero", "Ficha del tercero, si se encuentra por su NIF o por su ficha de cliente; vacía si no tiene."),
+            new("CertificadosTerceros", "Nombre", "Nombre del tercero con el que se generó."),
+            new("CertificadosTerceros", "Definitivo", "Sí: generado con el modelo presentado (o, en la relación de inquilinos, con el ejercicio terminado); no: borrador, con la marca BORRADOR en el PDF."),
+            new("CertificadosTerceros", "FechaGeneracion", "Fecha y hora en que se generó la última versión del PDF."),
+            new("CertificadosTerceros", "Operador", "Operador que lo generó."),
+            new("CertificadosTerceros", "Importe", "Importe principal con el que se generó (retribución, base, dividendo, base facturada o importe anual del 347)."),
+            new("CertificadosTerceros", "Retencion", "Retención con la que se generó; vacía en el 347."),
+            new("CertificadosTerceros", "Huella", "Huella SHA-256 de todos los importes del documento: si los de ahora dan otra, el certificado está desactualizado."),
+            new("CertificadosTerceros", "IdDocumento", "PDF en el gestor documental (cada vez que se vuelve a generar es una versión nueva del mismo documento)."),
+            new("CertificadosTerceros", "FechaEnvio", "Fecha y hora del último envío por correo al tercero; vacía si no se ha enviado."),
+            new("CertificadosTerceros", "IdMensajeCorreo", "Mensaje del registro de correo enviado con el último envío (y por él, su lote)."),
+            new("CertificadosTerceros", "EnviadoA", "Direcciones a las que se envió la última vez."),
+        ],
+    };
 }

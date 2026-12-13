@@ -165,6 +165,7 @@ public static class CatalogoMigraciones
         MigracionesCompras.CentroApunteProveedor,
         MigracionesContabilidad.ReglasBalancesPgcPymesCompleto,
         MigracionesConciliacionN43.CarpetaBancos,
+        MigracionesModelosTributarios.CertificadosTerceros,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
