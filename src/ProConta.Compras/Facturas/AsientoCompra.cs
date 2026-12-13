@@ -151,7 +151,9 @@ public static class AsientoCompra
 
         var tramos = new List<TramoLibroCompra>();
         var total = f.ImporteTotal ?? 0m;
-        Anadir(cuentas.Proveedor, total, false, Componer([fra, nombre], abreviado), conProveedor: true);
+        // El apunte del proveedor lleva el centro de la factura, como el gasto: así el Mayor del proveedor lo muestra
+        // (compras/factura-compra/contabilizacion 2026-12-12). El IVA y la retención siguen sin centro.
+        Anadir(cuentas.Proveedor, total, false, Componer([fra, nombre], abreviado), conProveedor: true, centro: cuentas.IdCentroCoste);
         if ((f.ImporteRetencion ?? 0m) != 0m)
             Anadir(cuentas.Retencion, f.ImporteRetencion!.Value, false, Linea($"Retención {Pct(f.PorcentajeRetencion ?? 0m)}"));
 
