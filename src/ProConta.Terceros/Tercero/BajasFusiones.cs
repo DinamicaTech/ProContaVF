@@ -63,6 +63,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("CargosSociedad", "IdTercero", "Terceros"), ("ContactosLibresTercero", "IdTercero", "Terceros"), ("DatosContacto", "IdTercero", "Terceros"),
         ("DomiciliosTercero", "IdTercero", "Terceros"), ("PerfilesTerceros", "IdTercero", "Terceros"), ("MapasOrigenTerceros", "IdTercero", "Terceros"),
         ("HistorialTerceros", "IdTercero", "Terceros"), ("RelacionesContactos", "IdTerceroOrganizacion", "Terceros"),
+        ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"),
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
@@ -163,6 +164,15 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             usos.Add(new UsoTercero(texto, cargos));
             impedimentos.Add($"Tiene {texto} (administrador, representante…), que usan los modelos tributarios.");
             peso += cargos;
+        }
+        // Contratos de alquiler (facturacion/contratos): firma como arrendatario o avalista, o por una empresa arrendataria como representante.
+        var contratos = await N(s, "SELECT COUNT(*) FROM (SELECT DISTINCT IdContratoAlquiler FROM ContratosAlquilerPersonas WHERE IdTercero = ? OR IdTerceroRepresentante = ?)", id, id);
+        if (contratos > 0)
+        {
+            var texto = Plural(contratos, "contrato de alquiler firmado", "contratos de alquiler firmados");
+            usos.Add(new UsoTercero(texto, contratos));
+            impedimentos.Add($"Tiene {texto} (como arrendatario, avalista o representante de la empresa arrendataria).");
+            peso += contratos;
         }
         var documentos = await N(s, "SELECT COUNT(*) FROM DocumentosVinculos WHERE TipoEntidad = 'TERCERO' AND IdEntidad = ?", id);
         if (documentos > 0)
@@ -467,6 +477,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         if (rr.Operador is int or) await s.EjecutarAsync("UPDATE OperadoresSeguridad SET IdTercero = ? WHERE IdOperador = ?", buena, or);
 
         await s.EjecutarAsync("UPDATE CargosSociedad SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
+        await PasarContratosAsync(s, buena, rep);
         await s.EjecutarAsync("UPDATE MapasOrigenTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'PERSONA' AND IdDestino = ?", buena, rep);
         var documentos = (await s.ConsultarAsync("SELECT IdDocumento FROM DocumentosVinculos WHERE TipoEntidad = 'TERCERO' AND IdEntidad = ?", f => f.Entero("IdDocumento"), buena)).ToHashSet();
@@ -485,6 +496,24 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             $"{rep} {r.Nombre}".Trim(), hecho.Count == 0 ? "Sin facturas ni apuntes" : string.Join(", ", hecho));
         await s.EjecutarAsync("DELETE FROM Terceros WHERE IdTercero = ?", rep);
         await s.EjecutarAsync("UPDATE Terceros SET Version = Version + 1 WHERE IdTercero = ?", buena);
+    }
+
+    /// <summary>
+    /// Contratos de alquiler (facturacion/contratos): la buena firma donde firmaba la repetida, con el mismo papel. Si la buena ya
+    /// firma ese contrato con ese papel, la fila de la repetida sobra; si después representa a la misma ficha que firma, deja de ser
+    /// su representante. Los documentos ya generados conservan los datos con que se generaron.
+    /// </summary>
+    private static async Task PasarContratosAsync(ISesionDatos s, int buena, int rep)
+    {
+        var suyas = (await s.ConsultarAsync("SELECT IdContratoAlquiler, Papel FROM ContratosAlquilerPersonas WHERE IdTercero = ?",
+            f => $"{f.Entero("IdContratoAlquiler")}|{(f.Texto("Papel") ?? "").Trim()}", buena)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in await s.ConsultarAsync("SELECT IdContratoAlquilerPersona AS Id, IdContratoAlquiler, Papel FROM ContratosAlquilerPersonas WHERE IdTercero = ?",
+                     f => (Id: f.Entero("Id"), Clave: $"{f.Entero("IdContratoAlquiler")}|{(f.Texto("Papel") ?? "").Trim()}"), rep))
+            await s.EjecutarAsync(suyas.Add(p.Clave)
+                ? "UPDATE ContratosAlquilerPersonas SET IdTercero = ? WHERE IdContratoAlquilerPersona = ?"
+                : "DELETE FROM ContratosAlquilerPersonas WHERE IdTercero <> ? AND IdContratoAlquilerPersona = ?", buena, p.Id);
+        await s.EjecutarAsync("UPDATE ContratosAlquilerPersonas SET IdTerceroRepresentante = ? WHERE IdTerceroRepresentante = ?", buena, rep);
+        await s.EjecutarAsync("UPDATE ContratosAlquilerPersonas SET IdTerceroRepresentante = NULL WHERE IdTerceroRepresentante = IdTercero AND IdTercero = ?", buena);
     }
 
     private static readonly Func<string, ClaseCuentaRol?> ClaseCliente = t => t.Trim().ToUpperInvariant() switch
