@@ -4,6 +4,7 @@ depends_on: [plataforma/contenedor, informes/graficos, informes/ratios, contabil
 threads:
   - 2026-11-15 07:44 · Implementar la pantalla de inicio | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GEsFAruSGScKUCmRygBp3MV
   - 2026-11-18 15:10 · Completar los modelos tributarios y su pantalla | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GWW9gQjRoqJLGy11fuziWXQ
+  - 2026-12-13 13:05 · Corregir aviso de ventas pendientes antes del 1/12 | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G1eH7wxbHgiWyK8Pj5qVEu6
 ---
 ## Summary
 Pantalla de inicio (pestaña Inicio del contenedor) de la sociedad y el ejercicio de trabajo: indicadores financieros (ratios), comparativos de facturación con ejercicios anteriores y otra información útil o vistosa, más un apartado de «salud» de la contabilidad con las tareas pendientes (p. ej. cerrar un IVA trimestral) y los avisos de cosas a solucionar, cada uno con acceso directo a la pantalla que lo resuelve.
@@ -72,6 +73,7 @@ Es un borrador: el diseño está en la maqueta `sources/maquetas/Inicio/proconta
 - 2026-12-09 09:47 · Aviso de salud «Proveedores sin zona fiscal» (terceros/tercero/zona-fiscal): proveedores activos con cuenta en la empresa y sin zona; abre Datos maestros › Terceros.
 - 2026-12-09 11:40 · El aviso «Proveedores sin zona fiscal» solo cuenta los proveedores sin zona con alguna factura de compra en el ejercicio de trabajo (terceros/tercero/zona-fiscal 2026-12-09 11:40).
 - 2026-12-11 11:40 · El aviso de facturas recurrentes sin recibir abre Compras › «Facturas pendientes» en su vista «Recurrentes» (compras/facturas-pendientes-desde-banco 2026-12-11 11:40); el recuento no cambia.
+- 2026-12-13 13:05 · La tarea «Facturar las ventas pendientes antes del…» (cambio de tipo de IVA) cuenta las ventas pendientes de todos los ejercicios, y Ventas por facturar se abre por defecto filtrada por el ejercicio de trabajo, así que el propietario veía el aviso sin ver la venta (en producción, una reserva del ERP de diciembre de 2022 sin factura enlazada). Desde la salud y la agenda, «Abrir Ventas por facturar» abre la pantalla con el estado «Pendientes» y «Todos los ejercicios», sin texto, origen ni activo (`ModuloFacturacion.AbrirVentasPendientes`). El criterio del aviso no cambia.
 
 ## Hand-over
 - 2026-11-15 17:55 · Piso de las reservas del ERP asignado (facturacion/reservas 2026-11-15 17:55) en ProConta-inicio-01 (copia previa ProConta-inicio-01-antes-pisos.accdb): ya no hay fila «Sin piso asignado». Ocupación del 1/1 al 15/11: 2026, Castelldefels 133 83,4 % (266 noches), Cádiz 3 73,0 % (233) y total 78,2 % (499 de 638); 2025 a la misma fecha, 67,4 %, 63,0 % y 65,2 % (variación +16,0, +10,0 y +13,0 puntos). El total no cambia: las reservas sin piso ya contaban en él. En 2025 y 2026 no hay reservas solapadas en un mismo piso; en 2023 y 2024 sí (facturacion/reservas 2026-11-15 17:55): el cálculo suma las noches de cada reserva sin quitar las repetidas, así que un piso puede pasar del 100 % en esos meses. Octubre de 2025 sale al 12,9 % (8 noches): es lo que hay en el ERP. Captura en `C:\Docs\Codigo\ProContaVF-inicio-capturas\inicio-ocupacion-pisos.png`.
@@ -140,3 +142,5 @@ Es un borrador: el diseño está en la maqueta `sources/maquetas/Inicio/proconta
 - 2026-12-06 09:05 · Derived from norma43/integracion-con-paypal: aviso en la salud con las recargas y retiradas de PayPal sin su línea del banco o descuadradas con ella, que lleva a comprobar el cuadre.
 - 2026-12-09 09:47 · Derived from terceros/tercero/zona-fiscal: aviso en la salud con los proveedores sin zona fiscal, para elegirla a mano.
 - 2026-12-11 11:40 · Derived from compras/facturas-pendientes-desde-banco: el aviso de facturas recurrentes abre Compras › «Facturas pendientes», vista «Recurrentes».
+- 2026-12-13 12:57 · Porqué sale este aviso ? No hay ventas pendientes de facturar
+- 2026-12-13 13:04 · answer: ¿el aviso abre Ventas por facturar con sus mismas ventas? → Sí, prográmalo

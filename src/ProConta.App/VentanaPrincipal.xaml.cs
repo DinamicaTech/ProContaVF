@@ -207,7 +207,8 @@ public partial class VentanaPrincipal : Window
                 AbrirBalanceSituacion: () => _ = GenerarBalanceAsync(ProConta.Contabilidad.Balances.TipoBalance.Situacion))
             {
                 // Pantallas donde se resuelve cada elemento de la salud de la contabilidad (fase 3).
-                AbrirVentas = () => _facturacion!.AbrirVentas(),
+                // Ventas por facturar desde la salud y la agenda: las pendientes de todos los ejercicios, como cuenta el aviso.
+                AbrirVentas = () => _facturacion!.AbrirVentasPendientes(),
                 AbrirLineasN43 = () => _lineasN43!.Abrir(),
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),

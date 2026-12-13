@@ -317,6 +317,16 @@ public sealed class ModuloFacturacion
         _ = _ventas.CargarAsync();
     }
 
+    /// <summary>
+    /// Abre (o activa) Ventas por facturar con las pendientes de todos los ejercicios: lo que cuenta el aviso de Inicio de facturar
+    /// las ventas pendientes antes de un cambio de tipo de IVA (pantalla-de-inicio 2026-12-13), que no mira el ejercicio.
+    /// </summary>
+    public void AbrirVentasPendientes()
+    {
+        AbrirVentas();
+        _ventas?.MostrarPendientesDeTodosLosEjercicios();
+    }
+
     internal void VentasCerrado() => _ventas = null;
 
     /// <summary>«Ver sus facturas»: abre Facturas filtrada por la programada.</summary>
