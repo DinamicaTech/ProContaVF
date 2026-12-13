@@ -180,6 +180,21 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         Filtrar();
     }
 
+    /// <summary>
+    /// Filtros de lo que cuenta el aviso de Inicio «Facturar las ventas pendientes antes del…» (pantalla-de-inicio 2026-12-13):
+    /// ventas pendientes de todos los ejercicios, sin texto, origen ni activo. Si aún no hay ventas cargadas, la carga los respeta.
+    /// </summary>
+    internal void MostrarPendientesDeTodosLosEjercicios()
+    {
+        _texto = "";
+        _filtroEstado = OpcionesEstado[1];
+        _filtroOrigen = OpcionesOrigen.FirstOrDefault() ?? _filtroOrigen;
+        _filtroActivo = OpcionesActivo.FirstOrDefault() ?? _filtroActivo;
+        _filtroEjercicio = OpcionesEjercicio[0];
+        Avisar(nameof(Texto), nameof(FiltroEstado), nameof(FiltroOrigen), nameof(FiltroActivo), nameof(FiltroEjercicio));
+        if (_todas.Count > 0) Filtrar();
+    }
+
     private bool Cumple(FilaVentaVM f) =>
         f.Contiene(_texto)
         && (_filtroEstado.Valor switch
