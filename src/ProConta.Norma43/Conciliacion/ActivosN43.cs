@@ -41,14 +41,17 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
     private readonly ConsultaLineasN43 _consulta = new(bd);
 
-    /// <summary>Por qué no se puede usar la línea (null si se puede): una sola línea del banco, sin contabilizar ni desglosar, de un ejercicio abierto.</summary>
+    /// <summary>
+    /// Por qué no se puede usar la línea (null si se puede): una sola línea del banco, sin contabilizar ni desglosar, de un ejercicio abierto. Aparcada
+    /// en la 555 de pendientes vale (norma43/pantallas 2026-12-13 14:19): su asiento provisional se sustituye por el de la operación.
+    /// </summary>
     public static Error? Bloqueo(LineaN43 l)
     {
         ArgumentNullException.ThrowIfNull(l);
         var que = l.EsCargo ? "Compra de activo" : "Venta de activo";
         return l.EsRecibo ? new Error("ActivoN43.EsRecibo", "Esta línea es parte de un desglose.", l.Rotulo, null, "Elige la línea del banco.")
             : l.Explotada ? new Error("ActivoN43.Explotada", "Este movimiento está desglosado.", l.Rotulo, null, "Usa antes «Deshacer explosión» si hay que repetirlo.")
-            : l.IdAsiento is not null ? new Error("ActivoN43.Contabilizada", "El movimiento ya está contabilizado.", l.Rotulo, $"«{que}» genera su asiento.",
+            : !l.PendienteDeAplicar ? new Error("ActivoN43.Contabilizada", "El movimiento ya está contabilizado con su cuenta.", l.Rotulo, $"«{que}» genera su asiento.",
                 "Deshaz antes su asiento («Deshacer el asiento…») si lo generó ProContaVF, y vuelve a intentarlo.")
             : l.EjercicioCerrado ? new Error("ActivoN43.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
@@ -82,6 +85,8 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
         if ((await _consulta.LineasAsync(idSociedad, null, [idLinea])).FirstOrDefault() is not { } l)
             return ResultadoActivoN43.Fallo(new Error("ActivoN43.SinLinea", $"No encuentro el movimiento {idLinea}.", $"Movimiento {idLinea}", "Se ha revertido su extracto.", "Actualiza la lista (F5)."));
         if (Bloqueo(l) is { } b) return ResultadoActivoN43.Fallo(b);
+        // Las cuentas vivas de la línea (la 555 de pendientes, si estaba aparcada): si el asiento no se genera, vuelven a estar como estaban.
+        var previas = new List<(int Id, string? Estado)>();
         var preparado = await bd.EnTransaccionAsync(async s =>
         {
             if (await ConciliacionOperacionesInversion.OperacionAsync(s, idSociedad, idOperacion) is not { } leida)
@@ -131,6 +136,9 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
             }
             if (l.Importe != op.ImporteTotalEur)
                 texto += $" El importe de la {(op.EsCompra ? "compra" : "venta")} pasa de {op.ImporteTotalEur.ToString("N2", Es)} € al del banco, {l.Importe.ToString("N2", Es)} €.";
+            previas.AddRange(await s.ConsultarAsync(
+                "SELECT IdImputacionLineaExtractoBancario, Estado FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'",
+                f => (f.Entero("IdImputacionLineaExtractoBancario"), f.Texto("Estado")), l.Id));
             await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", l.Id);
             foreach (var (identidad, firmado, concepto) in imputaciones)
                 await s.EjecutarAsync(
@@ -148,6 +156,8 @@ public sealed class ServicioActivosN43(IBaseDatos bd, ServicioConciliacionN43 co
             await ConciliacionOperacionesInversion.DesmarcarLineaAsync(s, l.Id);
             await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Origen = ? AND Estado <> 'DESCARTADA'",
                 l.Id, OrigenActivo);
+            foreach (var (id, estado) in previas)
+                await s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = ? WHERE IdImputacionLineaExtractoBancario = ?", estado, id);
             return Resultado.Correcto();
         });
         return ResultadoActivoN43.Fallo(r.Rechazadas.GetValueOrDefault(l.Id) is { Count: > 0 } e ? e

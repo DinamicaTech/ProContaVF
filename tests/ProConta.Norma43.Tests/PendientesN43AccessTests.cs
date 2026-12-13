@@ -249,6 +249,43 @@ public sealed class PendientesN43AccessTests : IDisposable
     }
 
     [Fact]
+    public async Task El_traspaso_admite_lineas_aparcadas_en_la_555_y_sustituye_su_asiento_con_el_mismo_numero()
+    {
+        // norma43/pantallas 2026-12-13 14:19: una línea aparcada en la 555 no cuenta como contabilizada.
+        var ids = await PrepararAsync([M(4, 10, 2500m, true, "TRASPASO A CUENTA PROPIA")], [M(4, 10, 2500m, false, "TRASPASO DE CUENTA PROPIA")]);
+        var c = await ContabilizarPendientesAsync(ids[0]);
+        var numero = c.Asientos[ids[0]];
+        var acciones = AccionesLineasN43.Evaluar([await LineaAsync(ids[0]), await LineaAsync(ids[1])]);
+        Assert.Null(acciones.Traspaso);
+
+        var r = await Servicio.TraspasoAsync("T01", ids[0], ids[1], _actor);
+        Assert.Empty(r.Rechazadas);
+        Assert.Equal([ids[0]], r.Recontabilizar);
+        var c2 = await Conciliacion.ContabilizarLineasAsync("T01", ids, _actor);
+        Assert.Empty(c2.Rechazadas);
+        Assert.Equal(numero, c2.Asientos[ids[0]]);
+        Assert.Equal(0m, await SaldoAsync("5550015"));
+        Assert.Equal(0m, await SaldoAsync(ServicioLineasN43.CuentaPuentePredeterminada));
+        foreach (var a in c2.Asientos.Values)
+        {
+            var asiento = (await Motor.ObtenerAsync(a))!;
+            Assert.Equal(asiento.TotalDebe, asiento.TotalHaber);
+        }
+    }
+
+    [Fact]
+    public async Task El_traspaso_sigue_rechazando_una_linea_contabilizada_con_su_cuenta()
+    {
+        var ids = await PrepararAsync([M(4, 10, 2500m, true, "TRASPASO A CUENTA PROPIA")], [M(4, 10, 2500m, false, "TRASPASO DE CUENTA PROPIA")]);
+        Assert.Empty((await Servicio.AsignarCuentaAsync("T01", [ids[0]], _identidades["6290001"], _actor)).Rechazadas);
+        Assert.Empty((await Conciliacion.ContabilizarLineasAsync("T01", [ids[0]], _actor)).Rechazadas);
+        Assert.NotNull(AccionesLineasN43.Evaluar([await LineaAsync(ids[0]), await LineaAsync(ids[1])]).Traspaso);
+        var r = await Servicio.TraspasoAsync("T01", ids[0], ids[1], _actor);
+        Assert.NotEmpty(r.Rechazadas);
+        Assert.Equal("6290001", (await LineaAsync(ids[0])).CuentaDestino);
+    }
+
+    [Fact]
     public async Task El_traspaso_va_a_la_5729999_aunque_los_bancos_tengan_su_555_de_pendientes()
     {
         var ids = await PrepararAsync([M(4, 10, 2500m, true, "TRASPASO A CUENTA PROPIA")], [M(4, 10, 2500m, false, "TRASPASO DE CUENTA PROPIA")]);

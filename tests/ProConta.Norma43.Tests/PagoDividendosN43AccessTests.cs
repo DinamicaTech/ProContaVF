@@ -88,6 +88,57 @@ public sealed class PagoDividendosN43AccessTests : IDisposable
             "SELECT IdLineaExtractoBancario FROM LineasExtractoBancario ORDER BY OrdinalMovimiento", f => f.Entero("IdLineaExtractoBancario")))).ToArray();
     }
 
+    /// <summary>
+    /// Una línea aparcada en la 555 de pendientes de su banco no cuenta como contabilizada (norma43/pantallas 2026-12-13 14:19): el pago de
+    /// dividendos la admite y su asiento provisional se regenera con el mismo número, a la 526 del socio o, con varios, a la 555 de remesas.
+    /// </summary>
+    [Fact]
+    public async Task Un_cargo_aparcado_en_la_555_se_paga_sin_deshacer_y_su_asiento_se_regenera_con_el_mismo_numero()
+    {
+        var ids = await PrepararAsync();
+        var motor = new MotorAsientosAccess(Bd);
+        var conciliacion = new ServicioConciliacionN43(Bd, motor, new ServicioPlantillasAsiento(Bd));
+        var alta = await new CatalogoCuentasAccess(Bd).AltaAsync(_ctx, new AltaCuenta("5550015", "Pendientes aplicación banco uno"));
+        Assert.True(alta.EsCorrecto, alta.Error?.ToString());
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "UPDATE ConfiguracionesContablesCuentaBancaria SET IdIdentidadCuentaPuente = ? WHERE IdIdentidadContableBanco = ?", alta.Valor.IdIdentidadContable, _identidades["5720001"]));
+        var servicio = new ServicioLineasN43(Bd);
+        Assert.Empty((await servicio.AparcarEnPendientesAsync("T01", [ids[0], ids[1]], _actor)).Rechazadas);
+        var c = await conciliacion.ContabilizarLineasAsync("T01", [ids[0], ids[1]], _actor);
+        Assert.Empty(c.Rechazadas);
+        var aparcada = await LineaAsync(ids[1]);
+        Assert.True(aparcada.AparcadaSustituible);
+        Assert.Null(AccionesLineasN43.Evaluar([aparcada]).PagoDividendos);
+
+        // A un socio: a su 526.
+        var uno = await Remesas.PagarDividendosAsync("T01", ids[1], [new(_socios[0], 30000m)], _actor);
+        Assert.True(uno.Hecho, uno.Error?.TextoOperador());
+        Assert.Equal([ids[1]], uno.Recontabilizar);
+        var r1 = await conciliacion.ContabilizarLineasAsync("T01", uno.Recontabilizar, _actor);
+        Assert.Empty(r1.Rechazadas);
+        Assert.Equal(c.Asientos[ids[1]], r1.Asientos[ids[1]]);
+        var a1 = (await motor.ObtenerAsync(r1.Asientos[ids[1]]))!;
+        Assert.Equal(a1.TotalDebe, a1.TotalHaber);
+        Assert.Contains(a1.Apuntes, a => a.CodigoCuenta == "5260001" && a.Debe.Valor == 30000m);
+        Assert.DoesNotContain(a1.Apuntes, a => a.CodigoCuenta == "5550015");
+
+        // A dos socios: se desglosa y la línea del banco deja la 555 de pendientes por la de remesas.
+        var p = await Remesas.ProponerPagoDividendosAsync("T01", ids[0]);
+        Assert.Null(p!.Bloqueo);
+        var dos = await Remesas.PagarDividendosAsync("T01", ids[0], p.Socios.Select(s => new PagoSocio(s.IdSocio, s.ImportePropuesto)).ToList(), _actor);
+        Assert.True(dos.Hecho, dos.Error?.TextoOperador());
+        Assert.Equal([ids[0]], dos.Recontabilizar);
+        Assert.Equal("5550025", (await LineaAsync(ids[0])).CuentaDestino);
+        var r2 = await conciliacion.ContabilizarLineasAsync("T01", dos.Recontabilizar, _actor);
+        Assert.Empty(r2.Rechazadas);
+        Assert.Equal(c.Asientos[ids[0]], r2.Asientos[ids[0]]);
+        var a2 = (await motor.ObtenerAsync(r2.Asientos[ids[0]]))!;
+        Assert.Contains(a2.Apuntes, a => a.CodigoCuenta == "5550025" && a.Debe.Valor == 100000m);
+        var saldo = await Bd.EjecutarAsync(async s => await s.EscalarAsync(
+            "SELECT SUM(IIF(ImporteDebe IS NULL, 0, ImporteDebe)) - SUM(IIF(ImporteHaber IS NULL, 0, ImporteHaber)) FROM Apuntes WHERE CuentaContable = ?", "5550015"));
+        Assert.Equal(0m, saldo is null or DBNull ? 0m : Convert.ToDecimal(saldo, CultureInfo.InvariantCulture));
+    }
+
     [Fact]
     public async Task Un_cargo_a_dos_socios_al_50_se_desglosa_en_dos_lineas_con_su_526_y_se_deshace()
     {

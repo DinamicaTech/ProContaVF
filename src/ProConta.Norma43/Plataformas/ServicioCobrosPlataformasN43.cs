@@ -32,7 +32,14 @@ public sealed record PropuestaCobrosPlataformas(
 
 /// <summary>Resultado de conciliar o deshacer: cruces hechos, líneas y facturas tocadas, cruces rechazados con su motivo y avisos.</summary>
 public sealed record ResultadoCobrosPlataformas(int Cruces, IReadOnlyList<int> Lineas, IReadOnlyList<int> Facturas, IReadOnlyList<Error> Rechazados,
-    IReadOnlyList<string> Avisos);
+    IReadOnlyList<string> Avisos)
+{
+    /// <summary>
+    /// Cobros que estaban aparcados en la 555 de pendientes de su banco y han recibido la 430 (norma43/pantallas 2026-12-13 14:19): su asiento
+    /// provisional hay que regenerarlo (o sustituirlo, si era del ERP) con la conciliación.
+    /// </summary>
+    public IReadOnlyList<int> Recontabilizar { get; init; } = [];
+}
 
 /// <summary>
 /// Conciliación automática de los cobros de las plataformas de venta (norma43/conciliacion/plataformas 2026-11-25): busca los abonos de
@@ -220,19 +227,23 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
         var facturas = new List<int>();
         var rechazados = new List<Error>();
         var avisos = new List<string>();
+        var recontabilizar = new List<int>();
         foreach (var c in cruces)
         {
-            var r = await bd.EnTransaccionAsync(s => ConciliarCruceAsync(s, idSociedad, c));
+            var delCruce = new List<int>();
+            var r = await bd.EnTransaccionAsync(s => ConciliarCruceAsync(s, idSociedad, c, delCruce));
             if (r.Error is not null) { rechazados.Add(r.Error); continue; }
+            recontabilizar.AddRange(delCruce);
             hechos++;
             lineas.AddRange(c.Lineas);
             facturas.AddRange(c.Facturas);
             avisos.AddRange(r.Avisos);
         }
-        return new ResultadoCobrosPlataformas(hechos, lineas, facturas, rechazados, avisos);
+        return new ResultadoCobrosPlataformas(hechos, lineas, facturas, rechazados, avisos) { Recontabilizar = recontabilizar };
     }
 
-    private static async Task<(Error? Error, IReadOnlyList<string> Avisos)> ConciliarCruceAsync(ISesionDatos s, string idSociedad, CrucePlataforma c)
+    /// <param name="recontabilizar">Recibe los cobros aparcados en la 555 de pendientes a los que se ha puesto la 430.</param>
+    private static async Task<(Error? Error, IReadOnlyList<string> Avisos)> ConciliarCruceAsync(ISesionDatos s, string idSociedad, CrucePlataforma c, List<int> recontabilizar)
     {
         var lineas = await ServicioLineasN43.LeerAsync(s, idSociedad, c.Lineas);
         var rotulo = string.Join(", ", c.Lineas.Select(id => lineas.TryGetValue(id, out var l) ? l.Rotulo : $"Movimiento {id}"));
@@ -272,12 +283,14 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
                 await s.EjecutarAsync("INSERT INTO CobrosParcialesN43 (IdFactura, LineaN43, Importe) VALUES (?, ?, ?)", a.IdFactura, a.IdLinea, a.Importe);
         }
 
-        // La 430 de las facturas (la del cliente de la regla de venta, que comparten los huéspedes) en las líneas sin contabilizar.
+        // La 430 de las facturas (la del cliente de la regla de venta, que comparten los huéspedes) en las líneas sin contabilizar o aparcadas
+        // en la 555 de pendientes de su banco (norma43/pantallas 2026-12-13 14:19), cuyo asiento provisional se regenera después.
         var avisos = new List<string>();
         foreach (var id in c.Lineas)
         {
             var l = lineas[id];
-            if (l.IdAsiento is not null) continue;
+            var en555 = l.IdAsiento is not null && await ServicioLineasN43.AparcadaSustituibleAsync(s, l);
+            if (l.IdAsiento is not null && !en555) continue;
             var identidades = new HashSet<int?>();
             foreach (var f in c.Reparto.Where(a => a.IdLinea == id).Select(a => datos[a.IdFactura]).Distinct())
                 identidades.Add(await IdentidadClienteAsync(s, idSociedad, l.IdSociedadEjercicio ?? 0, f.IdCliente));
@@ -291,6 +304,7 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
                 "SELECT IdIdentidadContable FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", f => f.Entero("IdIdentidadContable"), id);
             if (actual.Count == 1 && actual[0] == identidad) continue;
             await ServicioLineasN43.ImputarAsync(s, l, identidad, OrigenImputacion);
+            if (en555) recontabilizar.Add(id);
         }
         return (null, avisos);
     }

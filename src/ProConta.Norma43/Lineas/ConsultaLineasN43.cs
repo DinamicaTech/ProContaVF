@@ -72,6 +72,16 @@ public sealed record LineaN43(
     /// <summary>Aparcada en la 555 y contabilizada: el banco está cuadrado, pero falta su cuenta buena.</summary>
     public bool AparcadaContabilizada => EnPendientes && IdAsiento is not null;
 
+    /// <summary>
+    /// Aparcada en la 555 con un asiento provisional que se puede sustituir (norma43/pantallas 2026-12-13 14:19): el de ProContaVF, o el del ERP
+    /// «de banco limpio» y solo suyo. No cuenta como contabilizada: las acciones que le ponen su cuenta buena (pago de dividendos, compra o
+    /// venta de activo, traspaso, remesas y devoluciones, cobros de plataformas) la admiten y regeneran o sustituyen ese asiento.
+    /// </summary>
+    public bool AparcadaSustituible => AparcadaContabilizada && (AsientoPropio || BloqueoDeshacerErp is null && LineasMismoAsiento.Count == 0);
+
+    /// <summary>Sin asiento, o con el asiento provisional de la 555 (<see cref="AparcadaSustituible"/>): la línea admite que se le ponga su cuenta.</summary>
+    public bool PendienteDeAplicar => IdAsiento is null || AparcadaSustituible;
+
     /// <summary>La desglosa un extracto ficticio de recibos (remesa o devolución explotada).</summary>
     public bool Explotada => IdExtractoDesglose is not null;
 

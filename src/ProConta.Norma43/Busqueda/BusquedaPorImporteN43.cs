@@ -308,9 +308,10 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd, ServicioConciliacionN43
                 }
                 if (hechasLinea > 0) cambiadas.Add(id);
 
-                // Cuenta del tercero, si el movimiento no está contabilizado o lo está por ProContaVF solo contra la 555 de pendientes de su banco
-                // (norma43/busqueda-por-importe 2026-12-06 09:00); esa se mira aunque no cambie ningún enlace.
-                var en555 = l.IdAsiento is not null && await EnPendientesAsync(s, l);
+                // Cuenta del tercero, si el movimiento no está contabilizado o está aparcado en la 555 de pendientes de su banco
+                // (norma43/busqueda-por-importe 2026-12-06 09:00; también si el asiento de la 555 es del ERP, norma43/pantallas 2026-12-13 14:19);
+                // esa se mira aunque no cambie ningún enlace.
+                var en555 = l.IdAsiento is not null && await ServicioLineasN43.AparcadaSustituibleAsync(s, l);
                 if (l.IdAsiento is not null && !en555) continue;
                 if (hechasLinea == 0 && !en555) continue;
                 var enlazadasLinea = await EnlazadasAsync(s, id);
@@ -351,15 +352,6 @@ public sealed class BusquedaPorImporteN43(IBaseDatos bd, ServicioConciliacionN43
     }
 
     /// <summary>¿Lleva la línea solo la 555 de pendientes de su banco (la de «Contabilizar pendientes») y su asiento es de ProContaVF?</summary>
-    private static async Task<bool> EnPendientesAsync(ISesionDatos s, ServicioLineasN43.LineaEscritura l)
-    {
-        if (!l.AsientoPropio || l.IdCuentaBancaria is not int cb) return false;
-        if (await CuentaPendientesN43.IdentidadAsync(s, cb, l.FechaMovimiento) is not int pend) return false;
-        var actuales = await s.ConsultarAsync(
-            "SELECT IdIdentidadContable FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", f => f.Entero("IdIdentidadContable"), l.Id);
-        return actuales.Count > 0 && actuales.All(i => i == pend);
-    }
-
     /// <summary>Por qué no se enlaza nada con la línea (null si se puede): las contabilizadas, también las del ERP, sí se enlazan.</summary>
     internal static Error? BloqueoEnlace(ServicioLineasN43.LineaEscritura l) =>
         l.IdAsiento is not null && !l.AsientoPropio ? null : ServicioLineasN43.Bloqueo(l);

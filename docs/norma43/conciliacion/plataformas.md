@@ -20,6 +20,7 @@ Validado por el propietario el 2026-12-02.
 - 2026-11-25 15:21 · Alcance (propietario P2): todo 2026; el propietario volverá a emitir las facturas de 2026 como nominales. El periodo es el de los ejercicios marcados en la pantalla (reservas con entrada desde 90 días antes).
 - 2026-11-25 15:21 · Deshacer («Quitar el cobro de la reserva»): quita el cobro de las facturas de reservas de plataforma de las líneas seleccionadas y de todo su cruce (los demás trozos de la misma factura y las demás facturas del mismo cobro), todo o nada; no toca la cuenta de las líneas ni sus asientos, ni los recibos de remesas.
 - 2026-12-02 08:48 · Validado por el propietario («Ok, probado.», PR #171): pasa a estable.
+- 2026-12-13 14:19 · Cobros aparcados en la 555 de pendientes (norma43/pantallas 2026-12-13 14:19): reciben la 430 como los que no tienen asiento; `ResultadoCobrosPlataformas.Recontabilizar` los devuelve y la pantalla regenera su asiento con el mismo número (o sustituye el del ERP). Los contabilizados con otra cuenta siguen sin tocarse.
 
 ## Requirements
 - 2026-11-25 13:53 · ¿Puedes revisar si hay alguna forma fácil de casar las reservas con las líneas N43?
@@ -29,3 +30,4 @@ Validado por el propietario el 2026-12-02.
 - 2026-11-25 15:21 · P1. a)
 - 2026-11-25 15:21 · P2. Todo el 2026 (desharé las facturas creadas y las emitiré todas de nuevo ya nominales)
 - 2026-11-25 15:46 · Cuando acabes, fusiona y actualiza ProConta de producción para probar todos los cambios.
+- 2026-12-13 14:19 · Derived from norma43/pantallas: «Conciliar plataformas» pone la 430 también a los cobros aparcados en la 555 de pendientes de su banco (asiento de ProContaVF o del ERP «de banco limpio» y solo suyo) y regenera o sustituye su asiento provisional.

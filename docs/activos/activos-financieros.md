@@ -56,6 +56,7 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-27 13:40 · Resultado del ejercicio y menú (propietario 2026-11-27 «Ok, adelante con todo»): en el listado de Activos el resultado del ejercicio de un activo financiero es lo ganado o perdido en el año: el resultado de sus ventas del año más lo que ha subido o bajado su plusvalía latente desde el 31/12 anterior (hoy, si el año está en curso); las compras y las ventas no cuentan como ganancia y sin cotización solo cuentan las ventas. Sus columnas de ingresos y gastos contables quedan vacías. La opción «Activos financieros» de Datos maestros desaparece: la cartera se abre con el botón «Activos financieros» del listado de Activos.
 - 2026-11-29 12:35 · Selección en la cartera (usabilidad 2026-11-29 12:35): la tabla «Rentabilidad por activo» no tiene casilla; selección normal de Windows (clic, Ctrl+clic, Mayús+clic, flechas, Ctrl+A). Los gráficos (rentabilidad, comparativa e invertido y valor) muestran los activos seleccionados que cotizan y, sin selección (Esc), todos los que se ven en la tabla; una fila de lote cuenta como su activo. Un punto con el color de la línea sustituye a la casilla. Sustituye en eso a «casilla y clic de fila para verlo o no en los gráficos» de las decisiones anteriores.
 - 2026-11-29 16:52 · Integraciones › «Cotizaciones · EODHD» lleva arriba la banda del estado de la conexión, y su acción «Probar la clave» se llama ahora «Probar la conexión» (plataforma/mantenimiento/estado-conexion-integraciones 2026-11-29 16:52). La clave guardada y la prueba no cambian.
+- 2026-12-13 14:19 · Conciliar con el banco una línea aparcada en la 555 de pendientes (norma43/pantallas 2026-12-13 14:19): `ServicioActivosN43.Bloqueo` la admite; su asiento se regenera con el mismo número (o se sustituye el del ERP) con las cuentas del activo. Si el asiento no se puede generar, la línea recupera su 555 y la operación queda sin conciliar.
 
 ## Requirements
 - 2026-11-11 18:20 · Q1. Ok, importamos todo excepto ETFs, que quedan en Creative Lab para una segunda fase
@@ -110,6 +111,7 @@ Alta por ISIN, «Nueva compra…», cambio del coste del lote y «Vender…» a 
 - 2026-11-27 13:24 · Para los activos financieros, aparece '0' como resultado 2026
 - 2026-11-27 13:35 · Ok, adelante con todo
 - 2026-11-29 12:35 · Derived from usabilidad: la cartera selecciona como Windows, sin casilla, y los gráficos siguen a la selección (sin selección, todos).- 2026-11-29 16:52 · Derived from plataforma/mantenimiento/estado-conexion-integraciones: Integraciones › «Cotizaciones · EODHD» muestra arriba el estado de la conexión, y «Probar la clave» pasa a llamarse «Probar la conexión».
+- 2026-12-13 14:19 · Derived from norma43/pantallas: «Compra de activo…» y «Venta de activo…» admiten una línea aparcada en la 555 de pendientes de su banco (asiento de ProContaVF o del ERP «de banco limpio» y solo suyo) sin pedir «Deshacer el asiento…»: su asiento provisional se sustituye por el de la operación.
 
 ## Acceptance criteria
 
