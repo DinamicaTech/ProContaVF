@@ -866,13 +866,16 @@ public partial class VentanaPrincipal : Window
                         .Where(a => !a.EsAjeno && (a.FechaBaja is null || a.FechaBaja.Value.Year >= ctx.Ejercicio))
                         .Select(a => new ProConta.Contabilidad.Legalizacion.ActivoInventario(a.Codigo, a.Nombre, a.Tipo, a.FechaCompra, a.Coste, a.Amortizado)).ToList(),
                     // Libro de actas (contabilidad/procesos/libro-de-actas): las actas del gestor documental con fecha de junta en el ejercicio.
-                    ctx => ProConta.Contabilidad.Legalizacion.LibroActasReglas.LeerAsync(_servicioDocumentos, ctx.IdSociedad, ctx.Ejercicio)),
+                    ctx => ProConta.Contabilidad.Legalizacion.LibroActasReglas.LeerAsync(_servicioDocumentos, ctx.IdSociedad, ctx.Ejercicio, PaginasPdf)),
                 contexto.Contexto, contexto.RazonSocial, Avisar)
             {
                 Generar = GenerarLibrosLegalizacionAsync,
                 Abrir = ruta => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true }),
                 AbrirCierre = () => _cierreEjercicio.Abrir(),
                 AbrirCuentasAnuales = () => _cuentasAnuales.Abrir(),
+                AnadirActa = AnadirActaAsync,
+                VistaPreviaActas = VistaPreviaActasAsync,
+                VerDocumento = (id, porClasificar) => _documentos.AbrirDocumento(id, porClasificar),
             },
             _area);
         var abrirLegalizacion = new ComandoDelegado(() => _legalizacion.Abrir());
@@ -1835,6 +1838,70 @@ public partial class VentanaPrincipal : Window
             if (ex is not InvalidOperationException and not System.IO.IOException) detalles.Add($"Detalle técnico: {ex.GetType().Name}");
             ServicioMensajes.Preguntar(this, "No he podido generar el PDF de las cuentas anuales", ex.Message, detalles,
                 new OpcionMensaje("Cerrar", "Vuelve a la pantalla; pulsa otra vez «Generar PDF…» para reintentarlo", Principal: true, Cancelar: true));
+        }
+        finally
+        {
+            Cursor = anterior;
+        }
+    }
+
+    /// <summary>Páginas de un PDF para la tabla del libro de actas; null si no se puede leer (la generación ya explicará por qué).</summary>
+    private static int? PaginasPdf(string ruta)
+    {
+        try
+        {
+            return ProConta.Informes.InformeLegalizacion.ContarPaginas(System.IO.File.ReadAllBytes(ruta));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// «Añadir acta…» de la legalización (contabilidad/procesos/libro-de-actas 2026-12-13 19:30): el PDF firmado elegido se copia al gestor
+    /// documental como Acta de origen manual (cuenta como firmada), en «&lt;año de la junta&gt;\Actas», con la fecha de la junta y vinculado a la empresa.
+    /// </summary>
+    private async Task<bool> AnadirActaAsync(int ejercicio)
+    {
+        if (ProConta.Contabilidad.UI.Legalizacion.DialogoActa.ElegirPdf(this) is not { } ruta) return false;
+        if (ProConta.Contabilidad.UI.Legalizacion.DialogoActa.Pedir(this, ruta, ejercicio) is not { } datos) return false;
+        var contenido = await System.IO.File.ReadAllBytesAsync(ruta);
+        var idSociedad = _ejercicioTrabajo.IdSociedad;
+        var r = await _servicioDocumentos.GuardarAsync(new ProConta.Documentos.SolicitudDocumento(idSociedad, ProConta.Contabilidad.Legalizacion.LibroActasReglas.TipoActa,
+            datos.Titulo, ProConta.Contabilidad.Legalizacion.LibroActasReglas.Subcarpeta(datos.Fecha), System.IO.Path.GetFileName(ruta), datos.Fecha, datos.Fecha.Year,
+            ProConta.Documentos.OrigenesDocumento.Manual, [ProConta.Documentos.ServicioDocumentos.Empresa(idSociedad, _razonSocial)]), contenido);
+        if (!r.EsCorrecto)
+        {
+            ServicioMensajes.Preguntar(this, "No he podido añadir el acta", r.Error!.TextoOperador(), null,
+                new OpcionMensaje("Cerrar", "Vuelve a la pantalla; revisa la carpeta de documentos de la empresa en Parámetros y tablas › Empresas y pulsa otra vez «Añadir acta…»", Principal: true, Cancelar: true));
+            return false;
+        }
+        Avisar(datos.Fecha.Year == ejercicio
+            ? $"Acta «{datos.Titulo}» añadida en {r.Valor.RutaCompleta}: entra en el libro de actas de {ejercicio}."
+            : $"Acta «{datos.Titulo}» añadida en {r.Valor.RutaCompleta}: por su fecha va al libro de actas de {datos.Fecha.Year}, no al de {ejercicio}.");
+        return true;
+    }
+
+    /// <summary>Vista previa del libro de actas: lo genera en una carpeta temporal y lo abre, sin guardarlo en Legalización ni en el gestor documental.</summary>
+    private async Task VistaPreviaActasAsync(ProConta.Contabilidad.Legalizacion.DatosLegalizacion d)
+    {
+        if (d.Actas is not { SePuedeGenerar: true } libro) return;
+        var anterior = Cursor;
+        Cursor = Cursors.Wait;
+        try
+        {
+            var f = await Task.Run(() => ProConta.Informes.InformeLegalizacion.Actas(d.RazonSocial, d.Nif, libro, DateTime.Now, ConversorHtmlPdf.Compartido.Convertir, System.IO.File.ReadAllBytes));
+            var carpeta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ProContaVF", "VistaPrevia", DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+            System.IO.Directory.CreateDirectory(carpeta);
+            var ruta = System.IO.Path.Combine(carpeta, $"Vista previa libro de actas {d.Ejercicio}.pdf");
+            await System.IO.File.WriteAllBytesAsync(ruta, f.Contenido);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or ErrorMotorPdf or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            ServicioMensajes.Preguntar(this, "No he podido preparar la vista previa del libro de actas", ex.Message, null,
+                new OpcionMensaje("Cerrar", "Vuelve a la pantalla; revisa la tabla «Libro de actas» y pulsa otra vez «Vista previa»", Principal: true, Cancelar: true));
         }
         finally
         {
