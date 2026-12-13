@@ -26,6 +26,7 @@ Cuentas de correo por sociedad y ejercicio, transporte SMTP con evidencia por de
 - 2026-11-11 10:46 · Validado por el propietario con la cuenta de pruebas (correo recibido): el nodo deja de ser borrador.
 - 2026-11-16 14:05 · En la copia de pruebas (Configuracion.EntornoPruebas) no sale ningún mensaje sin desvío: queda Fallido con el motivo y cómo poner el desvío (plataforma/entorno-pruebas).
 - 2026-12-02 19:34 · Derived from facturacion/pantallas: un mensaje puede tener varios orígenes (varias facturas en un correo). `MensajeNuevo.OrigenesAdicionales`; con alguno, `EncolarAsync` guarda todos (también el primero, que sigue en MensajesCorreo) en la tabla nueva OrigenesMensajeCorreo (migración 20261202_1940_CORREO_VARIOS_ORIGENES); el registro filtrado por origen encuentra el mensaje por cualquiera de ellos y el reenvío los copia.
+- 2026-12-13 20:50 · Origen «CERTIFICADO»: contabilidad/modelos-tributarios/certificados envía un correo por tercero con sus documentos por `EnviarLoteAsync` (lote «Certificados <año>»); cada documento es un origen del mensaje y la pantalla anota la fecha de envío cuando el mensaje queda aceptado.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 22 RF-COR-04..07: cuentas y secretos, coordinador saliente, reintento/reenvío, no duplicar transporte
