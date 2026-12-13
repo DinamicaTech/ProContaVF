@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bancos · importar N43 pendientes</title>
+<meta name="claude:search" content="Maqueta de una pantalla de escritorio de contabilidad para importar extractos bancarios Norma 43 desde una carpeta de trabajo. Enseña las cuentas bancarias, los ficheros pendientes de importar, los ya importados y los huecos entre extractos cuando el saldo inicial no casa con el saldo final anterior. Se puede probar el barrido de la carpeta y la importación de todos los pendientes con datos ficticios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#14213A;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;--f-disp:"Bricolage Grotesque","IBM Plex Sans",sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.work{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
+.rail{padding:8px;display:flex;flex-direction:column;gap:2px}
+.rail h2{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 8px 4px}
+.rail button{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:2px 8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:13.5px}
+.rail button:hover{background:var(--bg2)}
+.rail button[aria-pressed=true]{background:var(--act);font-weight:600;box-shadow:inset 3px 0 0 var(--or2)}
+.rail button .n{color:var(--mut);font:500 12px var(--f-mono)}
+.rail button .e{grid-column:2/4;color:var(--mut);font:400 12px var(--f-mono)}
+.dot{width:10px;height:10px;border-radius:50%}
+.rail .hint{padding:8px;margin-top:6px;border-top:1px solid var(--ln)}
+@media (max-width:760px){.rail{flex-direction:row;flex-wrap:wrap}.rail h2,.rail .hint{width:100%}.rail button{width:auto}}
+.filters{display:flex;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.inp.w-date{width:8.6em}.inp.w-q{width:16em;max-width:100%}
+.tw{overflow:auto;height:40vh;min-height:240px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:20em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.s-falta{background:var(--redb);color:var(--red)}.s-prob{background:var(--ambb);color:var(--amb)}
+.s-enc{background:var(--blueb);color:var(--blue)}.s-no{background:var(--ln2);color:var(--txt2)}
+.d-falta{background:var(--red)}.d-prob{background:var(--or2)}.d-enc{background:var(--blue)}.d-no{background:var(--mut2)}.d-all{background:var(--ink)}
+.tag{font-size:11px;color:var(--pur);background:var(--purb);border-radius:4px;padding:0 5px;margin-left:6px}
+.en{font-size:12px;color:var(--mut)}
+.conf{display:inline-block;width:46px;height:6px;background:var(--ln2);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--ink)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .selinfo{margin-left:auto;color:var(--blue)}.foot .selinfo b{color:var(--blue)}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-disp);margin:0}
+.ficha .body{padding:6px 14px 14px}
+.cols{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(260px,1fr) minmax(260px,1.1fr);gap:12px 22px;align-items:start}
+@media (max-width:1050px){.cols{grid-template-columns:minmax(0,1fr)}}
+.ficha h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0 0 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.raw{font:12px/1.5 var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--txt2)}
+.raw mark{background:var(--ambb);color:var(--amb);border-radius:3px;padding:0 2px}
+.sig{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.sig li{display:grid;grid-template-columns:3.2em 1fr;gap:8px}
+.sig b{font:600 12px var(--f-mono);text-align:right}
+.sig .p{color:var(--red)}.sig .m{color:var(--green)}.sig .z{color:var(--mut)}
+.score{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}
+.score .bar{flex:1;height:8px;border-radius:4px;background:var(--ln2);overflow:hidden}.score .bar i{display:block;height:100%}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue);margin:0 0 8px}
+.note.w{background:var(--ambb);color:var(--amb)}.note.g{background:var(--ln2);color:var(--txt2)}
+.hint{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:300px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.ov{position:fixed;inset:0;background:rgba(20,33,58,.35);display:grid;place-items:center;z-index:60;padding:16px}
+.dlg{background:var(--card);border-radius:12px;width:min(560px,100%);box-shadow:0 18px 48px rgba(20,33,58,.3);max-height:90vh;overflow:auto}
+.dlg header{padding:14px 18px 6px}.dlg header h2{font:600 17px var(--f-disp);margin:0}
+.dlg .b{padding:6px 18px 12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.dlg footer{padding:10px 18px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--ln)}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;cursor:pointer}
+.opt input{margin-top:3px}
+.opt small{display:block;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+
+/* Maqueta Bancos: carpeta de trabajo, pendientes y continuidad de saldos. Tokens comunes de las maquetas del proyecto. */
+.tw{height:auto;max-height:34vh;min-height:0}
+.tw.low{max-height:44vh}
+.folder{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:9px 14px;font-size:13px}
+.folder .path{font:500 12.5px var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:6px;padding:3px 8px;overflow-wrap:anywhere}
+.folder .sp{margin-left:auto}
+.alert{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:10px;padding:9px 14px;font-size:13.5px;background:var(--ambb);color:var(--amb);border:1px solid var(--or)}
+.alert.ok{background:var(--greenb);color:var(--green);border-color:var(--greenb)}
+.alert b{font-variant-numeric:tabular-nums}
+.alert .sp{margin-left:auto}
+.s-ok{background:var(--greenb);color:var(--green)}.s-pend{background:var(--ambb);color:var(--amb)}.s-err{background:var(--redb);color:var(--red)}.s-gris{background:var(--ln2);color:var(--txt2)}.s-azul{background:var(--blueb);color:var(--blue)}
+tr.gap td{background:var(--redb);color:var(--red);white-space:normal;max-width:none;font-size:12.5px}
+tr.gap td b{font-variant-numeric:tabular-nums}
+tr.pend td{background:var(--bg2)}
+td.bad{color:var(--red);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--inb);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:5px 12px;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:var(--white)}
+.sech{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--ln)}
+.sech h2{font:600 16px var(--f-disp);margin:0}
+.sech .sp{margin-left:auto}
+.cov{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;padding:10px 14px 4px}
+.cov div{border-radius:5px;padding:4px 2px;text-align:center;font-size:11.5px;font-weight:500}
+.c-ok{background:var(--greenb);color:var(--green)}.c-pend{background:var(--ambb);color:var(--amb);outline:1px dashed var(--or2);outline-offset:-1px}
+.c-falta{background:var(--red);color:var(--white)}.c-curso{background:var(--blueb);color:var(--blue)}.c-nada{background:var(--ln2);color:var(--mut2)}
+.leg{display:flex;gap:6px 14px;flex-wrap:wrap;padding:2px 14px 10px;font-size:12px;color:var(--mut)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.chk{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;border:1px solid var(--ln);border-radius:8px;padding:7px 10px;cursor:pointer}
+.chk small{grid-column:2/4;color:var(--mut)}
+.chk .m{font:500 12px var(--f-mono);color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="demo gut"><b>MAQUETA v1</b> 13/12/2026 · Bancos › «Importar movimientos» · datos ficticios · «hoy» es el domingo 13/12/2026 · clic derecho sobre una fila abre el menú <button class="btn sm" id="bReset" style="margin-left:auto;color:var(--ink)">Restablecer la maqueta</button></div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="true">Bancos</button><button class="tab" role="tab" aria-selected="false">Líneas N43</button></div>
+<main class="gut">
+  <div class="ph">
+    <h1>Bancos</h1>
+    <span class="sub">Cuentas bancarias, sus extractos Norma 43 y lo que queda por importar de la carpeta de trabajo</span>
+    <span class="sp"></span>
+    <button class="btn" id="bPay" title="Descarga los movimientos de PayPal por su conexión (como hoy)">Descargar PayPal…</button>
+    <button class="btn" id="bUno" title="Elige un fichero Norma 43 de cualquier sitio e impórtalo (como hoy). Se guarda además una copia en la carpeta de trabajo">Importar un fichero…</button>
+    <button class="btn pri" id="bTodos" title="Importa de una vez todos los ficheros Norma 43 de la carpeta de trabajo que aún no están importados"></button>
+  </div>
+
+  <div class="card folder">
+    <span class="hint">Carpeta de trabajo</span>
+    <span class="path" title="Aquí están todos los ficheros Norma 43 del ejercicio. Los que llegan por correo a ProConta se guardan aquí también">D:\SynologyBox\SynologyDrive\2026\Bancos</span>
+    <button class="btn sm" id="bCarp" title="Abre la carpeta de trabajo en el Explorador de Windows">Abrir carpeta</button>
+    <button class="btn sm" id="bCamb" title="La carpeta se guarda en Parámetros y tablas › Ejercicios, una por ejercicio">Cambiar…</button>
+    <span class="sp"></span>
+    <span class="hint" id="barrido"></span>
+    <button class="btn sm" id="bBarr" title="Vuelve a leer la carpeta de trabajo y compara cada fichero con lo importado. También se hace solo al abrir la pantalla">Comprobar carpeta</button>
+  </div>
+
+  <div class="alert" id="alerta"></div>
+
+  <div class="card">
+    <div class="tw"><table id="tCuentas"><thead><tr>
+      <th>Banco</th><th>Cuenta</th><th>Cuenta contable</th><th class="num">Saldo banco</th><th>A fecha</th><th class="num">Saldo contable</th><th class="num">Diferencia</th><th class="num">Movim.</th><th title="Hasta qué día hay extractos importados sin huecos">Importado hasta</th><th class="num" title="Ficheros de la carpeta de trabajo de esta cuenta que aún no están importados">Pendientes</th><th title="Tramos sin extracto: el saldo inicial de un extracto no casa con el saldo final del anterior">Huecos</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <div class="sech">
+      <div class="seg" role="group" aria-label="Qué se ve abajo">
+        <button id="vCuenta" aria-pressed="true" title="Los extractos de la cuenta elegida arriba, por orden de fechas: importados, pendientes de la carpeta y huecos">Extractos de la cuenta</button>
+        <button id="vCarpeta" aria-pressed="false" title="Todos los ficheros de la carpeta de trabajo, de todas las cuentas, con su situación">Carpeta de trabajo</button>
+      </div>
+      <h2 id="tit"></h2>
+      <span class="sp"></span>
+      <div class="seg" id="filtros" role="group" aria-label="Filtro de ficheros"></div>
+    </div>
+    <div id="cobertura"></div>
+    <div class="tw low"><table id="tAbajo"><thead></thead><tbody></tbody></table></div>
+    <div class="foot" id="pie"></div>
+  </div>
+  <p class="hint">Qué cambia respecto a la pantalla de hoy: la franja de la carpeta de trabajo, el aviso, las columnas «Importado hasta», «Pendientes» y «Huecos», el botón «Importar pendientes», los ficheros pendientes y los huecos dentro de la lista de extractos, y la vista «Carpeta de trabajo». El resto (saldos, «Revertir lote…», «Abrir el fichero original», «Editar cuenta…», incidencias del lote) sigue igual.</p>
+</main>
+<div id="capa"></div>
+<script>
+const HOY='2026-12-13';
+const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
+const f=d=>d?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+const dia=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+function inicial(){return{
+ cuentas:[
+  {id:1,nombre:'Banco Levante · Corriente',ccc:'9001 0001 0012345678',contable:'5720015 · Banco Levante',saldoContable:21840.55},
+  {id:2,nombre:'Banco Norte · Corriente',ccc:'9002 0420 0098765432',contable:'5720011 · Banco Norte',saldoContable:8112.40},
+  {id:3,nombre:'Caja Rural del Sur · Ahorro',ccc:'9003 0007 0055501234',contable:'5720018 · Caja Rural del Sur',saldoContable:15300.00}],
+ // ext: extractos (un fichero puede traer uno); imp = fecha de importación (vacío = pendiente en la carpeta)
+ ext:[
+  ...[['01','31',31,10250.10,11020.44],['02','28',27,11020.44,9870.02],['03','31',35,9870.02,12411.90],['04','30',29,12411.90,13002.15],['05','31',33,13002.15,12240.80],['06','30',30,12240.80,14118.36],['07','31',28,14118.36,13560.07],['08','31',19,13560.07,15022.61],['09','30',34,15022.61,16480.22]].map((r,i)=>({c:1,d:`2026-${r[0]}-01`,h:`2026-${r[0]}-${r[1]}`,fich:`BLEV_2026${r[0]}.n43`,org:i%3?'Carpeta':'Correo',mov:r[2],si:r[3],sf:r[4],imp:`2026-${String(i+2).padStart(2,'0')}-03`})),
+  {c:1,d:'2026-10-01',h:'2026-10-31',fich:'BLEV_202610.n43',org:'Carpeta',mov:36,si:16480.22,sf:7514.89,imp:''},
+  {c:1,d:'2026-11-01',h:'2026-11-30',fich:'BLEV_202611.n43',org:'Correo',mov:32,si:7514.89,sf:9120.47,imp:'2026-12-02'},
+  {c:1,d:'2026-12-01',h:'2026-12-11',fich:'BLEV_20261211.n43',org:'Carpeta',mov:14,si:9120.47,sf:21840.55,imp:''},
+  ...[['01','31',12,4100.00,4388.12],['02','28',9,4388.12,5010.90],['03','31',14,5010.90,4770.31],['04','30',11,4770.31,5522.76],['05','31',13,5522.76,6004.18],['06','30',10,6004.18,6390.55],['07','31',12,6390.55,7011.02],['08','31',8,7011.02,7240.60],['09','30',15,7240.60,7802.33],['10','31',13,7802.33,8301.74]].map((r,i)=>({c:2,d:`2026-${r[0]}-01`,h:`2026-${r[0]}-${r[1]}`,fich:`norte-${r[0]}-2026.txt`,org:'Carpeta',mov:r[2],si:r[3],sf:r[4],imp:`2026-${String(i+2).padStart(2,'0')}-05`})),
+  {c:2,d:'2026-11-01',h:'2026-11-15',fich:'norte-11a-2026.txt',org:'Carpeta',mov:6,si:8301.74,sf:8450.10,imp:'2026-11-17'},
+  {c:2,d:'2026-12-01',h:'2026-12-10',fich:'norte-12a-2026.txt',org:'Correo',mov:5,si:7990.85,sf:8112.40,imp:'2026-12-11'},
+  ...[['01-01','03-31',9,15000.00,15120.00],['04-01','06-30',7,15120.00,15210.00],['07-01','09-30',8,15210.00,15300.00]].map((r,i)=>({c:3,d:'2026-'+r[0],h:'2026-'+r[1],fich:`rural_${i+1}T_2026.n43`,org:'Carpeta',mov:r[2],si:r[3],sf:r[4],imp:`2026-${['04','07','10'][i]}-06`})),
+ ],
+ // otros ficheros de la carpeta que no son extractos pendientes normales
+ otros:[
+  {fich:'BLEV_202609 (1).n43',fecha:'2026-10-02',sit:'dup',nota:'Mismo contenido que BLEV_202609.n43, ya importado',cuenta:'Banco Levante · Corriente',per:'01/09/2026 – 30/09/2026',mov:34},
+  {fich:'movimientos_cuenta_nueva.n43',fecha:'2026-12-09',sit:'desc',nota:'Cuenta 9004 0033 0000123456, que no está dada de alta. Al importarlo se ofrece el alta',cuenta:'9004 0033 0000123456',per:'01/11/2026 – 30/11/2026',mov:4},
+  {fich:'Extracto 3T Banco Norte.pdf',fecha:'2026-10-04',sit:'no',nota:'No es un fichero Norma 43',cuenta:'',per:'',mov:''}],
+ sel:1,vista:'cuenta',filtro:'pend',barrido:'hoy a las 13:40, al abrir la pantalla'}}
+let S=inicial();
+const deCuenta=c=>S.ext.filter(e=>e.c===c).sort((a,b)=>a.d<b.d?-1:1);
+const impDe=c=>deCuenta(c).filter(e=>e.imp);
+function huecos(c){const L=impDe(c),g=[];for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i];if(Math.abs(a.sf-b.si)>0.004){const d=dia(a.h,1),h=dia(b.d,-1);const cubre=deCuenta(c).filter(e=>!e.imp&&e.d>=d&&e.d<=h);g.push({antes:b,d,h,dif:b.si-a.sf,prev:a,cubre})}}return g}
+function hasta(c){const L=impDe(c),g=huecos(c);return g.length?g[0].prev.h:(L.length?L[L.length-1].h:'')}
+const pendTodos=()=>S.ext.filter(e=>!e.imp).length+S.otros.filter(o=>o.sit==='desc').length;
+function pinta(){
+ const np=pendTodos(),ng=S.cuentas.reduce((n,c)=>n+huecos(c.id).length,0);
+ $('#bTodos').textContent=np?`Importar pendientes (${np})`:'Importar pendientes';$('#bTodos').disabled=!np;$('#bTodos').style.opacity=np?1:.5;
+ $('#barrido').textContent='Última comprobación: '+S.barrido;
+ const al=$('#alerta');
+ if(!np&&!ng){al.className='alert ok';al.innerHTML='Todo al día: no hay ficheros pendientes en la carpeta ni huecos entre extractos.'}
+ else{al.className='alert';const sinFich=S.cuentas.flatMap(c=>huecos(c.id).filter(g=>!g.cubre.length).map(g=>`${c.nombre.split(' · ')[0]} del ${f(g.d)} al ${f(g.h)}`));
+  al.innerHTML=`<span>${np?`<b>${np}</b> ${np>1?'ficheros':'fichero'} de la carpeta sin importar`:'Ningún fichero pendiente en la carpeta'}${ng?` · <b>${ng}</b> ${ng>1?'huecos':'hueco'} entre extractos`:''}${sinFich.length?` · falta descargar del banco: ${esc(sinFich.join('; '))}`:''}</span><span class="sp"></span>${np?'<button class="btn sm" id="aVer">Ver los pendientes</button>':''}`;
+  const b=$('#aVer');if(b)b.onclick=()=>{S.vista='carpeta';S.filtro='pend';pinta()}}
+ // cuentas
+ $('#tCuentas tbody').innerHTML=S.cuentas.map(c=>{const L=impDe(c.id),u=L[L.length-1],g=huecos(c.id),p=deCuenta(c.id).filter(e=>!e.imp).length,sb=u?u.sf:null,dif=sb==null?null:sb-c.saldoContable,mov=L.reduce((n,e)=>n+e.mov,0);
+  const atras=u&&u.h<'2026-11-30'&&!p;
+  return `<tr data-c="${c.id}" class="${S.sel===c.id?'sel':''}"><td>${esc(c.nombre)}</td><td class="mono">${c.ccc}</td><td>${esc(c.contable)}</td><td class="num">${sb==null?'':eur(sb)}</td><td class="mono">${u?f(u.h):''}</td><td class="num">${eur(c.saldoContable)}</td><td class="num ${dif&&Math.abs(dif)>.004?'bad':''}">${dif==null?'':eur(dif)}</td><td class="num">${mov}</td><td class="mono" style="max-width:none" title="${atras?'No hay extractos posteriores ni importados ni en la carpeta':''}">${f(hasta(c.id))}${atras?' <span class="pill s-gris">sin extractos desde entonces</span>':''}</td><td class="num">${p?`<span class="pill s-pend">${p}</span>`:'—'}</td><td>${g.length?g.map(x=>`<span class="pill s-err" title="El saldo inicial del extracto siguiente no casa con el final del anterior">${f(x.d).slice(0,5)}–${f(x.h).slice(0,5)}</span>`).join(' '):'<span class="pill s-ok">ninguno</span>'}</td></tr>`}).join('');
+ $('#vCuenta').setAttribute('aria-pressed',S.vista==='cuenta');$('#vCarpeta').setAttribute('aria-pressed',S.vista==='carpeta');
+ S.vista==='cuenta'?pintaCuenta():pintaCarpeta();
+}
+function pintaCuenta(){
+ const c=S.cuentas.find(x=>x.id===S.sel),L=deCuenta(c.id),G=huecos(c.id);
+ $('#tit').textContent=c.nombre;$('#filtros').innerHTML='';
+ // cobertura por meses
+ const M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+ const cel=M.map((m,i)=>{const mm=String(i+1).padStart(2,'0'),ini=`2026-${mm}-01`,fin=dia(i===11?'2027-01-01':`2026-${String(i+2).padStart(2,'0')}-01`,-1);let ok=0,pe=0,tot=0;
+  for(let d=ini;d<=fin;d=dia(d,1)){tot++;const e=L.find(x=>x.d<=d&&x.h>=d);if(e){e.imp?ok++:pe++}}
+  const enCurso=HOY>=ini&&HOY<=fin;let k='c-falta',t='Sin extracto';
+  if(ok===tot){k='c-ok';t='Importado'}else if(ok+pe===tot){k='c-pend';t='En la carpeta, sin importar'}else if(enCurso){k=pe?'c-pend':'c-curso';t=pe?'Mes en curso: hay un fichero en la carpeta sin importar':'Mes en curso'}else if(ok||pe){t='Falta parte del mes'}
+  return `<div class="${k}" title="${m} 2026: ${t}">${m}</div>`}).join('');
+ $('#cobertura').innerHTML=`<div class="cov" aria-label="Cobertura de extractos por meses">${cel}</div><div class="leg"><span><i class="c-ok"></i>Importado</span><span><i class="c-pend"></i>En la carpeta, sin importar</span><span><i class="c-falta"></i>Falta extracto</span><span><i class="c-curso"></i>Mes en curso</span></div>`;
+ $('#tAbajo thead').innerHTML='<tr><th>Periodo</th><th>Situación</th><th>Fichero</th><th>Origen</th><th class="num">Movim.</th><th class="num">Saldo inicial</th><th class="num">Saldo final</th><th>Importado</th></tr>';
+ const filas=[];L.slice().reverse().forEach(e=>{
+  const g=G.find(x=>x.antes===e);
+  filas.push(`<tr data-f="${esc(e.fich)}" class="${e.imp?'':'pend'}"><td class="mono">${f(e.d)} – ${f(e.h)}</td><td>${e.imp?'<span class="pill s-ok">Importado</span>':'<span class="pill s-pend">Pendiente</span>'}</td><td>${esc(e.fich)}</td><td>${e.org}</td><td class="num">${e.mov}</td><td class="num ${g?'bad':''}" title="${g?'No casa con el saldo final del extracto anterior':''}">${eur(e.si)}</td><td class="num">${eur(e.sf)}</td><td class="mono">${e.imp?f(e.imp):'<button class="btn sm" data-imp="'+esc(e.fich)+'" title="Importa este fichero de la carpeta de trabajo">Importar</button>'}</td></tr>`);
+  if(g)filas.push(`<tr class="gap"><td colspan="8">⚠ <b>Hueco del ${f(g.d)} al ${f(g.h)}</b>: el extracto anterior acaba con ${eur(g.prev.sf)} € y el siguiente empieza con ${eur(g.antes.si)} € (diferencia de <b>${eur(g.dif)} €</b>). ${g.cubre.length?`En la carpeta hay ${g.cubre.length>1?'ficheros':'un fichero'} de ese tramo sin importar (${esc(g.cubre.map(x=>x.fich).join(', '))}): impórtalo para cerrar el hueco.`:'En la carpeta no hay ningún fichero de ese tramo: descárgalo del banco y guárdalo en la carpeta de trabajo.'}</td></tr>`)});
+ $('#tAbajo tbody').innerHTML=filas.join('');
+ const p=L.filter(e=>!e.imp);
+ $('#pie').innerHTML=`<span>Importados <b>${L.length-p.length}</b></span><span>Pendientes en la carpeta <b>${p.length}</b></span><span>Huecos <b>${G.length}</b></span><span class="selinfo">Clic derecho: Importar · Revertir lote… · Abrir el fichero original</span>`;
+}
+function ficheros(){const nom=id=>S.cuentas.find(c=>c.id===id).nombre;
+ return [...S.ext.map(e=>({fich:e.fich,fecha:dia(e.h,2),sit:e.imp?'imp':'pend',nota:e.imp?'Importado el '+f(e.imp):'Sin importar',cuenta:nom(e.c),per:f(e.d)+' – '+f(e.h),mov:e.mov,org:e.org,orden:e.h})),
+  ...S.otros.map(o=>({...o,org:'Carpeta',orden:o.fecha}))].sort((a,b)=>a.orden<b.orden?1:-1)}
+function pintaCarpeta(){
+ $('#tit').textContent='Ficheros de la carpeta';$('#cobertura').innerHTML='';
+ const F=ficheros(),es={pend:x=>x.sit==='pend'||x.sit==='desc',imp:x=>x.sit==='imp'||x.sit==='dup',aviso:x=>x.sit==='desc'||x.sit==='no'||x.sit==='dup',todos:()=>true};
+ const nombres={pend:'Pendientes',imp:'Importados',aviso:'Con aviso',todos:'Todos'};
+ $('#filtros').innerHTML=Object.keys(nombres).map(k=>`<button data-fl="${k}" aria-pressed="${S.filtro===k}">${nombres[k]} ${F.filter(es[k]).length}</button>`).join('');
+ const pill={pend:['s-pend','Pendiente'],imp:['s-ok','Importado'],dup:['s-gris','Repetido'],desc:['s-azul','Cuenta nueva'],no:['s-gris','No es N43']};
+ const V=F.filter(es[S.filtro]);
+ $('#tAbajo thead').innerHTML='<tr><th>Fichero</th><th>Situación</th><th>Banco</th><th>Periodo</th><th class="num">Movim.</th><th>Origen</th><th>Fecha del fichero</th><th>Detalle</th></tr>';
+ $('#tAbajo tbody').innerHTML=V.length?V.map(x=>`<tr data-f="${esc(x.fich)}" class="${x.sit==='pend'?'pend':''}"><td>${esc(x.fich)}</td><td><span class="pill ${pill[x.sit][0]}">${pill[x.sit][1]}</span></td><td>${esc(x.cuenta)}</td><td class="mono">${x.per}</td><td class="num">${x.mov}</td><td>${x.org}</td><td class="mono">${f(x.fecha)}</td><td style="max-width:34em" title="${esc(x.nota)}">${esc(x.nota)}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No hay ficheros en esta situación.</td></tr>';
+ $('#pie').innerHTML=`<span>Ficheros en la carpeta <b>${F.length}</b></span><span>Pendientes <b>${F.filter(es.pend).length}</b></span><span>Con aviso <b>${F.filter(es.aviso).length}</b></span><span class="selinfo">Se miran también las subcarpetas</span>`;
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4200)}
+function importar(nombres){const antes=S.cuentas.reduce((n,c)=>n+huecos(c.id).length,0);let mov=0,n=0;
+ S.ext.forEach(e=>{if(!e.imp&&nombres.includes(e.fich)){e.imp=HOY;mov+=e.mov;n++}});
+ S.otros.filter(o=>o.sit==='desc'&&nombres.includes(o.fich)).forEach(o=>{S.otros.splice(S.otros.indexOf(o),1);S.cuentas.push({id:4,nombre:'Banco Cuarto · Corriente',ccc:o.cuenta,contable:'(sin cuenta contable)',saldoContable:0});S.ext.push({c:4,d:'2026-11-01',h:'2026-11-30',fich:o.fich,org:'Carpeta',mov:4,si:0,sf:1500,imp:HOY});mov+=4;n++});
+ const despues=S.cuentas.reduce((x,c)=>x+huecos(c.id).length,0);pinta();
+ toast(`${n} ${n>1?'ficheros importados':'fichero importado'}, ${mov} movimientos${antes>despues?` · ${antes-despues} hueco cerrado`:''}`)}
+function dialogoTodos(){
+ const P=[...S.ext.filter(e=>!e.imp).sort((a,b)=>a.c-b.c||(a.d<b.d?-1:1)).map(e=>({fich:e.fich,t:S.cuentas.find(c=>c.id===e.c).nombre+' · '+f(e.d)+' – '+f(e.h),m:e.mov+' mov.',s:huecos(e.c).some(g=>g.cubre.includes(e))?'Cierra un hueco entre extractos':''})),
+  ...S.otros.filter(o=>o.sit==='desc').map(o=>({fich:o.fich,t:'Cuenta nueva '+o.cuenta+' · '+o.per,m:o.mov+' mov.',s:'Antes de importarlo se pedirá dar de alta la cuenta'}))];
+ $('#capa').innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-label="Importar pendientes"><header><h2>Importar los ficheros pendientes</h2></header><div class="b"><span class="hint">Se importan por cuenta y por orden de fechas. Los ya importados, los repetidos y los que no son Norma 43 no se tocan.</span>${P.map(p=>`<label class="chk"><input type="checkbox" checked value="${esc(p.fich)}"><span>${esc(p.fich)}</span><span class="m">${p.m}</span><small>${esc(p.t)}${p.s?' · '+p.s:''}</small></label>`).join('')}</div><footer><button class="btn" id="dNo">Cancelar</button><button class="btn pri" id="dSi">Importar</button></footer></div></div>`;
+ $('#dNo').onclick=()=>$('#capa').innerHTML='';
+ $('#dSi').onclick=()=>{const n=[...document.querySelectorAll('.chk input:checked')].map(i=>i.value);$('#capa').innerHTML='';if(n.length)importar(n)}}
+function menu(ev,fich){ev.preventDefault();cierraMenu();const e=S.ext.find(x=>x.fich===fich),o=S.otros.find(x=>x.fich===fich),pend=(e&&!e.imp)||(o&&o.sit==='desc');
+ const m=document.createElement('div');m.className='menu';m.id='menu';
+ m.innerHTML=`<div class="t">${esc(fich)}</div><button data-a="imp" ${pend?'':'disabled'}>Importar este fichero</button><button data-a="rev" ${e&&e.imp?'':'disabled'}>Revertir lote…</button><hr><button data-a="abr">Abrir el fichero original</button><button data-a="car">Abrir su carpeta</button>`;
+ document.body.append(m);m.style.left=Math.min(ev.clientX,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(ev.clientY,innerHeight-m.offsetHeight-8)+'px';
+ m.onclick=x=>{const a=x.target.closest('button')?.dataset.a;if(!a)return;cierraMenu();if(a==='imp')importar([fich]);else toast(a==='rev'?'Revertir lote: pide el motivo, como hoy (no simulado en la maqueta)':'En el programa se abre en Windows (no simulado en la maqueta)')}}
+const cierraMenu=()=>$('#menu')?.remove();
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))cierraMenu();
+ const tr=e.target.closest('#tCuentas tbody tr');if(tr){S.sel=+tr.dataset.c;S.vista='cuenta';pinta();return}
+ const bi=e.target.closest('[data-imp]');if(bi){importar([bi.dataset.imp]);return}
+ const fl=e.target.closest('[data-fl]');if(fl){S.filtro=fl.dataset.fl;pinta();return}
+ const r=e.target.closest('#tAbajo tbody tr[data-f]');if(r){document.querySelectorAll('#tAbajo tr.sel').forEach(x=>x.classList.remove('sel'));r.classList.add('sel')}});
+document.addEventListener('contextmenu',e=>{const r=e.target.closest('#tAbajo tbody tr[data-f]');if(r){document.querySelectorAll('#tAbajo tr.sel').forEach(x=>x.classList.remove('sel'));r.classList.add('sel');menu(e,r.dataset.f)}});
+$('#vCuenta').onclick=()=>{S.vista='cuenta';pinta()};$('#vCarpeta').onclick=()=>{S.vista='carpeta';pinta()};
+$('#bTodos').onclick=dialogoTodos;
+$('#bBarr').onclick=()=>{S.barrido='hoy, ahora mismo';pinta();toast('Carpeta comprobada: '+ficheros().length+' ficheros, '+pendTodos()+' pendientes')};
+$('#bReset').onclick=()=>{S=inicial();pinta()};
+$('#bUno').onclick=()=>toast('Abre el diálogo de elegir fichero, como hoy (no simulado en la maqueta)');
+$('#bPay').onclick=()=>toast('Descarga de PayPal, como hoy (no simulado en la maqueta)');
+$('#bCarp').onclick=()=>toast('En el programa abre la carpeta en el Explorador de Windows');
+$('#bCamb').onclick=()=>toast('Lleva a Parámetros y tablas › Ejercicios, donde se guarda la carpeta de bancos');
+pinta();
+</script>
+</body>
+</html>

@@ -19,24 +19,74 @@
       <MenuItem InputGestureText="{pc:Tecla Bancos.EditarCuenta}" Header="Editar cuenta…" Command="{Binding EditarCuentaCommand}" Visibility="{Binding PuedeEditarCuenta, Converter={StaticResource Visible}}"
                 ToolTip="Abre la ficha de esta cuenta en Parámetros y tablas › Cuentas bancarias: nombre, IBAN, su 572 y su 555 de pendientes. También con doble clic en la fila" />
       <Separator Visibility="{Binding PuedeEditarCuenta, Converter={StaticResource Visible}}" />
-      <MenuItem InputGestureText="{pc:Tecla Bancos.Importar}" Header="Importar N43…" Command="{Binding ImportarCommand}"
-                ToolTip="Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si ya está importado no se duplica; si se solapa con lo importado, no se importa nada" />
-      <Separator />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
+      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos, y revisa la carpeta de bancos" />
     </ContextMenu>
     <ContextMenu x:Key="Menu.Lotes">
+      <MenuItem InputGestureText="{pc:Tecla Bancos.ImportarEsteFichero}" Header="Importar este fichero" Command="{Binding ImportarSeleccionadoCommand}"
+                Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}"
+                ToolTip="Importa el fichero pendiente elegido, que está en la carpeta de bancos y aún no se ha importado" />
       <MenuItem InputGestureText="{pc:Tecla Bancos.Revertir}" Header="Revertir lote…" Command="{Binding RevertirCommand}"
                 ToolTip="Deja los movimientos del lote fuera de las líneas bancarias y de los saldos, sin borrar nada, con tu nombre, la hora y el motivo. No se puede si sus líneas tienen cuenta asignada o asiento" />
+      <Separator />
       <MenuItem InputGestureText="{pc:Tecla Bancos.AbrirFichero}" Header="Abrir el fichero original" Command="{Binding AbrirFicheroCommand}"
                 ToolTip="Abre el fichero desde el que se importó el lote, si sigue en la misma carpeta" />
-      <Separator />
-      <MenuItem InputGestureText="{pc:Tecla Bancos.Importar}" Header="Importar N43…" Command="{Binding ImportarCommand}" ToolTip="Elige un fichero Norma 43 descargado del banco e impórtalo" />
-      <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las cuentas, sus saldos y sus extractos" />
+      <MenuItem Header="Abrir el fichero pendiente" Command="{Binding AbrirFicheroCarpetaCommand}" Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}"
+                ToolTip="Abre con el Bloc de notas el fichero pendiente elegido de la carpeta de bancos" />
+      <MenuItem Header="Abrir su carpeta" Command="{Binding AbrirSuCarpetaCommand}" Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}"
+                ToolTip="Abre en el Explorador de Windows la carpeta del fichero pendiente elegido" />
     </ContextMenu>
+    <ContextMenu x:Key="Menu.Carpeta">
+      <MenuItem InputGestureText="{pc:Tecla Bancos.ImportarEsteFichero}" Header="Importar este fichero" Command="{Binding ImportarSeleccionadoCommand}"
+                ToolTip="Importa el fichero elegido si está pendiente (si trae una cuenta nueva, antes te ofrece darla de alta)" />
+      <Separator />
+      <MenuItem Header="Abrir el fichero" Command="{Binding AbrirFicheroCarpetaCommand}" ToolTip="Abre el fichero elegido con el Bloc de notas" />
+      <MenuItem Header="Abrir su carpeta" Command="{Binding AbrirSuCarpetaCommand}" ToolTip="Abre en el Explorador de Windows la carpeta del fichero elegido" />
+    </ContextMenu>
+    <Style x:Key="Celda.Situacion" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Revertido}" Value="True">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+          <Setter Property="FontStyle" Value="Italic" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding EsPendiente}" Value="True">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Aviso}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding EsHueco}" Value="True">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Fila.Extracto" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Setter Property="ToolTip" Value="{Binding AyudaSituacion}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EsHueco}" Value="True">
+          <Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding EsPendiente}" Value="True">
+          <Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.SituacionFichero" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Pendiente}" Value="True">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Aviso}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Importado}" Value="True">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="Bancos.Importar" Command="{Binding ImportarCommand}" />
+    <pc:Atajo Id="Bancos.ImportarPendientes" Command="{Binding ImportarPendientesCommand}" />
+    <pc:Atajo Id="Bancos.ComprobarCarpeta" Command="{Binding ComprobarCarpetaCommand}" />
+    <pc:Atajo Id="Bancos.ImportarEsteFichero" Command="{Binding ImportarSeleccionadoCommand}" />
     <pc:Atajo Id="Bancos.EditarCuenta" Command="{Binding EditarCuentaCommand}" />
     <pc:Atajo Id="Bancos.Revertir" Command="{Binding RevertirCommand}" />
     <pc:Atajo Id="Bancos.AbrirFichero" Command="{Binding AbrirFicheroCommand}" />
@@ -45,9 +95,12 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Importar N43…" Style="{StaticResource Boton.Primario}" Command="{Binding ImportarCommand}"
-                pc:Iconos.Icono="{StaticResource Icono.dl}" AutomationProperties.Name="Importar N43"
-                ToolTip="{pc:Tecla Bancos.Importar, Texto='Elige un fichero Norma 43 (cuaderno 43) descargado del banco e impórtalo. Si trae una cuenta que no existe, te ofrece darla de alta para seguir'}" />
+        <Button DockPanel.Dock="Right" Content="{Binding TextoImportarPendientes}" Style="{StaticResource Boton.Primario}" Command="{Binding ImportarPendientesCommand}"
+                Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}" pc:Iconos.Icono="{StaticResource Icono.dl}" AutomationProperties.Name="Importar pendientes"
+                ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla Bancos.ImportarPendientes, Texto='Importa de una vez los ficheros de la carpeta de bancos que aún no están importados, por cuenta y por orden de fechas. Antes enseña la lista para desmarcar los que no quieras'}" />
+        <Button DockPanel.Dock="Right" Content="Importar un fichero…" Command="{Binding ImportarCommand}" Margin="0,0,8,0" AutomationProperties.Name="Importar un fichero"
+                ToolTip="{pc:Tecla Bancos.Importar, Texto='Elige un fichero Norma 43 de cualquier carpeta e impórtalo; si no está en la carpeta de bancos, se guarda allí una copia. Si trae una cuenta que no existe, te ofrece darla de alta para seguir'}" />
         <Button DockPanel.Dock="Right" Content="Descargar PayPal…" Command="{Binding DescargarPayPalCommand}" Margin="0,0,8,0"
                 Visibility="{Binding HayPayPal, Converter={StaticResource Visible}}" AutomationProperties.Name="Descargar PayPal"
                 ToolTipService.ShowOnDisabled="True"
@@ -56,9 +109,64 @@
       </DockPanel>
     </Border>
 
+    <!-- Carpeta de bancos del ejercicio (norma43/bancos 2026-12-13 13:49) -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6" Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Comprobar carpeta" Command="{Binding ComprobarCarpetaCommand}" Style="{StaticResource Boton.Pequeno}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{pc:Tecla Bancos.ComprobarCarpeta, Texto='Vuelve a revisar la carpeta de bancos y sus subcarpetas: qué ficheros faltan por importar y si hay huecos entre extractos. También se hace al abrir la pantalla y al actualizar'}" />
+        <TextBlock DockPanel.Dock="Right" Text="{Binding UltimaComprobacion}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Carpeta de bancos" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <Border Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding RutaCarpeta}" Style="{StaticResource Texto.Mono}" FontSize="{StaticResource Letra.Pequena}" TextTrimming="CharacterEllipsis" MaxWidth="520"
+                       ToolTip="Aquí van todos los ficheros Norma 43 del ejercicio; los que llegan por correo o se importan desde otra carpeta se copian aquí. Se cambia en Parámetros y tablas › Ejercicios › «Carpeta de bancos»" />
+          </Border>
+          <Button Content="Abrir carpeta" Command="{Binding AbrirCarpetaCommand}" Style="{StaticResource Boton.Pequeno}" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Abre la carpeta de bancos en el Explorador de Windows" />
+          <Button Content="Cambiar…" Command="{Binding CambiarCarpetaCommand}" Style="{StaticResource Boton.Pequeno}" Margin="6,0,0,0" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Abre el ejercicio en Parámetros y tablas › Ejercicios, donde se cambia la «Carpeta de bancos» (una por ejercicio). Después pulsa «Comprobar carpeta»" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Aviso: ficheros sin importar, huecos entre extractos o problema con la carpeta -->
+    <Border DockPanel.Dock="Top" Padding="14,7" BorderThickness="0,0,0,1" Visibility="{Binding HayProblemaCarpeta, Converter={StaticResource Visible}}"
+            Background="{StaticResource Pincel.RojoSuave}" BorderBrush="{StaticResource Pincel.Linea}">
+      <TextBlock Text="{Binding ProblemaCarpeta}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.RojoError}" />
+    </Border>
+    <Border DockPanel.Dock="Top" Padding="14,7" BorderThickness="0,0,0,1" Visibility="{Binding HayAviso, Converter={StaticResource Visible}}" BorderBrush="{StaticResource Pincel.Linea}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding TodoAlDia}" Value="True">
+              <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Ver los pendientes" Command="{Binding VerPendientesCommand}" Style="{StaticResource Boton.Pequeno}" Margin="10,0,0,0"
+                Visibility="{Binding HayPendientes, Converter={StaticResource Visible}}"
+                ToolTip="Enseña abajo los ficheros de la carpeta de bancos que aún no están importados" />
+        <TextBlock Text="{Binding TextoAviso}" TextWrapping="Wrap" VerticalAlignment="Center">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{StaticResource Pincel.Aviso}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding TodoAlDia}" Value="True">
+                  <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </DockPanel>
+    </Border>
+
     <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Text="Clic derecho: acciones · saldo del banco = saldo final del último extracto importado" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+        <TextBlock DockPanel.Dock="Right" Text="Clic derecho: acciones · saldo del banco = saldo final del último extracto importado · hueco = el saldo inicial no casa con el final del extracto anterior" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
         <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" />
       </DockPanel>
     </Border>
@@ -70,7 +178,7 @@
         <RowDefinition Height="1.3*" MinHeight="160" />
       </Grid.RowDefinitions>
 
-      <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Importar N43…" ComandoAccion="{Binding ImportarCommand}"
+      <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Importar un fichero…" ComandoAccion="{Binding ImportarCommand}"
                       ContextMenu="{StaticResource Menu.Cuentas}">
         <pc:TablaProConta ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" ClavePreferencias="norma43.bancos.cuentas" TituloExportacion="Cuentas bancarias"
                           IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Cuentas bancarias"
@@ -104,6 +212,34 @@
             <DataGridTextColumn Header="Movim." Binding="{Binding Movimientos}" SortMemberPath="MovimientosOrden" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="movimientos" />
             <DataGridTextColumn Header="Último" Binding="{Binding Ultimo}" SortMemberPath="UltimoOrden" Width="86" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="ultimo" />
             <DataGridTextColumn Header="Lotes" Binding="{Binding Lotes}" Width="54" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="lotes" />
+            <DataGridTextColumn Header="Importado hasta" Binding="{Binding ImportadoHasta}" SortMemberPath="ImportadoHastaOrden" Width="104" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="importado-hasta" />
+            <DataGridTemplateColumn Header="Pendientes" Width="80" SortMemberPath="PendientesOrden" pc:TablaProConta.Clave="pendientes">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Pendientes}" Style="{StaticResource Texto.Celda.Importe}" Foreground="{StaticResource Pincel.Aviso}" FontWeight="SemiBold"
+                             ToolTip="Ficheros de la carpeta de bancos de esta cuenta que aún no están importados" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Huecos" Width="150" SortMemberPath="Huecos" pc:TablaProConta.Clave="huecos">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Huecos}" ToolTip="{Binding AyudaHuecos}">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                        <Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding HayHuecos}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
           </pc:TablaProConta.Columns>
         </pc:TablaProConta>
       </pc:VistaEstado>
@@ -117,39 +253,114 @@
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="420" MinWidth="300" />
         </Grid.ColumnDefinitions>
-        <DockPanel ContextMenu="{StaticResource Menu.Lotes}">
-          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloLotes}" Style="{StaticResource Texto.Seccion}" Margin="14,10,14,6" />
-          <TextBlock DockPanel.Dock="Top" Text="Esta cuenta aún no tiene extractos importados." Style="{StaticResource Texto.Apagado}" Margin="14,0,14,6"
-                     Visibility="{Binding SinLotes, Converter={StaticResource Visible}}" />
-          <pc:TablaProConta ItemsSource="{Binding Lotes}" SelectedItem="{Binding Lote}" ClavePreferencias="norma43.bancos.lotes" TituloExportacion="Extractos importados"
-                            IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Extractos importados">
-            <pc:TablaProConta.Columns>
-              <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" SortMemberPath="PeriodoOrden" Width="170" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="periodo" />
-              <DataGridTemplateColumn Header="Estado" Width="90" SortMemberPath="Estado" pc:TablaProConta.Clave="estado">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Estado}" ToolTip="{Binding AyudaEstado}">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="14,8,14,6">
+            <Border DockPanel.Dock="Left" Style="{StaticResource Segmentado}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="{Binding HayCarpeta, Converter={StaticResource Visible}}">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segmento}" Content="Extractos de la cuenta" IsChecked="{Binding VerCuenta}"
+                             ToolTip="Los extractos de la cuenta elegida arriba, por fechas: importados, pendientes de la carpeta y huecos" />
+                <RadioButton Style="{StaticResource Segmento}" Content="Carpeta de bancos" IsChecked="{Binding VerCarpeta}"
+                             ToolTip="Todos los ficheros de la carpeta de bancos, de todas las cuentas, con su situación" />
+              </StackPanel>
+            </Border>
+            <Border DockPanel.Dock="Right" Style="{StaticResource Segmentado}" VerticalAlignment="Center" Visibility="{Binding VerCarpeta, Converter={StaticResource Visible}}">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoFiltroPendientes}" IsChecked="{Binding FiltroPendientes}" ToolTip="Los que faltan por importar (también los de una cuenta nueva)" />
+                <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoFiltroImportados}" IsChecked="{Binding FiltroImportados}" ToolTip="Los ya importados y las copias de lo ya importado" />
+                <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoFiltroConAviso}" IsChecked="{Binding FiltroConAviso}" ToolTip="Cuentas nuevas, repetidos, solapes, los que no se pueden leer y los que no son Norma 43" />
+                <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoFiltroTodos}" IsChecked="{Binding FiltroTodos}" ToolTip="Todos los ficheros de la carpeta" />
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding TituloAbajo}" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+
+          <!-- Extractos de la cuenta elegida: tira de meses, lotes, pendientes y huecos -->
+          <DockPanel Visibility="{Binding VerCuenta, Converter={StaticResource Visible}}" ContextMenu="{StaticResource Menu.Lotes}">
+            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Meses}" Margin="14,0,14,8" Focusable="False" AutomationProperties.Name="Cobertura de extractos por meses">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border CornerRadius="4" Margin="0,0,3,0" Padding="2,3" ToolTip="{Binding Ayuda}" BorderThickness="1">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Fondo}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Estado}" Value="Importado">
+                            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Pincel.VerdeSuave}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Estado}" Value="Pendiente">
+                            <Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Pincel.AvisoBorde}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Estado}" Value="Falta">
+                            <Setter Property="Background" Value="{StaticResource Pincel.RojoError}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Pincel.RojoError}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Estado}" Value="EnCurso">
+                            <Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Pincel.AzulSuave}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Nombre}" HorizontalAlignment="Center" FontSize="{StaticResource Letra.Pequena}" FontWeight="Medium">
                       <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
                           <Style.Triggers>
-                            <DataTrigger Binding="{Binding Revertido}" Value="True">
-                              <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
-                              <Setter Property="FontStyle" Value="Italic" />
+                            <DataTrigger Binding="{Binding Estado}" Value="Falta">
+                              <Setter Property="Foreground" Value="{StaticResource Pincel.Blanco}" />
                             </DataTrigger>
                           </Style.Triggers>
                         </Style>
                       </TextBlock.Style>
                     </TextBlock>
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Fichero" Binding="{Binding Fichero}" Width="*" MinWidth="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fichero" />
-              <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
-              <DataGridTextColumn Header="Movim." Binding="{Binding Movimientos}" SortMemberPath="MovimientosOrden" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="movimientos" />
-              <DataGridTextColumn Header="Avisos" Binding="{Binding Avisos}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="avisos" />
-              <DataGridTextColumn Header="Importado" Binding="{Binding Importado}" SortMemberPath="ImportadoOrden" Width="118" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="importado" />
-            </pc:TablaProConta.Columns>
-          </pc:TablaProConta>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock DockPanel.Dock="Top" Text="Esta cuenta aún no tiene extractos importados." Style="{StaticResource Texto.Apagado}" Margin="14,0,14,6"
+                       Visibility="{Binding SinLotes, Converter={StaticResource Visible}}" />
+            <pc:TablaProConta ItemsSource="{Binding Filas}" SelectedItem="{Binding Fila}" ClavePreferencias="norma43.bancos.extractos" TituloExportacion="Extractos de la cuenta"
+                              IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Extractos de la cuenta" RowStyle="{StaticResource Fila.Extracto}">
+              <pc:TablaProConta.Columns>
+                <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" SortMemberPath="PeriodoOrden" Width="170" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="periodo" />
+                <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" SortMemberPath="Situacion" Width="92" ElementStyle="{StaticResource Celda.Situacion}" pc:TablaProConta.Clave="estado" />
+                <DataGridTextColumn Header="Fichero" Binding="{Binding NombreFichero}" Width="*" MinWidth="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fichero" />
+                <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
+                <DataGridTextColumn Header="Movim." Binding="{Binding Movimientos}" SortMemberPath="MovimientosOrden" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="movimientos" />
+                <DataGridTextColumn Header="Saldo inicial" Binding="{Binding SaldoInicial}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="saldo-inicial" />
+                <DataGridTextColumn Header="Saldo final" Binding="{Binding SaldoFinal}" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="saldo-final" />
+                <DataGridTextColumn Header="Avisos" Binding="{Binding Avisos}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="avisos" pc:TablaProConta.OcultaDeFabrica="True" />
+                <DataGridTextColumn Header="Importado" Binding="{Binding Importado}" SortMemberPath="ImportadoOrden" Width="118" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="importado" />
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+          </DockPanel>
+
+          <!-- Ficheros de la carpeta de bancos -->
+          <DockPanel Visibility="{Binding VerCarpeta, Converter={StaticResource Visible}}" ContextMenu="{StaticResource Menu.Carpeta}">
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding ResumenCarpeta}" Style="{StaticResource Texto.Apagado}" Margin="14,4,14,6" />
+            <TextBlock DockPanel.Dock="Top" Text="No hay ficheros de la carpeta en esta situación." Style="{StaticResource Texto.Apagado}" Margin="14,0,14,6"
+                       Visibility="{Binding SinFicherosFiltrados, Converter={StaticResource Visible}}" />
+            <pc:TablaProConta ItemsSource="{Binding FicherosCarpeta}" SelectedItem="{Binding FicheroCarpeta}" ClavePreferencias="norma43.bancos.carpeta" TituloExportacion="Ficheros de la carpeta de bancos"
+                              IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Ficheros de la carpeta de bancos">
+              <pc:TablaProConta.Columns>
+                <DataGridTextColumn Header="Fichero" Binding="{Binding Fichero}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fichero" />
+                <DataGridTextColumn Header="Situación" Binding="{Binding Situacion}" Width="110" ElementStyle="{StaticResource Celda.SituacionFichero}" pc:TablaProConta.Clave="situacion" />
+                <DataGridTextColumn Header="Banco" Binding="{Binding Banco}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="banco" />
+                <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" SortMemberPath="PeriodoOrden" Width="170" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="periodo" />
+                <DataGridTextColumn Header="Movim." Binding="{Binding Movimientos}" SortMemberPath="MovimientosOrden" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="movimientos" />
+                <DataGridTextColumn Header="Modificado" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="118" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha" />
+                <DataGridTextColumn Header="Detalle" Binding="{Binding Detalle}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="detalle" />
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+          </DockPanel>
         </DockPanel>
 
         <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
@@ -157,13 +368,13 @@
 
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource Pincel.Fondo}">
           <StackPanel Margin="16,14">
-            <TextBlock Text="Elige un extracto para ver su detalle." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayLote, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
-            <StackPanel Visibility="{Binding HayLote, Converter={StaticResource Visible}}">
-              <TextBlock Text="{Binding Lote.Fichero}" Style="{StaticResource Texto.Titulo}" TextWrapping="Wrap" />
+            <TextBlock Text="Elige un extracto o un fichero para ver su detalle." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayFila, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+            <StackPanel Visibility="{Binding HayFila, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding TituloDetalle}" Style="{StaticResource Texto.Titulo}" TextWrapping="Wrap" />
               <Border Style="{StaticResource Tarjeta.Bancos}" Margin="0,8,0,12">
-                <TextBlock Text="{Binding DetalleLote}" TextWrapping="Wrap" FontSize="{StaticResource Letra.Pequena}" />
+                <TextBlock Text="{Binding DetalleFila}" TextWrapping="Wrap" FontSize="{StaticResource Letra.Pequena}" />
               </Border>
-              <Border Style="{StaticResource Tarjeta.Bancos}">
+              <Border Style="{StaticResource Tarjeta.Bancos}" Visibility="{Binding FilaEsLote, Converter={StaticResource Visible}}">
                 <StackPanel>
                   <TextBlock Text="Incidencias de la lectura" Style="{StaticResource Etiqueta.Campo}" />
                   <TextBlock Text="Ninguna: el fichero llegó completo y cuadrado." Style="{StaticResource Texto.Apagado}" Visibility="{Binding SinIncidencias, Converter={StaticResource Visible}}" />

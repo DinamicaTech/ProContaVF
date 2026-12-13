@@ -46,3 +46,4 @@ Mail Dispatcher: mira el buzón POP3 de la cuenta de cada ejercicio mientras la 
 - 2026-11-18 19:20 · Derived from documentos: los adjuntos de cada mensaje recibido (no ignorado) se registran en el gestor documental donde están, vinculados al mensaje.
 - 2026-11-25 09:43 · Mientras, porqué me aparece este mensaje en correos recibidos ?
 - 2026-11-25 09:47 · Ok, mejor el arreglo de fondo. De momento sin instalar. Cuando el hilo de los modelos haya acabado ya instalamos todo junto.
+- 2026-12-13 15:00 · Derived from norma43/bancos: los extractos N43 recibidos por correo dejan antes de importarse una copia en la carpeta de bancos del ejercicio (sin sobrescribir; si no se puede copiar se importa igual y la explicación lo dice).
