@@ -80,19 +80,21 @@
             <LineBreak />
             <Run FontWeight="SemiBold" Text="INV_CUEN_001.pdf" /><Run Text=" · libro de Inventarios y Cuentas Anuales: balance inicial (la apertura), balances de sumas y saldos al final de cada trimestre, inventario de cierre (saldos del balance y activos) y cuentas anuales con su memoria." />
             <LineBreak />
-            <Run Text="Los dos llevan al pie la sociedad, el libro y el folio de cada página." Foreground="{StaticResource Pincel.Apagado}" />
+            <Run FontWeight="SemiBold" Text="ACTASCON_001.pdf" /><Run Text=" · libro de actas de la Junta General: las actas de Datos maestros › Documentos con fecha de junta del ejercicio, en su copia firmada y por fecha, con un índice. Si no hay ninguna, no se genera." />
+            <LineBreak />
+            <Run Text="Todos llevan al pie la sociedad, el libro y el folio de cada página." Foreground="{StaticResource Pincel.Apagado}" />
           </TextBlock>
 
           <!-- Ficheros generados -->
           <DockPanel Margin="0,0,0,4">
             <Button DockPanel.Dock="Right" Content="Abrir la carpeta" Style="{StaticResource Boton}" Command="{Binding CarpetaCommand}" ToolTipService.ShowOnDisabled="True"
-                    ToolTip="{pc:Tecla Legalizacion.Carpeta, Texto='Abre la carpeta de documentos donde se han guardado los dos libros, para subirlos desde ahí'}" />
+                    ToolTip="{pc:Tecla Legalizacion.Carpeta, Texto='Abre la carpeta de documentos donde se han guardado los libros, para subirlos desde ahí'}" />
             <TextBlock Text="{Binding TituloFicheros}" Style="{StaticResource Texto.Seccion}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </DockPanel>
           <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Ficheros}" SelectedItem="{Binding Seleccionado}" IsReadOnly="True" AutoGenerateColumns="False"
                     HeadersVisibility="Column" RowStyle="{StaticResource Tabla.Fila}" SelectionMode="Single" ContextMenu="{StaticResource Menu.Fichero}"
                     Visibility="{Binding HayFicheros, Converter={StaticResource Visible}}" Margin="0,0,0,12" AutomationProperties.Name="Ficheros generados"
-                    ToolTip="Los dos libros generados con su huella. Doble clic o clic derecho: abrir el fichero o copiar su huella">
+                    ToolTip="Los libros generados con su huella. Doble clic o clic derecho: abrir el fichero o copiar su huella">
             <DataGrid.InputBindings>
               <MouseBinding Gesture="LeftDoubleClick" Command="{Binding AbrirFicheroCommand}" />
             </DataGrid.InputBindings>

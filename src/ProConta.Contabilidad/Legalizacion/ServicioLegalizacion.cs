@@ -13,7 +13,10 @@ namespace ProConta.Contabilidad.Legalizacion;
 /// de cierre los da quien lo compone (el módulo de activos, que depende de contabilidad). Solo lee.
 /// </summary>
 /// <param name="activos">Los activos de la sociedad con lo amortizado hasta el cierre del ejercicio; null, el inventario va sin el detalle de activos.</param>
-public sealed class ServicioLegalizacion(IBaseDatos bd, Func<ContextoSociedadEjercicio, Task<IReadOnlyList<ActivoInventario>>>? activos = null)
+/// <param name="actas">El libro de actas del ejercicio, leído del gestor documental (<see cref="LibroActasReglas.LeerAsync"/>); null, la pantalla
+/// no trata el libro de actas.</param>
+public sealed class ServicioLegalizacion(IBaseDatos bd, Func<ContextoSociedadEjercicio, Task<IReadOnlyList<ActivoInventario>>>? activos = null,
+    Func<ContextoSociedadEjercicio, Task<LibroActas>>? actas = null)
 {
     private readonly ServicioCuentasAnuales _cuentas = new(bd);
 
@@ -44,6 +47,9 @@ public sealed class ServicioLegalizacion(IBaseDatos bd, Func<ContextoSociedadEje
             trimestres.Add(await sumas.GenerarAsync(ctx, cuentas.RazonSocial, LegalizacionLibros.ParametrosTrimestre(ctx.Ejercicio, fin), cancelacion));
         var deActivos = activos is null ? [] : await activos(ctx);
         return new DatosLegalizacion(ctx.IdSociedadEjercicio, ejercicio.Cerrado, libro, LegalizacionLibros.BalanceInicial(libro), trimestres,
-            LegalizacionLibros.InventarioCierre(trimestres[^1]), deActivos, cuentas, memoria, DateTime.Now);
+            LegalizacionLibros.InventarioCierre(trimestres[^1]), deActivos, cuentas, memoria, DateTime.Now)
+        {
+            Actas = actas is null ? null : await actas(ctx),
+        };
     }
 }

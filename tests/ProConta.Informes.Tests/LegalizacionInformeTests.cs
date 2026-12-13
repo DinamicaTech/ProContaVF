@@ -66,6 +66,48 @@ public sealed class LegalizacionInformeTests
         Assert.Equal(3, InformeLegalizacion.ContarPaginas(pdf));
     }
 
+    [Fact]
+    public void El_libro_de_actas_lleva_portada_con_indice_y_las_paginas_de_cada_acta_foliadas()
+    {
+        var libro = LibroActasReglas.Libro(2026,
+        [
+            new ActaDocumento(2, "Acta de la junta ordinaria", new DateTime(2026, 7, 30), false, "b.pdf", true, true),
+            new ActaDocumento(1, "Acta del reparto <dividendos>", new DateTime(2026, 4, 30), false, "a.pdf", true, true),
+        ]);
+        var ficheros = new Dictionary<string, byte[]> { ["a.pdf"] = Pdf(3), ["b.pdf"] = Pdf(2) };
+        string? portada = null;
+        var f = InformeLegalizacion.Actas("Sociedad Sintética SL", "B00000000", libro, new DateTime(2027, 2, 1, 9, 0, 0),
+            (html, _) => { portada = html; return Pdf(1); }, ruta => ficheros[ruta]);
+
+        Assert.Equal("ACTASCON_001.pdf", f.Nombre);
+        Assert.Equal(6, f.Paginas);  // portada + 3 + 2
+        Assert.NotNull(portada);
+        Assert.Contains("LIBRO DE ACTAS DE LA JUNTA GENERAL", portada);
+        Assert.Contains("fecha de apertura 01/01/2026 y fecha de cierre 31/12/2026", portada);
+        Assert.Contains("Acta del reparto &lt;dividendos&gt;", portada);
+        // El reparto (30/04) va primero y empieza en el folio 2; la junta ordinaria (30/07), en el 5.
+        Assert.True(portada!.IndexOf("30/04/2026", StringComparison.Ordinal) < portada.IndexOf("30/07/2026", StringComparison.Ordinal));
+        Assert.Contains("<td class=\"n\">3</td><td class=\"n\">2</td>", portada);
+        Assert.Contains("<td class=\"n\">2</td><td class=\"n\">5</td>", portada);
+        using var doc = PdfDocument.Open(f.Contenido);
+        Assert.Contains("Folio 6 de 6", doc.GetPage(6).Text);
+        Assert.Contains("Libro de actas de la Junta General 2026", doc.GetPage(1).Text);
+        Assert.Equal(44, f.HuellaBase64.Length);
+    }
+
+    [Fact]
+    public void Sin_actas_o_con_un_fichero_que_no_es_PDF_explica_que_pasa()
+    {
+        var vacio = LibroActasReglas.Libro(2026, []);
+        var e1 = Assert.Throws<InvalidOperationException>(() => InformeLegalizacion.Actas("S", "B", vacio, DateTime.Now, (_, _) => Pdf(1), _ => []));
+        Assert.Contains("no se legalizan libros en blanco", e1.Message);
+
+        var roto = LibroActasReglas.Libro(2026, [new ActaDocumento(1, "Acta rota", new DateTime(2026, 5, 1), false, "x.pdf", true, true)]);
+        var e2 = Assert.Throws<InvalidOperationException>(() => InformeLegalizacion.Actas("S", "B", roto, DateTime.Now, (_, _) => Pdf(1), _ => "no es un pdf"u8.ToArray()));
+        Assert.Contains("Acta rota", e2.Message);
+        Assert.Contains("Datos maestros › Documentos", e2.Message);
+    }
+
     private static byte[] Pdf(int paginas)
     {
         using var b = new PdfDocumentBuilder();
