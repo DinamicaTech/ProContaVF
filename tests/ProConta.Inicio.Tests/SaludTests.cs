@@ -210,6 +210,23 @@ public sealed class RevisionesSaludTests
     }
 
     [Fact]
+    public void MovimientosSinAsientoSoloDelEjercicioDeTrabajoYDelAnteriorSiNoEstaCerrado()
+    {
+        var meses = new List<MesBanco>
+        {
+            new("Santander", null, 2022, 3, 20, 5, new DateTime(2022, 3, 21)),
+            new("La Caixa", null, 2025, 3, 30, 8, new DateTime(2025, 3, 3)),
+            new("La Caixa", null, 2026, 11, 30, 0, null),
+        };
+        // Con 2025 abierto cuentan solo los de 2025; los de 2022 nunca.
+        var e = RevisionBancosSinAsiento.Evaluar(meses, 2026, Hoy, anteriorAbierto: true).Elementos.Single();
+        Assert.Equal("8 movimientos bancarios sin asiento", e.Titulo);
+        Assert.Equal("La Caixa 8. El más antiguo es del 03/03/2025.", e.Explicacion);
+        // Con 2025 cerrado (o sin ese ejercicio), no hay aviso.
+        Assert.Empty(RevisionBancosSinAsiento.Evaluar(meses, 2026, Hoy).Elementos);
+    }
+
+    [Fact]
     public void ExtractoAntiguoMasDe40DiasSoloConMovimientoRecienteYSinLasDeInversion()
     {
         var bancos = new List<BancoSalud>
