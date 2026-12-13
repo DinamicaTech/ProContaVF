@@ -273,7 +273,7 @@ public sealed class BajasFusionesAccessTests : IDisposable
         var r = await Servicio().EliminarAsync([empresa, representante, avalista], _actor);
         Assert.True(r.EsCorrecto, r.Error?.ToString());
         Assert.Empty(r.Valor.Eliminadas);
-        Assert.Equal(3, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas"));
+        Assert.Equal(2, await Contar("SELECT COUNT(*) FROM ContratosAlquilerPersonas")); // dos filas: el arrendatario (con su representante) y el avalista
     }
 
     [Fact]
