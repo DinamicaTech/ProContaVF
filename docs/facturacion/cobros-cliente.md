@@ -21,6 +21,8 @@ Pestaña «Cobros» de la ficha del tercero, después de Ventas, con lo que ha c
 - 2026-12-13 11:00 · «Desenlazar la línea…» (un movimiento): borra su asiento con un motivo obligatorio, suelta las facturas que cobra y descarta su subcuenta de destino; si el asiento no se puede borrar, no toca nada. No vale para recibos, remesas, devoluciones (tienen «Deshacer explosión»), cobros de reservas de plataformas, ejercicios cerrados ni asientos del ERP compartidos o bloqueados: el error dice qué acción usar. La línea puede volver a tomar la misma 430 por sus palabras clave al reasignar.
 - 2026-12-13 11:00 · «Marcar como devuelto…» (un recibo de una remesa de ProContaVF generada, enviada o cargada que no esté devuelto): pide fecha y motivo y usa la misma marca manual que Remesas SEPA.
 
+- 2026-12-13 12:16 · Fusionada con el OK de Ronald («Puedes fusionar») sin validación en pantalla: el nodo sigue en borrador hasta que pruebe la pestaña (listas, cifras, «Desenlazar la línea…» y «Marcar como devuelto…»).
+
 ## Requirements
 - 2026-12-12 14:35 · Y una pestaña 'Cobros' que muestre los movimientos N43 enlazados con ese cliente que no sean SEPA y los recibos SEPA (mostrando estos si están conciliados o no) ?
 - 2026-12-12 14:36 · draft: Pestaña «Cobros» en la ficha del cliente (empresa activa) con los movimientos N43 enlazados con el cliente que no son de remesa (asignados a su 430 o que cobran o devuelven sus facturas) y sus recibos SEPA, indicando en cada recibo si está conciliado con su línea N43 o no; solo lectura, sin cambios en la base de datos.
@@ -28,3 +30,4 @@ Pestaña «Cobros» de la ficha del tercero, después de Ventas, con lo que ha c
 - 2026-12-13 10:50 · 2. Dos listas
 - 2026-12-13 10:50 · 5. Opción de marcar un recibo como devuelto. Opción de desenlazar una línea N43 (eliminar la subcuenta de destino y des-exportarla).
 - 2026-12-13 11:00 · Ok, adelante
+- 2026-12-13 12:16 · Puedes fusionar.
