@@ -126,7 +126,7 @@ tbody tr.borr td .pill{font-style:normal}
 </style>
 </head><body>
 <div class="demo pad">
-  <b>MAQUETA v1 · 13/12/2026</b>
+  <b>MAQUETA v2 · 13/12/2026</b>
   <span>Ficha de ejemplo:</span>
   <button data-demo="sep" aria-pressed="true">Cliente domiciliado (SEPA)</button>
   <button data-demo="tra" aria-pressed="false">Cliente por transferencia</button>
@@ -137,16 +137,16 @@ tbody tr.borr td .pill{font-style:normal}
 <div class="dtabs pad"><span>Inicio</span><span>Terceros</span><span class="on" id="dtNom"></span></div>
 <div class="ficha"><div class="fcab pad" id="fcab"></div><div class="ftabs pad" id="ftabs"></div></div>
 <main class="cuerpo pad" id="cuerpo"></main>
-<div class="fpie pad"><button class="btn pri" disabled>✓ Guardar</button><button class="btn" disabled>Cancelar</button><span class="lbl">Sin cambios pendientes · Cobros solo consulta: no cambia nada en la base de datos</span></div>
+<div class="fpie pad"><button class="btn pri" disabled>✓ Guardar</button><button class="btn" disabled>Cancelar</button><span class="lbl">Sin cambios pendientes · Cobros consulta; solo cambian datos «Desenlazar la línea…» y «Marcar como devuelto…»</span></div>
 
 <section class="preg card pad" style="margin:14px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))">
-  <h2>Lo que necesito que decidas</h2>
+  <h2>Decisiones de la v1 (respondidas el 13/12/2026)</h2>
   <ol>
     <li><b>Recibos anteriores a las remesas de ProContaVF.</b> Hasta noviembre las remesas las hacía el banco, y sus recibos solo existen como líneas de la remesa desglosada. Propongo enseñarlos en la misma lista de recibos, como «Remesa del banco» y siempre conciliados, para ver todo el historial junto. La alternativa es enseñar solo los recibos de las remesas emitidas desde ProContaVF (desde el 12/12).</li>
     <li><b>Dos listas.</b> Arriba los movimientos del banco que no son de remesa (transferencias, ingresos, devoluciones sueltas y entregas a cuenta en su 430) y abajo los recibos SEPA. ¿O prefieres una sola lista por fecha con una columna «Tipo»?</li>
     <li><b>Conciliación del recibo.</b> «Conciliado» cuando la remesa ya se ha desglosado con su línea del banco; «Sin conciliar» mientras no. En un devuelto se dice además si la devolución está conciliada con su cargo del banco o solo marcada (a mano o con el fichero).</li>
     <li><b>Posición y periodo.</b> La pestaña va justo después de Ventas, con el mismo filtro de ejercicios («2025 y 2026», 2026, 2025, Todos) y solo la sociedad activa.</li>
-    <li><b>Acciones.</b> Solo de consulta: doble clic abre la factura; clic derecho ofrece ir a la línea en Líneas N43, a la remesa en Remesas SEPA y al asiento. Nada se concilia ni se marca desde aquí.</li>
+    <li><b>Acciones.</b> Doble clic abre la factura; clic derecho ofrece ir a la línea en Líneas N43, a la remesa en Remesas SEPA y al asiento. <b>v2:</b> en un movimiento, «Desenlazar la línea…» (deshace su asiento, quita las facturas que cobra y su cuenta 430; la línea vuelve a quedar pendiente en Líneas N43); en un recibo de una remesa de ProContaVF, «Marcar como devuelto…» (el mismo diálogo que en Remesas SEPA).</li>
     <li><b>Resumen.</b> Cuatro cifras arriba: cobrado en el ejercicio, pendiente de cobro, recibos sin conciliar y devoluciones. ¿Sobra o falta alguna?</li>
     <li><b>Sin rol Cliente.</b> Igual que Ventas: la pestaña sigue visible con un aviso y el botón «Ir a Roles».</li>
   </ol>
@@ -273,8 +273,8 @@ const menu=document.getElementById('menu');
 function abrirMenu(x,y,t){
   const F=FICHAS[ficha],s=[...sel[t]].map(i=>F[t][i]),uno=s.length===1;
   const items=t==='mov'
-    ?[['Abrir la factura','Intro',uno&&!!s[0].fac&&!s[0].fac.includes(',')],['Ver la línea en Líneas N43','',uno],['Ver el asiento','',uno&&!!s[0].asi]]
-    :[['Abrir la factura','Intro',uno],['Ver la remesa en Remesas SEPA','',uno&&s[0].rem.startsWith('REM')],['Ver la línea en Líneas N43','',uno&&s[0].con==='ok'],['Ver la devolución en Líneas N43','',uno&&s[0].dev==='ok'],['Ver el asiento','',uno&&!!s[0].asi]];
+    ?[['Abrir la factura','Intro',uno&&!!s[0].fac&&!s[0].fac.includes(',')],['Ver la línea en Líneas N43','',uno],['Ver el asiento','',uno&&!!s[0].asi],['-'],['Desenlazar la línea…','',uno&&s[0].tipo!=='Devolución']]
+    :[['Abrir la factura','Intro',uno],['Ver la remesa en Remesas SEPA','',uno&&s[0].rem.startsWith('REM')],['Ver la línea en Líneas N43','',uno&&s[0].con==='ok'],['Ver la devolución en Líneas N43','',uno&&s[0].dev==='ok'],['Ver el asiento','',uno&&!!s[0].asi],['-'],['Marcar como devuelto…','',uno&&s[0].rem.startsWith('REM')&&s[0].est!=='Devuelto']];
   items.push(['-'],['Copiar','Ctrl+C',true]);
   menu.innerHTML=items.map(i=>i[0]==='-'?'<hr>':`<button ${i[2]?'':'disabled'} data-m="${esc(i[0])}"><span>${esc(i[0])}</span><kbd>${i[1]}</kbd></button>`).join('');
   menu.hidden=false;
@@ -290,7 +290,7 @@ function elegir(t,i,e){
 document.addEventListener('click',e=>{
   if(!menu.hidden&&!menu.contains(e.target))menu.hidden=true;
   const mb=e.target.closest('#menu button');
-  if(mb&&!mb.disabled){menu.hidden=true;toast(`«${mb.dataset.m}»: solo navega, no cambia nada`);return}
+  if(mb&&!mb.disabled){menu.hidden=true;toast(mb.dataset.m==='Desenlazar la línea…'?'Pediría el motivo, borraría su asiento, quitaría sus facturas y su 430: la línea vuelve a Líneas N43 como pendiente':mb.dataset.m==='Marcar como devuelto…'?'Abriría el diálogo de Remesas SEPA: fecha y motivo SEPA; no hace asiento':`«${mb.dataset.m}»: solo navega, no cambia nada`);return}
   const dm=e.target.closest('[data-demo]');
   if(dm){ficha=dm.dataset.demo;tab='Cobros';bus='';Object.values(sel).forEach(s=>s.clear());document.querySelectorAll('[data-demo]').forEach(b=>b.setAttribute('aria-pressed',b===dm));pintar();return}
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;pintar();return}
