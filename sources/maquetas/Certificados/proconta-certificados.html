@@ -1,0 +1,456 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}</style>
+<title>Maqueta Certificados</title>
+<meta name="claude:search" content="Maqueta interactiva de una pantalla de escritorio de un programa de contabilidad: listado de certificados anuales para terceros por tipo, con su estado, generación en borrador o definitivo, vista previa del documento y envío por correo. Datos ficticios, aspecto claro con cabecera azul marino.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Contabilidad › Certificados (nodo contabilidad/modelos-tributarios/certificados).
+   Datos ficticios. Tokens copiados de la maqueta de Modelos tributarios; un solo aspecto (claro), como el programa.
+   Disposición: tipos de certificado a la izquierda; a la derecha, los terceros del tipo elegido con su estado. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--grey:#5E6470;--greyb:#ECEAE4;--sel:#FFF6EA;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.demo .g{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.demo .sep{width:1px;height:18px;background:#3A4A6A}
+.demo .ver{margin-left:auto;font:500 12px var(--f-mono);color:#9AA3B5}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.prb{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{color:#C9CED8;padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px;max-width:1440px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font-family:var(--f-ui);border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.btn.link{border:0;background:none;color:var(--blue);padding:0;text-decoration:underline;cursor:pointer;font-size:13px;font-weight:400;white-space:normal;text-align:left}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0}
+.card>header{display:flex;align-items:center;gap:10px;padding:11px 14px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.card>header h2{font:600 15px var(--f-ui);margin:0}
+.card>header .n{color:var(--mut);font-size:13px}
+.card>header .sp{margin-left:auto}
+.seg{display:inline-flex;background:var(--greyb);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-ok{background:var(--greenb);color:var(--green)}.s-des{background:var(--ambb);color:var(--amb)}.s-bad{background:var(--redb);color:var(--red)}
+.s-pl{background:var(--blueb);color:var(--blue)}.s-na{background:var(--greyb);color:var(--grey)}
+.grid2{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,10fr);gap:12px;align-items:start}
+@media (max-width:1040px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.mods{list-style:none;margin:0;padding:0}
+.mod{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;padding:9px 14px;border-bottom:1px solid var(--ln2);cursor:pointer;border-left:3px solid transparent}
+.mod:last-child{border-bottom:0;border-radius:0 0 10px 10px}
+.mod:hover{background:var(--bg2)}
+.mod[aria-selected=true]{background:var(--sel);border-left-color:var(--or2)}
+.mod .num{font:600 15px var(--f-mono);grid-row:1/4;align-self:start;line-height:1.4;color:var(--txt2)}
+.mod .tt{font-weight:600}
+.mod .dd{color:var(--txt2);font-size:12.5px}
+.mod .st{font-size:12px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:3px}
+.cnt{font:600 11.5px var(--f-mono);border-radius:5px;padding:0 6px}
+.hint{padding:7px 14px;color:var(--mut);font-size:12.5px;border-bottom:1px solid var(--ln);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hint .sp{margin-left:auto}
+.strip{padding:9px 14px;border-bottom:1px solid var(--ln);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.strip.w{background:var(--ambb);color:var(--amb)}
+.strip.i{background:var(--blueb);color:var(--blue)}
+.strip.o{background:var(--greenb);color:var(--green)}
+.strip .btn.link{color:inherit;font-weight:600}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;background:var(--card)}
+td{padding:6px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover td{background:var(--bg2)}
+tbody tr.on td{background:var(--sel)}
+td.num,th.num{text-align:right}td.num{font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:12.5px}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+td.mut,.mut{color:var(--mut)}
+td small{color:var(--mut);font-size:11.5px;display:block}
+td.mm{width:34px;text-align:right;position:sticky;right:0;background:var(--card)}
+tbody tr.on td.mm{background:var(--sel)}
+.kb{border:1px solid transparent;background:none;border-radius:6px;padding:0 7px;cursor:pointer;font-weight:700;color:var(--txt2);line-height:1.5}
+.kb:hover{border-color:var(--inb);background:var(--card)}
+.empty{padding:26px 14px;color:var(--mut);text-align:center}
+tfoot td{font-weight:600;border-top:1px solid var(--ln);border-bottom:0;background:var(--bg2)}
+.menu{position:fixed;z-index:80;background:var(--card);border:1px solid var(--inb);border-radius:9px;box-shadow:0 12px 34px rgba(20,33,58,.22);padding:5px;min-width:280px;max-width:min(360px,calc(100vw - 24px))}
+.menu h4{margin:0;padding:4px 10px 5px;font:600 11.5px var(--f-ui);color:var(--mut);letter-spacing:.02em}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:13.5px}
+.menu button:hover:not(:disabled){background:var(--sel)}
+.menu button:disabled{color:var(--mut);cursor:not-allowed}
+.menu button small{display:block;color:var(--mut);font-size:11.5px;white-space:normal}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 2px}
+.scrim{position:fixed;inset:0;background:rgba(20,33,58,.38);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--card);border-radius:12px;box-shadow:0 18px 50px rgba(20,33,58,.3);width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.dlg.wide{width:min(860px,100%)}
+.dlg>header{padding:16px 18px 6px}
+.dlg>header h3{margin:0;font:600 18px var(--f-disp)}
+.dlg>header p{margin:4px 0 0;color:var(--mut);font-size:13px}
+.dlg .body{padding:10px 18px;overflow:auto;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.dlg>footer{padding:12px 18px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.dlg>footer .l{margin-right:auto;color:var(--mut);font-size:12.5px}
+.note{background:var(--blueb);color:var(--blue);border-radius:8px;padding:9px 12px;font-size:13px}
+.warn{background:var(--ambb);color:var(--amb);border-radius:8px;padding:9px 12px;font-size:13px}
+.fld{display:grid;grid-template-columns:70px minmax(0,1fr);gap:6px 10px;align-items:start}
+.fld label{color:var(--mut);font-size:12.5px;padding-top:6px}
+.fld input,.fld textarea{width:100%}
+.fld textarea{min-height:92px;resize:vertical}
+/* Papel del certificado */
+.paper{background:#fff;border:1px solid var(--inb);box-shadow:0 2px 8px rgba(20,33,58,.1);padding:26px 30px;position:relative;overflow:hidden;font-size:12.5px;color:#222;line-height:1.5}
+.paper .hd{display:flex;gap:12px;align-items:flex-start;border-bottom:2px solid #222;padding-bottom:10px;flex-wrap:wrap}
+.paper .hd .lg{width:34px;height:34px;border-radius:7px;background:var(--navy);flex:none}
+.paper .hd .em{font-weight:700;font-size:14px}
+.paper .hd .em small{display:block;font-weight:400;color:#555;font-size:11.5px}
+.paper .hd .yr{margin-left:auto;text-align:right;font:600 12px var(--f-mono);color:#555}
+.paper h4{font:700 15px var(--f-ui);margin:16px 0 6px;text-transform:uppercase;letter-spacing:.02em}
+.paper p{margin:6px 0}
+.paper .dest{border:1px solid #ccc;border-radius:4px;padding:8px 10px;margin:10px 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 14px}
+.paper .dest span:nth-child(odd){color:#666}
+.paper table{font-size:12px;margin-top:8px}
+.paper th{background:#F4F4F1;color:#333;border-bottom:1px solid #999}
+.paper td{border-bottom:1px solid #E6E6E0;white-space:normal}
+.paper td.num{white-space:nowrap}
+.paper tfoot td{background:#F4F4F1;border-top:1px solid #999}
+.paper .sig{margin-top:22px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:#444}
+.paper .sig i{display:block;font:italic 600 20px Georgia,serif;color:#1D3C6E;margin:4px 0}
+.paper .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 64px var(--f-ui);color:rgba(180,35,24,.13);transform:rotate(-24deg);pointer-events:none;text-align:center;letter-spacing:.08em}
+.paper .foot{margin-top:14px;font-size:11px;color:#777;border-top:1px solid #ddd;padding-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;z-index:90;font-size:13.5px;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(20,33,58,.3)}
+/* Vista ficha del tercero */
+.ficha{max-width:900px}
+.ftabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);padding:0 10px;overflow-x:auto}
+.ftabs span{padding:8px 12px;font-size:13px;color:var(--mut);white-space:nowrap}
+.ftabs span.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--or2)}
+</style></head><body>
+
+<div class="demo gut">
+  <b>MAQUETA</b>
+  <span class="g">Hoy es <button data-hoy="dic" aria-pressed="true" title="Los modelos anuales de 2026 aún no se han presentado">13 dic 2026 (modelos sin presentar)</button><button data-hoy="mar" aria-pressed="false" title="Los modelos anuales de 2026 ya están presentados">15 mar 2027 (modelos presentados)</button></span>
+  <span class="sep"></span>
+  <span class="g">Vista <button data-vista="pantalla" aria-pressed="true">Pantalla Certificados</button><button data-vista="ficha" aria-pressed="false">Desde la ficha del tercero</button></span>
+  <span class="ver">Certificados · v2 · 13/12/2026 · datos ficticios</span>
+</div>
+<div class="top gut">
+  <span class="logo"><i></i>ProContaVF</span>
+  <span class="ctx">Inversiones Demo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="prb">PRUEBAS</span>
+  <span class="op">Operador: Ronald</span>
+</div>
+<div class="tabs gut" role="tablist"><span class="tab">Inicio</span><span class="tab">Modelos tributarios</span><span class="tab" aria-selected="true" id="tabtit">Certificados</span></div>
+
+<main class="gut" id="v-pantalla">
+  <div class="ph">
+    <h1>Certificados</h1><span class="sub">Contabilidad › Certificados · documentos anuales que la sociedad entrega a sus terceros</span>
+    <div class="sp">
+      <label class="sub" for="ej">Ejercicio</label>
+      <select class="inp" id="ej" title="Ejercicio del que se certifican los importes"><option>2026</option><option>2025</option></select>
+      <button class="btn pri" id="genpend" title="Genera de una vez todos los certificados del ejercicio que aún no se han generado">Generar los pendientes…</button>
+    </div>
+  </div>
+  <div class="grid2">
+    <section class="card">
+      <header><h2>Tipos de certificado</h2></header>
+      <ul class="mods" id="tipos"></ul>
+    </section>
+    <section class="card">
+      <header>
+        <h2 id="dt"></h2><span class="n" id="dn"></span>
+        <div class="sp" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div class="seg" id="fest" title="Filtra por el estado del certificado">
+            <button data-f="todos" aria-pressed="true">Todos</button><button data-f="sin" aria-pressed="false">Sin generar</button><button data-f="bor" aria-pressed="false">Borrador</button><button data-f="def" aria-pressed="false">Definitivo</button><button data-f="noenv" aria-pressed="false">Sin enviar</button>
+          </div>
+          <input class="inp" id="q" placeholder="Buscar tercero o NIF" size="20" title="Filtra la lista por nombre o NIF del tercero">
+        </div>
+      </header>
+      <div id="strip"></div>
+      <div class="hint"><span>Selección normal de Windows (clic, Ctrl+clic, Mayús+clic, Ctrl+A). Las acciones están en el menú contextual (botón derecho o «⋯»); doble clic abre el documento.</span><span class="sp" id="seln"></span></div>
+      <div class="tw"><table id="tb"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </section>
+  </div>
+</main>
+
+<main class="gut" id="v-ficha" hidden>
+  <div class="ph"><h1>Farmacia Riu, S.L.</h1><span class="sub">Ficha del tercero · B-66000051 · Cliente</span></div>
+  <section class="card ficha">
+    <div class="ftabs"><span>Identidad</span><span>Contacto</span><span>Roles</span><span>Ventas</span><span>Cobros</span><span>Contabilidad</span><span class="on">Documentos</span></div>
+    <header><h2>Documentos</h2><span class="n">3 documentos vinculados</span>
+      <div class="sp"><button class="btn" id="fcert" title="Genera o abre los certificados anuales de este tercero, sin pasar por la pantalla Certificados">Certificados de 2026 ▾</button></div></header>
+    <div class="tw"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Ejercicio</th><th>Fecha</th></tr></thead><tbody>
+      <tr><td>Relación de facturas de alquiler 2026 (borrador)</td><td>Certificado</td><td>2026</td><td class="mono">10/12/2026</td></tr>
+      <tr><td>Contrato de arrendamiento local C/ Mar 12</td><td>Contrato</td><td class="mut">—</td><td class="mono">01/03/2024</td></tr>
+      <tr><td>Mandato SEPA</td><td>Mandato</td><td class="mut">—</td><td class="mono">01/03/2024</td></tr>
+    </tbody></table></div>
+    <div class="hint" style="border-bottom:0">El botón solo ofrece los tipos que corresponden a este tercero. Lo generado aquí es lo mismo que se ve en Contabilidad › Certificados.</div>
+  </section>
+</main>
+
+<script>
+/* ---------- Datos ficticios ---------- */
+const TIPOS=[
+ {id:'trabajo',n:'1',t:'Retenciones del trabajo',d:'Empleados y administradores',mod:'190',doc:'Certificado de retenciones e ingresos a cuenta del IRPF',ca:'Retribución íntegra',cb:'Retención',tieneB:true},
+ {id:'prof',n:'2',t:'Retenciones a profesionales',d:'Facturas de compra con retención',mod:'190',doc:'Certificado de retenciones a profesionales',ca:'Base de retención',cb:'Retención',tieneB:true},
+ {id:'div',n:'3',t:'Retenciones de dividendos',d:'Socios',mod:'193',doc:'Certificado de retenciones sobre dividendos',ca:'Dividendo íntegro',cb:'Retención',tieneB:true},
+ {id:'arr',n:'4',t:'Retenciones de alquileres',d:'Arrendadores a los que la sociedad paga alquiler',mod:'180',doc:'Certificado de retenciones sobre arrendamientos',ca:'Base de retención',cb:'Retención',tieneB:true},
+ {id:'inq',n:'5',t:'Alquileres facturados a inquilinos',d:'Locales: relación de facturas con lo retenido; no es un certificado',mod:null,doc:'Relación de facturas de alquiler',ca:'Base facturada',cb:'Retenido en factura',tieneB:true},
+ {id:'ops',n:'6',t:'Operaciones con terceros',d:'Clientes y proveedores de más de 3.005,06 €, para contrastar',mod:'347',doc:'Operaciones con terceros (347)',ca:'Importe anual',cb:'',tieneB:false}
+];
+const MODELO={'190':{plazo:'del 1 al 31 de enero de 2027'},'193':{plazo:'del 1 al 31 de enero de 2027'},'180':{plazo:'del 1 al 31 de enero de 2027'},'347':{plazo:'del 1 al 28 de febrero de 2027'}};
+/* e: sin | bor | def ; des: desactualizado ; gen: fecha generado ; env: fecha enviado */
+let R=[
+ {tipo:'trabajo',nom:'Laura Vidal Soler',nif:'00000001R',det:'Empleada · clave A',a:24600,b:3198,ss:1562.10,mail:'laura.vidal@ejemplo.test',e:'sin'},
+ {tipo:'trabajo',nom:'Òscar Prat Mora',nif:'00000002W',det:'Empleado · clave A',a:19850,b:2183.5,ss:1260.48,mail:'oscar.prat@ejemplo.test',e:'sin'},
+ {tipo:'trabajo',nom:'Marc Pons Riera',nif:'00000003A',det:'Administrador · clave E',a:18000,b:6300,ss:0,mail:'marc.pons@ejemplo.test',e:'sin'},
+ {tipo:'prof',nom:'Núria Camps Ferrer',nif:'00000004G',det:'Abogada · 4 facturas',a:3200,b:480,mail:'nuria@campsabogada.test',e:'bor',gen:'02/12/2026'},
+ {tipo:'prof',nom:'Jordi Mas Roca',nif:'00000005M',det:'Arquitecto técnico · 2 facturas',a:1850,b:277.5,mail:'',e:'sin'},
+ {tipo:'div',nom:'Marc Pons Riera',nif:'00000003A',det:'Socio · 50 %',a:20000,b:3800,mail:'marc.pons@ejemplo.test',e:'sin'},
+ {tipo:'div',nom:'Elena Roig Sala',nif:'00000006Y',det:'Socia · 50 %',a:20000,b:3800,mail:'elena.roig@ejemplo.test',e:'sin'},
+ {tipo:'arr',nom:'Inmuebles Garbí, S.L.',nif:'B-66000041',det:'Oficina C/ Sol 8 · 12 facturas',a:14400,b:2736,mail:'administracion@garbi.test',e:'sin'},
+ {tipo:'inq',nom:'Farmacia Riu, S.L.',nif:'B-66000051',det:'Local C/ Mar 12 · 12 facturas',a:18000,b:3420,iva:3780,nf:12,ret:true,mail:'farmacia@riu.test',e:'bor',gen:'10/12/2026',env:'10/12/2026'},
+ {tipo:'inq',nom:'Estudi Dental Mar, S.L.P.',nif:'B-66000052',det:'Local Av. Port 3 · 12 facturas',a:13200,b:2508,iva:2772,nf:12,ret:true,mail:'gestio@dentalmar.test',e:'bor',gen:'10/12/2026',des:true},
+ {tipo:'inq',nom:'Bar La Plaça, S.C.P.',nif:'J-66000053',det:'Local Pl. Major 1 · 12 facturas',a:9600,b:1824,iva:2016,nf:12,ret:true,mail:'',e:'sin'},
+ {tipo:'ops',nom:'Farmacia Riu, S.L.',nif:'B-66000051',det:'Ventas · clave B',a:18360,tr:[4590,4590,4590,4590],mail:'farmacia@riu.test',e:'sin'},
+ {tipo:'ops',nom:'Estudi Dental Mar, S.L.P.',nif:'B-66000052',det:'Ventas · clave B',a:13464,tr:[3366,3366,3366,3366],mail:'gestio@dentalmar.test',e:'sin'},
+ {tipo:'ops',nom:'Reformas Llevant, S.L.',nif:'B-66000061',det:'Compras · clave A',a:22748,tr:[0,14520,8228,0],mail:'facturacion@llevant.test',e:'sin'},
+ {tipo:'ops',nom:'Energía Clara, S.A.',nif:'A-66000062',det:'Compras · clave A',a:4312.6,tr:[1320.4,890.1,760.3,1341.8],mail:'clientes@energiaclara.test',e:'sin'},
+ {tipo:'ops',nom:'Seguros Albada, S.A.',nif:'A-66000063',det:'Compras · clave A',a:3480,tr:[3480,0,0,0],mail:'',e:'sin'}
+];
+R.forEach((r,i)=>r.id=i);
+let hoy='dic', tipo='inq', filtro='todos', sel=new Set(), ancla=null;
+
+/* ---------- Utilidades ---------- */
+const $=s=>document.querySelector(s);
+const eur=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'})+' €';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T=id=>TIPOS.find(t=>t.id===id);
+const fechaHoy=()=>hoy==='dic'?'13/12/2026':'15/03/2027';
+/* ¿Lo que se genere ahora sale definitivo? Con modelo: si está presentado. Sin modelo: con el ejercicio terminado. */
+const saleDefinitivo=()=>hoy==='mar';
+let tT;function toast(t){document.querySelectorAll('.toast').forEach(e=>e.remove());const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=t;document.body.appendChild(e);clearTimeout(tT);tT=setTimeout(()=>e.remove(),4200);}
+function estadoPill(r){
+  if(r.e==='sin')return '<span class="pill s-na" title="Aún no se ha generado el PDF">Sin generar</span>';
+  let p=r.e==='def'?'<span class="pill s-ok" title="Generado con el modelo presentado o el ejercicio terminado">Definitivo</span>':'<span class="pill s-des" title="Generado antes de presentar el modelo o de terminar el ejercicio: lleva la marca BORRADOR">Borrador</span>';
+  if(r.des)p+=' <span class="pill s-bad" title="Los importes han cambiado desde que se generó: hay que volver a generarlo">Desactualizado</span>';
+  return p;
+}
+function visibles(){
+  const q=$('#q').value.trim().toLowerCase();
+  return R.filter(r=>(tipo==='todos'||r.tipo===tipo)
+    &&(filtro==='todos'||(filtro==='sin'&&r.e==='sin')||(filtro==='bor'&&r.e==='bor')||(filtro==='def'&&r.e==='def')||(filtro==='noenv'&&!r.env))
+    &&(!q||r.nom.toLowerCase().includes(q)||r.nif.toLowerCase().includes(q)));
+}
+
+/* ---------- Pintado ---------- */
+function pintaTipos(){
+  const li=(id,n,t,d,st,on)=>`<li class="mod" role="option" tabindex="0" data-tipo="${id}" aria-selected="${on}"><span class="num">${n}</span><span class="tt">${t}</span><span class="dd">${d}</span><span class="st">${st}</span></li>`;
+  const cuenta=rs=>{const s=rs.filter(r=>r.e==='sin').length,b=rs.filter(r=>r.e==='bor').length,d=rs.filter(r=>r.e==='def').length,e=rs.filter(r=>r.env).length;
+    return `<span class="cnt s-na" title="Sin generar">${s}</span><span class="cnt s-des" title="En borrador">${b}</span><span class="cnt s-ok" title="Definitivos">${d}</span><span title="Enviados por correo">· ${e} de ${rs.length} enviados</span>`;};
+  let h=li('todos','∑','Todos','Los seis tipos del ejercicio',cuenta(R),tipo==='todos');
+  for(const t of TIPOS){
+    const m=t.mod?(saleDefinitivo()?`Modelo ${t.mod} presentado`:`Modelo ${t.mod} sin presentar`):(saleDefinitivo()?'Sin modelo · ejercicio terminado':'Sin modelo · ejercicio en curso');
+    h+=li(t.id,t.n,t.t,t.d,`<span style="flex-basis:100%">${m}</span>`+cuenta(R.filter(r=>r.tipo===t.id)),tipo===t.id);
+  }
+  $('#tipos').innerHTML=h;
+}
+function pintaStrip(){
+  const t=T(tipo);let h='';
+  if(tipo==='todos'){
+    h=saleDefinitivo()?'<div class="strip o">Los modelos 190, 180, 193 y 347 de 2026 están presentados: lo que se genere ahora sale como definitivo.</div>'
+      :'<div class="strip w">Los modelos anuales de 2026 aún no están presentados y el ejercicio no ha terminado: lo que se genere ahora sale marcado como BORRADOR. <button class="btn link" data-toast="Abre Contabilidad › Modelos tributarios">Ir a Modelos tributarios</button></div>';
+  }else if(t.mod){
+    h=saleDefinitivo()?`<div class="strip o">El modelo ${t.mod} de 2026 está presentado: los certificados se generan como definitivos, con los mismos importes del modelo.</div>`
+      :`<div class="strip w">El modelo ${t.mod} de 2026 no está presentado (plazo ${MODELO[t.mod].plazo}): los certificados se pueden generar y enviar, pero salen marcados como BORRADOR. <button class="btn link" data-toast="Abre Contabilidad › Modelos tributarios en el modelo ${t.mod}">Ir al modelo ${t.mod}</button></div>`;
+    if(t.id==='ops')h+='<div class="strip i">Sirve para contrastar los importes con cada cliente o proveedor antes de presentar el 347: el correo les pide que confirmen o indiquen su cifra.</div>';
+  }else{
+    h=saleDefinitivo()?'<div class="strip o">Ejercicio 2026 terminado: las relaciones se generan como definitivas.</div>'
+      :'<div class="strip w">El ejercicio 2026 no ha terminado: la relación recoge lo facturado hasta hoy y sale marcada como BORRADOR.</div>';
+    h+='<div class="strip i">No es un certificado: es la relación de las facturas de alquiler emitidas al inquilino en el año, con la retención que lleva cada una. Recoge lo facturado, no lo cobrado. Solo entran las actividades marcadas para ello en Catálogos › Actividades (IVA); hoy, Locales.</div>';
+  }
+  $('#strip').innerHTML=h;
+}
+function pintaTabla(){
+  const rs=visibles(), t=T(tipo), todos=tipo==='todos';
+  sel=new Set([...sel].filter(id=>rs.some(r=>r.id===id)));
+  $('#dt').textContent=todos?'Todos los certificados':t.t;
+  $('#dn').textContent=`${rs.length} ${rs.length===1?'tercero':'terceros'} · ejercicio 2026`;
+  const cb=todos||t.tieneB;
+  $('#tb thead').innerHTML=`<tr>${todos?'<th>Tipo</th>':''}<th>Tercero</th><th>NIF</th><th class="num">${todos?'Importe':t.ca}</th>${cb?`<th class="num">${todos?'Retención':t.cb}</th>`:''}<th>Estado</th><th>Generado</th><th>Enviado</th><th></th></tr>`;
+  $('#tb tbody').innerHTML=rs.length?rs.map(r=>`<tr data-id="${r.id}" class="${sel.has(r.id)?'on':''}" aria-selected="${sel.has(r.id)}">
+    ${todos?`<td class="mut" title="${T(r.tipo).t}">${T(r.tipo).n} · ${({trabajo:'Trabajo',prof:'Profesionales',div:'Dividendos',arr:'Alquileres',inq:'Inquilinos',ops:'347'})[r.tipo]}</td>`:''}
+    <td>${esc(r.nom)}<small>${esc(r.det)}</small></td><td class="mono">${r.nif}</td>
+    <td class="num">${eur(r.a)}</td>${cb?`<td class="num">${r.b?eur(r.b):'<span class="mut">—</span>'}</td>`:''}
+    <td>${estadoPill(r)}</td><td class="mono">${r.gen||'<span class="mut">—</span>'}</td>
+    <td>${r.env?`<span class="mono" title="Enviado a ${esc(r.mail)}">${r.env}</span>`:(r.mail?'<span class="mut">—</span>':'<span class="pill s-bad" title="La ficha del tercero no tiene ningún email de contacto: no se le puede enviar">Sin email</span>')}</td>
+    <td class="mm"><button class="kb" data-mas="${r.id}" title="Acciones sobre este certificado (las mismas del botón derecho)" aria-label="Acciones">⋯</button></td></tr>`).join('')
+    :`<tr><td colspan="9" class="empty">Ningún certificado con este filtro. <button class="btn link" id="quitaf">Quitar el filtro</button></td></tr>`;
+  const sa=rs.reduce((s,r)=>s+r.a,0), sb=rs.reduce((s,r)=>s+(r.b||0),0);
+  $('#tb tfoot').innerHTML=rs.length&&!todos?`<tr><td colspan="2">Total del tipo</td><td class="num">${eur(sa)}</td>${cb?`<td class="num">${eur(sb)}</td>`:''}<td colspan="4" class="mut" style="font-weight:400">${t.mod?`Debe coincidir con el modelo ${t.mod}`:'Suma de las facturas de alquiler del año'}</td></tr>`:'';
+  $('#seln').textContent=sel.size?`${sel.size} ${sel.size===1?'seleccionado':'seleccionados'}`:'';
+  const pend=R.filter(r=>r.e==='sin'||(saleDefinitivo()&&r.e==='bor')||r.des).length;
+  $('#genpend').disabled=!pend;$('#genpend').textContent=pend?`Generar los pendientes (${pend})…`:'Todo generado';
+}
+function pinta(){pintaTipos();pintaStrip();pintaTabla();}
+
+/* ---------- Acciones ---------- */
+function generar(ids){
+  const def=saleDefinitivo();let n=0;
+  ids.forEach(id=>{const r=R[id];r.e=def?'def':'bor';r.gen=fechaHoy();r.des=false;n++;});
+  pinta();
+  toast(`${n} ${n===1?'documento generado':'documentos generados'} como ${def?'definitivo':'BORRADOR'} y ${n===1?'guardado':'guardados'} en Documentos, ${n===1?'vinculado':'vinculados'} al tercero y al ejercicio 2026.`);
+}
+function cierra(){document.querySelectorAll('.scrim,.menu').forEach(e=>e.remove());}
+function dialogo(html,wide){cierra();const s=document.createElement('div');s.className='scrim';s.innerHTML=`<div class="dlg${wide?' wide':''}" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(s);const f=s.querySelector('[autofocus]')||s.querySelector('footer .btn');f&&f.focus();return s;}
+
+/* Vista previa del documento */
+function papel(r){
+  const t=T(r.tipo), bor=r.e==='sin'?!saleDefinitivo():r.e==='bor';
+  const cab=`<div class="hd"><span class="lg"></span><div class="em">Inversiones Demo, S.L.<small>NIF B-66000000 · C/ Ejemplo 1, 08000 Barcelona</small></div><div class="yr">EJERCICIO 2026</div></div>`;
+  const dest=`<div class="dest"><span>${r.tipo==='inq'?'Arrendatario':r.tipo==='ops'?'Tercero':'Perceptor'}</span><span><b>${esc(r.nom)}</b></span><span>NIF</span><span>${r.nif}</span></div>`;
+  const firma=`<div class="sig"><div>Barcelona, a ${hoy==='dic'?'13 de diciembre de 2026':'15 de marzo de 2027'}</div><div>Por Inversiones Demo, S.L.<i>M. Pons</i>Marc Pons Riera, administrador</div></div>`;
+  let c='';
+  if(r.tipo==='inq'){
+    const m=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const ini=12-r.nf, b=r.a/r.nf, iv=r.iva/r.nf, rt=r.b/r.nf;
+    let f='';for(let i=0;i<r.nf;i++){const k=ini+i;f+=`<tr><td class="mono">A26/${String(40+r.id*13+k*7).padStart(4,'0')}</td><td class="mono">01/${String(k+1).padStart(2,'0')}/2026</td><td>Alquiler ${m[k]} 2026</td><td class="num">${eur(b)}</td>${r.ret?`<td class="num">${eur(iv)}</td><td class="num">−${eur(rt)}</td>`:''}<td class="num">${eur(b+iv-rt)}</td></tr>`;}
+    c=`<h4>Relación de facturas de alquiler · 2026</h4>${dest}
+     <p>Inmueble: ${esc(r.det.split(' · ')[0])}. Facturas de alquiler emitidas a su nombre con fecha del ejercicio 2026${r.ret?', con la retención a cuenta que figura en cada una (19 %)':''}.</p>
+     <table><thead><tr><th>Factura</th><th>Fecha</th><th>Concepto</th><th class="num">Base</th>${r.ret?'<th class="num">IVA 21 %</th><th class="num">Retención 19 %</th>':''}<th class="num">Total</th></tr></thead><tbody>${f}</tbody>
+     <tfoot><tr><td colspan="3">Total facturado en 2026</td><td class="num">${eur(r.a)}</td>${r.ret?`<td class="num">${eur(r.iva)}</td><td class="num">−${eur(r.b)}</td>`:''}<td class="num">${eur(r.a+r.iva-r.b)}</td></tr></tfoot></table>
+     ${r.ret?`<p>Total retenido en las facturas del ejercicio: <b>${eur(r.b)}</b>. Es el importe que debe figurar a nombre de Inversiones Demo, S.L. en su modelo 180 y en el certificado de retenciones que nos entreguen.</p>`:''}
+     <p class="foot">Relación informativa de lo facturado; no acredita el pago de los recibos.</p>`;
+  }else if(r.tipo==='ops'){
+    const tr=r.tr.map((v,i)=>`<tr><td>${i+1}.º trimestre</td><td class="num">${eur(v)}</td></tr>`).join('');
+    c=`<h4>Operaciones con terceros · 2026 (modelo 347)</h4>${dest}
+     <p>Según nuestros registros, el importe de las operaciones realizadas con ustedes en el ejercicio 2026, IVA incluido, que declararemos en el modelo 347 (${esc(r.det.toLowerCase().replace(' · ',', '))}) es el siguiente:</p>
+     <table><thead><tr><th>Periodo</th><th class="num">Importe, IVA incluido</th></tr></thead><tbody>${tr}</tbody><tfoot><tr><td>Total anual</td><td class="num">${eur(r.a)}</td></tr></tfoot></table>
+     <p>Les rogamos que lo contrasten con sus datos y, si no coincide, nos indiquen su importe por trimestre antes del 15 de febrero de 2027.</p>${firma}`;
+  }else{
+    const filas={trabajo:[['Retribuciones dinerarias íntegras',r.a],['Retribuciones en especie',0],['Retenciones a cuenta del IRPF',r.b],['Cotizaciones a la Seguridad Social a cargo del trabajador',r.ss||0]],
+      prof:[['Rendimientos íntegros de actividades profesionales',r.a],['Retenciones a cuenta del IRPF (15 %)',r.b]],
+      div:[['Dividendos íntegros satisfechos',r.a],['Retenciones a cuenta (19 %)',r.b],['Importe líquido percibido',r.a-r.b]],
+      arr:[['Rentas íntegras del arrendamiento (sin IVA)',r.a],['Retenciones a cuenta (19 %)',r.b]]}[r.tipo];
+    c=`<h4>${t.doc}</h4><p>Marc Pons Riera, como administrador de Inversiones Demo, S.L., <b>certifica</b> que en el ejercicio 2026 se han satisfecho al perceptor las rentas siguientes y se han practicado e ingresado las retenciones que se indican, declaradas en el modelo ${t.mod}:</p>${dest}
+     ${r.tipo==='arr'?`<p>Inmueble arrendado: ${esc(r.det.split(' · ')[0])}.</p>`:''}
+     <table><thead><tr><th>Concepto</th><th class="num">Importe</th></tr></thead><tbody>${filas.map(f=>`<tr><td>${f[0]}</td><td class="num">${eur(f[1])}</td></tr>`).join('')}</tbody></table>
+     <p>Y para que conste, a efectos de su declaración del impuesto, se expide este certificado.</p>${firma}`;
+  }
+  return `<div class="paper">${bor?'<div class="wm">BORRADOR</div>':''}${cab}${c}</div>`;
+}
+function ver(id){
+  const r=R[id],t=T(r.tipo);
+  const s=dialogo(`<header><h3>${t.doc} · ${esc(r.nom)}</h3><p>${r.e==='sin'?'Vista previa: aún no se ha generado ni guardado.':`Generado el ${r.gen} como ${r.e==='def'?'definitivo':'borrador'} · guardado en Documentos › 2026 › Certificados`}${r.des?' · desactualizado':''}</p></header>
+   <div class="body">${r.des?'<div class="warn">Los importes han cambiado desde que se generó (una factura rectificada el 11/12/2026). Lo que ves es el documento guardado; «Volver a generar» lo actualiza.</div>':''}${papel(r)}</div>
+   <footer><span class="l">PDF de una página, A4</span><button class="btn" data-x>Cerrar</button><button class="btn" data-gen1="${id}" title="Genera el PDF con los importes de hoy y lo guarda en Documentos">${r.e==='sin'?'Generar':'Volver a generar'}</button><button class="btn pri" data-env1="${id}" title="Abre el correo para enviárselo a este tercero">Enviar por correo…</button></footer>`,true);
+}
+/* Envío por correo */
+function enviar(ids){
+  const rs=ids.map(id=>R[id]);
+  const porTer=new Map();rs.forEach(r=>{if(r.mail){const k=r.nif;porTer.set(k,(porTer.get(k)||[]).concat(r));}});
+  const sinMail=rs.filter(r=>!r.mail), sinGen=rs.filter(r=>r.e==='sin'&&r.mail).length, bors=rs.filter(r=>r.mail&&(r.e==='bor'||(r.e==='sin'&&!saleDefinitivo()))).length;
+  const solo347=rs.every(r=>r.tipo==='ops');
+  const filas=rs.map(r=>`<tr><td>${esc(r.nom)}<small>${T(r.tipo).doc}</small></td><td>${r.mail?`<span class="mono">${esc(r.mail)}</span>`:'<span class="pill s-bad">Sin email</span> <button class="btn link" data-toast="Abre la ficha de '+esc(r.nom)+' en la pestaña Contacto">Abrir la ficha</button>'}</td><td>${r.mail?(r.e==='sin'?'Se genera ahora':r.e==='def'?'Definitivo':'Borrador')+(r.env?' · ya enviado el '+r.env:''):'<span class="mut">No se envía</span>'}</td></tr>`).join('');
+  const n=porTer.size;
+  dialogo(`<header><h3>Enviar por correo</h3><p>Un correo por tercero, solo con sus documentos. Si un tercero tiene varios seleccionados, van juntos en el mismo correo.</p></header>
+   <div class="body">
+    ${bors?`<div class="warn">${bors} de los documentos ${bors===1?'va':'van'} como BORRADOR; el correo lo dice en el texto.</div>`:''}
+    ${sinMail.length?`<div class="warn">${sinMail.length} ${sinMail.length===1?'tercero no tiene':'terceros no tienen'} email en su ficha y no se ${sinMail.length===1?'le':'les'} envía. Añádelo en su ficha y repite el envío para ${sinMail.length===1?'él':'ellos'}.</div>`:''}
+    <div class="tw" style="border:1px solid var(--ln);border-radius:8px"><table><thead><tr><th>Tercero y documento</th><th>Para</th><th>Documento</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="fld"><label for="as">Asunto</label><input class="inp" id="as" value="${solo347?'Operaciones con terceros 2026 (modelo 347): confirmación de importes':'Certificados del ejercicio 2026 · Inversiones Demo, S.L.'}">
+    <label for="tx">Texto</label><textarea class="inp" id="tx">${solo347?'Buenos días:\n\nAdjuntamos el importe de las operaciones del ejercicio 2026 que declararemos en el modelo 347. Les agradecemos que lo contrasten con sus datos y nos confirmen que coincide, o nos indiquen su importe por trimestre.\n\nUn saludo,\nInversiones Demo, S.L.':'Buenos días:\n\nAdjuntamos la documentación del ejercicio 2026 que le corresponde.'+(bors?' Tiene carácter de borrador hasta la presentación de las declaraciones anuales; le enviaremos la definitiva entonces.':'')+'\n\nUn saludo,\nInversiones Demo, S.L.'}</textarea></div>
+   </div>
+   <footer><span class="l">${sinGen?`Se ${sinGen===1?'genera':'generan'} antes ${sinGen} sin generar · `:''}Queda en el seguimiento de lotes de correo</span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okenv" ${n?'':'disabled'}>${n?`Enviar ${n} ${n===1?'correo':'correos'}`:'Nada que enviar'}</button></footer>`,true);
+  $('#okenv').onclick=()=>{const def=saleDefinitivo();rs.forEach(r=>{if(!r.mail)return;if(r.e==='sin'){r.e=def?'def':'bor';r.gen=fechaHoy();}r.env=fechaHoy();});cierra();pinta();toast(`${n} ${n===1?'correo puesto':'correos puestos'} en la cola de envío. Se puede seguir en Correo › Seguimiento de lotes.`);};
+}
+function origen(id){
+  const r=R[id],t=T(r.tipo);
+  const txt={trabajo:'Las percepciones del modelo 190 de este perceptor: sus nóminas contabilizadas de enero a diciembre de 2026.',prof:'Las percepciones del modelo 190 de este perceptor: sus facturas de compra con retención de 2026.',div:'El registro del modelo 193 de este socio: los repartos de dividendos de 2026.',arr:'El registro del modelo 180 de este arrendador: sus facturas de alquiler recibidas en 2026.',inq:'Las facturas de venta de alquiler emitidas a este inquilino con fecha de 2026 (lo facturado, no lo cobrado).',ops:'El registro del modelo 347 de este tercero: sus facturas de 2026 por trimestre, IVA incluido.'}[r.tipo];
+  dialogo(`<header><h3>De dónde salen los importes</h3><p>${esc(r.nom)} · ${t.t}</p></header><div class="body"><p style="margin:0">${txt}</p><div class="note">El certificado no calcula nada por su cuenta: usa los mismos importes ${t.mod?`que el modelo ${t.mod}`:'que la pestaña Ventas de la ficha del tercero'}. Desde aquí se abriría el detalle (${t.mod?`el registro del tercero en el modelo ${t.mod}`:'sus facturas'}).</div></div><footer><button class="btn" data-x>Cerrar</button><button class="btn pri" data-toast="${t.mod?`Abre el modelo ${t.mod} en el registro de ${esc(r.nom)}`:`Abre la ficha de ${esc(r.nom)} en la pestaña Ventas`}">Abrir el detalle</button></footer>`);
+}
+/* Menú contextual */
+function menu(x,y){
+  document.querySelectorAll('.menu').forEach(e=>e.remove());
+  const ids=[...sel], uno=ids.length===1, r=uno?R[ids[0]]:null, rs=ids.map(i=>R[i]);
+  const gen=rs.filter(r=>r.e!=='sin').length, conMail=rs.filter(r=>r.mail).length;
+  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');
+  m.innerHTML=`<h4>${uno?esc(r.nom):ids.length+' seleccionados'}</h4>
+   <button data-a="ver" ${uno?'':'disabled'}>${uno&&r.e==='sin'?'Vista previa':'Ver el documento'}${uno?'':'<small>Solo con uno seleccionado</small>'}</button>
+   <button data-a="gen">${gen===ids.length?'Volver a generar':gen?'Generar y volver a generar':'Generar'}${uno?'':' ('+ids.length+')'}<small>Saldrá como ${saleDefinitivo()?'definitivo':'borrador'}; se guarda en Documentos</small></button>
+   <button data-a="env" ${conMail?'':'disabled'}>Enviar por correo…${conMail?(conMail<ids.length?`<small>${ids.length-conMail} sin email no se envían</small>`:''):'<small>El tercero no tiene email en su ficha</small>'}</button>
+   <hr>
+   <button data-a="ori" ${uno?'':'disabled'}>Ver de dónde salen los importes</button>
+   <button data-a="doc" ${uno&&r.e!=='sin'?'':'disabled'}>Abrir en Documentos${uno&&r.e==='sin'?'<small>Aún no se ha generado</small>':''}</button>
+   <button data-a="fic" ${uno?'':'disabled'}>Abrir la ficha del tercero</button>`;
+  document.body.appendChild(m);
+  const b=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-b.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-b.height-8))+'px';
+  m.onclick=e=>{const a=e.target.closest('button');if(!a||a.disabled)return;const k=a.dataset.a;m.remove();
+    if(k==='ver')ver(ids[0]);else if(k==='gen')generar(ids);else if(k==='env')enviar(ids);else if(k==='ori')origen(ids[0]);
+    else if(k==='doc')toast('Abre Datos maestros › Documentos en el PDF de '+r.nom);else if(k==='fic')toast('Abre la ficha de '+r.nom);};
+}
+function elige(id,e){
+  const rs=visibles().map(r=>r.id);
+  if(e.shiftKey&&ancla!=null&&rs.includes(ancla)){const a=rs.indexOf(ancla),b=rs.indexOf(id);sel=new Set(rs.slice(Math.min(a,b),Math.max(a,b)+1));}
+  else if(e.ctrlKey||e.metaKey){sel.has(id)?sel.delete(id):sel.add(id);ancla=id;}
+  else{sel=new Set([id]);ancla=id;}
+  marcaSel();
+}
+function marcaSel(){
+  document.querySelectorAll('#tb tbody tr[data-id]').forEach(tr=>{const on=sel.has(+tr.dataset.id);tr.classList.toggle('on',on);tr.setAttribute('aria-selected',on);});
+  $('#seln').textContent=sel.size?`${sel.size} ${sel.size===1?'seleccionado':'seleccionados'}`:'';
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target;let b;
+  if(!t.closest('.menu'))document.querySelectorAll('.menu').forEach(m=>m.remove());
+  if((b=t.closest('[data-toast]'))){toast(b.dataset.toast);return;}
+  if(t.closest('[data-x]')||t.classList.contains('scrim')){cierra();return;}
+  if((b=t.closest('[data-hoy]'))){hoy=b.dataset.hoy;document.querySelectorAll('[data-hoy]').forEach(x=>x.setAttribute('aria-pressed',x===b));pinta();return;}
+  if((b=t.closest('[data-vista]'))){document.querySelectorAll('[data-vista]').forEach(x=>x.setAttribute('aria-pressed',x===b));const f=b.dataset.vista==='ficha';$('#v-pantalla').hidden=f;$('#v-ficha').hidden=!f;$('#tabtit').textContent=f?'Tercero · Farmacia Riu, S.L.':'Certificados';return;}
+  if((b=t.closest('[data-tipo]'))){tipo=b.dataset.tipo;sel.clear();ancla=null;pinta();return;}
+  if((b=t.closest('#fest [data-f]'))){filtro=b.dataset.f;document.querySelectorAll('#fest button').forEach(x=>x.setAttribute('aria-pressed',x===b));pintaTabla();return;}
+  if(t.closest('#quitaf')){filtro='todos';$('#q').value='';document.querySelectorAll('#fest button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='todos'));pintaTabla();return;}
+  if((b=t.closest('[data-gen1]'))){const id=+b.dataset.gen1;generar([id]);ver(id);return;}
+  if((b=t.closest('[data-env1]'))){enviar([+b.dataset.env1]);return;}
+  if((b=t.closest('[data-mas]'))){const id=+b.dataset.mas;if(!sel.has(id)){sel=new Set([id]);ancla=id;marcaSel();}const r=document.querySelector(`[data-mas="${id}"]`).getBoundingClientRect();menu(r.right-280,r.bottom+2);e.stopPropagation();return;}
+  if((b=t.closest('#tb tbody tr[data-id]'))){elige(+b.dataset.id,e);return;}
+  if(t.closest('#genpend')){
+    const def=saleDefinitivo(), ids=R.filter(r=>r.e==='sin'||(def&&r.e==='bor')||r.des).map(r=>r.id);
+    const nb=R.filter(r=>def&&r.e==='bor').length;
+    dialogo(`<header><h3>Generar los pendientes</h3><p>Ejercicio 2026 · los seis tipos</p></header><div class="body"><p style="margin:0">Se van a generar <b>${ids.length}</b> documentos: los que aún no se han generado${nb?`, los ${nb} que están en borrador (ahora como definitivos)`:''} y los desactualizados.</p>${def?'<div class="note">Los modelos están presentados: salen como definitivos.</div>':'<div class="warn">Los modelos anuales no están presentados: todos salen marcados como BORRADOR. Se pueden enviar igualmente.</div>'}<p style="margin:0" class="mut">Generar no envía nada: el envío se hace después, sobre los que selecciones.</p></div><footer><button class="btn" data-x>Cancelar</button><button class="btn pri" id="okgen">Generar ${ids.length}</button></footer>`);
+    $('#okgen').onclick=()=>{cierra();generar(ids);};return;}
+  if(t.closest('#fcert')){const r=t.closest('#fcert').getBoundingClientRect();document.querySelectorAll('.menu').forEach(m=>m.remove());
+    const m=document.createElement('div');m.className='menu';m.innerHTML=`<h4>Farmacia Riu, S.L. · 2026</h4><button data-fv="8">Relación de facturas de alquiler<small>Borrador del 10/12/2026 · enviado</small></button><button data-fv="11">Operaciones con terceros (347)<small>Sin generar</small></button><hr><button data-toast="Abre Contabilidad › Certificados filtrado por este tercero">Abrir en la pantalla Certificados</button>`;
+    document.body.appendChild(m);m.style.left=Math.max(8,r.right-300)+'px';m.style.top=(r.bottom+4)+'px';
+    m.addEventListener('click',ev=>{const x=ev.target.closest('[data-fv]');if(x){m.remove();ver(+x.dataset.fv);}});e.stopPropagation();return;}
+});
+document.addEventListener('dblclick',e=>{const b=e.target.closest('#tb tbody tr[data-id]');if(b&&!e.target.closest('.kb'))ver(+b.dataset.id);});
+document.addEventListener('contextmenu',e=>{const b=e.target.closest('#tb tbody tr[data-id]');if(!b)return;e.preventDefault();const id=+b.dataset.id;if(!sel.has(id)){sel=new Set([id]);ancla=id;marcaSel();}menu(e.clientX,e.clientY);});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){cierra();return;}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$('.scrim')&&!$('#v-pantalla').hidden){e.preventDefault();sel=new Set(visibles().map(r=>r.id));marcaSel();}
+  if((e.key==='Enter'||e.key===' ')&&document.activeElement.matches('.mod')){e.preventDefault();document.activeElement.click();}
+});
+$('#q').addEventListener('input',pintaTabla);
+$('#ej').addEventListener('change',e=>{if(e.target.value!=='2026'){toast('La maqueta solo tiene datos de 2026.');e.target.value='2026';}});
+pinta();
+</script>
+</body></html>

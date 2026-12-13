@@ -63,3 +63,4 @@ Marco común de los procesos contables (sin pantalla común de estado: cada proc
 - 2026-11-23 18:51 · Este nodo ya está resuelto, no debería estar en draft.
 - 2026-11-23 19:34 · Sí, ya no hace falta la pantalla del estado de los procesos ya no es necesaria
 - 2026-11-24 20:10 · Al igual que tenemos una rama 'Fin de ejercicio', sería útil otra rama 'Fin de trimestre' con los procesos a ejecutar cada trimestre con su orden de ejecución correcto (aunque estos procesos salgan repetidos en Fin de Ejercicio ya que este último engloba trimestre y año)
+- 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: marca en cada actividad (Catálogos › Actividades (IVA)) que dice si sus facturas de alquiler entran en la relación de alquileres facturados a inquilinos; al crearla, marcada solo en Locales.

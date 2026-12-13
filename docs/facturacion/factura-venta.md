@@ -115,6 +115,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-04 12:16 · La resolución del logo de la empresa en la factura de venta es muy baja, cuando el logo suministrado (C:\docs\proconta\datos\imagenes\logoDinamica.jpg) tiene buena resolución
 - 2026-12-04 12:33 · Ok, ahora está perfecto.
 - 2026-12-04 19:41 · (revision-incidencias) Factura validada enlazada con Aluventana pero con los datos de «USUARIO DESCONOCIDO»: «Cambiar cliente» a Aluventana no aplica el cambio y no sale ningún mensaje.
+- 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: consulta de las facturas de alquiler emitidas a un inquilino en un año (base, IVA, retención y total de cada una), de las actividades marcadas para la relación de inquilinos.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: el ente, su servicio, las series y la consulta del listado, con pruebas sin BD (cálculo, reglas y asiento) y contra Access (validar numera y contabiliza, total cero, retención sin cuenta, rectificativa, duplicar, numeración concurrente y conflicto de versión). Pendiente: ejecutar las pruebas Access y las migraciones en el equipo del propietario; comprobar el formato del número con las series reales; VeriFactu, PDF, correo y programadas quedan fuera de este desarrollo.

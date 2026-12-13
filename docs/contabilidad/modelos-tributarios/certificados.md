@@ -1,9 +1,12 @@
 ---
 title: Certificados para terceros
 status: draft
-depends_on: [contabilidad/modelos-tributarios, contabilidad/modelos-tributarios/modelo-190, contabilidad/modelos-tributarios/modelo-180, contabilidad/modelos-tributarios/modelo-193, contabilidad/modelos-tributarios/modelo-347, nominas, facturacion/factura-venta, terceros/pantallas, documentos, correo/envio]
+depends_on: [contabilidad/modelos-tributarios, contabilidad/modelos-tributarios/modelo-190, contabilidad/modelos-tributarios/modelo-180, contabilidad/modelos-tributarios/modelo-193, contabilidad/modelos-tributarios/modelo-347, nominas, facturacion/factura-venta, terceros/pantallas, documentos, correo/envio, contabilidad/procesos]
 threads:
   - 2026-12-13 19:50 · Proponer funcionalidades que faltan | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9xXqgdcsjrscki5aD1tpPc
+  - 2026-12-13 20:10 · Diseñar la pantalla de certificados | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G2aVkkWfEZ3JPuKk8qcFnD4
+mockups:
+  - 2026-12-13 19:56 · Certificados (v2) | https://claude.ai/artifact/Lp2hrNhAKpxacrbe52eaMt | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G2aVkkWfEZ3JPuKk8qcFnD4 | mockups/certificados.png
 ---
 ## Summary
 Certificados anuales que la sociedad entrega a sus terceros, en PDF de una página, generados desde los datos que el programa ya calcula para los modelos informativos, sin cálculo nuevo: retenciones del trabajo (empleados y administradores) y de profesionales (190), retenciones de dividendos de los socios (193), retenciones de alquileres a arrendadores (180), rentas pagadas por cada inquilino (facturas de venta de sus viviendas) y operaciones de más de 3.005,06 € con cada cliente o proveedor (347), este último para contrastar importes con ellos antes de presentar.
@@ -17,6 +20,10 @@ Pendiente: no hay nada programado.
 - 2026-12-13 19:50 · Decisiones del propietario (2026-12-13 19:42): entra el certificado de rentas del inquilino; sin firma electrónica (firma como texto o imagen de la sociedad); si el modelo anual del que sale el certificado no está presentado, el programa avisa y no bloquea.
 - 2026-12-13 19:50 · Borrador y definitivo: un certificado se puede generar en cualquier momento del año o antes de presentar el modelo, marcado como borrador (necesario para las retenciones de los inquilinos antes de la primavera de 2027); pasa a definitivo al generarlo con el modelo presentado. Los certificados sin modelo detrás (rentas del inquilino) son definitivos con el ejercicio terminado.
 - 2026-12-13 19:50 · Pantalla: listado de certificados por año y tipo con selección normal de Windows, «Generar» y «Enviar por correo» sobre los seleccionados en el menú contextual (regla «Menú contextual»), y acceso desde la ficha del tercero. El envío usa los lotes de correo/envio y los destinatarios de terceros/contactos; los PDF van por el gestor documental (documentos).
+- 2026-12-13 20:10 · La pantalla es una entrada propia del menú, Contabilidad › Certificados (propietario 2026-12-13 19:51).
+- 2026-12-13 20:10 · El tipo 5 pasa a ser «Alquileres facturados a inquilinos»: no es un certificado sino la relación de las facturas de alquiler emitidas al inquilino en el año (lo facturado, no lo cobrado), con base, IVA, retención y total de cada una, sin texto de «certifica» ni firma. Solo entran las facturas de las actividades marcadas para ello en Catálogos › Actividades (IVA); al crear la marca, solo Locales (propietario 2026-12-13 19:51 y 20:06). Sustituye en eso al tipo (5) de la decisión de las 19:50.
+- 2026-12-13 20:10 · Maqueta v2 validada por el propietario (2026-12-13 20:01, con el cambio de las 20:06): https://claude.ai/artifact/Lp2hrNhAKpxacrbe52eaMt, copia en `sources/maquetas/Certificados`. Decisiones: «Enviado» es una columna aparte del estado (un borrador también se envía); marca «Desactualizado» cuando cambian los importes después de generar; un solo correo por tercero con todos sus documentos, y al que no tiene email se le avisa y no se le envía; el correo del 347 lleva un texto propio que pide confirmar los importes.
+- 2026-12-13 20:10 · Una sola entrega (propietario 2026-12-13 20:06), caso b: pantalla, generación, guardado en Documentos, envío por correo y botón de la ficha, con una tabla nueva para los certificados generados.
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?
@@ -26,6 +33,12 @@ Pendiente: no hay nada programado.
 - 2026-12-13 19:42 · Dentro de estos certificados, el de facturación de más de 3.000€ (que entra del 347) también resulta útil para validar con los clientes y proveedores que cuadran los importe (supongo que esto sería un sexto tipo de certificado)
 - 2026-12-13 19:42 · ¿Creas un nuevo nodo con toda esta información?
 - 2026-12-13 19:50 · draft: Generar, listar y enviar por correo los seis certificados anuales para terceros (retenciones del trabajo, de profesionales, de dividendos y de alquileres, rentas del inquilino y operaciones del 347), en borrador o definitivos.
-- 2026-12-13 19:50 · question: ¿Dónde va la pantalla en el menú? (a) Contabilidad › Modelos tributarios, como botón de cabecera «Certificados…»; (b) entrada propia Contabilidad › Certificados. Recomendado: (b), porque también tiene certificados sin modelo detrás.
-- 2026-12-13 19:50 · question: En el certificado de rentas del inquilino, ¿se certifica lo facturado o lo cobrado en el año? (a) lo facturado; (b) lo cobrado, según la conciliación bancaria. Recomendado: (a), con una nota de los recibos pendientes si los hay.
-- 2026-12-13 19:50 · question: «Retenciones de inquilinos»: ¿son las que los inquilinos de locales practican a la sociedad en sus facturas (y entonces el certificado lo emite el inquilino y el programa solo las contrasta), o las que la sociedad practica como arrendataria? Recomendado: aclararlo al empezar el nodo.
+- 2026-12-13 19:50 · [answered 2026-12-13 19:51] question: ¿Dónde va la pantalla en el menú? (a) Contabilidad › Modelos tributarios, como botón de cabecera «Certificados…»; (b) entrada propia Contabilidad › Certificados. Recomendado: (b), porque también tiene certificados sin modelo detrás.
+- 2026-12-13 19:50 · [answered 2026-12-13 19:51] question: En el certificado de rentas del inquilino, ¿se certifica lo facturado o lo cobrado en el año? (a) lo facturado; (b) lo cobrado, según la conciliación bancaria. Recomendado: (a), con una nota de los recibos pendientes si los hay.
+- 2026-12-13 19:50 · [answered 2026-12-13 19:51] question: «Retenciones de inquilinos»: ¿son las que los inquilinos de locales practican a la sociedad en sus facturas (y entonces el certificado lo emite el inquilino y el programa solo las contrasta), o las que la sociedad practica como arrendataria? Recomendado: aclararlo al empezar el nodo.
+- 2026-12-13 19:51 · answer: ¿Dónde va la pantalla en el menú? → En Contabilidad/Certificados
+- 2026-12-13 19:51 · answer: ¿Lo facturado o lo cobrado en el certificado de rentas del inquilino? → Lo facturado
+- 2026-12-13 19:51 · answer: ¿Qué son las «retenciones de inquilinos»? → Las que generamos nosotros en nuestras facturas de alquiler. No es un certificado en sí si no una relación de facturas con lo que se ha retenido
+- 2026-12-13 19:51 · El primer paso es diseñar una maqueta para validarla
+- 2026-12-13 20:06 · Todo en una sola entrega.
+- 2026-12-13 20:06 · Solo aplicaremos a Locales, aunque entiendo que eso debería ser un flag en las actividades ...

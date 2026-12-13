@@ -111,6 +111,7 @@ El pie de la ficha lleva «Cancelar» y «Guardar» a la derecha, como el resto 
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: pie con Cancelar y Guardar a la derecha y Guardar activo desde la primera tecla.
 - 2026-12-13 11:00 · Derivado de facturacion/cobros-cliente: pestaña Cobros después de Ventas.
+- 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: botón «Certificados de <año>» en la pestaña Documentos de la ficha, con los tipos que corresponden al tercero.
 
 ## Hand-over
 - 2026-11-01 10:46 · Hecho: buscador, ficha completa con sus diez pestañas, motores y pruebas (147 sin BD y 204 con Access, todas superadas), compilado en `C:\Docs\Codigo\ProContaVF-build` con la BD de prueba `capturas-terceros\prueba-terceros.accdb` (operador «capturas» sin contraseña) y capturas a 2560×1440 en la misma carpeta. Pendiente: validación del propietario (cuadros de mensaje, arrastre de perfiles y foco tras el CP, que solo se comprueban a mano); la BD real está en la versión 1 del esquema y necesita el ActualizadorEsquema (con `--origen-formas-pago`) antes de abrirla con esta versión; Ventas, Compras, Contabilidad y Documentos llegan con sus áreas.
