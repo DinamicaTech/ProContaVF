@@ -6,7 +6,8 @@ namespace ProConta.Inicio;
 // ---------------------------------------------------------------- Lo que se lee de la BD
 
 /// <summary>Ejercicio de la sociedad (SociedadesEjercicios) con lo que necesita Inicio: trimestre activo y prorrata del año anterior.</summary>
-public sealed record EjercicioSociedad(int IdSociedadEjercicio, int Ejercicio, int? TrimestreActivo = null, decimal? Prorrata = null);
+/// <summary>Ejercicio de la sociedad; <paramref name="Cerrado"/> es SociedadesEjercicios.EjercicioCerrado.</summary>
+public sealed record EjercicioSociedad(int IdSociedadEjercicio, int Ejercicio, int? TrimestreActivo = null, decimal? Prorrata = null, bool Cerrado = false);
 
 /// <summary>Suma de los apuntes contabilizados de una cuenta en un día y tipo de asiento (sin los cierres).</summary>
 public sealed record MovimientoDia(DateTime Fecha, string Cuenta, byte TipoAsiento, decimal Debe, decimal Haber)

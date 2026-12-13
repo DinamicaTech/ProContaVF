@@ -53,8 +53,9 @@ public sealed class RevisionBancosCuadre : IRevisionSalud
 
 /// <summary>
 /// Aviso 5: movimientos bancarios sin asiento (norma43/conciliacion). En main no hay marca de «conciliado»: un movimiento está
-/// conciliado cuando tiene asiento (ContabilizacionesLineaExtracto). Número por banco y fecha del más antiguo. Con la fila
-/// «Bancos conciliados» de «Estado de los periodos».
+/// conciliado cuando tiene asiento (ContabilizacionesLineaExtracto). Número por banco y fecha del más antiguo. Solo cuenta los
+/// movimientos con fecha en el ejercicio de trabajo y, mientras no esté cerrado, en el anterior (pantalla-de-inicio 2026-12-13 13:50):
+/// los de ejercicios más antiguos o cerrados siguen en Líneas N43 sin aviso. Con la fila «Bancos conciliados» de «Estado de los periodos».
 /// </summary>
 public sealed class RevisionBancosSinAsiento : IRevisionSalud
 {
@@ -63,12 +64,14 @@ public sealed class RevisionBancosSinAsiento : IRevisionSalud
     public string Nodo => "norma43/conciliacion";
 
     public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c) =>
-        Evaluar(await fuente.LineasBancoAsync(ctx.IdSociedad, c), ctx.Ejercicio.Ejercicio, ctx.Hoy);
+        Evaluar(await fuente.LineasBancoAsync(ctx.IdSociedad, c), ctx.Ejercicio.Ejercicio, ctx.Hoy,
+            ctx.Ejercicios.Any(e => e.Ejercicio == ctx.Ejercicio.Ejercicio - 1 && !e.Cerrado));
 
-    public static HallazgosSalud Evaluar(IReadOnlyList<MesBanco> meses, int ejercicio, DateTime hoy)
+    /// <param name="anteriorAbierto">El ejercicio anterior al de trabajo existe y no está cerrado: sus movimientos también cuentan.</param>
+    public static HallazgosSalud Evaluar(IReadOnlyList<MesBanco> meses, int ejercicio, DateTime hoy, bool anteriorAbierto = false)
     {
         var elementos = new List<ElementoSalud>();
-        var pendientes = meses.Where(m => m.SinAsiento > 0).GroupBy(m => m.Banco)
+        var pendientes = meses.Where(m => m.SinAsiento > 0 && (m.Anio == ejercicio || (anteriorAbierto && m.Anio == ejercicio - 1))).GroupBy(m => m.Banco)
             .Select(g => (Banco: g.Key, N: g.Sum(m => m.SinAsiento), Antigua: g.Min(m => m.MasAntiguaSinAsiento))).OrderByDescending(x => x.N).ToList();
         if (pendientes.Count > 0)
         {
@@ -77,7 +80,8 @@ public sealed class RevisionBancosSinAsiento : IRevisionSalud
             var porBanco = string.Join(", ", pendientes.Select(p => $"{p.Banco} {p.N}"));
             elementos.Add(new ElementoSalud("bancos-sin-asiento", TipoSalud.Aviso, GravedadSalud.Atencion, $"{N(total, "movimiento bancario", "movimientos bancarios")} sin asiento",
                 $"{porBanco}." + (antigua is DateTime a ? $" El más antiguo es del {Fecha(a)}." : ""), null, ReglasBancos.Lineas, "norma43/conciliacion",
-                "Hay movimientos de extractos N43 importados (de lotes no revertidos) que no tienen asiento contable. En ProContaVF un movimiento está conciliado cuando tiene su asiento.",
+                "Hay movimientos de extractos N43 importados (de lotes no revertidos) que no tienen asiento contable, con fecha en el ejercicio de trabajo o en el anterior si aún no está cerrado. " +
+                "En ProContaVF un movimiento está conciliado cuando tiene su asiento.",
                 "En Líneas N43, filtra los pendientes, asigna la cuenta a cada movimiento y contabilízalo. El aviso desaparece cuando todos tienen asiento.") { Cantidad = total });
         }
         return new HallazgosSalud(elementos, [], [], meses.Count == 0 ? [] : [Fila(meses, ejercicio, hoy)]);
