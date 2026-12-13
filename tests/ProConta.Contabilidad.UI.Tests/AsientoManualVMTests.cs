@@ -552,22 +552,44 @@ public class AsientoManualVMTests
     }
 
     [Fact]
-    public async Task La_fecha_nunca_es_anterior_al_trimestre_activo()
+    public async Task La_fecha_propuesta_nunca_es_anterior_al_trimestre_activo()
     {
         var (vm, _, _) = Crear();
         await vm.IniciarNuevoAsync();
         Assert.Equal(new DateTime(2026, 4, 1), vm.FechaPropuesta(new DateTime(2026, 2, 1)));
         Assert.Equal(new DateTime(2026, 12, 31), vm.FechaPropuesta(new DateTime(2027, 3, 5)));
+    }
+
+    /// <summary>
+    /// contabilidad/pantallas 2026-12-13 13:25: en un trimestre cerrado se admite un asiento sin cuentas fiscales (traspaso entre bancos);
+    /// con una cuenta fiscal (472) la fecha se rechaza, y vuelve a valer al quitarla o al pasar al trimestre activo.
+    /// </summary>
+    [Fact]
+    public async Task En_trimestre_cerrado_solo_se_rechaza_la_fecha_si_hay_cuenta_fiscal()
+    {
+        var (vm, fuente, _) = Crear();
+        await vm.IniciarNuevoAsync();
         var b = vm.Bloques[0];
         b.Fecha = "15/03/2026";
+        b.Descripcion = "Traspaso entre bancos";
+        Linea(b.Lineas[0], "5720001", debe: "0,69");
+        Linea(b.Lineas[1], "5700000", haber: "0,69");
+        Assert.True(b.FechaValida, b.AyudaFecha);
+        Assert.True(vm.PuedeGuardar, vm.AyudaGuardar);
+
+        Linea(b.Lineas[1], "4720021", haber: "0,69");
         Assert.False(b.FechaValida);
-        b.Descripcion = "Prueba";
-        Linea(b.Lineas[0], "6290001", debe: "1");
-        vm.CuadrarCon(b.Lineas[1]);
-        b.Lineas[1].Cuenta = "5720001";
         Assert.Contains("trimestre cerrado", vm.AyudaGuardar);
+        Assert.Contains("4720021", vm.AyudaGuardar);
+        Assert.False(vm.PuedeGuardar);
+
         b.Fecha = "02/04/2026";
         Assert.True(vm.PuedeGuardar, vm.AyudaGuardar);
+        b.Fecha = "15/03/2026";
+        Linea(b.Lineas[1], "5700000", haber: "0,69");
+        Assert.True(await vm.GuardarAsync(), vm.ErrorGuardado);
+        var (asientos, _) = Assert.Single(fuente.Nuevos);
+        Assert.Equal(new DateTime(2026, 3, 15), Assert.Single(asientos).FechaContable);
     }
 
     [Fact]
