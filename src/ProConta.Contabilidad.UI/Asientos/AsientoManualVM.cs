@@ -299,7 +299,7 @@ public sealed class BloqueAsientoVM : ModeloVista
     internal DateTime? FechaLeida => DateTime.TryParseExact(_fecha.Trim(), ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "dd/MM/yy"], Formatos.Cultura, DateTimeStyles.None, out var f) ? f.Date : null;
 
     public bool FechaValida => Vm.ProblemaFecha(this) is null;
-    public string AyudaFecha => Vm.ProblemaFecha(this) ?? $"Fecha contable del asiento (dd/mm/aaaa), dentro del ejercicio {Vm.Contexto.Ejercicio} y desde el trimestre activo";
+    public string AyudaFecha => Vm.ProblemaFecha(this) ?? $"Fecha contable del asiento (dd/mm/aaaa), dentro del ejercicio {Vm.Contexto.Ejercicio}; en un trimestre cerrado solo si el asiento no lleva cuentas fiscales (IVA, retenciones o sueldos)";
 
     public decimal SumaDebe => Lineas.Sum(l => l.ValorDebe);
     public decimal SumaHaber => Lineas.Sum(l => l.ValorHaber);
@@ -739,14 +739,21 @@ public sealed class AsientoManualVM : ModeloVista, IEdicionEnCurso
         return f < inicio ? inicio : f;
     }
 
-    /// <summary>Por qué no vale la fecha del asiento, o null.</summary>
+    /// <summary>
+    /// Por qué no vale la fecha del asiento, o null. Una fecha de un trimestre cerrado solo se rechaza si alguna línea lleva una cuenta
+    /// fiscal del trimestre (<see cref="ReglasAsiento.CuentasFiscalesTrimestre"/>), la misma regla del motor de asientos: un traspaso
+    /// entre bancos u otro asiento sin efecto fiscal se graba con su fecha (contabilidad/pantallas 2026-12-13 13:25).
+    /// </summary>
     internal string? ProblemaFecha(BloqueAsientoVM b)
     {
         if (SoloLectura) return null;
         if (b.FechaLeida is not { } f) return "La fecha no se entiende: escríbela como dd/mm/aaaa";
         if (f.Year != Contexto.Ejercicio) return $"La fecha {Formatos.Fecha(f)} no es del ejercicio {Contexto.Ejercicio}";
         var inicio = MotorPlantillas.InicioPeriodo(_entorno);
-        return f < inicio ? $"La fecha {Formatos.Fecha(f)} es de un trimestre cerrado: usa el {Formatos.Fecha(inicio)} o una posterior (trimestre activo)" : null;
+        if (f >= inicio) return null;
+        var fiscal = ReglasAsiento.AfectaTrimestreFiscal(b.Lineas.Select(l => l.Cuenta));
+        return fiscal is null ? null
+            : $"La fecha {Formatos.Fecha(f)} es de un trimestre cerrado y el asiento lleva la cuenta fiscal {fiscal}, que ya puede estar en una declaración: usa el {Formatos.Fecha(inicio)} o una posterior (trimestre activo), o quita esa cuenta";
     }
 
     // ---------- plantillas ----------
