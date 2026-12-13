@@ -31,14 +31,17 @@ public sealed partial class ServicioRemesasN43
 
     public static string ConceptoPagoDividendos(string socio) => $"Pago de dividendos {socio}".Trim();
 
-    /// <summary>Por qué no se puede pagar dividendos con la línea (null si se puede): un solo cargo, sin contabilizar ni explotar.</summary>
+    /// <summary>
+    /// Por qué no se puede pagar dividendos con la línea (null si se puede): un solo cargo, sin contabilizar ni explotar. Aparcado en la 555 de
+    /// pendientes vale (norma43/pantallas 2026-12-13 14:19): el pago sustituye su asiento provisional.
+    /// </summary>
     public static Error? BloqueoPagoDividendos(LineaN43 l)
     {
         ArgumentNullException.ThrowIfNull(l);
         return l.EsRecibo ? new Error("Dividendos.EsRecibo", "Este movimiento ya es una línea de un desglose.", l.Rotulo, null, "Elige la línea del banco.")
             : l.Explotada ? new Error("Dividendos.YaExplotada", "Este movimiento ya está desglosado.", l.Rotulo, null, "Si hay que repetirlo, usa antes «Deshacer explosión».")
             : !l.EsCargo ? new Error("Dividendos.NoEsCargo", "Un pago de dividendos es un cargo del banco y este movimiento es un abono.", l.Rotulo, null, "Elige el cargo con que se pagaron.")
-            : l.IdAsiento is not null ? new Error("Dividendos.Contabilizada", "El movimiento ya está contabilizado.", l.Rotulo, "El pago cambia su cuenta.",
+            : !l.PendienteDeAplicar ? new Error("Dividendos.Contabilizada", "El movimiento ya está contabilizado con su cuenta.", l.Rotulo, "El pago cambia su cuenta.",
                 "Deshaz antes su asiento («Deshacer el asiento…») si lo generó ProContaVF, y vuelve a intentarlo.")
             : l.EjercicioCerrado ? new Error("Dividendos.EjercicioCerrado", $"El ejercicio {l.Ejercicio} está cerrado.", l.Rotulo, "Sus líneas solo se consultan.", "Si hay que cambiarlo, reabre el ejercicio en Procesos contables › Fin de ejercicio › Cierre del ejercicio.")
             : null;
@@ -97,7 +100,8 @@ public sealed partial class ServicioRemesasN43
             {
                 var (so, importe) = preparados[0];
                 await ImputarAsync(s, l.Id, so.IdIdentidad526!.Value, l.Sentido, importe, OrigenDividendos, ConceptoPagoDividendos(so.Nombre));
-                return new ResultadoRemesaN43(null, [], $"{l.Rotulo} va a la {so.Cuenta526} de {so.Nombre} como pago de dividendos.", null);
+                return new ResultadoRemesaN43(null, [], $"{l.Rotulo} va a la {so.Cuenta526} de {so.Nombre} como pago de dividendos.", null)
+                    { Recontabilizar = l.AparcadaSustituible ? [l.Id] : [] };
             }
             var ficticia = await CuentaFicticiaAsync(s, idSociedad, l, CuentaRemesas);
             if (ficticia.Error is { } ef) return ResultadoRemesaN43.Fallo(ef);
@@ -108,7 +112,8 @@ public sealed partial class ServicioRemesasN43
                     p.Socio.IdIdentidad526!.Value)).ToList());
             await ImputarAsync(s, l.Id, ficticia.Identidad, l.Sentido, l.Importe, OrigenDividendos, l.Concepto);
             return new ResultadoRemesaN43(idExtracto, ids,
-                $"{l.Rotulo} desglosado en {ids.Count} pagos de dividendos en «{ficticia.Nombre}», cada uno a la 526 de su socio.", null);
+                $"{l.Rotulo} desglosado en {ids.Count} pagos de dividendos en «{ficticia.Nombre}», cada uno a la 526 de su socio.", null)
+                { Recontabilizar = l.AparcadaSustituible ? [l.Id] : [] };
         });
     }
 

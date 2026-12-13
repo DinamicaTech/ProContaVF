@@ -486,4 +486,44 @@ public sealed class LineasN43Tests
         Assert.Equal(lineas.Length, vm.Filas.Count);
         Assert.Equal(ids.Count, vm.IdsSeleccionados.Count);
     }
+
+    // ---------- aparcadas en la 555 de pendientes (norma43/pantallas 2026-12-13 14:19) ----------
+
+    [Fact]
+    public void Una_linea_aparcada_en_la_555_admite_dividendos_activos_y_traspaso_sin_deshacer_su_asiento()
+    {
+        var aparcada = L(1, 300m, asiento: 70) with { EnPendientes = true };
+        Assert.True(aparcada.AparcadaSustituible && aparcada.PendienteDeAplicar);
+        var a = AccionesLineasN43.Evaluar([aparcada]);
+        Assert.Null(a.PagoDividendos);
+        Assert.Null(Remesas.ServicioRemesasN43.BloqueoPagoDividendos(aparcada));
+        Assert.Null(ServicioActivosN43.Bloqueo(aparcada));
+        var abono = L(2, 300m, cargo: false, banco: 2);
+        Assert.Null(AccionesLineasN43.Evaluar([aparcada, abono]).Traspaso);
+    }
+
+    [Fact]
+    public void Del_ERP_solo_vale_la_aparcada_con_asiento_de_banco_limpio_y_solo_suyo()
+    {
+        var limpia = L(1, 300m, asiento: 70, propio: false) with { EnPendientes = true };
+        Assert.True(limpia.AparcadaSustituible);
+        Assert.Null(AccionesLineasN43.Evaluar([limpia]).PagoDividendos);
+        var compartida = limpia with { LineasMismoAsiento = [9] };
+        Assert.False(compartida.AparcadaSustituible);
+        Assert.NotNull(AccionesLineasN43.Evaluar([compartida]).PagoDividendos);
+        var conIva = limpia with { BloqueoDeshacerErp = "Lleva IVA." };
+        Assert.False(conIva.AparcadaSustituible);
+        Assert.NotNull(ServicioActivosN43.Bloqueo(conIva));
+    }
+
+    [Fact]
+    public void Una_linea_contabilizada_con_su_cuenta_sigue_pidiendo_deshacer_el_asiento()
+    {
+        var contabilizada = L(1, 300m, asiento: 70);
+        Assert.False(contabilizada.PendienteDeAplicar);
+        Assert.Contains("Deshacer el asiento", AccionesLineasN43.Evaluar([contabilizada]).PagoDividendos);
+        Assert.NotNull(Remesas.ServicioRemesasN43.BloqueoPagoDividendos(contabilizada));
+        Assert.NotNull(ServicioActivosN43.Bloqueo(contabilizada));
+        Assert.NotNull(AccionesLineasN43.Evaluar([contabilizada, L(2, 300m, cargo: false, banco: 2)]).Traspaso);
+    }
 }

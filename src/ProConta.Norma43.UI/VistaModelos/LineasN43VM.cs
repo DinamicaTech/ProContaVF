@@ -1172,9 +1172,10 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         var vm = new CobrosPlataformasN43VM(propuesta, TextoEjercicios.Replace("Ejercicio", "ejercicio", StringComparison.Ordinal));
         if (!_dialogos.ConciliarPlataformas(vm) || !vm.HayMarcados) return;
         var r = await _plataformas.ConciliarAsync(_contexto.Trabajo.IdSociedad, vm.Elegidos(), _contexto.Actor);
+        var regenerados = await RegenerarAparcadasAsync(r.Recontabilizar);
         if (r.Lineas.Count > 0) await RefrescarLineasAsync(r.Lineas);
         var texto = $"{Formatos.Plural(r.Cruces, "cruce conciliado", "cruces conciliados")}: {Formatos.Plural(r.Lineas.Count, "cobro", "cobros")} con " +
-                    $"{Formatos.Plural(r.Facturas.Count, "factura", "facturas")}.";
+                    $"{Formatos.Plural(r.Facturas.Count, "factura", "facturas")}." + regenerados;
         if (r.Rechazados.Count == 0 && r.Avisos.Count == 0) { _contexto.Avisar(texto); return; }
         _dialogos.Preguntar("Conciliar plataformas", texto + " Lo que no se ha podido hacer, y por qué:",
             r.Rechazados.Select(e => e.TextoOperador()).Concat(r.Avisos).Take(40).ToList(),
@@ -1200,8 +1201,23 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     private async Task TrasRemesaAsync(ResultadoRemesaN43 r, string tituloError)
     {
         if (!r.Hecho) { Informar(tituloError, r.Error!); return; }
+        var texto = r.Texto + await RegenerarAparcadasAsync(r.Recontabilizar);
         await CargarAsync();
-        _contexto.Avisar(r.Texto);
+        _contexto.Avisar(texto);
+    }
+
+    /// <summary>
+    /// Regenera (o sustituye, si era del ERP) el asiento provisional de las líneas que estaban aparcadas en la 555 de pendientes y una acción
+    /// les ha puesto su cuenta (norma43/pantallas 2026-12-13 14:19); devuelve la frase para el aviso. Si alguno no se puede, lo dice con su motivo:
+    /// la línea se queda con su cuenta nueva y se contabiliza después con «Contabilizar» (Ctrl+E).
+    /// </summary>
+    private async Task<string> RegenerarAparcadasAsync(IReadOnlyList<int> ids)
+    {
+        if (ids.Count == 0) return "";
+        var c = await _conciliacion.ContabilizarLineasAsync(_contexto.Trabajo.IdSociedad, ids, _contexto.Actor);
+        InformarRechazos("El asiento de la 555 no se ha sustituido", c.Rechazadas, c.Hechas,
+            "La línea ya tiene su cuenta nueva; cuando lo resuelvas, selecciónala y pulsa «Contabilizar» (Ctrl+E)");
+        return c.Hechas == 0 ? "" : $" {Formatos.Plural(c.Hechas, "asiento provisional de la 555 sustituido", "asientos provisionales de la 555 sustituidos")} por el de su cuenta.";
     }
 
     private void Informar(string titulo, Error e) =>
@@ -1346,17 +1362,20 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         var abono = sel.First(f => !f.Datos.EsCargo).Datos;
         if (_dialogos.Preguntar("Traspaso entre bancos",
                 $"Las dos líneas se imputarán a la cuenta puente de traspasos ({ServicioLineasN43.CuentaPuentePredeterminada}), " +
-                "donde sus dos asientos se compensan. Después, contabilízalas (Ctrl+E).",
+                "donde sus dos asientos se compensan. Después, contabilízalas (Ctrl+E)." +
+                (cargo.AparcadaSustituible || abono.AparcadaSustituible ? " Las que están aparcadas en la 555 de pendientes cambian ya su asiento por el de la cuenta puente." : ""),
                 [$"Sale de {cargo.NombreBanco} ({cargo.Ccc}) el {Formatos.Fecha(cargo.FechaOperacion)}: {Formatos.Importe(cargo.Importe)}",
                  $"Entra en {abono.NombreBanco} ({abono.Ccc}) el {Formatos.Fecha(abono.FechaOperacion)}: {Formatos.Importe(abono.Importe)}"],
                 new OpcionMensaje("Registrar el traspaso", "Pone la cuenta puente en las dos líneas", Principal: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
         var r = await _servicio.TraspasoAsync(_contexto.Trabajo.IdSociedad, cargo.Id, abono.Id, _contexto.Actor);
+        var regenerados = r.Rechazadas.Count == 0 ? await RegenerarAparcadasAsync(r.Recontabilizar) : "";
         await RefrescarLineasAsync([cargo.Id, abono.Id]);
         if (r.Rechazadas.Count > 0)
             _dialogos.MostrarErrores("No se ha registrado el traspaso", [r.Rechazadas.Values.First()], null,
                 new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
-        else _contexto.Avisar("Traspaso registrado: las dos líneas van a la cuenta puente. Contabilízalas con Ctrl+E.");
+        else _contexto.Avisar("Traspaso registrado: las dos líneas van a la cuenta puente." + regenerados +
+            (r.Recontabilizar.Count < 2 ? " Contabiliza la que no tiene asiento con Ctrl+E." : ""));
     }, "registrar el traspaso");
 
     public Task PalabrasClaveAsync() => Ejecutar(async () =>

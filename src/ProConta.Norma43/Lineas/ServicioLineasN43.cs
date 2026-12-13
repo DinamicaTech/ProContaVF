@@ -71,7 +71,8 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
             // Del ERP se admiten, poniendo la cuenta a mano o por palabra clave, las de un asiento «de banco limpio» que no comparten con otras
             // líneas (norma43/conciliacion 2026-11-29 09:40, ampliado a cualquier contrapartida en norma43/asignacion-cuentas 2026-12-08 10:23):
             // al contabilizarlas se sustituye ese asiento.
-            var erp = origen is OrigenManual or AsignadorCuentasN43.Origen ? await SustituiblesErpAsync(s, lineas.Values) : new Dictionary<int, ErpSustituible>();
+            // El traspaso solo llega aquí con líneas sin asiento o aparcadas en la 555 (ErrorTraspaso).
+            var erp = origen is OrigenManual or AsignadorCuentasN43.Origen or OrigenTraspaso ? await SustituiblesErpAsync(s, lineas.Values) : new Dictionary<int, ErpSustituible>();
             var hechas = new List<int>();
             var recontabilizar = new List<int>();
             var rechazadas = new Dictionary<int, Error>();
@@ -159,6 +160,23 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
             r[l.Id] = new ErpSustituible(contrapartidas, codigoPendientes is not null && contrapartidas.Contains(codigoPendientes), cerrado);
         }
         return r;
+    }
+
+    /// <summary>
+    /// La línea está aparcada en la 555 de pendientes de su banco con un asiento provisional que se puede sustituir (norma43/pantallas
+    /// 2026-12-13 14:19): el de ProContaVF contra esa 555, o el del ERP «de banco limpio», solo suyo, que lleva esa 555. Para las acciones que le
+    /// ponen su cuenta buena, no cuenta como contabilizada: le cambian la cuenta y su asiento se regenera (o se sustituye) después.
+    /// </summary>
+    internal static async Task<bool> AparcadaSustituibleAsync(ISesionDatos s, LineaEscritura l)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(l);
+        if (l.IdAsiento is null || l.IdCuentaBancaria is not int cb) return false;
+        if (!l.AsientoPropio) return (await SustituiblesErpAsync(s, [l])).TryGetValue(l.Id, out var e) && e.EnPendientes;
+        if (await CuentaPendientesN43.IdentidadAsync(s, cb, l.FechaMovimiento) is not int pend) return false;
+        var actuales = await s.ConsultarAsync(
+            "SELECT IdIdentidadContable FROM ImputacionesLineaExtractoBancario WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", f => f.Entero("IdIdentidadContable"), l.Id);
+        return actuales.Count > 0 && actuales.All(i => i == pend);
     }
 
     /// <summary>
@@ -272,10 +290,17 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
     public async Task<ResultadoLineasN43> TraspasoAsync(string idSociedad, int idA, int idB, Actor actor)
     {
         var ids = new[] { idA, idB };
-        var lineas = await bd.EjecutarAsync(s => LeerAsync(s, idSociedad, ids));
+        var (lineas, aparcadas) = await bd.EjecutarAsync(async s =>
+        {
+            var leidas = await LeerAsync(s, idSociedad, ids);
+            var en555 = new HashSet<int>();
+            foreach (var l in leidas.Values)
+                if (await AparcadaSustituibleAsync(s, l)) en555.Add(l.Id);
+            return (leidas, en555);
+        });
         if (!lineas.TryGetValue(idA, out var a) || !lineas.TryGetValue(idB, out var b))
             return ResultadoLineasN43.Fallo(ids, NoExiste(lineas.ContainsKey(idA) ? idB : idA));
-        var error = ErrorTraspaso(a, b);
+        var error = ErrorTraspaso(a, b, aparcadas);
         if (error is not null) return ResultadoLineasN43.Fallo(ids, error);
         var puentes = new Dictionary<int, (int? Id, string? Error)>();
         foreach (var l in new[] { a, b }) puentes[l.Id] = await CuentaPuenteAsync(l);
@@ -288,15 +313,19 @@ public sealed partial class ServicioLineasN43(IBaseDatos bd)
         return r;
     }
 
-    /// <summary>Por qué dos líneas no forman un traspaso entre bancos (null si sí); mismas reglas que <see cref="AccionesLineasN43"/>.</summary>
-    internal static Error? ErrorTraspaso(LineaEscritura a, LineaEscritura b)
+    /// <summary>
+    /// Por qué dos líneas no forman un traspaso entre bancos (null si sí); mismas reglas que <see cref="AccionesLineasN43"/>. Las aparcadas en la
+    /// 555 de pendientes (<paramref name="aparcadas"/>) valen: su asiento provisional se regenera o se sustituye (norma43/pantallas 2026-12-13 14:19).
+    /// </summary>
+    internal static Error? ErrorTraspaso(LineaEscritura a, LineaEscritura b, IReadOnlySet<int>? aparcadas = null)
     {
+        bool Contabilizada(LineaEscritura l) => l.IdAsiento is not null && aparcadas?.Contains(l.Id) != true;
         string? motivo = a.Sentido == b.Sentido ? "Las dos líneas son del mismo sentido: un traspaso es un cargo en un banco y un abono en el otro."
             : a.Importe != b.Importe ? "Los importes no coinciden: un traspaso mueve el mismo importe de un banco a otro."
             : a.IdCuentaBancaria == b.IdCuentaBancaria ? "Las dos líneas son de la misma cuenta bancaria."
-            : a.IdAsiento is not null || b.IdAsiento is not null ? "Alguna de las dos ya está contabilizada."
+            : Contabilizada(a) || Contabilizada(b) ? "Alguna de las dos ya está contabilizada con su cuenta."
             : null;
-        if (motivo is null) return Bloqueo(a) ?? Bloqueo(b);
+        if (motivo is null) return Bloqueo(a, aparcadas?.Contains(a.Id) == true) ?? Bloqueo(b, aparcadas?.Contains(b.Id) == true);
         return new Error("Lineas.NoEsTraspaso", motivo, $"{a.Rotulo} y {b.Rotulo}", null,
             "Elige el cargo de un banco y el abono del mismo importe en el otro, sin contabilizar (deshaz antes su asiento si hace falta).");
     }

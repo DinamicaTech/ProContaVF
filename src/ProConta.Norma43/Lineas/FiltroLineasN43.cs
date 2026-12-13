@@ -243,7 +243,7 @@ public sealed record AccionesLineasN43(
                 ?? (a.Sentido == b.Sentido ? $"Las dos líneas son {(a.EsCargo ? "cargos" : "abonos")}: un traspaso es un cargo en un banco y un abono en el otro." : null)
                 ?? (a.Importe != b.Importe ? $"Los importes no coinciden ({a.Importe.ToString("N2", Es)} € y {b.Importe.ToString("N2", Es)} €): un traspaso mueve el mismo importe." : null)
                 ?? (a.IdCuentaBancaria is not null && a.IdCuentaBancaria == b.IdCuentaBancaria ? "Las dos líneas son de la misma cuenta bancaria: un traspaso va de un banco a otro." : null)
-                ?? (a.IdAsiento is not null || b.IdAsiento is not null ? "Alguna de las dos ya está contabilizada: deshaz antes su asiento con «Deshacer el asiento…»." : null);
+                ?? (!a.PendienteDeAplicar || !b.PendienteDeAplicar ? "Alguna de las dos ya está contabilizada con su cuenta: deshaz antes su asiento con «Deshacer el asiento…» (las aparcadas en la 555 de pendientes sí valen)." : null);
         }
 
         // Buscar por importe (norma43/busqueda-por-importe): enlazar facturas no cambia asientos, así que vale también para las contabilizadas.
@@ -265,11 +265,12 @@ public sealed record AccionesLineasN43(
             : l1.EsRecibo ? "Esta línea es un recibo: deshaz la explosión desde la remesa o la devolución del banco."
             : "Esta línea no está explotada ni conciliada con recibos devueltos.");
 
-        // Pago de dividendos (contabilidad/procesos/aplicacion-resultado): un solo cargo, sin contabilizar ni explotar.
+        // Pago de dividendos (contabilidad/procesos/aplicacion-resultado): un solo cargo, sin contabilizar ni explotar; aparcado en la 555 de
+        // pendientes también vale (norma43/pantallas 2026-12-13 14:19): su asiento provisional se sustituye.
         var dividendos = una ?? soloLectura ?? (l1!.EsRecibo ? "Esta línea ya es parte de un desglose: elige la línea del banco."
             : l1.Explotada ? "Este movimiento ya está desglosado: para repetirlo, usa antes «Deshacer explosión»."
             : !l1.EsCargo ? "Un pago de dividendos es un cargo del banco y esta línea es un abono."
-            : l1.IdAsiento is not null ? "La línea ya está contabilizada: deshaz antes su asiento con «Deshacer el asiento…»." : null);
+            : !l1.PendienteDeAplicar ? "La línea ya está contabilizada con su cuenta: deshaz antes su asiento con «Deshacer el asiento…»." : null);
 
         return new AccionesLineasN43(asignar, textoContabilizar, contabilizar, aContabilizar, deshacer, aDeshacer, actualizar, textoReasignar, reasignar, palabras, traspaso, verAsiento, buscar,
             explotar, devueltas, deshacerExplosion, dividendos) { AActualizar = propias };

@@ -28,6 +28,12 @@ public sealed record PropuestaDevolucionN43(LineaN43 Linea, IReadOnlyList<Remesa
 public sealed record ResultadoRemesaN43(int? IdExtracto, IReadOnlyList<int> Recibos, string Texto, Error? Error)
 {
     public bool Hecho => Error is null;
+
+    /// <summary>
+    /// Líneas del banco que estaban aparcadas en la 555 de pendientes y han cambiado de cuenta (norma43/pantallas 2026-12-13 14:19): su asiento
+    /// provisional hay que regenerarlo (o sustituirlo, si era del ERP) con la conciliación.
+    /// </summary>
+    public IReadOnlyList<int> Recontabilizar { get; init; } = [];
     public static ResultadoRemesaN43 Fallo(Error e) => new(null, [], e.Mensaje, e);
 }
 
@@ -143,10 +149,10 @@ public sealed partial class ServicioRemesasN43
             var porFactura = new Dictionary<int, int>();
             for (var i = 0; i < ids.Count; i++) porFactura[preparados[i].Factura.Id] = ids[i];
             var sepa = await CerrarRemesaSepaAsync(s, idSociedad, l, porFactura);
-            await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenRemesa);
+            var regenerar = await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenRemesa);
             return new ResultadoRemesaN43(idExtracto, ids,
                 $"{l.Rotulo} explotado en {ids.Count} recibo(s) en «{ficticia.Nombre}»; las facturas quedan cobradas." +
-                (sepa is null ? "" : $" La remesa {sepa} queda cargada."), null);
+                (sepa is null ? "" : $" La remesa {sepa} queda cargada."), null) { Recontabilizar = regenerar };
         });
     }
 
@@ -261,7 +267,7 @@ public sealed partial class ServicioRemesasN43
             if (recibos.Count == 1)
             {
                 var (r, identidad) = recibos[0];
-                if (l.IdAsiento is not null)
+                if (!l.PendienteDeAplicar)
                     return ResultadoRemesaN43.Fallo(new Error("Remesas.Contabilizada", "La devolución ya está contabilizada con otra cuenta.", l.Rotulo,
                         "Con un solo recibo, el movimiento va a la cuenta del cliente.", "Deshaz antes su asiento («Deshacer contabilización») y vuelve a conciliarla."));
                 await DescartarImputacionesAsync(s, l.Id);
@@ -269,7 +275,8 @@ public sealed partial class ServicioRemesasN43
                 if (!await CobrosFacturasN43.RegistrarDevolucionAsync(s, r.Factura.Id, r.IdLineaRecibo, l.Id))
                     throw new InvalidOperationException($"El recibo de la factura {r.Factura.Numero} dejó de estar cobrado durante la conciliación.");
                 await AnotarDevolucionSepaAsync(s, r.Factura.Id, r.IdLineaRecibo, l.Id, l.FechaOperacion);
-                return new ResultadoRemesaN43(null, [], $"{l.Rotulo} conciliado con la factura {r.Factura.Numero}: va a la cuenta del cliente y la factura queda pendiente de cobro.", null);
+                return new ResultadoRemesaN43(null, [], $"{l.Rotulo} conciliado con la factura {r.Factura.Numero}: va a la cuenta del cliente y la factura queda pendiente de cobro.", null)
+                    { Recontabilizar = l.AparcadaSustituible ? [l.Id] : [] };
             }
 
             var ficticia = await CuentaFicticiaAsync(s, idSociedad, l, CuentaDevueltos);
@@ -282,9 +289,10 @@ public sealed partial class ServicioRemesasN43
                     throw new InvalidOperationException($"El recibo de la factura {recibos[i].Recibo.Factura.Numero} dejó de estar cobrado durante la conciliación.");
                 await AnotarDevolucionSepaAsync(s, recibos[i].Recibo.Factura.Id, recibos[i].Recibo.IdLineaRecibo, ids[i], l.FechaOperacion);
             }
-            await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenDevolucion);
+            var regenerar = await ImputarOrigenSiFaltaAsync(s, l, ficticia.Identidad, OrigenDevolucion);
             return new ResultadoRemesaN43(idExtracto, ids,
-                $"{l.Rotulo} conciliado con {ids.Count} facturas devueltas, desglosado en «{ficticia.Nombre}»; las facturas quedan pendientes de cobro.", null);
+                $"{l.Rotulo} conciliado con {ids.Count} facturas devueltas, desglosado en «{ficticia.Nombre}»; las facturas quedan pendientes de cobro.", null)
+                { Recontabilizar = regenerar };
         });
     }
 
@@ -597,11 +605,22 @@ public sealed partial class ServicioRemesasN43
     private static Task DescartarImputacionesAsync(ISesionDatos s, int idLinea) =>
         s.EjecutarAsync("UPDATE ImputacionesLineaExtractoBancario SET Estado = 'DESCARTADA' WHERE IdLineaExtractoBancario = ? AND Estado <> 'DESCARTADA'", idLinea);
 
-    /// <summary>Si la línea del banco no tiene cuenta y no está contabilizada, la lleva a la cuenta contable de la cuenta ficticia (la 555).</summary>
-    private static async Task ImputarOrigenSiFaltaAsync(ISesionDatos s, LineaN43 l, int identidad, string origen)
+    /// <summary>
+    /// Si la línea del banco no tiene cuenta y no está contabilizada, la lleva a la cuenta contable de la cuenta ficticia (la 555). Si estaba
+    /// aparcada en la 555 de pendientes de su banco (norma43/pantallas 2026-12-13 14:19), también: deja esa 555 por la de la cuenta ficticia y
+    /// devuelve la línea para regenerar su asiento provisional.
+    /// </summary>
+    private static async Task<IReadOnlyList<int>> ImputarOrigenSiFaltaAsync(ISesionDatos s, LineaN43 l, int identidad, string origen)
     {
-        if (l.Destinos.Count > 0 || l.IdAsiento is not null) return;
+        if (l.AparcadaSustituible)
+        {
+            await DescartarImputacionesAsync(s, l.Id);
+            await ImputarAsync(s, l.Id, identidad, l.Sentido, l.Importe, origen, l.Concepto);
+            return [l.Id];
+        }
+        if (l.Destinos.Count > 0 || l.IdAsiento is not null) return [];
         await ImputarAsync(s, l.Id, identidad, l.Sentido, l.Importe, origen, l.Concepto);
+        return [];
     }
 
     private static string Recortar(string t, int largo) => t.Length <= largo ? t : t[..largo];
