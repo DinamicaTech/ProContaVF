@@ -185,21 +185,21 @@
               <pc:TablaProConta.Columns>
                 <DataGridTextColumn Header="Venta" Binding="{Binding Venta}" Width="Auto" MinWidth="70" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="venta" pc:TablaProConta.SiempreVisible="True" />
                 <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="80" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
-                <DataGridTextColumn Header="Huésped" Binding="{Binding Huesped}" Width="*" MinWidth="140" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped" />
-                <DataGridTextColumn Header="Entrada" Binding="{Binding Entrada}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="entrada" />
-                <DataGridTextColumn Header="Salida" Binding="{Binding Salida}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="salida" />
-                <DataGridTextColumn Header="Noches" Binding="{Binding Noches}" Width="62" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="noches" />
-                <DataGridTextColumn Binding="{Binding NochesGravadas}" Width="74" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="gravadas">
+                <DataGridTextColumn Header="Huésped" Binding="{Binding Huesped}" Width="*" MinWidth="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped" />
+                <DataGridTextColumn Header="Entrada" Binding="{Binding Entrada}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="entrada" />
+                <DataGridTextColumn Header="Salida" Binding="{Binding Salida}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="salida" />
+                <DataGridTextColumn Header="Noches" Binding="{Binding Noches}" Width="76" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="noches" />
+                <DataGridTextColumn Binding="{Binding NochesGravadas}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="gravadas">
                   <DataGridTextColumn.Header><TextBlock Text="Gravadas" ToolTip="Noches que pagan: como mucho el tope por estancia" /></DataGridTextColumn.Header>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Personas" Binding="{Binding Personas}" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="personas" />
-                <DataGridTextColumn Binding="{Binding Menores}" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="menores">
+                <DataGridTextColumn Header="Personas" Binding="{Binding Personas}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="personas" />
+                <DataGridTextColumn Binding="{Binding Menores}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="menores">
                   <DataGridTextColumn.Header><TextBlock Text="Menores" ToolTip="Menores de 17 años, exentos" /></DataGridTextColumn.Header>
                 </DataGridTextColumn>
-                <DataGridTextColumn Binding="{Binding Estancias}" Width="74" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="estancias">
+                <DataGridTextColumn Binding="{Binding Estancias}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="estancias">
                   <DataGridTextColumn.Header><TextBlock Text="Estancias" ToolTip="Personas sujetas × noches gravadas" /></DataGridTextColumn.Header>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Tarifa" Binding="{Binding Tarifa}" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="tarifa" />
+                <DataGridTextColumn Header="Tarifa" Binding="{Binding Tarifa}" Width="128" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="tarifa" />
                 <DataGridTextColumn Header="Cuota" Binding="{Binding Cuota}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cuota" />
                 <DataGridTextColumn Header="Recargo" Binding="{Binding Recargo}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="recargo" />
                 <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
@@ -265,7 +265,7 @@
                             <TextBlock Text="{Binding Recargo}" VerticalAlignment="Center" />
                             <Button Style="{StaticResource Boton.Copiar}" Command="{Binding CopiarRecargoCommand}" Visibility="{Binding PuedeCopiar, Converter={StaticResource Visible}}"
                                     ToolTip="Copia el recargo municipal al portapapeles" />
-                            <TextBlock Text="{Binding Total, StringFormat=' · {0} €'}" VerticalAlignment="Center" FontWeight="Bold" Visibility="{Binding EsTotal, Converter={StaticResource Visible}}" />
+                            <TextBlock Text="{Binding Total, StringFormat=' · {0}'}" VerticalAlignment="Center" FontWeight="Bold" Visibility="{Binding EsTotal, Converter={StaticResource Visible}}" />
                           </StackPanel>
                         </Grid>
                       </Border>

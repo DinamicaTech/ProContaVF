@@ -18,7 +18,7 @@ internal sealed class DialogoFicherosAvaibook
 {
     private readonly DialogoProConta _d;
     private readonly string _web;
-    private readonly string? _descargas;
+    private readonly IReadOnlyList<string> _descargas;
     private readonly Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> _analizar;
     private readonly Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> _aplicar;
     private readonly List<FicheroAvaibook> _ficheros = [];
@@ -31,7 +31,7 @@ internal sealed class DialogoFicherosAvaibook
     private AnalisisFicherosAvaibook? _aplicado;
     private int _version;
 
-    public DialogoFicherosAvaibook(Window? propietario, string web, string? descargas,
+    public DialogoFicherosAvaibook(Window? propietario, string web, IReadOnlyList<string> descargas,
         Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> analizar,
         Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> aplicar, Action<string> abrirWeb)
     {
@@ -39,7 +39,7 @@ internal sealed class DialogoFicherosAvaibook
         _descargas = descargas;
         _analizar = analizar;
         _aplicar = aplicar;
-        _d = new DialogoProConta { Title = "Importar ficheros de Avaibook", Owner = propietario, Width = 820, Height = 720, SizeToContent = SizeToContent.Manual, AllowDrop = true };
+        _d = new DialogoProConta { Title = "Importar ficheros de Avaibook", Owner = propietario, Width = 820, Height = 800, SizeToContent = SizeToContent.Manual, AllowDrop = true };
         _error.Foreground = (Brush)_d.FindResource("Pincel.RojoError");
         var apagado = (Style)_d.FindResource("Texto.Apagado");
         _estado.Style = apagado;
@@ -117,7 +117,7 @@ internal sealed class DialogoFicherosAvaibook
         var dialogo = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Elegir los ficheros de Avaibook", Filter = "Libro de Excel (*.xlsx)|*.xlsx", Multiselect = true,
-            InitialDirectory = _descargas is not null && Directory.Exists(_descargas) ? _descargas : ""
+            InitialDirectory = _ficheros.Select(f => Path.GetDirectoryName(f.Ruta)).FirstOrDefault(Directory.Exists) ?? _descargas.FirstOrDefault(Directory.Exists) ?? ""
         };
         if (dialogo.ShowDialog(_d) == true) await AnadirAsync(dialogo.FileNames);
     }

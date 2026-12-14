@@ -377,17 +377,35 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         return d.ShowDialog() == true ? leida : null;
     }
 
-    /// <summary>Carpeta de Descargas de Windows (la que tenga elegida el usuario, aunque la haya movido a otro disco).</summary>
-    internal static string? CarpetaDescargas()
+    /// <summary>
+    /// Carpetas donde el navegador deja las descargas: la de Descargas de Windows (aunque se haya movido a otro disco) y la que tenga elegida
+    /// Firefox en sus perfiles (browser.download.dir), que puede ser otra. La primera que existe es la que se abre al elegir a mano.
+    /// </summary>
+    internal static IReadOnlyList<string> CarpetasDescargas()
     {
+        var r = new List<string>();
         try
         {
             var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
-            if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var ruta) == 0 && Directory.Exists(ruta)) return ruta;
+            if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var ruta) == 0 && Directory.Exists(ruta)) r.Add(ruta);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or System.Runtime.InteropServices.COMException) { }
         var porDefecto = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        return Directory.Exists(porDefecto) ? porDefecto : null;
+        if (Directory.Exists(porDefecto)) r.Add(porDefecto);
+        try
+        {
+            var perfiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mozilla", "Firefox", "Profiles");
+            if (Directory.Exists(perfiles))
+                foreach (var prefs in Directory.EnumerateFiles(perfiles, "prefs.js", SearchOption.AllDirectories))
+                    foreach (var linea in File.ReadLines(prefs).Where(l => l.Contains("\"browser.download.dir\"", StringComparison.Ordinal)))
+                        if (System.Text.RegularExpressions.Regex.Match(linea, "\"browser\\.download\\.dir\",\\s*\"(?<d>.*)\"\\)") is { Success: true } m)
+                        {
+                            var carpeta = m.Groups["d"].Value.Replace("\\\\", "\\");
+                            if (Directory.Exists(carpeta)) r.Insert(0, carpeta);
+                        }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return r.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -396,7 +414,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
     public ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook? ImportarFicherosAvaibook(string webReservas,
         Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> analizar,
         Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> aplicar) =>
-        new DialogoFicherosAvaibook(Propietario, webReservas, CarpetaDescargas(), analizar, aplicar, AbrirWeb).Mostrar();
+        new DialogoFicherosAvaibook(Propietario, webReservas, CarpetasDescargas(), analizar, aplicar, AbrirWeb).Mostrar();
 
     public decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual)
     {

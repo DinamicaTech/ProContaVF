@@ -105,20 +105,27 @@ public sealed record FicheroAvaibook(string Ruta, TipoFicheroAvaibook Tipo, IRea
     /// Los informes de Avaibook más recientes de una carpeta (la de Descargas): el último «Reservas a fecha…» y el último «Viajeros…», por fecha de
     /// modificación. No los abre: solo propone las rutas.
     /// </summary>
-    public static IReadOnlyList<string> Recientes(string? carpeta)
+    public static IReadOnlyList<string> Recientes(string? carpeta) => Recientes([carpeta]);
+
+    /// <summary>Lo mismo mirando varias carpetas de descargas (la de Windows y la del navegador): el más reciente de cada informe entre todas.</summary>
+    public static IReadOnlyList<string> Recientes(IEnumerable<string?> carpetas)
     {
-        if (string.IsNullOrWhiteSpace(carpeta) || !Directory.Exists(carpeta)) return [];
-        try
+        var xlsx = new List<FileInfo>();
+        foreach (var carpeta in carpetas.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var xlsx = new DirectoryInfo(carpeta).EnumerateFiles("*.xlsx").Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal)).ToList();
-            return new[] { "Reservas a fecha", "Viajeros" }
-                .Select(p => xlsx.Where(f => f.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).FirstOrDefault())
-                .Where(f => f is not null).Select(f => f!.FullName).ToList();
+            try
+            {
+                if (Directory.Exists(carpeta))
+                    xlsx.AddRange(new DirectoryInfo(carpeta!).EnumerateFiles("*.xlsx").Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Una carpeta que no se puede leer no impide proponer las de las demás.
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        return new[] { "Reservas a fecha", "Viajeros" }
+            .Select(p => xlsx.Where(f => f.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).FirstOrDefault())
+            .Where(f => f is not null).Select(f => f!.FullName).ToList();
     }
 }
 

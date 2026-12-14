@@ -114,8 +114,8 @@ public sealed class CifraVM(ImpuestoTuristicoVM vm, CifraModelo950? cifra, Infor
     public string Total => Formatos.Importe(cifra?.Total ?? informe.Total);
     public bool PuedeCopiar => cifra is not null;
     public ICommand CopiarEstanciasCommand { get; } = new ComandoDelegado(() => vm.Copiar((cifra?.Estancias ?? 0).ToString(Formatos.Cultura), "las estancias"));
-    public ICommand CopiarCuotaCommand { get; } = new ComandoDelegado(() => vm.Copiar(Formatos.Importe(cifra?.Cuota ?? 0m), "la cuota"));
-    public ICommand CopiarRecargoCommand { get; } = new ComandoDelegado(() => vm.Copiar(Formatos.Importe(cifra?.Recargo ?? 0m), "el recargo"));
+    public ICommand CopiarCuotaCommand { get; } = new ComandoDelegado(() => vm.Copiar(Formatos.Numero(cifra?.Cuota ?? 0m), "la cuota"));
+    public ICommand CopiarRecargoCommand { get; } = new ComandoDelegado(() => vm.Copiar(Formatos.Numero(cifra?.Recargo ?? 0m), "el recargo"));
 }
 
 /// <summary>
@@ -214,10 +214,10 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
     public string DetalleReservas => _informe is { FueraDelCalculo: > 0 } i ? $"{i.FueraDelCalculo} fuera del cálculo" : "todas calculadas";
     public string Estancias => (_informe?.Estancias ?? 0).ToString(Formatos.Cultura);
     public string DetalleEstancias => $"personas × noches, con el tope de {_informe?.Parametros.TopeNoches ?? 7}";
-    public string Cuota => $"{Formatos.Importe(_informe?.Cuota ?? 0m)} €";
+    public string Cuota => $"{Formatos.Importe(_informe?.Cuota ?? 0m)}";
     public string DetalleCuota => $"{Formatos.Plural(_informe?.EstanciasExentas ?? 0, "estancia exenta", "estancias exentas")} (menores)";
     public string TituloRecargo => _informe?.MunicipiosConRecargo is { Length: > 0 } m ? $"Recargo de {m}" : "Recargo municipal";
-    public string Recargo => $"{Formatos.Importe(_informe?.Recargo ?? 0m)} €";
+    public string Recargo => $"{Formatos.Importe(_informe?.Recargo ?? 0m)}";
     public string DetalleRecargo
     {
         get
@@ -227,7 +227,7 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
             return _informe.Recargo != 0m && desde != default ? $"desde el {Formatos.Fecha(desde)}" : "no se aplica en el semestre";
         }
     }
-    public string Total => $"{Formatos.Importe(_informe?.Total ?? 0m)} €";
+    public string Total => $"{Formatos.Importe(_informe?.Total ?? 0m)}";
     public string DetalleTotal => $"modelo 950 · {_semestre.Texto.ToLower(Formatos.Cultura)}";
 
     public int SinPersonas => _informe?.SinPersonas ?? 0;
@@ -319,8 +319,8 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
             $"Entran las reservas con entrada del {Formatos.Fecha(s.Inicio)} al {Formatos.Fecha(s.Fin)}, de todos los orígenes (Airbnb y Booking no lo ingresan), de los pisos cuyo municipio tiene tarifa.",
         };
         foreach (var t in tarifas)
-            r.Add($"Tarifa en {t.Municipio}: {Formatos.Importe(t.TarifaGeneral)} € por persona y noche" +
-                  (t.RecargoMunicipal > 0m ? $" más {Formatos.Importe(t.RecargoMunicipal)} € de recargo municipal." : ", sin recargo municipal."));
+            r.Add($"Tarifa en {t.Municipio}: {Formatos.Importe(t.TarifaGeneral)} por persona y noche" +
+                  (t.RecargoMunicipal > 0m ? $" más {Formatos.Importe(t.RecargoMunicipal)} de recargo municipal." : ", sin recargo municipal."));
         if (tarifas.Count > 1) r.Add("Cada reserva paga la tarifa vigente el día de entrada (el impuesto se devenga al empezar la estancia) y entra entera en el semestre de ese día.");
         else r.Add("Cada reserva entra entera en el semestre de su día de entrada, con la tarifa de ese día.");
         r.Add($"Cuota = (personas − menores de {p.EdadExenta}) × noches, como mucho {p.TopeNoches} por estancia; la cuota y el recargo de cada reserva se redondean a céntimos y los totales son su suma.");
@@ -359,7 +359,7 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
         }
         var hoy = _servicio.Hoy;
         var fecha = _modulo.Dialogos.PedirFechaPresentacion("Marcar como presentado",
-            $"Guarda la fecha en que presentaste el modelo 950 de {_semestre.TextoLargo} ({Formatos.Importe(informe.Total)} € según este informe). El aviso de Inicio deja de salir. Se puede desmarcar después.",
+            $"Guarda la fecha en que presentaste el modelo 950 de {_semestre.TextoLargo} ({Formatos.Importe(informe.Total)} según este informe). El aviso de Inicio deja de salir. Se puede desmarcar después.",
             hoy < _semestre.Inicio ? _semestre.Inicio : hoy, _semestre.Inicio, hoy);
         if (fecha is not DateTime f) return;
         await Resultado(await _servicio.MarcarPresentadoAsync(sociedad, _semestre, f, informe.Total, _modulo.Servicios.Actor), $"Semestre marcado como presentado el {Formatos.Fecha(f)}.");

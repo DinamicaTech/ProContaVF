@@ -432,9 +432,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (l.Exenta) return $"Impuesto turístico: estancia exenta, 0,00 € · semestre {semestre}";
             if (l.TarifaTotal == 0m) return $"Impuesto turístico: no hay tarifa de {l.Municipio} el {Formatos.Fecha(l.Entrada)} · semestre {semestre}";
             var sujetas = l.Personas.Value - l.Menores;
-            var tarifa = l.RecargoMunicipal == 0m ? $"{Formatos.Importe(l.TarifaGeneral)} €"
-                : $"{Formatos.Importe(l.TarifaTotal)} € ({Formatos.Importe(l.TarifaGeneral)} tarifa + {Formatos.Importe(l.RecargoMunicipal)} recargo de {l.Municipio})";
-            return $"Impuesto turístico: {Formatos.Plural(sujetas, "persona sujeta", "personas sujetas")} × {Formatos.Plural(l.NochesGravadas, "noche", "noches")} × {tarifa} = {Formatos.Importe(l.Total)} € · semestre {semestre}";
+            var tarifa = l.RecargoMunicipal == 0m ? $"{Formatos.Importe(l.TarifaGeneral)}"
+                : $"{Formatos.Importe(l.TarifaTotal)} ({Formatos.Importe(l.TarifaGeneral)} tarifa + {Formatos.Importe(l.RecargoMunicipal)} recargo de {l.Municipio})";
+            return $"Impuesto turístico: {Formatos.Plural(sujetas, "persona sujeta", "personas sujetas")} × {Formatos.Plural(l.NochesGravadas, "noche", "noches")} × {tarifa} = {Formatos.Importe(l.Total)} · semestre {semestre}";
         }
     }
 
