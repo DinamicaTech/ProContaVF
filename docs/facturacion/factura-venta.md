@@ -66,6 +66,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-04 19:50 · Datos del cliente en una validada (revision-incidencias 2026-12-04 19:41): al guardar una validada sin enviar a VeriFactu, los datos copiados del cliente solo cambian si se elige otro cliente; volver a elegir con «Cambiar cliente…» el mismo cliente marca la factura (FacturaVenta.RecargarDatosCliente, no se guarda) y al guardar se copian otra vez sus datos actuales de Terceros. Antes no se recargaban y no se avisaba (factura 83257 migrada del ERP a nombre de «USUARIO DESCONOCIDO» y enlazada con Aluventana).
 - 2026-12-13 20:50 · [replaced by 2026-12-14 08:40] Las facturas de alquiler validadas de las actividades marcadas con «Relación de facturas a inquilinos» (Catálogos › Actividades (IVA), al crearla solo Locales) salen por inquilino en Contabilidad › Certificados, tipo 5, con base, IVA, retención y total: lo facturado, no lo cobrado.
 - 2026-12-14 08:40 · Las facturas de alquiler validadas que llevan retención, de las actividades marcadas con «Relación de facturas a inquilinos» (Catálogos › Actividades (IVA), al crearla solo Locales), salen por inquilino en Contabilidad › Certificados, tipo 5, con base, IVA, retención y total (lo facturado, no lo cobrado); las que no llevan retención no entran (contabilidad/modelos-tributarios/certificados).
+- 2026-12-14 09:38 · País del cliente en la factura (facturacion/reservas 2026-12-14 09:38): `Instantaneas.PaisIso` traduce también a ISO alfa-2 cualquier código alfa-3 que conozcan las regiones de .NET (ARG, CHN, PHL…), además de la lista corta y los códigos numéricos; lo que no reconoce sigue vacío.
 
 ## Requirements
 - 2026-11-08 11:29 · Si es una factura validada, pero no exportada a Verifactu, se puede modificar cualquier campo o línea.
@@ -118,6 +119,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-04 12:33 · Ok, ahora está perfecto.
 - 2026-12-04 19:41 · (revision-incidencias) Factura validada enlazada con Aluventana pero con los datos de «USUARIO DESCONOCIDO»: «Cambiar cliente» a Aluventana no aplica el cambio y no sale ningún mensaje.
 - 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: consulta de las facturas de alquiler emitidas a un inquilino en un año (base, IVA, retención y total de cada una), de las actividades marcadas para la relación de inquilinos.
+- 2026-12-14 09:38 · Derived from facturacion/reservas: el país del cliente en ISO alfa-3 (como lo da el parte de viajeros de Avaibook) se traduce a alfa-2 en la instantánea de la factura para cualquier país, no solo los de la lista corta.
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: el ente, su servicio, las series y la consulta del listado, con pruebas sin BD (cálculo, reglas y asiento) y contra Access (validar numera y contabiliza, total cero, retención sin cuenta, rectificativa, duplicar, numeración concurrente y conflicto de versión). Pendiente: ejecutar las pruebas Access y las migraciones en el equipo del propietario; comprobar el formato del número con las series reales; VeriFactu, PDF, correo y programadas quedan fuera de este desarrollo.
