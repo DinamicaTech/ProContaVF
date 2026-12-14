@@ -210,7 +210,7 @@ internal sealed class DialogoFicherosAvaibook
             ("Sin menores", a.SinMenores, "Solo adultos: quedan revisadas con 0 menores"),
             ("Respetadas", a.Respetadas, "Ya tenías los menores apuntados a mano y no coinciden con Avaibook: se deja lo tuyo"),
             ("Personas completadas", a.PersonasCompletadas, "No tenían número de personas: se pone adultos + niños del Excel"),
-            ("Personas distintas", a.PersonasDistintas, "Adultos + niños del Excel no suman las personas de la reserva: revísala"),
+            ("Personas distintas", a.PersonasDistintas, "Adultos + niños del Excel no suman las personas de la reserva: se pone lo del Excel (lo apuntado a mano no se toca)"),
             ("Documento del titular", a.DocumentoTitular, "Fichas de huésped que se completan con su documento y país"),
             ("No encontradas", a.NoEncontradas.Count, "Filas del Excel sin reserva en ProConta (anuladas, sin importar o de antes de las ventas)"),
         };

@@ -224,6 +224,26 @@ public sealed class ImpuestoTuristicoTests
     }
 
     [Fact]
+    public void SiLasPersonasNoCoincidenMandaElExcelSalvoLoApuntadoAMano()
+    {
+        var delApi = Venta(10, new DateTime(2026, 11, 2), 3, 5);
+        delApi.OrigenPersonas = OrigenOcupacion.Avaibook;
+        delApi.IdAvaibook = "AAAA000001";
+        var a = ImportadorFicherosAvaibook.Analizar([delApi], [], InformeReservasAvaibook.Leer(Reservas()).Take(1).ToList(), [], 17);
+        Assert.Equal(1, a.PersonasDistintas);
+        var c = Assert.Single(a.Cambios);
+        Assert.Equal(3, c.Personas);
+        Assert.Equal(OrigenOcupacion.Excel, c.OrigenPersonas);
+
+        var aMano = Venta(10, new DateTime(2026, 11, 2), 3, 5);
+        aMano.OrigenPersonas = OrigenOcupacion.Mano;
+        aMano.IdAvaibook = "AAAA000001";
+        var b = ImportadorFicherosAvaibook.Analizar([aMano], [], InformeReservasAvaibook.Leer(Reservas()).Take(1).ToList(), [], 17);
+        Assert.Equal(1, b.PersonasDistintas);
+        Assert.All(b.Cambios, x => Assert.Equal(5, x.Personas));
+    }
+
+    [Fact]
     public void UnDatoMenosFiableNoPisaAUnoMasFiable()
     {
         var v = Venta(10, new DateTime(2026, 11, 2), 3, 3, menores: 1);

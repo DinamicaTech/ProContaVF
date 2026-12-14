@@ -464,6 +464,10 @@ public sealed class ImportadorAvaibook
                 if (anterior is int a && a != huespedes && v.Personas != huespedes)
                     incidencia = $"{ahora:dd/MM/yyyy}: Avaibook da ahora {huespedes} personas (antes {a}) y en la venta hay {v.Personas} apuntadas a mano. {ServicioVentas.TextoIncidenciaPersonas}";
             }
+            else if (v.OrigenPersonas == OrigenOcupacion.Excel && (anterior is null || anterior == huespedes))
+            {
+                // Las del Excel mandan mientras Avaibook no cambie la reserva (impuesto-turistico, propietario 2026-12-14 17:48).
+            }
             else
             {
                 v.Personas = huespedes;

@@ -40,7 +40,7 @@ Operadores, grupos (N:M) y permisos por ámbito: ámbito sin configurar permite 
 - 2026-11-30 11:25 · Acción MAESTROS.CENTROS_COSTE «Ver y modificar los centros de coste» (área Datos maestros; contabilidad/centros-coste/mantenimiento): crear, editar, mover, dar de baja, reactivar y eliminar centros de coste. Sin grupos asignados la tienen quienes pueden editar Parámetros y tablas (respaldo MANTENIMIENTO.EDITAR); la comprueban el servicio y la pantalla.
 - 2026-11-30 18:40 · Acción MAESTROS.TERCEROS_ELIMINAR_FUSIONAR «Eliminar y fusionar terceros» (área Datos maestros; terceros/tercero 2026-11-30 18:40): eliminar fichas que nada usa y fusionar una ficha repetida en la buena. Sin grupos asignados la tienen quienes pueden editar Parámetros y tablas (respaldo MANTENIMIENTO.EDITAR); la comprueban el servicio y el menú contextual del buscador.
 - 2026-12-13 20:50 · Acción nueva MODELOS.CERTIFICADOS (Contabilidad › Certificados y el botón de la ficha del tercero: generar, ver y enviar los certificados para terceros); sin grupos, la de MODELOS.VER.
-2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): acción MODELOS.IMPUESTO_TURISTICO, «Impuesto turístico de Cataluña» (ver el informe, exportarlo y marcarlo como presentado), en el grupo Modelos tributarios; mientras no tenga grupos asignados la tienen quienes tienen MODELOS.VER.
+- 2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): acción MODELOS.IMPUESTO_TURISTICO, «Impuesto turístico de Cataluña» (ver el informe, exportarlo y marcarlo como presentado), en el grupo Modelos tributarios; mientras no tenga grupos asignados la tienen quienes tienen MODELOS.VER.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 5 RF-SEG-03, 04, 07: operadores y grupos, política de ámbitos, puntos pendientes
@@ -69,7 +69,7 @@ Operadores, grupos (N:M) y permisos por ámbito: ámbito sin configurar permite 
 - 2026-11-30 09:50 · Derived from seguridad/pantallas/grupos-y-permisos: servicio para crear, renombrar y desactivar grupos y asignarles acciones, sociedades y miembros, con la regla común y las comprobaciones de seguridad, y el catálogo de acciones con su nombre y área.
 - 2026-11-30 10:16 · Derived from contabilidad/centros-coste/mantenimiento: permiso propio para ver y modificar los centros de coste que, sin grupos, sigue al de editar Parámetros y tablas.
 - 2026-11-30 18:40 · Derived from terceros/tercero: acción con permiso propio para eliminar y fusionar terceros.
-2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: permiso propio para el informe del impuesto turístico.
+- 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: permiso propio para el informe del impuesto turístico.
 
 ## Hand-over
 - 2026-10-31 19:10 · Hecho: política común, ámbito de sociedades, operadores (búsqueda, grupos activos, primer administrador, cambio de contraseña) y pruebas. Pendiente: mantenimiento completo de operadores y grupos (seguridad/pantallas); ámbitos de reports (las RestriccionesReportsGrupo antiguas son de denegación y necesitan adaptarse, RF-SEG-07) y de procesos que generan asientos o borran datos (requisito 2026-10-29 17:45, sin tabla todavía); regeneración de contraseña temporal por correo.

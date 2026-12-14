@@ -159,7 +159,7 @@ public sealed record AnalisisFicherosAvaibook(
 /// <list type="bullet">
 /// <item>Cruce: por el código de Avaibook ya guardado; si no, la fila de reservas por su «Referencia ID» (la parte tras el «_» del código externo)
 /// con la misma entrada, y si no por entrada y salida (única, o la del alojamiento del mismo nombre); la de viajeros por entrada y salida.</item>
-/// <item>Personas: adultos más niños, solo si la venta no tiene; si las tiene y no coinciden, «Personas distintas» (no se cambian).</item>
+/// <item>Personas: adultos más niños. Si la venta ya tiene otras, «Personas distintas» y manda el Excel, salvo las apuntadas a mano.</item>
 /// <item>Menores, de más a menos fiable: lo apuntado a mano no se toca nunca; con todos los viajeros registrados (tantos como personas, sin
 /// contar los bebés de más), los menores de la edad exenta el día de entrada; si no, los «Niños» de la reserva o los menores registrados, si
 /// son más. Un dato menos fiable nunca pisa uno más fiable.</item>
@@ -225,7 +225,7 @@ public sealed class ImportadorFicherosAvaibook
             {
                 var v = await RepositorioVentas.CargarAsync(s, c.IdVentaPorFacturar);
                 if (v is null) continue;
-                if (v.OrigenPersonas != OrigenOcupacion.Mano && v.Personas is null) { v.Personas = c.Personas; v.OrigenPersonas = c.OrigenPersonas; }
+                if (v.OrigenPersonas != OrigenOcupacion.Mano && c.Personas is int personas && v.Personas != personas) { v.Personas = personas; v.OrigenPersonas = c.OrigenPersonas; }
                 if (OrigenOcupacion.RangoMenores(v.OrigenMenores) <= OrigenOcupacion.RangoMenores(c.OrigenMenores) && v.OrigenMenores != OrigenOcupacion.Mano)
                 {
                     v.Menores = c.Menores;
@@ -287,7 +287,12 @@ public sealed class ImportadorFicherosAvaibook
             porCodigo.TryAdd(r.Id, venta);
             e.Ninos = r.Ninos;
             if (e.Personas is null) { e.Personas = r.Personas; e.OrigenPersonas = OrigenOcupacion.Excel; }
-            else if (e.Personas != r.Personas && r.Personas > 0) e.PersonasDistintas = true;
+            else if (e.Personas != r.Personas && r.Personas > 0)
+            {
+                // Manda el Excel (propietario, 2026-12-14 17:48), salvo lo apuntado a mano.
+                e.PersonasDistintas = true;
+                if (e.OrigenPersonas != OrigenOcupacion.Mano) { e.Personas = r.Personas; e.OrigenPersonas = OrigenOcupacion.Excel; }
+            }
             e.Proponer(r.Ninos, OrigenOcupacion.Ninos);
         }
 
