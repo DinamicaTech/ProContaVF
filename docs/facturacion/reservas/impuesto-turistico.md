@@ -5,12 +5,14 @@ depends_on: [facturacion/reservas, activos, plataforma/mantenimiento, pantalla-d
 threads:
   - 2026-12-13 20:10 · Proponer funcionalidades que faltan | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9xXqgdcsjrscki5aD1tpPc
   - 2026-12-14 09:45 · Calcular el impuesto turístico de Cataluña | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GPqeR7tR4BenE2UTQ9MTqoa
+mockups:
+  - 2026-12-13 20:16 · Impuesto turístico (v4) | https://claude.ai/artifact/U6wDdzPAgkYVcVEae1aJjK | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GPqeR7tR4BenE2UTQ9MTqoa | mockups/impuesto-turistico.png
 ---
 ## Summary
 Cálculo, desde las reservas de los pisos turísticos (ventas por facturar de facturacion/reservas), del impuesto sobre las estancias en establecimientos turísticos de Cataluña que el propietario declara cada semestre con el modelo 950. Los pisos están en Castelldefels: tarifa de vivienda de uso turístico del resto de Cataluña más el recargo municipal de Castelldefels (desde el 01/10/2026), por persona y noche. Todas las reservas suman, sea cual sea su plataforma.
 Versión ligera acordada: tarifas por fecha en Parámetros y tablas (tarifa y recargo municipal por municipio, con su «desde»), un informe del semestre por piso con las reservas, sus personas, sus menores, sus noches y su cuota y el total a declarar, y un aviso en Inicio en abril y octubre. No contabiliza ni añade línea a la factura (la tasa se considera incluida en el precio del alojamiento), ni presenta a la Agència Tributària de Catalunya: las cifras se copian en su web.
 Las personas de cada reserva llegan del API de Avaibook; los menores de 17 años, que el API no da, se apuntan a mano o llegan con «Importar ficheros de Avaibook…» (los Excel «Exportar reservas» y «Exportar viajeros» de su web), sin pisar nunca lo apuntado a mano.
-Pendiente: no hay nada programado. Maqueta v4 del 14/12/2026 pendiente de validar por el propietario; después, el desglose.
+Pendiente: maqueta v4 validada y desglose confirmado (una sola entrega); se está programando en la rama claude/project-thread-9aoalb.
 **Aceptación:** con reservas de prueba de dos semestres con tarifas distintas, la cuota de cada reserva es (personas − menores de 17) × noches (con el tope de 7) × la tarifa vigente el día de entrada, separando tarifa y recargo; cada reserva entra entera en el semestre de su día de entrada; los totales por piso suman las reservas listadas; las anuladas y las que no tienen personas se listan y no suman; reimportar de Avaibook no cambia los menores apuntados a mano; el aviso de Inicio aparece dentro del plazo del semestre.
 
 ## Decisions
@@ -26,6 +28,9 @@ Pendiente: no hay nada programado. Maqueta v4 del 14/12/2026 pendiente de valida
 - 2026-12-14 09:45 · Importación centralizada (propietario, 2026-12-14 09:37; acordada con el hilo de facturacion/reservas que completa el NIF con los viajeros): un solo botón «Importar ficheros de Avaibook…» en la cabecera de Ventas por facturar, que acepta uno o los dos Excel y los reconoce por sus columnas. Este nodo pone los campos de la venta y la lectura de «Exportar reservas»; la lectura de «Exportar viajeros» (documento del titular y menores por edad) la hace aquel trabajo. El diálogo dice dónde se descargan (campo nuevo «Web de reservas» en Integraciones › Avaibook · Conexión, por defecto https://app.avaibook.com/reservas_gestionar.php) y el nombre de los dos informes.
 - 2026-12-14 09:45 · Maqueta v4 (14/12/2026): https://claude.ai/artifact/U6wDdzPAgkYVcVEae1aJjK (cinco vistas: informe del semestre en Ventas › Impuesto turístico, tarifas e integraciones, datos de la reserva, aviso en Inicio e importar ficheros de Avaibook). Pendiente de validar; al validarla se copia a sources/maquetas y se anota en `mockups`.
 - 2026-12-14 09:45 · El enlace para que el huésped vea y complete sus datos queda como borrador hijo: facturacion/reservas/impuesto-turistico/enlace-para-el-huesped.
+
+- 2026-12-14 10:05 · Maqueta v4 validada por el propietario (2026-12-14 09:48), copiada a sources/maquetas/ImpuestoTuristico. Decisiones suyas: el informe va en Ventas › Impuesto turístico; el semestre se puede «Marcar como presentado» (guarda la fecha y apaga el aviso de Inicio); no se contempla la regla de la reserva pagada por adelantado (siempre la tarifa del día de entrada).
+- 2026-12-14 10:05 · Desglose confirmado por el propietario (2026-12-14 10:03), en una sola entrega que valida de una vez (caso b): campos de la venta, personas desde el API, botón «Importar ficheros de Avaibook…» con «Exportar reservas» y columna «Personas» en facturacion/reservas; tarifas, cálculo, informe, cifras del 950 y «Marcar como presentado» aquí; tablas y columnas en datos/esquema; «Impuesto turístico» en Parámetros y tablas y «Web de reservas» en Integraciones › Avaibook en plataforma/mantenimiento; aviso de agenda y de salud en pantalla-de-inicio; exportación en informes/excel; menú y permiso en plataforma/contenedor y seguridad/permisos. El municipio del piso sale de ActivosInmuebles.Municipio.
 
 ## Requirements
 - 2026-12-13 19:54 · Detalla el punto 10 (impuestos de pisos turísticos de Cataluña)
@@ -46,3 +51,8 @@ Pendiente: no hay nada programado. Maqueta v4 del 14/12/2026 pendiente de valida
 - 2026-12-14 09:26 · Y si combinamos los dos ficheros ? En el primero tenemos la edad en la mayor parte de las reservas, por lo que podemos acabar de matizar los adultos/niños de AirBnB.
 - 2026-12-14 09:37 · Contablemente, sí, se considera incluida dentro del precio del alojamiento, pero igualmente hemos de calcular y pagarlo a hacienda por separado.
 - 2026-12-14 09:37 · Ok a la importación centralizada. Para que el operador lo tenga más fácil, indicarle la URL donde puede descargar los informes (https://app.avaibook.com/reservas_gestionar.php   -> Nuevo campo de la pantalla de integraciones) y el nombre de los dos informes que ha de descargar
+- 2026-12-14 09:48 · 1. Ok
+- 2026-12-14 09:48 · 2. Ok
+- 2026-12-14 09:48 · 3. Ok
+- 2026-12-14 09:48 · Adelante
+- 2026-12-14 10:03 · Ok, pero en una sola entrega y así lo valido todo a la vez
