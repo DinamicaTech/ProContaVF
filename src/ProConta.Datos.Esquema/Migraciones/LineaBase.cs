@@ -166,6 +166,7 @@ public static class CatalogoMigraciones
         MigracionesContabilidad.ReglasBalancesPgcPymesCompleto,
         MigracionesConciliacionN43.CarpetaBancos,
         MigracionesModelosTributarios.CertificadosTerceros,
+        MigracionesVentas.ImpuestoTuristico,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

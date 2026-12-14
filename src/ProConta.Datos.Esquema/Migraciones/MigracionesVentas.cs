@@ -246,4 +246,87 @@ public static class MigracionesVentas
             new("VentasPorFacturar", "EmailTitular", "Email del huésped que da Avaibook (dato personal): reconoce al huésped que repite al darlo de alta como cliente."),
             new("VentasPorFacturar", "TelefonoTitular", "Teléfono del huésped que da Avaibook (dato personal), que pasa a su ficha de cliente."),
         ],
-    };}
+    };
+
+    /// <summary>
+    /// Impuesto turístico de Cataluña (esquema 121; facturacion/reservas/impuesto-turistico 2026-12-14 10:05): la ocupación de cada venta por facturar
+    /// (personas, de dónde salen, menores de 17 exentos, estancia exenta y su motivo, y el código de reserva de Avaibook), las tarifas por municipio y fecha
+    /// con las tres de Castelldefels, el tope de noches y la edad exenta en Configuracion, los semestres marcados como presentados y la página de
+    /// reservas de la web de Avaibook. Solo añade: las personas de las ventas ya importadas las rellena la siguiente importación del API.
+    /// </summary>
+    public static Migracion ImpuestoTuristico { get; } = new(
+        "20261214_1100_IMPUESTO_TURISTICO", 261214110,
+        "Impuesto turístico de Cataluña: personas, menores y estancia exenta de cada venta por facturar, tarifas por municipio y fecha, tope de noches, " +
+        "edad exenta, semestres presentados y la web de reservas de Avaibook.",
+        "facturacion/reservas/impuesto-turistico",
+        new AnadirColumna("VentasPorFacturar", "Personas", "LONG"),
+        new AnadirColumna("VentasPorFacturar", "PersonasAvaibook", "LONG"),
+        new AnadirColumna("VentasPorFacturar", "OrigenPersonas", "TEXT(10)"),
+        new AnadirColumna("VentasPorFacturar", "Menores", "LONG"),
+        new AnadirColumna("VentasPorFacturar", "OrigenMenores", "TEXT(10)"),
+        new AnadirColumnaObligatoria("VentasPorFacturar", "EstanciaExenta", "YESNO", "No"),
+        new AnadirColumna("VentasPorFacturar", "MotivoExencion", "TEXT(255)"),
+        new AnadirColumna("VentasPorFacturar", "IdAvaibook", "TEXT(20)"),
+        new CrearTabla("ImpuestoTuristicoTarifas",
+            "CREATE TABLE ImpuestoTuristicoTarifas (IdImpuestoTuristicoTarifa COUNTER CONSTRAINT PK_ImpuestoTuristicoTarifas PRIMARY KEY, " +
+            "Municipio TEXT(100) NOT NULL, TipoEstablecimiento TEXT(10) NOT NULL, Desde DATETIME NOT NULL, " +
+            "TarifaGeneral CURRENCY NOT NULL, RecargoMunicipal CURRENCY NOT NULL, Fuente TEXT(255))"),
+        new CrearIndice("ImpuestoTuristicoTarifas", "UX_ImpuestoTuristicoTarifas_Desde",
+            "CREATE UNIQUE INDEX UX_ImpuestoTuristicoTarifas_Desde ON ImpuestoTuristicoTarifas (Municipio, TipoEstablecimiento, Desde)"),
+        new PasoPersonalizado("Tarifas de Castelldefels (vivienda de uso turístico) desde el 01/04/2026",
+            "INSERT ImpuestoTuristicoTarifas Castelldefels ET4 2026-04-01 1.75+0; 2026-10-01 1.75+1.75; 2027-04-01 2.50+2.40",
+            // Hecho si la tabla ya tiene alguna tarifa: después se mantienen a mano en Parámetros y tablas.
+            async (s, e) => e.Tabla("ImpuestoTuristicoTarifas") is not null &&
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM ImpuestoTuristicoTarifas"), System.Globalization.CultureInfo.InvariantCulture) > 0,
+            async (s, _) =>
+            {
+                await s.EjecutarAsync("INSERT INTO ImpuestoTuristicoTarifas (Municipio, TipoEstablecimiento, Desde, TarifaGeneral, RecargoMunicipal, Fuente) " +
+                    "VALUES ('Castelldefels', 'ET4', DateSerial(2026, 4, 1), 1.75, 0, 'Ley 2/2026')");
+                await s.EjecutarAsync("INSERT INTO ImpuestoTuristicoTarifas (Municipio, TipoEstablecimiento, Desde, TarifaGeneral, RecargoMunicipal, Fuente) " +
+                    "VALUES ('Castelldefels', 'ET4', DateSerial(2026, 10, 1), 1.75, 1.75, 'ATC · recargo de Castelldefels')");
+                await s.EjecutarAsync("INSERT INTO ImpuestoTuristicoTarifas (Municipio, TipoEstablecimiento, Desde, TarifaGeneral, RecargoMunicipal, Fuente) " +
+                    "VALUES ('Castelldefels', 'ET4', DateSerial(2027, 4, 1), 2.5, 2.4, 'ATC · a confirmar en marzo de 2027')");
+            }),
+        new AnadirColumnaObligatoria("Configuracion", "ImpuestoTuristicoTopeNoches", "LONG", "7"),
+        new AnadirColumnaObligatoria("Configuracion", "ImpuestoTuristicoEdadExenta", "LONG", "17"),
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAvaibook).
+        new CrearTabla("ImpuestoTuristicoSemestres",
+            "CREATE TABLE ImpuestoTuristicoSemestres (IdImpuestoTuristicoSemestre COUNTER CONSTRAINT PK_ImpuestoTuristicoSemestres PRIMARY KEY, " +
+            "IdSociedad TEXT(3) NOT NULL, Inicio DATETIME NOT NULL, FechaPresentacion DATETIME NOT NULL, Importe CURRENCY, " +
+            "Operador TEXT(30), FechaAnotacion DATETIME NOT NULL)"),
+        new CrearIndice("ImpuestoTuristicoSemestres", "UX_ImpuestoTuristicoSemestres_Semestre",
+            "CREATE UNIQUE INDEX UX_ImpuestoTuristicoSemestres_Semestre ON ImpuestoTuristicoSemestres (IdSociedad, Inicio)"),
+        new AnadirColumna("ConexionesAvaibook", "WebReservas", "TEXT(255)"))
+    {
+        Descripciones =
+        [
+            new("VentasPorFacturar", "Personas", "Personas de la reserva que pagan el impuesto turístico antes de restar los menores (adultos más niños, sin bebés); vacío: sin dato, la reserva no entra en el cálculo."),
+            new("VentasPorFacturar", "PersonasAvaibook", "Último número de huéspedes (numberOfguests) que dio el API de Avaibook; si cambia y las personas se corrigieron a mano, la venta pasa a incidencia."),
+            new("VentasPorFacturar", "OrigenPersonas", "De dónde salen las personas: AVAIBOOK (API), EXCEL (adultos más niños de «Exportar reservas») o MANO (apuntadas en la ficha, que ninguna importación pisa)."),
+            new("VentasPorFacturar", "Menores", "Menores de la edad exenta (17 años) que se restan de las personas en el impuesto turístico; vacío: sin revisar (cuenta como ninguno)."),
+            new("VentasPorFacturar", "OrigenMenores", "De dónde salen los menores, de más a menos fiable: MANO (ficha), EDAD (todos los viajeros registrados), REGISTRO (viajeros registrados o «Niños», el mayor) o NINOS («Niños» de «Exportar reservas»)."),
+            new("VentasPorFacturar", "EstanciaExenta", "Estancia exenta del impuesto turístico entera (por ejemplo, por motivos de salud): no suma cuota."),
+            new("VentasPorFacturar", "MotivoExencion", "Motivo de la exención de la estancia, para justificarla."),
+            new("VentasPorFacturar", "IdAvaibook", "Código de la reserva en la web de Avaibook (columna Id de sus informes, 10 caracteres): cruza los ficheros «Exportar reservas» y «Exportar viajeros» con la venta."),
+            new("ImpuestoTuristicoTarifas", null, "Tarifas del impuesto sobre las estancias en establecimientos turísticos de Cataluña por municipio y tipo de establecimiento: cada fila vale desde su fecha hasta la siguiente."),
+            new("ImpuestoTuristicoTarifas", "IdImpuestoTuristicoTarifa", "Identificador de la tarifa."),
+            new("ImpuestoTuristicoTarifas", "Municipio", "Municipio del piso, como la población de la dirección del activo (ActivosInmuebles.Municipio); se compara sin mayúsculas ni acentos."),
+            new("ImpuestoTuristicoTarifas", "TipoEstablecimiento", "Tipo de establecimiento: ET4, vivienda de uso turístico."),
+            new("ImpuestoTuristicoTarifas", "Desde", "Primer día de entrada de reserva al que se aplica."),
+            new("ImpuestoTuristicoTarifas", "TarifaGeneral", "Tarifa de la Generalitat por persona y noche, en euros."),
+            new("ImpuestoTuristicoTarifas", "RecargoMunicipal", "Recargo del ayuntamiento por persona y noche, en euros (0 si no tiene)."),
+            new("ImpuestoTuristicoTarifas", "Fuente", "De dónde sale la tarifa (ley, página de la Agència Tributària de Catalunya…)."),
+            new("Configuracion", "ImpuestoTuristicoTopeNoches", "Máximo de noches por persona y estancia que pagan el impuesto turístico (7)."),
+            new("Configuracion", "ImpuestoTuristicoEdadExenta", "Edad por debajo de la cual el huésped está exento del impuesto turístico (17: exentos los menores de 17 años)."),
+            new("ImpuestoTuristicoSemestres", null, "Semestres del impuesto turístico marcados como presentados en el modelo 950: apagan el aviso de Inicio."),
+            new("ImpuestoTuristicoSemestres", "IdImpuestoTuristicoSemestre", "Identificador del registro."),
+            new("ImpuestoTuristicoSemestres", "IdSociedad", "Sociedad que lo presentó (sin relación: Sociedades está en el máximo de Access)."),
+            new("ImpuestoTuristicoSemestres", "Inicio", "Primer día del semestre (1 de abril o 1 de octubre)."),
+            new("ImpuestoTuristicoSemestres", "FechaPresentacion", "Fecha en que se presentó el modelo 950 del semestre."),
+            new("ImpuestoTuristicoSemestres", "Importe", "Total a ingresar que daba el informe al marcarlo."),
+            new("ImpuestoTuristicoSemestres", "Operador", "Operador que lo marcó."),
+            new("ImpuestoTuristicoSemestres", "FechaAnotacion", "Fecha y hora en que se marcó."),
+            new("ConexionesAvaibook", "WebReservas", "Página de la web de Avaibook donde se descargan los informes «Exportar reservas» y «Exportar viajeros» (vacía: https://app.avaibook.com/reservas_gestionar.php)."),
+        ],
+    };
+}
