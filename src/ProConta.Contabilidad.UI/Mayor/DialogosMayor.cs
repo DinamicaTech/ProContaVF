@@ -37,8 +37,8 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         var busqueda = new TextBox
         {
             ToolTip = rellenar
-                ? "Código (empieza por) o parte del nombre o de la descripción: las subcuentas que salgan en la lista rellenan las recientes. Intro: rellenar"
-                : "Código (empieza por) o parte del nombre o de la descripción. Un código corto, como 572, se puede elegir tal cual para ver todas sus subcuentas. ↓: ir a la lista · Intro: elegir",
+                ? "Código (empieza por) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua): las subcuentas que salgan en la lista rellenan las recientes. Intro: rellenar"
+                : "Código (empieza por) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción). Un código corto, como 572, se puede elegir tal cual para ver todas sus subcuentas. ↓: ir a la lista · Intro: elegir",
         };
         busqueda.SetBinding(TextBox.TextProperty, new Binding(nameof(SelectorCuentasVM.Texto)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Delay = 150 });
         CheckBox Casilla(string texto, string propiedad, string ayuda)

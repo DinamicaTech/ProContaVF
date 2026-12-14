@@ -331,6 +331,17 @@ public sealed class MayorTests
         Assert.Equal(["6290001"], SelectorCuentasMayor.Filtrar(s.Catalogo, new FiltroCuentasMayor(ConMovimientos: false, Texto: "gastos")).Select(c => c.Codigo));
     }
 
+    [Fact]
+    public void ElSelectorEncadenaCriteriosConPuntoYComa()
+    {
+        CuentaMayor C(string codigo, string nombre, string? descripcion = null) => new(codigo, nombre, 0m, 0m, 1, codigo.Length >= 7, Descripcion: descripcion);
+        CuentaMayor[] catalogo = [C("6280012", "Suministros: agua"), C("6290005", "Otros", "Garrafas de AGUA"), C("4100003", "Aguas de Barcelona"), C("4300006", "Cliente")];
+        var filtro = new FiltroCuentasMayor(Texto: "6;agua");
+        Assert.Equal(["6280012", "6290005"], SelectorCuentasMayor.Filtrar(catalogo, filtro).Select(c => c.Codigo));
+        Assert.Equal(["4100003"], SelectorCuentasMayor.Filtrar(catalogo, filtro with { Texto = "aguas;barcelona" }).Select(c => c.Codigo));
+        Assert.Empty(SelectorCuentasMayor.Filtrar(catalogo, filtro with { Texto = "43;agua" }));
+    }
+
     /// <summary>Gastos de 2025 con centro de coste: dos líneas de la misma factura con centros distintos, otra con uno solo y una sin centro.</summary>
     private static FuenteMayorMemoria FuenteConCentros()
     {
