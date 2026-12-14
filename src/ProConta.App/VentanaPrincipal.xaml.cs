@@ -911,7 +911,8 @@ public partial class VentanaPrincipal : Window
                 AbrirCuentasAnuales = () => _cuentasAnuales.Abrir(),
                 AnadirActa = AnadirActaAsync,
                 VistaPreviaActas = VistaPreviaActasAsync,
-                VerDocumento = (id, porClasificar) => _documentos.AbrirDocumento(id, porClasificar),
+                VerDocumento = (id, porClasificar, titulo) => _documentos.AbrirSoloDocumento(id, porClasificar, titulo),
+                EliminarDocumentos = ids => _documentos.EliminarDocumentosAsync(ids),
             },
             _area);
         var abrirLegalizacion = new ComandoDelegado(() => _legalizacion.Abrir());

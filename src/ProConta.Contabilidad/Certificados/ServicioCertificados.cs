@@ -184,6 +184,7 @@ public sealed class ServicioCertificados
         foreach (var g in d.Percepciones.Where(p => TipoDe190(p.Clave) is not null).GroupBy(p => (Tipo: TipoDe190(p.Clave)!.Value, Nif: Modelo347.Nif(p.Perceptor.Nif))))
         {
             var lineas = new List<LineaCertificado>();
+            var documentos = new List<DetalleCertificado>();
             foreach (var p in g.OrderBy(p => p.Clave).ThenBy(p => p.Subclave))
             {
                 var clave = $"clave {p.Clave}{(string.IsNullOrWhiteSpace(p.Subclave) ? "" : " " + p.Subclave)}";
@@ -192,6 +193,8 @@ public sealed class ServicioCertificados
                     : "Rendimientos de actividades profesionales";
                 if (p.Dinerario != 0m || p.Retenciones != 0m) lineas.Add(new LineaCertificado($"{concepto} dinerarios ({clave})", p.Dinerario, p.Retenciones));
                 if (p.Especie != 0m || p.IngresosCuenta != 0m) lineas.Add(new LineaCertificado($"{concepto} en especie e ingreso a cuenta ({clave})", p.Especie, p.IngresosCuenta));
+                var grupo = $"{char.ToUpperInvariant(clave[0])}{clave[1..]} · {concepto}";
+                documentos.AddRange((p.Documentos ?? []).Select(x => DetalleDe(grupo, x)));
             }
             var t = terceros.GetValueOrDefault(g.Key.Nif);
             var claves = string.Join(", ", g.Select(p => p.Clave).Distinct().Order());
@@ -199,8 +202,28 @@ public sealed class ServicioCertificados
                 ? (g.All(p => p.Clave == 'E') ? "Administrador" : g.Any(p => p.Clave == 'E') ? "Empleado y administrador" : "Empleado") + $" · clave {claves}"
                 : $"Profesional · clave {claves}";
             yield return new Certificado(g.Key.Tipo, g.Key.Nif, "", t?.Nombre ?? g.First().Perceptor.Nombre, t?.IdTercero, detalle,
-                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, []);
+                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, [], documentos);
         }
+    }
+
+    /// <summary>
+    /// Una nómina o factura del 111 o del 115 como línea del detalle: el texto del documento sin «Factura » ni la fecha (que va en su columna: la de
+    /// la nómina o la factura) y el trimestre en el que cuenta en el modelo trimestral (el de su asiento).
+    /// </summary>
+    internal static DetalleCertificado DetalleDe(string grupo, PercepcionRetencion p)
+    {
+        var texto = p.Documento.Trim();
+        DateTime? fecha = p.Fecha;
+        var i = texto.LastIndexOf(" del ", StringComparison.Ordinal);
+        if (i > 0 && DateTime.TryParseExact(texto[(i + 5)..], "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f))
+        {
+            fecha = f;
+            texto = texto[..i].Trim();
+        }
+        if (texto.StartsWith("Factura ", StringComparison.Ordinal)) texto = texto[8..].Trim();
+        decimal? pct = p.Dinerario != 0m && p.Retencion != 0m ? decimal.Round(p.Retencion * 100m / p.Dinerario, 2, MidpointRounding.AwayFromZero) : null;
+        return new DetalleCertificado(grupo, fecha, DocumentoCertificado.Trimestre(p.Fecha), texto.Length > 0 ? texto : "Sin número", p.Dinerario, p.Retencion, pct,
+            p.Especie, p.IngresoCuenta);
     }
 
     internal static IEnumerable<Certificado> De180(Declaracion180 d, IReadOnlyDictionary<string, TerceroCertificado> terceros)
@@ -208,11 +231,12 @@ public sealed class ServicioCertificados
         foreach (var g in d.Arrendadores.GroupBy(a => Modelo347.Nif(a.Arrendador.Nif)))
         {
             var lineas = g.Select(a => new LineaCertificado("Alquiler" + (a.Inmueble is { } i ? $" de {Inmueble(i.Activo)}" : ""), a.Base, a.Retenciones)).ToList();
+            var documentos = g.SelectMany(a => a.Documentos ?? []).Select(x => DetalleDe("", x)).ToList();
             var t = terceros.GetValueOrDefault(g.Key);
             var inmuebles = g.Count(a => a.Inmueble is not null);
             yield return new Certificado(TipoCertificado.Alquileres, g.Key, "", t?.Nombre ?? g.First().Arrendador.Nombre, t?.IdTercero,
                 inmuebles == 1 ? "Arrendador · " + Inmueble(g.First(a => a.Inmueble is not null).Inmueble!.Activo) : inmuebles > 1 ? $"Arrendador · {inmuebles} inmuebles" : "Arrendador",
-                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, []);
+                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, [], documentos);
         }
     }
 
@@ -226,9 +250,11 @@ public sealed class ServicioCertificados
             var lineas = g.OrderBy(p => p.Fecha).Select(p => new LineaCertificado(
                 "Dividendos" + (p.Fecha is DateTime f ? $" pagados el {f:dd/MM/yyyy}" : "") + (p.Porcentaje != 0m ? $" (retención {p.Porcentaje.ToString("0.##", CultureInfo.GetCultureInfo("es-ES"))} %)" : ""),
                 p.Base, p.Retencion)).ToList();
+            var documentos = g.OrderBy(p => p.Fecha).Select(p => new DetalleCertificado("", p.Fecha, p.Fecha is DateTime f ? DocumentoCertificado.Trimestre(f) : 0,
+                string.IsNullOrWhiteSpace(p.Origen) ? "Reparto de dividendos" : char.ToUpper(p.Origen.Trim()[0], CultureInfo.GetCultureInfo("es-ES")) + p.Origen.Trim()[1..], p.Base, p.Retencion, p.Porcentaje != 0m ? p.Porcentaje : null)).ToList();
             var t = terceros.GetValueOrDefault(g.Key);
             yield return new Certificado(TipoCertificado.Dividendos, g.Key, "", t?.Nombre ?? g.First().Socio.Nombre, t?.IdTercero, "Socio",
-                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, []);
+                lineas.Sum(l => l.Importe), lineas.Sum(l => l.Retencion ?? 0m), lineas, [], documentos);
         }
     }
 
@@ -238,10 +264,13 @@ public sealed class ServicioCertificados
         {
             var trimestres = Enumerable.Range(0, 4).Select(q => g.Sum(x => x.Trimestres.Count > q ? x.Trimestres[q] : 0m)).ToList();
             var lineas = trimestres.Select((v, q) => new LineaCertificado($"{q + 1}.º trimestre", v, null)).ToList();
+            // Con un local alquilado el 347 lleva dos registros del mismo tercero y los dos guardan todas sus facturas: una vez cada una.
+            var documentos = g.SelectMany(x => x.Facturas ?? []).Distinct()
+                .Select(f => new DetalleCertificado("", f.Fecha, f.Trimestre, f.Documento, f.Importe, null, Base: f.Base, Iva: f.Cuota)).ToList();
             var t = terceros.GetValueOrDefault(g.Key.Nif);
             var clave = g.Key.Clave.ToString();
             yield return new Certificado(TipoCertificado.Operaciones347, g.Key.Nif, clave, t?.Nombre ?? g.First().Nombre, t?.IdTercero,
-                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}", trimestres.Sum(), null, lineas, []);
+                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}", trimestres.Sum(), null, lineas, [], documentos);
         }
     }
 

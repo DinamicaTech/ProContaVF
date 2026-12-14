@@ -1,4 +1,4 @@
-using System.Globalization;
+using ProConta.Contabilidad.Cuentas;
 
 namespace ProConta.Contabilidad.Mayor;
 
@@ -7,7 +7,7 @@ namespace ProConta.Contabilidad.Mayor;
 /// <param name="ConMovimientos">Solo las que tienen algún apunte en el periodo (de verdad, no por tener fila de saldos).</param>
 /// <param name="ConSaldo">Saldo distinto de cero, con la apertura.</param>
 /// <param name="ConSaldoSinApertura">Saldo de los movimientos del periodo distinto de cero, sin la apertura.</param>
-/// <param name="Texto">Código que empieza por el texto, o nombre o descripción que lo contienen (sin distinguir mayúsculas ni acentos).</param>
+/// <param name="Texto">Código que empieza por el texto, o nombre o descripción que lo contienen (sin distinguir mayúsculas ni acentos); varios criterios separados por «;» se cumplen todos (<see cref="BuscadorCuentas.Coincide"/>).</param>
 /// <param name="NoCuadradas">Solo las que están sin cuadrar o en curso en el ejercicio de trabajo.</param>
 public sealed record FiltroCuentasMayor(bool SoloSubcuentas = true, bool ConMovimientos = true, bool ConSaldo = false, bool ConSaldoSinApertura = false, string? Texto = null,
     bool NoCuadradas = false);
@@ -63,17 +63,15 @@ public static class SelectorCuentasMayor
     /// <summary>Las cuentas del catálogo que pasan los filtros, en orden de código.</summary>
     public static IReadOnlyList<CuentaMayor> Filtrar(IReadOnlyList<CuentaMayor> catalogo, FiltroCuentasMayor f)
     {
-        var ci = CultureInfo.GetCultureInfo("es-ES").CompareInfo;
-        const CompareOptions op = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-        var t = f.Texto?.Trim() ?? "";
+        // El texto, con las reglas del buscador de cuentas común: criterios separados por «;» que se cumplen todos
+        // (contabilidad/cuenta-contable 2026-12-13).
         return catalogo.Where(c =>
             (!f.SoloSubcuentas || c.EsSubcuenta) &&
             (!f.ConMovimientos || c.Apuntes > 0) &&
             (!f.ConSaldo || Math.Round(c.Saldo, 2) != 0) &&
             (!f.ConSaldoSinApertura || Math.Round(c.SaldoSinApertura, 2) != 0) &&
             (!f.NoCuadradas || c.Cuadre is EstadoCuadre.SinCuadrar or EstadoCuadre.EnCurso) &&
-            (t.Length == 0 || c.Codigo.StartsWith(t, StringComparison.Ordinal) || ci.IndexOf(c.Nombre, t, op) >= 0
-                              || (c.Descripcion is { Length: > 0 } d && ci.IndexOf(d, t, op) >= 0))).ToList();
+            BuscadorCuentas.Coincide(c.Codigo, c.Nombre, c.Descripcion, f.Texto)).ToList();
     }
 
     /// <summary>
