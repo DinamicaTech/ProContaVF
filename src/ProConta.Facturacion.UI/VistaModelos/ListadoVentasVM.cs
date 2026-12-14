@@ -42,6 +42,12 @@ public sealed class FilaVentaVM(VentaPorFacturar datos, string origen, string cl
     public string Fuente => Datos.Fuente switch { FuenteVenta.Avaibook => "Avaibook", FuenteVenta.Erp => "ERP", _ => "Manual" };
     public bool TieneIncidencia => !string.IsNullOrWhiteSpace(Datos.Incidencia);
 
+    /// <summary>Personas de la reserva para el impuesto turístico, con los menores exentos si los hay («4 · 1 menor»).</summary>
+    public string Personas => Datos.Personas is not int p ? "" : Datos.Menores is int m and > 0 ? $"{p} · {Formatos.Plural(m, "menor", "menores")}" : p.ToString(Formatos.Cultura);
+
+    /// <summary>Venta no anulada sin número de personas: no entra en el impuesto turístico hasta completarla.</summary>
+    public bool SinPersonas => !Datos.Anulada && Datos.Personas is null;
+
     public bool Contiene(string texto) =>
         string.IsNullOrWhiteSpace(texto) || new[] { Origen, Cliente, Activo, Concepto, Datos.Referencia, Datos.Descripcion, Datos.Titular, Datos.Notas, Factura, Id.ToString(Formatos.Cultura) }
             .Any(c => c?.Contains(texto.Trim(), StringComparison.CurrentCultureIgnoreCase) == true);
@@ -58,6 +64,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
 {
     /// <summary>Valor del filtro «Pendientes de meses cerrados» (propietario 2026-11-14 19:59).</summary>
     private const string MesesCerrados = "MesesCerrados";
+
+    /// <summary>Valor del filtro «Sin personas» (facturacion/reservas/impuesto-turistico): no entran en el impuesto turístico.</summary>
+    private const string SinPersonas = "SinPersonas";
 
     private readonly ModuloFacturacion _modulo;
     private readonly ServiciosFacturacion _s;
@@ -86,7 +95,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         _s = modulo.Servicios;
         _ventas = ventas;
         OpcionesEstado = [new("Todos los estados", null), new("Pendientes", nameof(EstadoVenta.Pendiente)), new("Pendientes de meses cerrados", MesesCerrados), new("En borrador", nameof(EstadoVenta.EnBorrador)),
-            new("Facturadas", nameof(EstadoVenta.Facturada)), new("Anuladas", nameof(EstadoVenta.Anulada)), new("Con incidencia", "Incidencia")];
+            new("Facturadas", nameof(EstadoVenta.Facturada)), new("Anuladas", nameof(EstadoVenta.Anulada)), new("Con incidencia", "Incidencia"), new("Sin personas", SinPersonas)];
         _filtroEstado = OpcionesEstado[1];
         // Por defecto, las ventas con entrada en el ejercicio de trabajo.
         _filtroEjercicio = new OpcionVenta(_s.Trabajo.Ejercicio, _s.Trabajo.Ejercicio.ToString(Formatos.Cultura));
@@ -94,7 +103,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         OpcionesEjercicio.Add(_filtroEjercicio);
 
         NuevaCommand = new ComandoDelegado(Nueva, () => _puedeEditar);
-        GuardarCommand = new ComandoDelegado(() => _ = GuardarFichaAsync(), () => _puedeEditar && FichaEditable && FichaCambiada);
+        GuardarCommand = new ComandoDelegado(() => _ = GuardarFichaAsync(), () => _puedeEditar && FichaCambiada && (FichaEditable || !_principalCambiado));
         CancelarCommand = new ComandoDelegado(CancelarFicha, () => FichaCambiada);
         ElegirClienteCommand = new ComandoDelegado(ElegirCliente, () => FichaEditable);
         QuitarClienteCommand = new ComandoDelegado(() => { _fIdCliente = null; FichaCliente = "El de la regla"; Cambio(); }, () => FichaEditable && _fIdCliente is not null);
@@ -104,6 +113,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         FacturarSeleccionadasCommand = new ComandoDelegado(() => _ = FacturarAsync(AFacturar, seleccion: true), () => _puedeEditar && AFacturar.Count > 0);
         FacturarTodoCommand = new ComandoDelegado(() => _ = FacturarAsync(Filas.ToList(), seleccion: false), () => _puedeEditar && Filas.Any(f => f.Datos.Estado == EstadoVenta.Pendiente));
         ImportarCommand = new ComandoDelegado(() => _ = ImportarAsync(), () => _puedeEditar && _modulo.Avaibook is not null);
+        ImportarFicherosCommand = new ComandoDelegado(() => _ = ImportarFicherosAsync(), () => _puedeEditar && _modulo.FicherosAvaibook is not null);
         VerFacturaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFactura: int id }]) _modulo.AbrirFactura(id); }, () => Ambito is [{ Datos.IdFactura: not null }]);
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
@@ -195,12 +205,28 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         if (_todas.Count > 0) Filtrar();
     }
 
+    /// <summary>
+    /// Ventas sin número de personas de todos los ejercicios (el aviso del informe del impuesto turístico y el de salud de Inicio), para
+    /// completarlas a mano o con «Importar ficheros de Avaibook…».
+    /// </summary>
+    internal void MostrarSinPersonas()
+    {
+        _texto = "";
+        _filtroEstado = OpcionesEstado.First(o => o.Valor == SinPersonas);
+        _filtroOrigen = OpcionesOrigen.FirstOrDefault() ?? _filtroOrigen;
+        _filtroActivo = OpcionesActivo.FirstOrDefault() ?? _filtroActivo;
+        _filtroEjercicio = OpcionesEjercicio[0];
+        Avisar(nameof(Texto), nameof(FiltroEstado), nameof(FiltroOrigen), nameof(FiltroActivo), nameof(FiltroEjercicio));
+        if (_todas.Count > 0) Filtrar();
+    }
+
     private bool Cumple(FilaVentaVM f) =>
         f.Contiene(_texto)
         && (_filtroEstado.Valor switch
         {
             null => true,
             "Incidencia" => f.TieneIncidencia,
+            SinPersonas => f.SinPersonas,
             // Pendientes con entrada anterior al mes en curso: lo que «Facturar todo» puede facturar sin tocar el mes abierto.
             MesesCerrados => f.Datos.Estado == EstadoVenta.Pendiente && f.Fecha < new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
             var e => f.Datos.Estado.ToString() == e
@@ -284,6 +310,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private string _fCliente = "", _fFecha = "", _fSalida = "", _fCantidad = "", _fImporte = "", _fComision = "", _fReferencia = "", _fTitular = "", _fDescripcion = "", _fNotas = "";
     private string? _fError;
     private bool _cargandoFicha;
+    private bool _principalCambiado, _ocupacionCambiada;
+    private string _fPersonas = "", _fMenores = "", _fMotivoExencion = "";
+    private bool _fExenta;
+    private ParametrosImpuestoTuristico? _parametrosImpuesto;
+    private IReadOnlyDictionary<int, (string Nombre, string? Municipio)> _pisos = new Dictionary<int, (string Nombre, string? Municipio)>();
 
     public ObservableCollection<OpcionVenta> FichaOrigenes { get; } = [];
     public ObservableCollection<OpcionVenta> FichaActivos { get; } = [];
@@ -297,6 +328,12 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public bool HayFicha => _ficha is not null;
     public bool FichaEditable => _ficha is not null && (_ficha.EsNueva || _ficha.EsEditable) && _puedeEditar;
     public bool FichaSoloLectura => !FichaEditable;
+
+    /// <summary>Personas, menores y exención se editan en cualquier estado (no cambian lo facturado), con permiso para editar ventas.</summary>
+    public bool FichaOcupacionEditable => _ficha is not null && _puedeEditar;
+
+    /// <summary>Se ve el pie con Guardar y Cancelar.</summary>
+    public bool FichaGuardable => FichaEditable || FichaOcupacionEditable;
     public bool FichaCambiada { get => _fichaCambiada; private set { if (Fijar(ref _fichaCambiada, value)) { Avisar(nameof(TieneCambios)); CommandManager.InvalidateRequerySuggested(); } } }
     public string FichaTitulo => _ficha is null ? "" : _ficha.EsNueva ? "Venta nueva" : _ficha.Rotulo;
     public string FichaEstado => _ficha is null ? "" : _ficha.EsNueva ? "Nueva" : VentaPorFacturar.TextoEstado(_ficha.Estado);
@@ -349,11 +386,74 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public string FichaDescripcion { get => _fDescripcion; set { if (Fijar(ref _fDescripcion, value ?? "")) Cambio(); } }
     public string FichaNotas { get => _fNotas; set { if (Fijar(ref _fNotas, value ?? "")) Cambio(); } }
 
+    public string FichaPersonas { get => _fPersonas; set { if (Fijar(ref _fPersonas, value ?? "")) CambioOcupacion(); } }
+    public string FichaMenores { get => _fMenores; set { if (Fijar(ref _fMenores, value ?? "")) CambioOcupacion(); } }
+    public bool FichaExenta { get => _fExenta; set { if (Fijar(ref _fExenta, value)) CambioOcupacion(); } }
+    public string FichaMotivoExencion { get => _fMotivoExencion; set { if (Fijar(ref _fMotivoExencion, value ?? "")) CambioOcupacion(); } }
+
+    /// <summary>De dónde salen las personas y los menores guardados («del API de Avaibook · menores por la edad de los viajeros»).</summary>
+    public string FichaOrigenOcupacion
+    {
+        get
+        {
+            if (_ficha is null) return "";
+            var partes = new List<string>();
+            if (_ficha.OrigenPersonas is string op) partes.Add("Personas " + OrigenOcupacion.Texto(op));
+            if (_ficha.OrigenMenores is string om) partes.Add("menores " + OrigenOcupacion.Texto(om));
+            if (_ficha.IdAvaibook is string id) partes.Add($"reserva {id} en la web de Avaibook");
+            if (partes.Count == 0) return _ficha.Personas is null ? "Sin personas: no entra en el impuesto turístico hasta completarlas aquí o con «Importar ficheros de Avaibook…»." : "";
+            var t = string.Join(" · ", partes);
+            return char.ToUpper(t[0], Formatos.Cultura) + t[1..] + ".";
+        }
+    }
+
+    /// <summary>
+    /// El cálculo del impuesto turístico de la venta con lo escrito en la ficha: «Impuesto turístico: 4 personas sujetas × 5 noches × 3,50 € (1,75
+    /// tarifa + 1,75 recargo de Castelldefels) = 70,00 € · semestre oct 2026 – mar 2027». Vacío si su piso no está en un municipio con tarifa.
+    /// </summary>
+    public string FichaCalculoImpuesto
+    {
+        get
+        {
+            if (_ficha is null || _parametrosImpuesto is not { } p || _fActivo?.Id is not int idActivo || !_pisos.TryGetValue(idActivo, out var piso) || !p.TieneTarifas(piso.Municipio)) return "";
+            if (!VistaModelos.Texto.LeerFecha(_fFecha, out var entrada) || entrada is null) return "";
+            VistaModelos.Texto.LeerFecha(_fSalida, out var salida);
+            var v = _ficha.Clonar();
+            v.FechaReferencia = entrada.Value;
+            v.FechaFin = salida;
+            v.Personas = int.TryParse(_fPersonas.Trim(), System.Globalization.NumberStyles.None, Formatos.Cultura, out var pe) ? pe : null;
+            v.Menores = int.TryParse(_fMenores.Trim(), System.Globalization.NumberStyles.None, Formatos.Cultura, out var me) ? me : null;
+            v.EstanciaExenta = _fExenta;
+            v.MotivoExencion = _fMotivoExencion;
+            var l = ServicioImpuestoTuristico.Linea(v, piso.Nombre, piso.Municipio!, "", p);
+            var semestre = SemestreTuristico.De(l.Entrada).Texto.ToLower(Formatos.Cultura);
+            if (l.Anulada) return $"Impuesto turístico: anulada, no cuenta · semestre {semestre}";
+            if (l.Personas is null) return $"Impuesto turístico: sin personas, no entra en el cálculo · semestre {semestre}";
+            if (l.Exenta) return $"Impuesto turístico: estancia exenta, 0,00 € · semestre {semestre}";
+            if (l.TarifaTotal == 0m) return $"Impuesto turístico: no hay tarifa de {l.Municipio} el {Formatos.Fecha(l.Entrada)} · semestre {semestre}";
+            var sujetas = l.Personas.Value - l.Menores;
+            var tarifa = l.RecargoMunicipal == 0m ? $"{Formatos.Importe(l.TarifaGeneral)} €"
+                : $"{Formatos.Importe(l.TarifaTotal)} € ({Formatos.Importe(l.TarifaGeneral)} tarifa + {Formatos.Importe(l.RecargoMunicipal)} recargo de {l.Municipio})";
+            return $"Impuesto turístico: {Formatos.Plural(sujetas, "persona sujeta", "personas sujetas")} × {Formatos.Plural(l.NochesGravadas, "noche", "noches")} × {tarifa} = {Formatos.Importe(l.Total)} € · semestre {semestre}";
+        }
+    }
+
     private void Cambio()
     {
         if (_cargandoFicha) return;
+        _principalCambiado = true;
         FichaCambiada = true;
         FichaError = null;
+        Avisar(nameof(FichaCalculoImpuesto));
+    }
+
+    private void CambioOcupacion()
+    {
+        if (_cargandoFicha) return;
+        _ocupacionCambiada = true;
+        FichaCambiada = true;
+        FichaError = null;
+        Avisar(nameof(FichaCalculoImpuesto));
     }
 
     private static OpcionVenta? Buscar(IEnumerable<OpcionVenta> opciones, object? id) => opciones.FirstOrDefault(o => Equals(o.Id, id)) ?? opciones.FirstOrDefault();
@@ -382,13 +482,21 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             _fTitular = v.Titular ?? "";
             _fDescripcion = v.Descripcion ?? "";
             _fNotas = v.Notas ?? "";
+            _fPersonas = v.Personas?.ToString(Formatos.Cultura) ?? "";
+            _fMenores = v.Menores?.ToString(Formatos.Cultura) ?? "";
+            _fExenta = v.EstanciaExenta;
+            _fMotivoExencion = v.MotivoExencion ?? "";
         }
         _fError = null;
         _cargandoFicha = false;
+        _principalCambiado = v is not null && v.EsNueva;
+        _ocupacionCambiada = false;
         FichaCambiada = v is not null && v.EsNueva;
         Avisar(nameof(HayFicha), nameof(FichaEditable), nameof(FichaSoloLectura), nameof(FichaTitulo), nameof(FichaEstado), nameof(FichaAviso), nameof(FichaError), nameof(FichaFuente),
             nameof(FichaOrigen), nameof(FichaCliente), nameof(FichaClienteOrigen), nameof(FichaRegla), nameof(FichaActivo), nameof(FichaConcepto), nameof(FichaIva), nameof(FichaFecha), nameof(FichaSalida),
-            nameof(FichaCantidad), nameof(FichaImporte), nameof(FichaComision), nameof(FichaReferencia), nameof(FichaTitular), nameof(FichaDescripcion), nameof(FichaNotas));
+            nameof(FichaCantidad), nameof(FichaImporte), nameof(FichaComision), nameof(FichaReferencia), nameof(FichaTitular), nameof(FichaDescripcion), nameof(FichaNotas),
+            nameof(FichaOcupacionEditable), nameof(FichaGuardable), nameof(FichaPersonas), nameof(FichaMenores), nameof(FichaExenta), nameof(FichaMotivoExencion),
+            nameof(FichaOrigenOcupacion), nameof(FichaCalculoImpuesto));
     }
 
     private bool ConfirmarDescartar() =>
@@ -458,20 +566,51 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> GuardarFichaAsync()
     {
         if (!FichaCambiada) return true;
-        if (!FichaEditable) { GuardadoFallido = true; return false; }
-        var v = LeerFicha();
-        if (v is null) { GuardadoFallido = true; return false; }
-        var r = await _ventas.GuardarAsync(v, _s.Actor);
-        if (!r.Guardada)
+        if (_principalCambiado && !FichaEditable || !FichaGuardable) { GuardadoFallido = true; return false; }
+        // Personas y menores: números enteros o vacío (sin dato).
+        if (!LeerEntero(_fPersonas, out var personas)) { FichaError = "Escribe las personas como un número (adultos más niños, sin bebés) o deja el campo vacío."; GuardadoFallido = true; return false; }
+        if (!LeerEntero(_fMenores, out var menores)) { FichaError = "Escribe los menores de 17 años como un número o deja el campo vacío."; GuardadoFallido = true; return false; }
+        if (_fExenta && string.IsNullOrWhiteSpace(_fMotivoExencion)) { FichaError = "Escribe el motivo de la exención de la estancia (por ejemplo, motivos de salud), para justificarla."; GuardadoFallido = true; return false; }
+        int id;
+        if (_principalCambiado)
         {
-            FichaError = string.Join(" ", r.Incidencias.Select(i => i.Mensaje));
-            GuardadoFallido = true;
-            return false;
+            var v = LeerFicha();
+            if (v is null) { GuardadoFallido = true; return false; }
+            var r = await _ventas.GuardarAsync(v, _s.Actor);
+            if (!r.Guardada)
+            {
+                FichaError = string.Join(" ", r.Incidencias.Select(i => i.Mensaje));
+                GuardadoFallido = true;
+                return false;
+            }
+            id = r.Venta!.IdVentaPorFacturar;
+        }
+        else id = _ficha!.IdVentaPorFacturar;
+        if (_ocupacionCambiada)
+        {
+            var o = await _ventas.GuardarOcupacionAsync(id, personas, menores, _fExenta, _fMotivoExencion, _s.Actor);
+            if (!o.EsCorrecto)
+            {
+                FichaError = Errores(o);
+                GuardadoFallido = true;
+                // La venta nueva ya está guardada: se recarga para no darla de alta dos veces.
+                if (_principalCambiado) { _principalCambiado = false; await CargarAsync(id); }
+                return false;
+            }
         }
         GuardadoFallido = false;
         FichaCambiada = false;
-        _modulo.Avisar($"{r.Venta!.Rotulo} guardada.");
-        await CargarAsync(r.Venta.IdVentaPorFacturar);
+        _modulo.Avisar($"{VentaPorFacturar.RotuloDe(id)} guardada.");
+        await CargarAsync(id);
+        return true;
+    }
+
+    private static bool LeerEntero(string texto, out int? valor)
+    {
+        valor = null;
+        if (string.IsNullOrWhiteSpace(texto)) return true;
+        if (!int.TryParse(texto.Trim(), System.Globalization.NumberStyles.None, Formatos.Cultura, out var n)) return false;
+        valor = n;
         return true;
     }
 
@@ -492,6 +631,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             var tiposIva = await _s.Apoyo.TiposIvaAsync();
             _clientes = await _ventas.NombresClientesAsync();
             var ventas = await _ventas.ListarAsync(sociedad);
+            if (_modulo.ImpuestoTuristico is { } impuesto)
+            {
+                _parametrosImpuesto = await impuesto.ParametrosAsync();
+                _pisos = await impuesto.PisosAsync(sociedad);
+            }
             if (carga != _cargas) return;
 
             _reglas = reglas;
@@ -567,6 +711,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public ICommand FacturarTodoCommand { get; }
     public ICommand FacturarSeleccionadasCommand { get; }
     public ICommand ImportarCommand { get; }
+    public ICommand ImportarFicherosCommand { get; }
     public ICommand VerFacturaCommand { get; }
     public ICommand VerTodasCommand { get; }
     public ICommand RefrescarCommand { get; }
@@ -728,6 +873,24 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 ex is System.Net.Http.HttpRequestException or TaskCanceledException ? "No hay conexión con Avaibook o no ha contestado a tiempo." : "Ha fallado algo inesperado a mitad de la importación.",
                 "Vuelve a intentarlo: lo importado ya está guardado y no se duplica. Si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
+    }
+
+    /// <summary>
+    /// «Importar ficheros de Avaibook…» (facturacion/reservas/impuesto-turistico): el diálogo propone los informes más recientes de la carpeta de
+    /// Descargas, enseña lo que cambiaría y, con «Aplicar», guarda las personas, los menores y el documento del titular.
+    /// </summary>
+    private async Task ImportarFicherosAsync()
+    {
+        if (_modulo.FicherosAvaibook is not { } importador) return;
+        if (FichaCambiada && !await GuardarFichaAsync()) return;
+        var sociedad = _s.Trabajo.IdSociedad;
+        var web = await importador.WebReservasAsync(sociedad);
+        var aplicado = _modulo.Dialogos.ImportarFicherosAvaibook(web,
+            f => importador.AnalizarAsync(sociedad, f, _s.Actor), f => importador.AplicarAsync(sociedad, f, _s.Actor));
+        if (aplicado is null) return;
+        await CargarAsync();
+        _modulo.Avisar($"Ficheros de Avaibook aplicados: {Formatos.Plural(aplicado.Cambios.Count, "venta actualizada", "ventas actualizadas")}" +
+                       (aplicado.DocumentoTitular > 0 ? $" y {Formatos.Plural(aplicado.DocumentoTitular, "ficha de huésped completada", "fichas de huésped completadas")}." : "."));
     }
 
     /// <summary>Lo primero que queda por hacer tras importar y la pantalla donde se hace (nada, si todo está listo para facturar).</summary>

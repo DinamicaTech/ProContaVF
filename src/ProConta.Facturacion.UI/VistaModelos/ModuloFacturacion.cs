@@ -67,6 +67,20 @@ public interface IDialogosFacturacion : IDialogosBase
     /// </summary>
     bool ConfirmarFacturacionVentas(string titulo, IReadOnlyList<GrupoVentas> grupos);
 
+    /// <summary>
+    /// «Importar ficheros de Avaibook…»: elige los informes descargados de la web de Avaibook (<paramref name="webReservas"/>), enseña lo que
+    /// cambiaría (<paramref name="analizar"/>) y, con «Aplicar», lo aplica (<paramref name="aplicar"/>). Devuelve lo aplicado o null si se cancela.
+    /// </summary>
+    AnalisisFicherosAvaibook? ImportarFicherosAvaibook(string webReservas,
+        Func<IReadOnlyList<FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<AnalisisFicherosAvaibook>>> analizar,
+        Func<IReadOnlyList<FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<AnalisisFicherosAvaibook>>> aplicar) => null;
+
+    /// <summary>Pide la fecha de presentación del modelo 950 de un semestre; null si se cancela.</summary>
+    DateTime? PedirFechaPresentacion(string titulo, string explicacion, DateTime propuesta, DateTime minimo, DateTime maximo) => null;
+
+    /// <summary>Abre una página web en el navegador predeterminado.</summary>
+    void AbrirWeb(string direccion) { }
+
     /// <summary>Fechas de entrada de las reservas que se importan de Avaibook; null si se cancela.</summary>
     (DateTime Desde, DateTime Hasta)? ElegirFechasImportacion(DateTime desde, DateTime hasta);
 
@@ -145,6 +159,12 @@ public sealed class ModuloFacturacion
 
     /// <summary>Importación de reservas de Avaibook. Null, no se ofrece «Importar de Avaibook…».</summary>
     public ImportadorAvaibook? Avaibook { get; set; }
+
+    /// <summary>«Importar ficheros de Avaibook…» (los informes de su web). Null, no se ofrece.</summary>
+    public ImportadorFicherosAvaibook? FicherosAvaibook { get; set; }
+
+    /// <summary>Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico). Null, la pantalla no está disponible.</summary>
+    public ServicioImpuestoTuristico? ImpuestoTuristico { get; set; }
 
     /// <summary>Abre Parámetros y tablas en la tabla indicada por su clave («reglasventa», «alojamientosavaibook»…). Null, no se ofrece.</summary>
     public Action<string>? AbrirParametros { get; set; }
@@ -328,6 +348,41 @@ public sealed class ModuloFacturacion
     }
 
     internal void VentasCerrado() => _ventas = null;
+
+    /// <summary>Abre Ventas por facturar con las ventas sin número de personas de todos los ejercicios (aviso del impuesto turístico).</summary>
+    public void AbrirVentasSinPersonas()
+    {
+        AbrirVentas();
+        _ventas?.MostrarSinPersonas();
+    }
+
+    /// <summary>Si la pestaña Ventas por facturar está abierta, la vuelve a leer (tras importar ficheros desde el informe del impuesto).</summary>
+    internal void RefrescarVentas()
+    {
+        if (_ventas is { TieneCambios: false }) _ = _ventas.CargarAsync();
+    }
+
+    private ImpuestoTuristicoVM? _impuesto;
+
+    /// <summary>Abre (o activa) Ventas › Impuesto turístico; con <paramref name="semestre"/>, en ese semestre.</summary>
+    public void AbrirImpuestoTuristico(SemestreTuristico? semestre = null)
+    {
+        if (ImpuestoTuristico is null) return;
+        if (_impuesto is null)
+        {
+            _impuesto = new ImpuestoTuristicoVM(this, ImpuestoTuristico);
+            _anfitrion.Abrir(_impuesto);
+        }
+        else _anfitrion.Activar(_impuesto);
+        _ = _impuesto.CargarAsync(semestre);
+    }
+
+    internal void ImpuestoTuristicoCerrado() => _impuesto = null;
+
+    /// <summary>Avisa a Inicio de que ha cambiado el impuesto turístico (marcado como presentado), para que refresque su agenda.</summary>
+    public event Action? ImpuestoTuristicoActualizado;
+
+    internal void ImpuestoTuristicoCambiado() => ImpuestoTuristicoActualizado?.Invoke();
 
     /// <summary>«Ver sus facturas»: abre Facturas filtrada por la programada.</summary>
     internal void VerFacturasDeProgramada(int idProgramada)

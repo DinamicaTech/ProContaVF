@@ -132,6 +132,15 @@ public sealed record PisoImpuestoTuristico(int? IdActivo, string Piso, string Mu
     }
 }
 
+/// <summary>Una fila de las cifras para copiar en el modelo 950.</summary>
+public sealed record CifraModelo950(string Piso, string Municipio, decimal TarifaGeneral, decimal RecargoMunicipal, int Estancias, int EstanciasExentas, decimal Cuota, decimal Recargo)
+{
+    public decimal Total => Cuota + Recargo;
+
+    /// <summary>«ET4 · 1,75 + 1,75».</summary>
+    public string TextoTarifa => "ET4 · " + (RecargoMunicipal == 0m ? ImpuestoTuristico.Euros(TarifaGeneral) : $"{ImpuestoTuristico.Euros(TarifaGeneral)} + {ImpuestoTuristico.Euros(RecargoMunicipal)}");
+}
+
 /// <summary>Informe del impuesto turístico de un semestre.</summary>
 public sealed record InformeImpuestoTuristico(SemestreTuristico Semestre, IReadOnlyList<PisoImpuestoTuristico> Pisos, ParametrosImpuestoTuristico Parametros,
     DateTime? FechaPresentacion, decimal? ImportePresentado)
@@ -146,6 +155,17 @@ public sealed record InformeImpuestoTuristico(SemestreTuristico Semestre, IReadO
     public decimal Recargo => Pisos.Sum(p => p.Recargo);
     public decimal Total => Cuota + Recargo;
     public bool Presentado => FechaPresentacion is not null;
+
+    /// <summary>
+    /// Cifras para el modelo 950: una fila por piso (establecimiento) y tarifa, con las estancias sujetas, las exentas por menores, la cuota y el recargo.
+    /// </summary>
+    public IReadOnlyList<CifraModelo950> Cifras950 =>
+        Pisos.SelectMany(p => p.Lineas.Where(l => l.Suma && (l.Estancias > 0 || l.EstanciasExentas > 0) && l.TarifaTotal > 0m)
+                .GroupBy(l => (l.TarifaGeneral, l.RecargoMunicipal))
+                .OrderBy(g => g.Min(l => l.Entrada))
+                .Select(g => new CifraModelo950(p.Piso, p.Municipio, g.Key.TarifaGeneral, g.Key.RecargoMunicipal, g.Sum(l => l.Estancias), g.Sum(l => l.EstanciasExentas),
+                    g.Sum(l => l.Cuota), g.Sum(l => l.Recargo))))
+            .ToList();
 
     /// <summary>Municipios con recargo en el semestre (para el rótulo «Recargo de Castelldefels»).</summary>
     public string MunicipiosConRecargo => string.Join(", ", Lineas.Where(l => l.Suma && l.Recargo != 0).Select(l => l.Municipio).Distinct());
@@ -212,6 +232,9 @@ public sealed class ServicioImpuestoTuristico
             f => (Fecha: (DateTime?)f.Fecha("FechaPresentacion"), Importe: f.DecimalNulo("Importe")), idSociedad, semestre.Inicio);
         return Calcular(semestre, ventas, pisos, origenes, parametros, presentado.Fecha, presentado.Importe);
     }
+
+    /// <summary>Activos de la sociedad con su nombre y el municipio de su dirección.</summary>
+    public Task<IReadOnlyDictionary<int, (string Nombre, string? Municipio)>> PisosAsync(string idSociedad) => _bd.EjecutarAsync(s => PisosAsync(s, idSociedad));
 
     /// <summary>Activos de la sociedad con su nombre y el municipio de su dirección.</summary>
     internal static async Task<IReadOnlyDictionary<int, (string Nombre, string? Municipio)>> PisosAsync(ISesionDatos s, string idSociedad)

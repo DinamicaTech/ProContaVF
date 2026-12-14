@@ -38,6 +38,9 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
 
     public Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => ModelosInicio.LeerAsync(bd, idSociedad, c);
 
+    public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
+        new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, reloj: new RelojFijoSalud(hoy)).SinPersonasAsync(idSociedad);
+
     public Task<IReadOnlyList<ActividadInicio>> ActividadesAsync(string idSociedad, CancellationToken c = default) => _inicio.ActividadesAsync(idSociedad, c);
 
     public Task<VentasPendientes> VentasPendientesAsync(string idSociedad, DateTime antesDe, CancellationToken c = default) =>
@@ -408,3 +411,8 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
     }
 }
 
+/// <summary>Reloj fijo en el «hoy» de la revisión de salud.</summary>
+internal sealed class RelojFijoSalud(DateTime hoy) : ProConta.Nucleo.Auditoria.IReloj
+{
+    public DateTime Ahora => hoy;
+}

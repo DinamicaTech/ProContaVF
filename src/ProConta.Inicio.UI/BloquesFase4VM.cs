@@ -130,6 +130,9 @@ public sealed class BloquesFase4VM : ModeloVista
         await certificado;
     }
 
+    /// <summary>Vuelve a leer solo la agenda (al marcar el impuesto turístico como presentado en su pantalla).</summary>
+    public Task AgendaAsync() => AgendaAsync(_carga);
+
     /// <summary>Cambia el ejercicio comparado de la ocupación (no vuelve a leer la BD).</summary>
     public Task CompararAsync(int? comparado) => OcupacionAsync(comparado, _carga);
 
@@ -273,6 +276,7 @@ public sealed class BloquesFase4VM : ModeloVista
         PantallaSalud.ModelosTributarios => _acciones.AbrirModelosTributarios is { } m ? () => m(d.Modelo, d.Periodo) : null,
         PantallaSalud.VentasPorFacturar => _acciones.AbrirVentas,
         PantallaSalud.Ejercicios => _acciones.AbrirParametros is { } p ? () => p("ejercicios") : null,
+        PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         _ => null,
     };
 }

@@ -231,6 +231,8 @@ public partial class VentanaPrincipal : Window
                 // Tarjeta «Revisiones de renta IPC/IRAV» (facturacion/contratos 2026-12-04 19:12).
                 AbrirRevisionesRenta = () => _facturacion!.AbrirRevisiones(),
                 LeerRevisionesRenta = () => LeerRevisionesInicioAsync(contexto.Contexto.IdSociedad),
+                // Agenda y aviso de salud del impuesto turístico (facturacion/reservas/impuesto-turistico): abren el informe en su semestre.
+                AbrirImpuestoTuristico = periodo => _ = AbrirImpuestoTuristicoAsync(periodo),
             },
             () => this,
             // La salud guarda su recuento diario (HistoricoSalud) para la tendencia «desde el lunes» (fase 4).
@@ -338,6 +340,10 @@ public partial class VentanaPrincipal : Window
             () => ProConta.Activos.Mantenimiento.ProveedorConexionCotizaciones.ClaveAsync(bd, contexto.Contexto.IdSociedad));
         _facturacion.Ventas = ventas;
         _facturacion.Avaibook = new ProConta.Facturacion.Ventas.ImportadorAvaibook(bd, ventas, clienteAvaibook, autorizador);
+        // Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico 2026-12-14): ficheros de Avaibook e informe del semestre.
+        _facturacion.FicherosAvaibook = new ProConta.Facturacion.Ventas.ImportadorFicherosAvaibook(bd, ventas, autorizador);
+        _facturacion.ImpuestoTuristico = _impuestoTuristico = new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, autorizador);
+        _facturacion.ImpuestoTuristicoActualizado += () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); };
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
         // Contratos de alquiler (facturacion/contratos/ficha-contratos 2026-12-09): ficha con documento en vivo, PDF y Word, y su factura programada.
         _facturacion.Contratos = new ProConta.Facturacion.Contratos.ServicioContratos(bd, serviciosFacturacion.Programadas, autorizador)
@@ -1049,6 +1055,9 @@ public partial class VentanaPrincipal : Window
                 new ComandoDelegado(() => _facturacion.AbrirRemesasSepa()), EsHija: true),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
+            new OpcionNavegacion("Impuesto turístico", null, true, false,
+                "Impuesto sobre las estancias turísticas de Cataluña: cálculo del semestre desde las reservas, cifras para copiar en el modelo 950 de la ATC, exportación a Excel y marca de presentado",
+                new ComandoDelegado(() => _ = AbrirImpuestoTuristicoAsync(null)), EsHija: true),
             new OpcionNavegacion("Facturas de venta", null, true, false, "Listado de facturas de venta y borradores del ejercicio, con su detalle y acciones", abrirFacturas, EsHija: true),
             new OpcionNavegacion("Compras", Icono("scan"), true, false, "Facturas de compra: los PDF de la carpeta de proveedores, su revisión y el modo prueba del reconocimiento", abrirRecibidas),
             new OpcionNavegacion("Facturas de compra", null, true, false, "Facturas de compra del ejercicio reconocidas de sus PDF: revisión, corrección y registro (y el modo prueba, en el menú contextual)", abrirRecibidas, EsHija: true),
@@ -1739,6 +1748,25 @@ public partial class VentanaPrincipal : Window
             else Avisar(texto);
             _modelos.Refrescar(modelo, periodo);
         }
+    }
+
+    private ProConta.Facturacion.Ventas.ServicioImpuestoTuristico? _impuestoTuristico;
+
+    /// <summary>
+    /// Abre Ventas › Impuesto turístico (permiso MODELOS.IMPUESTO_TURISTICO); <paramref name="periodo"/> es el primer mes del semestre
+    /// («yyyy-MM») o null para el que toca.
+    /// </summary>
+    private async Task AbrirImpuestoTuristicoAsync(string? periodo)
+    {
+        if (_impuestoTuristico is null) return;
+        if (!await _impuestoTuristico.PuedeAsync())
+        {
+            Avisar("No tienes permiso para el impuesto turístico (MODELOS.IMPUESTO_TURISTICO): pídeselo a quien administra la seguridad.");
+            return;
+        }
+        ProConta.Facturacion.Ventas.SemestreTuristico? semestre = DateTime.TryParseExact(periodo, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var inicio) ? ProConta.Facturacion.Ventas.SemestreTuristico.De(inicio) : null;
+        _facturacion.AbrirImpuestoTuristico(semestre);
     }
 
     /// <summary>Abre Contabilidad › Certificados (permiso MODELOS.CERTIFICADOS).</summary>

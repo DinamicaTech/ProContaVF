@@ -286,6 +286,7 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.CentimosResiduales => _acciones.AbrirCentimosResiduales,
         PantallaSalud.ModelosTributarios => _acciones.AbrirModelosTributarios is { } m ? () => m(d.Modelo, d.Periodo) : null,
         PantallaSalud.CompensarComisiones => _acciones.CompensarComisiones is { } compensar ? () => _ = CompensarAsync(compensar) : null,
+        PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         _ => null,
     };
 

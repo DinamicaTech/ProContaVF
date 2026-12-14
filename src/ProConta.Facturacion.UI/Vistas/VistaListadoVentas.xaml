@@ -33,6 +33,8 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="Importar de Avaibook…" Command="{Binding ImportarCommand}" Margin="0,0,8,0"
                   ToolTip="{pc:Tecla VentasPorFacturar.Importar, Texto='Lee de Avaibook las reservas entre dos fechas de entrada y las guarda como ventas por facturar, sin duplicar'}" />
+          <Button Content="Importar ficheros de Avaibook…" Command="{Binding ImportarFicherosCommand}" Margin="0,0,8,0"
+                  ToolTip="Carga en las ventas las personas, los menores de 17 años y el documento del titular desde los informes «Exportar reservas» y «Exportar viajeros» de la web de Avaibook; enseña antes lo que cambiará" />
           <Button Content="{Binding TextoFacturarTodo}" Command="{Binding FacturarTodoCommand}" Margin="0,0,8,0"
                   ToolTip="{pc:Tecla VentasPorFacturar.FacturarTodo, Texto='Factura las ventas pendientes de la lista (con los filtros puestos) según sus reglas de venta: enseña antes las facturas que saldrán y pide confirmación'}" />
           <Button Content="Nueva venta" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
@@ -48,7 +50,7 @@
           <ComboBox Width="160" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesEjercicio}" SelectedItem="{Binding FiltroEjercicio}"
                     ToolTip="Solo las ventas con fecha de entrada en ese ejercicio" />
           <ComboBox Width="220" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesEstado}" SelectedItem="{Binding FiltroEstado}"
-                    ToolTip="Pendientes de facturar; pendientes de meses cerrados (entrada anterior al mes en curso: lo que se factura al cerrar el mes); en un borrador, facturadas, anuladas o con un cambio de Avaibook que no se ha podido aplicar" />
+                    ToolTip="Pendientes de facturar; pendientes de meses cerrados (entrada anterior al mes en curso: lo que se factura al cerrar el mes); en un borrador, facturadas, anuladas, con un cambio de Avaibook que no se ha podido aplicar o sin número de personas (no entran en el impuesto turístico)" />
           <ComboBox Width="150" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesOrigen}" SelectedItem="{Binding FiltroOrigen}" ToolTip="Solo las ventas de este origen" />
           <ComboBox Width="230" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesActivo}" SelectedItem="{Binding FiltroActivo}" ToolTip="Solo las ventas de este activo relacionado" />
           <Button Style="{StaticResource Boton.Enlace}" Content="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
@@ -104,6 +106,7 @@
             <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="concepto" />
             <DataGridTextColumn Header="IVA" Binding="{Binding Iva}" Width="90" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="iva" />
             <DataGridTextColumn Header="Referencia" Binding="{Binding Referencia}" Width="120" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="referencia" />
+            <DataGridTextColumn Header="Personas" Binding="{Binding Personas}" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="personas" />
             <DataGridTextColumn Header="Noches" Binding="{Binding TextoCantidad}" SortMemberPath="Cantidad" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cantidad" />
             <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" SortMemberPath="Importe" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
             <DataGridTextColumn Header="Comisión" Binding="{Binding TextoComision}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="comision" />
@@ -119,7 +122,7 @@
 
       <!-- Ficha de la venta activa: editable mientras está pendiente, con Guardar/Cancelar al pie -->
       <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}">
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="16,8" Visibility="{Binding FichaEditable, Converter={StaticResource Visible}}">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="16,8" Visibility="{Binding FichaGuardable, Converter={StaticResource Visible}}">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Cancelar" Command="{Binding CancelarCommand}" Margin="0,0,8,0" ToolTip="Descarta los cambios de la ficha" />
             <Button Content="Guardar" Command="{Binding GuardarCommand}" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Style="{StaticResource Boton.Primario}" ToolTip="{pc:Tecla Contenedor.Guardar, Texto='Guarda la venta'}" />
@@ -205,6 +208,39 @@
                   <TextBlock Grid.Row="9" Text="Descripción" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Top" Margin="0,4,0,0" />
                   <TextBox Grid.Row="9" Grid.Column="1" Style="{StaticResource Campo.Multilinea}" MaxLength="255" Text="{Binding FichaDescripcion, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Texto de la línea de factura. Vacío, se forma solo: origen, fechas, noches y referencia" />
+                </Grid>
+              </Border>
+
+              <!-- Impuesto turístico: editable en cualquier estado, no cambia lo facturado -->
+              <Border Style="{StaticResource Tarjeta.Factura}">
+                <Grid IsEnabled="{Binding FichaOcupacionEditable}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130" /><ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Grid.ColumnSpan="2" Text="Impuesto turístico" Style="{StaticResource Etiqueta.Campo}" Margin="0,0,0,8"
+                             ToolTip="Se puede cambiar aunque la venta esté facturada: no toca la factura" />
+                  <TextBlock Grid.Row="1" Text="Personas" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBox Width="50" Style="{StaticResource Campo.Numero}" MaxLength="2" Text="{Binding FichaPersonas, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Personas alojadas, adultos más niños, sin bebés (como el número de huéspedes de Avaibook). Lo que escribas aquí ninguna importación lo pisa; vacío: sin dato" />
+                    <TextBlock Text="Menores de 17 (exentos)" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="14,0,6,0" />
+                    <TextBox Width="50" Style="{StaticResource Campo.Numero}" MaxLength="2" Text="{Binding FichaMenores, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Cuántas de esas personas tienen menos de 17 años el día de entrada: no pagan. Lo que escribas aquí ninguna importación lo pisa; vacío: sin revisar (cuenta como ninguno)" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="2" Text="Estancia exenta" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" />
+                  <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,0,0,6">
+                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding FichaExenta}" VerticalAlignment="Center" Margin="0,0,10,0"
+                              ToolTip="Toda la estancia está exenta del impuesto (por ejemplo, por motivos de salud): no suma cuota" AutomationProperties.Name="Estancia exenta" />
+                    <TextBox Style="{StaticResource Campo}" MaxLength="255" Text="{Binding FichaMotivoExencion, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding FichaExenta}"
+                             ToolTip="Motivo de la exención, para justificarla si la ATC lo pide" AutomationProperties.Name="Motivo de la exención" />
+                  </DockPanel>
+                  <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding FichaCalculoImpuesto}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,2"
+                             Visibility="{Binding FichaCalculoImpuesto, Converter={StaticResource Visible}}" />
+                  <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{Binding FichaOrigenOcupacion}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap"
+                             Visibility="{Binding FichaOrigenOcupacion, Converter={StaticResource Visible}}" />
                 </Grid>
               </Border>
 
