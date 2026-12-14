@@ -20,6 +20,8 @@ public static class ProveedoresVentas
         new ProveedorReglasVenta(bd, ventas),
         new ProveedorAlojamientosAvaibook(bd, ventas),
         new ProveedorConexionAvaibook(bd, avaibook),
+        new ProveedorImpuestoTuristico(bd),
+        new ProveedorTarifasImpuestoTuristico(bd),
     ];
 
     internal static readonly IReadOnlyList<OpcionCampo> Causas =
@@ -249,6 +251,9 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
         new("ImportarDesde", "Importar entradas desde", TipoCampo.Fecha) { Ancho = "s",
             Ayuda = "Primera fecha de entrada que se importa. Las reservas anteriores vienen del ERP; si alguna coincide, se reconoce y no se duplica." },
         new("UltimaImportacion", "Última importación") { SoloLectura = true, Ancho = "l", Ayuda = "Cuándo y quién importó por última vez, y su resumen." },
+        new("WebReservas", "Web de reservas") { Longitud = 255, Ancho = "l", Sinonimos = ["exportar reservas", "exportar viajeros", "ficheros"],
+            Ayuda = "Página de la web de Avaibook con los botones «Exportar reservas» y «Exportar viajeros». La abre «Importar ficheros de Avaibook…»; vacía, se usa " +
+                    ImportadorFicherosAvaibook.WebReservasPorDefecto + "." },
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas => [new("Direccion", "Dirección")];
@@ -282,12 +287,12 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
         Task.FromResult(new RegistroMantenimiento(null, new Dictionary<string, object?>
         {
             ["Activa"] = true, ["Direccion"] = ClienteAvaibookHttp.DireccionProduccion, ["Token"] = null, ["EstadoToken"] = "No",
-            ["ImportarDesde"] = new DateTime(DateTime.Today.Year, 1, 1), ["UltimaImportacion"] = "Nunca",
+            ["ImportarDesde"] = new DateTime(DateTime.Today.Year, 1, 1), ["UltimaImportacion"] = "Nunca", ["WebReservas"] = ImportadorFicherosAvaibook.WebReservasPorDefecto,
         }));
 
     private Task<RegistroMantenimiento?> LeerAsync(string idSociedad) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-            $"SELECT IdSociedad, Activa, Direccion, SecretoProtegido, ImportarDesde, UltimaImportacion, OperadorUltimaImportacion, ResumenUltimaImportacion FROM {Tabla} WHERE IdSociedad = ?", f =>
+            $"SELECT IdSociedad, Activa, Direccion, SecretoProtegido, ImportarDesde, UltimaImportacion, OperadorUltimaImportacion, ResumenUltimaImportacion, WebReservas FROM {Tabla} WHERE IdSociedad = ?", f =>
             {
                 var secreto = f.Texto("SecretoProtegido");
                 return new RegistroMantenimiento((f.Texto("IdSociedad") ?? "").Trim(), new Dictionary<string, object?>
@@ -297,6 +302,7 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
                     ["ImportarDesde"] = f.FechaNula("ImportarDesde"),
                     ["UltimaImportacion"] = f.FechaNula("UltimaImportacion") is DateTime u
                         ? $"{u:dd/MM/yyyy HH:mm} · {f.Texto("OperadorUltimaImportacion")} · {f.Texto("ResumenUltimaImportacion")}" : "Nunca",
+                    ["WebReservas"] = f.Texto("WebReservas") ?? ImportadorFicherosAvaibook.WebReservasPorDefecto,
                 });
             }, idSociedad));
 
@@ -307,6 +313,8 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
             errores.Add(new("Token", "Falta el token de Avaibook (o el guardado no se puede leer): pega la clave «owner» de app.avaibook.com › API."));
         if (r.Texto("Direccion") is string d && !Uri.TryCreate(d, UriKind.Absolute, out var u) | (u is not null && u.Scheme != Uri.UriSchemeHttps))
             errores.Add(new("Direccion", "La dirección debe ser una URL https, como https://api.avaibook.com/api/owner/."));
+        if (r.Texto("WebReservas") is { Length: > 0 } w && !(Uri.TryCreate(w, UriKind.Absolute, out var web) && web.Scheme == Uri.UriSchemeHttps))
+            errores.Add(new("WebReservas", "La web de reservas debe ser una URL https, como " + ImportadorFicherosAvaibook.WebReservasPorDefecto + "."));
         return errores;
     }
 
@@ -319,8 +327,8 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
             var existe = Convert.ToInt32(await s.EscalarAsync($"SELECT COUNT(*) FROM {Tabla} WHERE IdSociedad = ?", sociedad), CultureInfo.InvariantCulture) > 0;
             if (!existe)
                 await s.EjecutarAsync($"INSERT INTO {Tabla} (IdSociedad, Activa, Direccion) VALUES (?, ?, ?)", sociedad, r.Logico("Activa"), r.Texto("Direccion"));
-            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, Direccion = ?, ImportarDesde = ? WHERE IdSociedad = ?",
-                r.Logico("Activa"), r.Texto("Direccion"), r["ImportarDesde"] as DateTime?, sociedad);
+            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, Direccion = ?, ImportarDesde = ?, WebReservas = ? WHERE IdSociedad = ?",
+                r.Logico("Activa"), r.Texto("Direccion"), r["ImportarDesde"] as DateTime?, string.IsNullOrWhiteSpace(r.Texto("WebReservas")) ? null : r.Texto("WebReservas")!.Trim(), sociedad);
             // Con un token nuevo, sustituye al guardado; vacío, se conserva.
             if (!string.IsNullOrEmpty(token))
                 await s.EjecutarAsync($"UPDATE {Tabla} SET SecretoProtegido = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(token), sociedad);
@@ -344,4 +352,65 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
             ? "Avaibook acepta el token, pero no hay reservas con entrada en los próximos 30 días. Si esperabas alguna, comprueba que la dirección es la de producción."
             : $"Conexión correcta: {r.Valor.Count} {(r.Valor.Count == 1 ? "reserva" : "reservas")} con entrada en los próximos 30 días en {alojamientos} {(alojamientos == 1 ? "alojamiento" : "alojamientos")}."));
     }
+}
+
+/// <summary>
+/// Parámetros del impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico 2026-12-14): el tope de noches por estancia y la edad
+/// hasta la que se está exento, en la fila única de Configuracion. Las tarifas van dentro, como tabla hija.
+/// </summary>
+public sealed class ProveedorImpuestoTuristico(IBaseDatos bd) : ProveedorTablaAccess(bd, "impuestoturistico", "Impuesto turístico", "Modelos tributarios",
+    "Cómo se calcula el impuesto sobre las estancias turísticas de Cataluña (modelo 950): tope de noches, edad exenta y tarifas por municipio y fecha.",
+    AmbitoMantenimiento.Compartido, "parámetros", "Configuracion", "IdConfiguracion", ClaveNueva.Escrita,
+    [
+        new("ImpuestoTuristicoTopeNoches", "Tope de noches por estancia", TipoCampo.Entero) { Obligatorio = true, Minimo = 1, Maximo = 365, Ancho = "xs", Sinonimos = ["noches", "tope", "máximo"],
+            Ayuda = "Noches que pagan como mucho en cada estancia (la ley catalana fija 7): una reserva de 10 noches paga 7. Vale para todos los semestres que se calculen." },
+        new("ImpuestoTuristicoEdadExenta", "Exentos los menores de", TipoCampo.Entero) { Obligatorio = true, Minimo = 0, Maximo = 99, Ancho = "xs", Sinonimos = ["menores", "edad", "niños"],
+            Ayuda = "Edad, en años cumplidos el día de entrada, por debajo de la cual el huésped no paga (la ley fija 17: pagan los de 17 años o más). Se usa al leer el fichero de viajeros." },
+    ],
+    [])
+{
+    public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
+    public override IReadOnlyList<string> Sinonimos => ["impuesto turístico", "tasa turística", "950", "IEET", "ATC", "Generalitat", "estancias"];
+    public override string TituloRegistro(RegistroMantenimiento r) => "Impuesto turístico de Cataluña";
+}
+
+/// <summary>
+/// Tarifas del impuesto turístico por municipio, tipo de establecimiento y fecha de inicio (facturacion/reservas/impuesto-turistico 2026-12-14): cada
+/// reserva usa la vigente el día de entrada en el municipio de su piso. Se edita dentro de «Impuesto turístico».
+/// </summary>
+public sealed class ProveedorTarifasImpuestoTuristico : ProveedorTablaAccess
+{
+    public ProveedorTarifasImpuestoTuristico(IBaseDatos bd) : base(bd, "impuestoturisticotarifas", "Impuesto turístico · Tarifas", "Modelos tributarios",
+        "Tarifa general de la Generalitat y recargo del ayuntamiento, por persona y noche, desde cada fecha.", AmbitoMantenimiento.Compartido, "tarifa",
+        "ImpuestoTuristicoTarifas", "IdImpuestoTuristicoTarifa", ClaveNueva.Autonumerica,
+        [
+            new("Municipio", "Municipio") { Obligatorio = true, Longitud = 100, Ancho = "m",
+                Ayuda = "Municipio del piso, como está en su dirección (Activos › ficha › Dirección); da igual mayúsculas o acentos." },
+            new("TipoEstablecimiento", "Tipo de establecimiento", TipoCampo.Codigo) { Obligatorio = true, Longitud = 10, Ancho = "xs",
+                Ayuda = "Tipo según la ley: ET4 es la vivienda de uso turístico (HUT), la de los pisos. Guarda el código para cuando haya otros tipos." },
+            new("Desde", "Desde", TipoCampo.Fecha) { Obligatorio = true, Ancho = "s",
+                Ayuda = "Primer día de entrada al que se aplica. Vale hasta el día antes de la siguiente tarifa del mismo municipio y tipo." },
+            new("TarifaGeneral", "Tarifa general", TipoCampo.Importe) { Obligatorio = true, Minimo = 0, Ancho = "s",
+                Ayuda = "Euros por persona sujeta y noche que fija la Generalitat para ese tipo de establecimiento." },
+            new("RecargoMunicipal", "Recargo municipal", TipoCampo.Importe) { Obligatorio = true, Minimo = 0, Ancho = "s",
+                Ayuda = "Euros por persona y noche que añade el ayuntamiento (0 si no tiene recargo). Se declara aparte en el modelo 950." },
+            new("Fuente", "Fuente") { Longitud = 255, Ancho = "l", Ayuda = "De dónde sale la tarifa (ley, ordenanza, web de la ATC), para comprobarla." },
+        ],
+        [new("Municipio", "Municipio"), new("TipoEstablecimiento", "Tipo", 60), new("Desde", "Desde", 90), new("TarifaGeneral", "General", 80), new("RecargoMunicipal", "Recargo", 80), new("Fuente", "Fuente")])
+    {
+        Orden = "Municipio, Desde";
+        Alias = ["impuesto turístico", "tarifa", "recargo", "municipio", "950"];
+        Titular = r => r.EsNuevo ? "Nueva tarifa" : $"{r.Texto("Municipio")} · desde {(r["Desde"] as DateTime?)?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}";
+        AntesDeGuardar = async (s, r, c) =>
+            r["Desde"] is DateTime d && Convert.ToInt32(await s.EscalarAsync(
+                "SELECT COUNT(*) FROM ImpuestoTuristicoTarifas WHERE Municipio = ? AND TipoEstablecimiento = ? AND Desde = ? AND IdImpuestoTuristicoTarifa <> ?",
+                (r.Texto("Municipio") ?? "").Trim(), (r.Texto("TipoEstablecimiento") ?? "").Trim(), d.Date,
+                r.Clave is null ? -1 : Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture) > 0
+                ? new Error("ImpuestoTuristico.TarifaRepetida", $"Ya hay una tarifa de {r.Texto("Municipio")} ({r.Texto("TipoEstablecimiento")}) desde el {d:dd/MM/yyyy}.", null, null,
+                    "Abre esa tarifa y cámbiala, o pon otra fecha.")
+                : null;
+    }
+
+    public override Task<RegistroMantenimiento> NuevoAsync(ContextoMantenimiento c) =>
+        Task.FromResult(new RegistroMantenimiento(null, new Dictionary<string, object?> { ["TipoEstablecimiento"] = "ET4", ["RecargoMunicipal"] = 0m }));
 }

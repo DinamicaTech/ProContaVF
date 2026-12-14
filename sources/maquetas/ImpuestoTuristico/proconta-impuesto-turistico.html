@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProConta Impuesto turístico</title>
+<meta name="claude:search" content="Maqueta de una pantalla de un programa de contabilidad de escritorio que calcula el impuesto turístico de Cataluña por semestre a partir de reservas inventadas de pisos turísticos. Se elige el semestre y se ven las reservas por piso con personas, noches, tarifa, recargo municipal y cuota, las cifras para copiar en el modelo 950, la tabla de tarifas por fecha, los campos nuevos de la reserva y el aviso de la pantalla de inicio. Tasa turística, informe semestral, IEET.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#DCE8F6;--gris:#EEF0F3;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.demo .ver{margin-left:auto;font:12px var(--f-mono)}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:2px 9px;font-size:12.5px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.dtabs{display:flex;gap:2px;background:var(--bg);padding-top:6px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.dtabs span{flex:none;padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap}
+.dtabs span.on{background:var(--card);color:var(--ink);font-weight:600;border:1px solid var(--ln3);border-bottom-color:var(--card);margin-bottom:-1px}
+.cuerpo{padding-block:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-height:70vh}
+h1{font:600 18px var(--f-ui);margin:0}
+h2{font:600 14px var(--f-ui);margin:0}
+.ruta{font-size:12.5px;color:var(--mut)}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.lnk{border:0;background:none;color:var(--blue);cursor:pointer;padding:0;text-decoration:underline;font-size:13px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.lbl{font-size:12.5px;color:var(--mut)}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.gr{background:var(--gris);color:var(--mut)}.pill.az{background:var(--blueb);color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{padding:10px 14px;border-right:1px solid var(--ln2)}
+.kpi:last-child{border-right:0;background:var(--bg2);border-radius:0 9px 9px 0}
+.kpi .t{font-size:12px;color:var(--mut)}
+.kpi .v{font:600 19px var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .s{font-size:12px;color:var(--mut)}
+.aviso{background:var(--ambb);border:1px solid #F2CFA5;color:var(--amb);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.nota{background:var(--blueb);border:1px solid #C9D9EC;color:#17466B;border-radius:8px;padding:8px 12px;font-size:13px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:500 12px var(--f-ui);color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2);position:sticky;top:0}
+td{padding:5px 8px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+td.n{font-family:var(--f-mono);font-size:12.5px}
+tr.grp td{background:var(--gris);font-weight:600;font-family:var(--f-ui);font-size:13px}
+tr.sub td{font-weight:600;border-bottom:2px solid var(--ln3)}
+tr.tot td{font-weight:700;background:var(--bg2);border-top:2px solid var(--ink)}
+tr.falta td{background:#FFF8EF}
+tr.exc td{color:var(--mut)}
+tbody tr.r:hover td{background:var(--selb)}
+.m950{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+.cp{border:1px solid var(--inb);background:var(--inbg);border-radius:5px;font:11px var(--f-ui);padding:0 6px;cursor:pointer;margin-left:6px;color:var(--mut)}
+.cp.ok{background:var(--greenb);color:var(--green)}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;padding:14px}
+.f label{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.f .in{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:4px 9px;font-size:13px;min-height:30px}
+.f.nuevo .in{border-color:var(--or2);background:#FFF8EF}
+.f.nuevo label::after{content:" · nuevo";color:var(--or2);font-weight:600}
+.f.w2{grid-column:span 2}.f.w4{grid-column:1/-1}
+.w80{width:80px}.w120{width:120px}
+.calc{grid-column:1/-1;background:var(--bg2);border:1px dashed var(--ln3);border-radius:8px;padding:8px 12px;font-size:13px}
+.ini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ag{padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.ag .dia{flex:none;width:46px;text-align:center;background:var(--navy);color:#fff;border-radius:7px;padding:4px 0;font:600 16px var(--f-ui);line-height:1.1}
+.ag .dia small{display:block;font:500 10.5px var(--f-ui);text-transform:uppercase;opacity:.8}
+.ag .tx b{display:block}
+.ag .tx span{font-size:12.5px;color:var(--mut)}
+.pie{font-size:12.5px;color:var(--mut);border-top:1px solid var(--ln);padding-top:10px}
+.pie li{margin-bottom:3px}
+[hidden]{display:none!important}
+@media (max-width:820px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--ln2)}
+  .kpi:last-child{grid-column:1/-1;border-radius:0 0 9px 9px}
+  .m950,.ini{grid-template-columns:minmax(0,1fr)}
+  .form{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style></head>
+<body>
+<div class="demo pad"><b>MAQUETA</b><span>Ver:</span>
+  <button data-v="informe" aria-pressed="true">1 · Informe del semestre</button>
+  <button data-v="tarifas" aria-pressed="false">2 · Tarifas e Integraciones</button>
+  <button data-v="reserva" aria-pressed="false">3 · Datos de la reserva</button>
+  <button data-v="inicio" aria-pressed="false">4 · Aviso en Inicio</button>
+  <button data-v="importar" aria-pressed="false">5 · Importar ficheros de Avaibook</button>
+  <span class="ver">Impuesto turístico · v4 · 14/12/2026 · datos inventados</span>
+</div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">T-Innova · 2026</span><span class="op">Ronald</span></div>
+<div class="dtabs pad"><span>Inicio</span><span>Ventas por facturar</span><span class="on" id="tabtit">Impuesto turístico</span></div>
+
+<!-- 1 INFORME -->
+<main class="cuerpo pad" id="v-informe">
+  <div class="barra">
+    <div><h1>Impuesto turístico de Cataluña</h1><div class="ruta">Ventas › Impuesto turístico · se calcula desde las reservas, no contabiliza ni presenta</div></div>
+    <span class="sp"></span>
+        <button class="btn" title="Exporta a Excel el semestre: una hoja con las reservas y otra con las cifras del modelo 950">Exportar a Excel</button>
+    <a class="btn pri" href="https://atc.gencat.cat/ca/tributs/ieet/tramit-ieet/" title="Abre en el navegador el trámite del modelo 950 de la Agència Tributària de Catalunya">Abrir la web de la ATC</a>
+  </div>
+  <div class="barra">
+    <span class="lbl">Semestre</span>
+    <div class="seg" id="segsem"></div>
+    <span id="plazo"></span>
+  </div>
+  <div class="card kpis" id="kpis"></div>
+  <div id="avisos"></div>
+
+  <div class="card tw">
+    <table id="tabla"></table>
+  </div>
+
+  <div class="m950">
+    <div class="card tw">
+      <div style="padding:10px 12px 4px"><h2>Cifras para copiar en el modelo 950</h2><div class="lbl">Una fila por piso (establecimiento) y tarifa. «Copiar» lleva la cifra al portapapeles.</div></div>
+      <table id="t950"></table>
+    </div>
+    <div class="card" style="padding:10px 14px">
+      <h2>Cómo se ha calculado</h2>
+      <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--txt2)" id="como"></ul>
+    </div>
+  </div>
+</main>
+
+<!-- 2 TARIFAS -->
+<main class="cuerpo pad" id="v-tarifas" hidden>
+  <div><h1>Impuesto turístico · Tarifas</h1><div class="ruta">Parámetros y tablas › Impuesto turístico</div></div>
+  <div class="card tw">
+    <table>
+      <thead><tr><th>Municipio</th><th>Tipo de establecimiento</th><th>Desde</th><th class="n">Tarifa general</th><th class="n">Recargo municipal</th><th class="n">Total persona y noche</th><th>Fuente</th></tr></thead>
+      <tbody>
+        <tr class="r"><td>Castelldefels</td><td>Vivienda de uso turístico (ET4)</td><td>01/04/2026</td><td class="n">1,75</td><td class="n">0,00</td><td class="n">1,75</td><td>Ley 2/2026</td></tr>
+        <tr class="r"><td>Castelldefels</td><td>Vivienda de uso turístico (ET4)</td><td>01/10/2026</td><td class="n">1,75</td><td class="n">1,75</td><td class="n">3,50</td><td>ATC · recargo de Castelldefels</td></tr>
+        <tr class="r"><td>Castelldefels</td><td>Vivienda de uso turístico (ET4)</td><td>01/04/2027</td><td class="n">2,50</td><td class="n">2,40</td><td class="n">4,90</td><td>ATC · a confirmar en marzo</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="barra"><button class="btn">Nueva tarifa…</button><span class="lbl">Cada fila vale desde su fecha hasta la siguiente del mismo municipio. Se aplica la vigente el día de entrada de la reserva.</span></div>
+  <div class="card form">
+    <div class="f"><label>Tope de noches por estancia</label><div class="in w80">7</div></div>
+    <div class="f"><label>Exentos los menores de</label><div class="in w80">17 años</div></div>
+    <div class="f w2"><label>Aviso en Inicio</label><div class="in">Del día 1 al 20 de abril y de octubre, y 15 días antes</div></div>
+  </div>
+  <div><h1 style="margin-top:8px">Avaibook · Conexión</h1><div class="ruta">Parámetros y tablas › Integraciones › Avaibook · Conexión · campo nuevo</div></div>
+  <div class="card form">
+    <div class="f w2"><label>Dirección de la API</label><div class="in">https://api.avaibook.com/api/owner/</div></div>
+    <div class="f w2 nuevo" title="Página de Avaibook donde se descargan los informes «Exportar reservas» y «Exportar viajeros». La abre el botón del diálogo de importación."><label>Web de reservas (para descargar los informes)</label><div class="in">https://app.avaibook.com/reservas_gestionar.php</div></div>
+  </div>
+  <div class="nota">El municipio de cada piso sale de la ficha de su activo (población de la dirección). Hoy los dos pisos turísticos están en Castelldefels.</div>
+</main>
+
+<!-- 3 RESERVA -->
+<main class="cuerpo pad" id="v-reserva" hidden>
+  <div><h1>Venta 1482 · reserva de Airbnb</h1><div class="ruta">Ventas › Ventas por facturar › ficha de la venta · solo se enseñan los campos que cambian</div></div>
+  <div class="card form">
+    <div class="f"><label>Origen</label><div class="in">Airbnb</div></div>
+    <div class="f"><label>Piso</label><div class="in">Castelldefels 133</div></div>
+    <div class="f"><label>Entrada</label><div class="in">05/12/2026</div></div>
+    <div class="f"><label>Salida</label><div class="in">10/12/2026</div></div>
+    <div class="f w2"><label>Huésped</label><div class="in">Ingrid Sørensen</div></div>
+    <div class="f"><label>Importe</label><div class="in n">612,00</div></div>
+    <div class="f"></div>
+    <div class="f nuevo" title="Número de personas alojadas. Lo rellena la importación de Avaibook; se puede corregir a mano."><label>Personas</label><div class="in w80">5</div></div>
+    <div class="f nuevo" title="Menores de 17 años: no pagan el impuesto. Se rellena con los «Niños» del Excel de reservas de Avaibook o a mano; lo apuntado a mano nunca se pisa."><label>Menores de 17 (exentos)</label><div class="in w80">1</div></div>
+    <div class="f nuevo w2" title="Para las estancias exentas enteras: motivos de salud, programa social o fuerza mayor."><label>Estancia exenta</label><div class="in">No</div></div>
+    <div class="calc">Impuesto turístico: <b>4 personas</b> sujetas × <b>5 noches</b> × 3,50 € (1,75 tarifa + 1,75 recargo de Castelldefels) = <b>70,00 €</b> · semestre oct 2026 – mar 2027</div>
+  </div>
+  <div class="nota">«Personas» llega con la importación normal de Avaibook. «Menores» llega con «Importar ficheros de Avaibook…» o se apunta a mano, también en reservas ya facturadas. Ninguna importación borra lo que hayas escrito tú.</div>
+  <div class="nota">En el listado de Ventas por facturar se añade la columna «Personas» y un filtro «Sin personas» para completar las que falten antes de declarar.</div>
+</main>
+
+<!-- 4 INICIO -->
+<main class="cuerpo pad" id="v-inicio" hidden>
+  <div><h1>Inicio</h1><div class="ruta">Así aparece el aviso en la agenda y en la salud de la pantalla de inicio</div></div>
+  <div class="ini">
+    <div class="card">
+      <div style="padding:10px 14px 0"><h2>Agenda</h2><div class="lbl">Dentro de plazo (ejemplo a 6 de abril de 2027)</div></div>
+      <div class="ag"><div class="dia">20<small>abr</small></div>
+        <div class="tx"><b>Impuesto turístico · octubre 2026 a marzo 2027</b>
+        <span>A declarar <b style="display:inline" id="iniTot"></b> en el modelo 950 · quedan 14 días</span><br>
+        <button class="lnk" data-ir="informe">Abrir el informe</button></div></div>
+    </div>
+    <div class="card">
+      <div style="padding:10px 14px 0"><h2>Salud</h2><div class="lbl">Cuando faltan datos para calcular</div></div>
+      <div class="ag"><div class="dia" style="background:var(--or2)">!</div>
+        <div class="tx"><b>2 reservas sin número de personas</b>
+        <span>No entran en el impuesto turístico del semestre hasta completarlas</span><br>
+        <button class="lnk" data-ir="informe">Ver las reservas</button></div></div>
+    </div>
+  </div>
+  <div class="nota">El aviso de la agenda sale 15 días antes de que abra el plazo y desaparece al marcar el semestre como «Presentado» en el informe. Si el semestre no tiene cuota, no avisa.</div>
+</main>
+
+<!-- 5 IMPORTAR -->
+<main class="cuerpo pad" id="v-importar" hidden>
+  <div><h1>Importar ficheros de Avaibook</h1><div class="ruta">Ventas › Ventas por facturar › botón «Importar ficheros de Avaibook…» de la cabecera · diálogo</div></div>
+  <div class="nota"><b>Dónde se descargan.</b> Entra en <a href="https://app.avaibook.com/reservas_gestionar.php">https://app.avaibook.com/reservas_gestionar.php</a> y pulsa los botones <b>«Exportar reservas»</b> y <b>«Exportar viajeros»</b>. <button class="btn" title="Abre en el navegador la página de reservas de Avaibook configurada en Integraciones">Abrir la web de Avaibook</button></div>
+  <div class="card form">
+    <div class="f w4"><label>Ficheros descargados (uno o los dos; se reconocen por sus columnas)</label>
+      <div class="barra"><div class="in" style="flex:1">Reservas a fecha 2026-12-14.xlsx <span class="pill az">Reservas · adultos y niños</span></div><button class="btn">Quitar</button></div>
+      <div class="barra" style="margin-top:6px"><div class="in" style="flex:1">Viajeros por reserva a fecha 2026-12-14.xlsx <span class="pill az">Viajeros · edades y documento</span></div><button class="btn">Quitar</button></div>
+      <div class="barra" style="margin-top:6px"><button class="btn">Añadir fichero…</button><span class="lbl">También puedes arrastrarlos aquí. Se proponen los más recientes de la carpeta Descargas.</span></div>
+    </div>
+    <div class="calc">De «Reservas» se leen el código, el estado, las fechas, adultos, niños y bebés. De «Viajeros», la fecha de nacimiento de cada viajero y el documento del titular (para su ficha de cliente). No se guardan los nombres ni las edades del resto de viajeros: solo el número de menores de cada reserva.</div>
+  </div>
+  <div class="card tw">
+    <div style="padding:10px 12px 4px"><h2>Resultado · semestre oct 2026 – mar 2027</h2></div>
+    <table>
+      <thead><tr><th>Qué ha pasado</th><th class="n">Reservas</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill ok">Menores por edad</span></td><td class="n">12</td><td>Todos los viajeros están registrados: menores = los que tienen menos de 17 años el día de entrada (dato exacto)</td></tr>
+        <tr><td><span class="pill ok">Menores por «Niños»</span></td><td class="n">6</td><td>Sin registro de viajeros, o incompleto: se toman los niños de la reserva, o los menores registrados si son más</td></tr>
+        <tr><td><span class="pill gr">Sin menores</span></td><td class="n">7</td><td>Solo adultos: quedan revisadas con 0 menores</td></tr>
+        <tr><td><span class="pill az">Respetadas</span></td><td class="n">1</td><td>Ya tenías los menores apuntados a mano y no coinciden con Avaibook: se deja lo tuyo</td></tr>
+        <tr><td><span class="pill av">Personas distintas</span></td><td class="n">1</td><td>Adultos + niños del Excel no suman las personas de la reserva: revísala</td></tr>
+        <tr><td><span class="pill ok">Documento del titular</span></td><td class="n">19</td><td>Fichas de huésped completadas con su documento y país (lo detalla el nodo de los viajeros)</td></tr>
+        <tr><td><span class="pill gr">No encontradas</span></td><td class="n">2</td><td>Filas del Excel sin reserva en ProConta (anuladas o sin importar)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="barra"><span class="sp"></span><button class="btn" data-ir="informe">Cancelar</button><button class="btn pri" data-ir="informe" title="Guarda los menores en las reservas y vuelve al informe">Aplicar</button></div>
+  <div class="nota">Los bebés no cuentan: Avaibook ya los deja fuera del número de personas y están exentos. «Niño» lo define cada plataforma (en Airbnb, de 2 a 12 años), así que un huésped de 13 a 16 años llega como adulto. El fichero de viajeros lo corrige en las reservas con todos los viajeros registrados; en las demás, corrígelo a mano si lo sabes.</div>
+</main>
+
+<div class="pad" style="background:var(--card);padding-bottom:20px">
+  <ul class="pie" style="margin:0;padding-left:18px;padding-top:10px">
+    <li>Tarifas y recargo de Castelldefels: Agència Tributària de Catalunya, «Quota tributària, tarifes i recàrrecs municipals».</li>
+    <li>Tope de 7 noches, exención de menores de 17 y plazos (1–20 de abril y 1–20 de octubre): misma web, página del impuesto.</li>
+    <li>El impuesto se devenga al inicio de la estancia: cada reserva entra entera en el semestre de su día de entrada y con la tarifa de ese día.</li>
+  </ul>
+</div>
+
+<script>
+const TAR=[{d:'2026-04-01',t:1.75,r:0},{d:'2026-10-01',t:1.75,r:1.75},{d:'2027-04-01',t:2.5,r:2.4}];
+const SEM=[
+ {id:'s1',n:'Abr – sep 2026',d:'2026-04-01',h:'2026-09-30',plazo:'Plazo del 1 al 20 de octubre de 2026',est:'Presentado el 14/10/2026',cl:'ok'},
+ {id:'s2',n:'Oct 2026 – mar 2027',d:'2026-10-01',h:'2027-03-31',plazo:'Plazo del 1 al 20 de abril de 2027',est:'En curso',cl:'az'},
+ {id:'s3',n:'Abr – sep 2027',d:'2027-04-01',h:'2027-09-30',plazo:'Plazo del 1 al 20 de octubre de 2027',est:'Reservas futuras',cl:'gr'}];
+const P1='Castelldefels 133',P2='Cádiz 3';
+// id, piso, origen, huésped, entrada, salida, personas, menores, anulada
+const RES=[
+ [1301,P1,'Booking','Helmut Brandt','2026-04-11','2026-04-16',2,0],
+ [1318,P1,'Airbnb','Camille Roussel','2026-06-02','2026-06-12',4,2],
+ [1340,P1,'Airbnb','Tomasz Kowalczyk','2026-08-01','2026-08-08',5,1],
+ [1309,P2,'Directa','Aitana Ferrándiz','2026-05-14','2026-05-17',2,0],
+ [1352,P2,'Booking','Liam O\'Rourke','2026-07-20','2026-07-27',3,0],
+ [1377,P2,'Airbnb','Giulia Marchetti','2026-09-27','2026-10-03',2,0],
+ [1401,P1,'Airbnb','Sven Lindqvist','2026-10-09','2026-10-13',2,0],
+ [1433,P1,'Booking','Marta Oliveira','2026-11-06','2026-11-08',3,1],
+ [1482,P1,'Airbnb','Ingrid Sørensen','2026-12-05','2026-12-10',5,1],
+ [1490,P1,'Booking','Dmitri Vasilev','2026-12-27','2027-01-09',2,0],
+ [1505,P1,'Airbnb','Noor van Dijk','2027-02-12','2027-02-15',null,0],
+ [1412,P2,'Directa','Rosalía Quintana','2026-10-22','2026-10-25',2,0],
+ [1447,P2,'Booking','Pierre Lemaire','2026-11-19','2026-11-23',4,2],
+ [1468,P2,'Airbnb','Hannah Fischer','2026-12-03','2026-12-06',2,0,1],
+ [1499,P2,'Airbnb','Yuki Tanabe','2027-01-15','2027-01-19',null,0],
+ [1521,P2,'Booking','Oliver Bennett','2027-03-29','2027-04-04',3,0],
+ [1530,P1,'Airbnb','Sofie Jacobsen','2027-04-02','2027-04-06',4,1],
+ [1534,P1,'Booking','Mateo Giménez','2027-07-10','2027-07-17',2,0],
+ [1537,P2,'Airbnb','Clara Weiss','2027-08-03','2027-08-12',3,0]
+].map(a=>({id:a[0],piso:a[1],or:a[2],h:a[3],e:a[4],s:a[5],p:a[6],m:a[7],an:!!a[8]}));
+const eur=x=>x.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fe=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+const tar=d=>TAR.filter(t=>t.d<=d).pop();
+function calc(r){
+  const no=Math.round((new Date(r.s)-new Date(r.e))/864e5),ng=Math.min(no,7),t=tar(r.e);
+  const ok=r.p!=null&&!r.an,suj=ok?r.p-r.m:0,u=suj*ng,ex=ok?r.m*ng:0;
+  return{...r,no,ng,t,ok,u,ex,cuo:u*t.t,rec:u*t.r,tot:u*(t.t+t.r)};
+}
+let sem='s2';
+function pinta(){
+  const S=SEM.find(x=>x.id===sem);
+  const L=RES.filter(r=>r.e>=S.d&&r.e<=S.h).map(calc);
+  const sum=(a,k)=>a.reduce((x,r)=>x+r[k],0);
+  document.getElementById('segsem').innerHTML=SEM.map(x=>`<button data-s="${x.id}" aria-pressed="${x.id===sem}">${x.n}</button>`).join('');
+  document.getElementById('plazo').innerHTML=`<span class="pill ${S.cl}">${S.est}</span> <span class="lbl">${S.plazo}</span>`+(sem==='s2'?' <button class="lnk" title="Marca el semestre como presentado: deja de avisar en Inicio y guarda la fecha">Marcar como presentado…</button>':'');
+  const U=sum(L,'u'),C=sum(L,'cuo'),R=sum(L,'rec'),EX=sum(L,'ex');
+  const nres=L.filter(r=>r.ok).length;
+  document.getElementById('kpis').innerHTML=[
+   ['Reservas del semestre',nres,L.length-nres?`${L.length-nres} fuera del cálculo`:'todas calculadas'],
+   ['Estancias sujetas',U,'personas × noches, con el tope de 7'],
+   ['Cuota tarifa general',eur(C)+' €',EX+' estancias exentas (menores)'],
+   ['Recargo de Castelldefels',eur(R)+' €',R?'desde el 01/10/2026':'aún no se aplicaba'],
+   ['Total a declarar',eur(C+R)+' €','modelo 950 · '+S.n.toLowerCase()]
+  ].map(k=>`<div class="kpi"><div class="t">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+  const falta=L.filter(r=>r.p==null).length,tope=L.filter(r=>r.ok&&r.no>7).length;
+  document.getElementById('avisos').innerHTML=falta?`<div class="aviso"><b>${falta} reservas sin número de personas.</b> No entran en el cálculo hasta completarlas. <button class="lnk" data-ir="importar">Importar ficheros de Avaibook…</button> <button class="lnk" data-ir="reserva">Completarlas a mano</button></div>`:'';
+  let h='<thead><tr><th>Venta</th><th>Origen</th><th>Huésped</th><th>Entrada</th><th>Salida</th><th class="n">Noches</th><th class="n" title="Noches que pagan: como mucho 7 por estancia">Noches gravadas</th><th class="n">Personas</th><th class="n" title="Menores de 17 años, exentos">Menores</th><th class="n" title="Personas sujetas × noches gravadas">Estancias</th><th class="n">Tarifa</th><th class="n">Cuota</th><th class="n">Recargo</th><th class="n">Total</th><th>Observaciones</th></tr></thead><tbody>';
+  for(const p of [P1,P2]){
+    const G=L.filter(r=>r.piso===p); if(!G.length)continue;
+    h+=`<tr class="grp"><td colspan="15">${p} · Castelldefels</td></tr>`;
+    for(const r of G){
+      const ob=[]; if(r.an)ob.push('<span class="pill gr">Anulada</span>');
+      if(r.p==null)ob.push('<span class="pill av">Faltan las personas</span>');
+      if(r.ok&&r.no>7)ob.push('Tope de 7 noches');
+      if(r.s>S.h)ob.push('Sale en el semestre siguiente: cuenta entera aquí');
+      const z=r.ok;
+      h+=`<tr class="r ${r.p==null?'falta':''} ${r.an?'exc':''}"><td class="n">${r.id}</td><td>${r.or}</td><td>${r.h}</td><td>${fe(r.e)}</td><td>${fe(r.s)}</td><td class="n">${r.no}</td><td class="n">${z?r.ng:''}</td><td class="n">${r.p??'—'}</td><td class="n">${z&&r.m?r.m:''}</td><td class="n">${z?r.u:''}</td><td class="n">${z?eur(r.t.t)+(r.t.r?' + '+eur(r.t.r):''):''}</td><td class="n">${z?eur(r.cuo):''}</td><td class="n">${z?eur(r.rec):''}</td><td class="n">${z?eur(r.tot):''}</td><td>${ob.join(' ')}</td></tr>`;
+    }
+    h+=`<tr class="sub"><td colspan="9">Total ${p}</td><td class="n">${sum(G,'u')}</td><td></td><td class="n">${eur(sum(G,'cuo'))}</td><td class="n">${eur(sum(G,'rec'))}</td><td class="n">${eur(sum(G,'tot'))}</td><td></td></tr>`;
+  }
+  h+=`<tr class="tot"><td colspan="9">Total a declarar</td><td class="n">${U}</td><td></td><td class="n">${eur(C)}</td><td class="n">${eur(R)}</td><td class="n">${eur(C+R)}</td><td></td></tr></tbody>`;
+  document.getElementById('tabla').innerHTML=h;
+  const cp=v=>`<button class="cp" data-cp="${v}" title="Copia ${v} al portapapeles">Copiar</button>`;
+  let m='<thead><tr><th>Piso</th><th>Tarifa</th><th class="n">Estancias</th><th class="n">Exentas</th><th class="n">Cuota</th><th class="n">Recargo</th></tr></thead><tbody>';
+  for(const p of [P1,P2]){const G=L.filter(r=>r.piso===p&&r.ok); if(!G.length)continue; const t=G[0].t;
+    m+=`<tr><td>${p}</td><td>ET4 · ${eur(t.t)}${t.r?' + '+eur(t.r):''}</td><td class="n">${sum(G,'u')}${cp(sum(G,'u'))}</td><td class="n">${sum(G,'ex')}</td><td class="n">${eur(sum(G,'cuo'))}${cp(eur(sum(G,'cuo')))}</td><td class="n">${eur(sum(G,'rec'))}${cp(eur(sum(G,'rec')))}</td></tr>`;}
+  m+=`<tr class="tot"><td colspan="2">Total a ingresar</td><td class="n">${U}</td><td class="n">${EX}</td><td class="n">${eur(C)}</td><td class="n">${eur(R)} · <b>${eur(C+R)} €</b></td></tr></tbody>`;
+  document.getElementById('t950').innerHTML=m;
+  const t0=tar(S.d);
+  document.getElementById('como').innerHTML=[
+   `Entran las reservas con entrada del ${fe(S.d)} al ${fe(S.h)}, de todos los orígenes (Airbnb y Booking no lo ingresan).`,
+   `Tarifa del semestre: ${eur(t0.t)} € por persona y noche`+(t0.r?` más ${eur(t0.r)} € de recargo de Castelldefels.`:', sin recargo municipal.'),
+   'Cuota = (personas − menores de 17) × noches, como mucho 7 por estancia.',
+   tope?`${tope} reserva${tope>1?'s':''} de más de 7 noches: solo pagan 7.`:'Ninguna reserva supera las 7 noches.',
+   'Las anuladas y las que no tienen personas se listan pero no suman.','Los menores salen de lo apuntado a mano, de la edad de los viajeros registrados o de los «Niños» de la reserva, por ese orden. Se cargan con «Importar ficheros de Avaibook…» en Ventas por facturar.'
+  ].map(x=>`<li>${x}</li>`).join('');
+  if(sem==='s2')document.getElementById('iniTot').textContent=eur(C+R)+' €';
+}
+function ver(v){
+  for(const b of document.querySelectorAll('.demo button'))b.setAttribute('aria-pressed',b.dataset.v===v);
+  for(const x of ['informe','tarifas','reserva','inicio','importar'])document.getElementById('v-'+x).hidden=x!==v;
+  document.getElementById('tabtit').textContent={informe:'Impuesto turístico',tarifas:'Parámetros y tablas',reserva:'Venta 1482',inicio:'Inicio',importar:'Ventas por facturar'}[v];
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.v)ver(b.dataset.v);
+  if(b.dataset.ir)ver(b.dataset.ir);
+  if(b.dataset.s){sem=b.dataset.s;pinta();}
+  if(b.dataset.cp){const f=()=>{b.textContent='Copiado';b.classList.add('ok');setTimeout(()=>{b.textContent='Copiar';b.classList.remove('ok')},1200)};
+    try{navigator.clipboard.writeText(b.dataset.cp).then(f,f)}catch(_){f()}}
+});
+pinta();
+</script>
+</body></html>

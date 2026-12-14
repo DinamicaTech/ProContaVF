@@ -27,7 +27,8 @@ public sealed record ReservaAvaibook(
     decimal? PartnerFee,
     string? TravellerName,
     string? TravellerEmail = null,
-    string? TravellerPhone = null)
+    string? TravellerPhone = null,
+    int? NumberOfGuests = null)
 {
     public bool Cancelada => string.Equals(Status, "CANCELLED", StringComparison.OrdinalIgnoreCase);
 
@@ -36,6 +37,12 @@ public sealed record ReservaAvaibook(
 
     /// <summary>Identificador estable de la reserva: el externalId de la plataforma o, si no lo tiene, el id de Avaibook.</summary>
     public string Clave => string.IsNullOrWhiteSpace(ExternalId) ? $"AB-{Id}" : ExternalId.Trim();
+
+    /// <summary>
+    /// El id de Avaibook, si tiene la forma del código de reserva de su web (10 cifras hexadecimales, la columna Id de sus informes); si no, null
+    /// (facturacion/reservas/impuesto-turistico).
+    /// </summary>
+    public string? CodigoWeb => System.Text.RegularExpressions.Regex.IsMatch(Id ?? "", "^[0-9A-Fa-f]{10}$") ? Id.ToUpperInvariant() : null;
 
     public int Noches => CheckOut is DateTime s && s.Date > CheckIn.Date ? (s.Date - CheckIn.Date).Days : 1;
 
@@ -108,7 +115,8 @@ public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
             if (Fecha(b, "checkInDate") is not DateTime entrada) continue;
             r.Add(new ReservaAvaibook(Texto(b, "id") ?? "", Texto(b, "externalId"), Texto(b, "status"), Texto(b, "origin"), Texto(b, "partnerName"),
                 entrada, Fecha(b, "checkOutDate"), Texto(b, "accommodationId"), Texto(b, "accommodationName"),
-                Numero(b, "totalAmount") ?? 0m, Numero(b, "partnerFee"), Texto(b, "travellerName"), Texto(b, "travellerEmail"), Texto(b, "defaultLeaderPhone")));
+                Numero(b, "totalAmount") ?? 0m, Numero(b, "partnerFee"), Texto(b, "travellerName"), Texto(b, "travellerEmail"), Texto(b, "defaultLeaderPhone"),
+                Numero(b, "numberOfguests") is decimal h && h > 0 && h == decimal.Truncate(h) ? (int)h : null));
         }
         return r;
     }
@@ -280,6 +288,20 @@ public sealed class ImportadorAvaibook
                 }
                 existentes.TryGetValue(r.Clave, out var venta);
 
+                // Las personas del API (y el código de la web) se guardan aparte, sin contar como cambio ni tocar la huella: valen también en
+                // las ventas facturadas y rellenan las importadas antes de existir el campo (facturacion/reservas/impuesto-turistico).
+                string? textoPersonas = null;
+                if (venta is not null && await PersonasDelApiAsync(s, venta, r, ahora) is string tp)
+                {
+                    textoPersonas = tp;
+                    if (venta.Incidencia != tp)
+                    {
+                        await RepositorioVentas.AnotarIncidenciaAsync(s, venta.IdVentaPorFacturar, tp);
+                        incidencias.Add($"{venta.Rotulo} (reserva {r.Clave}): {tp}");
+                        venta.Incidencia = tp;
+                    }
+                }
+
                 if (venta is not null)
                 {
                     var huella = r.Huella();
@@ -318,7 +340,7 @@ public sealed class ImportadorAvaibook
                         actualizadas++;
                     }
                     venta.Huella = huella;
-                    venta.Incidencia = null;
+                    venta.Incidencia = textoPersonas;
                     venta.FechaModificacion = ahora;
                     await RepositorioVentas.ActualizarAsync(s, venta);
                     continue;
@@ -342,6 +364,11 @@ public sealed class ImportadorAvaibook
                 if (delErp.FirstOrDefault(v => v.IdOrigenVenta == origen.IdOrigenVenta && v.FechaReferencia.Date == r.CheckIn.Date && v.Importe == r.TotalAmount) is { } erp)
                 {
                     delErp.Remove(erp);
+                    if (await PersonasDelApiAsync(s, erp, r, ahora) is string te && erp.Incidencia != te)
+                    {
+                        await RepositorioVentas.AnotarIncidenciaAsync(s, erp.IdVentaPorFacturar, te);
+                        incidencias.Add($"{erp.Rotulo} (reserva {r.Clave}): {te}");
+                    }
                     sinCambios++;
                     delErpReconocidas++;
                     continue;
@@ -357,6 +384,10 @@ public sealed class ImportadorAvaibook
                     FechaAlta = ahora,
                     OperadorAlta = actor.Nombre,
                     FechaModificacion = ahora,
+                    Personas = r.NumberOfGuests,
+                    PersonasAvaibook = r.NumberOfGuests,
+                    OrigenPersonas = r.NumberOfGuests is null ? null : OrigenOcupacion.Avaibook,
+                    IdAvaibook = r.CodigoWeb,
                 };
                 Copiar(r, nueva, origen, alojamientos);
                 await RepositorioVentas.InsertarAsync(s, nueva);
@@ -412,6 +443,40 @@ public sealed class ImportadorAvaibook
         var libre = codigo;
         for (var n = 2; existentes.Any(o => string.Equals(o.Codigo, libre, StringComparison.OrdinalIgnoreCase)); n++) libre = $"{codigo}{n}";
         return new OrigenVenta(0, idSociedad, libre, nombre, texto.Length <= 255 ? texto : texto[..255], false, true);
+    }
+
+    /// <summary>
+    /// Lleva a la venta las personas que da el API (numberOfguests) y el código de la web, y lo guarda si cambia (sin tocar la versión ni la huella).
+    /// Unas personas apuntadas a mano no se pisan: si Avaibook da después otro número, devuelve el texto de la incidencia. Nunca toca los menores
+    /// ni la estancia exenta (facturacion/reservas/impuesto-turistico 2026-12-14 09:45).
+    /// </summary>
+    internal static async Task<string?> PersonasDelApiAsync(ISesionDatos s, VentaPorFacturar v, ReservaAvaibook r, DateTime ahora)
+    {
+        var antes = (v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.IdAvaibook);
+        string? incidencia = null;
+        if (r.CodigoWeb is string codigo && v.IdAvaibook is null) v.IdAvaibook = codigo;
+        if (r.NumberOfGuests is int huespedes)
+        {
+            var anterior = v.PersonasAvaibook;
+            v.PersonasAvaibook = huespedes;
+            if (v.OrigenPersonas == OrigenOcupacion.Mano)
+            {
+                if (anterior is int a && a != huespedes && v.Personas != huespedes)
+                    incidencia = $"{ahora:dd/MM/yyyy}: Avaibook da ahora {huespedes} personas (antes {a}) y en la venta hay {v.Personas} apuntadas a mano. {ServicioVentas.TextoIncidenciaPersonas}";
+            }
+            else if (v.OrigenPersonas == OrigenOcupacion.Excel && (anterior is null || anterior == huespedes))
+            {
+                // Las del Excel mandan mientras Avaibook no cambie la reserva (impuesto-turistico, propietario 2026-12-14 17:48).
+            }
+            else
+            {
+                v.Personas = huespedes;
+                v.OrigenPersonas = OrigenOcupacion.Avaibook;
+            }
+        }
+        if (antes != (v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.IdAvaibook))
+            await RepositorioVentas.GuardarOcupacionAsync(s, v);
+        return incidencia;
     }
 
     private static void Copiar(ReservaAvaibook r, VentaPorFacturar v, OrigenVenta? origen, IReadOnlyDictionary<string, AlojamientoAvaibook> alojamientos)

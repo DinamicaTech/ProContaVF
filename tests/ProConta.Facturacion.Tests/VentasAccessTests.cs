@@ -795,4 +795,98 @@ public sealed class VentasAccessTests : IDisposable
         Assert.Equal(0, otra.Ventas);
         Assert.Equal(0, otra.EmailsQuitados);
     }
+
+    // ------------------------------------------------------------ impuesto turístico (facturacion/reservas/impuesto-turistico 2026-12-14)
+
+    [Fact]
+    public async Task ReimportarDelApiTraeLasPersonasSinTocarImportesNiMenoresNiLoApuntadoAMano()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        await OrigenAsync(servicio, "AIRBNB");
+        var idActivo = await ActivoAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO AlojamientosAvaibook (IdSociedad, IdExterno, IdActivo, Activo) VALUES ('T01', '377813', ?, True)", idActivo));
+        var importador = new ImportadorAvaibook(Bd, servicio, new SinRed(), reloj: _reloj);
+
+        // Importadas antes de leer numberOfguests: sin personas.
+        var a1 = Reserva("A1", "Airbnb", new DateTime(2026, 1, 2), 4, 1100m);
+        var a2 = Reserva("A2", "Airbnb", new DateTime(2026, 1, 13), 3, 600m);
+        Assert.Equal(2, (await importador.AplicarAsync("T01", [a1, a2], _actor)).Nuevas);
+        var f = await servicio.FacturarAsync("T01", _actor);
+        Assert.True(f.EsCorrecto, f.Error?.ToString());
+        var antes = (await servicio.ListarAsync("T01")).ToDictionary(v => v.IdExterno!);
+        Assert.All(antes.Values, v => Assert.Null(v.Personas));
+
+        // Menores y personas apuntadas a mano en A2.
+        var g = await servicio.GuardarOcupacionAsync(antes["A2"].IdVentaPorFacturar, 2, 1, false, null, _actor);
+        Assert.True(g.EsCorrecto, g.Error?.ToString());
+
+        // Reimportación con numberOfguests: A1 (facturada) las recibe sin contar como cambio; A2 conserva lo suyo.
+        var r = await importador.AplicarAsync("T01", [a1 with { NumberOfGuests = 3 }, a2 with { NumberOfGuests = 2 }], _actor);
+        Assert.Equal(0, r.Nuevas);
+        Assert.Empty(r.Incidencias);
+        var despues = (await servicio.ListarAsync("T01")).ToDictionary(v => v.IdExterno!);
+        Assert.Equal(3, despues["A1"].Personas);
+        Assert.Equal(OrigenOcupacion.Avaibook, despues["A1"].OrigenPersonas);
+        Assert.Null(despues["A1"].Menores);
+        Assert.Equal(antes["A1"].Importe, despues["A1"].Importe);
+        Assert.Equal(antes["A1"].Huella, despues["A1"].Huella);
+        Assert.Equal(antes["A1"].IdFactura, despues["A1"].IdFactura);
+        Assert.Equal(2, despues["A2"].Personas);
+        Assert.Equal(OrigenOcupacion.Mano, despues["A2"].OrigenPersonas);
+        Assert.Equal(1, despues["A2"].Menores);
+        Assert.Equal(OrigenOcupacion.Mano, despues["A2"].OrigenMenores);
+
+        // Si Avaibook cambia después el número de A2, no se pisa lo apuntado a mano: queda la incidencia.
+        r = await importador.AplicarAsync("T01", [a1 with { NumberOfGuests = 3 }, a2 with { NumberOfGuests = 4 }], _actor);
+        var a2Final = (await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "A2");
+        Assert.Equal(2, a2Final.Personas);
+        Assert.Equal(4, a2Final.PersonasAvaibook);
+        Assert.Contains(ServicioVentas.TextoIncidenciaPersonas, a2Final.Incidencia);
+        Assert.Contains(r.Incidencias, i => i.Contains(ServicioVentas.TextoIncidenciaPersonas));
+        // Al revisarla en la ficha, la incidencia se va.
+        Assert.True((await servicio.GuardarOcupacionAsync(a2Final.IdVentaPorFacturar, 4, 1, false, null, _actor)).EsCorrecto);
+        Assert.Null((await servicio.ListarAsync("T01")).Single(v => v.IdExterno == "A2").Incidencia);
+    }
+
+    [Fact]
+    public async Task ElInformeDelSemestreLeeLasTarifasYElMunicipioDelPisoYSeMarcaPresentado()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var origen = await OrigenAsync(servicio, "AIRBNB");
+        var idActivo = await ActivoAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO ActivosInmuebles (IdActivo, Municipio) VALUES (?, ?)", idActivo, "CASTELLDEFELS"));
+        // Las tarifas sembradas por la migración: 1,75 desde el 1/4/2026 y 1,75 + 1,75 desde el 1/10/2026.
+        Assert.True(await Contar("SELECT COUNT(*) FROM ImpuestoTuristicoTarifas") >= 2);
+        foreach (var (entrada, noches, personas, menores) in new[] { (new DateTime(2026, 10, 3), 10, 3, 1), (new DateTime(2026, 11, 20), 2, 2, 0) })
+        {
+            var v = new VentaPorFacturar
+            {
+                IdSociedad = "T01", IdOrigenVenta = origen.IdOrigenVenta, IdActivo = idActivo, FechaReferencia = entrada, FechaFin = entrada.AddDays(noches), Cantidad = noches,
+                Importe = 100m, Titular = "Huésped Sintético",
+            };
+            var g = await servicio.GuardarAsync(v, _actor);
+            Assert.True(g.Guardada, string.Join(" | ", g.Incidencias.Select(i => i.Mensaje)));
+            Assert.True((await servicio.GuardarOcupacionAsync(g.Venta!.IdVentaPorFacturar, personas, menores, false, null, _actor)).EsCorrecto);
+        }
+        var reloj = new RelojFijo(new DateTime(2027, 4, 5, 10, 0, 0));
+        var impuesto = new ServicioImpuestoTuristico(Bd, reloj: reloj);
+        var semestre = SemestreTuristico.De(new DateTime(2026, 10, 1));
+        var informe = (await impuesto.InformeAsync("T01", semestre)).Valor;
+        Assert.Equal(2, informe.Reservas);
+        Assert.Equal(18, informe.Estancias);
+        Assert.Equal(31.50m, informe.Cuota);
+        Assert.Equal(31.50m, informe.Recargo);
+        Assert.Equal("Castelldefels", informe.Pisos.Single().Municipio);
+
+        // Dentro del plazo avisa; marcado como presentado, deja de avisar; desmarcado, vuelve.
+        Assert.Equal(63.00m, (await impuesto.AvisoAsync("T01"))!.Total);
+        Assert.True((await impuesto.MarcarPresentadoAsync("T01", semestre, new DateTime(2027, 4, 2), informe.Total, _actor)).EsCorrecto);
+        Assert.True((await impuesto.InformeAsync("T01", semestre)).Valor.Presentado);
+        Assert.Null(await impuesto.AvisoAsync("T01"));
+        Assert.False((await impuesto.MarcarPresentadoAsync("T01", semestre, new DateTime(2027, 5, 1), informe.Total, _actor)).EsCorrecto);
+        Assert.True((await impuesto.MarcarPresentadoAsync("T01", semestre, null, null, _actor)).EsCorrecto);
+        Assert.NotNull(await impuesto.AvisoAsync("T01"));
+    }
 }

@@ -55,6 +55,8 @@ public sealed record AccionesInicio(
     public Action? AbrirRevisionesRenta { get; init; }
     /// <summary>Revisiones de renta por avisar para la tarjeta de Inicio; null si no hay revisiones en el programa.</summary>
     public Func<Task<ResumenRevisionesInicio>>? LeerRevisionesRenta { get; init; }
+    /// <summary>Ventas › Impuesto turístico en el semestre que empieza en el mes «yyyy-MM» (null: el que toca) (facturacion/reservas/impuesto-turistico).</summary>
+    public Action<string?>? AbrirImpuestoTuristico { get; init; }
 }
 
 /// <summary>Lo que enseña la tarjeta «Revisiones de renta IPC/IRAV»: cuántas por avisar y una línea por cada una (cliente, revisión y plazo).</summary>

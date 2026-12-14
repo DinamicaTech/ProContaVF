@@ -46,6 +46,32 @@ public sealed class VentaPorFacturar
 
     /// <summary>Teléfono del huésped que da Avaibook (dato personal), que pasa a su ficha de cliente.</summary>
     public string? TelefonoTitular { get; set; }
+
+    /// <summary>
+    /// Personas de la reserva que pagan el impuesto turístico antes de restar los menores (adultos más niños, sin bebés); null: sin dato, la
+    /// reserva no entra en el cálculo (facturacion/reservas/impuesto-turistico).
+    /// </summary>
+    public int? Personas { get; set; }
+
+    /// <summary>Último número de huéspedes que dio el API de Avaibook: si cambia y las personas se corrigieron a mano, incidencia.</summary>
+    public int? PersonasAvaibook { get; set; }
+
+    /// <summary>De dónde salen las personas (<see cref="OrigenOcupacion"/>): Avaibook, el Excel de reservas o a mano.</summary>
+    public string? OrigenPersonas { get; set; }
+
+    /// <summary>Menores de la edad exenta; null: sin revisar (cuenta como ninguno).</summary>
+    public int? Menores { get; set; }
+
+    /// <summary>De dónde salen los menores (<see cref="OrigenOcupacion"/>): a mano, por edad, por registro o por «Niños».</summary>
+    public string? OrigenMenores { get; set; }
+
+    /// <summary>Estancia entera exenta del impuesto turístico.</summary>
+    public bool EstanciaExenta { get; set; }
+
+    public string? MotivoExencion { get; set; }
+
+    /// <summary>Código de la reserva en la web de Avaibook (columna Id de sus informes), si se ha cruzado con un Excel.</summary>
+    public string? IdAvaibook { get; set; }
     public bool Anulada { get; set; }
     public string? MotivoAnulacion { get; set; }
     public bool FacturadaFuera { get; set; }
@@ -90,6 +116,41 @@ public sealed class VentaPorFacturar
         EstadoVenta.EnBorrador => "En borrador",
         EstadoVenta.Facturada => "Facturada",
         _ => "Anulada"
+    };
+}
+
+/// <summary>
+/// De dónde salen las personas y los menores de una venta (facturacion/reservas/impuesto-turistico 2026-12-14 09:45). Orden de fiabilidad de los
+/// menores: a mano, por edad (todos los viajeros registrados), por registro (viajeros registrados o «Niños», el mayor) y por «Niños».
+/// </summary>
+public static class OrigenOcupacion
+{
+    public const string Avaibook = "AVAIBOOK";
+    public const string Excel = "EXCEL";
+    public const string Mano = "MANO";
+    public const string Edad = "EDAD";
+    public const string Registro = "REGISTRO";
+    public const string Ninos = "NINOS";
+
+    /// <summary>Rango de fiabilidad de un origen de menores: cuanto mayor, más fiable (sin origen, 0).</summary>
+    public static int RangoMenores(string? origen) => origen switch
+    {
+        Mano => 4,
+        Edad => 3,
+        Registro => 2,
+        Ninos => 1,
+        _ => 0
+    };
+
+    public static string Texto(string? origen) => origen switch
+    {
+        Avaibook => "del API de Avaibook",
+        Excel => "de «Exportar reservas»",
+        Mano => "apuntado a mano",
+        Edad => "por la edad de los viajeros",
+        Registro => "por los viajeros registrados",
+        Ninos => "por los «Niños» de la reserva",
+        _ => ""
     };
 }
 

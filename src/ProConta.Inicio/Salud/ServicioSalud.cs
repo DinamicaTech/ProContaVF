@@ -35,6 +35,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionCuadrePayPal(),
         // Controles del informe para la gestoría (pantalla-de-inicio 2026-12-13 14:20).
         new RevisionControlesGestoria(),
+        // Reservas sin número de personas para el impuesto turístico (facturacion/reservas/impuesto-turistico 2026-12-14).
+        new RevisionImpuestoTuristicoSinPersonas(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -125,6 +127,8 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
         _bancos.GetOrAdd(idSociedad, _ => new Lazy<Task<IReadOnlyList<BancoSalud>>>(() => f.BancosAsync(idSociedad, contexto, c))).Value;
 
     public Task<IReadOnlyList<EjercicioSociedad>> EjerciciosAsync(string idSociedad, CancellationToken c = default) => f.EjerciciosAsync(idSociedad, c);
+    public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
+        f.ImpuestoTuristicoSinPersonasAsync(idSociedad, hoy, c);
     public Task<VentasPendientes> VentasPendientesAsync(string idSociedad, DateTime antesDe, CancellationToken c = default) => f.VentasPendientesAsync(idSociedad, antesDe, c);
     public Task<IReadOnlyList<ApunteIva>> IvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.IvaAsync(ejercicio, c);
     public Task<IReadOnlyList<ActividadInicio>> ActividadesAsync(string idSociedad, CancellationToken c = default) => f.ActividadesAsync(idSociedad, c);

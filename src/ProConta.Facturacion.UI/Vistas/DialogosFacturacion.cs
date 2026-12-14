@@ -335,6 +335,87 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         return dialogo.ShowDialog() == true ? (d1!.Value, d2!.Value) : null;
     }
 
+    public void AbrirWeb(string direccion)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(direccion) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MostrarErrores("No he podido abrir la página", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Web.NoAbierta",
+                $"Windows no ha podido abrir {direccion} en el navegador.", "No hay navegador predeterminado o la dirección no es válida.",
+                "Copia la dirección con «Copiar» y pégala en el navegador.", direccion)]);
+        }
+    }
+
+    public DateTime? PedirFechaPresentacion(string titulo, string explicacion, DateTime propuesta, DateTime minimo, DateTime maximo)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 480 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = "Fecha de presentación", Style = (Style)d.FindResource("Etiqueta.Campo") });
+        var fecha = new TextBox { Text = Texto.Fecha(propuesta), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Día en que presentaste el modelo 950 en la web de la Agència Tributària de Catalunya (dd/mm/aaaa)" };
+        panel.Children.Add(fecha);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        DateTime? leida = null;
+        var aceptar = new Button { Content = "Marcar como presentado", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Guarda la fecha y apaga el aviso de Inicio de este semestre" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (Texto.LeerFecha(fecha.Text, out leida) && leida is DateTime x && x.Date >= minimo.Date && x.Date <= maximo.Date) { d.DialogResult = true; return; }
+            error.Text = $"Escribe la fecha como dd/mm/aaaa, entre el {Texto.Fecha(minimo)} y hoy.";
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { fecha.Focus(); fecha.SelectAll(); };
+        return d.ShowDialog() == true ? leida : null;
+    }
+
+    /// <summary>
+    /// Carpetas donde el navegador deja las descargas: la de Descargas de Windows (aunque se haya movido a otro disco) y la que tenga elegida
+    /// Firefox en sus perfiles (browser.download.dir), que puede ser otra. La primera que existe es la que se abre al elegir a mano.
+    /// </summary>
+    internal static IReadOnlyList<string> CarpetasDescargas()
+    {
+        var r = new List<string>();
+        try
+        {
+            var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+            if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var ruta) == 0 && Directory.Exists(ruta)) r.Add(ruta);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or System.Runtime.InteropServices.COMException) { }
+        var porDefecto = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        if (Directory.Exists(porDefecto)) r.Add(porDefecto);
+        try
+        {
+            var perfiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mozilla", "Firefox", "Profiles");
+            if (Directory.Exists(perfiles))
+                foreach (var prefs in Directory.EnumerateFiles(perfiles, "prefs.js", SearchOption.AllDirectories))
+                    foreach (var linea in File.ReadLines(prefs).Where(l => l.Contains("\"browser.download.dir\"", StringComparison.Ordinal)))
+                        if (System.Text.RegularExpressions.Regex.Match(linea, "\"browser\\.download\\.dir\",\\s*\"(?<d>.*)\"\\)") is { Success: true } m)
+                        {
+                            var carpeta = m.Groups["d"].Value.Replace("\\\\", "\\");
+                            if (Directory.Exists(carpeta)) r.Insert(0, carpeta);
+                        }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return r.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out string ruta);
+
+    public ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook? ImportarFicherosAvaibook(string webReservas,
+        Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> analizar,
+        Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> aplicar) =>
+        new DialogoFicherosAvaibook(Propietario, webReservas, CarpetasDescargas(), analizar, aplicar, AbrirWeb).Mostrar();
+
     public decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual)
     {
         var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };

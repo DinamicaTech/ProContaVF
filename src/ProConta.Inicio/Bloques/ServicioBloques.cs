@@ -17,10 +17,14 @@ public interface IFuenteBloques
 
     /// <summary>El certificado de la empresa, para la etiqueta de la cabecera (contabilidad/modelos-tributarios/presentacion/aviso-certificado).</summary>
     Task<DatosCertificado> CertificadoAsync(string idSociedad, CancellationToken c = default) => Task.FromResult(DatosCertificado.SinElegir);
+
+    /// <summary>El aviso del impuesto turístico que toca presentar, si lo hay (facturacion/reservas/impuesto-turistico).</summary>
+    Task<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?> ImpuestoTuristicoAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?>(null);
 }
 
 /// <summary>Lecturas de los bloques de la fase 4 en Access.</summary>
-public sealed class FuenteBloquesAccess(IBaseDatos bd) : IFuenteBloques
+public sealed class FuenteBloquesAccess(IBaseDatos bd, ProConta.Seguridad.Permisos.IAutorizadorAcciones? autorizador = null) : IFuenteBloques
 {
     public Task<IReadOnlyList<int>> EjerciciosAsync(string idSociedad, CancellationToken c = default) =>
         bd.EjecutarAsync<IReadOnlyList<int>>(async s => (await s.ConsultarAsync("SELECT Ejercicio FROM SociedadesEjercicios WHERE IdSociedad = ?",
@@ -48,6 +52,9 @@ public sealed class FuenteBloquesAccess(IBaseDatos bd) : IFuenteBloques
     public Task<ProConta.Inicio.Salud.ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => ProConta.Inicio.Salud.ModelosInicio.LeerAsync(bd, idSociedad, c);
 
     public Task<DatosCertificado> CertificadoAsync(string idSociedad, CancellationToken c = default) => EstadoCertificado.LeerAsync(bd, idSociedad, c);
+
+    public Task<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?> ImpuestoTuristicoAsync(string idSociedad, CancellationToken c = default) =>
+        new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, autorizador).AvisoAsync(idSociedad);
 }
 
 /// <summary>
@@ -83,7 +90,8 @@ public sealed class ServicioBloques(IFuenteBloques fuente, Func<DateTime>? hoy =
         var ejercicios = (await fuente.EjerciciosAsync(idSociedad, c).ConfigureAwait(false)).ToHashSet();
         var programadas = await fuente.ProgramadasAsync(idSociedad, dia.AddDays(CalculoAgenda.Dias), c).ConfigureAwait(false);
         var modelos = await fuente.ModelosAsync(idSociedad, c).ConfigureAwait(false);
-        return CalculoAgenda.Calcular(dia, ejercicios, programadas, null, modelos);
+        var turistico = await fuente.ImpuestoTuristicoAsync(idSociedad, c).ConfigureAwait(false);
+        return CalculoAgenda.Calcular(dia, ejercicios, programadas, null, modelos, turistico);
     }
 
     /// <summary>La etiqueta del certificado de la empresa (se lee siempre de nuevo: es una consulta y una búsqueda en el almacén de Windows).</summary>

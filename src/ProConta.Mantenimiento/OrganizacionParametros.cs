@@ -107,6 +107,11 @@ public static class OrganizacionParametros
             Hijas = [new("familiaresempleado", "Familiares", "IdEmpleado", "Descendientes y ascendientes del empleado que dan derecho a mínimo familiar en el 190.")],
         },
         new("inmueblesmodelos", "Modelos tributarios", "Inmuebles (180 y 347)", EnTabla: true),
+        // Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico 2026-12-14): tope de noches y edad exenta, con las tarifas dentro.
+        new("impuestoturistico", "Modelos tributarios", "Impuesto turístico")
+        {
+            Hijas = [new("impuestoturisticotarifas", "Tarifas", null, "Tarifa general y recargo municipal por persona y noche, desde cada fecha. Cada reserva usa la vigente el día de entrada en el municipio de su piso.")],
+        },
 
         new("tiposdocumento", "Documentos", EnTabla: true),
 

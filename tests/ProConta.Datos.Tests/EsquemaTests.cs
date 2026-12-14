@@ -1,4 +1,4 @@
-using ProConta.Datos.Esquema;
+﻿using ProConta.Datos.Esquema;
 using ProConta.Datos.Esquema.Diccionario;
 using ProConta.Datos.Esquema.Migraciones;
 using ProConta.Datos.Persistencia;
@@ -382,5 +382,37 @@ public sealed class EsquemaAccessTests : IDisposable
             await _copia.Bd().EnTransaccionAsync(async s => { await pgc.AplicarAsync(s, ContextoMigracion.Vacio); return true; });
         Assert.Equal(maestra, await leer());
         Assert.True(await _copia.Bd().EjecutarAsync(s => pgc.YaAplicadoAsync(s, s.LeerEsquema())));
+    }
+
+    [Fact]
+    public async Task ElImpuestoTuristicoDejaColumnasTarifasYParametrosYRepetirlaNoCambiaNada()
+    {
+        // Versión 121 (facturacion/reservas/impuesto-turistico 2026-12-14).
+        var leer = () => _copia.Bd().EjecutarAsync(async s =>
+        {
+            var e = s.LeerEsquema();
+            return (
+                Columnas: new[] { "Personas", "PersonasAvaibook", "OrigenPersonas", "Menores", "OrigenMenores", "EstanciaExenta", "MotivoExencion", "IdAvaibook" }
+                    .All(c => e.Tabla("VentasPorFacturar")!.Columnas.Any(x => x.Nombre == c)),
+                Web: e.Tabla("ConexionesAvaibook")!.Columnas.Any(x => x.Nombre == "WebReservas"),
+                Semestres: e.ExisteTabla("ImpuestoTuristicoSemestres"),
+                Tarifas: string.Join("|", await s.ConsultarAsync("SELECT Municipio, TipoEstablecimiento, Desde, TarifaGeneral, RecargoMunicipal FROM ImpuestoTuristicoTarifas ORDER BY Desde",
+                    f => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{f.Texto("Municipio")}:{f.Texto("TipoEstablecimiento")}:{f.Fecha("Desde"):yyyy-MM-dd}:{f.Decimal("TarifaGeneral"):0.##}:{f.Decimal("RecargoMunicipal"):0.##}"))),
+                // La fila de Configuracion, si la hay, queda con 7 noches y 17 años.
+                Otros: Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Configuracion WHERE ImpuestoTuristicoTopeNoches <> 7 OR ImpuestoTuristicoEdadExenta <> 17 " +
+                    "OR ImpuestoTuristicoTopeNoches IS NULL OR ImpuestoTuristicoEdadExenta IS NULL")),
+                Exentas: Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM VentasPorFacturar WHERE EstanciaExenta = True")));
+        });
+        var antes = await leer();
+        Assert.True(antes.Columnas);
+        Assert.True(antes.Web);
+        Assert.True(antes.Semestres);
+        Assert.Equal("Castelldefels:ET4:2026-04-01:1.75:0|Castelldefels:ET4:2026-10-01:1.75:1.75|Castelldefels:ET4:2027-04-01:2.5:2.4",
+            antes.Tarifas);
+        Assert.Equal((0, 0), (antes.Otros, antes.Exentas));
+
+        // Todos sus pasos se reconocen hechos: una segunda actualización no los repite (ni duplica las tarifas).
+        foreach (var paso in MigracionesVentas.ImpuestoTuristico.Pasos)
+            Assert.True(await _copia.Bd().EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())), paso.ToString());
     }
 }

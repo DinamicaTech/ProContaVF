@@ -6,7 +6,7 @@ using static ProConta.Inicio.Salud.CalendarioFiscal;
 namespace ProConta.Inicio.Bloques;
 
 /// <summary>Qué es una entrada de la agenda.</summary>
-public enum TipoAgenda { Fiscal, CambioIva, Ejercicio, Programadas }
+public enum TipoAgenda { Fiscal, CambioIva, Ejercicio, Programadas, ImpuestoTuristico }
 
 /// <summary>Una fecha de la agenda: qué pasa, el detalle (tooltip), el importe si lo tiene y la pantalla que la abre.</summary>
 public sealed record EntradaAgenda(DateTime Fecha, TipoAgenda Tipo, string Texto, string Detalle, decimal? Importe, DestinoSalud Destino);
@@ -26,7 +26,7 @@ public static class CalculoAgenda
     private static readonly DestinoSalud Programadas = new(PantallaSalud.Programadas, "Ventas › Facturas programadas");
 
     public static IReadOnlyList<EntradaAgenda> Calcular(DateTime hoy, IReadOnlySet<int> ejercicios, IReadOnlyList<VencimientoProgramado> programadas,
-        IReadOnlyList<CambioTipoIva>? cambios = null, ModelosInicio? modelos = null)
+        IReadOnlyList<CambioTipoIva>? cambios = null, ModelosInicio? modelos = null, ProConta.Facturacion.Ventas.AvisoImpuestoTuristico? turistico = null)
     {
         modelos ??= ModelosInicio.PorDefecto;
         hoy = hoy.Date;
@@ -56,6 +56,14 @@ public static class CalculoAgenda
                 $"Desde el {c.Desde:dd/MM/yyyy} {c.Que} lleva un {c.TipoNuevo} de IVA ({c.Origen}). Las ventas con entrada anterior se facturan antes, con el tipo de antes: Salud avisa de las que quedan.",
                 null, new DestinoSalud(PantallaSalud.VentasPorFacturar, "Ventas › Ventas por facturar")));
         }
+        // Impuesto turístico (facturacion/reservas/impuesto-turistico): desde 15 días antes de abrirse el plazo hasta presentarlo o hasta que acaba;
+        // el aviso ya llega filtrado (sin presentar y con cuota). Sale en el último día del plazo, con lo que hay que ingresar.
+        if (turistico is not null && turistico.PlazoHasta.Date >= hoy)
+            r.Add(new EntradaAgenda(turistico.PlazoHasta.Date, TipoAgenda.ImpuestoTuristico, $"Último día del impuesto turístico de {turistico.Semestre.Texto} (modelo 950)",
+                $"{turistico.Semestre.TextoPlazo}: el modelo 950 de la Agència Tributària de Catalunya, por {Imp(turistico.Total)} según las reservas de ese semestre" +
+                (turistico.SinPersonas > 0 ? $" ({N(turistico.SinPersonas, "reserva", "reservas")} sin número de personas aún no cuenta)" : "") +
+                ". Desaparece al marcarlo como presentado.",
+                turistico.Total, new DestinoSalud(PantallaSalud.ImpuestoTuristico, "Ventas › Impuesto turístico", null, null, $"{turistico.Semestre.Inicio:yyyy-MM}")));
         var finAnio = new DateTime(hoy.Year, 12, 31);
         if (!ejercicios.Contains(hoy.Year + 1) && Dentro(finAnio))
             r.Add(new EntradaAgenda(finAnio, TipoAgenda.Ejercicio, $"Crear el ejercicio {hoy.Year + 1} antes de fin de año",

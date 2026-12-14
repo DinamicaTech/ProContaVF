@@ -151,6 +151,10 @@ public interface IFuenteSalud
     /// <summary>Modelos de la sociedad, lo presentado y la última consulta a la AEAT (contabilidad/modelos-tributarios).</summary>
     Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => Task.FromResult(ModelosInicio.PorDefecto);
 
+    /// <summary>Reservas del semestre del impuesto turístico en curso sin número de personas (facturacion/reservas/impuesto-turistico).</summary>
+    Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
+        Task.FromResult((ProConta.Facturacion.Ventas.SemestreTuristico.De(hoy), 0));
+
     // ---- Incidencias con la gestoría (contabilidad 2026-11-15 21:10): implementación vacía por defecto.
 
     /// <summary>Apuntes contabilizados, sin los de cierre, de las subcuentas que empiezan por alguno de los prefijos, en los ejercicios pedidos.</summary>

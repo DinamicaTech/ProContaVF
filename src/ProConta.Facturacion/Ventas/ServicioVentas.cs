@@ -568,6 +568,55 @@ public sealed class ServicioVentas
         return n;
     }
 
+    // ---------- ocupación para el impuesto turístico ----------
+
+    /// <summary>
+    /// Guarda a mano las personas, los menores y la exención de una venta (facturacion/reservas/impuesto-turistico): vale en cualquier estado,
+    /// también facturada o anulada, porque no cambia lo que se factura. Lo que cambia queda «a mano» y ninguna importación lo pisa; vaciar un
+    /// número lo devuelve a «sin dato» para que la siguiente importación lo rellene.
+    /// </summary>
+    public async Task<Resultado<VentaPorFacturar>> GuardarOcupacionAsync(int id, int? personas, int? menores, bool exenta, string? motivo, Actor actor)
+    {
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<VentaPorFacturar>("cambiar las personas de las ventas", VentaPorFacturar.RotuloDe(id));
+        if (personas is < 1 or > 99)
+            return Resultado<VentaPorFacturar>.Fallo(new Error("Ventas.PersonasNoValidas", "Las personas deben ser entre 1 y 99.", VentaPorFacturar.RotuloDe(id), null,
+                "Escribe cuántas personas se alojan (adultos más niños, sin bebés) o deja el campo vacío si no lo sabes."));
+        if (menores is < 0 || menores is int m && personas is int p && m > p)
+            return Resultado<VentaPorFacturar>.Fallo(new Error("Ventas.MenoresNoValidos", "Los menores no pueden ser negativos ni más que las personas.", VentaPorFacturar.RotuloDe(id), null,
+                "Corrige el número de menores de 17 años, que se cuentan dentro de las personas."));
+        var guardada = await _bd.EnTransaccionAsync(async s =>
+        {
+            var v = await RepositorioVentas.CargarAsync(s, id);
+            if (v is null) return null;
+            if (v.Personas != personas)
+            {
+                v.Personas = personas;
+                v.OrigenPersonas = personas is null ? null : OrigenOcupacion.Mano;
+            }
+            if (v.Menores != menores)
+            {
+                v.Menores = menores;
+                v.OrigenMenores = menores is null ? null : OrigenOcupacion.Mano;
+            }
+            v.EstanciaExenta = exenta;
+            v.MotivoExencion = exenta ? Recortar(motivo, 255) : null;
+            await RepositorioVentas.GuardarOcupacionAsync(s, v);
+            // Revisadas las personas, el aviso de que Avaibook da otro número ya no hace falta.
+            if (v.Incidencia?.Contains(TextoIncidenciaPersonas, StringComparison.Ordinal) == true)
+            {
+                await RepositorioVentas.AnotarIncidenciaAsync(s, id, null);
+                v.Incidencia = null;
+            }
+            return v;
+        });
+        return guardada is null
+            ? Resultado<VentaPorFacturar>.Fallo(new Error("Ventas.NoExiste", "La venta ya no existe.", VentaPorFacturar.RotuloDe(id), "Otro operador la ha borrado.", "Actualiza la lista."))
+            : Resultado<VentaPorFacturar>.Correcto(guardada);
+    }
+
+    /// <summary>Final del texto de la incidencia de personas que cambian en Avaibook (lo reconoce <see cref="GuardarOcupacionAsync"/> para quitarla).</summary>
+    internal const string TextoIncidenciaPersonas = "Revisa las personas en su ficha.";
+
     // ---------- parte de viajeros de Avaibook ----------
 
     /// <summary>
@@ -585,7 +634,8 @@ public sealed class ServicioVentas
     /// </list>
     /// Es idempotente: una segunda pasada con el mismo fichero no cambia nada.
     /// </summary>
-    public async Task<Resultado<CompletadoViajeros>> CompletarConViajerosAsync(string idSociedad, IReadOnlyList<ReservaViajerosAvaibook> parte, Actor actor)
+    /// <remarks>Con <paramref name="simular"/> no escribe nada: solo cuenta las fichas que completaría (lo enseña el diálogo antes de «Aplicar»).</remarks>
+    public async Task<Resultado<CompletadoViajeros>> CompletarConViajerosAsync(string idSociedad, IReadOnlyList<ReservaViajerosAvaibook> parte, Actor actor, bool simular = false)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<CompletadoViajeros>("completar los huéspedes de las ventas", null);
         if (_terceros is null) return Resultado<CompletadoViajeros>.Fallo(new Error("Ventas.SinTerceros", "No puedo completar las fichas de los huéspedes.", null,
@@ -623,6 +673,11 @@ public sealed class ServicioVentas
             if (idTercero is not int it || await _terceros.ObtenerAsync(it) is not Tercero t) continue;
             if (hechas.Add(it))
             {
+                if (simular)
+                {
+                    if (string.IsNullOrWhiteSpace(t.Nif)) fichas++;
+                    continue;
+                }
                 if (string.IsNullOrWhiteSpace(t.Nif))
                 {
                     t.Nif = id.Documento;
@@ -641,6 +696,7 @@ public sealed class ServicioVentas
                 else if (!string.Equals(Nif.Normalizar(t.Nif), Nif.Normalizar(id.Documento), StringComparison.Ordinal))
                     incidencias.Add($"{venta.Rotulo}: la ficha de {venta.Titular!.Trim()} ya tiene otro documento y no lo cambio; revísala si el del parte de viajeros es el bueno.");
             }
+            if (simular) continue;
             if (venta.IdFactura is int idFactura)
             {
                 var r = await CompletarFacturaEmitidaAsync(idFactura, venta, actor);
@@ -649,7 +705,7 @@ public sealed class ServicioVentas
                 if (r.Completa) completas++;
             }
         }
-        var borradores = await AjustarTipoBorradoresHuespedAsync(idSociedad, reglas);
+        var borradores = simular ? 0 : await AjustarTipoBorradoresHuespedAsync(idSociedad, reglas);
         return Resultado<CompletadoViajeros>.Correcto(new CompletadoViajeros(parte.Count, cruces.Count, fichas, sinDocumento, facturas, completas, borradores, sinCruzar, incidencias));
     }
 

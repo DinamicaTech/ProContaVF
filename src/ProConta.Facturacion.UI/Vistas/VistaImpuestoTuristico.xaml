@@ -1,0 +1,297 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaImpuestoTuristico"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Cifra principal de la franja de arriba -->
+      <Style x:Key="Kpi.Titulo" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      </Style>
+      <Style x:Key="Kpi.Valor" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Tinta}" />
+        <Setter Property="Margin" Value="0,2,0,2" />
+      </Style>
+      <Style x:Key="Kpi.Detalle" TargetType="TextBlock" BasedOn="{StaticResource Kpi.Titulo}">
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Kpi.Celda" TargetType="Border">
+        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+      </Style>
+      <!-- Estado del semestre -->
+      <Style x:Key="Pildora.Semestre" TargetType="Border" BasedOn="{StaticResource Pildora}">
+        <Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Pincel.AzulSuave}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding ClaseEstadoSemestre}" Value="ok">
+            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Pincel.VerdeBorde}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding ClaseEstadoSemestre}" Value="aviso">
+            <Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Pincel.AvisoBorde}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding ClaseEstadoSemestre}" Value="gris">
+            <Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <!-- Filas de la tabla: rótulo del piso, reserva fuera del cálculo, total del piso y total a declarar -->
+      <Style x:Key="Fila.Impuesto" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding EsPiso}" Value="True">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding FueraDelCalculo}" Value="True">
+            <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding EsTotal}" Value="True">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding EsTotalGeneral}" Value="True">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Background" Value="{StaticResource Pincel.AcentoSuave}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Boton.Copiar" TargetType="Button" BasedOn="{StaticResource Boton.Enlace}">
+        <Setter Property="Margin" Value="8,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Content" Value="Copiar" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y las acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Exportar a Excel" pc:Iconos.Icono="{StaticResource Icono.xls}" Command="{Binding ExportarCommand}" Margin="0,0,8,0"
+                  ToolTip="Exporta a Excel el semestre: una hoja con las reservas y su cálculo y otra con las cifras del modelo 950" />
+          <Button Content="Abrir la web de la ATC" Command="{Binding AbrirAtcCommand}" Style="{StaticResource Boton.Primario}"
+                  ToolTip="Abre en el navegador el trámite del modelo 950 de la Agència Tributària de Catalunya, para presentar las cifras" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Impuesto turístico de Cataluña" Style="{StaticResource Texto.TituloPantalla}" />
+          <TextBlock Text="Se calcula desde las reservas de Ventas por facturar; no contabiliza ni presenta: las cifras se copian en la web de la ATC." Style="{StaticResource Texto.Apagado}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Semestre, su estado y su plazo -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,7">
+      <WrapPanel>
+        <TextBlock Text="Semestre" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <Button Content="‹" Command="{Binding SemestreAnteriorCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Center" Margin="0,0,4,0"
+                ToolTip="Semestres anteriores" AutomationProperties.Name="Semestre anterior" />
+        <Border Style="{StaticResource Segmentado}" VerticalAlignment="Center" ToolTip="Cada reserva entra entera en el semestre de su día de entrada">
+          <ItemsControl ItemsSource="{Binding Semestres}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <RadioButton Style="{StaticResource Segmento}" Content="{Binding Texto}" GroupName="SemestreImpuesto" IsChecked="{Binding Elegido, Mode=TwoWay}" ToolTip="{Binding Ayuda}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border Style="{StaticResource Pildora.Semestre}" Margin="14,0,8,0">
+          <TextBlock Text="{Binding TextoEstadoSemestre}" Style="{StaticResource Texto.Pildora}" />
+        </Border>
+        <TextBlock Text="{Binding TextoPlazo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <Button Content="{Binding TextoMarcar}" Command="{Binding MarcarPresentadoCommand}" Style="{StaticResource Boton.Enlace}" VerticalAlignment="Center"
+                ToolTip="Guarda la fecha en que presentaste el modelo 950 del semestre: deja de avisar en Inicio. Si ya está marcado, lo desmarca" />
+      </WrapPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}" TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,12">
+          <!-- Cifras principales -->
+          <Border Style="{StaticResource Tarjeta}" Padding="0" Margin="0,0,0,12">
+            <UniformGrid Rows="1">
+              <Border Style="{StaticResource Kpi.Celda}" ToolTip="Reservas que suman (no anuladas y con personas)">
+                <StackPanel>
+                  <TextBlock Text="Reservas del semestre" Style="{StaticResource Kpi.Titulo}" />
+                  <TextBlock Text="{Binding Reservas}" Style="{StaticResource Kpi.Valor}" />
+                  <TextBlock Text="{Binding DetalleReservas}" Style="{StaticResource Kpi.Detalle}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Kpi.Celda}" ToolTip="Personas sujetas (sin los menores exentos) por noches, como mucho el tope por estancia">
+                <StackPanel>
+                  <TextBlock Text="Estancias sujetas" Style="{StaticResource Kpi.Titulo}" />
+                  <TextBlock Text="{Binding Estancias}" Style="{StaticResource Kpi.Valor}" />
+                  <TextBlock Text="{Binding DetalleEstancias}" Style="{StaticResource Kpi.Detalle}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Kpi.Celda}" ToolTip="Estancias por la tarifa de la Generalitat vigente el día de entrada">
+                <StackPanel>
+                  <TextBlock Text="Cuota tarifa general" Style="{StaticResource Kpi.Titulo}" />
+                  <TextBlock Text="{Binding Cuota}" Style="{StaticResource Kpi.Valor}" />
+                  <TextBlock Text="{Binding DetalleCuota}" Style="{StaticResource Kpi.Detalle}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Kpi.Celda}" ToolTip="Estancias por el recargo del ayuntamiento vigente el día de entrada">
+                <StackPanel>
+                  <TextBlock Text="{Binding TituloRecargo}" Style="{StaticResource Kpi.Titulo}" />
+                  <TextBlock Text="{Binding Recargo}" Style="{StaticResource Kpi.Valor}" />
+                  <TextBlock Text="{Binding DetalleRecargo}" Style="{StaticResource Kpi.Detalle}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Kpi.Celda}" BorderThickness="0" Background="{StaticResource Pincel.Fondo}" ToolTip="Cuota más recargo: lo que se ingresa con el modelo 950">
+                <StackPanel>
+                  <TextBlock Text="Total a declarar" Style="{StaticResource Kpi.Titulo}" />
+                  <TextBlock Text="{Binding Total}" Style="{StaticResource Kpi.Valor}" />
+                  <TextBlock Text="{Binding DetalleTotal}" Style="{StaticResource Kpi.Detalle}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+          </Border>
+
+          <!-- Reservas sin personas -->
+          <pc:Nota Tipo="Aviso" Margin="0,0,0,12" Visibility="{Binding HaySinPersonas, Converter={StaticResource Visible}}">
+            <WrapPanel>
+              <TextBlock Text="{Binding TextoSinPersonas}" FontWeight="SemiBold" Margin="0,0,6,0" />
+              <TextBlock Text="No entran en el cálculo hasta completarlas." Margin="0,0,10,0" />
+              <Button Content="Importar ficheros de Avaibook…" Command="{Binding ImportarFicherosCommand}" Style="{StaticResource Boton.Enlace}" Margin="0,0,10,0"
+                      ToolTip="Carga las personas y los menores de los informes «Exportar reservas» y «Exportar viajeros» de la web de Avaibook" />
+              <Button Content="Completarlas a mano" Command="{Binding CompletarAManoCommand}" Style="{StaticResource Boton.Enlace}"
+                      ToolTip="Abre Ventas por facturar con las ventas sin personas, para escribirlas en su ficha" />
+            </WrapPanel>
+          </pc:Nota>
+
+          <!-- Reservas por piso -->
+          <Border Style="{StaticResource Tarjeta}" Padding="0" Margin="0,0,0,12">
+            <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" ClavePreferencias="facturacion.impuestoturistico" TituloExportacion="Impuesto turístico"
+                              IsReadOnly="True" SelectionMode="Single" CanUserSortColumns="False" RowStyle="{StaticResource Fila.Impuesto}"
+                              VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Reservas del semestre por piso">
+              <pc:TablaProConta.Columns>
+                <DataGridTextColumn Header="Venta" Binding="{Binding Venta}" Width="Auto" MinWidth="70" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="venta" pc:TablaProConta.SiempreVisible="True" />
+                <DataGridTextColumn Header="Origen" Binding="{Binding Origen}" Width="80" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
+                <DataGridTextColumn Header="Huésped" Binding="{Binding Huesped}" Width="*" MinWidth="120" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped" />
+                <DataGridTextColumn Header="Entrada" Binding="{Binding Entrada}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="entrada" />
+                <DataGridTextColumn Header="Salida" Binding="{Binding Salida}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="salida" />
+                <DataGridTextColumn Header="Noches" Binding="{Binding Noches}" Width="76" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="noches" />
+                <DataGridTextColumn Binding="{Binding NochesGravadas}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="gravadas">
+                  <DataGridTextColumn.Header><TextBlock Text="Gravadas" ToolTip="Noches que pagan: como mucho el tope por estancia" /></DataGridTextColumn.Header>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Personas" Binding="{Binding Personas}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="personas" />
+                <DataGridTextColumn Binding="{Binding Menores}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="menores">
+                  <DataGridTextColumn.Header><TextBlock Text="Menores" ToolTip="Menores de 17 años, exentos" /></DataGridTextColumn.Header>
+                </DataGridTextColumn>
+                <DataGridTextColumn Binding="{Binding Estancias}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="estancias">
+                  <DataGridTextColumn.Header><TextBlock Text="Estancias" ToolTip="Personas sujetas × noches gravadas" /></DataGridTextColumn.Header>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Tarifa" Binding="{Binding Tarifa}" Width="128" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="tarifa" />
+                <DataGridTextColumn Header="Cuota" Binding="{Binding Cuota}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cuota" />
+                <DataGridTextColumn Header="Recargo" Binding="{Binding Recargo}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="recargo" />
+                <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
+                <DataGridTextColumn Header="Observaciones" Binding="{Binding Observaciones}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="observaciones" />
+              </pc:TablaProConta.Columns>
+            </pc:TablaProConta>
+          </Border>
+
+          <!-- Cifras del modelo 950 y cómo se ha calculado -->
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="3*" />
+              <ColumnDefinition Width="14" />
+              <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Tarjeta}" Padding="14,10" VerticalAlignment="Top">
+              <StackPanel>
+                <TextBlock Text="Cifras para copiar en el modelo 950" Style="{StaticResource Titulo.Tarjeta}" Margin="0,0,0,2" />
+                <TextBlock Text="Una fila por piso (establecimiento) y tarifa. «Copiar» lleva la cifra al portapapeles." Style="{StaticResource Texto.Apagado}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="130" /><ColumnDefinition Width="120" /><ColumnDefinition Width="70" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="Piso" Style="{StaticResource Cabecera.Linea}" />
+                  <TextBlock Grid.Column="1" Text="Tarifa" Style="{StaticResource Cabecera.Linea}" />
+                  <TextBlock Grid.Column="2" Text="Estancias" Style="{StaticResource Cabecera.Linea}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="3" Text="Exentas" Style="{StaticResource Cabecera.Linea}" HorizontalAlignment="Right" ToolTip="Estancias de menores exentos" />
+                  <TextBlock Grid.Column="4" Text="Cuota" Style="{StaticResource Cabecera.Linea}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="5" Text="Recargo" Style="{StaticResource Cabecera.Linea}" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Cifras}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,5">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding EsTotal}" Value="True">
+                                <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+                                <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" /><ColumnDefinition Width="130" /><ColumnDefinition Width="120" /><ColumnDefinition Width="70" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Piso}" Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding Tarifa}" Margin="4,0" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0">
+                            <TextBlock Text="{Binding Estancias}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource Boton.Copiar}" Command="{Binding CopiarEstanciasCommand}" Visibility="{Binding PuedeCopiar, Converter={StaticResource Visible}}"
+                                    ToolTip="Copia las estancias sujetas al portapapeles" />
+                          </StackPanel>
+                          <TextBlock Grid.Column="3" Text="{Binding Exentas}" Margin="4,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                          <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0">
+                            <TextBlock Text="{Binding Cuota}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource Boton.Copiar}" Command="{Binding CopiarCuotaCommand}" Visibility="{Binding PuedeCopiar, Converter={StaticResource Visible}}"
+                                    ToolTip="Copia la cuota de la tarifa general al portapapeles" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0">
+                            <TextBlock Text="{Binding Recargo}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource Boton.Copiar}" Command="{Binding CopiarRecargoCommand}" Visibility="{Binding PuedeCopiar, Converter={StaticResource Visible}}"
+                                    ToolTip="Copia el recargo municipal al portapapeles" />
+                            <TextBlock Text="{Binding Total, StringFormat=' · {0}'}" VerticalAlignment="Center" FontWeight="Bold" Visibility="{Binding EsTotal, Converter={StaticResource Visible}}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Tarjeta}" Padding="14,10" VerticalAlignment="Top">
+              <StackPanel>
+                <TextBlock Text="Cómo se ha calculado" Style="{StaticResource Titulo.Tarjeta}" Margin="0,0,0,6" />
+                <ItemsControl ItemsSource="{Binding ComoSeHaCalculado}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="0,0,0,4">
+                        <TextBlock DockPanel.Dock="Left" Text="•" Margin="0,0,6,0" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

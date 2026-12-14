@@ -92,6 +92,11 @@ public static class Acciones
     /// </summary>
     public const string Certificados = "MODELOS.CERTIFICADOS";
     /// <summary>
+    /// Ver el informe Ventas › Impuesto turístico, exportarlo y marcar el semestre como presentado (facturacion/reservas/impuesto-turistico 2026-12-14):
+    /// sin grupos, quien puede ver los modelos tributarios.
+    /// </summary>
+    public const string ImpuestoTuristico = "MODELOS.IMPUESTO_TURISTICO";
+    /// <summary>
     /// Añadir, archivar, vincular, versionar y eliminar documentos en el gestor documental (documentos 2026-11-18). Verlos y abrirlos lo puede cualquiera;
     /// sin grupos asignados, cualquier operador (sin respaldo).
     /// </summary>
@@ -142,6 +147,8 @@ public static class Acciones
         ModelosPresentar => LiquidacionIva,
         // Los certificados salen de los modelos anuales y se envían a los terceros: mientras no tenga grupos, la tienen quienes pueden ver los modelos.
         Certificados => ModelosVer,
+        // El impuesto turístico se declara en un modelo (el 950 de la ATC): mientras no tenga grupos, lo tienen quienes pueden ver los modelos.
+        ImpuestoTuristico => ModelosVer,
         // Ver los modelos no cambia nada: sin grupos, cualquier operador (sin respaldo).
         _ => null
     };
