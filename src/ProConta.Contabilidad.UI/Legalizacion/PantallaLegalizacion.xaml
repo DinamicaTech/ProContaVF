@@ -13,6 +13,18 @@
       <MenuItem InputGestureText="{pc:Tecla Legalizacion.CopiarHuellaHex}" Header="Copiar la huella (hexadecimal)" Command="{Binding CopiarHuellaHexCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Copia la misma huella SHA-256 escrita en hexadecimal (64 caracteres), por si el programa de presentación la pide así" />
     </ContextMenu>
+    <ContextMenu x:Key="Menu.Acta">
+      <MenuItem InputGestureText="{pc:Tecla Legalizacion.AbrirActa}" Header="Abrir el acta" Command="{Binding AbrirActaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el PDF del acta elegida (la copia firmada si la tiene) con el visor de PDF de Windows" />
+      <MenuItem InputGestureText="{pc:Tecla Legalizacion.VerActa}" Header="Ver en Documentos" Command="{Binding VerActaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Datos maestros › Documentos con esta acta, para cambiar su fecha o su título, adjuntar la copia firmada o archivarla" />
+    </ContextMenu>
+    <Style x:Key="Fila.Acta" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding Motivo}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Entra}" Value="False"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
   </UserControl.Resources>
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
@@ -24,6 +36,10 @@
     <pc:Atajo Id="Legalizacion.Web" Command="{Binding WebCommand}" />
     <pc:Atajo Id="Legalizacion.Generar" Command="{Binding GenerarCommand}" />
     <pc:Atajo Id="Legalizacion.Carpeta" Command="{Binding CarpetaCommand}" />
+    <pc:Atajo Id="Legalizacion.AbrirActa" Command="{Binding AbrirActaCommand}" />
+    <pc:Atajo Id="Legalizacion.VerActa" Command="{Binding VerActaCommand}" />
+    <pc:Atajo Id="Legalizacion.AnadirActa" Command="{Binding AnadirActaCommand}" />
+    <pc:Atajo Id="Legalizacion.VistaPreviaActas" Command="{Binding VistaPreviaActasCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>
@@ -55,6 +71,11 @@
     <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="14,10,14,10" MaxWidth="1100" HorizontalAlignment="Left">
+          <!-- Resultado de la última generación: se queda hasta cambiar de ejercicio -->
+          <pc:Nota Tipo="Ok" Margin="0,0,0,10" Visibility="{Binding HayResultado, Converter={StaticResource Visible}}">
+            <TextBox Text="{Binding Resultado, Mode=OneWay}" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontWeight="SemiBold" TextWrapping="Wrap" Padding="0" />
+          </pc:Nota>
+
           <!-- Comprobaciones -->
           <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" />
           <pc:Nota Tipo="Info" Margin="0,0,0,12">
@@ -72,6 +93,34 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </pc:Nota>
+
+          <!-- Libro de actas: las que entran y las que se quedan fuera (contabilidad/procesos/libro-de-actas) -->
+          <DockPanel Margin="0,0,0,4">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Content="Añadir acta…" Style="{StaticResource Boton}" Command="{Binding AnadirActaCommand}" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="{pc:Tecla Legalizacion.AnadirActa, Texto='Elige el PDF firmado de un acta, indica la fecha de la junta y su título, y la guarda en Datos maestros › Documentos como Acta (el original no se mueve)'}" />
+              <Button Content="Vista previa" Style="{StaticResource Boton}" Command="{Binding VistaPreviaActasCommand}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="{pc:Tecla Legalizacion.VistaPreviaActas, Texto='Genera el libro de actas en una carpeta temporal y lo abre, para ver cómo quedará sin guardarlo en Legalización'}" />
+            </StackPanel>
+            <TextBlock Text="{Binding TituloActas}" Style="{StaticResource Texto.Seccion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Text="Las actas de Datos maestros › Documentos con fecha de junta del ejercicio entran por fecha; en gris, las que se quedan fuera y por qué (pasa el ratón por la fila)."
+                     Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,0,0,4" />
+          <DataGrid Style="{StaticResource Tabla}" ItemsSource="{Binding Actas}" SelectedItem="{Binding ActaSeleccionada}" IsReadOnly="True" AutoGenerateColumns="False"
+                    HeadersVisibility="Column" RowStyle="{StaticResource Fila.Acta}" SelectionMode="Single" ContextMenu="{StaticResource Menu.Acta}"
+                    Visibility="{Binding HayActas, Converter={StaticResource Visible}}" Margin="0,0,0,12" AutomationProperties.Name="Actas del libro de actas">
+            <DataGrid.InputBindings>
+              <MouseBinding Gesture="LeftDoubleClick" Command="{Binding AbrirActaCommand}" />
+            </DataGrid.InputBindings>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Nº" Binding="{Binding Numero}" Width="40" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Fecha de la junta" Binding="{Binding Fecha}" Width="120" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Acta" Binding="{Binding Titulo}" Width="*" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Firma" Binding="{Binding Firma}" Width="80" ElementStyle="{StaticResource Texto.Celda}" />
+              <DataGridTextColumn Header="Páginas" Binding="{Binding Paginas}" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+              <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="120" ElementStyle="{StaticResource Texto.Celda}" />
+            </DataGrid.Columns>
+          </DataGrid>
 
           <!-- Qué contiene cada libro -->
           <TextBlock Text="Qué se genera" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />

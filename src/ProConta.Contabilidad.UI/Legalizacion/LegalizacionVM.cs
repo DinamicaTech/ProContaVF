@@ -22,6 +22,26 @@ public sealed record ContextoLegalizacion(ServicioLegalizacion Servicio, Context
     public Action<string>? Abrir { get; init; }
     public Action? AbrirCierre { get; init; }
     public Action? AbrirCuentasAnuales { get; init; }
+    /// <summary>«Añadir acta…»: pide el PDF firmado, la fecha de la junta y el título y lo archiva como Acta; true si se ha añadido. Recibe el ejercicio elegido.</summary>
+    public Func<int, Task<bool>>? AnadirActa { get; init; }
+    /// <summary>«Vista previa del libro de actas»: genera el PDF en una carpeta temporal y lo abre, sin guardarlo en Legalización.</summary>
+    public Func<DatosLegalizacion, Task>? VistaPreviaActas { get; init; }
+    /// <summary>Abre Datos maestros › Documentos con el documento elegido (Id, si está por clasificar).</summary>
+    public Action<int, bool>? VerDocumento { get; init; }
+}
+
+/// <summary>Una fila de la tabla «Libro de actas»: las que entran, numeradas, y las que se quedan fuera, en gris y con el motivo.</summary>
+public sealed record FilaActaVM(FilaActaLibro F)
+{
+    public string Numero => F.Numero?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    public string Fecha => F.Acta.Fecha?.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "sin fecha";
+    public string Titulo => F.Acta.Titulo;
+    public string Firma => F.Acta.Firmada ? "Firmada" : "Sin firma";
+    public string Paginas => F.Acta.Paginas?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    public string Estado => F.Estado;
+    public string Motivo => F.Motivo;
+    public bool Entra => F.Entra;
+    public bool HayFichero => F.Acta.Existe;
 }
 
 /// <summary>Una comprobación en pantalla.</summary>
@@ -64,6 +84,9 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
     private bool _cargandoEjercicios;
     private IReadOnlyList<FicheroVM> _ficheros = [];
     private FicheroVM? _seleccionado;
+    private IReadOnlyList<FilaActaVM> _actas = [];
+    private FilaActaVM? _actaSeleccionada;
+    private string _resultado = "";
 
     public LegalizacionVM(ContextoLegalizacion ctx, Action? alCerrar = null)
     {
@@ -78,6 +101,13 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         CopiarHuellaHexCommand = new ComandoDelegado(() => Copiar(_seleccionado!.HuellaHex, $"Huella hexadecimal de {_seleccionado.Nombre} copiada."), () => _seleccionado is not null);
         CierreCommand = new ComandoDelegado(() => _ctx.AbrirCierre?.Invoke(), () => _ctx.AbrirCierre is not null);
         CuentasCommand = new ComandoDelegado(() => _ctx.AbrirCuentasAnuales?.Invoke(), () => _ctx.AbrirCuentasAnuales is not null);
+        AnadirActaCommand = new ComandoDelegado(() => _ = AnadirActaAsync(), () => !_ocupado && _ejercicio is not null && _ctx.AnadirActa is not null);
+        VistaPreviaActasCommand = new ComandoDelegado(() => _ = VistaPreviaAsync(),
+            () => !_ocupado && _ctx.VistaPreviaActas is not null && _datos?.Actas is { SePuedeGenerar: true });
+        AbrirActaCommand = new ComandoDelegado(() => _ctx.Abrir?.Invoke(_actaSeleccionada!.F.Acta.Ruta),
+            () => _ctx.Abrir is not null && _actaSeleccionada is { HayFichero: true });
+        VerActaCommand = new ComandoDelegado(() => _ctx.VerDocumento?.Invoke(_actaSeleccionada!.F.Acta.IdDocumento, _actaSeleccionada.F.Acta.PorClasificar),
+            () => _ctx.VerDocumento is not null && _actaSeleccionada is not null);
     }
 
     // ---------- pestaña ----------
@@ -102,6 +132,10 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
     public ICommand CopiarHuellaHexCommand { get; }
     public ICommand CierreCommand { get; }
     public ICommand CuentasCommand { get; }
+    public ICommand AnadirActaCommand { get; }
+    public ICommand VistaPreviaActasCommand { get; }
+    public ICommand AbrirActaCommand { get; }
+    public ICommand VerActaCommand { get; }
 
     // ---------- estado ----------
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
@@ -174,6 +208,30 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
 
     public FicheroVM? Seleccionado { get => _seleccionado; set { if (Fijar(ref _seleccionado, value)) CommandManager.InvalidateRequerySuggested(); } }
 
+    // ---------- libro de actas ----------
+
+    /// <summary>Las actas del libro y las que se quedan fuera (contabilidad/procesos/libro-de-actas 2026-12-13 19:30).</summary>
+    public IReadOnlyList<FilaActaVM> Actas { get => _actas; private set { if (Fijar(ref _actas, value)) Avisar(nameof(HayActas)); } }
+    public bool HayActas => _actas.Count > 0;
+    public FilaActaVM? ActaSeleccionada { get => _actaSeleccionada; set { if (Fijar(ref _actaSeleccionada, value)) CommandManager.InvalidateRequerySuggested(); } }
+
+    /// <summary>Lo que dice el apartado del libro de actas: cuántas entran y cuántas páginas, o que no se genera.</summary>
+    public string TituloActas
+    {
+        get
+        {
+            var anio = _datos?.Ejercicio ?? _ejercicio?.Ejercicio;
+            if (_datos?.Actas is not { } libro) return $"Libro de actas {anio}";
+            if (libro.Actas.Count == 0) return $"Libro de actas {anio}: este ejercicio no tiene actas, así que el libro de actas no se genera";
+            var paginas = libro.Paginas is { } p ? $", {p} {(p == 1 ? "página" : "páginas")} de actas más la portada" : "";
+            return $"Libro de actas {anio}: {(libro.Actas.Count == 1 ? "entra 1 acta" : $"entran {libro.Actas.Count} actas")}{paginas}";
+        }
+    }
+
+    /// <summary>Resultado de la última generación, que se queda en pantalla hasta cambiar de ejercicio.</summary>
+    public string Resultado { get => _resultado; private set { if (Fijar(ref _resultado, value)) Avisar(nameof(HayResultado)); } }
+    public bool HayResultado => _resultado.Length > 0;
+
     // ---------- carga ----------
     public async Task CargarAsync()
     {
@@ -207,7 +265,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         Ocupado = true;
         try
         {
-            if (_ficheros.Count > 0 && _datos?.Ejercicio != e.Ejercicio) Ficheros = [];
+            if (_datos?.Ejercicio != e.Ejercicio) { Ficheros = []; Resultado = ""; }
             var datos = await Task.Run(() => _ctx.Servicio.ReunirAsync(new ContextoSociedadEjercicio(_ctx.Trabajo.IdSociedad, e.IdSociedadEjercicio, e.Ejercicio)));
             Mostrar(datos);
             Estado = EstadoVista.Contenido;
@@ -229,7 +287,9 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         _datos = datos;
         Comprobaciones = datos.Comprobaciones.OrderBy(c => c.Gravedad switch { GravedadLegalizacion.Error => 0, GravedadLegalizacion.Aviso => 1, _ => 2 })
             .Select(c => new ComprobacionLegalizacionVM(c)).ToList();
-        Avisar(nameof(Datos), nameof(Comprobaciones), nameof(Resumen), nameof(ClaseResumen), nameof(Subtitulo), nameof(TextoGenerar), nameof(Pasos));
+        Actas = datos.Actas?.Filas.Select(f => new FilaActaVM(f)).ToList() ?? [];
+        ActaSeleccionada = _actas.FirstOrDefault();
+        Avisar(nameof(Datos), nameof(Comprobaciones), nameof(Resumen), nameof(ClaseResumen), nameof(Subtitulo), nameof(TextoGenerar), nameof(Pasos), nameof(TituloActas));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -246,11 +306,47 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         Ocupado = true;
         try
         {
-            if (await _ctx.Generar(_datos) is { } ficheros) MostrarFicheros(ficheros);
+            if (await _ctx.Generar(_datos) is { } ficheros)
+            {
+                MostrarFicheros(ficheros);
+                Resultado = LibroActasReglas.Resultado(_datos.Ejercicio, _datos.Actas, ficheros.Select(f => f.Fichero.Nombre).ToList(),
+                    ficheros.Count > 0 ? System.IO.Path.GetDirectoryName(ficheros[0].Ruta) ?? "" : "");
+            }
         }
         catch (Exception ex)
         {
             _ctx.Avisar(FallosLectura.Fichero(ex, "generar los libros", "vuelve a pulsar «Generar los libros»"));
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    private async Task AnadirActaAsync()
+    {
+        if (_ejercicio is not { } e || _ctx.AnadirActa is null) return;
+        try
+        {
+            if (await _ctx.AnadirActa(e.Ejercicio)) await ReunirAsync();
+        }
+        catch (Exception ex)
+        {
+            _ctx.Avisar(FallosLectura.Fichero(ex, "añadir el acta", "vuelve a pulsar «Añadir acta…»"));
+        }
+    }
+
+    private async Task VistaPreviaAsync()
+    {
+        if (_datos is null || _ctx.VistaPreviaActas is null) return;
+        Ocupado = true;
+        try
+        {
+            await _ctx.VistaPreviaActas(_datos);
+        }
+        catch (Exception ex)
+        {
+            _ctx.Avisar(FallosLectura.Fichero(ex, "preparar la vista previa del libro de actas", "vuelve a pulsar «Vista previa»"));
         }
         finally
         {

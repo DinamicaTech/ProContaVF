@@ -16,8 +16,8 @@ public sealed class LibroActasTests
     private static DocumentoListado D(int id, string origen, DateTime? fecha, VersionDocumento vigente, string estado = EstadosDocumento.Archivado) =>
         new(id, "S1", "ACTA", "Acta", $"Acta {id}", fecha, fecha?.Year, estado, origen, null, Confianza.Alta, "", new DateTime(2026, 1, 1), vigente, 1, []);
 
-    private static ActaDocumento A(int id, DateTime? fecha, bool porClasificar = false, bool firmada = true, bool existe = true) =>
-        new(id, $"Acta {id}", fecha, porClasificar, $@"C:\Docs\acta{id}.pdf", firmada, existe);
+    private static ActaDocumento A(int id, DateTime? fecha, bool porClasificar = false, bool firmada = true, bool existe = true, int? paginas = null) =>
+        new(id, $"Acta {id}", fecha, porClasificar, $@"C:\Docs\acta{id}.pdf", firmada, existe, paginas);
 
     [Fact]
     public void Del_acta_generada_por_el_programa_se_usa_la_version_firmada()
@@ -93,5 +93,48 @@ public sealed class LibroActasTests
         Assert.Contains(c, x => x.Gravedad == GravedadLegalizacion.Aviso && x.Titulo == "Un acta va sin la copia firmada" && x.Detalle.Contains("Acta 1"));
         Assert.Contains(c, x => x.Gravedad == GravedadLegalizacion.Error && x.Titulo == "No encuentro el fichero de un acta" && x.Detalle.Contains(@"C:\Docs\acta2.pdf"));
         Assert.All(c, x => Assert.False(string.IsNullOrWhiteSpace(x.Gravedad == GravedadLegalizacion.Correcta ? "ok" : x.QueHacer)));
+    }
+
+    [Fact]
+    public void La_tabla_enseña_las_que_entran_numeradas_y_las_que_quedan_fuera_con_el_motivo()
+    {
+        var libro = LibroActasReglas.Libro(2025,
+        [
+            A(1, new DateTime(2025, 7, 30), paginas: 2),
+            A(2, new DateTime(2025, 4, 30), firmada: false, paginas: 3),
+            A(3, new DateTime(2026, 12, 4)),                 // ejercicio siguiente: se enseña
+            A(4, new DateTime(2023, 5, 1)),                  // lejano: no se enseña
+            A(5, null),
+            A(6, new DateTime(2025, 6, 1), porClasificar: true),
+        ]);
+        var filas = libro.Filas;
+
+        Assert.Equal([2, 1, 6, 5, 3], filas.Select(f => f.Acta.IdDocumento));
+        Assert.Equal([1, 2], filas.Where(f => f.Entra).Select(f => f.Numero!.Value));
+        Assert.Equal(["Sin firma", "Entra", "Por clasificar", "Sin fecha", "Otro ejercicio"], filas.Select(f => f.Estado));
+        Assert.Contains("va al libro de 2026", filas[^1].Motivo);
+        Assert.Equal(5, libro.Paginas);
+    }
+
+    [Fact]
+    public void El_resultado_dice_cuantos_libros_y_por_que_falta_el_de_actas()
+    {
+        var sinActas = LibroActasReglas.Libro(2025, []);
+        var conActas = LibroActasReglas.Libro(2025, [A(1, new DateTime(2025, 4, 30))]);
+        var faltaFichero = LibroActasReglas.Libro(2025, [A(1, new DateTime(2025, 4, 30), existe: false)]);
+        string[] dos = ["DIARIO_001.pdf", "INV_CUEN_001.pdf"];
+
+        Assert.Equal(@"Generados 2 de 3 libros de 2025 en C:\L. Falta el libro de actas porque no hay actas con fecha de 2025: añádelas con «Añadir acta…» y vuelve a generar.",
+            LibroActasReglas.Resultado(2025, sinActas, dos, @"C:\L"));
+        Assert.Equal(@"Generados 3 de 3 libros de 2025 en C:\L.", LibroActasReglas.Resultado(2025, conActas, [.. dos, "ACTASCON_001.pdf"], @"C:\L"));
+        Assert.Contains("no encuentro el fichero", LibroActasReglas.Resultado(2025, faltaFichero, dos, @"C:\L"));
+        Assert.Equal(@"Generados 2 de 2 libros de 2025 en C:\L.", LibroActasReglas.Resultado(2025, null, dos, @"C:\L"));
+    }
+
+    [Fact]
+    public void El_acta_añadida_a_mano_va_a_la_carpeta_de_su_año_con_un_titulo_propuesto()
+    {
+        Assert.Equal(System.IO.Path.Combine("2025", "Actas"), LibroActasReglas.Subcarpeta(new DateTime(2025, 7, 30)));
+        Assert.Equal("Acta de la junta general de 30-07-2025", LibroActasReglas.TituloPropuesto(new DateTime(2025, 7, 30)));
     }
 }
