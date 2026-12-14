@@ -238,8 +238,8 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
     public string Explicacion => Tipo switch
     {
         TipoCertificado.Operaciones347 => "Sirve para contrastar los importes con cada cliente o proveedor antes de presentar el 347: el correo les pide que confirmen o indiquen su cifra.",
-        TipoCertificado.Inquilinos => "No es un certificado: es la relación de las facturas de alquiler emitidas al inquilino en el año, con la retención que lleva cada una. " +
-            "Recoge lo facturado, no lo cobrado. Solo entran las actividades marcadas para ello en Catálogos › Actividades (IVA)" + ActividadesMarcadas + ".",
+        TipoCertificado.Inquilinos => "No es un certificado: es la relación de las facturas de alquiler con retención emitidas al inquilino en el año, con la retenida en cada una; " +
+            "las que no llevan retención no entran. Recoge lo facturado, no lo cobrado. Solo entran las actividades marcadas para ello en Catálogos › Actividades (IVA)" + ActividadesMarcadas + ".",
         _ => "",
     };
     public bool HayExplicacion => Explicacion.Length > 0;
@@ -570,7 +570,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         var d = fila.Calculado.Definicion;
         var detalle = d.Modelo is { } m
             ? $"El documento no calcula nada por su cuenta: usa los mismos importes que el modelo {m}, que se puede abrir para ver el registro de este tercero."
-            : "El documento no calcula nada por su cuenta: suma las facturas de venta de las actividades marcadas, las mismas que se ven en la pestaña Ventas de la ficha del tercero.";
+            : "El documento no calcula nada por su cuenta: suma las facturas de venta con retención de las actividades marcadas, las mismas que se ven en la pestaña Ventas de la ficha del tercero.";
         var puedeAbrir = d.Modelo is not null ? _ctx.AbrirModelo is not null : fila.Calculado.IdTercero is not null && _ctx.AbrirFicha is not null;
         var r = _dialogos.Preguntar("De dónde salen los importes", $"{fila.Tercero} · {d.Nombre}. {d.Origen}", [detalle],
             puedeAbrir

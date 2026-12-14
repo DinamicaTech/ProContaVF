@@ -169,6 +169,7 @@ public sealed class CertificadosAccessTests : IDisposable
             var i1 = await Inquilino("Inquilino Uno", "B87654323", 9401, "uno@ejemplo.test");
             var i2 = await Inquilino("Inquilino Dos", "A58818501", 9402, "dos@ejemplo.test");
             var i3 = await Inquilino("Inquilino Tres", "B66000061", 9403, null);
+            await Inquilino("Inquilino Cuatro", "B61000004", 9404, "cuatro@ejemplo.test");
             async Task<int> Factura(string numero, int cliente, byte estado, decimal b, decimal iva, decimal ret, params (decimal Base, decimal Iva, int Centro)[] lineas)
             {
                 await s.EjecutarAsync("INSERT INTO Facturas (IdSociedadEjercicio, IdSerie, NumeroFactura, IdCliente, Nombre, Descripcion, EstadoFactura, TipoFactura, FechaCreacion, FechaFactura, " +
@@ -187,19 +188,23 @@ public sealed class CertificadosAccessTests : IDisposable
             await Factura("F2026-4", 9401, 3, 700m, 147m, 133m, (700m, 147m, cLocales));
             await Factura("F2026-5", 9402, 1, 400m, 84m, 76m, (400m, 84m, cLocales));
             await Factura("F2026-6", 9403, 1, 300m, 63m, 57m, (300m, 63m, cLocales));
+            // Sin retención (p. ej. la repercusión de unas obras): no entran, y un inquilino que solo tiene de estas no sale.
+            await Factura("F2026-7", 9401, 1, 600m, 126m, 0m, (600m, 126m, cLocales));
+            await Factura("F2026-8", 9404, 1, 500m, 105m, 0m, (500m, 105m, cLocales));
             return (i1, i2, i3, f1);
         });
     }
 
     [Fact]
-    public async Task LaRelacionDelInquilinoSumaSusFacturasDeAlquilerDeLasActividadesMarcadas()
+    public async Task LaRelacionDelInquilinoSumaSusFacturasConRetencionDeLasActividadesMarcadas()
     {
         var (i1, _, _, _) = await InquilinosAsync();
         var lista = await Servicio(new DateTime(2026, 12, 13)).ListarAsync(_ctx);
         var relaciones = lista.Filas.Where(f => f.Tipo == TipoCertificado.Inquilinos).ToList();
         Assert.Equal(3, relaciones.Count);
         var uno = Assert.Single(relaciones, f => f.Calculado.IdTercero == i1).Calculado;
-        // F1 entera y la mitad de Locales de F2 (centro hijo sin actividad propia): base 500, su IVA 105 y la mitad de la retención; ni F3 (Viviendas) ni F4 (borrador).
+        // F1 entera y la mitad de Locales de F2 (centro hijo sin actividad propia): base 500, su IVA 105 y la mitad de la retención; ni F3 (Viviendas), ni F4 (borrador),
+        // ni F7 (sin retención); el inquilino Cuatro, que solo tiene F8 sin retención, no sale.
         Assert.Equal(["F2026-1", "F2026-2"], uno.Facturas.Select(f => f.Numero));
         Assert.Equal((1500m, 190m + 47.50m), (uno.Importe, uno.Retencion!.Value));
         Assert.Equal(105m, uno.Facturas[1].Iva);

@@ -308,6 +308,8 @@ public sealed class ServicioCertificados
                 var ret = f.Base == 0m ? 0m : decimal.Round(f.Retencion * b / f.Base, 2, MidpointRounding.AwayFromZero);
                 fi = new FacturaInquilino(f.IdFactura, f.Numero, f.Fecha, suyas[0].DescripcionLinea ?? f.Descripcion ?? "", b, iva, ret);
             }
+            // Solo las facturas que llevan retención (propietario 2026-12-14 08:26): es la relación de lo retenido al inquilino.
+            if (fi.Retencion == 0m) continue;
             var t = f.IdTercero is int it ? porId.GetValueOrDefault(it) : null;
             var nif = t?.Nif ?? Modelo347.Nif(f.Cif);
             t ??= terceros.GetValueOrDefault(nif);

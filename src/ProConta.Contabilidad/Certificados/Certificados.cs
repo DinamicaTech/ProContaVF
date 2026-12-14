@@ -19,7 +19,7 @@ public enum TipoCertificado : byte
     Dividendos = 3,
     /// <summary>Retenciones sobre alquileres que paga la sociedad: el registro del 180 de cada arrendador.</summary>
     Alquileres = 4,
-    /// <summary>Relación de las facturas de alquiler emitidas a cada inquilino (lo facturado, con la retención de cada una); no es un certificado.</summary>
+    /// <summary>Relación de las facturas de alquiler con retención emitidas a cada inquilino (lo facturado, con la retención de cada una); no es un certificado.</summary>
     Inquilinos = 5,
     /// <summary>Operaciones con terceros: el registro del 347, para que el tercero lo contraste antes de presentarlo.</summary>
     Operaciones347 = 6,
@@ -57,8 +57,8 @@ public sealed record DefinicionCertificado(TipoCertificado Tipo, string Nombre, 
             "El registro del modelo 180 de este arrendador: sus facturas de alquiler recibidas en el año.", "Certificado retenciones alquiler"),
         new(TipoCertificado.Inquilinos, "Alquileres facturados a inquilinos", "Relación de facturas con lo retenido; no es un certificado", null, "Relación de facturas de alquiler",
             "Relación de facturas de alquiler", "Base facturada", "Retenido en factura",
-            "Las facturas de venta validadas emitidas a este inquilino con fecha del año, de las actividades marcadas en Catálogos › Actividades (IVA) " +
-            "(lo facturado, no lo cobrado).", "Relacion facturas alquiler"),
+            "Las facturas de venta validadas con retención emitidas a este inquilino con fecha del año, de las actividades marcadas en Catálogos › Actividades (IVA) " +
+            "(lo facturado, no lo cobrado); las que no llevan retención no entran.", "Relacion facturas alquiler"),
         new(TipoCertificado.Operaciones347, "Operaciones con terceros", "Clientes y proveedores de más de 3.005,06 €, para contrastar", "347", "Operaciones con terceros (347)",
             "Operaciones con terceros (modelo 347)", "Importe anual", null,
             "El registro del modelo 347 de este tercero: sus facturas del año por trimestre, IVA incluido.", "Operaciones 347"),
@@ -67,7 +67,7 @@ public sealed record DefinicionCertificado(TipoCertificado Tipo, string Nombre, 
     public static DefinicionCertificado De(TipoCertificado tipo) => Todas.First(d => d.Tipo == tipo);
 
     /// <summary>Lo que dice el pie de la tabla bajo el total del tipo.</summary>
-    public string NotaTotal => Modelo is null ? "Suma de las facturas de alquiler del año" : $"Debe coincidir con el modelo {Modelo}";
+    public string NotaTotal => Modelo is null ? "Suma de las facturas con retención del año" : $"Debe coincidir con el modelo {Modelo}";
 }
 
 /// <summary>Una línea del cuadro del documento: el concepto, su importe y su retención (null en el 347).</summary>
@@ -210,7 +210,7 @@ public static class DocumentoCertificado
 
     private static void Relacion(StringBuilder sb, Certificado c, int ejercicio)
     {
-        sb.Append($"<p>Relación de las facturas de alquiler emitidas en el ejercicio {ejercicio}, con la retención que lleva cada una:</p>");
+        sb.Append($"<p>Relación de las facturas de alquiler emitidas en el ejercicio {ejercicio} que llevan retención, con la retenida en cada una:</p>");
         // Compacta y con el concepto en una línea, para que un inquilino de todo el año (24 facturas o más) quepa en una página.
         sb.Append("<table class=\"cuadro facturas\"><colgroup><col style=\"width:11%\"><col style=\"width:12%\"><col><col style=\"width:13%\"><col style=\"width:11%\"><col style=\"width:12%\"><col style=\"width:13%\"></colgroup>" +
             "<tr><th>Factura</th><th>Fecha</th><th>Concepto</th><th class=\"n\">Base</th><th class=\"n\">IVA</th><th class=\"n\">Retención</th><th class=\"n\">Total</th></tr>");
