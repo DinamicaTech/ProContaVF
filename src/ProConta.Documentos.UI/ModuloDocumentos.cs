@@ -73,7 +73,9 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
     internal IDialogosDocumentos Dialogos => dialogos;
 
     /// <summary>Abre (o activa) la pantalla Documentos; con <paramref name="bandeja"/>, en «Por clasificar».</summary>
-    public void Abrir(bool bandeja = false)
+    public void Abrir(bool bandeja = false) => Abrir(bandeja, null, null);
+
+    private void Abrir(bool bandeja, int? enfocar, string? buscar)
     {
         if (_pantalla is null)
         {
@@ -82,14 +84,35 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
         }
         else anfitrion.Activar(_pantalla);
         if (bandeja) _pantalla.VerBandeja = true;
+        // El documento a enfocar se fija antes de cargar: la carga lo lee al empezar (antes se fijaba después y, con la pantalla ya abierta, se perdía).
+        if (enfocar is int id) _pantalla.Enfocar(id, buscar);
         _ = _pantalla.CargarAsync();
     }
 
     /// <summary>Abre la pantalla con un documento a la vista (desde el panel de una ficha).</summary>
-    public void AbrirDocumento(int idDocumento, bool porClasificar)
+    public void AbrirDocumento(int idDocumento, bool porClasificar) => Abrir(porClasificar, idDocumento, null);
+
+    /// <summary>
+    /// Abre la pantalla con ese documento elegido y su título en el buscador, para que en la lista solo se vea él; borrando el buscador vuelve la lista
+    /// entera (contabilidad/procesos/libro-de-actas 2026-12-14 «Ver en Documentos»).
+    /// </summary>
+    public void AbrirSoloDocumento(int idDocumento, bool porClasificar, string titulo) => Abrir(porClasificar, idDocumento, titulo);
+
+    /// <summary>
+    /// Elimina esos documentos con la misma confirmación que la pantalla Documentos (vínculos, justificantes de la AEAT, papelera de Windows);
+    /// true si se han eliminado. Lo usa la tabla de actas de Legalización de libros.
+    /// </summary>
+    public async Task<bool> EliminarDocumentosAsync(IReadOnlyList<int> ids)
     {
-        Abrir(porClasificar);
-        _pantalla!.Enfocar(idDocumento);
+        var filas = new List<FilaDocumentoVM>();
+        foreach (var id in ids.Distinct())
+            if (await contexto.Servicio.LeerAsync(id) is { } d) filas.Add(new FilaDocumentoVM(d, () => { }));
+        if (filas.Count == 0)
+        {
+            dialogos.Error("No se ha eliminado", "Esos documentos ya no están en el gestor documental: puede que los haya eliminado otra pantalla. Pulsa Actualizar para ver la lista al día.");
+            return false;
+        }
+        return await new AccionesDocumentos(this).EliminarAsync(filas, null);
     }
 
     internal void PantallaCerrada() => _pantalla = null;

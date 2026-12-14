@@ -26,8 +26,10 @@ public sealed record ContextoLegalizacion(ServicioLegalizacion Servicio, Context
     public Func<int, Task<bool>>? AnadirActa { get; init; }
     /// <summary>«Vista previa del libro de actas»: genera el PDF en una carpeta temporal y lo abre, sin guardarlo en Legalización.</summary>
     public Func<DatosLegalizacion, Task>? VistaPreviaActas { get; init; }
-    /// <summary>Abre Datos maestros › Documentos con el documento elegido (Id, si está por clasificar).</summary>
-    public Action<int, bool>? VerDocumento { get; init; }
+    /// <summary>Abre Datos maestros › Documentos con el documento elegido (Id, si está por clasificar y título, que se pone en el buscador para que se vea solo él).</summary>
+    public Action<int, bool, string>? VerDocumento { get; init; }
+    /// <summary>«Eliminar acta…»: elimina esos documentos del gestor documental con su confirmación; true si se han eliminado (contabilidad/procesos/libro-de-actas 2026-12-14).</summary>
+    public Func<IReadOnlyList<int>, Task<bool>>? EliminarDocumentos { get; init; }
 }
 
 /// <summary>Una fila de la tabla «Libro de actas»: las que entran, numeradas, y las que se quedan fuera, en gris y con el motivo.</summary>
@@ -86,6 +88,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
     private FicheroVM? _seleccionado;
     private IReadOnlyList<FilaActaVM> _actas = [];
     private FilaActaVM? _actaSeleccionada;
+    private IReadOnlyList<FilaActaVM> _actasSeleccionadas = [];
     private string _resultado = "";
 
     public LegalizacionVM(ContextoLegalizacion ctx, Action? alCerrar = null)
@@ -106,8 +109,9 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
             () => !_ocupado && _ctx.VistaPreviaActas is not null && _datos?.Actas is { SePuedeGenerar: true });
         AbrirActaCommand = new ComandoDelegado(() => _ctx.Abrir?.Invoke(_actaSeleccionada!.F.Acta.Ruta),
             () => _ctx.Abrir is not null && _actaSeleccionada is { HayFichero: true });
-        VerActaCommand = new ComandoDelegado(() => _ctx.VerDocumento?.Invoke(_actaSeleccionada!.F.Acta.IdDocumento, _actaSeleccionada.F.Acta.PorClasificar),
+        VerActaCommand = new ComandoDelegado(() => _ctx.VerDocumento?.Invoke(_actaSeleccionada!.F.Acta.IdDocumento, _actaSeleccionada.F.Acta.PorClasificar, _actaSeleccionada.F.Acta.Titulo),
             () => _ctx.VerDocumento is not null && _actaSeleccionada is not null);
+        EliminarActaCommand = new ComandoDelegado(() => _ = EliminarActasAsync(), () => !_ocupado && _ctx.EliminarDocumentos is not null && ParaEliminar.Count > 0);
     }
 
     // ---------- pestaña ----------
@@ -136,6 +140,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
     public ICommand VistaPreviaActasCommand { get; }
     public ICommand AbrirActaCommand { get; }
     public ICommand VerActaCommand { get; }
+    public ICommand EliminarActaCommand { get; }
 
     // ---------- estado ----------
     public EstadoVista Estado { get => _estado; private set => Fijar(ref _estado, value); }
@@ -215,6 +220,18 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
     public bool HayActas => _actas.Count > 0;
     public FilaActaVM? ActaSeleccionada { get => _actaSeleccionada; set { if (Fijar(ref _actaSeleccionada, value)) CommandManager.InvalidateRequerySuggested(); } }
 
+    /// <summary>Las filas elegidas en la tabla (selección normal de Windows); la vista la pone al cambiar la selección.</summary>
+    public IReadOnlyList<FilaActaVM> ActasSeleccionadas
+    {
+        get => _actasSeleccionadas;
+        set { _actasSeleccionadas = value ?? []; Avisar(nameof(TextoEliminarActa)); CommandManager.InvalidateRequerySuggested(); }
+    }
+
+    /// <summary>Lo que borra «Eliminar acta…»: las elegidas o, sin selección múltiple, la fila actual.</summary>
+    private IReadOnlyList<FilaActaVM> ParaEliminar => _actasSeleccionadas.Count > 0 ? _actasSeleccionadas : _actaSeleccionada is { } a ? [a] : [];
+
+    public string TextoEliminarActa => ParaEliminar.Count > 1 ? $"Eliminar {ParaEliminar.Count} actas…" : "Eliminar acta…";
+
     /// <summary>Lo que dice el apartado del libro de actas: cuántas entran y cuántas páginas, o que no se genera.</summary>
     public string TituloActas
     {
@@ -289,6 +306,7 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
             .Select(c => new ComprobacionLegalizacionVM(c)).ToList();
         Actas = datos.Actas?.Filas.Select(f => new FilaActaVM(f)).ToList() ?? [];
         ActaSeleccionada = _actas.FirstOrDefault();
+        ActasSeleccionadas = [];
         Avisar(nameof(Datos), nameof(Comprobaciones), nameof(Resumen), nameof(ClaseResumen), nameof(Subtitulo), nameof(TextoGenerar), nameof(Pasos), nameof(TituloActas));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -333,6 +351,19 @@ public sealed class LegalizacionVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex)
         {
             _ctx.Avisar(FallosLectura.Fichero(ex, "añadir el acta", "vuelve a pulsar «Añadir acta…»"));
+        }
+    }
+
+    private async Task EliminarActasAsync()
+    {
+        if (_ctx.EliminarDocumentos is null || ParaEliminar is not { Count: > 0 } filas) return;
+        try
+        {
+            if (await _ctx.EliminarDocumentos(filas.Select(f => f.F.Acta.IdDocumento).ToList())) await ReunirAsync();
+        }
+        catch (Exception ex)
+        {
+            _ctx.Avisar(FallosLectura.Fichero(ex, "eliminar el acta", "pulsa Actualizar para ver qué actas quedan y vuelve a intentarlo"));
         }
     }
 

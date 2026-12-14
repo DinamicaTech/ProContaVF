@@ -41,6 +41,7 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<VersionDocumento> _versiones = [];
     private string? _raiz;
     private int? _enfocar;
+    private string? _buscarAlEnfocar;
 
     internal PantallaDocumentosVM(ModuloDocumentos modulo)
     {
@@ -196,8 +197,12 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         catch (Exception) { Versiones = []; }
     }
 
-    /// <summary>Al abrir desde el panel de una ficha: deja ese documento a la vista.</summary>
-    internal void Enfocar(int idDocumento) => _enfocar = idDocumento;
+    /// <summary>Al abrir desde el panel de una ficha: deja ese documento a la vista. Con <paramref name="buscar"/>, lo deja además en el buscador, para que la lista enseñe solo ese documento.</summary>
+    internal void Enfocar(int idDocumento, string? buscar = null)
+    {
+        _enfocar = idDocumento;
+        _buscarAlEnfocar = buscar;
+    }
 
     // ---------- carga ----------
     public async Task CargarAsync()
@@ -209,7 +214,6 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
             Ocupado = true;
             var servicio = _modulo.Contexto.Servicio;
             var marcados = _bandeja.Concat(_archivo).Where(f => f.Marcado).Select(f => f.Id).ToHashSet();
-            var actual = _enfocar ?? _actual?.Id;
             _raiz = await servicio.RaizAsync(_modulo.Contexto.IdSociedad);
             if (_tipos.Count == 0) _tipos = await servicio.TiposAsync();
             var bandeja = await servicio.ListarAsync(_modulo.Contexto.IdSociedad, EstadosDocumento.PorClasificar);
@@ -218,14 +222,17 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
             _bandeja = bandeja.OrderBy(d => d.FechaAlta).ThenBy(d => d.IdDocumento).Select(d => Fila(d, marcados)).ToList();
             _archivo = archivo.Select(d => Fila(d, marcados)).ToList();
             foreach (var f in _bandeja) f.Cambiado += FilaCambiada;
+            // Se mira después de leer: si «Ver en Documentos» llega con una carga ya en marcha, esta misma carga lo enseña.
+            var actual = _enfocar ?? _actual?.Id;
             if (_enfocar is int e)
             {
                 VerBandeja = _bandeja.Any(f => f.Id == e);
                 _filtroTipo = TodosLosTipos;
                 _filtroAnio = "";
-                _busqueda = "";
+                _busqueda = _buscarAlEnfocar ?? "";
                 Avisar(nameof(FiltroTipo), nameof(FiltroAnio), nameof(Busqueda));
                 _enfocar = null;
+                _buscarAlEnfocar = null;
             }
             Avisar(nameof(Subtitulo), nameof(AyudaSubtitulo), nameof(OpcionesTipo), nameof(OpcionesAnio), nameof(TiposManuales), nameof(NumeroBandeja));
             Filtrar();
