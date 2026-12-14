@@ -1,0 +1,246 @@
+<UserControl x:Class="ProConta.Contabilidad.UI.Certificados.PantallaCertificados"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="{StaticResource Pincel.Fondo}">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+
+    <!-- Estado de cada documento (los colores de la maqueta): sin generar gris, borrador y desactualizado ámbar, definitivo verde -->
+    <Style x:Key="Pastilla.Estado" TargetType="Border">
+      <Setter Property="CornerRadius" Value="{StaticResource Radio.Pastilla}" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="DEFINITIVO"><Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="BORRADOR"><Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="DESACTUALIZADO"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Texto.Estado" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="DEFINITIVO"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="BORRADOR"><Setter Property="Foreground" Value="{StaticResource Pincel.Aviso}" /></DataTrigger>
+        <DataTrigger Binding="{Binding ClaseEstado}" Value="DESACTUALIZADO"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Contador" TargetType="Border">
+      <Setter Property="CornerRadius" Value="{StaticResource Radio.Pastilla}" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="MinWidth" Value="22" />
+    </Style>
+    <!-- Filas con dos líneas (el tercero y debajo su detalle) -->
+    <Style x:Key="Fila.DosLineas" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="Height" Value="40" />
+    </Style>
+    <DataTemplate x:Key="Celda.Menu">
+      <Button Content="⋯" Style="{StaticResource Boton.Fantasma}" Padding="6,0" Click="BotonMenu_Click" Focusable="False"
+              ToolTip="Acciones sobre este documento (las mismas del botón derecho)" AutomationProperties.Name="Acciones del documento" />
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera -->
+    <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="{Binding TextoPendientes}" Style="{StaticResource Boton.Primario}" Command="{Binding GenerarPendientesCommand}" Margin="0,0,6,0"
+                  ToolTip="Genera de una vez los documentos del ejercicio que aún no se han generado, los desactualizados y los borradores que ya pueden salir definitivos; antes dice cuántos y cómo salen" />
+          <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" ToolTip="Vuelve a calcular los modelos y las facturas con lo contabilizado ahora (F5)" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="Certificados para terceros" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie: selección y progreso -->
+    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="14,4">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Progreso}" FontSize="{StaticResource Letra.Pequena}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Azul}" Margin="16,0,0,0" />
+        <TextBlock Text="{Binding TextoSeleccion}" Style="{StaticResource Texto.Apagado}" FontSize="{StaticResource Letra.Pequena}" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Actualizar" ComandoAccion="{Binding RefrescarCommand}">
+      <Grid Margin="14,10,14,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="330" MinWidth="280" />
+          <ColumnDefinition Width="10" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Tipos -->
+        <Border Grid.Column="0" Style="{StaticResource Tarjeta}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Documentos del ejercicio" Style="{StaticResource Texto.Seccion}" Margin="12,8,12,6" />
+            <ListBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding TipoSeleccionado}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Tipos de certificado" HorizontalContentAlignment="Stretch">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="4,6" ToolTip="{Binding AyudaContadores}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="30" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Numero}" FontFamily="{StaticResource Fuente.Mono}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Marino}" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Descripcion}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Apagado}" FontSize="{StaticResource Letra.Pequena}" Margin="0,1,0,2" />
+                      <TextBlock Text="{Binding EstadoModelo}" Foreground="{StaticResource Pincel.Texto2}" FontSize="{StaticResource Letra.Mini}" Margin="0,0,0,3" />
+                      <StackPanel Orientation="Horizontal">
+                        <Border Style="{StaticResource Contador}" Background="{StaticResource Pincel.Fondo2}" ToolTip="Sin generar">
+                          <TextBlock Text="{Binding SinGenerar}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Style="{StaticResource Contador}" Background="{StaticResource Pincel.AvisoSuave}" ToolTip="En borrador o desactualizados">
+                          <TextBlock Text="{Binding Borradores}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Aviso}" HorizontalAlignment="Center" />
+                        </Border>
+                        <Border Style="{StaticResource Contador}" Background="{StaticResource Pincel.VerdeSuave}" ToolTip="Definitivos">
+                          <TextBlock Text="{Binding Definitivos}" FontSize="{StaticResource Letra.Mini}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Verde}" HorizontalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding TextoEnviados}" FontSize="{StaticResource Letra.Mini}" Foreground="{StaticResource Pincel.Apagado}" VerticalAlignment="Center" ToolTip="Enviados por correo" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <!-- Tabla del tipo -->
+        <Border Grid.Column="2" Style="{StaticResource Tarjeta}">
+          <DockPanel Margin="12,8">
+            <!-- Franja de avisos -->
+            <StackPanel DockPanel.Dock="Top">
+              <pc:Nota Tipo="Aviso" Margin="0,0,0,6" Visibility="{Binding AvisoEsBorrador, Converter={StaticResource Visible}}">
+                <WrapPanel>
+                  <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" MaxWidth="900" />
+                  <Button Content="{Binding TextoIrAlModelo}" Style="{StaticResource Boton.Enlace}" Command="{Binding IrAlModeloCommand}" Margin="8,0,0,0"
+                          Visibility="{Binding HayIrAlModelo, Converter={StaticResource Visible}}" ToolTip="Abre Contabilidad › Modelos tributarios en este modelo" />
+                </WrapPanel>
+              </pc:Nota>
+              <pc:Nota Tipo="Ok" Margin="0,0,0,6" Visibility="{Binding AvisoEsDefinitivo, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" />
+              </pc:Nota>
+              <pc:Nota Tipo="Info" Margin="0,0,0,6" Visibility="{Binding HayExplicacion, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" />
+              </pc:Nota>
+            </StackPanel>
+
+            <!-- Título, filtros y búsqueda -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,2,0,8">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Border Style="{StaticResource Segmentado}" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segmento}" Content="Todos" GroupName="FiltroCert" IsChecked="{Binding FiltroTodos}" ToolTip="Todos los documentos del tipo" />
+                    <RadioButton Style="{StaticResource Segmento}" Content="Sin generar" GroupName="FiltroCert" IsChecked="{Binding FiltroSinGenerar}" ToolTip="Los que aún no se han generado" />
+                    <RadioButton Style="{StaticResource Segmento}" Content="Borrador" GroupName="FiltroCert" IsChecked="{Binding FiltroBorrador}" ToolTip="Generados como borrador, o desactualizados" />
+                    <RadioButton Style="{StaticResource Segmento}" Content="Definitivo" GroupName="FiltroCert" IsChecked="{Binding FiltroDefinitivo}" ToolTip="Generados como definitivos y al día" />
+                    <RadioButton Style="{StaticResource Segmento}" Content="Sin enviar" GroupName="FiltroCert" IsChecked="{Binding FiltroSinEnviar}" ToolTip="Los que aún no se han enviado por correo" />
+                  </StackPanel>
+                </Border>
+                <Grid Width="200" VerticalAlignment="Center">
+                  <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0" MaxLength="60"
+                           ToolTip="Buscar tercero o NIF: filtra la lista por nombre o NIF del tercero" AutomationProperties.Name="Buscar tercero o NIF" />
+                  <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Grid>
+              </StackPanel>
+              <TextBlock Text="{Binding TituloTabla}" Style="{StaticResource Texto.Seccion}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TextoTabla}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </DockPanel>
+
+            <!-- Total del tipo -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="8,6,8,0" Visibility="{Binding HayTotal, Converter={StaticResource Visible}}">
+              <DockPanel>
+                <TextBlock Text="Total del tipo" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="{Binding TotalImporte}" FontWeight="SemiBold" FontFamily="{StaticResource Fuente.Mono}" VerticalAlignment="Center" Margin="0,0,6,0"
+                           ToolTip="{Binding CabeceraImporte}" />
+                <TextBlock Text="{Binding CabeceraImporte, StringFormat='({0})'}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="{Binding TotalRetencion}" FontWeight="SemiBold" FontFamily="{StaticResource Fuente.Mono}" VerticalAlignment="Center" Margin="0,0,6,0"
+                           Visibility="{Binding ConRetencion, Converter={StaticResource Visible}}" />
+                <TextBlock Text="{Binding CabeceraRetencion, StringFormat='({0})'}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,16,0"
+                           Visibility="{Binding ConRetencion, Converter={StaticResource Visible}}" />
+                <TextBlock Text="{Binding NotaTotal}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+              </DockPanel>
+            </Border>
+
+            <Grid>
+              <DataGrid x:Name="Tabla" Style="{StaticResource Tabla}" ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                        pc:SeleccionMarcada.Activa="True" RowStyle="{StaticResource Fila.DosLineas}" RowHeight="40" AutomationProperties.Name="Documentos por tercero"
+                        ContextMenuOpening="Tabla_ContextMenuOpening" MouseDoubleClick="Tabla_MouseDoubleClick">
+                <DataGrid.ContextMenu><ContextMenu /></DataGrid.ContextMenu>
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn x:Name="ColumnaTipo" Header="Tipo" Width="110">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding TipoCorto}" Style="{StaticResource Texto.Celda}" Foreground="{StaticResource Pincel.Apagado}" ToolTip="{Binding AyudaTipo}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Tercero" Width="*" MinWidth="220">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <StackPanel Margin="6,2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Tercero}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Tercero}" />
+                          <TextBlock Text="{Binding Detalle}" FontSize="{StaticResource Letra.Mini}" Foreground="{StaticResource Pincel.Apagado}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="NIF" Binding="{Binding Nif}" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTextColumn x:Name="ColumnaImporte" Header="Importe" Binding="{Binding Importe}" Width="130" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                      HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTextColumn x:Name="ColumnaRetencion" Header="Retención" Binding="{Binding Retencion}" Width="150" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                      HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
+                  <DataGridTemplateColumn Header="Estado" Width="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Border Style="{StaticResource Pastilla.Estado}" Margin="6,0" VerticalAlignment="Center" ToolTip="{Binding AyudaEstado}">
+                          <TextBlock Text="{Binding Estado}" Style="{StaticResource Texto.Estado}" />
+                        </Border>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Generado" Binding="{Binding Generado}" Width="104" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTemplateColumn Header="Enviado" Width="104">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock x:Name="T" Text="{Binding Enviado}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaEnviado}" />
+                        <DataTemplate.Triggers>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding SinEmail}" Value="True" />
+                              <Condition Binding="{Binding Fila.FechaEnvio}" Value="{x:Null}" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="T" Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                            <Setter TargetName="T" Property="FontFamily" Value="{StaticResource Fuente.Texto}" />
+                          </MultiDataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Width="40" CellTemplate="{StaticResource Celda.Menu}" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding SinFilas, Converter={StaticResource Visible}}">
+                <TextBlock Text="Ningún documento con este filtro." Style="{StaticResource Texto.Apagado}" HorizontalAlignment="Center" />
+                <Button Content="Quitar el filtro" Style="{StaticResource Boton.Enlace}" Command="{Binding QuitarFiltroCommand}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                        ToolTip="Vuelve a «Todos» y borra la búsqueda" />
+              </StackPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

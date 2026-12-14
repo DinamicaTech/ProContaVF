@@ -110,6 +110,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Liquidacion.ModuloLiquidacionIva _liquidacionIva;
     private readonly ProConta.Contabilidad.UI.ModelosTributarios.ModuloModelosTributarios _modelos;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloRepartoDividendos _dividendos;
+    private readonly ProConta.Contabilidad.UI.Certificados.ModuloCertificados _certificados;
     private readonly ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado _aplicacionResultado;
     private readonly ProConta.Contabilidad.UI.Prorrata.ModuloRegularizacionProrrata _prorrata;
     private readonly ProConta.Contabilidad.UI.BienesInversion.ModuloBienesInversion _bienesInversion;
@@ -308,6 +309,7 @@ public partial class VentanaPrincipal : Window
         _ = MostrarAvisoEjercicioAsync(sociedades);
         _puedeCambiarTrimestre = () => autorizador.PuedeAsync(Acciones.TrimestreCambiar);
         _puedeVerModelos = () => autorizador.PuedeAsync(Acciones.ModelosVer);
+        _puedeCertificados = () => autorizador.PuedeAsync(Acciones.Certificados);
         _ = RefrescarTrimestreAsync();
         var contabilizador = new ContabilizadorVentas(bd, new MotorAsientosAccess(bd), cuentas, roles, sociedades);
         // VeriFactu (facturacion/verifactu): solo actúa con el parámetro general «Activar VeriFactu»; desactivado se valida sin VeriFactu.
@@ -446,7 +448,9 @@ public partial class VentanaPrincipal : Window
                 },
             },
             _area, new ProConta.Documentos.UI.Vistas.DialogosDocumentos(() => this));
-        _terceros.DocumentosEmbebidos = (id, nombre) => _documentos.CrearPanel(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Tercero, id, null, nombre));
+        // Pestaña Documentos de la ficha con el botón «Certificados de <año> ▾» encima (contabilidad/modelos-tributarios/certificados 2026-12-13).
+        _terceros.DocumentosEmbebidos = (id, nombre) => _certificados!.ConBotonDeTercero(
+            _documentos.CrearPanel(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Tercero, id, null, nombre)), id, () => autorizador.PuedeAsync(Acciones.Certificados));
         var abrirDocumentos = new ComandoDelegado(() => _documentos.Abrir());
 
         // Correo (correo/envio y correo/pantallas): cola durable procesada mientras la aplicación está abierta, compositor común,
@@ -799,6 +803,32 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Contabilidad.UI.Dividendos.DialogosRepartoDividendos(() => this));
         var abrirDividendos = new ComandoDelegado(() => _dividendos.Abrir());
+        // Certificados para terceros (contabilidad/modelos-tributarios/certificados): los seis documentos anuales de los modelos 190, 180, 193 y 347 y la
+        // relación de facturas de los inquilinos; PDF guardado en Documentos y envío por correo con el lote del programa, un correo por tercero.
+        _certificados = new ProConta.Contabilidad.UI.Certificados.ModuloCertificados(
+            new ProConta.Contabilidad.UI.Certificados.ContextoCertificados(
+                new ProConta.Contabilidad.Certificados.ServicioCertificados(bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp())),
+                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            {
+                HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),
+                AbrirFichero = abrirFichero,
+                AbrirDocumento = id => _documentos.AbrirDocumento(id, false),
+                AbrirFicha = (id, pestana) => _terceros.AbrirFicha(id, pestana switch
+                {
+                    "Contacto" => ProConta.Terceros.UI.Logica.PestanaFicha.Contacto,
+                    "Ventas" => ProConta.Terceros.UI.Logica.PestanaFicha.Ventas,
+                    _ => (ProConta.Terceros.UI.Logica.PestanaFicha?)null,
+                }),
+                AbrirModelo = modelo => _ = AbrirModelosAsync(modelo, "0A"),
+                EnviarLote = (descripcion, mensajes) => _correo.EnviarLoteAsync(contexto.Contexto.IdSociedadEjercicio, descripcion, "Certificados",
+                    [.. mensajes.Select(m => new PreparacionLote(m.Referencia, async () =>
+                    {
+                        var r = await m.Preparar();
+                        return r.EsCorrecto ? Resultado<MensajeNuevo>.Correcto(MensajeCertificados(contexto.Contexto.IdSociedadEjercicio, r.Valor)) : Resultado<MensajeNuevo>.Fallo(r.Errores);
+                    }))]),
+            },
+            _area, new ProConta.Contabilidad.UI.Certificados.DialogosCertificados(() => this));
+        var abrirCertificados = new ComandoDelegado(() => _ = AbrirCertificadosAsync());
         // Aplicación del resultado (contabilidad/procesos/aplicacion-resultado, fase 2): el resultado del ejercicio anterior (129) a la 121, a reserva
         // legal, a dividendos (un reparto con cargo a la 129) y a voluntarias, como lote regenerable.
         _aplicacionResultado = new ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado(
@@ -1053,6 +1083,10 @@ public partial class VentanaPrincipal : Window
                 "Modelos tributarios: los modelos de la sociedad (303, 111, 115, 123, 349, 202, 390, 190, 180, 193, 347 y 200) con sus plazos y su estado; borrador de la AEAT, fichero, " +
                 "«Presentar…» con el certificado de la sociedad (en la copia de pruebas, en el entorno de pruebas de la AEAT), complementarias, justificantes y «Consultar a la AEAT»",
                 abrirModelos, EsHija: true),
+            new OpcionNavegacion("Certificados", null, true, false,
+                "Certificados para terceros: los de retenciones del trabajo, de profesionales, de dividendos y de alquileres, la relación de facturas de los inquilinos " +
+                "y el 347 para contrastar; en borrador hasta presentar su modelo, guardados en Documentos y enviados por correo, un correo por tercero",
+                abrirCertificados, EsHija: true),
             new OpcionNavegacion("Reparto de dividendos", null, true, false,
                 "Procesos contables › Reparto de dividendos: del neto de cada socio (por defecto, lo ya pagado en su 526) calcula el bruto y la retención del ejercicio y graba el asiento de reservas a dividendos; corregir o deshacer con motivo",
                 abrirDividendos, EsHija: true),
@@ -1623,6 +1657,7 @@ public partial class VentanaPrincipal : Window
     /// resultado del 303, la prorrata y cuántos controles hay que revisar.
     /// </summary>
     private readonly Func<Task<bool>> _puedeVerModelos;
+    private readonly Func<Task<bool>> _puedeCertificados;
 
     /// <summary>Abre Contabilidad › Modelos tributarios (permiso MODELOS.VER), con un periodo marcado si se da (enlaces de otras pantallas e Inicio).</summary>
     /// <summary>Abre el registro de un vínculo de un documento (documentos 2026-11-18); false si no tiene pantalla que abrir.</summary>
@@ -1705,6 +1740,28 @@ public partial class VentanaPrincipal : Window
             _modelos.Refrescar(modelo, periodo);
         }
     }
+
+    /// <summary>Abre Contabilidad › Certificados (permiso MODELOS.CERTIFICADOS).</summary>
+    private async Task AbrirCertificadosAsync()
+    {
+        if (!await _puedeCertificados())
+        {
+            Avisar("No tienes permiso para los certificados para terceros (MODELOS.CERTIFICADOS): pídeselo a quien administra la seguridad.");
+            return;
+        }
+        _certificados.Abrir();
+    }
+
+    /// <summary>El correo de un tercero con sus certificados, como mensaje del lote: origen «CERTIFICADO» de cada documento y sus PDF adjuntos.</summary>
+    private static MensajeNuevo MensajeCertificados(int idSociedadEjercicio, ProConta.Contabilidad.Certificados.CorreoCertificados c) => new()
+    {
+        IdSociedadEjercicio = idSociedadEjercicio, TipoCorreo = TiposCorreo.Otro,
+        TipoOrigen = ProConta.Contabilidad.Certificados.ServicioCertificados.OrigenCorreo, IdOrigen = c.Origenes[0].IdCertificadoTercero, ReferenciaOrigen = c.Origenes[0].Referencia,
+        OrigenesAdicionales = [.. c.Origenes.Skip(1).Select(o => new OrigenMensaje(ProConta.Contabilidad.Certificados.ServicioCertificados.OrigenCorreo, o.IdCertificadoTercero, o.Referencia))],
+        Destinatarios = [.. c.Para.Select(p => new Destinatario(TipoDestinatario.Para, p, c.Nombre))],
+        Asunto = c.Asunto, CuerpoTexto = c.Texto, CuerpoHtml = ServicioPlantillasCorreo.HtmlDeTexto(c.Texto),
+        Adjuntos = [.. c.Adjuntos.Select(a => new AdjuntoNuevo(a.Nombre, a.Pdf, "application/pdf"))],
+    };
 
     private async Task AbrirModelosAsync(string? modelo, string? periodo)
     {

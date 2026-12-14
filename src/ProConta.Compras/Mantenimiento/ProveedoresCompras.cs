@@ -41,6 +41,9 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
             new("BonificacionIS", "Bonificación IS por alquiler de viviendas", TipoCampo.Logico) { Sinonimos = ["sociedades", "bonificacion", "viviendas"],
                 Ayuda = "Sus rentas tienen la bonificación del Impuesto sobre Sociedades por alquiler de viviendas: sus ingresos − los gastos de sus centros − los gastos generales imputados proponen la bonificación " +
                     "en Contabilidad › Impuesto sobre Sociedades. El porcentaje va en Parámetros y tablas › Ejercicios. Normalmente, solo el alquiler de viviendas (no el turístico)." },
+            new("RelacionInquilinos", "Relación de facturas a inquilinos", TipoCampo.Logico) { Sinonimos = ["inquilinos", "relacion", "certificados", "locales", "retencion"],
+                Ayuda = "Sus facturas de alquiler validadas del año que llevan retención salen en Contabilidad › Certificados como «Alquileres facturados a inquilinos»: una relación por inquilino " +
+                    "con la base, el IVA y la retención de cada factura. Normalmente, solo el alquiler de locales." },
             new("Clave390", "Clave de actividad (390)", TipoCampo.Codigo) { Longitud = 3, Ancho = "xs", Sinonimos = ["390", "clave", "a01", "a03", "estadisticos"],
                 Ayuda = "Clave de la actividad en los datos estadísticos del 390: A01 empresarial (por ejemplo, alquileres), A03 profesional, A04 agrícola… Vacía: la actividad no va al 390." },
             new("EpigrafeIae", "Epígrafe del IAE (390)", TipoCampo.Codigo) { Longitud = 10, Ancho = "xs", Sinonimos = ["iae", "epigrafe", "390"],
