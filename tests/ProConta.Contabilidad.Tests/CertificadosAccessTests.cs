@@ -3,6 +3,7 @@ using ProConta.Contabilidad.Certificados;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Dividendos;
+using ProConta.Contabilidad.Iva;
 using ProConta.Contabilidad.Modelos;
 using ProConta.Contabilidad.Presentacion;
 using ProConta.Datos.Persistencia;
@@ -69,6 +70,99 @@ public sealed class CertificadosTests
         Assert.Equal(d347.Declarados.Where(x => x.Nif == "B66000062").Sum(x => x.Total), inq.Importe);
         Assert.Equal([1500m, 1500m, 1500m, 1500m], inq.Lineas.Select(l => l.Importe));
         Assert.Null(inq.Retencion);
+    }
+
+    /// <summary>
+    /// Una línea por nómina, factura, reparto o asiento del 347 (propietario 2026-12-14 09:43 y 09:47): por tipo, la suma de las líneas de cada
+    /// trimestre es la del modelo en ese trimestre, la de todas es el total del documento (el del modelo anual), y el documento lleva un subtotal
+    /// por trimestre con movimiento (en los dividendos, solo si hay repartos en más de un trimestre).
+    /// </summary>
+    [Fact]
+    public void ElDetalleTieneUnaLineaPorDocumentoYSusSubtotalesTrimestralesSumanElTotalDelModelo()
+    {
+        var sinFicha = new Dictionary<string, ServicioCertificados.TerceroCertificado>();
+        var emisor = new EmisorCertificado("Sociedad Sintética, S.L.", "B12345674", null, "08001 Barcelona", "Ana Administradora", "00000000T");
+        var quien = new Dictionary<string, PerceptorInformativa> { ["E1"] = P("00000000T", "UNO EMPLEADO"), ["P2"] = P("00000001R", "DOS PROFESIONAL"), ["P3"] = P("00000003A", "TRES ARRENDADOR") };
+        PercepcionRetencion R(ClaseRetencionModelo clase, string perceptor, DateTime fecha, decimal importe, decimal ret, string documento, decimal especie = 0m, decimal ingreso = 0m) =>
+            new(clase, perceptor, fecha, importe, ret, especie, ingreso, documento);
+        var percepciones = new List<PercepcionRetencion>
+        {
+            R(ClaseRetencionModelo.Trabajo, "E1", new(2026, 1, 31), 1000m, 150m, "Nómina mensual del 31/01/2026"),
+            R(ClaseRetencionModelo.Trabajo, "E1", new(2026, 2, 28), 1000m, 150m, "Nómina mensual del 28/02/2026", 50m, 10m),
+            R(ClaseRetencionModelo.Trabajo, "E1", new(2026, 6, 30), 1200m, 180m, "Nómina extra del 30/06/2026"),
+            // Una factura de marzo contabilizada en abril cuenta en el 2T del 111: su fecha es la de la factura, su trimestre el del asiento.
+            R(ClaseRetencionModelo.Profesionales, "P2", new(2026, 4, 2), 800m, 120m, "Factura F-1 del 31/03/2026"),
+            R(ClaseRetencionModelo.Profesionales, "P2", new(2026, 9, 15), 400m, 60m, "Factura F-2 del 15/09/2026"),
+            R(ClaseRetencionModelo.Arrendamientos, "P3", new(2026, 1, 5), 1000m, 190m, "Factura A-1 del 05/01/2026"),
+            R(ClaseRetencionModelo.Arrendamientos, "P3", new(2026, 2, 5), 1000m, 190m, "Factura A-2 del 05/02/2026"),
+            R(ClaseRetencionModelo.Arrendamientos, "P3", new(2026, 11, 5), 1000m, 190m, "Factura A-3 del 05/11/2026"),
+        };
+        var d190 = Modelo190.Calcular(percepciones, 2026, Declarante, k => quien[k], new Dictionary<string, string>());
+        var d180 = Modelo180.Calcular(percepciones, 2026, Declarante, k => quien[k]);
+        var d193 = new Declaracion193(2026, Declarante,
+        [
+            new Perceptor193(P("00000004G", "CUATRO SOCIO"), 10000m, 19m, 1900m, "Junta del 30/06/2026", new DateTime(2026, 6, 30)),
+            new Perceptor193(P("00000004G", "CUATRO SOCIO"), 5000m, 19m, 950m, "Junta del 15/12/2026", new DateTime(2026, 12, 15)),
+            new Perceptor193(P("00000005M", "CINCO SOCIO"), 2000m, 19m, 380m, "Junta del 30/06/2026", new DateTime(2026, 6, 30)),
+        ], [], []);
+        static LineaIva Venta(int trim, int asiento, string? factura, decimal b, decimal tipo) =>
+            new(new DateTime(2026, trim * 3 - 1, 10), trim, asiento, SentidoIva.Repercutido, OperacionIva.Nacional, false, tipo, null, null, null, DeduccionIva.Deducible100,
+                "CLIENTE", "B66000061", factura, b, b * tipo / 100m, 0m, null, null);
+        // Una factura con dos tipos de IVA es una sola línea; un asiento del libro sin número de factura sale como «Asiento nº …».
+        var d347 = Modelo347.Calcular([Venta(1, 11, "V-1", 1000m, 21m), Venta(1, 11, "V-1", 500m, 10m), Venta(1, 12, "V-2", 1000m, 21m), Venta(3, 13, null, 2000m, 21m)],
+            2026, Declarante, _ => false, _ => "08001");
+
+        var todos = ServicioCertificados.De190(d190, sinFicha).Concat(ServicioCertificados.De180(d180, sinFicha))
+            .Concat(ServicioCertificados.De193(d193, sinFicha)).Concat(ServicioCertificados.De347(d347, sinFicha)).ToList();
+        Assert.Equal(6, todos.Count);
+        foreach (var c in todos)
+        {
+            var esTrabajo = c.Tipo == TipoCertificado.Trabajo;
+            decimal Importe(IEnumerable<DetalleCertificado> l) => l.Sum(x => x.Importe + (esTrabajo ? x.Especie : 0m));
+            decimal Retencion(IEnumerable<DetalleCertificado> l) => l.Sum(x => (x.Retencion ?? 0m) + (esTrabajo ? x.IngresoCuenta : 0m));
+            Assert.Equal((c.Importe, c.Retencion ?? 0m), (Importe(c.DetalleDocumentos), Retencion(c.DetalleDocumentos)));
+            var html = DocumentoCertificado.Html(c, 2026, emisor, new DestinatarioCertificado(c.Nombre, c.Nif, null, null), new DateTime(2027, 1, 20), borrador: false);
+            var trimestres = c.DetalleDocumentos.GroupBy(x => x.Trimestre).ToList();
+            var conSubtotales = c.Tipo != TipoCertificado.Dividendos || trimestres.Count > 1;
+            foreach (var t in trimestres)
+            {
+                // Lo que da el modelo en ese trimestre, desde sus datos de origen.
+                var delModelo = c.Tipo switch
+                {
+                    TipoCertificado.Operaciones347 => d347.Declarados.Single(x => x.Nif == c.Nif).Trimestres[t.Key - 1],
+                    TipoCertificado.Dividendos => d193.Perceptores.Where(p => p.Socio.Nif == c.Nif && (p.Fecha!.Value.Month + 2) / 3 == t.Key).Sum(p => p.Base),
+                    _ => percepciones.Where(p => quien[p.Perceptor].Nif == c.Nif && (p.Fecha.Month + 2) / 3 == t.Key).Sum(p => p.Dinerario + p.Especie),
+                };
+                Assert.Equal(delModelo, Importe(t));
+                var etiqueta = t.Key switch { 1 => "1.er", 2 => "2.º", 3 => "3.er", _ => "4.º" };
+                var subtotal = $"Total {etiqueta} trimestre ({t.Count()} ";
+                if (conSubtotales)
+                {
+                    var i = html.IndexOf(subtotal, StringComparison.Ordinal);
+                    Assert.True(i >= 0, $"{c.Tipo}: falta «{subtotal}»");
+                    Assert.Contains(DocumentoCertificado.Euros(t.Sum(x => x.Importe)), html[i..html.IndexOf("</tr>", i, StringComparison.Ordinal)]);
+                }
+                else Assert.DoesNotContain(subtotal, html);
+            }
+            Assert.Contains($"Total del año ({c.DetalleDocumentos.Count} ", html);
+            foreach (var x in c.DetalleDocumentos) Assert.Contains(System.Net.WebUtility.HtmlEncode(x.Documento), html);
+        }
+        var trabajo = todos.Single(c => c.Tipo == TipoCertificado.Trabajo);
+        Assert.Equal(["Nómina mensual", "Nómina mensual", "Nómina extra"], trabajo.DetalleDocumentos.Select(x => x.Documento));
+        var prof = todos.Single(c => c.Tipo == TipoCertificado.Profesionales).DetalleDocumentos[0];
+        Assert.Equal(("F-1", new DateTime(2026, 3, 31), 2, 15m), (prof.Documento, prof.Fecha!.Value, prof.Trimestre, prof.Porcentaje!.Value));
+        var v = todos.Single(c => c.Tipo == TipoCertificado.Operaciones347).DetalleDocumentos;
+        Assert.Equal(["V-1", "V-2", "Asiento nº 13"], v.Select(x => x.Documento));
+        Assert.Equal((1500m, 260m, 1760m), (v[0].Base!.Value, v[0].Iva!.Value, v[0].Importe));
+        Assert.Equal(d347.Declarados.Single().Total, v.Sum(x => x.Importe));
+
+        // La relación de inquilinos también lleva el subtotal de cada trimestre.
+        var relacion = new Certificado(TipoCertificado.Inquilinos, "B87654323", "", "Inquilino", null, "", 2000m, 380m, [],
+            [new FacturaInquilino(1, "F-1", new DateTime(2026, 1, 1), "Alquiler enero", 1000m, 210m, 190m), new FacturaInquilino(2, "F-2", new DateTime(2026, 4, 1), "Alquiler abril", 1000m, 210m, 190m)]);
+        var hr = DocumentoCertificado.Html(relacion, 2026, emisor, new DestinatarioCertificado("Inquilino", "B87654323", null, null), new DateTime(2027, 1, 20), borrador: false);
+        Assert.Contains("Total 1.er trimestre (1 factura)", hr);
+        Assert.Contains("Total 2.º trimestre (1 factura)", hr);
+        Assert.Contains("Total del año (2 facturas)", hr);
     }
 
     [Fact]

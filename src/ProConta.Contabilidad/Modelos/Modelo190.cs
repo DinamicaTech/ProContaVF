@@ -14,8 +14,9 @@ public sealed record PerceptorInformativa(string Nif, string Nombre, string? Pro
 /// Un registro de percepción del 190: perceptor, clave (A empleados, E administradores, G profesionales) y subclave, percepción dineraria,
 /// retenciones, valoración en especie e ingresos a cuenta del año.
 /// </summary>
+/// <param name="Documentos">Las nóminas o facturas que suma (para el detalle de los certificados); no van en el fichero.</param>
 public sealed record Percepcion190(PerceptorInformativa Perceptor, char Clave, string Subclave, decimal Dinerario, decimal Retenciones, decimal Especie, decimal IngresosCuenta,
-    DatosPersonales190? Datos = null)
+    DatosPersonales190? Datos = null, IReadOnlyList<PercepcionRetencion>? Documentos = null)
 {
     public decimal Total => Retenciones + IngresosCuenta;
 }
@@ -85,7 +86,8 @@ public static class Modelo190
             var (clave, sub) = g.Key.Clase == ClaseRetencionModelo.Profesionales ? ('G', "01")
                 : administradores.TryGetValue(g.Key.Perceptor, out var s) ? ('E', s) : ('A', "  ");
             var datos = clave == 'A' ? datosPersonales?.Invoke(g.Key.Perceptor) : null;
-            var p = new Percepcion190(quien, clave, sub, g.Sum(x => x.Dinerario), g.Sum(x => x.Retencion), g.Sum(x => x.Especie), g.Sum(x => x.IngresoCuenta), datos);
+            var p = new Percepcion190(quien, clave, sub, g.Sum(x => x.Dinerario), g.Sum(x => x.Retencion), g.Sum(x => x.Especie), g.Sum(x => x.IngresoCuenta), datos,
+                [.. g.OrderBy(x => x.Fecha)]);
             if (p.Dinerario == 0m && p.Especie == 0m && p.Total == 0m) continue;
             lista.Add(p);
             if (!Modelo347.EsNifEspanol(quien.Nif)) errores.Add($"{quien.Nombre} no tiene un NIF español válido ({quien.Nif}): corrígelo en su ficha.");
@@ -163,7 +165,8 @@ public sealed record Inmueble180(string Activo, int? Situacion, string? Referenc
 }
 
 /// <summary>Un arrendador del 180: identificación, base, porcentaje de retención y retenciones del año, y el inmueble que alquila.</summary>
-public sealed record Arrendador180(PerceptorInformativa Arrendador, decimal Base, decimal Retenciones, Inmueble180? Inmueble = null)
+public sealed record Arrendador180(PerceptorInformativa Arrendador, decimal Base, decimal Retenciones, Inmueble180? Inmueble = null,
+    IReadOnlyList<PercepcionRetencion>? Documentos = null)
 {
     public decimal Porcentaje => Base == 0m ? 0m : decimal.Round(Retenciones * 100m / Base, 2);
 }
@@ -196,7 +199,7 @@ public static class Modelo180
         {
             var quien = perceptor(g.Key);
             var (lista180, sinInmueble) = inmuebles?.Invoke(g.Key) ?? ([], []);
-            var a = new Arrendador180(quien, g.Sum(x => x.Dinerario), g.Sum(x => x.Retencion), lista180.Count == 1 ? lista180[0] : null);
+            var a = new Arrendador180(quien, g.Sum(x => x.Dinerario), g.Sum(x => x.Retencion), lista180.Count == 1 ? lista180[0] : null, [.. g.OrderBy(x => x.Fecha)]);
             if (a.Base == 0m && a.Retenciones == 0m) continue;
             lista.Add(a);
             if (!Modelo347.EsNifEspanol(quien.Nif)) errores.Add($"{quien.Nombre} no tiene un NIF español válido ({quien.Nif}): corrígelo en su ficha.");

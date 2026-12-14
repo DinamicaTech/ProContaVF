@@ -106,10 +106,30 @@ public static class Modelo349
 /// incluido). <paramref name="Pais"/>: el código ISO del país de un no residente sin establecimiento permanente (provincia 99 y sin NIF
 /// español en el fichero); null en los residentes.
 /// </summary>
+/// <param name="Facturas">Las facturas (o asientos del libro de IVA) que suma el tercero con esa clave, para el detalle de su documento de
+/// contraste (contabilidad/modelos-tributarios/certificados); con un local alquilado, las del registro del local y las del resto juntas, en los dos.
+/// No van en el fichero.</param>
 public sealed record Declarado347(string Nif, string Nombre, string Provincia, char Clave, IReadOnlyList<decimal> Trimestres, bool InversionSujetoPasivo,
-    bool ArrendamientoLocal = false, string? Pais = null)
+    bool ArrendamientoLocal = false, string? Pais = null, IReadOnlyList<Factura347>? Facturas = null)
 {
     public decimal Total => Trimestres.Sum();
+}
+
+/// <summary>
+/// Una factura de un declarado del 347: el asiento del libro de IVA, su número de factura (null si el libro no lo tiene), la fecha, el trimestre
+/// en el que cuenta, la base, la cuota y el importe que suma al 347 (IVA incluido; la base en la inversión del sujeto pasivo y en los servicios de
+/// fuera de la UE).
+/// </summary>
+public sealed record Factura347(int IdAsiento, string? Factura, DateTime Fecha, int Trimestre, decimal Base, decimal Cuota, decimal Importe)
+{
+    /// <summary>Lo que identifica el documento: su número de factura o, sin él, «Asiento nº …».</summary>
+    public string Documento => string.IsNullOrWhiteSpace(Factura) ? $"Asiento nº {IdAsiento}" : Factura.Trim();
+
+    /// <summary>Las líneas de IVA agrupadas por asiento, factura y trimestre, con el importe de cada línea según <paramref name="importe"/>.</summary>
+    public static IReadOnlyList<Factura347> De(IEnumerable<LineaIva> lineas, Func<LineaIva, decimal> importe) =>
+        [.. lineas.GroupBy(l => (l.IdAsiento, Factura: l.Factura?.Trim(), l.Trimestre))
+            .Select(g => new Factura347(g.Key.IdAsiento, g.Key.Factura, g.Min(l => l.Fecha), g.Key.Trimestre, g.Sum(l => l.Base), g.Sum(l => l.Cuota), g.Sum(importe)))
+            .OrderBy(f => f.Trimestre).ThenBy(f => f.Fecha).ThenBy(f => f.IdAsiento)];
 }
 
 /// <summary>Un local de negocio alquilado a un arrendatario en el año (registro de inmueble del 347): el inmueble y lo facturado por trimestres, IVA incluido.</summary>
@@ -178,16 +198,17 @@ public static class Modelo347
             var provincia = cp is { Length: >= 2 } && cp[..2].All(char.IsAsciiDigit) && int.Parse(cp[..2], CultureInfo.InvariantCulture) is >= 1 and <= 52 ? cp[..2] : null;
             if (provincia is null) errores.Add($"{g.First().Tercero} ({g.Key.Nif}) no tiene código postal en su ficha: el 347 pide su provincia. Escríbelo en Terceros.");
             var locales = g.Key.Clave == 'B' ? (arrendamientos ?? []).Where(a => Nif(a.Nif) == g.Key.Nif).ToList() : [];
+            var facturas = Factura347.De(g, Importe);
             if (locales.Count == 0)
             {
-                declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", g.Key.Clave, t, g.Any(l => l.Isp)));
+                declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", g.Key.Clave, t, g.Any(l => l.Isp), Facturas: facturas));
                 continue;
             }
             // El arrendamiento de locales de negocio va en un registro aparte, con su marca (diseño del 347, posición 100).
             var deLocal = Enumerable.Range(0, 4).Select(q => locales.Sum(a => a.Trimestres[q])).ToList();
             var resto = Enumerable.Range(0, 4).Select(q => t[q] - deLocal[q]).ToList();
-            declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', deLocal, false, ArrendamientoLocal: true));
-            if (resto.Any(x => x != 0m)) declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', resto, g.Any(l => l.Isp)));
+            declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', deLocal, false, ArrendamientoLocal: true, Facturas: facturas));
+            if (resto.Any(x => x != 0m)) declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', resto, g.Any(l => l.Isp), Facturas: facturas));
         }
         // Servicios de fuera de la UE: por la base (el IVA lo autorrepercute la sociedad) y con la marca de inversión del sujeto pasivo.
         foreach (var g in fueraUe.GroupBy(l => RegistroInformativo.NormalizarNif(l.Nif)))
@@ -198,7 +219,7 @@ public static class Modelo347
             if (pais.Length != 2)
                 errores.Add($"{g.First().Tercero} ({g.Key}) es un proveedor de fuera de la UE y el 347 pide el código de su país, que no se sabe por su ficha ni por su NIF: " +
                     "elige el país de su domicilio en Terceros.");
-            declarados.Add(new Declarado347(g.Key, g.First().Tercero, ProvinciaExtranjero, 'A', t, true, Pais: pais.Length == 2 ? pais : "  "));
+            declarados.Add(new Declarado347(g.Key, g.First().Tercero, ProvinciaExtranjero, 'A', t, true, Pais: pais.Length == 2 ? pais : "  ", Facturas: Factura347.De(g, l => l.Base)));
         }
         var inmuebles = (arrendamientos ?? []).Where(a => declarados.Any(d => d.ArrendamientoLocal && d.Nif == Nif(a.Nif))).ToList();
         foreach (var a in inmuebles.Where(a => a.Inmueble.Falta().Count > 0).DistinctBy(a => a.Inmueble.Activo))

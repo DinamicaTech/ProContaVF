@@ -73,6 +73,15 @@ public sealed record DefinicionCertificado(TipoCertificado Tipo, string Nombre, 
 /// <summary>Una línea del cuadro del documento: el concepto, su importe y su retención (null en el 347).</summary>
 public sealed record LineaCertificado(string Concepto, decimal Importe, decimal? Retencion);
 
+/// <summary>
+/// Una línea del detalle del documento (propietario 2026-12-14 09:43): una nómina, una factura, un reparto de dividendos o un asiento del libro
+/// de IVA, con el trimestre en el que cuenta en el modelo trimestral (0 si no tiene fecha). <paramref name="Grupo"/> separa las tablas de un
+/// perceptor con varias claves del 190 («Clave A · …»); vacío en los demás. <paramref name="Importe"/> es la columna principal (retribución
+/// dineraria, base, dividendo íntegro o importe del 347), <paramref name="Base"/> e <paramref name="Iva"/> solo los lleva el 347.
+/// </summary>
+public sealed record DetalleCertificado(string Grupo, DateTime? Fecha, int Trimestre, string Documento, decimal Importe, decimal? Retencion,
+    decimal? Porcentaje = null, decimal Especie = 0m, decimal IngresoCuenta = 0m, decimal? Base = null, decimal? Iva = null);
+
 /// <summary>Una factura de la relación de un inquilino: lo facturado de las actividades marcadas, con la retención que lleva.</summary>
 public sealed record FacturaInquilino(int IdFactura, string Numero, DateTime Fecha, string Concepto, decimal Base, decimal Iva, decimal Retencion)
 {
@@ -84,9 +93,14 @@ public sealed record FacturaInquilino(int IdFactura, string Numero, DateTime Fec
 /// se ve en la lista, el total y las líneas del cuadro. <paramref name="Clave"/> separa los documentos de un mismo NIF y tipo (la clave A/B
 /// del 347); vacía en los demás.
 /// </summary>
+/// <param name="Documentos">El detalle por documento (nómina, factura, reparto o asiento) con el que se hacen los subtotales trimestrales; vacío en la
+/// relación de inquilinos, que lleva sus <paramref name="Facturas"/>.</param>
 public sealed record Certificado(TipoCertificado Tipo, string Nif, string Clave, string Nombre, int? IdTercero, string Detalle, decimal Importe, decimal? Retencion,
-    IReadOnlyList<LineaCertificado> Lineas, IReadOnlyList<FacturaInquilino> Facturas)
+    IReadOnlyList<LineaCertificado> Lineas, IReadOnlyList<FacturaInquilino> Facturas, IReadOnlyList<DetalleCertificado>? Documentos = null)
 {
+    /// <summary>El detalle por documento (nunca null).</summary>
+    public IReadOnlyList<DetalleCertificado> DetalleDocumentos => Documentos ?? [];
+
     public DefinicionCertificado Definicion => DefinicionCertificado.De(Tipo);
 
     /// <summary>
@@ -101,6 +115,8 @@ public sealed record Certificado(TipoCertificado Tipo, string Nif, string Clave,
             sb.Append(CultureInfo.InvariantCulture, $"{(byte)Tipo}|{Nif}|{Clave}|{Importe:0.00}|{Retencion:0.00}\n");
             foreach (var l in Lineas) sb.Append(CultureInfo.InvariantCulture, $"L|{l.Concepto}|{l.Importe:0.00}|{l.Retencion:0.00}\n");
             foreach (var f in Facturas) sb.Append(CultureInfo.InvariantCulture, $"F|{f.Numero}|{f.Fecha:yyyyMMdd}|{f.Base:0.00}|{f.Iva:0.00}|{f.Retencion:0.00}\n");
+            foreach (var x in DetalleDocumentos)
+                sb.Append(CultureInfo.InvariantCulture, $"D|{x.Grupo}|{x.Fecha:yyyyMMdd}|{x.Trimestre}|{x.Documento}|{x.Importe:0.00}|{x.Retencion:0.00}|{x.Especie:0.00}|{x.IngresoCuenta:0.00}|{x.Base:0.00}|{x.Iva:0.00}\n");
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
         }
     }
@@ -150,9 +166,12 @@ public static class DocumentoCertificado
             table.cuadro th { background: #eef1f5; font-weight: bold; } table.cuadro td.n, table.cuadro th.n { text-align: right; white-space: nowrap; }
             table.cuadro tr.t td { font-weight: bold; border-top: 1pt solid #000; border-bottom: none; }
             .nota { font-size: 9pt; color: #444; margin-top: 8pt; }
-            table.facturas { table-layout: fixed; font-size: 8.5pt; } table.facturas th, table.facturas td { padding: 1.5pt 4pt; }
+            table.facturas { table-layout: fixed; font-size: 8.5pt; } table.facturas th, table.facturas td { padding: 1.5pt 4pt; line-height: 1.2; }
             table.facturas td.c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            .firma { margin-top: 28pt; } .firma .linea { margin-top: 34pt; }
+            table.cuadro thead { display: table-header-group; } table.cuadro tr { page-break-inside: avoid; }
+            table.cuadro tr.s td { font-weight: bold; background: #f6f7f9; border-bottom: 0.6pt solid #666; }
+            h2 { font-size: 10.5pt; margin: 10pt 0 2pt 0; }
+            .firma { margin-top: 28pt; page-break-inside: avoid; } .firma .linea { margin-top: 34pt; }
             </style></head><body>
             """);
         sb.Append($"<div class=\"emisor\"><b>{H(emisor.Nombre)}</b><br>NIF {H(emisor.Cif)}");
@@ -193,7 +212,18 @@ public static class DocumentoCertificado
         var quien = string.IsNullOrWhiteSpace(emisor.Administrador) ? $"La sociedad {H(emisor.Nombre)}" : $"{H(emisor.Administrador)}, como administrador de {H(emisor.Nombre)},";
         sb.Append($"<p>{quien} certifica que en el ejercicio {ejercicio} se han satisfecho al {(c.Tipo == TipoCertificado.Alquileres ? "arrendador" : "perceptor")} " +
                   $"las rentas siguientes y se han practicado e ingresado las retenciones que se indican, declaradas en el modelo {d.Modelo}:</p>");
-        Cuadro(sb, c, "Concepto");
+        if (c.Tipo == TipoCertificado.Dividendos && c.DetalleDocumentos.Count > 0)
+            // Cada reparto ya es una línea: el cuadro es el detalle, con subtotales solo si hubo repartos en más de un trimestre.
+            Detalle(sb, c, c.DetalleDocumentos.Select(x => x.Trimestre).Distinct().Count() > 1);
+        else
+        {
+            Cuadro(sb, c, "Concepto");
+            if (c.DetalleDocumentos.Count > 0)
+            {
+                sb.Append($"<p>Detalle por {(c.Tipo == TipoCertificado.Trabajo ? "nómina" : "factura")}, con el total de cada trimestre (el declarado en el modelo {(c.Tipo == TipoCertificado.Alquileres ? "115" : "111")} de ese trimestre):</p>");
+                Detalle(sb, c, true);
+            }
+        }
         sb.Append($"<p>Y para que conste a los efectos oportunos, expide el presente certificado.</p>");
         Firma(sb, emisor, fecha);
     }
@@ -202,26 +232,114 @@ public static class DocumentoCertificado
     {
         var sentido = c.Clave == "B" ? "las ventas y prestaciones que les hemos facturado" : "las compras y servicios que nos han facturado";
         sb.Append($"<p>En la declaración anual de operaciones con terceros (modelo 347) del ejercicio {ejercicio} declararemos con ustedes, por {sentido}, " +
-                  "los importes siguientes, IVA incluido:</p>");
-        Cuadro(sb, c, "Trimestre");
+                  $"los importes siguientes, IVA incluido{(c.DetalleDocumentos.Count > 0 ? ", factura a factura y con el total de cada trimestre" : "")}:</p>");
+        if (c.DetalleDocumentos.Count > 0) Detalle(sb, c, true);
+        else Cuadro(sb, c, "Trimestre");
         sb.Append($"<p>Les rogamos que lo contrasten con sus datos y, si no coincide, nos indiquen su importe por trimestre antes del 15 de febrero de {ejercicio + 1}.</p>");
         Firma(sb, emisor, fecha);
     }
 
     private static void Relacion(StringBuilder sb, Certificado c, int ejercicio)
     {
-        sb.Append($"<p>Relación de las facturas de alquiler emitidas en el ejercicio {ejercicio} que llevan retención, con la retenida en cada una:</p>");
-        // Compacta y con el concepto en una línea, para que un inquilino de todo el año (24 facturas o más) quepa en una página.
-        sb.Append("<table class=\"cuadro facturas\"><colgroup><col style=\"width:11%\"><col style=\"width:12%\"><col><col style=\"width:13%\"><col style=\"width:11%\"><col style=\"width:12%\"><col style=\"width:13%\"></colgroup>" +
-            "<tr><th>Factura</th><th>Fecha</th><th>Concepto</th><th class=\"n\">Base</th><th class=\"n\">IVA</th><th class=\"n\">Retención</th><th class=\"n\">Total</th></tr>");
-        foreach (var f in c.Facturas)
-            sb.Append($"<tr><td>{H(f.Numero)}</td><td>{f.Fecha:dd/MM/yyyy}</td><td class=\"c\" title=\"{H(f.Concepto)}\">{H(f.Concepto)}</td><td class=\"n\">{Euros(f.Base)}</td><td class=\"n\">{Euros(f.Iva)}</td>" +
-                      $"<td class=\"n\">{Euros(f.Retencion)}</td><td class=\"n\">{Euros(f.Total)}</td></tr>");
-        sb.Append($"<tr class=\"t\"><td colspan=\"3\">Total ({c.Facturas.Count} {(c.Facturas.Count == 1 ? "factura" : "facturas")})</td>" +
-                  $"<td class=\"n\">{Euros(c.Facturas.Sum(f => f.Base))}</td><td class=\"n\">{Euros(c.Facturas.Sum(f => f.Iva))}</td>" +
-                  $"<td class=\"n\">{Euros(c.Facturas.Sum(f => f.Retencion))}</td><td class=\"n\">{Euros(c.Facturas.Sum(f => f.Total))}</td></tr></table>");
+        sb.Append($"<p>Relación de las facturas de alquiler emitidas en el ejercicio {ejercicio} que llevan retención, con la retenida en cada una y el total de cada trimestre:</p>");
+        // Compacta y con el concepto en una línea; si no cabe en una página, la cabecera se repite en la siguiente.
+        Tabla(sb, "cuadro facturas", c.Facturas, f => Trimestre(f.Fecha), true, "factura", "facturas",
+        [
+            new("Factura", f => H(f.Numero), null, "11%"),
+            new("Fecha", f => $"{f.Fecha:dd/MM/yyyy}", null, "12%"),
+            new("Concepto", f => H(f.Concepto), null, null, Recortar: true),
+            new("Base", null, l => l.Sum(f => f.Base), "13%"),
+            new("IVA", null, l => l.Sum(f => f.Iva), "11%"),
+            new("Retención", null, l => l.Sum(f => f.Retencion), "12%"),
+            new("Total", null, l => l.Sum(f => f.Total), "13%"),
+        ]);
         sb.Append($"<p>El total retenido en estas facturas es de {Euros(c.Facturas.Sum(f => f.Retencion))}.</p>");
         sb.Append("<div class=\"nota\">Relación informativa de lo facturado; no acredita el pago de los recibos.</div>");
+    }
+
+    /// <summary>Trimestre natural de una fecha (1 a 4).</summary>
+    public static int Trimestre(DateTime fecha) => (fecha.Month + 2) / 3;
+
+    private static string NombreTrimestre(int t) => t switch { 1 => "1.er trimestre", 2 => "2.º trimestre", 3 => "3.er trimestre", 4 => "4.º trimestre", _ => "Sin fecha" };
+
+    /// <summary>
+    /// Una columna de una tabla de detalle: el texto de cada fila o, en las de importe, la suma de un grupo de filas (la de una fila es la suma de
+    /// ella sola). <paramref name="Numero"/>: alineada a la derecha (las de importe lo están siempre); una numérica sin suma (el %) sale en blanco en
+    /// los subtotales.
+    /// </summary>
+    private sealed record Columna<T>(string Titulo, Func<T, string>? Texto, Func<IReadOnlyList<T>, decimal>? Suma, string? Ancho = null, bool Recortar = false, bool Numero = false)
+    {
+        public bool Derecha => Numero || Suma is not null;
+    }
+
+    /// <summary>
+    /// Tabla con una fila por documento, en el orden dado, con un subtotal tras cada trimestre con movimiento (si <paramref name="subtotales"/> y todos
+    /// tienen fecha) y el total. La cabecera va en thead para que se repita si la tabla pasa de página.
+    /// </summary>
+    private static void Tabla<T>(StringBuilder sb, string clase, IReadOnlyList<T> filas, Func<T, int> trimestre, bool subtotales, string uno, string varios,
+        IReadOnlyList<Columna<T>> columnas)
+    {
+        var etiquetas = columnas.TakeWhile(x => !x.Derecha).Count();
+        sb.Append($"<table class=\"{clase}\">");
+        if (columnas.Any(x => x.Ancho is not null))
+            sb.Append("<colgroup>" + string.Concat(columnas.Select(x => x.Ancho is { } a ? $"<col style=\"width:{a}\">" : "<col>")) + "</colgroup>");
+        sb.Append("<thead><tr>" + string.Concat(columnas.Select(x => !x.Derecha ? $"<th>{H(x.Titulo)}</th>" : $"<th class=\"n\">{H(x.Titulo)}</th>")) + "</tr></thead><tbody>");
+        string Importes(IReadOnlyList<T> grupo) => string.Concat(columnas.Skip(etiquetas).Select(x => $"<td class=\"n\">{(x.Suma is { } s ? Euros(s(grupo)) : "")}</td>"));
+        string Cuantos(int n) => $"{n} {(n == 1 ? uno : varios)}";
+        var porTrimestre = subtotales && filas.All(f => trimestre(f) is >= 1 and <= 4);
+        var bloques = porTrimestre ? filas.GroupBy(trimestre).OrderBy(g => g.Key).Select(g => (Trimestre: g.Key, Filas: g.ToList())).ToList() : [(0, filas.ToList())];
+        foreach (var (t, lista) in bloques)
+        {
+            foreach (var f in lista)
+                sb.Append("<tr>" + string.Concat(columnas.Select(x => x.Texto is null ? $"<td class=\"n\">{Euros(x.Suma!([f]))}</td>"
+                    : x.Derecha ? $"<td class=\"n\">{x.Texto(f)}</td>"
+                    : x.Recortar ? $"<td class=\"c\">{x.Texto!(f)}</td>" : $"<td>{x.Texto!(f)}</td>")) + "</tr>");
+            if (porTrimestre)
+                sb.Append($"<tr class=\"s\"><td colspan=\"{etiquetas}\">Total {NombreTrimestre(t)} ({Cuantos(lista.Count)})</td>{Importes(lista)}</tr>");
+        }
+        sb.Append($"<tr class=\"t\"><td colspan=\"{etiquetas}\">Total del año ({Cuantos(filas.Count)})</td>{Importes(filas)}</tr></tbody></table>");
+    }
+
+    /// <summary>El detalle por documento de un tipo, con una tabla por grupo (clave del 190) si hay más de uno.</summary>
+    private static void Detalle(StringBuilder sb, Certificado c, bool subtotales)
+    {
+        var grupos = c.DetalleDocumentos.GroupBy(x => x.Grupo).ToList();
+        foreach (var g in grupos)
+        {
+            if (grupos.Count > 1) sb.Append($"<h2>{H(g.Key)}</h2>");
+            var filas = g.OrderBy(x => x.Trimestre).ThenBy(x => x.Fecha).ToList();
+            static string Fecha(DetalleCertificado x) => x.Fecha is DateTime f ? $"{f:dd/MM/yyyy}" : "";
+            static string Pct(DetalleCertificado x) => x.Porcentaje is decimal p ? p.ToString("0.##", Es) + " %" : "";
+            List<Columna<DetalleCertificado>> columnas = c.Tipo switch
+            {
+                TipoCertificado.Trabajo =>
+                [
+                    new("Fecha", Fecha, null, "13%"), new("Nómina", x => H(x.Documento), null),
+                    new("Retribución dineraria", null, l => l.Sum(x => x.Importe), "19%"), new("Retención", null, l => l.Sum(x => x.Retencion ?? 0m), "14%"),
+                    .. filas.Any(x => x.Especie != 0m || x.IngresoCuenta != 0m)
+                        ? new Columna<DetalleCertificado>[] { new("En especie", null, l => l.Sum(x => x.Especie), "14%"), new("Ingreso a cuenta", null, l => l.Sum(x => x.IngresoCuenta), "16%") }
+                        : [],
+                ],
+                TipoCertificado.Operaciones347 =>
+                [
+                    new("Fecha", Fecha, null, "14%"), new("Factura", x => H(x.Documento), null),
+                    new("Base", null, l => l.Sum(x => x.Base ?? 0m), "18%"), new("IVA", null, l => l.Sum(x => x.Iva ?? 0m), "16%"), new("Importe 347", null, l => l.Sum(x => x.Importe), "18%"),
+                ],
+                _ =>
+                [
+                    new("Fecha", Fecha, null, "14%"), new(c.Tipo == TipoCertificado.Dividendos ? "Reparto" : "Factura", x => H(x.Documento), null),
+                    new(c.Definicion.ColumnaImporte, null, l => l.Sum(x => x.Importe), "20%"), new("%", Pct, null, "9%", Numero: true),
+                    new(c.Definicion.ColumnaRetencion ?? "Retención", null, l => l.Sum(x => x.Retencion ?? 0m), "17%"),
+                ],
+            };
+            var (uno, varios) = c.Tipo switch
+            {
+                TipoCertificado.Trabajo => ("nómina", "nóminas"),
+                TipoCertificado.Dividendos => ("reparto", "repartos"),
+                _ => ("factura", "facturas"),
+            };
+            Tabla(sb, "cuadro facturas", filas, x => x.Trimestre, subtotales, uno, varios, columnas);
+        }
     }
 
     private static void Cuadro(StringBuilder sb, Certificado c, string primera)
