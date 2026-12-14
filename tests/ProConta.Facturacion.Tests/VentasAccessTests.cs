@@ -602,6 +602,103 @@ public sealed class VentasAccessTests : IDisposable
     }
 
     /// <summary>
+    /// Parte de viajeros de Avaibook (facturacion/reservas 2026-12-14 09:38): cada reserva se cruza con su venta por fechas y nombre del
+    /// titular; el documento va a la ficha del huésped; las facturas emitidas sin VeriFactu reciben el documento (la de más de 400 €
+    /// pasa a completa) sin cambiar importes; la registrada con VeriFactu no se toca; un borrador de más de 400 € pasa a completa;
+    /// una segunda pasada no cambia nada.
+    /// </summary>
+    [Fact]
+    public async Task ElParteDeViajerosCompletaLasFichasYLasFacturasDeLosHuespedes()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = 'F2'")) == 0)
+                await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES ('F2', 'Factura simplificada', False)");
+            return 0;
+        });
+        var servicio = ServicioConHuespedes();
+        var airbnb = await OrigenAsync(servicio, "AIRBNB");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET FacturaAlHuesped = True, AlFacturar = 'VALIDAR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        var importador = new ImportadorAvaibook(Bd, servicio, new SinRed(), reloj: _reloj);
+        await importador.AplicarAsync("T01", [Reserva("V0", "Airbnb", new DateTime(2026, 1, 2), 2, 100m)], _actor);
+        var idActivo = await ActivoAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE AlojamientosAvaibook SET IdActivo = ? WHERE IdExterno = '377813'", idActivo));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM VentasPorFacturar WHERE IdExterno = 'V0'"));
+
+        var reservas = new[]
+        {
+            Reserva("V1", "Airbnb", new DateTime(2026, 1, 5), 2, 300m) with { TravellerName = "Ana Sintética" },
+            Reserva("V2", "Airbnb", new DateTime(2026, 1, 20), 6, 900m) with { TravellerName = "Luis Sintético" },
+            Reserva("V4", "Airbnb", new DateTime(2026, 1, 28), 2, 200m) with { TravellerName = "Pia Prueba" },
+        };
+        await importador.AplicarAsync("T01", reservas, _actor);
+        var emitidas = await servicio.FacturarAsync("T01", _actor);
+        Assert.Equal(3, emitidas.Valor.Facturas.Count);
+        Assert.All(emitidas.Valor.Facturas, x => Assert.True(x.Validada));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Facturas SET SinVeriFactu = (ImporteTotal <> 200)"));
+        // Una reserva más, que queda en borrador, de 500 €.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET AlFacturar = 'BORRADOR' WHERE IdOrigenVenta = ?", airbnb.IdOrigenVenta));
+        await importador.AplicarAsync("T01", [Reserva("V3", "Airbnb", new DateTime(2026, 2, 2), 3, 500m) with { TravellerName = "Eva Supuesta" }], _actor);
+        var borrador = Assert.Single((await servicio.FacturarAsync("T01", _actor)).Valor.Facturas);
+        Assert.Equal("F2", (await Facturas().ObtenerAsync(borrador.IdFactura))!.TipoFactura);
+        var totales = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal, NumeroFactura FROM Facturas ORDER BY IdFactura",
+            x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal"), x.Texto("NumeroFactura"))));
+
+        static ViajeroAvaibook Viajero(string nombre, string apellido, string? esp, string? ext, string? pais, string? nacimiento = null, string? municipio = null, string? cp = null) =>
+            new(nombre, apellido, null, nacimiento is null ? null : DateTime.ParseExact(nacimiento, "yyyyMMdd", null), esp, ext, pais, municipio, cp);
+        var parte = new[]
+        {
+            new ReservaViajerosAvaibook("AAAAAAAAA1", new DateTime(2026, 1, 5), new DateTime(2026, 1, 7),
+                [Viajero("Ana", "Sintética", "12345678Z", null, "ESP", "19800101", "Castelldefels", "08860"), Viajero("Leo", "Sintético", null, null, null, "20150101")]),
+            new ReservaViajerosAvaibook("AAAAAAAAA2", new DateTime(2026, 1, 20), new DateTime(2026, 1, 26), [Viajero("LUIS", "SINTETICO", null, "P1234567", "GBR")]),
+            new ReservaViajerosAvaibook("AAAAAAAAA3", new DateTime(2026, 2, 2), new DateTime(2026, 2, 5), [Viajero("Eva", "Supuesta", null, "C7654321", "FRA")]),
+            new ReservaViajerosAvaibook("AAAAAAAAA4", new DateTime(2026, 1, 28), new DateTime(2026, 1, 30), [Viajero("Pia", "Prueba", "87654321X", null, "ESP")]),
+            new ReservaViajerosAvaibook("AAAAAAAAA5", new DateTime(2026, 3, 1), new DateTime(2026, 3, 3), [Viajero("Nadie", "Conocido", "11111111H", null, "ESP")]),
+        };
+        var r = await servicio.CompletarConViajerosAsync("T01", parte, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var c = r.Valor;
+        Assert.Equal(5, c.Reservas);
+        Assert.Equal(4, c.Cruzadas);
+        Assert.Equal(4, c.Fichas);
+        Assert.Equal(2, c.Facturas);
+        Assert.Equal(1, c.PasanACompleta);
+        Assert.Equal(1, c.Borradores);
+        Assert.Contains("AAAAAAAAA5", Assert.Single(c.SinCruzar));
+        Assert.Contains(c.Incidencias, i => i.Contains("VeriFactu"));
+
+        // Fichas: documento, clase, país y población del titular; nada del niño.
+        var ana = await Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync("SELECT NIF, TipoIdentificacion, Pais, Poblacion, CodigoPostal FROM Terceros WHERE Nombre = 'Ana Sintética'",
+            x => (x.Texto("NIF"), x.Texto("TipoIdentificacion"), x.Texto("Pais"), x.Texto("Poblacion"), x.Texto("CodigoPostal"))));
+        Assert.Equal(("12345678Z", "NIF", "ESP", "Castelldefels", "08860"), ana);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Terceros WHERE Nombre LIKE 'Leo%'"));
+
+        // Facturas emitidas: la de 300 € sigue simplificada con el documento; la de 900 € pasa a completa con el pasaporte y su país.
+        async Task<(string? Tipo, string? Cif, string? Pais, int? TipoId, string? Poblacion, string? Historial, string? Libro)> FacturaDe(decimal total) =>
+            await Bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+                "SELECT f.TipoFactura, f.CIF, f.PaisCliente, f.TipoIdentificacionCliente, f.PoblacionCliente, f.Historial, r.IdentificacionFiscalCliente FROM Facturas AS f " +
+                "LEFT JOIN IVARepercutido AS r ON r.IdFactura = f.IdFactura WHERE f.ImporteTotal = ?",
+                x => (x.Texto("TipoFactura")?.Trim(), x.Texto("CIF"), x.Texto("PaisCliente"), x.EnteroNulo("TipoIdentificacionCliente"), x.Texto("PoblacionCliente"), x.Texto("Historial"),
+                    x.Texto("IdentificacionFiscalCliente")), total));
+        var f300 = await FacturaDe(300m);
+        Assert.Equal(("F2", "12345678Z", "ES", "Castelldefels", "12345678Z"), (f300.Tipo, f300.Cif, f300.Pais, f300.Poblacion, f300.Libro));
+        Assert.Contains("parte de viajeros", f300.Historial);
+        var f900 = await FacturaDe(900m);
+        Assert.Equal(("F1", "P1234567", "GB", (int?)3, "P1234567"), (f900.Tipo, f900.Cif, f900.Pais, f900.TipoId, f900.Libro));
+        Assert.Contains("pasa de simplificada a completa", f900.Historial);
+        // La registrada con VeriFactu no se toca; el borrador de 500 € pasa a completo.
+        Assert.Null((await FacturaDe(200m)).Cif);
+        Assert.Equal("F1", (await Facturas().ObtenerAsync(borrador.IdFactura))!.TipoFactura);
+        // Ni números ni importes cambian.
+        Assert.Equal(totales, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal, NumeroFactura FROM Facturas ORDER BY IdFactura",
+            x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal"), x.Texto("NumeroFactura")))));
+
+        var otra = (await servicio.CompletarConViajerosAsync("T01", parte, _actor)).Valor;
+        Assert.Equal((4, 0, 0, 0), (otra.Cruzadas, otra.Fichas, otra.Facturas, otra.Borradores));
+    }
+
+    /// <summary>
     /// Corrección de las ventas que el email ficticio de Airbnb juntó en la ficha del primer huésped (facturacion/reservas
     /// 2026-12-04 13:40): cada venta, su factura simplificada sin VeriFactu y los apuntes de su asiento pasan a su huésped, sin
     /// cambiar importes ni cuenta; el email ficticio desaparece; una segunda pasada no hace nada.

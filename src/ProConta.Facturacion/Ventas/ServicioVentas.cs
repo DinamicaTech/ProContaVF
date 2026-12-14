@@ -3,6 +3,7 @@ using ProConta.Facturacion.Conceptos;
 using ProConta.Facturacion.Facturas;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Identificacion;
 using ProConta.Nucleo.Resultados;
 using ProConta.Organizacion.Sociedades;
 using ProConta.Seguridad.Permisos;
@@ -15,6 +16,14 @@ namespace ProConta.Facturacion.Ventas;
 /// <summary>Huéspedes dados de alta como clientes (reglas «Factura nominal al huésped»): cuántos, a cuántas ventas se ha puesto y qué no se ha podido hacer.</summary>
 /// <summary>Resultado de corregir las ventas asignadas por el email ficticio de la plataforma (facturacion/reservas 2026-12-04 13:40).</summary>
 public sealed record CorreccionHuespedes(int Ventas, int Facturas, int Apuntes, int Altas, int EmailsQuitados, IReadOnlyList<string> Detalle, IReadOnlyList<string> Incidencias);
+
+/// <summary>
+/// Resultado de completar los huéspedes con el parte de viajeros de Avaibook (facturacion/reservas 2026-12-14 09:38): reservas del
+/// parte, cruzadas con su venta, fichas completadas, titulares sin documento, facturas emitidas completadas (y cuántas pasan a
+/// completa), borradores que cambian de tipo, reservas que no cruzan y avisos.
+/// </summary>
+public sealed record CompletadoViajeros(int Reservas, int Cruzadas, int Fichas, int SinDocumento, int Facturas, int PasanACompleta, int Borradores,
+    IReadOnlyList<string> SinCruzar, IReadOnlyList<string> Incidencias);
 
 public sealed record AltaHuespedes(int Altas, int Ventas, IReadOnlyList<string> Incidencias)
 {
@@ -278,7 +287,7 @@ public sealed class ServicioVentas
         if (_terceros is null || _roles is null) return AltaHuespedes.Nada;
         var reglas = await ReglasAsync(idSociedad);
         if (!reglas.Any(r => r.Activa && r.FacturaAlHuesped)) return AltaHuespedes.Nada;
-        await SimplificarBorradoresSinNifAsync(idSociedad, reglas);
+        await AjustarTipoBorradoresHuespedAsync(idSociedad, reglas);
         var pendientes = await _bd.EjecutarAsync(s => RepositorioVentas.PendientesAsync(s, idSociedad));
         var candidatas = pendientes
             .Select(v => (Venta: v, Regla: ReglaVenta.Para(reglas, v.IdOrigenVenta, v.IdActivo)))
@@ -523,28 +532,183 @@ public sealed class ServicioVentas
     }
 
     /// <summary>
-    /// Tipo de la factura nominal al huésped (facturacion/reservas 2026-11-27 14:38, sustituye a la Q1 b de 2026-11-25): completa
-    /// (F1) si el huésped tiene NIF; sin NIF, simplificada (F2) sea cual sea el importe, aunque pase de los 400 € del
-    /// RD 1619/2012, art. 4.1 (decisión del propietario: muchos huéspedes no dan el NIF).
+    /// Importe con IVA hasta el que una factura simplificada es válida (RD 1619/2012, art. 4.1; el de 3.000 € es solo para la
+    /// restauración, no para el alojamiento). Fijo por ley, no por regla (facturacion/reservas 2026-12-14 09:38).
     /// </summary>
-    public static string TipoFacturaHuesped(bool tieneNif, decimal total) => tieneNif ? "F1" : "F2";
+    public const decimal LimiteSimplificada = 400m;
 
     /// <summary>
-    /// Los borradores completos (F1) de reservas con regla nominal cuyo huésped sigue sin NIF pasan a simplificada (F2), para
-    /// que se puedan validar (facturacion/reservas 2026-11-27 14:38). Los creados antes de ese cambio esperaban al NIF.
+    /// Tipo de la factura nominal al huésped (facturacion/reservas 2026-12-14 09:38, sustituye a la de 2026-11-27 14:38): completa
+    /// (F1) si el huésped tiene documento y la reserva pasa de <see cref="LimiteSimplificada"/>; si no, simplificada (F2), con el
+    /// documento si lo tiene. Sin documento, simplificada sea cual sea el importe (decisión del propietario: muchos huéspedes no
+    /// dan el NIF y asume el riesgo formal).
     /// </summary>
-    private async Task SimplificarBorradoresSinNifAsync(string idSociedad, IReadOnlyList<ReglaVenta> reglas)
+    public static string TipoFacturaHuesped(bool tieneNif, decimal total) => tieneNif && total > LimiteSimplificada ? "F1" : "F2";
+
+    /// <summary>
+    /// Los borradores de reservas con regla nominal se ponen en el tipo que toca con la ficha actual del huésped
+    /// (<see cref="TipoFacturaHuesped"/>): un F1 sin documento o de hasta 400 € pasa a F2, y un F2 de más de 400 € cuyo huésped ya
+    /// tiene documento pasa a F1 (facturacion/reservas 2026-11-27 14:38 y 2026-12-14 09:38). Devuelve los borradores cambiados.
+    /// </summary>
+    private async Task<int> AjustarTipoBorradoresHuespedAsync(string idSociedad, IReadOnlyList<ReglaVenta> reglas)
     {
         var borradores = await _bd.EjecutarAsync(s => s.ConsultarAsync(
-            "SELECT DISTINCT f.IdFactura, v.IdOrigenVenta, v.IdActivo, t.NIF FROM ((Facturas AS f INNER JOIN VentasPorFacturar AS v ON v.IdFactura = f.IdFactura) " +
+            "SELECT DISTINCT f.IdFactura, f.TipoFactura, f.ImporteTotal, v.IdOrigenVenta, v.IdActivo, t.NIF FROM ((Facturas AS f INNER JOIN VentasPorFacturar AS v ON v.IdFactura = f.IdFactura) " +
             "INNER JOIN Clientes AS c ON c.IdCliente = f.IdCliente) INNER JOIN Terceros AS t ON t.IdTercero = c.IdTercero " +
-            "WHERE v.IdSociedad = ? AND f.EstadoFactura = ? AND f.TipoFactura = 'F1'",
-            x => (Id: x.Entero("IdFactura"), Origen: x.Entero("IdOrigenVenta"), Activo: x.EnteroNulo("IdActivo"), Nif: x.Texto("NIF")), idSociedad, (byte)EstadoFactura.Borrador));
-        var ids = borradores.Where(b => string.IsNullOrWhiteSpace(b.Nif) && ReglaVenta.Para(reglas, b.Origen, b.Activo) is { FacturaAlHuesped: true })
-            .Select(b => b.Id).Distinct().ToList();
-        foreach (var id in ids)
-            await _bd.EjecutarAsync(s => s.EjecutarAsync(
-                "UPDATE Facturas SET TipoFactura = 'F2', Version = Version + 1 WHERE IdFactura = ? AND EstadoFactura = ? AND TipoFactura = 'F1'", id, (byte)EstadoFactura.Borrador));
+            "WHERE v.IdSociedad = ? AND f.EstadoFactura = ? AND f.TipoFactura IN ('F1', 'F2')",
+            x => (Id: x.Entero("IdFactura"), Tipo: x.Texto("TipoFactura")?.Trim(), Total: x.DecimalNulo("ImporteTotal") ?? 0m, Origen: x.Entero("IdOrigenVenta"), Activo: x.EnteroNulo("IdActivo"), Nif: x.Texto("NIF")),
+            idSociedad, (byte)EstadoFactura.Borrador));
+        var cambios = borradores.Where(b => ReglaVenta.Para(reglas, b.Origen, b.Activo) is { FacturaAlHuesped: true })
+            .Select(b => (b.Id, Antes: b.Tipo, Despues: TipoFacturaHuesped(!string.IsNullOrWhiteSpace(b.Nif), b.Total)))
+            .Where(b => b.Antes != b.Despues).DistinctBy(b => b.Id).ToList();
+        var n = 0;
+        foreach (var (id, antes, despues) in cambios)
+            n += await _bd.EjecutarAsync(s => s.EjecutarAsync(
+                "UPDATE Facturas SET TipoFactura = ?, Version = Version + 1 WHERE IdFactura = ? AND EstadoFactura = ? AND TipoFactura = ?", despues, id, (byte)EstadoFactura.Borrador, antes));
+        return n;
+    }
+
+    // ---------- parte de viajeros de Avaibook ----------
+
+    /// <summary>
+    /// Completa la identificación de los huéspedes con el parte de viajeros de Avaibook (facturacion/reservas 2026-12-14 09:38).
+    /// Cada reserva del parte se cruza con su venta por fecha de entrada, fecha de salida y nombre del titular (al menos dos palabras
+    /// en común con un viajero); solo cuentan las ventas con regla «a cada huésped» cuyo cliente es la ficha del huésped. Del
+    /// titular se escriben en esa ficha el documento, su clase y el país y, si vienen, el municipio y el código postal, pero solo en
+    /// los campos vacíos: lo que ya tiene la ficha nunca se pisa. Del resto de viajeros no se guarda nada. Después:
+    /// <list type="bullet">
+    /// <item>los borradores se ponen en su tipo (<see cref="TipoFacturaHuesped"/>) y al validarse toman la ficha;</item>
+    /// <item>una factura ya emitida de ese huésped sin identificación y sin VeriFactu recibe el documento, el país y la población en la
+    /// factura y en su registro de IVA, con una línea en su historial, sin cambiar número, importes ni asiento; si pasa de 400 €
+    /// pasa a completa (F1) y si no, sigue simplificada (F2) con el documento;</item>
+    /// <item>una factura registrada con VeriFactu no se toca: queda como incidencia.</item>
+    /// </list>
+    /// Es idempotente: una segunda pasada con el mismo fichero no cambia nada.
+    /// </summary>
+    public async Task<Resultado<CompletadoViajeros>> CompletarConViajerosAsync(string idSociedad, IReadOnlyList<ReservaViajerosAvaibook> parte, Actor actor)
+    {
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<CompletadoViajeros>("completar los huéspedes de las ventas", null);
+        if (_terceros is null) return Resultado<CompletadoViajeros>.Fallo(new Error("Ventas.SinTerceros", "No puedo completar las fichas de los huéspedes.", null,
+            "Falta el servicio de terceros en esta pantalla.", "Avisa a quien te da soporte con «Copiar»."));
+        var reglas = await ReglasAsync(idSociedad);
+        var ventas = (await _bd.EjecutarAsync(s => RepositorioVentas.ListarAsync(s, idSociedad)))
+            .Where(v => !v.Anulada && v.IdCliente is int c && !string.IsNullOrWhiteSpace(v.Titular) && v.FechaFin is not null
+                && ReglaVenta.Para(reglas, v.IdOrigenVenta, v.IdActivo) is { FacturaAlHuesped: true } r && r.IdCliente != c)
+            .ToList();
+        var porFechas = ventas.ToLookup(v => (v.FechaReferencia.Date, v.FechaFin!.Value.Date));
+
+        var sinCruzar = new List<string>();
+        var incidencias = new List<string>();
+        var cruces = new List<(VentaPorFacturar Venta, ViajeroAvaibook Titular, ReservaViajerosAvaibook Reserva)>();
+        foreach (var reserva in parte)
+        {
+            var candidatas = porFechas[(reserva.Entrada.Date, reserva.Salida.Date)]
+                .Select(v => (Venta: v, Titular: TitularEnParte(v.Titular, reserva.Viajeros)))
+                .Where(x => x.Titular is not null).ToList();
+            if (candidatas.Count == 1) cruces.Add((candidatas[0].Venta, candidatas[0].Titular!, reserva));
+            else sinCruzar.Add($"Reserva {reserva.IdAvaibook} ({reserva.Entrada:dd/MM/yyyy}–{reserva.Salida:dd/MM/yyyy}, {reserva.Viajeros.Count} viajeros): " +
+                (candidatas.Count == 0 ? "no hay ninguna venta de un huésped con esas fechas y ese nombre." : $"casa con {candidatas.Count} ventas a la vez; complétala a mano."));
+        }
+
+        int fichas = 0, facturas = 0, completas = 0, sinDocumento = 0;
+        var hechas = new HashSet<int>();
+        foreach (var (venta, titular, reserva) in cruces)
+        {
+            if (titular.Identificacion() is not IdentificacionViajero id)
+            {
+                sinDocumento++;
+                continue;
+            }
+            var idTercero = await _bd.EjecutarAsync(s => Instantaneas.TerceroDelClienteAsync(s, venta.IdCliente!.Value));
+            if (idTercero is not int it || await _terceros.ObtenerAsync(it) is not Tercero t) continue;
+            if (hechas.Add(it))
+            {
+                if (string.IsNullOrWhiteSpace(t.Nif))
+                {
+                    t.Nif = id.Documento;
+                    t.TipoIdentificacion = id.Tipo;
+                    if (string.IsNullOrWhiteSpace(t.Pais) && id.Pais is not null) t.Pais = id.Pais;
+                    if (string.IsNullOrWhiteSpace(t.Poblacion) && !string.IsNullOrWhiteSpace(titular.Municipio)) t.Poblacion = Recortar(titular.Municipio, 100);
+                    if (string.IsNullOrWhiteSpace(t.CodigoPostal) && !string.IsNullOrWhiteSpace(titular.CodigoPostal)) t.CodigoPostal = Recortar(titular.CodigoPostal, 20);
+                    var guardado = await _terceros.GuardarAsync(t, actor);
+                    if (!guardado.EsCorrecto)
+                    {
+                        incidencias.Add($"{venta.Rotulo}: no he podido completar la ficha de {venta.Titular!.Trim()}. {string.Join(" ", guardado.Errores.Select(e => e.TextoOperador()))}");
+                        continue;
+                    }
+                    fichas++;
+                }
+                else if (!string.Equals(Nif.Normalizar(t.Nif), Nif.Normalizar(id.Documento), StringComparison.Ordinal))
+                    incidencias.Add($"{venta.Rotulo}: la ficha de {venta.Titular!.Trim()} ya tiene otro documento y no lo cambio; revísala si el del parte de viajeros es el bueno.");
+            }
+            if (venta.IdFactura is int idFactura)
+            {
+                var r = await CompletarFacturaEmitidaAsync(idFactura, venta, actor);
+                if (r.Incidencia is not null) incidencias.Add(r.Incidencia);
+                if (r.Cambiada) facturas++;
+                if (r.Completa) completas++;
+            }
+        }
+        var borradores = await AjustarTipoBorradoresHuespedAsync(idSociedad, reglas);
+        return Resultado<CompletadoViajeros>.Correcto(new CompletadoViajeros(parte.Count, cruces.Count, fichas, sinDocumento, facturas, completas, borradores, sinCruzar, incidencias));
+    }
+
+    /// <summary>
+    /// El viajero de la reserva que es el titular de la venta: el único con al menos dos palabras de su nombre completo en común con
+    /// el titular (sin mayúsculas ni acentos), o null si no hay ninguno o hay varios.
+    /// </summary>
+    internal static ViajeroAvaibook? TitularEnParte(string? titular, IReadOnlyList<ViajeroAvaibook> viajeros)
+    {
+        var palabras = Palabras(titular);
+        if (palabras.Count < 2) return null;
+        var casan = viajeros.Where(v => Palabras(v.NombreCompleto).Intersect(palabras).Count() >= 2).ToList();
+        return casan.Count == 1 ? casan[0] : null;
+    }
+
+    private static HashSet<string> Palabras(string? texto)
+    {
+        var sinAcentos = new string((texto ?? "").Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+        return sinAcentos.ToLowerInvariant().Split([' ', '-', '\'', ','], StringSplitOptions.RemoveEmptyEntries).Where(p => p.Length > 1).ToHashSet();
+    }
+
+    private static string? Recortar(string? texto, int maximo)
+    {
+        var t = texto?.Trim();
+        return string.IsNullOrEmpty(t) ? null : t.Length <= maximo ? t : t[..maximo];
+    }
+
+    /// <summary>
+    /// Identificación del huésped en una factura suya ya emitida (validada y sin VeriFactu) que no la tenía: documento, clase, país,
+    /// código postal y población de la ficha actual, en la factura y en su registro de IVA, y una línea en su historial. Pasa a
+    /// completa si supera <see cref="LimiteSimplificada"/>. No cambia número, importes, cuentas ni asiento.
+    /// </summary>
+    private async Task<(bool Cambiada, bool Completa, string? Incidencia)> CompletarFacturaEmitidaAsync(int idFactura, VentaPorFacturar venta, Actor actor)
+    {
+        var instantanea = await _facturas.InstantaneaClienteAsync(venta.IdCliente!.Value);
+        if (instantanea is null || string.IsNullOrWhiteSpace(instantanea.Nif)) return (false, false, null);
+        var ahora = _reloj.Ahora;
+        return await _bd.EnTransaccionAsync<(bool, bool, string?)>(async s =>
+        {
+            var f = await s.ConsultarPrimeroAsync("SELECT IdCliente, NumeroFactura, EstadoFactura, TipoFactura, CIF, SinVeriFactu, ImporteTotal, CodigoPostalCliente, PoblacionCliente, Historial FROM Facturas WHERE IdFactura = ?",
+                x => (Cliente: x.EnteroNulo("IdCliente"), Numero: x.Texto("NumeroFactura"), Estado: x.EnteroNulo("EstadoFactura"), Tipo: x.Texto("TipoFactura")?.Trim(), Cif: x.Texto("CIF"),
+                    SinVeriFactu: x.Logico("SinVeriFactu"), Total: x.DecimalNulo("ImporteTotal") ?? 0m, Cp: x.Texto("CodigoPostalCliente"), Poblacion: x.Texto("PoblacionCliente"), Historial: x.Texto("Historial")), idFactura);
+            if (f == default || f.Cliente != venta.IdCliente || f.Estado != (int)EstadoFactura.Validada || f.Tipo is not ("F1" or "F2") || !string.IsNullOrWhiteSpace(f.Cif))
+                return (false, false, null);
+            if (!f.SinVeriFactu)
+                return (false, false, $"La factura {f.Numero} ({venta.Rotulo}) se registró con VeriFactu: no le añado el documento del huésped. Si lo pide, hazle una factura en sustitución de la simplificada.");
+            var tipo = TipoFacturaHuesped(true, f.Total) == "F1" ? "F1" : f.Tipo;
+            var cp = string.IsNullOrWhiteSpace(f.Cp) ? instantanea.CodigoPostal : f.Cp;
+            var poblacion = string.IsNullOrWhiteSpace(f.Poblacion) ? instantanea.Poblacion : f.Poblacion;
+            var linea = $"{ahora:dd/MM/yyyy HH:mm} · {actor} · Documento del huésped añadido desde el parte de viajeros de Avaibook" +
+                (tipo != f.Tipo ? $"; pasa de simplificada a completa (más de {LimiteSimplificada:N0} €)" : "") + ". Regenera el PDF si lo vas a enviar.";
+            await s.EjecutarAsync("UPDATE Facturas SET CIF = ?, PaisCliente = ?, TipoIdentificacionCliente = ?, CodigoPostalCliente = ?, PoblacionCliente = ?, TipoFactura = ?, Historial = ?, Version = Version + 1 WHERE IdFactura = ?",
+                instantanea.Nif, instantanea.Pais, instantanea.TipoIdentificacion, cp, poblacion, tipo,
+                string.IsNullOrEmpty(f.Historial) ? linea : f.Historial + Environment.NewLine + linea, idFactura);
+            await s.EjecutarAsync("UPDATE IVARepercutido SET IdentificacionFiscalCliente = ?, PaisCliente = ? WHERE IdFactura = ? AND (IdentificacionFiscalCliente IS NULL OR IdentificacionFiscalCliente = '')",
+                Recortar(instantanea.Nif, 30), Recortar(instantanea.Pais, 3), idFactura);
+            return (true, tipo == "F1" && f.Tipo != "F1", null);
+        });
     }
 
     // ---------- facturación ----------
