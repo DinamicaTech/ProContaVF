@@ -64,9 +64,35 @@ public static class Instantaneas
             "NLD" or "528" => "NL",
             "CHE" or "756" => "CH",
             "USA" or "840" => "US",
+            _ when p.Length == 3 && p.All(char.IsAsciiLetterUpper) => Alfa2DeAlfa3(p),
             _ => null
         };
     }
+
+    /// <summary>
+    /// Alfa-2 de un código ISO 3166 alfa-3 (los del parte de viajeros de Avaibook: ARG, CHN…; facturacion/reservas 2026-12-14 09:38),
+    /// con las regiones que conoce .NET; null si no lo reconoce.
+    /// </summary>
+    private static string? Alfa2DeAlfa3(string alfa3) => _alfa3.Value.GetValueOrDefault(alfa3);
+
+    private static readonly Lazy<Dictionary<string, string>> _alfa3 = new(() =>
+    {
+        var mapa = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var cultura in System.Globalization.CultureInfo.GetCultures(System.Globalization.CultureTypes.SpecificCultures))
+        {
+            try
+            {
+                var region = new System.Globalization.RegionInfo(cultura.Name);
+                if (region.ThreeLetterISORegionName.Length == 3 && region.TwoLetterISORegionName.Length == 2)
+                    mapa.TryAdd(region.ThreeLetterISORegionName, region.TwoLetterISORegionName.ToUpperInvariant());
+            }
+            catch (ArgumentException)
+            {
+                // Cultura sin región: no aporta país.
+            }
+        }
+        return mapa;
+    });
 
     /// <summary>
     /// Tipo de identificación AEAT para identificadores extranjeros (Facturas.TipoIdentificacionCliente); null para el

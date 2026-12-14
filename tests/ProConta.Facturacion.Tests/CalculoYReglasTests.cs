@@ -193,6 +193,9 @@ public class ReglasFacturaTests
     [InlineData("fr", "FR")]
     [InlineData("", null)]
     [InlineData("ZZZ", null)]
+    [InlineData("ARG", "AR")]
+    [InlineData("CHN", "CN")]
+    [InlineData("phl", "PH")]
     public void PaisEnIsoDeDosLetras(string pais, string? esperado) => Assert.Equal(esperado, Instantaneas.PaisIso(pais));
 
     [Fact]
