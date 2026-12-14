@@ -21,6 +21,7 @@ Hechos el balance de situación y la cuenta de pérdidas y ganancias (`src/ProCo
 - 2026-11-15 19:34 · Cumplida la línea «Derived from informes/informe-gestoria» del 2026-11-15 19:24: el libro del informe para la gestoría pasa a catorce hojas con TDPyG y TDSituación, cada una con su tabla dinámica de ClosedXML sobre la hoja de datos correspondiente (un apunte por fila), con la misma disposición que el libro anterior salvo el nivel de subtítulo.
 - 2026-11-18 20:20 · El balance de sumas y saldos tiene su propio Excel (tabla con filtros y totales, `InformeSumasYSaldos.Excel`; ver contabilidad/balances/sumas-y-saldos 2026-11-18 20:20), así que sale de los pendientes de este nodo.
 - 2026-11-23 15:27 · Los libros registro de IVA tienen su propio Excel y PDF (`InformeLibrosIva`, una hoja por libro con tabla y totales y una hoja Resumen; ver informes/excel/libros-registro-iva 2026-11-23 15:27), así que salen de los pendientes de este nodo.
+2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): `ExportadorImpuestoTuristicoExcel` (ClosedXML) con la hoja «Reservas» (una tabla con total, sin el nombre del huésped) y la hoja «Cifras 950» (por piso y tarifa, con el total a ingresar).
 
 ## Requirements
 - 2026-10-28 12:28 · From docs/README.md (descripción del propietario): informes en tablas dinámicas Excel
@@ -34,3 +35,4 @@ Hechos el balance de situación y la cuenta de pérdidas y ganancias (`src/ProCo
 - 2026-11-12 15:19 · Derived from informes: salidas Excel de datos y Excel con tabla dinámica genéricas sobre el contrato común de las extracciones; primero diario y mayor.
 - 2026-11-15 18:10 · Derived from informes/informe-gestoria: libro de varias hojas con formato de informe (portada con cifras clave y gráficos, hojas con fórmulas sobre tablas de datos, formato condicional de estados), además de los libros de tabla dinámica.
 - 2026-11-15 19:24 · Derived from informes/informe-gestoria: el libro del informe para la gestoría lleva además las hojas TDPyG y TDSituación con la tabla dinámica de los balances ya configurada, como en el libro anterior.
+2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: exportación a Excel del semestre con las reservas y las cifras del modelo 950.
