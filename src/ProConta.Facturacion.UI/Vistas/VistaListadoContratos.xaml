@@ -62,7 +62,7 @@
                     ToolTip="Abre la factura programada que se creó con el contrato (solo con uno seleccionado)" />
           <Separator />
           <MenuItem Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" InputGestureText="{pc:Tecla Contratos.Eliminar}"
-                    ToolTip="Elimina los contratos seleccionados; su factura programada y sus documentos se quedan" />
+                    ToolTip="Elimina los contratos seleccionados; su factura programada, sus documentos y sus tareas se quedan" />
           <Separator />
           <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer los contratos" />
         </ContextMenu>

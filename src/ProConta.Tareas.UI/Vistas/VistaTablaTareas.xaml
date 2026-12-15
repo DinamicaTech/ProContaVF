@@ -1,0 +1,110 @@
+<UserControl x:Class="ProConta.Tareas.UI.Vistas.VistaTablaTareas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui">
+  <!-- La tabla de tareas, igual en la pantalla Tareas y en el apartado de las fichas: aviso con «Deshacer», filas y pie. -->
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Pastilla.Estado" TargetType="Border">
+      <Setter Property="CornerRadius" Value="{StaticResource Radio.Pastilla}" />
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+      <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Texto2}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Vencida">
+          <Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" />
+          <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.RojoError}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="EnAviso">
+          <Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" />
+          <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Aviso}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Hecha">
+          <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+          <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Verde}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Vence" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Mono}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Vencida">
+          <Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" />
+          <Setter Property="FontWeight" Value="SemiBold" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.Fondo}" Padding="14,5" Visibility="{Binding Aviso, Converter={StaticResource Visible}}">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding Aviso}" VerticalAlignment="Center" />
+        <Button Content="Deshacer" Style="{StaticResource Boton.Enlace}" Command="{Binding DeshacerCommand}" Margin="10,0,0,0" VerticalAlignment="Center"
+                Visibility="{Binding PuedeDeshacer, Converter={StaticResource Visible}}"
+                ToolTip="{pc:Tecla Tareas.Deshacer, Texto='Deja las tareas como estaban antes de este último cambio'}" />
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock Text="Clic derecho sobre la selección: marcar como hecha, aplazar, editar… · Ctrl o Mayús+clic, varias · Doble clic, editar" Style="{StaticResource Texto.Apagado}"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}">
+      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" TituloExportacion="Tareas" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="NaN"
+                        MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown" SelectionChanged="Tabla_SelectionChanged"
+                        PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" ContextMenuOpening="Tabla_ContextMenuOpening"
+                        AutomationProperties.Name="Tareas">
+        <pc:TablaProConta.ContextMenu><ContextMenu /></pc:TablaProConta.ContextMenu>
+        <pc:TablaProConta.Columns>
+          <DataGridTextColumn Header="Vence" Binding="{Binding Vence}" SortMemberPath="VenceOrden" Width="96" ElementStyle="{StaticResource Celda.Vence}" pc:TablaProConta.Clave="vence" pc:TablaProConta.SiempreVisible="True" />
+          <DataGridTemplateColumn Header="Tarea" SortMemberPath="Titulo" ClipboardContentBinding="{Binding Titulo}" Width="*" MinWidth="240" pc:TablaProConta.Clave="tarea" pc:TablaProConta.SiempreVisible="True">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <StackPanel Margin="8,5" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Titulo}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding Notas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notas}"
+                             Visibility="{Binding Notas, Converter={StaticResource Visible}}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn x:Name="ColumnaVinculo" Header="Vinculada a" SortMemberPath="TextoVinculo" ClipboardContentBinding="{Binding TextoVinculo}" Width="300" pc:TablaProConta.Clave="vinculo">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <TextBlock Margin="8,5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding TextoVinculo}">
+                  <Run Text="{Binding TipoVinculo, Mode=OneWay}" Foreground="{StaticResource Pincel.Apagado}" /><Run Text="  " /><Run Text="{Binding NombreVinculo, Mode=OneWay}" />
+                </TextBlock>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Estado" SortMemberPath="VenceOrden" ClipboardContentBinding="{Binding TextoEstado}" Width="190" pc:TablaProConta.Clave="estado">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Pastilla.Estado}" Margin="8,5">
+                  <TextBlock Text="{Binding TextoEstado}" FontSize="{StaticResource Letra.Secundaria}" FontWeight="Medium" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" SortMemberPath="AvisoOrden" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="aviso"
+                              pc:TablaProConta.Ayuda="Días de antelación con los que pasa a la agenda de Inicio" />
+          <DataGridTextColumn Header="Se repite" Binding="{Binding Repite}" SortMemberPath="RepiteOrden" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="repite"
+                              pc:TablaProConta.Ayuda="Cada cuánto se crea la siguiente al marcarla como hecha" />
+          <DataGridTemplateColumn Header="Doc." SortMemberPath="TextoDocumento" ClipboardContentBinding="{Binding AyudaDocumento}" Width="56" pc:TablaProConta.Clave="documento"
+                                  pc:TablaProConta.Ayuda="Documento del gestor documental vinculado a la tarea">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <Border Background="Transparent" ToolTip="{Binding AyudaDocumento}" Visibility="{Binding TieneDocumento, Converter={StaticResource Visible}}">
+                  <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.doc}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </pc:TablaProConta.Columns>
+      </pc:TablaProConta>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

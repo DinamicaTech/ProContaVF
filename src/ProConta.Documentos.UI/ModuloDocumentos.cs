@@ -23,6 +23,9 @@ public sealed record ContextoDocumentos(ServicioDocumentos Servicio, string IdSo
     public Func<Vinculo, IReadOnlyList<DocumentoListado>, Task>? TrasAnadir { get; init; }
 }
 
+/// <summary>Respuesta de <see cref="IDialogosDocumentos.ElegirUno"/>: el documento, o que se quiere añadir un fichero.</summary>
+public sealed record EleccionDocumento(DocumentoListado? Documento, bool Anadir = false);
+
 /// <summary>Diálogos del gestor documental (en pruebas se sustituyen por respuestas fijas).</summary>
 public interface IDialogosDocumentos : IDialogosBase
 {
@@ -39,6 +42,11 @@ public interface IDialogosDocumentos : IDialogosBase
 
     /// <summary>Elige documentos archivados de una lista con buscador; devuelve sus Id o null si se cancela.</summary>
     IReadOnlyList<int>? ElegirDocumentos(string titulo, string explicacion, IReadOnlyList<DocumentoListado> documentos);
+
+    /// <summary>
+    /// Elige un solo documento de una lista con buscador; null si se cancela. Con <see cref="EleccionDocumento.Anadir"/>, quiere añadir un fichero nuevo.
+    /// </summary>
+    EleccionDocumento? ElegirUno(string titulo, string explicacion, IReadOnlyList<DocumentoListado> documentos);
 
     /// <summary>Elige un tipo de documento; null si se cancela.</summary>
     TipoDocumento? ElegirTipo(IReadOnlyList<TipoDocumento> tipos, string explicacion);
@@ -116,6 +124,27 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
     }
 
     internal void PantallaCerrada() => _pantalla = null;
+
+    /// <summary>
+    /// Elige un documento, archivado o por clasificar, o añade un fichero a «Por clasificar» y lo devuelve (lo usan las tareas, docs/tareas.md);
+    /// null si se cancela o no se ha podido añadir.
+    /// </summary>
+    public async Task<DocumentoListado?> ElegirUnoAsync(string titulo, string explicacion)
+    {
+        var s = contexto.Servicio;
+        var todos = (await s.ListarAsync(contexto.IdSociedad, EstadosDocumento.Archivado)).Concat(await s.ListarAsync(contexto.IdSociedad, EstadosDocumento.PorClasificar)).ToList();
+        if (dialogos.ElegirUno(titulo, explicacion, todos) is not { } r) return null;
+        if (!r.Anadir) return r.Documento;
+        if (dialogos.ElegirFicheros("Añadir un fichero", varios: false) is not { Count: > 0 } rutas) return null;
+        return await AnadirAsync(rutas, mover: false, null) is [var id, ..] ? await s.LeerAsync(id) : null;
+    }
+
+    /// <summary>Abre un documento con el programa de Windows; si ya no está, lo dice.</summary>
+    public async Task AbrirFicheroAsync(int idDocumento)
+    {
+        if (await contexto.Servicio.LeerAsync(idDocumento) is { } d) new AccionesDocumentos(this).Abrir(new FilaDocumentoVM(d, () => { }));
+        else dialogos.Error("El documento ya no está", "Se ha eliminado del gestor documental desde otra pantalla. Pulsa Actualizar para ver la lista al día.");
+    }
 
     /// <summary>Panel Documentos para la ficha de un registro (un tercero, un activo, un modelo…). Se carga al enseñarse.</summary>
     public FrameworkElement CrearPanel(Vinculo destino)

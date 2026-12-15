@@ -29,6 +29,9 @@ public sealed record ContextoActivos(ServicioActivos Servicio, ContextoSociedadE
     /// <summary>Panel del gestor documental para un activo (su Id y su nombre): apartado Documentos de la ficha (documentos 2026-11-18).</summary>
     public Func<int, string, object>? CrearPanelDocumentos { get; init; }
 
+    /// <summary>Apartado «Tareas» de un activo (su Id y su nombre), con su número en la pestaña (docs/tareas.md).</summary>
+    public Func<int, string, System.Windows.FrameworkElement>? CrearPanelTareas { get; init; }
+
     /// <summary>Cotizaciones por ISIN y precio en euros de los activos financieros (activos/activos-financieros); null sin conexión configurada.</summary>
     public Financieros.ICotizaciones? Cotizaciones { get; init; }
 
@@ -57,7 +60,7 @@ public sealed record ContextoActivos(ServicioActivos Servicio, ContextoSociedadE
 /// El índice de cada valor es el de su pestaña en la ficha. Los cuatro primeros son solo de los activos financieros (ergonomía de activos 2026-11-26:
 /// su análisis vive en su ficha) y van delante; Cuenta de resultados, Facturas, Ventas y Amortización no se ven en ellos.
 /// </remarks>
-public enum ApartadoFicha { Cotizacion, Lotes, Operaciones, Proyeccion, Datos, CuentaResultados, Facturas, Ventas, Subcuentas, Amortizacion, Documentos }
+public enum ApartadoFicha { Cotizacion, Lotes, Operaciones, Proyeccion, Datos, CuentaResultados, Facturas, Ventas, Subcuentas, Amortizacion, Documentos, Tareas }
 
 /// <summary>Diálogos de la pantalla de activos (en pruebas se sustituyen por respuestas fijas).</summary>
 public interface IDialogosActivos : IDialogosBase

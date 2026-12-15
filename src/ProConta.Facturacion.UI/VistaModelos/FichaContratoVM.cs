@@ -351,6 +351,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         try
         {
             _original = c;
+            if (_tareas is null && !c.EsNuevo) _tareas = _modulo.TareasDeContrato?.Invoke(c.Id, c.Rotulo);
             _tipo = _biblioteca!.Tipo(c.IdTipoContrato) ?? _biblioteca.Tipos[0];
             _activos = await _servicio.ActivosAsync(c.IdSociedad, _tipo, c.IdActivo);
             _activo = _activos.FirstOrDefault(a => a.Id == c.IdActivo);
@@ -564,6 +565,12 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public string ResumenDocumento => _documento?.Resumen ?? "";
     public int NumeroFaltan => _documento?.Faltan.Count ?? 0;
     public bool HayFaltan => NumeroFaltan > 0;
+    private System.Windows.FrameworkElement? _tareas;
+
+    /// <summary>Apartado Tareas del contrato (tareas 2026-12-15); null mientras no esté guardado.</summary>
+    public System.Windows.FrameworkElement? PanelTareas => _tareas;
+    public bool HayTareas => _tareas is not null;
+
     public string TextoPestanaFaltan => NumeroFaltan > 0 ? $"Faltan ({NumeroFaltan})" : "Faltan";
     public string InfoPie => NumeroFaltan > 0
         ? $"Faltan {Formatos.Plural(NumeroFaltan, "dato", "datos")}: el documento se puede generar como borrador (con la marca «BORRADOR»), pero no darse por definitivo."

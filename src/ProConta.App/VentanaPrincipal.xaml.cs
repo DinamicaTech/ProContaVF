@@ -127,6 +127,7 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.UI.Centimos.ModuloCentimos _centimos;
     private readonly ProConta.Activos.UI.ModuloActivos _activos;
     private readonly ProConta.Documentos.UI.ModuloDocumentos _documentos;
+    private readonly ProConta.Tareas.UI.ModuloTareas _tareas;
     private readonly ProConta.Documentos.ServicioDocumentos _servicioDocumentos;
     private readonly ModuloFacturacion _facturacion;
     private readonly ModuloCompras _compras;
@@ -233,6 +234,9 @@ public partial class VentanaPrincipal : Window
                 LeerRevisionesRenta = () => LeerRevisionesInicioAsync(contexto.Contexto.IdSociedad),
                 // Agenda y aviso de salud del impuesto turístico (facturacion/reservas/impuesto-turistico): abren el informe en su semestre.
                 AbrirImpuestoTuristico = periodo => _ = AbrirImpuestoTuristicoAsync(periodo),
+                // Tareas en la agenda (tareas 2026-12-15): se abren, se hacen y se aplazan desde Inicio.
+                AbrirTarea = t => _ = _tareas!.AbrirAsync(t.Id),
+                MenuTarea = t => _tareas!.CrearMenu([t], enInicio: true),
             },
             () => this,
             // La salud guarda su recuento diario (HistoricoSalud) para la tendencia «desde el lunes» (fase 4).
@@ -460,6 +464,25 @@ public partial class VentanaPrincipal : Window
         _terceros.DocumentosEmbebidos = (id, nombre) => _certificados!.ConBotonDeTercero(
             _documentos.CrearPanel(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Tercero, id, null, nombre)), id, () => autorizador.PuedeAsync(Acciones.Certificados));
         var abrirDocumentos = new ComandoDelegado(() => _documentos.Abrir());
+        // Tareas y recordatorios (tareas 2026-12-15): pantalla propia, apartado en las fichas de tercero, activo y contrato, y agenda de Inicio.
+        _tareas = new ProConta.Tareas.UI.ModuloTareas(
+            new ProConta.Tareas.UI.ContextoTareas(new ProConta.Tareas.ServicioTareas(bd, sesion.NombreOperador), contexto.Contexto.IdSociedad, contexto.RazonSocial, Avisar)
+            {
+                AbrirVinculo = v =>
+                {
+                    if (v.Tipo == ProConta.Tareas.TipoVinculoTarea.Tercero) _terceros.AbrirFicha(v.Id, ProConta.Terceros.UI.Logica.PestanaFicha.Tareas);
+                    else if (v.Tipo == ProConta.Tareas.TipoVinculoTarea.Activo) _activos!.AbrirFicha(v.Id, ProConta.Activos.UI.ApartadoFicha.Tareas);
+                    else if (v.Tipo == ProConta.Tareas.TipoVinculoTarea.Contrato) _facturacion.AbrirContrato(v.Id);
+                },
+                Terceros = selectorTerceros,
+                ElegirDocumento = async () => await _documentos.ElegirUnoAsync("Documento de la tarea", "Elige el documento que quieres tener a mano desde la tarea. Si aún no está en Documentos, añádelo aquí mismo.") is { } d
+                    ? new ProConta.Tareas.UI.DocumentoElegido(d.IdDocumento, d.Titulo) : null,
+                AbrirDocumento = id => _documentos.AbrirFicheroAsync(id),
+                Cambiado = () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); },
+            },
+            _area, new ProConta.Tareas.UI.Vistas.DialogosTareas(() => this));
+        _terceros.TareasEmbebidas = (id, nombre) => _tareas.CrearPanel(new ProConta.Tareas.VinculoTarea(ProConta.Tareas.TipoVinculoTarea.Tercero, id, nombre)).Vista;
+        _facturacion.TareasDeContrato = (id, codigo) => _tareas.CrearPanel(new ProConta.Tareas.VinculoTarea(ProConta.Tareas.TipoVinculoTarea.Contrato, id, codigo)).Vista;
 
         // Correo (correo/envio y correo/pantallas): cola durable procesada mientras la aplicación está abierta, compositor común,
         // lotes con resumen y registro de correo enviado. Facturas y Terceros lo usan sin duplicar transporte ni historial.
@@ -1011,6 +1034,7 @@ public partial class VentanaPrincipal : Window
                 AbrirFacturaVenta = id => _facturacion.AbrirFactura(id),
                 AbrirProgramada = id => _facturacion.AbrirProgramada(id),
                 CrearPanelDocumentos = (id, nombre) => _documentos.CrearPanel(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Activo, id, null, nombre)),
+                CrearPanelTareas = (id, nombre) => _tareas.CrearPanel(new ProConta.Tareas.VinculoTarea(ProConta.Tareas.TipoVinculoTarea.Activo, id, nombre)).Vista,
                 Cotizaciones = cotizaciones,
                 // Formulario de subcuentas (activos 2026-11-28 20:07): el buscador de cuentas, filtrado por el prefijo de la línea de la plantilla.
                 ElegirSubcuenta = (trabajo, prefijo, titulo) =>
@@ -1040,6 +1064,9 @@ public partial class VentanaPrincipal : Window
         var opciones = new[]
         {
             new OpcionNavegacion("Inicio", Icono("layout"), true, false, "Página de inicio", irAInicio),
+            new OpcionNavegacion("Tareas", Icono("check"), true, false,
+                "Tareas y recordatorios de la sociedad con su vencimiento: avisan en la agenda de Inicio con la antelación de cada una, se repiten solas y se vinculan a un activo, un tercero o un contrato",
+                new ComandoDelegado(() => _tareas.Abrir())),
             new OpcionNavegacion("Datos maestros", Icono("user"), true, false, "Terceros (clientes, proveedores, contactos…), activos de la sociedad (inmuebles, vehículos, instalaciones…) y documentos", abrirTerceros),
             new OpcionNavegacion("Terceros", null, true, false, "Buscador y fichas de terceros (clientes, proveedores, contactos…)", abrirTerceros, EsHija: true),
             new OpcionNavegacion("Activos", null, true, false,

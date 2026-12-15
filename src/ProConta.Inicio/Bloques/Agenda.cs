@@ -1,15 +1,20 @@
 using System.Globalization;
 using ProConta.Facturacion.Programadas;
 using ProConta.Inicio.Salud;
+using ProConta.Tareas;
 using static ProConta.Inicio.Salud.CalendarioFiscal;
 
 namespace ProConta.Inicio.Bloques;
 
 /// <summary>Qué es una entrada de la agenda.</summary>
-public enum TipoAgenda { Fiscal, CambioIva, Ejercicio, Programadas, ImpuestoTuristico }
+public enum TipoAgenda { Fiscal, CambioIva, Ejercicio, Programadas, ImpuestoTuristico, Tarea }
 
 /// <summary>Una fecha de la agenda: qué pasa, el detalle (tooltip), el importe si lo tiene y la pantalla que la abre.</summary>
-public sealed record EntradaAgenda(DateTime Fecha, TipoAgenda Tipo, string Texto, string Detalle, decimal? Importe, DestinoSalud Destino);
+public sealed record EntradaAgenda(DateTime Fecha, TipoAgenda Tipo, string Texto, string Detalle, decimal? Importe, DestinoSalud Destino)
+{
+    /// <summary>La tarea, en las entradas que son una tarea o recordatorio (docs/tareas.md): se puede hacer, aplazar o abrir desde la agenda.</summary>
+    public Tarea? Tarea { get; init; }
+}
 
 /// <summary>
 /// Bloque «Agenda» de Inicio (pantalla-de-inicio 2026-11-15 16:37): los próximos vencimientos en orden de fecha, de hoy a
@@ -17,6 +22,8 @@ public sealed record EntradaAgenda(DateTime Fecha, TipoAgenda Tipo, string Texto
 /// del 303 de cada trimestre y del 390, cambios de tipo de IVA y el 31/12 si falta crear el ejercicio siguiente) y las emisiones de
 /// las facturas programadas activas, agrupadas por día con su número y su importe total. Las programadas con vencimientos
 /// anteriores a hoy sin generar salen hoy, como pendientes de generar. Lo que hay que hacer, y si ya está hecho, se ve en Salud.
+/// Las tareas y recordatorios (tareas 2026-12-15) son la excepción: entran el día en que empieza su antelación, aunque venzan después de los
+/// <see cref="Dias"/> días, y las vencidas se quedan las primeras hasta marcarlas como hechas o aplazarlas.
 /// </summary>
 public static class CalculoAgenda
 {
@@ -26,7 +33,7 @@ public static class CalculoAgenda
     private static readonly DestinoSalud Programadas = new(PantallaSalud.Programadas, "Ventas › Facturas programadas");
 
     public static IReadOnlyList<EntradaAgenda> Calcular(DateTime hoy, IReadOnlySet<int> ejercicios, IReadOnlyList<VencimientoProgramado> programadas,
-        IReadOnlyList<CambioTipoIva>? cambios = null, ModelosInicio? modelos = null, ProConta.Facturacion.Ventas.AvisoImpuestoTuristico? turistico = null)
+        IReadOnlyList<CambioTipoIva>? cambios = null, ModelosInicio? modelos = null, ProConta.Facturacion.Ventas.AvisoImpuestoTuristico? turistico = null, IReadOnlyList<Tarea>? tareas = null)
     {
         modelos ??= ModelosInicio.PorDefecto;
         hoy = hoy.Date;
@@ -69,6 +76,11 @@ public static class CalculoAgenda
             r.Add(new EntradaAgenda(finAnio, TipoAgenda.Ejercicio, $"Crear el ejercicio {hoy.Year + 1} antes de fin de año",
                 $"La sociedad aún no tiene el ejercicio {hoy.Year + 1}: hace falta para contabilizar o facturar desde el 1/1/{hoy.Year + 1}.", null,
                 new DestinoSalud(PantallaSalud.Ejercicios, "Configuración › Parámetros y tablas › Ejercicios")));
+
+        foreach (var t in (tareas ?? []).Where(t => t.EnAgenda(hoy)))
+            r.Add(new EntradaAgenda(t.Vencimiento.Date, TipoAgenda.Tarea, t.Titulo,
+                $"{ReglasTareas.TextoEstado(t, hoy)}." + (t.Vinculo is { } v ? $" {v.NombreTipo}: {v.Nombre}." : "") + (string.IsNullOrWhiteSpace(t.Notas) ? "" : $" {t.Notas.TrimEnd('.')}."),
+                null, new DestinoSalud(PantallaSalud.Ninguna, "Tareas")) { Tarea = t });
 
         var atrasadas = programadas.Where(p => p.Fecha.Date < hoy).ToList();
         if (atrasadas.Count > 0)

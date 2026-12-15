@@ -37,6 +37,8 @@
     <Project Path="src/ProConta.Organizacion/ProConta.Organizacion.csproj" />
     <Project Path="src/ProConta.Plataforma.Configuracion/ProConta.Plataforma.Configuracion.csproj" />
     <Project Path="src/ProConta.Seguridad/ProConta.Seguridad.csproj" />
+    <Project Path="src/ProConta.Tareas/ProConta.Tareas.csproj" />
+    <Project Path="src/ProConta.Tareas.UI/ProConta.Tareas.UI.csproj" />
     <Project Path="src/ProConta.Terceros/ProConta.Terceros.csproj" />
     <Project Path="src/ProConta.Terceros.UI/ProConta.Terceros.UI.csproj" />
     <Project Path="src/ProConta.UI.Base/ProConta.UI.Base.csproj" />
@@ -58,6 +60,7 @@
     <Project Path="tests/ProConta.Informes.Tests/ProConta.Informes.Tests.csproj" />
     <Project Path="tests/ProConta.Norma43.Tests/ProConta.Norma43.Tests.csproj" />
     <Project Path="tests/ProConta.Nominas.Tests/ProConta.Nominas.Tests.csproj" />
+    <Project Path="tests/ProConta.Tareas.Tests/ProConta.Tareas.Tests.csproj" />
     <Project Path="tests/ProConta.Nominas.UI.Tests/ProConta.Nominas.UI.Tests.csproj" />
     <Project Path="tests/ProConta.Nucleo.Tests/ProConta.Nucleo.Tests.csproj" />
     <Project Path="tests/ProConta.Organizacion.Tests/ProConta.Organizacion.Tests.csproj" />

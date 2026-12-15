@@ -396,6 +396,12 @@
               </StackPanel>
             </ScrollViewer>
           </TabItem>
+
+          <!-- Tareas (tareas 2026-12-15): recordatorios vinculados al contrato -->
+          <TabItem Header="{Binding PanelTareas.DataContext.TituloPestana, FallbackValue=Tareas, TargetNullValue=Tareas}" Visibility="{Binding HayTareas, Converter={StaticResource Visible}}"
+                   ToolTip="Tareas y recordatorios del contrato: avisan en la agenda de Inicio con la antelación de cada una">
+            <ContentControl Content="{Binding PanelTareas}" Margin="12,8" />
+          </TabItem>
         </TabControl>
 
         <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"

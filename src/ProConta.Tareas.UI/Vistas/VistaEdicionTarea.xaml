@@ -1,0 +1,80 @@
+<UserControl x:Class="ProConta.Tareas.UI.Vistas.VistaEdicionTarea"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Width="560">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Rotulo" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+  </UserControl.Resources>
+  <StackPanel>
+    <TextBlock Text="Tarea" Style="{StaticResource Rotulo}" />
+    <TextBox x:Name="CampoTitulo" Text="{Binding Titulo, UpdateSourceTrigger=PropertyChanged}" MaxLength="120" ToolTip="Qué hay que hacer: es lo que sale en la lista y en Inicio (120 caracteres como mucho)"
+             AutomationProperties.Name="Tarea" />
+
+    <WrapPanel Margin="0,12,0,0">
+      <StackPanel Margin="0,0,16,0">
+        <TextBlock Text="Vence el" Style="{StaticResource Rotulo}" />
+        <DatePicker SelectedDate="{Binding Vence, UpdateSourceTrigger=PropertyChanged}" Width="140" ToolTip="Fecha en que hay que tenerla hecha" AutomationProperties.Name="Vence el" />
+      </StackPanel>
+      <StackPanel Margin="0,0,16,0">
+        <TextBlock Text="Avisar" Style="{StaticResource Rotulo}" />
+        <StackPanel Orientation="Horizontal">
+          <TextBox Text="{Binding DiasAviso, UpdateSourceTrigger=PropertyChanged}" Width="56" MaxLength="3" Style="{StaticResource Campo.Numero}"
+                   ToolTip="Días de antelación con los que empieza a salir en la agenda de Inicio; 0, el mismo día" AutomationProperties.Name="Días de aviso" />
+          <TextBlock Text="días antes" VerticalAlignment="Center" Margin="6,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Text="Se repite" Style="{StaticResource Rotulo}" />
+        <StackPanel Orientation="Horizontal">
+          <ComboBox SelectedIndex="{Binding Repeticion}" Width="160" ToolTip="Al marcarla como hecha se crea sola la siguiente, contando desde su vencimiento" AutomationProperties.Name="Se repite">
+            <ComboBoxItem Content="No se repite" />
+            <ComboBoxItem Content="Cada año" />
+            <ComboBoxItem Content="Cada varios meses" />
+          </ComboBox>
+          <StackPanel Orientation="Horizontal" Margin="8,0,0,0" Visibility="{Binding PideMeses, Converter={StaticResource Visible}}">
+            <TextBox Text="{Binding Meses, UpdateSourceTrigger=PropertyChanged}" Width="46" MaxLength="3" Style="{StaticResource Campo.Numero}" ToolTip="Cada cuántos meses: 1, cada mes; 3, cada trimestre"
+                     AutomationProperties.Name="Meses de la repetición" />
+            <TextBlock Text="meses" VerticalAlignment="Center" Margin="6,0,0,0" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </WrapPanel>
+    <TextBlock Text="{Binding Informacion}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+    <TextBlock Text="Vinculada a" Style="{StaticResource Rotulo}" Margin="0,12,0,3" />
+    <Border Style="{StaticResource Segmentado}">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Style="{StaticResource Segmento}" Content="Nada" IsChecked="{Binding SinVinculo}" ToolTip="La tarea es de la sociedad: se ve en Tareas y en Inicio" />
+        <RadioButton Style="{StaticResource Segmento}" Content="Activo" IsChecked="{Binding EsActivo}" ToolTip="Se ve también en la ficha del activo" />
+        <RadioButton Style="{StaticResource Segmento}" Content="Tercero" IsChecked="{Binding EsTercero}" ToolTip="Se ve también en la ficha del tercero" />
+        <RadioButton Style="{StaticResource Segmento}" Content="Contrato" IsChecked="{Binding EsContrato}" ToolTip="Se ve también en la ficha del contrato" />
+      </StackPanel>
+    </Border>
+    <ComboBox ItemsSource="{Binding Activos}" SelectedItem="{Binding Activo}" Margin="0,6,0,0" Visibility="{Binding EsActivo, Converter={StaticResource Visible}}"
+              ToolTip="Activo al que pertenece la tarea" AutomationProperties.Name="Activo" />
+    <ComboBox ItemsSource="{Binding Contratos}" SelectedItem="{Binding Contrato}" Margin="0,6,0,0" Visibility="{Binding EsContrato, Converter={StaticResource Visible}}"
+              ToolTip="Contrato al que pertenece la tarea" AutomationProperties.Name="Contrato" />
+    <pc:CampoBuscador Texto="{Binding Tercero}" Marca="Busca el tercero con la lupa" BuscarCommand="{Binding BuscarTerceroCommand}" VaciarCommand="{Binding VaciarTerceroCommand}" Margin="0,6,0,0"
+                      Visibility="{Binding EsTercero, Converter={StaticResource Visible}}" ToolTip="Busca el tercero al que pertenece la tarea (F4)" AutomationProperties.Name="Tercero" />
+
+    <TextBlock Text="Documento" Style="{StaticResource Rotulo}" Margin="0,12,0,3" />
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Content="{Binding TextoElegirDocumento}" Style="{StaticResource Boton}" Command="{Binding ElegirDocumentoCommand}" ToolTip="Elige un documento del gestor documental, o añade un fichero" />
+        <Button Content="Quitar" Style="{StaticResource Boton}" Command="{Binding QuitarDocumentoCommand}" Margin="8,0,0,0" Visibility="{Binding TieneDocumento, Converter={StaticResource Visible}}"
+                ToolTip="Quita el enlace; el documento sigue en Documentos" />
+      </StackPanel>
+      <TextBlock Text="{Binding Documento}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Documento}" Margin="0,0,10,0" />
+    </DockPanel>
+
+    <TextBlock Text="Notas" Style="{StaticResource Rotulo}" Margin="0,12,0,3" />
+    <TextBox Text="{Binding Notas, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo.Multilinea}" Height="72" ToolTip="Detalle de la tarea: se ve debajo de ella en la lista" AutomationProperties.Name="Notas" />
+
+    <TextBox Text="{Binding Errores, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Height="NaN" Foreground="{StaticResource Pincel.RojoError}" Margin="0,10,0,0"
+             Visibility="{Binding Errores, Converter={StaticResource Visible}}" ToolTip="Lo que falta o está mal escrito. Puedes seleccionarlo y copiarlo" />
+  </StackPanel>
+</UserControl>

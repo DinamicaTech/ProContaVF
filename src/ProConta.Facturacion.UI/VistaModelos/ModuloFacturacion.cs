@@ -263,6 +263,9 @@ public sealed class ModuloFacturacion
     /// <summary>Abre la ficha de un activo (para completar los datos del inmueble que le faltan a un contrato). Null, no se ofrece.</summary>
     public Action<int, string?>? AbrirActivo { get; set; }
 
+    /// <summary>Apartado «Tareas» de un contrato (su Id y su código), con su número en la pestaña (docs/tareas.md). Null, no se ofrece.</summary>
+    public Func<int, string, System.Windows.FrameworkElement>? TareasDeContrato { get; set; }
+
     /// <summary>Abre (o activa) la pestaña Contratos.</summary>
     public void AbrirContratos()
     {

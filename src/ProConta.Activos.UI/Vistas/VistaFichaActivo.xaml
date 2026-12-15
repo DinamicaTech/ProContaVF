@@ -946,6 +946,12 @@
           <ContentControl Content="{Binding PanelDocumentos}" Margin="0,10,0,0" />
         </TabItem>
 
+        <!-- Tareas (tareas 2026-12-15): recordatorios con vencimiento vinculados al activo -->
+        <TabItem Header="{Binding PanelTareas.DataContext.TituloPestana, FallbackValue=Tareas, TargetNullValue=Tareas}" Visibility="{Binding HayTareas, Converter={StaticResource Visible}}"
+                 ToolTip="Tareas y recordatorios del activo: revisiones, seguros, ITV… Avisan en la agenda de Inicio con la antelación de cada una">
+          <ContentControl Content="{Binding PanelTareas}" Margin="0,10,0,0" />
+        </TabItem>
+
       </TabControl>
     </pc:VistaEstado>
   </DockPanel>
