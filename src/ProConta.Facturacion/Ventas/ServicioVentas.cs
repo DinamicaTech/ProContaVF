@@ -621,7 +621,7 @@ public sealed class ServicioVentas
 
     /// <summary>
     /// Completa la identificación de los huéspedes con el parte de viajeros de Avaibook (facturacion/reservas 2026-12-14 09:38).
-    /// Cada reserva del parte se cruza con su venta por fecha de entrada, fecha de salida y nombre del titular (al menos dos palabras
+    /// Cada reserva del parte se cruza con su venta por el código de Avaibook (IdAvaibook) o, si ninguna lo tiene, por fecha de entrada, fecha de salida y nombre del titular (al menos dos palabras
     /// en común con un viajero); solo cuentan las ventas con regla «a cada huésped» cuyo cliente es la ficha del huésped. Del
     /// titular se escriben en esa ficha el documento, su clase y el país y, si vienen, el municipio y el código postal, pero solo en
     /// los campos vacíos: lo que ya tiene la ficha nunca se pisa. Del resto de viajeros no se guarda nada. Después:
@@ -646,12 +646,24 @@ public sealed class ServicioVentas
                 && ReglaVenta.Para(reglas, v.IdOrigenVenta, v.IdActivo) is { FacturaAlHuesped: true } r && r.IdCliente != c)
             .ToList();
         var porFechas = ventas.ToLookup(v => (v.FechaReferencia.Date, v.FechaFin!.Value.Date));
+        var porCodigo = ventas.Where(v => !string.IsNullOrWhiteSpace(v.IdAvaibook)).GroupBy(v => v.IdAvaibook!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var sinCruzar = new List<string>();
         var incidencias = new List<string>();
         var cruces = new List<(VentaPorFacturar Venta, ViajeroAvaibook Titular, ReservaViajerosAvaibook Reserva)>();
         foreach (var reserva in parte)
         {
+            // Primero por el código de Avaibook de la venta (facturacion/reservas 2026-12-15 18:22): la reserva es segura y basta con
+            // reconocer al titular entre sus viajeros, con dos palabras del nombre o, si no, con una que solo comparta él.
+            if (porCodigo.GetValueOrDefault(reserva.IdAvaibook.Trim()) is VentaPorFacturar porId)
+            {
+                if ((TitularEnParte(porId.Titular, reserva.Viajeros) ?? TitularEnParte(porId.Titular, reserva.Viajeros, 1)) is ViajeroAvaibook titularPorId)
+                    cruces.Add((porId, titularPorId, reserva));
+                else
+                    sinCruzar.Add($"Reserva {reserva.IdAvaibook} ({porId.Rotulo}, {reserva.Viajeros.Count} viajeros): no reconozco al titular {porId.Titular!.Trim()} entre los viajeros registrados; completa su ficha a mano.");
+                continue;
+            }
             var candidatas = porFechas[(reserva.Entrada.Date, reserva.Salida.Date)]
                 .Select(v => (Venta: v, Titular: TitularEnParte(v.Titular, reserva.Viajeros)))
                 .Where(x => x.Titular is not null).ToList();
@@ -710,14 +722,14 @@ public sealed class ServicioVentas
     }
 
     /// <summary>
-    /// El viajero de la reserva que es el titular de la venta: el único con al menos dos palabras de su nombre completo en común con
-    /// el titular (sin mayúsculas ni acentos), o null si no hay ninguno o hay varios.
+    /// El viajero de la reserva que es el titular de la venta: el único con al menos <paramref name="minimo"/> palabras (dos por defecto) de su
+    /// nombre completo en común con el titular (sin mayúsculas ni acentos), o null si no hay ninguno o hay varios.
     /// </summary>
-    internal static ViajeroAvaibook? TitularEnParte(string? titular, IReadOnlyList<ViajeroAvaibook> viajeros)
+    internal static ViajeroAvaibook? TitularEnParte(string? titular, IReadOnlyList<ViajeroAvaibook> viajeros, int minimo = 2)
     {
         var palabras = Palabras(titular);
-        if (palabras.Count < 2) return null;
-        var casan = viajeros.Where(v => Palabras(v.NombreCompleto).Intersect(palabras).Count() >= 2).ToList();
+        if (palabras.Count < minimo) return null;
+        var casan = viajeros.Where(v => Palabras(v.NombreCompleto).Intersect(palabras).Count() >= minimo).ToList();
         return casan.Count == 1 ? casan[0] : null;
     }
 
