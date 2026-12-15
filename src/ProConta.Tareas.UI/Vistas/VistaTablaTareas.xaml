@@ -27,6 +27,11 @@
         </DataTrigger>
       </Style.Triggers>
     </Style>
+    <!-- Las tareas con notas ocupan dos líneas. -->
+    <Style x:Key="Fila.Variable" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="MinHeight" Value="{StaticResource Alto.Fila}" />
+    </Style>
     <Style x:Key="Celda.Vence" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Mono}">
       <Style.Triggers>
         <DataTrigger Binding="{Binding Estado}" Value="Vencida">
@@ -53,17 +58,17 @@
     </Border>
 
     <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}">
-      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" TituloExportacion="Tareas" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="NaN"
+      <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" TituloExportacion="Tareas" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" RowHeight="NaN" RowStyle="{StaticResource Fila.Variable}"
                         MouseDoubleClick="Tabla_MouseDoubleClick" PreviewKeyDown="Tabla_PreviewKeyDown" SelectionChanged="Tabla_SelectionChanged"
                         PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown" ContextMenuOpening="Tabla_ContextMenuOpening"
                         AutomationProperties.Name="Tareas">
         <pc:TablaProConta.ContextMenu><ContextMenu /></pc:TablaProConta.ContextMenu>
         <pc:TablaProConta.Columns>
-          <DataGridTextColumn Header="Vence" Binding="{Binding Vence}" SortMemberPath="VenceOrden" Width="96" ElementStyle="{StaticResource Celda.Vence}" pc:TablaProConta.Clave="vence" pc:TablaProConta.SiempreVisible="True" />
-          <DataGridTemplateColumn Header="Tarea" SortMemberPath="Titulo" ClipboardContentBinding="{Binding Titulo}" Width="*" MinWidth="240" pc:TablaProConta.Clave="tarea" pc:TablaProConta.SiempreVisible="True">
+          <DataGridTextColumn Header="Vence" Binding="{Binding Vence}" SortMemberPath="VenceOrden" Width="96" MinWidth="96" ElementStyle="{StaticResource Celda.Vence}" pc:TablaProConta.Clave="vence" pc:TablaProConta.SiempreVisible="True" />
+          <DataGridTemplateColumn Header="Tarea" SortMemberPath="Titulo" ClipboardContentBinding="{Binding Titulo}" Width="*" MinWidth="150" pc:TablaProConta.Clave="tarea" pc:TablaProConta.SiempreVisible="True">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <StackPanel Margin="8,5" VerticalAlignment="Center">
+                <StackPanel Margin="0,5" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Titulo}" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding Notas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notas}"
                              Visibility="{Binding Notas, Converter={StaticResource Visible}}" />
@@ -74,16 +79,16 @@
           <DataGridTemplateColumn x:Name="ColumnaVinculo" Header="Vinculada a" SortMemberPath="TextoVinculo" ClipboardContentBinding="{Binding TextoVinculo}" Width="300" pc:TablaProConta.Clave="vinculo">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <TextBlock Margin="8,5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding TextoVinculo}">
+                <TextBlock Margin="0,5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding TextoVinculo}">
                   <Run Text="{Binding TipoVinculo, Mode=OneWay}" Foreground="{StaticResource Pincel.Apagado}" /><Run Text="  " /><Run Text="{Binding NombreVinculo, Mode=OneWay}" />
                 </TextBlock>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Estado" SortMemberPath="VenceOrden" ClipboardContentBinding="{Binding TextoEstado}" Width="190" pc:TablaProConta.Clave="estado">
+          <DataGridTemplateColumn Header="Estado" SortMemberPath="VenceOrden" ClipboardContentBinding="{Binding TextoEstado}" Width="190" MinWidth="165" pc:TablaProConta.Clave="estado">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource Pastilla.Estado}" Margin="8,5">
+                <Border Style="{StaticResource Pastilla.Estado}" Margin="0,5">
                   <TextBlock Text="{Binding TextoEstado}" FontSize="{StaticResource Letra.Secundaria}" FontWeight="Medium" />
                 </Border>
               </DataTemplate>
@@ -98,7 +103,7 @@
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <Border Background="Transparent" ToolTip="{Binding AyudaDocumento}" Visibility="{Binding TieneDocumento, Converter={StaticResource Visible}}">
-                  <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.doc}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" />
+                  <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.doc}" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 </Border>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>

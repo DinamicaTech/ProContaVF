@@ -30,7 +30,7 @@ public sealed class DialogosTareas(Func<Window?> propietario) : IDialogosTareas
     public DateTime? PedirFecha(string explicacion, DateTime propuesta, DateTime minima)
     {
         var d = new DialogoProConta { Title = "Aplazar a otra fecha", Owner = propietario(), Width = 440, SizeToContent = SizeToContent.Height };
-        var fecha = new DatePicker { DisplayDateStart = minima, SelectedDate = propuesta, Width = 150, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Nueva fecha de vencimiento" };
+        var fecha = new DatePicker { DisplayDateStart = minima, SelectedDate = propuesta, Width = 150, Height = 34, VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Nueva fecha de vencimiento" };
         d.Content = new StackPanel
         {
             Children =

@@ -72,6 +72,7 @@ El pie de Parámetros y tablas dice «Cancelar» y «Guardar», como el resto de
 - 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Parámetros y tablas: sin alta, sin baja, solo consulta, sin permiso (remite a Grupos y permisos) y solo lectura dicen causa y qué hacer; los errores de campo siguen en su campo (borde rojo, tooltip y resumen) con «Corrige el campo marcado en rojo y vuelve a guardar» en el resumen; «No se ha borrado» y los fallos de las acciones usan el formato del aviso común. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
 - 2026-12-07 11:18 · El botón «Descartar» del pie pasa a llamarse «Cancelar», como en el resto de pantallas (usabilidad/guardar-en-un-paso); hace lo mismo y conserva su operativa y su tecla. Sus campos ya pasaban cada tecla, así que Guardar ya se activaba al teclear.
 - 2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): entrada «Impuesto turístico» en el área Modelos tributarios con el tope de noches y la edad exenta (fila única de Configuracion) y dentro la tabla «Tarifas» (municipio, tipo, desde, tarifa general, recargo municipal, fuente); campo «Web de reservas» en Integraciones › Avaibook · Conexión (https, vacío = https://app.avaibook.com/reservas_gestionar.php).
+- 2026-12-15 23:35 · Un campo de lista que guarda un tercero se marca con `EligeTercero` y se elige en la ventana común «Buscar tercero» (terceros/pantallas), con lupa, en lugar de en un desplegable. Lo usa el tercero de los cargos de la sociedad.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 8 RF-MAN-01..05: pantalla por proveedores, editores, servicios tipados para datos con invariantes, catálogo conocido
@@ -122,6 +123,7 @@ El pie de Parámetros y tablas dice «Cancelar» y «Guardar», como el resto de
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: «Cancelar» en lugar de «Descartar» en el pie.
 - 2026-12-07 13:34 · Derived from integraciones/eudora-quickmail: entrada «Eudora QuickMail» en Integraciones, por sociedad, con la dirección del MCP, el token cifrado, las casillas de las cuentas que se revisan (las da «Probar la conexión»), el tamaño máximo de PDF y los remitentes excluidos.
 - 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: entrada «Impuesto turístico» con tarifas por fecha y los dos parámetros, y campo «Web de reservas» en Integraciones › Avaibook · Conexión.
+- 2026-12-15 23:35 · Derived from tareas: los campos que eligen un tercero abren la ventana común «Buscar tercero».
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: contrato, servicio, proveedores y pantalla, con pruebas sin BD (validación, búsqueda, permisos, solo consulta) y contra Access (series y conceptos). Pendiente: probar la pantalla en el equipo del propietario; Correo, VeriFactu y Ubicación de datos llegan con sus nodos.

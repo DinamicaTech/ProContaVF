@@ -35,6 +35,7 @@ public sealed class SelectorTerceros(IBuscadorTerceros buscador, Func<Window?> p
         var lista = new ListBox { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(lista, "Terceros encontrados");
         ScrollViewer.SetHorizontalScrollBarVisibility(lista, ScrollBarVisibility.Disabled);
+        ScrollViewer.SetVerticalScrollBarVisibility(lista, ScrollBarVisibility.Visible);
         lista.ItemTemplate = PlantillaCodigo.Crear(o => o is TerceroEncontrado t ? Fila(t, peticion.EsBaja(t), apagado, mono) : new Grid());
 
         var cuerpo = new DockPanel();
@@ -126,7 +127,7 @@ public sealed class SelectorTerceros(IBuscadorTerceros buscador, Func<Window?> p
     private static Grid Cabecera(Brush apagado)
     {
         var g = Columnas();
-        g.Margin = new Thickness(6, 0, 6, 4);
+        g.Margin = new Thickness(11, 0, 21, 4); // lo que añaden la fila y la barra de desplazamiento, siempre visible
         foreach (var (texto, i) in new[] { "Tercero", "NIF", "Roles", "Población" }.Select((t, i) => (t, i)))
         {
             var t = new TextBlock { Text = texto, Foreground = apagado, FontWeight = FontWeights.SemiBold };

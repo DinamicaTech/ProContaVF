@@ -17,7 +17,7 @@
     <WrapPanel Margin="0,12,0,0">
       <StackPanel Margin="0,0,16,0">
         <TextBlock Text="Vence el" Style="{StaticResource Rotulo}" />
-        <DatePicker SelectedDate="{Binding Vence, UpdateSourceTrigger=PropertyChanged}" Width="140" ToolTip="Fecha en que hay que tenerla hecha" AutomationProperties.Name="Vence el" />
+        <DatePicker SelectedDate="{Binding Vence, UpdateSourceTrigger=PropertyChanged}" Width="150" Height="34" VerticalContentAlignment="Center" ToolTip="Fecha en que hay que tenerla hecha" AutomationProperties.Name="Vence el" />
       </StackPanel>
       <StackPanel Margin="0,0,16,0">
         <TextBlock Text="Avisar" Style="{StaticResource Rotulo}" />

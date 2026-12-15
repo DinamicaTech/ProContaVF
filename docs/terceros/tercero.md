@@ -35,6 +35,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-02 19:34 · Validado por el propietario (eliminar y fusionar terceros, probado en producción; PR #231).
 - 2026-12-13 12:18 · Contratos de alquiler (facturacion/contratos/ficha-contratos) en eliminar y fusionar, para corregir la prueba de referencias que fallaba en main (propietario 2026-12-13 12:16, «abre el hilo para solucionarlo. Puedes fusionar»): una ficha que firma un contrato de alquiler como arrendatario o avalista, o que representa a la empresa arrendataria, no se elimina; al fusionar, la buena firma donde firmaba la repetida con el mismo papel (si ya firmaba ese contrato con ese papel, la fila de la repetida sobra) y pasa a ser la representante donde lo era la repetida; si acaba representándose a sí misma, el representante se quita. Los documentos de contrato ya generados no cambian. Amplía en eso la lista de usos que impiden eliminar del 2026-11-30 18:40.
 - 2026-12-09 09:47 · Cumplida la línea «Derived from compras/factura-compra/tipo-de-operacion» del 2026-12-08 16:40 en el nodo hijo terceros/tercero/zona-fiscal (esquema 112, `Tercero.ZonaFiscal`); al fusionar fichas, la buena toma la zona de la repetida si no tiene.
+- 2026-12-15 23:35 · Tareas (tareas) en eliminar y fusionar: una ficha con tareas vinculadas, pendientes o hechas, no se elimina y el aviso dice cuántas tiene y dónde quitarlas; al fusionar pasan a la ficha buena.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-01, 02, 06: identidad, tipos de persona, domicilios
@@ -48,6 +49,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-02 08:44 · Ok, fusiona y así lo podré probar en producción
 - 2026-12-02 19:34 · Ok, ya puedes fusionar
 - 2026-12-08 16:40 · Derived from compras/factura-compra/tipo-de-operacion: el tercero lleva una zona fiscal (Península y Baleares, Canarias/Ceuta/Melilla, UE, fuera de la UE), obligatoria en el alta de proveedor (terceros/tercero/zona-fiscal).
+- 2026-12-15 23:35 · Derived from tareas: las tareas vinculadas impiden eliminar la ficha y pasan a la buena al fusionar.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.

@@ -41,6 +41,7 @@ Las teclas de guardar (Guardar y las «Guardar y…» de cada pantalla) recogen 
 - 2026-11-30 10:17 · Pantalla probada por el propietario: el nodo deja de ser borrador y pasa a estable. Las acciones de cada mantenimiento de Parámetros y tablas y el menú de Modelos tributarios se publican sin tecla, con el mismo criterio que las de 2026-11-29 12:43, cuando se trabaje en esas pantallas.
 - 2026-12-04 16:10 · Nueve operativas globales nuevas, `Contenedor.AccesoRapido1` … `9` (Alt+1 … Alt+9), que abren el acceso rápido de esa posición de la cabecera (usabilidad/accesos-rapidos-personalizables, validado 2026-12-04 18:05).
 - 2026-12-07 11:18 · Toda operativa de guardar (`Contenedor.Guardar` y las que contienen «.Guardar» en su id) recoge el campo en edición antes de ejecutarse; si el campo no acepta su valor, no se ejecuta y la barra de estado dice qué corregir (usabilidad/guardar-en-un-paso). Ctrl+G también vale en los diálogos con botón de guardar y en la ventana de contraseña. Las ayudas de los botones Guardar toman la tecla del catálogo en lugar de llevar «(Ctrl+G)» escrito, y todos los botones Guardar la enseñan en gris dentro del botón con `pc:TeclaEnBoton.Operativa` (propietario 2026-12-07 11:16).
+- 2026-12-15 23:35 · Operativas de la pantalla Tareas (nueva, marcar como hecha, aplazar, editar, abrir el vínculo, eliminar, deshacer) publicadas en el catálogo; en la lista, Espacio marca como hecha y Supr elimina.
 
 ## Requirements
 - 2026-10-29 16:29 · Todas las operativas de los diferentes módulos ejecutables manualmente por el operador (incluyendo menús y botones 'ribbon') son candidatas a tener un acceso directo de teclado.
@@ -60,6 +61,7 @@ Las teclas de guardar (Guardar y las «Guardar y…» de cada pantalla) recogen 
 - 2026-11-29 12:27 · Probado y validado
 - 2026-11-30 10:17 · Pantalla probada. Este nodo ya no es borrador.
 - 2026-12-07 11:18 · Derived from usabilidad/guardar-en-un-paso: Ctrl+G y las teclas «Guardar y…» guardan sin salir del campo, y Ctrl+G funciona en los diálogos con botón de guardar.
+- 2026-12-15 23:35 · Derived from tareas: las operativas de la pantalla Tareas en el catálogo de atajos.
 
 ## Hand-over
 - 2026-10-29 16:34 · Hecho: nodo creado con el diseño de catálogo, interceptación, presentación, conflictos y fases. Diseño validado a las 16:45. Pendiente: añadir las líneas derivadas en `plataforma/contenedor` (punto único de escucha y atajo visible en menús, cinta, menús contextuales y búsqueda de acciones), `plataforma/ui-base` (cómo se muestra el atajo en menús y tooltips) y `plataforma/mantenimiento` (proveedor de atajos) cuando se fusione la rama del hilo «Validar prototipos de pantallas principales»; los nodos de pantalla reciben «publicar sus operativas en el catálogo» cuando construyan su interfaz.
