@@ -56,7 +56,7 @@ h2{font:600 14px var(--f-ui);margin:0}
 .seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
 .seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.16);color:var(--ink);font-weight:500}
 .in{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:4px 9px;font-size:13px;min-height:31px}
-input[type=search].in{width:210px}
+input[type=search].in{width:210px}input[type=search].in.w{width:100%}
 .pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
 .pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
 .pill.ma{background:var(--redb);color:var(--red);box-shadow:inset 0 0 0 1px #F0C4BE}.pill.gr{background:var(--gris);color:var(--mut)}
@@ -103,6 +103,12 @@ dialog::backdrop{background:rgba(20,33,58,.38)}
 .c>label,.c>.lb{display:block;font-size:12.5px;color:var(--mut);margin-bottom:3px}
 .c .w{width:100%}
 .fila{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+dialog.bt{width:min(760px,calc(100vw - 24px))}
+.bl{height:300px;overflow:auto;border:1px solid var(--ln3);border-radius:8px}
+.bl th{position:sticky;top:0}
+.bl td{cursor:default}
+.vt3{flex:1 1 300px;display:flex;gap:8px;align-items:center}
+.vt3 .in{flex:1 1 auto}
 .err{color:var(--red);font-size:12.5px}
 .ayu{font-size:12.5px;color:var(--mut);margin-top:3px}
 .barest{position:sticky;bottom:0;background:var(--navy);color:#E6E9EF;padding-block:7px;font-size:13px;display:flex;gap:12px;align-items:center;min-height:35px;flex-wrap:wrap}
@@ -116,7 +122,7 @@ dialog::backdrop{background:rgba(20,33,58,.38)}
 <body>
 <div class="demo pad"><b class="m">MAQUETA</b><span>Ver:</span>
   <span class="g" id="dvistas"></span>
-  <span class="ver">Tareas · v1 · 15/12/2026 · datos inventados</span>
+  <span class="ver">Tareas · v2 · 15/12/2026 · datos inventados</span>
 </div>
 <div class="demo d2 pad">
   <span class="g"><span>Hoy es <b id="dhoy"></b></span><button id="d10" title="Adelanta la fecha de la maqueta para ver qué tareas pasan a aviso">+10 días</button><button id="d0">Volver al 15/12</button></span>
@@ -148,11 +154,21 @@ dialog::backdrop{background:rgba(20,33,58,.38)}
     <div class="err" id="eVe" hidden>Falta la fecha de vencimiento: sin ella no se puede avisar.</div>
     <div class="ayu" id="eInfo"></div>
     <div class="c"><span class="lb">Vinculada a</span>
-      <div class="fila"><div class="seg" id="eK" role="group" aria-label="Tipo de vínculo"></div><select class="in" id="eL" style="flex:1 1 220px" aria-label="Elemento vinculado"></select></div></div>
+      <div class="fila"><div class="seg" id="eK" role="group" aria-label="Tipo de vínculo"></div><select class="in" id="eL" style="flex:1 1 220px" aria-label="Elemento vinculado"></select>
+      <span class="vt3" id="eTb"><input class="in" id="eTq" autocomplete="off" placeholder="Nombre o NIF" aria-label="Tercero vinculado" title="Escribe parte del nombre o del NIF y pulsa Intro, o pulsa F4 para buscar"><button type="button" class="btn" id="eTl" title="Abre la búsqueda rápida de terceros (F4)">Buscar…</button></span></div>
+      <div class="err" id="eLe" hidden>Falta elegir el tercero: pulsa «Buscar…» o marca «Nada» si la tarea no es de ninguno.</div></div>
     <div class="c"><span class="lb">Documento</span><div class="barra"><span id="eD"></span><button type="button" class="btn" id="eDb" title="Elige un documento del gestor documental o añade uno nuevo">Elegir…</button><button type="button" class="btn" id="eDq">Quitar</button></div></div>
     <div class="c"><label for="eO">Notas</label><textarea class="in w" id="eO" rows="3"></textarea></div>
   </div>
   <div class="df"><button type="button" class="btn" data-x="ded">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dbt" class="bt" aria-labelledby="dbtt"><form method="dialog" id="fbt">
+  <div class="dh" id="dbtt">Buscar tercero</div>
+  <div class="db"><input class="in w" id="bQ" type="search" autocomplete="off" placeholder="Nombre, nombre comercial, NIF, teléfono…" aria-label="Buscar tercero" title="↓ para ir a la lista, Intro para elegir">
+  <div class="bl"><table><thead><tr><th>Tercero</th><th>NIF</th><th>Roles</th><th>Población</th></tr></thead><tbody id="bL"></tbody></table></div>
+  <div class="lbl" id="bN" role="status"></div></div>
+  <div class="df"><button type="button" class="btn" data-x="dbt">Cancelar</button><button type="submit" class="btn pri" id="bOk">Elegir</button></div>
 </form></dialog>
 
 <dialog id="dap" class="ch" aria-labelledby="dapt"><form method="dialog" id="fap">
@@ -181,6 +197,7 @@ const ENT={
  activo:{t:'Activo',l:['Calle del Olmo 12, 2º 1ª','Piso del Mar 4','Local de Gavà','Furgoneta 1234 BCD']},
  tercero:{t:'Tercero',l:['Reformas del Delta, S.L.','Andrés Molina Ruiz','Gestoría Puig']},
  contrato:{t:'Contrato',l:['Andrés Molina · Calle del Olmo 12','Cafetería Nora · Local de Gavà']}};
+const TER=[['Andrés Molina Ruiz','','00000001R','Cliente','Barcelona','600 000 001'],['Reformas del Delta, S.L.','Delta Obras','B00000002','Proveedor','El Prat de Llobregat','600 000 002'],['Gestoría Puig','','B00000003','Proveedor','Barcelona','600 000 003'],['Cafetería Nora, S.L.','Nora','B00000004','Cliente','Gavà','600 000 004'],['Instal·lacions Garraf, S.L.','Garraf Clima','B00000005','Proveedor','Sitges','600 000 005'],['Seguros Levante, S.A.','','A00000006','Proveedor','València','600 000 006'],['Lucía Ferrer Casals','','00000007F','Contacto','Viladecans','600 000 007'],['Núria Soler Pons','','00000008P','Cliente · Contacto','Castelldefels','600 000 008'],['Limpiezas Marina, S.L.','','B00000009','Proveedor','Gavà','600 000 009'],['Taller Hermanos Peña, S.L.','Peña Motor','B00000010','Proveedor','Viladecans','600 000 010'],['Administración de Fincas Roca, S.L.','Fincas Roca','B00000011','Proveedor','Barcelona','600 000 011'],['Marc Vidal Oliva','','00000012N','Empleado','Sant Boi de Llobregat','600 000 012']].sort((a,b)=>a[0].localeCompare(b[0],'es'));
 let sid=1;const tk=(t,v,a,r,k,n,o={})=>({id:sid++,t,v,base:v,a,r,k,n,doc:'',o:'',h:null,...o});
 let TA=[
  tk('Pasar la ITV','2026-12-10',20,12,'activo','Furgoneta 1234 BCD',{o:'Pedir cita en la estación de Viladecans.'}),
@@ -199,7 +216,7 @@ const VIS={tareas:'Tareas',inicio:'Inicio',activo:'Calle del Olmo 12',tercero:'R
 const FICHA={activo:{n:'Calle del Olmo 12, 2º 1ª',sub:'Vivienda · Datos maestros › Activos',tabs:['Datos','Cuenta de resultados','Facturas','Ventas','Subcuentas','Amortización','Documentos','Tareas']},
  tercero:{n:'Reformas del Delta, S.L.',sub:'Proveedor · Datos maestros › Terceros',tabs:['Identidad','Contacto','Roles','Compras','Contabilidad','Documentos','Tareas','Historial']},
  contrato:{n:'Andrés Molina · Calle del Olmo 12',sub:'Alquiler de vivienda · Ventas › Contratos',tabs:['Datos','Cláusulas','Faltan','Tareas']}};
-let hoy=T0,vista='tareas',op={menu:'a',cad:'venc'},filE='pend',filV='',txt='',verH=false,sel=new Set(),ancla=null,deshacer=null,msg='',edId=null,edK='',edDoc='',foco=null;
+let hoy=T0,vista='tareas',op={menu:'a',cad:'venc'},filE='pend',filV='',txt='',verH=false,sel=new Set(),ancla=null,deshacer=null,msg='',edId=null,edK='',edDoc='',foco=null,edT='',bI=0,bR=[];
 
 const est=x=>x.h?'hecha':dif(hoy,x.v)<0?'venc':dif(hoy,x.v)<=x.a?'aviso':'prog';
 const pil=x=>{const n=dif(hoy,x.v);switch(est(x)){
@@ -287,16 +304,33 @@ function edita(x){const n=!x;edId=n?null:x.id;const f=FICHA[vista];
  $('eT').value=x.t;$('eV').value=x.v;$('eA').value=x.a;$('eR').value=x.r===0?'0':x.r===12?'12':'n';$('eN').value=x.r&&x.r!==12?x.r:3;$('eO').value=x.o;edK=x.k;edDoc=x.doc;$('eTe').hidden=$('eVe').hidden=true;
  pk(x.n);pinfo();$('ded').showModal();$('eT').focus()}
 function pk(n){$('eK').innerHTML=[['','Nada'],['activo','Activo'],['tercero','Tercero'],['contrato','Contrato']].map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${edK===k}">${t}</button>`).join('');
- $('eL').hidden=!edK;if(edK)$('eL').innerHTML=ENT[edK].l.map(o=>`<option${o===n?' selected':''}>${esc(o)}</option>`).join('');}
+ $('eTb').hidden=edK!=='tercero';$('eLe').hidden=true;if(edK==='tercero'){edT=n||'';$('eTq').value=edT}
+ $('eL').hidden=!edK||edK==='tercero';if(edK&&edK!=='tercero')$('eL').innerHTML=ENT[edK].l.map(o=>`<option${o===n?' selected':''}>${esc(o)}</option>`).join('');}
 const lr=()=>$('eR').value==='n'?Math.max(1,+$('eN').value||1):+$('eR').value;
 function pinfo(){$('eNb').hidden=$('eR').value!=='n';const v=$('eV').value,a=Math.max(0,+$('eA').value||0),r=lr();
  $('eInfo').textContent=v?`Saldrá en Inicio desde el ${F(masD(v,-a))}.`+(r?op.cad==='venc'?` Al marcarla como hecha se creará la siguiente, que vencerá el ${F(siguiente({base:v,r}))}.`:' Al marcarla como hecha se creará la siguiente, contando desde ese día.':''):'Pon la fecha y verás desde qué día avisará.';
  $('eD').innerHTML=edDoc?CLIP+' '+esc(edDoc):'<span class="lbl">Ninguno</span>';$('eDb').textContent=edDoc?'Cambiar…':'Elegir…';$('eDq').hidden=!edDoc}
 $('fed').addEventListener('input',pinfo);
-$('eK').onclick=e=>{const b=e.target.closest('[data-k]');if(b){edK=b.dataset.k;pk()}};
+$('eK').onclick=e=>{const b=e.target.closest('[data-k]');if(b){edK=b.dataset.k;pk();if(edK==='tercero')buscaT('')}};
+const nor=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), com=t=>nor(t).replace(/[^a-z0-9]/g,'');
+function buscaT(q){$('bQ').value=q;bI=0;filT();$('dbt').showModal();$('bQ').focus()}
+function filT(){const w=nor($('bQ').value).split(/\s+/).filter(Boolean);
+ bR=TER.filter(t=>w.every(p=>nor(t.join(' ')).includes(p)||(com(p).length>2&&com(t.join('|')).includes(com(p)))));bI=Math.max(0,Math.min(bI,bR.length-1));
+ $('bL').innerHTML=bR.map((t,i)=>`<tr data-t="${i}" class="${i===bI?'sel':''}" aria-selected="${i===bI}"><td class="t">${esc(t[0])}${t[1]?`<span class="nt">${esc(t[1])}</span>`:''}</td><td class="f">${t[2]}</td><td>${t[3]}</td><td>${esc(t[4])}</td></tr>`).join('');
+ $('bN').textContent=bR.length?(bR.length===1?'1 tercero':bR.length+' terceros')+' · ↑ ↓ para moverte, Intro o doble clic para elegir':'Ningún tercero coincide. Prueba con otra parte del nombre o con el NIF; si es nuevo, dalo de alta en Datos maestros › Terceros.';
+ $('bOk').disabled=!bR.length;const f=$('bL').children[bI];f&&f.scrollIntoView({block:'nearest'})}
+$('bQ').oninput=()=>{bI=0;filT()};
+$('dbt').addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bI+=e.key==='ArrowDown'?1:-1;filT()}});
+$('bL').onclick=e=>{const b=e.target.closest('[data-t]');if(b){bI=+b.dataset.t;filT()}};
+$('bL').ondblclick=e=>{if(e.target.closest('[data-t]'))$('fbt').requestSubmit()};
+$('fbt').onsubmit=e=>{if(!bR.length){e.preventDefault();return}edT=bR[bI][0];$('eTq').value=edT;$('eLe').hidden=true};
+$('dbt').addEventListener('close',()=>{$('eTq').value=edT;$('eTq').focus()});
+$('eTl').onclick=()=>buscaT('');
+$('eTq').addEventListener('keydown',e=>{if(e.key==='F4'||e.key==='Enter'){e.preventDefault();const q=$('eTq').value.trim();buscaT(q===edT?'':q)}});
+$('eTq').addEventListener('change',()=>{const q=$('eTq').value.trim();if(!q)edT=''});
 $('eDb').onclick=()=>{edDoc='Documento de ejemplo.pdf';pinfo()};$('eDq').onclick=()=>{edDoc='';pinfo()};
-$('fed').onsubmit=e=>{const t=$('eT').value.trim(),v=$('eV').value;$('eTe').hidden=!!t;$('eVe').hidden=!!v;if(!t||!v){e.preventDefault();(t?$('eV'):$('eT')).focus();return}
- const d={t,v,base:v,a:Math.max(0,+$('eA').value||0),r:lr(),k:edK,n:edK?$('eL').value:'',doc:edDoc,o:$('eO').value.trim()};
+$('fed').onsubmit=e=>{const t=$('eT').value.trim(),v=$('eV').value;$('eTe').hidden=!!t;$('eVe').hidden=!!v;const q=$('eTq').value.trim(),fl=edK==='tercero'&&(!edT||q!==edT);$('eLe').hidden=!fl;if(!t||!v||fl){e.preventDefault();(!t?$('eT'):!v?$('eV'):$('eTq')).focus();return}
+ const d={t,v,base:v,a:Math.max(0,+$('eA').value||0),r:lr(),k:edK,n:edK==='tercero'?edT:edK?$('eL').value:'',doc:edDoc,o:$('eO').value.trim()};
  const x=TA.find(x=>x.id===edId);if(x&&x.v===v)d.base=x.base;
  cambia((x?'Guardada: ':'Apuntada: ')+t+'.',()=>{if(x)Object.assign(x,d);else{const n={id:sid++,h:null,...d};TA.push(n);sel=new Set([n.id])}})};
 $('fap').onsubmit=()=>{const f=$('apF').value;aplaza(()=>f)};
