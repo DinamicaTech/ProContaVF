@@ -30,7 +30,7 @@ public sealed record FilaCertificado(Certificado Calculado, EstadoCertificado Es
 public sealed record ListaCertificados(int Ejercicio, IReadOnlyList<FilaCertificado> Filas, IReadOnlyDictionary<TipoCertificado, EstadoTipoCertificado> Tipos)
 {
     /// <summary>Los que «Generar los pendientes» genera: sin generar, borradores que ahora saldrían definitivos y desactualizados.</summary>
-    public IReadOnlyList<FilaCertificado> Pendientes => [.. Filas.Where(f => !f.YaNoSale && !f.Calculado.NifIncompleto && (f.Estado is EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado
+    public IReadOnlyList<FilaCertificado> Pendientes => [.. Filas.Where(f => !f.YaNoSale && (f.Estado is EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado
         || (f.Estado == EstadoCertificado.Borrador && Tipos[f.Tipo].SaleDefinitivo)))];
 }
 
@@ -456,10 +456,6 @@ public sealed class ServicioCertificados
         if (fila.YaNoSale)
             return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.YaNoSale", "Este tercero ya no sale en el modelo: no hay nada que generar.", registro,
                 "Lo generado antes tenía importes que hoy ya no están en el modelo.", "Revisa el modelo en Contabilidad › Modelos tributarios; si el documento ya no vale, márcalo como anulado en Documentos."));
-        if (cal.NifIncompleto)
-            return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.NifIncompleto", $"El NIF de {cal.Nombre} no lleva la letra de control.", registro,
-                $"Pasa de 3.005,06 € y va en el 347, pero con el NIF {cal.Nif} el modelo no se puede presentar ni el documento puede salir.",
-                $"Corrige el NIF en su ficha de Terceros (al salir del campo se añade la letra: {Modelo347.NifSinLetra(cal.Nif)}) y en sus facturas, y vuelve a generar."));
         var definitivo = lista.Tipos[cal.Tipo].SaleDefinitivo;
         byte[] pdf;
         try

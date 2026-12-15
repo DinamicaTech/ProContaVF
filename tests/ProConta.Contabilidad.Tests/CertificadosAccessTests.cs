@@ -230,8 +230,9 @@ public sealed class CertificadosAccessTests : IDisposable
     private static byte[] Pdf(string html) => Encoding.UTF8.GetBytes("%PDF-1.4 sintetico\n" + html);
 
     [Fact]
-    public async Task ConElNifIncompletoNoSeGeneraNiQuedaEntreLosPendientes()
+    public async Task ConElNifIncompletoSeGeneraConLaNotaDeQueNoIraEnEl347()
     {
+        await SociedadAsync();
         var cal = new Certificado(TipoCertificado.Operaciones347, "12345678", "B", "Inquilina sintética", null, "Ventas · clave B", 4000m, null,
             [new LineaCertificado("1.º trimestre", 4000m, null)], []) { NifIncompleto = true };
         var fila = new FilaCertificado(cal, EstadoCertificado.SinGenerar, null, null, null, false, null, null, false);
@@ -239,11 +240,13 @@ public sealed class CertificadosAccessTests : IDisposable
         {
             [TipoCertificado.Operaciones347] = new(TipoCertificado.Operaciones347, false, "Modelo 347 sin presentar", ""),
         });
-        Assert.Empty(lista.Pendientes);
+        // Sale entre los pendientes y se genera como los demás, para contrastar los importes (propietario 2026-12-15 20:16, «c) Ok»).
+        Assert.Single(lista.Pendientes);
+        Assert.Contains("12345678Z", cal.NotaNifIncompleto);
         var g = await Servicio(new DateTime(2026, 12, 15)).GenerarAsync(_ctx, lista, fila, Pdf, _actor);
-        Assert.False(g.EsCorrecto);
-        Assert.Equal("Certificados.NifIncompleto", g.Errores[0].Codigo);
-        Assert.Contains("12345678Z", g.Errores[0].TextoOperador());
+        Assert.True(g.EsCorrecto, g.Error?.TextoOperador());
+        var html = Encoding.UTF8.GetString(File.ReadAllBytes(g.Valor.RutaCompleta));
+        Assert.Contains(System.Net.WebUtility.HtmlEncode(cal.NotaNifIncompleto), html);
     }
 
     private async Task SociedadAsync()

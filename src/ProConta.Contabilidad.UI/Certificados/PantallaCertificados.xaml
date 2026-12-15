@@ -197,7 +197,19 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTextColumn Header="NIF" Binding="{Binding Nif}" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTemplateColumn Header="NIF" Width="96" SortMemberPath="Nif">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock x:Name="T" Text="{Binding Nif}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaNif}" />
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding NifIncompleto}" Value="True">
+                            <Setter TargetName="T" Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                            <Setter TargetName="T" Property="FontWeight" Value="SemiBold" />
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
                   <DataGridTextColumn x:Name="ColumnaImporte" Header="Importe" Binding="{Binding Importe}" Width="130" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                       HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
                   <DataGridTextColumn x:Name="ColumnaRetencion" Header="Retención" Binding="{Binding Retencion}" Width="150" ElementStyle="{StaticResource Texto.Celda.Importe}"
