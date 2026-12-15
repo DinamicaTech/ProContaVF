@@ -72,8 +72,44 @@ public sealed class ImpuestoSociedadesTests
         Assert.Equal(101000m, p.BaseImponible);
         Assert.Equal(25250m, p.CuotaLiquida);
         Assert.Equal([("6300000", 25250m, 0m), ("4730001", 0m, 8000m), ("4752000", 0m, 17250m)], p.Lineas.Select(l => (l.Cuenta, l.Debe, l.Haber)).ToList());
-        Assert.DoesNotContain(p.Avisos, a => a.Contains("sin ajustar"));
+        Assert.DoesNotContain(p.Avisos, a => a.Contains("pueden llevar ajuste fiscal"));
         Cuadra(p);
+    }
+
+    [Fact]
+    public void CuentaSinAjustarAvisaQuePuedeLlevarlo()
+    {
+        var d = Datos(100000m, posibles: [new("6660025", "Pérdida por venta ETF", 1200m, 1)]);
+        var p = CalculoImpuestoSociedades.Calcular(d, new([]));
+        Assert.Contains(p.Avisos, a => a.Contains("pueden llevar ajuste fiscal (6660025)") && a.Contains("Ajustes fiscales"));
+    }
+
+    [Theory]
+    [InlineData("6660025", "art. 21.6", "1")]
+    [InlineData("7660001", "95 %", "0.95")]
+    [InlineData("7600000", "95 %", "0.95")]
+    [InlineData("6780000", "art. 15.c", "1")]
+    [InlineData("6690000", "intereses de demora", "1")]
+    [InlineData("7780000", "multa", "1")]
+    public void GuiaDeCadaPrefijo(string cuenta, string contiene, string porcentaje)
+    {
+        var g = GuiaAjusteImpuesto.Para(cuenta);
+        Assert.Contains(contiene, g.Cuando);
+        Assert.Equal(decimal.Parse(porcentaje, System.Globalization.CultureInfo.InvariantCulture), g.Porcentaje);
+    }
+
+    [Fact]
+    public void EnEtfsYEtcsLaGuiaDiceQueNoHayAjuste()
+    {
+        Assert.Contains("ETFs, fondos, ETCs y bonos no lleva ajuste", GuiaAjusteImpuesto.Para("6660027").Cuando);
+        Assert.Contains("ETFs, fondos (art. 53 LIS), ETCs y bonos no lleva ajuste", GuiaAjusteImpuesto.Para("7660027").Cuando);
+    }
+
+    [Fact]
+    public void CuentaDeOtroPrefijoLlevaLaGuiaGenerica()
+    {
+        Assert.Same(GuiaAjusteImpuesto.Generica, GuiaAjusteImpuesto.Para("6290000"));
+        Assert.Same(GuiaAjusteImpuesto.Generica, GuiaAjusteImpuesto.Para(null));
     }
 
     [Fact]

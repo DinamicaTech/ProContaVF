@@ -19,7 +19,7 @@
     </ContextMenu>
     <ContextMenu x:Key="Menu.Posible">
       <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.AnadirPosible}" Header="Añadir como ajuste" Command="{Binding AnadirPosibleCommand}" ToolTipService.ShowOnDisabled="True"
-                ToolTip="Crea una línea de ajuste permanente con el saldo de la cuenta: aumento si es un gasto, disminución si es un ingreso. Cámbiala si la gestoría dice otra cosa" />
+                ToolTip="Crea una línea de ajuste permanente: aumento si es un gasto, disminución si es un ingreso; con el saldo entero o, en dividendos y plusvalías exentos (760, 766), el 95 %. Cámbiala si la gestoría dice otra cosa" />
       <MenuItem InputGestureText="{pc:Tecla ImpuestoSociedades.MayorPosible}" Header="Mayor de la cuenta" Command="{Binding MayorPosibleCommand}" ToolTipService.ShowOnDisabled="True"
                 ToolTip="Abre el Mayor de la cuenta para ver sus apuntes" />
     </ContextMenu>
@@ -383,8 +383,8 @@
                 </DataGrid>
 
                 <TextBlock Text="Cuentas que conviene revisar con la gestoría" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,2"
-                           ToolTip="Saldo del ejercicio de las cuentas de recargos, sanciones, intereses de demora, excepcionales y dividendos o plusvalías de participaciones (Parámetros y tablas › Ejercicios)" />
-                <TextBlock Text="Suelen llevar ajuste. Doble clic: su Mayor. Clic derecho: añadirla como ajuste." Style="{StaticResource Texto.Apagado}" Margin="0,0,0,6"
+                           ToolTip="Saldo del ejercicio de las cuentas de recargos, sanciones, intereses de demora, excepcionales y dividendos o plusvalías de participaciones (Parámetros y tablas › Ejercicios). Muchas veces no llevan ajuste: depende del caso" />
+                <TextBlock Text="Pueden llevar ajuste según el caso: selecciona una para ver cuándo. Doble clic: su Mayor. Clic derecho: añadirla como ajuste." Style="{StaticResource Texto.Apagado}" Margin="0,0,0,6"
                            Visibility="{Binding HayPosiblesAjustes, Converter={StaticResource Visible}}" />
                 <TextBlock Text="Ninguna de esas cuentas tiene saldo este ejercicio." Style="{StaticResource Texto.Apagado}" Margin="0,0,0,16"
                            Visibility="{Binding HayPosiblesAjustes, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
@@ -398,6 +398,8 @@
                     <DataGridTextColumn Header="Importe" Binding="{Binding Saldo}" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" />
                   </DataGrid.Columns>
                 </DataGrid>
+                <TextBlock Text="{Binding GuiaSeleccionada}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" Margin="0,-8,0,16"
+                           Visibility="{Binding HayPosiblesAjustes, Converter={StaticResource Visible}}" AutomationProperties.Name="Cuándo lleva ajuste la cuenta" />
 
                 <TextBlock Text="Pérdidas de años anteriores" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,6" />
                 <StackPanel Orientation="Horizontal">

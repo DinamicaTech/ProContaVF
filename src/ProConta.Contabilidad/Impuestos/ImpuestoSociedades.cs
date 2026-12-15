@@ -46,6 +46,45 @@ public sealed record ParametrosImpuestoSociedades(decimal TipoGeneral, decimal? 
     }
 }
 
+/// <summary>
+/// Cuándo suele llevar ajuste una cuenta de los posibles ajustes, para validarlo con la gestoría, y qué parte de su saldo se propone
+/// al añadirla como ajuste. Se elige por el prefijo más largo que coincida; las cuentas de otros prefijos llevan una guía genérica.
+/// </summary>
+/// <param name="Cuando">Explicación para el operador, con el artículo de la LIS.</param>
+/// <param name="Porcentaje">Parte del saldo que se propone ajustar (tanto por uno).</param>
+public sealed record GuiaAjusteImpuesto(string Cuando, decimal Porcentaje)
+{
+    /// <summary>Dividendos y plusvalías exentos: el 95 % (art. 21.10 LIS, 5 % de gastos de gestión).</summary>
+    public const decimal PorcentajeExento = 0.95m;
+
+    private static readonly (string Prefijo, GuiaAjusteImpuesto Guia)[] Guias =
+    [
+        ("666", new("Pérdida al vender acciones, participaciones o valores de deuda. En ETFs, fondos, ETCs y bonos no lleva ajuste: es deducible. " +
+            "Solo no se deduce si se llegó a tener al menos el 5 % de la sociedad vendida en el año anterior a la venta, o si es extranjera y su país " +
+            "no tiene un impuesto parecido de al menos el 10 % ni convenio con España: aumento permanente por la pérdida (art. 21.6 LIS).", 1m)),
+        ("766", new("Ganancia al vender acciones, participaciones o valores de deuda. En ETFs, fondos (art. 53 LIS), ETCs y bonos no lleva ajuste: tributa entera. " +
+            "Solo está exenta si se tuvo al menos el 5 % de la sociedad durante un año y, si es extranjera, su país tiene un impuesto parecido de al menos " +
+            "el 10 % o convenio con España: disminución permanente del 95 % de la ganancia (art. 21.3 y 21.10 LIS; el 100 % en los casos del 21.11).", PorcentajeExento)),
+        ("760", new("Dividendos. En ETFs y fondos (art. 53 LIS) y con menos del 5 % de la sociedad no llevan ajuste: tributan enteros. " +
+            "Con al menos el 5 % durante un año y, si es extranjera, con impuesto parecido de al menos el 10 % o convenio con España, están exentos: " +
+            "disminución permanente del 95 % (art. 21.1 y 21.10 LIS; el 100 % en los casos del 21.11).", PorcentajeExento)),
+        ("678", new("Gastos excepcionales. Las multas y sanciones no se deducen: aumento permanente solo por ellas (art. 15.c LIS). " +
+            "El resto de gastos excepcionales suele ser deducible y no lleva ajuste.", 1m)),
+        ("669", new("Otros gastos financieros. Suelen ser deducibles, también los intereses de demora. Revisa con la gestoría si hay recargos o sanciones " +
+            "de Hacienda (no se deducen: aumento permanente, art. 15.c LIS).", 1m)),
+        ("778", new("Ingresos excepcionales. Suelen tributar sin ajuste. Solo si devuelven un gasto que en su día no se dedujo (por ejemplo, una multa " +
+            "anulada) llevan una disminución permanente por esa parte.", 1m)),
+    ];
+
+    /// <summary>Guía de las cuentas sin una propia.</summary>
+    public static GuiaAjusteImpuesto Generica { get; } = new("Revisa con la gestoría si esta cuenta lleva ajuste este año.", 1m);
+
+    /// <summary>La guía de la subcuenta: la de su prefijo más largo; si no hay, la genérica.</summary>
+    public static GuiaAjusteImpuesto Para(string? cuenta) =>
+        Guias.Where(g => (cuenta ?? "").StartsWith(g.Prefijo, StringComparison.Ordinal)).OrderByDescending(g => g.Prefijo.Length)
+            .Select(g => g.Guia).FirstOrDefault() ?? Generica;
+}
+
 /// <summary>Línea de ajuste al resultado contable que escribe el operador (importe positivo).</summary>
 /// <param name="Temporal">Ajuste temporal (si no, permanente).</param>
 /// <param name="Aumento">Aumenta el resultado (si no, lo disminuye).</param>
@@ -313,7 +352,7 @@ public static class CalculoImpuestoSociedades
         AvisosAeat(d, e, contraste, retenciones, resultado, avisos);
         var sinAjustar = d.PosiblesAjustes.Where(x => x.Saldo != 0m && !e.Ajustes.Any(a => a.Cuenta == x.Cuenta)).ToList();
         if (sinAjustar.Count > 0)
-            avisos.Add($"Hay {sinAjustar.Count} {(sinAjustar.Count == 1 ? "cuenta" : "cuentas")} con posibles ajustes fiscales sin ajustar ({string.Join(", ", sinAjustar.Select(x => x.Cuenta))}): valídalas con la gestoría.");
+            avisos.Add($"Hay {sinAjustar.Count} {(sinAjustar.Count == 1 ? "cuenta" : "cuentas")} que pueden llevar ajuste fiscal ({string.Join(", ", sinAjustar.Select(x => x.Cuenta))}): mira en el paso Ajustes fiscales cuándo lo llevan y valídalo con la gestoría.");
         if (lineas.Count == 0)
             avisos.Add("No hay cuota ni retenciones: no hace falta asiento. Al confirmar solo se guarda el cálculo.");
 

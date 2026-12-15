@@ -71,7 +71,11 @@ public sealed class FilaAjusteIsVM : ModeloVista
 }
 
 /// <summary>Subcuenta con saldo (posible ajuste).</summary>
-public sealed record FilaCuentaIsVM(string Cuenta, string Nombre, string Detalle, string Saldo, SaldoCuentaImpuesto Datos, ICommand? DobleClicCommand = null) : IFilaConDobleClic;
+public sealed record FilaCuentaIsVM(string Cuenta, string Nombre, string Detalle, string Saldo, SaldoCuentaImpuesto Datos, ICommand? DobleClicCommand = null) : IFilaConDobleClic
+{
+    /// <summary>Cuándo suele llevar ajuste la cuenta (guía para validarlo con la gestoría).</summary>
+    public string Cuando => GuiaAjusteImpuesto.Para(Cuenta).Cuando;
+}
 
 /// <summary>Apunte de una 473 en el detalle de un pagador; el doble clic abre su asiento.</summary>
 public sealed record FilaApunteIsVM(int IdAsiento, string Fecha, string Cuenta, string Texto, string Importe, ICommand AbrirCommand) : IFilaConDobleClic
@@ -543,7 +547,13 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<string> Sentidos { get; } = [FilaAjusteIsVM.Aumento, FilaAjusteIsVM.Disminucion];
     public IReadOnlyList<string> Lineas200 { get; } = [.. AjusteImpuestoSociedades.Lineas200.Select(l => l.Texto)];
     public FilaAjusteIsVM? AjusteSeleccionado { get => _ajusteSeleccionado; set { if (Fijar(ref _ajusteSeleccionado, value)) CommandManager.InvalidateRequerySuggested(); } }
-    public FilaCuentaIsVM? PosibleSeleccionado { get => _posibleSeleccionado; set { if (Fijar(ref _posibleSeleccionado, value)) CommandManager.InvalidateRequerySuggested(); } }
+    public FilaCuentaIsVM? PosibleSeleccionado
+    {
+        get => _posibleSeleccionado;
+        set { if (Fijar(ref _posibleSeleccionado, value)) { Avisar(nameof(GuiaSeleccionada)); CommandManager.InvalidateRequerySuggested(); } }
+    }
+    /// <summary>Cuándo lleva ajuste la cuenta seleccionada de los posibles ajustes; sin selección, cómo verlo.</summary>
+    public string GuiaSeleccionada => _posibleSeleccionado is { } f ? $"{f.Cuenta}: {f.Cuando}" : "Selecciona una cuenta para ver cuándo lleva ajuste y cuál.";
 
     public string BasesNegativas { get => _basesNegativas; set { if (Fijar(ref _basesNegativas, value)) Recalcular(); } }
     public string Bonificaciones { get => _bonificaciones; set { if (Fijar(ref _bonificaciones, value)) Recalcular(); } }
@@ -707,7 +717,7 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
             var lista = new List<ChequeoIsVM> { new(true, $"Contabilidad del {p.Ejercicio} leída: {TituloResultado.ToLowerInvariant()} de {ResultadoTexto}.") };
             var sinRevisar = CuentasSinRevisar;
             lista.Add(sinRevisar > 0
-                ? new(false, $"Hay {Formatos.Plural(sinRevisar, "cuenta que conviene", "cuentas que conviene")} revisar con la gestoría (multas, donativos…) sin ajuste.", Ir(PasoAjustes), "Revisar")
+                ? new(false, $"Hay {Formatos.Plural(sinRevisar, "cuenta que puede", "cuentas que pueden")} llevar ajuste fiscal sin revisar: mira en Ajustes fiscales cuándo lo llevan.", Ir(PasoAjustes), "Revisar")
                 : new(true, p.Entrada.Ajustes.Count > 0 ? $"{Formatos.Plural(p.Entrada.Ajustes.Count, "ajuste fiscal aplicado", "ajustes fiscales aplicados")}." : "No hay ajustes fiscales pendientes de revisar."));
             if (d.Parametros.Bonificacion > 0m || d.HayActividadBonificada)
                 lista.Add(d.HayActividadBonificada
@@ -968,11 +978,13 @@ public sealed class ImpuestoSociedadesVM : ModeloVista, IPestanaTrabajo
         }
         var saldo = f.Datos.Saldo;
         // Saldo deudor (un gasto que no es deducible) aumenta el resultado; saldo acreedor (un ingreso exento) lo disminuye.
+        // La parte del saldo es la de su guía: el 95 % en dividendos y plusvalías exentos (art. 21.10 LIS), el saldo entero en el resto.
         var aumenta = saldo > 0m;
+        var importe = Math.Round(Math.Abs(saldo) * GuiaAjusteImpuesto.Para(f.Cuenta).Porcentaje, 2, MidpointRounding.AwayFromZero);
         Ajustes.Add(new FilaAjusteIsVM
         {
             Clase = FilaAjusteIsVM.Permanente, Sentido = aumenta ? FilaAjusteIsVM.Aumento : FilaAjusteIsVM.Disminucion,
-            Descripcion = $"{f.Cuenta} {f.Nombre}".Trim(), Importe = Formatos.Numero(Math.Abs(saldo)), Cuenta = f.Cuenta,
+            Descripcion = $"{f.Cuenta} {f.Nombre}".Trim(), Importe = Formatos.Numero(importe), Cuenta = f.Cuenta,
         });
     }
 
