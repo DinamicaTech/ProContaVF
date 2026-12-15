@@ -45,7 +45,7 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
                 Ayuda = "Sus facturas de alquiler validadas del año que llevan retención salen en Contabilidad › Certificados como «Alquileres facturados a inquilinos»: una relación por inquilino " +
                     "con la base, el IVA y la retención de cada factura. Normalmente, solo el alquiler de locales." },
             new("Clave390", "Clave de actividad (390)", TipoCampo.Codigo) { Longitud = 3, Ancho = "xs", Sinonimos = ["390", "clave", "a01", "a03", "estadisticos"],
-                Ayuda = "Clave de la actividad en los datos estadísticos del 390: A01 empresarial (por ejemplo, alquileres), A03 profesional, A04 agrícola… Vacía: la actividad no va al 390." },
+                Ayuda = "Clave de la actividad en los datos estadísticos del 390: A01 arrendadores de inmuebles (alquiler de locales o viviendas), A02 ganadería independiente, A03 resto de actividades empresariales, A04 y A05 profesionales. Vacía: la actividad no va al 390." },
             new("EpigrafeIae", "Epígrafe del IAE (390)", TipoCampo.Codigo) { Longitud = 10, Ancho = "xs", Sinonimos = ["iae", "epigrafe", "390"],
                 Ayuda = "Epígrafe del IAE de la actividad para el 390, por ejemplo 8612 (alquiler de locales) o 845. Las actividades con la misma clave y epígrafe van una sola vez." },
             new("Cnae", "CNAE (390)", TipoCampo.Codigo) { Longitud = 4, Ancho = "xs", Sinonimos = ["cnae", "390", "prorrata"],
