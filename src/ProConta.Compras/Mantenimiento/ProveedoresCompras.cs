@@ -80,17 +80,30 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
 
     private readonly IBaseDatos _bd;
 
-    /// <summary>Lista las actividades con las subcuentas de su serie en el ejercicio de trabajo (propietario 2026-11-08 09:34).</summary>
+    /// <summary>Campos de la ficha que son columnas de Actividades: todos menos los dos que se calculan al listar.</summary>
+    private IEnumerable<CampoMantenimiento> CamposDeTabla => Campos.Where(x => x.Clave is not (CampoCalendario or CampoSubcuentas));
+
+    /// <summary>
+    /// Lista las actividades con las subcuentas de su serie en el ejercicio de trabajo (propietario 2026-11-08 09:34). Lee todas las
+    /// columnas de la ficha: si faltara una, la ficha la enseñaría vacía y el siguiente Guardar la vaciaría en la BD (2026-12-15).
+    /// </summary>
     public override Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) => _bd.EjecutarAsync(async s =>
     {
+        var columnas = string.Join(", ", CamposDeTabla.Select(x => $"[{x.Clave}]"));
         var filas = await s.ConsultarAsync(
-            "SELECT IdActividad, Codigo, Nombre, Deducible, SerieCuentaIva, Activa FROM Actividades WHERE IdSociedad = ? ORDER BY Codigo",
-            f => new RegistroMantenimiento(f.Entero("IdActividad"), new Dictionary<string, object?>
+            $"SELECT IdActividad, {columnas} FROM Actividades WHERE IdSociedad = ? ORDER BY Codigo",
+            f =>
             {
-                ["Codigo"] = f.Texto("Codigo")?.Trim(), ["Nombre"] = f.Texto("Nombre")?.Trim(),
-                ["Deducible"] = f.EsNulo("Deducible") ? null : Convert.ToByte(f.Valor("Deducible"), CultureInfo.InvariantCulture),
-                ["SerieCuentaIva"] = f.Texto("SerieCuentaIva")?.Trim(), ["Activa"] = f.Logico("Activa"),
-            }), c.Trabajo.IdSociedad);
+                var r = new RegistroMantenimiento(f.Entero("IdActividad"));
+                foreach (var campo in CamposDeTabla)
+                {
+                    var valor = f.EsNulo(campo.Clave) ? null : f.Valor(campo.Clave);
+                    r[campo.Clave] = campo.Tipo == TipoCampo.Logico ? valor is not null && f.Logico(campo.Clave)
+                        : Normalizar(campo, valor) is string t ? t.Trim() : Normalizar(campo, valor);
+                }
+                r["Deducible"] = f.EsNulo("Deducible") ? null : Convert.ToByte(f.Valor("Deducible"), CultureInfo.InvariantCulture);
+                return r;
+            }, c.Trabajo.IdSociedad);
         var cambios = await LectorActividadesIva.CambiosAsync(s, c.Trabajo.IdSociedad);
         foreach (var r in filas)
         {
