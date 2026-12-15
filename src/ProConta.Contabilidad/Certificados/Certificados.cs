@@ -101,6 +101,12 @@ public sealed record Certificado(TipoCertificado Tipo, string Nif, string Clave,
     /// <summary>El detalle por documento (nunca null).</summary>
     public IReadOnlyList<DetalleCertificado> DetalleDocumentos => Documentos ?? [];
 
+    /// <summary>
+    /// Del 347, un tercero que pasa del umbral con un NIF español sin la letra de control (certificados, propietario 2026-12-15 20:16): sale en la
+    /// lista con el aviso «NIF incompleto», se puede ver su vista previa y abrir su ficha, pero no se genera ni se envía hasta corregir el NIF.
+    /// </summary>
+    public bool NifIncompleto { get; init; }
+
     public DefinicionCertificado Definicion => DefinicionCertificado.De(Tipo);
 
     /// <summary>

@@ -167,6 +167,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.CarpetaBancos,
         MigracionesModelosTributarios.CertificadosTerceros,
         MigracionesVentas.ImpuestoTuristico,
+        MigracionesTerceros.NifConLetra,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

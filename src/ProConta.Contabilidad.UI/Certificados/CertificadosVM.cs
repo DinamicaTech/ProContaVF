@@ -96,15 +96,19 @@ public sealed class FilaCertificadoVM(FilaCertificado fila, DestinoCertificados?
     public string Nif => Calculado.Nif;
     public string Importe => Formatos.Importe(Calculado.Importe);
     public string Retencion => Calculado.Retencion is decimal r ? Formatos.Importe(r) : "—";
-    public string Estado => Fila.Estado switch
+    /// <summary>Del 347 con el NIF sin la letra de control: se ve, pero no se genera ni se envía hasta corregirlo.</summary>
+    public bool NifIncompleto => Calculado.NifIncompleto;
+    public string Estado => NifIncompleto ? "NIF incompleto" : Fila.Estado switch
     {
         EstadoCertificado.SinGenerar => "Sin generar",
         EstadoCertificado.Borrador => "Borrador",
         EstadoCertificado.Definitivo => "Definitivo",
         _ => Fila.YaNoSale ? "Ya no sale" : "Desactualizado",
     };
-    public string ClaseEstado => Fila.Estado.ToString().ToUpperInvariant();
-    public string AyudaEstado => Fila.Estado switch
+    public string ClaseEstado => NifIncompleto ? "DESACTUALIZADO" : Fila.Estado.ToString().ToUpperInvariant();
+    public string AyudaEstado => NifIncompleto
+        ? $"Su NIF ({Nif}) no lleva la letra de control: así no se puede presentar el 347 ni generar el documento. Corrígelo en su ficha (clic derecho › Abrir la ficha del tercero)"
+        : Fila.Estado switch
     {
         EstadoCertificado.SinGenerar => $"Aún no se ha generado; si se genera ahora, sale {(saleDefinitivo ? "definitivo" : "como BORRADOR")}",
         EstadoCertificado.Borrador => saleDefinitivo ? "Generado como borrador; su modelo ya está presentado: «Volver a generar» lo hace definitivo" : "Generado como borrador: su modelo aún no está presentado",
@@ -391,10 +395,10 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         var m = Marcados;
         if (m.Count == 0) return [];
         var uno = m.Count == 1 ? m[0] : null;
-        var generables = m.Where(f => !f.Fila.YaNoSale).ToList();
+        var generables = m.Where(f => !f.Fila.YaNoSale && !f.NifIncompleto).ToList();
         var generados = generables.Count(f => f.Fila.Generado);
         var definitivo = _lista is not null && generables.Count > 0 && generables.All(f => _lista.Tipos[f.Fila.Tipo].SaleDefinitivo);
-        var conEmail = m.Count(f => !f.SinEmail && !f.Fila.YaNoSale);
+        var conEmail = m.Count(f => !f.SinEmail && !f.Fila.YaNoSale && !f.NifIncompleto);
         var textoGenerar = generados == generables.Count && generables.Count > 0 ? "Volver a generar" : generados > 0 ? "Generar y volver a generar" : "Generar";
         return
         [
@@ -402,7 +406,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
                 uno is null ? "Solo con uno seleccionado" : uno.Fila.Generado ? "Abre el PDF guardado" : "Cómo saldría ahora; no se guarda",
                 uno is not null && !(uno.Fila.YaNoSale && !uno.Fila.Generado), new ComandoDelegado(() => _ = VerAsync(uno!))),
             new(textoGenerar + (m.Count > 1 ? $" ({generables.Count})" : ""),
-                generables.Count == 0 ? "Ya no salen en su modelo: no hay nada que generar" : $"Saldrá{(generables.Count == 1 ? "" : "n")} como {(definitivo ? "definitivo" : "borrador")}; se guarda en Documentos",
+                generables.Count == 0 ? (m.Any(f => f.NifIncompleto) ? "Su NIF no lleva la letra de control: corrígelo en su ficha" : "Ya no salen en su modelo: no hay nada que generar") : $"Saldrá{(generables.Count == 1 ? "" : "n")} como {(definitivo ? "definitivo" : "borrador")}; se guarda en Documentos",
                 generables.Count > 0 && _ctx.HtmlAPdf is not null, new ComandoDelegado(() => _ = GenerarAsync(generables))),
             new("Enviar por correo…",
                 conEmail == 0 ? (m.Count == 1 ? "El tercero no tiene email en su ficha" : "Ninguno tiene email en su ficha") : conEmail < m.Count ? $"{m.Count - conEmail} sin email no se envían" : null,
@@ -517,7 +521,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
     {
         if (_lista is null || Ocupado || _ctx.EnviarLote is null || _ctx.HtmlAPdf is null) return;
         var lista = _lista;
-        var validas = filas.Where(f => !f.Fila.YaNoSale).ToList();
+        var validas = filas.Where(f => !f.Fila.YaNoSale && !f.NifIncompleto).ToList();
         var conEmail = validas.Where(f => !f.SinEmail).ToList();
         var grupos = conEmail.GroupBy(f => f.Calculado.IdTercero!.Value).ToList();
         var solo347 = conEmail.Count > 0 && conEmail.All(f => f.Fila.Tipo == TipoCertificado.Operaciones347);

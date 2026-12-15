@@ -112,6 +112,33 @@ public sealed class InformativasTests
         Assert.Equal("X", t2.Single(x => x.Substring(17, 9) == "B76543210").Substring(281, 1));
     }
 
+    // NIF sin la letra de control (modelo-347, propietario 2026-12-15 20:16): es un error que impide presentar, no un extranjero.
+    [Fact]
+    public void El347ConUnDniONieSinLetraPorEncimaDelUmbralEsUnErrorYNoVaComoExtranjero()
+    {
+        var lineas = new List<LineaIva>
+        {
+            L(1, R, OperacionIva.Nacional, 1000m, 0m, "12345678", "Inquilina sin letra"), L(2, R, OperacionIva.Nacional, 1000m, 0m, "12345678", "Inquilina sin letra"),
+            L(3, R, OperacionIva.Nacional, 1100m, 0m, "12345678", "Inquilina sin letra"),
+            L(1, R, OperacionIva.Nacional, 3500m, 0m, "X1234567", "Inquilino NIE sin letra"),
+            L(1, R, OperacionIva.Nacional, 1000m, 0m, "Y1234567", "Pequeño sin letra"),
+            L(1, R, OperacionIva.Nacional, 4000m, 0m, "87654321", "Danés sin prefijo"),
+            L(1, R, OperacionIva.Nacional, 4000m, 0m, "00000001R", "Con letra"),
+        };
+        var d = Modelo347.Calcular(lineas, 2026, Sociedad, _ => false, _ => "08001", nifExtranjero: n => n == "87654321");
+        Assert.Equal(["00000001R"], d.Declarados.Select(x => x.Nif));
+        Assert.Equal(["12345678", "X1234567"], d.NifIncompletos!.Select(x => x.Nif).Order(StringComparer.Ordinal));
+        Assert.Equal(3100m, d.NifIncompletos!.Single(x => x.Nif == "12345678").Total);
+        Assert.False(d.Valida);
+        Assert.Contains(d.Errores, e => e.Contains("12345678") && e.Contains("12345678Z"));
+        Assert.Contains(d.Errores, e => e.Contains("X1234567L"));
+        Assert.DoesNotContain(d.Errores, e => e.Contains("Y1234567"));
+        // El extranjero por su ficha sigue siendo un aviso; los sin letra ya no lo son.
+        var aviso = Assert.Single(d.Avisos, a => a.Contains("sin NIF español"));
+        Assert.Contains("Danés", aviso);
+        Assert.DoesNotContain("Inquilina", aviso);
+    }
+
     private static PercepcionRetencion Pr(ClaseRetencionModelo clase, string perceptor, int mes, decimal din, decimal ret, decimal esp = 0m, decimal ing = 0m) =>
         new(clase, perceptor, new DateTime(2026, mes, 25), din, ret, esp, ing);
 

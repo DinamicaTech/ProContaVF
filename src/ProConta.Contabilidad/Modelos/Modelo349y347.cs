@@ -141,8 +141,10 @@ public sealed record Arrendamiento347(string Nif, string Nombre, Inmueble180 Inm
     public int Situacion347 => Inmueble.Situacion switch { 2 or 3 => 2, 4 => 3, _ => 1 };
 }
 
+/// <param name="NifIncompletos">Terceros que pasan de 3.005,06 € con un NIF español sin la letra de control (un DNI de 8 cifras o un NIE de X, Y o Z y 7
+/// cifras): no van en <paramref name="Declarados"/> y cada uno es un error que impide presentar hasta corregirlo (modelo-347, propietario 2026-12-15 20:16).</param>
 public sealed record Declaracion347(int Ejercicio, Declarante303 Declarante, IReadOnlyList<Declarado347> Declarados, IReadOnlyList<string> Errores, IReadOnlyList<string> Avisos,
-    IReadOnlyList<Arrendamiento347>? Inmuebles = null)
+    IReadOnlyList<Arrendamiento347>? Inmuebles = null, IReadOnlyList<Declarado347>? NifIncompletos = null)
 {
     public decimal Total => Declarados.Sum(x => x.Total);
     public bool Valida => Errores.Count == 0;
@@ -175,8 +177,11 @@ public static class Modelo347
     /// <param name="paisFueraUe">De un NIF, si es de un proveedor con zona fiscal «Fuera de la UE»: el código ISO de su país ("" si no se
     /// sabe); null si no lo es.</param>
     /// <param name="conRetencion">Líneas de facturas de compra con retención (no van, tampoco las de fuera de la UE).</param>
+    /// <param name="nifExtranjero">De un NIF normalizado, si es el de un tercero extranjero por su ficha (país que no es España o identificación que no es
+    /// española): con 8 cifras no se toma por un DNI sin letra.</param>
     public static Declaracion347 Calcular(IReadOnlyList<LineaIva> lineas, int ejercicio, Declarante303 declarante, Func<LineaIva, bool> excluir, Func<string, string?> codigoPostal,
-        IReadOnlyList<Arrendamiento347>? arrendamientos = null, Func<string?, string?>? paisFueraUe = null, Func<LineaIva, bool>? conRetencion = null)
+        IReadOnlyList<Arrendamiento347>? arrendamientos = null, Func<string?, string?>? paisFueraUe = null, Func<LineaIva, bool>? conRetencion = null,
+        Func<string, bool>? nifExtranjero = null)
     {
         var errores = new List<string>();
         var avisos = new List<string>();
@@ -185,7 +190,18 @@ public static class Modelo347
         // Las importaciones de bienes (con DUA o sin IVA, sin autorrepercutir) no van; lo demás de estos proveedores son servicios.
         var fueraUe = delAno.Where(l => EsFueraUe(l) && !Calculo303.EsImportacion(l) && !(conRetencion?.Invoke(l) ?? false)).ToList();
         var validas = delAno.Where(l => !EsFueraUe(l) && !Calculo303.EsIntracomunitaria(l) && !Calculo303.EsImportacion(l) && !excluir(l)).ToList();
-        var extranjeros = validas.Where(l => !EsNifEspanol(l.Nif)).Select(l => l.Tercero).Distinct().ToList();
+        // Un DNI o un NIE sin la letra de control es español: no es un extranjero, es un NIF que corregir (propietario 2026-12-15 20:16).
+        bool SinLetra(LineaIva l) => !EsNifEspanol(l.Nif) && NifSinLetra(l.Nif) is not null && !(nifExtranjero?.Invoke(Nif(l.Nif)) ?? false);
+        var nifIncompletos = new List<Declarado347>();
+        foreach (var g in validas.Where(SinLetra).GroupBy(l => (Nif: Nif(l.Nif), Clave: Calculo303.EsSoportado(l) ? 'A' : 'B')))
+        {
+            var t = Enumerable.Range(1, 4).Select(q => g.Where(l => l.Trimestre == q).Sum(Importe)).ToList();
+            if (Math.Abs(t.Sum()) <= Umbral) continue;
+            nifIncompletos.Add(new Declarado347(g.Key.Nif, g.First().Tercero, "00", g.Key.Clave, t, g.Any(l => l.Isp), Facturas: Factura347.De(g, Importe)));
+            errores.Add($"{g.First().Tercero} ({g.Key.Nif}) pasa de 3.005,06 € y su NIF no lleva la letra de control (sería {NifSinLetra(g.Key.Nif)}): " +
+                "corrígelo en su ficha de Terceros y en sus facturas, y vuelve a calcular.");
+        }
+        var extranjeros = validas.Where(l => !EsNifEspanol(l.Nif) && !SinLetra(l)).Select(l => l.Tercero).Distinct().ToList();
         if (extranjeros.Count > 0)
             avisos.Add($"No van en el 347 {extranjeros.Count} tercero{(extranjeros.Count == 1 ? "" : "s")} sin NIF español ({string.Join(", ", extranjeros.Take(5))}{(extranjeros.Count > 5 ? "…" : "")}): " +
                 "si alguno es español, corrige su NIF en la ficha del tercero.");
@@ -227,7 +243,7 @@ public static class Modelo347
                 "Activos › Inmuebles para los modelos (180 y 347).");
         if (string.IsNullOrWhiteSpace(declarante.Nif)) errores.Add("La sociedad no tiene NIF: escríbelo en Configuración › Parámetros y tablas › Empresas.");
         return new Declaracion347(ejercicio, declarante, [.. declarados.OrderBy(d => d.Clave).ThenBy(d => d.Nif, StringComparer.Ordinal).ThenBy(d => d.ArrendamientoLocal)], errores, avisos,
-            inmuebles);
+            inmuebles, nifIncompletos);
     }
 
     /// <summary>
@@ -263,6 +279,9 @@ public static class Modelo347
         var n = RegistroInformativo.NormalizarNif(nif);
         return n.StartsWith("ES", StringComparison.Ordinal) && n.Length == 11 ? n[2..] : n;
     }
+
+    /// <summary>De un DNI de 8 cifras o un NIE de X, Y o Z y 7 cifras (sin la letra de control), el NIF con la letra; null si no es eso.</summary>
+    public static string? NifSinLetra(string? nif) => Nucleo.Identificacion.Nif.CompletarLetra(Nif(nif));
 
     /// <summary>NIF español: 9 caracteres (con o sin el prefijo ES), con letra o cifra de control.</summary>
     public static bool EsNifEspanol(string? nif)

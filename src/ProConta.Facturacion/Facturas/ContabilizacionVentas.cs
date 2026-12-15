@@ -574,8 +574,10 @@ public sealed class ContabilizadorVentas(IBaseDatos bd, IMotorAsientos motor, IC
             contexto.IdSociedadEjercicio, f.IdCliente, idAsiento, expedicion, (f.FechaOperacion ?? expedicion).Date, ahora, idPeriodo, Recortar(f.NumeroFactura, 100),
             Recortar(f.Cliente.NombreVisible, 150), Recortar(f.Cliente.Nif, 30), Recortar(f.Cliente.Pais, 3), Convert.ToInt32(tipo, System.Globalization.CultureInfo.InvariantCulture),
             libro.Total, libro.Base, libro.Cuota, libro.Recargo,
-            // Modelo 347: las facturas sin retención, como en compras y en el ERP (las que la llevan se declaran en el 180 o el 190).
-            f.TipoRetencion == 0m,
+            // Modelo 347: todas las ventas, también las de alquiler de local con retención: el arrendador las declara en el 347 (con la marca de local
+            // de negocio) y es el inquilino quien las lleva al 180 (contabilidad/modelos-tributarios/modelo-347, propietario 2026-12-15 20:16). En
+            // las compras con retención sigue siendo al revés: no van, porque las declara la sociedad en el 180 o el 190.
+            true,
             anulacion ? "ANULACION" : "REGISTRADO", descripcion, actor.ToString(), ahora, f.IdFactura);
         var idLibro = await s.UltimoIdAsync();
         var orden = 1;

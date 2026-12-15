@@ -34,6 +34,9 @@ public partial class VistaFicha : UserControl
         };
     }
 
+    /// <summary>Al salir del NIF, la letra de control si le falta (ver <see cref="FichaTerceroVM.CompletarLetraNif"/>).</summary>
+    private void CampoNif_LostFocus(object sender, RoutedEventArgs e) => _vm?.CompletarLetraNif();
+
     // ---------- navegación al campo ----------
 
     private void IrAError(object? sender, ErrorFicha e) => DespuesDeDibujar(() =>
