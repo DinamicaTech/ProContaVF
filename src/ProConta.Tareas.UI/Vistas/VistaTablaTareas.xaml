@@ -94,11 +94,11 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" SortMemberPath="AvisoOrden" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="aviso"
+          <DataGridTextColumn Header="Aviso" Binding="{Binding Aviso}" SortMemberPath="AvisoOrden" Width="105" MinWidth="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="aviso"
                               pc:TablaProConta.Ayuda="Días de antelación con los que pasa a la agenda de Inicio" />
-          <DataGridTextColumn Header="Se repite" Binding="{Binding Repite}" SortMemberPath="RepiteOrden" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="repite"
+          <DataGridTextColumn Header="Se repite" Binding="{Binding Repite}" SortMemberPath="RepiteOrden" Width="110" MinWidth="100" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="repite"
                               pc:TablaProConta.Ayuda="Cada cuánto se crea la siguiente al marcarla como hecha" />
-          <DataGridTemplateColumn Header="Doc." SortMemberPath="TextoDocumento" ClipboardContentBinding="{Binding AyudaDocumento}" Width="56" pc:TablaProConta.Clave="documento"
+          <DataGridTemplateColumn Header="Doc." SortMemberPath="TextoDocumento" ClipboardContentBinding="{Binding AyudaDocumento}" Width="56" MinWidth="50" pc:TablaProConta.Clave="documento"
                                   pc:TablaProConta.Ayuda="Documento del gestor documental vinculado a la tarea">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
