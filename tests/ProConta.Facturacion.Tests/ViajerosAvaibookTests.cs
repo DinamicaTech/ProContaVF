@@ -122,6 +122,9 @@ public sealed class ViajerosAvaibookTests
         // Solo el apellido casa con dos viajeros, y con una sola palabra no se identifica a nadie.
         Assert.Null(ServicioVentas.TitularEnParte("Inventada", viajeros));
         Assert.Null(ServicioVentas.TitularEnParte("Otra Persona", viajeros));
+        // Con la reserva ya identificada por su código basta una palabra, si solo la comparte un viajero.
+        Assert.Equal("Ana", ServicioVentas.TitularEnParte("Ana Gómez", viajeros, 1)?.Nombre);
+        Assert.Null(ServicioVentas.TitularEnParte("Inventada", viajeros, 1));
     }
 
     [Theory]

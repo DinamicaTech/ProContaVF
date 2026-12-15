@@ -696,6 +696,16 @@ public sealed class VentasAccessTests : IDisposable
 
         var otra = (await servicio.CompletarConViajerosAsync("T01", parte, _actor)).Valor;
         Assert.Equal((4, 0, 0, 0), (otra.Cruzadas, otra.Fichas, otra.Facturas, otra.Borradores));
+
+        // Con el código de Avaibook en la venta se cruza aunque las fechas no coincidan y del titular solo case el nombre de pila
+        // (facturacion/reservas 2026-12-15 18:22).
+        await importador.AplicarAsync("T01", [Reserva("V5", "Airbnb", new DateTime(2026, 3, 10), 2, 250m) with { TravellerName = "Rosa Sintética" }], _actor);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE VentasPorFacturar SET IdAvaibook = 'BBBBBBBBB1' WHERE IdExterno = 'V5'"));
+        var porCodigo = (await servicio.CompletarConViajerosAsync("T01",
+            [new ReservaViajerosAvaibook("bbbbbbbbb1", new DateTime(2026, 3, 11), new DateTime(2026, 3, 13), [Viajero("Rosa", "Ejemplo", null, "R1112223", "ITA"), Viajero("Tom", "Ejemplo", null, null, null)])],
+            _actor)).Valor;
+        Assert.Equal((1, 1), (porCodigo.Cruzadas, porCodigo.Fichas));
+        Assert.Equal("R1112223", await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT NIF FROM Terceros WHERE Nombre = 'Rosa Sintética'")));
     }
 
     /// <summary>
