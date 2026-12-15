@@ -1,6 +1,5 @@
 ---
 title: Impuesto sobre Sociedades
-status: draft
 depends_on: [contabilidad/procesos, organizacion/sociedades-ejercicios, datos/esquema, seguridad/permisos, contabilidad/procesos/nuevo-ejercicio, contabilidad/procesos/cierre-ejercicio, plataforma/mantenimiento, activos]
 threads:
   - 2026-11-17 11:35 · Contabilizar el Impuesto sobre Sociedades | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJKMgK8bfCU4QYqHEhQyy51
@@ -40,6 +39,7 @@ Proceso de cierre que calcula el Impuesto sobre Sociedades del ejercicio con el 
 - 2026-11-18 15:10 · Al contabilizar el impuesto se ofrece «Abrir el 200…», que abre Modelos tributarios con el 200 del ejercicio marcado (contabilidad/modelos-tributarios 2026-11-18 15:10).
 
 - 2026-12-15 18:45 · Guía de las cuentas que pueden llevar ajuste (propietario 2026-12-15 17:54 y 18:21; precisa el paso 2 de la decisión 2026-11-17 17:45): la ayuda dice «Pueden llevar ajuste según el caso: selecciona una para ver cuándo»; al seleccionar una cuenta se ve, debajo de la lista, cuándo lleva ajuste según su prefijo (GuiaAjusteImpuesto; las de otros prefijos, «revisa con la gestoría»). 666: en ETFs, fondos, ETCs y bonos no lleva ajuste; con al menos el 5 % en el año anterior a la venta, o entidad extranjera sin impuesto parecido del 10 % ni convenio, aumento permanente por la pérdida (art. 21.6 LIS). 766 y 760: en ETFs y fondos (art. 53 LIS), ETCs, bonos y participaciones de menos del 5 % no llevan ajuste; con al menos el 5 % durante un año, disminución permanente del 95 % (art. 21.3, 21.1 y 21.10; el 100 % en los casos del 21.11). 678 y 669: solo multas, sanciones y recargos (art. 15.c); 778: solo la devolución de un gasto no deducido. «Añadir como ajuste» crea la línea permanente, aumento si es gasto y disminución si es ingreso, por el 95 % del saldo en 760 y 766 y por el saldo entero en el resto. El aviso de cuentas sin ajustar dice que pueden llevarlo y remite al paso. Cómo comprobarlo: `GuiaDeCadaPrefijo`, `EnEtfsYEtcsLaGuiaDiceQueNoHayAjuste`, `CuentaDeOtroPrefijoLlevaLaGuiaGenerica` y `CuentaSinAjustarAvisaQuePuedeLlevarlo` en ImpuestoSociedadesTests.
+- 2026-12-15 19:45 · Validated by the owner: guía de las cuentas que pueden llevar ajuste (PR #395).
 ## Requirements
 - 2026-11-13 12:05 · draft: Proponer la cuota del Impuesto sobre Sociedades con el resultado y el tipo anual, y contabilizar el importe confirmado (6300 contra 4752 y 473) antes de la regularización.
 - 2026-11-15 21:10 · Derived from contabilidad: la propuesta lista para validarlos con la gestoría los apuntes del ejercicio en cuentas de recargos, sanciones e intereses de demora (678, 669 y las que se configuren) y los ingresos y gastos extraordinarios, como posibles ajustes fiscales, y muestra las retenciones de la 473 por pagador para cotejarlas con sus certificados.
@@ -71,3 +71,4 @@ Proceso de cierre que calcula el Impuesto sobre Sociedades del ejercicio con el 
 - 2026-12-15 17:54 · Ok, pues entonces sí, mejor suavizar el aviso e indicar que el ajuste solo se aplicaría en el caso de >5% (cosa bastante complicada en un ETF). Estaría bien más información sobre qué ajuste aplicar en el caso del 5%
 - 2026-12-15 17:54 · Lo único que, en el caso de que se cumpla el 5%, vale, tenemos esta pantalla donde hacer el ajuste de 666, pero hay algún sitio donde también avise del ajuste del 766 ?
 - 2026-12-15 18:21 · Ok, ya está todo ok. Puedes seguir con el desarrollo
+- 2026-12-15 19:45 · Ok, validado. Ya puedes fusionar.
