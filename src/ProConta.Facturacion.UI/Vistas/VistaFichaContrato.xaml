@@ -124,13 +124,14 @@
                             <TextBlock Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" />
                             <DockPanel Margin="0,6,0,0" Visibility="{Binding EsEmpresa, Converter={StaticResource Visible}}">
                               <TextBlock DockPanel.Dock="Left" Text="Firma por la empresa" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                              <ComboBox ItemsSource="{Binding Representantes}" SelectedItem="{Binding Representante}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True"
-                                        TextSearch.TextPath="Nombre" ToolTip="Persona que firma en representación de la empresa; primero salen sus administradores y representantes" />
+                              <pc:CampoBuscador Texto="{Binding TextoRepresentante}" BuscarCommand="{Binding ElegirRepresentanteCommand}" VaciarCommand="{Binding QuitarRepresentanteCommand}"
+                                        Marca="Elige a la persona que firma" AutomationProperties.Name="Firma por la empresa"
+                                        ToolTip="Busca a la persona que firma en representación de la empresa; primero salen sus administradores y representantes" />
                             </DockPanel>
                             <DockPanel Margin="0,6,0,0" Visibility="{Binding PuedeRepresentar, Converter={StaticResource Visible}}">
                               <TextBlock DockPanel.Dock="Left" Text="Actúa en representación de" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                              <ComboBox ItemsSource="{Binding Empresas}" SelectedItem="{Binding EnRepresentacionDe}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True"
-                                        TextSearch.TextPath="Nombre" ToolTip="Si esta persona firma por una empresa, elige la empresa: la arrendataria pasa a ser la empresa, representada por esta persona" />
+                              <pc:CampoBuscador BuscarCommand="{Binding ElegirEmpresaCommand}" Marca="Nadie: firma en su nombre" AutomationProperties.Name="Actúa en representación de"
+                                        ToolTip="Si esta persona firma por una empresa, busca la empresa: la arrendataria pasa a ser la empresa, representada por esta persona" />
                             </DockPanel>
                           </StackPanel>
                         </DockPanel>
@@ -138,12 +139,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" Content="Añadir" Command="{Binding AnadirArrendatarioCommand}" Margin="8,0,0,0" ToolTip="Añade otro arrendatario al contrato; todos firman" />
-                  <ComboBox x:Name="C_Arrendatarios" ItemsSource="{Binding TercerosArrendatario}" SelectedItem="{Binding NuevoArrendatario}" DisplayMemberPath="Rotulo"
-                            IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Nombre"
-                            ToolTip="Escribe el principio del nombre para buscar el tercero; para la factura programada necesita el rol de cliente" />
-                </DockPanel>
+                <Button x:Name="C_Arrendatarios" Content="Añadir arrendatario…" Command="{Binding AnadirArrendatarioCommand}" HorizontalAlignment="Left"
+                        ToolTip="Busca un tercero y lo añade como arrendatario; todos firman. Para la factura programada necesita el rol de cliente" />
 
                 <TextBlock Text="Avalistas" Style="{StaticResource Apartado}" />
                 <ItemsControl ItemsSource="{Binding Avalistas}">
@@ -164,12 +161,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" Content="Añadir" Command="{Binding AnadirAvalistaCommand}" Margin="8,0,0,0"
-                          ToolTip="Añade un avalista: aparece en Reunidos, genera su cláusula de fianza solidaria y firma el contrato" />
-                  <ComboBox ItemsSource="{Binding TercerosAvalista}" SelectedItem="{Binding NuevoAvalista}" DisplayMemberPath="Rotulo" IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Nombre"
-                            ToolTip="Una persona física; un avalista no necesita el rol de cliente" />
-                </DockPanel>
+                <Button Content="Añadir avalista…" Command="{Binding AnadirAvalistaCommand}" HorizontalAlignment="Left"
+                        ToolTip="Busca una persona física y la añade como avalista: aparece en Reunidos, genera su cláusula de fianza solidaria y firma el contrato" />
 
                 <TextBlock Text="Fechas y duración" Style="{StaticResource Apartado}" />
                 <UniformGrid Columns="3">

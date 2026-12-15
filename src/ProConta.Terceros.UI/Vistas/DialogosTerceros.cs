@@ -23,32 +23,7 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
     public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
         ServicioMensajes.MostrarErrores(Propietario, titulo, errores, explicacion, opciones);
 
-    /// <summary>Buscador de terceros en una ventana: reutiliza el de la pestaña Terceros en modo selección.</summary>
-    public TerceroEncontrado? ElegirTercero(string titulo, string explicacion, FiltroTerceros filtro)
-    {
-        TerceroEncontrado? elegido = null;
-        var vm = new BuscadorTercerosVM(servicios, null, this, modoSeleccion: true, filtro);
-        var dialogo = new DialogoProConta { Title = titulo, Owner = Propietario, Width = 1500, SizeToContent = SizeToContent.Manual, Height = 860 };
-        var cuerpo = new DockPanel();
-        var texto = new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
-        DockPanel.SetDock(texto, Dock.Top);
-        cuerpo.Children.Add(texto);
-        cuerpo.Children.Add(new Border
-        {
-            Child = (UIElement)vm.Vista, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            BorderBrush = (System.Windows.Media.Brush)dialogo.FindResource("Pincel.Linea")
-        });
-        dialogo.Content = cuerpo;
-        var elegir = new Button { Content = "Elegir", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = false,
-            ToolTip = "Elige el tercero seleccionado (también con doble clic o Intro)" };
-        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin elegir ningún tercero" };
-        elegir.Click += (_, _) => { if (vm.Seleccionada is { } s) { elegido = s.Datos; dialogo.DialogResult = true; } };
-        cancelar.Click += (_, _) => dialogo.DialogResult = false;
-        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, elegir } };
-        vm.Elegido += (_, t) => { elegido = t; dialogo.DialogResult = true; };
-        _ = vm.BuscarAsync();
-        return dialogo.ShowDialog() == true ? elegido : null;
-    }
+    public TerceroEncontrado? ElegirTercero(PeticionTercero peticion) => new SelectorTerceros(servicios.Buscador, () => Propietario).Elegir(peticion);
 
     /// <summary>Al fusionar, la ficha que se queda: una opción por ficha con el resumen de sus usos y la recomendada marcada.</summary>
     public int? ElegirFichaBuena(string titulo, string mensaje, IReadOnlyList<(string Titulo, string Detalle)> fichas, int recomendada)

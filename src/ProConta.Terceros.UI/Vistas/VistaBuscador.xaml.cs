@@ -8,7 +8,7 @@ using ProConta.UI.Base.Comandos;
 
 namespace ProConta.Terceros.UI.Vistas;
 
-/// <summary>Vista del buscador de terceros (pestaña Terceros o ventana de selección).</summary>
+/// <summary>Vista del buscador de terceros (pestaña Terceros).</summary>
 public partial class VistaBuscador : UserControl
 {
     public VistaBuscador()
@@ -20,16 +20,6 @@ public partial class VistaBuscador : UserControl
             new ComandoDelegado(() => Vm?.AbrirCommand.Execute(null), () => Vm?.AbrirCommand.CanExecute(null) == true)) { Motivo = "selecciona una fila" });
         Loaded += (_, _) =>
         {
-            if (DataContext is BuscadorTercerosVM { ModoSeleccion: true })
-            {
-                // Al elegir un tercero en una ventana se elige uno solo y sin menú de acciones.
-                Tabla.SelectionMode = DataGridSelectionMode.Single;
-                Tabla.ContextMenu = null;
-                BotonNuevo.Visibility = Visibility.Collapsed;
-                BotonAbrir.Visibility = Visibility.Collapsed;
-                TituloPantalla.Visibility = Visibility.Collapsed;
-                AyudaPie.Text = "Doble clic o Intro elige el tercero";
-            }
             Dispatcher.BeginInvoke(() => CajaBusqueda.Focus(), System.Windows.Threading.DispatcherPriority.Input);
         };
     }

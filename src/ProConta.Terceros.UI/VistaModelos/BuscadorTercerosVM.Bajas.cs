@@ -30,7 +30,7 @@ public sealed partial class BuscadorTercerosVM
     private bool? _puede;
 
     /// <summary>Se ofrecen en la pestaña Terceros (no en el modo selección) si el contenedor ha conectado el servicio y el operador tiene permiso.</summary>
-    public bool PuedeEliminarOFusionar => !ModoSeleccion && _modulo?.BajasFusiones is not null && _puede != false;
+    public bool PuedeEliminarOFusionar => _modulo?.BajasFusiones is not null && _puede != false;
 
     /// <summary>Lee una vez el permiso del operador (el menú se desactiva si no lo tiene).</summary>
     private async Task ComprobarPermisoAsync()
@@ -152,9 +152,12 @@ public sealed partial class BuscadorTercerosVM
         var ids = filas.Select(f => f.IdTercero).Distinct().ToList();
         if (ids.Count == 1)
         {
-            var otra = _dialogos.ElegirTercero("Fusionar con otra ficha",
-                $"Elige la otra ficha de {filas[0].Nombre}, sea la repetida o la buena; después eliges cuál se queda.",
-                new FiltroTerceros(filas[0].Nombre, IncluirInactivos: true));
+            var otra = _dialogos.ElegirTercero(new PeticionTercero("Fusionar con otra ficha")
+            {
+                Explicacion = $"Elige la otra ficha de {filas[0].Nombre}, sea la repetida o la buena; después eliges cuál se queda.",
+                Filtro = new FiltroTerceros(filas[0].Nombre, IncluirInactivos: true), Admite = t => t.IdTercero != ids[0],
+                SiNoEsta = "La ficha que has seleccionado no sale en la lista.",
+            });
             if (otra is null) return;
             if (otra.IdTercero == ids[0]) { MostrarError("La misma ficha", "Has elegido la misma ficha. Elige la otra ficha del mismo tercero."); return; }
             ids.Add(otra.IdTercero);

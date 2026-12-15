@@ -262,6 +262,8 @@ public partial class VentanaPrincipal : Window
                 () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar)),
             // Mandatos SEPA guardados por cliente y empresa (facturacion/remesas-sepa 2026-12-12).
             new ProConta.Terceros.Roles.RepositorioMandatosSepa(bd));
+        // Ventana común «Buscar tercero» para todas las pantallas que eligen uno (terceros/pantallas 2026-12-15 22:33).
+        var selectorTerceros = new SelectorTerceros(servicios.Buscador, () => Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? this);
         _terceros = new ModuloTerceros(servicios, _area, new DialogosTerceros(servicios))
         {
             PuedeEliminarOFusionar = () => puedeEliminarTerceros.PuedeAsync(Acciones.TercerosEliminarFusionar),
@@ -327,7 +329,7 @@ public partial class VentanaPrincipal : Window
                 new ProConta.Facturacion.Programadas.Revision.ClienteIndicesIne(Http)));
         // «Ver la factura» de un asiento de venta: el PDF archivado o, si aún no lo está, lo crea y lo archiva (contabilidad/asientos 2026-11-30).
         _enlacesOrigen.VerFacturaVenta = id => VerPdfFacturaVentaAsync(serviciosFacturacion.Pdf, id, new Actor(sesion.NombreOperador));
-        _facturacion = new ModuloFacturacion(serviciosFacturacion, _area, new DialogosFacturacion(apoyo, cuentas, new CatalogoCentrosCosteAccess(bd), () => this), _terceros.AbrirFicha);
+        _facturacion = new ModuloFacturacion(serviciosFacturacion, _area, new DialogosFacturacion(apoyo, cuentas, new CatalogoCentrosCosteAccess(bd), () => this, selectorTerceros), _terceros.AbrirFicha);
         // Ventas por facturar (facturacion/reservas): reservas de Avaibook y altas manuales que se facturan por mes, cliente y activo.
         var ventas = new ProConta.Facturacion.Ventas.ServicioVentas(bd, sociedades, facturas, serviciosFacturacion.Conceptos, autorizador,
             terceros: new RepositorioTercerosAccess(bd), roles: roles);
@@ -416,7 +418,7 @@ public partial class VentanaPrincipal : Window
                 () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)),
             // «¿Es activo?» de la ficha (activos/alta-desde-compra): alta del activo, su plan y sus subcuentas con el permiso de activos.
             new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)) { Catastro = Catastro });
-        _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this), _terceros.AbrirFicha);
+        _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this, selectorTerceros), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
         _terceros.ComprasEmbebidas = _compras.CrearComprasTerceroAsync;
@@ -600,7 +602,7 @@ public partial class VentanaPrincipal : Window
             AbrirParametros(ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento.ClaveProveedor);
         };
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook))
+            new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook, selectorTerceros))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd, Catastro)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
@@ -612,7 +614,10 @@ public partial class VentanaPrincipal : Window
         _crearMantenimiento = () => new PantallaMantenimientoVM(mantenimiento, contextoMantenimiento,
             (titulo, mensaje, detalles, opciones) => ServicioMensajes.Preguntar(this, titulo, mensaje, detalles, opciones),
             Avisar, vm => new VistaMantenimiento(vm))
-        { Cuentas = new SelectorCuentasMantenimiento(cuentas, new CatalogoCentrosCosteAccess(bd), () => this) };
+        {
+            Cuentas = new SelectorCuentasMantenimiento(cuentas, new CatalogoCentrosCosteAccess(bd), () => this),
+            ElegirTercero = etiqueta => selectorTerceros.Elegir(new PeticionTercero(etiqueta)) is { } t ? (t.IdTercero, string.IsNullOrWhiteSpace(t.Nif) ? t.Nombre : $"{t.Nombre} · {t.Nif}") : null,
+        };
 
         // Importar ContaSol (implantacion/importador-contasol): una pestaña, en Configuración.
         var importadorContaSol = new ProConta.Implantacion.ContaSol.ImportadorContaSol(bd, new MotorAsientosAccess(bd), new CatalogoCentrosCosteAccess(bd),
@@ -1262,9 +1267,9 @@ public partial class VentanaPrincipal : Window
     /// agrupada por origen, frase que resume la regla y cuatro apartados, sobre los mismos datos del proveedor de la tabla.
     /// </summary>
     private static IEnumerable<IProveedorMantenimiento> ProveedoresVentasConVistas(IBaseDatos bd, ProConta.Facturacion.Ventas.ServicioVentas ventas,
-        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook) =>
+        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook, ISelectorTerceros terceros) =>
         ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
-            ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas) : p);
+            ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas, terceros) : p);
 
     private void AbrirParametros(string? clave = null, object? registro = null)
     {

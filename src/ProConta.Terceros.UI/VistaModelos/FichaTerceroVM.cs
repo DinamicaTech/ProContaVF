@@ -973,12 +973,13 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private void Vincular(bool comoOrganizacion)
     {
-        var elegido = Dialogos.ElegirTercero(
-            comoOrganizacion ? "Vincular una persona de contacto" : "Vincular a una organización",
-            comoOrganizacion
+        var elegido = Dialogos.ElegirTercero(new PeticionTercero(comoOrganizacion ? "Vincular una persona de contacto" : "Vincular a una organización")
+        {
+            Explicacion = comoOrganizacion
                 ? $"Elige la persona que es contacto de {NombreCabecera}. Si aún no tiene el rol Contacto, se lo doy al guardar."
                 : $"Elige la organización de la que {NombreCabecera} es contacto. Al guardar, esta ficha recibe el rol Contacto si no lo tiene.",
-            new FiltroTerceros(Tipo: comoOrganizacion ? TipoPersona.Fisica : null));
+            Filtro = new FiltroTerceros(Tipo: comoOrganizacion ? TipoPersona.Fisica : null), Admite = t => t.IdTercero != T.IdTercero,
+        });
         if (elegido is null) return;
         if (elegido.IdTercero == T.IdTercero && !T.EsNuevo)
         {

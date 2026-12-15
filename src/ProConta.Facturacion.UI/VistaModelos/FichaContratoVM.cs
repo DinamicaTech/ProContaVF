@@ -5,6 +5,8 @@ using System.Windows.Threading;
 using ProConta.Facturacion.Contratos;
 using ProConta.Nucleo.Resultados;
 using ProConta.Seguridad.Permisos;
+using ProConta.Terceros;
+using ProConta.Terceros.Busqueda;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
@@ -25,15 +27,17 @@ public sealed class PersonaContratoVM : ModeloVista
     private readonly FichaContratoVM _ficha;
     private TerceroElegible? _representante;
 
-    internal PersonaContratoVM(FichaContratoVM ficha, string papel, TerceroElegible tercero, IReadOnlyList<TerceroElegible> representantes, int? idRepresentante)
+    internal PersonaContratoVM(FichaContratoVM ficha, string papel, TerceroElegible tercero, IReadOnlySet<int> representantesHabituales, TerceroElegible? representante)
     {
         _ficha = ficha;
         Papel = papel;
         Tercero = tercero;
-        Representantes = representantes;
-        _representante = representantes.FirstOrDefault(r => r.Id == idRepresentante);
+        _representante = representante;
         QuitarCommand = new ComandoDelegado(() => _ficha.Quitar(this), () => _ficha.PuedeEditar);
         AbrirCommand = new ComandoDelegado(() => _ficha.AbrirTercero(Tercero.Id));
+        ElegirRepresentanteCommand = new ComandoDelegado(() => { if (_ficha.BuscarPersona($"Quién firma por {Nombre}", representantesHabituales) is { } r) Representante = r; }, () => _ficha.PuedeEditar);
+        QuitarRepresentanteCommand = new ComandoDelegado(() => Representante = null, () => _ficha.PuedeEditar && _representante is not null);
+        ElegirEmpresaCommand = new ComandoDelegado(() => { if (_ficha.BuscarEmpresa(Nombre) is { } e) _ficha.RepresentarA(this, e); }, () => _ficha.PuedeEditar);
     }
 
     public string Papel { get; }
@@ -41,25 +45,22 @@ public sealed class PersonaContratoVM : ModeloVista
     public string Nombre => Tercero.Nombre;
     public string Detalle => (Tercero.Nif ?? "sin NIF") + (Tercero.EsEmpresa ? " · empresa" : "") + (Papel == PapelesContrato.Arrendatario && !Tercero.EsCliente ? " · sin rol de cliente" : "");
     public bool EsEmpresa => Tercero.EsEmpresa;
-    public IReadOnlyList<TerceroElegible> Representantes { get; }
     public TerceroElegible? Representante
     {
         get => _representante;
-        set { if (Fijar(ref _representante, value)) _ficha.Cambiado(datos: true); }
+        private set { if (Fijar(ref _representante, value)) { Avisar(nameof(TextoRepresentante)); _ficha.Cambiado(datos: true); } }
     }
+    public string TextoRepresentante => _representante?.Rotulo ?? "";
+    public ICommand ElegirRepresentanteCommand { get; }
+    public ICommand QuitarRepresentanteCommand { get; }
     public ICommand QuitarCommand { get; }
     public ICommand AbrirCommand { get; }
 
     /// <summary>Una persona física arrendataria puede actuar en representación de una empresa (lo habitual en locales).</summary>
     public bool PuedeRepresentar => Papel == PapelesContrato.Arrendatario && !EsEmpresa;
-    public IEnumerable<TerceroElegible> Empresas => _ficha.EmpresasElegibles;
 
     /// <summary>Al elegir la empresa, el arrendatario pasa a ser la empresa y esta persona su representante, que firma por ella.</summary>
-    public TerceroElegible? EnRepresentacionDe
-    {
-        get => null;
-        set { if (value is not null) _ficha.RepresentarA(this, value); }
-    }
+    public ICommand ElegirEmpresaCommand { get; }
 
     internal PersonaContrato Modelo => new(Papel, Tercero.Id, EsEmpresa ? _representante?.Id : null);
 }
@@ -216,8 +217,6 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     private FormaPagoContrato? _forma;
     private OpcionContrato _indice;
     private bool _crearProgramada = true;
-    private TerceroElegible? _nuevoArrendatario;
-    private TerceroElegible? _nuevoAvalista;
     private OpcionContrato _formato;
 
     internal FichaContratoVM(ModuloFacturacion modulo, ServicioContratos servicio)
@@ -236,8 +235,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         DescartarCommand = new ComandoDelegado(Descartar, () => _tieneCambios);
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(), () => _puedeEditar && !_cargando);
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => _modulo.Correo is not null && !_cargando && !_original.EsNuevo);
-        AnadirArrendatarioCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Arrendatario), () => _puedeEditar && _nuevoArrendatario is not null);
-        AnadirAvalistaCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Avalista), () => _puedeEditar && _nuevoAvalista is not null);
+        AnadirArrendatarioCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Arrendatario), () => _puedeEditar && !_cargando);
+        AnadirAvalistaCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Avalista), () => _puedeEditar && !_cargando);
         AbrirActivoCommand = new ComandoDelegado(() => { if (_activo is not null) _modulo.AbrirActivo?.Invoke(_activo.Id, null); }, () => _activo is not null && _modulo.AbrirActivo is not null);
         VerProgramadaCommand = new ComandoDelegado(() => { if (_original.IdFacturaProgramada is int p) _modulo.AbrirProgramada(p); }, () => _original.IdFacturaProgramada is not null);
         ReleerDatosCommand = new ComandoDelegado(() => _ = RecomponerAsync(recargarDatos: true));
@@ -293,7 +292,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         if (_terceros.Count == 0) _terceros = await _servicio.TercerosAsync();
         Tipos = _biblioteca.Tipos;
         FormasPago = _formas;
-        Avisar(nameof(Tipos), nameof(FormasPago), nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(PuedeEditar), nameof(SoloLectura));
+        Avisar(nameof(Tipos), nameof(FormasPago), nameof(PuedeEditar), nameof(SoloLectura));
         if (_biblioteca.Tipos.Count == 0)
             throw new InvalidOperationException("No hay tipos de contrato. La base de datos no tiene la biblioteca de contratos: ábrela con la versión actual del programa para que se actualice.");
     }
@@ -423,14 +422,14 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             var todos = await _servicio.TercerosAsync();
             t = todos.FirstOrDefault(x => x.Id == idTercero) ?? new TerceroElegible(idTercero, $"Tercero {idTercero}", null, false, false);
         }
-        IReadOnlyList<TerceroElegible> reps = [];
+        IReadOnlySet<int> habituales = new HashSet<int>();
         if (t.EsEmpresa)
         {
             var relacionados = await _servicio.RepresentantesAsync(t.Id);
-            reps = _terceros.Where(x => !x.EsEmpresa).OrderBy(x => relacionados.Contains(x.Id) ? 0 : 1).ThenBy(x => x.Nombre).ToList();
+            habituales = relacionados.ToHashSet();
             idRepresentante ??= relacionados.FirstOrDefault() is int r and > 0 ? r : null;
         }
-        return new PersonaContratoVM(this, papel, t, reps, idRepresentante);
+        return new PersonaContratoVM(this, papel, t, habituales, _terceros.FirstOrDefault(x => x.Id == idRepresentante && !x.EsEmpresa));
     }
 
     // ---------- campos ----------
@@ -441,8 +440,6 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public IReadOnlyList<OpcionContrato> Formatos_ { get; }
     public IReadOnlyList<GastoVM> Gastos { get; }
     public IReadOnlyList<ActivoElegible> Activos => _activos;
-    public IEnumerable<TerceroElegible> TercerosArrendatario => _terceros.Where(t => Arrendatarios.All(a => a.Tercero.Id != t.Id) && Avalistas.All(a => a.Tercero.Id != t.Id));
-    public IEnumerable<TerceroElegible> TercerosAvalista => TercerosArrendatario;
     public ObservableCollection<PersonaContratoVM> Arrendatarios { get; } = [];
     public ObservableCollection<PersonaContratoVM> Avalistas { get; } = [];
     public ObservableCollection<BloqueContratoVM> Bloques { get; } = [];
@@ -535,9 +532,6 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
                    $" · {_forma?.Descripcion ?? "sin forma de pago"} · " + (string.IsNullOrEmpty(c.Indice) ? "sin revisión" : $"revisión {c.Indice} desde {(c.FechaPrimeraRevision is { } f ? Formatos.Fecha(f) : "—")}");
         }
     }
-
-    public TerceroElegible? NuevoArrendatario { get => _nuevoArrendatario; set { if (Fijar(ref _nuevoArrendatario, value)) CommandManager.InvalidateRequerySuggested(); } }
-    public TerceroElegible? NuevoAvalista { get => _nuevoAvalista; set { if (Fijar(ref _nuevoAvalista, value)) CommandManager.InvalidateRequerySuggested(); } }
 
     public OpcionContrato Formato { get => _formato; set { if (value is not null) Fijar(ref _formato, value); } }
     public bool Resaltar { get => _resaltar; set { if (Fijar(ref _resaltar, value)) DocumentoCambiado?.Invoke(); } }
@@ -726,24 +720,36 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
 
     private async Task AnadirAsync(string papel)
     {
-        var t = papel == PapelesContrato.Avalista ? _nuevoAvalista : _nuevoArrendatario;
-        if (t is null) return;
-        if (papel == PapelesContrato.Avalista && t.EsEmpresa)
-        {
-            _modulo.Dialogos.Preguntar("Avalista", $"{t.Nombre} es una empresa.", ["Un avalista es una persona física que firma como fiador solidario. Elige a una persona."], AvisoErrores.Entendido);
-            return;
-        }
-        var vm = await CrearPersonaAsync(papel, t.Id, null);
-        if (vm is null) return;
-        (papel == PapelesContrato.Avalista ? Avalistas : Arrendatarios).Add(vm);
-        NuevoArrendatario = null;
-        NuevoAvalista = null;
-        Avisar(nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(Subtitulo));
+        var avalista = papel == PapelesContrato.Avalista;
+        // Un avalista es una persona física que firma como fiador solidario: las empresas no salen.
+        var t = Buscar(avalista ? "Añadir un avalista" : "Añadir un arrendatario",
+            avalista ? "Una persona física, que firma como fiador solidario. No necesita el rol de cliente." : "Firma el contrato como parte arrendataria. Para la factura programada necesita el rol de cliente.",
+            x => !EnElContrato(x.IdTercero) && (!avalista || x.Tipo != TipoPersona.Juridica), null, ("tercero", "terceros"));
+        if (t is null || await CrearPersonaAsync(papel, t.Id, null) is not { } vm) return;
+        (avalista ? Avalistas : Arrendatarios).Add(vm);
+        Avisar(nameof(Subtitulo));
         Cambiado(datos: true);
     }
 
-    /// <summary>Empresas que se pueden elegir como arrendatario representado (las que aún no están en el contrato).</summary>
-    public IEnumerable<TerceroElegible> EmpresasElegibles => _terceros.Where(t => t.EsEmpresa && Arrendatarios.All(a => a.Tercero.Id != t.Id));
+    private bool EnElContrato(int idTercero) => Arrendatarios.Concat(Avalistas).Any(p => p.Tercero.Id == idTercero);
+
+    /// <summary>Persona física que firma por una empresa; salen primero sus administradores y representantes.</summary>
+    internal TerceroElegible? BuscarPersona(string titulo, IReadOnlySet<int> primero) =>
+        Buscar(titulo, primero.Count > 0 ? "Salen primero los administradores y representantes de la empresa." : null, t => t.Tipo != TipoPersona.Juridica, primero, ("persona", "personas"));
+
+    /// <summary>Empresa por la que firma la persona (las que aún no están en el contrato).</summary>
+    internal TerceroElegible? BuscarEmpresa(string persona) =>
+        Buscar("Empresa representada", $"La arrendataria pasa a ser la empresa, representada por {persona}.", t => t.Tipo == TipoPersona.Juridica && !EnElContrato(t.IdTercero), null, ("empresa", "empresas"));
+
+    /// <summary>Ventana común «Buscar tercero»; lo elegido se añade a los terceros de la ficha si se ha dado de alta con ella abierta.</summary>
+    private TerceroElegible? Buscar(string titulo, string? explicacion, Func<TerceroEncontrado, bool> admite, IReadOnlySet<int>? primero, (string, string) nombre)
+    {
+        var e = _modulo.Dialogos.ElegirTercero(new PeticionTercero(titulo) { Explicacion = explicacion, Admite = admite, Primero = primero, Nombre = nombre });
+        if (e is null) return null;
+        var t = new TerceroElegible(e.IdTercero, e.Nombre.Trim(), e.Nif?.Trim(), e.Tipo == TipoPersona.Juridica, e.Roles.Any(r => r.Rol == RolBusqueda.Cliente));
+        _terceros = [.. _terceros.Where(x => x.Id != t.Id), t];
+        return t;
+    }
 
     /// <summary>Partiendo de la persona: la sustituye por la empresa que representa, con ella como representante.</summary>
     internal async void RepresentarA(PersonaContratoVM persona, TerceroElegible empresa)
@@ -754,7 +760,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         var vm = await CrearPersonaAsync(PapelesContrato.Arrendatario, empresa.Id, persona.Tercero.Id);
         if (vm is null) return;
         Arrendatarios[i] = vm;
-        Avisar(nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(Subtitulo));
+        Avisar(nameof(Subtitulo));
         Cambiado(datos: true);
         _modulo.Avisar($"{persona.Nombre} firma ahora en representación de {empresa.Nombre}, que es la arrendataria.");
     }
@@ -763,7 +769,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     {
         Arrendatarios.Remove(p);
         Avalistas.Remove(p);
-        Avisar(nameof(TercerosArrendatario), nameof(TercerosAvalista), nameof(Subtitulo));
+        Avisar(nameof(Subtitulo));
         Cambiado(datos: true);
     }
 

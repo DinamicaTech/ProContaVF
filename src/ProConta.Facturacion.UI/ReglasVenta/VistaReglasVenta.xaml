@@ -322,15 +322,16 @@
                     <TextBlock Grid.Row="1" Text="{Binding EtiquetaCliente}" Style="{StaticResource Etiqueta}"
                                ToolTip="Cliente por defecto de esas ventas (la plataforma). Con factura a cada huésped, el cliente cuya 430 comparten todos los huéspedes" />
                     <StackPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}">
-                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Clientes, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Cliente}"
-                                AutomationProperties.Name="Cliente" ToolTip="Cliente por defecto de esas ventas (la plataforma). Con factura a cada huésped, el cliente cuya 430 comparten todos los huéspedes (por ejemplo «Clientes varios Airbnb»)" />
+                      <pc:CampoBuscador Width="360" HorizontalAlignment="Left" Texto="{Binding TextoCliente}" Marca="Sin cliente (cada venta lleva el suyo)"
+                                        BuscarCommand="{Binding ElegirClienteCommand}" VaciarCommand="{Binding QuitarClienteCommand}" AutomationProperties.Name="Cliente"
+                                        ToolTip="Busca el cliente por defecto de esas ventas (la plataforma). Con factura a cada huésped, el cliente cuya 430 comparten todos los huéspedes (por ejemplo «Clientes varios Airbnb»). Supr lo quita" />
                       <TextBlock Text="{Binding NotaCliente}" Style="{StaticResource Nota}" />
                     </StackPanel>
                     <TextBlock Grid.Row="2" Text="Acreedor de la comisión" Style="{StaticResource Etiqueta}" ToolTip="Quien factura la comisión de la plataforma" />
                     <StackPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource Valor}">
-                      <ComboBox Width="360" HorizontalAlignment="Left" ItemsSource="{Binding DataContext.Acreedores, ElementName=Raiz}" DisplayMemberPath="Texto" SelectedItem="{Binding Acreedor}"
-                                AutomationProperties.Name="Acreedor de la comisión"
-                                ToolTip="Acreedor que factura la comisión de la plataforma (por ejemplo Airbnb). Déjalo en «El mismo tercero que el cliente» si cliente y acreedor son la misma ficha" />
+                      <pc:CampoBuscador Width="360" HorizontalAlignment="Left" Texto="{Binding TextoAcreedor}" Marca="El mismo tercero que el cliente"
+                                        BuscarCommand="{Binding ElegirAcreedorCommand}" VaciarCommand="{Binding QuitarAcreedorCommand}" AutomationProperties.Name="Acreedor de la comisión"
+                                        ToolTip="Busca el acreedor que factura la comisión de la plataforma (por ejemplo Airbnb). Déjalo vacío si cliente y acreedor son la misma ficha. Supr lo quita" />
                       <TextBlock Text="Quien factura la comisión de la plataforma; se compensa contra la 430 del cliente." Style="{StaticResource Nota}" />
                     </StackPanel>
                   </Grid>

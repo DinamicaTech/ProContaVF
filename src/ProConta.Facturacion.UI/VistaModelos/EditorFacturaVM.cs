@@ -839,7 +839,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
 
     private async Task BuscarClienteAsync()
     {
-        var elegido = _modulo.Dialogos.ElegirCliente();
+        var elegido = await _modulo.Dialogos.ElegirClienteAsync();
         if (elegido is null) return;
         await PonerClienteAsync(elegido);
     }

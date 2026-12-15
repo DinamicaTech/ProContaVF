@@ -59,7 +59,7 @@ public sealed class ProveedorCargosSociedad(IBaseDatos bd) : ProveedorBase
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
     [
-        new("IdTercero", "Persona o entidad", TipoCampo.Lista) { Obligatorio = true, Opciones = _terceros, Ancho = "l",
+        new("IdTercero", "Persona o entidad", TipoCampo.Lista) { Obligatorio = true, Opciones = _terceros, Ancho = "l", EligeTercero = true,
             Ayuda = "Su ficha de tercero (Terceros): de ella salen el NIF, el nombre y el domicilio. Si no está, dala de alta primero en Terceros." },
         new("Cargo", "Cargo", TipoCampo.Lista) { Obligatorio = true, Opciones = Cargos, Ancho = "m",
             Ayuda = "Administrador (200, página 2), titular real (200, página 2 bis: una por persona), secretario del consejo o quien haga sus funciones, o representante legal (200 y 390)." },

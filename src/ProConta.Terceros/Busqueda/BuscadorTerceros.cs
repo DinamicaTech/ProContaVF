@@ -113,7 +113,7 @@ public sealed class IndiceTerceros(IEnumerable<EntradaIndiceTercero> entradas)
             var todas = true;
             foreach (var palabra in palabras)
             {
-                var compacta = Compactar(palabra);
+                var compacta = SinPrefijoEs(Compactar(palabra));
                 var esta = false;
                 foreach (var (dato, normal, compacto) in textos)
                 {
@@ -158,6 +158,10 @@ public sealed class IndiceTerceros(IEnumerable<EntradaIndiceTercero> entradas)
         }
         return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
+
+    /// <summary>Un NIF español escrito con el prefijo ES («ESB12345674») se busca sin él, que es como está en la ficha (compras/pantallas 2026-12-12).</summary>
+    private static string SinPrefijoEs(string compacta) =>
+        compacta.Length == 11 && compacta.StartsWith("es", StringComparison.Ordinal) && compacta.Count(char.IsDigit) >= 7 ? compacta[2..] : compacta;
 
     /// <summary>Solo letras y cifras: para encontrar teléfonos y NIF escritos con espacios, puntos o guiones.</summary>
     public static string Compactar(string texto) => new(Normalizar(texto).Where(char.IsLetterOrDigit).ToArray());

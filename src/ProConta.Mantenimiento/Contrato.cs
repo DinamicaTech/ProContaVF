@@ -153,6 +153,12 @@ public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo
     public string? Referencia { get; init; }
 
     /// <summary>
+    /// Solo en <see cref="TipoCampo.Lista"/>: las opciones son terceros (el valor es su IdTercero) y se elige en la ventana común «Buscar tercero»
+    /// en vez de en un desplegable (terceros/pantallas 2026-12-15 22:33).
+    /// </summary>
+    public bool EligeTercero { get; init; }
+
+    /// <summary>
     /// Rótulo dentro del grupo bajo el que se agrupa el campo (por ejemplo «Liquidación» dentro de «IVA»); en la tabla de cuentas es
     /// una fila de cabecera (plataforma/mantenimiento 2026-11-18).
     /// </summary>
