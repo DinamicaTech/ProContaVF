@@ -561,4 +561,57 @@ public static class MigracionesCompras
             new("FacturasCompra", "DuplicadaRevisada", "El operador la revisó con sus posibles duplicadas y es correcta («Es correcta. Suprimir aviso»): dos facturas con esta marca ya no se avisan como duplicadas entre ellas, ni en la lista ni en el aviso S10 de Inicio. Una factura nueva que se les parezca vuelve a avisar."),
         ],
     };
+
+    /// <summary>
+    /// Facturas de compra migradas del ERP sin carpeta ni nombre de fichero (compras/factura-compra 2026-12-16, propietario: la 20261022 de GAMANIX
+    /// no enseña la carpeta en la lista y otras del mismo proveedor sí): «IdRegistro → carpeta y nombre» sacados de Archivo, la ruta del PDF
+    /// relativa a la carpeta de compras del ejercicio. Las de ruta completa no se tocan.
+    /// </summary>
+    internal static async Task<IReadOnlyList<(int IdRegistro, string? Carpeta, string? Nombre)>> CarpetasErpPendientesAsync(ISesionDatos s)
+    {
+        var filas = await s.ConsultarAsync(
+            "SELECT IdRegistro, Archivo, Carpeta, NombreFichero FROM FacturasCompra WHERE Archivo Is Not Null AND (Carpeta Is Null OR Carpeta = '' OR NombreFichero Is Null OR NombreFichero = '')",
+            f => (Id: f.Entero("IdRegistro"), Archivo: f.Texto("Archivo"), Carpeta: f.Texto("Carpeta"), Nombre: f.Texto("NombreFichero")));
+        var r = new List<(int, string?, string?)>();
+        foreach (var f in filas)
+        {
+            if (CarpetaYNombre(f.Archivo) is not var (carpeta, nombre)) continue;
+            var nuevaCarpeta = string.IsNullOrWhiteSpace(f.Carpeta) && carpeta.Length > 0 ? carpeta : null;
+            var nuevoNombre = string.IsNullOrWhiteSpace(f.Nombre) ? nombre : null;
+            if (nuevaCarpeta is not null || nuevoNombre is not null) r.Add((f.Id, nuevaCarpeta, nuevoNombre));
+        }
+        return r;
+    }
+
+    /// <summary>Carpeta y nombre de una ruta relativa («Gamanix\Factura 1.pdf» → «Gamanix», «Factura 1.pdf»); null si es completa (con unidad o de red).</summary>
+    internal static (string Carpeta, string Nombre)? CarpetaYNombre(string? relativa)
+    {
+        if (string.IsNullOrWhiteSpace(relativa)) return null;
+        var r = relativa.Trim().Replace('/', '\\');
+        if (r.Contains(':', System.StringComparison.Ordinal) || r.StartsWith('\\')) return null;
+        // La carpeta es la del proveedor, el primer nivel, como FacturaCompra.CarpetaDe al registrar (AiguesBCN\Avda301\x.pdf → AiguesBCN).
+        var primera = r.IndexOf('\\');
+        return primera < 0 ? ("", r) : (r[..primera], r[(r.LastIndexOf('\\') + 1)..]);
+    }
+
+    /// <summary>
+    /// Carpeta y nombre del PDF de las facturas de compra migradas del ERP (compras/factura-compra 2026-12-16): el ERP guardaba la carpeta dentro de
+    /// la ruta del PDF (Archivo, relativa a la carpeta de compras del ejercicio) y la migración dejaba Carpeta y NombreFichero vacíos, así que la
+    /// lista de Facturas recibidas no los enseñaba. Los rellena como al registrar un PDF en Compras; solo donde están vacíos. Solo datos.
+    /// </summary>
+    public static Migracion CarpetaFacturasErp { get; } = new(
+        "20261216_2000_CARPETA_FACTURAS_ERP", 261216200,
+        "Carpeta y nombre del PDF de las facturas de compra migradas del ERP, sacados de su ruta relativa.",
+        "compras/factura-compra",
+        new PasoPersonalizado("Rellenar Carpeta y NombreFichero de las facturas de compra desde la ruta relativa de su PDF",
+            "UPDATE FacturasCompra SET Carpeta = <carpeta de Archivo>, NombreFichero = <nombre de Archivo> WHERE están vacíos y Archivo es relativa",
+            async (s, _) => (await CarpetasErpPendientesAsync(s)).Count == 0,
+            async (s, _) =>
+            {
+                foreach (var (id, carpeta, nombre) in await CarpetasErpPendientesAsync(s))
+                {
+                    if (carpeta is not null) await s.EjecutarAsync("UPDATE FacturasCompra SET Carpeta = ? WHERE IdRegistro = ?", carpeta, id);
+                    if (nombre is not null) await s.EjecutarAsync("UPDATE FacturasCompra SET NombreFichero = ? WHERE IdRegistro = ?", nombre, id);
+                }
+            }));
 }

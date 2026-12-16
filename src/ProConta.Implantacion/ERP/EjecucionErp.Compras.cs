@@ -47,7 +47,7 @@ internal sealed partial class EjecucionErp
         var carpetasErp = await CarpetasComprasAsync();
         var preparadas = new List<(Fila Erp, object?[] Valores, List<object?[]> Desgloses, int? Proveedor)>();
         var campos = copiar.Concat(["IdSociedadEjercicio", "IdProveedor", "IdRegistroIVA", "IdAsientoContable", "IdCentroCoste", "Divisa", "ImporteTotalDivisa", "Duplicada",
-            "RequiereRevisionImportacion", "FuenteImportacion", "Version"]).ToList();
+            "RequiereRevisionImportacion", "FuenteImportacion", "Version", "Carpeta", "NombreFichero"]).ToList();
         foreach (var c in compras.OrderBy(c => c.E("IdRegistro")))
         {
             cancelacion.ThrowIfCancellationRequested();
@@ -73,6 +73,8 @@ internal sealed partial class EjecucionErp
                 else Est(Fase4, "FacturasCompra (PDF con ruta relativa)").Cargadas++;
                 valores["Archivo"] = relativa ?? archivo;
             }
+            // Carpeta y nombre del PDF, como al registrarlo en Compras: la lista los enseña (compras/factura-compra 2026-12-16).
+            var carpetaYNombre = ReglasErp.CarpetaYNombre(valores.GetValueOrDefault("Archivo") as string);
             // Proveedor por su cuenta (mapa de ContaSol) o, si no, por el NIF.
             var cuentaProv = c.T("CuentaContableProveedor");
             int? proveedor = null;
@@ -116,6 +118,7 @@ internal sealed partial class EjecucionErp
             var fila = copiar.Select(col => valores[col]).Concat(new object?[]
             {
                 ej.Id, proveedor, registro, asiento, centro, dolares != 0m ? "USD" : "EUR", dolares != 0m ? dolares : c.D("ImporteTotal"), false, false, "ERP", 0,
+                carpetaYNombre is { Carpeta.Length: > 0 } cn ? cn.Carpeta : null, carpetaYNombre?.Nombre,
             }).ToArray();
             // Desgloses: ImporteBI0 (exento) e ImporteBI1-4 con su TipoIVA1-4.
             var desgloses = new List<object?[]>();
