@@ -97,7 +97,14 @@ public static class AsientoCompra
     public static decimal Descuadre(FacturaCompra f) => f.TipoFactura == TipoFacturaCompra.ImportacionBienes ? 0m
         : Bases(f).Sum(b => b.Base) + Bases(f).Sum(b => b.Cuota) + f.ImportesDua - (f.ImporteRetencion ?? 0m) + (f.Suplido ?? 0m) - (f.ImporteTotal ?? 0m);
 
-    /// <summary>Bases por tipo: los desgloses o, sin desgloses, la base y la cuota de la factura (tipo calculado).</summary>
+    /// <summary>
+    /// Factura de 0 €: total, bases, cuotas, retención, suplido y DUA a 0 (compras/factura-compra/contabilizacion 2026-12-16). Se contabiliza con
+    /// un asiento de importe cero y sin libro de IVA. Con el total a 0 pero alguna base con importe, se contabiliza como cualquier otra.
+    /// </summary>
+    public static bool EsDeImporteCero(FacturaCompra f) =>
+        (f.ImporteTotal ?? 0m) == 0m && (f.ImporteRetencion ?? 0m) == 0m && (f.Suplido ?? 0m) == 0m && f.ImportesDua == 0m
+        && (f.BaseImponible ?? 0m) == 0m && (f.CuotaIva ?? 0m) == 0m && f.Desgloses.All(d => d.BaseImponible == 0m && d.CuotaIva == 0m);
+
     /// <summary>Tipo al que se autoliquida una línea intracomunitaria o con inversión del sujeto pasivo: el suyo; con 0 %, el general.</summary>
     public static decimal TipoAutoliquidar(decimal tipoLinea, decimal tipoGeneral) => tipoLinea > 0m ? tipoLinea : tipoGeneral;
 
@@ -147,6 +154,20 @@ public static class AsientoCompra
                 GeneradoAutomaticamente = true,
                 MotivoGeneracion = motivoApunte ?? motivo
             });
+        }
+
+        // Factura de 0 € (p. ej. la final que descuenta un pago a cuenta; propietario 2026-12-16): asiento de importe cero al proveedor y al
+        // gasto, para verla en su Mayor, y sin registro en el libro de IVA (no tiene base ni cuota).
+        if (EsDeImporteCero(f))
+        {
+            foreach (var (cuenta, texto, conProveedor) in new[] { (cuentas.Proveedor, Componer([fra, nombre], abreviado), true), (cuentas.Gasto, Gasto(0m), false) })
+                asiento.Apuntes.Add(new Apunte
+                {
+                    CodigoCuenta = cuenta.Trim(), Debe = Importe.Cero, Haber = Importe.Cero, Descripcion = Recortar(texto), NumeroDocumento = numero,
+                    IdProveedor = conProveedor ? f.IdProveedor : null, IdCentroCoste = cuentas.IdCentroCoste, GeneradoAutomaticamente = true,
+                    MotivoGeneracion = $"{motivo}: todos sus importes son 0 €"
+                });
+            return new PropuestaAsientoCompra(asiento, new LibroCompra(0m, []), 0m);
         }
 
         var tramos = new List<TramoLibroCompra>();

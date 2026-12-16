@@ -52,5 +52,17 @@ public sealed class AvisoSinLibroComprasAccessTests : IDisposable
         var aviso = Assert.Single(await servicio.SinRegistroAsync(_ctx, 1));
         Assert.Contains("NACI", aviso);
         Assert.DoesNotContain("TICK", aviso);
+
+        // Una factura de 0 € lleva un asiento de importe cero sin libro (compras/factura-compra/contabilizacion 2026-12-16): no avisa.
+        var cero = new Asiento(_ctx, new DateTime(2026, 2, 11), "Compra CERO");
+        cero.Apuntes.AddRange([Apunte.AlHaber("4100001", 0m), Apunte.AlDebe("6290000", 0m)]);
+        var rc = await new MotorAsientosAccess(Bd).GuardarManualesAsync([cero], new Actor("pruebas"), "Datos sintéticos");
+        Assert.True(rc.EsCorrecto, rc.Error?.ToString());
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO FacturasCompra (Sociedad, Ejercicio, IdSociedadEjercicio, CuentaContableProveedor, NumeroFactura, Fecha, ImporteTotal, Carpeta, NIF, MD5, Pagada, Exportada, Duplicada, " +
+            "InversionSujetoPasivo, IdAsientoContable, TipoFactura, LlevaNuestroNif) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "T01", "2026", 9001, "4100001", "CERO", new DateTime(2026, 2, 11), 0m, "Sintetica", "B12345674", "CERO".PadRight(32, '0'), false, true, false, false,
+            rc.Valor[0], (byte)1, true));
+        Assert.DoesNotContain("CERO", Assert.Single(await servicio.SinRegistroAsync(_ctx, 1)));
     }
 }

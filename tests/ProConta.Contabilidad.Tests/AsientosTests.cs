@@ -69,6 +69,19 @@ public class ReglasAsientoTests
         Assert.Equal("Asientos.PocosApuntes", ReglasAsiento.ValidarYCuadrar(Asiento(Apunte.AlDebe("5720001", 1m)), PoliticaCuadre.Estricta).Errores.Last().Codigo);
         Assert.Equal("Asientos.ImporteNegativo", ReglasAsiento.ValidarYCuadrar(Asiento(Apunte.AlDebe("5720001", -1m), Apunte.AlHaber("7000001", -1m)), PoliticaCuadre.Estricta).Error!.Codigo);
     }
+
+    [Fact]
+    public void Un_asiento_con_todos_los_apuntes_a_cero_vale_y_uno_a_cero_entre_otros_no()
+    {
+        // Asiento de importe cero (compras/factura-compra/contabilizacion 2026-12-16): una factura de 0 € que consta en el Mayor.
+        var cero = Asiento(Apunte.AlHaber("4000001", 0m), Apunte.AlDebe("6220006", 0m));
+        Assert.True(ReglasAsiento.EsDeImporteCero(cero));
+        Assert.True(ReglasAsiento.ValidarYCuadrar(cero, PoliticaCuadre.Estricta).EsCorrecto);
+        Assert.Equal("Asientos.PocosApuntes", ReglasAsiento.ValidarYCuadrar(Asiento(Apunte.AlDebe("6220006", 0m)), PoliticaCuadre.Estricta).Error!.Codigo);
+        var mezcla = Asiento(Apunte.AlDebe("5720001", 1m), Apunte.AlHaber("7000001", 1m), Apunte.AlHaber("7000002", 0m));
+        Assert.False(ReglasAsiento.EsDeImporteCero(mezcla));
+        Assert.Equal("Asientos.ApunteSinLado", ReglasAsiento.ValidarYCuadrar(mezcla, PoliticaCuadre.Estricta).Error!.Codigo);
+    }
 }
 
 [Trait("Area", "Contabilidad")]

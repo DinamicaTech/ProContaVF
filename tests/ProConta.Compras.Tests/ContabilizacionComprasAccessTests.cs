@@ -1022,6 +1022,35 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_factura_de_cero_euros_se_exporta_con_asiento_de_importe_cero_sin_libro_y_se_deshace()
+    {
+        // La factura final de Obramat que descuenta el pago a cuenta (propietario 2026-12-16): para verla en el Mayor.
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync(total: 0m);
+        f.BaseImponible = 0m;
+        f.CuotaIva = 0m;
+        f.Desgloses.Clear();
+        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 0m, 0m));
+        var servicio = Servicio();
+        var r = await servicio.ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Contains("0 €", r.Valor.Aviso);
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(r.Valor.IdAsiento!.Value))!;
+        Assert.Equal(2, asiento.Apuntes.Count);
+        Assert.All(asiento.Apuntes, a => Assert.True(a.Debe.EsCero && a.Haber.EsCero));
+        Assert.Equal(["4100001", "6290000"], asiento.Apuntes.Select(a => a.CodigoCuenta.Trim()).Order().ToList());
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM IVASoportado"));
+        var g = await RecargarAsync(f.IdRegistro);
+        Assert.True(g.Contabilizada);
+        Assert.Equal(r.Valor.IdAsiento, g.IdAsientoContable);
+
+        var d = await servicio.DeshacerAsync(g, _actor);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Asientos WHERE MotorPropietario = 'compras/factura-compra'"));
+        Assert.False((await RecargarAsync(f.IdRegistro)).Contabilizada);
+    }
+
+    [Fact]
     public async Task El_ticket_sin_nuestro_nif_no_entra_en_el_libro_de_iva()
     {
         await EmpresaAsync();

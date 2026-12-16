@@ -33,6 +33,27 @@ public sealed class AsientoCompraTests
         a.Apuntes.Select(x => (x.CodigoCuenta, x.Debe.Valor, x.Haber.Valor));
 
     [Fact]
+    public void Factura_de_cero_euros_lleva_asiento_de_importe_cero_al_proveedor_y_al_gasto_y_no_va_al_libro()
+    {
+        // La factura final de Obramat que descuenta el pago a cuenta (propietario 2026-12-16): se ve en el Mayor, sin importes.
+        var f = Factura(0m, (21m, 0m, 0m));
+        Assert.True(AsientoCompra.EsDeImporteCero(f));
+        var p = AsientoCompra.Construir(f, Ctx, Cuentas, Hoy)!;
+        Assert.Equal([("4100001", 0m, 0m), ("6290000", 0m, 0m)], Lineas(p.Asiento));
+        Assert.Equal(7, p.Asiento.Apuntes[0].IdProveedor);
+        Assert.All(p.Asiento.Apuntes, a => Assert.Equal("FV1", a.NumeroDocumento));
+        Assert.True(p.Libro.Vacio);
+        Assert.Equal(0m, p.Descuadre);
+        Assert.True(ReglasAsiento.ValidarYCuadrar(p.Asiento, PoliticaCuadre.Estricta).EsCorrecto);
+        Assert.True(AsientoCompra.EsDeImporteCero(Factura(0m)));
+
+        // Con el total a 0 pero el material y el pago a cuenta como bases, es una factura normal con sus apuntes.
+        var conBases = Factura(0m, (21m, 100m, 21m), (21m, -100m, -21m));
+        Assert.False(AsientoCompra.EsDeImporteCero(conBases));
+        Assert.Equal(4, AsientoCompra.Construir(conBases, Ctx, Cuentas, Hoy)!.Asiento.Apuntes.Count);
+    }
+
+    [Fact]
     public void Nacional_con_dos_tipos_y_retencion_de_alquiler()
     {
         var f = Factura(157m, (21m, 100m, 21m), (10m, 50m, 5m));
