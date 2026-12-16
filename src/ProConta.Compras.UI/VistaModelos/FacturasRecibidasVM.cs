@@ -126,6 +126,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         VerDuplicadasCommand = new ComandoDelegado(VerDuplicadas, () => _activa is not null && _activa.Duplicadas.Any(d => _datos.Any(x => x.IdRegistro == d.Otra.IdRegistro)));
         AnularDuplicadaCommand = new ComandoDelegado(() => _ = AnularDuplicadaAsync(), () => PuedeResolverDuplicada && (!_activa!.Datos.Contabilizada || PuedeContabilizar));
         SuprimirAvisoDuplicadaCommand = new ComandoDelegado(() => _ = SuprimirAvisoDuplicadaAsync(), () => PuedeResolverDuplicada);
+        VerDuplicadaOtroEjercicioCommand = new ComandoDelegado(() => _ = VerDuplicadaOtroEjercicioAsync(), () => DeOtroEjercicio(_activa).Count > 0);
         QuitarRelacionadasCommand = new ComandoDelegado(() => { _relacionadasDe = null; Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas)); Filtrar(); }, () => _relacionadasDe is not null);
         AbrirProveedorCommand = new ComandoDelegado(() => { if (_ficha?.IdTerceroProveedor is int t) _modulo.AbrirFichaTercero(t); }, () => _ficha?.IdTerceroProveedor is not null);
         AnadirTipoCommand = new ComandoDelegado(() => _ficha?.AnadirTipo(), () => _ficha is { Editable: true });
@@ -480,6 +481,40 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public ICommand VerDuplicadasCommand { get; }
     public ICommand AnularDuplicadaCommand { get; }
     public ICommand SuprimirAvisoDuplicadaCommand { get; }
+    public ICommand VerDuplicadaOtroEjercicioCommand { get; }
+
+    /// <summary>Las posibles duplicadas de la fila que son de otro ejercicio (no están en la lista).</summary>
+    private IReadOnlyList<PosibleDuplicada> DeOtroEjercicio(FilaCompraVM? fila) =>
+        fila is null ? [] : fila.Duplicadas.Where(d => d.Otra.Ejercicio != _s.Trabajo.Ejercicio).ToList();
+
+    /// <summary>
+    /// «Ver la de otro ejercicio» (compras/factura-compra 2026-12-16, propietario: no puedo ver facturas de otro ejercicio para ver si realmente está
+    /// duplicada): abre cada posible duplicada de otro ejercicio (hasta tres) en una ventana de solo lectura con su PDF, sin cambiar de ejercicio.
+    /// </summary>
+    private async Task VerDuplicadaOtroEjercicioAsync()
+    {
+        var otras = DeOtroEjercicio(_activa);
+        foreach (var d in otras.Take(3))
+        {
+            FacturaCompra? f;
+            try { f = await _s.Facturas.CargarAsync(d.Otra.IdRegistro); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                MostrarErrores("No he podido abrir la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.VerOtroEjercicioFallo",
+                    $"No he podido leer la factura del registro {d.Otra.IdRegistro} ({d.Otra.Ejercicio}).", CausaBd,
+                    "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, cambia a ese ejercicio en la barra de estado y búscala por su registro.", null)]);
+                return;
+            }
+            if (f is null)
+            {
+                _modulo.Avisar($"La factura del registro {d.Otra.IdRegistro} ya no existe (quizá la han eliminado). Pulsa Actualizar (F5).");
+                continue;
+            }
+            var proveedor = f.IdProveedor is int id ? _proveedores.FirstOrDefault(p => p.IdProveedor == id)?.Nombre : null;
+            _modulo.Dialogos.VerFactura(FacturaSoloLecturaVM.De(f, proveedor, d));
+        }
+        if (otras.Count > 3) _modulo.Avisar($"He abierto 3 de las {otras.Count} posibles duplicadas de otros ejercicios: el resto, en su ejercicio.");
+    }
 
     /// <summary>
     /// Una sola factura, la de la ficha, con posibles duplicadas y sin cambios por guardar: se puede resolver con «Es una factura duplicada, anular

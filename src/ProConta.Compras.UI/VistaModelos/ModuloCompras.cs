@@ -64,6 +64,12 @@ public interface IDialogosCompras : IDialogosBase
     /// </summary>
     string? PedirNombreCarpeta(string actual, string ruta, Func<string, string?> validar);
 
+    /// <summary>
+    /// Una factura de compra de otro ejercicio en solo lectura, con su PDF, en una ventana no modal (compras/factura-compra 2026-12-16): para comparar
+    /// una posible duplicada sin cambiar de ejercicio.
+    /// </summary>
+    void VerFactura(FacturaSoloLecturaVM factura);
+
     /// <summary>Buscador de cuentas común (contabilidad/cuenta-contable): la cuenta elegida o creada, o null si se cancela.</summary>
     ProConta.Contabilidad.Cuentas.CuentaContable? ElegirCuenta(ProConta.Contabilidad.UI.BuscadorCuentasVM buscador, string titulo);
 
