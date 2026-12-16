@@ -298,6 +298,9 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         Assert.StartsWith("5550002", d.Subcuenta, StringComparison.Ordinal);
         Assert.Equal(-50m, d.Saldo);
         Assert.Equal("II. Deudas a corto plazo.", d.Partida);
+        // El control lleva el código de la subcuenta para «Mayor de todas las subcuentas» del aviso de Inicio (pantalla-de-inicio 2026-12-16).
+        Assert.Equal("5550002", d.Codigo);
+        Assert.Equal(["5550002"], ControlesGestoria.Calcular(inf).Single(c => c.HojaDetalle is not null).Subcuentas);
 
         using var libro = new XLWorkbook(Exportar(inf));
         var pasivo = libro.Worksheet("Pasivo deudor");

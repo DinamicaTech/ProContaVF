@@ -21,11 +21,13 @@ public enum ReglaControl { Igual, Cero, Positivo, CaidaIngresos, ConActivos }
 /// <summary>
 /// Un control del informe: valor y referencia (con su fórmula viva sobre las tablas del libro, si la tiene), regla, estado si
 /// falla y una nota que dice qué hacer. <paramref name="EsImporte"/>: importe en euros o número (recuento). <paramref name="HojaDetalle"/>:
-/// hoja del libro con el detalle completo, a la que enlaza la nota.
+/// hoja del libro con el detalle completo, a la que enlaza la nota. <paramref name="Subcuentas"/>: subcuentas contables a las que afecta el
+/// control cuando falla (las abre «Mayor de todas las subcuentas» del aviso de Inicio, pantalla-de-inicio 2026-12-16); null si no afecta a subcuentas.
 /// </summary>
 public sealed record ControlInforme(
     string Nombre, decimal Valor, decimal? Referencia, ReglaControl Regla, EstadoControl SiFalla, string Nota,
-    string? FormulaValor = null, string? FormulaReferencia = null, decimal Tolerancia = 0m, bool EsImporte = true, string? HojaDetalle = null)
+    string? FormulaValor = null, string? FormulaReferencia = null, decimal Tolerancia = 0m, bool EsImporte = true, string? HojaDetalle = null,
+    IReadOnlyList<string>? Subcuentas = null)
 {
     public decimal? Diferencia => Referencia is decimal r && Regla is ReglaControl.Igual or ReglaControl.Cero ? Valor - r : null;
 
@@ -90,8 +92,10 @@ public static class ControlesGestoria
         return l.Count <= maximo ? string.Join(", ", l) : string.Join(", ", l.Take(maximo)) + $" y {l.Count - maximo} más";
     }
 
-    /// <summary>Subcuenta del pasivo corriente con saldo deudor a fin de trimestre, con su partida del balance.</summary>
-    public sealed record SubcuentaDeudora(string Subcuenta, string Partida, decimal Saldo);
+    /// <summary>
+    /// Subcuenta del pasivo corriente con saldo deudor a fin de trimestre («código · nombre»), con su partida del balance y su código contable.
+    /// </summary>
+    public sealed record SubcuentaDeudora(string Subcuenta, string Partida, decimal Saldo, string Codigo = "");
 
     /// <summary>
     /// Subcuentas del pasivo corriente (apartado PNP.C del modelo) con saldo deudor (negativo en la Situación), de más a menos deudora;
@@ -102,7 +106,7 @@ public static class ControlesGestoria
         var apartadoPc = inf.Situacion.Filas.Select(f => (f.Apartado, inf.Situacion.Modelo.Regla(f.CuentaContable)?.CodigoApartado)).FirstOrDefault(x => x.CodigoApartado == "PNP.C").Apartado;
         if (apartadoPc is null) return null;
         return inf.Situacion.Filas.Where(f => f.Apartado == apartadoPc).GroupBy(f => f.Subcuenta)
-            .Select(g => new SubcuentaDeudora(g.Key, g.First().Titulo, g.Sum(f => f.Importe))).Where(x => x.Saldo < 0m)
+            .Select(g => new SubcuentaDeudora(g.Key, g.First().Titulo, g.Sum(f => f.Importe), g.First().CuentaContable)).Where(x => x.Saldo < 0m)
             .OrderBy(x => x.Saldo).ThenBy(x => x.Subcuenta, StringComparer.Ordinal).ToList();
     }
 
@@ -225,7 +229,8 @@ public static class ControlesGestoria
                 $"{Lista(deudoras.Select(x => $"{x.Subcuenta} ({Imp(x.Saldo)})"), 5)}: un pasivo con saldo deudor suele ser un cobro o pago pendiente de aplicar. " +
                 "Ábrelas en Contabilidad › Mayor y aplica los movimientos; mientras, falsean la liquidez y el endeudamiento." +
                 (deudoras.Count > 5 ? $" Las {deudoras.Count} están en la hoja «{ExportadorInformeGestoriaExcel.HojaPasivoDeudor}» del informe." : ""),
-                $"SUM({NombresGestoria.PasSaldo})", HojaDetalle: ExportadorInformeGestoriaExcel.HojaPasivoDeudor));
+                $"SUM({NombresGestoria.PasSaldo})", HojaDetalle: ExportadorInformeGestoriaExcel.HojaPasivoDeudor,
+                Subcuentas: deudoras.Select(x => x.Codigo).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList()));
         }
 
         // 11. Amortizaciones contabilizadas.
@@ -256,7 +261,7 @@ public static class ControlesGestoria
             sinClasificar.Count == 0 ? "El modelo de balance clasifica todas las cuentas con apuntes." :
             $"Cuentas {Lista(sinClasificar)}: no están en PyG ni en Situación porque el modelo de balance del programa no tiene sitio para su prefijo. " +
             "Si la cuenta de esos apuntes está mal, corrígela en el Diario; si está bien, pide en un hilo que se añada ese prefijo al modelo de balance (contabilidad/balances): no se cambia desde ninguna pantalla.",
-            EsImporte: false));
+            EsImporte: false, Subcuentas: sinClasificar));
         return c;
     }
 }
