@@ -12,7 +12,7 @@ threads:
 ## Summary
 Genera los asientos de las facturas de compra con el motor de contabilidad/asientos.
 El apunte del proveedor lleva el centro de coste de la factura, como el gasto, para que el Mayor del proveedor lo muestre (esquema 117 lo pone en las ya contabilizadas).
-Una factura de 0 € (total, bases y cuotas a 0) lleva un asiento de importe cero al proveedor y al gasto, para verla en su Mayor, sin registro en el libro de IVA (pendiente de validar).
+Una factura de 0 € (total, bases y cuotas a 0) lleva un asiento de importe cero al proveedor y al gasto, para verla en su Mayor, sin registro en el libro de IVA (validado el 2026-12-16).
 **Aceptación:** compra registrada genera su asiento cuadrado; regenerar no duplica.
 
 ## Decisions
@@ -53,6 +53,7 @@ Una factura de 0 € (total, bases y cuotas a 0) lleva un asiento de importe cer
 - 2026-12-12 14:45 · Centro de coste en el apunte del proveedor (propietario 2026-12-12 13:04, «Grabarlo en el apunte del proveedor»): al contabilizar, re-exportar o actualizar en su sitio una compra, el apunte del proveedor (400/410, el que lleva IdProveedor) lleva el centro de coste de la factura, como el gasto; el IVA, la retención y los suplidos siguen sin centro. Motivo: el Mayor enseña el centro de cada apunte de la cuenta mirada, y en el de un proveedor las compras de ProContaVF salían sin centro, mientras que las importadas de ContaSol lo traían en cada línea. Las ya contabilizadas por ProContaVF lo reciben con la migración de datos del esquema 117 (`20261212_1500_CENTRO_APUNTE_PROVEEDOR`): el centro del gasto de su mismo asiento, si el asiento tiene uno solo y el apunte no tiene ninguno, también en trimestres cerrados porque no tiene efectos fiscales; no toca los asientos del ERP ni de ContaSol. El IVA, el 303, la prorrata y la liquidación siguen leyendo el centro de la factura o de los apuntes de gasto e IVA; en la situación del informe para la gestoría (TDSituación), filtrar por actividad o departamento incluye ahora el saldo de proveedores de esas compras.
 - 2026-12-14 10:02 · Validado por el propietario el centro de coste en el apunte del proveedor (decisión del 2026-12-12 14:45, PR #365, esquema 117).
 - 2026-12-16 09:50 · Factura de 0 € (propietario 2026-12-16 09:35 y 09:37, «Ok»; merge sin probar, pendiente de validar): una factura con total, bases, cuotas, retención, suplido y DUA a 0 (`AsientoCompra.EsDeImporteCero`), como la final de Obramat que descuenta un pago a cuenta ya contabilizado al gasto, se exporta con un asiento de importe cero: dos apuntes a 0 €, el del proveedor (con IdProveedor) y el de la cuenta de gasto, con las descripciones de siempre, para que la factura se vea en el Mayor de las dos cuentas y la columna Asiento la enlace. No va al libro de IVA soportado (Q1 a: no tiene base ni cuota) y el aviso del 303 «con asiento y sin libro» no la cuenta. Re-exportar, deshacer y el contra-asiento de un trimestre cerrado funcionan como en cualquier otra. Con el total a 0 pero alguna base con importe (material y pago a cuenta como líneas), se contabiliza como siempre. Sin cambio de esquema. Sustituye en esto a la propuesta «contabilizada sin asiento» del mismo día, descartada porque no se vería en el Mayor.
+- 2026-12-16 10:47 · Validado por el propietario: factura de 0 € con asiento de importe cero (decisión del 2026-12-16 09:50, PR #405).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-07: contabilización de compra, contrato incompleto
@@ -101,3 +102,4 @@ Una factura de 0 € (total, bases y cuotas a 0) lleva un asiento de importe cer
 - 2026-12-16 09:35 · Es que si no hay asiento, no la podré ver en el mayor.
 - 2026-12-16 09:37 · Ok.
 - 2026-12-16 09:37 · Cuando acabes, fusiona y actualiza producción
+- 2026-12-16 10:47 · Validado

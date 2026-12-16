@@ -34,6 +34,7 @@ Después de la Versión Mínima Viable.
 - 2026-12-09 12:55 · Casillas 40/41 (rectificación de deducciones): los abonos de compras, con su signo (contabilidad/modelos-tributarios/compras-en-modelos). Casillas 14/15: también lo autorrepercutido de los abonos de compras intracomunitarias o con inversión del sujeto pasivo.
 - 2026-12-09 13:45 · Cumplida en parte la línea «Derived from compras/factura-compra/tipo-de-operacion» del 2026-12-08 16:40 (rama claude/project-thread-89rit0, esquema 113, pendiente de validar): el aviso «compra con asiento y sin registro en el libro de IVA» excluye las facturas «Con IVA de otro país» y los tickets sin nuestro NIF. El libro se graba por tipo al exportar; el cálculo de casillas no se toca aquí (entrega 4, compras-en-modelos).
 - 2026-12-16 09:50 · El aviso «compras con asiento y sin registro en el libro de IVA» no cuenta las facturas de 0 €, cuyo asiento de importe cero no va al libro (compras/factura-compra/contabilizacion 2026-12-16 09:50): solo mira los asientos con algún apunte con importe. Pendiente de validar.
+- 2026-12-16 10:47 · Validado por el propietario: el aviso de compras sin libro no cuenta las facturas de 0 € (decisión del 2026-12-16 09:50, PR #405).
 
 ## Requirements
 - 2026-11-17 13:50 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo con la pieza común.
