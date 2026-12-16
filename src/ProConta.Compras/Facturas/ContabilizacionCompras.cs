@@ -673,9 +673,10 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
 
     /// <summary>
     /// Deshace la exportación: si el lote vigente es del trimestre activo, borra su asiento (y su registro del libro), sin
-    /// consecuencias fiscales; si es de un trimestre cerrado, hace un contra-asiento en el trimestre activo.
+    /// consecuencias fiscales; si es de un trimestre cerrado, hace un contra-asiento en el trimestre activo. Con <paramref name="comoDuplicada"/>
+    /// («Es una factura duplicada, anular asiento», compras/factura-compra 2026-12-16), en la misma transacción la marca además como duplicada.
     /// </summary>
-    public async Task<Resultado<ResultadoExportacionCompra>> DeshacerAsync(FacturaCompra f, Actor actor)
+    public async Task<Resultado<ResultadoExportacionCompra>> DeshacerAsync(FacturaCompra f, Actor actor, bool comoDuplicada = false)
     {
         ArgumentNullException.ThrowIfNull(f);
         var registro = f.Rotulo;
@@ -700,9 +701,15 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         {
             var borrado = await motor.EliminarLoteAsync(f.Ejercicio, lote, actor, motivo, new TrabajoLote(
                 Antes: BorrarLibroAsync,
-                Despues: async (s, _) => { await MarcarAsync(s, f.IdRegistro, false, generacion, null, null, null); return Resultado.Correcto(); }));
+                Despues: async (s, _) =>
+                {
+                    await MarcarAsync(s, f.IdRegistro, false, generacion, null, null, null);
+                    if (comoDuplicada) await MarcarDuplicadaAsync(s, f.IdRegistro);
+                    return Resultado.Correcto();
+                }));
             if (!borrado.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(borrado.Errores);
             f.Contabilizada = false;
+            if (comoDuplicada) f.Duplicada = true;
             return Resultado<ResultadoExportacionCompra>.Correcto(new ResultadoExportacionCompra(null, null, $"Exportación deshecha: he borrado el asiento {actual}." + await CompensarAsync(f, actor)));
         }
         var contra = await ContraAsync(idAnulado, f, activo);
@@ -717,10 +724,12 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                     await GrabarLibroAsync(s, f, ids[0], periodo, contra.Valor.Libro, actor, anulacion: true);
                 }
                 await MarcarAsync(s, f.IdRegistro, false, generacion, null, idAnulado, null);
+                if (comoDuplicada) await MarcarDuplicadaAsync(s, f.IdRegistro);
                 return Resultado.Correcto();
             }));
         if (!r.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(r.Errores);
         f.Contabilizada = false;
+        if (comoDuplicada) f.Duplicada = true;
         var texto = estado.DelErp
             ? $"El asiento {actual} es del ERP: queda como estaba y he hecho el contra-asiento {r.Valor[0]} ({Nombre(contra.Valor.Asiento.FechaContable)}). La factura vuelve a Pendientes."
             : cerrado
@@ -811,6 +820,13 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         await MarcarClaseConfirmadaAsync(idProveedor);
         return Resultado<string?>.Correcto(nueva);
     }
+
+    /// <summary>
+    /// Marca la factura como duplicada (compras/factura-compra 2026-12-16): ya no se puede exportar, no cuenta en las posibles duplicadas de las
+    /// demás ni en S10, y la lista la enseña como «Duplicada».
+    /// </summary>
+    internal static Task MarcarDuplicadaAsync(ISesionDatos s, int idRegistro) =>
+        s.EjecutarAsync("UPDATE FacturasCompra SET Duplicada = True, DuplicadaRevisada = False WHERE IdRegistro = ?", idRegistro);
 
     private static Task MarcarAsync(ISesionDatos s, int idRegistro, bool exportada, int generacion, int? idAsiento, int? idAnulado, DateTime? cuando) =>
         s.EjecutarAsync("UPDATE FacturasCompra SET Exportada = ?, GeneracionExportacion = ?, IdAsientoContable = ?, IdAsientoAnulado = ?, FechaHoraExportacion = ? WHERE IdRegistro = ?",

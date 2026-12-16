@@ -143,6 +143,8 @@ public static class ValidacionesCompra
                     if (!usados.Contains(orden[j].IdRegistro) && grupo.All(x => Compacto(x.NumeroFactura) != Compacto(orden[j].NumeroFactura))) grupo.Add(orden[j]);
                 }
                 if (grupo.Count < 2) continue;
+                // Todas revisadas como correctas: ya no es un aviso (compras/factura-compra 2026-12-16).
+                if (grupo.All(x => x.DuplicadaRevisada)) continue;
                 foreach (var x in grupo) usados.Add(x.IdRegistro);
                 grupos.Add(grupo);
             }
@@ -175,6 +177,8 @@ public static class ValidacionesCompra
         foreach (var o in otras)
         {
             if (o.IdRegistro == f.IdRegistro || o.Duplicada) continue;
+            // Las dos revisadas como correctas («Es correcta. Suprimir aviso», compras/factura-compra 2026-12-16): ya no se avisan entre ellas.
+            if (f.Revisada && o.Revisada) continue;
             if (!(f.IdProveedor is { } a && o.IdProveedor is { } b ? a == b : nif.Length > 0 && nif == Compacto(o.Nif))) continue;
             var otroNumero = Compacto(o.NumeroFactura);
             if (numero.Length > 0 && numero == otroNumero)
@@ -244,7 +248,7 @@ public static class ValidacionesCompra
         static string Clave(FilaFacturaCompra f) => f.IdProveedor is { } id ? "P" + id.ToString(CultureInfo.InvariantCulture) : "N" + Compacto(f.Nif);
         return facturas.Where(f => !f.Duplicada && Compacto(f.NumeroFactura).Length > 0 && (f.IdProveedor is not null || Compacto(f.Nif).Length > 0))
             .GroupBy(f => (Clave(f), Compacto(f.NumeroFactura)))
-            .Where(g => g.Count() > 1)
+            .Where(g => g.Count() > 1 && !g.All(f => f.DuplicadaRevisada))
             .Select(g => (IReadOnlyList<FilaFacturaCompra>)g.OrderBy(f => f.Fecha).ThenBy(f => f.IdRegistro).ToList())
             .OrderBy(g => g[0].Fecha).ToList();
     }
@@ -266,11 +270,11 @@ public sealed record PosibleDuplicada(TipoDuplicada Tipo, FacturaParaDuplicados 
 
 /// <summary>Lo que hace falta de una factura de compra para buscar sus duplicadas, de cualquier ejercicio de la empresa.</summary>
 public sealed record FacturaParaDuplicados(int IdRegistro, int? IdProveedor, string? Nif, string NumeroFactura, DateTime? Fecha, decimal? ImporteTotal,
-    int Ejercicio, bool Contabilizada = false, bool Duplicada = false)
+    int Ejercicio, bool Contabilizada = false, bool Duplicada = false, bool Revisada = false)
 {
     public static FacturaParaDuplicados De(FacturaCompra f) =>
-        new(f.IdRegistro, f.IdProveedor, f.NifProveedor, f.NumeroFactura, f.Fecha, f.ImporteTotal, f.Ejercicio.Ejercicio, f.Contabilizada, f.Duplicada);
+        new(f.IdRegistro, f.IdProveedor, f.NifProveedor, f.NumeroFactura, f.Fecha, f.ImporteTotal, f.Ejercicio.Ejercicio, f.Contabilizada, f.Duplicada, f.DuplicadaRevisada);
 
     public static FacturaParaDuplicados De(FilaFacturaCompra f, int ejercicio) =>
-        new(f.IdRegistro, f.IdProveedor, f.Nif, f.NumeroFactura, f.Fecha, f.ImporteTotal, ejercicio, f.Contabilizada, f.Duplicada);
+        new(f.IdRegistro, f.IdProveedor, f.Nif, f.NumeroFactura, f.Fecha, f.ImporteTotal, ejercicio, f.Contabilizada, f.Duplicada, f.DuplicadaRevisada);
 }

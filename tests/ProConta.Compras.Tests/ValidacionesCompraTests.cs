@@ -141,4 +141,16 @@ public sealed class ValidacionesCompraTests
         Assert.Equal([1, 2, 3], r.Keys.Order());
         Assert.Equal([TipoDuplicada.MismoNumero, TipoDuplicada.MismaFechaYTotal], r[1].Select(x => x.Tipo));
     }
+
+    /// <summary>compras/factura-compra 2026-12-16: dos revisadas como correctas ya no se avisan; con una nueva que se les parece, sí.</summary>
+    [Fact]
+    public void Duplicadas_revisadas_como_correctas_no_se_avisan_entre_ellas()
+    {
+        var a = D(1, "A", new(2026, 5, 22), 100m) with { Revisada = true };
+        var b = D(2, "A", new(2026, 6, 1), 100m) with { Revisada = true };
+        var nueva = D(3, "A", new(2026, 7, 1), 100m);
+        Assert.Empty(ValidacionesCompra.Duplicadas(a, [b]));
+        Assert.Equal([3], ValidacionesCompra.Duplicadas(a, [b, nueva]).Select(d => d.Otra.IdRegistro));
+        Assert.Equal([1, 2], ValidacionesCompra.Duplicadas(nueva, [a, b]).Select(d => d.Otra.IdRegistro));
+    }
 }

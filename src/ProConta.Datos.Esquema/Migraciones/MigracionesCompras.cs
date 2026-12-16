@@ -545,4 +545,20 @@ public static class MigracionesCompras
                 foreach (var (apunte, centro) in await ProveedoresSinCentroAsync(s))
                     await s.EjecutarAsync("UPDATE Apuntes SET IdCentroCoste = ? WHERE IdApunte = ? AND IdCentroCoste IS NULL", centro, apunte);
             }));
+
+    /// <summary>
+    /// Posible duplicada revisada como correcta (compras/factura-compra 2026-12-16, propietario: «Es correcta. Suprimir aviso» y que ya no aparezca
+    /// en S10): dos facturas marcadas así dejan de avisar entre ellas. Nace a No en todas.
+    /// </summary>
+    public static Migracion DuplicadaRevisada { get; } = new(
+        "20261216_1900_DUPLICADA_REVISADA", 261216190,
+        "Marca de factura de compra revisada como correcta frente a sus posibles duplicadas.",
+        "compras/factura-compra",
+        new AnadirColumna("FacturasCompra", "DuplicadaRevisada", "YESNO"))
+    {
+        Descripciones =
+        [
+            new("FacturasCompra", "DuplicadaRevisada", "El operador la revisó con sus posibles duplicadas y es correcta («Es correcta. Suprimir aviso»): dos facturas con esta marca ya no se avisan como duplicadas entre ellas, ni en la lista ni en el aviso S10 de Inicio. Una factura nueva que se les parezca vuelve a avisar."),
+        ],
+    };
 }

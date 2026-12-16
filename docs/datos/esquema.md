@@ -239,6 +239,7 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: esquema 121 con los campos de ocupación de la venta, las tarifas, los dos parámetros, los semestres presentados y la web de reservas de Avaibook.
 - 2026-12-15 23:35 · Derived from tareas: esquema 122 con la tabla Tareas.
 - 2026-12-15 20:40 · Derived from terceros/tercero: esquema 123, corrección de los NIF sin letra de las fichas, de los libros de IVA y de las facturas de venta de 2026, y de la marca del 347 de las ventas con retención.
+- 2026-12-16 19:05 · Derived from compras/factura-compra: esquema 124 con `FacturasCompra.DuplicadaRevisada` (YESNO), la marca de «Es correcta. Suprimir aviso».
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: diagnóstico, actualizador con copia verificada, comprobación previa y parámetros, registro de intentos, migraciones idempotentes (catálogo en la versión 7), diccionario en `diccionario/`, copia sin datos y la maestra 0.24 del desarrollo anterior registrada como referencia estructural. Pendiente: «crear la maestra desde cero» se cubre con `copia-estructura` (estructura de la versión 1 sin datos), no con DDL desde cero; script de instalación en el servidor (plataforma/entrega); descripciones de campo que faltan en la maestra actual (se pueden tomar de la referencia 0.24).

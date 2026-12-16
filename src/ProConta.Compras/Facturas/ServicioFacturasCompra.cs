@@ -477,6 +477,30 @@ public sealed partial class ServicioFacturasCompra(
             return filas;
         }, cancelacion);
 
+    /// <summary>
+    /// «Es una factura duplicada, anular asiento» de una factura sin contabilizar (compras/factura-compra 2026-12-16): solo la marca como duplicada.
+    /// La contabilizada pasa por <see cref="ContabilizadorCompras.DeshacerAsync"/> con comoDuplicada, que anula antes su asiento.
+    /// </summary>
+    public Task<Resultado> MarcarDuplicadaAsync(int idRegistro, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(async s =>
+        {
+            if (await s.EscalarAsync("SELECT Exportada FROM FacturasCompra WHERE IdRegistro = ?", idRegistro) is true)
+                return Resultado.Fallo(new Error("Compras.DuplicadaExportada", "La factura está contabilizada: no la marco como duplicada sin anular antes su asiento.",
+                    $"Registro {idRegistro.ToString(CultureInfo.InvariantCulture)}", "Otro operador la ha contabilizado mientras tanto.",
+                    "Pulsa Actualizar (F5) y vuelve a elegir «Es una factura duplicada, anular asiento»: anulará su asiento."));
+            await ContabilizadorCompras.MarcarDuplicadaAsync(s, idRegistro);
+            return Resultado.Correcto();
+        }, cancelacion);
+
+    /// <summary>
+    /// «Es correcta. Suprimir aviso» (compras/factura-compra 2026-12-16, propietario: que ya no aparezca en S10): marca la factura y sus posibles
+    /// duplicadas como revisadas; entre ellas ya no se avisan, y una factura nueva que se les parezca vuelve a avisar.
+    /// </summary>
+    public Task MarcarCorrectasAsync(IReadOnlyCollection<int> idsRegistro, CancellationToken cancelacion = default) =>
+        idsRegistro.Count == 0 ? Task.CompletedTask : bd.EjecutarAsync(s => s.EjecutarAsync(
+            "UPDATE FacturasCompra SET DuplicadaRevisada = True WHERE IdRegistro IN (" +
+            string.Join(", ", idsRegistro.Select(i => i.ToString(CultureInfo.InvariantCulture))) + ")"), cancelacion);
+
     /// <summary>Facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas (compras/factura-compra 2026-12-12).</summary>
     public Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(string idSociedad, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, idSociedad), cancelacion);

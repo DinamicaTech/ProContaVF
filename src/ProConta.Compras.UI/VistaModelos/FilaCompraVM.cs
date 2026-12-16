@@ -67,7 +67,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     public bool EsPosibleDuplicada => _duplicadas.Count > 0;
 
     private string TextoDuplicadas => string.Join(" ", _duplicadas.Select(ValidacionesCompra.TextoDuplicada)) +
-        " Clic derecho › «Ver posibles duplicadas» las pone juntas.";
+        " Clic derecho › «Ver posibles duplicadas» las pone juntas; «Es una factura duplicada, anular asiento» o «Es correcta. Suprimir aviso» lo resuelven.";
 
     /// <summary>Situación de la factura para la columna de estado y los filtros rápidos.</summary>
     public string Estado => !_pdfExiste ? "PDF no encontrado"
