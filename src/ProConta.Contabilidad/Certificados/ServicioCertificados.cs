@@ -122,6 +122,10 @@ public sealed class ServicioCertificados
         tipos[TipoCertificado.Operaciones347] = EstadoDeModelo(TipoCertificado.Operaciones347, "347", e347, ctx.Ejercicio);
 
         calculados.AddRange(await InquilinosAsync(ctx, terceros, c));
+        // En los otros tipos, el NIF del perceptor o del inquilino que falta o no es correcto también se marca (los modelos no cambian).
+        for (var i = 0; i < calculados.Count; i++)
+            if (calculados[i].Tipo != TipoCertificado.Operaciones347 && Certificado.ProblemaDe(calculados[i].Nif) is var p && p != ProblemaNif.Ninguno)
+                calculados[i] = calculados[i] with { ProblemaNif = p };
         var cerrado = Hoy > new DateTime(ctx.Ejercicio, 12, 31);
         tipos[TipoCertificado.Inquilinos] = new EstadoTipoCertificado(TipoCertificado.Inquilinos, cerrado,
             cerrado ? "Sin modelo · ejercicio terminado" : "Sin modelo · ejercicio en curso",
@@ -260,8 +264,10 @@ public sealed class ServicioCertificados
 
     internal static IEnumerable<Certificado> De347(Declaracion347 d, IReadOnlyDictionary<string, TerceroCertificado> terceros)
     {
-        var incompletos = (d.NifIncompletos ?? []).Select(x => (x, Incompleto: true));
-        foreach (var g in d.Declarados.Select(x => (x, Incompleto: false)).Concat(incompletos).GroupBy(p => (Nif: Modelo347.Nif(p.x.Nif), p.x.Clave, p.Incompleto), p => p.x))
+        var incompletos = (d.NifIncompletos ?? []).Select(x => (x, Problema: ProblemaNif.Incompleto));
+        var noValidos = (d.NifNoValidos ?? []).Select(x => (x, Problema: x.Nif.Length == 0 ? ProblemaNif.Sin : ProblemaNif.Incorrecto));
+        foreach (var g in d.Declarados.Select(x => (x, Problema: ProblemaNif.Ninguno)).Concat(incompletos).Concat(noValidos)
+                     .GroupBy(p => (Nif: Modelo347.Nif(p.x.Nif), p.x.Clave, p.Problema, Nombre: p.x.Nif.Length == 0 ? p.x.Nombre : ""), p => p.x))
         {
             var trimestres = Enumerable.Range(0, 4).Select(q => g.Sum(x => x.Trimestres.Count > q ? x.Trimestres[q] : 0m)).ToList();
             var lineas = trimestres.Select((v, q) => new LineaCertificado($"{q + 1}.º trimestre", v, null)).ToList();
@@ -271,8 +277,13 @@ public sealed class ServicioCertificados
             var t = terceros.GetValueOrDefault(g.Key.Nif);
             var clave = g.Key.Clave.ToString();
             yield return new Certificado(TipoCertificado.Operaciones347, g.Key.Nif, clave, t?.Nombre ?? g.First().Nombre, t?.IdTercero,
-                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}" + (g.Key.Incompleto ? $" · NIF sin la letra (sería {Modelo347.NifSinLetra(g.Key.Nif)})" : ""),
-                trimestres.Sum(), null, lineas, [], documentos) { NifIncompleto = g.Key.Incompleto };
+                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}" + (g.Key.Problema == ProblemaNif.Incompleto ? $" · NIF sin la letra (sería {Modelo347.NifSinLetra(g.Key.Nif)})" : ""),
+                trimestres.Sum(), null, lineas, [], documentos)
+            {
+                ProblemaNif = g.Key.Problema,
+                // Sin código postal en la ficha el 347 no sabe su provincia (los de fuera de España llevan la suya, 99).
+                SinCodigoPostal = g.Key.Problema == ProblemaNif.Ninguno && g.Any(x => x.Provincia == "00"),
+            };
         }
     }
 
