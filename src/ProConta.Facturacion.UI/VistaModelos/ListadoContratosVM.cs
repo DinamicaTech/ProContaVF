@@ -203,7 +203,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
         var filas = Ambito.ToList();
         var texto = filas.Count == 1 ? $"¿Elimino el contrato {filas[0].Codigo} de {filas[0].Arrendatarios}?" : $"¿Elimino {filas.Count} contratos?";
         var opcion = _modulo.Dialogos.Preguntar("Eliminar contratos", texto,
-            ["Su factura programada y los documentos generados se quedan: elimínalos desde sus pantallas si ya no los quieres.", "Esto no se puede deshacer."],
+            ["Su factura programada, los documentos generados y sus tareas (ya sin vínculo) se quedan: elimínalos desde sus pantallas si ya no los quieres.", "Esto no se puede deshacer."],
             new OpcionMensaje("Eliminar", "Elimina los contratos seleccionados"), new OpcionMensaje("Cancelar", "No elimina nada", Principal: true, Cancelar: true));
         if (opcion != 0) return;
         var errores = new List<ProConta.Nucleo.Resultados.Error>();

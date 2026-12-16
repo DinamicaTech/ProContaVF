@@ -105,7 +105,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         NuevaCommand = new ComandoDelegado(Nueva, () => _puedeEditar);
         GuardarCommand = new ComandoDelegado(() => _ = GuardarFichaAsync(), () => _puedeEditar && FichaCambiada && (FichaEditable || !_principalCambiado));
         CancelarCommand = new ComandoDelegado(CancelarFicha, () => FichaCambiada);
-        ElegirClienteCommand = new ComandoDelegado(ElegirCliente, () => FichaEditable);
+        ElegirClienteCommand = new ComandoDelegado(() => _ = ElegirClienteAsync(), () => FichaEditable);
         QuitarClienteCommand = new ComandoDelegado(() => { _fIdCliente = null; FichaCliente = "El de la regla"; Cambio(); }, () => FichaEditable && _fIdCliente is not null);
         AnularCommand = new ComandoDelegado(() => _ = AnularAsync(true), () => _puedeEditar && AAnular.Count > 0);
         ReactivarCommand = new ComandoDelegado(() => _ = AnularAsync(false), () => _puedeEditar && AReactivar.Count > 0);
@@ -521,9 +521,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         CargarFicha(_activa?.Datos);
     }
 
-    private void ElegirCliente()
+    private async Task ElegirClienteAsync()
     {
-        if (_modulo.Dialogos.ElegirCliente() is not { } c) return;
+        if (await _modulo.Dialogos.ElegirClienteAsync() is not { } c) return;
         _fIdCliente = c.IdCliente;
         FichaCliente = c.Nombre;
         Cambio();

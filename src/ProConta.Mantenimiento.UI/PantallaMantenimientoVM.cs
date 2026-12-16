@@ -110,6 +110,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
         else _texto = PantallaMantenimientoVM.Formatear(definicion, valor);
         BuscarCuentaCommand = new ComandoDelegado(() => _ = BuscarCuentaAsync(), () => PuedeBuscarCuenta);
         ElegirReferenciaCommand = new ComandoDelegado(() => _ = ElegirReferenciaAsync(), () => PuedeElegirReferencia);
+        ElegirTerceroCommand = new ComandoDelegado(ElegirTercero, () => EligeTercero && !SoloLectura);
         if (definicion.Tipo == TipoCampo.Referencia)
         {
             _valorReferencia = valor;
@@ -270,7 +271,18 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     public OpcionCampo? Opcion
     {
         get => _opcion;
-        set { if (Fijar(ref _opcion, value)) _anfitrion.Cambiar(Clave, value?.Valor); }
+        set { if (Fijar(ref _opcion, value)) { Avisar(nameof(TextoOpcion)); _anfitrion.Cambiar(Clave, value?.Valor); } }
+    }
+
+    // ---------- terceros: se eligen en la ventana común «Buscar tercero» ----------
+    public string TextoOpcion => _opcion?.Texto ?? "";
+    public bool EligeTercero => Definicion.EligeTercero && Tipo == TipoCampo.Lista && _pantalla.ElegirTercero is not null;
+    public ICommand ElegirTerceroCommand { get; }
+
+    private void ElegirTercero()
+    {
+        if (!EligeTercero || SoloLectura || _pantalla.ElegirTercero!(Definicion.Etiqueta) is not { } t) return;
+        Opcion = Opciones.FirstOrDefault(o => Equals(Normalizar(o.Valor), Normalizar(t.IdTercero))) ?? new OpcionCampo(t.IdTercero, t.Texto);
     }
 
     public string? Error => _errorFormato ?? _anfitrion.ErrorDe(Clave);
@@ -284,7 +296,7 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
 
     internal void RefrescarError()
     {
-        foreach (var p in new[] { nameof(Texto), nameof(Marcado), nameof(Opcion) }) ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(p));
+        foreach (var p in new[] { nameof(Texto), nameof(Marcado), nameof(Opcion), nameof(TextoOpcion) }) ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(p));
         Avisar(nameof(Error), nameof(TieneError), nameof(Ayuda), nameof(AyudaEtiqueta));
     }
 
@@ -328,6 +340,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     /// mantenimiento y la clave actual y devuelve el registro elegido (o el creado), o null si se cancela. Lo pone la vista.
     /// </summary>
     public Func<IProveedorMantenimiento, object?, Task<RegistroMantenimiento?>>? ElegirRegistro { get; set; }
+
+    /// <summary>Ventana «Buscar tercero» para los campos que eligen un tercero (recibe la etiqueta del campo); null, se eligen en un desplegable.</summary>
+    public Func<string, (int IdTercero, string Texto)?>? ElegirTercero { get; init; }
 
     /// <summary>La pantalla hace de selector de un mantenimiento: sin navegación, con «Elegir» (lo usa el selector de referencias).</summary>
     public bool ModoSeleccion { get; init; }

@@ -2,6 +2,7 @@ using ProConta.Mantenimiento;
 using ProConta.Mantenimiento.UI;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
+using ProConta.Terceros.Busqueda;
 using ProConta.UI.Base.Controles;
 
 namespace ProConta.Facturacion.UI.ReglasVenta;
@@ -12,7 +13,7 @@ namespace ProConta.Facturacion.UI.ReglasVenta;
 /// validaciones y el guardado siguen siendo los del proveedor de la tabla (<c>ProveedorReglasVenta</c>), al que delega todo; solo cambia la
 /// presentación. «Nueva regla…» va en la cabecera de la propia vista, así que el botón genérico «Nuevo…» se oculta.
 /// </summary>
-public sealed class ProveedorReglasVentaConVista(IProveedorMantenimiento reglas) : IProveedorMantenimiento, IProveedorConVistaPropia
+public sealed class ProveedorReglasVentaConVista(IProveedorMantenimiento reglas, ISelectorTerceros terceros) : IProveedorMantenimiento, IProveedorConVistaPropia
 {
     public IProveedorMantenimiento Original => reglas;
     public string Clave => reglas.Clave;
@@ -48,5 +49,5 @@ public sealed class ProveedorReglasVentaConVista(IProveedorMantenimiento reglas)
     public string? TextoPie(RegistroMantenimiento registro) => reglas.TextoPie(registro);
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento contexto, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
-        new EditorReglasVentaVM(reglas, contexto, avisar, preguntar);
+        new EditorReglasVentaVM(reglas, contexto, avisar, preguntar) { ElegirTercero = terceros.Elegir };
 }

@@ -297,6 +297,23 @@ public sealed class BajasFusionesAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task LasTareasImpidenEliminarYPasanALaFichaBuenaAlFusionar()
+    {
+        await PrepararAsync();
+        var buena = await TerceroAsync("Fontanero inventado");
+        var repetida = await TerceroAsync("Fontanero inventado");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO Tareas (IdSociedad, Titulo, Vencimiento, VencimientoOriginal, DiaCadencia, DiasAviso, IdTercero, FechaAlta, OperadorAlta, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "T01", "Revisar la caldera", new DateTime(2026, 12, 1), new DateTime(2026, 12, 1), (short)1, 30, repetida, new DateTime(2026, 11, 2), "prueba", 0));
+        var d = Assert.Single(await Servicio().DiagnosticarAsync([repetida]));
+        Assert.False(d.SePuedeEliminar);
+        Assert.Contains("tarea vinculada", string.Join(" ", d.Impedimentos));
+        var r = await Servicio().FusionarAsync(buena, [repetida], _actor, _ctx);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM Tareas WHERE IdTercero = ?", buena));
+    }
+
+    [Fact]
     public async Task DosEmpleadosNoSeFusionanSolos()
     {
         await PrepararAsync();

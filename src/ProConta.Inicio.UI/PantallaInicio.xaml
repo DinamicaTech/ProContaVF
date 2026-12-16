@@ -646,7 +646,7 @@
             </StackPanel>
           </Border>
 
-          <!-- Agenda (fase 4): próximos vencimientos, solo lectura -->
+          <!-- Agenda (fase 4): próximos vencimientos, y las tareas en plazo de aviso, con su menú contextual -->
           <Border Style="{StaticResource Tarjeta.Inicio}" Margin="0,0,7,14" Visibility="{Binding VerAgenda, Converter={StaticResource Visible}}">
             <StackPanel DataContext="{Binding Fase4}">
               <DockPanel Margin="0,0,0,6">
@@ -657,7 +657,9 @@
               <TextBlock Text="{Binding SinAgenda}" Style="{StaticResource Vacio.Tarjeta}" TextWrapping="Wrap" Visibility="{Binding SinAgenda, Converter={StaticResource Visible}}" />
               <ListBox x:Name="ListaAgenda" ItemsSource="{Binding Agenda}" BorderThickness="0" Background="Transparent" MaxHeight="330"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="ListaAgenda_MouseDoubleClick" KeyDown="ListaAgenda_KeyDown"
+                       ContextMenuOpening="ListaAgenda_ContextMenuOpening"
                        AutomationProperties.Name="Agenda: próximos vencimientos">
+                <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
                 <ListBox.ItemContainerStyle>
                   <Style TargetType="ListBoxItem">
                     <Setter Property="ToolTip" Value="{Binding Ayuda}" />
@@ -669,19 +671,47 @@
                   <DataTemplate DataType="{x:Type local:EntradaAgendaVM}">
                     <Grid>
                       <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="78" />
+                        <ColumnDefinition Width="90" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
-                      <TextBlock Text="{Binding Dia}" Foreground="{StaticResource Pincel.Apagado}" FontSize="{StaticResource Letra.Normal}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Texto}" TextWrapping="Wrap" FontSize="{StaticResource Letra.Normal}" />
+                      <TextBlock Text="{Binding Dia}" FontSize="{StaticResource Letra.Normal}">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Vencida}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.RojoError}" /></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" FontSize="{StaticResource Letra.Normal}" />
+                        <TextBlock Text="{Binding Vinculo}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" Visibility="{Binding Vinculo, Converter={StaticResource Visible}}" />
+                      </StackPanel>
+                      <Border Grid.Column="2" CornerRadius="{StaticResource Radio.Pastilla}" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Top"
+                              Visibility="{Binding EstadoTarea, Converter={StaticResource Visible}}">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Pincel.AvisoSuave}" />
+                            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Aviso}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Vencida}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" />
+                                <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.RojoError}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding EstadoTarea}" FontSize="{StaticResource Letra.Secundaria}" FontWeight="Medium" />
+                      </Border>
                       <TextBlock Grid.Column="2" Text="{Binding Importe}" Margin="10,0,0,0" FontSize="{StaticResource Letra.Normal}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Verde}"
                                  Visibility="{Binding HayImporte, Converter={StaticResource Visible}}" />
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Text="Plazos fiscales y facturas programadas. Lo que hay que hacer, y si ya está hecho, está en Salud." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
+              <TextBlock Text="Tareas, plazos fiscales y facturas programadas. Clic derecho sobre una tarea: marcarla como hecha, aplazarla o abrirla. Lo demás que hay que hacer, y si ya está hecho, está en Salud." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
 

@@ -349,6 +349,29 @@ public sealed class Fase4Tests
     }
 
     [Fact]
+    public void LasTareasVencidasYEnAvisoSalenEnLaAgendaYLasDemasNo()
+    {
+        ProConta.Tareas.Tarea T(int id, string titulo, int dias, int aviso) => new()
+        {
+            Id = id, Titulo = titulo, Vencimiento = Hoy.AddDays(dias), VencimientoOriginal = Hoy.AddDays(dias), DiasAviso = aviso,
+            Vinculo = id == 1 ? new(ProConta.Tareas.TipoVinculoTarea.Activo, 7, "Piso inventado") : null,
+        };
+        // La de 120 días, con aviso de 150, sale aunque la agenda mire a 90; la de 40 días con aviso de 30, todavía no.
+        var agenda = CalculoAgenda.Calcular(Hoy, new HashSet<int> { 2026, 2027 }, [], [], tareas: [T(1, "Revisar la caldera", -5, 30), T(2, "Renovar el seguro", 40, 30), T(3, "Avisar del contrato", 120, 150)]);
+        Assert.Equal("Revisar la caldera", agenda[0].Texto);
+        Assert.Equal([1, 3], agenda.Where(e => e.Tipo == TipoAgenda.Tarea).Select(e => e.Tarea!.Id));
+
+        var abiertas = new List<int>();
+        var vm = new BloquesFase4VM(new ServicioBloques(new FuenteBloquesVacia()), new ContextoInicio("T01", 2026, "Prueba", _ => { }), new AccionesInicio { AbrirTarea = t => abiertas.Add(t.Id) });
+        vm.AplicarAgenda(agenda);
+        var e = vm.Agenda[0];
+        Assert.Equal("Piso inventado", e.Vinculo);
+        e.Abrir!.Execute(null);
+        Assert.Equal([1], abiertas);
+        Assert.All(vm.Agenda.Where(x => x.Tarea is null), x => Assert.Null(x.EstadoTarea));
+    }
+
+    [Fact]
     public void LaAgendaAbreLasProgramadasSiLaPantallaExiste()
     {
         var abiertas = 0;

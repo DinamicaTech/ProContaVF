@@ -287,11 +287,39 @@ public class PantallaReglasVentaTests
         Assert.Equal(0, p.Guardados);
     });
 
+    private sealed class SinTerceros : ProConta.Terceros.Busqueda.ISelectorTerceros
+    {
+        public ProConta.Terceros.Busqueda.TerceroEncontrado? Elegir(ProConta.Terceros.Busqueda.PeticionTercero peticion) => null;
+    }
+
+    [Fact]
+    public void El_cliente_y_el_acreedor_se_eligen_en_la_ventana_de_terceros() => EnSta(() =>
+    {
+        var p = new Falso();
+        p.Filas.Add(Regla(1, 1, null));
+        ProConta.Terceros.Busqueda.TerceroEncontrado? respuesta = null;
+        var vm = new EditorReglasVentaVM(p, Ctx, _ => { }, (_, _, _, _) => 0, _ => new object()) { ElegirTercero = _ => respuesta };
+        vm.CargarAsync(soloLectura: false).GetAwaiter().GetResult();
+        var f = Fila(vm, 1);
+        Assert.Equal("", f.TextoAcreedor);
+        f.ElegirAcreedorCommand.Execute(null);      // cancelar no cambia nada
+        Assert.False(vm.TieneCambios);
+        respuesta = new(70, null, "Plataforma Inventada", null, null, true, null, null, null,
+            [new(ProConta.Terceros.Busqueda.RolBusqueda.Cliente, 701, true), new(ProConta.Terceros.Busqueda.RolBusqueda.Proveedor, 702, true)], [], []);
+        f.ElegirAcreedorCommand.Execute(null);
+        f.ElegirClienteCommand.Execute(null);
+        Assert.Equal((702, 701), (f.Registro["IdAcreedor"], f.Registro["IdCliente"]));
+        Assert.Equal("Plataforma Inventada (702)", f.TextoAcreedor);
+        f.QuitarAcreedorCommand.Execute(null);
+        Assert.Equal("", f.TextoAcreedor);
+        Assert.Null(f.Registro["IdAcreedor"]);
+    });
+
     [Fact]
     public void El_proveedor_con_vista_delega_en_el_de_la_tabla_y_oculta_el_Nuevo_generico()
     {
         var falso = new Falso();
-        var p = new ProveedorReglasVentaConVista(falso);
+        var p = new ProveedorReglasVentaConVista(falso, new SinTerceros());
         Assert.Equal("reglasventa", p.Clave);
         Assert.Equal("Facturación", p.Categoria);
         Assert.False(p.PermiteAlta);

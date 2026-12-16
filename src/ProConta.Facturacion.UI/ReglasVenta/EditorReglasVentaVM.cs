@@ -6,6 +6,7 @@ using System.Windows.Input;
 using ProConta.Facturacion.Ventas;
 using ProConta.Mantenimiento;
 using ProConta.Mantenimiento.UI;
+using ProConta.Terceros.Busqueda;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
@@ -40,6 +41,10 @@ public sealed class FilaReglaVM : ModeloVista
         EsNueva = nueva;
         _causa = Registro.Texto("CausaExencion") ?? "E1";
         _porcentaje = Formato(Registro.Decimal("TipoIva"));
+        ElegirClienteCommand = new ComandoDelegado(() => Cliente = Elegir("Cliente de la regla", RolBusqueda.Cliente, ("cliente", "clientes")), () => _editor.PuedeEditar);
+        QuitarClienteCommand = new ComandoDelegado(() => Poner("IdCliente", null), () => _editor.PuedeEditar);
+        ElegirAcreedorCommand = new ComandoDelegado(() => Acreedor = Elegir("Acreedor de la comisión", RolBusqueda.Proveedor, ("proveedor", "proveedores")), () => _editor.PuedeEditar);
+        QuitarAcreedorCommand = new ComandoDelegado(() => Poner("IdAcreedor", null), () => _editor.PuedeEditar);
     }
 
     /// <summary>Lo que se edita; se guarda tal cual con el proveedor de la tabla.</summary>
@@ -142,16 +147,40 @@ public sealed class FilaReglaVM : ModeloVista
         set { if (value) AlHuesped = true; }
     }
 
+    /// <summary>Cliente de la regla; se elige en la ventana común «Buscar tercero».</summary>
     public OpcionCampo? Cliente
     {
-        get => Buscar(_editor.Clientes, Registro["IdCliente"]);
-        set { if (value is not null) Poner("IdCliente", value.Valor); }
+        get => Elegida(_editor.Clientes, "IdCliente", _clienteElegido);
+        set { if (value is not null) { _clienteElegido = value; Poner("IdCliente", value.Valor); } }
     }
 
+    /// <summary>Acreedor de la comisión; sin él, es el mismo tercero que el cliente.</summary>
     public OpcionCampo? Acreedor
     {
-        get => Buscar(_editor.Acreedores, Registro["IdAcreedor"]);
-        set { if (value is not null) Poner("IdAcreedor", value.Valor); }
+        get => Elegida(_editor.Acreedores, "IdAcreedor", _acreedorElegido);
+        set { if (value is not null) { _acreedorElegido = value; Poner("IdAcreedor", value.Valor); } }
+    }
+
+    // Lo elegido puede ser un alta posterior a las opciones que leyó la pantalla al abrirse: se recuerda con su nombre.
+    private OpcionCampo? _clienteElegido;
+    private OpcionCampo? _acreedorElegido;
+
+    private OpcionCampo? Elegida(IReadOnlyList<OpcionCampo> opciones, string campo, OpcionCampo? elegida) =>
+        Buscar(opciones, Registro[campo]) ?? (elegida is not null && Igual(elegida.Valor, Registro[campo]) ? elegida : null);
+
+    /// <summary>Texto de los campos con lupa; vacío enseña su marca («Sin cliente…», «El mismo tercero que el cliente»).</summary>
+    public string TextoCliente => Registro["IdCliente"] is null ? "" : Cliente?.Texto ?? "";
+    public string TextoAcreedor => Registro["IdAcreedor"] is null ? "" : Acreedor?.Texto ?? "";
+
+    public ICommand ElegirClienteCommand { get; }
+    public ICommand QuitarClienteCommand { get; }
+    public ICommand ElegirAcreedorCommand { get; }
+    public ICommand QuitarAcreedorCommand { get; }
+
+    private OpcionCampo? Elegir(string titulo, RolBusqueda rol, (string, string) nombre)
+    {
+        var t = _editor.ElegirTercero?.Invoke(PeticionTercero.DeRol(titulo, rol) with { Nombre = nombre });
+        return t?.IdDelRol(rol) is int id ? new OpcionCampo(id, $"{t.Nombre} ({id})") : null;
     }
 
     public string EtiquetaCliente => AlHuesped ? "Cliente que presta su cuenta 430" : "Cliente";
@@ -326,7 +355,7 @@ public sealed class FilaReglaVM : ModeloVista
     }
 
     internal void Refrescar() => Avisar(nameof(Origen), nameof(Activo), nameof(Activa), nameof(Inactiva), nameof(Concepto), nameof(ModoIva), nameof(EsExenta), nameof(EsSujeta),
-        nameof(EsDelConcepto), nameof(Causa), nameof(Porcentaje), nameof(AlHuesped), nameof(APlataforma), nameof(ACadaHuesped), nameof(Cliente), nameof(Acreedor), nameof(EtiquetaCliente),
+        nameof(EsDelConcepto), nameof(Causa), nameof(Porcentaje), nameof(AlHuesped), nameof(APlataforma), nameof(ACadaHuesped), nameof(Cliente), nameof(Acreedor), nameof(TextoCliente), nameof(TextoAcreedor), nameof(EtiquetaCliente),
         nameof(NotaCliente), nameof(Agrupar), nameof(PuedeAgrupar), nameof(NotaAgrupar), nameof(SepararPorActivo), nameof(PuedeSeparar), nameof(Validar), nameof(Borrador), nameof(NumerarYValidar),
         nameof(NombreOrigen), nameof(EsGeneral), nameof(NombreActivo), nameof(Orden), nameof(TextoIva), nameof(NivelIva), nameof(TextoFacturaA), nameof(TextoAgrupa),
         nameof(AyudaFila), nameof(TituloFicha), nameof(SubtituloFicha), nameof(Frase), nameof(TieneCambios), nameof(EsNueva));
@@ -395,6 +424,9 @@ public sealed class EditorReglasVentaVM : ModeloVista, IEditorMantenimiento
         GuardarCommand = new ComandoDelegado(() => _ = GuardarAsync(), () => PuedeEditar && TieneCambios);
         DescartarCommand = new ComandoDelegado(Descartar, () => TieneCambios);
     }
+
+    /// <summary>Ventana común «Buscar tercero»; null si no está disponible.</summary>
+    public Func<PeticionTercero, TerceroEncontrado?>? ElegirTercero { get; init; }
 
     // ---------- opciones (las del proveedor de la tabla, que las prepara al listar) ----------
     public IReadOnlyList<OpcionCampo> Origenes { get; private set; } = [];

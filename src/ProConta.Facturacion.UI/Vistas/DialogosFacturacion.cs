@@ -7,6 +7,7 @@ using ProConta.Facturacion.Conceptos;
 using ProConta.Facturacion.Facturas;
 using ProConta.Facturacion.Programadas;
 using ProConta.Facturacion.UI.VistaModelos;
+using ProConta.Terceros.Busqueda;
 using ProConta.Terceros.Roles;
 using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Formato;
@@ -15,7 +16,7 @@ namespace ProConta.Facturacion.UI.Vistas;
 
 /// <summary>Diálogos de facturación con <see cref="DialogoProConta"/>: elegir cliente, elegir concepto y asignar cuenta.</summary>
 public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProConta.Contabilidad.Cuentas.ICatalogoCuentas cuentas,
-    ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste centros, Func<Window?> propietario) : IDialogosFacturacion
+    ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste centros, Func<Window?> propietario, ISelectorTerceros terceros) : IDialogosFacturacion
 {
     private Window? Propietario => propietario() ?? Application.Current?.MainWindow;
 
@@ -40,59 +41,15 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         }
     }
 
-    public ClienteElegible? ElegirCliente()
+    public TerceroEncontrado? ElegirTercero(PeticionTercero peticion) => terceros.Elegir(peticion);
+
+    public async Task<ClienteElegible?> ElegirClienteAsync()
     {
-        var dialogo = new DialogoProConta { Title = "Buscar cliente", Owner = Propietario, Width = 900, Height = 620, SizeToContent = SizeToContent.Manual };
-        var busqueda = new TextBox { ToolTip = "Escribe el nombre, la razón social, el NIF o el IdCliente; Intro o ↓ para ir a la lista" };
-        var estado = new TextBlock { Margin = new Thickness(0, 8, 0, 8), Foreground = (Brush)dialogo.FindResource("Pincel.Apagado"), Text = "Escribe al menos dos letras o el número de cliente." };
-        var lista = new ListBox { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        lista.ItemTemplate = PlantillaCodigo.Crear(c =>
+        var elegido = terceros.Elegir(PeticionTercero.DeRol("Buscar cliente", RolBusqueda.Cliente) with
         {
-            var cli = (ClienteElegible)c!;
-            var p = new StackPanel { Margin = new Thickness(0, 3, 0, 3), Opacity = cli.Activo ? 1 : 0.55 };
-            p.Children.Add(new TextBlock { Text = cli.Nombre + (cli.Activo ? "" : " (baja)"), FontWeight = FontWeights.SemiBold });
-            p.Children.Add(new TextBlock { Text = $"{cli.Nif ?? "Sin NIF"} · Id {cli.IdCliente} · {cli.Domicilio}", Foreground = (Brush)dialogo.FindResource("Pincel.Apagado") });
-            return p;
+            Nombre = ("cliente", "clientes"), SiNoEsta = "Si es nuevo, dalo de alta en Datos maestros › Terceros con el rol Cliente.",
         });
-        var cuerpo = new DockPanel();
-        DockPanel.SetDock(busqueda, Dock.Top);
-        DockPanel.SetDock(estado, Dock.Top);
-        cuerpo.Children.Add(busqueda);
-        cuerpo.Children.Add(estado);
-        cuerpo.Children.Add(lista);
-        dialogo.Content = cuerpo;
-
-        ClienteElegible? elegido = null;
-        var elegir = new Button { Content = "Elegir", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Elige el cliente seleccionado (también doble clic o Intro)" };
-        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin elegir" };
-        void Aceptar() { if (lista.SelectedItem is ClienteElegible c) { elegido = c; dialogo.DialogResult = true; } }
-        elegir.Click += (_, _) => Aceptar();
-        cancelar.Click += (_, _) => dialogo.DialogResult = false;
-        lista.MouseDoubleClick += (_, _) => Aceptar();
-        lista.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; } };
-        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, elegir } };
-
-        var version = 0;
-        busqueda.TextChanged += async (_, _) =>
-        {
-            var v = ++version;
-            var texto = busqueda.Text.Trim();
-            if (texto.Length < 2 && !texto.All(char.IsAsciiDigit) || texto.Length == 0) { lista.ItemsSource = null; estado.Text = "Escribe al menos dos letras o el número de cliente."; return; }
-            await Task.Delay(200);
-            if (v != version) return;
-            var r = await apoyo.BuscarClientesAsync(texto);
-            if (v != version) return;
-            lista.ItemsSource = r;
-            if (r.Count > 0) lista.SelectedIndex = 0;
-            estado.Text = r.Count == 0 ? "Ningún cliente coincide. Si es nuevo, dalo de alta en Terceros con el rol Cliente." : r.Count == 50 ? "Se muestran los 50 primeros: afina la búsqueda." : Formatos.Plural(r.Count, "cliente", "clientes");
-        };
-        busqueda.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Down && lista.Items.Count > 0) { lista.Focus(); (lista.ItemContainerGenerator.ContainerFromIndex(lista.SelectedIndex) as ListBoxItem)?.Focus(); e.Handled = true; }
-            else if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; }
-        };
-        dialogo.Loaded += (_, _) => busqueda.Focus();
-        return dialogo.ShowDialog() == true ? elegido : null;
+        return elegido?.IdDelRol(RolBusqueda.Cliente) is int id ? await apoyo.ClienteAsync(id) : null;
     }
 
     public EleccionConcepto? ElegirConcepto(IReadOnlyList<Concepto> conceptos)

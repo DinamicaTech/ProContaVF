@@ -28,19 +28,6 @@ public sealed class ApoyoEditorFacturas(IBaseDatos bd, ServicioRoles roles)
         "SELECT c.IdCliente, c.IdTercero, c.Activo, t.Nombre, t.RazonSocial, t.NIF, t.Direccion, t.CodigoPostal, t.Poblacion, t.TipoPersona, t.NombrePersona, t.PrimerApellido, t.NombreComercial " +
         "FROM Clientes AS c INNER JOIN Terceros AS t ON c.IdTercero = t.IdTercero ";
 
-    /// <summary>Clientes cuyo nombre, razón social o NIF contienen el texto, o cuyo Id es ese número; los activos primero. Máximo 50.</summary>
-    public async Task<IReadOnlyList<ClienteElegible>> BuscarClientesAsync(string texto)
-    {
-        var t = (texto ?? "").Trim();
-        if (t.Length == 0) return [];
-        var patron = "%" + t.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal) + "%";
-        var id = int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
-        var filas = await bd.EjecutarAsync(s => s.ConsultarAsync(
-            SqlClientes + "WHERE t.Nombre LIKE ? OR t.RazonSocial LIKE ? OR t.NIF LIKE ? OR c.IdCliente = ?", Mapear, patron, patron, patron, id));
-        return filas.OrderByDescending(c => c.Activo).ThenByDescending(c => c.IdCliente == id)
-            .ThenBy(c => c.Nombre, StringComparer.CurrentCultureIgnoreCase).Take(50).ToList();
-    }
-
     public Task<ClienteElegible?> ClienteAsync(int idCliente) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(SqlClientes + "WHERE c.IdCliente = ?", Mapear, idCliente));
 

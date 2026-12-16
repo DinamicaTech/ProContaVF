@@ -17,6 +17,7 @@ public enum PestanaFicha
     Contabilidad,
     Notas,
     Documentos,
+    Tareas,
     Historial
 }
 

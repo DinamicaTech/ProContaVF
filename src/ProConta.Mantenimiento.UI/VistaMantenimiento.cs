@@ -876,6 +876,11 @@ public sealed class VistaMantenimiento : UserControl
                 pb.PasswordChanged += (_, _) => c.Texto = pb.Password;
                 control = pb;
                 break;
+            case TipoCampo.Lista when c.EligeTercero:
+                var campoTercero = new CampoBuscador { BuscarCommand = c.ElegirTerceroCommand, IsEnabled = !c.SoloLectura };
+                campoTercero.SetBinding(CampoBuscador.TextoProperty, new Binding(nameof(CampoEdicionVM.TextoOpcion)) { Mode = BindingMode.OneWay, ValidatesOnNotifyDataErrors = true });
+                control = campoTercero;
+                break;
             case TipoCampo.Lista:
                 var combo = new ComboBox { ItemsSource = c.Opciones, DisplayMemberPath = nameof(OpcionCampo.Texto), IsEnabled = !c.SoloLectura };
                 combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding(nameof(CampoEdicionVM.Opcion)) { Mode = BindingMode.TwoWay, ValidatesOnNotifyDataErrors = true });

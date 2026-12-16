@@ -184,7 +184,8 @@ public sealed partial class ServicioActivos
         {
             "DELETE FROM SubcuentasActivo WHERE IdActivo = ?", "DELETE FROM SubcuentasActivoOmitidas WHERE IdActivo = ?", "DELETE FROM PlanesAmortizacionActivo WHERE IdActivo = ?",
             "DELETE FROM ActivosInmuebles WHERE IdActivo = ?", "DELETE FROM AmortizacionExclusiones WHERE IdActivo = ?",
-            "UPDATE FacturasCompra SET IdActivo = NULL WHERE IdActivo = ?", "DELETE FROM Activos WHERE IdActivo = ?"
+            "UPDATE FacturasCompra SET IdActivo = NULL WHERE IdActivo = ?", "UPDATE Tareas SET IdActivo = NULL, Version = Version + 1 WHERE IdActivo = ?",
+            "DELETE FROM Activos WHERE IdActivo = ?"
         })
             await s.EjecutarAsync(sql, idActivo);
         return Resultado.Correcto();

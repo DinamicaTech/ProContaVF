@@ -67,6 +67,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-11 11:40 · Los accesos rápidos guardados con el nombre antiguo de una opción se leen con el nuevo y se vuelven a guardar (usabilidad/accesos-rapidos-personalizables 2026-12-11 11:40).
 - 2026-12-11 19:45 · Aviso de espera (usabilidad/splash-screen): `App.OnStartup` arranca el vigilante de esperas; el área de pestañas le dice la pantalla activa y la barra de estado (`Avisar`) le pasa su texto, que el aviso enseña si se pone durante una espera.
 - 2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): opción «Impuesto turístico» en el menú Ventas, tras «Ventas por facturar», que comprueba el permiso MODELOS.IMPUESTO_TURISTICO antes de abrir la pantalla.
+- 2026-12-15 23:35 · Entrada «Tareas» de primer nivel en el menú lateral, justo después de Inicio, que abre una sola pestaña con las tareas de la sociedad de trabajo (tareas). Sin permiso propio: la ve todo operador.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 6 RF-UI-01, 04, 05, 07: contenedor, avisos técnicos discretos, ciclo de vida de fichas y rendimiento
@@ -114,6 +115,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-11 10:43 · El de contabilidad lo llamaremos: 'Provisión facturas'
 - 2026-12-11 10:43 · El de compras 'Facturas pendientes'
 - 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: opción de menú Ventas › Impuesto turístico con su permiso.
+- 2026-12-15 23:35 · Derived from tareas: entrada «Tareas» de primer nivel en el menú, tras Inicio.
 
 ## Hand-over
 - 2026-10-31 19:30 · Hecho: ejecutable con arranque, primer administrador, acceso y ventana principal; revisado renderizando las ventanas fuera de pantalla contra una copia de la maestra en la versión 6. Pendiente (próximas entregas): búsqueda «Ir a», pestañas de pantallas con cambios pendientes, cambio de sociedad o ejercicio sin volver a entrar, franja de iconos por debajo de 150 px y posición del separador guardada por operador, barra de título propia de la maqueta, doble pantalla y el resto del catálogo de atajos.

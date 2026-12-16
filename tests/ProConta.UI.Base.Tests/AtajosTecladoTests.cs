@@ -34,6 +34,7 @@ public class AtajosTecladoTests
         .. Inicio.UI.Atajos.OperativasSinTecla.Todas,
         .. Nominas.UI.Atajos.OperativasSinTecla.Todas,
         .. Norma43.UI.Atajos.OperativasSinTecla.Todas,
+        .. Tareas.UI.Atajos.OperativasSinTecla.Todas,
         .. Terceros.UI.Atajos.OperativasSinTecla.Todas,
     ];
 

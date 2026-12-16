@@ -410,6 +410,7 @@ public sealed partial class ServicioDocumentos
                 {
                     await s.EjecutarAsync("DELETE FROM DocumentosVinculos WHERE IdDocumento = ?", id);
                     await s.EjecutarAsync("DELETE FROM DocumentosVersiones WHERE IdDocumento = ?", id);
+                    await s.EjecutarAsync("UPDATE Tareas SET IdDocumento = ?, Version = Version + 1 WHERE IdDocumento = ?", acta, id);
                     await s.EjecutarAsync("DELETE FROM Documentos WHERE IdDocumento = ?", id);
                     return true;
                 });
@@ -551,6 +552,7 @@ public sealed partial class ServicioDocumentos
             {
                 await s.EjecutarAsync("DELETE FROM DocumentosVinculos WHERE IdDocumento = ?", id);
                 await s.EjecutarAsync("DELETE FROM DocumentosVersiones WHERE IdDocumento = ?", id);
+                await s.EjecutarAsync("UPDATE Tareas SET IdDocumento = NULL, Version = Version + 1 WHERE IdDocumento = ?", id);
                 await s.EjecutarAsync("DELETE FROM Documentos WHERE IdDocumento = ?", id);
                 return true;
             });
