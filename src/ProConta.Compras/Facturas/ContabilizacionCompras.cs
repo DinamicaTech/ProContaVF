@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Contabilidad.Cuentas;
@@ -661,6 +661,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             : idContra is int ic2 && cerrado
             ? $"El asiento anterior es de un trimestre cerrado: queda como estaba y he hecho el contra-asiento {ic2} ({Nombre(asientos[0].FechaContable)}) y el asiento nuevo {idAsiento} ({Nombre(fecha)})."
             : reexportando ? $"Asiento {idAsiento} actualizado con los cambios, con fecha {fecha:dd/MM/yyyy}." : $"Exportada: asiento {idAsiento}, con fecha {fecha:dd/MM/yyyy}.";
+        if (AsientoCompra.EsDeImporteCero(f)) aviso += " Todos sus importes son 0 €: el asiento va a 0 € y no hay registro en el libro de IVA.";
         if (propuesta.Descuadre != 0m) aviso += $" Lleva un ajuste de {Math.Abs(propuesta.Descuadre):0.00} € a la cuenta de redondeo.";
         if (cuentaNueva is not null) aviso += $" El proveedor pasa a la cuenta {cuentaNueva}.";
         if (creadas.Count > 0) aviso += $" He creado {(creadas.Count == 1 ? "la cuenta" : "las cuentas")} {string.Join(", ", creadas)}, que estaba{(creadas.Count == 1 ? "" : "n")} en los parámetros del ejercicio.";

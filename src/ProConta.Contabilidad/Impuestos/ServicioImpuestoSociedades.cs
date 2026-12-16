@@ -450,7 +450,8 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
         var retenciones = paraRet.Where(x => CalculoImpuestoSociedades.EsRetencion(x.Cuenta)).GroupBy(x => x.Cuenta)
             .Select(g =>
             {
-                var pagadores = g.Where(x => x.Debe > 0m).Select(x => x.IdAsiento).Distinct()
+                // El asiento de apertura lleva todas las 43 y 44: no dice quién retuvo, así que no da pagador.
+                var pagadores = g.Where(x => x.Debe > 0m && x.Tipo != TipoApertura).Select(x => x.IdAsiento).Distinct()
                     .SelectMany(id => porAsiento[id].Where(o => o.Cuenta.StartsWith("43", StringComparison.Ordinal) || o.Cuenta.StartsWith("44", StringComparison.Ordinal)))
                     .Select(o => Nombre(o.Cuenta) is { Length: > 0 } nn ? nn : o.Cuenta).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x => x, StringComparer.CurrentCulture).ToList();
                 return new SaldoCuentaImpuesto(g.Key, Nombre(g.Key), g.Sum(x => x.Debe - x.Haber), g.Count(), pagadores);
@@ -458,9 +459,12 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
             .Where(r => r.Saldo != 0m).OrderBy(r => r.Cuenta, StringComparer.Ordinal).ToList();
         var apuntesRet = paraRet.Where(x => CalculoImpuestoSociedades.EsRetencion(x.Cuenta) && x.Debe - x.Haber != 0m).Select(x =>
         {
-            // También en los abonos (una factura rectificativa del inquilino resta de su fila, no forma una aparte).
-            var pagador = porAsiento[x.IdAsiento].Select(o => o.Cuenta).FirstOrDefault(o => o.StartsWith("43", StringComparison.Ordinal) || o.StartsWith("44", StringComparison.Ordinal));
-            return new ApunteRetencion(x.IdAsiento, x.Fecha, x.Cuenta, x.Texto, x.Debe - x.Haber,
+            // También en los abonos (una factura rectificativa del inquilino resta de su fila, no forma una aparte). El saldo que viene de la
+            // apertura no tiene pagador: va a la fila de su 473, donde lo anula lo que lo traspasa o lo aplica sin pagador.
+            var apertura = x.Tipo == TipoApertura;
+            var pagador = apertura ? null
+                : porAsiento[x.IdAsiento].Select(o => o.Cuenta).FirstOrDefault(o => o.StartsWith("43", StringComparison.Ordinal) || o.StartsWith("44", StringComparison.Ordinal));
+            return new ApunteRetencion(x.IdAsiento, x.Fecha, x.Cuenta, apertura ? TextoSaldoAnterior : x.Texto, x.Debe - x.Haber,
                 pagador is null ? null : (Nombre(pagador) is { Length: > 0 } np ? np : pagador), pagador is null ? null : nifs.GetValueOrDefault(pagador));
         }).ToList();
 
@@ -575,7 +579,10 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
         return (bonificados, generales, filas.ToDictionary(f => f.Id, f => f.Nombre), hay);
     });
 
+    private const int TipoApertura = 1;
     private const int TipoRegularizacion = 2;
+    /// <summary>Concepto con que sale en el contraste de retenciones el apunte del asiento de apertura de una 473.</summary>
+    public const string TextoSaldoAnterior = "Saldo del año anterior (asiento de apertura)";
     private const int TipoCierre = 3;
 
     private static decimal Dec(IFilaDatos f, string campo) => f.DecimalNulo(campo) ?? 0m;

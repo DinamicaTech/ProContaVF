@@ -76,6 +76,38 @@ public sealed class BuscadorCuentasVMTests
         Assert.Equal(["6299001"], vm.Resultados.Select(c => c.Codigo));
     }
 
+    /// <summary>
+    /// La ventana única de cuentas (contabilidad/cuenta-contable/unificar-buscadores) enseña en el modo «apunte» las filas del
+    /// buscador, con los saldos guardados del ejercicio de trabajo, y la selección de la tabla y la del modelo van juntas.
+    /// </summary>
+    [Fact]
+    public async Task Las_filas_de_la_ventana_siguen_al_filtro_con_sus_saldos_y_la_seleccion_va_en_los_dos_sentidos()
+    {
+        var plan = new PlanFalso();
+        var i = plan.Cuentas.FindIndex(c => c.Codigo == "6290001");
+        plan.Cuentas[i] = plan.Cuentas[i] with { SaldoInicial = 5m, SaldoActual = 80.25m };
+        var vm = new BuscadorCuentasVM(plan, Ctx, ["62"]);
+        await vm.CargarAsync();
+        Assert.Equal(vm.Resultados.Select(c => c.Codigo), vm.Filas.Select(f => f.Codigo));
+        var viaje = vm.Filas.Single(f => f.Codigo == "6290001");
+        Assert.Equal((5m, 80.25m, "Desplazamientos del personal"), (viaje.SaldoInicial, viaje.SaldoActual, viaje.Descripcion));
+
+        vm.FilaSeleccionada = viaje;
+        Assert.Equal("6290001", vm.Seleccionada!.Codigo);
+
+        // Al filtrar se elige la fila que coincide con el código escrito, y la tabla la recibe aunque las filas sean nuevas.
+        var avisos = new List<string?>();
+        vm.PropertyChanged += (_, e) => avisos.Add(e.PropertyName);
+        vm.Texto = "6299001";
+        Assert.Equal("6299001", vm.FilaSeleccionada!.Codigo);
+        Assert.Contains(nameof(BuscadorCuentasVM.Filas), avisos);
+        Assert.Contains(nameof(BuscadorCuentasVM.FilaSeleccionada), avisos);
+        Assert.Same(vm.Filas.Single(), vm.FilaSeleccionada);
+
+        vm.FilaSeleccionada = null;   // la tabla sin selección no deja al modelo sin cuenta
+        Assert.Equal("6299001", vm.Seleccionada!.Codigo);
+    }
+
     [Fact]
     public async Task Sin_el_filtro_la_cuenta_de_gasto_admite_inmovilizado_y_las_otras_permitidas_pero_no_el_banco()
     {
