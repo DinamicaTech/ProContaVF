@@ -314,6 +314,29 @@ public sealed class BajasFusionesAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task LosCertificadosImpidenEliminarYPasanALaFichaBuenaAlFusionar()
+    {
+        // Propietario 2026-12-16, Q1 a: un certificado generado es un documento fiscal emitido a la ficha.
+        await PrepararAsync();
+        var buena = await TerceroAsync("Arrendador inventado");
+        var repetida = await TerceroAsync("Arrendador inventado");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO CertificadosTerceros (IdSociedadEjercicio, Tipo, Nif, Clave, IdTercero, Nombre, Definitivo, FechaGeneracion, Operador, Importe, Retencion, Huella) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            9001, (byte)4, "00000000T", "", repetida, "Arrendador inventado", true, new DateTime(2026, 1, 20), "prueba", 1200m, 228m, new string('0', 64)));
+        var d = Assert.Single(await Servicio().DiagnosticarAsync([repetida]));
+        Assert.False(d.SePuedeEliminar);
+        Assert.Contains("certificado generado", string.Join(" ", d.Impedimentos));
+        var baja = await Servicio().EliminarAsync([repetida], _actor);
+        Assert.True(baja.EsCorrecto, baja.Error?.ToString());
+        Assert.Empty(baja.Valor.Eliminadas);
+        var r = await Servicio().FusionarAsync(buena, [repetida], _actor, _ctx);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM CertificadosTerceros WHERE IdTercero = ? AND Nif = '00000000T'", buena));
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Terceros WHERE IdTercero = ?", repetida));
+    }
+
+    [Fact]
     public async Task DosEmpleadosNoSeFusionanSolos()
     {
         await PrepararAsync();

@@ -64,6 +64,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("DomiciliosTercero", "IdTercero", "Terceros"), ("PerfilesTerceros", "IdTercero", "Terceros"), ("MapasOrigenTerceros", "IdTercero", "Terceros"),
         ("HistorialTerceros", "IdTercero", "Terceros"), ("RelacionesContactos", "IdTerceroOrganizacion", "Terceros"),
         ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"), ("Tareas", "IdTercero", "Terceros"),
+        ("CertificadosTerceros", "IdTercero", "Terceros"),
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
@@ -189,6 +190,16 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             usos.Add(new UsoTercero(texto, tareas));
             impedimentos.Add($"Tiene {texto}: elimínalas o quítales el vínculo en la pestaña Tareas de su ficha.");
             peso += tareas;
+        }
+        // Certificados generados (contabilidad/modelos-tributarios/certificados; propietario 2026-12-16, Q1 a): son documentos fiscales emitidos a la
+        // ficha, así que impiden eliminarla; al fusionar pasan a la buena.
+        var certificados = await N(s, "SELECT COUNT(*) FROM CertificadosTerceros WHERE IdTercero = ?", id);
+        if (certificados > 0)
+        {
+            var texto = Plural(certificados, "certificado generado", "certificados generados");
+            usos.Add(new UsoTercero(texto, certificados));
+            impedimentos.Add($"Tiene {texto} (retenciones, alquileres o 347) en Contabilidad › Certificados, que se han emitido con sus datos.");
+            peso += certificados;
         }
         var diag = new DiagnosticoTercero(id, t.Nombre, t.Nif, t.Activo, usos, impedimentos, peso);
         return (diag, roles, subcuentas);
@@ -487,6 +498,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         await s.EjecutarAsync("UPDATE CargosSociedad SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await PasarContratosAsync(s, buena, rep);
         await s.EjecutarAsync("UPDATE Tareas SET IdTercero = ?, Version = Version + 1 WHERE IdTercero = ?", buena, rep);
+        // Los certificados conservan el NIF y el nombre con que se generaron; solo cambia la ficha a la que están enlazados.
+        await s.EjecutarAsync("UPDATE CertificadosTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasOrigenTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'PERSONA' AND IdDestino = ?", buena, rep);
         var documentos = (await s.ConsultarAsync("SELECT IdDocumento FROM DocumentosVinculos WHERE TipoEntidad = 'TERCERO' AND IdEntidad = ?", f => f.Entero("IdDocumento"), buena)).ToHashSet();
