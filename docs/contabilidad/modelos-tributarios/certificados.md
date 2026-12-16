@@ -33,6 +33,8 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-15 20:40 · [replaced by 2026-12-15 21:35] Operaciones con terceros con el NIF sin letra (propietario 2026-12-15 20:12): el tercero que pasa de 3.005,06 € con un DNI o NIE sin la letra de control sale en la lista con el estado «NIF incompleto» en rojo, como los que no tienen email; se puede ver la vista previa y abrir su ficha, pero no se genera, no se envía y no cuenta en «Generar los pendientes» hasta que se corrija el NIF, porque con ese NIF el 347 no se puede presentar (modelo-347 2026-12-15 20:40).
 - 2026-12-15 21:35 · Operaciones con terceros con el NIF sin letra (propietario 2026-12-15 20:16, «c) Ok» a la propuesta de las 20:14 de que además se pueda ver y enviar, porque sirve para contrastar importes): el tercero que pasa de 3.005,06 € con un DNI o NIE sin la letra de control sale en la lista con el NIF en rojo y el aviso en su detalle y su ayuda, se puede abrir su ficha y se genera, se envía y cuenta en «Generar los pendientes» como los demás. El documento lleva la nota de que esas operaciones no irán en el 347 hasta corregir el NIF (con el NIF que tendría con la letra) y el diálogo de envío la repite en su fila (`Certificado.NotaNifIncompleto`).
 - 2026-12-16 17:07 · Fusionada para acabar de revisarla en producción por orden del propietario (17:07): sin validar; el nodo certificados sigue en borrador.
+- 2026-12-16 17:50 · Eliminar y fusionar terceros (terceros/tercero 2026-12-16 17:50): un certificado generado impide eliminar la ficha de su tercero; al fusionar pasa a la ficha buena con el NIF y el nombre con que se generó. Pendiente de validar.
+- 2026-12-16 18:08 · Validado por el propietario: certificados al eliminar y fusionar terceros (decisión del 2026-12-16 17:50, PR #409).
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?
@@ -62,3 +64,4 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-14 09:47 · answer: En el 347, ¿entran también los apuntes del libro de IVA sin número de factura? → Sí
 - 2026-12-15 20:12 · En certificados deberían aparecer aunque no tengan NIF (con un aviso), al igual que aparecen los que no tienen email.
 - 2026-12-16 17:07 · Puedes fusionar y actualizar producción para acabar de revisarlo
+- 2026-12-16 17:50 · Derived from terceros/tercero: que eliminar una ficha con certificados lo impida y que fusionar los pase a la ficha buena.
