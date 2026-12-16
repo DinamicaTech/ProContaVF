@@ -5,7 +5,8 @@ using ProConta.Organizacion.Sociedades;
 namespace ProConta.App;
 
 /// <summary>
-/// Aviso de ejercicio (usabilidad 2026-11-29): si el ejercicio de trabajo no es el actual de la sociedad (el último abierto),
+/// Aviso de ejercicio (usabilidad 2026-11-29, criterio 2026-12-16): si el ejercicio de trabajo no es el actual de la sociedad (el
+/// abierto del año en curso o, si no lo hay, el último abierto),
 /// la etiqueta del ejercicio de la cabecera se resalta y una franja fija debajo de la cabecera lo dice, con «Volver a …».
 /// Otro ejercicio abierto: amarillo («lo que grabes irá a …»). Ejercicio cerrado: gris («solo consulta»).
 /// </summary>
@@ -33,7 +34,7 @@ public partial class VentanaPrincipal
         try
         {
             var ejercicios = await sociedades.ListarEjerciciosAsync(_ejercicioTrabajo.IdSociedad);
-            PintarAvisoEjercicio(EjercicioActual.Evaluar(_ejercicioTrabajo.IdSociedadEjercicio, ejercicios));
+            PintarAvisoEjercicio(EjercicioActual.Evaluar(_ejercicioTrabajo.IdSociedadEjercicio, ejercicios, DateTime.Today.Year));
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
@@ -47,18 +48,19 @@ public partial class VentanaPrincipal
         _ejercicioActual = aviso.Actual;
         var ejercicio = _ejercicioTrabajo.Ejercicio;
         var actual = aviso.Actual?.Ejercicio;
+        var cualActual = aviso.EsDelAnioEnCurso ? "el del año en curso" : "el actual";
         switch (aviso.Tipo)
         {
             case TipoAvisoEjercicio.OtroAbierto:
                 Etiqueta(AmarilloAviso, TextoAmarillo, "Icono.warn", $"Ejercicio {ejercicio} · no es el actual");
                 Franja(AmarilloAviso, AmarilloBorde, TextoAmarillo, "Icono.warn",
-                    $"Estás trabajando en el ejercicio {ejercicio}, no en el actual ({actual}).", $"Lo que grabes irá a {ejercicio}.");
+                    $"Estás trabajando en el ejercicio {ejercicio}, no en {cualActual} ({actual}).", $"Lo que grabes irá a {ejercicio}.");
                 Title += " · no es el ejercicio actual";
                 break;
             case TipoAvisoEjercicio.Cerrado:
                 Etiqueta(GrisEtiqueta, TintaEtiqueta, "Icono.lock", $"Ejercicio {ejercicio} · cerrado");
                 Franja(GrisCerrado, GrisCerrado, Brushes.White, "Icono.lock",
-                    $"Ejercicio {ejercicio} cerrado: solo consulta.", actual is int a ? $"El actual es {a}." : "La sociedad no tiene ningún ejercicio abierto.");
+                    $"Ejercicio {ejercicio} cerrado: solo consulta.", actual is int a ? (aviso.EsDelAnioEnCurso ? $"El del año en curso es {a}." : $"El actual es {a}.") : "La sociedad no tiene ningún ejercicio abierto.");
                 Title += " · cerrado";
                 break;
             default:
@@ -96,7 +98,7 @@ public partial class VentanaPrincipal
         TextoFranjaEjercicio.Text = texto;
         DetalleFranjaEjercicio.Foreground = tinta;
         DetalleFranjaEjercicio.Text = detalle;
-        FranjaEjercicio.ToolTip = "Para evitar grabar en el ejercicio equivocado: el ejercicio actual es el último abierto de la sociedad. Pulsa la etiqueta del ejercicio en la cabecera para elegir otro.";
+        FranjaEjercicio.ToolTip = "Para evitar grabar en el ejercicio equivocado: el ejercicio actual es el abierto del año en curso o, si no lo hay, el último abierto de la sociedad. Pulsa la etiqueta del ejercicio en la cabecera para elegir otro.";
         FranjaEjercicio.Visibility = Visibility.Visible;
     }
 
