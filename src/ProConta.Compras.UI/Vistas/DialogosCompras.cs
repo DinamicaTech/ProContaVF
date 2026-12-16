@@ -33,6 +33,8 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         }
     }
 
+    public void VerFactura(FacturaSoloLecturaVM factura) => new VentanaFacturaSoloLectura(factura) { Owner = ventana() }.Show();
+
     public ProConta.Contabilidad.Cuentas.CuentaContable? ElegirCuenta(ProConta.Contabilidad.UI.BuscadorCuentasVM buscador, string titulo) =>
         ProConta.Contabilidad.UI.DialogoCuentas.Elegir(ventana(), buscador, titulo);
 

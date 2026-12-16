@@ -60,8 +60,14 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
         }
     }
 
+    /// <summary>
+    /// Tiene posibles duplicadas, también si ya está contabilizada: lo usa el filtro «Posibles duplicadas» de las contabilizadas
+    /// (compras/factura-compra 2026-12-16).
+    /// </summary>
+    public bool EsPosibleDuplicada => _duplicadas.Count > 0;
+
     private string TextoDuplicadas => string.Join(" ", _duplicadas.Select(ValidacionesCompra.TextoDuplicada)) +
-        " Clic derecho › «Ver posibles duplicadas» las pone juntas.";
+        " Clic derecho › «Ver posibles duplicadas» las pone juntas; «Es una factura duplicada, anular asiento» o «Es correcta. Suprimir aviso» lo resuelven.";
 
     /// <summary>Situación de la factura para la columna de estado y los filtros rápidos.</summary>
     public string Estado => !_pdfExiste ? "PDF no encontrado"
@@ -83,6 +89,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
             (_datos.Confianza is { } c ? $" (confianza {Math.Round(c * 100m):0} %{(_datos.ConfianzaMinima is { } m ? $", campo más bajo {Math.Round(m * 100m):0} %" : "")})" : "") +
             ". Ábrela: el primer aviso de la ficha dice el motivo. Se quita al guardarla o con «Dar por revisada».",
         "Lista" => "Lista para exportar: tiene proveedor, número, fecha e importes que cuadran.",
+        "Contabilizada" when _duplicadas.Count > 0 => "Contabilizada, pero puede estar duplicada. " + TextoDuplicadas,
         "Contabilizada" => "Contabilizada: tiene su asiento.",
         "Posible duplicada" => TextoDuplicadas,
         "Sin rellenar" => "Sin rellenar: no se ha leído nada del PDF todavía.",
@@ -91,9 +98,11 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
         _ => Estado
     };
 
-    /// <summary>Marca corta de la columna de estado (✓ lista, ! por revisar, ○ sin rellenar, × sin PDF).</summary>
+    /// <summary>Marca corta de la columna de estado (✓ lista, ! por revisar o posible duplicada, ○ sin rellenar, × sin PDF).</summary>
     public string Marca => Estado switch
     {
+        // Una contabilizada con posibles duplicadas lleva la «!» con su motivo (compras/factura-compra 2026-12-16).
+        "Contabilizada" when _duplicadas.Count > 0 => "!",
         "Lista" or "Contabilizada" => "✓",
         "Por revisar" or "Posible duplicada" => "!",
         "Sin rellenar" => "○",

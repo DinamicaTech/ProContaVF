@@ -257,6 +257,21 @@ public static class ReglasErp
         return r[(b.Length + 1)..];
     }
 
+    /// <summary>
+    /// Carpeta y nombre del fichero de una ruta de PDF relativa a la carpeta de compras del ejercicio («Gamanix\Factura 1.pdf» → «Gamanix» y
+    /// «Factura 1.pdf»), como los guarda Compras al registrar un PDF (compras/factura-compra 2026-12-16). Carpeta vacía si el PDF está en la
+    /// raíz; null si la ruta es completa (con unidad o de red), porque entonces no se sabe la carpeta relativa.
+    /// </summary>
+    public static (string Carpeta, string Nombre)? CarpetaYNombre(string? relativa)
+    {
+        if (string.IsNullOrWhiteSpace(relativa)) return null;
+        var r = relativa.Trim().Replace('/', '\\');
+        if (r.Contains(':', StringComparison.Ordinal) || r.StartsWith('\\')) return null;
+        // La carpeta es la del proveedor, el primer nivel, como FacturaCompra.CarpetaDe al registrar (AiguesBCN\Avda301\x.pdf → AiguesBCN).
+        var primera = r.IndexOf('\\');
+        return primera < 0 ? ("", r) : (r[..primera], r[(r.LastIndexOf('\\') + 1)..]);
+    }
+
     /// <summary>TipoRetencion de compras del ERP (1 servicios, 5 arrendamientos) → ClaseRetencion nueva (1 profesionales, 2 arrendamientos).</summary>
     public static byte? ClaseRetencionCompra(int? tipo) => tipo switch { 1 => 1, 5 => 2, _ => null };
 

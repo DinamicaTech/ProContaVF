@@ -1,4 +1,4 @@
-using ProConta.Implantacion.ContaSol;
+﻿using ProConta.Implantacion.ContaSol;
 using ProConta.Implantacion.ERP;
 
 namespace ProConta.Implantacion.Tests;
@@ -141,4 +141,18 @@ public sealed class LimpiezaEjerciciosTests
         var conSuplido = ReglasErp.ValoresConfiguracionEjercicio(Fila.De(("CuentaSuplido", "5550001"), ("CuentaSuplidoIVA", "5550002"))).ToDictionary(x => x.Campo, x => x.Valor);
         Assert.Equal("5550001", conSuplido["CuentaSuplido"]);
     }
+
+    /// <summary>compras/factura-compra 2026-12-16: la carpeta y el nombre del PDF de una compra del ERP salen de su ruta relativa.</summary>
+    [Theory]
+    [InlineData(@"Gamanix\Factura 2026-1022 Can Bou (1).pdf", "Gamanix", "Factura 2026-1022 Can Bou (1).pdf")]
+    [InlineData(@"AiguesBCN\Avda301\Factura 1.pdf", "AiguesBCN", "Factura 1.pdf")]
+    [InlineData("Factura suelta.pdf", "", "Factura suelta.pdf")]
+    public void Carpeta_y_nombre_de_una_ruta_relativa(string ruta, string carpeta, string nombre) =>
+        Assert.Equal((carpeta, nombre), ReglasErp.CarpetaYNombre(ruta));
+
+    [Theory]
+    [InlineData(@"D:\SYNOLOGYBOX\2022\PROVEEDORES\Repsol\a.pdf")]
+    [InlineData(@"\\servidor\oficina\a.pdf")]
+    [InlineData("")]
+    public void Sin_carpeta_relativa_si_la_ruta_es_completa(string ruta) => Assert.Null(ReglasErp.CarpetaYNombre(ruta));
 }

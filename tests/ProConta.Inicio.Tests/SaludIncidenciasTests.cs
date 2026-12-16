@@ -328,4 +328,15 @@ public sealed class SaludIncidenciasTests
         var informe = await servicio.RevisarAsync("T01", 2026);
         Assert.DoesNotContain(informe.Revisiones, r => r.Error is not null);
     }
+
+    /// <summary>compras/factura-compra 2026-12-16: S10 no avisa de un grupo cuyas facturas están todas revisadas como correctas.</summary>
+    [Fact]
+    public void S10_NoAvisaDeLasRevisadasComoCorrectas()
+    {
+        static ProConta.Compras.Facturas.FilaFacturaCompra R(int id, string numero, DateTime fecha, decimal total, bool revisada) =>
+            new() { IdRegistro = id, IdProveedor = 7, Proveedor = "Proveedor sintético", NumeroFactura = numero, Fecha = fecha, ImporteTotal = total, DuplicadaRevisada = revisada };
+        Assert.Empty(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 4), 121m, true),
+            R(3, "B-1", new(2026, 5, 1), 9m, true), R(4, "B1", new(2026, 6, 1), 30m, true)]).Elementos);
+        Assert.Equal(2, Unico(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 4), 121m, false)])).Cantidad);
+    }
 }

@@ -1104,4 +1104,31 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
             .CalcularAsync(_ctx, 3);
         Assert.Equal([('A', 860m), ('I', 340m)], d.Operadores.Select(o => (o.Clave, o.Base)));
     }
+
+    /// <summary>
+    /// compras/factura-compra 2026-12-16: «Es una factura duplicada, anular asiento» de una factura de un trimestre cerrado hace el contra-asiento
+    /// en el trimestre activo, también del IVA, y la deja marcada como duplicada: ya no se puede exportar.
+    /// </summary>
+    [Fact]
+    public async Task Anular_como_duplicada_de_un_trimestre_cerrado_hace_contra_asiento_y_la_marca_duplicada()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        var original = (await RecargarAsync(f.IdRegistro)).IdAsientoContable!.Value;
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        var servicio = Servicio();
+
+        var d = await servicio.DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor, comoDuplicada: true);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        Assert.NotNull(await new MotorAsientosAccess(Bd).ObtenerAsync(original));
+        var contra = (await new MotorAsientosAccess(Bd).ObtenerAsync(d.Valor.IdContraAsiento!.Value))!;
+        Assert.Equal(new DateTime(2026, 10, 1), contra.FechaContable);
+        Assert.Equal(contra.Apuntes.Sum(a => a.Debe.Valor), contra.Apuntes.Sum(a => a.Haber.Valor));
+        Assert.Equal(0m, Convert.ToDecimal(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT SUM(ImporteTotalFactura) FROM IVASoportado"))));
+        var g = await RecargarAsync(f.IdRegistro);
+        Assert.Equal((false, true), (g.Contabilizada, g.Duplicada));
+        Assert.False((await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+    }
 }

@@ -227,7 +227,7 @@ internal static class RepositorioFacturasCompra
         var filas = await s.ConsultarAsync(
             "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteBI, fc.ImporteIVA, fc.ImporteTotal, fc.ImporteRetencion, " +
             "fc.PorcentajeRetencion, fc.Suplido, fc.InversionSujetoPasivo, fc.TipoOperacion, fc.TipoProducto, fc.TipoFactura, fc.CuotaImportacion, fc.Aranceles, fc.EsActivo, fc.IdActivo, fc.Divisa, fc.IdRegistroFacturaRectificada, fc.Exportada, " +
-            "fc.Duplicada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConceptoAbreviado, fc.ConfianzaImportacion, " +
+            "fc.Duplicada, fc.DuplicadaRevisada, fc.ArchivoOriginal, fc.Archivo, fc.Carpeta, fc.ConceptoGasto, fc.IdCentroCoste, fc.ConceptoAbreviado, fc.ConfianzaImportacion, " +
             "fc.RequiereRevisionImportacion, fc.FechaHoraRegistro, fc.ASIAPU, fc.IdAsientoContable, fc.LOGImportacion, fc.Version, fc.OrigenDocumento, fc.FechaHoraExportacion, t.Nombre AS NombreTercero, t.RazonSocial, t.NombreComercial, fc.NombreProveedorAeat " +
             "FROM (FacturasCompra AS fc LEFT JOIN Proveedores AS p ON fc.IdProveedor = p.IdProveedor) LEFT JOIN Terceros AS t ON p.IdTercero = t.IdTercero " +
             "WHERE (fc.IdSociedadEjercicio = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ? AND fc.Ejercicio = ?))" + filtro,
@@ -258,6 +258,7 @@ internal static class RepositorioFacturasCompra
                 IdRegistroFacturaRectificada = r.EnteroNulo("IdRegistroFacturaRectificada"),
                 Contabilizada = r.Logico("Exportada"),
                 Duplicada = r.Logico("Duplicada"),
+                DuplicadaRevisada = !r.EsNulo("DuplicadaRevisada") && r.Logico("DuplicadaRevisada"),
                 RutaPdf = r.Texto("ArchivoOriginal") ?? r.Texto("Archivo") ?? "",
                 RutasGuardadas = Rutas(r),
                 Carpeta = r.Texto("Carpeta")?.Trim() ?? "",
@@ -297,13 +298,13 @@ internal static class RepositorioFacturasCompra
         }
         if (condiciones.Count > 0) filtro = " AND (" + string.Join(" OR ", condiciones) + ")";
         return await s.ConsultarAsync(
-            "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteTotal, fc.Exportada, fc.Duplicada, fc.Ejercicio, se.Ejercicio AS AnioEjercicio " +
+            "SELECT fc.IdRegistro, fc.IdProveedor, fc.NIF, fc.NumeroFactura, fc.Fecha, fc.ImporteTotal, fc.Exportada, fc.Duplicada, fc.DuplicadaRevisada, fc.Ejercicio, se.Ejercicio AS AnioEjercicio " +
             "FROM FacturasCompra AS fc LEFT JOIN SociedadesEjercicios AS se ON fc.IdSociedadEjercicio = se.IdSociedadEjercicio " +
             "WHERE (se.IdSociedad = ? OR (fc.IdSociedadEjercicio Is Null AND fc.Sociedad = ?))" + filtro,
             r => new FacturaParaDuplicados(r.Entero("IdRegistro"), r.EnteroNulo("IdProveedor"), r.Texto("NIF")?.Trim(), r.Texto("NumeroFactura")?.Trim() ?? "",
                 r.FechaNula("Fecha"), r.DecimalNulo("ImporteTotal"),
                 int.TryParse(r.Texto("AnioEjercicio") ?? r.Texto("Ejercicio"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var e) ? e : 0,
-                r.Logico("Exportada"), !r.EsNulo("Duplicada") && r.Logico("Duplicada")),
+                r.Logico("Exportada"), !r.EsNulo("Duplicada") && r.Logico("Duplicada"), !r.EsNulo("DuplicadaRevisada") && r.Logico("DuplicadaRevisada")),
             parametros.ToArray());
     }
 
@@ -566,6 +567,7 @@ internal static class RepositorioFacturasCompra
             Contabilizada = r.Logico("Exportada"),
             IdAsientoContable = r.EnteroNulo("IdAsientoContable"),
             Duplicada = r.Logico("Duplicada"),
+            DuplicadaRevisada = !r.EsNulo("DuplicadaRevisada") && r.Logico("DuplicadaRevisada"),
             IvaCobradoPorError = !r.EsNulo("IvaCobradoPorError") && r.Logico("IvaCobradoPorError"),
             LlevaNuestroNif = r.EsNulo("LlevaNuestroNif") || r.Logico("LlevaNuestroNif"),
             EsActivo = !r.EsNulo("EsActivo") && r.Logico("EsActivo"),
@@ -739,6 +741,8 @@ public sealed class FilaFacturaCompra
     public int? IdRegistroFacturaRectificada { get; init; }
     public bool Contabilizada { get; init; }
     public bool Duplicada { get; init; }
+    /// <summary>Revisada como correcta frente a sus posibles duplicadas (compras/factura-compra 2026-12-16).</summary>
+    public bool DuplicadaRevisada { get; init; }
     /// <summary>Ruta del PDF: la guardada si existe; si no, la reubicada en la carpeta de la empresa (ver ServicioFacturasCompra.LocalizarPdf).</summary>
     public string RutaPdf { get; set; } = "";
     /// <summary>Rutas tal como están grabadas (ArchivoOriginal y Archivo); no se modifican.</summary>

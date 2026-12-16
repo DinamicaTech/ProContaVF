@@ -23,6 +23,9 @@
     <pc:Atajo Id="Compras.DarDeAltaProveedor" Command="{Binding Ficha.DarDeAltaProveedorCommand}" />
     <pc:Atajo Id="Compras.VerRelacionadas" Command="{Binding VerRelacionadasCommand}" />
     <pc:Atajo Id="Compras.VerDuplicadas" Command="{Binding VerDuplicadasCommand}" />
+    <pc:Atajo Id="Compras.AnularDuplicada" Command="{Binding AnularDuplicadaCommand}" />
+    <pc:Atajo Id="Compras.SuprimirAvisoDuplicada" Command="{Binding SuprimirAvisoDuplicadaCommand}" />
+    <pc:Atajo Id="Compras.VerDuplicadaOtroEjercicio" Command="{Binding VerDuplicadaOtroEjercicioCommand}" />
     <pc:Atajo Id="Compras.AbrirPdf" Command="{Binding AbrirPdfCommand}" />
     <pc:Atajo Id="Compras.AbrirCarpeta" Command="{Binding AbrirCarpetaCommand}" />
     <pc:Atajo Id="Compras.CopiarRuta" Command="{Binding CopiarRutaCommand}" />
@@ -146,6 +149,12 @@
             <MenuItem InputGestureText="{pc:Tecla Compras.VerRelacionadas}" Header="Ver relacionadas" Command="{Binding VerRelacionadasCommand}" ToolTip="Muestra la factura original y sus rectificativas, en los dos sentidos" />
             <MenuItem InputGestureText="{pc:Tecla Compras.VerDuplicadas}" Header="Ver posibles duplicadas" Command="{Binding VerDuplicadasCommand}"
                       ToolTip="Deja en la lista la factura y sus posibles duplicadas del ejercicio: mismo proveedor y número, o misma fecha y total" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.VerDuplicadaOtroEjercicio}" Header="Ver la de otro ejercicio" Command="{Binding VerDuplicadaOtroEjercicioCommand}"
+                      ToolTip="Abre en solo lectura, con su PDF, la posible duplicada de otro ejercicio, sin cambiar de ejercicio" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.AnularDuplicada}" Header="Es una factura duplicada, anular asiento" Command="{Binding AnularDuplicadaCommand}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="La factura sobra: si está contabilizada, anula su asiento (de un trimestre cerrado, con un contra-asiento en el trimestre activo, también del IVA) y la marca como duplicada. Solo con una posible duplicada abierta en la ficha y sin cambios por guardar" />
+            <MenuItem InputGestureText="{pc:Tecla Compras.SuprimirAvisoDuplicada}" Header="Es correcta. Suprimir aviso" Command="{Binding SuprimirAvisoDuplicadaCommand}" ToolTipService.ShowOnDisabled="True"
+                      ToolTip="La factura y sus posibles duplicadas son correctas: dejan de avisarse entre ellas, en la lista y en el aviso de Inicio. Una factura nueva que se les parezca vuelve a avisar" />
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirPdf}" Header="Abrir el PDF" Command="{Binding AbrirPdfCommand}" ToolTip="Abre el PDF con el programa de Windows" />
             <MenuItem InputGestureText="{pc:Tecla Compras.AbrirCarpeta}" Header="Abrir la carpeta" Command="{Binding AbrirCarpetaCommand}" ToolTip="Abre la carpeta del PDF en el Explorador" />
             <MenuItem InputGestureText="{pc:Tecla Compras.CopiarRuta}" Header="Copiar ruta" Command="{Binding CopiarRutaCommand}" ToolTip="Copia al portapapeles la ruta completa del PDF" />
@@ -293,6 +302,18 @@
                       <Button Content="Ver posibles duplicadas" HorizontalAlignment="Left" Margin="0,4,0,0"
                               Command="{Binding DataContext.VerDuplicadasCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                               ToolTip="Deja en la lista esta factura y sus posibles duplicadas del ejercicio, para compararlas">
+                        <Button.Style>
+                          <Style TargetType="Button" BasedOn="{StaticResource Boton.Enlace}">
+                            <Style.Triggers>
+                              <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Button.Style>
+                      </Button>
+                      <!-- Posibles duplicadas de otros ejercicios (compras/factura-compra 2026-12-16): en solo lectura con su PDF -->
+                      <Button Content="Ver la de otro ejercicio" HorizontalAlignment="Left" Margin="0,4,0,0"
+                              Command="{Binding DataContext.VerDuplicadaOtroEjercicioCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              ToolTip="Abre en solo lectura, con su PDF, la posible duplicada de otro ejercicio, sin cambiar de ejercicio">
                         <Button.Style>
                           <Style TargetType="Button" BasedOn="{StaticResource Boton.Enlace}">
                             <Style.Triggers>

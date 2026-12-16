@@ -223,8 +223,11 @@ public sealed class FacturaCompra
         static bool MismoGrupo(string? a, string? b) => a is { Length: > 0 } && b is { Length: > 0 } && a[0] == b[0] && a[0] != '2';
     }
 
-    /// <summary>Marcada como duplicada en el ERP.</summary>
+    /// <summary>Marcada como duplicada (en el ERP, o con «Es una factura duplicada, anular asiento»).</summary>
     public bool Duplicada { get; set; }
+
+    /// <summary>Revisada como correcta frente a sus posibles duplicadas: «Es correcta. Suprimir aviso» (compras/factura-compra 2026-12-16).</summary>
+    public bool DuplicadaRevisada { get; set; }
 
     /// <summary>Código ISO de la moneda de la factura (EUR si es nacional).</summary>
     public string Divisa { get; set; } = "EUR";

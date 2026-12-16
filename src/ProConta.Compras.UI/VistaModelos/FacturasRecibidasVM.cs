@@ -124,6 +124,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         RenombrarCarpetaCommand = new ComandoDelegado(() => _ = RenombrarCarpetaAsync(), () => !Prueba && _puedeEditar && !Ocupado && _seleccion.Count <= 1 && _activa is { PdfExiste: true });
         VerRelacionadasCommand = new ComandoDelegado(VerRelacionadas, () => _activa is not null && (_activa.Datos.IdRegistroFacturaRectificada is not null || _datos.Any(d => d.IdRegistroFacturaRectificada == _activa.IdRegistro)));
         VerDuplicadasCommand = new ComandoDelegado(VerDuplicadas, () => _activa is not null && _activa.Duplicadas.Any(d => _datos.Any(x => x.IdRegistro == d.Otra.IdRegistro)));
+        AnularDuplicadaCommand = new ComandoDelegado(() => _ = AnularDuplicadaAsync(), () => PuedeResolverDuplicada && (!_activa!.Datos.Contabilizada || PuedeContabilizar));
+        SuprimirAvisoDuplicadaCommand = new ComandoDelegado(() => _ = SuprimirAvisoDuplicadaAsync(), () => PuedeResolverDuplicada);
+        VerDuplicadaOtroEjercicioCommand = new ComandoDelegado(() => _ = VerDuplicadaOtroEjercicioAsync(), () => DeOtroEjercicio(_activa).Count > 0);
         QuitarRelacionadasCommand = new ComandoDelegado(() => { _relacionadasDe = null; Avisar(nameof(TextoRelacionadas), nameof(HayRelacionadas)); Filtrar(); }, () => _relacionadasDe is not null);
         AbrirProveedorCommand = new ComandoDelegado(() => { if (_ficha?.IdTerceroProveedor is int t) _modulo.AbrirFichaTercero(t); }, () => _ficha?.IdTerceroProveedor is not null);
         AnadirTipoCommand = new ComandoDelegado(() => _ficha?.AnadirTipo(), () => _ficha is { Editable: true });
@@ -307,7 +310,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     public IReadOnlyList<OpcionCompra> OpcionesRapidas => _pestanaLista switch
     {
-        "contabilizadas" => [new("Todas", "", "Todas las contabilizadas del ejercicio"), new("Sin centro de coste", "cc", "Sin cuenta de gasto o sin centro de coste")],
+        "contabilizadas" =>
+        [
+            new("Todas", "", "Todas las contabilizadas del ejercicio"), new("Sin centro de coste", "cc", "Sin cuenta de gasto o sin centro de coste"),
+            // compras/factura-compra 2026-12-16: el mismo criterio de las posibles duplicadas del 2026-12-12.
+            new("Posibles duplicadas", "dup", "Mismo proveedor y número (de este ejercicio o de otro), o misma fecha y total con otro número")
+        ],
         "todas" => [new("Todas", "", "Todos los PDF registrados"), new("Pendientes", "pend", "Sin contabilizar"), new("Contabilizadas", "cont", "Contabilizadas: sirven para comparar el reconocimiento con lo grabado")],
         _ =>
         [
@@ -357,6 +365,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             "fal" => !f.PdfExiste,
             "pend" => !d.Contabilizada,
             "cont" => d.Contabilizada,
+            "dup" => f.EsPosibleDuplicada,
             _ => true
         };
         if (!ok) return false;
@@ -470,6 +479,157 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     }
 
     public ICommand VerDuplicadasCommand { get; }
+    public ICommand AnularDuplicadaCommand { get; }
+    public ICommand SuprimirAvisoDuplicadaCommand { get; }
+    public ICommand VerDuplicadaOtroEjercicioCommand { get; }
+
+    /// <summary>Las posibles duplicadas de la fila que son de otro ejercicio (no están en la lista).</summary>
+    private IReadOnlyList<PosibleDuplicada> DeOtroEjercicio(FilaCompraVM? fila) =>
+        fila is null ? [] : fila.Duplicadas.Where(d => d.Otra.Ejercicio != _s.Trabajo.Ejercicio).ToList();
+
+    /// <summary>
+    /// «Ver la de otro ejercicio» (compras/factura-compra 2026-12-16, propietario: no puedo ver facturas de otro ejercicio para ver si realmente está
+    /// duplicada): abre cada posible duplicada de otro ejercicio (hasta tres) en una ventana de solo lectura con su PDF, sin cambiar de ejercicio.
+    /// </summary>
+    private async Task VerDuplicadaOtroEjercicioAsync()
+    {
+        var otras = DeOtroEjercicio(_activa);
+        foreach (var d in otras.Take(3))
+        {
+            FacturaCompra? f;
+            try { f = await _s.Facturas.CargarAsync(d.Otra.IdRegistro); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                MostrarErrores("No he podido abrir la factura", [ErrorDeExcepcion.Explicar(ex, "Compras.VerOtroEjercicioFallo",
+                    $"No he podido leer la factura del registro {d.Otra.IdRegistro} ({d.Otra.Ejercicio}).", CausaBd,
+                    "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, cambia a ese ejercicio en la barra de estado y búscala por su registro.", null)]);
+                return;
+            }
+            if (f is null)
+            {
+                _modulo.Avisar($"La factura del registro {d.Otra.IdRegistro} ya no existe (quizá la han eliminado). Pulsa Actualizar (F5).");
+                continue;
+            }
+            var proveedor = f.IdProveedor is int id ? _proveedores.FirstOrDefault(p => p.IdProveedor == id)?.Nombre : null;
+            _modulo.Dialogos.VerFactura(FacturaSoloLecturaVM.De(f, proveedor, d));
+        }
+        if (otras.Count > 3) _modulo.Avisar($"He abierto 3 de las {otras.Count} posibles duplicadas de otros ejercicios: el resto, en su ejercicio.");
+    }
+
+    /// <summary>
+    /// Una sola factura, la de la ficha, con posibles duplicadas y sin cambios por guardar: se puede resolver con «Es una factura duplicada, anular
+    /// asiento» o «Es correcta. Suprimir aviso» (compras/factura-compra 2026-12-16).
+    /// </summary>
+    private bool PuedeResolverDuplicada => !Prueba && _puedeEditar && !Ocupado && _seleccion.Count <= 1 && _activa is { EsPosibleDuplicada: true } a
+        && !a.Datos.Duplicada && _ficha is { TieneCambios: false } ficha && ficha.Factura.IdRegistro == a.IdRegistro;
+
+    /// <summary>Las posibles duplicadas de la factura, en una frase («la factura X del dd/mm/aaaa (registro N)» y las demás).</summary>
+    private static string ConQuien(FilaCompraVM fila) => string.Join("; ", fila.Duplicadas.Take(3).Select(d =>
+        $"la {(d.Otra.NumeroFactura.Length > 0 ? d.Otra.NumeroFactura : "factura sin número")}" +
+        (d.Otra.Fecha is { } f ? $" del {Formatos.Fecha(f)}" : "") +
+        (d.Otra.Ejercicio != 0 ? $" ({d.Otra.Ejercicio.ToString(System.Globalization.CultureInfo.InvariantCulture)}, registro {d.Otra.IdRegistro.ToString(System.Globalization.CultureInfo.InvariantCulture)})" : ""))) +
+        (fila.Duplicadas.Count > 3 ? $" y {fila.Duplicadas.Count - 3} más" : "");
+
+    /// <summary>
+    /// «Es una factura duplicada, anular asiento» (compras/factura-compra 2026-12-16, propietario 18:39): la factura sobra. Si está contabilizada,
+    /// deshace su exportación como «Deshacer exportación» (de un trimestre cerrado o del ERP, contra-asiento en el trimestre activo, también del
+    /// IVA; sin complementaria, el año acaba cuadrando) y, en la misma transacción, la marca como duplicada. Sin contabilizar, solo la marca.
+    /// </summary>
+    private async Task AnularDuplicadaAsync()
+    {
+        if (_activa is not { } fila || _ficha is not { } ficha) return;
+        var f = ficha.Factura;
+        var nombre = f.NumeroFactura.Length > 0 ? $"La factura {f.NumeroFactura}" : "Esta factura";
+        try
+        {
+            string queHara;
+            if (f.Contabilizada)
+            {
+                if (_s.Contabilizador is not { } conta) return;
+                var estado = await conta.EstadoAsync(f.IdRegistro);
+                var cerrado = await conta.TrimestreCerradoAsync(f);
+                queHara = estado.DelErp
+                    ? $"Se contabilizó en el ERP{(estado.IdAsiento is int erp ? $" (asiento {erp})" : "")}: ese asiento no se toca y haré un contra-asiento en el trimestre activo, también de su IVA."
+                    : cerrado
+                    ? $"Su asiento {f.IdAsientoContable} es de un trimestre cerrado y no se toca: haré un contra-asiento en el trimestre activo, también de su IVA, que restará en el 303 de este trimestre."
+                    : $"Borraré su asiento {f.IdAsientoContable} y su registro del libro de IVA; es del trimestre activo, así que no tiene más consecuencias fiscales.";
+            }
+            else queHara = "No está contabilizada, así que no hay asiento que anular.";
+            var eleccion = _modulo.Dialogos.Preguntar("Es una factura duplicada",
+                $"{nombre} es la misma que {ConQuien(fila)}, que se queda como está. {queHara} " +
+                "Después la marcaré como «Duplicada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio.",
+                null,
+                new OpcionMensaje("Anular como duplicada", f.Contabilizada ? "Anula el asiento y la marca como duplicada" : "La marca como duplicada", Principal: true, Peligro: true),
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
+            if (eleccion != 0) return;
+            TextoOcupado = "Anulando la factura duplicada…";
+            string aviso;
+            if (f.Contabilizada)
+            {
+                var r = await _s.Contabilizador!.DeshacerAsync(f, _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF"), comoDuplicada: true);
+                if (!r.EsCorrecto)
+                {
+                    MostrarErrores("No he podido anular la factura duplicada", r.Errores);
+                    return;
+                }
+                aviso = r.Valor.Aviso + " Queda marcada como duplicada.";
+            }
+            else
+            {
+                var r = await _s.Facturas.MarcarDuplicadaAsync(f.IdRegistro);
+                if (!r.EsCorrecto)
+                {
+                    MostrarErrores("No he podido marcar la factura como duplicada", r.Errores);
+                    return;
+                }
+                aviso = $"{nombre} queda marcada como duplicada.";
+            }
+            _modulo.Avisar(aviso);
+            await RecargarTrasExportarAsync(f.IdRegistro);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MostrarErrores("No he podido anular la factura duplicada", [ErrorDeExcepcion.Explicar(ex, "Compras.AnularDuplicadaFallo", "No he podido anular la factura como duplicada.", CausaBd,
+                "Pulsa Actualizar (F5) y mira su estado: si sigue contabilizada, vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", f.Rotulo)]);
+        }
+        finally
+        {
+            TextoOcupado = "";
+        }
+    }
+
+    /// <summary>
+    /// «Es correcta. Suprimir aviso» (compras/factura-compra 2026-12-16, propietario 18:39: que ya no aparezca en S10): la factura y sus posibles
+    /// duplicadas quedan revisadas como correctas y dejan de avisarse entre ellas.
+    /// </summary>
+    private async Task SuprimirAvisoDuplicadaAsync()
+    {
+        if (_activa is not { } fila) return;
+        var ids = fila.Duplicadas.Select(d => d.Otra.IdRegistro).Append(fila.IdRegistro).Distinct().ToList();
+        var eleccion = _modulo.Dialogos.Preguntar("Es correcta",
+            $"Daré por buenas esta factura y {ConQuien(fila)}: dejarán de avisarse como posibles duplicadas entre ellas, en la lista y en el aviso de Inicio. " +
+            "Si llega otra factura que se les parezca, volverá a avisar.",
+            null,
+            new OpcionMensaje("Suprimir el aviso", "Las marca como revisadas", Principal: true),
+            new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
+        if (eleccion != 0) return;
+        try
+        {
+            TextoOcupado = "Guardando la revisión…";
+            await _s.Facturas.MarcarCorrectasAsync(ids);
+            _modulo.Avisar(ids.Count == 2 ? "Las dos facturas quedan revisadas como correctas: ya no se avisan como duplicadas." : $"Las {ids.Count} facturas quedan revisadas como correctas: ya no se avisan como duplicadas entre ellas.");
+            await RecargarTrasExportarAsync(fila.IdRegistro);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            MostrarErrores("No he podido suprimir el aviso", [ErrorDeExcepcion.Explicar(ex, "Compras.SuprimirAvisoDuplicadaFallo", "No he podido guardar que las facturas son correctas.", CausaBd,
+                "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.", null)]);
+        }
+        finally
+        {
+            TextoOcupado = "";
+        }
+    }
 
     // ---------- filas, activa y selección ----------
 

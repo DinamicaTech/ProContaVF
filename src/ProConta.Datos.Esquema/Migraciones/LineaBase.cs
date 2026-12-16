@@ -170,6 +170,8 @@ public static class CatalogoMigraciones
         MigracionesTareas.Tareas,
         MigracionesTerceros.NifConLetra,
         MigracionesVentas.ClienteLibroIva,
+        MigracionesCompras.DuplicadaRevisada,
+        MigracionesCompras.CarpetaFacturasErp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
