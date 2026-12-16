@@ -169,6 +169,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.ImpuestoTuristico,
         MigracionesTareas.Tareas,
         MigracionesTerceros.NifConLetra,
+        MigracionesVentas.ClienteLibroIva,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

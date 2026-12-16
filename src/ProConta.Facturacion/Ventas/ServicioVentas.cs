@@ -442,6 +442,10 @@ public sealed class ServicioVentas
                 var linea = $"{ahora:dd/MM/yyyy HH:mm} · {actor} · Destinatario corregido: {nombreViejo} → {nombreNuevo} (huésped de la reserva; la venta llegó con el email ficticio de la plataforma)";
                 await s.EjecutarAsync("UPDATE Facturas SET IdCliente = ?, Nombre = ?, RazonSocial = ?, EmailCliente = NULL, Historial = ?, Version = Version + 1 WHERE IdFactura = ?",
                     idCliente, nombreNuevo, nombreNuevo, string.IsNullOrEmpty(fac.Historial) ? linea : fac.Historial + Environment.NewLine + linea, idFactura);
+                // Su registro del libro de IVA repercutido también pasa al huésped: el 347 y los libros leen el nombre de ahí (facturacion/factura-venta,
+                // propietario 2026-12-16 18:44).
+                await s.EjecutarAsync("UPDATE IVARepercutido SET IdCliente = ?, NombreCliente = ? WHERE IdFactura = ? AND IdCliente = ?",
+                    idCliente, Recortar(nombreNuevo, 150), idFactura, idViejo);
                 var cambiados = 0;
                 if (fac.Asiento is int idAsiento)
                 {

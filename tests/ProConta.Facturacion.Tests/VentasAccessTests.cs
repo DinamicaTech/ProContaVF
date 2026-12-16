@@ -759,6 +759,7 @@ public sealed class VentasAccessTests : IDisposable
                 var asiento = Convert.ToInt32(await s.EscalarAsync("SELECT IdAsientoContable FROM Facturas WHERE IdFactura = ?", v.IdFactura));
                 await s.EjecutarAsync("UPDATE Apuntes SET Descripcion = Descripcion & ' - Meli Inventada' WHERE IdAsiento = ?", asiento);
                 await s.EjecutarAsync("UPDATE Apuntes SET IdCliente = ? WHERE IdAsiento = ? AND IdCliente IS NOT NULL", idMeli, asiento);
+                await s.EjecutarAsync("UPDATE IVARepercutido SET IdCliente = ?, NombreCliente = 'Meli Inventada' WHERE IdFactura = ?", idMeli, v.IdFactura);
             }
             await s.EjecutarAsync("UPDATE VentasPorFacturar SET EmailTitular = ? WHERE IdVentaPorFacturar = ?", ficticio, ventas[0].IdVentaPorFacturar);
             await s.EjecutarAsync("UPDATE Facturas SET SinVeriFactu = True WHERE IdFactura = ?", ventas[0].IdFactura);
@@ -793,6 +794,8 @@ public sealed class VentasAccessTests : IDisposable
             Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND Descripcion LIKE '%Meli Inventada%'", fac.Asiento));
             Assert.Equal(0, await Contar("SELECT COUNT(*) FROM Apuntes WHERE IdAsiento = ? AND IdCliente = ?", fac.Asiento, idMeli));
             Assert.True(await Contar("SELECT COUNT(*) FROM RegistroCambiosApuntes WHERE IdAsiento = ?", fac.Asiento) > 0);
+            // El libro de IVA repercutido también pasa al huésped (propietario 2026-12-16 18:44).
+            Assert.Equal(1, await Contar("SELECT COUNT(*) FROM IVARepercutido WHERE IdFactura = ? AND IdCliente = ? AND NombreCliente = ?", v.IdFactura, v.IdCliente, v.Titular));
         }
         // Ni importes ni cuentas cambian: cada factura suma lo mismo y cada cuenta tiene el mismo debe y haber.
         Assert.Equal(totales, await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, ImporteTotal FROM Facturas ORDER BY IdFactura", x => (x.Entero("IdFactura"), x.Decimal("ImporteTotal")))));
@@ -804,6 +807,16 @@ public sealed class VentasAccessTests : IDisposable
         var otra = await servicio.CorregirHuespedesConEmailFicticioAsync("T01", _actor);
         Assert.Equal(0, otra.Ventas);
         Assert.Equal(0, otra.EmailsQuitados);
+
+        // Los que se corrigieron antes del arreglo: la migración del esquema 124 pone en el libro el cliente y el nombre de la factura, una sola vez.
+        var c2 = despues[1];
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE IVARepercutido SET IdCliente = ?, NombreCliente = 'Meli Inventada' WHERE IdFactura = ?", idMeli, c2.IdFactura));
+        var paso = ProConta.Datos.Esquema.Migraciones.MigracionesVentas.ClienteLibroIva.Pasos.Single();
+        Assert.Single(await Bd.EjecutarAsync(ProConta.Datos.Esquema.Migraciones.CorreccionNombreLibro.CalcularAsync));
+        Assert.False(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
+        await Bd.EnTransaccionAsync(async s => { await paso.AplicarAsync(s, ProConta.Datos.Esquema.Migraciones.ContextoMigracion.Vacio); return true; });
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM IVARepercutido WHERE IdFactura = ? AND IdCliente = ? AND NombreCliente = ?", c2.IdFactura, c2.IdCliente, c2.Titular));
+        Assert.True(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
     }
 
     // ------------------------------------------------------------ impuesto turístico (facturacion/reservas/impuesto-turistico 2026-12-14)
