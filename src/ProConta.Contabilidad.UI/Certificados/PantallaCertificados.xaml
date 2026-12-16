@@ -147,6 +147,7 @@
                     <RadioButton Style="{StaticResource Segmento}" Content="Borrador" GroupName="FiltroCert" IsChecked="{Binding FiltroBorrador}" ToolTip="Generados como borrador, o desactualizados" />
                     <RadioButton Style="{StaticResource Segmento}" Content="Definitivo" GroupName="FiltroCert" IsChecked="{Binding FiltroDefinitivo}" ToolTip="Generados como definitivos y al día" />
                     <RadioButton Style="{StaticResource Segmento}" Content="Sin enviar" GroupName="FiltroCert" IsChecked="{Binding FiltroSinEnviar}" ToolTip="Los que aún no se han enviado por correo" />
+                    <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoConErrores}" GroupName="FiltroCert" IsChecked="{Binding FiltroConErrores}" ToolTip="Los que tienen algo que corregir antes de presentar su modelo: sin NIF, NIF incorrecto o sin la letra, o sin código postal" />
                   </StackPanel>
                 </Border>
                 <Grid Width="200" VerticalAlignment="Center">
@@ -202,7 +203,7 @@
                       <DataTemplate>
                         <TextBlock x:Name="T" Text="{Binding Nif}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaNif}" />
                         <DataTemplate.Triggers>
-                          <DataTrigger Binding="{Binding NifIncompleto}" Value="True">
+                          <DataTrigger Binding="{Binding NifConProblema}" Value="True">
                             <Setter TargetName="T" Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
                             <Setter TargetName="T" Property="FontWeight" Value="SemiBold" />
                           </DataTrigger>
@@ -220,6 +221,19 @@
                         <Border Style="{StaticResource Pastilla.Estado}" Margin="6,0" VerticalAlignment="Center" ToolTip="{Binding AyudaEstado}">
                           <TextBlock Text="{Binding Estado}" Style="{StaticResource Texto.Estado}" />
                         </Border>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Aviso" Width="150" SortMemberPath="Aviso">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock x:Name="T" Text="{Binding Aviso}" ToolTip="{Binding AyudaAviso}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding ClaseAviso}" Value="NIF"><Setter TargetName="T" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding ClaseAviso}" Value="CP"><Setter TargetName="T" Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding ClaseAviso}" Value=""><Setter TargetName="T" Property="ToolTip" Value="{x:Null}" /></DataTrigger>
+                        </DataTemplate.Triggers>
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>

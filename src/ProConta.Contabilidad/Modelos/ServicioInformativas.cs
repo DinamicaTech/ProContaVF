@@ -234,7 +234,7 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
     {
         var (lineas, _) = await IvaAsync(ctx, c);
         var paisesAsiento = await PaisesAsync(ctx);
-        var (excluidos, retencion, cps, fueraUe, extranjeros) = await Bd.EjecutarAsync(async s =>
+        var (excluidos, retencion, cps, fueraUe, extranjeros, simplificadas) = await Bd.EjecutarAsync(async s =>
         {
             var esquema = s.LeerEsquema();
             var ex = new HashSet<int>();
@@ -261,7 +261,10 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
                 foreach (var x in await s.ConsultarAsync("SELECT NIF, Pais, TipoIdentificacion FROM Terceros WHERE NIF IS NOT NULL",
                              f => (Nif: Modelo347.Nif(f.Texto("NIF")), Pais: f.Texto("Pais"), Tipo: f.Texto("TipoIdentificacion"))))
                     if (!Nucleo.Identificacion.Nif.AdmiteLetra(x.Tipo, x.Pais)) ext.Add(x.Nif);
-            return (ex, ret, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!), fuera, ext);
+            // Facturas simplificadas (F2): sin el NIF del destinatario no van en el 347 (certificados, propietario 2026-12-16 18:20).
+            var f2 = new HashSet<int>(await s.ConsultarAsync("SELECT IdAsientoContable FROM Facturas WHERE IdSociedadEjercicio = ? AND TipoFactura = 'F2' AND IdAsientoContable IS NOT NULL",
+                f => f.Entero("IdAsientoContable"), ctx.IdSociedadEjercicio));
+            return (ex, ret, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!), fuera, ext, f2);
         }, c);
         // Sin país en la ficha ni en el NIF, el que se grabó en el libro de IVA de alguna de sus compras.
         var paisLibro = lineas.Where(l => l.Nif is not null && paisesAsiento.ContainsKey(l.IdAsiento))
@@ -273,7 +276,8 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
             return pais.Length == 2 ? pais : paisLibro.GetValueOrDefault(n) ?? "";
         }
         return Modelo347.Calcular(lineas, ctx.Ejercicio, await DeclaranteAsync(ctx), l => excluidos.Contains(l.IdAsiento) || retencion.Contains(l.IdAsiento),
-            nif => cps.GetValueOrDefault(nif), await ArrendamientosAsync(ctx), PaisFueraUe, l => retencion.Contains(l.IdAsiento), extranjeros.Contains);
+            nif => cps.GetValueOrDefault(nif), await ArrendamientosAsync(ctx), PaisFueraUe, l => retencion.Contains(l.IdAsiento), extranjeros.Contains,
+            l => simplificadas.Contains(l.IdAsiento));
     }
 
     /// <summary>
