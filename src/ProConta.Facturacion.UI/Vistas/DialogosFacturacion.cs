@@ -349,19 +349,8 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or System.Runtime.InteropServices.COMException) { }
         var porDefecto = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         if (Directory.Exists(porDefecto)) r.Add(porDefecto);
-        try
-        {
-            var perfiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mozilla", "Firefox", "Profiles");
-            if (Directory.Exists(perfiles))
-                foreach (var prefs in Directory.EnumerateFiles(perfiles, "prefs.js", SearchOption.AllDirectories))
-                    foreach (var linea in File.ReadLines(prefs).Where(l => l.Contains("\"browser.download.dir\"", StringComparison.Ordinal)))
-                        if (System.Text.RegularExpressions.Regex.Match(linea, "\"browser\\.download\\.dir\",\\s*\"(?<d>.*)\"\\)") is { Success: true } m)
-                        {
-                            var carpeta = m.Groups["d"].Value.Replace("\\\\", "\\");
-                            if (Directory.Exists(carpeta)) r.Insert(0, carpeta);
-                        }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var perfiles = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mozilla", "Firefox", "Profiles");
+        foreach (var carpeta in ProConta.Facturacion.Ventas.FicheroAvaibook.CarpetasFirefox(perfiles)) r.Insert(0, carpeta);
         return r.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -371,7 +360,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
     public ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook? ImportarFicherosAvaibook(string webReservas,
         Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> analizar,
         Func<IReadOnlyList<ProConta.Facturacion.Ventas.FicheroAvaibook>, Task<ProConta.Nucleo.Resultados.Resultado<ProConta.Facturacion.Ventas.AnalisisFicherosAvaibook>>> aplicar) =>
-        new DialogoFicherosAvaibook(Propietario, webReservas, CarpetasDescargas(), analizar, aplicar, AbrirWeb).Mostrar();
+        new DialogoFicherosAvaibook(Propietario, webReservas, CarpetasDescargas, analizar, aplicar, AbrirWeb).Mostrar();
 
     public decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual)
     {
