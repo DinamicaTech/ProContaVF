@@ -10,10 +10,18 @@ public sealed record FilaEmitida(
     string Numero, DateTime Fecha, int Trimestre, string? Nif, string Cliente, string? Descripcion, decimal Base, decimal Iva, decimal Retencion,
     decimal Total, string? Centro, string? Departamento, bool Contabilizada);
 
-/// <summary>Factura recibida contabilizada del listado (compras/factura-compra), con la ruta de su PDF si la tiene.</summary>
+/// <summary>
+/// Factura recibida contabilizada del listado (compras/factura-compra), con la ruta de su PDF si la tiene. <paramref name="BaseLibro"/>: la
+/// base que lleva al libro de soportado (0 en un ticket sin nuestro NIF o con IVA de otro país; con la del DUA en un despacho de aduanas);
+/// sin ella, la base de la factura.
+/// </summary>
 public sealed record FilaRecibida(
     DateTime Fecha, int Trimestre, int? Asiento, string? Nif, string Proveedor, string Numero, string Operacion, bool Isp, decimal Base, decimal Iva,
-    decimal Retencion, string? Centro, string? Area, string? RutaPdf, bool PdfExiste);
+    decimal Retencion, string? Centro, string? Area, string? RutaPdf, bool PdfExiste, decimal? BaseLibro = null)
+{
+    /// <summary>Base que cuenta en el libro de soportado.</summary>
+    public decimal BaseEnLibro => BaseLibro ?? Base;
+}
 
 /// <summary>Cuotas de los libros de IVA frente al saldo de las 477 y 472 de un trimestre (las mismas cifras que la salud de Inicio).</summary>
 public sealed record CuadreIvaTrimestre(int Trimestre, decimal LibroRepercutido, decimal Cuentas477, decimal LibroSoportado, decimal Cuentas472);

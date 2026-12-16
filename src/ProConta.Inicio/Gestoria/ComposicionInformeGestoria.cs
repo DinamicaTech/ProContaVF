@@ -58,7 +58,7 @@ public sealed class ComposicionInformeGestoria(IBaseDatos bd)
                     _ => TextosIva.Nacional,
                 };
                 return new FilaRecibida(r.Fecha, r.Trimestre, r.IdAsiento, r.Nif, r.Proveedor, r.Numero, operacion, linea?.Isp ?? r.Isp, r.Base, r.Iva, r.Retencion,
-                    r.Centro, r.Area, r.RutaPdf, r.PdfExiste);
+                    r.Centro, r.Area, r.RutaPdf, r.PdfExiste, r.BaseLibro);
             }).ToList();
 
         var salud = new FuenteSaludAccess(bd);

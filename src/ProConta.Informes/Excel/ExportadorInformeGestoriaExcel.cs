@@ -10,7 +10,7 @@ namespace ProConta.Informes.Excel;
 
 /// <summary>
 /// Libro Excel del informe para la gestoría (informes/informe-gestoria e informes/excel), con el aspecto de la maqueta validada
-/// (InformeGestoria-2026-3T-maqueta.xlsx): Resumen, IVA 303, Prorrata, Controles, PyG, Situación, Ratios, Emitidas, Recibidas,
+/// (InformeGestoria-2026-3T-maqueta.xlsx): Resumen, IVA 303, Prorrata, Controles, Pasivo deudor, PyG, Situación, Ratios, Emitidas, Recibidas,
 /// Datos IVA, Datos PyG y Datos Situación. Las hojas IVA 303, Prorrata y Controles (y PyG y Situación) llevan fórmulas vivas
 /// sobre las tablas de datos, con un nombre definido por columna (IVA_Base, IVA_Trim…) en lugar de referencias estructuradas,
 /// para que se lean solas y para que cualquier motor de cálculo las entienda; dan lo mismo que el programa. ClosedXML no crea
@@ -21,13 +21,13 @@ public static class ExportadorInformeGestoriaExcel
     public const string FormatoImporte = "#,##0.00;[Red]-#,##0.00;\"–\"";
     public const string FormatoEuros = "#,##0.00 €;[Red]-#,##0.00 €";
 
-    public const string HojaResumen = "Resumen", HojaIva = "IVA 303", HojaProrrata = "Prorrata", HojaControles = "Controles", HojaPyG = "PyG",
+    public const string HojaResumen = "Resumen", HojaIva = "IVA 303", HojaProrrata = "Prorrata", HojaControles = "Controles", HojaPasivoDeudor = "Pasivo deudor", HojaPyG = "PyG",
         HojaSituacion = "Situación", HojaTDPyG = "TDPyG", HojaTDSituacion = "TDSituación", HojaRatios = "Ratios", HojaEmitidas = "Emitidas", HojaRecibidas = "Recibidas", HojaDatosIva = "Datos IVA",
         HojaDatosPyG = "Datos PyG", HojaDatosSituacion = "Datos Situación";
 
     /// <summary>Hojas del libro, en orden.</summary>
     public static readonly IReadOnlyList<string> Hojas =
-        [HojaResumen, HojaIva, HojaProrrata, HojaControles, HojaPyG, HojaSituacion, HojaTDPyG, HojaTDSituacion, HojaRatios, HojaEmitidas, HojaRecibidas, HojaDatosIva, HojaDatosPyG, HojaDatosSituacion];
+        [HojaResumen, HojaIva, HojaProrrata, HojaControles, HojaPasivoDeudor, HojaPyG, HojaSituacion, HojaTDPyG, HojaTDSituacion, HojaRatios, HojaEmitidas, HojaRecibidas, HojaDatosIva, HojaDatosPyG, HojaDatosSituacion];
 
     /// <summary>Columnas de la tabla «tIVA» de la hoja «Datos IVA».</summary>
     public static readonly IReadOnlyList<string> ColumnasIva =
@@ -63,6 +63,7 @@ public static class ExportadorInformeGestoriaExcel
         DatosSituacion(libro, inf.Situacion);
         Emitidas(libro, inf);
         Recibidas(libro, inf);
+        PasivoDeudor(libro, inf);
         Iva303(libro, inf, mapa);
         Prorrata(libro, inf, mapa);
         Controles(libro, inf, mapa);
@@ -325,7 +326,7 @@ public static class ExportadorInformeGestoriaExcel
     private static void Recibidas(XLWorkbook libro, InformeGestoria inf)
     {
         var ws = libro.Worksheet(HojaRecibidas);
-        string[] cols = ["Fecha", "Trim", "Asiento", "NIF", "Proveedor", "Factura", "Operación", "ISP", "Base", "IVA", "Retención", "Centro", "Área", "Documento"];
+        string[] cols = ["Fecha", "Trim", "Asiento", "NIF", "Proveedor", "Factura", "Operación", "ISP", "Base", "IVA", "Retención", "Base libro", "Centro", "Área", "Documento"];
         var f = 1;
         foreach (var r in inf.Recibidas)
         {
@@ -341,9 +342,10 @@ public static class ExportadorInformeGestoriaExcel
             ws.Cell(f, 9).Value = r.Base;
             ws.Cell(f, 10).Value = r.Iva;
             ws.Cell(f, 11).Value = r.Retencion;
-            ws.Cell(f, 12).Value = r.Centro ?? "";
-            ws.Cell(f, 13).Value = r.Area ?? "";
-            var doc = ws.Cell(f, 14);
+            ws.Cell(f, 12).Value = r.BaseEnLibro;
+            ws.Cell(f, 13).Value = r.Centro ?? "";
+            ws.Cell(f, 14).Value = r.Area ?? "";
+            var doc = ws.Cell(f, 15);
             doc.Value = r.RutaPdf ?? "";
             if (r.PdfExiste && r.RutaPdf is { } ruta && Uri.TryCreate(ruta, UriKind.Absolute, out var uri))
             {
@@ -354,11 +356,42 @@ public static class ExportadorInformeGestoriaExcel
         }
         Tabla(ws, "tRecibidas", cols, f);
         ws.Column(1).Style.NumberFormat.Format = "dd/mm/yyyy";
-        ws.Columns(9, 11).Style.NumberFormat.Format = FormatoImporte;
+        ws.Columns(9, 12).Style.NumberFormat.Format = FormatoImporte;
         var ultima = Math.Max(2, f);
         Nombre(libro, ws, N.RecTrim, 2, ultima);
         Nombre(libro, ws, N.RecBase, 9, ultima);
-        Anchos(ws, [11, 6, 9, 13, 30, 20, 15, 6, 12, 11, 11, 28, 18, 60]);
+        Nombre(libro, ws, N.RecBaseLibro, 12, ultima);
+        ws.Cell(1, 12).CreateComment().AddText("Base que la factura lleva al libro de soportado: 0 en los tickets sin nuestro NIF y en las de IVA de otro país; con la del DUA en los despachos de aduanas.");
+        Anchos(ws, [11, 6, 9, 13, 30, 20, 15, 6, 12, 11, 11, 12, 28, 18, 60]);
+    }
+
+    /// <summary>
+    /// Hoja «Pasivo deudor»: todas las subcuentas del pasivo corriente con saldo deudor a fin de trimestre (el control «Pasivo corriente
+    /// con saldo deudor» solo cabe con las primeras en su nota y enlaza aquí), de más a menos deudora.
+    /// </summary>
+    private static void PasivoDeudor(XLWorkbook libro, InformeGestoria inf)
+    {
+        var ws = libro.Worksheet(HojaPasivoDeudor);
+        string[] cols = ["Subcuenta", "Partida del balance", "Saldo"];
+        var deudoras = ControlesGestoria.PasivoDeudor(inf) ?? [];
+        var f = 1;
+        foreach (var d in deudoras)
+        {
+            f++;
+            ws.Cell(f, 1).Value = d.Subcuenta;
+            ws.Cell(f, 2).Value = d.Partida;
+            ws.Cell(f, 3).Value = d.Saldo;
+        }
+        Tabla(ws, "tPasivoDeudor", cols, f);
+        ws.Column(3).Style.NumberFormat.Format = FormatoImporte;
+        var ultima = Math.Max(2, f);
+        Nombre(libro, ws, N.PasSaldo, 3, ultima);
+        if (deudoras.Count == 0) Nota(ws.Cell(2, 1), $"Ninguna subcuenta del pasivo corriente tiene saldo deudor a {inf.FinTrimestre:dd/MM/yyyy}.");
+        var volver = ws.Cell(1, 5);
+        volver.Value = $"← Controles · saldos a {inf.FinTrimestre:dd/MM/yyyy}; ábrelas en Contabilidad › Mayor";
+        volver.SetHyperlink(new XLHyperlink($"'{HojaControles}'!A1"));
+        volver.Style.Font.SetFontColor(Enlace).Font.SetUnderline();
+        Anchos(ws, [50, 50, 14, 3, 60]);
     }
 
     // ---------- IVA 303 ----------
@@ -665,6 +698,13 @@ public static class ExportadorInformeGestoriaExcel
             ws.Cell(f, 7).Style.Font.SetBold().Font.SetFontColor(XLColor.White).Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
             ws.Cell(f, 9).Value = c.Nota;
             ws.Cell(f, 9).Style.Font.SetFontColor(Gris).Alignment.SetWrapText();
+            if (c.HojaDetalle is { } detalle && c.Estado != EstadoControl.OK)
+            {
+                // La nota solo cabe con las primeras: enlaza a la hoja con el detalle completo.
+                if (!c.Nota.Contains($"«{detalle}»", StringComparison.Ordinal)) ws.Cell(f, 9).Value = c.Nota + $" Detalle en la hoja «{detalle}».";
+                ws.Cell(f, 9).SetHyperlink(new XLHyperlink($"'{detalle}'!A1"));
+                ws.Cell(f, 9).Style.Font.SetFontColor(Enlace).Font.SetUnderline();
+            }
         }
         mapa.PrimeraControl = 6;
         mapa.UltimaControl = Math.Max(6, f);
@@ -913,7 +953,7 @@ public static class ExportadorInformeGestoriaExcel
         Seccion(ws, 9, 9, 11, "Contenido");
         (string Hoja, string Texto)[] indice =
         [
-            (HojaIva, "Liquidación por trimestres"), (HojaProrrata, "Porcentajes y regularización"), (HojaControles, "Avisos antes de presentar"),
+            (HojaIva, "Liquidación por trimestres"), (HojaProrrata, "Porcentajes y regularización"), (HojaControles, "Avisos antes de presentar"), (HojaPasivoDeudor, "Pasivo corriente con saldo deudor"),
             (HojaPyG, "Pérdidas y ganancias por actividad"), (HojaSituacion, "Balance de situación"),
             (HojaTDPyG, "Tabla dinámica de pérdidas y ganancias"), (HojaTDSituacion, "Tabla dinámica del balance por meses"), (HojaRatios, "Ratios con semáforo"),
             (HojaEmitidas, "Facturas emitidas"), (HojaRecibidas, "Facturas recibidas"), (HojaDatosIva, "Líneas de IVA, una por desglose"),
