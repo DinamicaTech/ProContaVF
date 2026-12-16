@@ -220,7 +220,7 @@ public sealed class Servicio303(IBaseDatos bd, ServicioPresentacionAeat presenta
                 "SELECT c.NumeroFactura FROM FacturasCompra AS c INNER JOIN Asientos AS a ON c.IdAsientoContable = a.IdAsiento WHERE c.IdSociedadEjercicio = ? AND a.EstadoAsiento = 1 " +
                 "AND a.FechaContable >= ? AND a.FechaContable <= ? AND NOT EXISTS (SELECT r.IdIVASoportado FROM IVASoportado AS r WHERE r.IdAsiento = a.IdAsiento) " +
                 // Las de 0 € llevan un asiento de importe cero y no van al libro (compras/factura-compra/contabilizacion 2026-12-16).
-                "AND EXISTS (SELECT p.IdApunte FROM Apuntes AS p WHERE p.IdAsiento = a.IdAsiento AND (p.Debe <> 0 OR p.Haber <> 0))" + sinLibro,
+                "AND EXISTS (SELECT p.IdApunte FROM Apuntes AS p WHERE p.IdAsiento = a.IdAsiento AND (p.ImporteDebe <> 0 OR p.ImporteHaber <> 0))" + sinLibro,
                 f => (f.Texto("NumeroFactura") ?? "").Trim(), ctx.IdSociedadEjercicio, desde, hasta)
             : [];
         var r = new List<string>();
