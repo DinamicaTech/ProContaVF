@@ -57,6 +57,10 @@ public sealed record AccionesInicio(
     public Func<Task<ResumenRevisionesInicio>>? LeerRevisionesRenta { get; init; }
     /// <summary>Ventas › Impuesto turístico en el semestre que empieza en el mes «yyyy-MM» (null: el que toca) (facturacion/reservas/impuesto-turistico).</summary>
     public Action<string?>? AbrirImpuestoTuristico { get; init; }
+    /// <summary>Abre una tarea de la agenda para verla o cambiarla (docs/tareas.md).</summary>
+    public Action<ProConta.Tareas.Tarea>? AbrirTarea { get; init; }
+    /// <summary>Menú contextual de una tarea de la agenda: marcarla como hecha, aplazarla, abrirla…</summary>
+    public Func<ProConta.Tareas.Tarea, System.Windows.Controls.ContextMenu?>? MenuTarea { get; init; }
 }
 
 /// <summary>Lo que enseña la tarjeta «Revisiones de renta IPC/IRAV»: cuántas por avisar y una línea por cada una (cliente, revisión y plazo).</summary>
@@ -157,7 +161,7 @@ public sealed class InicioVM : ModeloVista
         new("ingresos", "Ingresos y gastos", "Ingresos y gastos de cada mes del ejercicio"),
         new("cobros", "Pendiente de cobro", "Lo que deben los clientes, por antigüedad, y los 5 clientes con más saldo"),
         new("gastos", "Gastos por naturaleza", "Gasto acumulado por cuenta de 3 dígitos, con el ejercicio comparado"),
-        new("agenda", "Agenda", "Próximos vencimientos en orden de fecha (90 días): plazos del 303 y del 390, cambios de tipo de IVA, crear el ejercicio y facturas programadas"),
+        new("agenda", "Agenda", "Próximos vencimientos en orden de fecha (90 días): tareas en plazo de aviso, plazos del 303 y del 390, cambios de tipo de IVA, crear el ejercicio y facturas programadas"),
         new("ocupacion", "Ocupación turística", "Noches ocupadas entre noches disponibles por mes y por alojamiento, frente al ejercicio comparado. Solo aparece si la sociedad tiene reservas"),
         new("salud", "Salud de la contabilidad", "Tareas con plazo, avisos de cosas a corregir, estado de los periodos y comprobaciones, con «Lo más urgente» arriba"),
     ];

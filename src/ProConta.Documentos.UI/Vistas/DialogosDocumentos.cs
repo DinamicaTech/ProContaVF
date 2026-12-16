@@ -80,6 +80,55 @@ public sealed class DialogosDocumentos(Func<Window?> propietario) : IDialogosDoc
         return d.ShowDialog() == true ? filas.Where(f => f.Elegido).Select(f => f.Documento.IdDocumento).ToList() : null;
     }
 
+    public EleccionDocumento? ElegirUno(string titulo, string explicacion, IReadOnlyList<DocumentoListado> documentos)
+    {
+        // Se abre desde otra ventana (la de la tarea): va encima de la que está activa.
+        var activa = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? propietario();
+        var d = new DialogoProConta { Title = titulo, Owner = activa, Width = 680, Height = 520, Redimensionable = true };
+        var panel = new DockPanel();
+        var ayuda = new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+        DockPanel.SetDock(ayuda, Dock.Top);
+        panel.Children.Add(ayuda);
+        var buscar = new TextBox { Margin = new Thickness(0, 0, 0, 8), ToolTip = "Escribe parte del título, el tipo o un vínculo para filtrar la lista" };
+        DockPanel.SetDock(buscar, Dock.Top);
+        panel.Children.Add(buscar);
+        var filas = documentos.Select(x => new FilaElegible(x)).ToList();
+        var lista = new ListBox { ToolTip = "Doble clic o Intro: elige el documento" };
+        lista.ItemTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+            "<TextBlock><Run Text='{Binding Texto, Mode=OneWay}' /><Run Text='  ' /><Run Text='{Binding Detalle, Mode=OneWay}' Foreground='Gray' /></TextBlock>" +
+            "</DataTemplate>");
+        panel.Children.Add(lista);
+        d.Content = panel;
+
+        EleccionDocumento? elegido = null;
+        var aceptar = new Button { Content = "Elegir", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Elige el documento seleccionado" };
+        var anadir = new Button { Content = "Añadir un fichero…", Margin = new Thickness(8, 0, 0, 0), ToolTip = "Para uno que aún no está en el gestor documental: lo copia a Documentos › Por clasificar y lo elige" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin elegir nada" };
+        void Aceptar()
+        {
+            if (lista.SelectedItem is not FilaElegible f) return;
+            elegido = new EleccionDocumento(f.Documento);
+            d.DialogResult = true;
+        }
+        void Filtrar()
+        {
+            var q = ServicioDocumentos.Palabras(buscar.Text);
+            lista.ItemsSource = q.Count == 0 ? filas : filas.Where(f => q.All(p => string.Join(' ', ServicioDocumentos.Palabras(f.Texto + " " + f.Detalle)).Contains(p))).ToList();
+            if (lista.Items.Count > 0) lista.SelectedIndex = 0;
+            aceptar.IsEnabled = lista.Items.Count > 0;
+        }
+        Filtrar();
+        buscar.TextChanged += (_, _) => Filtrar();
+        aceptar.Click += (_, _) => Aceptar();
+        lista.MouseDoubleClick += (_, e) => { if ((e.OriginalSource as FrameworkElement)?.DataContext is FilaElegible || e.OriginalSource is System.Windows.Documents.Run) Aceptar(); };
+        anadir.Click += (_, _) => { elegido = new EleccionDocumento(null, Anadir: true); d.DialogResult = true; };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, anadir, aceptar } };
+        d.Loaded += (_, _) => buscar.Focus();
+        return d.ShowDialog() == true ? elegido : null;
+    }
+
     private sealed class FilaElegible(DocumentoListado documento)
     {
         public DocumentoListado Documento { get; } = documento;

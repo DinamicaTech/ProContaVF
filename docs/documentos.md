@@ -30,6 +30,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-12-03 14:26 · Mensajes de error del área revisados (usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida, rama claude/project-thread-qrxf8s, pendiente de validar): Abrir, guardar, mover y la vista previa dicen causa según el fallo (sin permiso, fichero abierto, carpeta no disponible, WebView2) y qué hacer; las pantallas del gestor enseñan los errores con el aviso común. Solo cambian los textos y cómo se enseñan; sin cambio de esquema ni de comportamiento.
 - 2026-12-04 10:05 · Tipo de entidad «Reparto de dividendos» (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05): el acta del reparto se vincula a él; la bandeja propone ese vínculo por la fecha del acta y, si el reparto ya tiene acta, la guarda como su versión «Firmada». Hecho, pendiente de validar.
 - 2026-12-13 20:50 · Tipo de documento «Certificado» (CERTIFICADO), carpeta «<año>\Certificados»: los certificados para terceros los guarda contabilidad/modelos-tributarios/certificados por `GuardarAsync`, vinculados al tercero, al ejercicio y a la empresa; volver a generarlos crea una versión nueva.
+- 2026-12-15 23:35 · Una tarea (tareas) puede enlazar un documento: se elige en un buscador de los documentos de la sociedad que también permite añadir un fichero nuevo, y se abre desde la tarea. Eliminar el documento deja la tarea sin él.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 21 RF-DOC-01..07: tabla base, rutas relativas, vínculos, versiones, almacén
@@ -67,6 +68,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-12-04 10:05 · Derived from contabilidad/procesos/aplicacion-resultado: tipo de entidad nuevo «Reparto de dividendos» (REPARTO_DIVIDENDOS, Id = IdRepartoDividendos) en los vínculos, en el buscador de «Vincular a…» y en las etiquetas; la bandeja propone vincular un acta al reparto de su fecha (como versión «Firmada» si el reparto ya tiene acta).
 - 2026-12-12 10:05 · Derived from compras/pantallas: cuando Compras mueve un PDF o renombra su carpeta («Cambiar carpeta…», «Cambiar nombre de carpeta…»), las versiones de documento que apuntan a esos ficheros pasan a la ruta nueva en la misma transacción (`ServicioDocumentos.ReubicarFicherosAsync`).
 - 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: tipo de documento «Certificado», guardado en Documentos › año › Certificados y vinculado al tercero y al ejercicio.
+- 2026-12-15 23:35 · Derived from tareas: elegir un documento, o añadir uno, desde una tarea y abrirlo desde ella.
 
 ## Hand-over
 - 2026-12-04 10:45 · Hecho, pendiente de validar (rama claude/project-thread-ebvdid, esquema 98): tipo REPARTO_DIVIDENDOS en `TiposEntidad` y `Vinculo.Reparto`, buscador de «Vincular a…», `LectorPropuestas` (acta → reparto de su fecha) y `ServicioDocumentos` (ActasDeRepartosAsync; al archivar un acta de un reparto que ya tiene acta, versión «Firmada»). Pruebas en `LectorPropuestasTests` y `DividendosPagosACuentaAccessTests`.

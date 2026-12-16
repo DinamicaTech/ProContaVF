@@ -63,7 +63,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("CargosSociedad", "IdTercero", "Terceros"), ("ContactosLibresTercero", "IdTercero", "Terceros"), ("DatosContacto", "IdTercero", "Terceros"),
         ("DomiciliosTercero", "IdTercero", "Terceros"), ("PerfilesTerceros", "IdTercero", "Terceros"), ("MapasOrigenTerceros", "IdTercero", "Terceros"),
         ("HistorialTerceros", "IdTercero", "Terceros"), ("RelacionesContactos", "IdTerceroOrganizacion", "Terceros"),
-        ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"),
+        ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"), ("Tareas", "IdTercero", "Terceros"),
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
@@ -181,6 +181,14 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             usos.Add(new UsoTercero(texto, documentos));
             impedimentos.Add($"Tiene {texto} en el gestor documental.");
             peso += documentos;
+        }
+        var tareas = await N(s, "SELECT COUNT(*) FROM Tareas WHERE IdTercero = ?", id);
+        if (tareas > 0)
+        {
+            var texto = Plural(tareas, "tarea vinculada", "tareas vinculadas");
+            usos.Add(new UsoTercero(texto, tareas));
+            impedimentos.Add($"Tiene {texto}: elimínalas o quítales el vínculo en la pestaña Tareas de su ficha.");
+            peso += tareas;
         }
         var diag = new DiagnosticoTercero(id, t.Nombre, t.Nif, t.Activo, usos, impedimentos, peso);
         return (diag, roles, subcuentas);
@@ -478,6 +486,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
         await s.EjecutarAsync("UPDATE CargosSociedad SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await PasarContratosAsync(s, buena, rep);
+        await s.EjecutarAsync("UPDATE Tareas SET IdTercero = ?, Version = Version + 1 WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasOrigenTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'PERSONA' AND IdDestino = ?", buena, rep);
         var documentos = (await s.ConsultarAsync("SELECT IdDocumento FROM DocumentosVinculos WHERE TipoEntidad = 'TERCERO' AND IdEntidad = ?", f => f.Entero("IdDocumento"), buena)).ToHashSet();

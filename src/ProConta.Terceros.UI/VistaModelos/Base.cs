@@ -98,8 +98,8 @@ public sealed record EdicionMandatoSepa(string Referencia, DateTime? FechaFirma,
 /// <summary>Diálogos que piden una decisión al operador (en pruebas se sustituyen por respuestas fijas).</summary>
 public interface IDialogos : IDialogosBase
 {
-    /// <summary>Buscador de terceros en una ventana modal; null si se cancela.</summary>
-    TerceroEncontrado? ElegirTercero(string titulo, string explicacion, FiltroTerceros filtro);
+    /// <summary>Ventana común «Buscar tercero»; null si se cancela.</summary>
+    TerceroEncontrado? ElegirTercero(PeticionTercero peticion);
 
     /// <summary>Pide nombre y descripción de un perfil nuevo; null si se cancela.</summary>
     (string Nombre, string? Descripcion)? PedirPerfilNuevo(string? nombrePropuesto);

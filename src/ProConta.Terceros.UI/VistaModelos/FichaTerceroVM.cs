@@ -188,6 +188,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         Estado = EstadoVista.Contenido;
         _ = ActualizarNominasAsync();
         ActualizarDocumentos();
+        ActualizarTareas();
         OlvidarVentasYCompras();
         if (PestanaActiva == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
         if (PestanaActiva == (int)PestanaFicha.Cobros) _ = ActualizarCobrosAsync();
@@ -263,6 +264,22 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         try { _documentos = crear(T.IdTercero, string.IsNullOrWhiteSpace(T.NombreCalculado()) ? $"Tercero {T.IdTercero}" : T.NombreCalculado()); }
         catch { _documentos = null; }
         Avisar(nameof(PanelDocumentos), nameof(HayDocumentos));
+    }
+
+    // ---------- pestaña Tareas (tareas 2026-12-15): los recordatorios vinculados a este tercero ----------
+    private System.Windows.FrameworkElement? _tareas;
+    private int _tareasDe;
+
+    /// <summary>Contenido de la pestaña Tareas; null en una ficha nueva.</summary>
+    public System.Windows.FrameworkElement? PanelTareas => _tareas;
+    public bool HayTareas => _tareas is not null;
+
+    private void ActualizarTareas()
+    {
+        if (_modulo?.TareasEmbebidas is not { } crear || T.EsNuevo || T.IdTercero == _tareasDe) return;
+        _tareasDe = T.IdTercero;
+        _tareas = crear(T.IdTercero, string.IsNullOrWhiteSpace(T.NombreCalculado()) ? $"Tercero {T.IdTercero}" : T.NombreCalculado());
+        Avisar(nameof(PanelTareas), nameof(HayTareas));
     }
 
     // ---------- pestaña Nóminas (nominas/pantallas): solo si el tercero es empleado de la sociedad activa ----------
@@ -986,12 +1003,13 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private void Vincular(bool comoOrganizacion)
     {
-        var elegido = Dialogos.ElegirTercero(
-            comoOrganizacion ? "Vincular una persona de contacto" : "Vincular a una organización",
-            comoOrganizacion
+        var elegido = Dialogos.ElegirTercero(new PeticionTercero(comoOrganizacion ? "Vincular una persona de contacto" : "Vincular a una organización")
+        {
+            Explicacion = comoOrganizacion
                 ? $"Elige la persona que es contacto de {NombreCabecera}. Si aún no tiene el rol Contacto, se lo doy al guardar."
                 : $"Elige la organización de la que {NombreCabecera} es contacto. Al guardar, esta ficha recibe el rol Contacto si no lo tiene.",
-            new FiltroTerceros(Tipo: comoOrganizacion ? TipoPersona.Fisica : null));
+            Filtro = new FiltroTerceros(Tipo: comoOrganizacion ? TipoPersona.Fisica : null), Admite = t => t.IdTercero != T.IdTercero,
+        });
         if (elegido is null) return;
         if (elegido.IdTercero == T.IdTercero && !T.EsNuevo)
         {
@@ -1615,7 +1633,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         Avisar(nameof(Marcas), nameof(Cabeceras));
     }
 
-    private static readonly string[] _nombresPestanas = ["Identidad", "Contacto", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Historial"];
+    private static readonly string[] _nombresPestanas = ["Identidad", "Contacto", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Tareas", "Historial"];
 
     /// <summary>Título, número (perfiles, movimientos) y marca de cada pestaña.</summary>
     public IReadOnlyList<CabeceraPestana> Cabeceras

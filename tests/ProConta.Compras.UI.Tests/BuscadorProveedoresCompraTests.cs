@@ -22,20 +22,6 @@ public sealed class BuscadorProveedoresCompraTests
         new(f ?? SinProveedor(), [Electrica, Gestoria, GestoriaGemela], [new("6000000 · Compras", "6000000")], [], [], false,
             formasPago: [(3, "Transferencia"), (4, "Recibo domiciliado")]) { ElegirProveedor = elegir };
 
-    [Theory]
-    [InlineData("electrica", 1)]          // sin acento ni mayúsculas
-    [InlineData("luz facil", 1)]          // nombre comercial, varias palabras
-    [InlineData("gestoria norte", 3)]     // todas las palabras
-    [InlineData("b-22222222", 3)]         // NIF con guion: los dos de ese NIF, por nombre («NORTE» antes)
-    [InlineData("ESA11111111", 1)]        // NIF con el prefijo ES (compras/pantallas 2026-12-12)
-    public void Filtra_por_razon_social_nombre_comercial_o_nif(string texto, int primero)
-    {
-        var r = BuscadorProveedoresCompra.Filtrar([Electrica, Gestoria, GestoriaGemela], texto);
-        Assert.Equal(primero, r[0].IdProveedor);
-        Assert.Empty(BuscadorProveedoresCompra.Filtrar([Electrica, Gestoria], "fontanería"));
-        Assert.Equal(3, BuscadorProveedoresCompra.Filtrar([GestoriaGemela, Electrica, Gestoria], "").Count);
-    }
-
     [Fact]
     public async Task Elegir_un_proveedor_pone_su_nif_su_nombre_y_su_forma_de_pago()
     {

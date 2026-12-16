@@ -49,6 +49,7 @@ public partial class VentanaPrincipal
         .. ProConta.Inicio.UI.Atajos.OperativasSinTecla.Todas,
         .. ProConta.Nominas.UI.Atajos.OperativasSinTecla.Todas,
         .. ProConta.Norma43.UI.Atajos.OperativasSinTecla.Todas,
+        .. ProConta.Tareas.UI.Atajos.OperativasSinTecla.Todas,
         .. ProConta.Terceros.UI.Atajos.OperativasSinTecla.Todas,
     ];
 

@@ -141,12 +141,12 @@ public static class MigracionesTerceros
     /// se trasladan (se quedan en la ficha antigua, que la pantalla sigue mostrando).
     /// </summary>
     /// <summary>
-    /// Corrección de los NIF sin letra de control y de la marca del 347 de las ventas con retención (esquema 122; terceros/tercero y
+    /// Corrección de los NIF sin letra de control y de la marca del 347 de las ventas con retención (esquema 123; terceros/tercero y
     /// contabilidad/modelos-tributarios/modelo-347, propietario 2026-12-15 20:12 y 20:16). Solo cambia datos; el detalle, en
     /// <see cref="CorreccionNifLetra"/>.
     /// </summary>
     public static Migracion NifConLetra { get; } = new(
-        "20261215_2100_NIF_CON_LETRA", 261215210,
+        "20261216_0745_NIF_CON_LETRA", 261216075,
         "NIF con letra de control: los DNI y NIE españoles sin letra de las fichas de terceros, de los libros de IVA de 2026 y de las facturas de venta de 2026 " +
         "reciben su letra (o el NIF de la ficha si el del libro no vale) y las ventas de 2026 con retención pasan a incluirse en el 347.",
         "terceros/tercero",

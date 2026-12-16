@@ -40,6 +40,24 @@ public partial class PantallaInicio : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Solo las tareas tienen menú: el resto de la agenda es de lectura. El clic derecho selecciona antes la entrada.</summary>
+    private void ListaAgenda_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        var conRaton = e.CursorLeft >= 0;
+        if (conRaton)
+        {
+            var d = e.OriginalSource as DependencyObject;
+            while (d is not null and not ListBoxItem) d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            if (d is not ListBoxItem fila) return;
+            fila.IsSelected = true;
+        }
+        if (ListaAgenda.SelectedItem is not EntradaAgendaVM { Tarea: { } tarea } || (DataContext as InicioVM)?.Fase4?.MenuTarea(tarea) is not { } menu) return;
+        menu.PlacementTarget = ListaAgenda;
+        menu.Placement = conRaton ? PlacementMode.MousePoint : PlacementMode.Center;
+        menu.IsOpen = true;
+    }
+
     private void AbrirAgenda()
     {
         if (ListaAgenda.SelectedItem is EntradaAgendaVM { Abrir: { } abrir } && abrir.CanExecute(null)) abrir.Execute(null);

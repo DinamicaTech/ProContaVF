@@ -1077,9 +1077,20 @@
           </Grid>
         </TabItem>
 
+        <!-- ===================== Tareas (tareas 2026-12-15) ===================== -->
+        <TabItem ToolTip="Tareas y recordatorios del tercero: avisan en la agenda de Inicio con la antelación de cada una">
+          <TabItem.Header><TextBlock Text="{Binding PanelTareas.DataContext.TituloPestana, FallbackValue=Tareas, TargetNullValue=Tareas}" /></TabItem.Header>
+          <Grid>
+            <ContentControl Content="{Binding PanelTareas}" FontWeight="Normal" Margin="12,10" Visibility="{Binding HayTareas, Converter={StaticResource Visible}}" />
+            <pc:VistaEstado Estado="Vacio" Titulo="Guarda primero la ficha"
+                            Mensaje="Las tareas se vinculan a un tercero ya guardado. Guarda la ficha y vuelve a esta pestaña para apuntarlas."
+                            Visibility="{Binding HayTareas, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          </Grid>
+        </TabItem>
+
         <!-- ===================== Historial ===================== -->
         <TabItem ToolTip="Cambios guardados de la ficha: fecha, operador, sección, campo, antes y después">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[11]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[12]}" /></TabItem.Header>
           <DockPanel Margin="0">
             <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
               <StackPanel Orientation="Horizontal">

@@ -167,19 +167,19 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     }
 
     /// <summary>Índice de la pestaña del apartado (para el TabControl).</summary>
-    public int IndiceApartado { get => (int)_apartado; set => Apartado = (ApartadoFicha)Math.Clamp(value, 0, (int)ApartadoFicha.Documentos); }
+    public int IndiceApartado { get => (int)_apartado; set => Apartado = (ApartadoFicha)Math.Clamp(value, 0, (int)ApartadoFicha.Tareas); }
 
     /// <summary>Apartados de los activos financieros (los cuatro primeros).</summary>
     private static bool EsDeFinanciero(ApartadoFicha a) => a is ApartadoFicha.Cotizacion or ApartadoFicha.Lotes or ApartadoFicha.Operaciones or ApartadoFicha.Proyeccion;
 
     /// <summary>
-    /// El apartado que se puede ver: un ajeno solo tiene Datos y Documentos; los apartados financieros solo están en los activos financieros, que no tienen
+    /// El apartado que se puede ver: un ajeno solo tiene Datos, Documentos y Tareas; los apartados financieros solo están en los activos financieros, que no tienen
     /// Cuenta de resultados, Facturas, Ventas ni Amortización; sin cotizaciones no hay Cotización ni Proyección.
     /// </summary>
     private ApartadoFicha Normalizar(ApartadoFicha a)
     {
         if (_ficha is null) return a;
-        if (_ficha.Datos.EsAjeno) return a == ApartadoFicha.Documentos ? a : ApartadoFicha.Datos;
+        if (_ficha.Datos.EsAjeno) return a is ApartadoFicha.Documentos or ApartadoFicha.Tareas ? a : ApartadoFicha.Datos;
         if (!EsFinanciero) return EsDeFinanciero(a) ? ApartadoFicha.Datos : a;
         if (a is ApartadoFicha.CuentaResultados or ApartadoFicha.Facturas or ApartadoFicha.Ventas or ApartadoFicha.Amortizacion) a = ApartadoFicha.Cotizacion;
         if (a is ApartadoFicha.Cotizacion or ApartadoFicha.Proyeccion && _analisis is { Cotiza: false }) a = ApartadoFicha.Lotes;
@@ -193,6 +193,11 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     public object? PanelDocumentos => _documentos;
     public bool HayDocumentos => _modulo.Contexto.CrearPanelDocumentos is not null;
     public bool EnDatos => _apartado == ApartadoFicha.Datos;
+
+    // ---------- apartado Tareas (tareas 2026-12-15): se crea al abrir la ficha, para que la pestaña lleve cuántas hay pendientes ----------
+    private System.Windows.FrameworkElement? _tareas;
+    public System.Windows.FrameworkElement? PanelTareas => _tareas;
+    public bool HayTareas => _modulo.Contexto.CrearPanelTareas is not null;
 
     // ---------- cabecera ----------
     public string Nombre => _ficha?.Datos.Nombre ?? "";
@@ -229,6 +234,11 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             }
             if (EsFinanciero) await CargarAnalisisAsync(conRed: false);
             Estado = EstadoVista.Contenido;
+            if (_tareas is null && _modulo.Contexto.CrearPanelTareas is { } crearTareas)
+            {
+                _tareas = crearTareas(IdActivo, Nombre.Length > 0 ? Nombre : $"Activo {IdActivo}");
+                Avisar(nameof(PanelTareas));
+            }
             await IndicadoresAsync();
             _apartado = Normalizar(_apartadoInicial is null && _primeraCarga ? (EsFinanciero ? ApartadoFicha.Cotizacion : ApartadoFicha.Datos) : _apartado);
             _primeraCarga = false;

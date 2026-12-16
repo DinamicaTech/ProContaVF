@@ -113,6 +113,7 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 13:27 · Cuenta de gasto obligatoria para estar lista (propietario 13:26, OK 13:27): sin cuenta de gasto la factura sale «Por revisar» con la «!» y «falta cuenta de gasto» en su ayuda y en los avisos de la ficha; no se exporta sin ella.
 - 2026-12-12 13:27 · Columnas «Cuenta de gasto» (código, con el nombre en la ayuda), «Centro de coste» (código · nombre) y «Abreviado» en la lista de Facturas recibidas (propietario 13:26, OK 13:27), visibles de fábrica, tras «Total».
 - 2026-12-12 14:31 · Validado por el propietario: posibles duplicadas (PR #350 y #356), columna «Registro», cambios sin efecto fiscal en contabilizadas, progreso de «Buscar PDF nuevos» y su botón en la cabecera, avisos de importes ya revisados (PR #358), PDF con signos distintos por revisar, «!» sin cuenta de gasto y columnas Cuenta de gasto, Centro de coste y Abreviado (PR #360).
+- 2026-12-15 23:35 · El buscador de proveedores de Facturas recibidas (2026-11-25 11:45) abre la ventana común «Buscar tercero» (terceros/pantallas) en lugar de la suya: mismas formas de abrirla, solo los proveedores de la empresa, y el resto de la ficha se rellena igual que antes.
 - 2026-12-15 20:40 · Factura recibida: al salir del campo NIF, un DNI o NIE sin letra la recibe (terceros/tercero 2026-12-15 20:40), salvo que ya haya un proveedor con ese número tal cual (un IVA extranjero de 8 cifras escrito sin el prefijo de su país). Aquí no hay país ni tipo de identificación antes de elegir el proveedor: esa es la regla prudente.
 
 ## Requirements
@@ -270,4 +271,5 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 13:26 · Y ya que estás tocando esa pantalla, si una factura no tiene cuenta de gasto vinculado, que aparezca como '!'.
 - 2026-12-12 13:26 · Y añadir las columnas:  Cuenta de Gasto, Centro de Coste y Abreviado,
 - 2026-12-12 14:31 · Validado
+- 2026-12-15 23:35 · Derived from tareas: el proveedor de la factura se elige en la ventana común «Buscar tercero».
 - 2026-12-15 20:40 · Derived from terceros/tercero: al salir del campo NIF de la factura recibida (y del alta del proveedor desde ella), la letra de control de un DNI o NIE que no la lleva.

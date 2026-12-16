@@ -17,6 +17,12 @@ public sealed record FilaOcupacionVM(string Alojamiento, string Noches, string O
 public sealed record EntradaAgendaVM(string Dia, string Texto, string? Importe, string Ayuda, bool PuedeAbrir, ICommand? Abrir, DateTime Fecha, decimal? ImporteValor)
 {
     public bool HayImporte => Importe is not null;
+
+    /// <summary>La tarea, si la entrada es una (docs/tareas.md): tiene su menú contextual y enseña su estado y a qué está vinculada.</summary>
+    public ProConta.Tareas.Tarea? Tarea { get; init; }
+    public string? EstadoTarea { get; init; }
+    public bool Vencida { get; init; }
+    public string? Vinculo => Tarea?.Vinculo?.Nombre;
 }
 
 /// <summary>
@@ -259,6 +265,7 @@ public sealed class BloquesFase4VM : ModeloVista
         Agenda.Clear();
         foreach (var e in entradas)
         {
+            if (e.Tarea is { } t) { Agenda.Add(EntradaTarea(e, t)); continue; }
             var accion = Accion(e.Destino);
             var dia = $"{DiasSemana[(int)e.Fecha.DayOfWeek]} {e.Fecha:dd/MM}";
             Agenda.Add(new EntradaAgendaVM(dia, e.Texto, e.Importe is decimal i ? CalendarioFiscal.Imp(i) : null,
@@ -267,8 +274,25 @@ public sealed class BloquesFase4VM : ModeloVista
         }
         var programadas = entradas.Where(e => e.Tipo == TipoAgenda.Programadas).Sum(e => e.Importe ?? 0);
         SinAgenda = entradas.Count == 0 ? $"Nada en los próximos {CalculoAgenda.Dias} días." : null;
-        TextoAgenda = $"próximos {CalculoAgenda.Dias} días" + (programadas != 0 ? $" · programadas {CalendarioFiscal.Imp(programadas)}" : "");
+        TextoAgenda = $"próximos {CalculoAgenda.Dias} días" + (programadas != 0 ? $" · programadas {CalendarioFiscal.Imp(programadas)}" : "") +
+            Agenda.Count(e => e.Vencida) switch { 0 => "", 1 => " · 1 tarea vencida", var n => $" · {n} tareas vencidas" };
     }
+
+    private EntradaAgendaVM EntradaTarea(EntradaAgenda e, ProConta.Tareas.Tarea t)
+    {
+        var hoy = _servicio.Hoy;
+        var vencida = t.Estado(hoy) == ProConta.Tareas.EstadoTarea.Vencida;
+        var abrir = _acciones.AbrirTarea;
+        return new EntradaAgendaVM($"{DiasSemana[(int)e.Fecha.DayOfWeek]} {e.Fecha:dd/MM}" + (e.Fecha.Year != hoy.Year ? $"/{e.Fecha:yy}" : ""), e.Texto, null,
+            $"{e.Fecha:dd/MM/yyyy}: {e.Detalle} Doble clic: abre la tarea. Clic derecho: marcarla como hecha o aplazarla.",
+            abrir is not null, abrir is null ? null : new ComandoDelegado(() => abrir(t)), e.Fecha, null)
+        {
+            Tarea = t, Vencida = vencida, EstadoTarea = (vencida ? "✕ " : "! ") + ProConta.Tareas.ReglasTareas.TextoEstado(t, hoy),
+        };
+    }
+
+    /// <summary>Menú contextual de una tarea de la agenda; null si no hay tareas en el programa.</summary>
+    internal System.Windows.Controls.ContextMenu? MenuTarea(ProConta.Tareas.Tarea t) => _acciones.MenuTarea?.Invoke(t);
 
     private Action? Accion(DestinoSalud d) => d.Pantalla switch
     {

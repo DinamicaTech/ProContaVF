@@ -21,6 +21,9 @@ public interface IFuenteBloques
     /// <summary>El aviso del impuesto turístico que toca presentar, si lo hay (facturacion/reservas/impuesto-turistico).</summary>
     Task<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?> ImpuestoTuristicoAsync(string idSociedad, CancellationToken c = default) =>
         Task.FromResult<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?>(null);
+
+    /// <summary>Tareas sin hacer que están vencidas o en su antelación de aviso ese día (docs/tareas.md).</summary>
+    Task<IReadOnlyList<ProConta.Tareas.Tarea>> TareasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) => Task.FromResult<IReadOnlyList<ProConta.Tareas.Tarea>>([]);
 }
 
 /// <summary>Lecturas de los bloques de la fase 4 en Access.</summary>
@@ -55,6 +58,9 @@ public sealed class FuenteBloquesAccess(IBaseDatos bd, ProConta.Seguridad.Permis
 
     public Task<ProConta.Facturacion.Ventas.AvisoImpuestoTuristico?> ImpuestoTuristicoAsync(string idSociedad, CancellationToken c = default) =>
         new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, autorizador).AvisoAsync(idSociedad);
+
+    public Task<IReadOnlyList<ProConta.Tareas.Tarea>> TareasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
+        new ProConta.Tareas.ServicioTareas(bd, "").AgendaAsync(idSociedad, hoy);
 }
 
 /// <summary>
@@ -91,7 +97,8 @@ public sealed class ServicioBloques(IFuenteBloques fuente, Func<DateTime>? hoy =
         var programadas = await fuente.ProgramadasAsync(idSociedad, dia.AddDays(CalculoAgenda.Dias), c).ConfigureAwait(false);
         var modelos = await fuente.ModelosAsync(idSociedad, c).ConfigureAwait(false);
         var turistico = await fuente.ImpuestoTuristicoAsync(idSociedad, c).ConfigureAwait(false);
-        return CalculoAgenda.Calcular(dia, ejercicios, programadas, null, modelos, turistico);
+        var tareas = await fuente.TareasAsync(idSociedad, dia, c).ConfigureAwait(false);
+        return CalculoAgenda.Calcular(dia, ejercicios, programadas, null, modelos, turistico, tareas);
     }
 
     /// <summary>La etiqueta del certificado de la empresa (se lee siempre de nuevo: es una consulta y una búsqueda en el almacén de Windows).</summary>

@@ -79,6 +79,9 @@ public sealed class ModuloTerceros
     /// </summary>
     public Func<int, string, object>? DocumentosEmbebidos { get; set; }
 
+    /// <summary>Pestaña Tareas (docs/tareas.md): crea el apartado de un tercero (su Id y su nombre), con su número en la pestaña. Lo conecta el contenedor.</summary>
+    public Func<int, string, System.Windows.FrameworkElement>? TareasEmbebidas { get; set; }
+
     /// <summary>
     /// Rol «Operador ProConta» de la ficha (seguridad/pantallas 2026-11-24): lo conecta el contenedor con el servicio de operadores y el
     /// operador de la sesión; null, la ficha no muestra el rol.

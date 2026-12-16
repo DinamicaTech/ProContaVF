@@ -5,7 +5,7 @@ using ProConta.Pruebas.Access;
 namespace ProConta.Datos.Tests;
 
 /// <summary>
-/// Corrección de los NIF sin letra y de la marca del 347 de las ventas con retención (esquema 122; terceros/tercero y modelo-347, propietario
+/// Corrección de los NIF sin letra y de la marca del 347 de las ventas con retención (esquema 123; terceros/tercero y modelo-347, propietario
 /// 2026-12-15 20:12 y 20:16). Todos los NIF son sintéticos (calculados), no de personas ni empresas reales.
 /// </summary>
 [Trait("Categoria", "Access")]

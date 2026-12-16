@@ -1,0 +1,31 @@
+<UserControl x:Class="ProConta.Tareas.UI.Vistas.VistaPanelTareas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui" FontWeight="Normal"
+             xmlns:v="clr-namespace:ProConta.Tareas.UI.Vistas">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Tareas.Nueva" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="Tareas.Hecha" Command="{Binding HechaCommand}" />
+    <pc:Atajo Id="Tareas.AplazarSemana" Command="{Binding AplazarSemanaCommand}" />
+    <pc:Atajo Id="Tareas.AplazarMes" Command="{Binding AplazarMesCommand}" />
+    <pc:Atajo Id="Tareas.AplazarFecha" Command="{Binding AplazarFechaCommand}" />
+    <pc:Atajo Id="Tareas.Pendiente" Command="{Binding PendienteCommand}" />
+    <pc:Atajo Id="Tareas.AbrirVinculo" Command="{Binding AbrirVinculoCommand}" />
+    <pc:Atajo Id="Tareas.AbrirDocumento" Command="{Binding AbrirDocumentoCommand}" />
+    <pc:Atajo Id="Tareas.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Tareas.Deshacer" Command="{Binding DeshacerCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel Margin="0,4,0,0">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <Button Content="Nueva tarea…" Style="{StaticResource Boton}" Command="{Binding NuevaCommand}" pc:Iconos.Icono="{StaticResource Icono.plus}"
+              ToolTip="{pc:Tecla Tareas.Nueva, Texto='Apunta una tarea ya vinculada a esta ficha'}" />
+      <CheckBox Content="{Binding TextoVerHechas}" IsChecked="{Binding VerHechas}" VerticalAlignment="Center" Margin="14,0,0,0"
+                Visibility="{Binding HayHechas, Converter={StaticResource Visible}}" ToolTip="Añade a la lista las tareas de esta ficha que ya están hechas" />
+    </StackPanel>
+    <v:VistaTablaTareas MinHeight="160" />
+  </DockPanel>
+</UserControl>

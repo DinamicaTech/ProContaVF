@@ -69,12 +69,11 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
     private CancellationTokenSource? _busqueda;
     private object? _vista;
 
-    public BuscadorTercerosVM(ServiciosTerceros servicios, ModuloTerceros? modulo, IDialogos? dialogos, bool modoSeleccion = false, FiltroTerceros? filtro = null)
+    public BuscadorTercerosVM(ServiciosTerceros servicios, ModuloTerceros? modulo, IDialogos? dialogos)
     {
         _s = servicios;
         _modulo = modulo;
         _dialogos = dialogos;
-        ModoSeleccion = modoSeleccion;
         Tipos =
         [
             new(this, "todos", "Todos", "Todos los tipos de persona"),
@@ -82,12 +81,6 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
             new(this, "juridica", "Empresas", "Solo personas jurídicas (sociedades)"),
             new(this, "entidad", "Entidades", "Solo entidades sin personalidad (comunidades, asociaciones…)"),
         ];
-        if (filtro is not null)
-        {
-            _texto = filtro.Texto ?? "";
-            if (filtro.Tipo == TipoPersona.Fisica) _tipo = "fisica";
-            else if (filtro.Tipo == TipoPersona.Juridica) _tipo = "juridica";
-        }
         BuscarCommand = new ComandoDelegado(() => _ = BuscarAsync());
         AbrirCommand = new ComandoDelegado(Abrir, () => Seleccionada is not null);
         NuevoCommand = new ComandoDelegado(p => _modulo?.NuevaFicha(p as string));
@@ -95,10 +88,8 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
         ReintentarCommand = new ComandoDelegado(() => _ = BuscarAsync());
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
         FusionarCommand = new ComandoDelegado(() => _ = FusionarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
-        if (!modoSeleccion) _ = ComprobarPermisoAsync();
+        _ = ComprobarPermisoAsync();
     }
-
-    public bool ModoSeleccion { get; }
 
     // ---------- IPestanaTrabajo ----------
     public string Titulo => "Terceros";
@@ -208,9 +199,6 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
     public ICommand QuitarFiltrosCommand { get; }
     public ICommand ReintentarCommand { get; }
 
-    /// <summary>En modo selección, el tercero elegido con doble clic o Intro.</summary>
-    public event EventHandler<TerceroEncontrado>? Elegido;
-
     private bool _perfilesCargados;
 
     public async Task BuscarAsync(bool conRetraso = false)
@@ -278,9 +266,9 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
             else
             {
                 TituloEstado = "Aún no hay terceros";
-                MensajeEstado = ModoSeleccion ? "No hay ningún tercero que elegir." : "Crea el primero con «Nuevo».";
-                AccionEstado = ModoSeleccion ? null : "Nuevo tercero";
-                ComandoEstado = ModoSeleccion ? null : NuevoCommand;
+                MensajeEstado = "Crea el primero con «Nuevo».";
+                AccionEstado = "Nuevo tercero";
+                ComandoEstado = NuevoCommand;
             }
             Pie = "";
             return;
@@ -294,8 +282,7 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
     private void Abrir()
     {
         if (Seleccionada is not { } f) return;
-        if (ModoSeleccion) Elegido?.Invoke(this, f.Datos);
-        else _modulo?.AbrirFicha(f.IdTercero);
+        _modulo?.AbrirFicha(f.IdTercero);
     }
 
     /// <summary>La pestaña se ha vuelto a mostrar o se ha guardado una ficha: repite la búsqueda para ver los cambios.</summary>

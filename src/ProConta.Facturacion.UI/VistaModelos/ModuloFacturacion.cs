@@ -8,6 +8,7 @@ using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Organizacion.FormasPago;
 using ProConta.Organizacion.Sociedades;
+using ProConta.Terceros.Busqueda;
 using ProConta.Terceros.Roles;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
@@ -40,8 +41,11 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Abre un fichero con el programa predeterminado de Windows (el visor de PDF); si no puede, lo explica.</summary>
     void AbrirArchivo(string ruta);
 
-    /// <summary>Busca y elige un cliente; null si se cancela.</summary>
-    ClienteElegible? ElegirCliente();
+    /// <summary>Busca y elige un cliente en la ventana común «Buscar tercero»; null si se cancela.</summary>
+    Task<ClienteElegible?> ElegirClienteAsync();
+
+    /// <summary>Ventana común «Buscar tercero»; null si se cancela.</summary>
+    TerceroEncontrado? ElegirTercero(PeticionTercero peticion) => null;
 
     /// <summary>
     /// Elige un concepto activo de la sociedad para una línea nueva, o una línea sin concepto (su <c>Concepto</c> es null);
@@ -258,6 +262,9 @@ public sealed class ModuloFacturacion
 
     /// <summary>Abre la ficha de un activo (para completar los datos del inmueble que le faltan a un contrato). Null, no se ofrece.</summary>
     public Action<int, string?>? AbrirActivo { get; set; }
+
+    /// <summary>Apartado «Tareas» de un contrato (su Id y su código), con su número en la pestaña (docs/tareas.md). Null, no se ofrece.</summary>
+    public Func<int, string, System.Windows.FrameworkElement>? TareasDeContrato { get; set; }
 
     /// <summary>Abre (o activa) la pestaña Contratos.</summary>
     public void AbrirContratos()

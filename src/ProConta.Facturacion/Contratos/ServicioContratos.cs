@@ -366,7 +366,7 @@ public sealed partial class ServicioContratos
     private static string DescripcionPrimeraCuota(ContratoAlquiler c) =>
         $"Primera cuota: {c.DiasPrimeraCuota} de {DateTime.DaysInMonth(c.FechaInicio!.Value.Year, c.FechaInicio.Value.Month)} días ({c.Rotulo})";
 
-    /// <summary>Elimina el contrato. Su factura programada y sus documentos se quedan (se eliminan desde sus pantallas).</summary>
+    /// <summary>Elimina el contrato. Su factura programada, sus documentos y sus tareas (ya sin vínculo) se quedan: se eliminan desde sus pantallas.</summary>
     public async Task<Resultado> EliminarAsync(int id, int versionLeida)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
@@ -376,6 +376,7 @@ public sealed partial class ServicioContratos
         {
             await _bd.EnTransaccionAsync(async s =>
             {
+                await s.EjecutarAsync("UPDATE Tareas SET IdContratoAlquiler = NULL, Version = Version + 1 WHERE IdContratoAlquiler = ?", id);
                 await s.EjecutarAsync("DELETE FROM ContratosAlquilerPersonas WHERE IdContratoAlquiler = ?", id);
                 await s.EjecutarAsync("DELETE FROM ContratosAlquilerClausulas WHERE IdContratoAlquiler = ?", id);
                 await s.EjecutarAsync("DELETE FROM ContratosAlquilerClausulasPropias WHERE IdContratoAlquiler = ?", id);

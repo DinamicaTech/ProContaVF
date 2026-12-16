@@ -1,0 +1,64 @@
+<UserControl x:Class="ProConta.Tareas.UI.Vistas.VistaTareas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:t="clr-namespace:ProConta.Tareas.UI"
+             xmlns:v="clr-namespace:ProConta.Tareas.UI.Vistas"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Buscar" Command="{Binding EnfocarBusquedaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Tareas.Nueva" Command="{Binding NuevaCommand}" />
+    <pc:Atajo Id="Tareas.Hecha" Command="{Binding HechaCommand}" />
+    <pc:Atajo Id="Tareas.AplazarSemana" Command="{Binding AplazarSemanaCommand}" />
+    <pc:Atajo Id="Tareas.AplazarMes" Command="{Binding AplazarMesCommand}" />
+    <pc:Atajo Id="Tareas.AplazarFecha" Command="{Binding AplazarFechaCommand}" />
+    <pc:Atajo Id="Tareas.Pendiente" Command="{Binding PendienteCommand}" />
+    <pc:Atajo Id="Tareas.AbrirVinculo" Command="{Binding AbrirVinculoCommand}" />
+    <pc:Atajo Id="Tareas.AbrirDocumento" Command="{Binding AbrirDocumentoCommand}" />
+    <pc:Atajo Id="Tareas.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Tareas.Deshacer" Command="{Binding DeshacerCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <StackPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Content="Actualizar" Command="{Binding RefrescarCommand}" Style="{StaticResource Boton}" Margin="0,0,8,0" ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Vuelve a leer las tareas'}" />
+            <Button Content="Nueva tarea…" Command="{Binding NuevaCommand}" Style="{StaticResource Boton.Primario}" pc:Iconos.Icono="{StaticResource Icono.plus}"
+                    ToolTip="{pc:Tecla Tareas.Nueva, Texto='Apunta una tarea con su vencimiento y su aviso'}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Tareas" Style="{StaticResource Texto.TituloPantalla}" />
+            <TextBlock Text="Recordatorios de la sociedad, de todos los ejercicios" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DockPanel>
+        <WrapPanel Margin="0,8,0,0">
+          <Border Style="{StaticResource Segmentado}" Margin="0,0,10,4">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoPendientes}" IsChecked="{Binding VerPendientes}" ToolTip="Todas las que faltan por hacer, por vencimiento" />
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoVencidas}" IsChecked="{Binding VerVencidas}" ToolTip="Su fecha ha pasado y siguen sin hacer" />
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoEnAviso}" IsChecked="{Binding VerEnAviso}" ToolTip="Están dentro de su antelación de aviso: salen en la agenda de Inicio" />
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoHechas}" IsChecked="{Binding VerSoloHechas}" ToolTip="Las que ya has marcado como hechas" />
+              <RadioButton Style="{StaticResource Segmento}" Content="{Binding TextoTodas}" IsChecked="{Binding VerTodas}" ToolTip="Pendientes y hechas" />
+            </StackPanel>
+          </Border>
+          <ComboBox ItemsSource="{x:Static t:PantallaTareasVM.OpcionesVinculo}" SelectedItem="{Binding Vinculo}" Width="160" Margin="0,0,10,4"
+                    ToolTip="Muestra solo las tareas de ese tipo de vínculo" AutomationProperties.Name="Vínculo" />
+          <Grid Width="300" Margin="0,0,0,4">
+            <TextBox x:Name="CajaBusqueda" Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0"
+                     ToolTip="{pc:Tecla Pantalla.Buscar, Texto='Busca en la tarea, en su vínculo y en las notas'}" AutomationProperties.Name="Buscar tareas" />
+            <Path Style="{StaticResource Icono.Trazo14}" Data="{StaticResource Icono.search}" HorizontalAlignment="Left" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+          </Grid>
+          <Button Style="{StaticResource Boton.Enlace}" Content="Limpiar" Command="{Binding LimpiarCommand}" VerticalAlignment="Center" Margin="10,0,0,4"
+                  Visibility="{Binding HayFiltros, Converter={StaticResource Visible}}" ToolTip="Quita la búsqueda y el filtro de vínculo" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <v:VistaTablaTareas />
+  </DockPanel>
+</UserControl>
