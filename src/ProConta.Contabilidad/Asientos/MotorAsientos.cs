@@ -121,6 +121,7 @@ public interface IMotorAsientos
     /// Cambia el concepto, el documento, el vencimiento, el centro de coste o el punteo de unos apuntes en una operación (un IdLote en el
     /// registro de cambios), también en asientos automáticos y en trimestres cerrados, porque no tienen efecto contable directo
     /// (contabilidad/diario 2026-11-14 21:50). En un ejercicio cerrado solo se admiten el documento y el punteo. Todo salvo el punteo pide motivo.
+    /// En un asiento con libro de IVA, el centro no puede cambiar su actividad de IVA (Asientos.CentroCambiaActividad; contabilidad/asientos 2026-12-16 20:45).
     /// </summary>
     Task<Resultado<Guid>> CambiarDatosApuntesAsync(IReadOnlyCollection<int> idsApunte, CambioDatosApunte cambio, Actor actor, string? motivo = null);
 
