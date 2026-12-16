@@ -1,6 +1,6 @@
 ---
 title: Impuesto turístico de Cataluña
-status: draft
+status: stable
 depends_on: [facturacion/reservas, activos, plataforma/mantenimiento, pantalla-de-inicio, informes/excel]
 threads:
   - 2026-12-13 20:10 · Proponer funcionalidades que faltan | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9xXqgdcsjrscki5aD1tpPc
@@ -12,7 +12,7 @@ mockups:
 Cálculo, desde las reservas de los pisos turísticos (ventas por facturar de facturacion/reservas), del impuesto sobre las estancias en establecimientos turísticos de Cataluña que el propietario declara cada semestre con el modelo 950. Los pisos están en Castelldefels: tarifa de vivienda de uso turístico del resto de Cataluña más el recargo municipal de Castelldefels (desde el 01/10/2026), por persona y noche. Todas las reservas suman, sea cual sea su plataforma.
 Versión ligera acordada: tarifas por fecha en Parámetros y tablas (tarifa y recargo municipal por municipio, con su «desde»), un informe del semestre por piso con las reservas, sus personas, sus menores, sus noches y su cuota y el total a declarar, y un aviso en Inicio en abril y octubre. No contabiliza ni añade línea a la factura (la tasa se considera incluida en el precio del alojamiento), ni presenta a la Agència Tributària de Catalunya: las cifras se copian en su web.
 Las personas de cada reserva llegan del API de Avaibook; los menores de 17 años, que el API no da, se apuntan a mano o llegan con «Importar ficheros de Avaibook…» (los Excel «Exportar reservas» y «Exportar viajeros» de su web), sin pisar nunca lo apuntado a mano.
-Programado en una sola entrega (rama claude/project-thread-9aoalb, esquema 121), pendiente de validar en pantalla por el propietario. Código: `src/ProConta.Facturacion/Ventas` (`ImpuestoTuristico.cs` con `ServicioImpuestoTuristico`, `SemestreTuristico` y el cálculo; `FicherosAvaibook.cs` con `InformeReservasAvaibook`, `FicheroAvaibook` e `ImportadorFicherosAvaibook`; `ExportadorImpuestoTuristicoExcel`; `ProveedorImpuestoTuristico` y `ProveedorTarifasImpuestoTuristico` en `ProveedoresVentas`), la pantalla `ImpuestoTuristicoVM` / `VistaImpuestoTuristico`, el diálogo `DialogoFicherosAvaibook`, la tarjeta «Impuesto turístico» de la ficha de Ventas por facturar y la migración `20261214_1100_IMPUESTO_TURISTICO`; pruebas en `ImpuestoTuristicoTests`, `VentasAccessTests` (API e informe), `EsquemaAccessTests` y `ImpuestoTuristicoInicioTests`.
+Programado en una sola entrega (rama claude/project-thread-9aoalb, esquema 121), validada por el propietario en producción el 2026-12-16. Código: `src/ProConta.Facturacion/Ventas` (`ImpuestoTuristico.cs` con `ServicioImpuestoTuristico`, `SemestreTuristico` y el cálculo; `FicherosAvaibook.cs` con `InformeReservasAvaibook`, `FicheroAvaibook` e `ImportadorFicherosAvaibook`; `ExportadorImpuestoTuristicoExcel`; `ProveedorImpuestoTuristico` y `ProveedorTarifasImpuestoTuristico` en `ProveedoresVentas`), la pantalla `ImpuestoTuristicoVM` / `VistaImpuestoTuristico`, el diálogo `DialogoFicherosAvaibook`, la tarjeta «Impuesto turístico» de la ficha de Ventas por facturar y la migración `20261214_1100_IMPUESTO_TURISTICO`; pruebas en `ImpuestoTuristicoTests`, `VentasAccessTests` (API e informe), `EsquemaAccessTests`, `ImpuestoTuristicoInicioTests` y `CarpetasDescargasAvaibookTests`.
 **Aceptación:** con reservas de prueba de dos semestres con tarifas distintas, la cuota de cada reserva es (personas − menores de 17) × noches (con el tope de 7) × la tarifa vigente el día de entrada, separando tarifa y recargo; cada reserva entra entera en el semestre de su día de entrada; los totales por piso suman las reservas listadas; las anuladas y las que no tienen personas se listan y no suman; reimportar de Avaibook no cambia los menores apuntados a mano; el aviso de Inicio aparece dentro del plazo del semestre.
 
 ## Decisions
@@ -38,6 +38,8 @@ Programado en una sola entrega (rama claude/project-thread-9aoalb, esquema 121),
 - 2026-12-14 17:51 · Personas distintas (propietario, 2026-12-14 17:48): cuando adultos + niños de «Exportar reservas» no coinciden con las personas que ya tiene la venta, manda el Excel, salvo las apuntadas a mano. La importación del API no vuelve a pisar unas personas del Excel mientras Avaibook no cambie el número de huéspedes de la reserva.
 - 2026-12-14 17:51 · Filas del Excel sin reserva en ProConta (propietario, 2026-12-14 17:48): solo se cuentan en el diálogo (con la lista en la ayuda), sin pantalla propia. En los ficheros del 14/12 son 51 filas de reservas confirmadas (47 con entrada en 2024-2025 y 4 de diciembre de 2026 aún sin importar en la copia) y 37 de viajeros.
 - 2026-12-14 17:51 · Fusionado a petición del propietario sin probar, para probarlo en producción; el nodo sigue en borrador hasta su validación.
+- 2026-12-16 17:20 · Apertura rápida de «Importar ficheros de Avaibook» (propietario, 2026-12-16 17:05: tardaba en abrir). Causa medida en su equipo: para leer `browser.download.dir` se buscaba prefs.js recorriendo enteros los perfiles de Firefox (138.476 ficheros de caché, de 60 a 95 s en el hilo de la ventana); el cruce con las ventas (2-3 s con Access) y la lectura de los dos Excel (0,5-1 s) también lo bloqueaban. Ahora prefs.js solo se mira en la raíz de cada perfil (`FicheroAvaibook.CarpetasFirefox`, unos 20-40 ms), y la búsqueda de carpetas, los informes más recientes, la lectura de los Excel y el cruce van en segundo plano: la ventana se abre al momento con «Buscando los informes en Descargas…» y se puede añadir, arrastrar, quitar o cancelar mientras tanto (por tipo de informe manda el último elegido). «Aplicar» no cambia.
+- 2026-12-16 18:22 · Validado por el propietario («Lo doy por validado.»), tras ejecutar en producción los pasos de prueba: el nodo deja de ser borrador. La mejora de apertura del diálogo «Importar ficheros de Avaibook…» (PR #407) queda fusionada con su OK, sin instalar aparte: llegará con la próxima instalación.
 
 ## Requirements
 - 2026-12-13 19:54 · Detalla el punto 10 (impuestos de pisos turísticos de Cataluña)
@@ -66,3 +68,7 @@ Programado en una sola entrega (rama claude/project-thread-9aoalb, esquema 121),
 - 2026-12-14 17:48 · Entiendo que las 88 filas son de ejercicios anteriores. Si es así, ningún problema.
 - 2026-12-14 17:48 · Sí, manda el Excel
 - 2026-12-14 17:48 · Fusiona y actualiza producción para poder hacer pruebas
+- 2026-12-16 17:05 · Por cierto, el botón 'Importar ficheros de Avaibook' tarda bastante en abrir el formulario
+- 2026-12-16 18:17 · Ok a la mejora de lectura de ficheros.
+- 2026-12-16 18:22 · Ok, si ya has fusionado es suficiente. En la próxima compilación ya tendré la mejora.
+- 2026-12-16 18:22 · Lo doy por validado.

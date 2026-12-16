@@ -91,15 +91,15 @@ public sealed class InformativasTests
             L(1, R, OperacionIva.Nacional, 2000m, 420m, "A58818501", "Cliente pequeño"),
             L(2, S, OperacionIva.Nacional, 3000m, 630m, "00000001R", "Proveedor persona"),
             L(2, S, OperacionIva.Nacional, 5000m, 1050m, "B87654321", "Con retención", asiento: 9999),
-            L(2, S, OperacionIva.Nacional, 4000m, 840m, "B76543210", "ISP nacional", isp: true),
+            L(2, S, OperacionIva.Nacional, 4000m, 840m, "B76543214", "ISP nacional", isp: true),
             L(2, S, OperacionIva.Intracomunitaria, 9000m, 1890m, "IE1234567T", "Intracomunitario"),
             L(2, R, OperacionIva.Nacional, 9000m, 0m, "PASAPORTE1", "Extranjero"),
         };
         var d = Modelo347.Calcular(lineas, 2026, Sociedad, l => l.IdAsiento == 9999, nif => nif == "00000001R" ? null : "08001");
-        Assert.Equal(new[] { "00000001R", "B12345674", "B76543210" }, d.Declarados.Select(x => x.Nif).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "00000001R", "B12345674", "B76543214" }, d.Declarados.Select(x => x.Nif).Order(StringComparer.Ordinal));
         var a = d.Declarados.Single(x => x.Nif == "B12345674");
         Assert.Equal(('B', 3630m, 1210m, 0m, 2420m, 0m), (a.Clave, a.Total, a.Trimestres[0], a.Trimestres[1], a.Trimestres[2], a.Trimestres[3]));
-        Assert.Equal((4000m, true), (d.Declarados.Single(x => x.Nif == "B76543210").Total, d.Declarados.Single(x => x.Nif == "B76543210").InversionSujetoPasivo));
+        Assert.Equal((4000m, true), (d.Declarados.Single(x => x.Nif == "B76543214").Total, d.Declarados.Single(x => x.Nif == "B76543214").InversionSujetoPasivo));
         Assert.Contains(d.Errores, e => e.Contains("código postal"));        // el proveedor persona no tiene código postal
         Assert.Contains(d.Avisos, a => a.Contains("sin NIF español"));
         var ok = d with { Errores = [], Declarados = [.. d.Declarados.Select(x => x with { Provincia = "08" })] };
@@ -109,7 +109,7 @@ public sealed class InformativasTests
         var r = t2.Single(x => x.Substring(17, 9) == "B12345674");
         Assert.Equal(("D", "08", "B", " 000000000363000"), (r.Substring(75, 1), r.Substring(76, 2), r.Substring(81, 1), r.Substring(82, 16)));
         Assert.Equal((" 000000000121000", " 000000000000000", " 000000000242000"), (r.Substring(135, 16), r.Substring(167, 16), r.Substring(199, 16)));
-        Assert.Equal("X", t2.Single(x => x.Substring(17, 9) == "B76543210").Substring(281, 1));
+        Assert.Equal("X", t2.Single(x => x.Substring(17, 9) == "B76543214").Substring(281, 1));
     }
 
     // NIF sin la letra de control (modelo-347, propietario 2026-12-15 20:16): es un error que impide presentar, no un extranjero.

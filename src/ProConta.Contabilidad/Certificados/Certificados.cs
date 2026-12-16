@@ -72,6 +72,17 @@ public sealed record DefinicionCertificado(TipoCertificado Tipo, string Nombre, 
 }
 
 /// <summary>Una línea del cuadro del documento: el concepto, su importe y su retención (null en el 347).</summary>
+/// <summary>Lo que le pasa al NIF de un tercero de un certificado (certificados, propietario 2026-12-16 18:20).</summary>
+public enum ProblemaNif : byte
+{
+    Ninguno,
+    /// <summary>Sin la letra de control (un DNI de 8 cifras o un NIE de 7).</summary>
+    Incompleto,
+    /// <summary>Con la forma de un NIF español, pero la letra o el dígito de control no corresponden.</summary>
+    Incorrecto,
+    Sin,
+}
+
 public sealed record LineaCertificado(string Concepto, decimal Importe, decimal? Retencion);
 
 /// <summary>
@@ -103,16 +114,64 @@ public sealed record Certificado(TipoCertificado Tipo, string Nif, string Clave,
     public IReadOnlyList<DetalleCertificado> DetalleDocumentos => Documentos ?? [];
 
     /// <summary>
-    /// Del 347, un tercero que pasa del umbral con un NIF español sin la letra de control (certificados, propietario 2026-12-15 20:16): sale en la
-    /// lista con el aviso «NIF incompleto» y se genera y se envía como los demás, para contrastar los importes, con la nota de que no irá en el
-    /// 347 hasta corregir el NIF (<see cref="NotaNifIncompleto"/>).
+    /// Lo que le pasa al NIF del tercero (certificados, propietario 2026-12-15 20:16 y 2026-12-16 18:20): sin NIF, sin la letra de control o
+    /// incorrecto. Sale en la lista con su aviso y se genera y se envía como los demás, para contrastar los importes; en el 347, con la nota
+    /// de que no irá en el modelo hasta corregirlo (<see cref="Nota347"/>).
     /// </summary>
-    public bool NifIncompleto { get; init; }
+    public ProblemaNif ProblemaNif { get; init; }
 
-    /// <summary>La nota del documento y del envío de un tercero con el NIF sin la letra de control.</summary>
-    public string NotaNifIncompleto =>
-        $"El NIF {Nif} no lleva la letra de control: estas operaciones no irán en el modelo 347 hasta que se corrija" +
-        (Modelo347.NifSinLetra(Nif) is { } completo ? $" (con la letra sería {completo})." : ".");
+    /// <summary>Del 347, el tercero no tiene código postal en su ficha: el modelo no se puede presentar sin su provincia.</summary>
+    public bool SinCodigoPostal { get; init; }
+
+    public bool NifIncompleto => ProblemaNif == ProblemaNif.Incompleto;
+
+    /// <summary>Si tiene algo que corregir antes de presentar su modelo.</summary>
+    public bool ConErrores => ProblemaNif != ProblemaNif.Ninguno || SinCodigoPostal;
+
+    /// <summary>Los avisos de la fila, el más grave primero: el texto corto de la lista y qué corregir.</summary>
+    public IReadOnlyList<(string Corto, string Ayuda)> Avisos
+    {
+        get
+        {
+            var r = new List<(string, string)>();
+            switch (ProblemaNif)
+            {
+                case ProblemaNif.Sin:
+                    r.Add(("Sin NIF", "No tiene NIF: ponlo en su ficha de Terceros (clic derecho › Abrir la ficha del tercero) y en sus facturas."));
+                    break;
+                case ProblemaNif.Incorrecto:
+                    r.Add(("NIF incorrecto", $"El NIF {Nif} no es correcto (la letra o el dígito de control no corresponden): corrígelo en su ficha de Terceros y en sus facturas."));
+                    break;
+                case ProblemaNif.Incompleto:
+                    r.Add(("NIF incompleto", $"El NIF {Nif} no lleva la letra de control" + (Modelo347.NifSinLetra(Nif) is { } c ? $" (sería {c})" : "") +
+                        ": corrígelo en su ficha de Terceros; al salir del campo se añade la letra."));
+                    break;
+            }
+            if (SinCodigoPostal)
+                r.Add(("Falta el código postal", "Su ficha no tiene código postal y el 347 pide su provincia: escríbelo en su ficha de Terceros."));
+            return r;
+        }
+    }
+
+    /// <summary>De un NIF, lo que le pasa: vacío, sin la letra, con la forma de uno español pero mal; uno extranjero (otra forma) no se marca.</summary>
+    public static ProblemaNif ProblemaDe(string? nif)
+    {
+        var n = Modelo347.Nif(nif);
+        if (n.Length == 0) return ProblemaNif.Sin;
+        if (Nucleo.Identificacion.Nif.EsValido(n)) return ProblemaNif.Ninguno;
+        if (Modelo347.NifSinLetra(n) is not null) return ProblemaNif.Incompleto;
+        return Modelo347.FormaEspanola(n) ? ProblemaNif.Incorrecto : ProblemaNif.Ninguno;
+    }
+
+    /// <summary>La nota del documento y del envío del 347 de un tercero cuyo NIF impide declararlo; null si no la lleva.</summary>
+    public string? Nota347 => Tipo != TipoCertificado.Operaciones347 ? null : ProblemaNif switch
+    {
+        ProblemaNif.Incompleto => $"El NIF {Nif} no lleva la letra de control: estas operaciones no irán en el modelo 347 hasta que se corrija" +
+            (Modelo347.NifSinLetra(Nif) is { } completo ? $" (con la letra sería {completo})." : "."),
+        ProblemaNif.Incorrecto => $"El NIF {Nif} no es correcto: estas operaciones no irán en el modelo 347 hasta que se corrija.",
+        ProblemaNif.Sin => "Sin NIF: estas operaciones no irán en el modelo 347 hasta que se ponga el NIF del tercero.",
+        _ => null,
+    };
 
     public DefinicionCertificado Definicion => DefinicionCertificado.De(Tipo);
 
@@ -212,7 +271,7 @@ public static class DocumentoCertificado
                 Retenciones(sb, c, ejercicio, emisor, fecha);
                 break;
         }
-        if (c.NifIncompleto) sb.Append($"<div class=\"nota\"><b>{WebUtility.HtmlEncode(c.NotaNifIncompleto)}</b></div>");
+        if (c.Nota347 is { } nota) sb.Append($"<div class=\"nota\"><b>{WebUtility.HtmlEncode(nota)}</b></div>");
         if (borrador)
             sb.Append("<div style=\"position:fixed;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2147483646\">" +
                       "<div style=\"transform:rotate(-35deg);font:bold 110px Arial,sans-serif;letter-spacing:10px;color:rgba(200,40,40,0.16);white-space:nowrap\">BORRADOR</div></div>");

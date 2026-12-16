@@ -57,15 +57,15 @@ public sealed class CertificadosTests
 
         var d347 = new Declaracion347(2026, Declarante,
         [
-            new Declarado347("B66000061", "PROVEEDOR", "08", 'A', [0m, 14520m, 8228m, 0m], false),
-            new Declarado347("B66000061", "PROVEEDOR", "08", 'B', [4000m, 0m, 0m, 0m], false),
+            new Declarado347("B66000068", "PROVEEDOR", "08", 'A', [0m, 14520m, 8228m, 0m], false),
+            new Declarado347("B66000068", "PROVEEDOR", "08", 'B', [4000m, 0m, 0m, 0m], false),
             new Declarado347("B66000062", "INQUILINO", "08", 'B', [1000m, 1000m, 1000m, 1000m], false),
             new Declarado347("B66000062", "INQUILINO", "08", 'B', [500m, 500m, 500m, 500m], false, ArrendamientoLocal: true),
         ], [], []);
         var c347 = ServicioCertificados.De347(d347, sinFicha).ToList();
         Assert.Equal(3, c347.Count);
-        Assert.Equal(22748m, Assert.Single(c347, c => c.Nif == "B66000061" && c.Clave == "A").Importe);
-        Assert.Equal(4000m, Assert.Single(c347, c => c.Nif == "B66000061" && c.Clave == "B").Importe);
+        Assert.Equal(22748m, Assert.Single(c347, c => c.Nif == "B66000068" && c.Clave == "A").Importe);
+        Assert.Equal(4000m, Assert.Single(c347, c => c.Nif == "B66000068" && c.Clave == "B").Importe);
         var inq = Assert.Single(c347, c => c.Nif == "B66000062");
         Assert.Equal(d347.Declarados.Where(x => x.Nif == "B66000062").Sum(x => x.Total), inq.Importe);
         Assert.Equal([1500m, 1500m, 1500m, 1500m], inq.Lineas.Select(l => l.Importe));
@@ -107,7 +107,7 @@ public sealed class CertificadosTests
         ], [], []);
         static LineaIva Venta(int trim, int asiento, string? factura, decimal b, decimal tipo) =>
             new(new DateTime(2026, trim * 3 - 1, 10), trim, asiento, SentidoIva.Repercutido, OperacionIva.Nacional, false, tipo, null, null, null, DeduccionIva.Deducible100,
-                "CLIENTE", "B66000061", factura, b, b * tipo / 100m, 0m, null, null);
+                "CLIENTE", "B66000068", factura, b, b * tipo / 100m, 0m, null, null);
         // Una factura con dos tipos de IVA es una sola línea; un asiento del libro sin número de factura sale como «Asiento nº …».
         var d347 = Modelo347.Calcular([Venta(1, 11, "V-1", 1000m, 21m), Venta(1, 11, "V-1", 500m, 10m), Venta(1, 12, "V-2", 1000m, 21m), Venta(3, 13, null, 2000m, 21m)],
             2026, Declarante, _ => false, _ => "08001");
@@ -176,14 +176,59 @@ public sealed class CertificadosTests
         static LineaIva Venta(int trim, string nif, string nombre, decimal b) =>
             new(new DateTime(2026, trim * 3 - 1, 10), trim, trim, SentidoIva.Repercutido, OperacionIva.Nacional, false, 0m, null, null, null, DeduccionIva.Deducible100,
                 nombre, nif, $"V-{trim}", b, 0m, 0m, null, null);
-        var d347 = Modelo347.Calcular([Venta(1, "12345678", "INQUILINA", 2000m), Venta(2, "12345678", "INQUILINA", 2000m), Venta(1, "B66000061", "EMPRESA", 4000m)],
+        var d347 = Modelo347.Calcular([Venta(1, "12345678", "INQUILINA", 2000m), Venta(2, "12345678", "INQUILINA", 2000m), Venta(1, "B66000068", "EMPRESA", 4000m)],
             2026, Declarante, _ => false, _ => "08001");
         var c347 = ServicioCertificados.De347(d347, sinFicha).ToList();
         Assert.Equal(2, c347.Count);
         var inquilina = Assert.Single(c347, c => c.NifIncompleto);
         Assert.Equal(("12345678", 4000m, 2), (inquilina.Nif, inquilina.Importe, inquilina.DetalleDocumentos.Count));
         Assert.Contains("12345678Z", inquilina.Detalle);
-        Assert.False(Assert.Single(c347, c => c.Nif == "B66000061").NifIncompleto);
+        Assert.False(Assert.Single(c347, c => c.Nif == "B66000068").NifIncompleto);
+    }
+
+    /// <summary>
+    /// Los terceros del 347 con algo que corregir (propietario 2026-12-16 18:20): sin NIF o con un NIF español incorrecto salen con su aviso y la nota de
+    /// que no irán en el modelo; sin código postal, con su aviso y sin nota; el extranjero por su ficha no sale ni se marca.
+    /// </summary>
+    [Fact]
+    public void ElTerceroDel347SinNifConNifIncorrectoOSinCodigoPostalSaleConSuAviso()
+    {
+        var sinFicha = new Dictionary<string, ServicioCertificados.TerceroCertificado>();
+        static LineaIva Venta(int trim, string? nif, string nombre, decimal b) =>
+            new(new DateTime(2026, trim * 3 - 1, 10), trim, trim, SentidoIva.Repercutido, OperacionIva.Nacional, false, 0m, null, null, null, DeduccionIva.Deducible100,
+                nombre, nif, $"V-{trim}", b, 0m, 0m, null, null);
+        var d347 = Modelo347.Calcular(
+            [Venta(1, null, "SIN NIF", 4000m), Venta(1, "12345678A", "LETRA MAL", 4000m), Venta(1, "B66000062", "CONTROL MAL", 4000m),
+             Venta(1, "B66000068", "SIN CP", 4000m), Venta(1, "00000001R", "BIEN", 4000m), Venta(1, "FR12345678901", "FRANCESA", 4000m),
+             Venta(1, "Y1234567A", "EXTRANJERO POR FICHA", 4000m), Venta(1, "12345678B", "POCO", 1000m), Venta(4, null, "HUESPED SIMPLIFICADA", 4000m)],
+            2026, Declarante, _ => false, nif => nif == "B66000068" ? null : "08001", nifExtranjero: n => n == "Y1234567A", simplificada: l => l.Trimestre == 4);
+        Assert.Equal(3, d347.Errores.Count(e => e.Contains("NIF")));
+        var c = ServicioCertificados.De347(d347, sinFicha).ToDictionary(x => x.Nombre);
+        Assert.Equal(["BIEN", "CONTROL MAL", "EXTRANJERO POR FICHA", "LETRA MAL", "SIN CP", "SIN NIF"], c.Keys.Order(StringComparer.Ordinal));
+        Assert.False(c["EXTRANJERO POR FICHA"].ConErrores);  // su ficha lo da por extranjero: no se marca, como hasta ahora
+        Assert.Equal((ProblemaNif.Sin, 4000m), (c["SIN NIF"].ProblemaNif, c["SIN NIF"].Importe));
+        Assert.Equal(ProblemaNif.Incorrecto, c["LETRA MAL"].ProblemaNif);
+        Assert.Equal(ProblemaNif.Incorrecto, c["CONTROL MAL"].ProblemaNif);
+        Assert.True(c["SIN CP"].SinCodigoPostal);
+        Assert.Equal(("Falta el código postal", (string?)null), (c["SIN CP"].Avisos.Single().Corto, c["SIN CP"].Nota347));
+        Assert.Contains("no irán en el modelo 347", c["SIN NIF"].Nota347);
+        Assert.Equal("NIF incorrecto", c["LETRA MAL"].Avisos.Single().Corto);
+        Assert.False(c["BIEN"].ConErrores);
+    }
+
+    [Fact]
+    public void EnLosOtrosTiposElNifQueFaltaOEsIncorrectoSeMarcaYElExtranjeroNo()
+    {
+        Assert.Equal(ProblemaNif.Sin, Certificado.ProblemaDe(""));
+        Assert.Equal(ProblemaNif.Incompleto, Certificado.ProblemaDe("12345678"));
+        Assert.Equal(ProblemaNif.Incorrecto, Certificado.ProblemaDe("12345678A"));
+        Assert.Equal(ProblemaNif.Incorrecto, Certificado.ProblemaDe("X1234567A"));
+        Assert.Equal(ProblemaNif.Ninguno, Certificado.ProblemaDe("12345678Z"));
+        Assert.Equal(ProblemaNif.Ninguno, Certificado.ProblemaDe("L675017"));      // pasaporte
+        Assert.Equal(ProblemaNif.Ninguno, Certificado.ProblemaDe("DE118642259"));  // IVA alemán
+        var trabajo = new Certificado(TipoCertificado.Trabajo, "12345678A", "", "Perceptor", null, "", 1000m, 150m, [], []) { ProblemaNif = ProblemaNif.Incorrecto };
+        Assert.True(trabajo.ConErrores);
+        Assert.Null(trabajo.Nota347);
     }
 
     [Fact]
@@ -234,7 +279,7 @@ public sealed class CertificadosAccessTests : IDisposable
     {
         await SociedadAsync();
         var cal = new Certificado(TipoCertificado.Operaciones347, "12345678", "B", "Inquilina sintética", null, "Ventas · clave B", 4000m, null,
-            [new LineaCertificado("1.º trimestre", 4000m, null)], []) { NifIncompleto = true };
+            [new LineaCertificado("1.º trimestre", 4000m, null)], []) { ProblemaNif = ProblemaNif.Incompleto };
         var fila = new FilaCertificado(cal, EstadoCertificado.SinGenerar, null, null, null, false, null, null, false);
         var lista = new ListaCertificados(2026, [fila], new Dictionary<TipoCertificado, EstadoTipoCertificado>
         {
@@ -242,11 +287,11 @@ public sealed class CertificadosAccessTests : IDisposable
         });
         // Sale entre los pendientes y se genera como los demás, para contrastar los importes (propietario 2026-12-15 20:16, «c) Ok»).
         Assert.Single(lista.Pendientes);
-        Assert.Contains("12345678Z", cal.NotaNifIncompleto);
+        Assert.Contains("12345678Z", cal.Nota347);
         var g = await Servicio(new DateTime(2026, 12, 15)).GenerarAsync(_ctx, lista, fila, Pdf, _actor);
         Assert.True(g.EsCorrecto, g.Error?.TextoOperador());
         var html = Encoding.UTF8.GetString(File.ReadAllBytes(g.Valor.RutaCompleta));
-        Assert.Contains(System.Net.WebUtility.HtmlEncode(cal.NotaNifIncompleto), html);
+        Assert.Contains(System.Net.WebUtility.HtmlEncode(cal.Nota347!), html);
     }
 
     private async Task SociedadAsync()
@@ -303,7 +348,7 @@ public sealed class CertificadosAccessTests : IDisposable
             }
             var i1 = await Inquilino("Inquilino Uno", "B87654323", 9401, "uno@ejemplo.test");
             var i2 = await Inquilino("Inquilino Dos", "A58818501", 9402, "dos@ejemplo.test");
-            var i3 = await Inquilino("Inquilino Tres", "B66000061", 9403, null);
+            var i3 = await Inquilino("Inquilino Tres", "B66000068", 9403, null);
             await Inquilino("Inquilino Cuatro", "B61000004", 9404, "cuatro@ejemplo.test");
             async Task<int> Factura(string numero, int cliente, byte estado, decimal b, decimal iva, decimal ret, params (decimal Base, decimal Iva, int Centro)[] lineas)
             {
