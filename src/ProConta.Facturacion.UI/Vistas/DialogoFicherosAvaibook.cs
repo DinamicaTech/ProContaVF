@@ -18,7 +18,14 @@ internal sealed class DialogoFicherosAvaibook
 {
     private readonly DialogoProConta _d;
     private readonly string _web;
-    private readonly IReadOnlyList<string> _descargas;
+    private readonly Func<IReadOnlyList<string>> _buscarDescargas;
+    private IReadOnlyList<string> _descargas = [];
+    private bool _buscando = true;
+    private bool _cerrado;
+    // Orden de cada lectura de ficheros (la búsqueda inicial es la primera): por tipo se queda el de la lectura más reciente, aunque una
+    // lectura anterior y más lenta termine después.
+    private int _lecturas;
+    private readonly Dictionary<TipoFicheroAvaibook, int> _ordenTipo = [];
     private readonly Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> _analizar;
     private readonly Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> _aplicar;
     private readonly List<FicheroAvaibook> _ficheros = [];
@@ -31,12 +38,12 @@ internal sealed class DialogoFicherosAvaibook
     private AnalisisFicherosAvaibook? _aplicado;
     private int _version;
 
-    public DialogoFicherosAvaibook(Window? propietario, string web, IReadOnlyList<string> descargas,
+    public DialogoFicherosAvaibook(Window? propietario, string web, Func<IReadOnlyList<string>> descargas,
         Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> analizar,
         Func<IReadOnlyList<FicheroAvaibook>, Task<Resultado<AnalisisFicherosAvaibook>>> aplicar, Action<string> abrirWeb)
     {
         _web = web;
-        _descargas = descargas;
+        _buscarDescargas = descargas;
         _analizar = analizar;
         _aplicar = aplicar;
         _d = new DialogoProConta { Title = "Importar ficheros de Avaibook", Owner = propietario, Width = 820, Height = 800, SizeToContent = SizeToContent.Manual, AllowDrop = true };
@@ -107,7 +114,24 @@ internal sealed class DialogoFicherosAvaibook
         {
             if (e.Data.GetData(DataFormats.FileDrop) is string[] rutas) await AnadirAsync(rutas);
         };
-        _d.Loaded += async (_, _) => await AnadirAsync(FicheroAvaibook.Recientes(_descargas));
+        // La ventana se pinta al momento: buscar las carpetas de descargas, los informes más recientes y leer los Excel va en segundo plano.
+        _d.Closed += (_, _) => _cerrado = true;
+        _estado.Text = "Buscando los informes en Descargas…";
+        PintarLista();
+        _d.Loaded += async (_, _) => await BuscarRecientesAsync();
+    }
+
+    private async Task BuscarRecientesAsync()
+    {
+        var orden = ++_lecturas;
+        var (carpetas, recientes) = await Task.Run(() =>
+        {
+            var c = _buscarDescargas();
+            return (c, FicheroAvaibook.Recientes(c));
+        });
+        if (_cerrado) return;
+        _descargas = carpetas;
+        await AnadirAsync(recientes, orden, alTerminarBusqueda: true);
     }
 
     public AnalisisFicherosAvaibook? Mostrar() => _d.ShowDialog() == true ? _aplicado : null;
@@ -122,22 +146,34 @@ internal sealed class DialogoFicherosAvaibook
         if (dialogo.ShowDialog(_d) == true) await AnadirAsync(dialogo.FileNames);
     }
 
-    private async Task AnadirAsync(IEnumerable<string> rutas)
+    private Task AnadirAsync(IEnumerable<string> rutas) => AnadirAsync(rutas.ToList(), ++_lecturas, alTerminarBusqueda: false);
+
+    private async Task AnadirAsync(IReadOnlyList<string> rutas, int orden, bool alTerminarBusqueda)
     {
-        var errores = new List<string>();
-        foreach (var ruta in rutas)
+        // Los Excel se leen fuera del hilo de la ventana (ClosedXML tarda); el resultado se aplica aquí, en el hilo de la ventana.
+        var leidos = await Task.Run(() => rutas.Select(ruta =>
         {
-            try
-            {
-                var f = FicheroAvaibook.Leer(ruta);
-                // Uno de cada tipo: el nuevo sustituye al que hubiera.
-                _ficheros.RemoveAll(x => x.Tipo == f.Tipo);
-                _ficheros.Add(f);
-            }
+            try { return (Ruta: ruta, Fichero: (FicheroAvaibook?)FicheroAvaibook.Leer(ruta), Error: (string?)null); }
             catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                errores.Add($"{Path.GetFileName(ruta)}: " + (ex is IOException ? "no se puede abrir; si lo tienes abierto en Excel, ciérralo y vuelve a añadirlo." : ex.Message));
+                return (Ruta: ruta, Fichero: null, Error: (string?)(ex is IOException ? "no se puede abrir; si lo tienes abierto en Excel, ciérralo y vuelve a añadirlo." : ex.Message));
             }
+        }).ToList());
+        if (_cerrado) return;
+        if (alTerminarBusqueda) _buscando = false;
+        var errores = new List<string>();
+        foreach (var (ruta, f, error) in leidos)
+        {
+            if (f is null)
+            {
+                errores.Add($"{Path.GetFileName(ruta)}: {error}");
+                continue;
+            }
+            // Uno de cada tipo: el nuevo sustituye al que hubiera, salvo que se haya añadido (o quitado) otro después de empezar esta lectura.
+            if (_ordenTipo.TryGetValue(f.Tipo, out var actual) && actual > orden) continue;
+            _ordenTipo[f.Tipo] = orden;
+            _ficheros.RemoveAll(x => x.Tipo == f.Tipo);
+            _ficheros.Add(f);
         }
         _error.Text = errores.Count == 0 ? "" : "No he podido usar " + (errores.Count == 1 ? "este fichero" : "estos ficheros") + ": " + string.Join(" ", errores);
         _error.Visibility = errores.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -150,14 +186,14 @@ internal sealed class DialogoFicherosAvaibook
         _lista.Children.Clear();
         if (_ficheros.Count == 0)
         {
-            _lista.Children.Add(new TextBlock { Text = "Ninguno todavía: descárgalos de Avaibook y pulsa «Añadir fichero…».", Style = (Style)_d.FindResource("Texto.Apagado"), Margin = new Thickness(0, 4, 0, 4) });
+            _lista.Children.Add(new TextBlock { Text = _buscando ? "Buscando los informes en Descargas…" : "Ninguno todavía: descárgalos de Avaibook y pulsa «Añadir fichero…».", Style = (Style)_d.FindResource("Texto.Apagado"), Margin = new Thickness(0, 4, 0, 4) });
             return;
         }
         foreach (var f in _ficheros.OrderBy(x => x.Tipo))
         {
             var fila = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
             var quitar = new Button { Content = "Quitar", Style = (Style)_d.FindResource("Boton.Enlace"), ToolTip = "Lo deja fuera de la importación" };
-            quitar.Click += async (_, _) => { _ficheros.Remove(f); PintarLista(); await AnalizarAsync(); };
+            quitar.Click += async (_, _) => { _ficheros.Remove(f); _ordenTipo[f.Tipo] = ++_lecturas; PintarLista(); await AnalizarAsync(); };
             DockPanel.SetDock(quitar, Dock.Right);
             fila.Children.Add(quitar);
             var cuantas = f.Tipo == TipoFicheroAvaibook.Reservas ? Formatos.Plural(f.Reservas.Count, "reserva", "reservas") : Formatos.Plural(f.Viajeros.Count, "reserva", "reservas") + " con viajeros";
@@ -176,12 +212,14 @@ internal sealed class DialogoFicherosAvaibook
         _aplicarBoton.IsEnabled = false;
         _resultado.Children.Clear();
         _resultado.RowDefinitions.Clear();
-        if (_ficheros.Count == 0) { _estado.Text = "Añade al menos uno de los dos ficheros."; return; }
+        if (_ficheros.Count == 0) { _estado.Text = _buscando ? "Buscando los informes en Descargas…" : "Añade al menos uno de los dos ficheros."; return; }
         _estado.Text = "Cruzando los ficheros con las ventas…";
         try
         {
-            var r = await _analizar(_ficheros.ToList());
-            if (version != _version) return;
+            // Fuera del hilo de la ventana: Access consulta de forma síncrona y el cruce tarda unos segundos.
+            var ficheros = _ficheros.ToList();
+            var r = await Task.Run(() => _analizar(ficheros));
+            if (version != _version || _cerrado) return;
             if (!r.EsCorrecto)
             {
                 _estado.Text = string.Join(" ", r.Errores.Select(e => e.TextoOperador()));

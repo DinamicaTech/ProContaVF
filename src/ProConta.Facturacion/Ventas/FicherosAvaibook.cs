@@ -107,6 +107,39 @@ public sealed record FicheroAvaibook(string Ruta, TipoFicheroAvaibook Tipo, IRea
     /// </summary>
     public static IReadOnlyList<string> Recientes(string? carpeta) => Recientes([carpeta]);
 
+    /// <summary>
+    /// Carpetas de descarga elegidas en Firefox (browser.download.dir) en cada perfil de <paramref name="perfiles"/> (…\Mozilla\Firefox\Profiles).
+    /// prefs.js está siempre en la raíz del perfil: solo se mira ahí, nunca dentro (un perfil tiene decenas de miles de ficheros de caché y
+    /// recorrerlo tardaba más de un minuto). Devuelve solo las que existen.
+    /// </summary>
+    public static IReadOnlyList<string> CarpetasFirefox(string? perfiles)
+    {
+        var r = new List<string>();
+        if (string.IsNullOrWhiteSpace(perfiles) || !Directory.Exists(perfiles)) return r;
+        IEnumerable<string> carpetas;
+        try { carpetas = Directory.GetDirectories(perfiles); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return r; }
+        foreach (var perfil in carpetas)
+        {
+            try
+            {
+                var prefs = Path.Combine(perfil, "prefs.js");
+                if (!File.Exists(prefs)) continue;
+                foreach (var linea in File.ReadLines(prefs).Where(l => l.Contains("\"browser.download.dir\"", StringComparison.Ordinal)))
+                    if (System.Text.RegularExpressions.Regex.Match(linea, "\"browser\\.download\\.dir\",\\s*\"(?<d>.*)\"\\)") is { Success: true } m)
+                    {
+                        var carpeta = m.Groups["d"].Value.Replace("\\\\", "\\");
+                        if (Directory.Exists(carpeta)) r.Add(carpeta);
+                    }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Un perfil que no se puede leer no impide mirar los demás.
+            }
+        }
+        return r;
+    }
+
     /// <summary>Lo mismo mirando varias carpetas de descargas (la de Windows y la del navegador): el más reciente de cada informe entre todas.</summary>
     public static IReadOnlyList<string> Recientes(IEnumerable<string?> carpetas)
     {
