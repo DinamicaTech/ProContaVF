@@ -12,7 +12,7 @@ threads:
 ---
 ## Summary
 Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o entidad sin personalidad; NIF revisable y no único; domicilio principal y adicionales. Nunca se fusionan terceros solos por NIF o nombre: solo cuando el operador elige las fichas. Contrato `IRepositorioTerceros` (src/ProConta.Terceros/Tercero): obtener la ficha, buscar con criterios múltiples (Busqueda/BuscadorTerceros), leer su historial y guardar la ficha completa (domicilios, datos de contacto, contactos libres, roles, perfiles, relaciones y cuentas de los roles) en una transacción con concurrencia optimista e historial. `BajasFusionesTerceros` (src/ProConta.Terceros/Tercero/BajasFusiones.cs) elimina las fichas que nada usa y fusiona una ficha repetida en la buena (pendiente de validar por el propietario).
-**Aceptación:** dos terceros con igual NIF siguen siendo distintos; una ficha en uso no se elimina; al fusionar, la ficha repetida desaparece y todo lo suyo (facturas, apuntes, contactos, documentos) queda en la buena, con los asientos cuadrados. Los certificados generados impiden eliminar la ficha y pasan a la buena al fusionar (pendiente de validar).
+**Aceptación:** dos terceros con igual NIF siguen siendo distintos; una ficha en uso no se elimina; al fusionar, la ficha repetida desaparece y todo lo suyo (facturas, apuntes, contactos, documentos) queda en la buena, con los asientos cuadrados. Los certificados generados impiden eliminar la ficha y pasan a la buena al fusionar (validado el 2026-12-16).
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
@@ -42,6 +42,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-15 20:40 · Corrección de los datos existentes, esquema 123 (`MigracionesTerceros.NifConLetra`, `CorreccionNifLetra`): la letra en los NIF de las fichas con la misma regla; en los libros de IVA de 2026, el NIF de la ficha del cliente o del proveedor si el del libro no vale (corrige también las facturas emitidas con el DNI de otra persona en lugar del CIF del cliente), o la letra si no tiene ficha; en las facturas de venta de 2026, la letra solo si con ella es el NIF de la ficha del cliente (si no, se deja y se informa como dudosa). Los pasaportes y los NIF de otros países no se tocan, tampoco un número de IVA extranjero en el libro aunque la ficha tenga otro (decide si la operación es intracomunitaria). En la copia de producción del 2026-12-15: 53 fichas con la letra (las 53 coinciden con la letra del ERP antiguo, Personas.LetraNIF), 186 NIF de los libros completados, 32 tomados de la ficha y 10 ventas con retención marcadas para el 347.
 - 2026-12-16 17:07 · La corrección del esquema 123 también pone en las facturas de venta de 2026 y en su libro de IVA el NIF de la ficha del cliente cuando tenían el de otro (propietario 2026-12-16 17:07), y deduce la zona fiscal de los terceros que con la letra pasan a tener un NIF español: sin ella, la migración de la zona fiscal (20261209_0940_ZONA_FISCAL) se veía a medias y el programa no abría la BD.
 - 2026-12-16 17:50 · Certificados para terceros (contabilidad/modelos-tributarios/certificados) en eliminar y fusionar (propietario 2026-12-16 17:41, «Ok a todo. Q1 a»), pendiente de validar: CertificadosTerceros.IdTercero entra en `BajasFusionesTerceros.Referencias`. Un certificado generado impide eliminar la ficha («Tiene 1 certificado generado… en Contabilidad › Certificados, que se han emitido con sus datos»), porque es un documento fiscal emitido a ella. Al fusionar, los certificados de la repetida pasan a la buena y conservan el NIF y el nombre con que se generaron, como las facturas emitidas. Corrige la prueba de referencias que fallaba en main desde el esquema 120.
+- 2026-12-16 18:08 · Validado por el propietario: certificados al eliminar y fusionar terceros (decisión del 2026-12-16 17:50, PR #409).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-01, 02, 06: identidad, tipos de persona, domicilios
@@ -61,6 +62,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-16 16:43 · Sí, abre el hilo para el tema de sus certificados
 - 2026-12-16 17:41 · Ok a todo.
 - 2026-12-16 17:41 · Q1 a)
+- 2026-12-16 18:08 · Validado
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.
