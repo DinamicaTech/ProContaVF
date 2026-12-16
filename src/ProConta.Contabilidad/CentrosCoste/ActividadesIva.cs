@@ -46,7 +46,10 @@ public sealed class LectorActividadesIva(IBaseDatos bd)
     /// Por centro de la sociedad, su actividad o la del nodo más cercano por encima que la tenga. Una actividad inactiva no
     /// cuenta. El centro sin ninguna no está en el resultado: usa las cuentas generales del ejercicio.
     /// </summary>
-    public Task<IReadOnlyDictionary<int, ActividadIva>> PorCentroAsync(string idSociedad) => bd.EjecutarAsync(async s =>
+    public Task<IReadOnlyDictionary<int, ActividadIva>> PorCentroAsync(string idSociedad) => bd.EjecutarAsync(s => PorCentroAsync(s, idSociedad));
+
+    /// <summary>Como <see cref="PorCentroAsync(string)"/>, dentro de una sesión ya abierta (p. ej. la transacción del motor de asientos).</summary>
+    public static async Task<IReadOnlyDictionary<int, ActividadIva>> PorCentroAsync(ISesionDatos s, string idSociedad)
     {
         var filas = await s.ConsultarAsync(
             "SELECT c.IdCentroCoste, c.IdCentroCostePadre, a.IdActividad, a.Codigo, a.Nombre, a.Deducible, a.SerieCuentaIva, a.Activa FROM CentrosCoste AS c " +
@@ -61,7 +64,7 @@ public sealed class LectorActividadesIva(IBaseDatos bd)
         var cambios = await CambiosAsync(s, idSociedad);
         filas = filas.Select(f => f.Propia is not null && f.IdActividad is int ia && cambios.TryGetValue(ia, out var l) ? f with { Propia = f.Propia with { Cambios = l } } : f).ToList();
         return ResolverHerencia(filas.Select(f => (f.Id, f.Padre, f.Propia)));
-    });
+    }
 
     /// <summary>Cambios de deducción de las actividades de la sociedad (ActividadesDeduccion), por actividad y en orden de fecha.</summary>
     public static async Task<IReadOnlyDictionary<int, IReadOnlyList<CambioDeduccion>>> CambiosAsync(ISesionDatos s, string idSociedad)

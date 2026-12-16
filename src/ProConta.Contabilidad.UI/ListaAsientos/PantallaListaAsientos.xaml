@@ -59,6 +59,7 @@
       <Separator />
       <MenuItem Header="{Binding AccionDiario.Texto}" Command="{Binding AccionDiario.Comando}" ToolTip="{Binding AccionDiario.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Diario}" />
       <MenuItem Header="{Binding AccionLote.Texto}" Command="{Binding AccionLote.Comando}" ToolTip="{Binding AccionLote.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Lote}" />
+      <MenuItem Header="{Binding AccionCentro.Texto}" Command="{Binding AccionCentro.Comando}" ToolTip="{Binding AccionCentro.Ayuda}" ToolTipService.ShowOnDisabled="True" />
       <MenuItem Header="{Binding AccionCopiar.Texto}" Command="{Binding AccionCopiar.Comando}" ToolTip="{Binding AccionCopiar.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="Ctrl+C" />
       <Separator />
       <MenuItem Header="{Binding AccionAnular.Texto}" Command="{Binding AccionAnular.Comando}" ToolTip="{Binding AccionAnular.Ayuda}" ToolTipService.ShowOnDisabled="True" InputGestureText="{pc:Tecla Asientos.Anular}" />

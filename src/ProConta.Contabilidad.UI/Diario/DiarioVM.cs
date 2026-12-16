@@ -44,6 +44,13 @@ public interface IDialogosDiario
     /// <summary>Elige un centro de coste (o «Sin centro») y el motivo; null si se cancela.</summary>
     (CentroDiario Centro, string Motivo)? ElegirCentro(IReadOnlyList<CentroDiario> centros, string explicacion);
 
+    /// <summary>
+    /// Como <see cref="ElegirCentro"/>, con los apuntes con su casilla para elegir a cuáles se aplica (pantalla Asientos; contabilidad/mayor
+    /// 2026-12-16 20:41). Cambia <see cref="ApunteCentroVM.Marcado"/>; null si se cancela.
+    /// </summary>
+    (CentroDiario Centro, string Motivo)? ElegirCentroApuntes(IReadOnlyList<CentroDiario> centros, string explicacion, IReadOnlyList<ApunteCentroVM> apuntes) =>
+        ElegirCentro(centros, explicacion);
+
     /// <summary>Confirma el borrado de unos asientos manuales y pide su motivo (obligatorio); null si se cancela.</summary>
     string? ConfirmarBorrado(IReadOnlyList<AsientoDiario> asientos);
 
@@ -800,11 +807,22 @@ public sealed class DiarioVM : ModeloVista
     {
         if (_sel.Count == 0) return;
         var apuntes = _sel.ToList();
-        if (_dialogos.ElegirCentro(_centros, $"Se asigna a {Formatos.Plural(apuntes.Count, "apunte seleccionado", "apuntes seleccionados")}, también de asientos automáticos y de trimestres cerrados (el centro solo cuenta para la prorrata, que se calcula a final de año).") is not { } r) return;
+        if (_dialogos.ElegirCentro(_centros, TextoCentro(apuntes.Count, "apunte seleccionado", "apuntes seleccionados")) is not { } r) return;
         if (await Escribir("No he podido asignar el centro de coste",
                 () => _ctx.Motor.CambiarDatosApuntesAsync(apuntes.Select(l => l.IdApunte).ToList(), new CambioDatosApunte { CambiaCentro = true, IdCentroCoste = r.Centro.Id }, _ctx.Actor, r.Motivo)))
             _ctx.Avisar($"Centro de coste «{r.Centro.Texto}» en {Formatos.Plural(apuntes.Count, "apunte", "apuntes")}");
     }
+
+    /// <summary>
+    /// Explicación común del diálogo «Asignar centro de coste» (Diario, Mayor y Asientos). En las facturas el centro decide la actividad de IVA:
+    /// el motor solo deja pasar a un centro de la misma actividad (contabilidad/asientos 2026-12-16 20:45).
+    /// </summary>
+    public static string TextoCentro(int apuntes, string singular, string plural) => $"Se asigna a {Formatos.Plural(apuntes, singular, plural)}. " + ReglasCentro;
+
+    /// <summary>Las reglas del cambio de centro, para la explicación de su diálogo.</summary>
+    public const string ReglasCentro = "Vale también en asientos automáticos y en trimestres cerrados, pero no en un ejercicio cerrado. " +
+        "En el asiento de una factura solo se admite un centro de la misma actividad de IVA, porque la actividad decide la deducción; para cambiarla, " +
+        "cambia el centro en la factura y pulsa «Guardar y re-exportar». Si se vuelve a exportar la factura, su asiento recupera el centro de la factura.";
 
     private async Task EliminarAsync()
     {

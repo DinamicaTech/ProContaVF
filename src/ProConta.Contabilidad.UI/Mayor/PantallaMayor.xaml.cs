@@ -233,6 +233,11 @@ public partial class PantallaMayor : UserControl
             "Pasa a otra subcuenta los apuntes de la selección: primero eliges si cambias la cuenta del Mayor o la contrapartida; pide el motivo y queda en el historial" +
             (automaticos ? ". En los asientos automáticos, la factura o la línea del banco de origen se actualiza con la cuenta nueva" : ""),
             porQueNoCambiar is null, porQueNoCambiar));
+        var porQueNoCentro = porQueNoCambiar ?? (_vm.PuedeAsignarCentro ? null : "Este Mayor no tiene los centros de coste a mano");
+        menu.Items.Add(Opcion("Asignar centro de coste…", "Icono.layers", () => _ = _vm.AsignarCentroAsync(sel), null,
+            "Pone o quita el centro de coste de los apuntes de la selección (en las vistas agrupadas, de todos los de la fila), también en automáticos y en trimestres cerrados; " +
+            "en una factura, solo de la misma actividad de IVA. Pide el motivo y queda en el historial",
+            porQueNoCentro is null, porQueNoCentro));
         menu.Items.Add(new Separator());
         var cuentasSel = sel.Select(f => f.Cuenta).Distinct().ToList();
         var importeSel = sel.Sum(f => f.Debe - f.Haber);

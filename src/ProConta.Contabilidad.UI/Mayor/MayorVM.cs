@@ -15,9 +15,10 @@ namespace ProConta.Contabilidad.UI.Mayor;
 /// <param name="Actor">Operador que firma los cambios y las marcas de cuadre.</param>
 /// <param name="Numeracion">Lectura de la numeración de facturas, para la vista Mensual: qué apuntes son del banco, la fecha de cada factura y las
 /// subcuentas de plataformas. Sin ella, la vista lo deduce del concepto y de la fecha del libro de IVA.</param>
+/// <param name="Centros">Centros de coste de la sociedad, para «Asignar centro de coste…»; sin ellos, la opción sale desactivada.</param>
 public sealed record ContextoMayor(IFuenteMayor Fuente, string IdSociedad, int EjercicioTrabajo, string RazonSocial,
     ProConta.Contabilidad.Asientos.IMotorAsientos? Motor = null, ProConta.Nucleo.Auditoria.Actor? Actor = null,
-    ProConta.Contabilidad.Mayor.Numeracion.IFuenteNumeracion? Numeracion = null);
+    ProConta.Contabilidad.Mayor.Numeracion.IFuenteNumeracion? Numeracion = null, ProConta.Contabilidad.CentrosCoste.ICatalogoCentrosCoste? Centros = null);
 
 /// <summary>Diálogos del Mayor (los implementa <see cref="DialogosMayor"/>; las pruebas pueden sustituirlos).</summary>
 public interface IDialogosMayor
@@ -48,6 +49,9 @@ public interface IDialogosMayor
 
     /// <summary>Pide un texto (número de factura, concepto o comentario) y, si <paramref name="pideMotivo"/>, el motivo. Null si se cancela.</summary>
     (string Valor, string Motivo)? PedirTexto(string titulo, string explicacion, string etiqueta, string? inicial, int longitud, bool pideMotivo, bool valorObligatorio);
+
+    /// <summary>«Asignar centro de coste…»: el centro (o «Sin centro») y el motivo, con el diálogo común del Diario. Null si se cancela.</summary>
+    (Diario.CentroDiario Centro, string Motivo)? ElegirCentro(IReadOnlyList<Diario.CentroDiario> centros, string explicacion) => null;
 
     /// <summary>Pide el motivo de un cambio; null si se cancela.</summary>
     string? PedirMotivo(string titulo, string explicacion);
@@ -890,6 +894,37 @@ public sealed class MayorVM : ModeloVista
                 "Concepto", actuales.Count == 1 ? actuales[0] : null, 255, pideMotivo: true, valorObligatorio: false) is not { } r) return;
         if (await Escribir("No he podido cambiar el concepto", () => _ctx.Motor!.CambiarConceptoApuntesAsync(ids, r.Valor, _ctx.Actor!, r.Motivo), catalogo: false))
             _avisar($"Concepto cambiado en {Formatos.Plural(ids.Count, "apunte", "apuntes")}.");
+    }
+
+    /// <summary>Si hay centros de coste para «Asignar centro de coste…».</summary>
+    public bool PuedeAsignarCentro => PuedeEscribir && _ctx.Centros is not null;
+
+    /// <summary>
+    /// «Asignar centro de coste…» (contabilidad/mayor 2026-12-16 20:41): pone o quita el centro de los apuntes de las filas (en las vistas
+    /// agrupadas, de todos los apuntes de la fila), también de automáticos y de trimestres cerrados; nunca en un ejercicio cerrado. En el asiento
+    /// de una factura el motor solo admite un centro de la misma actividad de IVA.
+    /// </summary>
+    public async Task AsignarCentroAsync(IReadOnlyList<FilaMayorVM> filas)
+    {
+        if (!PuedeAsignarCentro || filas.Count == 0) return;
+        var ids = Apuntes(filas);
+        IReadOnlyList<Diario.CentroDiario> centros;
+        try
+        {
+            centros = [new Diario.CentroDiario(null), .. (await _ctx.Centros!.ListarAsync(_ctx.IdSociedad))
+                .Where(c => c.EstaActivo && c.EsImputable).OrderBy(c => c.RutaJerarquica, StringComparer.Ordinal).Select(c => new Diario.CentroDiario(c))];
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No he podido leer los centros de coste", [FallosLectura.Grabar(ex, "Mayor.Centros", "No he podido leer los centros de coste de la sociedad.",
+                "Vuelve a intentarlo en un momento. Si se repite, pulsa «Copiar» en este aviso y pásaselo a quien te da soporte.")]);
+            return;
+        }
+        if (_dialogos.ElegirCentro(centros, Diario.DiarioVM.TextoCentro(ids.Count, "apunte de la selección", "apuntes de la selección")) is not { } r) return;
+        if (await Escribir("No he podido asignar el centro de coste",
+                () => _ctx.Motor!.CambiarDatosApuntesAsync(ids, new ProConta.Contabilidad.Asientos.CambioDatosApunte { CambiaCentro = true, IdCentroCoste = r.Centro.Id }, _ctx.Actor!, r.Motivo),
+                catalogo: false))
+            _avisar($"Centro de coste «{r.Centro.Texto}» en {Formatos.Plural(ids.Count, "apunte", "apuntes")}.");
     }
 
     /// <summary>

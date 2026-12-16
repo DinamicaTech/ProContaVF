@@ -1,4 +1,5 @@
 using System.Globalization;
+using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
@@ -811,6 +812,12 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
                 centro = await s.ConsultarPrimeroAsync("SELECT IdSociedad, EstaActivo, EsImputable FROM CentrosCoste WHERE IdCentroCoste = ?",
                     f => ((string?)f.Texto("IdSociedad"), f.Logico("EstaActivo"), f.Logico("EsImputable")), idCentro);
 
+            if (cambio.CambiaCentro)
+            {
+                var fiscal = await ComprobarActividadCentroAsync(s, leidos.Valor, cambio.IdCentroCoste);
+                if (!fiscal.EsCorrecto) return Resultado<Guid>.Fallo(fiscal.Errores);
+            }
+
             var idLote = Guid.NewGuid();
             var texto = string.IsNullOrWhiteSpace(motivo) ? (cambio.Punteado == true ? "Punteo" : "Despunteo") : motivo.Trim();
             var cambiados = new Dictionary<int, Asiento>();
@@ -920,6 +927,42 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
     }
 
     public Task<bool> TieneLibroIvaAsync(int idAsiento) => bd.EjecutarAsync(s => TieneLibroIvaAsync(s, idAsiento));
+
+    /// <summary>
+    /// En los asientos con libro de IVA (facturas de compra y de venta) el centro decide la actividad de IVA, y con ella la deducción, el 303,
+    /// el 390 y la prorrata (el lector de IVA toma el centro de cualquier apunte del asiento). Cambiar el centro solo se admite si las
+    /// actividades de los centros del asiento siguen siendo las mismas; si no, tiene efecto fiscal y se cambia en la factura con
+    /// «Guardar y re-exportar» (contabilidad/mayor 2026-12-16 20:41, Q1 a). Los asientos sin libro de IVA no se miran.
+    /// </summary>
+    private static async Task<Resultado> ComprobarActividadCentroAsync(ISesionDatos s, IReadOnlyList<ApunteOperacion> apuntes, int? idCentroNuevo)
+    {
+        var cambian = apuntes.Where(a => a.IdCentroCoste != idCentroNuevo).ToList();
+        if (cambian.Count == 0) return Resultado.Correcto();
+        IReadOnlyDictionary<int, ActividadIva>? actividades = null;
+        foreach (var grupo in cambian.GroupBy(a => a.IdAsiento))
+        {
+            if (!await TieneLibroIvaAsync(s, grupo.Key)) continue;
+            var asiento = (await CargarAsync(s, grupo.Key))!;
+            actividades ??= await LectorActividadesIva.PorCentroAsync(s, asiento.Contexto.IdSociedad);
+            var ids = grupo.Select(a => a.IdApunte).ToHashSet();
+            string Actividad(int? centro) => centro is int c && actividades.TryGetValue(c, out var act) ? act.Codigo : "";
+            var antes = asiento.Apuntes.Where(a => a.IdCentroCoste is not null).Select(a => Actividad(a.IdCentroCoste)).ToHashSet(StringComparer.Ordinal);
+            var despues = asiento.Apuntes.Select(a => ids.Contains(a.IdApunte) ? idCentroNuevo : a.IdCentroCoste).Where(c => c is not null)
+                .Select(Actividad).ToHashSet(StringComparer.Ordinal);
+            if (antes.SetEquals(despues)) continue;
+            static string Texto(IEnumerable<string> codigos, IReadOnlyDictionary<int, ActividadIva> acts)
+            {
+                var nombres = codigos.Select(c => c.Length == 0 ? "sin actividad (cuentas generales)" : acts.Values.FirstOrDefault(a => a.Codigo == c)?.Nombre ?? c).Distinct().ToList();
+                return nombres.Count == 0 ? "sin centro" : string.Join(", ", nombres);
+            }
+            return Resultado.Fallo(new Error("Asientos.CentroCambiaActividad",
+                $"El asiento {grupo.Key} es de una factura y el centro nuevo cambia su actividad de IVA ({Texto(antes, actividades)} → {Texto(despues, actividades)}).",
+                $"Asiento {grupo.Key}",
+                "La actividad decide cuánto IVA se deduce y cómo sale en el 303, el 390 y la prorrata; cambiarla solo en el asiento dejaría el IVA mal repartido.",
+                "Cambia el centro en la factura y pulsa «Guardar y re-exportar», que rehace el asiento con su IVA; o elige un centro de la misma actividad."));
+        }
+        return Resultado.Correcto();
+    }
 
     private static async Task<bool> TieneLibroIvaAsync(ISesionDatos s, int idAsiento)
     {
