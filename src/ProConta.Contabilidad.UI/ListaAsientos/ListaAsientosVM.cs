@@ -565,6 +565,8 @@ public sealed class ListaAsientosVM : ModeloVista
             return;
         }
         await CargarAsync();
+        var elegidos = asientos.Select(a => a.IdAsiento).ToHashSet();
+        CambiarSeleccionInterna(_lista.Where(a => elegidos.Contains(a.IdAsiento)).ToList());
         _ctx.Avisar($"Centro de coste «{r.Centro.Texto}» en {Formatos.Plural(ids.Count, "apunte", "apuntes")}");
     }
 

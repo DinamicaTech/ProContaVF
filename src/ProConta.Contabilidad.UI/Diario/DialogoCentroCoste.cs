@@ -28,7 +28,7 @@ public static class DialogoCentroCoste
     public static (CentroDiario Centro, string Motivo)? Elegir(Window? propietario, IReadOnlyList<CentroDiario> lista, string explicacion,
         IReadOnlyList<ApunteCentroVM>? apuntes = null)
     {
-        var d = new DialogoProConta { Title = "Asignar centro de coste", Owner = propietario, Width = apuntes is null ? 620 : 760, SizeToContent = SizeToContent.Height };
+        var d = new DialogoProConta { Title = "Asignar centro de coste", Owner = propietario, Width = apuntes is null ? 620 : 900, SizeToContent = SizeToContent.Height };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
         TextBlock? avisoApuntes = null;
@@ -38,7 +38,7 @@ public static class DialogoCentroCoste
             var casillas = new StackPanel();
             foreach (var a in apuntes)
             {
-                var casilla = new CheckBox { Content = a.Texto, ToolTip = a.Ayuda, Margin = new Thickness(0, 2, 0, 2), DataContext = a };
+                var casilla = new CheckBox { Content = new TextBlock { Text = a.Texto, TextWrapping = TextWrapping.Wrap }, ToolTip = a.Ayuda, Margin = new Thickness(0, 2, 0, 2), DataContext = a };
                 casilla.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, nameof(ApunteCentroVM.Marcado));
                 casillas.Children.Add(casilla);
             }
