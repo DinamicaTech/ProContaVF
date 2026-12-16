@@ -12,7 +12,7 @@ mockups:
 ## Summary
 Libro Excel que se envía a la gestoría cada trimestre para cerrar el IVA y revisar facturas emitidas y recibidas, ratios y balances: sustituye al libro AsientosIVA<año>-<trimestre>.XLSX que se alimentaba de consultas de la ProConta anterior. Este nodo compone el libro (portada, controles y sello) y pide cada cifra al nodo que la calcula; no calcula reglas fiscales ni contables propias.
 Hecho y validado por el propietario el 2026-11-15: «Informe para la gestoría…» en el menú Informes pide el trimestre (por defecto, el último terminado), genera `InformeGestoria_<ejercicio>-<n>T_<fecha-hora>.xlsx` en Documentos\ProContaVF\Informes y lo abre. Dieciséis hojas: Resumen (cifras clave, IVA por trimestres, índice y sello), IVA 303, Prorrata, Controles, Pasivo deudor (todas las subcuentas del pasivo corriente con saldo deudor, enlazada desde su control), PyG (por actividad), Situación, Impuesto Sociedades (estimación del impuesto, con una columna para la gestoría), Ratios, Emitidas, Recibidas, TDPyG y TDSituación (tablas dinámicas ya configuradas) y las tres de datos. Código: `src/ProConta.Informes/Excel` (`InformeGestoria`, `ControlesGestoria`, `ExportadorInformeGestoriaExcel`) y la composición desde la BD en `src/ProConta.Inicio/Gestoria/ComposicionInformeGestoria.cs`. El envío por correo queda en el borrador hijo `informes/informe-gestoria/envio-correo` y la petición por correo en `correo/recepcion/comandos-informe`.
-Pendiente de validar (2026-12-16): el aviso de bases de recibidas frente al libro de soportado cuenta la «Base libro» de cada factura y la hoja «Pasivo deudor».
+Validado por el propietario el 2026-12-16: el aviso de bases de recibidas frente al libro de soportado cuenta la «Base libro» de cada factura, y la hoja «Pasivo deudor» tiene el detalle del aviso de pasivo corriente deudor.
 **Aceptación:** con la BD de pruebas, el resultado del 303 de cada trimestre de 2026 coincide con el del libro anterior (1T 1.341,25 €, 2T 3.026,65 € y 3T 3.847,80 €, con prorrata provisional del 15 %) o la diferencia queda explicada apunte a apunte; la hoja Controles marca los apuntes de IVA sin centro de coste o sin fecha válida; el libro abre en Excel sin vínculos externos ni pasos manuales.
 
 ## Decisions
@@ -35,6 +35,7 @@ Pendiente de validar (2026-12-16): el aviso de bases de recibidas frente al libr
 - 2026-12-16 18:30 · En esa hoja los datos los pone el programa y la cuenta va con fórmulas, que dan lo mismo que el cálculo del proceso (comprobado en las pruebas). Lo que el operador haya fijado a mano en la pantalla del impuesto (cuota líquida, bonificación o renta de viviendas) va como dato en las columnas del programa; la de la gestoría siempre se recalcula. La salud de Inicio compone el informe sin la estimación, porque no la usa.
 - 2026-12-16 19:00 · Hoja «Impuesto Sociedades» validada por el propietario (PR #416).
 - 2026-12-16 20:20 · Cada control lleva las subcuentas a las que afecta cuando falla (`ControlInforme.Subcuentas`; cumple la línea «Derived from pantalla-de-inicio» del 2026-12-16 20:13), para «Mayor de todas las subcuentas» de su aviso en Inicio: el pasivo corriente con saldo deudor (códigos de todas las subcuentas de la hoja «Pasivo deudor», con `SubcuentaDeudora.Codigo`) y las cuentas con apuntes que los balances no clasifican. Los demás controles (por asientos, facturas o totales) no llevan subcuentas. Ni la hoja «Controles» ni el libro cambian.
+- 2026-12-16 20:25 · Validado por el propietario: aviso de bases de recibidas con la «Base libro» y hoja «Pasivo deudor» (PR #410).
 
 ## Requirements
 - 2026-11-15 11:53 · Te adjunto un informe Excel que envío a la gestoría cada trimestre para que puedan hacer el cierre del IVA, revisar facturas (emitidas y recibidas), ratios y balances.
@@ -64,3 +65,4 @@ Pendiente de validar (2026-12-16): el aviso de bases de recibidas frente al libr
 - 2026-12-16 18:05 · Ok, adelante
 - 2026-12-16 18:59 · Ok, fusiona
 - 2026-12-16 20:13 · Derived from pantalla-de-inicio: cada control que afecte a subcuentas contables da su lista de subcuentas, para abrirlas en el Mayor desde el aviso de Inicio.
+- 2026-12-16 20:25 · Validado
