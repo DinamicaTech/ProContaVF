@@ -44,7 +44,7 @@ public sealed class RevisionControlesGestoria : IRevisionSalud
                 : HallazgosSalud.Correcta($"Los controles del informe para la gestoría del {periodo} están bien", "informes/informe-gestoria");
         var elementos = fallan.Select(x => new ElementoSalud(Prefijo + ClaveDe(x.Nombre), TipoSalud.Aviso,
                 x.Estado == EstadoControl.Revisar ? GravedadSalud.Atencion : GravedadSalud.Aviso,
-                x.Nombre, Explicacion(x), null, destino, "informes/informe-gestoria",
+                x.Nombre, Explicacion(x), null, x.Subcuentas is { Count: > 0 } sub ? destino with { Cuentas = sub } : destino, "informes/informe-gestoria",
                 $"Control de la hoja «Controles» del informe para la gestoría del {periodo} (el trimestre que propone el informe: el último terminado), con estado «{x.Estado}».",
                 x.Nota + " El aviso desaparece cuando el control queda en «OK».")
             { Cantidad = x.EsImporte ? 1 : (int)Math.Min(int.MaxValue, Math.Abs(x.Valor)), Importe = x.EsImporte ? x.Diferencia ?? x.Valor : null })

@@ -87,6 +87,7 @@ Recientes: cada una enseña su saldo de los ejercicios elegidos; con la lista va
 - 2026-12-14 10:10 · El selector de cuentas del Mayor busca con las reglas del buscador de cuentas común (`BuscadorCuentas.Coincide`, contabilidad/cuenta-contable 2026-12-13 12:40): criterios separados por «;» que se cumplen todos («6;agua»).
 - 2026-12-16 08:38 · El selector de cuentas del Mayor es el modo «Mayor» de la ventana única de búsqueda de subcuentas (contabilidad/cuenta-contable/unificar-buscadores): mismo aspecto y teclado que el buscador común, con sus filtros, columnas, cuadre, código corto y «Rellenar la lista» de siempre.
 - 2026-12-16 19:25 · Recientes sustituidas desde fuera (cumple la línea «Derived from pantalla-de-inicio» del 2026-12-16 19:00), pendiente de validar: `ModuloMayor.RepasarCuentas(cuentas, origen)` abre la pestaña del Mayor y `MayorVM.SustituirRecientesAsync` vacía las recientes, pone esas subcuentas (sin repetir, por código, hasta 500 como «Rellenar con…»; un código corto sale como «Todas las que empiezan por…»), las guarda en las preferencias del operador, enseña la primera y avisa abajo de cuántas son y de qué aviso vienen. Sin confirmación (el propietario acepta perder la lista anterior). El Mayor embebido no tiene recientes y no se ve afectado.
+- 2026-12-16 20:13 · Validado por el propietario («Validado»): recientes sustituidas desde los avisos de Inicio (PR #419).
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 15 RF-MAY-01: mayor reutilizable con servicios compartidos

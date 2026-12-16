@@ -48,6 +48,22 @@ public sealed class SaludControlesGestoriaTests
     }
 
     [Fact]
+    public void ElAvisoLlevaLasSubcuentasDelControlParaAbrirlasEnElMayor()
+    {
+        // «Mayor de todas las subcuentas» (pantalla-de-inicio 2026-12-16): el destino sigue siendo el informe, con las subcuentas del control.
+        var h = RevisionControlesGestoria.Evaluar(
+        [
+            new("Pasivo corriente con saldo deudor (subcuentas en negativo)", -80m, 0m, ReglaControl.Cero, EstadoControl.Revisar, "Qué hacer.",
+                Subcuentas: ["5550002", "4100007"]),
+            C("Facturas emitidas sin contabilizar", 2, 0m, ReglaControl.Cero, esImporte: false),
+        ], 2026, 3);
+        Assert.Equal(PantallaSalud.InformeGestoria, h.Elementos[0].Destino.Pantalla);
+        Assert.Equal("3", h.Elementos[0].Destino.Periodo);
+        Assert.Equal(["5550002", "4100007"], h.Elementos[0].Destino.Cuentas);
+        Assert.Null(h.Elementos[1].Destino.Cuentas);
+    }
+
+    [Fact]
     public void EstaEnLasRevisionesDeLaSalud() =>
         Assert.Contains(ServicioSalud.Todas, r => r.Clave == "controles-gestoria");
 
