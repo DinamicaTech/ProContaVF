@@ -129,7 +129,7 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         Assert.Contains("30/06/2026", textos);
         Assert.Contains(textos, t => t.StartsWith("2.º", StringComparison.Ordinal));
         // El índice enlaza con cada hoja.
-        Assert.Equal(13, resumen.CellsUsed().Count(c => c.HasHyperlink));
+        Assert.Equal(14, resumen.CellsUsed().Count(c => c.HasHyperlink));
         // Las cifras principales son fórmulas sobre las tablas.
         Assert.StartsWith("SUMIFS(IVA_Cuota,IVA_Trim,1,IVA_Sentido,\"Repercutido\",IVA_Rectificativa,\"No\",IVA_Tipo,0.21", libro.Worksheet("IVA 303").Cell(9, 4).FormulaA1);
         Assert.Equal("ROUNDUP(ROUND(C9*100,6),0)/100", libro.Worksheet("Prorrata").Cell(10, 3).FormulaA1);
@@ -248,5 +248,82 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         Assert.Equal(regularizacion, Valor(prorrata.Cell(filaReg, 7)));
         var errores = libro.Worksheets.SelectMany(w => w.CellsUsed(c => c.HasFormula)).Where(c => c.Value.IsError).Select(c => $"{c.Worksheet.Name}!{c.Address}: {c.FormulaA1}").ToList();
         Assert.True(errores.Count == 0, string.Join(Environment.NewLine, errores));
+    }
+
+    /// <summary>
+    /// Aviso de bases de recibidas frente al libro de soportado: cuenta la base que cada factura lleva al libro (un ticket sin nuestro NIF
+    /// no va; un despacho de aduanas lleva además la base del DUA), en el programa y en la fórmula de la hoja «Controles».
+    /// </summary>
+    [Fact]
+    public void LasRecibidasCuentanLaBaseQueLlevanAlLibro()
+    {
+        // Libro de soportado 1T-2T: 200 + 333,33 + 10 + 100 + 300 + 52 = 995,33.
+        var inf = Informe() with
+        {
+            Recibidas =
+            [
+                new(new DateTime(2026, 2, 5), 1, 3, "B00000002", "Proveedor sintético", "F-3", "Nacional", false, 943.33m, 42m, 0m, null, null, null, false),
+                new(new DateTime(2026, 5, 5), 2, 9, "B00000003", "Transitario sintético", "T-9", "Importación", false, 40m, 8.40m, 0m, null, null, null, false, 52m),
+                new(new DateTime(2026, 5, 6), 2, 12, "B00000004", "Tienda sintética", "S-12", "Nacional", false, 30m, 6.30m, 0m, null, null, null, false, 0m),
+            ],
+        };
+        const string nombre = "Bases de facturas recibidas frente al libro de soportado · 1T a 2T";
+        var control = ControlesGestoria.Calcular(inf).Single(c => c.Nombre == nombre);
+        Assert.Equal(995.33m, control.Valor);
+        Assert.Equal(995.33m, control.Referencia);
+        Assert.Equal(EstadoControl.OK, control.Estado);
+
+        using var libro = new XLWorkbook(Exportar(inf));
+        var recibidas = libro.Worksheet("Recibidas");
+        Assert.Equal("Base libro", recibidas.Cell(1, 12).GetString());
+        Assert.Equal(0m, Valor(recibidas.Cell(4, 12)));
+        var hoja = libro.Worksheet("Controles");
+        var fila = hoja.Column(3).CellsUsed().First(c => c.GetString() == nombre).Address.RowNumber;
+        Assert.Equal(995.33m, Valor(hoja.Cell(fila, 4)));
+        Assert.Equal("OK", hoja.Cell(fila, 7).GetString());
+    }
+
+    /// <summary>
+    /// Pasivo corriente con saldo deudor: todas las subcuentas en la hoja «Pasivo deudor», cuyo total es el valor del control, y la nota
+    /// del control en «Controles» enlaza a esa hoja.
+    /// </summary>
+    [Fact]
+    public void ElPasivoDeudorTieneSuHojaYElControlEnlazaAElla()
+    {
+        var inf = Informe();
+        var deudoras = ControlesGestoria.PasivoDeudor(inf);
+        Assert.NotNull(deudoras);
+        var d = Assert.Single(deudoras);
+        Assert.StartsWith("5550002", d.Subcuenta, StringComparison.Ordinal);
+        Assert.Equal(-50m, d.Saldo);
+        Assert.Equal("II. Deudas a corto plazo.", d.Partida);
+
+        using var libro = new XLWorkbook(Exportar(inf));
+        var pasivo = libro.Worksheet("Pasivo deudor");
+        Assert.NotNull(pasivo.Table("tPasivoDeudor"));
+        Assert.Equal(d.Subcuenta, pasivo.Cell(2, 1).GetString());
+        Assert.Equal(-50m, Valor(pasivo.Cell(2, 3)));
+        var hoja = libro.Worksheet("Controles");
+        var fila = hoja.Column(3).CellsUsed().First(c => c.GetString().StartsWith("Pasivo corriente con saldo deudor", StringComparison.Ordinal)).Address.RowNumber;
+        Assert.Equal("SUM(Pas_Saldo)", hoja.Cell(fila, 4).FormulaA1);
+        Assert.Equal(-50m, Valor(hoja.Cell(fila, 4)));
+        var nota = hoja.Cell(fila, 9);
+        Assert.True(nota.HasHyperlink);
+        Assert.Equal("'Pasivo deudor'!A1", nota.GetHyperlink().InternalAddress);
+        Assert.Contains("«Pasivo deudor»", nota.GetString());
+        // Con más de cinco, la nota dice cuántas hay y dónde están.
+        var muchas = Enumerable.Range(1, 7).Select(i => $"55500{i:00} · Sintética {i}").ToList();
+        Assert.Contains("y 2 más", NotaConMuchas(muchas));
+        Assert.Contains("Las 7 están en la hoja «Pasivo deudor»", NotaConMuchas(muchas));
+    }
+
+    private static string NotaConMuchas(IReadOnlyList<string> subcuentas)
+    {
+        var inf = Informe();
+        var filas = inf.Situacion.Filas.Where(f => f.Apartado != "C. PASIVO CORRIENTE").ToList();
+        var plantilla = inf.Situacion.Filas.First(f => f.Apartado == "C. PASIVO CORRIENTE");
+        filas.AddRange(subcuentas.Select(s => plantilla with { Subcuenta = s, Importe = -10m }));
+        var sit = inf.Situacion with { Filas = filas };
+        return ControlesGestoria.Calcular(inf with { Situacion = sit }).Single(c => c.Nombre.StartsWith("Pasivo corriente", StringComparison.Ordinal)).Nota;
     }
 }

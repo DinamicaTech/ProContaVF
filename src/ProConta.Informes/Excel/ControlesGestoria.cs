@@ -20,11 +20,12 @@ public enum ReglaControl { Igual, Cero, Positivo, CaidaIngresos, ConActivos }
 
 /// <summary>
 /// Un control del informe: valor y referencia (con su fórmula viva sobre las tablas del libro, si la tiene), regla, estado si
-/// falla y una nota que dice qué hacer. <paramref name="EsImporte"/>: importe en euros o número (recuento).
+/// falla y una nota que dice qué hacer. <paramref name="EsImporte"/>: importe en euros o número (recuento). <paramref name="HojaDetalle"/>:
+/// hoja del libro con el detalle completo, a la que enlaza la nota.
 /// </summary>
 public sealed record ControlInforme(
     string Nombre, decimal Valor, decimal? Referencia, ReglaControl Regla, EstadoControl SiFalla, string Nota,
-    string? FormulaValor = null, string? FormulaReferencia = null, decimal Tolerancia = 0m, bool EsImporte = true)
+    string? FormulaValor = null, string? FormulaReferencia = null, decimal Tolerancia = 0m, bool EsImporte = true, string? HojaDetalle = null)
 {
     public decimal? Diferencia => Referencia is decimal r && Regla is ReglaControl.Igual or ReglaControl.Cero ? Valor - r : null;
 
@@ -62,7 +63,8 @@ public static class NombresGestoria
         IvaTipo = "IVA_Tipo", IvaCentro = "IVA_Centro", IvaActividad = "IVA_Actividad", IvaDeduccion = "IVA_Deduccion", IvaBase = "IVA_Base", IvaCuota = "IVA_Cuota",
         IvaAviso = "IVA_Aviso", IvaInversion = "IVA_Inversion", IvaRectificativa = "IVA_Rectificativa", IvaClave = "IVA_Clave";
     public const string EmiTrim = "Emi_Trim", EmiBase = "Emi_Base", EmiContabilizada = "Emi_Contabilizada";
-    public const string RecTrim = "Rec_Trim", RecBase = "Rec_Base";
+    public const string RecTrim = "Rec_Trim", RecBase = "Rec_Base", RecBaseLibro = "Rec_BaseLibro";
+    public const string PasSaldo = "Pas_Saldo";
     public const string PygApartado = "PyG_Apartado", PygTitulo = "PyG_Titulo", PygCuenta = "PyG_Cuenta", PygCentro = "PyG_Centro", PygActividad = "PyG_Actividad", PygImporte = "PyG_Importe";
     /// <summary>Texto de la columna Actividad (y del centro raíz) cuando no hay: así se puede filtrar y usar como criterio.</summary>
     public const string SinActividad = "(sin actividad)";
@@ -86,6 +88,22 @@ public static class ControlesGestoria
     {
         var l = elementos.Select(e => Convert.ToString(e, Es)).Distinct().ToList();
         return l.Count <= maximo ? string.Join(", ", l) : string.Join(", ", l.Take(maximo)) + $" y {l.Count - maximo} más";
+    }
+
+    /// <summary>Subcuenta del pasivo corriente con saldo deudor a fin de trimestre, con su partida del balance.</summary>
+    public sealed record SubcuentaDeudora(string Subcuenta, string Partida, decimal Saldo);
+
+    /// <summary>
+    /// Subcuentas del pasivo corriente (apartado PNP.C del modelo) con saldo deudor (negativo en la Situación), de más a menos deudora;
+    /// null si el modelo no tiene pasivo corriente.
+    /// </summary>
+    public static IReadOnlyList<SubcuentaDeudora>? PasivoDeudor(InformeGestoria inf)
+    {
+        var apartadoPc = inf.Situacion.Filas.Select(f => (f.Apartado, inf.Situacion.Modelo.Regla(f.CuentaContable)?.CodigoApartado)).FirstOrDefault(x => x.CodigoApartado == "PNP.C").Apartado;
+        if (apartadoPc is null) return null;
+        return inf.Situacion.Filas.Where(f => f.Apartado == apartadoPc).GroupBy(f => f.Subcuenta)
+            .Select(g => new SubcuentaDeudora(g.Key, g.First().Titulo, g.Sum(f => f.Importe))).Where(x => x.Saldo < 0m)
+            .OrderBy(x => x.Saldo).ThenBy(x => x.Subcuenta, StringComparer.Ordinal).ToList();
     }
 
     public static IReadOnlyList<ControlInforme> Calcular(InformeGestoria inf)
@@ -138,14 +156,17 @@ public static class ControlesGestoria
                 $"SUMIFS({NombresGestoria.IvaBase},{NombresGestoria.IvaSentido},{N}{TextosIva.Repercutido}{N},{NombresGestoria.IvaTrim},{q})", Tolerancia: 0.01m));
         }
 
-        // 5. Bases de recibidas frente al libro de soportado (acumulado hasta el trimestre).
-        var rec = inf.Recibidas.Where(r => r.Trimestre is >= 1 && r.Trimestre <= t).Sum(r => r.Base);
+        // 5. Bases de recibidas frente al libro de soportado (acumulado hasta el trimestre). Cuenta la base que cada factura lleva al libro:
+        // sin los tickets sin nuestro NIF ni las de IVA de otro país, que no van al libro, y con la base del DUA en los despachos de aduanas.
+        var rec = inf.Recibidas.Where(r => r.Trimestre is >= 1 && r.Trimestre <= t).Sum(r => r.BaseEnLibro);
         var libSop = lineas.Where(l => l.Trimestre >= 1 && l.Trimestre <= t && l.Sentido == SentidoIva.Soportado).Sum(l => l.Base);
         c.Add(new($"Bases de facturas recibidas frente al libro de soportado · 1T a {t}T", rec, libSop, ReglaControl.Igual, EstadoControl.Aviso,
             rec == libSop ? "Coinciden." :
-            "Las facturas registradas en Compras deben coincidir con el libro de soportado. La diferencia son registros del libro sin factura en Compras (importados de ContaSol " +
-            "o asientos manuales con IVA) o facturas con otra fecha: compara las hojas «Recibidas» y «Datos IVA» por asiento.",
-            $"SUMIFS({NombresGestoria.RecBase},{NombresGestoria.RecTrim},\">=1\",{NombresGestoria.RecTrim},\"<={t}\")",
+            "Las facturas registradas en Compras (columna «Base libro» de la hoja «Recibidas»: sin los tickets sin nuestro NIF ni las de IVA de otro país, " +
+            "que no van al libro, y con la base del DUA en los despachos de aduanas) deben coincidir con el libro de soportado. La diferencia son registros " +
+            "del libro sin factura en Compras (importados de ContaSol o asientos manuales con IVA) o facturas con otra fecha: compara las hojas «Recibidas» " +
+            "y «Datos IVA» por asiento.",
+            $"SUMIFS({NombresGestoria.RecBaseLibro},{NombresGestoria.RecTrim},\">=1\",{NombresGestoria.RecTrim},\"<={t}\")",
             $"SUMIFS({NombresGestoria.IvaBase},{NombresGestoria.IvaSentido},{N}{TextosIva.Soportado}{N},{NombresGestoria.IvaTrim},\">=1\",{NombresGestoria.IvaTrim},\"<={t}\")",
             Tolerancia: 0.05m));
 
@@ -196,15 +217,15 @@ public static class ControlesGestoria
             $"SUM({NombresGestoria.PygImporte})",
             $"SUMIFS({NombresGestoria.SitImporte},{NombresGestoria.SitCuenta},\"6*\")+SUMIFS({NombresGestoria.SitImporte},{NombresGestoria.SitCuenta},\"7*\")", Tolerancia: 0.01m));
 
-        // 10. Pasivo corriente con saldo deudor.
-        var apartadoPc = inf.Situacion.Filas.Select(f => (f.Apartado, inf.Situacion.Modelo.Regla(f.CuentaContable)?.CodigoApartado)).FirstOrDefault(x => x.CodigoApartado == "PNP.C").Apartado;
-        if (apartadoPc is not null)
+        // 10. Pasivo corriente con saldo deudor: la lista completa va en la hoja «Pasivo deudor», a la que enlaza la nota.
+        if (PasivoDeudor(inf) is { } deudoras)
         {
-            var deudoras = inf.Situacion.Filas.Where(f => f.Apartado == apartadoPc).GroupBy(f => f.Subcuenta).Select(g => (g.Key, Saldo: g.Sum(f => f.Importe))).Where(x => x.Saldo < 0m).ToList();
             c.Add(new("Pasivo corriente con saldo deudor (subcuentas en negativo)", deudoras.Sum(x => x.Saldo), 0m, ReglaControl.Cero, EstadoControl.Revisar,
                 deudoras.Count == 0 ? "Ninguna subcuenta del pasivo corriente tiene saldo deudor." :
-                $"{Lista(deudoras.OrderBy(x => x.Saldo).Select(x => $"{x.Key} ({Imp(x.Saldo)})"), 5)}: un pasivo con saldo deudor suele ser un cobro o pago pendiente de aplicar. " +
-                "Ábrelas en Contabilidad › Mayor y aplica los movimientos; mientras, falsean la liquidez y el endeudamiento."));
+                $"{Lista(deudoras.Select(x => $"{x.Subcuenta} ({Imp(x.Saldo)})"), 5)}: un pasivo con saldo deudor suele ser un cobro o pago pendiente de aplicar. " +
+                "Ábrelas en Contabilidad › Mayor y aplica los movimientos; mientras, falsean la liquidez y el endeudamiento." +
+                (deudoras.Count > 5 ? $" Las {deudoras.Count} están en la hoja «{ExportadorInformeGestoriaExcel.HojaPasivoDeudor}» del informe." : ""),
+                $"SUM({NombresGestoria.PasSaldo})", HojaDetalle: ExportadorInformeGestoriaExcel.HojaPasivoDeudor));
         }
 
         // 11. Amortizaciones contabilizadas.
