@@ -59,6 +59,11 @@ public sealed record AccionesInicio(
     public Action<string?>? AbrirImpuestoTuristico { get; init; }
     /// <summary>Abre una tarea de la agenda para verla o cambiarla (docs/tareas.md).</summary>
     public Action<ProConta.Tareas.Tarea>? AbrirTarea { get; init; }
+    /// <summary>
+    /// «Mayor de todas las subcuentas» de los avisos de la salud (pantalla-de-inicio 2026-12-16): abre el Mayor con sus recientes sustituidas por
+    /// esas subcuentas; el texto dice de qué aviso vienen.
+    /// </summary>
+    public Action<IReadOnlyList<string>, string>? RepasarEnMayor { get; init; }
     /// <summary>Menú contextual de una tarea de la agenda: marcarla como hecha, aplazarla, abrirla…</summary>
     public Func<ProConta.Tareas.Tarea, System.Windows.Controls.ContextMenu?>? MenuTarea { get; init; }
 }

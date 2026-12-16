@@ -736,6 +736,32 @@ public sealed class MayorVM : ModeloVista
                 (total > Recientes.Count ? $" de las {total} que cumplen los criterios: solo caben {SelectorCuentasVM.MaximoRelleno}." : ". Clic en cada una para revisarla; Supr la quita de la lista."));
     }
 
+    /// <summary>
+    /// «Mayor de todas las subcuentas» de un aviso de Inicio (pantalla-de-inicio 2026-12-16): vacía las recientes y las rellena con esas
+    /// subcuentas (por código, sin repetir, hasta 500), y enseña la primera, para repasarlas una a una. <paramref name="origen"/> es el
+    /// aviso (o «los N avisos») del que vienen, para el mensaje.
+    /// </summary>
+    public async Task SustituirRecientesAsync(IReadOnlyList<string> cuentas, string origen)
+    {
+        if (Embebido) return;
+        var codigos = cuentas.Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (codigos.Count == 0) return;
+        if (!_iniciado) await IniciarAsync();
+        var lista = codigos.Take(SelectorCuentasVM.MaximoRelleno).ToList();
+        Recientes.Clear();
+        foreach (var c in lista)
+        {
+            var nombre = _sesion.Nombre(c);
+            if (nombre.Length == 0 && !SelectorCuentasMayor.EsExacta(c, _sesion.Catalogo)) nombre = "Todas las que empiezan por " + c;
+            Recientes.Add(new CuentaReciente(c, nombre) { Saldo = SaldoDe(c) });
+        }
+        GuardarRecientes();
+        await VerSeleccionAsync([lista[0]]);
+        _avisar($"Recientes sustituidas por {Formatos.Plural(lista.Count, "subcuenta", "subcuentas")} de {origen}" +
+                (codigos.Count > lista.Count ? $" (de {codigos.Count}: solo caben {SelectorCuentasVM.MaximoRelleno})." : ".") +
+                " Clic en cada una para repasarla; Supr la quita de la lista.");
+    }
+
     /// <summary>Clic en recientes: las seleccionadas forman la vista (una, o varias = mayor combinado).</summary>
     public Task VerRecientesAsync(IReadOnlyList<CuentaReciente> seleccionadas) => VerSeleccionAsync(seleccionadas.Select(r => r.Codigo).ToList());
 

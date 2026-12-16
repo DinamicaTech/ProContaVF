@@ -506,6 +506,53 @@ public sealed class SaludVMTests
     }
 
     [Fact]
+    public async Task MayorDeTodasLasSubcuentasJuntaLasDeLosAvisosSeleccionados()
+    {
+        // «Mayor de todas las subcuentas» (pantalla-de-inicio 2026-12-16): solo con avisos que traen subcuentas; varios avisos las juntan sin repetir.
+        var fuente = ConCosas();
+        fuente.Saldos = new Dictionary<string, decimal> { ["4300002"] = -5m, ["4300001"] = -20m };
+        var repasadas = new List<(IReadOnlyList<string> Cuentas, string Origen)>();
+        var acciones = new AccionesInicio { RepasarEnMayor = (c, o) => repasadas.Add((c, o)) };
+        var vm = new SaludVM(new ServicioSalud(fuente, hoy: () => new DateTime(2026, 11, 15)), new ContextoInicio("T01", 2026, "Sociedad", _ => { }), acciones,
+            new Dialogos(), () => new HashSet<string>());
+        await vm.RevisarAsync();
+        var clientes = vm.Elementos.Single(e => e.Clave == "clientes-acreedores");
+        var plazo303 = vm.Elementos.Single(e => e.Clave == "303-2026-4");
+
+        vm.Seleccionar([]);
+        Assert.False(vm.MayorSubcuentasCommand.CanExecute(null));
+        Assert.Contains("Selecciona", vm.AyudaMayorSubcuentas);
+
+        vm.Seleccionar([plazo303]);
+        Assert.False(vm.MayorSubcuentasCommand.CanExecute(null));
+        Assert.Contains("no traen una lista de subcuentas", vm.AyudaMayorSubcuentas);
+
+        vm.Seleccionar([clientes]);
+        Assert.True(vm.MayorSubcuentasCommand.CanExecute(null));
+        Assert.Equal("Mayor de todas las subcuentas (2)", vm.TextoMayorSubcuentas);
+        vm.MayorSubcuentasCommand.Execute(null);
+        Assert.Equal(["4300001", "4300002"], repasadas.Single().Cuentas);
+        Assert.Equal("«2 clientes con saldo acreedor»", repasadas.Single().Origen);
+
+        // Con un aviso sin subcuentas en la selección, cuentan solo las del que las tiene.
+        vm.Seleccionar([plazo303, clientes]);
+        Assert.True(vm.MayorSubcuentasCommand.CanExecute(null));
+        vm.MayorSubcuentasCommand.Execute(null);
+        Assert.Equal("«2 clientes con saldo acreedor»", repasadas[^1].Origen);
+    }
+
+    [Fact]
+    public void LasSubcuentasDeVariosAvisosSeJuntanPorCodigoSinRepetir()
+    {
+        ElementoSalud Aviso(string clave, params string[] cuentas) => new(clave, TipoSalud.Aviso, GravedadSalud.Aviso, clave, "", null,
+            DestinoSalud.Mayor(cuentas, clave), "contabilidad/mayor", "", "");
+        var sinCuentas = new ElementoSalud("x", TipoSalud.Aviso, GravedadSalud.Aviso, "x", "", null, DestinoSalud.SinPantalla("x"), "", "", "");
+        Assert.Equal(["4100003", "4300001", "4750001"],
+            SaludVM.SubcuentasDe([Aviso("a", "4300001", "4100003"), Aviso("b", " 4750001", "4300001"), sinCuentas, null]));
+        Assert.Empty(SaludVM.SubcuentasDe([sinCuentas]));
+    }
+
+    [Fact]
     public async Task SinNadaGraveNoHayUrgenteYTodoAlDia()
     {
         var (vm, _, _) = Crear(new FuenteSaludFija { Ejercicios = [new(9002, 2026), new(9003, 2027)],
