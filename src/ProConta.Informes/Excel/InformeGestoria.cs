@@ -1,5 +1,6 @@
 using System.Globalization;
 using ProConta.Contabilidad.Balances;
+using ProConta.Contabilidad.Impuestos;
 using ProConta.Contabilidad.Iva;
 using ProConta.Contabilidad.Ratios;
 
@@ -35,12 +36,13 @@ public sealed record CuadreIvaTrimestre(int Trimestre, decimal LibroRepercutido,
 /// <param name="UltimoAsiento">Fecha del último asiento contabilizado del ejercicio incluido en los datos.</param>
 /// <param name="AsientosFueraEjercicio">Asientos del ejercicio con fecha contable de otro año.</param>
 /// <param name="ActivosAmortizables">Activos amortizables, propios y sin dar de baja (para el control de amortizaciones).</param>
+/// <param name="Impuesto">Estimación del Impuesto sobre Sociedades; null si se ha compuesto sin ella (los controles de Inicio no la usan).</param>
 public sealed record InformeGestoria(
     string RazonSocial, int Ejercicio, int Trimestre, DateTime Generado, DateTime? UltimoAsiento, decimal? ProrrataProvisional,
     IReadOnlyList<LineaIva> LineasIva, Resultado303 Iva303, ResultadoProrrata Prorrata,
     ResultadoBalance PyG, ResultadoBalance Situacion, ResultadoRatios? Ratios, string? MotivoSinRatios,
     IReadOnlyList<FilaEmitida> Emitidas, IReadOnlyList<FilaRecibida> Recibidas, IReadOnlyList<CuadreIvaTrimestre> CuadreLibros,
-    int AsientosFueraEjercicio, int ActivosAmortizables)
+    int AsientosFueraEjercicio, int ActivosAmortizables, EstimacionImpuestoSociedades? Impuesto = null)
 {
     /// <summary>Último día del trimestre del informe.</summary>
     public DateTime FinTrimestre => FinDe(Ejercicio, Trimestre);

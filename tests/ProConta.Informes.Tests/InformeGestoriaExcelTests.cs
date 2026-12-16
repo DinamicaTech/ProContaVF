@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using ProConta.Contabilidad.Balances;
+using ProConta.Contabilidad.Impuestos;
 using ProConta.Contabilidad.Iva;
 using ProConta.Contabilidad.Ratios;
 using ProConta.Informes.Excel;
@@ -129,7 +130,7 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         Assert.Contains("30/06/2026", textos);
         Assert.Contains(textos, t => t.StartsWith("2.º", StringComparison.Ordinal));
         // El índice enlaza con cada hoja.
-        Assert.Equal(14, resumen.CellsUsed().Count(c => c.HasHyperlink));
+        Assert.Equal(15, resumen.CellsUsed().Count(c => c.HasHyperlink));
         // Las cifras principales son fórmulas sobre las tablas.
         Assert.StartsWith("SUMIFS(IVA_Cuota,IVA_Trim,1,IVA_Sentido,\"Repercutido\",IVA_Rectificativa,\"No\",IVA_Tipo,0.21", libro.Worksheet("IVA 303").Cell(9, 4).FormulaA1);
         Assert.Equal("ROUNDUP(ROUND(C9*100,6),0)/100", libro.Worksheet("Prorrata").Cell(10, 3).FormulaA1);
@@ -315,6 +316,83 @@ public sealed class InformeGestoriaExcelTests : IDisposable
         var muchas = Enumerable.Range(1, 7).Select(i => $"55500{i:00} · Sintética {i}").ToList();
         Assert.Contains("y 2 más", NotaConMuchas(muchas));
         Assert.Contains("Las 7 están en la hoja «Pasivo deudor»", NotaConMuchas(muchas));
+    }
+
+    /// <summary>Estimación del IS con datos inventados: tramo del 19 % hasta 50.000 y resto al 21 %, viviendas bonificadas al 40 %.</summary>
+    private static EstimacionImpuestoSociedades Estimacion(EntradaImpuestoSociedades? entrada = null, bool conTramo = true)
+    {
+        var parametros = ParametrosImpuestoSociedades.Defecto with { TipoGeneral = conTramo ? 0.21m : 0.25m, LimiteTramo = 50000m, TipoTramo = conTramo ? 0.19m : null, Bonificacion = 0.40m };
+        DatosImpuestoSociedades Datos(decimal ingresos, decimal gastos, decimal amortizaciones, decimal etf, decimal pago)
+        {
+            var viv = new RentaViviendasDetalle(40000m, 10000m, 9000m, 40000m, 120000m, []);
+            List<SaldoCuentaImpuesto> ret = [new("4730001", "Retenciones sintéticas", 1900m, 3)];
+            if (pago != 0m) ret.Add(new("4730002", "Pagos fraccionados", pago, 1));
+            List<ApunteRetencion> apuntes = [new(1, new DateTime(2026, 1, 1), "4730001", ServicioImpuestoSociedades.TextoSaldoAnterior, 300m),
+                new(2, new DateTime(2026, 2, 1), "4730001", "Alquiler", 1600m, "Pagador que no sale")];
+            if (pago != 0m) apuntes.Add(new(3, new DateTime(2026, 10, 20), "4730002", "Pago fraccionado", pago));
+            return new(2026, ingresos - gastos, viv.Renta, true, ret, [new("6780000", "Multas sintéticas", 100m, 1), new("7663000", "ETF sintético", etf, 1)], 0m, parametros, [],
+                apuntes, viv, ingresos, amortizaciones);
+        }
+        var corte = Datos(130000m, 45000m, 0m, 20000m, 0m);
+        var anio = Datos(150000m, 60000m, 7000m, 20000m, 500m);
+        return new(new DateTime(2026, 6, 30), corte, CalculoImpuestoSociedades.Calcular(corte, EntradaImpuestoSociedades.Vacia), anio,
+            CalculoImpuestoSociedades.Calcular(anio, entrada ?? EntradaImpuestoSociedades.Vacia), ["4730002"], new DateTime(2026, 7, 9), null, false);
+    }
+
+    private static int FilaDe(IXLWorksheet ws, string comienzo) =>
+        ws.Column(2).CellsUsed().First(c => c.GetString().StartsWith(comienzo, StringComparison.Ordinal)).Address.RowNumber;
+
+    /// <summary>Las fórmulas de la hoja dan lo mismo que el cálculo del proceso, en las dos columnas del programa y en la de partida de la gestoría.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void ElImpuestoDaLoMismoQueElCalculo(bool conTramo, bool conAjustes)
+    {
+        var entrada = conAjustes
+            ? new EntradaImpuestoSociedades([new(false, true, "Multa", 100m, "6780000"), new(false, false, "95 % ETF", 19000m, "7663000"), new(false, true, "Otro gasto", 50m, null),
+                new(true, true, "Amortización", 200m, null), new(true, false, "Otro temporal", 80m, null)], BasesNegativas: 1000m, Deducciones: 250m)
+            : null;
+        var e = Estimacion(entrada, conTramo);
+        using var libro = new XLWorkbook(Exportar(Informe() with { Impuesto = e }));
+        var ws = libro.Worksheet("Impuesto Sociedades");
+        foreach (var (p, d, col) in new[] { (e.AlCorte, e.DatosCorte, 3), (e.Anio, e.DatosAnio, 4), (e.Anio, e.DatosAnio, 5) })
+        {
+            Assert.Equal(d.ResultadoContable, Valor(ws.Cell(FilaDe(ws, "Resultado contable antes"), col)));
+            Assert.Equal(p.BaseImponible, Valor(ws.Cell(FilaDe(ws, "Base imponible"), col)));
+            Assert.Equal(p.CuotaIntegra, Valor(ws.Cell(FilaDe(ws, "Cuota íntegra"), col)));
+            Assert.Equal(p.Bonificaciones, Valor(ws.Cell(FilaDe(ws, "− Bonificación por"), col)));
+            Assert.Equal(p.CuotaLiquida, Valor(ws.Cell(FilaDe(ws, "Cuota líquida (impuesto"), col)));
+            Assert.Equal(p.CuotaLiquida - p.TotalRetenciones, Valor(ws.Cell(FilaDe(ws, "Resultado: a ingresar"), col)));
+        }
+        Assert.Equal(27000m, Valor(ws.Cell(FilaDe(ws, "Renta de las viviendas"), 4)));
+        Assert.Equal(500m, Valor(ws.Cell(FilaDe(ws, "− Pagos fraccionados"), 4)));
+        Assert.Equal(0m, Valor(ws.Cell(FilaDe(ws, "− Pagos fraccionados"), 3)));
+        Assert.Contains("300,00", ws.Cell(FilaDe(ws, "4730001"), 7).GetString());
+        // Sin nombres de pagadores y sin fórmulas con error.
+        Assert.DoesNotContain(ws.CellsUsed(), c => !c.HasFormula && c.GetString().Contains("Pagador que no sale", StringComparison.Ordinal));
+        Assert.DoesNotContain(ws.CellsUsed(c => c.HasFormula), c => c.Value.IsError);
+        Assert.Equal(!conTramo, ws.CellsUsed().Any(c => !c.HasFormula && c.GetString().StartsWith("Sin tramo reducido", StringComparison.Ordinal)));
+    }
+
+    /// <summary>La gestoría escribe en las celdas amarillas (tipos y ajustes) y su columna se recalcula como lo haría el programa.</summary>
+    [Fact]
+    public void LaEstimacionDeLaGestoriaSeRecalcula()
+    {
+        var e = Estimacion(conTramo: false);
+        using var libro = new XLWorkbook(Exportar(Informe() with { Impuesto = e }));
+        var ws = libro.Worksheet("Impuesto Sociedades");
+        Assert.True(ws.Cell(FilaDe(ws, "Tipo hasta el límite"), 5).IsEmpty());
+        ws.Cell(FilaDe(ws, "Tipo hasta el límite"), 5).Value = 0.19m;
+        ws.Cell(FilaDe(ws, "Tipo general"), 5).Value = 0.21m;
+        ws.Cell(FilaDe(ws, "6780000"), 5).Value = 100m;
+        ws.Cell(FilaDe(ws, "7663000"), 5).Value = 19000m;
+        libro.RecalculateAllFormulas();
+        var esperado = Estimacion(new([new(false, true, "Multa", 100m, "6780000"), new(false, false, "95 % ETF", 19000m, "7663000")])).Anio;
+        Assert.Equal(esperado.BaseImponible, Valor(ws.Cell(FilaDe(ws, "Base imponible"), 5)));
+        Assert.Equal(esperado.CuotaLiquida - esperado.TotalRetenciones, Valor(ws.Cell(FilaDe(ws, "Resultado: a ingresar"), 5)));
+        // Las columnas del programa no cambian.
+        Assert.Equal(e.Anio.CuotaLiquida, Valor(ws.Cell(FilaDe(ws, "Cuota líquida (impuesto"), 4)));
     }
 
     private static string NotaConMuchas(IReadOnlyList<string> subcuentas)

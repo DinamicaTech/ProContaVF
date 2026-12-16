@@ -16,7 +16,7 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
     {
         var e = contexto.Ejercicio;
         var informe = await new ProConta.Inicio.Gestoria.ComposicionInformeGestoria(bd).ComponerAsync(
-            new ContextoSociedadEjercicio(contexto.IdSociedad, e.IdSociedadEjercicio, e.Ejercicio), "", trimestre, DateTime.Now, contexto.Inversiones, c);
+            new ContextoSociedadEjercicio(contexto.IdSociedad, e.IdSociedadEjercicio, e.Ejercicio), "", trimestre, DateTime.Now, contexto.Inversiones, c, conImpuesto: false);
         return ProConta.Informes.Excel.ControlesGestoria.Calcular(informe);
     }
 

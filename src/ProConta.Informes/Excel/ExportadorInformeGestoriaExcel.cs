@@ -10,13 +10,13 @@ namespace ProConta.Informes.Excel;
 
 /// <summary>
 /// Libro Excel del informe para la gestoría (informes/informe-gestoria e informes/excel), con el aspecto de la maqueta validada
-/// (InformeGestoria-2026-3T-maqueta.xlsx): Resumen, IVA 303, Prorrata, Controles, Pasivo deudor, PyG, Situación, Ratios, Emitidas, Recibidas,
+/// (InformeGestoria-2026-3T-maqueta.xlsx): Resumen, IVA 303, Prorrata, Controles, Pasivo deudor, PyG, Situación, Impuesto Sociedades, Ratios, Emitidas, Recibidas,
 /// Datos IVA, Datos PyG y Datos Situación. Las hojas IVA 303, Prorrata y Controles (y PyG y Situación) llevan fórmulas vivas
 /// sobre las tablas de datos, con un nombre definido por columna (IVA_Base, IVA_Trim…) en lugar de referencias estructuradas,
 /// para que se lean solas y para que cualquier motor de cálculo las entienda; dan lo mismo que el programa. ClosedXML no crea
 /// gráficos: el Resumen usa barras de datos. Excel recalcula todo al abrir el libro.
 /// </summary>
-public static class ExportadorInformeGestoriaExcel
+public static partial class ExportadorInformeGestoriaExcel
 {
     public const string FormatoImporte = "#,##0.00;[Red]-#,##0.00;\"–\"";
     public const string FormatoEuros = "#,##0.00 €;[Red]-#,##0.00 €";
@@ -27,7 +27,7 @@ public static class ExportadorInformeGestoriaExcel
 
     /// <summary>Hojas del libro, en orden.</summary>
     public static readonly IReadOnlyList<string> Hojas =
-        [HojaResumen, HojaIva, HojaProrrata, HojaControles, HojaPasivoDeudor, HojaPyG, HojaSituacion, HojaTDPyG, HojaTDSituacion, HojaRatios, HojaEmitidas, HojaRecibidas, HojaDatosIva, HojaDatosPyG, HojaDatosSituacion];
+        [HojaResumen, HojaIva, HojaProrrata, HojaControles, HojaPasivoDeudor, HojaPyG, HojaSituacion, HojaImpuesto, HojaTDPyG, HojaTDSituacion, HojaRatios, HojaEmitidas, HojaRecibidas, HojaDatosIva, HojaDatosPyG, HojaDatosSituacion];
 
     /// <summary>Columnas de la tabla «tIVA» de la hoja «Datos IVA».</summary>
     public static readonly IReadOnlyList<string> ColumnasIva =
@@ -69,6 +69,7 @@ public static class ExportadorInformeGestoriaExcel
         Controles(libro, inf, mapa);
         PyG(libro, inf, mapa);
         Situacion(libro, inf);
+        Impuesto(libro, inf);
         TablasDinamicas(libro, inf);
         Ratios(libro, inf);
         Resumen(libro, inf, mapa);
@@ -955,6 +956,7 @@ public static class ExportadorInformeGestoriaExcel
         [
             (HojaIva, "Liquidación por trimestres"), (HojaProrrata, "Porcentajes y regularización"), (HojaControles, "Avisos antes de presentar"), (HojaPasivoDeudor, "Pasivo corriente con saldo deudor"),
             (HojaPyG, "Pérdidas y ganancias por actividad"), (HojaSituacion, "Balance de situación"),
+            (HojaImpuesto, "Estimación del Impuesto sobre Sociedades"),
             (HojaTDPyG, "Tabla dinámica de pérdidas y ganancias"), (HojaTDSituacion, "Tabla dinámica del balance por meses"), (HojaRatios, "Ratios con semáforo"),
             (HojaEmitidas, "Facturas emitidas"), (HojaRecibidas, "Facturas recibidas"), (HojaDatosIva, "Líneas de IVA, una por desglose"),
             (HojaDatosPyG, "Pérdidas y ganancias, un apunte por fila"), (HojaDatosSituacion, "Balance, un apunte por fila"),

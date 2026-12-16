@@ -153,10 +153,11 @@ public sealed record RetencionPropuesta(string Cuenta, string Nombre, decimal Sa
 /// <param name="ApuntesRetencion">Apuntes de las 473 que forman su saldo, con el pagador de su asiento (null: solo se conocen los saldos).</param>
 /// <param name="Viviendas">Desglose de la renta de viviendas (ingresos, gastos directos e indirectos imputados); null: solo la cifra.</param>
 /// <param name="Ingresos">Ingresos del ejercicio que entran en el resultado (grupo 7, Haber − Debe); null: solo se conoce el resultado.</param>
+/// <param name="Amortizaciones">Gasto por amortizaciones (68) que entra en el resultado (Debe − Haber).</param>
 public sealed record DatosImpuestoSociedades(int Ejercicio, decimal ResultadoContable, decimal RentaViviendas, bool HayActividadBonificada,
     IReadOnlyList<SaldoCuentaImpuesto> Retenciones, IReadOnlyList<SaldoCuentaImpuesto> PosiblesAjustes, decimal SaldoCreditoPerdidas,
     ParametrosImpuestoSociedades Parametros, IReadOnlyList<string> AsientosAjenos, IReadOnlyList<ApunteRetencion>? ApuntesRetencion = null,
-    RentaViviendasDetalle? Viviendas = null, decimal? Ingresos = null)
+    RentaViviendasDetalle? Viviendas = null, decimal? Ingresos = null, decimal Amortizaciones = 0m)
 {
     /// <summary>Gastos del ejercicio que entran en el resultado (ingresos − resultado); null si no se conocen los ingresos.</summary>
     public decimal? Gastos => Ingresos is decimal i ? i - ResultadoContable : null;
