@@ -107,6 +107,37 @@ public class MayorRecientesVMTests
     }
 
     [Fact]
+    public async Task UnAvisoDeInicioSustituyeLasRecientesYEnsenaLaPrimera()
+    {
+        // «Mayor de todas las subcuentas» de un aviso de Inicio (pantalla-de-inicio 2026-12-16): vacía las recientes y pone las del aviso, por código.
+        var prefs = new PreferenciasEnMemoria();
+        var mensajes = new List<string>();
+        var vm = new MayorVM(new ContextoMayor(Fuente(), "S01", 2026, "Sociedad de prueba"), new Rellenador(null, false), mensajes.Add, preferencias: prefs);
+        await vm.VerCuentasAsync(["6000001"]);
+        await vm.VerCuentasAsync(["5720001"]);
+
+        await vm.SustituirRecientesAsync(["4000003", "4000001", "4000003", " "], "«2 proveedores con saldo»");
+
+        Assert.Equal(["4000001", "4000003"], vm.Recientes.Select(r => r.Codigo));
+        Assert.Equal("Proveedor de prueba 1", vm.Recientes[0].Nombre);
+        Assert.Equal(-100m, vm.Recientes[0].Saldo);
+        Assert.Contains("4000001", vm.TextoCuenta);
+        Assert.Contains("Recientes sustituidas por 2 subcuentas de «2 proveedores con saldo»", mensajes[^1]);
+        // Se guardan: otra pantalla del Mayor con las mismas preferencias ve la lista nueva.
+        var otra = Mayor(Fuente(), new Rellenador(null, false), prefs);
+        Assert.Equal(["4000001", "4000003"], otra.Recientes.Select(r => r.Codigo));
+    }
+
+    [Fact]
+    public async Task SinSubcuentasNoTocaLasRecientes()
+    {
+        var vm = Mayor(Fuente(), new Rellenador(null, false));
+        await vm.VerCuentasAsync(["6000001"]);
+        await vm.SustituirRecientesAsync([], "nada");
+        Assert.Equal(["6000001"], vm.Recientes.Select(r => r.Codigo));
+    }
+
+    [Fact]
     public void ElSelectorRellenaComoMuchoCon500()
     {
         var catalogo = Enumerable.Range(1, 520).Select(i => new CuentaMayor($"4{i:000000}", $"Proveedor {i}", 0m, 10m, 1, true))

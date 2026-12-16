@@ -237,6 +237,8 @@ public partial class VentanaPrincipal : Window
                 // Tareas en la agenda (tareas 2026-12-15): se abren, se hacen y se aplazan desde Inicio.
                 AbrirTarea = t => _ = _tareas!.AbrirAsync(t.Id),
                 MenuTarea = t => _tareas!.CrearMenu([t], enInicio: true),
+                // «Mayor de todas las subcuentas» de los avisos (pantalla-de-inicio 2026-12-16): sustituye las recientes del Mayor.
+                RepasarEnMayor = (cuentasMayor, origen) => _mayor!.RepasarCuentas(cuentasMayor, origen),
             },
             () => this,
             // La salud guarda su recuento diario (HistoricoSalud) para la tendencia «desde el lunes» (fase 4).

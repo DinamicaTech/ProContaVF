@@ -280,6 +280,7 @@
   <!-- Operativas sin tecla del catálogo de atajos (plataforma/atajos-de-teclado): se les puede dar una en Parámetros y tablas › Atajos de teclado. -->
     <pc:Atajo Id="Inicio.PorQue" Command="{Binding Salud.PorQueCommand}" />
     <pc:Atajo Id="Inicio.Copiar" Command="{Binding Salud.CopiarCommand}" />
+    <pc:Atajo Id="Inicio.MayorSubcuentas" Command="{Binding Salud.MayorSubcuentasCommand}" />
     <pc:Atajo Id="Inicio.AbrirCertificado" Command="{Binding Fase4.AbrirCertificadoCommand}" />
     <pc:Atajo Id="Inicio.Personalizar" Command="{Binding Fase4.PersonalizarCommand}" />
     <pc:Atajo Id="Inicio.Actualizar" Command="{Binding Fase4.ActualizarCommand}" />
@@ -884,6 +885,8 @@
                         <MenuItem Header="{Binding TextoAbrirSeleccion}" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}"
                                   ToolTip="Abre la pantalla donde se resuelve (solo con un elemento seleccionado y si la pantalla ya existe)" />
                         <MenuItem InputGestureText="{pc:Tecla Inicio.PorQue}" Header="¿Por qué aparece?" Command="{Binding PorQueCommand}" ToolTip="Qué lo detecta, la condición por la que aparece y cómo se resuelve" />
+                        <MenuItem InputGestureText="{pc:Tecla Inicio.MayorSubcuentas}" Header="{Binding TextoMayorSubcuentas}" Command="{Binding MayorSubcuentasCommand}" ToolTip="{Binding AyudaMayorSubcuentas}"
+                                  ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Mayor de todas las subcuentas" />
                         <Separator />
                         <MenuItem InputGestureText="{pc:Tecla Inicio.Copiar}" Header="Copiar el texto" Command="{Binding CopiarCommand}" ToolTip="Copia al portapapeles el texto de los elementos seleccionados" />
                       </ContextMenu>
