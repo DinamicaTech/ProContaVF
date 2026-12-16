@@ -72,6 +72,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-16 17:07 · NIF de las facturas de 2026 (propietario 2026-12-16 17:07): una factura cuyo NIF no es el de la ficha de su cliente (sin la letra o, en las migradas del ERP, el de otro cliente) toma el de la ficha si es válido, igual que su línea del libro de IVA repercutido (esquema 123, `CorreccionNifLetra`). Los PDF ya guardados no se regeneran: llevan el NIF que tenía la factura al emitirse.
 - 2026-12-16 17:07 · Fusionada para acabar de revisarla en producción por orden del propietario (17:07): sin validar.
 - 2026-12-16 18:44 · Libro de IVA repercutido con el cliente de su factura (propietario 2026-12-16 18:44, «Sí, corrige»): al corregir el destinatario de una factura de huésped que llegó con el email ficticio de la plataforma, su registro del libro pasa también al huésped (cliente y nombre); antes se quedaba con el de antes y el 347 y los libros enseñaban otro nombre. Los ya corregidos los arregla la migración del esquema 124 (`20261216_1900_CLIENTE_LIBRO_IVA`), solo en 2026; no se regeneran PDF (las facturas ya llevaban el nombre bueno). Las demás diferencias de nombre entre la factura y el libro (nombre corto en la factura y completo de la ficha en el libro) no son error y no se tocan.
+- 2026-12-16 20:25 · Libro de IVA repercutido con el cliente de su factura (esquema 124, PR #415) validado por el propietario («Validado»).
 
 ## Requirements
 - 2026-11-08 11:29 · Si es una factura validada, pero no exportada a Verifactu, se puede modificar cualquier campo o línea.
@@ -128,6 +129,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-15 20:40 · Derived from contabilidad/modelos-tributarios/modelo-347: las ventas con retención se graban en el libro de IVA como incluidas en el 347.
 - 2026-12-16 17:07 · 1- Sí, corrige el NIF por el del cliente
 - 2026-12-16 18:44 · Sí, corrige.
+- 2026-12-16 20:25 · Validado
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: el ente, su servicio, las series y la consulta del listado, con pruebas sin BD (cálculo, reglas y asiento) y contra Access (validar numera y contabiliza, total cero, retención sin cuenta, rectificativa, duplicar, numeración concurrente y conflicto de versión). Pendiente: ejecutar las pruebas Access y las migraciones en el equipo del propietario; comprobar el formato del número con las series reales; VeriFactu, PDF, correo y programadas quedan fuera de este desarrollo.
