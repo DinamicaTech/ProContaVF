@@ -41,6 +41,7 @@ Ente CuentaContable: identidad permanente (IdentidadesContables) y cuenta por ej
 - 2026-12-13 12:40 · Criterios encadenados en la búsqueda de cuentas (propietario 2026-12-13 12:40, «Ok, sí, que empiece por 6. Adelante»): el texto de búsqueda se parte por «;» y una cuenta sale solo si cumple todos los criterios (AND); los criterios vacíos no cuentan. Cada criterio conserva sus reglas: cifras = el código empieza por ellas («6» es el grupo 6, no cualquier código que contenga un 6); con punto, el código abreviado («628.11» = 6280011); texto = cualquier parte del nombre o de la descripción sin distinguir mayúsculas ni acentos (o el principio del código). Una sola función (`BuscadorCuentas.Coincide`) la usan el buscador de subcuentas común (`DialogoCuentas`), la búsqueda del plan de cuentas (que deja su copia propia del filtro: unas cifras ya no buscan también en el nombre) y la herramienta `buscar_cuentas` del conector. Un texto sin «;» se busca como antes. Sin esquema nuevo.
 - 2026-12-14 10:10 · Prueba del propietario (2026-12-14 10:01): el selector de cuentas del Mayor («Elegir la cuenta», `SelectorCuentasMayor`) tenía su propio filtro y no reconocía «;». Pasa a usar `BuscadorCuentas.Coincide`, como el resto; unas cifras ahí ya solo buscan el principio del código.
 - 2026-12-15 19:46 · Validado por el propietario (criterios encadenados con «;» en todas las búsquedas de cuentas, PR #373 y #390).
+- 2026-12-16 08:38 · El buscador de subcuentas común (`DialogoCuentas`) es el modo «apunte» de la ventana única de búsqueda de subcuentas (`VentanaCuentas`, contabilidad/cuenta-contable/unificar-buscadores); su lista pasa a ser una tabla con columnas que se ordenan, se redimensionan y se recuerdan.
 
 ## Requirements
 - 2026-10-28 12:28 · Y, por supuesto, hay que encapsular los diferentes 'entes' que aparecen en el proyecto (CuentaContable, Tercero -> Cliente/Proveedor/Asociacion/Particular..., FacturaCompra, FacturaVenta, etc.).
@@ -72,6 +73,7 @@ Ente CuentaContable: identidad permanente (IdentidadesContables) y cuenta por ej
 - 2026-12-13 12:40 · Ok, sí, que empiece por 6
 - 2026-12-14 10:01 · Parece que no reconoce el ; como separador
 - 2026-12-15 19:46 · Validado
+- 2026-12-16 08:38 · Derived from contabilidad/cuenta-contable/unificar-buscadores: el buscador común abre la ventana única en modo «apunte», con su «Crear subcuenta».
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: contrato, alta y caché de saldos, con pruebas (mismo código en dos ejercicios, código reservado, padre de otro ejercicio, código no válido, saldo reconstruido igual a los apuntes). Pendiente: recodificación, sustitución y fusión con trazabilidad (faltan las tablas de fusiones, revisiones y auditoría de cuentas de los manifiestos antiguos), copia de cuentas entre ejercicios y aplicación de plan (la usará contabilidad/procesos al abrir ejercicio), saldos por periodo (0 a 14).

@@ -71,7 +71,17 @@ public sealed class BuscadorCuentasVM : ModeloVista
     /// </summary>
     public bool SoloConSaldo { get => _soloConSaldo; set { if (Fijar(ref _soloConSaldo, value)) Filtrar(); } }
     public IReadOnlyList<CuentaContable> Resultados { get => _resultados; private set => Fijar(ref _resultados, value); }
-    public CuentaContable? Seleccionada { get => _seleccionada; set { if (Fijar(ref _seleccionada, value)) Avisar(nameof(CuentaPropuesta)); } }
+    public CuentaContable? Seleccionada { get => _seleccionada; set { if (Fijar(ref _seleccionada, value)) Avisar(nameof(CuentaPropuesta), nameof(FilaSeleccionada)); } }
+
+    /// <summary>Las filas de la tabla de la ventana de cuentas (<see cref="Resultados"/> con el texto de su centro de coste).</summary>
+    public IReadOnlyList<FilaBuscadorCuenta> Filas { get; private set; } = [];
+
+    /// <summary>La fila de <see cref="Seleccionada"/>, para la selección de la tabla en los dos sentidos.</summary>
+    public FilaBuscadorCuenta? FilaSeleccionada
+    {
+        get => _seleccionada is { } s ? Filas.FirstOrDefault(f => ReferenceEquals(f.Cuenta, s)) : null;
+        set { if (value is not null) Seleccionada = value.Cuenta; }
+    }
     public string Estado { get => _estado; private set => Fijar(ref _estado, value); }
 
     /// <summary>Centros de coste imputables de la sociedad, para el centro de coste por defecto de la subcuenta.</summary>
@@ -107,11 +117,14 @@ public sealed class BuscadorCuentasVM : ModeloVista
     {
         var lista = BuscadorCuentas.Filtrar(_todas, _texto, Limite, SoloSubcuentas);
         Resultados = _soloConSaldo ? lista.Where(c => Math.Round(c.SaldoActual, 2) != 0).ToList() : lista;
+        Filas = Resultados.Select(c => new FilaBuscadorCuenta(c, CentroDe(c))).ToList();
+        Avisar(nameof(Filas));
         Seleccionada = Resultados.FirstOrDefault(c => c.Codigo == _texto.Trim()) ?? Resultados.FirstOrDefault();
         Estado = Resultados.Count == 0
             ? _soloConSaldo && lista.Count > 0 ? "Ninguna cuenta que coincide tiene saldo. Quita «Solo con saldo» para verlas."
             : _soloGrupos && HayGrupos ? $"Ninguna cuenta del {(Grupos.Count == 1 ? "grupo " + Grupos[0] : "filtro")} coincide. Quita «{TextoGrupos}» o crea la subcuenta." : "Ninguna cuenta coincide. Puedes crear la subcuenta."
             : Resultados.Count == 1 ? "1 cuenta" : $"{Resultados.Count} cuentas";
+        Avisar(nameof(FilaSeleccionada));
     }
 
     /// <summary>
@@ -232,4 +245,16 @@ public sealed class BuscadorCuentasVM : ModeloVista
         Seleccionada = alta.Valor;
         return alta;
     }
+}
+
+/// <summary>Una fila del modo «apunte» de la ventana de cuentas: la subcuenta del ejercicio de trabajo y sus saldos guardados.</summary>
+public sealed class FilaBuscadorCuenta(CuentaContable cuenta, string centroCoste)
+{
+    public CuentaContable Cuenta { get; } = cuenta;
+    public string Codigo => Cuenta.Codigo;
+    public string Nombre => Cuenta.Nombre;
+    public string Descripcion => Cuenta.Descripcion ?? "";
+    public string CentroCoste { get; } = centroCoste;
+    public decimal SaldoInicial => Cuenta.SaldoInicial;
+    public decimal SaldoActual => Cuenta.SaldoActual;
 }

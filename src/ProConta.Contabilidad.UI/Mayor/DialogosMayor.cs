@@ -30,90 +30,42 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
     public IReadOnlyList<string>? ElegirCuentasParaRellenar(SelectorCuentasVM vm, string titulo) =>
         Selector(vm, titulo, rellenar: true) is not null ? vm.SubcuentasRelleno : null;
 
-    /// <summary>El selector de cuentas; con <paramref name="rellenar"/>, acepta la lista filtrada entera (devuelve "" si se acepta) en lugar de una cuenta.</summary>
+    /// <summary>
+    /// El modo «Mayor» de la ventana de cuentas (<see cref="VentanaCuentas"/>, contabilidad/cuenta-contable/unificar-buscadores): saldos y
+    /// apuntes de los ejercicios elegidos, sus filtros, el cuadre y el código corto; con <paramref name="rellenar"/>, acepta la lista
+    /// filtrada entera (devuelve "" si se acepta) en lugar de una cuenta.
+    /// </summary>
     private string? Selector(SelectorCuentasVM vm, string titulo, bool rellenar)
     {
-        var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 1200, Height = 680, MinWidth = 640, MinHeight = 360, SizeToContent = SizeToContent.Manual, Redimensionable = true };
-        var busqueda = new TextBox
-        {
-            ToolTip = rellenar
+        var v = new VentanaCuentas(propietario(), titulo, vm, "mayor.selector",
+            rellenar
                 ? "Código (empieza por) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua): las subcuentas que salgan en la lista rellenan las recientes. Intro: rellenar"
                 : "Código (empieza por) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción). Un código corto, como 572, se puede elegir tal cual para ver todas sus subcuentas. ↓: ir a la lista · Intro: elegir",
-        };
-        busqueda.SetBinding(TextBox.TextProperty, new Binding(nameof(SelectorCuentasVM.Texto)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Delay = 150 });
-        CheckBox Casilla(string texto, string propiedad, string ayuda)
-        {
-            var c = new CheckBox { Content = texto, Margin = new Thickness(0, 0, 16, 0), ToolTip = ayuda, VerticalAlignment = VerticalAlignment.Center };
-            c.SetBinding(ToggleButtonIsChecked, new Binding(propiedad));
-            return c;
-        }
-        var filtros = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        filtros.Children.Add(Casilla("Solo subcuentas", nameof(SelectorCuentasVM.SoloSubcuentas), "Solo las cuentas que admiten apuntes; sin marcar, también las cuentas de grupo (que muestran todas sus subcuentas)"));
-        filtros.Children.Add(Casilla("Con movimientos", nameof(SelectorCuentasVM.ConMovimientos), "Solo las cuentas con algún apunte en los ejercicios elegidos"));
-        filtros.Children.Add(Casilla("Con saldo", nameof(SelectorCuentasVM.ConSaldo), "Saldo distinto de cero en los ejercicios elegidos, con la apertura"));
-        filtros.Children.Add(Casilla("Con saldo sin la apertura", nameof(SelectorCuentasVM.ConSaldoSinApertura), "Los movimientos del periodo no netean a cero, sin contar la apertura"));
-        filtros.Children.Add(Casilla("No cuadradas", nameof(SelectorCuentasVM.NoCuadradas),
-            "Solo las cuentas sin cuadrar o en curso en el ejercicio de trabajo (sin la casilla «Cuadrada», o con un saldo que ha cambiado desde que se marcó)"));
-        var estado = new TextBlock { Margin = new Thickness(0, 8, 0, 8), Foreground = (Brush)d.FindResource("Pincel.Apagado"), TextWrapping = TextWrapping.Wrap };
-        estado.SetBinding(TextBlock.TextProperty, new Binding(nameof(SelectorCuentasVM.Estado)));
+            nameof(SelectorCuentasVM.Texto), 150, nameof(SelectorCuentasVM.Estado), nameof(SelectorCuentasVM.Resultados));
+        var d = v.Dialogo;
+        v.Casilla("Solo subcuentas", nameof(SelectorCuentasVM.SoloSubcuentas), "Solo las cuentas que admiten apuntes; sin marcar, también las cuentas de grupo (que muestran todas sus subcuentas)");
+        v.Casilla("Con movimientos", nameof(SelectorCuentasVM.ConMovimientos), "Solo las cuentas con algún apunte en los ejercicios elegidos");
+        v.Casilla("Con saldo", nameof(SelectorCuentasVM.ConSaldo), "Saldo distinto de cero en los ejercicios elegidos, con la apertura");
+        v.Casilla("Con saldo sin la apertura", nameof(SelectorCuentasVM.ConSaldoSinApertura), "Los movimientos del periodo no netean a cero, sin contar la apertura");
+        v.Casilla("No cuadradas", nameof(SelectorCuentasVM.NoCuadradas),
+            "Solo las cuentas sin cuadrar o en curso en el ejercicio de trabajo (sin la casilla «Cuadrada», o con un saldo que ha cambiado desde que se marcó)");
 
-        var tabla = new TablaProConta { ClavePreferencias = "mayor.selector", TituloExportacion = "Cuentas", IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single };
-        tabla.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(SelectorCuentasVM.Resultados)));
-        var importe = new ImporteConverter();
-        DataGridTextColumn Col(string titulo, string ruta, double ancho, string clave, string estilo, IValueConverter? conv = null, bool derecha = false)
-        {
-            var c = new DataGridTextColumn
-            {
-                Header = titulo, Binding = new Binding(ruta) { Converter = conv }, SortMemberPath = ruta, Width = ancho > 0 ? new DataGridLength(ancho) : new DataGridLength(1, DataGridLengthUnitType.Star),
-                ElementStyle = (Style)d.FindResource(estilo),
-            };
-            if (derecha) c.HeaderStyle = (Style)d.FindResource("Tabla.Cabecera.Derecha");
-            TablaProConta.SetClave(c, clave);
-            TablaProConta.SetRutaExportar(c, ruta);
-            return c;
-        }
-        tabla.Columns.Add(Col("Cuenta", nameof(CuentaSelectorVM.Codigo), 100, "cta", "Texto.Celda.Mono"));
-        var nombre = Col("Nombre", nameof(CuentaSelectorVM.Nombre), 0, "nom", "Texto.Celda");
-        nombre.MinWidth = 220;
-        TablaProConta.SetSiempreVisible(nombre, true);
-        tabla.Columns.Add(nombre);
-        // La descripción de la subcuenta (para qué se usa), en su columna y apagada, con el texto entero en la ayuda.
-        var desc = Col("Descripción", nameof(CuentaSelectorVM.Descripcion), 0, "desc", "Texto.Celda");
-        desc.MinWidth = 160;
-        var estiloDesc = new Style(typeof(TextBlock), (Style)d.FindResource("Texto.Celda"));
-        estiloDesc.Setters.Add(new Setter(TextBlock.ForegroundProperty, d.FindResource("Pincel.Apagado")));
-        estiloDesc.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-        estiloDesc.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(CuentaSelectorVM.Descripcion))));
-        desc.ElementStyle = estiloDesc;
-        tabla.Columns.Add(desc);
-        // El centro de coste por defecto de la subcuenta (el que proponen las pantallas al usarla), con el texto entero en la ayuda.
-        var centro = Col("Centro de coste", nameof(CuentaSelectorVM.CentroCoste), 170, "cc", "Texto.Celda");
-        var estiloCentro = new Style(typeof(TextBlock), (Style)d.FindResource("Texto.Celda"));
-        estiloCentro.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-        estiloCentro.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(CuentaSelectorVM.CentroCoste))));
-        centro.ElementStyle = estiloCentro;
-        TablaProConta.SetAyuda(centro, "Centro de coste por defecto de la subcuenta (el de su ficha, en el ejercicio más reciente elegido); vacío si no tiene o es una cuenta de grupo");
-        tabla.Columns.Add(centro);
-        tabla.Columns.Add(Col("Saldo sin apertura", nameof(CuentaSelectorVM.SaldoSinApertura), 140, "ssa", "Texto.Celda.Importe", importe, true));
-        tabla.Columns.Add(Col("Saldo", nameof(CuentaSelectorVM.Saldo), 130, "sal", "Texto.Celda.Importe", importe, true));
-        tabla.Columns.Add(Col("Apuntes", nameof(CuentaSelectorVM.Apuntes), 80, "apu", "Texto.Celda.Importe", null, true));
-        tabla.Columns.Add(Col("Tipo", nameof(CuentaSelectorVM.Tipo), 70, "tipo", "Texto.Celda"));
-        var cuadre = Col("Cuadre", nameof(CuentaSelectorVM.Cuadre), 100, "cua", "Texto.Celda");
-        var estiloCuadre = new Style(typeof(TextBlock), (Style)d.FindResource("Texto.Celda"));
-        estiloCuadre.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(CuentaSelectorVM.AyudaCuadre))));
-        cuadre.ElementStyle = estiloCuadre;
-        tabla.Columns.Add(cuadre);
+        v.ColumnasComunes("Centro de coste por defecto de la subcuenta (el de su ficha, en el ejercicio más reciente elegido); vacío si no tiene o es una cuenta de grupo");
+        v.Importe("Saldo sin apertura", nameof(CuentaSelectorVM.SaldoSinApertura), 140, "ssa", "Saldo de los movimientos de los ejercicios elegidos, sin la apertura");
+        v.Importe("Saldo", nameof(CuentaSelectorVM.Saldo), 130, "sal", "Saldo en los ejercicios elegidos, con la apertura y sin el asiento de cierre");
+        var apuntes = v.Columna("Apuntes", nameof(CuentaSelectorVM.Apuntes), 80, "apu", "Texto.Celda.Importe", null, derecha: true);
+        v.Tabla.Columns.Add(apuntes);
+        v.Tabla.Columns.Add(v.Columna("Tipo", nameof(CuentaSelectorVM.Tipo), 70, "tipo", "Texto.Celda"));
+        var cuadre = v.Columna("Cuadre", nameof(CuentaSelectorVM.Cuadre), 100, "cua", "Texto.Celda");
+        cuadre.ElementStyle = v.ConAyuda("Texto.Celda", nameof(CuentaSelectorVM.AyudaCuadre), apagado: false, recortar: false);
+        v.Tabla.Columns.Add(cuadre);
 
+        // Al rellenar no se elige un código corto: la lista filtrada ya trae todas las subcuentas que empiezan por él.
         var corto = new Button { Style = (Style)d.FindResource("Boton.Enlace"), Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left,
             ToolTip = "Muestra juntas todas las subcuentas que empiezan por ese código (mayor de grupo)" };
         corto.SetBinding(ContentControl.ContentProperty, new Binding(nameof(SelectorCuentasVM.TextoCodigoCorto)));
         corto.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(SelectorCuentasVM.CodigoCorto)) { Converter = new VisibleSiConverter() });
-
-        var cuerpo = new DockPanel { DataContext = vm };
-        // Al rellenar no se elige un código corto: la lista filtrada ya trae todas las subcuentas que empiezan por él.
-        foreach (var e in rellenar ? new UIElement[] { busqueda, filtros, estado } : [busqueda, filtros, estado, corto]) { DockPanel.SetDock(e, Dock.Top); cuerpo.Children.Add(e); }
-        cuerpo.Children.Add(tabla);
-        d.Content = cuerpo;
+        if (!rellenar) v.Encima(corto);
 
         string? elegida = null;
         void Aceptar()
@@ -123,24 +75,13 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
                 if (vm.PuedeRellenar) { elegida = ""; d.DialogResult = true; }
                 return;
             }
-            if (tabla.SelectedItem is CuentaSelectorVM c) { elegida = c.Codigo; d.DialogResult = true; }
+            if (v.Tabla.SelectedItem is CuentaSelectorVM c) { elegida = c.Codigo; d.DialogResult = true; }
             else if (vm.CodigoCorto is { } cc) { elegida = cc; d.DialogResult = true; }
             else if (vm.Resultados.Count == 1) { elegida = vm.Resultados[0].Codigo; d.DialogResult = true; }
         }
+        v.Aceptar = Aceptar;
+        v.DobleClicAcepta = !rellenar;
         corto.Click += (_, _) => { elegida = vm.CodigoCorto; d.DialogResult = elegida is not null; };
-        tabla.MouseDoubleClick += (_, e) => { if (!rellenar && tabla.SelectedItem is not null) { Aceptar(); e.Handled = true; } };
-        tabla.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; } };
-        busqueda.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Down && tabla.Items.Count > 0)
-            {
-                tabla.SelectedIndex = 0;
-                tabla.UpdateLayout();
-                (tabla.ItemContainerGenerator.ContainerFromIndex(0) as DataGridRow)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; }
-        };
         var elegir = new Button { Content = "Ver su mayor", Style = (Style)d.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Abre el mayor de la cuenta seleccionada (también doble clic o Intro)" };
         if (rellenar)
         {
@@ -153,12 +94,9 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = rellenar ? "Cierra sin rellenar la lista de recientes" : "Cierra sin cambiar la vista" };
         elegir.Click += (_, _) => Aceptar();
         cancelar.Click += (_, _) => d.DialogResult = false;
-        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, elegir } };
-        d.Loaded += (_, _) => busqueda.Focus();
-        return d.ShowDialog() == true ? elegida : null;
+        v.Botones(cancelar, elegir);
+        return v.Mostrar() ? elegida : null;
     }
-
-    private static readonly DependencyProperty ToggleButtonIsChecked = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty;
 
     public void VerAsiento(AsientoMayor a, Action<string> abrirMayor) => VerAsiento(a, abrirMayor, []);
 
