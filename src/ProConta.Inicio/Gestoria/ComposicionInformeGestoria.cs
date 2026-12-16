@@ -1,6 +1,9 @@
 using System.Globalization;
 using ProConta.Compras.Facturas;
+using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Balances;
+using ProConta.Contabilidad.Cuentas;
+using ProConta.Contabilidad.Impuestos;
 using ProConta.Contabilidad.Iva;
 using ProConta.Contabilidad.Ratios;
 using ProConta.Datos.Persistencia;
@@ -19,6 +22,7 @@ namespace ProConta.Inicio.Gestoria;
 /// <list type="bullet">
 /// <item>IVA: todas las líneas del ejercicio (los cuatro trimestres), el 303 con la prorrata provisional y la prorrata real.</item>
 /// <item>PyG y Situación: los balances de contabilidad/balances con los apuntes hasta el último día del trimestre.</item>
+/// <item>Impuesto sobre Sociedades: la estimación de contabilidad/procesos/impuesto-sociedades, hasta el último día del trimestre y con todo el ejercicio.</item>
 /// <item>Ratios: los de la pantalla de inicio (informes/ratios), con el balance a fin del trimestre y el resultado de los 12 meses.</item>
 /// <item>Emitidas y recibidas: hasta el último día del trimestre. La operación e ISP de una recibida son los de su línea de IVA,
 /// si la tiene, para que las dos hojas digan lo mismo.</item>
@@ -26,9 +30,11 @@ namespace ProConta.Inicio.Gestoria;
 /// </summary>
 public sealed class ComposicionInformeGestoria(IBaseDatos bd)
 {
+    /// <param name="conImpuesto">Con la estimación del Impuesto sobre Sociedades; la salud de Inicio no la necesita y así no la espera.</param>
     /// <param name="inversiones">Cuentas de bancos marcadas como inversión en la pantalla de inicio (no son disponible).</param>
     public async Task<InformeGestoria> ComponerAsync(
-        ContextoSociedadEjercicio ctx, string razonSocial, int trimestre, DateTime ahora, IReadOnlySet<string>? inversiones = null, CancellationToken cancelacion = default)
+        ContextoSociedadEjercicio ctx, string razonSocial, int trimestre, DateTime ahora, IReadOnlySet<string>? inversiones = null, CancellationToken cancelacion = default,
+        bool conImpuesto = true)
     {
         if (trimestre is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(trimestre), trimestre, "El trimestre va de 1 a 4.");
         var fin = InformeGestoria.FinDe(ctx.Ejercicio, trimestre);
@@ -77,8 +83,11 @@ public sealed class ComposicionInformeGestoria(IBaseDatos bd)
             return (u is DateTime d ? d.Date : (DateTime?)null, Convert.ToInt32(n ?? 0, CultureInfo.InvariantCulture));
         }, cancelacion);
 
+        var impuesto = conImpuesto
+            ? await new ServicioImpuestoSociedades(bd, new MotorAsientosAccess(bd), new CatalogoCuentasAccess(bd)).EstimarAsync(ctx, fin, cancelacion)
+            : null;
         return new InformeGestoria(razonSocial, ctx.Ejercicio, trimestre, ahora, ultimo, provisional, lineas, r303, prorrata, pyg, situacion, ratios, motivo,
-            emitidas, recibidas, cuadre, fuera, activos);
+            emitidas, recibidas, cuadre, fuera, activos, impuesto);
     }
 
     /// <summary>
