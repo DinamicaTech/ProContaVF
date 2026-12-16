@@ -28,6 +28,9 @@ Después de la Versión Mínima Viable.
 - 2026-12-15 20:40 · Alquileres de viviendas a particulares (propietario 2026-12-15 20:12): van en el 347 cuando el inquilino pasa de 3.005,06 € en el año, aunque estén exentos de IVA, porque la excepción del art. 33.2.d del RD 1065/2007 es para personas físicas y entidades sin personalidad jurídica, no para una sociedad. No cambia el cálculo: ya entraban; lo que los dejaba fuera era el NIF sin letra.
 - 2026-12-15 20:40 · Alquileres de locales con retención (propietario 2026-12-15 20:16, «los locales también entra»): las ventas con retención van en el 347 del arrendador, con la marca de arrendamiento de local de negocio; las compras con retención siguen fuera (las declara la sociedad en el 190 o el 180). El libro de IVA ya no las marca «no incluir en el 347» (facturacion/factura-venta) y la migración del esquema 123 corrige las de 2026 grabadas así (desde octubre). Sustituye en eso a la exclusión de «facturas con retención» de 2026-11-18 12:40, que queda para las compras.
 - 2026-12-15 20:40 · NIF sin letra (propietario 2026-12-15 20:16, punto b): un DNI de 8 cifras o un NIE de X, Y o Z y 7 cifras es un NIF español incompleto, no un extranjero. Si pasa de 3.005,06 € es un error que impide presentar, con el NIF que tendría con la letra (`Declaracion347.NifIncompletos`); por debajo del umbral no se dice nada. Un tercero extranjero por su ficha (país que no es España o identificación que no es española) con 8 cifras sigue siendo extranjero.
+- 2026-12-16 17:07 · Facturas migradas del ERP con el NIF de otro cliente (propietario 2026-12-16 17:07, «Sí, corrige el NIF por el del cliente»): el esquema 123 pone en Facturas.CIF de 2026 y en su línea del libro de IVA repercutido el NIF de la ficha del cliente de la factura cuando es válido y es otro. Así el 347 de un tercero ya no suma ventas de otro.
+- 2026-12-16 17:07 · Arrendamiento de local (propietario 2026-12-16 17:07, «Sí, arregla The Option»): la causa era que las facturas de un local alquilado a un inquilino llevaban el NIF de otro arrendatario de local, y el registro de local sumaba por el NIF de la factura. Ahora lo facturado por el local se atribuye por el NIF de la ficha del cliente (`ServicioInformativas.ArrendamientosAsync`) y la parte de local de cada trimestre nunca pasa de lo declarado del tercero en el libro de IVA: los dos registros suman su total y ninguno sale negativo; si lo recorta, avisa.
+- 2026-12-16 17:07 · Fusionada para acabar de revisarla en producción por orden del propietario (17:07): sin validar; el nodo certificados sigue en borrador.
 
 ## Requirements
 - 2026-11-17 14:05 · Derived from contabilidad/modelos-tributarios/presentacion: generar el fichero del modelo con el diseño de registro de su ejercicio para validarlo y presentarlo por TGVI Online con la pieza común.
@@ -38,6 +41,9 @@ Después de la Versión Mínima Viable.
 - 2026-12-15 20:16 · Sí, los locales también entra.
 - 2026-12-15 20:16 · Corrige las que no entran en 347 y las de [un cliente con el NIF equivocado en dos facturas].
 - 2026-12-15 20:16 · b) Sí, corregirlos
+- 2026-12-16 17:07 · 1- Sí, corrige el NIF por el del cliente
+- 2026-12-16 17:07 · 2- Sí, arregla The Option
+- 2026-12-16 17:07 · Puedes fusionar y actualizar producción para acabar de revisarlo
 
 ## Hand-over
 - 2026-11-18 12:40 · Pendiente: registros de inmuebles y marca de arrendamiento de locales; contraste con un 347 presentado (no hay de 2025 en la carpeta); validación del propietario.

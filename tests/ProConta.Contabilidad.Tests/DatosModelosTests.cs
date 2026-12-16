@@ -95,6 +95,19 @@ public sealed class DatosModelosTests
             "Cliente", nif, $"F{trim}", b, b * 0.21m, 0m, null, null);
 
     [Fact]
+    public void LaParteDelLocalNoPasaDeLoDeclaradoDelTerceroNiDejaUnRegistroNegativo()
+    {
+        // Como las facturas migradas del ERP con el NIF de otro cliente: el local suma más que las ventas del tercero en el libro de IVA.
+        var lineas = new[] { Venta(1, 2000m, "B12345674"), Venta(2, 2000m, "B12345674"), Venta(3, 1000m, "B12345674") };
+        var arrendamiento = new Arrendamiento347("B12345674", "Cliente", Local, [2420m, 5000m, 0m, 0m]);
+        var d = Modelo347.Calcular(lineas, 2025, Sociedad, _ => false, _ => "08001", [arrendamiento]);
+        Assert.Equal(6050m, d.Declarados.Sum(x => x.Total));
+        Assert.Equal(4840m, d.Declarados.Single(x => x.ArrendamientoLocal).Total);
+        Assert.All(d.Declarados, x => Assert.True(x.Total >= 0m));
+        Assert.Contains(d.Avisos, x => x.Contains("pasa de sus ventas"));
+    }
+
+    [Fact]
     public void ElTrescientosCuarentaYSieteSeparaElAlquilerDelLocalYLlevaElInmueble()
     {
         var lineas = new[] { Venta(1, 2000m, "B12345674"), Venta(2, 2000m, "B12345674"), Venta(3, 1000m, "B12345674") };

@@ -221,7 +221,17 @@ public static class Modelo347
                 continue;
             }
             // El arrendamiento de locales de negocio va en un registro aparte, con su marca (diseño del 347, posición 100).
-            var deLocal = Enumerable.Range(0, 4).Select(q => locales.Sum(a => a.Trimestres[q])).ToList();
+            // La parte del local nunca pasa de lo declarado del tercero en el trimestre: los dos registros suman su total (modelo-347, propietario 2026-12-16 17:07).
+            var facturadoLocal = Enumerable.Range(0, 4).Select(q => locales.Sum(a => a.Trimestres[q])).ToList();
+            var deLocal = Enumerable.Range(0, 4).Select(q => Math.Min(facturadoLocal[q], Math.Max(t[q], 0m))).ToList();
+            if (facturadoLocal.Sum() != deLocal.Sum())
+                avisos.Add($"{g.First().Tercero} ({g.Key.Nif}): lo facturado por el local ({facturadoLocal.Sum():N2} €) pasa de sus ventas en el libro de IVA ({t.Sum():N2} €); " +
+                    "el registro del local se queda en lo del libro. Revisa sus facturas del local.");
+            if (deLocal.All(x => x == 0m))
+            {
+                declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", g.Key.Clave, t, g.Any(l => l.Isp), Facturas: facturas));
+                continue;
+            }
             var resto = Enumerable.Range(0, 4).Select(q => t[q] - deLocal[q]).ToList();
             declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', deLocal, false, ArrendamientoLocal: true, Facturas: facturas));
             if (resto.Any(x => x != 0m)) declarados.Add(new Declarado347(g.Key.Nif, g.First().Tercero, provincia ?? "00", 'B', resto, g.Any(l => l.Isp), Facturas: facturas));

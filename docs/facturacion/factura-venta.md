@@ -69,6 +69,8 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-14 08:40 · Las facturas de alquiler validadas que llevan retención, de las actividades marcadas con «Relación de facturas a inquilinos» (Catálogos › Actividades (IVA), al crearla solo Locales), salen por inquilino en Contabilidad › Certificados, tipo 5, con base, IVA, retención y total (lo facturado, no lo cobrado); las que no llevan retención no entran (contabilidad/modelos-tributarios/certificados).
 - 2026-12-14 09:38 · País del cliente en la factura (facturacion/reservas 2026-12-14 09:38): `Instantaneas.PaisIso` traduce también a ISO alfa-2 cualquier código alfa-3 que conozcan las regiones de .NET (ARG, CHN, PHL…), además de la lista corta y los códigos numéricos; lo que no reconoce sigue vacío.
 - 2026-12-15 20:40 · Al contabilizar, el libro de IVA repercutido marca todas las ventas para el 347 (IVARepercutido.IncluidoModelo347 = True), también las que llevan retención: el alquiler de un local con retención lo declara el arrendador en el 347 y el inquilino en el 180 (contabilidad/modelos-tributarios/modelo-347 2026-12-15 20:40). Sustituye a la regla anterior, que dejaba fuera las ventas con retención.
+- 2026-12-16 17:07 · NIF de las facturas de 2026 (propietario 2026-12-16 17:07): una factura cuyo NIF no es el de la ficha de su cliente (sin la letra o, en las migradas del ERP, el de otro cliente) toma el de la ficha si es válido, igual que su línea del libro de IVA repercutido (esquema 123, `CorreccionNifLetra`). Los PDF ya guardados no se regeneran: llevan el NIF que tenía la factura al emitirse.
+- 2026-12-16 17:07 · Fusionada para acabar de revisarla en producción por orden del propietario (17:07): sin validar.
 
 ## Requirements
 - 2026-11-08 11:29 · Si es una factura validada, pero no exportada a Verifactu, se puede modificar cualquier campo o línea.
@@ -123,6 +125,7 @@ Ente FacturaVenta: borrador sin número, cálculo de líneas y totales, validaci
 - 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: consulta de las facturas de alquiler emitidas a un inquilino en un año (base, IVA, retención y total de cada una), de las actividades marcadas para la relación de inquilinos.
 - 2026-12-14 09:38 · Derived from facturacion/reservas: el país del cliente en ISO alfa-3 (como lo da el parte de viajeros de Avaibook) se traduce a alfa-2 en la instantánea de la factura para cualquier país, no solo los de la lista corta.
 - 2026-12-15 20:40 · Derived from contabilidad/modelos-tributarios/modelo-347: las ventas con retención se graban en el libro de IVA como incluidas en el 347.
+- 2026-12-16 17:07 · 1- Sí, corrige el NIF por el del cliente
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: el ente, su servicio, las series y la consulta del listado, con pruebas sin BD (cálculo, reglas y asiento) y contra Access (validar numera y contabiliza, total cero, retención sin cuenta, rectificativa, duplicar, numeración concurrente y conflicto de versión). Pendiente: ejecutar las pruebas Access y las migraciones en el equipo del propietario; comprobar el formato del número con las series reales; VeriFactu, PDF, correo y programadas quedan fuera de este desarrollo.

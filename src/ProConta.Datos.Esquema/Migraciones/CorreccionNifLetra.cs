@@ -22,8 +22,9 @@ public sealed record CorreccionNif(IReadOnlyList<CambioNif> Cambios, IReadOnlyLi
 /// <item>Libros de IVA de 2026 (repercutido y soportado): un NIF que no es válido toma el de la ficha del cliente o del proveedor de su
 /// factura si ese sí lo es (también cuando el libro tiene el DNI de otra persona en lugar del CIF del cliente); si no tiene ficha, se completa
 /// la letra con la misma regla. Un número de IVA de otro país (con su prefijo) no se toca: es dudoso si no es el de la ficha.</item>
-/// <item>Facturas de venta de 2026: el NIF de la factura recibe la letra solo si con ella es el de la ficha del cliente; si no coincide, es
-/// dudoso y no se toca.</item>
+/// <item>Facturas de venta de 2026: el NIF de la factura que no es el de la ficha del cliente (sin la letra o, como en las migradas del ERP,
+/// el de otro cliente) toma el de la ficha, si esa es válida (propietario 2026-12-16 17:07, «Sí, corrige el NIF por el del cliente»); lo mismo
+/// su línea del libro de IVA repercutido. Si la ficha no tiene un NIF válido, es dudoso y no se toca.</item>
 /// <item>Libro de IVA repercutido de 2026: las ventas con retención marcadas «no incluir en el 347» pasan a incluirse (el arrendador declara
 /// los alquileres de local en el 347; el inquilino, en el 180).</item>
 /// </list>
@@ -64,14 +65,14 @@ public static class CorreccionNifLetra
             "SELECT r.IdIVARepercutido AS Id, r.IdentificacionFiscalCliente AS Nif, r.PaisCliente AS Pais, r.NombreCliente AS Nombre, r.NumeroFactura, cl.IdTercero " +
             "FROM ((IVARepercutido AS r INNER JOIN SociedadesEjercicios AS e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio) " +
             "LEFT JOIN Facturas AS f ON r.IdFactura = f.IdFactura) LEFT JOIN Clientes AS cl ON f.IdCliente = cl.IdCliente WHERE e.Ejercicio = ?",
-            "IVARepercutido", "IdentificacionFiscalCliente", "cliente");
+            "IVARepercutido", "IdentificacionFiscalCliente", "cliente", corregirValidos: true);
         await LibroAsync(s, cambios, dudosos, nifFinal,
             "SELECT r.IdIVASoportado AS Id, r.IdentificacionFiscalProveedor AS Nif, r.PaisProveedor AS Pais, r.NombreProveedor AS Nombre, r.NumeroFactura, p.IdTercero " +
             "FROM (IVASoportado AS r INNER JOIN SociedadesEjercicios AS e ON r.IdSociedadEjercicio = e.IdSociedadEjercicio) " +
             "LEFT JOIN Proveedores AS p ON r.IdProveedor = p.IdProveedor WHERE e.Ejercicio = ?",
             "IVASoportado", "IdentificacionFiscalProveedor", "proveedor");
 
-        // 3. Facturas de venta de 2026: la letra solo si con ella es el NIF de la ficha del cliente.
+        // 3. Facturas de venta de 2026: el NIF de la ficha del cliente si el de la factura es otro (sin letra o de otro cliente).
         var facturas = await s.ConsultarAsync(
             "SELECT f.IdFactura, f.NumeroFactura, f.CIF, f.PaisCliente, f.TipoIdentificacionCliente, f.Nombre, f.RazonSocial, cl.IdTercero " +
             "FROM (Facturas AS f INNER JOIN SociedadesEjercicios AS e ON f.IdSociedadEjercicio = e.IdSociedadEjercicio) " +
@@ -81,12 +82,18 @@ public static class CorreccionNifLetra
                 Tercero: f.EnteroNulo("IdTercero")), Ejercicio);
         foreach (var f in facturas)
         {
-            if (!Nif.AdmiteLetra(f.Tipo, f.Pais) || Nif.CompletarLetra(f.Nif) is not { } completo) continue;
+            if (string.IsNullOrWhiteSpace(f.Nif)) continue;
             var ficha = f.Tercero is int t ? nifFinal.GetValueOrDefault(t) : null;
-            if (ficha is not null && Nif.Normalizar(ficha) == completo)
-                cambios.Add(new CambioNif("Facturas", f.Id, "CIF", f.Nif!, completo, "Letra de control añadida (la de la ficha del cliente)", $"Factura {f.Numero} · {f.Nombre}"));
-            else
-                dudosos.Add(new NifDudoso("Facturas", f.Id, f.Nif!, ficha is null
+            if (ficha is not null && Nif.EsValido(ficha))
+            {
+                var nuevo = Nif.Normalizar(ficha);
+                if (Nif.Normalizar(f.Nif) != nuevo)
+                    cambios.Add(new CambioNif("Facturas", f.Id, "CIF", f.Nif, nuevo, Nif.CompletarLetra(f.Nif) == nuevo
+                        ? "Letra de control añadida (la de la ficha del cliente)" : "El NIF de la ficha del cliente (la factura tenía el de otro)", $"Factura {f.Numero} · {f.Nombre}"));
+                continue;
+            }
+            if (!Nif.AdmiteLetra(f.Tipo, f.Pais) || Nif.CompletarLetra(f.Nif) is not { } completo) continue;
+            dudosos.Add(new NifDudoso("Facturas", f.Id, f.Nif!, ficha is null
                         ? $"El cliente no tiene NIF en su ficha; con la letra sería {completo}"
                         : $"Con la letra sería {completo}, pero la ficha del cliente tiene {ficha}: no se toca",
                     $"Factura {f.Numero} · {f.Nombre}"));
@@ -103,15 +110,22 @@ public static class CorreccionNifLetra
     }
 
     private static async Task LibroAsync(ISesionDatos s, List<CambioNif> cambios, List<NifDudoso> dudosos, IReadOnlyDictionary<int, string?> nifFinal, string sql, string tabla, string campo,
-        string quien)
+        string quien, bool corregirValidos = false)
     {
         var filas = await s.ConsultarAsync(sql, f => (Id: f.Entero("Id"), Nif: f.Texto("Nif")?.Trim(), Pais: f.Texto("Pais"), Nombre: (f.Texto("Nombre") ?? "").Trim(),
             Numero: (f.Texto("NumeroFactura") ?? "").Trim(), Tercero: f.EnteroNulo("IdTercero")), Ejercicio);
         foreach (var r in filas)
         {
-            if (string.IsNullOrWhiteSpace(r.Nif) || Nif.EsValido(r.Nif)) continue;
+            if (string.IsNullOrWhiteSpace(r.Nif)) continue;
             var referencia = $"Factura {r.Numero} · {r.Nombre}";
             var ficha = r.Tercero is int t ? nifFinal.GetValueOrDefault(t) : null;
+            if (Nif.EsValido(r.Nif))
+            {
+                // Ventas: un NIF válido pero de otro cliente (facturas migradas del ERP con el NIF desplazado) toma el de la ficha del cliente de la factura.
+                if (corregirValidos && ficha is not null && Nif.EsValido(ficha) && Nif.Normalizar(ficha) != Nif.Normalizar(r.Nif))
+                    cambios.Add(new CambioNif(tabla, r.Id, campo, r.Nif, Nif.Normalizar(ficha), $"El NIF de la ficha del {quien} (el libro tenía el de otro)", referencia));
+                continue;
+            }
             // Un número de IVA de otro país (con su prefijo) no se toca: decide si la operación es intracomunitaria (303 y 349).
             if (r.Nif.Length > 2 && char.IsAsciiLetter(r.Nif[0]) && char.IsAsciiLetter(r.Nif[1]))
             {

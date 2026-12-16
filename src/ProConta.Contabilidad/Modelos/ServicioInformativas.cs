@@ -294,9 +294,12 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
         var porId = locales.ToDictionary(x => x.Id);
         var porCentro = locales.Where(x => x.Centro is not null).GroupBy(x => x.Centro!.Value).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
         var lineas = await s.ConsultarAsync(
-            "SELECT f.CIF, f.RazonSocial, f.Nombre, f.FechaFactura, l.BaseImponible, l.CuotaIVA, l.IdActivo, l.IdCentroCoste FROM LineasFactura AS l INNER JOIN Facturas AS f ON l.IdFactura = f.IdFactura " +
-            "WHERE f.IdSociedadEjercicio = ? AND f.IdAsientoContable IS NOT NULL",
-            f => (Nif: Modelo347.Nif(f.Texto("CIF")), Nombre: (f.Texto("RazonSocial") ?? f.Texto("Nombre") ?? "").Trim(), Fecha: f.Fecha("FechaFactura"),
+            // El NIF, el de la ficha del cliente si es válido: las facturas migradas del ERP llevaban el de otro cliente y su local acababa en el 347 de quien no era
+            // (modelo-347, propietario 2026-12-16 17:07).
+            "SELECT f.CIF, t.NIF AS NifFicha, f.RazonSocial, f.Nombre, f.FechaFactura, l.BaseImponible, l.CuotaIVA, l.IdActivo, l.IdCentroCoste " +
+            "FROM ((LineasFactura AS l INNER JOIN Facturas AS f ON l.IdFactura = f.IdFactura) LEFT JOIN Clientes AS cl ON f.IdCliente = cl.IdCliente) " +
+            "LEFT JOIN Terceros AS t ON cl.IdTercero = t.IdTercero WHERE f.IdSociedadEjercicio = ? AND f.IdAsientoContable IS NOT NULL",
+            f => (Nif: Modelo347.Nif(Modelo347.EsNifEspanol(f.Texto("NifFicha")) ? f.Texto("NifFicha") : f.Texto("CIF")), Nombre: (f.Texto("RazonSocial") ?? f.Texto("Nombre") ?? "").Trim(), Fecha: f.Fecha("FechaFactura"),
                 Importe: (f.DecimalNulo("BaseImponible") ?? 0m) + (f.DecimalNulo("CuotaIVA") ?? 0m), Activo: f.EnteroNulo("IdActivo"), Centro: f.EnteroNulo("IdCentroCoste")),
             ctx.IdSociedadEjercicio);
         var r = new List<Arrendamiento347>();

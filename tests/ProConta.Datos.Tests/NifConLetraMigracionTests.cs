@@ -68,10 +68,11 @@ public sealed class NifConLetraMigracionAccessTests : IDisposable
                 return await s.UltimoIdAsync();
             }
             var fSinLetra = await Factura("F2026-1", 9501, "12345678", 0m);
-            // Una factura con el NIF de la factura no es el de su ficha (otro DNI sin letra): no se toca la factura, el libro toma el de la ficha.
+            // El NIF de la factura no es el de su ficha (otro DNI sin letra): la factura y el libro toman el de la ficha.
             var fOtroNif = await Factura("F2026-2", 9502, "11111111", 0m);
             var fRetencion = await Factura("F2026-3", 9502, "B87654323", 190m);
-            var fSinRetencion = await Factura("F2026-4", 9502, "B87654323", 0m);
+            // Como las migradas del ERP: un NIF válido pero de otro cliente (propietario 2026-12-16 17:07).
+            var fSinRetencion = await Factura("F2026-4", 9502, "B12345674", 0m);
 
             var tipo = Convert.ToInt32(await s.EscalarAsync("SELECT MIN(IdTipoOperacion) FROM TiposOperacion"));
             async Task<int> Periodo(int ejercicio, int anio)
@@ -94,7 +95,7 @@ public sealed class NifConLetraMigracionAccessTests : IDisposable
             var lSinLetra = await Libro(9001, p2026, "F2026-1", "12345678", fSinLetra, true);
             var lOtroNif = await Libro(9001, p2026, "F2026-2", "11111111", fOtroNif, true);
             var lRetencion = await Libro(9001, p2026, "F2026-3", "B87654323", fRetencion, false);
-            var lSinRetencion = await Libro(9001, p2026, "F2026-4", "B87654323", fSinRetencion, false);
+            var lSinRetencion = await Libro(9001, p2026, "F2026-4", "B12345674", fSinRetencion, false);
             var l2025 = await Libro(9000, p2025, "F2025-9", "12345678", null, true);
             await s.EjecutarAsync("INSERT INTO IVASoportado (IdSociedadEjercicio, IdProveedor, IdPeriodoIVA, IdTipoOperacion, FechaExpedicion, FechaOperacion, FechaHoraRegistroContable, NumeroFactura, " +
                 "NombreProveedor, IdentificacionFiscalProveedor, PaisProveedor, TipoBienServicio, InversionSujetoPasivo, ImporteTotalFactura, BaseImponibleTotal, CuotaSoportadaTotal, " +
@@ -143,6 +144,7 @@ public sealed class NifConLetraMigracionAccessTests : IDisposable
         Assert.Equal("B87654323", libro[ids.LibroOtroNif].Nif);   // el de la ficha de su cliente
         Assert.True(libro[ids.LibroConRetencion].Incluido);       // venta con retención: entra en el 347
         Assert.False(libro[ids.LibroSinRetencion].Incluido);      // marcada a mano sin retención: se respeta
+        Assert.Equal("B87654323", libro[ids.LibroSinRetencion].Nif); // tenía el NIF válido de otro cliente: el de la ficha
         Assert.Equal("12345678", libro[ids.Libro2025].Nif);       // otro ejercicio: no se toca
         Assert.Equal("X1234567L", await bd.EjecutarAsync(s => s.EscalarAsync("SELECT IdentificacionFiscalProveedor FROM IVASoportado WHERE IdIVASoportado = ?", ids.LibroCompra)));
 
@@ -151,8 +153,13 @@ public sealed class NifConLetraMigracionAccessTests : IDisposable
         var facturas = (await bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdFactura, CIF FROM Facturas", f => (Id: f.Entero("IdFactura"), Nif: f.Texto("CIF")))))
             .ToDictionary(x => x.Id, x => x.Nif);
         Assert.Equal("12345678Z", facturas[ids.FacturaSinLetra]);
-        Assert.Equal("11111111", facturas[ids.FacturaOtroNif]);  // dudosa: con la letra no es la de la ficha
-        Assert.Contains(previsto.Dudosos, d => d.Tabla == "Facturas" && d.Id == ids.FacturaOtroNif);
+        Assert.Equal("B87654323", facturas[ids.FacturaOtroNif]); // el de la ficha de su cliente
+        Assert.Equal("B87654323", await bd.EjecutarAsync(s => s.EscalarAsync("SELECT CIF FROM Facturas WHERE NumeroFactura = 'F2026-4'")));
+
+        // Con la letra, el NIF ya es español: la zona fiscal queda deducida y su migración (ya aplicada) no se ve a medias.
+        Assert.NotNull(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT ZonaFiscal FROM Terceros WHERE IdTercero = ?", ids.Dni)));
+        foreach (var p in MigracionesTerceros.ZonaFiscalTercero.Pasos)
+            Assert.True(await bd.EjecutarAsync(s => p.YaAplicadoAsync(s, s.LeerEsquema())), p.Descripcion);
 
         // Idempotente: hecha, no queda nada por cambiar y aplicarla otra vez no cambia nada.
         Assert.True(await bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
