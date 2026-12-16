@@ -154,6 +154,19 @@ public sealed class Iva303Tests
     }
 
     [Fact]
+    public void UnaFacturaEmitidaSinIngresoTomaElCentroDeOtroApunteYUnaCompraNo()
+    {
+        // Factura que solo cobra la tasa turística (2026-12-16): base exenta y su único apunte, a la 4751006, con el centro del piso.
+        var tasa = new RegistroIvaLeido(R, 13573, new DateTime(2026, 10, 16), null, false, "Cliente sintético", "B00000000", "83257",
+            [new DesgloseIvaLeido(10.5m, 0m, 0m, 0m)], [new ApunteIvaLeido("4300001", 10.5m, 0m, null), new ApunteIvaLeido("4751006", 0m, 10.5m, 3)]);
+        var l = Assert.Single(ClasificadorLineasIva.Clasificar([tasa], 2026, Actividades, Centros));
+        Assert.Equal(("Piso sintético", DeduccionIva.NoDeducible, null), (l.Departamento, l.Deduccion, l.Aviso));
+        // En una compra no: el centro de la cuenta del proveedor no decide la deducción.
+        var compra = Reg(S, "SOPORTADO_0", new DateTime(2026, 10, 2), 21m, new ApunteIvaLeido("4720021", 21m, 0m, null), new ApunteIvaLeido("4000001", 0m, 121m, 3));
+        Assert.Equal(DeduccionIva.SinCentro, Assert.Single(ClasificadorLineasIva.Clasificar([compra], 2026, Actividades, Centros)).Deduccion);
+    }
+
+    [Fact]
     public void LaOperacionSaleDeLa477YNoDelCodigoDelTipo()
     {
         var fecha = new DateTime(2026, 4, 2);
