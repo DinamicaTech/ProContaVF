@@ -145,7 +145,8 @@ public sealed record CentroIva(string Raiz, string Nombre);
 /// Sin BD: lo comparten el lector de Access y las pruebas.
 /// <list type="bullet">
 /// <item>Centro: el del apunte de IVA del asiento (472 en el soportado, 477 en el repercutido), el de importe igual a la cuota del
-/// desglose si hay varios; si el asiento no lo lleva ahí, el del apunte de gasto (6, 2) o de ingreso (7). Es el enlace que
+/// desglose si hay varios; si el asiento no lo lleva ahí, el del apunte de gasto (6, 2) o de ingreso (7); y en una factura emitida,
+/// si tampoco, el de cualquier otro apunte que lo tenga (la línea de la tasa turística, que va a la 4751006). Es el enlace que
 /// reproduce el departamento (CODCDP) del libro anterior en todas las líneas de 2026.</item>
 /// <item>Deducción: la de la actividad del centro, con herencia (<see cref="LectorActividadesIva"/>), vigente en la fecha de la
 /// factura (contabilidad/procesos/cambio-deduccion-actividad 2026-11-15 19:43). Sin centro o sin actividad: «Sin centro», con aviso.</item>
@@ -190,7 +191,10 @@ public static class ClasificadorLineasIva
             {
                 var apunteIva = ApunteIva(reg.Apuntes, prefijoIva, d.Cuota != 0m ? d.Cuota : d.CuotaAutorrepercutida);
                 var idCentro = apunteIva?.IdCentroCoste
-                    ?? reg.Apuntes.FirstOrDefault(a => a.IdCentroCoste is not null && a.Cuenta.Length > 0 && a.Cuenta[0] is '6' or '7' or '2')?.IdCentroCoste;
+                    ?? reg.Apuntes.FirstOrDefault(a => a.IdCentroCoste is not null && a.Cuenta.Length > 0 && a.Cuenta[0] is '6' or '7' or '2')?.IdCentroCoste
+                    // En una factura emitida, el de cualquier otro apunte: una línea sin cuenta de ingreso (la tasa turística a la 4751006)
+                    // lleva el centro de su línea de factura en su propio apunte (pantalla-de-inicio/informe-gestoria 2026-12-16).
+                    ?? (soportado ? null : reg.Apuntes.FirstOrDefault(a => a.IdCentroCoste is not null)?.IdCentroCoste);
                 var actividad = idCentro is int id ? actividades.GetValueOrDefault(id) : null;
                 var centro = idCentro is int ic ? centros.GetValueOrDefault(ic) : null;
                 var deduccion = TextosIva.DeActividad(actividad, reg.FechaFactura ?? reg.FechaContable);
