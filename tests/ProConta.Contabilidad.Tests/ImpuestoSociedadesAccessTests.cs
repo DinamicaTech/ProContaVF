@@ -186,6 +186,29 @@ public sealed class ImpuestoSociedadesAccessTests(ITestOutputHelper salida) : ID
     }
 
     [Fact]
+    public async Task LaAperturaNoDaPagadorYSuTraspasoLaAnula()
+    {
+        // Caso de producción 2026: la apertura trae saldo en una 473 junto a las 43 de los inquilinos y un asiento sin pagador lo traspasa.
+        await PrepararAsync();
+        foreach (var (codigo, nombre) in new[] { ("4300002", "Inquilino de la apertura"), ("4730106", "Retención ETF"), ("4730004", "Retenciones Renta 4") })
+            Assert.True((await Cuentas().AltaAsync(_ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
+        var apertura = new Asiento(_ctx, new DateTime(2026, 1, 1), "ASIENTO DE APERTURA") { Tipo = TipoAsiento.Apertura };
+        apertura.Apuntes.AddRange([Apunte.AlDebe("4300002", 1000m), Apunte.AlDebe("4730106", 160.18m), Apunte.AlHaber("4730004", 442.02m), Apunte.AlHaber("5720001", 718.16m)]);
+        var traspaso = new Asiento(_ctx, new DateTime(2026, 1, 1), "Retenciones de 2025 aplicadas en el IS");
+        traspaso.Apuntes.AddRange([Apunte.AlDebe("4730004", 442.02m), Apunte.AlHaber("4730106", 160.18m), Apunte.AlHaber("5720001", 281.84m)]);
+        Assert.True((await new MotorAsientosAccess(Bd).GuardarManualesAsync([apertura, traspaso], _actor, "Datos sintéticos")).EsCorrecto);
+
+        var d = await Servicio(Enero).DatosAsync(_ctx);
+        var deApertura = d.ApuntesRetencion!.Where(x => x.Cuenta == "4730106" && x.Importe > 0m).ToList();
+        Assert.Equal([(160.18m, (string?)null, ServicioImpuestoSociedades.TextoSaldoAnterior)], deApertura.Select(x => (x.Importe, x.Pagador, x.Texto)).ToList());
+        Assert.DoesNotContain(d.Retenciones, r => r.Cuenta == "4730106");
+        Assert.DoesNotContain(d.Retenciones.SelectMany(r => r.Pagadores ?? []), p => p == "Inquilino de la apertura");
+        var filas = ContrasteRetenciones.Filas(d, new([]));
+        Assert.DoesNotContain(filas, f => f.Cuenta is "4730106" or "4730004");
+        Assert.DoesNotContain(filas, f => f.Pagador == "Inquilino de la apertura");
+    }
+
+    [Fact]
     public async Task ConRegularizacionNoDejaConfirmar()
     {
         await PrepararAsync();
