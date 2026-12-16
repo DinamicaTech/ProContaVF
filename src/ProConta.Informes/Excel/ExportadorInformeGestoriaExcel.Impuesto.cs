@@ -35,7 +35,7 @@ public static partial class ExportadorInformeGestoriaExcel
     {
         var ws = libro.Worksheet(HojaImpuesto);
         var e = inf.Impuesto;
-        Anchos(ws, [2, 58, 17, 17, 18, 2, 95]);
+        Anchos(ws, [2, 76, 17, 17, 18, 2, 95]);
         if (e is null)
         {
             Cabecera(ws, $"Estimación del Impuesto sobre Sociedades {inf.Ejercicio}", inf.RazonSocial, 7);
@@ -80,7 +80,7 @@ public static partial class ExportadorInformeGestoriaExcel
         // ---------- 2 · cuentas que pueden llevar ajuste ----------
         var f = (int)FilaIS.ResultadoFinal + 2;
         Seccion(ws, f++, 2, 7, "2 · Cuentas que pueden llevar ajuste fiscal");
-        Titulos(f++, "Subcuenta", $"Saldo al {corte}", "Saldo del año", "Ajuste a aplicar", "Cuándo lleva ajuste");
+        Titulos(f++, "Subcuenta", $"Saldo al {corte}", "Saldo del año", "Ajuste a aplicar", "Cuándo lleva ajuste · el ajuste se escribe en positivo, también en las cuentas de ingreso");
         List<string> aumentos = [], disminuciones = [];
         var permanentes = e.Anio.Entrada.Ajustes.Where(x => !x.Temporal).ToList();
         var saldos = e.DatosAnio.PosiblesAjustes.Concat(e.DatosCorte.PosiblesAjustes).GroupBy(x => x.Cuenta, StringComparer.Ordinal).Select(g => g.First())
@@ -298,6 +298,7 @@ public static partial class ExportadorInformeGestoriaExcel
             ws.Cell(6, col).Style.NumberFormat.Format = FormatoEuros;
             ws.Cell(6, col).Style.Font.SetBold().Font.SetFontSize(16).Font.SetFontColor(Azul).Alignment.SetHorizontal(XLAlignmentHorizontalValues.Left);
         }
+        ws.Range(9, 2, viv + 6, 7).Style.Alignment.SetVertical(XLAlignmentVerticalValues.Center);
         ws.SheetView.FreezeRows(8);
     }
 }
