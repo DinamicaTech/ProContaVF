@@ -315,6 +315,9 @@ public static class ReglasAsiento
             errores.Add(new Error("Asientos.PocosApuntes", "Un asiento necesita al menos dos apuntes.", registro,
                 "Tiene " + asiento.Apuntes.Count + ".", "Añade la contrapartida."));
 
+        // Asiento de importe cero (compras/factura-compra/contabilizacion 2026-12-16): todos sus apuntes a 0, para que un documento de 0 €
+        // (p. ej. la factura final que descuenta un pago a cuenta) conste en el Mayor de sus cuentas. Un apunte a 0 entre otros con importe sigue sin valer.
+        var importeCero = EsDeImporteCero(asiento);
         for (var i = 0; i < asiento.Apuntes.Count; i++)
         {
             var a = asiento.Apuntes[i];
@@ -324,7 +327,7 @@ public static class ReglasAsiento
             if (a.Debe.EsNegativo || a.Haber.EsNegativo)
                 errores.Add(new Error("Asientos.ImporteNegativo", $"El apunte {a.Orden} tiene un importe negativo.", registro,
                     "Los importes van siempre en positivo, al Debe o al Haber.", "Pásalo en positivo al lado contrario."));
-            if (a.Debe.EsCero == a.Haber.EsCero)
+            if (!importeCero && a.Debe.EsCero == a.Haber.EsCero)
                 errores.Add(new Error("Asientos.ApunteSinLado", $"El apunte {a.Orden} debe tener importe al Debe o al Haber, y solo en uno.", registro,
                     a.Debe.EsCero ? "No tiene importe." : "Tiene importe en los dos lados.", "Deja el importe en un solo lado."));
         }
@@ -348,6 +351,10 @@ public static class ReglasAsiento
         return Resultado.Fallo(new Error("Asientos.Descuadrado", $"El asiento no cuadra: Debe {asiento.TotalDebe} y Haber {asiento.TotalHaber}.",
             registro, $"Hay una diferencia de {diferencia.Absoluto()} €.", "Revisa los importes de los apuntes hasta que Debe y Haber coincidan."));
     }
+
+    /// <summary>Asiento de importe cero: al menos dos apuntes y todos a 0 en el Debe y en el Haber (compras/factura-compra/contabilizacion 2026-12-16).</summary>
+    public static bool EsDeImporteCero(Asiento asiento) =>
+        asiento.Apuntes.Count >= 2 && asiento.Apuntes.All(a => a.Debe.EsCero && a.Haber.EsCero);
 }
 
 /// <summary>Cuenta fiscal del trimestre: prefijo de código, modelo que la declara y por qué bloquea el trimestre cerrado.</summary>
