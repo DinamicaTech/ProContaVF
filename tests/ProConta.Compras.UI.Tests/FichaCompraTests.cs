@@ -896,4 +896,25 @@ public sealed class FichaCompraTests
         f.Nif = "es-b61465332";
         Assert.Equal("Ficticio S.L.", f.NombreProveedor);
     }
+
+    /// <summary>compras/factura-compra 2026-12-16: una contabilizada con posibles duplicadas lleva la «!», el motivo y entra en el filtro.</summary>
+    [Fact]
+    public void Contabilizada_con_posibles_duplicadas_lleva_la_marca_y_entra_en_el_filtro()
+    {
+        var pdf = System.IO.Path.GetTempFileName();
+        try
+        {
+            var fila = new FilaCompraVM(new FilaFacturaCompra
+            {
+                IdRegistro = 7, Nif = "B61465332", NumeroFactura = "FA-1", Fecha = new DateTime(2026, 3, 1), ImporteTotal = 121m, Contabilizada = true, RutaPdf = pdf
+            });
+            Assert.Equal(("Contabilizada", "✓", false), (fila.Estado, fila.Marca, fila.EsPosibleDuplicada));
+            var otra = new FacturaParaDuplicados(9, null, "B61465332", "FA1", new DateTime(2025, 3, 1), 121m, 2025, Contabilizada: true);
+            fila.Duplicadas = [new PosibleDuplicada(TipoDuplicada.MismoNumeroOtroEjercicio, otra)];
+            Assert.Equal(("Contabilizada", "!", true), (fila.Estado, fila.Marca, fila.EsPosibleDuplicada));
+            Assert.StartsWith("Contabilizada, pero puede estar duplicada.", fila.MotivoEstado);
+            Assert.Contains("registro 9", fila.MotivoEstado);
+        }
+        finally { System.IO.File.Delete(pdf); }
+    }
 }

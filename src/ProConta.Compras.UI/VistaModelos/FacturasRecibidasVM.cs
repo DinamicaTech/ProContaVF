@@ -307,7 +307,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     public IReadOnlyList<OpcionCompra> OpcionesRapidas => _pestanaLista switch
     {
-        "contabilizadas" => [new("Todas", "", "Todas las contabilizadas del ejercicio"), new("Sin centro de coste", "cc", "Sin cuenta de gasto o sin centro de coste")],
+        "contabilizadas" =>
+        [
+            new("Todas", "", "Todas las contabilizadas del ejercicio"), new("Sin centro de coste", "cc", "Sin cuenta de gasto o sin centro de coste"),
+            // compras/factura-compra 2026-12-16: el mismo criterio de las posibles duplicadas del 2026-12-12.
+            new("Posibles duplicadas", "dup", "Mismo proveedor y número (de este ejercicio o de otro), o misma fecha y total con otro número")
+        ],
         "todas" => [new("Todas", "", "Todos los PDF registrados"), new("Pendientes", "pend", "Sin contabilizar"), new("Contabilizadas", "cont", "Contabilizadas: sirven para comparar el reconocimiento con lo grabado")],
         _ =>
         [
@@ -357,6 +362,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             "fal" => !f.PdfExiste,
             "pend" => !d.Contabilizada,
             "cont" => d.Contabilizada,
+            "dup" => f.EsPosibleDuplicada,
             _ => true
         };
         if (!ok) return false;
