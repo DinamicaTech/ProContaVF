@@ -169,6 +169,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.ImpuestoTuristico,
         MigracionesTareas.Tareas,
         MigracionesTerceros.NifConLetra,
+        MigracionesVentas.ClienteLibroIva,
         MigracionesCompras.DuplicadaRevisada,
         MigracionesCompras.CarpetaFacturasErp,
     ];

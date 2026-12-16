@@ -401,13 +401,37 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
 
     private sealed record ApunteLeido(int IdAsiento, int Tipo, string Cuenta, decimal Debe, decimal Haber, int? IdCentro, bool DelLote, DateTime Fecha = default, string Texto = "");
 
-    /// <summary>Todo lo que el cálculo lee de la contabilidad del ejercicio.</summary>
-    public async Task<DatosImpuestoSociedades> DatosAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default)
+    /// <summary>
+    /// Estimación del impuesto para el informe de la gestoría (informes/informe-gestoria): el mismo cálculo dos veces, con lo contabilizado hasta
+    /// <paramref name="corte"/> y con todo lo del ejercicio. Solo lee: no graba nada ni exige las cuentas del asiento.
+    /// </summary>
+    public async Task<EstimacionImpuestoSociedades> EstimarAsync(ContextoSociedadEjercicio ctx, DateTime corte, CancellationToken c = default)
+    {
+        var fin = CalculoImpuestoSociedades.FechaAsiento(ctx.Ejercicio);
+        var guardado = await GuardadoAsync(ctx);
+        var datos = await DatosAsync(ctx, c);
+        var anio = Calcular(ctx, datos, guardado?.Entrada ?? EntradaImpuestoSociedades.Vacia);
+        // Lo escrito en la pantalla es del año entero: solo vale para la columna del corte cuando el corte es el fin del ejercicio.
+        var parcial = corte.Date < fin;
+        var datosCorte = parcial ? await DatosAsync(ctx, c, corte.Date) : datos;
+        var alCorte = parcial ? Calcular(ctx, datosCorte, EntradaImpuestoSociedades.Vacia) : anio;
+        var (pagos, ultimo) = await bd.EjecutarAsync(async s =>
+        {
+            var cuentas = await ProConta.Contabilidad.Modelos.Servicio202.CuentasPagosFraccionadosAsync(s, ctx.IdSociedadEjercicio, ctx.Ejercicio);
+            var u = await s.EscalarAsync("SELECT MAX(FechaContable) FROM Asientos WHERE IdSociedadEjercicio = ? AND EstadoAsiento = 1 AND FechaContable < ?", ctx.IdSociedadEjercicio, fin);
+            return (cuentas, u is DateTime d ? d.Date : (DateTime?)null);
+        }, c);
+        return new EstimacionImpuestoSociedades(parcial ? corte.Date : fin, datosCorte, alCorte, datos, anio, pagos, ultimo, guardado?.FechaHora, EjercicioTerminado(ctx));
+    }
+
+    /// <summary>Todo lo que el cálculo lee de la contabilidad del ejercicio; con <paramref name="hasta"/>, solo lo contabilizado hasta ese día.</summary>
+    public async Task<DatosImpuestoSociedades> DatosAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default, DateTime? hasta = null)
     {
         var parametros = await ParametrosAsync(ctx);
         var (bonificados, generales, nombresCentros, hayBonificada) = await CentrosAsync(ctx.IdSociedad);
         var lote = Lote(ctx.Ejercicio);
         var fin = CalculoImpuestoSociedades.FechaAsiento(ctx.Ejercicio);
+        if (hasta is DateTime h && h.Date < fin) fin = h.Date;
         var (apuntes, nombres, nifs) = await bd.EjecutarAsync(async s =>
         {
             var a = await s.ConsultarAsync(
@@ -475,7 +499,8 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
         var credito = paraRet.Where(x => x.Cuenta == parametros.Cuentas.CreditoPerdidas).Sum(x => x.Debe - x.Haber);
         var textosAjenos = ajenos.Count == 0 ? [] : await TextosAsientosAsync(ajenos);
         return new DatosImpuestoSociedades(ctx.Ejercicio, resultado, viviendas.Renta, hayBonificada, retenciones, posibles, Math.Max(0m, credito), parametros, textosAjenos,
-            apuntesRet, viviendas, enResultado.Where(x => x.Cuenta[0] == '7').Sum(x => x.Haber - x.Debe));
+            apuntesRet, viviendas, enResultado.Where(x => x.Cuenta[0] == '7').Sum(x => x.Haber - x.Debe),
+            enResultado.Where(x => x.Cuenta.StartsWith("68", StringComparison.Ordinal)).Sum(x => x.Debe - x.Haber));
     }
 
     /// <summary>

@@ -35,6 +35,9 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-16 17:07 · Fusionada para acabar de revisarla en producción por orden del propietario (17:07): sin validar; el nodo certificados sigue en borrador.
 - 2026-12-16 17:50 · Eliminar y fusionar terceros (terceros/tercero 2026-12-16 17:50): un certificado generado impide eliminar la ficha de su tercero; al fusionar pasa a la ficha buena con el NIF y el nombre con que se generó. Pendiente de validar.
 - 2026-12-16 18:08 · Validado por el propietario: certificados al eliminar y fusionar terceros (decisión del 2026-12-16 17:50, PR #409).
+- 2026-12-16 18:30 · Avisos de lo que hay que corregir (propietario 2026-12-16 18:20, a la propuesta de marcarlos como los de NIF incompleto): una columna «Aviso» enseña el primero y «+N» si hay más, con todos y qué corregir en su ayuda: «Sin NIF», «NIF incorrecto» (forma de NIF español con la letra o el dígito de control que no corresponden) y «NIF incompleto» en rojo, en todos los tipos; «Falta el código postal» en ámbar, en Operaciones con terceros (el 347 pide la provincia). El NIF con problema sale también en rojo. Se generan y se envían como los demás; el documento y el diálogo de envío del 347 llevan la nota de que no irá en el modelo hasta corregir el NIF (la falta de código postal no la lleva). Un filtro «Con errores (N)» junto a los de estado los deja ver de un vistazo. Un NIF de otra forma (pasaporte, IVA de otro país) es extranjero y no se marca (`Certificado.ProblemaDe`).
+- 2026-12-16 18:30 · Operaciones con terceros lista también los que pasan de 3.005,06 € y el 347 deja fuera por no tener NIF o por tenerlo español e incorrecto (`Declaracion347.NifNoValidos`); los extranjeros por su ficha (país que no es España o identificación extranjera) o por la forma de su número siguen sin listarse.
+- 2026-12-16 18:44 · Avisos de errores validados por el propietario («Las pruebas son ok, ya aparece el aviso»), PR #413. El nodo sigue en borrador: faltan por probar el envío real de correo y el botón de la ficha.
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?
@@ -65,3 +68,4 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-15 20:12 · En certificados deberían aparecer aunque no tengan NIF (con un aviso), al igual que aparecen los que no tienen email.
 - 2026-12-16 17:07 · Puedes fusionar y actualizar producción para acabar de revisarlo
 - 2026-12-16 17:50 · Derived from terceros/tercero: que eliminar una ficha con certificados lo impida y que fusionar los pase a la ficha buena.
+- 2026-12-16 18:20 · Pues sí estaría bien ver que hay algún error, por lo mismo si no tienen NIF o es incorrecto

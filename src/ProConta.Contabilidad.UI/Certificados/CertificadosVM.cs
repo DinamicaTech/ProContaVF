@@ -96,9 +96,18 @@ public sealed class FilaCertificadoVM(FilaCertificado fila, DestinoCertificados?
     public string Nif => Calculado.Nif;
     public string Importe => Formatos.Importe(Calculado.Importe);
     public string Retencion => Calculado.Retencion is decimal r ? Formatos.Importe(r) : "—";
-    /// <summary>Del 347 con el NIF sin la letra de control: se genera y se envía como los demás, con la nota de que no irá en el 347 hasta corregirlo.</summary>
-    public bool NifIncompleto => Calculado.NifIncompleto;
-    public string AyudaNif => NifIncompleto ? Calculado.NotaNifIncompleto + " Corrígelo en su ficha (clic derecho › Abrir la ficha del tercero)." : Nif;
+    /// <summary>
+    /// Sin NIF, sin la letra de control o incorrecto, o sin código postal en el 347 (certificados, propietario 2026-12-16 18:20): se ven en la fila y
+    /// se generan y se envían como los demás; en el 347, con la nota de que no irá en el modelo hasta corregir el NIF.
+    /// </summary>
+    public bool NifConProblema => Calculado.ProblemaNif != ProblemaNif.Ninguno;
+    public bool ConErrores => Calculado.ConErrores;
+    public string AyudaNif => NifConProblema ? Calculado.Avisos[0].Ayuda : Nif;
+    /// <summary>El primer aviso y, si hay más, «+N»; la ayuda los lleva todos.</summary>
+    public string Aviso => Calculado.Avisos is { Count: > 0 } a ? a[0].Corto + (a.Count > 1 ? $" +{a.Count - 1}" : "") : "";
+    public string AyudaAviso => string.Join(Environment.NewLine, Calculado.Avisos.Select(a => "• " + a.Ayuda));
+    /// <summary>NIF: rojo, el NIF impide el modelo; CP: ámbar, solo falta el código postal.</summary>
+    public string ClaseAviso => NifConProblema ? "NIF" : Calculado.SinCodigoPostal ? "CP" : "";
     public string Estado => Fila.Estado switch
     {
         EstadoCertificado.SinGenerar => "Sin generar",
@@ -254,7 +263,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
     public string Filtro
     {
         get => _filtro;
-        set { if (Fijar(ref _filtro, value)) { Avisar(nameof(FiltroTodos), nameof(FiltroSinGenerar), nameof(FiltroBorrador), nameof(FiltroDefinitivo), nameof(FiltroSinEnviar)); Rellenar(); } }
+        set { if (Fijar(ref _filtro, value)) { Avisar(nameof(FiltroTodos), nameof(FiltroSinGenerar), nameof(FiltroBorrador), nameof(FiltroDefinitivo), nameof(FiltroSinEnviar), nameof(FiltroConErrores)); Rellenar(); } }
     }
 
     public bool FiltroTodos { get => _filtro == "Todos"; set { if (value) Filtro = "Todos"; } }
@@ -262,6 +271,9 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
     public bool FiltroBorrador { get => _filtro == "Borrador"; set { if (value) Filtro = "Borrador"; } }
     public bool FiltroDefinitivo { get => _filtro == "Definitivo"; set { if (value) Filtro = "Definitivo"; } }
     public bool FiltroSinEnviar { get => _filtro == "SinEnviar"; set { if (value) Filtro = "SinEnviar"; } }
+    public bool FiltroConErrores { get => _filtro == "ConErrores"; set { if (value) Filtro = "ConErrores"; } }
+    /// <summary>Cuántos del tipo elegido tienen algo que corregir: el texto del filtro «Con errores».</summary>
+    public string TextoConErrores => _todas.Count(f => (Tipo is null || f.Fila.Tipo == Tipo) && f.ConErrores) is var n and > 0 ? $"Con errores ({n})" : "Con errores";
 
     public string Busqueda
     {
@@ -291,7 +303,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         _busqueda = "";
         _filtro = "Todos";
         _tipo = Tipos[0];
-        Avisar(nameof(Busqueda), nameof(TipoSeleccionado), nameof(Filtro), nameof(FiltroTodos), nameof(FiltroSinGenerar), nameof(FiltroBorrador), nameof(FiltroDefinitivo), nameof(FiltroSinEnviar));
+        Avisar(nameof(Busqueda), nameof(TipoSeleccionado), nameof(Filtro), nameof(FiltroTodos), nameof(FiltroSinGenerar), nameof(FiltroBorrador), nameof(FiltroDefinitivo), nameof(FiltroSinEnviar), nameof(FiltroConErrores));
         Rellenar();
         foreach (var f in Filas) f.FijarMarca(f.Calculado.IdTercero == id);
         AlMarcar();
@@ -352,12 +364,14 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
                 "Borrador" => f.Fila.Estado is EstadoCertificado.Borrador or EstadoCertificado.Desactualizado,
                 "Definitivo" => f.Fila.Estado == EstadoCertificado.Definitivo,
                 "SinEnviar" => f.Fila.FechaEnvio is null,
+                "ConErrores" => f.ConErrores,
                 _ => true,
             }
             && (q.Length == 0 || f.Tercero.Contains(q, StringComparison.CurrentCultureIgnoreCase) || f.Nif.Contains(q.Replace("-", "").Replace(" ", ""), StringComparison.OrdinalIgnoreCase)));
         Filas.Clear();
         foreach (var f in visibles) Filas.Add(f);
         foreach (var f in _todas.Where(f => f.Marcado && !Filas.Contains(f))) f.FijarMarca(false);
+        Avisar(nameof(TextoConErrores));
         AvisarCabecera();
     }
 
@@ -531,7 +545,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             EstadoCertificado.Definitivo => "Definitivo",
             _ => "Borrador",
         }) + (f.Fila.FechaEnvio is DateTime e ? $" · ya enviado el {e:dd/MM/yyyy}" : "")
-            + (f.NifIncompleto ? " · NIF incompleto: no irá en el 347 hasta corregirlo" : "");
+            + (f.Calculado.Nota347 is not null ? $" · {f.Calculado.Avisos[0].Corto}: no irá en el 347 hasta corregirlo" : "");
         var datos = new DatosEnvioCertificados(
             [.. validas.Select(f => new FilaEnvioCertificado(f.Tercero, f.Calculado.Definicion.Documento, f.SinEmail ? "" : string.Join(", ", f.Destino!.Para),
                 f.SinEmail ? (f.Calculado.IdTercero is null ? "Sin ficha: no se envía" : $"{f.Destino?.Motivo ?? "Sin email"}: no se envía") : Como(f), f.Calculado.IdTercero, f.SinEmail))],

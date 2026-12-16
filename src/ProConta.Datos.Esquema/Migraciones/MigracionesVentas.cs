@@ -329,4 +329,18 @@ public static class MigracionesVentas
             new("ConexionesAvaibook", "WebReservas", "Página de la web de Avaibook donde se descargan los informes «Exportar reservas» y «Exportar viajeros» (vacía: https://app.avaibook.com/reservas_gestionar.php)."),
         ],
     };
+
+    /// <summary>
+    /// Cliente y nombre del libro de IVA repercutido de 2026 que no son los de su factura (esquema 124; facturacion/factura-venta, propietario
+    /// 2026-12-16 18:44): los de las facturas de huéspedes cuyo destinatario se corrigió después de contabilizarlas. Solo cambia datos; el detalle,
+    /// en <see cref="CorreccionNombreLibro"/>.
+    /// </summary>
+    public static Migracion ClienteLibroIva { get; } = new(
+        "20261216_1900_CLIENTE_LIBRO_IVA", 261216190,
+        "Libro de IVA repercutido de 2026: el registro de una factura cuyo destinatario se corrigió después de contabilizarla pasa al cliente y al nombre de la factura.",
+        "facturacion/factura-venta",
+        new PasoPersonalizado("Poner en el libro de IVA repercutido de 2026 el cliente y el nombre de su factura",
+            "CorreccionNombreLibro v1: IVARepercutido.IdCliente y NombreCliente de 2026 = Facturas.IdCliente y RazonSocial (o Nombre) si el cliente del registro no es el de su factura",
+            async (s, _) => await CorreccionNombreLibro.HechaAsync(s),
+            async (s, _) => await CorreccionNombreLibro.AplicarAsync(s)));
 }

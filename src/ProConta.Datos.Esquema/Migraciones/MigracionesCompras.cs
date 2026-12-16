@@ -551,7 +551,7 @@ public static class MigracionesCompras
     /// en S10): dos facturas marcadas así dejan de avisar entre ellas. Nace a No en todas.
     /// </summary>
     public static Migracion DuplicadaRevisada { get; } = new(
-        "20261216_1900_DUPLICADA_REVISADA", 261216190,
+        "20261216_1900_DUPLICADA_REVISADA", 261216191,
         "Marca de factura de compra revisada como correcta frente a sus posibles duplicadas.",
         "compras/factura-compra",
         new AnadirColumna("FacturasCompra", "DuplicadaRevisada", "YESNO"))

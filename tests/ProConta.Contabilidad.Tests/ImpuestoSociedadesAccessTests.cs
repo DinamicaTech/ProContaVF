@@ -208,6 +208,43 @@ public sealed class ImpuestoSociedadesAccessTests(ITestOutputHelper salida) : ID
         Assert.DoesNotContain(filas, f => f.Pagador == "Inquilino de la apertura");
     }
 
+    /// <summary>
+    /// Estimación para el informe de la gestoría (informes/informe-gestoria): hasta el 30/09 no entra lo de octubre en adelante, y «todo lo
+    /// contabilizado» da lo mismo que la pantalla. Las amortizaciones, aparte.
+    /// </summary>
+    [Fact]
+    public async Task EstimaHastaElFinDeUnTrimestreYConTodoElEjercicio()
+    {
+        await PrepararAsync();
+        foreach (var (codigo, nombre) in new[] { ("6820001", "Amortización"), ("2820001", "Amortización acumulada") })
+            Assert.True((await Cuentas().AltaAsync(_ctx, new AltaCuenta(codigo, nombre))).EsCorrecto);
+        var amortizacion = new Asiento(_ctx, new DateTime(2026, 12, 31), "Amortización sintética");
+        amortizacion.Apuntes.AddRange([Apunte.AlDebe("6820001", 900m), Apunte.AlHaber("2820001", 900m)]);
+        Assert.True((await new MotorAsientosAccess(Bd).GuardarManualesAsync([amortizacion], _actor, "Datos sintéticos")).EsCorrecto);
+
+        var servicio = Servicio(new DateTime(2026, 11, 2));
+        var e = await servicio.EstimarAsync(_ctx, new DateTime(2026, 9, 30));
+        Assert.Equal((15900m, 20000m, 0m), (e.DatosCorte.ResultadoContable, e.DatosCorte.Ingresos, e.DatosCorte.Amortizaciones));
+        Assert.Equal((15000m, 20000m, 900m), (e.DatosAnio.ResultadoContable, e.DatosAnio.Ingresos, e.DatosAnio.Amortizaciones));
+        Assert.Equal(["4730001"], e.AlCorte.Retenciones.Select(r => r.Cuenta));
+        Assert.Equal(1900m, e.AlCorte.TotalRetenciones);
+        Assert.Equal(2400m, e.Anio.TotalRetenciones);
+        Assert.Equal(["4730002"], e.CuentasPagosFraccionados);
+        Assert.Equal(new DateTime(2026, 10, 20), e.UltimoAsiento);
+        Assert.False(e.EjercicioTerminado);
+        Assert.Null(e.Contabilizado);
+        var pantalla = (await servicio.ProponerAsync(_ctx)).Valor;
+        Assert.Equal((pantalla.BaseImponible, pantalla.CuotaLiquida, pantalla.TotalRetenciones), (e.Anio.BaseImponible, e.Anio.CuotaLiquida, e.Anio.TotalRetenciones));
+
+        // En el 4.º trimestre las dos columnas son la misma.
+        var cuarto = await servicio.EstimarAsync(_ctx, new DateTime(2026, 12, 31));
+        Assert.Same(cuarto.Anio, cuarto.AlCorte);
+
+        // Solo lee: no hay asiento ni cálculo guardado.
+        Assert.Equal(0, await AsientosDelLoteAsync());
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM ImpuestosSociedades"));
+    }
+
     [Fact]
     public async Task ConRegularizacionNoDejaConfirmar()
     {
