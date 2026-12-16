@@ -13,6 +13,7 @@ public static class OperativasSinTecla
     [
         // Inicio
         new("Inicio.PorQue", "¿Por qué aparece?", "Qué lo detecta, la condición por la que aparece y cómo se resuelve", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Inicio", Ruta = "Inicio", Donde = "Menú contextual" },
+        new("Inicio.MayorSubcuentas", "Mayor de todas las subcuentas", "Abre el Mayor y sustituye tus recientes por las subcuentas afectadas por los avisos seleccionados, para repasarlas una a una", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Inicio", Ruta = "Inicio", Donde = "Menú contextual" },
         new("Inicio.Copiar", "Copiar el texto", "Copia al portapapeles el texto de los elementos seleccionados", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Inicio", Ruta = "Inicio", Donde = "Menú contextual" },
         new("Inicio.AbrirCertificado", "Certificado de la empresa", "Certificado de la empresa", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Inicio", Ruta = "Inicio", Donde = "Botón de la pantalla" },
         new("Inicio.Personalizar", "Personalizar…", "Elige qué bloques se ven en Inicio. La elección se guarda para tu operador", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Inicio", Ruta = "Inicio", Donde = "Botón de la pantalla" },

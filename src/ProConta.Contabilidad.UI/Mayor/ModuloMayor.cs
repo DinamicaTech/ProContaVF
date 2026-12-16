@@ -98,6 +98,16 @@ public sealed class ModuloMayor(ContextoMayor contexto, IAnfitrionPestanas anfit
         if (cuentas is { Count: > 0 }) _ = _pestana.Modelo.VerCuentasAsync(cuentas);
     }
 
+    /// <summary>
+    /// Abre la pestaña del Mayor con sus recientes sustituidas por unas subcuentas para repasarlas una a una («Mayor de todas las subcuentas»
+    /// de un aviso de Inicio, pantalla-de-inicio 2026-12-16). <paramref name="origen"/> dice de dónde vienen, para el mensaje.
+    /// </summary>
+    public void RepasarCuentas(IReadOnlyList<string> cuentas, string origen)
+    {
+        Abrir();
+        _ = _pestana!.Modelo.SustituirRecientesAsync(cuentas, origen);
+    }
+
     /// <summary>Abre la pestaña del Mayor con unas cuentas en los ejercicios indicados (desde las líneas N43).</summary>
     public void Abrir(IReadOnlyList<string> cuentas, IReadOnlyList<int> ejercicios)
     {

@@ -87,6 +87,7 @@ public sealed class SaludVM : ModeloVista
         CopiarCommand = new ComandoDelegado(() => _dialogos.Copiar(string.Join(Environment.NewLine, _seleccion.Select(s => s.TextoCopiar))), () => _seleccion.Count > 0);
         AbrirUrgenteCommand = new ComandoDelegado(() => { if (Urgente is { } u) Abrir(u); }, () => Urgente is { PuedeAbrir: true });
         ReintentarCommand = new ComandoDelegado(() => _ = RevisarAsync());
+        MayorSubcuentasCommand = new ComandoDelegado(MayorSubcuentas, () => _acciones.RepasarEnMayor is not null && SubcuentasSeleccion().Count > 0);
     }
 
     // ------------------------------------------------------------ estado
@@ -156,13 +157,39 @@ public sealed class SaludVM : ModeloVista
     public ICommand CopiarCommand { get; }
     public ICommand AbrirUrgenteCommand { get; }
     public ICommand ReintentarCommand { get; }
+    /// <summary>«Mayor de todas las subcuentas»: las de los avisos seleccionados pasan a ser las recientes del Mayor (pantalla-de-inicio 2026-12-16).</summary>
+    public ICommand MayorSubcuentasCommand { get; }
 
     /// <summary>La vista avisa de la selección (simple o múltiple con Ctrl y Mayús).</summary>
     public void Seleccionar(IEnumerable<ElementoSaludVM> seleccion)
     {
         _seleccion = seleccion.ToList();
         CommandManager.InvalidateRequerySuggested();
-        Avisar(nameof(TextoAbrirSeleccion));
+        Avisar(nameof(TextoAbrirSeleccion), nameof(TextoMayorSubcuentas), nameof(AyudaMayorSubcuentas));
+    }
+
+    /// <summary>Las subcuentas que afectan a los avisos seleccionados (las de su lista), sin repetir y por código.</summary>
+    public IReadOnlyList<string> SubcuentasSeleccion() => SubcuentasDe(_seleccion.Select(s => s.Elemento));
+
+    /// <summary>Las subcuentas de unos elementos de la salud: las de la lista de su destino (solo los avisos que afectan a subcuentas la tienen).</summary>
+    public static IReadOnlyList<string> SubcuentasDe(IEnumerable<ElementoSalud?> elementos) =>
+        elementos.SelectMany(e => e?.Destino.Cuentas ?? []).Select(c => c.Trim()).Where(c => c.Length > 0)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+
+    public string TextoMayorSubcuentas => SubcuentasSeleccion().Count is var n and > 0 ? $"Mayor de todas las subcuentas ({n})" : "Mayor de todas las subcuentas";
+
+    public string AyudaMayorSubcuentas => SubcuentasSeleccion().Count > 0
+        ? "Abre el Mayor y sustituye tus recientes por las subcuentas afectadas por los avisos seleccionados, para repasarlas una a una (la lista anterior de recientes se pierde)"
+        : _seleccion.Count == 0 ? "Selecciona uno o varios avisos que afecten a subcuentas contables"
+        : "Los avisos seleccionados no traen una lista de subcuentas contables: abre su pantalla con «Abrir» o Intro";
+
+    private void MayorSubcuentas()
+    {
+        var cuentas = SubcuentasSeleccion();
+        if (cuentas.Count == 0 || _acciones.RepasarEnMayor is not { } repasar) return;
+        var conCuentas = _seleccion.Where(s => s.Elemento?.Destino.Cuentas is { Count: > 0 }).ToList();
+        var origen = conCuentas.Count == 1 ? $"«{conCuentas[0].Titulo}»" : $"los {conCuentas.Count} avisos seleccionados";
+        repasar(cuentas, origen);
     }
 
     public IReadOnlyList<ElementoSaludVM> Seleccion => _seleccion;
