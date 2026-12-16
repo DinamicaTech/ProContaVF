@@ -12,138 +12,60 @@ using ProConta.UI.Base.Formato;
 namespace ProConta.Contabilidad.UI;
 
 /// <summary>
-/// Ventana del buscador de cuentas (contabilidad/cuenta-contable 2026-11-06) con <see cref="DialogoProConta"/>: búsqueda,
-/// casillas del filtro de grupos y «Solo con saldo», lista con código, nombre, descripción, centro de coste por defecto, saldo inicial y saldo actual del ejercicio de trabajo, y «Crear subcuenta…» en dos pasos (cuenta de
-/// 3 a 6 cifras y, después, código, nombre, descripción y centro de coste).
+/// Modo «apunte» de la ventana de cuentas (<see cref="VentanaCuentas"/>; contabilidad/cuenta-contable 2026-11-06 y
+/// contabilidad/cuenta-contable/unificar-buscadores): búsqueda, casillas del filtro de grupos y «Solo con saldo», tabla con código,
+/// nombre, descripción, centro de coste por defecto, saldo inicial y saldo actual del ejercicio de trabajo, y «Crear subcuenta…» en
+/// dos pasos (cuenta de 3 a 6 cifras y, después, código, nombre, descripción y centro de coste).
 /// </summary>
 public static class DialogoCuentas
 {
-    /// <summary>Abre el buscador y devuelve la cuenta elegida (o la creada), o null si se cancela.</summary>
+    /// <summary>
+    /// Abre la ventana de cuentas en modo «apunte» y devuelve la cuenta elegida (o la creada), o null si se cancela: las subcuentas
+    /// del plan del ejercicio de trabajo con sus saldos guardados, las casillas del filtro de grupos de la pantalla y «Solo con saldo»,
+    /// y «Crear subcuenta…».
+    /// </summary>
     public static CuentaContable? Elegir(Window? propietario, BuscadorCuentasVM vm, string titulo = "Buscar cuenta")
     {
-        var dialogo = new DialogoProConta { Title = titulo, Owner = propietario, Width = 1180, Height = 680, MinWidth = 600, MinHeight = 360, SizeToContent = SizeToContent.Manual, Redimensionable = true };
-        var apagado = (Brush)dialogo.FindResource("Pincel.Apagado");
-        var mono = (FontFamily)dialogo.FindResource("Fuente.Mono");
-        var busqueda = new TextBox { Text = vm.Texto, ToolTip = "Código (628.11 = 6280011) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción); ↓ para ir a la lista, Intro para elegir" };
-        var soloGrupos = new CheckBox
-        {
-            Content = vm.TextoGrupos, IsChecked = vm.SoloGrupos, Margin = new Thickness(0, 8, 16, 0),
-            Visibility = vm.HayGrupos ? Visibility.Visible : Visibility.Collapsed,
-            ToolTip = vm.AyudaGrupos,
-        };
-        var soloConSaldo = new CheckBox
-        {
-            Content = "Solo con saldo", IsChecked = vm.SoloConSaldo, Margin = new Thickness(0, 8, 0, 0),
-            ToolTip = "Deja solo las subcuentas con saldo actual distinto de cero en el ejercicio de trabajo",
-        };
-        var casillas = new WrapPanel { Children = { soloGrupos, soloConSaldo } };
-        var estado = new TextBlock { Margin = new Thickness(0, 8, 0, 8), Foreground = apagado, Text = vm.Estado, TextWrapping = TextWrapping.Wrap };
-        var lista = new ListBox { HorizontalContentAlignment = HorizontalAlignment.Stretch, ItemsSource = vm.Resultados };
-        // Una línea por cuenta, con la descripción en su columna: caben más cuentas a la vista.
-        // Saldos del ejercicio de trabajo: el inicial (apertura) y el actual, alineados a la derecha.
-        Grid Fila(string codigo, string nombre, string? descripcion, string centro, string saldoInicial, string saldoActual, bool cabecera)
-        {
-            var g = new Grid { Margin = cabecera ? new Thickness(6, 0, 6, 4) : new Thickness(0, 2, 0, 2) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            TextBlock Saldo(string texto, string ayuda) => new()
-            {
-                Text = texto, TextAlignment = TextAlignment.Right, FontFamily = cabecera ? dialogo.FontFamily : mono, Margin = new Thickness(12, 0, 0, 0),
-                ToolTip = cabecera ? ayuda : null,
-            };
-            var celdas = new[]
-            {
-                new TextBlock { Text = codigo, FontFamily = cabecera ? dialogo.FontFamily : mono },
-                new TextBlock { Text = nombre, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 12, 0), ToolTip = cabecera ? null : nombre },
-                new TextBlock { Text = descripcion ?? "", TextTrimming = TextTrimming.CharacterEllipsis, Foreground = apagado, ToolTip = string.IsNullOrEmpty(descripcion) || cabecera ? null : descripcion },
-                new TextBlock
-                {
-                    Text = centro, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 0, 0),
-                    ToolTip = cabecera ? "Centro de coste por defecto de la subcuenta: el que se propone en sus apuntes" : string.IsNullOrEmpty(centro) ? null : centro,
-                },
-                Saldo(saldoInicial, "Saldo de apertura de la subcuenta en el ejercicio de trabajo"),
-                Saldo(saldoActual, "Saldo de la subcuenta hoy en el ejercicio de trabajo, con la apertura y todos sus apuntes"),
-            };
-            for (var i = 0; i < celdas.Length; i++)
-            {
-                if (cabecera) { celdas[i].Foreground = apagado; celdas[i].FontWeight = FontWeights.SemiBold; }
-                Grid.SetColumn(celdas[i], i);
-                g.Children.Add(celdas[i]);
-            }
-            return g;
-        }
-        lista.ItemTemplate = PlantillaCodigo.Crear(o => { var c = (CuentaContable)o!; return Fila(c.Codigo, c.Nombre, c.Descripcion, vm.CentroDe(c), Formatos.ImporteOVacio(c.SaldoInicial), Formatos.ImporteOVacio(c.SaldoActual), cabecera: false); });
-        var cabeceraLista = Fila("Código", "Nombre", "Descripción", "Centro de coste", "Saldo inicial", "Saldo actual", cabecera: true);
-        var cuerpo = new DockPanel();
-        DockPanel.SetDock(busqueda, Dock.Top);
-        DockPanel.SetDock(casillas, Dock.Top);
-        DockPanel.SetDock(estado, Dock.Top);
-        DockPanel.SetDock(cabeceraLista, Dock.Top);
-        cuerpo.Children.Add(busqueda);
-        cuerpo.Children.Add(casillas);
-        cuerpo.Children.Add(estado);
-        cuerpo.Children.Add(cabeceraLista);
-        cuerpo.Children.Add(lista);
-        dialogo.Content = cuerpo;
+        var v = new VentanaCuentas(propietario, titulo, vm, "cuentas.buscador",
+            "Código (628.11 = 6280011) o parte del nombre o de la descripción; separa criterios con «;» para que se cumplan todos (6;agua: grupo 6 con «agua» en el nombre o la descripción); ↓ para ir a la lista, Intro para elegir",
+            nameof(BuscadorCuentasVM.Texto), 0, nameof(BuscadorCuentasVM.Estado), nameof(BuscadorCuentasVM.Filas));
+        v.Casilla(vm.TextoGrupos, nameof(BuscadorCuentasVM.SoloGrupos), vm.AyudaGrupos, visible: vm.HayGrupos);
+        v.Casilla("Solo con saldo", nameof(BuscadorCuentasVM.SoloConSaldo), "Deja solo las subcuentas con saldo actual distinto de cero en el ejercicio de trabajo");
+        v.Tabla.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty,
+            new System.Windows.Data.Binding(nameof(BuscadorCuentasVM.FilaSeleccionada)) { Mode = System.Windows.Data.BindingMode.TwoWay });
+        v.ColumnasComunes("Centro de coste por defecto de la subcuenta: el que se propone en sus apuntes");
+        v.Importe("Saldo inicial", nameof(FilaBuscadorCuenta.SaldoInicial), 120, "sini", "Saldo de apertura de la subcuenta en el ejercicio de trabajo", ceroVacio: true);
+        v.Importe("Saldo actual", nameof(FilaBuscadorCuenta.SaldoActual), 120, "sact", "Saldo de la subcuenta hoy en el ejercicio de trabajo, con la apertura y todos sus apuntes", ceroVacio: true);
 
         CuentaContable? elegida = null;
+        var dialogo = v.Dialogo;
         var elegir = new Button { Content = "Elegir", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Elige la cuenta seleccionada (también doble clic o Intro)" };
         var crear = new Button { Content = "Crear subcuenta…", Style = (Style)dialogo.FindResource("Boton.Fantasma"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Da de alta una subcuenta nueva en el ejercicio de trabajo" };
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin elegir" };
-        void Aceptar() { if (lista.SelectedItem is CuentaContable c) { elegida = c; dialogo.DialogResult = true; } }
+        void Aceptar() { if (vm.Seleccionada is { } c) { elegida = c; dialogo.DialogResult = true; } }
+        v.Aceptar = Aceptar;
         elegir.Click += (_, _) => Aceptar();
         cancelar.Click += (_, _) => dialogo.DialogResult = false;
         crear.Click += (_, _) =>
         {
             if (CrearSubcuenta(dialogo, vm) is { } nueva) { elegida = nueva; dialogo.DialogResult = true; }
         };
-        lista.MouseDoubleClick += (_, _) => Aceptar();
-        lista.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; } };
-        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, crear, elegir } };
+        v.Botones(cancelar, crear, elegir);
 
+        // La fila elegida por el modelo (al filtrar, la que coincide con el código escrito) se ve en la tabla.
         void AlCambiar(object? _, PropertyChangedEventArgs e)
         {
-            switch (e.PropertyName)
-            {
-                case nameof(BuscadorCuentasVM.Resultados): lista.ItemsSource = vm.Resultados; break;
-                case nameof(BuscadorCuentasVM.Seleccionada):
-                    lista.SelectedItem = vm.Seleccionada;
-                    if (vm.Seleccionada is { } s) lista.ScrollIntoView(s);
-                    break;
-                case nameof(BuscadorCuentasVM.Estado): estado.Text = vm.Estado; break;
-                case nameof(BuscadorCuentasVM.Texto): if (busqueda.Text != vm.Texto) busqueda.Text = vm.Texto; break;
-            }
+            if (e.PropertyName == nameof(BuscadorCuentasVM.FilaSeleccionada) && vm.FilaSeleccionada is { } f) v.Tabla.ScrollIntoView(f);
         }
         vm.PropertyChanged += AlCambiar;
-        lista.SelectionChanged += (_, _) => { if (lista.SelectedItem is CuentaContable c) vm.Seleccionada = c; };
-        busqueda.TextChanged += (_, _) => vm.Texto = busqueda.Text;
-        soloGrupos.Click += (_, _) => vm.SoloGrupos = soloGrupos.IsChecked == true;
-        soloConSaldo.Click += (_, _) => vm.SoloConSaldo = soloConSaldo.IsChecked == true;
-        busqueda.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Down && lista.Items.Count > 0)
-            {
-                if (lista.SelectedIndex < 0) lista.SelectedIndex = 0;
-                lista.Focus();
-                (lista.ItemContainerGenerator.ContainerFromIndex(lista.SelectedIndex) as ListBoxItem)?.Focus();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter) { Aceptar(); e.Handled = true; }
-        };
         dialogo.Loaded += async (_, _) =>
         {
-            busqueda.Focus();
-            busqueda.CaretIndex = busqueda.Text.Length;
             try { await vm.CargarAsync(); }
-            catch (Exception ex) { estado.Text = FallosLectura.Leer(ex, "leer el plan de cuentas", "Cancelar y vuelve a abrir el buscador"); }
+            catch (Exception ex) { v.Estado.Text = FallosLectura.Leer(ex, "leer el plan de cuentas", "Cancelar y vuelve a abrir el buscador"); }
         };
         try
         {
-            return dialogo.ShowDialog() == true ? elegida : null;
+            return v.Mostrar() ? elegida : null;
         }
         finally
         {
