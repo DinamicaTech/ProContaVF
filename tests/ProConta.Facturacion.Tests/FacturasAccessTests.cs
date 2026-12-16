@@ -572,6 +572,8 @@ public sealed class FacturasAccessTests : IDisposable
         var ok = await servicio.ValidarAsync(b.IdFactura, b.Version, _actor);
         Assert.True(ok.Contabilizada, string.Join(" | ", ok.Incidencias.Select(i => i.Mensaje)));
         Assert.Equal(190m, ok.Factura!.Totales.Retencion.Valor);
+        // El alquiler de local con retención va en el 347 del arrendador (modelo-347, propietario 2026-12-15 20:16): el libro no lo marca «no incluir».
+        Assert.Equal(1, await Contar($"SELECT COUNT(*) FROM IVARepercutido WHERE IdFactura = {b.IdFactura} AND IncluidoModelo347 = True"));
         await Invariantes.EnBaseDeDatosAsync(Bd, servicio);
     }
 

@@ -604,10 +604,23 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     public string EtiquetaIdentificacion => Identificaciones.Etiqueta(TipoIdentificacion);
     public string AyudaIdentificacion => EtiquetaIdentificacion is "NIF" or "CIF" or "NIE"
-        ? $"{EtiquetaIdentificacion} español: compruebo la letra o el dígito de control al guardar si lo cambias. Puede repetirse en varios terceros"
+        ? $"{EtiquetaIdentificacion} español: si escribes un DNI o un NIE sin la letra, la añado al salir del campo; la letra o el dígito de control se comprueban al guardar. Puede repetirse en varios terceros"
         : $"{EtiquetaIdentificacion}: se guarda tal cual, sin comprobar el formato";
 
     public string? Nif { get => T.Nif; set { Texto(T.Nif, value, v => T.Nif = v, nameof(Nif)); ProponerZona(); } }
+
+    /// <summary>
+    /// Al salir del campo (terceros/tercero, propietario 2026-12-15 20:12): un DNI de 8 cifras o un NIE de X, Y o Z y 7 cifras recibe su letra de
+    /// control, si el documento es español (tipo NIF, NIE, DNI, CIF, sin indicar u «OTRO», que pasa a NIF o NIE, y país vacío o España). Una letra
+    /// equivocada no se toca: la comprobación del NIF la avisa al guardar.
+    /// </summary>
+    public void CompletarLetraNif()
+    {
+        if (!Nucleo.Identificacion.Nif.AdmiteLetra(T.TipoIdentificacion, T.Pais) || Nucleo.Identificacion.Nif.CompletarLetra(T.Nif) is not { } completo) return;
+        // «OTRO» es como quedaron al migrar los NIF españoles que no validaban: con la letra ya es un NIF o un NIE y se valida como tal.
+        if ((T.TipoIdentificacion ?? "").Trim().ToUpperInvariant() == "OTRO") TipoIdentificacion = Nucleo.Identificacion.Nif.TipoDe(completo);
+        Nif = completo;
+    }
 
     // ---------- zona fiscal (terceros/tercero/zona-fiscal) ----------
 

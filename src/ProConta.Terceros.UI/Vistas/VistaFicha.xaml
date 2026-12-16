@@ -283,7 +283,7 @@
                 <StackPanel Margin="0,0,14,12">
                   <TextBlock Text="{Binding EtiquetaIdentificacion}" Style="{StaticResource Etiqueta.Campo}" />
                   <TextBox Text="{Binding Nif, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="170" Style="{StaticResource Campo.Mono}" Tag="Nif"
-                           ToolTip="{Binding AyudaIdentificacion}" MaxLength="30" />
+                           ToolTip="{Binding AyudaIdentificacion}" MaxLength="30" LostFocus="CampoNif_LostFocus" />
                 </StackPanel>
                 <StackPanel Margin="0,0,14,12">
                   <TextBlock Text="{Binding EtiquetaZona}" Style="{StaticResource Etiqueta.Campo}" />

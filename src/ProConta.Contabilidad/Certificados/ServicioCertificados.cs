@@ -260,7 +260,8 @@ public sealed class ServicioCertificados
 
     internal static IEnumerable<Certificado> De347(Declaracion347 d, IReadOnlyDictionary<string, TerceroCertificado> terceros)
     {
-        foreach (var g in d.Declarados.GroupBy(x => (Nif: Modelo347.Nif(x.Nif), x.Clave)))
+        var incompletos = (d.NifIncompletos ?? []).Select(x => (x, Incompleto: true));
+        foreach (var g in d.Declarados.Select(x => (x, Incompleto: false)).Concat(incompletos).GroupBy(p => (Nif: Modelo347.Nif(p.x.Nif), p.x.Clave, p.Incompleto), p => p.x))
         {
             var trimestres = Enumerable.Range(0, 4).Select(q => g.Sum(x => x.Trimestres.Count > q ? x.Trimestres[q] : 0m)).ToList();
             var lineas = trimestres.Select((v, q) => new LineaCertificado($"{q + 1}.º trimestre", v, null)).ToList();
@@ -270,7 +271,8 @@ public sealed class ServicioCertificados
             var t = terceros.GetValueOrDefault(g.Key.Nif);
             var clave = g.Key.Clave.ToString();
             yield return new Certificado(TipoCertificado.Operaciones347, g.Key.Nif, clave, t?.Nombre ?? g.First().Nombre, t?.IdTercero,
-                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}", trimestres.Sum(), null, lineas, [], documentos);
+                (clave == "B" ? "Ventas" : "Compras") + $" · clave {clave}" + (g.Key.Incompleto ? $" · NIF sin la letra (sería {Modelo347.NifSinLetra(g.Key.Nif)})" : ""),
+                trimestres.Sum(), null, lineas, [], documentos) { NifIncompleto = g.Key.Incompleto };
         }
     }
 

@@ -21,20 +21,23 @@ public static class MigracionesTerceros
         new PasoPersonalizado("Deducir la zona fiscal de los terceros existentes por su NIF, su VIES y su código postal",
             "UPDATE Terceros SET ZonaFiscal = <propuesta por NIF, VIES, código postal y país> WHERE ZonaFiscal IS NULL",
             async (s, e) => e.ExisteColumna("Terceros", "ZonaFiscal") && (await ZonasDeduciblesAsync(s)).Count == 0,
-            async (s, _) =>
-            {
-                // Por zonas y en tandas de 200: hay miles de huéspedes.
-                foreach (var grupo in (await ZonasDeduciblesAsync(s)).GroupBy(x => x.Zona))
-                    foreach (var tanda in grupo.Select(x => x.Id).Chunk(200))
-                        await s.EjecutarAsync($"UPDATE Terceros SET ZonaFiscal = ? WHERE ZonaFiscal IS NULL AND IdTercero IN ({string.Join(", ", tanda)})",
-                            ZonasFiscales.Codigo(grupo.Key));
-            }))
+            async (s, _) => await DeducirZonasAsync(s)))
     {
         Descripciones =
         [
             new("Terceros", "ZonaFiscal", "Zona fiscal del tercero: PENINSULA (Península y Baleares), CANARIAS (Canarias, Ceuta y Melilla), UE (otro país de la Unión Europea) o FUERA_UE. Decide los tipos de factura de compra que se le ofrecen; obligatoria al dar de alta un proveedor y propuesta por su NIF y su código postal."),
         ],
     };
+
+    /// <summary>Pone la zona fiscal a los terceros sin ella a los que se les puede deducir.</summary>
+    private static async Task DeducirZonasAsync(ISesionDatos s)
+    {
+        // Por zonas y en tandas de 200: hay miles de huéspedes.
+        foreach (var grupo in (await ZonasDeduciblesAsync(s)).GroupBy(x => x.Zona))
+            foreach (var tanda in grupo.Select(x => x.Id).Chunk(200))
+                await s.EjecutarAsync($"UPDATE Terceros SET ZonaFiscal = ? WHERE ZonaFiscal IS NULL AND IdTercero IN ({string.Join(", ", tanda)})",
+                    ZonasFiscales.Codigo(grupo.Key));
+    }
 
     /// <summary>Terceros sin zona fiscal a los que se les puede deducir, con la zona propuesta.</summary>
     private static async Task<IReadOnlyList<(int Id, ZonaFiscal Zona)>> ZonasDeduciblesAsync(ISesionDatos s)
@@ -140,6 +143,30 @@ public static class MigracionesTerceros
     /// columnas antiguas. Deja una fila de historial por tercero. Un email sin «@» o un teléfono con menos de 6 cifras no
     /// se trasladan (se quedan en la ficha antigua, que la pantalla sigue mostrando).
     /// </summary>
+    /// <summary>
+    /// Corrección de los NIF sin letra de control y de la marca del 347 de las ventas con retención (esquema 123; terceros/tercero y
+    /// contabilidad/modelos-tributarios/modelo-347, propietario 2026-12-15 20:12 y 20:16). Solo cambia datos; el detalle, en
+    /// <see cref="CorreccionNifLetra"/>.
+    /// </summary>
+    public static Migracion NifConLetra { get; } = new(
+        "20261216_0745_NIF_CON_LETRA", 261216075,
+        "NIF con letra de control: los DNI y NIE españoles sin letra de las fichas de terceros, de los libros de IVA de 2026 y de las facturas de venta de 2026 " +
+        "reciben su letra (o el NIF de la ficha si el del libro no vale) y las ventas de 2026 con retención pasan a incluirse en el 347.",
+        "terceros/tercero",
+        new PasoPersonalizado("Completar la letra de los NIF y marcar para el 347 las ventas con retención",
+            "CorreccionNifLetra v1: Terceros.NIF (tipo NIF/NIE/DNI/CIF, vacío u OTRO, que pasa a NIF o NIE; país vacío o España); IVARepercutido.IdentificacionFiscalCliente e " +
+            "IVASoportado.IdentificacionFiscalProveedor de 2026 (NIF de la ficha si es válido, o letra); Facturas.CIF de 2026 si con la letra es el de la ficha; " +
+            "IVARepercutido.IncluidoModelo347 = True en las ventas de 2026 con retención; Facturas.CIF e IVARepercutido de 2026 con el NIF de otro cliente, el de la ficha; " +
+            "zona fiscal de los terceros que con la letra ya se pueden deducir",
+            async (s, _) => await CorreccionNifLetra.HechaAsync(s),
+            async (s, _) =>
+            {
+                await CorreccionNifLetra.AplicarAsync(s);
+                // Con la letra, el NIF ya es español y la migración de la zona fiscal (20261209_0940_ZONA_FISCAL) lo deduciría: si no, el
+                // diagnóstico la vería a medias y el programa no abriría la BD.
+                if (s.LeerEsquema().ExisteColumna("Terceros", "ZonaFiscal")) await DeducirZonasAsync(s);
+            }));
+
     public static Migracion ContactoFichaAntigua { get; } = new(
         "20261101_1300_CONTACTO_FICHA_ANTIGUA", 261101003,
         "Email y teléfono de la ficha antigua (Terceros.Email y Telefono) a DatosContacto, sin duplicar.",

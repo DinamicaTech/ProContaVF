@@ -168,6 +168,7 @@ public static class CatalogoMigraciones
         MigracionesModelosTributarios.CertificadosTerceros,
         MigracionesVentas.ImpuestoTuristico,
         MigracionesTareas.Tareas,
+        MigracionesTerceros.NifConLetra,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

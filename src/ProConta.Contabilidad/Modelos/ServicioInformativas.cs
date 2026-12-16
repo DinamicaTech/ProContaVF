@@ -234,7 +234,7 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
     {
         var (lineas, _) = await IvaAsync(ctx, c);
         var paisesAsiento = await PaisesAsync(ctx);
-        var (excluidos, retencion, cps, fueraUe) = await Bd.EjecutarAsync(async s =>
+        var (excluidos, retencion, cps, fueraUe, extranjeros) = await Bd.EjecutarAsync(async s =>
         {
             var esquema = s.LeerEsquema();
             var ex = new HashSet<int>();
@@ -255,7 +255,13 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
                 foreach (var x in await s.ConsultarAsync("SELECT NIF, Pais FROM Terceros WHERE NIF IS NOT NULL AND ZonaFiscal = ?",
                              f => (Nif: RegistroInformativo.NormalizarNif(f.Texto("NIF")), Pais: f.Texto("Pais")), ZonasFiscales.Codigo(ZonaFiscal.FueraUe)))
                     if (x.Nif.Length > 0) fuera.TryAdd(x.Nif, Modelo347.PaisIso(x.Pais, x.Nif));
-            return (ex, ret, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!), fuera);
+            // Terceros extranjeros por su ficha: un número suyo de 8 cifras no se toma por un DNI sin letra.
+            var ext = new HashSet<string>(StringComparer.Ordinal);
+            if (esquema.ExisteColumna("Terceros", "TipoIdentificacion"))
+                foreach (var x in await s.ConsultarAsync("SELECT NIF, Pais, TipoIdentificacion FROM Terceros WHERE NIF IS NOT NULL",
+                             f => (Nif: Modelo347.Nif(f.Texto("NIF")), Pais: f.Texto("Pais"), Tipo: f.Texto("TipoIdentificacion"))))
+                    if (!Nucleo.Identificacion.Nif.AdmiteLetra(x.Tipo, x.Pais)) ext.Add(x.Nif);
+            return (ex, ret, t.Where(x => !string.IsNullOrEmpty(x.Cp)).GroupBy(x => x.Nif).ToDictionary(g => g.Key, g => g.First().Cp!), fuera, ext);
         }, c);
         // Sin país en la ficha ni en el NIF, el que se grabó en el libro de IVA de alguna de sus compras.
         var paisLibro = lineas.Where(l => l.Nif is not null && paisesAsiento.ContainsKey(l.IdAsiento))
@@ -267,7 +273,7 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
             return pais.Length == 2 ? pais : paisLibro.GetValueOrDefault(n) ?? "";
         }
         return Modelo347.Calcular(lineas, ctx.Ejercicio, await DeclaranteAsync(ctx), l => excluidos.Contains(l.IdAsiento) || retencion.Contains(l.IdAsiento),
-            nif => cps.GetValueOrDefault(nif), await ArrendamientosAsync(ctx), PaisFueraUe, l => retencion.Contains(l.IdAsiento));
+            nif => cps.GetValueOrDefault(nif), await ArrendamientosAsync(ctx), PaisFueraUe, l => retencion.Contains(l.IdAsiento), extranjeros.Contains);
     }
 
     /// <summary>
@@ -288,9 +294,12 @@ public sealed class Servicio347(IBaseDatos bd, ServicioTgvi tgvi, IReloj? reloj 
         var porId = locales.ToDictionary(x => x.Id);
         var porCentro = locales.Where(x => x.Centro is not null).GroupBy(x => x.Centro!.Value).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
         var lineas = await s.ConsultarAsync(
-            "SELECT f.CIF, f.RazonSocial, f.Nombre, f.FechaFactura, l.BaseImponible, l.CuotaIVA, l.IdActivo, l.IdCentroCoste FROM LineasFactura AS l INNER JOIN Facturas AS f ON l.IdFactura = f.IdFactura " +
-            "WHERE f.IdSociedadEjercicio = ? AND f.IdAsientoContable IS NOT NULL",
-            f => (Nif: Modelo347.Nif(f.Texto("CIF")), Nombre: (f.Texto("RazonSocial") ?? f.Texto("Nombre") ?? "").Trim(), Fecha: f.Fecha("FechaFactura"),
+            // El NIF, el de la ficha del cliente si es válido: las facturas migradas del ERP llevaban el de otro cliente y su local acababa en el 347 de quien no era
+            // (modelo-347, propietario 2026-12-16 17:07).
+            "SELECT f.CIF, t.NIF AS NifFicha, f.RazonSocial, f.Nombre, f.FechaFactura, l.BaseImponible, l.CuotaIVA, l.IdActivo, l.IdCentroCoste " +
+            "FROM ((LineasFactura AS l INNER JOIN Facturas AS f ON l.IdFactura = f.IdFactura) LEFT JOIN Clientes AS cl ON f.IdCliente = cl.IdCliente) " +
+            "LEFT JOIN Terceros AS t ON cl.IdTercero = t.IdTercero WHERE f.IdSociedadEjercicio = ? AND f.IdAsientoContable IS NOT NULL",
+            f => (Nif: Modelo347.Nif(Modelo347.EsNifEspanol(f.Texto("NifFicha")) ? f.Texto("NifFicha") : f.Texto("CIF")), Nombre: (f.Texto("RazonSocial") ?? f.Texto("Nombre") ?? "").Trim(), Fecha: f.Fecha("FechaFactura"),
                 Importe: (f.DecimalNulo("BaseImponible") ?? 0m) + (f.DecimalNulo("CuotaIVA") ?? 0m), Activo: f.EnteroNulo("IdActivo"), Centro: f.EnteroNulo("IdCentroCoste")),
             ctx.IdSociedadEjercicio);
         var r = new List<Arrendamiento347>();

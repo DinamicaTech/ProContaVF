@@ -53,6 +53,42 @@ public sealed record Nif
 
     public static bool EsValido(string? texto) => Validar(texto).EsCorrecto;
 
+    /// <summary>
+    /// El NIF con su letra de control cuando falta (terceros/tercero, propietario 2026-12-15 20:12): un DNI de 8 cifras o un NIE de X, Y o Z y
+    /// 7 cifras, normalizado y con la letra añadida; null si el texto no es eso (ya lleva letra, es de una entidad, es extranjero o está vacío).
+    /// Quien lo usa decide antes que el documento es español (país vacío o España y tipo de identificación NIF, NIE, DNI o sin indicar).
+    /// </summary>
+    public static string? CompletarLetra(string? texto)
+    {
+        var n = Normalizar(texto);
+        if (n.Length != 8) return null;
+        // Un número de 8 cifras por debajo de 100.000 (p. ej. 00000007) es un relleno, no un DNI: no se le inventa la letra.
+        if (n.All(char.IsAsciiDigit))
+            return int.Parse(n, System.Globalization.CultureInfo.InvariantCulture) is var dni and >= 100000 ? n + LetrasDni[dni % 23] : null;
+        if (n[0] is 'X' or 'Y' or 'Z' && n[1..].All(char.IsAsciiDigit))
+            return n + LetrasDni[int.Parse((n[0] - 'X').ToString(System.Globalization.CultureInfo.InvariantCulture) + n[1..], System.Globalization.CultureInfo.InvariantCulture) % 23];
+        return null;
+    }
+
+    /// <summary>País de un tercero o de un documento en el que un NIF es español: vacío, «ES», «ESP», «724» o «España».</summary>
+    public static bool PaisEspanol(string? pais) =>
+        (pais ?? "").Trim().ToUpperInvariant() is "" or "ES" or "ESP" or "724" or "ESPAÑA" or "ESPANA";
+
+    /// <summary>Tipo de identificación de un tercero o de una factura que se comprueba como NIF español: vacío, NIF, CIF, NIE o DNI.</summary>
+    public static bool IdentificacionEspanola(string? tipo) =>
+        (tipo ?? "").Trim().ToUpperInvariant() is "" or "NIF" or "CIF" or "NIE" or "DNI";
+
+    /// <summary>
+    /// Si a un número de un tercero sin la letra de control se le puede poner (terceros/tercero 2026-12-15): país vacío o España y tipo de identificación
+    /// español u «OTRO» (la migración del ERP dejó como «OTRO» los NIF españoles que no validaban, entre ellos los DNI y NIE sin letra). Un pasaporte, un
+    /// VAT o un país extranjero, no.
+    /// </summary>
+    public static bool AdmiteLetra(string? tipo, string? pais) =>
+        PaisEspanol(pais) && (IdentificacionEspanola(tipo) || (tipo ?? "").Trim().ToUpperInvariant() == "OTRO");
+
+    /// <summary>El tipo de identificación de un NIF completado: NIE si empieza por X, Y o Z; si no, NIF.</summary>
+    public static string TipoDe(string nif) => nif.Length > 0 && nif[0] is 'X' or 'Y' or 'Z' ? "NIE" : "NIF";
+
     /// <summary>Valida un NIF y devuelve su forma normalizada o un error explicado.</summary>
     public static Resultado<Nif> Validar(string? texto)
     {

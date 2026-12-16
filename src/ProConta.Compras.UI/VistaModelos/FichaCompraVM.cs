@@ -437,6 +437,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             var t = (value ?? "").Trim();
             // Un nombre en vez de un NIF (sin cifras): el campo se queda como estaba y se abre el buscador con lo escrito.
             if (!SoloLectura && !_cargando && EsNombre(t)) { Avisar(nameof(Nif)); _ = BuscarProveedorAsync(t, diferir: true); return; }
+            // Un DNI de 8 cifras o un NIE sin la letra de control (terceros/tercero, propietario 2026-12-15 20:12): se añade al salir del campo,
+            // salvo que ya haya un proveedor con ese número tal cual (un IVA extranjero de 8 cifras, p. ej. danés, escrito sin el prefijo del país).
+            if (!SoloLectura && !_cargando && Nucleo.Identificacion.Nif.CompletarLetra(t) is { } completo && BuscarPorNif(t) is null) t = completo;
             if (!Cambiar(ref _nif, t.ToUpperInvariant(), "nif")) return;
             _proveedor = BuscarPorNif(_nif);
             _cuentaProveedorNueva = null;

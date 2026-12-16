@@ -96,6 +96,9 @@ public sealed class FilaCertificadoVM(FilaCertificado fila, DestinoCertificados?
     public string Nif => Calculado.Nif;
     public string Importe => Formatos.Importe(Calculado.Importe);
     public string Retencion => Calculado.Retencion is decimal r ? Formatos.Importe(r) : "—";
+    /// <summary>Del 347 con el NIF sin la letra de control: se genera y se envía como los demás, con la nota de que no irá en el 347 hasta corregirlo.</summary>
+    public bool NifIncompleto => Calculado.NifIncompleto;
+    public string AyudaNif => NifIncompleto ? Calculado.NotaNifIncompleto + " Corrígelo en su ficha (clic derecho › Abrir la ficha del tercero)." : Nif;
     public string Estado => Fila.Estado switch
     {
         EstadoCertificado.SinGenerar => "Sin generar",
@@ -527,7 +530,8 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado => lista.Tipos[f.Fila.Tipo].SaleDefinitivo ? "Se genera ahora (definitivo)" : "Se genera ahora (borrador)",
             EstadoCertificado.Definitivo => "Definitivo",
             _ => "Borrador",
-        }) + (f.Fila.FechaEnvio is DateTime e ? $" · ya enviado el {e:dd/MM/yyyy}" : "");
+        }) + (f.Fila.FechaEnvio is DateTime e ? $" · ya enviado el {e:dd/MM/yyyy}" : "")
+            + (f.NifIncompleto ? " · NIF incompleto: no irá en el 347 hasta corregirlo" : "");
         var datos = new DatosEnvioCertificados(
             [.. validas.Select(f => new FilaEnvioCertificado(f.Tercero, f.Calculado.Definicion.Documento, f.SinEmail ? "" : string.Join(", ", f.Destino!.Para),
                 f.SinEmail ? (f.Calculado.IdTercero is null ? "Sin ficha: no se envía" : $"{f.Destino?.Motivo ?? "Sin email"}: no se envía") : Como(f), f.Calculado.IdTercero, f.SinEmail))],

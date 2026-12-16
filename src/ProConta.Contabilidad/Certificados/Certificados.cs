@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using ProConta.Contabilidad.Modelos;
 
 namespace ProConta.Contabilidad.Certificados;
 
@@ -101,6 +102,18 @@ public sealed record Certificado(TipoCertificado Tipo, string Nif, string Clave,
     /// <summary>El detalle por documento (nunca null).</summary>
     public IReadOnlyList<DetalleCertificado> DetalleDocumentos => Documentos ?? [];
 
+    /// <summary>
+    /// Del 347, un tercero que pasa del umbral con un NIF español sin la letra de control (certificados, propietario 2026-12-15 20:16): sale en la
+    /// lista con el aviso «NIF incompleto» y se genera y se envía como los demás, para contrastar los importes, con la nota de que no irá en el
+    /// 347 hasta corregir el NIF (<see cref="NotaNifIncompleto"/>).
+    /// </summary>
+    public bool NifIncompleto { get; init; }
+
+    /// <summary>La nota del documento y del envío de un tercero con el NIF sin la letra de control.</summary>
+    public string NotaNifIncompleto =>
+        $"El NIF {Nif} no lleva la letra de control: estas operaciones no irán en el modelo 347 hasta que se corrija" +
+        (Modelo347.NifSinLetra(Nif) is { } completo ? $" (con la letra sería {completo})." : ".");
+
     public DefinicionCertificado Definicion => DefinicionCertificado.De(Tipo);
 
     /// <summary>
@@ -199,6 +212,7 @@ public static class DocumentoCertificado
                 Retenciones(sb, c, ejercicio, emisor, fecha);
                 break;
         }
+        if (c.NifIncompleto) sb.Append($"<div class=\"nota\"><b>{WebUtility.HtmlEncode(c.NotaNifIncompleto)}</b></div>");
         if (borrador)
             sb.Append("<div style=\"position:fixed;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2147483646\">" +
                       "<div style=\"transform:rotate(-35deg);font:bold 110px Arial,sans-serif;letter-spacing:10px;color:rgba(200,40,40,0.16);white-space:nowrap\">BORRADOR</div></div>");

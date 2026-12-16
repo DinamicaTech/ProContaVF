@@ -13,6 +13,7 @@ threads:
   - 2026-12-12 09:45 · Corregir proveedor de la factura de Mielectro | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4W6ayUckJz2Hhz7RcFRSnN
   - 2026-12-12 10:05 · Corregir aviso de importes en factura de Correos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GHjGVCU7q3FqMG3Qauki3Qs
   - 2026-12-12 10:22 · Reconocer proveedor con NIF con prefijo ES | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G4GCTK6pqeec6JbYUH3t599
+  - 2026-12-15 20:12 · NIF con letra y 347 completo | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G2aVkkWfEZ3JPuKk8qcFnD4
 ---
 ## Summary
 Revisión de la factura reconocida con confianza, candidatos y motivos visibles, y pantalla de pruebas no destructiva del reconocimiento. «Eliminar factura…» en el menú contextual de Facturas recibidas (2026-11-25, sin validar) quita las facturas registradas por error con su PDF a la papelera de Windows.
@@ -113,6 +114,7 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 13:27 · Columnas «Cuenta de gasto» (código, con el nombre en la ayuda), «Centro de coste» (código · nombre) y «Abreviado» en la lista de Facturas recibidas (propietario 13:26, OK 13:27), visibles de fábrica, tras «Total».
 - 2026-12-12 14:31 · Validado por el propietario: posibles duplicadas (PR #350 y #356), columna «Registro», cambios sin efecto fiscal en contabilizadas, progreso de «Buscar PDF nuevos» y su botón en la cabecera, avisos de importes ya revisados (PR #358), PDF con signos distintos por revisar, «!» sin cuenta de gasto y columnas Cuenta de gasto, Centro de coste y Abreviado (PR #360).
 - 2026-12-15 23:35 · El buscador de proveedores de Facturas recibidas (2026-11-25 11:45) abre la ventana común «Buscar tercero» (terceros/pantallas) en lugar de la suya: mismas formas de abrirla, solo los proveedores de la empresa, y el resto de la ficha se rellena igual que antes.
+- 2026-12-15 20:40 · Factura recibida: al salir del campo NIF, un DNI o NIE sin letra la recibe (terceros/tercero 2026-12-15 20:40), salvo que ya haya un proveedor con ese número tal cual (un IVA extranjero de 8 cifras escrito sin el prefijo de su país). Aquí no hay país ni tipo de identificación antes de elegir el proveedor: esa es la regla prudente.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 14 RF-COM-06, 07: pantalla de pruebas y revisión final
@@ -270,3 +272,4 @@ Cuadre de importes (2026-12-12, PR #351, validado por el propietario el 2026-12-
 - 2026-12-12 13:26 · Y añadir las columnas:  Cuenta de Gasto, Centro de Coste y Abreviado,
 - 2026-12-12 14:31 · Validado
 - 2026-12-15 23:35 · Derived from tareas: el proveedor de la factura se elige en la ventana común «Buscar tercero».
+- 2026-12-15 20:40 · Derived from terceros/tercero: al salir del campo NIF de la factura recibida (y del alta del proveedor desde ella), la letra de control de un DNI o NIE que no la lleva.
