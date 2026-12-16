@@ -1,6 +1,5 @@
 ---
 title: Certificados para terceros
-status: draft
 depends_on: [contabilidad/modelos-tributarios, contabilidad/modelos-tributarios/modelo-190, contabilidad/modelos-tributarios/modelo-180, contabilidad/modelos-tributarios/modelo-193, contabilidad/modelos-tributarios/modelo-347, nominas, facturacion/factura-venta, terceros/pantallas, documentos, correo/envio, contabilidad/procesos]
 threads:
   - 2026-12-13 19:50 · Proponer funcionalidades que faltan | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9xXqgdcsjrscki5aD1tpPc
@@ -11,8 +10,8 @@ mockups:
 ## Summary
 Certificados anuales que la sociedad entrega a sus terceros, en PDF (de las páginas que haga falta), con una línea por nómina, factura, reparto o asiento del libro de IVA y el subtotal de cada trimestre, generados desde los datos que el programa ya calcula para los modelos informativos, sin cálculo nuevo: retenciones del trabajo (empleados y administradores) y de profesionales (190), retenciones de dividendos de los socios (193), retenciones de alquileres a arrendadores (180), la relación de las facturas de alquiler con retención emitidas a cada inquilino de las actividades marcadas (Locales), con lo retenido en cada una, y operaciones de más de 3.005,06 € con cada cliente o proveedor (347), este último para contrastar importes con ellos antes de presentar.
 Pantalla «Certificados» con el listado de los certificados del año por tipo y tercero, su estado (sin generar, borrador, definitivo, enviado), la generación de los seleccionados y su envío por correo a cada tercero; además, un acceso desde la ficha del tercero para sacar el suyo. Cada PDF se guarda en el gestor documental vinculado al tercero y al ejercicio. Mientras el modelo anual del que sale no esté presentado, el certificado se genera como borrador y la pantalla avisa, sin impedirlo. Sin firma electrónica.
-Programado en la rama `claude/project-thread-egt9f0` (2026-12-13, sin validar): esquema 120 (tabla `CertificadosTerceros` y marca `Actividades.RelacionInquilinos`), `ServicioCertificados` y `DocumentoCertificado` en `src/ProConta.Contabilidad/Certificados`, pantalla Contabilidad › Certificados en `src/ProConta.Contabilidad.UI/Certificados` (permiso MODELOS.CERTIFICADOS), envío por el lote de correo y botón «Certificados de <año> ▾» en la pestaña Documentos de la ficha del tercero; pruebas en `tests/ProConta.Contabilidad.Tests/CertificadosAccessTests.cs`.
-Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin validar): `DetalleCertificado` y la tabla con subtotales trimestrales de `DocumentoCertificado`; el 190 y el 180 guardan las nóminas y facturas de cada registro (`Percepcion190.Documentos`, `Arrendador180.Documentos`) y el 347 sus facturas (`Declarado347.Facturas`).
+Programado en la rama `claude/project-thread-egt9f0` (2026-12-13, validado el 2026-12-16): esquema 120 (tabla `CertificadosTerceros` y marca `Actividades.RelacionInquilinos`), `ServicioCertificados` y `DocumentoCertificado` en `src/ProConta.Contabilidad/Certificados`, pantalla Contabilidad › Certificados en `src/ProConta.Contabilidad.UI/Certificados` (permiso MODELOS.CERTIFICADOS), envío por el lote de correo y botón «Certificados de <año> ▾» en la pestaña Documentos de la ficha del tercero; pruebas en `tests/ProConta.Contabilidad.Tests/CertificadosAccessTests.cs`.
+Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, validado el 2026-12-16): `DetalleCertificado` y la tabla con subtotales trimestrales de `DocumentoCertificado`; el 190 y el 180 guardan las nóminas y facturas de cada registro (`Percepcion190.Documentos`, `Arrendador180.Documentos`) y el 347 sus facturas (`Declarado347.Facturas`).
 **Aceptación:** con la copia de pruebas, los importes de cada certificado coinciden con el registro del mismo tercero en el 190, 180, 193 o 347 del año, y el de rentas del inquilino con la suma de sus facturas de alquiler; un certificado generado antes de presentar el modelo sale marcado como borrador y la pantalla lo avisa; el PDF queda en el gestor documental vinculado al tercero y al ejercicio; el envío por correo de varios seleccionados manda a cada tercero solo el suyo y queda en el registro de correo enviado.
 
 ## Decisions
@@ -38,6 +37,7 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-16 18:30 · Avisos de lo que hay que corregir (propietario 2026-12-16 18:20, a la propuesta de marcarlos como los de NIF incompleto): una columna «Aviso» enseña el primero y «+N» si hay más, con todos y qué corregir en su ayuda: «Sin NIF», «NIF incorrecto» (forma de NIF español con la letra o el dígito de control que no corresponden) y «NIF incompleto» en rojo, en todos los tipos; «Falta el código postal» en ámbar, en Operaciones con terceros (el 347 pide la provincia). El NIF con problema sale también en rojo. Se generan y se envían como los demás; el documento y el diálogo de envío del 347 llevan la nota de que no irá en el modelo hasta corregir el NIF (la falta de código postal no la lleva). Un filtro «Con errores (N)» junto a los de estado los deja ver de un vistazo. Un NIF de otra forma (pasaporte, IVA de otro país) es extranjero y no se marca (`Certificado.ProblemaDe`).
 - 2026-12-16 18:30 · Operaciones con terceros lista también los que pasan de 3.005,06 € y el 347 deja fuera por no tener NIF o por tenerlo español e incorrecto (`Declaracion347.NifNoValidos`); los extranjeros por su ficha (país que no es España o identificación extranjera) o por la forma de su número siguen sin listarse.
 - 2026-12-16 18:44 · Avisos de errores validados por el propietario («Las pruebas son ok, ya aparece el aviso»), PR #413. El nodo sigue en borrador: faltan por probar el envío real de correo y el botón de la ficha.
+- 2026-12-16 20:25 · Validado por el propietario («Validado», 20:25): el nodo deja de estar en borrador.
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?
@@ -65,7 +65,10 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, sin vali
 - 2026-12-14 09:47 · Sí, aunque tenga muchas facturas.
 - 2026-12-14 09:47 · answer: ¿Subtotal en todos los trimestres con movimiento, aunque tengan una sola línea? → Sí
 - 2026-12-14 09:47 · answer: En el 347, ¿entran también los apuntes del libro de IVA sin número de factura? → Sí
+- 2026-12-14 10:38 · Fusiona
 - 2026-12-15 20:12 · En certificados deberían aparecer aunque no tengan NIF (con un aviso), al igual que aparecen los que no tienen email.
 - 2026-12-16 17:07 · Puedes fusionar y actualizar producción para acabar de revisarlo
 - 2026-12-16 17:50 · Derived from terceros/tercero: que eliminar una ficha con certificados lo impida y que fusionar los pase a la ficha buena.
 - 2026-12-16 18:20 · Pues sí estaría bien ver que hay algún error, por lo mismo si no tienen NIF o es incorrecto
+- 2026-12-16 18:44 · Las pruebas son ok, ya aparece el aviso.
+- 2026-12-16 20:25 · Validado
