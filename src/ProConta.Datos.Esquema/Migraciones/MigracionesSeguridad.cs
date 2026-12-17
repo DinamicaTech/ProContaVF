@@ -26,7 +26,7 @@ public static class MigracionesSeguridad
         "OperadoresSeguridad.IdTercero (tercero persona física del operador, obligatorio y único); se quitan Nombre y Email, que salen del tercero.",
         "seguridad/pantallas",
         new AnadirColumna("OperadoresSeguridad", "IdTercero", "LONG"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Vincular cada operador a su tercero persona física (o darlo de alta)",
             "UPDATE OperadoresSeguridad SET IdTercero <- único tercero FISICA activo con UCASE(TRIM(NombrePersona)) o UCASE(TRIM(Nombre)) = UCASE(TRIM(Nombre del operador)) y sin otro operador; " +
             "si no hay exactamente uno, INSERT INTO Terceros (FISICA, NombrePersona = nombre del operador, Email) con su fila ALTA en HistorialTerceros",

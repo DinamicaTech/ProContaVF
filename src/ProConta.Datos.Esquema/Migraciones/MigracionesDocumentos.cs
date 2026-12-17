@@ -41,7 +41,7 @@ public static class MigracionesDocumentos
         new CrearTabla("TiposDocumento",
             "CREATE TABLE TiposDocumento (Codigo TEXT(20) CONSTRAINT PK_TiposDocumento PRIMARY KEY, Nombre TEXT(60) NOT NULL, Carpeta TEXT(60) NOT NULL, " +
             "Orden SHORT NOT NULL, PorAnio YESNO NOT NULL, Manual YESNO NOT NULL, Activo YESNO NOT NULL)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta los tipos de documento iniciales",
             "INSERT INTO TiposDocumento: " + string.Join(", ", TiposIniciales.Select(t => $"{t.Codigo}={t.Nombre}/{t.Carpeta}/{t.Orden}/{t.PorAnio}")),
             async (s, e) => e.ExisteTabla("TiposDocumento") &&
@@ -149,7 +149,7 @@ public static class MigracionesDocumentos
         "20261118_2000_DOCUMENTOS_INFORME_CONTABLE", 261118005,
         "Gestor documental: tipo de documento «Informe contable» para los informes del menú Informes.",
         "documentos",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta el tipo de documento INFORME_CONTABLE",
             "INSERT INTO TiposDocumento: INFORME_CONTABLE=Informe contable/Informes/26/True",
             async (s, e) => e.ExisteTabla("TiposDocumento") &&

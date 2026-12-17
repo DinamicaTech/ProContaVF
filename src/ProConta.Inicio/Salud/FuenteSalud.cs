@@ -151,6 +151,13 @@ public interface IFuenteSalud
     /// <summary>Modelos de la sociedad, lo presentado y la última consulta a la AEAT (contabilidad/modelos-tributarios).</summary>
     Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => Task.FromResult(ModelosInicio.PorDefecto);
 
+    /// <summary>
+    /// Subcuentas de cliente, proveedor, acreedor o empleado de la sociedad con la descripción vacía aunque su tercero tiene nombre comercial
+    /// (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17).
+    /// </summary>
+    Task<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>> SubcuentasSinDescripcionAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>>([]);
+
     /// <summary>Reservas del semestre del impuesto turístico en curso sin número de personas (facturacion/reservas/impuesto-turistico).</summary>
     Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         Task.FromResult((ProConta.Facturacion.Ventas.SemestreTuristico.De(hoy), 0));

@@ -33,7 +33,7 @@ public static class MigracionesActivosFinancieros
         new AnadirColumna("InstrumentosFinancieros", "TickerEodhd", "TEXT(40)"),
         new AnadirColumna("InstrumentosFinancieros", "Bolsa", "TEXT(60)"),
         new AnadirColumna("InstrumentosFinancieros", "OrigenDatos", "TEXT(10)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dejar activo el tipo de activo «Inversión financiera» (INVERSION), no amortizable",
             "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) si falta; UPDATE TiposActivo SET Categoria = 'INVERSION', " +
             "EsAmortizablePredeterminado = False, EstaActivo = True WHERE Codigo = 'INVERSION'",
@@ -103,7 +103,7 @@ public static class MigracionesActivosFinancieros
         new AnadirColumna("OperacionesInversion", "LineaN43", "LONG"),
         new AnadirColumna("OperacionesInversion", "ImporteAntesConciliar", "CURRENCY"),
         new CrearIndice("OperacionesInversion", "IX_OperacionesInversion_LineaN43", "CREATE INDEX IX_OperacionesInversion_LineaN43 ON OperacionesInversion (LineaN43)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Plantilla de subcuentas del tipo «Inversión financiera» (la del ERP) si no tiene ninguna línea",
             "INSERT INTO TiposSubcuentaActivo y PlantillasSubcuentasActivo: 54001 rol ACTIVO; 66901, 76001, 76301, 66301, 47301, 76600 y 66600 rol LIBRE",
             async (s, _) =>

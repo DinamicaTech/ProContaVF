@@ -41,6 +41,9 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
     public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, reloj: new RelojFijoSalud(hoy)).SinPersonasAsync(idSociedad);
 
+    public Task<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>> SubcuentasSinDescripcionAsync(string idSociedad, CancellationToken c = default) =>
+        bd.EjecutarAsync(s => ProConta.Contabilidad.Cuentas.SubcuentasSinDescripcion.ListarAsync(s, idSociedad), c);
+
     public Task<IReadOnlyList<ActividadInicio>> ActividadesAsync(string idSociedad, CancellationToken c = default) => _inicio.ActividadesAsync(idSociedad, c);
 
     public Task<VentasPendientes> VentasPendientesAsync(string idSociedad, DateTime antesDe, CancellationToken c = default) =>

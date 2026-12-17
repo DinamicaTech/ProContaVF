@@ -113,6 +113,47 @@ public sealed class EsquemaAccessTests : IDisposable
         Assert.Empty(d.Parciales);
     }
 
+    /// <summary>Rellena una fila de datos; su comprobación mira si está (datos/esquema 2026-12-17).</summary>
+    private static Migracion ConDatos => new("20261031_2324_PRUEBA_DATOS", 261231905, "Rellena datos", "datos/esquema",
+        new PasoDatos("Dar de alta la fila «Uno»", "INSERT INTO PruebaEsquema (Nombre) VALUES ('Uno')",
+            async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PruebaEsquema WHERE Nombre = 'Uno'"), System.Globalization.CultureInfo.InvariantCulture) > 0,
+            (s, _) => s.EjecutarAsync("INSERT INTO PruebaEsquema (Nombre) VALUES ('Uno')")));
+
+    [Fact]
+    public async Task UnDatoCambiadoDespuesDeAplicarLaMigracionNoBloqueaLaBd()
+    {
+        // Ronald, 2026-12-17: una subcuenta con la descripción vacía hacía creer que la migración del nombre comercial quedó a medias y no dejaba entrar.
+        var catalogo = Catalogo(Primera, ConDatos);
+        var r = await new ActualizadorEsquema(_actor, catalogo).ActualizarAsync(_copia.Ruta, BdPruebas.CarpetaTemporal());
+        Assert.True(r.EsCorrecto, r.Error?.Mensaje);
+        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("DELETE FROM PruebaEsquema WHERE Nombre = 'Uno'"));
+
+        var d = await DiagnosticadorEsquema.DiagnosticarAsync(_copia.Bd(ModoApertura.SoloLectura), catalogo);
+        Assert.Equal(EstadoEsquema.Actualizada, d.Estado);
+        Assert.Empty(d.Parciales);
+    }
+
+    [Fact]
+    public async Task UnaEstructuraDeshechaDespuesDeAplicarLaMigracionSeSigueDetectando()
+    {
+        var catalogo = Catalogo(Primera, ConDatos);
+        var r = await new ActualizadorEsquema(_actor, catalogo).ActualizarAsync(_copia.Ruta, BdPruebas.CarpetaTemporal());
+        Assert.True(r.EsCorrecto, r.Error?.Mensaje);
+        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("DROP INDEX UX_PruebaEsquema_Nombre ON PruebaEsquema"));
+
+        var d = await DiagnosticadorEsquema.DiagnosticarAsync(_copia.Bd(ModoApertura.SoloLectura), catalogo);
+        Assert.Equal(EstadoEsquema.MigracionParcial, d.Estado);
+        Assert.Contains(d.Parciales, p => p.Contains(Primera.Id) && p.Contains("UX_PruebaEsquema_Nombre"));
+    }
+
+    [Fact]
+    public void LaMigracionDelNombreComercialEsDeDatos()
+    {
+        // La migración que bloqueó la entrada en producción (2026-12-17) solo rellena datos: el arranque ya no la vuelve a comprobar.
+        var nombre = Assert.Single(CatalogoMigraciones.Todas, m => m.Id == MigracionesContabilidad.NombreComercialEnSubcuentas.Id);
+        Assert.All(nombre.Pasos, p => Assert.True(p.EsDeDatos));
+    }
+
     [Fact]
     public async Task LaMaestraEsLaVersion1YLaPlantillaEstaActualizada()
     {

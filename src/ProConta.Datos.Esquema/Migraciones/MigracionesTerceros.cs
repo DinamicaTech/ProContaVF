@@ -18,7 +18,7 @@ public static class MigracionesTerceros
         "Zona fiscal del tercero (Terceros.ZonaFiscal), deducida para los existentes por su NIF, su VIES y su código postal.",
         "terceros/tercero/zona-fiscal",
         new AnadirColumna("Terceros", "ZonaFiscal", "TEXT(10)"),
-        new PasoPersonalizado("Deducir la zona fiscal de los terceros existentes por su NIF, su VIES y su código postal",
+        new PasoDatos("Deducir la zona fiscal de los terceros existentes por su NIF, su VIES y su código postal",
             "UPDATE Terceros SET ZonaFiscal = <propuesta por NIF, VIES, código postal y país> WHERE ZonaFiscal IS NULL",
             async (s, e) => e.ExisteColumna("Terceros", "ZonaFiscal") && (await ZonasDeduciblesAsync(s)).Count == 0,
             async (s, _) => await DeducirZonasAsync(s)))
@@ -153,7 +153,7 @@ public static class MigracionesTerceros
         "NIF con letra de control: los DNI y NIE españoles sin letra de las fichas de terceros, de los libros de IVA de 2026 y de las facturas de venta de 2026 " +
         "reciben su letra (o el NIF de la ficha si el del libro no vale) y las ventas de 2026 con retención pasan a incluirse en el 347.",
         "terceros/tercero",
-        new PasoPersonalizado("Completar la letra de los NIF y marcar para el 347 las ventas con retención",
+        new PasoDatos("Completar la letra de los NIF y marcar para el 347 las ventas con retención",
             "CorreccionNifLetra v1: Terceros.NIF (tipo NIF/NIE/DNI/CIF, vacío u OTRO, que pasa a NIF o NIE; país vacío o España); IVARepercutido.IdentificacionFiscalCliente e " +
             "IVASoportado.IdentificacionFiscalProveedor de 2026 (NIF de la ficha si es válido, o letra); Facturas.CIF de 2026 si con la letra es el de la ficha; " +
             "IVARepercutido.IncluidoModelo347 = True en las ventas de 2026 con retención; Facturas.CIF e IVARepercutido de 2026 con el NIF de otro cliente, el de la ficha; " +
@@ -171,7 +171,7 @@ public static class MigracionesTerceros
         "20261101_1300_CONTACTO_FICHA_ANTIGUA", 261101003,
         "Email y teléfono de la ficha antigua (Terceros.Email y Telefono) a DatosContacto, sin duplicar.",
         "terceros/contactos",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Añadir a DatosContacto el email y el teléfono de la ficha antigua que falten",
             "INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos) <- Terceros.Email (por cada email, sin mayúsculas ni espacios) y Terceros.Telefono (por cifras), 'Principal', activo, sin marcas; una fila de HistorialTerceros por tercero",
             // Hecha si ya hay algún dato en DatosContacto o si no queda nada que trasladar: después, una ficha guardada con email o teléfono

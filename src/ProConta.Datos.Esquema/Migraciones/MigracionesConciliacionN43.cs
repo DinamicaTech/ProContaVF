@@ -37,7 +37,7 @@ public static class MigracionesConciliacionN43
         "norma43/conciliacion",
         new CrearIndice("ContabilizacionesLineaExtracto", "IX_Contabilizaciones_Asiento",
             "CREATE INDEX IX_Contabilizaciones_Asiento ON ContabilizacionesLineaExtracto (IdAsiento)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta la plantilla de sistema «Movimiento bancario (Norma 43)»",
             "INSERT PlantillasAsiento (" + NombrePlantilla + ", SISTEMA, PROCESO " + ClaveProceso + ", FECHA_ORIGEN, agrupar) + PlantillasAsientoLineas " +
             string.Join("; ", Lineas.Select(l => $"{l.Orden} {l.Cuenta} {l.Lado} {l.Importe} {l.Concepto} {l.Centro}")) + "; ejemplo " + EjemploPlantilla,
@@ -130,7 +130,7 @@ public static class MigracionesConciliacionN43
             "CREATE TABLE ConceptosN43 (IdConceptoN43 COUNTER CONSTRAINT PK_ConceptosN43 PRIMARY KEY, CodigoConcepto TEXT(2), Sentido TEXT(1), " +
             "Entidad TEXT(4), PatronTexto TEXT(100), PrefijoCuenta TEXT(12), Prioridad SHORT NOT NULL, Concepto TEXT(120) NOT NULL, " +
             "ConceptoReducido TEXT(40) NOT NULL, Frase TEXT(60) NOT NULL, NombreDe TEXT(15) NOT NULL, Activo YESNO NOT NULL)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Cargar los conceptos comunes de la AEB y las reglas de los tipos de movimiento",
             "INSERT ConceptosN43 si está vacía: " + string.Join("; ", SemillaConceptos.Select(r =>
                 $"{r.Codigo}/{r.Sentido}/{r.Entidad}/{r.Patron}/{r.PrefijoCuenta}/{r.Prioridad}/{r.ConceptoReducido}/{r.Frase}/{r.NombreDe}")),
@@ -145,7 +145,7 @@ public static class MigracionesConciliacionN43
                         (object?)r.Codigo ?? DBNull.Value, (object?)r.Sentido ?? DBNull.Value, (object?)r.Entidad ?? DBNull.Value, (object?)r.Patron ?? DBNull.Value,
                         (object?)r.PrefijoCuenta ?? DBNull.Value, r.Prioridad, r.Concepto, r.ConceptoReducido, r.Frase, r.NombreDe, true);
             }),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner la descripción corta en los dos apuntes de la plantilla «Movimiento bancario (Norma 43)»",
             "UPDATE PlantillasAsientoLineas SET FormulaConcepto = " + FormulaConceptoApunte + " (plantilla de proceso " + ClaveProceso + ")",
             async (s, _) => await IdPlantillaAsync(s) is not int id || Convert.ToInt32(await s.EscalarAsync(
@@ -215,7 +215,7 @@ public static class MigracionesConciliacionN43
         new AnadirColumna("OrigenesVenta", "DiasCobroTrasSalida", "SHORT"),
         new AnadirColumna("OrigenesVenta", "DiasCobroHabitualDesde", "SHORT"),
         new AnadirColumna("OrigenesVenta", "DiasCobroHabitualHasta", "SHORT"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Plazos de cobro de Airbnb y Booking",
             "UPDATE OrigenesVenta SET CargoCobroPorcentaje, ReferenciaCobro, DiasCobroTrasSalida, DiasCobroHabitualDesde, DiasCobroHabitualHasta WHERE Codigo IN ('AIRBNB', 'BOOKING')",
             async (s, e) => e.Tabla("OrigenesVenta") is not null && Convert.ToInt32(await s.EscalarAsync(
@@ -272,7 +272,7 @@ public static class MigracionesConciliacionN43
         "Carpeta de trabajo de los extractos bancarios de cada ejercicio, relativa a la carpeta de documentos de la empresa.",
         "norma43/bancos",
         new AnadirColumna("SociedadesEjercicios", "CarpetaBancos", "TEXT(255)"),
-        new PasoPersonalizado("Rellenar la carpeta de bancos de los ejercicios con «<año>\\Bancos»",
+        new PasoDatos("Rellenar la carpeta de bancos de los ejercicios con «<año>\\Bancos»",
             "UPDATE SociedadesEjercicios SET CarpetaBancos = Ejercicio & '\\Bancos' WHERE CarpetaBancos IS NULL AND Ejercicio IS NOT NULL",
             // Hecho si algún ejercicio la tiene (o no hay ninguno): un ejercicio creado después puede dejarla vacía, que vale «<año>\Bancos».
             async (s, e) => e.ExisteColumna("SociedadesEjercicios", "CarpetaBancos") && (

@@ -37,7 +37,7 @@ public static class MigracionesPlataforma
         new CrearTabla("ConexionesAws",
             "CREATE TABLE ConexionesAws (IdSociedad TEXT(3) NOT NULL CONSTRAINT PK_ConexionesAws PRIMARY KEY, " +
             "Region TEXT(30), ClaveAcceso TEXT(128), SecretoProtegido LONGTEXT)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Copiar a ConexionesAws las claves de AWS guardadas en la configuración del reconocimiento de compras",
             "INSERT INTO ConexionesAws (IdSociedad, Region, ClaveAcceso, SecretoProtegido) SELECT IdSociedad, RegionAWS, ClaveAccesoAWS, SecretoAWSProtegido " +
             "FROM ConfiguracionReconocimientoFacturasCompra WHERE (RegionAWS Is Not Null OR ClaveAccesoAWS Is Not Null) AND IdSociedad NOT IN (SELECT IdSociedad FROM ConexionesAws)",

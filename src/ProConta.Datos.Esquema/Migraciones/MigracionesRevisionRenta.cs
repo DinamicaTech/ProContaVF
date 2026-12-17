@@ -54,7 +54,7 @@ public static partial class MigracionesRevisionRenta
         new CrearTabla("PlantillasAvisoRevision",
             "CREATE TABLE PlantillasAvisoRevision (IdSociedad TEXT(3) NOT NULL CONSTRAINT PK_PlantillasAvisoRevision PRIMARY KEY, Asunto TEXT(255) NOT NULL, Cuerpo MEMO NOT NULL, " +
             "TextoCorto MEMO NOT NULL, FechaModificacion DATETIME, OperadorModificacion TEXT(30))"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Rellenar FacturasProgramadas.FechaProximaRevision desde la nota del ERP «Revisión del IPC (ERP, Referencia1): MMNOMBREDD»",
             "UPDATE FacturasProgramadas SET FechaProximaRevision = <día 1 del próximo mes MM> WHERE FechaProximaRevision IS NULL AND NotasInternas con Referencia1",
             async (s, e) => e.ExisteColumna("FacturasProgramadas", "FechaProximaRevision") && (await PendientesAsync(s)).Count == 0,
