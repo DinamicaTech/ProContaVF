@@ -36,6 +36,7 @@ Validado por el propietario el 2026-12-16: el aviso de bases de recibidas frente
 - 2026-12-16 19:00 · Hoja «Impuesto Sociedades» validada por el propietario (PR #416).
 - 2026-12-16 20:20 · Cada control lleva las subcuentas a las que afecta cuando falla (`ControlInforme.Subcuentas`; cumple la línea «Derived from pantalla-de-inicio» del 2026-12-16 20:13), para «Mayor de todas las subcuentas» de su aviso en Inicio: el pasivo corriente con saldo deudor (códigos de todas las subcuentas de la hoja «Pasivo deudor», con `SubcuentaDeudora.Codigo`) y las cuentas con apuntes que los balances no clasifican. Los demás controles (por asientos, facturas o totales) no llevan subcuentas. Ni la hoja «Controles» ni el libro cambian.
 - 2026-12-16 20:25 · Validado por el propietario: aviso de bases de recibidas con la «Base libro» y hoja «Pasivo deudor» (PR #410).
+- 2026-12-17 04:49 · Validado por el propietario («Validado»): subcuentas de los controles para el aviso de Inicio (PR #421).
 
 ## Requirements
 - 2026-11-15 11:53 · Te adjunto un informe Excel que envío a la gestoría cada trimestre para que puedan hacer el cierre del IVA, revisar facturas (emitidas y recibidas), ratios y balances.
