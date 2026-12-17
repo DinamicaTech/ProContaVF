@@ -71,11 +71,11 @@ Cada paso se marca con la fecha en que se hace y cómo se comprobó.
 
 **I. Después del arranque**
 - [x] 1/12/2026: IVA de venta del turístico al 10 % y, después, generar las programadas de diciembre. — Hecho por el propietario en diciembre.
-- [ ] Pasar a la 4724021 los apuntes de la 4724001 del ejercicio 2026, solo de ese ejercicio (IVA de importación al 21 %; propietario 2026-11-24 13:25 y 13:26), sin descuadrar el libro de IVA.
+- [x] Pasar a la 4724021 los apuntes de la 4724001 del ejercicio 2026, solo de ese ejercicio (IVA de importación al 21 %; propietario 2026-11-24 13:25 y 13:26), sin descuadrar el libro de IVA. — 2026-12-17: el propietario fusionó la 4724001 en la 4724021; en 2024 y 2025 los apuntes siguen en la 4724001.
 
 - [x] Crear el ejercicio 2027 antes del 1/1/2027, con sus series y las programadas de enero. — 2026-12-17: creado por el propietario.
 - [x] Cerrar el ejercicio 2025 cuando el propietario termine de revisarlo; antes, pasar a gasto los 127,96 € de impuestos extranjeros que quedan en la 4730105. — 2026-12-17 09:20: marcado cerrado en la BD (EjercicioCerrado), como 2008–2024, porque su regularización, cierre y apertura vienen de ContaSol (asientos 12854–12856) y la pantalla de cierre no deja duplicarlos; copia previa en `datos\implantacion`. Los 127,96 € de la 4730105 están en 2026.
-- [ ] Registrar como presentados fuera del programa los 349 del 2T y 3T de 2026 (Modelos tributarios › «Registrar presentado fuera del programa…»), si no se ha hecho.
+- [x] Registrar como presentados fuera del programa los 349 del 2T y 3T de 2026 (Modelos tributarios › «Registrar presentado fuera del programa…»), si no se ha hecho. — 2026-12-17: presentados por la gestoría y subidos al programa; cuadran (propietario).
 
 **Mejoras anotadas durante el arranque (después)**
 - [x] Activos financieros: poder corregir la fecha de compra después del alta (propietario 2026-11-24 17:45: la corrigió a mano en la BD en dos activos). — 2026-12-17: pasa al borrador activos/activos-financieros/fecha-compra-y-nombre-del-fondo.
@@ -83,6 +83,7 @@ Cada paso se marca con la fecha en que se hace y cómo se comprobó.
 - [x] Activos financieros: el alta no reutiliza las subcuentas que ya existen en la contabilidad para el centro; se enlazaron a mano con `datos\implantacion\enlazar-subcuentas-activos-financieros.ps1` (el propietario no quiere cambiar el programa por ahora, 2026-11-24 17:09). — 2026-12-17: hecho según el propietario («ya está hecho; incluso se puede decir que no use ninguna subcuenta»).
 
 **J. Datos para los modelos tributarios**
+Pasado a seis borradores el 2026-12-17 (propietario): `datos-comunes-modelos` (teléfono y CNAE, también para el 202), `datos-modelo-390`, `datos-modelo-190`, `datos-modelo-180`, `datos-modelo-347` y `datos-modelo-200`, hijos de este nodo. La lista de abajo queda como referencia; se cierra en cada borrador.
 Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema 73). Va después del arranque, antes de presentar cada modelo: el 390 y los informativos 190, 180 y 347 en enero de 2027, el 202 en abril y el 200 en julio. Todo se rellena en Configuración › Parámetros y tablas (salvo donde se indica). Si falta un dato obligatorio, el modelo no se genera y dice qué ficha completar.
 
 *Para todos los modelos*
@@ -138,3 +139,4 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - 2026-11-24 13:05 · Hechos A, B, C y D; F parcial (saldos y series). Siguiente: el propietario hace E en la aplicación (operador, carpetas, Avaibook, AWS, correo, VeriFactu, cambio de deducción, copia de pruebas, conector de Claude) y revisa Inicio › Salud; después G en la copia de pruebas y H.
 - 2026-12-13 12:55 · Arranque cerrado; nodo estable. Pendiente: paso J antes de los modelos de enero de 2027, ejercicio 2027, cierre de 2025, 4724001 → 4724021 en 2026, 349 del 2T/3T y las tres mejoras de activos financieros.
 - 2026-12-17 09:28 · 2027 creado y 2025 cerrado; mejoras de activos financieros 1 y 2 pasadas al borrador fecha-compra-y-nombre-del-fondo, la 3 hecha. Queda el paso J, 4724001 → 4724021 en 2026 y los 349 del 2T/3T.
+- 2026-12-17 09:41 · 349 del 2T/3T y 4724001 → 4724021 hechos. El paso J pasa a seis borradores hijos; es lo único que queda del arranque.
