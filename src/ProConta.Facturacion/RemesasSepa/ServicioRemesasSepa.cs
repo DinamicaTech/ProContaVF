@@ -481,7 +481,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
         {
             return new Error("Remesa.Fichero", $"La remesa {numero} está guardada, pero no he podido escribir su fichero en {ruta}.", numero,
                 ex is UnauthorizedAccessException ? "No hay permiso para escribir en esa carpeta." : "La carpeta no existe, el disco está lleno o el fichero está abierto en otro programa.",
-                "En «Remesas SEPA», clic derecho sobre la remesa › «Guardar otra vez el fichero XML…» y elige otra carpeta.", ex.Message);
+                "En «Remesas SEPA», clic derecho sobre la remesa › «Guardar otra vez el fichero XML…» y elige otra carpeta.", ex.Message); // texto técnico: va al DetalleTecnico del error
         }
     }
 

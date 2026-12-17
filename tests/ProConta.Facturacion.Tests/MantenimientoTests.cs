@@ -149,7 +149,9 @@ public sealed class MantenimientoAccessTests : IDisposable
             // Aplicación del resultado (contabilidad/procesos/aplicacion-resultado, esquema 70).
             "CuentaReservaLegal", "CuentaResultadosNegativos",
             // Plantilla media y opción del 0,7 % del 200 (contabilidad/modelos-tributarios, esquema 72).
-            "PersonalFijo", "PersonalNoFijo", "OpcionFinesSociales" }.Order(),
+            "PersonalFijo", "PersonalNoFijo", "OpcionFinesSociales",
+            // Carpeta de los ficheros Norma 43 del ejercicio (norma43/bancos, esquema 119).
+            "CarpetaBancos" }.Order(),
             Servicio().Proveedor("ejercicios")!.Campos.Select(c => c.Clave).Order());
         await Bd.EjecutarAsync(x => x.EjecutarAsync("UPDATE SociedadesEjercicios SET CuentaSuplido = '5550002', PorcentajeProrrataAñoAnterior = 0.14 WHERE IdSociedadEjercicio = 9001"));
         var ejercicio = (await Servicio().Proveedor("ejercicios")!.ListarAsync(Ctx)).Single(r => r.Texto("Ejercicio") == "2026");

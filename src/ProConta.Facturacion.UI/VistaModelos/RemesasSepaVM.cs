@@ -331,7 +331,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            Aviso = "No he podido leer los datos de la remesa: " + ex.Message;
+            Aviso = FallosFacturacion.Leer(ex, "leer los datos de la remesa");
         }
     }
 
@@ -364,7 +364,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            Aviso = "No he podido leer las facturas: " + ex.Message;
+            Aviso = FallosFacturacion.Leer(ex, "leer las facturas");
         }
     }
 
@@ -589,7 +589,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Avisar("No he podido leer las remesas: " + ex.Message);
+            _modulo.Avisar(FallosFacturacion.Leer(ex, "leer las remesas"));
         }
     }
 
@@ -726,7 +726,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex)
         {
-            _modulo.Avisar("No he podido leer los recibos devueltos: " + ex.Message);
+            _modulo.Avisar(FallosFacturacion.Leer(ex, "leer los recibos devueltos"));
         }
     }
 
@@ -790,7 +790,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _modulo.Dialogos.Preguntar("No he podido leer el fichero", $"No he podido abrir {ruta}: {ex.Message}", null, AvisoErrores.Entendido);
+            _modulo.Dialogos.Preguntar("No he podido leer el fichero", $"No he podido abrir {ruta}. {FallosFacturacion.CausaFichero(ex)} Ciérralo si lo tienes abierto en otro programa y vuelve a elegirlo.", null, AvisoErrores.Entendido);
             return;
         }
         var a = await _servicio.AnalizarDevolucionesAsync(Sociedad, contenido);

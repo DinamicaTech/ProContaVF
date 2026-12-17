@@ -113,7 +113,7 @@ public static class FicheroDevolucionesSepa
         }
         catch (XmlException ex)
         {
-            return new FicheroDevolucionesLeido("", [], $"No es un fichero XML válido: {ex.Message}");
+            return new FicheroDevolucionesLeido("", [], $"No es un fichero XML válido (línea {ex.LineNumber}). Comprueba que es el fichero de devoluciones (pain.002 o camt.054) que descarga el banco y vuelve a elegirlo.");
         }
         var raiz = doc.Root?.Elements().FirstOrDefault();
         var tipo = raiz?.Name.LocalName ?? "";

@@ -1606,7 +1606,8 @@ public partial class VentanaPrincipal : Window
         try { f = await facturas.CargarAsync(idRegistro); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Avisar($"No he podido leer la factura de compra {idRegistro}: {ex.Message} Vuelve a intentarlo en un momento.");
+            Avisar(ErrorDeExcepcion.Texto(ex, $"No he podido leer la factura de compra {idRegistro}.", "La base de datos no ha respondido: puede estar ocupada o la carpeta de datos no está disponible en este momento.",
+                "Vuelve a intentarlo en un momento. Si se repite, comprueba que la carpeta de datos está accesible y avisa a quien te da soporte."));
             return;
         }
         void Abrir() => _compras.AbrirFactura(idRegistro);
@@ -2021,7 +2022,9 @@ public partial class VentanaPrincipal : Window
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.IO.IOException or ErrorMotorPdf or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            ServicioMensajes.Preguntar(this, "No he podido preparar la vista previa del libro de actas", ex.Message, null,
+            var detalles = new List<string>();
+            if (ex is not InvalidOperationException and not System.IO.IOException) detalles.Add($"Detalle técnico: {ex.GetType().Name}");
+            ServicioMensajes.Preguntar(this, "No he podido preparar la vista previa del libro de actas", ex.Message, detalles,
                 new OpcionMensaje("Cerrar", "Vuelve a la pantalla; revisa la tabla «Libro de actas» y pulsa otra vez «Vista previa»", Principal: true, Cancelar: true));
         }
         finally

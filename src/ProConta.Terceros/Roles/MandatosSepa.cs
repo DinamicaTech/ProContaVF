@@ -90,7 +90,7 @@ public static class ReglasMandatosSepa
         if (m.FechaFirma is { } f && f.Date > hoy.Date)
             errores.Add(new Error("Mandato.FirmaFutura", $"La fecha de firma del mandato ({f:dd/MM/yyyy}) es posterior a hoy.", m.Referencia, null, "Escribe la fecha en que el cliente lo firmó."));
         if (m.Tipo is not (ValoresMandatoSepa.Periodico or ValoresMandatoSepa.Unico))
-            errores.Add(new Error("Mandato.Tipo", "El tipo de mandato tiene que ser periódico o único.", m.Referencia));
+            errores.Add(new Error("Mandato.Tipo", "El tipo de mandato tiene que ser periódico o único.", m.Referencia, null, "Elige «Periódico» o «Único» en el tipo de mandato."));
         return errores;
     }
 

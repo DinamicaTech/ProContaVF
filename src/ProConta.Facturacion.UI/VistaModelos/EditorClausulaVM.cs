@@ -88,7 +88,7 @@ public sealed class EditorClausulaVM : ModeloVista
         get
         {
             try { return _previa(_texto); }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { return [[new SegmentoContrato("No puedo enseñar la vista previa: " + ex.Message)]]; }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { return [[new SegmentoContrato("No puedo enseñar la vista previa con los datos de este contrato: revisa los datos de la ficha (fechas, importes, partes) y vuelve a abrir la cláusula; el texto de la cláusula se guarda igual.")]]; }
         }
     }
 

@@ -476,7 +476,7 @@ public sealed class ServicioCertificados
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.Pdf", "No he podido generar el PDF.", registro, ex.Message,
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.Pdf", "No he podido generar el PDF.", registro, "Ha fallado la conversión del certificado a PDF.",
                 "Vuelve a intentarlo; si se repite, copia el detalle y avisa a soporte.", ex.ToString()));
         }
         var emisor = await EmisorAsync(ctx.IdSociedad);
