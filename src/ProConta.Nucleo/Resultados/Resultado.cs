@@ -41,10 +41,10 @@ public sealed class Resultado<T> : Resultado
 
     private Resultado(T? valor, IReadOnlyList<Error> errores) : base(errores) => _valor = valor;
 
-    /// <summary>Valor de la operación. Lanza si la operación ha fallado.</summary>
+    /// <summary>Valor de la operación. Lanza <see cref="ExcepcionResultado"/>, con los errores, si la operación ha fallado.</summary>
     public T Valor => EsCorrecto
         ? _valor!
-        : throw new InvalidOperationException($"No hay valor: la operación falló. {Error}");
+        : throw new ExcepcionResultado(Errores);
 
     public static Resultado<T> Correcto(T valor) => new(valor, Array.Empty<Error>());
 
