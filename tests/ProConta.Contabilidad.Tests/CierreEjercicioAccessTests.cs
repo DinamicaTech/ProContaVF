@@ -62,6 +62,22 @@ public sealed class CierreEjercicioAccessTests : IDisposable
     private Task<int> DelProcesoAsync() => ContarAsync("SELECT COUNT(*) FROM Asientos WHERE MotorPropietario = ?", ServicioCierreEjercicio.Motor);
 
     [Fact]
+    public async Task SinLasCuentasDeFacturasPendientesLaComprobacionAvisaYLlevaAEjercicios()
+    {
+        // Producción 2026-12-17: con las cuentas de facturas pendientes vacías, la comprobación tumbaba la pantalla con «la BD no ha respondido».
+        await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "UPDATE SociedadesEjercicios SET CuentaFacturasPendientesRecibir = NULL, CuentaGastoFacturasPendientes = NULL WHERE IdSociedadEjercicio = ?", 9001));
+        var comprobaciones = await Servicio().ComprobarAsync(_ctx);
+        var fila = Assert.Single(comprobaciones, c => c.Clave == "facturas-pendientes");
+        Assert.Equal(ResultadoComprobacion.Aviso, fila.Resultado);
+        Assert.Equal(DestinoComprobacion.Ejercicios, fila.Destino);
+        Assert.Contains("Faltan cuentas del ejercicio 2026", fila.Detalle);
+        Assert.Contains("«Auto»", fila.Detalle);
+        Assert.NotNull(ServicioCierreEjercicio.PorQueMotivo(comprobaciones, true));
+    }
+
+    [Fact]
     public async Task CerrarGrabaLosTresAsientosYLaMarcaYReabrirLosBorra()
     {
         await PrepararAsync();

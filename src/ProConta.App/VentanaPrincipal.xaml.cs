@@ -904,6 +904,8 @@ public partial class VentanaPrincipal : Window
                     ProConta.Contabilidad.Cierre.DestinoComprobacion.Diario => () => _diario.Abrir(),
                     ProConta.Contabilidad.Cierre.DestinoComprobacion.Salud => () => irAInicio.Execute(null),
                     ProConta.Contabilidad.Cierre.DestinoComprobacion.ModelosTributarios => () => _ = AbrirModelosAsync("390", "0A"),
+                    // Cuentas del ejercicio sin asignar en algún proceso (contabilidad/procesos/cierre-ejercicio 2026-12-17): su ficha, para pulsar «Auto».
+                    ProConta.Contabilidad.Cierre.DestinoComprobacion.Ejercicios => () => AbrirParametros("ejercicios", contexto.Contexto.IdSociedadEjercicio),
                     _ => null,
                 },
                 Cambiada = () => _ = RefrescarTrimestreAsync(),

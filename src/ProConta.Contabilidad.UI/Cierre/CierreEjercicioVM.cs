@@ -175,6 +175,7 @@ public sealed class CierreEjercicioVM : ModeloVista, IPestanaTrabajo
             {
                 DestinoComprobacion.LiquidacionIva => "Liquidar",
                 DestinoComprobacion.Diario => "Ver",
+                DestinoComprobacion.Ejercicios => "Asignar",
                 _ => "Resolver",
             } : "Abrir";
         }

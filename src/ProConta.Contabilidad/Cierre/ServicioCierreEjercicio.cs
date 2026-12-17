@@ -40,6 +40,8 @@ public enum DestinoComprobacion
     Salud,
     /// <summary>Contabilidad › Modelos tributarios, en los modelos anuales del ejercicio.</summary>
     ModelosTributarios,
+    /// <summary>Parámetros y tablas › Ejercicios, en el ejercicio que se cierra: asignar las cuentas de los procesos que falten («Auto»).</summary>
+    Ejercicios,
 }
 
 /// <summary>Una comprobación previa al cierre (validación V5): qué se mira, cómo está y dónde se resuelve.</summary>
@@ -140,14 +142,14 @@ public sealed class ServicioCierreEjercicio(IBaseDatos bd, IMotorAsientos motor,
                 $"No existe: la apertura no se puede grabar. Créalo con «Crear el ejercicio {ctx.Ejercicio + 1}…».", DestinoComprobacion.CrearEjercicio)
             : new("ejercicio-siguiente", $"Ejercicio {ctx.Ejercicio + 1}", ResultadoComprobacion.Correcta, "Creado: recibirá la apertura."));
 
-        r.Add(await ComprobarImpuestoAsync(ctx));
-        r.Add(await ComprobarAmortizacionAsync(ctx));
-        r.Add(await ComprobarProrrataAsync(ctx));
-        r.Add(await ComprobarLiquidacionAsync(ctx));
-        r.Add(await ComprobarFacturasPendientesAsync(ctx));
-        r.Add(await ComprobarCentimosAsync(ctx));
-        r.Add(await ComprobarAplicacionAsync(ctx));
-        r.Add(await ComprobarModelosAnualesAsync(ctx));
+        r.Add(await AisladaAsync("impuesto", "Impuesto sobre Sociedades", DestinoComprobacion.ImpuestoSociedades, () => ComprobarImpuestoAsync(ctx)));
+        r.Add(await AisladaAsync("amortizacion", "Amortización del ejercicio", DestinoComprobacion.Amortizacion, () => ComprobarAmortizacionAsync(ctx)));
+        r.Add(await AisladaAsync("prorrata", "Prorrata de IVA", DestinoComprobacion.Prorrata, () => ComprobarProrrataAsync(ctx)));
+        r.Add(await AisladaAsync("liquidacion", "Liquidación del IVA del 4T", DestinoComprobacion.LiquidacionIva, () => ComprobarLiquidacionAsync(ctx)));
+        r.Add(await AisladaAsync("facturas-pendientes", "Provisión facturas", DestinoComprobacion.FacturasPendientes, () => ComprobarFacturasPendientesAsync(ctx)));
+        r.Add(await AisladaAsync("centimos", "Céntimos residuales", DestinoComprobacion.CentimosResiduales, () => ComprobarCentimosAsync(ctx)));
+        r.Add(await AisladaAsync("aplicacion-resultado", $"Aplicación del resultado de {ctx.Ejercicio - 1}", DestinoComprobacion.AplicacionResultado, () => ComprobarAplicacionAsync(ctx)));
+        r.Add(await AisladaAsync("modelos-anuales", "Modelos anuales", DestinoComprobacion.ModelosTributarios, () => ComprobarModelosAnualesAsync(ctx)));
 
         var borradores = await bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync(
             "SELECT COUNT(*) FROM Asientos WHERE IdSociedadEjercicio = ? AND EstadoAsiento = 0", ctx.IdSociedadEjercicio), CultureInfo.InvariantCulture));
@@ -166,6 +168,29 @@ public sealed class ServicioCierreEjercicio(IBaseDatos bd, IMotorAsientos motor,
                     $"{Plural(graves.Count, "aviso grave", "avisos graves")}: {string.Join("; ", graves.Take(3))}{(graves.Count > 3 ? "…" : "")}.", DestinoComprobacion.Salud));
         }
         return r;
+    }
+
+    /// <summary>
+    /// Una comprobación que, si falla, no tumba las demás ni la pantalla (contabilidad/procesos/cierre-ejercicio 2026-12-17): su fila sale
+    /// como aviso con la causa real. Si al proceso le faltan cuentas del ejercicio, dice cuáles y lleva a Parámetros y tablas › Ejercicios;
+    /// los fallos de la BD (que no se pueden comprobar ni con aviso) siguen subiendo a la pantalla.
+    /// </summary>
+    private static async Task<ComprobacionCierre> AisladaAsync(string clave, string titulo, DestinoComprobacion destino, Func<Task<ComprobacionCierre>> comprobar)
+    {
+        try { return await comprobar(); }
+        catch (ExcepcionResultado ex)
+        {
+            var e = ex.Error;
+            var detalle = string.Join(" ", new[] { e.Mensaje, string.IsNullOrWhiteSpace(e.AccionCorrectora) ? null : e.AccionCorrectora }.Where(t => t is not null));
+            return new(clave, titulo, ResultadoComprobacion.Aviso, $"No he podido comprobarlo. {detalle}",
+                e.Codigo == "Ejercicio.FaltanCuentas" ? DestinoComprobacion.Ejercicios : destino);
+        }
+        catch (Exception ex) when (!ErrorDeExcepcion.EsDeBaseDatos(ex))
+        {
+            return new(clave, titulo, ResultadoComprobacion.Aviso,
+                "No he podido comprobarlo: ha fallado algo inesperado en el programa al calcularlo (no es la base de datos). Ábrelo desde aquí para ver su estado y, si se repite, avisa a quien te da soporte.",
+                destino);
+        }
     }
 
     /// <summary>
