@@ -11,7 +11,7 @@ namespace ProConta.Contabilidad.UI.Tests;
 [Trait("Area", "Contabilidad")]
 public class MayorEmbebidoVMTests
 {
-    private static FuenteMayorMemoria Fuente()
+    internal static FuenteMayorMemoria Fuente()
     {
         var f = new FuenteMayorMemoria("S01").Ejercicio(1, 2026);
         f.Cuenta(1, "4000001", "Proveedor de prueba").Cuenta(1, "4100001", "Proveedor de prueba").Cuenta(1, "6000001", "Compras")

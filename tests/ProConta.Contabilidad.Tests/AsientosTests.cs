@@ -4,6 +4,7 @@ using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Resultados;
 using ProConta.Pruebas.Access;
 
 namespace ProConta.Contabilidad.Tests;
@@ -772,5 +773,72 @@ public sealed class MotorAsientosAccessTests : IDisposable
         Assert.Equal("Asientos.ApunteBloqueado", (await motor.CambiarCuentaApuntesAsync(_ctx, [iva.IdApunte], "7000002", _actor, "IVA")).Error!.Codigo);
         var tras = (await motor.ObtenerAsync(id))!;
         Assert.Equal(("7000002", 121m, 121m), (tras.Apuntes[1].CodigoCuenta, tras.TotalDebe.Valor, tras.TotalHaber.Valor));
+    }
+
+    [Fact]
+    public async Task ElCentroDeUnaFacturaSoloCambiaDentroDeSuActividadDeIva()
+    {
+        // contabilidad/asientos 2026-12-16 20:45 (propietario, Q1 a): en un asiento con libro de IVA, el centro nuevo no puede cambiar la
+        // actividad de IVA; en uno sin libro de IVA, sí. Vale también en un trimestre cerrado.
+        await PrepararAsync();
+        var motor = Motor();
+        await Cuentas().AltaAsync(_ctx, new AltaCuenta("4770001", "IVA repercutido sintético"));
+        var centros = new CatalogoCentrosCosteAccess(Bd);
+        var a1 = (await centros.AltaAsync("T01", "A1", "Alquiler 1")).Valor.IdCentroCoste;
+        var a2 = (await centros.AltaAsync("T01", "A2", "Alquiler 2")).Valor.IdCentroCoste;
+        var t1 = (await centros.AltaAsync("T01", "T1", "Turístico 1")).Valor.IdCentroCoste;
+        var sinActividad = (await centros.AltaAsync("T01", "X1", "Sin actividad")).Valor.IdCentroCoste;
+        await Bd.EjecutarAsync(async s =>
+        {
+            foreach (var (codigo, nombre, deducible) in new[] { ("ALQ", "Alquiler de viviendas", (byte)0), ("TUR", "Alquiler turístico", (byte)2) })
+                await s.EjecutarAsync("INSERT INTO Actividades (IdSociedad, Codigo, Nombre, Deducible, SerieCuentaIva, Activa) VALUES (?, ?, ?, ?, ?, ?)", "T01", codigo, nombre, deducible, null, true);
+            var alq = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdActividad) FROM Actividades WHERE Codigo = 'ALQ'"));
+            var tur = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdActividad) FROM Actividades WHERE Codigo = 'TUR'"));
+            await s.EjecutarAsync("UPDATE CentrosCoste SET IdActividad = ? WHERE IdCentroCoste IN (?, ?)", alq, a1, a2);
+            await s.EjecutarAsync("UPDATE CentrosCoste SET IdActividad = ? WHERE IdCentroCoste = ?", tur, t1);
+            return 0;
+        });
+        Asiento Factura(string texto)
+        {
+            var f = new Asiento(_ctx, new DateTime(2025, 2, 1), texto);
+            f.Apuntes.AddRange([Apunte.AlDebe("4300001", 121m), Apunte.AlHaber("7000001", 100m), Apunte.AlHaber("4770001", 21m)]);
+            f.Apuntes[1].IdCentroCoste = a1;
+            return f;
+        }
+        var ids = (await motor.ReemplazarLoteAsync(_ctx, _lote, [Factura("Con libro"), Factura("Sin libro")], _actor, "Contabilizar")).Valor;
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO PeriodosIVA (IdSociedadEjercicio, Numero, FechaInicio, FechaFin, Estado) VALUES (?, ?, ?, ?, ?)",
+                9001, (byte)1, new DateTime(2025, 1, 1), new DateTime(2025, 3, 31), "ABIERTO");
+            var periodo = await s.UltimoIdAsync();
+            var tipo = await s.EscalarAsync("SELECT MIN(IdTipoOperacion) FROM TiposOperacion");
+            return await s.EjecutarAsync(
+                "INSERT INTO IVARepercutido (IdSociedadEjercicio, IdAsiento, FechaExpedicion, FechaOperacion, FechaHoraRegistroContable, IdPeriodoIVA, NumeroFactura, IdTipoOperacion, " +
+                "ImporteTotalFactura, BaseImponibleTotal, CuotaRepercutidaTotal, RecargoEquivalenciaTotal, IncluidoModelo347, Estado, FechaHoraCreacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                9001, ids[0], new DateTime(2025, 2, 1), new DateTime(2025, 2, 1), new DateTime(2025, 2, 1), periodo, "F-SINT-2", Convert.ToInt32(tipo), 121m, 100m, 21m, 0m, true, "REGISTRADO", new DateTime(2025, 2, 1));
+        });
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 2 WHERE IdSociedadEjercicio = 9001"));
+        var conLibro = (await motor.ObtenerAsync(ids[0]))!;
+        var sinLibro = (await motor.ObtenerAsync(ids[1]))!;
+        Task<Resultado<Guid>> Centro(IEnumerable<int> apuntes, int? centro) =>
+            motor.CambiarDatosApuntesAsync(apuntes.ToList(), new CambioDatosApunte { CambiaCentro = true, IdCentroCoste = centro }, _actor, "Reclasificar");
+
+        // Otra actividad, sin centro o un centro sin actividad: con libro de IVA, no; el error dice qué hacer.
+        var otra = await Centro([conLibro.Apuntes[1].IdApunte], t1);
+        Assert.Equal("Asientos.CentroCambiaActividad", otra.Error!.Codigo);
+        Assert.Contains("Guardar y re-exportar", otra.Error.AccionCorrectora);
+        Assert.Equal("Asientos.CentroCambiaActividad", (await Centro([conLibro.Apuntes[1].IdApunte], null)).Error!.Codigo);
+        Assert.Equal("Asientos.CentroCambiaActividad", (await Centro([conLibro.Apuntes[1].IdApunte], sinActividad)).Error!.Codigo);
+        // Si falla un apunte de la selección, no se cambia ninguno.
+        Assert.Equal("Asientos.CentroCambiaActividad", (await Centro([sinLibro.Apuntes[1].IdApunte, conLibro.Apuntes[1].IdApunte], t1)).Error!.Codigo);
+        Assert.Equal(a1, (await motor.ObtenerAsync(ids[1]))!.Apuntes[1].IdCentroCoste);
+
+        // La misma actividad, sí, también en el trimestre cerrado; y el apunte del cliente puede llevar el centro de la misma actividad.
+        Assert.True((await Centro([conLibro.Apuntes[1].IdApunte, conLibro.Apuntes[0].IdApunte], a2)).EsCorrecto);
+        Assert.Equal((a2, a2), ((await motor.ObtenerAsync(ids[0]))!.Apuntes[0].IdCentroCoste, (await motor.ObtenerAsync(ids[0]))!.Apuntes[1].IdCentroCoste));
+
+        // Sin libro de IVA, cualquier centro.
+        Assert.True((await Centro([sinLibro.Apuntes[1].IdApunte], t1)).EsCorrecto);
+        Assert.Equal(t1, (await motor.ObtenerAsync(ids[1]))!.Apuntes[1].IdCentroCoste);
     }
 }

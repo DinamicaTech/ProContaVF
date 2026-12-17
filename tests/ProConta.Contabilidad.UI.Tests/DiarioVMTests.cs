@@ -59,7 +59,7 @@ public class DiarioVMTests
     }
 
     /// <summary>Motor que anota lo que se le pide y responde lo que se le diga; lo que el Diario no usa lanza.</summary>
-    private sealed class Motor : IMotorAsientos
+    internal sealed class Motor : IMotorAsientos
     {
         public readonly List<string> Llamadas = [];
         public Error? Error { get; set; }
@@ -118,7 +118,7 @@ public class DiarioVMTests
             CancellationToken cancelacion = default) => No<Task<Resultado<ResultadoCargaLibro>>>();
     }
 
-    private sealed class Centros : ICatalogoCentrosCoste
+    internal sealed class Centros : ICatalogoCentrosCoste
     {
         public Task<IReadOnlyList<CentroCoste>> ListarAsync(string idSociedad) => Task.FromResult<IReadOnlyList<CentroCoste>>(
             [new CentroCoste(3, "T01", null, "APT", "Apartamentos", true, true, 0, "APT"), new CentroCoste(4, "T01", null, "OLD", "Inactivo", true, false, 0, "OLD")]);
@@ -153,6 +153,16 @@ public class DiarioVMTests
         public (string Codigo, string Nombre)? ElegirCuenta(ContextoSociedadEjercicio ejercicio, string titulo, string? texto) { Pedidos.Add($"cuenta {ejercicio.Ejercicio}"); return Cuenta; }
         public (CentroDiario Centro, string Motivo)? ElegirCentro(IReadOnlyList<CentroDiario> centros, string explicacion) =>
             CancelaCentro ? null : (centros.First(c => c.Id == IdCentro), "Centro de prueba");
+        public IReadOnlyList<ApunteCentroVM>? ApuntesCentro { get; private set; }
+        public string? ExplicacionCentro { get; private set; }
+        public Action<IReadOnlyList<ApunteCentroVM>>? MarcarApuntes { get; set; }
+        public (CentroDiario Centro, string Motivo)? ElegirCentroApuntes(IReadOnlyList<CentroDiario> centros, string explicacion, IReadOnlyList<ApunteCentroVM> apuntes)
+        {
+            ApuntesCentro = apuntes;
+            ExplicacionCentro = explicacion;
+            MarcarApuntes?.Invoke(apuntes);
+            return ElegirCentro(centros, explicacion);
+        }
         public string? ConfirmarBorrado(IReadOnlyList<AsientoDiario> asientos) { Pedidos.Add($"borrar {string.Join(",", asientos.Select(a => a.IdAsiento))}"); return MotivoBorrado; }
         public void VerBorrados(IReadOnlyList<AsientoBorrado> borrados, Func<AsientoBorrado, ApunteBorrado, string> nombreCuenta, string ejercicios) => VecesBorrados++;
         public FormatoExportacionDiario? ElegirExportacion(string explicacion, bool hayPdf) => Formato;
@@ -676,5 +686,44 @@ public class DiarioVMTests
             Assert.Contains(avisos, a => a.StartsWith("Diario exportado a diario.xlsx (3 apuntes)"));
         }
         finally { Directory.Delete(carpeta, recursive: true); }
+    }
+
+    [Fact]
+    public async Task Asientos_asigna_el_centro_a_los_apuntes_marcados_de_los_asientos_elegidos()
+    {
+        // contabilidad/mayor 2026-12-16 20:41 (Q3): en la pantalla Asientos cada fila es un asiento; el diálogo lista sus apuntes con casilla
+        // y de entrada marca los de gastos e ingresos (grupos 6 y 7).
+        var fuente = new Fuente();
+        var motor = new Motor();
+        var dialogos = new Dialogos { IdCentro = 3 };
+        var avisos = new List<string>();
+        var vm = new ProConta.Contabilidad.UI.ListaAsientos.ListaAsientosVM(
+            new ContextoDiario(fuente, motor, new Centros(), Ctx, "Sociedad sintética", new Actor("ronald"), avisos.Add), dialogos);
+        await vm.IniciarAsync();
+        Assert.False(vm.AccionCentro.Habilitada);                          // nada seleccionado
+
+        vm.CambiarSeleccion(vm.Filas.Where(f => f.Asiento?.IdAsiento is 10 or 15).ToList());
+        Assert.True(vm.AccionCentro.Habilitada);
+        await vm.AsignarCentroAsync();
+        var apuntes = dialogos.ApuntesCentro!;
+        Assert.Equal(5, apuntes.Count);
+        Assert.Equal(["6250001", "7050001"], apuntes.Where(a => a.Marcado).Select(a => a.Texto.Split(' ')[3]).Order());
+        Assert.Contains("misma actividad de IVA", dialogos.ExplicacionCentro);
+        Assert.True(motor.UltimoCambio is { CambiaCentro: true, IdCentroCoste: 3 });
+        var marcados = apuntes.Where(a => a.Marcado).Select(a => a.IdApunte).ToList();
+        Assert.Equal($"datos {string.Join(",", marcados)} (Centro de prueba)", motor.Llamadas[^1]);
+        Assert.Contains(avisos, a => a.Contains("APT · Apartamentos") && a.Contains("2 apuntes"));
+
+        // Desmarcar todos en el diálogo: no se llama al motor.
+        dialogos.MarcarApuntes = l => { foreach (var a in l) a.Marcado = false; };
+        var llamadas = motor.Llamadas.Count;
+        await vm.AsignarCentroAsync();
+        Assert.Equal(llamadas, motor.Llamadas.Count);
+
+        // Un error del motor (otra actividad de IVA en una factura) se enseña entero.
+        dialogos.MarcarApuntes = null;
+        motor.Error = new Error("Asientos.CentroCambiaActividad", "El centro nuevo cambia su actividad de IVA.", "Asiento 10", "La actividad decide la deducción.", "Cambia el centro en la factura.");
+        await vm.AsignarCentroAsync();
+        Assert.Contains(dialogos.Errores, e => e.Contains("cambia su actividad de IVA") && e.Contains("Cambia el centro en la factura"));
     }
 }

@@ -279,6 +279,9 @@ public sealed class DialogosMayor(Func<Window?> propietario) : IDialogosMayor
         return d.ShowDialog() == true ? (valor.Text.Trim(), motivo?.Text.Trim() ?? "") : null;
     }
 
+    public (CentroDiario Centro, string Motivo)? ElegirCentro(IReadOnlyList<CentroDiario> centros, string explicacion) =>
+        DialogoCentroCoste.Elegir(propietario(), centros, explicacion);
+
     public string? PedirMotivo(string titulo, string explicacion)
     {
         var d = new DialogoProConta { Title = titulo, Owner = propietario(), Width = 620, SizeToContent = SizeToContent.Height };

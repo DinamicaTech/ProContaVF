@@ -150,6 +150,7 @@ public sealed class ListaAsientosVM : ModeloVista
         AccionQuitarMarca = new("Quitar la marca de revisión", "Quita el revisado o «para revisar» de los asientos seleccionados", () => _ = MarcarAsync(MarcaRevision.Ninguna));
         AccionDiario = new("Ver en el Diario", "Abre el Diario con solo este asiento", () => { if (Uno is { } a) VerEnDiario?.Invoke(a); });
         AccionLote = new("Ver los demás asientos del lote", "Deja en la lista solo los asientos del mismo proceso y ejecución", VerLote);
+        AccionCentro = new("Asignar centro de coste…", "Pone o quita el centro de coste de los apuntes que marques de los asientos seleccionados; pide el motivo", () => _ = AsignarCentroAsync());
         AccionCopiar = new("Copiar", "Copia los asientos seleccionados al portapapeles, con las columnas que se ven, para pegarlos en Excel", Copiar);
         AccionAnular = new("Anular el asiento…", "Graba el asiento inverso (Debe y Haber cambiados) con la plantilla «Anular asiento»; pide la fecha y el motivo", () => _ = AnularAsync());
         AccionEliminar = new("Eliminar el asiento…", "Borra el asiento manual completo; pide el motivo y deja una copia en «Asientos borrados…»", () => _ = EliminarAsync());
@@ -442,6 +443,7 @@ public sealed class ListaAsientosVM : ModeloVista
     public OpcionesOrigenVM Origen { get; } = new();
     public AccionDiarioVM AccionDiario { get; }
     public AccionDiarioVM AccionLote { get; }
+    public AccionDiarioVM AccionCentro { get; }
     public AccionDiarioVM AccionCopiar { get; }
     public AccionDiarioVM AccionAnular { get; }
     public AccionDiarioVM AccionEliminar { get; }
@@ -464,6 +466,8 @@ public sealed class ListaAsientosVM : ModeloVista
         Origen.Poner(Enlaces, a1?.IdAsiento);
         AccionDiario.Poner("Ver en el Diario", uno ?? (VerEnDiario is null ? "No disponible aquí" : null));
         AccionLote.Poner("Ver los demás asientos del lote", uno ?? (!a1!.EsAutomatico ? "Asiento manual: no es de ningún lote" : null));
+        AccionCentro.Poner("Asignar centro de coste…" + varios, nada
+            ?? (_sel.FirstOrDefault(a => a.Ejercicio.Cerrado) is { } cerrado ? $"El ejercicio {cerrado.Ejercicio.Ejercicio} está cerrado: sus apuntes son de solo consulta" : null));
         AccionCopiar.Poner("Copiar", nada);
         AccionAnular.Poner(a1 is null ? "Anular el asiento…" : $"Anular el asiento {a1.IdAsiento}…", uno ?? DiarioVM.MotivoNoAnular(a1!, Anular is not null));
         AccionEliminar.Poner(_sel.Count == 1 ? $"Eliminar el asiento {_sel[0].IdAsiento}…" : _sel.Count > 1 ? $"Eliminar los {_sel.Count} asientos…" : "Eliminar el asiento…",
@@ -516,6 +520,54 @@ public sealed class ListaAsientosVM : ModeloVista
         });
         Filtrar();
         CambiarSeleccionInterna(asientos.Where(a => _lista.Contains(a)).ToList());
+    }
+
+    /// <summary>
+    /// «Asignar centro de coste…» (contabilidad/mayor 2026-12-16 20:41, Q3 «el diálogo»): cada fila es un asiento, así que el diálogo lista
+    /// sus apuntes con una casilla; de entrada van marcados los de gastos e ingresos (grupos 6 y 7). Escribe con el motor, que no deja
+    /// cambiar la actividad de IVA de una factura.
+    /// </summary>
+    public async Task AsignarCentroAsync()
+    {
+        var asientos = _sel.ToList();
+        if (asientos.Count == 0 || !AccionCentro.Habilitada) return;
+        IReadOnlyList<CentroDiario> centros;
+        try
+        {
+            centros = [new CentroDiario(null), .. (await _ctx.Centros.ListarAsync(_ctx.Trabajo.IdSociedad))
+                .Where(c => c.EstaActivo && c.EsImputable).OrderBy(c => c.RutaJerarquica, StringComparer.Ordinal).Select(c => new CentroDiario(c))];
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No he podido leer los centros de coste",
+                [FallosLectura.Grabar(ex, "Asientos.Centros", "No he podido leer los centros de coste de la sociedad.", "Vuelve a intentarlo en un momento; si se repite, pulsa F5.")]);
+            return;
+        }
+        var apuntes = asientos.SelectMany(a => a.Apuntes.Select(l => new ApunteCentroVM(l.IdApunte,
+            $"{(asientos.Count > 1 ? $"Asiento {a.IdAsiento} · " : "")}{l.Cuenta} {l.NombreCuenta} · {(l.Debe != 0 ? $"Debe {Formatos.Numero(l.Debe)}" : $"Haber {Formatos.Numero(l.Haber)}")}" +
+                (l.CentroCoste.Length > 0 ? $" · {l.CentroCoste}" : ""),
+            $"{l.Concepto}{(l.CentroCoste.Length > 0 ? $" · centro actual {l.CentroCoste}" : " · sin centro")}",
+            l.Cuenta.StartsWith('6') || l.Cuenta.StartsWith('7')))).ToList();
+        var explicacion = $"Marca los apuntes de {(asientos.Count == 1 ? $"el asiento {asientos[0].IdAsiento}" : $"los {asientos.Count} asientos")} que reciben el centro " +
+                          "(de entrada, los de gastos e ingresos). " + DiarioVM.ReglasCentro;
+        if (_dialogos.ElegirCentroApuntes(centros, explicacion, apuntes) is not { } r) return;
+        var ids = apuntes.Where(a => a.Marcado).Select(a => a.IdApunte).ToList();
+        if (ids.Count == 0) return;
+        try
+        {
+            var hecho = await _ctx.Motor.CambiarDatosApuntesAsync(ids, new CambioDatosApunte { CambiaCentro = true, IdCentroCoste = r.Centro.Id }, _ctx.Actor, r.Motivo);
+            if (!hecho.EsCorrecto) { _dialogos.MostrarErrores("No he podido asignar el centro de coste", hecho.Errores); return; }
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No he podido asignar el centro de coste",
+                [FallosLectura.Grabar(ex, "Asientos.Centro", "No he podido guardar el centro de coste de los apuntes.", "Pulsa F5 para ver si se guardó y vuelve a intentarlo.")]);
+            return;
+        }
+        await CargarAsync();
+        var elegidos = asientos.Select(a => a.IdAsiento).ToHashSet();
+        CambiarSeleccionInterna(_lista.Where(a => elegidos.Contains(a.IdAsiento)).ToList());
+        _ctx.Avisar($"Centro de coste «{r.Centro.Texto}» en {Formatos.Plural(ids.Count, "apunte", "apuntes")}");
     }
 
     private void VerLote()
