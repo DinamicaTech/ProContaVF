@@ -110,6 +110,22 @@ public static class ControlesGestoria
             .OrderBy(x => x.Saldo).ThenBy(x => x.Subcuenta, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>Nombre del control del pasivo corriente con saldo deudor.</summary>
+    public const string NombrePasivoDeudor = "Pasivo corriente con saldo deudor (subcuentas en negativo)";
+
+    /// <summary>
+    /// Control del pasivo corriente con saldo deudor con las subcuentas dadas; <paramref name="previo"/> va delante de la nota (la salud de Inicio
+    /// dice ahí cuántas siguen deudoras hoy, informes/informe-gestoria/pasivo-deudor-en-inicio).
+    /// </summary>
+    public static ControlInforme ControlPasivoDeudor(IReadOnlyList<SubcuentaDeudora> deudoras, string? previo = null, bool conHoja = true) =>
+        new(NombrePasivoDeudor, deudoras.Sum(x => x.Saldo), 0m, ReglaControl.Cero, EstadoControl.Revisar,
+            (previo ?? "") + (deudoras.Count == 0 ? "Ninguna subcuenta del pasivo corriente tiene saldo deudor." :
+            $"{Lista(deudoras.Select(x => $"{x.Subcuenta} ({Imp(x.Saldo)})"), 5)}: un pasivo con saldo deudor suele ser un cobro o pago pendiente de aplicar. " +
+            "Ábrelas en Contabilidad › Mayor y aplica los movimientos; mientras, falsean la liquidez y el endeudamiento." +
+            (conHoja && deudoras.Count > 5 ? $" Las {deudoras.Count} están en la hoja «{ExportadorInformeGestoriaExcel.HojaPasivoDeudor}» del informe." : "")),
+            $"SUM({NombresGestoria.PasSaldo})", HojaDetalle: conHoja ? ExportadorInformeGestoriaExcel.HojaPasivoDeudor : null,
+            Subcuentas: deudoras.Select(x => x.Codigo).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList());
+
     public static IReadOnlyList<ControlInforme> Calcular(InformeGestoria inf)
     {
         var c = new List<ControlInforme>();
@@ -222,16 +238,7 @@ public static class ControlesGestoria
             $"SUMIFS({NombresGestoria.SitImporte},{NombresGestoria.SitCuenta},\"6*\")+SUMIFS({NombresGestoria.SitImporte},{NombresGestoria.SitCuenta},\"7*\")", Tolerancia: 0.01m));
 
         // 10. Pasivo corriente con saldo deudor: la lista completa va en la hoja «Pasivo deudor», a la que enlaza la nota.
-        if (PasivoDeudor(inf) is { } deudoras)
-        {
-            c.Add(new("Pasivo corriente con saldo deudor (subcuentas en negativo)", deudoras.Sum(x => x.Saldo), 0m, ReglaControl.Cero, EstadoControl.Revisar,
-                deudoras.Count == 0 ? "Ninguna subcuenta del pasivo corriente tiene saldo deudor." :
-                $"{Lista(deudoras.Select(x => $"{x.Subcuenta} ({Imp(x.Saldo)})"), 5)}: un pasivo con saldo deudor suele ser un cobro o pago pendiente de aplicar. " +
-                "Ábrelas en Contabilidad › Mayor y aplica los movimientos; mientras, falsean la liquidez y el endeudamiento." +
-                (deudoras.Count > 5 ? $" Las {deudoras.Count} están en la hoja «{ExportadorInformeGestoriaExcel.HojaPasivoDeudor}» del informe." : ""),
-                $"SUM({NombresGestoria.PasSaldo})", HojaDetalle: ExportadorInformeGestoriaExcel.HojaPasivoDeudor,
-                Subcuentas: deudoras.Select(x => x.Codigo).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToList()));
-        }
+        if (PasivoDeudor(inf) is { } deudoras) c.Add(ControlPasivoDeudor(deudoras));
 
         // 11. Amortizaciones contabilizadas.
         var amortizacion = -inf.PyG.Filas.Where(f => f.CuentaContable.StartsWith("68", StringComparison.Ordinal)).Sum(f => f.Importe);

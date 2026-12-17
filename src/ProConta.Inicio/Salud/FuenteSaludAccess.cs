@@ -17,7 +17,12 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
         var e = contexto.Ejercicio;
         var informe = await new ProConta.Inicio.Gestoria.ComposicionInformeGestoria(bd).ComponerAsync(
             new ContextoSociedadEjercicio(contexto.IdSociedad, e.IdSociedadEjercicio, e.Ejercicio), "", trimestre, DateTime.Now, contexto.Inversiones, c, conImpuesto: false);
-        return ProConta.Informes.Excel.ControlesGestoria.Calcular(informe);
+        var controles = ProConta.Informes.Excel.ControlesGestoria.Calcular(informe);
+        // El pasivo deudor, con el saldo de hoy: las que ya están cuadradas no se pueden corregir en el trimestre (pasivo-deudor-en-inicio).
+        var deudoras = ProConta.Informes.Excel.ControlesGestoria.PasivoDeudor(informe);
+        if (deudoras is not { Count: > 0 } || contexto.Corte <= CalculoInicio.Trimestre(e.Ejercicio, trimestre).Hasta) return controles;
+        var saldos = await SaldosAsync(e, "1", "5", contexto.Corte, c);
+        return RevisionControlesGestoria.PasivoDeudorAlCorte(controles, deudoras, saldos, contexto.Corte, trimestre);
     }
 
     private const string Contabilizados = "a.EstadoAsiento = 1 AND a.TipoAsiento <> 3";
@@ -194,6 +199,21 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                 f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Saldo: f.DecimalNulo("S") ?? 0m), ejercicio.IdSociedadEjercicio, hasta.Date.AddDays(1), prefijoDesde, prefijoHasta);
             return filas.GroupBy(x => x.Cuenta, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(x => x.Saldo), StringComparer.Ordinal);
         }, c);
+
+    public Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
+        bd.EjecutarAsync<IReadOnlyDictionary<string, decimal>>(async s =>
+        {
+            var filas = await s.ConsultarAsync(
+                "SELECT p.CuentaContable, SUM(IIF(p.ImporteDebe IS NULL, 0, p.ImporteDebe)) - SUM(IIF(p.ImporteHaber IS NULL, 0, p.ImporteHaber)) AS S " +
+                $"FROM Asientos AS a INNER JOIN Apuntes AS p ON a.IdAsiento = p.IdAsiento WHERE a.IdSociedadEjercicio = ? AND {Contabilizados} AND a.FechaContable >= ? " +
+                "AND a.CodigoProceso = ? GROUP BY p.CuentaContable",
+                f => (Cuenta: (f.Texto("CuentaContable") ?? "").Trim(), Saldo: f.DecimalNulo("S") ?? 0m), ejercicio.IdSociedadEjercicio, corte.Date.AddDays(1),
+                ProConta.Contabilidad.Centimos.ServicioCentimos.Proceso);
+            return filas.GroupBy(x => x.Cuenta, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(x => x.Saldo), StringComparer.Ordinal);
+        }, c);
+
+    public Task<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>> FacturasParaDuplicadosAsync(string idSociedad, CancellationToken c = default) =>
+        ProConta.Compras.Facturas.ValidacionesCompra.ParaDuplicadosAsync(bd, idSociedad, c);
 
     public Task<(int Asientos, IReadOnlyList<AsientoDescuadrado> Descuadrados)> CuadreDiarioAsync(EjercicioSociedad ejercicio, CancellationToken c = default) =>
         bd.EjecutarAsync(async s =>
