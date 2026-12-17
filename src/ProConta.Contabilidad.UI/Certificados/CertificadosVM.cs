@@ -343,7 +343,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Estado = _lista is null ? EstadoVista.Error : EstadoVista.Contenido;
-            MensajeEstado = "No he podido calcular los certificados: " + ex.Message + " Pulsa Actualizar para volver a intentarlo; si se repite, copia el detalle del registro de errores y avisa a soporte.";
+            MensajeEstado = FallosLectura.Leer(ex, "calcular los certificados", "Actualizar");
             if (_lista is not null) _ctx.Avisar(MensajeEstado);
         }
         finally
@@ -464,7 +464,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _dialogos.MostrarErrores("Ver el documento", [new Error("Certificados.Ver", "No he podido abrir el documento.", fila.Tercero, ex.Message, "Vuelve a intentarlo; si se repite, copia el detalle y avisa a soporte.", ex.ToString())]);
+            _dialogos.MostrarErrores("Ver el documento", [new Error("Certificados.Ver", "No he podido abrir el documento.", fila.Tercero, FallosLectura.CausaFichero(ex), "Vuelve a intentarlo; si se repite, copia el detalle y avisa a soporte.", ex.ToString())]);
         }
         finally { Progreso = ""; }
     }
@@ -571,7 +571,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _dialogos.MostrarErrores("Enviar por correo", [new Error("Certificados.Envio", "No he podido terminar el envío.", null, ex.Message,
+            _dialogos.MostrarErrores("Enviar por correo", [new Error("Certificados.Envio", "No he podido terminar el envío.", null, "Ha fallado algo al preparar o encolar los correos.",
                 "Mira en Correo › Seguimiento de lotes qué ha salido y repite el envío de los que falten.", ex.ToString())]);
         }
         finally

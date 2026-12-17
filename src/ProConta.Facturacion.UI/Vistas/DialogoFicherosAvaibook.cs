@@ -156,7 +156,7 @@ internal sealed class DialogoFicherosAvaibook
             try { return (Ruta: ruta, Fichero: (FicheroAvaibook?)FicheroAvaibook.Leer(ruta), Error: (string?)null); }
             catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                return (Ruta: ruta, Fichero: null, Error: (string?)(ex is IOException ? "no se puede abrir; si lo tienes abierto en Excel, ciérralo y vuelve a añadirlo." : ex.Message));
+                return (Ruta: ruta, Fichero: null, Error: (string?)(ex is IOException ? "no se puede abrir; si lo tienes abierto en Excel, ciérralo y vuelve a añadirlo." : ex is FormatException ? ex.Message : "no tiene el formato de Avaibook que espero; comprueba que es la exportación de reservas y vuelve a añadirlo.")); // texto técnico: los FormatException de FicherosAvaibook ya son frases para el operador
             }
         }).ToList());
         if (_cerrado) return;
@@ -232,7 +232,7 @@ internal sealed class DialogoFicherosAvaibook
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             if (version != _version) return;
-            _estado.Text = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : "No he podido cruzar los ficheros con las ventas: " + ex.Message;
+            _estado.Text = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : FallosFacturacion.Leer(ex, "cruzar los ficheros con las ventas", "«Cancelar», vuelve a abrir el diálogo");
         }
     }
 
@@ -300,7 +300,7 @@ internal sealed class DialogoFicherosAvaibook
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
             _estado.Text = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
-                : "Ha fallado algo inesperado al aplicar: " + ex.Message + " Lo que ya se hubiera guardado se queda; vuelve a «Aplicar» o pulsa «Cancelar».";
+                : "Ha fallado algo inesperado al aplicar. Lo que ya se hubiera guardado se queda; vuelve a «Aplicar» o pulsa «Cancelar».";
             _aplicarBoton.IsEnabled = true;
         }
     }

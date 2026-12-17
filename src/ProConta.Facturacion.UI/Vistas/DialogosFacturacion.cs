@@ -439,7 +439,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
-            Preguntar("No he podido abrir la carpeta", $"No he podido abrir el Explorador en {ruta}: {ex.Message}", null, AvisoErrores.Entendido);
+            Preguntar("No he podido abrir la carpeta", $"No he podido abrir el Explorador en {ruta}. Comprueba que la carpeta existe y está accesible, y vuelve a intentarlo.", null, AvisoErrores.Entendido);
         }
     }
 

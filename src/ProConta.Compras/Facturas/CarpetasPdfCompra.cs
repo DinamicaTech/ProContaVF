@@ -71,7 +71,7 @@ public sealed partial class ServicioFacturasCompra
                 "Escribe solo el nombre nuevo; para llevar el PDF a otra carpeta usa «Cambiar carpeta…»."));
         var limpio = NombreTramo(t);
         if (limpio.Length == 0 || limpio is "." or "..")
-            return Resultado<string>.Fallo(new Error("Compras.NombreVacio", "Escribe el nombre nuevo de la carpeta.", null, null, null));
+            return Resultado<string>.Fallo(new Error("Compras.NombreVacio", "Escribe el nombre nuevo de la carpeta.", null, null, "Escribe un nombre en el campo y vuelve a pulsar Aceptar."));
         return Resultado<string>.Correcto(limpio);
     }
 
@@ -237,7 +237,7 @@ public sealed partial class ServicioFacturasCompra
         {
             if (protegido || existe) Deshacer(cambios, protegido, null, null);
             return Fallo("Compras.RenombrarFallo", $"No he podido renombrar la carpeta «{Path.GetFileName(vieja)}».", vieja, CausaFichero(ex),
-                "Cierra los PDF y las ventanas del Explorador que estén dentro de la carpeta y vuelve a intentarlo.", ex.Message);
+                "Cierra los PDF y las ventanas del Explorador que estén dentro de la carpeta y vuelve a intentarlo.", ex.Message); // texto técnico: va al DetalleTecnico del error
         }
 
         // Plantillas: solo cuando se renombra una carpeta de proveedor (la de primer nivel), que es su clave junto con la empresa.

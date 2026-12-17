@@ -260,7 +260,7 @@ public static class InformeLegalizacion
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                throw new IOException($"No puedo leer el PDF del acta «{a.Titulo}» ({a.Ruta}): {ex.Message} Comprueba que el fichero existe y no está abierto en otro programa, y vuelve a generar.", ex);
+                throw new IOException($"No puedo leer el PDF del acta «{a.Titulo}» ({a.Ruta}). Comprueba que el fichero existe y no está abierto en otro programa, y vuelve a generar.", ex);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
