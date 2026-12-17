@@ -37,6 +37,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionControlesGestoria(),
         // Reservas sin número de personas para el impuesto turístico (facturacion/reservas/impuesto-turistico 2026-12-14).
         new RevisionImpuestoTuristicoSinPersonas(),
+        // Subcuentas de terceros sin descripción (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17): antes impedía abrir la BD.
+        new RevisionSubcuentasSinDescripcion(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -130,6 +132,8 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         f.ImpuestoTuristicoSinPersonasAsync(idSociedad, hoy, c);
     public Task<VentasPendientes> VentasPendientesAsync(string idSociedad, DateTime antesDe, CancellationToken c = default) => f.VentasPendientesAsync(idSociedad, antesDe, c);
+    public Task<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>> SubcuentasSinDescripcionAsync(string idSociedad, CancellationToken c = default) =>
+        f.SubcuentasSinDescripcionAsync(idSociedad, c);
     public Task<IReadOnlyList<ApunteIva>> IvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => f.IvaAsync(ejercicio, c);
     public Task<IReadOnlyList<ActividadInicio>> ActividadesAsync(string idSociedad, CancellationToken c = default) => f.ActividadesAsync(idSociedad, c);
     public Task<IReadOnlyList<LiquidacionIva>> LiquidacionesIvaAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) => f.LiquidacionesIvaAsync(ejercicios, c);

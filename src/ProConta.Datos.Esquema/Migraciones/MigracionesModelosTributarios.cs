@@ -43,7 +43,7 @@ public static class MigracionesModelosTributarios
             "FechaDesde DATETIME, FechaHasta DATETIME, Activo YESNO NOT NULL, Notas TEXT(255))"),
         new CrearIndice("CargosSociedad", "IX_CargosSociedad_Sociedad", "CREATE INDEX IX_CargosSociedad_Sociedad ON CargosSociedad (IdSociedad, Cargo)"),
         new AnadirColumna("ImpuestosSociedadesAjustes", "Linea200", "TEXT(30)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner la línea del 200 de los ajustes del IS con la regla anterior (por la descripción)",
             "UPDATE ImpuestosSociedadesAjustes SET Linea200 = 'EXENCION_ART21' si la descripción dice «art. 21» o «exención»; si no, 'OTRAS'",
             async (s, e) => e.ExisteColumna("ImpuestosSociedadesAjustes", "Linea200") &&
@@ -217,7 +217,7 @@ public static class MigracionesModelosTributarios
         "cuyas facturas de alquiler van en la relación para los inquilinos (Locales).",
         "contabilidad/modelos-tributarios/certificados",
         new AnadirColumna("Actividades", "RelacionInquilinos", "YESNO"),
-        new PasoPersonalizado("Marcar la actividad de Locales para la relación de alquileres facturados a inquilinos",
+        new PasoDatos("Marcar la actividad de Locales para la relación de alquileres facturados a inquilinos",
             "UPDATE Actividades SET RelacionInquilinos = True WHERE UCase(Trim(Codigo)) IN ('LOCALES', 'LOCAL')",
             // Hecho si alguna actividad ya está marcada o no hay ninguna de Locales: después la marca se pone y se quita a mano.
             async (s, e) => e.ExisteColumna("Actividades", "RelacionInquilinos") && (

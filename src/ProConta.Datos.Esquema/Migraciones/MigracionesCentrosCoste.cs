@@ -16,7 +16,7 @@ public static class MigracionesCentrosCoste
         "20261130_1100_CODIGO_CENTRO_COSTE_UNICO", 261130110,
         "Código de centro de coste único en cada sociedad (índice IdSociedad + Codigo); los centros hijos con el código de otro se recodifican con el prefijo de su padre.",
         "contabilidad/centros-coste/mantenimiento",
-        new PasoPersonalizado("Recodificar los centros de coste con el código repetido en su sociedad",
+        new PasoDatos("Recodificar los centros de coste con el código repetido en su sociedad",
             "UPDATE CentrosCoste SET Codigo = <siguiente libre con el prefijo del padre> WHERE <código repetido en la sociedad, salvo el de nivel más alto>",
             // En una BD antigua, a la que aún le faltan migraciones anteriores, la tabla puede no tener todavía sus columnas: entonces no está hecho.
             async (s, e) => e.ExisteIndice("CentrosCoste", "UX_CentrosCoste_Codigo")

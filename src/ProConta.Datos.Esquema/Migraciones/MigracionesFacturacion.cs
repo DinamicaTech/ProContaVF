@@ -28,14 +28,14 @@ public static class MigracionesFacturacion
         "facturacion/conceptos",
         new AnadirColumna("Conceptos", "IdSociedad", "TEXT(3)"),
         new AnadirColumna("Conceptos", "IdIdentidadContable", "LONG"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner a cada concepto la sociedad de su ejercicio",
             "UPDATE Conceptos INNER JOIN SociedadesEjercicios ON Conceptos.IdSociedadEjercicio = SociedadesEjercicios.IdSociedadEjercicio SET Conceptos.IdSociedad = SociedadesEjercicios.IdSociedad WHERE Conceptos.IdSociedad IS NULL",
             async (s, _) => Convert.ToInt32(await s.EscalarAsync(
                 "SELECT COUNT(*) FROM Conceptos AS c INNER JOIN SociedadesEjercicios AS se ON c.IdSociedadEjercicio = se.IdSociedadEjercicio WHERE c.IdSociedad IS NULL AND se.IdSociedad IS NOT NULL")) == 0,
             (s, _) => s.EjecutarAsync(
                 "UPDATE Conceptos INNER JOIN SociedadesEjercicios ON Conceptos.IdSociedadEjercicio = SociedadesEjercicios.IdSociedadEjercicio SET Conceptos.IdSociedad = SociedadesEjercicios.IdSociedad WHERE Conceptos.IdSociedad IS NULL")),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner a cada concepto la identidad contable de su cuenta de venta",
             "UPDATE Conceptos SET IdIdentidadContable = (identidad de la cuenta CuentaContable en su ejercicio) WHERE IdIdentidadContable IS NULL",
             async (s, _) => (await PendientesIdentidadAsync(s)).Count == 0,

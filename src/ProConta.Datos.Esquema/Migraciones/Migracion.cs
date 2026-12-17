@@ -88,6 +88,13 @@ public abstract class PasoMigracion
     public abstract Task<bool> YaAplicadoAsync(ISesionDatos sesion, EsquemaFisico esquema);
 
     public abstract Task AplicarAsync(ISesionDatos sesion, ContextoMigracion contexto);
+
+    /// <summary>
+    /// ¿Es un paso de datos (rellena o corrige filas)? Su comprobación solo sirve para no repetirlo al aplicar la migración: los datos
+    /// cambian después con el uso, así que el diagnóstico de arranque no la vuelve a mirar en una migración ya aplicada (datos/esquema
+    /// 2026-12-17). Los pasos de estructura (tablas, columnas, índices, relaciones) sí se comprueban siempre.
+    /// </summary>
+    public virtual bool EsDeDatos => false;
 }
 
 /// <summary>Crea una tabla si no existe. <c>sql</c> es el CREATE TABLE completo.</summary>
@@ -174,7 +181,10 @@ public sealed class QuitarVinculo(string tabla) : PasoMigracion
     public override Task AplicarAsync(ISesionDatos sesion, ContextoMigracion contexto) => sesion.EjecutarAsync($"DROP TABLE [{tabla}]");
 }
 
-/// <summary>Paso de datos o de DDL particular, con su propia comprobación de «ya hecho».</summary>
+/// <summary>
+/// Paso de DDL particular (relaciones, columnas obligatorias, tablas provisionales), con su propia comprobación de «ya hecho» sobre la
+/// estructura. Un paso que rellena o corrige datos es un <see cref="PasoDatos"/>.
+/// </summary>
 public sealed class PasoPersonalizado(
     string descripcion,
     string firma,
@@ -183,6 +193,24 @@ public sealed class PasoPersonalizado(
 {
     public override string Descripcion => descripcion;
     public override string Firma => firma;
+    public override Task<bool> YaAplicadoAsync(ISesionDatos sesion, EsquemaFisico esquema) => yaAplicado(sesion, esquema);
+    public override Task AplicarAsync(ISesionDatos sesion, ContextoMigracion contexto) => aplicar(sesion, contexto);
+}
+
+/// <summary>
+/// Paso de datos: rellena o corrige filas, con su propia comprobación de «ya hecho» para no repetirlo. Una vez aplicada la migración, el
+/// diagnóstico de arranque no vuelve a mirar esa comprobación (<see cref="PasoMigracion.EsDeDatos"/>): que el operador deje después un
+/// dato como estaba antes no hace la migración incompleta ni impide abrir la base de datos (datos/esquema 2026-12-17).
+/// </summary>
+public sealed class PasoDatos(
+    string descripcion,
+    string firma,
+    Func<ISesionDatos, EsquemaFisico, Task<bool>> yaAplicado,
+    Func<ISesionDatos, ContextoMigracion, Task> aplicar) : PasoMigracion
+{
+    public override string Descripcion => descripcion;
+    public override string Firma => firma;
+    public override bool EsDeDatos => true;
     public override Task<bool> YaAplicadoAsync(ISesionDatos sesion, EsquemaFisico esquema) => yaAplicado(sesion, esquema);
     public override Task AplicarAsync(ISesionDatos sesion, ContextoMigracion contexto) => aplicar(sesion, contexto);
 }

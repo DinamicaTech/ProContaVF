@@ -229,6 +229,8 @@ public partial class VentanaPrincipal : Window
                 AbrirModelosTributarios = (modelo, periodo) => _ = AbrirModelosAsync(modelo, periodo),
                 // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision).
                 CompensarComisiones = () => CompensarComisionesAsync(bd, new Actor(sesion.NombreOperador)),
+                // Aviso «Subcuentas sin descripción» (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17).
+                CompletarDescripcionSubcuentas = () => CompletarDescripcionSubcuentasAsync(bd),
                 // Tarjeta «Revisiones de renta IPC/IRAV» (facturacion/contratos 2026-12-04 19:12).
                 AbrirRevisionesRenta = () => _facturacion!.AbrirRevisiones(),
                 LeerRevisionesRenta = () => LeerRevisionesInicioAsync(contexto.Contexto.IdSociedad),
@@ -2382,6 +2384,38 @@ public partial class VentanaPrincipal : Window
             else
                 ServicioMensajes.Preguntar(this, "Compensar las comisiones", r.Texto, r.Problemas,
                     new OpcionMensaje("Cerrar", "Vuelve a Inicio; el aviso sigue con las que faltan", Principal: true, Cancelar: true));
+            return true;
+        }
+        finally { Cursor = anterior; }
+    }
+
+    /// <summary>
+    /// Botón del aviso «Subcuentas sin descripción»: tras confirmarlo, pone el nombre comercial del tercero en la descripción vacía de esas
+    /// subcuentas de la sociedad de trabajo, en todos sus ejercicios. No toca las descripciones escritas.
+    /// </summary>
+    private async Task<bool> CompletarDescripcionSubcuentasAsync(IBaseDatos bd)
+    {
+        var idSociedad = _ejercicioTrabajo.IdSociedad;
+        var pendientes = await bd.EjecutarAsync(s => SubcuentasSinDescripcion.ListarAsync(s, idSociedad));
+        if (pendientes.Count == 0)
+        {
+            Avisar("Todas las subcuentas de clientes, proveedores, acreedores y empleados llevan ya su nombre comercial.");
+            return true;
+        }
+        var detalles = pendientes.Select(p => $"{p.Codigo} · {p.NombreComercial}").ToList();
+        var eleccion = ServicioMensajes.Preguntar(this, "Poner el nombre comercial",
+            $"Voy a poner el nombre comercial de su tercero en la descripción de {pendientes.Count} {(pendientes.Count == 1 ? "subcuenta" : "subcuentas")}, " +
+            "en los ejercicios donde la tienen vacía. Las descripciones escritas no cambian.",
+            detalles,
+            new OpcionMensaje("Poner el nombre comercial", "Rellena la descripción vacía de estas subcuentas", Principal: true),
+            new OpcionMensaje("Cancelar", "No hace nada", Cancelar: true));
+        if (eleccion != 0) return false;
+        var anterior = Cursor;
+        Cursor = Cursors.Wait;
+        try
+        {
+            var hechas = await Task.Run(() => SubcuentasSinDescripcion.CompletarAsync(bd, idSociedad));
+            Avisar($"He puesto el nombre comercial en {hechas} {(hechas == 1 ? "subcuenta" : "subcuentas")}.");
             return true;
         }
         finally { Cursor = anterior; }

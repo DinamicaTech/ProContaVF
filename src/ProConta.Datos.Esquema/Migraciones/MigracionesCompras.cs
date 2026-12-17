@@ -204,7 +204,7 @@ public static class MigracionesCompras
         "Carpeta de facturas de compra de cada ejercicio, relativa a la carpeta de documentos de la empresa.",
         "compras/factura-compra",
         new AnadirColumna("SociedadesEjercicios", "CarpetaFacturasCompra", "TEXT(255)"),
-        new PasoPersonalizado("Rellenar la carpeta de facturas de compra de los ejercicios con «<año>\\Proveedores»",
+        new PasoDatos("Rellenar la carpeta de facturas de compra de los ejercicios con «<año>\\Proveedores»",
             "UPDATE SociedadesEjercicios SET CarpetaFacturasCompra = Ejercicio & '\\Proveedores' WHERE CarpetaFacturasCompra IS NULL AND Ejercicio IS NOT NULL",
             // Hecho si algún ejercicio la tiene (o no hay ninguno): los ejercicios que se crean después pueden dejarla vacía, que
             // vale «<año>\Proveedores», y no por eso la migración está a medias.
@@ -314,7 +314,7 @@ public static class MigracionesCompras
         "Marca de proveedor o acreedor confirmado, para no repetir la pregunta al exportar.",
         "compras/pantallas",
         new AnadirColumna("Proveedores", "ClaseConfirmada", "YESNO"),
-        new PasoPersonalizado("Confirmar los proveedores que ya tienen facturas exportadas",
+        new PasoDatos("Confirmar los proveedores que ya tienen facturas exportadas",
             "UPDATE Proveedores SET ClaseConfirmada = True WHERE IdProveedor IN (SELECT IdProveedor FROM FacturasCompra WHERE Exportada = True AND IdProveedor IS NOT NULL)",
             async (s, e) => e.ExisteColumna("Proveedores", "ClaseConfirmada") &&
                 System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Proveedores WHERE ClaseConfirmada = False AND IdProveedor IN (SELECT IdProveedor FROM FacturasCompra WHERE Exportada = True AND IdProveedor IS NOT NULL)"), System.Globalization.CultureInfo.InvariantCulture) == 0,
@@ -419,7 +419,7 @@ public static class MigracionesCompras
         "Tipos de factura de compra (rellenado en las existentes), IVA cobrado por error, ticket con nuestro NIF, despacho de aduanas, alta de activos desde la compra y tipos de activo Mobiliario y Equipos para procesos de información.",
         "compras/factura-compra/tipo-de-operacion",
         new AnadirColumna("FacturasCompra", "TipoFactura", "BYTE"),
-        new PasoPersonalizado("Rellenar el tipo de factura de las facturas de compra existentes por su operación, producto e ISP",
+        new PasoDatos("Rellenar el tipo de factura de las facturas de compra existentes por su operación, producto e ISP",
             "UPDATE FacturasCompra SET TipoFactura = 3 | 1 | 5 | 4 | 7 | 8 WHERE TipoFactura IS NULL AND <operación, producto e ISP>",
             async (s, e) => e.ExisteColumna("FacturasCompra", "TipoFactura")
                 && Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM FacturasCompra WHERE TipoFactura IS NULL"), System.Globalization.CultureInfo.InvariantCulture) == 0,
@@ -442,7 +442,7 @@ public static class MigracionesCompras
             (s, _) => s.EjecutarAsync("ALTER TABLE FacturasCompra ADD CONSTRAINT FK_FacturasCompra_Activo FOREIGN KEY (IdActivo) REFERENCES Activos (IdActivo)")),
         new AnadirColumna("SociedadesEjercicios", "CuentaIVACobradoPorError", "TEXT(10)"),
         new AnadirColumnaObligatoria("Sociedades", "ImporteMinimoActivar", "CURRENCY", "300"),
-        new PasoPersonalizado("Dar de alta los tipos de activo Mobiliario y Equipos para procesos de información con su plantilla de subcuentas",
+        new PasoDatos("Dar de alta los tipos de activo Mobiliario y Equipos para procesos de información con su plantilla de subcuentas",
             "INSERT INTO TiposActivo, TiposSubcuentaActivo y PlantillasSubcuentasActivo si faltan: " +
             string.Join("; ", TiposActivoCompra.Select(t => $"{t.Codigo}={t.Nombre} ({t.Activo}/{t.Amortizacion}/{t.Gasto})")),
             async (s, _) =>
@@ -537,7 +537,7 @@ public static class MigracionesCompras
         "20261212_1500_CENTRO_APUNTE_PROVEEDOR", 261212150,
         "Centro de coste en el apunte del proveedor de las compras contabilizadas por ProContaVF (el mismo que su gasto).",
         "compras/factura-compra/contabilizacion",
-        new PasoPersonalizado("Poner en el apunte del proveedor de las compras contabilizadas el centro de coste del gasto de su asiento",
+        new PasoDatos("Poner en el apunte del proveedor de las compras contabilizadas el centro de coste del gasto de su asiento",
             "UPDATE Apuntes SET IdCentroCoste = <centro único del asiento> WHERE IdProveedor IS NOT NULL AND IdCentroCoste IS NULL AND asiento de compras/factura-compra/COMPRA",
             async (s, _) => (await ProveedoresSinCentroAsync(s)).Count == 0,
             async (s, _) =>
@@ -603,7 +603,7 @@ public static class MigracionesCompras
         "20261216_2000_CARPETA_FACTURAS_ERP", 261216200,
         "Carpeta y nombre del PDF de las facturas de compra migradas del ERP, sacados de su ruta relativa.",
         "compras/factura-compra",
-        new PasoPersonalizado("Rellenar Carpeta y NombreFichero de las facturas de compra desde la ruta relativa de su PDF",
+        new PasoDatos("Rellenar Carpeta y NombreFichero de las facturas de compra desde la ruta relativa de su PDF",
             "UPDATE FacturasCompra SET Carpeta = <carpeta de Archivo>, NombreFichero = <nombre de Archivo> WHERE están vacíos y Archivo es relativa",
             async (s, _) => (await CarpetasErpPendientesAsync(s)).Count == 0,
             async (s, _) =>

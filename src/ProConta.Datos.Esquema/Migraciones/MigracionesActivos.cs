@@ -38,7 +38,7 @@ public static class MigracionesActivos
         "20261112_1030_ACTIVOS_ESTRUCTURA", 261112001,
         "Activos: tipos según el PGC, catálogo y plantillas de subcuentas con rol, subcuentas por activo, ficha del inmueble, centro de coste, activo ajeno y % de amortización.",
         "activos",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta los tipos de activo según el PGC",
             "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) si falta: " +
             string.Join("; ", TiposPgc.Select(t => $"{t.Codigo}={t.Nombre}/{t.Categoria}")) + "; UPDATE TiposActivo SET EstaActivo = False WHERE Codigo IN (INMUEBLE, TECNICO)",
@@ -103,7 +103,7 @@ public static class MigracionesActivos
             "CREATE INDEX IX_LineasFacturasProgramadas_Activo ON LineasFacturasProgramadas (IdActivo)"),
         Relacion("LineasFacturasProgramadas", "FK_LineasFacturasProgramadas_Activo",
             "ALTER TABLE LineasFacturasProgramadas ADD CONSTRAINT FK_LineasFacturasProgramadas_Activo FOREIGN KEY (IdActivo) REFERENCES Activos (IdActivo)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Rellenar el activo de las líneas de factura y de programada por subcuenta de un solo activo o, si no, por centro de un solo activo",
             "UPDATE LineasFactura/LineasFacturasProgramadas SET IdActivo = subcuenta de un solo activo propio; si no, centro de un solo activo propio",
             // Hecho si alguna línea ya tiene activo o si el relleno no tiene nada que poner: después el operador puede quitar el activo de una
@@ -197,7 +197,7 @@ public static class MigracionesActivos
         "20261128_2010_ACTIVOS_CUENTA_CORRIENTE", 261128201,
         "Activos: tipo «Cuenta corriente» con su plantilla de subcuentas, subcuentas existentes asignadas a mano y líneas de plantilla que no se crean.",
         "activos",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta el tipo de activo «Cuenta corriente» (CUENTA_CORRIENTE), no amortizable",
             "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) VALUES ('CUENTA_CORRIENTE', 'Cuenta corriente', 'TESORERIA', False, True) si falta",
             async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposActivo WHERE Codigo = ?", TipoCuentaCorriente),
@@ -205,7 +205,7 @@ public static class MigracionesActivos
             async (s, _) => await s.EjecutarAsync(
                 "INSERT INTO TiposActivo (Codigo, Nombre, Categoria, EsAmortizablePredeterminado, EstaActivo) VALUES (?, ?, ?, False, True)",
                 TipoCuentaCorriente, "Cuenta corriente", CategoriaTesoreria)),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Plantilla de subcuentas del tipo «Cuenta corriente» si no tiene ninguna línea",
             "INSERT INTO TiposSubcuentaActivo y PlantillasSubcuentasActivo: " + string.Join("; ", PlantillaCuentaCorriente.Select(l => $"{l.Prefijo} {l.Nombre} ({l.Rol})")),
             async (s, _) =>
