@@ -444,8 +444,9 @@ public sealed class RevisionSeguridadSocial : IRevisionSalud
 }
 
 /// <summary>
-/// S10 «Posibles compras duplicadas» (compras/factura-compra), aviso: mismo proveedor y total, fechas a menos de 7 días y número distinto; y,
-/// desde el 2026-12-12, mismo proveedor y mismo número.
+/// S10 «Posibles compras duplicadas» (compras/factura-compra), aviso con el mismo criterio que el filtro «Posibles duplicadas» de Compras
+/// (compras/factura-compra/aviso-duplicadas-mismo-criterio): mismo proveedor y número (de este ejercicio o de otro), o mismo total ±0,02 en la
+/// misma fecha; sin las marcadas como duplicadas ni las revisadas como correctas.
 /// </summary>
 public sealed class RevisionComprasDuplicadas : IRevisionSalud
 {
@@ -453,20 +454,31 @@ public sealed class RevisionComprasDuplicadas : IRevisionSalud
     public string Nombre => "Sin compras posiblemente duplicadas";
     public string Nodo => "compras/factura-compra";
 
-    public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c) =>
-        Evaluar(await fuente.FacturasCompraAsync(ctx.IdSociedad, ctx.Ejercicio, c));
-
-    public static HallazgosSalud Evaluar(IReadOnlyList<FilaFacturaCompra> facturas)
+    public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c)
     {
-        var grupos = ValidacionesCompra.MismoNumero(facturas).Concat(ValidacionesCompra.PosiblesDuplicadas(facturas)).ToList();
+        var anio = ctx.Ejercicio.Ejercicio;
+        var otros = (await fuente.FacturasParaDuplicadosAsync(ctx.IdSociedad, c)).Where(o => o.Ejercicio != anio).ToList();
+        return Evaluar(await fuente.FacturasCompraAsync(ctx.IdSociedad, ctx.Ejercicio, c), otros, anio);
+    }
+
+    /// <param name="facturas">Las facturas de compra del ejercicio.</param>
+    /// <param name="otrosEjercicios">Las de los demás ejercicios de la empresa (para el mismo número en otro ejercicio).</param>
+    /// <param name="ejercicio">El año del ejercicio.</param>
+    public static HallazgosSalud Evaluar(IReadOnlyList<FilaFacturaCompra> facturas, IReadOnlyList<FacturaParaDuplicados>? otrosEjercicios = null, int ejercicio = 0)
+    {
+        var grupos = ValidacionesCompra.GruposDuplicadas(facturas.Select(f => FacturaParaDuplicados.De(f, ejercicio)).ToList(), otrosEjercicios ?? []);
         if (grupos.Count == 0) return HallazgosSalud.Nada;
+        var proveedores = facturas.GroupBy(f => f.IdRegistro).ToDictionary(g => g.Key, g => g.First().Proveedor);
         var n = grupos.Sum(g => g.Count);
-        var detalle = Apuntes.Lista(grupos.Select(g => $"{g[0].Proveedor}: {string.Join(" y ", g.Select(f => f.NumeroFactura.Length > 0 ? f.NumeroFactura : "sin número"))} ({Imp(g[0].ImporteTotal ?? 0m)})"), 3);
+        string Numero(FacturaParaDuplicados f) => (f.NumeroFactura.Length > 0 ? f.NumeroFactura : "sin número") + (f.Ejercicio != ejercicio ? $" (de {f.Ejercicio})" : "");
+        var detalle = Apuntes.Lista(grupos.Select(g => $"{g.Select(f => proveedores.GetValueOrDefault(f.IdRegistro)).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) ?? "Proveedor"}: " +
+            $"{string.Join(" y ", g.Select(Numero))} ({Imp(g[0].ImporteTotal ?? 0m)})"), 3);
         return HallazgosSalud.De(new ElementoSalud("compras-duplicadas", TipoSalud.Aviso, GravedadSalud.Aviso,
             $"{N(grupos.Count, "posible compra duplicada", "posibles compras duplicadas")}",
             $"{detalle}. Pueden ser correctas: revísalas antes de tocar nada.",
             null, new DestinoSalud(PantallaSalud.FacturasCompra, "Compras › Facturas de compra"), "compras/factura-compra",
-            "Hay facturas de compra del ejercicio del mismo proveedor con el mismo número, o con el mismo total, fechas a menos de 7 días y número distinto (sin las marcadas como duplicadas ni las revisadas como correctas).",
+            "Hay facturas de compra del ejercicio del mismo proveedor con el mismo número (de este ejercicio o de otro), o con el mismo total y la misma fecha y otro número " +
+            "(sin las marcadas como duplicadas ni las revisadas como correctas): es el criterio del filtro «Posibles duplicadas» de Compras.",
             "En Compras › Facturas de compra, clic derecho › «Ver posibles duplicadas» y compara los PDF: si una sobra, clic derecho sobre ella › «Es una factura duplicada, anular asiento» " +
             "(si está contabilizada, anula su asiento); si el número está mal leído, corrígelo; si las dos son correctas (dos servicios iguales), «Es correcta. Suprimir aviso». " +
             "El aviso desaparece cuando todas quedan resueltas.")

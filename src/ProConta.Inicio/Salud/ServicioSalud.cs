@@ -159,6 +159,10 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<IReadOnlyList<ProConta.Compras.Recurrentes.FacturaRecurrentePendiente>> FacturasRecurrentesPendientesAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         f.FacturasRecurrentesPendientesAsync(idSociedad, hoy, c);
     public Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) => f.CuadrePayPalAsync(idSociedad, ejercicio, c);
+    public Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
+        f.CentimosPosterioresAsync(ejercicio, corte, c);
+    public Task<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>> FacturasParaDuplicadosAsync(string idSociedad, CancellationToken c = default) =>
+        f.FacturasParaDuplicadosAsync(idSociedad, c);
 
     // Las subcuentas cuadradas las leen varias revisiones (saldos justificados): una lectura por pasada.
     private readonly ConcurrentDictionary<int, Lazy<Task<IReadOnlyDictionary<string, decimal?>>>> _cuadradas = new();

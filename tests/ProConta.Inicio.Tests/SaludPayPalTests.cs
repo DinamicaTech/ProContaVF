@@ -32,4 +32,16 @@ public sealed class SaludPayPalTests
         var otro = Assert.Single(RevisionCuadrePayPal.Evaluar(new ResultadoCuadrePayPal([], [D(MotivoCuadrePayPal.UnLadoContabilizado, 5m)])).Elementos);
         Assert.Equal("PayPal: 1 movimiento sin pareja o descuadrado", otro.Titulo);
     }
+
+    /// <summary>norma43/integracion-con-paypal/mensajes-del-cuadre: con pocos descuadres, el aviso dice cada uno y, con uno, qué hacer.</summary>
+    [Fact]
+    public void Con_pocos_descuadres_el_aviso_dice_cada_uno_y_que_hacer()
+    {
+        var e = Assert.Single(RevisionCuadrePayPal.Evaluar(new ResultadoCuadrePayPal([], [D(MotivoCuadrePayPal.BancoSinTraspaso, 10m)])).Elementos);
+        Assert.StartsWith("Detalle ficticio.", e.Explicacion, StringComparison.Ordinal);
+        Assert.StartsWith("Qué hacer ficticio.", e.ComoSeResuelve, StringComparison.Ordinal);
+        var muchos = Assert.Single(RevisionCuadrePayPal.Evaluar(new ResultadoCuadrePayPal([],
+            [D(MotivoCuadrePayPal.RecargaSinBanco, 1m), D(MotivoCuadrePayPal.RecargaSinBanco, 2m), D(MotivoCuadrePayPal.RecargaSinBanco, 3m), D(MotivoCuadrePayPal.CargoSinRecarga, 4m)])).Elementos);
+        Assert.DoesNotContain("Detalle ficticio", muchos.Explicacion, StringComparison.Ordinal);
+    }
 }

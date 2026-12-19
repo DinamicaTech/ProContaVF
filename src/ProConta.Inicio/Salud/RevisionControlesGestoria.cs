@@ -31,6 +31,26 @@ public sealed class RevisionControlesGestoria : IRevisionSalud
         return Evaluar(controles, ctx.Ejercicio.Ejercicio, trimestre);
     }
 
+    /// <summary>
+    /// El control del pasivo corriente con saldo deudor, solo con las subcuentas que siguen deudoras al corte de Inicio (hoy en el ejercicio en
+    /// curso): las que eran deudoras a fin de trimestre y hoy están cuadradas, normalmente porque su factura entró después, ya no se pueden
+    /// corregir en ese trimestre. El informe del trimestre sigue enseñándolas todas (informes/informe-gestoria/pasivo-deudor-en-inicio).
+    /// </summary>
+    /// <param name="saldosAlCorte">Saldo de cada cuenta al corte, debe menos haber (deudor en positivo).</param>
+    public static IReadOnlyList<ControlInforme> PasivoDeudorAlCorte(IReadOnlyList<ControlInforme> controles, IReadOnlyList<ControlesGestoria.SubcuentaDeudora> deudoras,
+        IReadOnlyDictionary<string, decimal> saldosAlCorte, DateTime corte, int trimestre)
+    {
+        var siguen = deudoras.Where(d => d.Codigo.Length > 0 && saldosAlCorte.GetValueOrDefault(d.Codigo) > 0m)
+            .Select(d => d with { Saldo = -saldosAlCorte[d.Codigo] })
+            .OrderBy(d => d.Saldo).ThenBy(d => d.Subcuenta, StringComparer.Ordinal).ToList();
+        if (siguen.Count == deudoras.Count && siguen.Sum(d => d.Saldo) == deudoras.Sum(d => d.Saldo)) return controles;
+        var cuadradas = deudoras.Count - siguen.Count;
+        var previo = $"A fin del {trimestre}T eran deudoras {deudoras.Count}; al {corte.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} siguen {siguen.Count}" +
+                     (cuadradas > 0 ? $" y {cuadradas} ya están cuadradas (normalmente porque su factura entró después del trimestre; el informe del {trimestre}T las enseña todas). " : ". ") +
+                     (siguen.Count > 0 ? "Saldos de hoy: " : "");
+        return controles.Select(x => x.Nombre == ControlesGestoria.NombrePasivoDeudor ? ControlesGestoria.ControlPasivoDeudor(siguen, previo, conHoja: false) : x).ToList();
+    }
+
     public static HallazgosSalud Evaluar(IReadOnlyList<ControlInforme>? controles, int ejercicio, int trimestre)
     {
         if (controles is null) return HallazgosSalud.Nada;
