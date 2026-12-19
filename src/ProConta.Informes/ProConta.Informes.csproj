@@ -18,8 +18,12 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ProConta.Contabilidad\ProConta.Contabilidad.csproj" />
+    <!-- Integraciones › «GitHub Pages · Conexión» del mayor interactivo (informes/mayor-interactivo). -->
+    <ProjectReference Include="..\ProConta.Mantenimiento\ProConta.Mantenimiento.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Plantillas\*.frx" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Plantilla de la página del mayor interactivo (maqueta v2 sin datos ficticios), dentro de la DLL. -->
+    <EmbeddedResource Include="MayorWeb\PlantillaMayorWeb.html" LogicalName="ProConta.Informes.MayorWeb.PlantillaMayorWeb.html" />
   </ItemGroup>
 </Project>

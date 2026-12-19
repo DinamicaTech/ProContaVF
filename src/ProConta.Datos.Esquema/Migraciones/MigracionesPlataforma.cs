@@ -104,5 +104,33 @@ public static class MigracionesPlataforma
         ],
     };
 
+    /// <summary>
+    /// Mayor interactivo para la gestoría (informes/mayor-interactivo 2026-12-19): la conexión de cada sociedad con GitHub Pages (Parámetros y
+    /// tablas › Integraciones › «GitHub Pages · Conexión»), con el token y la clave de la página cifrados, y la última publicación.
+    /// </summary>
+    public static Migracion ConexionesGitHubPages { get; } = new(
+        "20261219_2000_CONEXIONES_GITHUB_PAGES", 261219200,
+        "Mayor interactivo: tabla ConexionesGitHubPages con el repositorio, el token y la clave de la página que se publica para la gestoría.",
+        "informes/mayor-interactivo",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAws o ConexionesPayPal).
+        new CrearTabla("ConexionesGitHubPages",
+            "CREATE TABLE ConexionesGitHubPages (IdSociedad TEXT(3) NOT NULL CONSTRAINT PK_ConexionesGitHubPages PRIMARY KEY, " +
+            "Repositorio TEXT(100), TokenProtegido LONGTEXT, ClaveProtegida LONGTEXT, UrlPagina TEXT(255), " +
+            "UltimaPublicacion DATETIME, OperadorUltimaPublicacion TEXT(100), ResumenUltimaPublicacion TEXT(255))"))
+    {
+        Descripciones =
+        [
+            new("ConexionesGitHubPages", null, "Conexión de una sociedad con GitHub Pages (Parámetros › Integraciones › «GitHub Pages · Conexión», informes/mayor-interactivo): dónde se publica el mayor interactivo cifrado para la gestoría."),
+            new("ConexionesGitHubPages", "IdSociedad", "Sociedad."),
+            new("ConexionesGitHubPages", "Repositorio", "Repositorio público de GitHub donde se publica la página, como propietario/nombre (por ejemplo DinamicaTech/mayor)."),
+            new("ConexionesGitHubPages", "TokenProtegido", "Token de GitHub limitado a ese repositorio (Contents y Pages), cifrado; no se vuelve a mostrar."),
+            new("ConexionesGitHubPages", "ClaveProtegida", "Clave de la página, cifrada: la genera el programa, descifra los datos en el navegador y va al final del enlace tras «#». «Cambiar la clave» pone otra."),
+            new("ConexionesGitHubPages", "UrlPagina", "Dirección de la página que dio GitHub Pages en la última publicación, sin la clave."),
+            new("ConexionesGitHubPages", "UltimaPublicacion", "Fecha y hora de la contabilidad publicada por última vez, en hora de Madrid."),
+            new("ConexionesGitHubPages", "OperadorUltimaPublicacion", "Operador que publicó por última vez."),
+            new("ConexionesGitHubPages", "ResumenUltimaPublicacion", "Ejercicios y número de asientos de la última publicación."),
+        ],
+    };
+
     private const string ReconocimientoCompras = "ConfiguracionReconocimientoFacturasCompra";
 }
