@@ -84,6 +84,7 @@ tr.ini td,tr.tot td{background:var(--bg2);font-weight:600}
 tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
 .num{text-align:right}td.num,td.mono{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
 .lk{color:var(--blue);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+.cn{color:var(--txt2)}
 .pill{display:inline-flex;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:600;background:var(--blueb);color:var(--blue)}
 .pill.a{background:var(--ambb);color:var(--amb)}.pill.g{background:var(--greyb);color:var(--grey)}
 .empty{padding:28px 14px;color:var(--mut);text-align:center}
@@ -119,7 +120,7 @@ tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
 
 <div class="demo gut"><b>MAQUETA</b><span>Datos inventados. Así vería la gestoría el fichero.</span>
   <button type="button" id="bLock">Ver la pantalla de acceso</button>
-  <span class="ver">Mayor interactivo · v1 · 19/12/2026</span></div>
+  <span class="ver">Mayor interactivo · v2 · 19/12/2026</span></div>
 
 <div class="top gut">
   <span class="logo"><i></i>ProContaVF</span>
@@ -184,7 +185,7 @@ tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
     <p>Este fichero contiene la contabilidad de los ejercicios 2025 y 2026. Está cifrado: escribe la contraseña que te ha dado la empresa para abrirlo.</p>
     <input class="inp" type="password" id="pwd" placeholder="Contraseña" aria-label="Contraseña" autocomplete="off">
     <button class="btn pri" type="submit">Abrir</button>
-    <div class="nota">En la maqueta vale cualquier contraseña. En el fichero real, sin la correcta los datos no se pueden leer, tampoco mirando el código de la página.</div>
+    <div class="nota">Quien abre el enlace completo que envía la empresa, con la clave al final, entra directamente y no ve esta pantalla. En la maqueta vale cualquier contraseña. En el fichero real, sin la correcta los datos no se pueden leer, tampoco mirando el código de la página.</div>
   </form>
 </div>
 
@@ -247,7 +248,7 @@ EJ[2025]=generar(2025,12,31);EJ[2026]=generar(2026,12,19);
 
 // ---------- utilidades ----------
 const $=i=>document.getElementById(i);
-const eur=c=>(c/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur=c=>(c/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
 const eurz=c=>c?eur(c):'';
 const fec=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -279,7 +280,7 @@ function filasMayor(){
   const vis=q?f.filter(x=>(x.l.t+' '+x.a.doc+' '+x.a.n+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q)):f;
   return{ini,f,vis,de,ha,q};
 }
-function contra(a,i){const o=a.l.filter((_,j)=>j!==i);if(o.length===1)return `<button class="lk" data-go="${o[0].c}" title="Ver el mayor de ${esc(NOM[o[0].c])}">${o[0].c}</button>`;return '<span class="pill g">Varias</span>'}
+function contra(a,i){const o=a.l.filter((_,j)=>j!==i);if(o.length===1)return `<button class="lk" data-go="${o[0].c}" title="Ver el mayor de ${esc(NOM[o[0].c])}">${o[0].c}</button> <span class="cn">${esc(NOM[o[0].c])}</span>`;return `<span class="pill g" title="${esc(o.map(l=>l.c+' '+NOM[l.c]).join(' · '))}">Varias (${o.length})</span>`}
 function pintaMayor(){
   const {ini,f,vis,q}=filasMayor(),d=f.reduce((t,x)=>t+x.l.d,0),h=f.reduce((t,x)=>t+x.l.h,0),fin=ini+d-h;
   $('cab').innerHTML=`<h1><small>${cta} · ${esc(CTA3[cta.slice(0,3)]||'')}</small>${esc(NOM[cta])}</h1>
