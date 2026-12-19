@@ -49,11 +49,9 @@ public static class DialogoCentroCoste
         panel.Children.Add(new TextBlock { Text = "Centro de coste", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         var combo = new ComboBox { ItemsSource = lista, DisplayMemberPath = nameof(CentroDiario.Texto), SelectedIndex = 0, ToolTip = "Centros de coste activos e imputables; «Sin centro» lo quita" };
         panel.Children.Add(combo);
-        panel.Children.Add(new TextBlock { Text = "Motivo", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-        var motivo = new TextBox { MaxLength = 255, ToolTip = "Por qué haces el cambio: queda en el historial del asiento con tu nombre y la fecha" };
+        panel.Children.Add(new TextBlock { Text = "Motivo (opcional)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        var motivo = new TextBox { MaxLength = 255, ToolTip = "Si lo escribes, queda en el historial del asiento con tu nombre y la fecha; si no, queda «Cambio de centro de coste»" };
         panel.Children.Add(motivo);
-        var aviso = new TextBlock { Foreground = (Brush)d.FindResource("Pincel.RojoError"), Text = "Escribe el motivo: queda en el historial del asiento.", Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-        panel.Children.Add(aviso);
         d.Content = panel;
         var aceptar = new Button { Content = "Asignar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
             ToolTip = apuntes is null ? "Asigna el centro elegido a los apuntes seleccionados" : "Asigna el centro elegido a los apuntes marcados" };
@@ -62,10 +60,7 @@ public static class DialogoCentroCoste
         {
             var sinApuntes = apuntes is not null && !apuntes.Any(a => a.Marcado);
             if (avisoApuntes is not null) avisoApuntes.Visibility = sinApuntes ? Visibility.Visible : Visibility.Collapsed;
-            var sinMotivo = string.IsNullOrWhiteSpace(motivo.Text);
-            aviso.Visibility = sinMotivo ? Visibility.Visible : Visibility.Collapsed;
-            if (sinMotivo) motivo.Focus();
-            if (!sinApuntes && !sinMotivo) d.DialogResult = true;
+            if (!sinApuntes) d.DialogResult = true;
         };
         cancelar.Click += (_, _) => d.DialogResult = false;
         d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };

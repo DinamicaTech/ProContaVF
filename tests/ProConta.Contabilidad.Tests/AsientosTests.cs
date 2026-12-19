@@ -683,6 +683,11 @@ public sealed class MotorAsientosAccessTests : IDisposable
         var sin = (await motor.ObtenerAsync(id))!.Apuntes[1];
         Assert.Null(sin.IdCentroCoste);
         Assert.Null(sin.FechaVencimiento);
+        // Solo el centro de coste no pide motivo (contabilidad/mayor 2026-12-19 19:40); con otro dato sí.
+        Assert.True((await motor.CambiarDatosApuntesAsync([apunte.IdApunte], new CambioDatosApunte { CambiaCentro = true, IdCentroCoste = centro }, _actor)).EsCorrecto);
+        Assert.Equal(centro, (await motor.ObtenerAsync(id))!.Apuntes[1].IdCentroCoste);
+        Assert.Equal("Asientos.SinMotivo",
+            (await motor.CambiarDatosApuntesAsync([apunte.IdApunte], new CambioDatosApunte { CambiaCentro = true, CambiaVencimiento = true }, _actor, " ")).Error!.Codigo);
     }
 
     [Fact]
