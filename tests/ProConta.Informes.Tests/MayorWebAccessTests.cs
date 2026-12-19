@@ -37,9 +37,13 @@ public sealed class MayorWebAccessTests : IDisposable
         await DatosSinteticos.EjercicioAsync(Bd, 9302, "S01", 2026);
         var cuentas = new CatalogoCuentasAccess(Bd);
         foreach (var e in new[] { _e2025, _e2026 })
-            foreach (var (codigo, nombre) in new[] { ("1000000", "Capital"), ("1290000", "Resultado"), ("5720001", $"Banco sintético {e.Ejercicio}"), ("4300001", "Cliente sintético"),
+            foreach (var (codigo, nombre) in new[] { ("1000000", "Capital"), ("1290000", "Resultado"), ("5720001", "Banco sintético"), ("4300001", "Cliente sintético"),
                          ("7000001", "Ventas"), ("4770021", "IVA repercutido 21") })
-                Assert.True((await cuentas.AltaAsync(e, new AltaCuenta(codigo, nombre))).EsCorrecto);
+                {
+                    // En el segundo ejercicio el código ya está reservado: se trae la misma cuenta.
+                    var alta = await cuentas.AltaOTraerSubcuentaAsync(e, codigo, nombre);
+                    Assert.True(alta.EsCorrecto, alta.Error?.ToString());
+                }
         var motor = new MotorAsientosAccess(Bd);
         async Task Asiento(ContextoSociedadEjercicio e, DateTime fecha, string texto, TipoAsiento tipo, params Apunte[] apuntes)
         {
@@ -72,7 +76,7 @@ public sealed class MayorWebAccessTests : IDisposable
         Assert.Equal(5, datos.Ejercicios[0].Asientos.Count);
         Assert.Equal(2, datos.Ejercicios[1].Asientos.Count);
         Assert.All(datos.Ejercicios.SelectMany(e => e.Asientos), a => Assert.Equal(a.Apuntes.Sum(p => p.Debe), a.Apuntes.Sum(p => p.Haber)));
-        Assert.Equal("Banco sintético 2026", datos.Nombres["5720001"]);
+        Assert.Equal("Banco sintético", datos.Nombres["5720001"]);
 
         var generador = new GeneradorSumasYSaldos(Bd);
         foreach (var (e, ctx) in new[] { (datos.Ejercicios[0], _e2025), (datos.Ejercicios[1], _e2026) })
