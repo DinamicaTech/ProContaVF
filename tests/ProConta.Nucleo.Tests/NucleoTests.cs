@@ -68,7 +68,9 @@ public class ResultadoTests
         var error = new Error("X.Prueba", "No he podido guardar.", "Tercero 1", "La BD está bloqueada.", "Vuelve a intentarlo.");
         var r = Resultado<int>.Fallo(error);
         Assert.False(r.EsCorrecto);
-        Assert.Throws<InvalidOperationException>(() => r.Valor);
+        var ex = Assert.Throws<ExcepcionResultado>(() => r.Valor);
+        Assert.IsAssignableFrom<InvalidOperationException>(ex);
+        Assert.Same(error, ex.Error);
         Assert.Same(error, r.Map(v => v.ToString()).Error);
         Assert.Contains("Qué hacer: Vuelve a intentarlo.", error.TextoOperador());
         Assert.Contains("Registro: Tercero 1.", error.TextoOperador());
