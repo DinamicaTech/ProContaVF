@@ -1,6 +1,7 @@
 using System.Globalization;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.CentrosCoste;
+using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Datos.Persistencia.Access;
 using ProConta.Nucleo.Auditoria;
@@ -246,6 +247,9 @@ public sealed class ImportadorContaSol(IBaseDatos bd, IMotorAsientos motor, ICat
                 await FaseAsync("centros", plan.Centros.Count, ImportarCentrosAsync);
                 await FaseAsync("cuentas", plan.Cuentas.Count, ImportarCuentasAsync);
                 await FaseAsync("terceros", plan.Terceros.Count, ImportarTercerosAsync);
+                // ContaSol trae la descripción de la subcuenta tal cual, también vacía: la de un cliente, proveedor, acreedor o empleado lleva
+                // el nombre comercial de su tercero (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17). Solo rellena las vacías.
+                await SubcuentasSinDescripcion.CompletarAsync(_bd, Sociedad, cancelacion);
                 await FaseAsync("asientos", plan.Asientos.Count, ImportarAsientosAsync);
                 await FaseAsync("iva", plan.Registros.Count, ImportarIvaAsync);
                 await FaseAsync("conciliacion", plan.Asientos.Count, ConciliarAsync);

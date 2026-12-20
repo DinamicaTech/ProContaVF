@@ -294,4 +294,33 @@ public sealed class SubcuentasRolesAccessTests : IDisposable
         Assert.Equal("Texto propio", await Descripcion(escrita));
         Assert.True(await Bd.EjecutarAsync(s => paso.YaAplicadoAsync(s, s.LeerEsquema())));
     }
+
+    [Fact]
+    public async Task ElAvisoDeInicioListaLasVaciasConNombreComercialYSuBotonLasRellena()
+    {
+        // contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17: ya no impide abrir la BD; Inicio la avisa y la rellena.
+        await PrepararAsync();
+        var vaciada = (await ProveedorConCuentaAutomaticaAsync("Inversiones Sintéticas SL", "Marca Uno")).CuentasRoles!.Acreedor!.Value;
+        var escrita = (await ProveedorConCuentaAutomaticaAsync("Distribuciones Sintéticas SL", "Marca Dos")).CuentasRoles!.Acreedor!.Value;
+        var sinComercial = (await ProveedorConCuentaAutomaticaAsync("Otra Sintética SL", null)).CuentasRoles!.Acreedor!.Value;
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = '' WHERE IdIdentidadContable = ?", vaciada);
+            await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Texto propio' WHERE IdIdentidadContable = ?", escrita);
+            return 0;
+        });
+
+        var pendientes = await Bd.EjecutarAsync(s => SubcuentasSinDescripcion.ListarAsync(s, "T01"));
+        var p = Assert.Single(pendientes);
+        Assert.Equal(vaciada, p.IdIdentidadContable);
+        Assert.Equal("Marca Uno", p.NombreComercial);
+        Assert.StartsWith("410", p.Codigo);
+        Assert.Empty(await Bd.EjecutarAsync(s => SubcuentasSinDescripcion.ListarAsync(s, "OTRA")));
+
+        Assert.Equal(1, await SubcuentasSinDescripcion.CompletarAsync(Bd, "T01"));
+        Assert.Equal("Marca Uno", await Descripcion(vaciada));
+        Assert.Equal("Texto propio", await Descripcion(escrita));
+        Assert.Null(await Descripcion(sinComercial));
+        Assert.Empty(await Bd.EjecutarAsync(s => SubcuentasSinDescripcion.ListarAsync(s, "T01")));
+    }
 }

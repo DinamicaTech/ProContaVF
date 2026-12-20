@@ -174,7 +174,7 @@ public static class MigracionesDividendos
         new AnadirColumna("RepartosDividendos", "IdSocioAnticipo", "LONG"),
         new AnadirColumna("RepartosDividendos", "ImporteAnticipo", "CURRENCY"),
         new AnadirColumna("RepartosDividendosSocios", "PagadoACuenta", "CURRENCY"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Vincular las actas de reparto de dividendos ya guardadas a su reparto",
             "INSERT INTO DocumentosVinculos: actas ACTA/DIVIDENDOS → REPARTO_DIVIDENDOS por la fecha del reparto",
             async (s, e) => !e.ExisteTabla("DocumentosVinculos") || !e.ExisteTabla("RepartosDividendos") || (await ActasSinVincularAsync(s)).Count == 0,
@@ -205,7 +205,7 @@ public static class MigracionesDividendos
         "Reparto de dividendos: anticipo imputado a cada socio (también repartido por participación).",
         "contabilidad/procesos/aplicacion-resultado",
         new AnadirColumna("RepartosDividendosSocios", "AnticipoImputado", "CURRENCY"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Rellenar el anticipo imputado de los repartos ya grabados con el anticipo de un socio",
             "UPDATE RepartosDividendosSocios SET AnticipoImputado = RepartosDividendos.ImporteAnticipo WHERE IdSocio = IdSocioAnticipo",
             async (s, e) => e.ExisteColumna("RepartosDividendosSocios", "AnticipoImputado") && e.ExisteColumna("RepartosDividendos", "IdSocioAnticipo") &&

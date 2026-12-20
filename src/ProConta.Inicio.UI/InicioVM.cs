@@ -51,6 +51,11 @@ public sealed record AccionesInicio(
     /// true si ha hecho algo y hay que volver a revisar la salud.
     /// </summary>
     public Func<Task<bool>>? CompensarComisiones { get; init; }
+    /// <summary>
+    /// Botón del aviso «Subcuentas sin descripción» (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17): pone el nombre comercial en
+    /// la descripción vacía tras confirmarlo; true si ha hecho algo y hay que volver a revisar la salud.
+    /// </summary>
+    public Func<Task<bool>>? CompletarDescripcionSubcuentas { get; init; }
     /// <summary>Facturación › Revisiones IPC/IRAV (facturacion/contratos 2026-12-04 19:12).</summary>
     public Action? AbrirRevisionesRenta { get; init; }
     /// <summary>Revisiones de renta por avisar para la tarjeta de Inicio; null si no hay revisiones en el programa.</summary>

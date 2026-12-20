@@ -78,7 +78,7 @@ public static class MigracionesContabilidad
         new AnadirColumna("Asientos", "IdPlantillaAsiento", "LONG"),
         new CrearIndice("Asientos", "IX_Asientos_Plantilla", "CREATE INDEX IX_Asientos_Plantilla ON Asientos (IdPlantillaAsiento)"),
         RelacionPlantillaAsiento(),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta el catálogo inicial de plantillas de asiento",
             "INSERT INTO PlantillasAsiento, PlantillasAsientoDatos, PlantillasAsientoLineas <- Semillas/PlantillasAsiento.json (las que falten por nombre, sin sociedad); " +
             SemillaPlantillasAsiento.Huella,
@@ -142,7 +142,7 @@ public static class MigracionesContabilidad
         "Clases de plantilla de asiento (corrección, guía, asistente y proceso), orígenes Asiento y Subcuenta en las correcciones y la guía de cobro dudoso.",
         "contabilidad/plantillas-asiento",
         new AnadirColumna("PlantillasAsiento", "Clase", "TEXT(12)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner al día el catálogo de plantillas de asiento (clases, orígenes y guía de cobro dudoso)",
             "UPDATE/INSERT PlantillasAsiento, PlantillasAsientoDatos, PlantillasAsientoLineas <- Semillas/PlantillasAsientoCatalogo.json (las comunes del catálogo, por nombre); " +
             SemillaPlantillasAsiento.HuellaCatalogo,
@@ -168,7 +168,7 @@ public static class MigracionesContabilidad
         "Clave de serie de las plantillas de asiento: reconoce las que vienen con el programa aunque se cambien en su mantenimiento.",
         "contabilidad/plantillas-asiento/mantenimiento",
         new AnadirColumna("PlantillasAsiento", "ClaveSerie", "TEXT(50)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Poner su clave de serie a las plantillas de asiento que vienen con el programa",
             "UPDATE PlantillasAsiento SET ClaveSerie <- Semillas/PlantillasAsientoCatalogo.json (las comunes del catálogo, por nombre); INSERT las de serie que falten por clave; " +
             SemillaPlantillasAsiento.HuellaCatalogo,
@@ -232,7 +232,7 @@ public static class MigracionesContabilidad
         "20261111_1430_ESQUEMA_BALANCES_PGC_PYMES_2008", 261111010,
         "Modelo PGC Pymes 2008 de los balances de situación y de pérdidas y ganancias, si las tablas de balances están vacías.",
         "contabilidad/balances",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Cargar el modelo PGC Pymes 2008 de los balances",
             "INSERT INTO ModelosBalance, NodosBalance, ReglasCuentasBalance <- Semillas (2 modelos, 89 nodos, 139 reglas de la maestra) si las tres están vacías; " +
             SemillaBalances.Huella,
@@ -267,7 +267,7 @@ public static class MigracionesContabilidad
         "20261111_1540_REGLAS_BALANCES_CONTASOL", 261111011,
         "Reglas del modelo PGC Pymes 2008 para las cuentas de ContaSol que no clasificaba (163, 171, 119, 211, 240, 542, 545, 552, 754, 760, 666, 771 y el grupo 6 y 7 en situación).",
         "contabilidad/balances",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Añadir al modelo PGC Pymes 2008 las reglas de las cuentas de ContaSol",
             "INSERT INTO ReglasCuentasBalance (prefijo y nodo por código del modelo, prioridad = longitud del prefijo) si el modelo no tiene regla de ese prefijo: " +
             string.Join(", ", ReglasBalancesContaSol.Select(r => $"{r.Modelo}/{r.Nodo}/{r.Prefijo}*{r.Multiplicador}")),
@@ -656,7 +656,7 @@ public static class MigracionesContabilidad
         "20261213_1210_REGLAS_BALANCES_PGC_PYMES", 261213010,
         "Reglas del modelo de balance para el resto de cuentas del PGC Pymes que no clasificaba (por ejemplo 250 y 759).",
         "contabilidad/balances",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Añadir al modelo PGC Pymes 2008 las reglas del resto de cuentas del plan",
             "INSERT INTO ReglasCuentasBalance (prefijo y nodo por código del modelo, prioridad = longitud del prefijo) si el modelo no tiene regla de ese prefijo: " +
             string.Join(", ", ReglasBalancesPgcPymes.Select(r => $"{r.Modelo}/{r.Nodo}/{r.Prefijo}*{r.Multiplicador}")),
@@ -1291,7 +1291,7 @@ public static class MigracionesContabilidad
         "20261207_1200_NOMBRE_COMERCIAL_SUBCUENTAS", 261207120,
         "Nombre comercial del tercero en la descripción vacía de las subcuentas de sus roles.",
         "contabilidad/cuenta-contable/buscar-por-nombre-comercial",
-        new PasoPersonalizado("Poner el nombre comercial en la descripción vacía de las subcuentas de clientes, proveedores, acreedores y empleados",
+        new PasoDatos("Poner el nombre comercial en la descripción vacía de las subcuentas de clientes, proveedores, acreedores y empleados",
             "UPDATE CuentasContables SET Descripcion = Terceros.NombreComercial WHERE Descripcion vacía (430, 400, 410, 465)",
             async (s, _) => (await SubcuentasSinNombreComercialAsync(s)).Count == 0,
             async (s, _) =>

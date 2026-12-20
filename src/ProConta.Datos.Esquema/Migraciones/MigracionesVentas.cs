@@ -193,7 +193,7 @@ public static class MigracionesVentas
         "20261116_1700_COMPENSACION_COMISION", 261116017,
         "Ventas por facturar: plantilla de sistema de la compensación de la comisión de las plataformas (410 contra 430).",
         "facturacion/reservas/compensacion-comision",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta la plantilla de sistema «" + NombreCompensacion + "»",
             "INSERT PlantillasAsiento (" + NombreCompensacion + ", SISTEMA, PROCESO " + ClaveCompensacion + ", FECHA_ORIGEN) + PlantillasAsientoLineas " +
             string.Join("; ", LineasCompensacion.Select(l => $"{l.Orden} {l.Cuenta} {l.Lado} {l.Importe} {l.Concepto}")) + "; ejemplo " + EjemploCompensacion,
@@ -273,7 +273,7 @@ public static class MigracionesVentas
             "TarifaGeneral CURRENCY NOT NULL, RecargoMunicipal CURRENCY NOT NULL, Fuente TEXT(255))"),
         new CrearIndice("ImpuestoTuristicoTarifas", "UX_ImpuestoTuristicoTarifas_Desde",
             "CREATE UNIQUE INDEX UX_ImpuestoTuristicoTarifas_Desde ON ImpuestoTuristicoTarifas (Municipio, TipoEstablecimiento, Desde)"),
-        new PasoPersonalizado("Tarifas de Castelldefels (vivienda de uso turístico) desde el 01/04/2026",
+        new PasoDatos("Tarifas de Castelldefels (vivienda de uso turístico) desde el 01/04/2026",
             "INSERT ImpuestoTuristicoTarifas Castelldefels ET4 2026-04-01 1.75+0; 2026-10-01 1.75+1.75; 2027-04-01 2.50+2.40",
             // Hecho si la tabla ya tiene alguna tarifa: después se mantienen a mano en Parámetros y tablas.
             async (s, e) => e.Tabla("ImpuestoTuristicoTarifas") is not null &&
@@ -339,7 +339,7 @@ public static class MigracionesVentas
         "20261216_1900_CLIENTE_LIBRO_IVA", 261216190,
         "Libro de IVA repercutido de 2026: el registro de una factura cuyo destinatario se corrigió después de contabilizarla pasa al cliente y al nombre de la factura.",
         "facturacion/factura-venta",
-        new PasoPersonalizado("Poner en el libro de IVA repercutido de 2026 el cliente y el nombre de su factura",
+        new PasoDatos("Poner en el libro de IVA repercutido de 2026 el cliente y el nombre de su factura",
             "CorreccionNombreLibro v1: IVARepercutido.IdCliente y NombreCliente de 2026 = Facturas.IdCliente y RazonSocial (o Nombre) si el cliente del registro no es el de su factura",
             async (s, _) => await CorreccionNombreLibro.HechaAsync(s),
             async (s, _) => await CorreccionNombreLibro.AplicarAsync(s)));

@@ -23,6 +23,7 @@ internal sealed class FuenteSaludFija : IFuenteSalud
     public List<IvaLibrosTrimestre> Libros { get; set; } = [];
     public List<TerceroSinNif> SinNif { get; set; } = [];
     public List<ProveedorSinZona> SinZona { get; set; } = [];
+    public List<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion> SinDescripcion { get; set; } = [];
     public List<CuentaConProblema> CuentasMal { get; set; } = [];
     public List<NominaMes> Nominas { get; set; } = [];
     public bool FallaNominas { get; set; }
@@ -50,6 +51,8 @@ internal sealed class FuenteSaludFija : IFuenteSalud
     public Task<IReadOnlyList<NumeroFactura>> NumerosFacturasAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => Task.FromResult<IReadOnlyList<NumeroFactura>>(Numeros);
     public Task<IReadOnlyList<IvaLibrosTrimestre>> LibrosIvaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => Task.FromResult<IReadOnlyList<IvaLibrosTrimestre>>(Libros);
     public Task<IReadOnlyList<TerceroSinNif>> TercerosSinNifAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => Task.FromResult<IReadOnlyList<TerceroSinNif>>(SinNif);
+    public Task<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>> SubcuentasSinDescripcionAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<IReadOnlyList<ProConta.Contabilidad.Cuentas.SubcuentaSinDescripcion>>(SinDescripcion);
     public Task<IReadOnlyList<ProveedorSinZona>> ProveedoresSinZonaAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) => Task.FromResult<IReadOnlyList<ProveedorSinZona>>(SinZona);
     public Task<IReadOnlyList<CuentaConProblema>> CuentasConProblemaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) => Task.FromResult<IReadOnlyList<CuentaConProblema>>(CuentasMal);
     public Task<IReadOnlyList<NominaMes>> NominasAsync(IReadOnlyList<EjercicioSociedad> ejercicios, CancellationToken c = default) =>

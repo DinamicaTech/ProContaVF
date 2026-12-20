@@ -128,7 +128,9 @@ public static class DiagnosticadorEsquema
                     parciales.Add($"{migracion.Id} está aplicada pero falta una anterior");
                 else
                     version++;
-                foreach (var paso in migracion.Pasos)
+                // Solo la estructura: los pasos de datos de una migración ya aplicada no se vuelven a comprobar, porque los datos cambian
+                // después con el uso y eso no deja la migración a medias ni debe impedir abrir la BD (datos/esquema 2026-12-17).
+                foreach (var paso in migracion.Pasos.Where(p => !p.EsDeDatos))
                     if (!retirados.Contains((migracion.Id.ToUpperInvariant(), paso.Descripcion)) && !await paso.YaAplicadoAsync(sesion, esquema))
                         parciales.Add($"{migracion.Id} consta como aplicada pero no está hecho «{paso.Descripcion}»");
             }

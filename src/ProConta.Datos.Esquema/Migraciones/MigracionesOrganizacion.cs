@@ -69,7 +69,7 @@ public static class MigracionesOrganizacion
         "20261031_1910_FORMA_PAGO_INDEFINIDA", 261031004,
         "Forma de pago 1 «Indefinida» y relaciones de Facturas y Contratos con FormasPago.",
         "organizacion/formas-pago",
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta la forma de pago 1 «Indefinida»",
             "INSERT INTO FormasPago (Id, Descripcion, SEPA) VALUES (1, 'Indefinida', False) si no existe",
             async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM FormasPago WHERE Id = 1")) > 0,
@@ -211,7 +211,7 @@ public static class MigracionesOrganizacion
         new CrearTabla("TiposRetencion",
             "CREATE TABLE TiposRetencion (IdTipoRetencion COUNTER CONSTRAINT PK_TiposRetencion PRIMARY KEY, Porcentaje DECIMAL(5,2) NOT NULL, " +
             "Descripcion TEXT(100) NOT NULL, Clase BYTE NOT NULL, VigenteDesde DATETIME, VigenteHasta DATETIME, Activo YESNO)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Dar de alta los tipos de retención vigentes",
             "INSERT INTO TiposRetencion: 15 tipo general, 7 inicio de actividad, 2 agrícolas, 1 porcino y avicultura (clase 1), 19 alquiler de locales (clase 2), si la tabla está vacía",
             async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposRetencion")) > 0,

@@ -74,7 +74,7 @@ public static class MigracionesContratos
             "IdContratoAlquiler LONG NOT NULL CONSTRAINT FK_ContratosAlquilerClausulasPropias_Contrato REFERENCES ContratosAlquiler (IdContratoAlquiler) ON DELETE CASCADE, " +
             "IdBloqueContrato LONG NOT NULL CONSTRAINT FK_ContratosAlquilerClausulasPropias_Bloque REFERENCES BloquesContrato (IdBloqueContrato), " +
             "Orden SHORT NOT NULL, Nombre TEXT(120), Texto MEMO)"),
-        new PasoPersonalizado(
+        new PasoDatos(
             "Cargar los tipos de contrato, cada uno con sus secciones y cláusulas de serie (textos provisionales)",
             "INSERT TiposContrato, BloquesContrato y ClausulasContrato que falten desde " + SemillaContratos.Huella,
             async (s, e) => e.Tabla("ClausulasContrato") is not null && await SemillaContratos.CompletaAsync(s),
