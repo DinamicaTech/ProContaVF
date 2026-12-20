@@ -106,9 +106,11 @@ public sealed class MayorWebTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            // Las peticiones a GitHub llevan el token; las de la dirección propia (Cloudflare Pages) no, y su ruta va con el servidor delante.
+            var github = request.RequestUri!.Host == "api.github.com";
+            Assert.Equal(github ? "Bearer" : null, request.Headers.Authorization?.Scheme);
             var cuerpo = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            var ruta = request.RequestUri!.AbsolutePath;
+            var ruta = github ? request.RequestUri.AbsolutePath : request.RequestUri.Host + request.RequestUri.AbsolutePath;
             Peticiones.Add((request.Method, ruta, cuerpo));
             var (estado, texto) = responder(request.Method, ruta, cuerpo);
             return new HttpResponseMessage(estado) { Content = new StringContent(texto, Encoding.UTF8, "application/json") };
@@ -231,4 +233,41 @@ public sealed class MayorWebTests
         Assert.Contains("Settings › Pages", r.Error.AccionCorrectora);
         Assert.Contains(falso.Peticiones, p => p.Metodo == HttpMethod.Patch);   // la página ya se subió
     }
+
+    [Fact]
+    public async Task Sin_GitHub_Pages_y_con_direccion_propia_sube_la_pagina_sin_activar_Pages_y_espera_a_que_esa_direccion_la_sirva()
+    {
+        const string html = "<html><script id=\"datos\" type=\"application/octet-stream\">QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODk=</script></html>";
+        var lecturas = 0;
+        var falso = new GitHubFalso((m, ruta, cuerpo) => (m.Method, ruta) switch
+        {
+            ("GET", "/repos/D/m") => (HttpStatusCode.OK, """{"default_branch":"main","private":true,"permissions":{"push":true}}"""),
+            ("GET", "/repos/D/m/git/ref/heads/main") => (HttpStatusCode.OK, """{"object":{"sha":"c0"}}"""),
+            ("GET", "/repos/D/m/pages") => (HttpStatusCode.NotFound, """{"message":"Not Found"}"""),
+            ("POST", "/repos/D/m/git/blobs") => (HttpStatusCode.Created, """{"sha":"b1"}"""),
+            ("POST", "/repos/D/m/git/trees") => (HttpStatusCode.Created, """{"sha":"t1"}"""),
+            ("POST", "/repos/D/m/git/commits") => (HttpStatusCode.Created, """{"sha":"c1"}"""),
+            ("PATCH", "/repos/D/m/git/refs/heads/main") => (HttpStatusCode.OK, """{"object":{"sha":"c1"}}"""),
+            ("GET", "mayor.ejemplo.es/") => ++lecturas < 3 ? (HttpStatusCode.OK, "<html>version anterior</html>") : (HttpStatusCode.OK, html),
+            _ => (HttpStatusCode.InternalServerError, $$"""{"message":"inesperada {{m}} {{ruta}}"}"""),
+        });
+        var r = await new PublicadorGitHubPages(new HttpClient(falso), (_, _) => Task.CompletedTask)
+            .PublicarAsync("D/m", "t", html, "m", direccion: "https://mayor.ejemplo.es");
+
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("https://mayor.ejemplo.es/", r.Valor.Url);
+        Assert.True(r.Valor.Publicada);
+        Assert.Equal(3, lecturas);
+        Assert.DoesNotContain(falso.Peticiones, p => p.Metodo == HttpMethod.Post && p.Ruta.EndsWith("/pages", StringComparison.Ordinal));
+        var arbol = JsonNode.Parse(falso.Peticiones.Single(p => p.Ruta.EndsWith("/git/trees", StringComparison.Ordinal)).Cuerpo!)!;
+        Assert.DoesNotContain("CNAME", arbol["tree"]!.AsArray().Select(x => x!["path"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData("https://mayoradeyco.dinamica.tech/", true)]
+    [InlineData("https://dinamicatech.github.io/mayor/", false)]
+    [InlineData("http://mayor.ejemplo.es/", false)]
+    [InlineData(null, false)]
+    public void Direccion_externa_es_https_fuera_de_github_io(string? direccion, bool externa) =>
+        Assert.Equal(externa, PublicadorGitHubPages.DireccionExterna(direccion));
 }

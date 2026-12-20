@@ -1587,7 +1587,7 @@ public partial class VentanaPrincipal : Window
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p.Enlace) { UseShellExecute = true });
             Avisar(p.Publicada
                 ? $"Mayor publicado ({p.Texto}) y abierto en el navegador. El enlace para la gestoría está copiado."
-                : $"Mayor subido ({p.Texto}), pero GitHub aún lo estaba publicando: si el navegador enseña la versión anterior, recarga la página en un par de minutos. El enlace está copiado.");
+                : $"Mayor subido ({p.Texto}), pero aún se estaba publicando: si el navegador enseña la versión anterior, recarga la página en un par de minutos. El enlace está copiado.");
         }
         catch (Exception ex)
         {

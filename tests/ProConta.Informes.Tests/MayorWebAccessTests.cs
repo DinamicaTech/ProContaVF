@@ -145,6 +145,14 @@ public sealed class MayorWebAccessTests : IDisposable
         var nueva = (await servicio.ConexionAsync("S01"))!;
         Assert.NotEqual(conexion.Clave, nueva.Clave);
         Assert.Equal(nueva.Enlace, accion.Valor.Detalle!.Single());
+        // Una dirección propia (Cloudflare Pages) se guarda con su barra final y el enlace pasa a usarla.
+        var propia = (await proveedor.ListarAsync(ctx)).Single();
+        propia["Direccion"] = "https://mayor.ejemplo.es";
+        Assert.Empty(proveedor.Validar(propia));
+        Assert.True((await proveedor.GuardarAsync(propia, ctx)).EsCorrecto);
+        Assert.Equal($"https://mayor.ejemplo.es/#{nueva.Clave}", (await servicio.ConexionAsync("S01"))!.Enlace);
+        propia["Direccion"] = "mayor.ejemplo.es";
+        Assert.Contains(proveedor.Validar(propia), e => e.Campo == "Direccion");
     }
 
     [Fact]
