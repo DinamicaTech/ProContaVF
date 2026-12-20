@@ -13,5 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ProConta.Informes\ProConta.Informes.csproj" />
+    <!-- Mayor interactivo contra Access (informes/mayor-interactivo). -->
+    <ProjectReference Include="..\ProConta.Pruebas.Access\ProConta.Pruebas.Access.csproj" />
   </ItemGroup>
 </Project>

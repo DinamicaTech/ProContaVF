@@ -172,6 +172,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.ClienteLibroIva,
         MigracionesCompras.DuplicadaRevisada,
         MigracionesCompras.CarpetaFacturasErp,
+        MigracionesPlataforma.ConexionesGitHubPages,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -527,6 +527,61 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
         return (new AsientoFactura(0, propuesta.Asiento.FechaContable, propuesta.Asiento.Descripcion, apuntes), avisos.Count == 0 ? null : string.Join(" ", avisos));
     }
 
+    // ---------- re-exportar en un trimestre liquidado (compras/factura-compra/reexportar-trimestre-liquidado) ----------
+
+    /// <summary>
+    /// Si re-exportar la factura en su trimestre cambia alguna cuenta de IVA (472 o 477) de un asiento cuyo trimestre tiene la liquidación
+    /// de IVA confirmada, el texto que lo explica (cuentas de antes y de después y que hay que rehacer la liquidación); si no, null.
+    /// El asiento de liquidación cancela las cuentas que había al liquidar: si cambian, la liquidación deja de cuadrar (2026-12-12, facturas del ERP).
+    /// </summary>
+    public async Task<string?> CambioIvaEnLiquidadoAsync(FacturaCompra f)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        var estado = await EstadoAsync(f.IdRegistro);
+        if (estado.IdAsiento is not int id) return null;
+        var actual = await bd.EjecutarAsync(async s =>
+        {
+            var cab = await s.ConsultarPrimeroAsync("SELECT FechaContable, IdSociedadEjercicio FROM Asientos WHERE IdAsiento = ?",
+                r => (Fecha: r.FechaNula("FechaContable"), Ejercicio: r.EnteroNulo("IdSociedadEjercicio") ?? 0), id);
+            if (cab.Fecha is not DateTime fecha || !s.LeerEsquema().ExisteTabla("LiquidacionesIva")) return null;
+            var q = TrimestreContable.De(fecha);
+            var liquidado = await s.EscalarAsync("SELECT COUNT(*) FROM LiquidacionesIva WHERE IdSociedadEjercicio = ? AND Trimestre = ? AND IdAsiento IS NOT NULL",
+                cab.Ejercicio, q);
+            if (Convert.ToInt32(liquidado ?? 0, CultureInfo.InvariantCulture) == 0) return null;
+            var apuntes = await s.ConsultarAsync("SELECT CuentaContable, ImporteDebe, ImporteHaber FROM Apuntes WHERE IdAsiento = ?",
+                r => (Cuenta: (r.Texto("CuentaContable") ?? "").Trim(), Saldo: (r.DecimalNulo("ImporteDebe") ?? 0m) - (r.DecimalNulo("ImporteHaber") ?? 0m)), id);
+            return ((int Trimestre, IReadOnlyList<(string Cuenta, decimal Saldo)> Apuntes)?)(q, apuntes);
+        });
+        if (actual is not { } a) return null;
+        var (propuesta, _) = await ProponerAsync(f);
+        if (propuesta is null) return null;
+        return ExplicarCambioIva(a.Apuntes, propuesta.Apuntes.Select(x => (x.Cuenta, x.Debe - x.Haber)).ToList(), a.Trimestre);
+    }
+
+    /// <summary>Saldo (debe menos haber) por cuenta de IVA, 472 o 477, sin las que quedan a cero.</summary>
+    private static Dictionary<string, decimal> SaldosIva(IEnumerable<(string Cuenta, decimal Saldo)> apuntes) =>
+        apuntes.Where(x => x.Cuenta.StartsWith("472", StringComparison.Ordinal) || x.Cuenta.StartsWith("477", StringComparison.Ordinal))
+            .GroupBy(x => x.Cuenta, StringComparer.Ordinal).Select(g => (g.Key, Saldo: Math.Round(g.Sum(x => x.Saldo), 2)))
+            .Where(x => x.Saldo != 0m).ToDictionary(x => x.Key, x => x.Saldo, StringComparer.Ordinal);
+
+    /// <summary>
+    /// El aviso de <see cref="CambioIvaEnLiquidadoAsync"/> con los apuntes del asiento actual y los del nuevo; null si las cuentas de IVA
+    /// y sus importes no cambian.
+    /// </summary>
+    public static string? ExplicarCambioIva(IEnumerable<(string Cuenta, decimal Saldo)> antes, IEnumerable<(string Cuenta, decimal Saldo)> despues, int trimestre)
+    {
+        var a = SaldosIva(antes);
+        var d = SaldosIva(despues);
+        if (a.Count == d.Count && a.All(x => d.TryGetValue(x.Key, out var v) && v == x.Value)) return null;
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        static string Lista(Dictionary<string, decimal> c, CultureInfo es) => c.Count == 0 ? "ninguna"
+            : string.Join(", ", c.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {Math.Abs(x.Value).ToString("N2", es)} €"));
+        return $"El IVA de esta factura cambia de cuenta: ahora va a {Lista(a, es)} y pasaría a {Lista(d, es)}. " +
+               $"El {trimestre}T ya tiene la liquidación del IVA confirmada, y su asiento cancela las cuentas de antes: la liquidación dejaría de cuadrar " +
+               "(aviso «Liquidación de IVA incompleta») y habría que deshacerla y confirmarla otra vez en Contabilidad › Liquidación del IVA, " +
+               "donde puede salir distinta de lo presentado. Si el cambio de cuenta no es lo que quieres (por ejemplo, el centro de coste lleva a otra actividad), cancela.";
+    }
+
     // ---------- exportar ----------
 
     /// <summary>

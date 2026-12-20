@@ -1,0 +1,369 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}</style>
+<title>Mayor contable</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<style>
+/* Mayor interactivo de ProContaVF (docs/informes/mayor-interactivo.md): los datos van cifrados dentro de la página y se descifran en el navegador con la clave. No carga nada de fuera. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--grey:#5E6470;--greyb:#ECEAE4;--sel:#FFF6EA;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px 14px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .cierre{color:#DCE1EA}
+.top .when{margin-left:auto;font-size:12.5px;color:#AEB6C6}
+.seg{display:inline-flex;background:var(--greyb);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:600}
+.top .seg{background:var(--navy2)}.top .seg button{color:#C9CED8}
+.top .seg button[aria-pressed=true]{background:var(--or);color:var(--ink);box-shadow:none}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{color:#C9CED8;padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px;border:0;background:none;cursor:pointer}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{flex:1;min-height:0;padding-block:12px;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:flex;gap:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0;display:flex;flex-direction:column;min-height:0}
+.card>header{display:flex;align-items:center;gap:8px 10px;padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.card>header h2{font:600 15px var(--f-ui);margin:0}
+.sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;min-width:0}
+label.f{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
+/* cuentas */
+#ctas{flex:0 0 330px}
+#ctas .tools{padding:9px 12px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:7px}
+#ctas .tools input[type=search]{width:100%}
+.lst{overflow:auto;flex:1;min-height:0}
+.grp{display:flex;gap:6px;align-items:center;width:100%;text-align:left;font:600 12px var(--f-mono);color:var(--blue);padding:6px 12px;letter-spacing:.03em;position:sticky;top:0;z-index:1;background:var(--blueb);border:0;border-bottom:1px solid #C9D8EA;cursor:pointer}
+.grp:hover{background:#D5E3F2}
+.grp .fl{width:12px;flex:none;font-family:var(--f-ui)}
+.grp .gn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cta{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:8px;padding:5px 12px;cursor:pointer;border-left:3px solid transparent;font-size:13px;width:100%;text-align:left;border-top:0;border-right:0;border-bottom:1px solid var(--ln2);background:none}
+.cta:hover{background:var(--bg2)}
+.cta[aria-current=true]{background:var(--sel);border-left-color:var(--or2)}
+.cta .c{font-family:var(--f-mono);font-size:12.5px;color:var(--txt2)}
+.cta .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cta .s{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.neg{color:var(--red)}.zero{color:var(--mut)}
+/* mayor */
+#may{flex:1}
+.cab{padding:11px 14px;border-bottom:1px solid var(--ln);display:flex;gap:10px 22px;flex-wrap:wrap;align-items:flex-end}
+.cab h1{font:600 19px var(--f-disp);margin:0;flex:1 1 260px;min-width:0}
+.cab h1 small{display:block;font:500 12.5px var(--f-mono);color:var(--mut)}
+.kpi{display:flex;flex-direction:column;font-size:11.5px;color:var(--mut)}
+.kpi b{font:600 15px var(--f-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi.big b{font-size:18px}
+.fil{padding:8px 14px;border-bottom:1px solid var(--ln);display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.fil .q{flex:1 1 180px}
+.tw{overflow:auto;flex:1;min-height:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;background:var(--card);position:sticky;top:0;z-index:1}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+td.w{white-space:normal;min-width:220px}
+/* el mayor no crece al cambiar de cuenta: columnas fijas y textos largos recortados (completos al pasar el ratón) */
+#tMay{table-layout:fixed;min-width:760px}
+#tMay td{overflow:hidden;text-overflow:ellipsis}
+#tMay td.w{white-space:nowrap;min-width:0}
+tbody tr.r{cursor:pointer}
+tbody tr.r:hover td{background:var(--bg2)}
+tbody tr.on td{background:var(--sel)}
+tr.ini td,tr.tot td{background:var(--bg2);font-weight:600}
+tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
+.num{text-align:right}td.num,td.mono{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.lk{color:var(--blue);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+.cn{color:var(--txt2)}
+.pill{display:inline-flex;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:600;background:var(--blueb);color:var(--blue)}
+.pill.a{background:var(--ambb);color:var(--amb)}.pill.g{background:var(--greyb);color:var(--grey)}
+.empty{padding:28px 14px;color:var(--mut);text-align:center}
+/* asiento */
+#as{position:fixed;top:0;right:0;bottom:0;width:min(900px,100%);background:var(--card);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgba(20,33,58,.18);display:flex;flex-direction:column;z-index:20}
+#as header{padding:12px 16px;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:flex-start}
+#as h2{font:600 17px var(--f-disp);margin:0}
+#as .meta{color:var(--mut);font-size:12.5px;margin-top:2px}
+#as .body{overflow:auto;flex:1;padding-bottom:8px}
+#as .desc{padding:10px 16px;border-bottom:1px solid var(--ln2)}
+#as footer{padding:10px 16px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--mut)}
+#veil{position:fixed;inset:0;background:rgba(20,33,58,.28);z-index:19}
+/* acceso */
+#lock{position:fixed;inset:0;background:var(--navy);z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+#lock form{background:var(--card);border-radius:14px;padding:26px 26px 22px;width:min(400px,100%);display:flex;flex-direction:column;gap:12px}
+#lock h1{font:700 22px var(--f-disp);margin:0;display:flex;gap:9px;align-items:center}
+#lock h1 i{width:22px;height:22px;border-radius:6px;background:var(--or);display:inline-block}
+#lock p{margin:0;color:var(--txt2);font-size:13.5px}
+#lock .inp{padding:9px 11px;font-size:15px}
+#lock .btn{padding:9px 12px;font-size:14px}
+#lock .nota{font-size:12px;color:var(--mut);border-top:1px solid var(--ln);padding-top:10px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;z-index:50;max-width:calc(100% - 32px)}
+@media (max-width:900px){
+  html,body{height:auto}
+  .view{flex-direction:column}
+  #ctas{flex:none}
+  #ctas .lst{max-height:230px}
+  .tw{max-height:none}
+  .top .cierre{color:#DCE1EA}
+.top .when{margin-left:0;flex-basis:100%}
+}
+@media print{.top,.tabs,#ctas,.fil,#as,#veil,#lock{display:none!important}.tw{overflow:visible}body{background:#fff}}
+</style></head><body>
+
+<div class="top gut">
+  <span class="logo"><i></i>ProContaVF</span>
+  <span class="ctx" id="empresa"></span>
+  <span class="seg" id="ejs" role="group" aria-label="Ejercicio"></span>
+  <label class="f cierre" title="Suma también los asientos de regularización (6 y 7 contra la 129) y de cierre del ejercicio. Sin marcar, se ven como en el día a día"><input type="checkbox" id="conCierre"> Incluir regularización y cierre</label>
+  <span class="when" id="when"></span>
+</div>
+<div class="tabs gut" role="tablist">
+  <button class="tab" role="tab" data-v="mayor" aria-selected="true">Mayor</button>
+  <button class="tab" role="tab" data-v="sumas" aria-selected="false">Sumas y saldos</button>
+  <button class="tab" role="tab" data-v="buscar" aria-selected="false">Buscar apuntes</button>
+</div>
+
+<main class="gut">
+  <!-- Mayor -->
+  <div class="view" id="vMayor">
+    <section class="card" id="ctas" aria-label="Cuentas">
+      <div class="tools">
+        <input class="inp" type="search" id="qCta" placeholder="Buscar cuenta por código o nombre" aria-label="Buscar cuenta">
+        <label class="f"><input type="checkbox" id="soloMov" checked> Solo cuentas con movimientos</label>
+      </div>
+      <div class="lst" id="lstCtas"></div>
+    </section>
+    <section class="card" id="may" aria-label="Mayor de la cuenta">
+      <div class="cab" id="cab"></div>
+      <div class="fil">
+        <label class="f">Desde <input class="inp" type="date" id="fDesde"></label>
+        <label class="f">Hasta <input class="inp" type="date" id="fHasta"></label>
+        <input class="inp q" type="search" id="qMay" placeholder="Filtrar por concepto, documento o importe" aria-label="Filtrar el mayor">
+        <span class="sp"><button class="btn" type="button" id="bCopy" title="Copia el mayor que se ve, para pegarlo en Excel">Copiar para Excel</button>
+        <button class="btn" type="button" id="bPrint" title="Imprime el mayor que se ve">Imprimir</button></span>
+      </div>
+      <div class="tw"><table id="tMay"></table></div>
+    </section>
+  </div>
+  <!-- Sumas y saldos -->
+  <div class="view" id="vSumas" hidden>
+    <section class="card" style="flex:1">
+      <header><h2>Sumas y saldos</h2><span class="mut" id="sumSub" style="color:var(--mut);font-size:13px"></span>
+        <span class="sp"><label class="f">Nivel <select class="inp" id="nivel"><option value="3">Cuenta (3 cifras)</option><option value="7" selected>Subcuenta</option></select></label></span></header>
+      <div class="tw"><table id="tSum"></table></div>
+    </section>
+  </div>
+  <!-- Buscar -->
+  <div class="view" id="vBuscar" hidden>
+    <section class="card" style="flex:1">
+      <header><h2>Buscar apuntes</h2>
+        <input class="inp" type="search" id="qAll" placeholder="Texto, documento, cuenta o importe (por ejemplo 1.210,00)" style="flex:1 1 260px" aria-label="Buscar en todos los apuntes">
+        <span id="nAll" style="color:var(--mut);font-size:13px"></span></header>
+      <div class="tw"><table id="tAll"></table></div>
+    </section>
+  </div>
+</main>
+
+<div id="veil" hidden></div>
+<aside id="as" hidden aria-label="Asiento"></aside>
+<div id="toast" hidden role="status"></div>
+
+<div id="lock">
+  <form id="fLock">
+    <h1><i></i>Mayor contable</h1>
+    <p id="lockTxt">Esta página contiene la contabilidad de una empresa y está cifrada. Escribe la clave que te ha dado la empresa para abrirla.</p>
+    <input class="inp" type="password" id="pwd" placeholder="Clave" aria-label="Clave" autocomplete="off">
+    <button class="btn pri" type="submit" id="bAbrir">Abrir</button>
+    <div class="nota">Si tienes el enlace completo que te envió la empresa, con la clave al final tras «#», ábrelo y entrarás sin escribir nada. Sin la clave correcta los datos no se pueden leer, tampoco mirando el código de la página.</div>
+  </form>
+</div>
+
+<script id="datos" type="application/octet-stream">{{DATOS}}</script>
+<script>
+// Mayor interactivo (docs/informes/mayor-interactivo.md). Los datos van en #datos: versión (1 byte), iteraciones de PBKDF2 (4 bytes),
+// sal (16), IV (12) y los datos en JSON comprimido con gzip y cifrados con AES-GCM (clave de 256 bits derivada de la clave con PBKDF2-SHA256).
+const $=i=>document.getElementById(i);
+const TIPOS=['','Apertura','Regularización','Cierre','Rectificación'];
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const mesN=m=>MESES[m-1];
+let NOM={},EJ={},CTAS=[],ej=0,cta='',vista='mayor',sel=null,conCierre=false,cache=null,paso=0;
+const plegadas=new Set();
+
+// ---------- descifrado ----------
+async function descifrar(clave){
+  const raw=Uint8Array.from(atob($('datos').textContent.trim()),c=>c.charCodeAt(0));
+  if(raw[0]!==1)throw new Error('formato');
+  const iter=new DataView(raw.buffer).getUint32(1),sal=raw.slice(5,21),iv=raw.slice(21,33),cif=raw.slice(33);
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:sal,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv},k,cif);
+  return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+function cargar(d){
+  NOM=d.cuentas;
+  for(const e of d.ejercicios)EJ[e.anio]=e.asientos.map(([n,f,tipo,desc,l])=>{
+    const L=l.map(([c,dd,h,t,doc])=>({c,d:dd,h,t:t||desc,doc:doc||''}));
+    return{n,f,tipo,desc,doc:(L.find(x=>x.doc)||{doc:''}).doc,l:L}});
+  const usadas=new Set();for(const y in EJ)for(const a of EJ[y])for(const l of a.l)usadas.add(l.c);
+  for(const c of Object.keys(NOM))if(c.length>4)usadas.add(c);
+  CTAS=[...usadas].sort().map(c=>[c,NOM[c]||'']);
+  ej=Math.max(...Object.keys(EJ).map(Number));
+  $('empresa').textContent=d.empresa;document.title='Mayor · '+d.empresa;
+  const g=new Date(d.generado);
+  $('when').textContent=`Contabilidad a ${g.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})} ${g.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})} · solo lectura`;
+  $('when').title=`Generada desde ProContaVF el ${g.toLocaleString('es-ES')}. Pide a la empresa que la vuelva a publicar si necesitas los últimos asientos.`;
+  cta=primeraCuenta();
+}
+function primeraCuenta(){const s=saldos();return (CTAS.find(([c])=>c.startsWith('572')&&s[c])||CTAS.find(([c])=>s[c])||CTAS[0]||[''])[0]}
+
+// ---------- utilidades ----------
+const eur=c=>(c/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
+const eurz=c=>c?eur(c):'';
+const fec=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cls=c=>c<0?'neg':c===0?'zero':'';
+const nom=c=>NOM[c]||'';
+// Asientos del ejercicio que se ven: sin regularización ni cierre salvo que se marque la casilla.
+function ASI(){if(!cache||cache.ej!==ej||cache.cc!==conCierre)cache={ej,cc:conCierre,a:(EJ[ej]||[]).filter(a=>conCierre||!(a.tipo===2||a.tipo===3))};return cache.a}
+const apuntes=()=>ASI().flatMap(a=>a.l.map((l,i)=>({a,l,i})));
+function saldos(){const s={};for(const a of ASI())for(const l of a.l){const x=s[l.c]||(s[l.c]={d:0,h:0,n:0});x.d+=l.d;x.h+=l.h;x.n++}return s}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
+const pillTipo=a=>TIPOS[a.tipo]?`<span class="pill${a.tipo===2||a.tipo===3?' a':''}">${TIPOS[a.tipo]}</span> `:'';
+
+// ---------- cuentas ----------
+function pintaCtas(){
+  // Cada cuenta de 3 cifras es una cabecera que pliega o despliega sus subcuentas; al buscar se ven todas las que coinciden.
+  const s=saldos(),q=$('qCta').value.trim().toLowerCase(),solo=$('soloMov').checked;let h='',g='';
+  for(const [c,n] of CTAS){
+    const x=s[c];if(solo&&!x)continue;if(q&&!(c.startsWith(q)||n.toLowerCase().includes(q)))continue;
+    const k=c.slice(0,3),abierta=q||!plegadas.has(k);
+    if(k!==g){g=k;h+=`<button type="button" class="grp" data-g="${k}" aria-expanded="${!!abierta}" title="${abierta?'Oculta':'Muestra'} las subcuentas de la ${k}"><span class="fl">${abierta?'▾':'▸'}</span><span class="gn">${k} · ${esc(nom(k))}</span></button>`}
+    if(!abierta)continue;
+    const sal=x?x.d-x.h:0;
+    h+=`<button type="button" class="cta" data-c="${c}" aria-current="${c===cta}" title="Ver el mayor de ${esc(c+' '+n)}"><span class="c">${c}</span><span class="n">${esc(n)}</span><span class="s ${cls(sal)}">${eur(sal)}</span></button>`;
+  }
+  $('lstCtas').innerHTML=h||'<div class="empty">Ninguna cuenta coincide con la búsqueda. Borra el texto o desmarca «Solo cuentas con movimientos».</div>';
+}
+// ---------- mayor ----------
+function filasMayor(){
+  const de=$('fDesde').value||`${ej}-01-01`,ha=$('fHasta').value||`${ej}-12-31`,q=$('qMay').value.trim().toLowerCase();
+  let ini=0,sal=0;const f=[];
+  for(const a of ASI())a.l.forEach((l,i)=>{if(l.c!==cta)return;
+    if(a.f<de){ini+=l.d-l.h;return}if(a.f>ha)return;
+    f.push({a,l,i})});
+  sal=ini;for(const x of f){sal+=x.l.d-x.l.h;x.s=sal}
+  const vis=q?f.filter(x=>(x.l.t+' '+x.l.doc+' '+x.a.n+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q)):f;
+  return{ini,f,vis,de,ha,q};
+}
+function contraTxt(a,i){const o=a.l.filter((_,j)=>j!==i);return o.length===1?o[0].c+' '+nom(o[0].c):''}
+function contra(a,i){const o=a.l.filter((_,j)=>j!==i);if(!o.length)return '';if(o.length===1)return `<button class="lk" data-go="${o[0].c}" title="Ver el mayor de ${esc(nom(o[0].c))}">${o[0].c}</button> <span class="cn">${esc(nom(o[0].c))}</span>`;return `<span class="pill g" title="${esc(o.map(l=>l.c+' '+nom(l.c)).join(' · '))}">Varias (${o.length})</span>`}
+function pintaMayor(){
+  if(!cta){$('cab').innerHTML='';$('tMay').innerHTML='<tbody><tr><td class="empty">El ejercicio no tiene apuntes.</td></tr></tbody>';return}
+  const {ini,f,vis,q}=filasMayor(),d=f.reduce((t,x)=>t+x.l.d,0),h=f.reduce((t,x)=>t+x.l.h,0),fin=ini+d-h;
+  const atras=paso>0?`<button class="btn" type="button" id="bVolver" title="Vuelve a la subcuenta que estabas viendo (también con Atrás del navegador)">‹ Volver</button>`:'';
+  $('cab').innerHTML=`${atras}<h1><small>${cta} · ${esc(nom(cta.slice(0,3)))}</small>${esc(nom(cta))}</h1>
+   <span class="kpi"><span>Saldo inicial</span><b class="${cls(ini)}">${eur(ini)}</b></span><span class="kpi"><span>Debe</span><b>${eur(d)}</b></span>
+   <span class="kpi"><span>Haber</span><b>${eur(h)}</b></span><span class="kpi big"><span>Saldo final</span><b class="${cls(fin)}">${eur(fin)}</b></span>`;
+  let t='<colgroup><col style="width:98px"><col style="width:70px"><col><col style="width:100px"><col style="width:26%"><col style="width:96px"><col style="width:96px"><col style="width:104px"></colgroup><thead><tr><th>Fecha</th><th>Asiento</th><th>Concepto</th><th>Documento</th><th>Contrapartida</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr></thead><tbody>';
+  if(!q)t+=`<tr class="ini"><td colspan="7">Saldo anterior al periodo</td><td class="num ${cls(ini)}">${eur(ini)}</td></tr>`;
+  let mes='';
+  for(const x of vis){
+    const m=x.a.f.slice(0,7);if(!q&&m!==mes){mes=m;t+=`<tr class="mes"><td colspan="8">${mesN(+m.slice(5))} de ${m.slice(0,4)}</td></tr>`}
+    t+=`<tr class="r${sel===x.a.n?' on':''}" data-a="${x.a.n}" tabindex="0" title="Ver el asiento ${x.a.n} completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td class="w" title="${esc(x.l.t)}">${pillTipo(x.a)}${esc(x.l.t)}</td><td class="mono" title="${esc(x.l.doc)}">${esc(x.l.doc)}</td><td title="${esc(contraTxt(x.a,x.i))}">${contra(x.a,x.i)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td><td class="num ${cls(x.s)}">${eur(x.s)}</td></tr>`}
+  if(!vis.length)t+=`<tr><td colspan="8" class="empty">${f.length?'Ningún apunte coincide con el filtro. Borra el texto para ver los '+f.length+' del periodo.':'La cuenta no tiene apuntes en estas fechas.'}</td></tr>`;
+  else t+=`<tr class="tot"><td colspan="5">${q?vis.length+' apuntes que coinciden':'Totales del periodo · '+f.length+' apuntes'}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.d,0))}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.h,0))}</td><td class="num ${q?'':cls(fin)}">${q?'':eur(fin)}</td></tr>`;
+  $('tMay').innerHTML=t+'</tbody>';
+}
+// ---------- asiento ----------
+function abreAsiento(n){
+  const a=(EJ[ej]||[]).find(x=>x.n===n);if(!a)return;sel=n;
+  const d=a.l.reduce((t,l)=>t+l.d,0),h=a.l.reduce((t,l)=>t+l.h,0);
+  $('as').innerHTML=`<header><div><h2>Asiento ${a.n}</h2><div class="meta">${fec(a.f)}${pillTipo(a)}${a.doc?' · Documento '+esc(a.doc):''}</div></div>
+    <span class="sp"><button class="btn" type="button" data-nav="-1" title="Asiento anterior del ejercicio">‹</button><button class="btn" type="button" data-nav="1" title="Asiento siguiente del ejercicio">›</button><button class="btn" type="button" id="asX" title="Cierra el asiento (Esc)">Cerrar</button></span></header>
+   <div class="body"><div class="desc">${esc(a.desc)}</div>
+   <table><thead><tr><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>${a.l.map(l=>`<tr${l.c===cta?' class="on"':''}><td><button class="lk mono" data-go="${l.c}" title="Ver el mayor de esta cuenta">${l.c}</button><br><span style="color:var(--mut);font-size:12px">${esc(nom(l.c))}</span></td><td class="w">${esc(l.t)}${l.doc&&l.doc!==a.doc?' · '+esc(l.doc):''}</td><td class="num">${eurz(l.d)}</td><td class="num">${eurz(l.h)}</td></tr>`).join('')}
+   <tr class="tot"><td colspan="2">Total${d===h?' · cuadrado':' · DESCUADRADO'}</td><td class="num">${eur(d)}</td><td class="num">${eur(h)}</td></tr></tbody></table></div>
+   <footer>Pulsa una cuenta para ir a su mayor. El asiento sigue abierto mientras navegas.</footer>`;
+  $('as').hidden=false;$('veil').hidden=false;if(vista==='mayor')pintaMayor();
+}
+function cierraAsiento(){$('as').hidden=true;$('veil').hidden=true;sel=null;if(vista==='mayor')pintaMayor()}
+// ---------- sumas y saldos ----------
+function pintaSumas(){
+  const s=saldos(),niv=+$('nivel').value,m=new Map();
+  for(const [c,n] of CTAS){const x=s[c];if(!x)continue;const k=c.slice(0,niv),o=m.get(k)||{n:niv===3?nom(k):n,d:0,h:0};o.d+=x.d;o.h+=x.h;m.set(k,o)}
+  let t='<thead><tr><th>Cuenta</th><th>Nombre</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo deudor</th><th class="num">Saldo acreedor</th></tr></thead><tbody>',D=0,H=0,sd=0,sa=0,g='';
+  for(const [k,o] of m){if(k[0]!==g){g=k[0];t+=`<tr class="mes"><td colspan="6">Grupo ${g} · ${esc(nom(g))}</td></tr>`}
+    const sal=o.d-o.h;D+=o.d;H+=o.h;if(sal>0)sd+=sal;else sa-=sal;
+    t+=`<tr${niv===7?` class="r" data-c="${k}" tabindex="0" title="Ver el mayor de esta cuenta"`:''}><td class="mono">${k}</td><td>${esc(o.n)}</td><td class="num">${eur(o.d)}</td><td class="num">${eur(o.h)}</td><td class="num">${sal>0?eur(sal):''}</td><td class="num">${sal<0?eur(-sal):''}</td></tr>`}
+  t+=`<tr class="tot"><td colspan="2">Totales</td><td class="num">${eur(D)}</td><td class="num">${eur(H)}</td><td class="num">${eur(sd)}</td><td class="num">${eur(sa)}</td></tr></tbody>`;
+  $('tSum').innerHTML=t;$('sumSub').textContent=`Ejercicio ${ej} · ${ASI().length} asientos · ${conCierre?'con':'sin'} regularización y cierre`;
+}
+// ---------- buscar ----------
+function pintaBuscar(){
+  const q=$('qAll').value.trim().toLowerCase();
+  if(q.length<2){$('tAll').innerHTML='<tbody><tr><td class="empty">Escribe al menos dos caracteres. Busca en el concepto, el documento, la cuenta y el importe de todos los apuntes del ejercicio.</td></tr></tbody>';$('nAll').textContent='';return}
+  const r=apuntes().filter(x=>(x.l.t+' '+x.l.doc+' '+x.l.c+' '+nom(x.l.c)+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q));
+  $('nAll').textContent=r.length>300?`${r.length} apuntes, se ven los 300 primeros`:`${r.length} apuntes`;
+  $('tAll').innerHTML='<thead><tr><th>Fecha</th><th>Asiento</th><th>Cuenta</th><th>Concepto</th><th>Documento</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>'+
+   (r.slice(0,300).map(x=>`<tr class="r" data-a="${x.a.n}" tabindex="0" title="Ver el asiento completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td><span class="mono">${x.l.c}</span> ${esc(nom(x.l.c))}</td><td class="w">${esc(x.l.t)}</td><td class="mono">${esc(x.l.doc)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Ningún apunte coincide. Prueba con menos texto o con el importe con coma decimal.</td></tr>')+'</tbody>';
+}
+// ---------- navegación ----------
+function pinta(){
+  $('ejs').innerHTML=Object.keys(EJ).map(y=>`<button type="button" data-ej="${y}" aria-pressed="${+y===ej}" title="Ver el ejercicio ${y}">${y}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===vista));
+  $('vMayor').hidden=vista!=='mayor';$('vSumas').hidden=vista!=='sumas';$('vBuscar').hidden=vista!=='buscar';
+  if(vista==='mayor'){pintaCtas();pintaMayor()}else if(vista==='sumas')pintaSumas();else pintaBuscar();
+}
+// Cada salto de cuenta se apunta en el historial del navegador (sin cambiar la dirección ni la clave), para volver con «‹ Volver» o con Atrás.
+function irACuenta(c,apuntar=true){
+  if(apuntar&&c!==cta){paso++;history.pushState({c,paso},'')}
+  cta=c;vista='mayor';$('qMay').value='';plegadas.delete(c.slice(0,3));
+  pinta();const e=document.querySelector('.cta[aria-current=true]');if(e)e.scrollIntoView({block:'nearest'})}
+addEventListener('popstate',e=>{const st=e.state;if(!st||!st.c||!EJ[ej])return;paso=st.paso||0;irACuenta(st.c,false)});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-ej],[data-v],[data-g],[data-c],[data-go],[data-a],[data-nav],#asX,#veil,#bVolver');if(!t)return;
+  if(t.id==='bVolver'){history.back();return}
+  if(t.dataset.g){const k=t.dataset.g;if(!plegadas.delete(k))plegadas.add(k);pintaCtas();return}
+  if(t.dataset.ej){ej=+t.dataset.ej;$('fDesde').value='';$('fHasta').value='';cierraAsiento();pinta()}
+  else if(t.dataset.v){vista=t.dataset.v;pinta()}
+  else if(t.dataset.go){e.stopPropagation();irACuenta(t.dataset.go)}
+  else if(t.dataset.c){irACuenta(t.dataset.c)}
+  else if(t.dataset.a){abreAsiento(+t.dataset.a)}
+  else if(t.dataset.nav){const l=EJ[ej]||[],i=l.findIndex(a=>a.n===sel)+ +t.dataset.nav;if(i>=0&&i<l.length)abreAsiento(l[i].n)}
+  else cierraAsiento();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('as').hidden)cierraAsiento();
+  if(e.key==='Enter'){const r=e.target.closest('tr.r');if(r){if(r.dataset.a)abreAsiento(+r.dataset.a);else if(r.dataset.c)irACuenta(r.dataset.c)}}});
+for(const i of['qCta','soloMov'])$(i).addEventListener('input',pintaCtas);
+for(const i of['fDesde','fHasta','qMay'])$(i).addEventListener('input',pintaMayor);
+$('nivel').addEventListener('input',pintaSumas);$('qAll').addEventListener('input',pintaBuscar);
+$('conCierre').addEventListener('input',()=>{conCierre=$('conCierre').checked;pinta()});
+$('bCopy').addEventListener('click',()=>{const {vis}=filasMayor();
+  const tsv=['Fecha\tAsiento\tConcepto\tDocumento\tDebe\tHaber\tSaldo',...vis.map(x=>[fec(x.a.f),x.a.n,x.l.t,x.l.doc,eur(x.l.d),eur(x.l.h),eur(x.s)].join('\t'))].join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(tsv):Promise.reject()).then(()=>toast(`Copiados ${vis.length} apuntes. Pégalos en Excel.`),()=>toast('El navegador no ha dejado copiar. Selecciona la tabla y copia con Ctrl+C.'))});
+$('bPrint').addEventListener('click',()=>window.print());
+
+// ---------- acceso ----------
+async function abrir(clave,delEnlace){
+  $('bAbrir').disabled=true;$('lockTxt').textContent='Abriendo la contabilidad…';
+  try{cargar(await descifrar(clave));history.replaceState({c:cta,paso:0},'');$('lock').hidden=true;pinta()}
+  catch(err){
+    $('lockTxt').textContent=!window.crypto?.subtle||!window.DecompressionStream
+      ?'Este navegador no puede abrir la página: usa una versión reciente de Chrome, Edge, Firefox o Safari.'
+      :delEnlace?'La clave del enlace no es la de esta página: puede que la empresa la haya cambiado. Pídele el enlace actual o escribe aquí la clave.'
+      :'La clave no es correcta. Revísala (distingue mayúsculas y minúsculas) o pide a la empresa el enlace completo.';
+    $('pwd').focus()}
+  finally{$('bAbrir').disabled=false}
+}
+$('fLock').addEventListener('submit',e=>{e.preventDefault();const v=$('pwd').value.trim();if(!v){toast('Escribe la clave para abrir la página.');return}abrir(v,false)});
+const claveEnlace=decodeURIComponent(location.hash.slice(1));
+if(claveEnlace)abrir(claveEnlace,true);else $('pwd').focus();
+</script>
+</body></html>

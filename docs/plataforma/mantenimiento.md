@@ -124,6 +124,7 @@ El pie de Parámetros y tablas dice «Cancelar» y «Guardar», como el resto de
 - 2026-12-07 13:34 · Derived from integraciones/eudora-quickmail: entrada «Eudora QuickMail» en Integraciones, por sociedad, con la dirección del MCP, el token cifrado, las casillas de las cuentas que se revisan (las da «Probar la conexión»), el tamaño máximo de PDF y los remitentes excluidos.
 - 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: entrada «Impuesto turístico» con tarifas por fecha y los dos parámetros, y campo «Web de reservas» en Integraciones › Avaibook · Conexión.
 - 2026-12-15 23:35 · Derived from tareas: los campos que eligen un tercero abren la ventana común «Buscar tercero».
+- 2026-12-19 20:15 · Derived from informes/mayor-interactivo: entrada Integraciones › «GitHub Pages · Conexión» (repositorio, token cifrado, enlace para la gestoría con la clave, «Probar la conexión» y «Cambiar la clave»).
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: contrato, servicio, proveedores y pantalla, con pruebas sin BD (validación, búsqueda, permisos, solo consulta) y contra Access (series y conceptos). Pendiente: probar la pantalla en el equipo del propietario; Correo, VeriFactu y Ubicación de datos llegan con sus nodos.

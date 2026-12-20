@@ -237,19 +237,31 @@ public sealed class SaludIncidenciasTests
     private static FilaFacturaCompra F(int id, string numero, DateTime fecha, decimal total, int proveedor = 7, bool duplicada = false) =>
         new() { IdRegistro = id, IdProveedor = proveedor, Proveedor = "Proveedor sintético", NumeroFactura = numero, Fecha = fecha, ImporteTotal = total, Duplicada = duplicada };
 
+    /// <summary>compras/factura-compra/aviso-duplicadas-mismo-criterio: el criterio del filtro «Posibles duplicadas» de Compras.</summary>
     [Fact]
-    public void S10_AvisaDeFacturasDelMismoProveedorEImporteEnPocosDias()
+    public void S10_AvisaDeFacturasDelMismoProveedorYTotalEnLaMismaFecha()
     {
         var e = Unico(RevisionComprasDuplicadas.Evaluar(
         [
-            F(1, "A-1", new(2026, 3, 1), 121m), F(2, "A-2", new(2026, 3, 4), 121m),     // posible duplicada
-            F(3, "A-3", new(2026, 4, 1), 121m),                                           // a un mes: no
-            F(4, "A-1", new(2026, 3, 2), 121m),                                           // mismo número que la 1: grupo aparte
-            F(5, "B-1", new(2026, 3, 2), 121m, proveedor: 8),                             // otro proveedor
-            F(6, "A-9", new(2026, 3, 3), 121m, duplicada: true),                          // ya marcada
+            F(1, "A-1", new(2026, 3, 1), 121m), F(2, "A-2", new(2026, 3, 1), 121.01m),  // misma fecha y total (±0,02)
+            F(3, "A-3", new(2026, 3, 4), 121m),                                           // a 3 días: ya no
+            F(4, "A-1", new(2026, 5, 2), 50m),                                            // mismo número que la 1: mismo grupo
+            F(5, "B-1", new(2026, 3, 1), 121m, proveedor: 8),                             // otro proveedor
+            F(6, "A-9", new(2026, 3, 1), 121m, duplicada: true),                          // ya marcada
         ]));
         Assert.Equal(GravedadSalud.Aviso, e.Gravedad);
-        Assert.Equal(4, e.Cantidad);
+        Assert.Equal(3, e.Cantidad);
+        // Dos del mismo importe a 6 días (el caso del 2026-12-17) ya no avisan: la pantalla de Compras tampoco las enseña.
+        Assert.Empty(RevisionComprasDuplicadas.Evaluar([F(1, "DD1", new(2026, 1, 22), 12.10m), F(2, "DD2", new(2026, 1, 28), 12.10m)]).Elementos);
+    }
+
+    [Fact]
+    public void S10_AvisaDelMismoNumeroEnOtroEjercicioComoLaPantalla()
+    {
+        var otro = new FacturaParaDuplicados(99, 7, null, "A-1", new(2025, 6, 1), 80m, 2025);
+        var e = Unico(RevisionComprasDuplicadas.Evaluar([F(1, "A-1", new(2026, 3, 1), 121m)], [otro], 2026));
+        Assert.Equal(2, e.Cantidad);
+        Assert.Contains("A-1 (de 2025)", e.Explicacion, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -335,8 +347,8 @@ public sealed class SaludIncidenciasTests
     {
         static ProConta.Compras.Facturas.FilaFacturaCompra R(int id, string numero, DateTime fecha, decimal total, bool revisada) =>
             new() { IdRegistro = id, IdProveedor = 7, Proveedor = "Proveedor sintético", NumeroFactura = numero, Fecha = fecha, ImporteTotal = total, DuplicadaRevisada = revisada };
-        Assert.Empty(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 4), 121m, true),
+        Assert.Empty(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 1), 121m, true),
             R(3, "B-1", new(2026, 5, 1), 9m, true), R(4, "B1", new(2026, 6, 1), 30m, true)]).Elementos);
-        Assert.Equal(2, Unico(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 4), 121m, false)])).Cantidad);
+        Assert.Equal(2, Unico(RevisionComprasDuplicadas.Evaluar([R(1, "A-1", new(2026, 3, 1), 121m, true), R(2, "A-2", new(2026, 3, 1), 121m, false)])).Cantidad);
     }
 }

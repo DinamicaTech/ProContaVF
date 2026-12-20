@@ -239,9 +239,12 @@ public static class ReglaCuadrePayPal
                             : $"La {(recarga ? "recarga" : "retirada")} del extracto de PayPal está contabilizada y su línea del {b.Banco} no: la cuenta puente queda descompensada.",
                         "Selecciona la línea en Líneas N43 y pulsa «Contabilizar»: contabiliza también su pareja de PayPal, aunque esté oculta.");
                 if (b.Puente == 0m)
+                    // Fecha, importe, banco y las dos cuentas, para saber qué cambiar sin abrir nada (norma43/integracion-con-paypal/mensajes-del-cuadre).
                     Mal(MotivoCuadrePayPal.BancoSinTraspaso,
-                        $"La línea del {b.Banco} va a {(b.Cuentas.Length == 0 ? "ninguna cuenta" : $"la {b.Cuentas}")}, no a la cuenta puente de traspasos, y su {(recarga ? "recarga" : "retirada")} en PayPal sí: el gasto quedaría dos veces.",
-                        "Pulsa «Reasignar líneas de PayPal del banco…» en esta vista previa: la pasa a traspaso y lleva su cuenta al pago en PayPal.");
+                        $"El {(b.Sentido == ServicioConciliacionN43.Cargo ? "cargo" : "abono")} del {b.Banco} del {b.Fecha:dd/MM/yyyy} de {b.Importe.ToString("N2", CultureInfo.GetCultureInfo("es-ES"))} € " +
+                        $"({(recarga ? "recarga" : "retirada")} de PayPal) va a {(b.Cuentas.Length == 0 ? "ninguna cuenta" : $"la {b.Cuentas}")}; debe ir a la cuenta puente " +
+                        $"{ServicioLineasN43.CuentaPuentePredeterminada} como traspaso, porque su {(recarga ? "recarga" : "retirada")} en PayPal ya va a ella (si no, el importe contaría dos veces).",
+                        $"Pulsa «Reasignar líneas de PayPal del banco…» en la vista previa de PayPal, o busca esa línea en Líneas N43 y cámbiale la cuenta a la {ServicioLineasN43.CuentaPuentePredeterminada} como traspaso.");
                 else if (lp.Puente == 0m)
                     Mal(MotivoCuadrePayPal.PayPalSinTraspaso,
                         $"La {(recarga ? "recarga" : "retirada")} del extracto de PayPal va a {(lp.Cuentas.Length == 0 ? "ninguna cuenta" : $"la {lp.Cuentas}")}, no a la cuenta puente de traspasos.",
