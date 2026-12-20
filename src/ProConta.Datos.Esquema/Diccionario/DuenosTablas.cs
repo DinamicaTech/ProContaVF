@@ -17,6 +17,7 @@ public static class DuenosTablas
         Asignar("datos", "datos/esquema", "VersionesEsquema", "LogMigracionesEsquema");
         Asignar("plataforma", "plataforma/mantenimiento", "Configuracion", "AliasCamposConfiguracion");
         Asignar("plataforma", "plataforma/mantenimiento/conexion-aws", "ConexionesAws");
+        Asignar("plataforma", "informes/mayor-interactivo", "ConexionesGitHubPages");
         Asignar("plataforma", "plataforma/atajos-de-teclado", "AtajosTeclado");
         Asignar("plataforma", "usabilidad/accesos-rapidos-personalizables", "AccesosRapidos");
         Asignar("plataforma", "tareas", "Tareas");

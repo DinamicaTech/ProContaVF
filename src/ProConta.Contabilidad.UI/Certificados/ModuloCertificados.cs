@@ -277,7 +277,7 @@ public sealed class ModuloCertificados(ContextoCertificados contexto, IAnfitrion
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             menu.Items.Clear();
-            menu.Items.Add(new MenuItem { Header = "No he podido calcular los certificados: " + ex.Message, IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = FallosLectura.Leer(ex, "calcular los certificados", "Actualizar en la pantalla Certificados"), IsEnabled = false });
             return;
         }
         menu.Items.Clear();

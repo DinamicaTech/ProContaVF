@@ -1,0 +1,364 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}</style>
+<title>Maqueta Mayor interactivo</title>
+<meta name="claude:search" content="Maqueta interactiva de un libro mayor de contabilidad en una sola página web, pensada para una gestoría. Tras una pantalla de contraseña se elige ejercicio y cuenta, se ve su mayor con saldo acumulado y, al pulsar un apunte, el asiento completo. Incluye sumas y saldos y un buscador de apuntes. Datos ficticios, en azul marino y naranja.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta de ProContaVF: Informes › Mayor interactivo (nodo informes/mayor-interactivo).
+   Es la maqueta del fichero web que recibe la gestoría, no de una pantalla del programa. Datos ficticios.
+   Tokens copiados de las maquetas del proyecto; un solo aspecto (claro), como el programa.
+   Disposición: cuentas a la izquierda, mayor de la cuenta elegida a la derecha, asiento en un panel lateral. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--grey:#5E6470;--greyb:#ECEAE4;--sel:#FFF6EA;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-disp:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:7px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.demo .ver{margin-left:auto;font:500 12px var(--f-mono);color:#9AA3B5}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:3px 10px;cursor:pointer}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px 14px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:3px 10px;font-size:13px;color:#DCE1EA}
+.top .when{margin-left:auto;font-size:12.5px;color:#AEB6C6}
+.seg{display:inline-flex;background:var(--greyb);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:600}
+.top .seg{background:var(--navy2)}.top .seg button{color:#C9CED8}
+.top .seg button[aria-pressed=true]{background:var(--or);color:var(--ink);box-shadow:none}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{color:#C9CED8;padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px;border:0;background:none;cursor:pointer}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{flex:1;min-height:0;padding-block:12px;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:flex;gap:12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px;min-width:0;display:flex;flex-direction:column;min-height:0}
+.card>header{display:flex;align-items:center;gap:8px 10px;padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.card>header h2{font:600 15px var(--f-ui);margin:0}
+.sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;min-width:0}
+label.f{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
+/* cuentas */
+#ctas{flex:0 0 330px}
+#ctas .tools{padding:9px 12px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:7px}
+#ctas .tools input[type=search]{width:100%}
+.lst{overflow:auto;flex:1;min-height:0}
+.grp{font:600 11.5px var(--f-mono);color:var(--mut);padding:8px 12px 3px;letter-spacing:.04em;position:sticky;top:0;background:var(--card)}
+.cta{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:8px;padding:5px 12px;cursor:pointer;border-left:3px solid transparent;font-size:13px;width:100%;text-align:left;border-top:0;border-right:0;border-bottom:1px solid var(--ln2);background:none}
+.cta:hover{background:var(--bg2)}
+.cta[aria-current=true]{background:var(--sel);border-left-color:var(--or2)}
+.cta .c{font-family:var(--f-mono);font-size:12.5px;color:var(--txt2)}
+.cta .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cta .s{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.neg{color:var(--red)}.zero{color:var(--mut)}
+/* mayor */
+#may{flex:1}
+.cab{padding:11px 14px;border-bottom:1px solid var(--ln);display:flex;gap:10px 22px;flex-wrap:wrap;align-items:flex-end}
+.cab h1{font:600 19px var(--f-disp);margin:0;flex:1 1 260px;min-width:0}
+.cab h1 small{display:block;font:500 12.5px var(--f-mono);color:var(--mut)}
+.kpi{display:flex;flex-direction:column;font-size:11.5px;color:var(--mut)}
+.kpi b{font:600 15px var(--f-mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi.big b{font-size:18px}
+.fil{padding:8px 14px;border-bottom:1px solid var(--ln);display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.fil .q{flex:1 1 180px}
+.tw{overflow:auto;flex:1;min-height:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;background:var(--card);position:sticky;top:0;z-index:1}
+td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
+td.w{white-space:normal;min-width:220px}
+tbody tr.r{cursor:pointer}
+tbody tr.r:hover td{background:var(--bg2)}
+tbody tr.on td{background:var(--sel)}
+tr.ini td,tr.tot td{background:var(--bg2);font-weight:600}
+tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
+.num{text-align:right}td.num,td.mono{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.lk{color:var(--blue);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+.cn{color:var(--txt2)}
+.pill{display:inline-flex;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:600;background:var(--blueb);color:var(--blue)}
+.pill.a{background:var(--ambb);color:var(--amb)}.pill.g{background:var(--greyb);color:var(--grey)}
+.empty{padding:28px 14px;color:var(--mut);text-align:center}
+/* asiento */
+#as{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgba(20,33,58,.18);display:flex;flex-direction:column;z-index:20}
+#as header{padding:12px 16px;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:flex-start}
+#as h2{font:600 17px var(--f-disp);margin:0}
+#as .meta{color:var(--mut);font-size:12.5px;margin-top:2px}
+#as .body{overflow:auto;flex:1;padding-bottom:8px}
+#as .desc{padding:10px 16px;border-bottom:1px solid var(--ln2)}
+#as footer{padding:10px 16px;border-top:1px solid var(--ln);font-size:12.5px;color:var(--mut)}
+#veil{position:fixed;inset:0;background:rgba(20,33,58,.28);z-index:19}
+/* acceso */
+#lock{position:fixed;inset:0;background:var(--navy);z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+#lock form{background:var(--card);border-radius:14px;padding:26px 26px 22px;width:min(400px,100%);display:flex;flex-direction:column;gap:12px}
+#lock h1{font:700 22px var(--f-disp);margin:0;display:flex;gap:9px;align-items:center}
+#lock h1 i{width:22px;height:22px;border-radius:6px;background:var(--or);display:inline-block}
+#lock p{margin:0;color:var(--txt2);font-size:13.5px}
+#lock .inp{padding:9px 11px;font-size:15px}
+#lock .btn{padding:9px 12px;font-size:14px}
+#lock .nota{font-size:12px;color:var(--mut);border-top:1px solid var(--ln);padding-top:10px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;z-index:50;max-width:calc(100% - 32px)}
+@media (max-width:900px){
+  html,body{height:auto}
+  .view{flex-direction:column}
+  #ctas{flex:none}
+  #ctas .lst{max-height:230px}
+  .tw{max-height:none}
+  .top .when{margin-left:0;flex-basis:100%}
+}
+@media print{.demo,.top,.tabs,#ctas,.fil,#as,#veil,#lock{display:none!important}.tw{overflow:visible}body{background:#fff}}
+</style></head><body>
+
+<div class="demo gut"><b>MAQUETA</b><span>Datos inventados. Así vería la gestoría el fichero.</span>
+  <button type="button" id="bLock">Ver la pantalla de acceso</button>
+  <span class="ver">Mayor interactivo · v2 · 19/12/2026</span></div>
+
+<div class="top gut">
+  <span class="logo"><i></i>ProContaVF</span>
+  <span class="ctx">Inmuebles Demo, S.L. · B00000000</span>
+  <span class="seg" id="ejs" role="group" aria-label="Ejercicio"></span>
+  <span class="when">Contabilidad a 19/12/2026 14:30 · solo lectura</span>
+</div>
+<div class="tabs gut" role="tablist">
+  <button class="tab" role="tab" data-v="mayor" aria-selected="true">Mayor</button>
+  <button class="tab" role="tab" data-v="sumas" aria-selected="false">Sumas y saldos</button>
+  <button class="tab" role="tab" data-v="buscar" aria-selected="false">Buscar apuntes</button>
+</div>
+
+<main class="gut">
+  <!-- Mayor -->
+  <div class="view" id="vMayor">
+    <section class="card" id="ctas" aria-label="Cuentas">
+      <div class="tools">
+        <input class="inp" type="search" id="qCta" placeholder="Buscar cuenta por código o nombre" aria-label="Buscar cuenta">
+        <label class="f"><input type="checkbox" id="soloMov" checked> Solo cuentas con movimientos</label>
+      </div>
+      <div class="lst" id="lstCtas"></div>
+    </section>
+    <section class="card" id="may" aria-label="Mayor de la cuenta">
+      <div class="cab" id="cab"></div>
+      <div class="fil">
+        <label class="f">Desde <input class="inp" type="date" id="fDesde"></label>
+        <label class="f">Hasta <input class="inp" type="date" id="fHasta"></label>
+        <input class="inp q" type="search" id="qMay" placeholder="Filtrar por concepto, documento o importe" aria-label="Filtrar el mayor">
+        <span class="sp"><button class="btn" type="button" id="bCopy" title="Copia el mayor que se ve, para pegarlo en Excel">Copiar para Excel</button>
+        <button class="btn" type="button" id="bPrint" title="Imprime el mayor que se ve">Imprimir</button></span>
+      </div>
+      <div class="tw"><table id="tMay"></table></div>
+    </section>
+  </div>
+  <!-- Sumas y saldos -->
+  <div class="view" id="vSumas" hidden>
+    <section class="card" style="flex:1">
+      <header><h2>Sumas y saldos</h2><span class="mut" id="sumSub" style="color:var(--mut);font-size:13px"></span>
+        <span class="sp"><label class="f">Nivel <select class="inp" id="nivel"><option value="3">Cuenta (3 cifras)</option><option value="7" selected>Subcuenta</option></select></label></span></header>
+      <div class="tw"><table id="tSum"></table></div>
+    </section>
+  </div>
+  <!-- Buscar -->
+  <div class="view" id="vBuscar" hidden>
+    <section class="card" style="flex:1">
+      <header><h2>Buscar apuntes</h2>
+        <input class="inp" type="search" id="qAll" placeholder="Texto, documento, cuenta o importe (por ejemplo 1.210,00)" style="flex:1 1 260px" aria-label="Buscar en todos los apuntes">
+        <span id="nAll" style="color:var(--mut);font-size:13px"></span></header>
+      <div class="tw"><table id="tAll"></table></div>
+    </section>
+  </div>
+</main>
+
+<div id="veil" hidden></div>
+<aside id="as" hidden aria-label="Asiento"></aside>
+<div id="toast" hidden role="status"></div>
+
+<div id="lock" hidden>
+  <form id="fLock">
+    <h1><i></i>Mayor de Inmuebles Demo, S.L.</h1>
+    <p>Este fichero contiene la contabilidad de los ejercicios 2025 y 2026. Está cifrado: escribe la contraseña que te ha dado la empresa para abrirlo.</p>
+    <input class="inp" type="password" id="pwd" placeholder="Contraseña" aria-label="Contraseña" autocomplete="off">
+    <button class="btn pri" type="submit">Abrir</button>
+    <div class="nota">Quien abre el enlace completo que envía la empresa, con la clave al final, entra directamente y no ve esta pantalla. En la maqueta vale cualquier contraseña. En el fichero real, sin la correcta los datos no se pueden leer, tampoco mirando el código de la página.</div>
+  </form>
+</div>
+
+<script>
+// ---------- datos ficticios, generados siempre igual ----------
+let seed=20261219;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+const CTAS=[
+ ['1000000','Capital social'],['1130000','Reservas voluntarias'],['1290000','Resultado del ejercicio'],
+ ['2100001','Terreno C/ Olmo 12'],['2100002','Terreno Av. del Puerto 40'],['2110001','Construcción C/ Olmo 12'],['2110002','Construcción Av. del Puerto 40'],
+ ['2811001','Amort. acumulada C/ Olmo 12'],['2811002','Amort. acumulada Av. del Puerto 40'],
+ ['4100001','Suministros del Norte, S.A.'],['4100002','Seguros La Atalaya'],['4100003','Reformas Rivas y Soler, S.L.'],['4100004','Comunidad de propietarios Olmo 12'],['4100005','Asesoría Vega y Asociados'],
+ ['4300001','Clara Montoro Ruiz'],['4300002','Taller Mecánico Ibáñez, S.L.'],['4300003','Hugo Paredes Lozano'],['4300004','Farmacia Plaza Mayor, C.B.'],['4300005','Estudio Gráfico Lumen, S.L.'],['4300006','Marina Costa Prieto'],
+ ['4650001','Remuneraciones pendientes · A. Serra'],['4700000','Hacienda deudora por IVA'],['4720021','IVA soportado 21 %'],['4730000','Retenciones y pagos a cuenta'],
+ ['4750000','Hacienda acreedora por IVA'],['4751000','Hacienda acreedora por retenciones'],['4760000','Seguridad Social acreedora'],['4770021','IVA repercutido 21 %'],
+ ['5720001','Banco del Litoral · cuenta corriente'],['5720002','Caja Rural del Valle · cuenta corriente'],
+ ['6220000','Reparaciones y conservación'],['6230000','Servicios de profesionales'],['6250000','Primas de seguros'],['6280000','Suministros'],['6290000','Comunidad y otros servicios'],
+ ['6400000','Sueldos y salarios'],['6420000','Seguridad Social a cargo de la empresa'],['6811000','Amortización de construcciones'],
+ ['7050001','Alquiler de locales'],['7050002','Alquiler de viviendas'],['7690000','Otros ingresos financieros']];
+const NOM=Object.fromEntries(CTAS);
+const TITULO={1:'Financiación básica',2:'Inmovilizado',4:'Acreedores y deudores',5:'Cuentas financieras',6:'Gastos',7:'Ingresos'};
+const CTA3={100:'Capital social',113:'Reservas voluntarias',129:'Resultado del ejercicio',210:'Terrenos',211:'Construcciones',281:'Amortización acumulada',410:'Acreedores',430:'Clientes',465:'Remuneraciones pendientes',470:'Hacienda deudora',472:'IVA soportado',473:'Retenciones y pagos a cuenta',475:'Hacienda acreedora',476:'Seguridad Social acreedora',477:'IVA repercutido',572:'Bancos',622:'Reparaciones',623:'Profesionales',625:'Seguros',628:'Suministros',629:'Otros servicios',640:'Sueldos',642:'Seguridad Social',681:'Amortización',705:'Prestaciones de servicios',769:'Ingresos financieros'};
+const EJ={};
+function generar(año,hastaMes,hastaDia){
+  const A=[];let n=0;
+  const as=(f,tipo,desc,lin,doc)=>{A.push({n:++n,f,tipo,desc,doc:doc||'',l:lin.map(([c,d,h,t])=>({c,d,h,t:t||desc}))})};
+  const d=(m,dia)=>`${año}-${String(m).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+  as(d(1,1),'Apertura','Asiento de apertura',[['2100001',18000000,0],['2100002',12000000,0],['2110001',36000000,0],['2110002',24000000,0],['5720001',4200000,0],['5720002',800000,0],['2811001',0,3600000],['2811002',0,2400000],['1000000',0,50000000],['1130000',0,39000000]]);
+  const inq=[['4300001','7050002',95000,false],['4300002','7050001',180000,true],['4300003','7050002',87500,false],['4300004','7050001',240000,true],['4300005','7050001',150000,true],['4300006','7050002',102000,false]];
+  const prov=[['4100001','6280000','Suministros',[18000,42000]],['4100003','6220000','Reparación',[35000,260000]],['4100004','6290000','Cuota de comunidad',[21000,21000]],['4100005','6230000','Honorarios asesoría',[30000,30000]]];
+  let fv=0,rep=0,sop=0;
+  for(let m=1;m<=hastaMes;m++){
+    const tope=m===hastaMes?hastaDia:31;
+    inq.forEach(([c,ing,base,local],i)=>{
+      if(tope<1)return;fv++;const num=`${String(año).slice(2)}/${String(fv).padStart(4,'0')}`;
+      const iva=local?Math.round(base*.21):0,ret=local?Math.round(base*.19):0,tot=base+iva-ret;
+      const lin=[[c,tot,0],[ing,0,base]];if(iva)lin.push(['4770021',0,iva]);if(ret)lin.push(['4730000',ret,0]);
+      as(d(m,1),'Factura emitida',`Factura ${num} · alquiler ${mesN(m)} · ${NOM[c]}`,lin,num);rep+=iva;
+      if(tope>=5&&!(i===2&&m%5===0))as(d(m,5),'Banco',`Recibo domiciliado ${mesN(m)} · ${NOM[c]}`,[['5720001',tot,0],[c,0,tot]],num);
+      else if(tope>=18&&i===2)as(d(m,18),'Banco',`Transferencia de ${NOM[c]} · alquiler ${mesN(m)}`,[['5720001',tot,0],[c,0,tot]],num);
+    });
+    prov.forEach(([c,g,txt,[lo,hi]],i)=>{
+      if(i===1&&m%3!==2)return;const dia=6+i*5;if(dia>tope)return;
+      const base=Math.round((lo+rnd()*(hi-lo))/100)*100,iva=Math.round(base*.21),doc=`${txt.slice(0,1)}${año}-${100+m*7+i}`;
+      as(d(m,dia),'Factura recibida',`${txt} ${mesN(m)} · ${NOM[c]}`,[[g,base,0],['4720021',iva,0],[c,0,base+iva]],doc);sop+=iva;
+      if(dia+9<=tope)as(d(m,dia+9),'Banco',`Pago a ${NOM[c]} · ${doc}`,[[c,base+iva,0],[i%2?'5720002':'5720001',0,base+iva]],doc);
+    });
+    if(m===1&&tope>=20){as(d(1,20),'Factura recibida',`Póliza anual multirriesgo · ${NOM['4100002']}`,[['6250000',186000,0],['4100002',0,186000]],`POL-${año}`);as(d(1,24),'Banco','Pago póliza anual',[['4100002',186000,0],['5720001',0,186000]],`POL-${año}`)}
+    if(tope>=28){as(d(m,28),'Nómina',`Nómina ${mesN(m)} · A. Serra`,[['6400000',210000,0],['6420000',66000,0],['4751000',0,31500],['4760000',0,79500],['4650001',0,165000]]);
+      as(d(m,28),'Banco',`Transferencia nómina ${mesN(m)}`,[['4650001',165000,0],['5720001',0,165000]]);as(d(m,28),'Banco',`Seguros sociales ${mesN(m)}`,[['4760000',79500,0],['5720001',0,79500]])}
+    if(m%3===0&&tope>=31||m%3===0&&m<hastaMes){const dia=[31,30,30,31][m/3-1];
+      const dif=rep-sop;const lin=[['4770021',rep,0],['4720021',0,sop]];if(dif>=0)lin.push(['4750000',0,dif]);else lin.push(['4700000',-dif,0]);
+      as(d(m,dia),'Liquidación de IVA',`Liquidación de IVA ${m/3}T ${año}`,lin,`303 ${m/3}T`);
+      as(d(m,dia),'Banco',`Intereses de la cuenta ${m/3}T`,[['5720002',1800+m*100,0],['7690000',0,1800+m*100]]);rep=0;sop=0}
+  }
+  if(hastaMes===12&&hastaDia===31)as(d(12,31),'Amortización',`Amortización de construcciones ${año}`,[['6811000',1200000,0],['2811001',0,720000],['2811002',0,480000]]);
+  return A;
+}
+function mesN(m){return['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m-1]}
+EJ[2025]=generar(2025,12,31);EJ[2026]=generar(2026,12,19);
+
+// ---------- utilidades ----------
+const $=i=>document.getElementById(i);
+const eur=c=>(c/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
+const eurz=c=>c?eur(c):'';
+const fec=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cls=c=>c<0?'neg':c===0?'zero':'';
+let ej=2026,cta='5720001',vista='mayor',sel=null;
+const apuntes=()=>EJ[ej].flatMap(a=>a.l.map((l,i)=>({a,l,i})));
+function saldos(){const s={};for(const a of EJ[ej])for(const l of a.l){const x=s[l.c]||(s[l.c]={d:0,h:0,n:0});x.d+=l.d;x.h+=l.h;x.n++}return s}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
+
+// ---------- cuentas ----------
+function pintaCtas(){
+  const s=saldos(),q=$('qCta').value.trim().toLowerCase(),solo=$('soloMov').checked;let h='',g='';
+  for(const [c,n] of CTAS){
+    const x=s[c];if(solo&&!x)continue;if(q&&!(c.startsWith(q)||n.toLowerCase().includes(q)))continue;
+    const k=c.slice(0,3);if(k!==g){g=k;h+=`<div class="grp">${k} · ${esc(CTA3[k]||'')}</div>`}
+    const sal=x?x.d-x.h:0;
+    h+=`<button type="button" class="cta" data-c="${c}" aria-current="${c===cta}"><span class="c">${c}</span><span class="n" title="${esc(n)}">${esc(n)}</span><span class="s ${cls(sal)}">${eur(sal)}</span></button>`;
+  }
+  $('lstCtas').innerHTML=h||'<div class="empty">Ninguna cuenta coincide con la búsqueda.</div>';
+}
+// ---------- mayor ----------
+function filasMayor(){
+  const de=$('fDesde').value||`${ej}-01-01`,ha=$('fHasta').value||`${ej}-12-31`,q=$('qMay').value.trim().toLowerCase();
+  let ini=0,sal=0;const f=[];
+  for(const a of EJ[ej])a.l.forEach((l,i)=>{if(l.c!==cta)return;
+    if(a.f<de){ini+=l.d-l.h;return}if(a.f>ha)return;
+    f.push({a,l,i})});
+  sal=ini;for(const x of f){sal+=x.l.d-x.l.h;x.s=sal}
+  const vis=q?f.filter(x=>(x.l.t+' '+x.a.doc+' '+x.a.n+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q)):f;
+  return{ini,f,vis,de,ha,q};
+}
+function contra(a,i){const o=a.l.filter((_,j)=>j!==i);if(o.length===1)return `<button class="lk" data-go="${o[0].c}" title="Ver el mayor de ${esc(NOM[o[0].c])}">${o[0].c}</button> <span class="cn">${esc(NOM[o[0].c])}</span>`;return `<span class="pill g" title="${esc(o.map(l=>l.c+' '+NOM[l.c]).join(' · '))}">Varias (${o.length})</span>`}
+function pintaMayor(){
+  const {ini,f,vis,q}=filasMayor(),d=f.reduce((t,x)=>t+x.l.d,0),h=f.reduce((t,x)=>t+x.l.h,0),fin=ini+d-h;
+  $('cab').innerHTML=`<h1><small>${cta} · ${esc(CTA3[cta.slice(0,3)]||'')}</small>${esc(NOM[cta])}</h1>
+   <span class="kpi"><span>Saldo inicial</span><b class="${cls(ini)}">${eur(ini)}</b></span><span class="kpi"><span>Debe</span><b>${eur(d)}</b></span>
+   <span class="kpi"><span>Haber</span><b>${eur(h)}</b></span><span class="kpi big"><span>Saldo final</span><b class="${cls(fin)}">${eur(fin)}</b></span>`;
+  let t='<thead><tr><th>Fecha</th><th>Asiento</th><th>Concepto</th><th>Documento</th><th>Contrapartida</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr></thead><tbody>';
+  if(!q)t+=`<tr class="ini"><td colspan="7">Saldo anterior al periodo</td><td class="num ${cls(ini)}">${eur(ini)}</td></tr>`;
+  let mes='';
+  for(const x of vis){
+    const m=x.a.f.slice(0,7);if(!q&&m!==mes){mes=m;t+=`<tr class="mes"><td colspan="8">${mesN(+m.slice(5))} de ${m.slice(0,4)}</td></tr>`}
+    t+=`<tr class="r${sel===x.a.n?' on':''}" data-a="${x.a.n}" tabindex="0" title="Ver el asiento ${x.a.n} completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td class="w">${esc(x.l.t)}</td><td class="mono">${esc(x.a.doc)}</td><td>${contra(x.a,x.i)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td><td class="num ${cls(x.s)}">${eur(x.s)}</td></tr>`}
+  if(!vis.length)t+=`<tr><td colspan="8" class="empty">${f.length?'Ningún apunte coincide con el filtro. Borra el texto para ver los '+f.length+' del periodo.':'La cuenta no tiene apuntes en estas fechas.'}</td></tr>`;
+  else t+=`<tr class="tot"><td colspan="5">${q?vis.length+' apuntes que coinciden':'Totales del periodo · '+f.length+' apuntes'}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.d,0))}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.h,0))}</td><td class="num ${q?'':cls(fin)}">${q?'':eur(fin)}</td></tr>`;
+  $('tMay').innerHTML=t+'</tbody>';
+}
+// ---------- asiento ----------
+function abreAsiento(n){
+  const a=EJ[ej].find(x=>x.n===n);if(!a)return;sel=n;
+  const d=a.l.reduce((t,l)=>t+l.d,0);
+  $('as').innerHTML=`<header><div><h2>Asiento ${a.n}</h2><div class="meta">${fec(a.f)} · <span class="pill${a.tipo==='Banco'?' a':''}">${esc(a.tipo)}</span>${a.doc?' · Documento '+esc(a.doc):''}</div></div>
+    <span class="sp"><button class="btn" type="button" data-nav="-1" title="Asiento anterior">‹</button><button class="btn" type="button" data-nav="1" title="Asiento siguiente">›</button><button class="btn" type="button" id="asX">Cerrar</button></span></header>
+   <div class="body"><div class="desc">${esc(a.desc)}</div>
+   <table><thead><tr><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>${a.l.map(l=>`<tr${l.c===cta?' class="on"':''}><td><button class="lk mono" data-go="${l.c}" title="Ver el mayor de esta cuenta">${l.c}</button><br><span style="color:var(--mut);font-size:12px">${esc(NOM[l.c])}</span></td><td class="w">${esc(l.t)}</td><td class="num">${eurz(l.d)}</td><td class="num">${eurz(l.h)}</td></tr>`).join('')}
+   <tr class="tot"><td colspan="2">Total · cuadrado</td><td class="num">${eur(d)}</td><td class="num">${eur(d)}</td></tr></tbody></table></div>
+   <footer>Pulsa una cuenta para ir a su mayor. El asiento sigue abierto mientras navegas.</footer>`;
+  $('as').hidden=false;$('veil').hidden=false;if(vista==='mayor')pintaMayor();
+}
+function cierraAsiento(){$('as').hidden=true;$('veil').hidden=true;sel=null;if(vista==='mayor')pintaMayor()}
+// ---------- sumas y saldos ----------
+function pintaSumas(){
+  const s=saldos(),niv=+$('nivel').value,m=new Map();
+  for(const [c,n] of CTAS){const x=s[c];if(!x)continue;const k=c.slice(0,niv),o=m.get(k)||{n:niv===3?(CTA3[k]||''):n,d:0,h:0};o.d+=x.d;o.h+=x.h;m.set(k,o)}
+  let t='<thead><tr><th>Cuenta</th><th>Nombre</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo deudor</th><th class="num">Saldo acreedor</th></tr></thead><tbody>',D=0,H=0,sd=0,sa=0,g='';
+  for(const [k,o] of m){if(k[0]!==g){g=k[0];t+=`<tr class="mes"><td colspan="6">Grupo ${g} · ${TITULO[g]}</td></tr>`}
+    const sal=o.d-o.h;D+=o.d;H+=o.h;if(sal>0)sd+=sal;else sa-=sal;
+    t+=`<tr${niv===7?` class="r" data-c="${k}" tabindex="0" title="Ver el mayor de esta cuenta"`:''}><td class="mono">${k}</td><td>${esc(o.n)}</td><td class="num">${eur(o.d)}</td><td class="num">${eur(o.h)}</td><td class="num">${sal>0?eur(sal):''}</td><td class="num">${sal<0?eur(-sal):''}</td></tr>`}
+  t+=`<tr class="tot"><td colspan="2">Totales</td><td class="num">${eur(D)}</td><td class="num">${eur(H)}</td><td class="num">${eur(sd)}</td><td class="num">${eur(sa)}</td></tr></tbody>`;
+  $('tSum').innerHTML=t;$('sumSub').textContent=`Ejercicio ${ej} · ${EJ[ej].length} asientos`;
+}
+// ---------- buscar ----------
+function pintaBuscar(){
+  const q=$('qAll').value.trim().toLowerCase();
+  if(q.length<2){$('tAll').innerHTML='<tbody><tr><td class="empty">Escribe al menos dos caracteres. Busca en el concepto, el documento, la cuenta y el importe de todos los apuntes del ejercicio.</td></tr></tbody>';$('nAll').textContent='';return}
+  const r=apuntes().filter(x=>(x.l.t+' '+x.a.doc+' '+x.l.c+' '+NOM[x.l.c]+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q));
+  $('nAll').textContent=r.length>300?`${r.length} apuntes, se ven los 300 primeros`:`${r.length} apuntes`;
+  $('tAll').innerHTML='<thead><tr><th>Fecha</th><th>Asiento</th><th>Cuenta</th><th>Concepto</th><th>Documento</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>'+
+   (r.slice(0,300).map(x=>`<tr class="r" data-a="${x.a.n}" tabindex="0" title="Ver el asiento completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td><span class="mono">${x.l.c}</span> ${esc(NOM[x.l.c])}</td><td class="w">${esc(x.l.t)}</td><td class="mono">${esc(x.a.doc)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Ningún apunte coincide. Prueba con menos texto o con el importe con coma decimal.</td></tr>')+'</tbody>';
+}
+// ---------- navegación ----------
+function pinta(){
+  $('ejs').innerHTML=Object.keys(EJ).map(y=>`<button type="button" data-ej="${y}" aria-pressed="${+y===ej}">${y}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===vista));
+  $('vMayor').hidden=vista!=='mayor';$('vSumas').hidden=vista!=='sumas';$('vBuscar').hidden=vista!=='buscar';
+  if(vista==='mayor'){pintaCtas();pintaMayor()}else if(vista==='sumas')pintaSumas();else pintaBuscar();
+}
+function irACuenta(c){cta=c;vista='mayor';$('qMay').value='';pinta();const e=document.querySelector('.cta[aria-current=true]');if(e)e.scrollIntoView({block:'nearest'})}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-ej],[data-v],[data-c],[data-go],[data-a],[data-nav],#asX,#veil,#bLock');if(!t)return;
+  if(t.dataset.ej){ej=+t.dataset.ej;$('fDesde').value='';$('fHasta').value='';cierraAsiento();pinta()}
+  else if(t.dataset.v){vista=t.dataset.v;pinta()}
+  else if(t.dataset.go){e.stopPropagation();irACuenta(t.dataset.go)}
+  else if(t.dataset.c){irACuenta(t.dataset.c)}
+  else if(t.dataset.a){abreAsiento(+t.dataset.a)}
+  else if(t.dataset.nav){const n=sel+ +t.dataset.nav;if(EJ[ej].some(a=>a.n===n))abreAsiento(n)}
+  else if(t.id==='bLock'){$('lock').hidden=false;$('pwd').value='';$('pwd').focus()}
+  else cierraAsiento();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('as').hidden)cierraAsiento();
+  if(e.key==='Enter'){const r=e.target.closest('tr.r');if(r){if(r.dataset.a)abreAsiento(+r.dataset.a);else if(r.dataset.c)irACuenta(r.dataset.c)}}});
+for(const i of['qCta','soloMov'])$(i).addEventListener('input',pintaCtas);
+for(const i of['fDesde','fHasta','qMay'])$(i).addEventListener('input',pintaMayor);
+$('nivel').addEventListener('input',pintaSumas);$('qAll').addEventListener('input',pintaBuscar);
+$('fLock').addEventListener('submit',e=>{e.preventDefault();if(!$('pwd').value){toast('Escribe la contraseña para abrir el fichero.');return}$('lock').hidden=true});
+$('bCopy').addEventListener('click',()=>{const {vis}=filasMayor();
+  const tsv=['Fecha\tAsiento\tConcepto\tDocumento\tDebe\tHaber\tSaldo',...vis.map(x=>[fec(x.a.f),x.a.n,x.l.t,x.a.doc,eur(x.l.d),eur(x.l.h),eur(x.s)].join('\t'))].join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(tsv):Promise.reject()).then(()=>toast(`Copiados ${vis.length} apuntes. Pégalos en Excel.`),()=>toast('El navegador no ha dejado copiar. Selecciona la tabla y copia con Ctrl+C.'))});
+$('bPrint').addEventListener('click',()=>toast('En el fichero real, este botón imprime el mayor que se ve. Dentro de la maqueta no se puede imprimir.'));
+addEventListener('claude:export',e=>e.detail.setRows('#tMay',filasMayor().vis.map(x=>({Fecha:fec(x.a.f),Asiento:x.a.n,Concepto:x.l.t,Documento:x.a.doc,Debe:eur(x.l.d),Haber:eur(x.l.h),Saldo:eur(x.s)}))));
+pinta();
+</script>
+</body></html>

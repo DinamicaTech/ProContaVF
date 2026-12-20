@@ -342,7 +342,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     {
         Estado = EstadoVista.Error;
         Avisar(nameof(TituloEstado));
-        MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message;
+        MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador() : FallosFacturacion.Leer(ex, "cargar el contrato");
     }
 
     private async Task Mostrar(ContratoAlquiler c)

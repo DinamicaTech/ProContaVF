@@ -120,7 +120,7 @@ public interface IMotorAsientos
     /// <summary>
     /// Cambia el concepto, el documento, el vencimiento, el centro de coste o el punteo de unos apuntes en una operación (un IdLote en el
     /// registro de cambios), también en asientos automáticos y en trimestres cerrados, porque no tienen efecto contable directo
-    /// (contabilidad/diario 2026-11-14 21:50). En un ejercicio cerrado solo se admiten el documento y el punteo. Todo salvo el punteo pide motivo.
+    /// (contabilidad/diario 2026-11-14 21:50). En un ejercicio cerrado solo se admiten el documento y el punteo. Todo salvo el punteo y el centro de coste pide motivo.
     /// En un asiento con libro de IVA, el centro no puede cambiar su actividad de IVA (Asientos.CentroCambiaActividad; contabilidad/asientos 2026-12-16 20:45).
     /// </summary>
     Task<Resultado<Guid>> CambiarDatosApuntesAsync(IReadOnlyCollection<int> idsApunte, CambioDatosApunte cambio, Actor actor, string? motivo = null);
@@ -254,6 +254,8 @@ public sealed record CambioDatosApunte
 
     /// <summary>True si solo cambia el punteo: no pide motivo ni cambia la versión del asiento.</summary>
     public bool SoloPunteo => !CambiaConcepto && !CambiaDocumento && !CambiaVencimiento && !CambiaCentro;
+    /// <summary>Solo cambia el centro de coste y, como mucho, el punteo: no pide motivo (contabilidad/mayor 2026-12-19 19:40).</summary>
+    public bool MotivoOpcional => !CambiaConcepto && !CambiaDocumento && !CambiaVencimiento;
     public bool Vacio => SoloPunteo && Punteado is null;
 }
 
@@ -795,7 +797,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
         {
             if (cambio.Vacio)
                 return Resultado<Guid>.Fallo(new Error("Asientos.SinCambios", "No hay ningún cambio que guardar.", "Apuntes", null, "Cambia algún dato del apunte."));
-            if (!cambio.SoloPunteo && string.IsNullOrWhiteSpace(motivo)) return Resultado<Guid>.Fallo(SinMotivo("Cambio de datos del apunte"));
+            if (!cambio.MotivoOpcional && string.IsNullOrWhiteSpace(motivo)) return Resultado<Guid>.Fallo(SinMotivo("Cambio de datos del apunte"));
             var concepto = string.IsNullOrWhiteSpace(cambio.Concepto) ? null : cambio.Concepto.Trim();
             if (cambio.CambiaConcepto && concepto is { Length: > 255 })
                 return Resultado<Guid>.Fallo(new Error("Asientos.ConceptoLargo", "El concepto tiene más de 255 caracteres.", concepto[..30] + "…",
@@ -820,7 +822,7 @@ public sealed partial class MotorAsientosAccess(IBaseDatos bd, PoliticaCuadre? p
             }
 
             var idLote = Guid.NewGuid();
-            var texto = string.IsNullOrWhiteSpace(motivo) ? (cambio.Punteado == true ? "Punteo" : "Despunteo") : motivo.Trim();
+            var texto = !string.IsNullOrWhiteSpace(motivo) ? motivo.Trim() : cambio.CambiaCentro ? "Cambio de centro de coste" : cambio.Punteado == true ? "Punteo" : "Despunteo";
             var cambiados = new Dictionary<int, Asiento>();
             var revisados = new Dictionary<int, Asiento>();
             static string? Dia(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

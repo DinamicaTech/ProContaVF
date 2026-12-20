@@ -196,7 +196,7 @@ public sealed class CobrosTerceroVM : ModeloVista
         }
         catch (Exception ex)
         {
-            _modulo.Avisar("No he podido leer los cobros del cliente: " + ex.Message);
+            _modulo.Avisar(FallosFacturacion.Leer(ex, "leer los cobros del cliente"));
         }
         finally
         {

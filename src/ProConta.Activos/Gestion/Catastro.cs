@@ -51,7 +51,7 @@ public sealed class ConsultaCatastro(HttpClient http) : IConsultaCatastro
         catch (HttpRequestException ex)
         {
             return Resultado<InmuebleCatastro>.Fallo(new Error("Catastro.SinConexion", "No he podido conectar con el Catastro.", null,
-                "No hay conexión a Internet o la Sede del Catastro no está disponible.", "Comprueba la conexión y vuelve a intentarlo; mientras, la dirección se puede escribir a mano.", ex.Message));
+                "No hay conexión a Internet o la Sede del Catastro no está disponible.", "Comprueba la conexión y vuelve a intentarlo; mientras, la dirección se puede escribir a mano.", ex.Message)); // texto técnico: va al DetalleTecnico del error
         }
     }
 
@@ -89,7 +89,7 @@ public sealed class ConsultaCatastro(HttpClient http) : IConsultaCatastro
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             return Resultado<InmuebleCatastro>.Fallo(new Error("Catastro.Respuesta", "No entiendo la respuesta del Catastro.", null, "Puede que el Catastro haya cambiado su servicio.",
-                "Escribe la dirección a mano y avisa para revisarlo.", ex.Message));
+                "Escribe la dirección a mano y avisa para revisarlo.", ex.Message)); // texto técnico: va al DetalleTecnico del error
         }
     }
 
