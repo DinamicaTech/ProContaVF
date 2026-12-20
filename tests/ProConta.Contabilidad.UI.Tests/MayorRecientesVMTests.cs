@@ -138,6 +138,25 @@ public class MayorRecientesVMTests
     }
 
     [Fact]
+    public async Task ElSelectorLeeDeNuevoLosSaldosGrabadosDespuesDeAbrirElMayor()
+    {
+        // contabilidad/mayor 2026-12-20: un apunte grabado en otra pestaña tras abrir el Mayor (p. ej. una línea N43) se ve al abrir el selector.
+        var f = Fuente();
+        var vm = Mayor(f, new Rellenador("4000004", conSaldo: true));
+        await vm.IniciarAsync();
+        f.Cuenta(1, "4000004", "Proveedor nuevo");
+        f.Asiento(new(99, 1, new DateTime(2026, 11, 11), "Pago con tarjeta", [new("4000004", 239.94m, 0m), new("5720001", 0m, 239.94m)]));
+
+        await vm.RellenarRecientesAsync();
+
+        var reciente = Assert.Single(vm.Recientes);
+        Assert.Equal("4000004", reciente.Codigo);
+        Assert.Equal(239.94m, reciente.Saldo);
+        var cuenta = vm.NuevoSelector().Resultados.Single(c => c.Cuenta.Codigo == "4000004").Cuenta;
+        Assert.Equal((239.94m, 1), (cuenta.Saldo, cuenta.Apuntes));
+    }
+
+    [Fact]
     public void ElSelectorRellenaComoMuchoCon500()
     {
         var catalogo = Enumerable.Range(1, 520).Select(i => new CuentaMayor($"4{i:000000}", $"Proveedor {i}", 0m, 10m, 1, true))
