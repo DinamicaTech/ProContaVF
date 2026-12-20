@@ -144,6 +144,8 @@ public partial class VentanaPrincipal : Window
     private static readonly ProConta.Activos.Gestion.ConsultaCatastro Catastro = new(Http);
 
     private static readonly System.Net.Http.HttpClient HttpPayPal = new() { Timeout = TimeSpan.FromSeconds(60) };
+    /// <summary>GitHub (informes/mayor-interactivo): la página cifrada del mayor puede pesar varios MB.</summary>
+    private static readonly System.Net.Http.HttpClient HttpGitHub = new() { Timeout = TimeSpan.FromSeconds(120) };
     private readonly Func<PantallaMantenimientoVM> _crearMantenimiento;
     private PantallaMantenimientoVM? _mantenimiento;
     private readonly Func<PestanaImportarContaSol> _crearImportacionContaSol;
@@ -515,6 +517,8 @@ public partial class VentanaPrincipal : Window
         // PayPal (norma43/integracion-con-paypal, entrega 1): «Descargar PayPal…» en Bancos y su conexión en Integraciones.
         var paypal = new ProConta.Norma43.PayPal.ServicioPayPal(bd, new ProConta.Norma43.PayPal.ClientePayPalHttp(HttpPayPal));
         var pagosConSaldoPayPal = new ProConta.Norma43.PayPal.PagosConSaldoPayPal(bd);
+        // Mayor interactivo para la gestoría (informes/mayor-interactivo): Informes › «Publicar Mayor (web)» y su conexión en Integraciones.
+        _mayorWeb = new ProConta.Informes.MayorWeb.ServicioMayorWeb(bd, new ProConta.Informes.MayorWeb.PublicadorGitHubPages(HttpGitHub));
         // Parámetros y tablas › Cobros y pagos › Cuentas bancarias (norma43/bancos 2026-12-05 19:19): «Editar cuenta…» de Bancos abre su ficha y,
         // al guardar o borrar, Bancos se vuelve a leer.
         var cuentasBancarias = new ProConta.Norma43.Bancos.MantenimientoCuentasBancarias(bd);
@@ -632,7 +636,8 @@ public partial class VentanaPrincipal : Window
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd, Catastro)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
-                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias),
+                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.Informes.MayorWeb.ProveedorConexionGitHubPages(bd, _mayorWeb),
+                    new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias),
                     // Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento 2026-12-08): con los servicios y diálogos de Líneas N43.
                     new ProConta.Norma43.UI.VistaModelos.ProveedorPalabrasClaveBancarias((m, avisar) => _lineasN43.CrearPalabrasClave(m.Trabajo, m.Actor, avisar)) }),
             () => autorizador.PuedeAsync(Acciones.MantenimientoEditar));
@@ -1057,6 +1062,7 @@ public partial class VentanaPrincipal : Window
         var balancePyG = new ComandoDelegado(() => _ = GenerarBalanceAsync(ProConta.Contabilidad.Balances.TipoBalance.PerdidasYGanancias));
         _gestoria = new ProConta.Inicio.Gestoria.ComposicionInformeGestoria(bd);
         var informeGestoria = new ComandoDelegado(() => _ = GenerarInformeGestoriaAsync());
+        var publicarMayorWeb = new ComandoDelegado(() => _ = PublicarMayorWebAsync());
         _sumasYSaldos = new ProConta.Contabilidad.Balances.GeneradorSumasYSaldos(bd);
         var sumasYSaldos = new ComandoDelegado(() => _ = GenerarSumasYSaldosAsync());
         _librosIva = new ProConta.Contabilidad.Iva.GeneradorLibrosIva(bd);
@@ -1251,6 +1257,10 @@ public partial class VentanaPrincipal : Window
                 "Genera en Excel el informe trimestral para la gestoría del ejercicio de trabajo: liquidación del IVA (303) por trimestres, prorrata y su regularización estimada, " +
                 "controles antes de presentar, pérdidas y ganancias, balance, ratios y facturas emitidas y recibidas. Pregunta el trimestre (por defecto, el último terminado) y lo abre",
                 informeGestoria, EsHija: true),
+            new OpcionNavegacion("Publicar Mayor (web)", null, true, false,
+                "Publica en GitHub Pages el mayor interactivo cifrado del ejercicio de trabajo y el anterior para la gestoría (cuentas, mayor, asientos, sumas y saldos y buscador) " +
+                "y lo abre con el enlace completo, que también copia. La conexión se configura en Parámetros y tablas › Integraciones › «GitHub Pages · Conexión»",
+                publicarMayorWeb, EsHija: true),
             // IA (plataforma/conector-claude): Claude Desktop con el conector de ProContaVF sobre la BD abierta.
             new OpcionNavegacion("IA", Icono("wand"), true, false, "Claude Desktop con el conector de ProContaVF: consultas y propuestas de asientos sobre esta base de datos", abrirClaude),
             new OpcionNavegacion("Abrir Claude", null, true, false,
@@ -1538,6 +1548,63 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Contabilidad.Balances.GeneradorBalances _balances;
     private readonly ProConta.Inicio.Gestoria.ComposicionInformeGestoria _gestoria;
     private bool _generandoGestoria;
+    private readonly ProConta.Informes.MayorWeb.ServicioMayorWeb _mayorWeb;
+    private bool _publicandoMayorWeb;
+
+    /// <summary>
+    /// Informes › «Publicar Mayor (web)» (informes/mayor-interactivo): genera la página cifrada del ejercicio de trabajo y el anterior, la sube a
+    /// GitHub Pages, copia el enlace completo (con la clave tras «#») y lo abre en el navegador. Sin conexión configurada, ofrece abrirla.
+    /// </summary>
+    private async Task PublicarMayorWebAsync()
+    {
+        if (_publicandoMayorWeb) { Avisar("Ya estoy publicando el mayor: espera a que se abra en el navegador."); return; }
+        _publicandoMayorWeb = true;
+        var anterior = Cursor;
+        Cursor = Cursors.Wait;
+        try
+        {
+            var progreso = new Progress<string>(Avisar);
+            Avisar("Publicando el mayor para la gestoría…");
+            var r = await _mayorWeb.PublicarAsync(_ejercicioTrabajo, _razonSocial, _sesionAcceso.Actor, progreso);
+            if (!r.EsCorrecto)
+            {
+                var sinConexion = r.Error!.Codigo is "GitHubPages.SinConexion" or "GitHubPages.SinToken" or "GitHubPages.TokenNoValido" or "GitHubPages.RepositorioNoEncontrado" or "GitHubPages.SinPermiso";
+                var eleccion = ServicioMensajes.MostrarErrores(this, "No he podido publicar el mayor", r.Errores, null,
+                    sinConexion
+                        ? new OpcionMensaje("Abrir la conexión", "Abre Parámetros y tablas › Integraciones › «GitHub Pages · Conexión» para revisarla", Principal: true)
+                        : new OpcionMensaje("Reintentar", "Vuelve a generar y publicar el mayor", Principal: true),
+                    new OpcionMensaje("Cerrar", "Vuelve a la pantalla anterior", Cancelar: true));
+                if (eleccion == 0)
+                {
+                    if (sinConexion) AbrirParametros("conexiongithubpages");
+                    else { _publicandoMayorWeb = false; Cursor = anterior; await PublicarMayorWebAsync(); return; }
+                }
+                Avisar("No se ha publicado el mayor.");
+                return;
+            }
+            var p = r.Valor;
+            try { Clipboard.SetText(p.Enlace); } catch (System.Runtime.InteropServices.ExternalException) { }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(p.Enlace) { UseShellExecute = true });
+            Avisar(p.Publicada
+                ? $"Mayor publicado ({p.Texto}) y abierto en el navegador. El enlace para la gestoría está copiado."
+                : $"Mayor subido ({p.Texto}), pero GitHub aún lo estaba publicando: si el navegador enseña la versión anterior, recarga la página en un par de minutos. El enlace está copiado.");
+        }
+        catch (Exception ex)
+        {
+            var error = ErrorDeExcepcion.Explicar(ex, "MayorWeb.Publicar", "No he podido publicar el mayor para la gestoría.",
+                "La base de datos no ha respondido mientras leía la contabilidad, o ha fallado algo inesperado al generar la página.",
+                "Pulsa «Reintentar»; si se repite, pulsa «Copiar» y envíaselo a quien te da soporte.", null);
+            var eleccion = ServicioMensajes.MostrarErrores(this, "No he podido publicar el mayor", [error], null,
+                new OpcionMensaje("Reintentar", "Vuelve a generar y publicar el mayor", Principal: true),
+                new OpcionMensaje("Cerrar", "Vuelve a la pantalla anterior", Cancelar: true));
+            if (eleccion == 0) { _publicandoMayorWeb = false; Cursor = anterior; await PublicarMayorWebAsync(); return; }
+        }
+        finally
+        {
+            _publicandoMayorWeb = false;
+            Cursor = anterior;
+        }
+    }
     private readonly string _razonSocial;
     private bool _generandoBalance;
     private readonly ProConta.Contabilidad.Balances.GeneradorSumasYSaldos _sumasYSaldos;
