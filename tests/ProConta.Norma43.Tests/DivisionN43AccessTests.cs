@@ -122,8 +122,8 @@ public sealed class DivisionN43AccessTests : IDisposable
         Assert.Equal(60m, await SaldoAsync("6290002"));
         Assert.Equal(40m, await SaldoAsync("6290001"));
 
-        // Con partes contabilizadas no se deshace.
-        Assert.Equal("Division.PartesContabilizadas", (await Remesas.DeshacerAsync("T01", ids[0], _actor)).Error?.Codigo);
+        // Contabilizado el movimiento del banco (y sus partes) no se deshace: lo primero que se comprueba es el asiento del movimiento.
+        Assert.Equal("Division.OrigenContabilizado",(await Remesas.DeshacerAsync("T01", ids[0], _actor)).Error?.Codigo);
     }
 
     [Fact]
