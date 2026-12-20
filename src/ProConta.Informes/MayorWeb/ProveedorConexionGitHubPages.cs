@@ -44,6 +44,10 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
         new("4. Activar Pages (una vez)", "Tras la primera publicación, en el repositorio › Settings › Pages › «Branch», elige «main» y «/ (root)» y pulsa «Save» " +
             "(el token no puede hacerlo: GitHub pide el permiso «Administration», que no le damos). Si quieres un dominio propio (por ejemplo mayor.dinamica.tech), " +
             "ponlo ahí en «Custom domain» con su CNAME en el DNS apuntando a <propietario>.github.io; cada publicación lo conserva."),
+        new("Con el repositorio privado (Cloudflare Pages)", "Con la cuenta gratuita, GitHub Pages solo publica repositorios públicos. Para tenerlo privado, publica con Cloudflare Pages, gratis: " +
+            "deja GitHub Pages sin activar, y en Cloudflare › Workers & Pages › Create › Pages › «Connect to Git» elige el repositorio, sin comando de compilación y con «/» como carpeta de salida; " +
+            "en su «Custom domains» añade el subdominio (Cloudflare crea el registro DNS; borra antes el CNAME que apuntaba a GitHub). " +
+            "Escribe esa dirección en «Dirección de la página» (por ejemplo https://mayoradeyco.dinamica.tech/): cada publicación sube la página al repositorio, Cloudflare la publica sola y el programa espera a que esa dirección la sirva."),
         new("Cuando caduque", "GitHub avisa por correo antes. Crea uno nuevo igual y pégalo aquí: la página y su enlace no cambian."),
     ];
 
@@ -54,6 +58,9 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
         new("Token", "Token", TipoCampo.Secreto) { Longitud = 255, Ancho = "l", NuevaFila = true, Sinonimos = ["token", "clave", "github"], Explicacion = ComoConfigurar,
             Ayuda = "Token de GitHub de grano fino, limitado a ese repositorio, con «Contents» y «Pages» en lectura y escritura. Se guarda cifrado y no se vuelve a mostrar. Déjalo vacío para conservar el guardado." },
         new("EstadoToken", "Token guardado") { SoloLectura = true, Ancho = "m", Ayuda = "Dice si hay un token de GitHub guardado, sin mostrarlo. Se cambia en «Token»." },
+        new("Direccion", "Dirección de la página") { Longitud = 255, Ancho = "l", NuevaFila = true, Sinonimos = ["dirección", "url", "dominio", "cloudflare"], Explicacion = ComoConfigurar,
+            Ayuda = "Dirección donde se ve la página, sin la clave (por ejemplo https://mayoradeyco.dinamica.tech/). Vacía, la de GitHub Pages, que el programa apunta al publicar. " +
+                "Si GitHub Pages no está activo, la publica el servicio conectado al repositorio (Cloudflare Pages) en esta dirección. Haz clic en la etiqueta para ver cómo." },
         new("Enlace", "Enlace para la gestoría") { SoloLectura = true, Ancho = "f", NuevaFila = true, Sinonimos = ["enlace", "url", "dirección", "gestoría"],
             Ayuda = "La dirección de la página con la clave al final, tras «#»: quien la abre entra sin escribir nada. Cópiala y envíasela a la gestoría. «Cambiar la clave» la cambia." },
         new("UltimaPublicacion", "Última publicación") { SoloLectura = true, Ancho = "f", NuevaFila = true, Ayuda = "Cuándo y quién publicó por última vez, y qué ejercicios y cuántos asientos." },
@@ -85,6 +92,7 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
         {
             ["Repositorio"] = c?.Repositorio,
             ["Token"] = null,
+            ["Direccion"] = c?.Url,
             ["EstadoToken"] = c is null || !c.TokenGuardado ? "No" : c.Token is null ? "No se puede leer: escríbelo de nuevo" : "Sí",
             ["Enlace"] = c?.Enlace ?? "Se crea al guardar el repositorio.",
             ["UltimaPublicacion"] = c?.UltimaPublicacion is DateTime u
@@ -101,6 +109,8 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
         if (repo is not null && token is null && r.Texto("EstadoToken") != "Sí")
             errores.Add(new("Token", "Falta el token de GitHub: créalo en github.com › Settings › Developer settings (haz clic en la etiqueta para ver cómo)."));
         if (repo is null && token is not null) errores.Add(new("Repositorio", "Falta el repositorio al que da acceso el token."));
+        if (r.Texto("Direccion")?.Trim() is { Length: > 0 } dir && !(Uri.TryCreate(dir, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Query.Length == 0 && u.Fragment.Length == 0))
+            errores.Add(new("Direccion", $"«{dir}» no es una dirección web válida: escríbela completa, con https:// y sin la clave (por ejemplo https://mayoradeyco.dinamica.tech/)."));
         if (token is not null && token.Any(char.IsWhiteSpace)) errores.Add(new("Token", "El token no lleva espacios: cópialo de nuevo de GitHub."));
         return errores;
     }
@@ -110,13 +120,16 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
         var sociedad = c.Trabajo.IdSociedad;
         var repo = r.Texto("Repositorio")?.Trim();
         var token = (r["Token"] as string)?.Trim();
+        var direccion = r.Texto("Direccion")?.Trim() is { Length: > 0 } d ? (d.EndsWith('/') ? d : d + "/") : null;
         await bd.EnTransaccionAsync(async s =>
         {
             await ServicioMayorWeb.AsegurarFilaAsync(s, sociedad);
             var anterior = (await s.EscalarAsync($"SELECT Repositorio FROM {Tabla} WHERE IdSociedad = ?", sociedad))?.ToString()?.Trim();
             await s.EjecutarAsync($"UPDATE {Tabla} SET Repositorio = ? WHERE IdSociedad = ?", repo, sociedad);
-            // Con otro repositorio, la dirección de la página cambia: se olvida la que dio GitHub hasta la próxima publicación.
-            if (!string.Equals(anterior, repo, StringComparison.OrdinalIgnoreCase)) await s.EjecutarAsync($"UPDATE {Tabla} SET UrlPagina = Null WHERE IdSociedad = ?", sociedad);
+            // La dirección escrita; con otro repositorio y la misma dirección, se olvida la que dio GitHub hasta la próxima publicación.
+            var direccionAnterior = (await s.EscalarAsync($"SELECT UrlPagina FROM {Tabla} WHERE IdSociedad = ?", sociedad))?.ToString()?.Trim();
+            if (!string.Equals(anterior, repo, StringComparison.OrdinalIgnoreCase) && string.Equals(direccionAnterior, direccion, StringComparison.OrdinalIgnoreCase)) direccion = null;
+            await s.EjecutarAsync($"UPDATE {Tabla} SET UrlPagina = ? WHERE IdSociedad = ?", direccion, sociedad);
             // Sin repositorio no se guarda ningún token; con uno nuevo, sustituye al anterior; vacío, se conserva.
             if (repo is null) await s.EjecutarAsync($"UPDATE {Tabla} SET TokenProtegido = Null WHERE IdSociedad = ?", sociedad);
             else if (!string.IsNullOrEmpty(token)) await s.EjecutarAsync($"UPDATE {Tabla} SET TokenProtegido = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(token), sociedad);

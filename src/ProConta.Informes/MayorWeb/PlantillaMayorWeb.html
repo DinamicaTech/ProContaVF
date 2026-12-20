@@ -45,7 +45,10 @@ label.f{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:va
 #ctas .tools{padding:9px 12px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:7px}
 #ctas .tools input[type=search]{width:100%}
 .lst{overflow:auto;flex:1;min-height:0}
-.grp{font:600 11.5px var(--f-mono);color:var(--mut);padding:8px 12px 3px;letter-spacing:.04em;position:sticky;top:0;background:var(--card)}
+.grp{display:flex;gap:6px;align-items:center;width:100%;text-align:left;font:600 12px var(--f-mono);color:var(--blue);padding:6px 12px;letter-spacing:.03em;position:sticky;top:0;z-index:1;background:var(--blueb);border:0;border-bottom:1px solid #C9D8EA;cursor:pointer}
+.grp:hover{background:#D5E3F2}
+.grp .fl{width:12px;flex:none;font-family:var(--f-ui)}
+.grp .gn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cta{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:8px;padding:5px 12px;cursor:pointer;border-left:3px solid transparent;font-size:13px;width:100%;text-align:left;border-top:0;border-right:0;border-bottom:1px solid var(--ln2);background:none}
 .cta:hover{background:var(--bg2)}
 .cta[aria-current=true]{background:var(--sel);border-left-color:var(--or2)}
@@ -68,6 +71,10 @@ table{border-collapse:collapse;width:100%;font-size:13px}
 th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;background:var(--card);position:sticky;top:0;z-index:1}
 td{padding:5px 9px;border-bottom:1px solid var(--ln2);white-space:nowrap}
 td.w{white-space:normal;min-width:220px}
+/* el mayor no crece al cambiar de cuenta: columnas fijas y textos largos recortados (completos al pasar el ratón) */
+#tMay{table-layout:fixed;min-width:760px}
+#tMay td{overflow:hidden;text-overflow:ellipsis}
+#tMay td.w{white-space:nowrap;min-width:0}
 tbody tr.r{cursor:pointer}
 tbody tr.r:hover td{background:var(--bg2)}
 tbody tr.on td{background:var(--sel)}
@@ -80,7 +87,7 @@ tr.mes td{background:var(--bg2);color:var(--mut);font-size:12px}
 .pill.a{background:var(--ambb);color:var(--amb)}.pill.g{background:var(--greyb);color:var(--grey)}
 .empty{padding:28px 14px;color:var(--mut);text-align:center}
 /* asiento */
-#as{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgba(20,33,58,.18);display:flex;flex-direction:column;z-index:20}
+#as{position:fixed;top:0;right:0;bottom:0;width:min(900px,100%);background:var(--card);border-left:1px solid var(--ln);box-shadow:-12px 0 32px rgba(20,33,58,.18);display:flex;flex-direction:column;z-index:20}
 #as header{padding:12px 16px;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:flex-start}
 #as h2{font:600 17px var(--f-disp);margin:0}
 #as .meta{color:var(--mut);font-size:12.5px;margin-top:2px}
@@ -186,7 +193,8 @@ const $=i=>document.getElementById(i);
 const TIPOS=['','Apertura','Regularización','Cierre','Rectificación'];
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const mesN=m=>MESES[m-1];
-let NOM={},EJ={},CTAS=[],ej=0,cta='',vista='mayor',sel=null,conCierre=false,cache=null;
+let NOM={},EJ={},CTAS=[],ej=0,cta='',vista='mayor',sel=null,conCierre=false,cache=null,paso=0;
+const plegadas=new Set();
 
 // ---------- descifrado ----------
 async function descifrar(clave){
@@ -227,14 +235,17 @@ function ASI(){if(!cache||cache.ej!==ej||cache.cc!==conCierre)cache={ej,cc:conCi
 const apuntes=()=>ASI().flatMap(a=>a.l.map((l,i)=>({a,l,i})));
 function saldos(){const s={};for(const a of ASI())for(const l of a.l){const x=s[l.c]||(s[l.c]={d:0,h:0,n:0});x.d+=l.d;x.h+=l.h;x.n++}return s}
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
-const pillTipo=a=>TIPOS[a.tipo]?` <span class="pill${a.tipo===2||a.tipo===3?' a':''}">${TIPOS[a.tipo]}</span>`:'';
+const pillTipo=a=>TIPOS[a.tipo]?`<span class="pill${a.tipo===2||a.tipo===3?' a':''}">${TIPOS[a.tipo]}</span> `:'';
 
 // ---------- cuentas ----------
 function pintaCtas(){
+  // Cada cuenta de 3 cifras es una cabecera que pliega o despliega sus subcuentas; al buscar se ven todas las que coinciden.
   const s=saldos(),q=$('qCta').value.trim().toLowerCase(),solo=$('soloMov').checked;let h='',g='';
   for(const [c,n] of CTAS){
     const x=s[c];if(solo&&!x)continue;if(q&&!(c.startsWith(q)||n.toLowerCase().includes(q)))continue;
-    const k=c.slice(0,3);if(k!==g){g=k;h+=`<div class="grp">${k} · ${esc(nom(k))}</div>`}
+    const k=c.slice(0,3),abierta=q||!plegadas.has(k);
+    if(k!==g){g=k;h+=`<button type="button" class="grp" data-g="${k}" aria-expanded="${!!abierta}" title="${abierta?'Oculta':'Muestra'} las subcuentas de la ${k}"><span class="fl">${abierta?'▾':'▸'}</span><span class="gn">${k} · ${esc(nom(k))}</span></button>`}
+    if(!abierta)continue;
     const sal=x?x.d-x.h:0;
     h+=`<button type="button" class="cta" data-c="${c}" aria-current="${c===cta}" title="Ver el mayor de ${esc(c+' '+n)}"><span class="c">${c}</span><span class="n">${esc(n)}</span><span class="s ${cls(sal)}">${eur(sal)}</span></button>`;
   }
@@ -251,19 +262,21 @@ function filasMayor(){
   const vis=q?f.filter(x=>(x.l.t+' '+x.l.doc+' '+x.a.n+' '+eur(x.l.d||x.l.h)).toLowerCase().includes(q)):f;
   return{ini,f,vis,de,ha,q};
 }
+function contraTxt(a,i){const o=a.l.filter((_,j)=>j!==i);return o.length===1?o[0].c+' '+nom(o[0].c):''}
 function contra(a,i){const o=a.l.filter((_,j)=>j!==i);if(!o.length)return '';if(o.length===1)return `<button class="lk" data-go="${o[0].c}" title="Ver el mayor de ${esc(nom(o[0].c))}">${o[0].c}</button> <span class="cn">${esc(nom(o[0].c))}</span>`;return `<span class="pill g" title="${esc(o.map(l=>l.c+' '+nom(l.c)).join(' · '))}">Varias (${o.length})</span>`}
 function pintaMayor(){
   if(!cta){$('cab').innerHTML='';$('tMay').innerHTML='<tbody><tr><td class="empty">El ejercicio no tiene apuntes.</td></tr></tbody>';return}
   const {ini,f,vis,q}=filasMayor(),d=f.reduce((t,x)=>t+x.l.d,0),h=f.reduce((t,x)=>t+x.l.h,0),fin=ini+d-h;
-  $('cab').innerHTML=`<h1><small>${cta} · ${esc(nom(cta.slice(0,3)))}</small>${esc(nom(cta))}</h1>
+  const atras=paso>0?`<button class="btn" type="button" id="bVolver" title="Vuelve a la subcuenta que estabas viendo (también con Atrás del navegador)">‹ Volver</button>`:'';
+  $('cab').innerHTML=`${atras}<h1><small>${cta} · ${esc(nom(cta.slice(0,3)))}</small>${esc(nom(cta))}</h1>
    <span class="kpi"><span>Saldo inicial</span><b class="${cls(ini)}">${eur(ini)}</b></span><span class="kpi"><span>Debe</span><b>${eur(d)}</b></span>
    <span class="kpi"><span>Haber</span><b>${eur(h)}</b></span><span class="kpi big"><span>Saldo final</span><b class="${cls(fin)}">${eur(fin)}</b></span>`;
-  let t='<thead><tr><th>Fecha</th><th>Asiento</th><th>Concepto</th><th>Documento</th><th>Contrapartida</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr></thead><tbody>';
+  let t='<colgroup><col style="width:98px"><col style="width:70px"><col><col style="width:100px"><col style="width:26%"><col style="width:96px"><col style="width:96px"><col style="width:104px"></colgroup><thead><tr><th>Fecha</th><th>Asiento</th><th>Concepto</th><th>Documento</th><th>Contrapartida</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr></thead><tbody>';
   if(!q)t+=`<tr class="ini"><td colspan="7">Saldo anterior al periodo</td><td class="num ${cls(ini)}">${eur(ini)}</td></tr>`;
   let mes='';
   for(const x of vis){
     const m=x.a.f.slice(0,7);if(!q&&m!==mes){mes=m;t+=`<tr class="mes"><td colspan="8">${mesN(+m.slice(5))} de ${m.slice(0,4)}</td></tr>`}
-    t+=`<tr class="r${sel===x.a.n?' on':''}" data-a="${x.a.n}" tabindex="0" title="Ver el asiento ${x.a.n} completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td class="w">${esc(x.l.t)}${pillTipo(x.a)}</td><td class="mono">${esc(x.l.doc)}</td><td>${contra(x.a,x.i)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td><td class="num ${cls(x.s)}">${eur(x.s)}</td></tr>`}
+    t+=`<tr class="r${sel===x.a.n?' on':''}" data-a="${x.a.n}" tabindex="0" title="Ver el asiento ${x.a.n} completo"><td class="mono">${fec(x.a.f)}</td><td class="mono">${x.a.n}</td><td class="w" title="${esc(x.l.t)}">${pillTipo(x.a)}${esc(x.l.t)}</td><td class="mono" title="${esc(x.l.doc)}">${esc(x.l.doc)}</td><td title="${esc(contraTxt(x.a,x.i))}">${contra(x.a,x.i)}</td><td class="num">${eurz(x.l.d)}</td><td class="num">${eurz(x.l.h)}</td><td class="num ${cls(x.s)}">${eur(x.s)}</td></tr>`}
   if(!vis.length)t+=`<tr><td colspan="8" class="empty">${f.length?'Ningún apunte coincide con el filtro. Borra el texto para ver los '+f.length+' del periodo.':'La cuenta no tiene apuntes en estas fechas.'}</td></tr>`;
   else t+=`<tr class="tot"><td colspan="5">${q?vis.length+' apuntes que coinciden':'Totales del periodo · '+f.length+' apuntes'}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.d,0))}</td><td class="num">${eur(vis.reduce((s,x)=>s+x.l.h,0))}</td><td class="num ${q?'':cls(fin)}">${q?'':eur(fin)}</td></tr>`;
   $('tMay').innerHTML=t+'</tbody>';
@@ -308,9 +321,16 @@ function pinta(){
   $('vMayor').hidden=vista!=='mayor';$('vSumas').hidden=vista!=='sumas';$('vBuscar').hidden=vista!=='buscar';
   if(vista==='mayor'){pintaCtas();pintaMayor()}else if(vista==='sumas')pintaSumas();else pintaBuscar();
 }
-function irACuenta(c){cta=c;vista='mayor';$('qMay').value='';pinta();const e=document.querySelector('.cta[aria-current=true]');if(e)e.scrollIntoView({block:'nearest'})}
+// Cada salto de cuenta se apunta en el historial del navegador (sin cambiar la dirección ni la clave), para volver con «‹ Volver» o con Atrás.
+function irACuenta(c,apuntar=true){
+  if(apuntar&&c!==cta){paso++;history.pushState({c,paso},'')}
+  cta=c;vista='mayor';$('qMay').value='';plegadas.delete(c.slice(0,3));
+  pinta();const e=document.querySelector('.cta[aria-current=true]');if(e)e.scrollIntoView({block:'nearest'})}
+addEventListener('popstate',e=>{const st=e.state;if(!st||!st.c||!EJ[ej])return;paso=st.paso||0;irACuenta(st.c,false)});
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-ej],[data-v],[data-c],[data-go],[data-a],[data-nav],#asX,#veil');if(!t)return;
+  const t=e.target.closest('[data-ej],[data-v],[data-g],[data-c],[data-go],[data-a],[data-nav],#asX,#veil,#bVolver');if(!t)return;
+  if(t.id==='bVolver'){history.back();return}
+  if(t.dataset.g){const k=t.dataset.g;if(!plegadas.delete(k))plegadas.add(k);pintaCtas();return}
   if(t.dataset.ej){ej=+t.dataset.ej;$('fDesde').value='';$('fHasta').value='';cierraAsiento();pinta()}
   else if(t.dataset.v){vista=t.dataset.v;pinta()}
   else if(t.dataset.go){e.stopPropagation();irACuenta(t.dataset.go)}
@@ -333,7 +353,7 @@ $('bPrint').addEventListener('click',()=>window.print());
 // ---------- acceso ----------
 async function abrir(clave,delEnlace){
   $('bAbrir').disabled=true;$('lockTxt').textContent='Abriendo la contabilidad…';
-  try{cargar(await descifrar(clave));$('lock').hidden=true;pinta()}
+  try{cargar(await descifrar(clave));history.replaceState({c:cta,paso:0},'');$('lock').hidden=true;pinta()}
   catch(err){
     $('lockTxt').textContent=!window.crypto?.subtle||!window.DecompressionStream
       ?'Este navegador no puede abrir la página: usa una versión reciente de Chrome, Edge, Firefox o Safari.'

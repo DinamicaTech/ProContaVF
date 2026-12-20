@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Informes.MayorWeb;
@@ -16,6 +17,8 @@ public sealed record PublicacionWeb(string Url, string Commit, bool Publicada);
 /// y un token de acceso limitado a ese repositorio (permisos Contents y Pages de lectura y escritura).
 /// Cada publicación deja la rama con un solo commit sin padres (index.html y .nojekyll) y la fuerza sobre la anterior, para que el repositorio,
 /// que es público, no guarde las versiones anteriores de la contabilidad cifrada.
+/// Si GitHub Pages no está activo y la conexión tiene una dirección propia fuera de github.io, la página la sirve otro servicio conectado al
+/// repositorio (Cloudflare Pages, con el repositorio privado): se sube igual y se espera a que esa dirección sirva la versión nueva.
 /// </summary>
 public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, CancellationToken, Task>? esperar = null)
 {
@@ -30,7 +33,12 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         repositorio?.Split('/') is [var p, var r] && p.Length > 0 && r.Length > 0 && (p + r).All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
     /// <summary>Comprueba que el token entra en el repositorio y puede escribir en él, sin cambiar nada.</summary>
-    public async Task<Resultado<string>> ProbarAsync(string repositorio, string token, CancellationToken cancelacion = default)
+    /// <summary>¿La dirección es de un servicio que no es GitHub Pages (https y fuera de github.io)?</summary>
+    public static bool DireccionExterna(string? direccion) =>
+        Uri.TryCreate(direccion, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps
+        && !u.Host.EndsWith(".github.io", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<Resultado<string>> ProbarAsync(string repositorio, string token, string? direccion = null, CancellationToken cancelacion = default)
     {
         var repo = await PedirAsync(HttpMethod.Get, $"/repos/{repositorio}", token, null, repositorio, cancelacion);
         if (!repo.EsCorrecto) return Resultado<string>.Fallo(repo.Errores);
@@ -42,12 +50,14 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         if (!pages.EsCorrecto) return Resultado<string>.Fallo(pages.Errores);
         var url = pages.Valor.Json?["html_url"]?.GetValue<string>();
         return Resultado<string>.Correcto($"Conexión correcta: el token entra en {repositorio} ({(privado ? "privado" : "público")}) y puede escribir. " +
-            (url is null ? "GitHub Pages aún no está activado: lo activará la primera publicación." : $"La página se publica en {url}.") + " No se ha cambiado nada.");
+            (url is not null ? $"La página se publica con GitHub Pages en {url}."
+                : DireccionExterna(direccion) ? $"GitHub Pages no está activo: la página la publica el servicio conectado al repositorio en {direccion}."
+                : "GitHub Pages aún no está activado: lo activará la primera publicación.") + " No se ha cambiado nada.");
     }
 
     /// <summary>Sube la página, activa GitHub Pages si hace falta y espera a que la sirva (hasta <see cref="EsperaMaxima"/>).</summary>
     public async Task<Resultado<PublicacionWeb>> PublicarAsync(string repositorio, string token, string html, string mensaje,
-        IProgress<string>? progreso = null, CancellationToken cancelacion = default)
+        IProgress<string>? progreso = null, CancellationToken cancelacion = default, string? direccion = null)
     {
         var repo = await PedirAsync(HttpMethod.Get, $"/repos/{repositorio}", token, null, repositorio, cancelacion);
         if (!repo.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(repo.Errores);
@@ -70,6 +80,7 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         var pages = await PedirAsync(HttpMethod.Get, $"/repos/{repositorio}/pages", token, null, repositorio, cancelacion, HttpStatusCode.NotFound);
         if (!pages.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(pages.Errores);
         var dominio = pages.Valor.Json?["cname"]?.GetValue<string>() is { Length: > 0 } d ? d.Trim() : null;
+        var externa = pages.Valor.Json is null && DireccionExterna(direccion);
 
         progreso?.Report("Subiendo la página a GitHub…");
         var blob = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/blobs", token,
@@ -97,6 +108,8 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         var forzar = await PedirAsync(HttpMethod.Patch, $"/repos/{repositorio}/git/refs/heads/{rama}", token,
             new JsonObject { ["sha"] = sha, ["force"] = true }, repositorio, cancelacion);
         if (!forzar.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(forzar.Errores);
+
+        if (externa) return await EsperarDireccionAsync(direccion!, sha, html, repositorio, progreso, cancelacion);
 
         // GitHub Pages: se activa sobre la raíz de la rama la primera vez.
         var url = pages.Valor.Json?["html_url"]?.GetValue<string>();
@@ -133,6 +146,34 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
                         j["error"]?["message"]?.GetValue<string>() ?? "GitHub Pages ha dado un error al publicar.",
                         "Vuelve a publicar dentro de unos minutos; si se repite, mira en GitHub › el repositorio › Actions qué dice la publicación."));
             }
+            if (DateTime.UtcNow >= limite) return Resultado<PublicacionWeb>.Correcto(new PublicacionWeb(url, sha, false));
+            await _esperar(TimeSpan.FromSeconds(5), cancelacion);
+        }
+    }
+
+    /// <summary>
+    /// Publicación por otro servicio (Cloudflare Pages): espera a que la dirección sirva esta versión, reconocida por un trozo de su bloque cifrado,
+    /// que cambia en cada publicación. La petición va sin el token de GitHub.
+    /// </summary>
+    private async Task<Resultado<PublicacionWeb>> EsperarDireccionAsync(string direccion, string sha, string html, string repositorio,
+        IProgress<string>? progreso, CancellationToken cancelacion)
+    {
+        var url = direccion.EndsWith('/') ? direccion : direccion + "/";
+        var m = Regex.Match(html, @"<script id=""datos""[^>]*>\s*([A-Za-z0-9+/=]{16,})");
+        var marca = m.Success ? m.Groups[1].Value[..Math.Min(64, m.Groups[1].Value.Length)] : html;
+        progreso?.Report($"Esperando a que {new Uri(url).Host} publique la página…");
+        var limite = DateTime.UtcNow + EsperaMaxima;
+        while (true)
+        {
+            try
+            {
+                using var peticion = new HttpRequestMessage(HttpMethod.Get, $"{url}?v={sha[..Math.Min(7, sha.Length)]}");
+                peticion.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+                using var respuesta = await http.SendAsync(peticion, cancelacion);
+                if (respuesta.IsSuccessStatusCode && (await respuesta.Content.ReadAsStringAsync(cancelacion)).Contains(marca, StringComparison.Ordinal))
+                    return Resultado<PublicacionWeb>.Correcto(new PublicacionWeb(url, sha, true));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancelacion.IsCancellationRequested) { }
             if (DateTime.UtcNow >= limite) return Resultado<PublicacionWeb>.Correcto(new PublicacionWeb(url, sha, false));
             await _esperar(TimeSpan.FromSeconds(5), cancelacion);
         }
@@ -185,9 +226,9 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
 
     private static Error SinPermiso(string repositorio, string que, string? detalle = null) =>
         new("GitHubPages.SinPermiso", $"El token entra en GitHub pero no le deja {que}.", repositorio,
-            "Al crear el token no se le dio ese permiso, o en el plan gratuito de GitHub el repositorio es privado (GitHub Pages pide que sea público).",
+            "Al crear el token no se le dio ese permiso, o el repositorio es privado en el plan gratuito de GitHub (GitHub Pages pide que sea público).",
             "En GitHub › Settings › Developer settings › Personal access tokens, edita el token y pon «Contents» y «Pages» en «Read and write»; " +
-            "si el repositorio es privado, hazlo público en su Settings (solo contiene la página cifrada).", detalle);
+            "si el repositorio es privado, hazlo público o publica con Cloudflare Pages poniendo su dirección en «Dirección de la página».", detalle);
 
     private static string MensajeGitHub(string texto)
     {

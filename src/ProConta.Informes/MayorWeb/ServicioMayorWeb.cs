@@ -11,7 +11,10 @@ namespace ProConta.Informes.MayorWeb;
 public sealed record ConexionGitHubPages(string? Repositorio, string? Token, bool TokenGuardado, string? Clave, string? Url,
     DateTime? UltimaPublicacion, string? OperadorUltimaPublicacion, string? ResumenUltimaPublicacion)
 {
-    /// <summary>Dirección de la página: la que dio GitHub en la última publicación o, antes, la que le corresponde al repositorio.</summary>
+    /// <summary>
+    /// Dirección de la página: la escrita en la conexión o la que dio GitHub en la última publicación o, si no hay, la que le corresponde al repositorio
+    /// en GitHub Pages. Fuera de github.io y sin GitHub Pages activo, la página la publica otro servicio (Cloudflare Pages).
+    /// </summary>
     public string? Direccion => Url ?? (Repositorio?.Split('/') is [var p, var r] ? $"https://{p.ToLowerInvariant()}.github.io/{r}/" : null);
 
     /// <summary>El enlace completo para la gestoría: la dirección con la clave tras «#».</summary>
@@ -22,7 +25,7 @@ public sealed record ConexionGitHubPages(string? Repositorio, string? Token, boo
 public sealed record ResultadoPublicacionMayorWeb(string Enlace, string Url, bool Publicada, int Asientos, IReadOnlyList<int> Ejercicios)
 {
     public string Texto => string.Create(CultureInfo.InvariantCulture,
-        $"{string.Join(" y ", Ejercicios)} · {Asientos} asientos{(Publicada ? "" : " · GitHub aún estaba publicando")}");
+        $"{string.Join(" y ", Ejercicios)} · {Asientos} asientos{(Publicada ? "" : " · aún se estaba publicando")}");
 }
 
 /// <summary>
@@ -58,8 +61,9 @@ public sealed class ServicioMayorWeb(IBaseDatos bd, PublicadorGitHubPages public
 
     public async Task<Resultado<string>> ProbarAsync(string idSociedad, CancellationToken cancelacion = default)
     {
-        var cred = Credenciales(await ConexionAsync(idSociedad));
-        return cred.EsCorrecto ? await publicador.ProbarAsync(cred.Valor.Repositorio, cred.Valor.Token, cancelacion) : Resultado<string>.Fallo(cred.Errores);
+        var conexion = await ConexionAsync(idSociedad);
+        var cred = Credenciales(conexion);
+        return cred.EsCorrecto ? await publicador.ProbarAsync(cred.Valor.Repositorio, cred.Valor.Token, conexion!.Url, cancelacion) : Resultado<string>.Fallo(cred.Errores);
     }
 
     /// <summary>Pone una clave nueva: el enlace anterior deja de servir en cuanto se vuelva a publicar.</summary>
@@ -97,7 +101,7 @@ public sealed class ServicioMayorWeb(IBaseDatos bd, PublicadorGitHubPages public
         var asientos = datos.Ejercicios.Sum(e => e.Asientos.Count);
         var anios = datos.Ejercicios.Select(e => e.Anio).ToList();
         var r = await publicador.PublicarAsync(cred.Valor.Repositorio, cred.Valor.Token, html,
-            string.Create(CultureInfo.InvariantCulture, $"Mayor {string.Join(" y ", anios)} a {datos.Generado:dd/MM/yyyy HH:mm}"), progreso, cancelacion);
+            string.Create(CultureInfo.InvariantCulture, $"Mayor {string.Join(" y ", anios)} a {datos.Generado:dd/MM/yyyy HH:mm}"), progreso, cancelacion, conexion.Url);
         if (!r.EsCorrecto) return Resultado<ResultadoPublicacionMayorWeb>.Fallo(r.Errores);
         var resultado = new ResultadoPublicacionMayorWeb(EnlaceCon(r.Valor.Url, clave), r.Valor.Url, r.Valor.Publicada, asientos, anios);
         await bd.EjecutarAsync(s => s.EjecutarAsync(
