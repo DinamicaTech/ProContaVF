@@ -71,6 +71,8 @@
       <MenuItem InputGestureText="{pc:Tecla LineasN43.ConciliarDevueltas}" Header="{Binding AccionConciliarDevueltas.Texto}" Command="{Binding AccionConciliarDevueltas.Comando}" ToolTip="{Binding AccionConciliarDevueltas.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.DeshacerExplosion}" Header="{Binding AccionDeshacerExplosion.Texto}" Command="{Binding AccionDeshacerExplosion.Comando}" ToolTip="{Binding AccionDeshacerExplosion.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.PagoDividendos}" Header="{Binding AccionPagoDividendos.Texto}" Command="{Binding AccionPagoDividendos.Comando}" ToolTip="{Binding AccionPagoDividendos.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Dividir}" Header="{Binding AccionDividir.Texto}" Command="{Binding AccionDividir.Comando}" ToolTip="{Binding AccionDividir.Ayuda}" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.DeshacerDivision}" Header="{Binding AccionDeshacerDivision.Texto}" Command="{Binding AccionDeshacerDivision.Comando}" ToolTip="{Binding AccionDeshacerDivision.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.Activo}" Header="{Binding AccionActivo.Texto}" Command="{Binding AccionActivo.Comando}" ToolTip="{Binding AccionActivo.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.QuitarCobroPlataforma}" Header="{Binding AccionQuitarCobroPlataforma.Texto}" Command="{Binding AccionQuitarCobroPlataforma.Comando}" ToolTip="{Binding AccionQuitarCobroPlataforma.Ayuda}"
                 Visibility="{Binding HayPlataformas, Converter={StaticResource Visible}}" />
@@ -100,6 +102,8 @@
     <pc:Atajo Id="LineasN43.ConciliarDevueltas" Command="{Binding AccionConciliarDevueltas.Comando}" />
     <pc:Atajo Id="LineasN43.DeshacerExplosion" Command="{Binding AccionDeshacerExplosion.Comando}" />
     <pc:Atajo Id="LineasN43.PagoDividendos" Command="{Binding AccionPagoDividendos.Comando}" />
+    <pc:Atajo Id="LineasN43.Dividir" Command="{Binding AccionDividir.Comando}" />
+    <pc:Atajo Id="LineasN43.DeshacerDivision" Command="{Binding AccionDeshacerDivision.Comando}" />
     <pc:Atajo Id="LineasN43.Activo" Command="{Binding AccionActivo.Comando}" />
     <pc:Atajo Id="LineasN43.QuitarCobroPlataforma" Command="{Binding AccionQuitarCobroPlataforma.Comando}" />
     <pc:Atajo Id="LineasN43.VerAsiento" Command="{Binding AccionVerAsiento.Comando}" />

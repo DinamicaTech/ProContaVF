@@ -7,7 +7,7 @@ namespace ProConta.Norma43.Bancos;
 
 /// <summary>
 /// Parámetros y tablas › Cobros y pagos › «Cuentas bancarias» (norma43/bancos 2026-12-05 19:19): alta, cambio y baja de las cuentas
-/// bancarias de la empresa de trabajo con su 572 y su 555 de pendientes. «Editar cuenta…» de la pantalla Bancos abre aquí la ficha de la
+/// bancarias de la empresa de trabajo con su 572, su 555 de pendientes y su 555 de divisiones (norma43/dividir-linea). «Editar cuenta…» de la pantalla Bancos abre aquí la ficha de la
 /// cuenta elegida. Se encuentra también como «bancos» y «bancarias» (requisito del propietario).
 /// </summary>
 public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias servicio) : ProveedorBase
@@ -23,7 +23,7 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override string NombreRegistro => "cuenta bancaria";
     public override IReadOnlyList<string> Sinonimos =>
-        ["bancos", "banco", "bancarias", "cuenta bancaria", "cuentas bancarias", "iban", "ccc", "572", "555", "pendientes", "norma 43", "n43", "tesoreria"];
+        ["bancos", "banco", "bancarias", "cuenta bancaria", "cuentas bancarias", "iban", "ccc", "572", "555", "pendientes", "divisiones", "norma 43", "n43", "tesoreria"];
 
     public override IReadOnlyList<GrupoCampos> Grupos =>
     [
@@ -52,7 +52,7 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
 
         new("Cuenta572", "572 del banco", TipoCampo.Cuenta) { Grupo = "contable", Longitud = 20, Ancho = "s", GruposCuenta = ["572"], Sinonimos = ["572", "subcuenta", "cuenta contable", "banco"],
             Ayuda = "Subcuenta del banco en el ejercicio de trabajo (grupo 57): la que llevan los apuntes de banco de la conciliación y con la que Bancos calcula el saldo contable. " +
-                "Cada cuenta activa necesita la suya. Las cuentas ficticias de remesas y devoluciones llevan aquí su 555. " +
+                "Cada cuenta activa necesita la suya. Las cuentas ficticias de remesas, devoluciones y divisiones llevan aquí su 555. " +
                 "Se guarda su identidad contable, así vale en los demás ejercicios aunque cambie el código." },
         new("Nombre572", "Nombre de la 572") { Grupo = "contable", SoloLectura = true, Ancho = "l",
             Ayuda = "Nombre de la 572 en el ejercicio de trabajo, para comprobar que es la buena. Se rellena solo." },
@@ -62,6 +62,12 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
                 "Vacía: esos movimientos no se pueden aparcar." },
         new("Nombre555", "Nombre de la 555") { Grupo = "contable", SoloLectura = true, Ancho = "l",
             Ayuda = "Nombre de la 555 en el ejercicio de trabajo. Se rellena solo." },
+        new("Cuenta555Divisiones", "555 de divisiones", TipoCampo.Cuenta) { Grupo = "contable", Longitud = 20, Ancho = "s", NuevaFila = true, GruposCuenta = ["555"],
+            Sinonimos = ["555", "divisiones", "dividir", "split", "partes"],
+            Ayuda = "Subcuenta (grupo 55) a la que va un movimiento de este banco cuando lo divides en partes con «Dividir línea…» en Líneas N43; cada parte va de ella a su cuenta " +
+                "y, contabilizadas todas, queda a cero. Vacía: se crea sola (la siguiente 555 libre) la primera vez que divides un movimiento del banco." },
+        new("Nombre555Divisiones", "Nombre de la 555 de divisiones") { Grupo = "contable", SoloLectura = true, Ancho = "l",
+            Ayuda = "Nombre de la 555 de divisiones en el ejercicio de trabajo. Se rellena solo." },
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas =>
@@ -85,8 +91,8 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
     internal static RegistroMantenimiento AsRegistro(FichaCuentaBancaria x)
     {
         // Sin IBAN guardado (las cuentas del ERP no lo traen), se propone el calculado con la entidad, la oficina y la cuenta; se guarda al guardar la ficha.
-        // Las ficticias de remesas y devoluciones no son cuentas reales: no se les propone IBAN.
-        var ficticia = x.Cuenta.Trim() is Remesas.ServicioRemesasN43.CuentaRemesas or Remesas.ServicioRemesasN43.CuentaDevueltos;
+        // Las ficticias de remesas, devoluciones y divisiones no son cuentas reales: no se les propone IBAN.
+        var ficticia = Remesas.ServicioRemesasN43.EsCuentaFicticia(x.Cuenta);
         var iban = x.Iban ?? (ficticia ? null : ProConta.Norma43.Cuaderno43.LectorCuaderno43.Iban(x.Entidad.Trim(), x.Oficina.Trim(), x.Cuenta.Trim()));
         var r = new RegistroMantenimiento(x.IdCuentaBancaria, new Dictionary<string, object?>
         {
@@ -98,7 +104,9 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
             ["Nombre572"] = x.Codigo572 is null ? null : x.Cuenta572EnEjercicio ? x.Nombre572 : $"{x.Nombre572} (no existe en este ejercicio)",
             ["Cuenta555"] = x.Codigo555, ["_Cuenta555Original"] = x.Codigo555, ["_Identidad555"] = x.IdIdentidad555,
             ["Nombre555"] = x.Codigo555 is null ? null : x.Cuenta555EnEjercicio ? x.Nombre555 : $"{x.Nombre555} (no existe en este ejercicio)",
-            ["_572EnEjercicio"] = x.Cuenta572EnEjercicio, ["_555EnEjercicio"] = x.Cuenta555EnEjercicio,
+            ["Cuenta555Divisiones"] = x.CodigoDivisiones, ["_Cuenta555DivisionesOriginal"] = x.CodigoDivisiones, ["_Identidad555Divisiones"] = x.IdIdentidadDivisiones,
+            ["Nombre555Divisiones"] = x.CodigoDivisiones is null ? null : x.CuentaDivisionesEnEjercicio ? x.NombreDivisiones : $"{x.NombreDivisiones} (no existe en este ejercicio)",
+            ["_572EnEjercicio"] = x.Cuenta572EnEjercicio, ["_555EnEjercicio"] = x.Cuenta555EnEjercicio, ["_555DivisionesEnEjercicio"] = x.CuentaDivisionesEnEjercicio,
         });
         if (x.Extractos > 0)
             foreach (var c in CamposCcc)
@@ -114,7 +122,10 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
     {
         var id = r.EsNuevo ? (int?)null : Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture);
         var datos = new DatosCuentaBancaria(id, r.Texto("Nombre"), r.Texto("Iban"), r.Texto("Entidad"), r.Texto("Oficina"), r.Texto("Cuenta"), r.Texto("Divisa"),
-            r.Logico("Activa"), r.Texto("Cuenta572"), r.Texto("Cuenta555"), Conservar(r, "Cuenta572"), Conservar(r, "Cuenta555"));
+            r.Logico("Activa"), r.Texto("Cuenta572"), r.Texto("Cuenta555"), Conservar(r, "Cuenta572"), Conservar(r, "Cuenta555"))
+        {
+            GuardarDivisiones = true, Cuenta555Divisiones = r.Texto("Cuenta555Divisiones"), Conservar555Divisiones = Conservar(r, "Cuenta555Divisiones"),
+        };
         var g = await servicio.GuardarAsync(datos, contexto.Trabajo);
         if (!g.EsCorrecto) return Resultado<RegistroMantenimiento>.Fallo(g.Errores);
         var ficha = await servicio.FichaAsync(contexto.Trabajo, g.Valor);

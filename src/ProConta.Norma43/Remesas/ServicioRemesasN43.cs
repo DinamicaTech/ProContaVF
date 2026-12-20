@@ -313,6 +313,9 @@ public sealed partial class ServicioRemesasN43
             if (l.IdExtractoDesglose is int idExtracto)
             {
                 var hijas = await s.ConsultarAsync("SELECT IdLineaExtractoBancario FROM LineasExtractoBancario WHERE IdExtractoBancario = ?", f => f.Entero("IdLineaExtractoBancario"), idExtracto);
+                if (await s.EscalarAsync("SELECT lo.Formato FROM ExtractosBancarios AS e INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+                        "WHERE e.IdExtractoBancario = ?", idExtracto) is string formato && formato == FormatoDivision)
+                    return await DeshacerDivisionAsync(s, l, idExtracto, hijas, actor);
                 var lista = ConsultaLineasN43.Lista(hijas.DefaultIfEmpty(-1));
                 var contabilizadas = Convert.ToInt32(await s.EscalarAsync($"SELECT COUNT(*) FROM ContabilizacionesLineaExtracto WHERE IdLineaExtractoBancario IN ({lista})"), CultureInfo.InvariantCulture);
                 if (contabilizadas > 0)
@@ -542,8 +545,11 @@ public sealed partial class ServicioRemesasN43
                 $"(Recibo de la factura {r.Factura.Numero}, {que.ToLowerInvariant()} de la línea {l.Id})", r.Importe, r.Identidad)).ToList());
     }
 
-    /// <summary>Una línea de un extracto ficticio: documento, concepto, texto original, importe y la cuenta (identidad) a la que va.</summary>
-    private sealed record LineaDesglose(string? Documento, string Concepto, string TextoOriginal, decimal Importe, int Identidad);
+    /// <summary>
+    /// Una línea de un extracto ficticio: documento, concepto, texto original, importe, la cuenta (identidad) a la que va (null: sin cuenta, como las
+    /// partes de una división) y sus notas.
+    /// </summary>
+    private sealed record LineaDesglose(string? Documento, string Concepto, string TextoOriginal, decimal Importe, int? Identidad, string? Notas = null);
 
     /// <summary>
     /// Lote (con su <paramref name="formato"/>), extracto ficticio en la cuenta <paramref name="idCuenta"/> enlazado con la línea de origen y una línea por
@@ -585,12 +591,12 @@ public sealed partial class ServicioRemesasN43
             var d = lineas[i];
             await s.EjecutarAsync(
                 "INSERT INTO LineasExtractoBancario (IdExtractoBancario, OrdinalMovimiento, NumeroLineaFisica, OficinaOrigen, FechaOperacion, FechaValor, ConceptoComun, ConceptoPropio, " +
-                "Sentido, Importe, Documento, Referencia1, Referencia2, ConceptoCompleto, EntidadOficinaDestino, TextoOriginal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "Sentido, Importe, Documento, Referencia1, Referencia2, ConceptoCompleto, EntidadOficinaDestino, TextoOriginal, Notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 idExtracto, i + 1, i + 1, null, l.FechaOperacion, l.FechaValor, l.ConceptoComun, null, sentido, d.Importe, d.Documento,
                 l.Referencia1 is null ? null : Recortar(l.Referencia1, 12), l.Referencia2 is null ? null : Recortar(l.Referencia2, 16), d.Concepto, null,
-                Recortar(d.TextoOriginal, 80));
+                Recortar(d.TextoOriginal, 80), d.Notas is null ? null : Recortar(d.Notas, ServicioLineasN43.MaximoNotas));
             var id = await s.UltimoIdAsync();
-            await ImputarAsync(s, id, d.Identidad, sentido, d.Importe, origen, d.Concepto);
+            if (d.Identidad is int identidad) await ImputarAsync(s, id, identidad, sentido, d.Importe, origen, d.Concepto);
             ids.Add(id);
         }
         return (idExtracto, ids);
