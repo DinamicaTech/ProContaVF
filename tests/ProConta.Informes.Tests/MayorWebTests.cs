@@ -193,4 +193,24 @@ public sealed class MayorWebTests
         Assert.Equal("https://d.github.io/m/", r.Valor.Url);
         Assert.DoesNotContain(falso.Peticiones, p => p.Ruta.EndsWith("/contents/.nojekyll", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task Con_dominio_propio_en_Pages_sube_tambien_su_CNAME_para_no_perderlo()
+    {
+        var falso = new GitHubFalso((m, ruta, cuerpo) => (m.Method, ruta) switch
+        {
+            ("GET", "/repos/D/m") => (HttpStatusCode.OK, """{"default_branch":"main"}"""),
+            ("GET", "/repos/D/m/git/ref/heads/main") => (HttpStatusCode.OK, """{"object":{"sha":"c0"}}"""),
+            ("GET", "/repos/D/m/pages") => (HttpStatusCode.OK, """{"html_url":"https://mayor.dinamica.tech/","cname":"mayor.dinamica.tech"}"""),
+            ("POST", "/repos/D/m/git/blobs") => (HttpStatusCode.Created, cuerpo!.Contains("mayor.dinamica.tech") ? """{"sha":"bc"}""" : """{"sha":"bx"}"""),
+            ("POST", "/repos/D/m/git/commits") => (HttpStatusCode.Created, """{"sha":"c1"}"""),
+            ("GET", "/repos/D/m/pages/builds/latest") => (HttpStatusCode.OK, """{"status":"built","commit":"c1"}"""),
+            _ => (HttpStatusCode.OK, """{"sha":"t1"}"""),
+        });
+        var r = await new PublicadorGitHubPages(new HttpClient(falso), (_, _) => Task.CompletedTask).PublicarAsync("D/m", "t", "<html/>", "m");
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("https://mayor.dinamica.tech/", r.Valor.Url);
+        var arbol = JsonNode.Parse(falso.Peticiones.Single(p => p.Ruta.EndsWith("/git/trees", StringComparison.Ordinal)).Cuerpo!)!["tree"]!.AsArray();
+        Assert.Contains(arbol, f => f!["path"]!.GetValue<string>() == "CNAME" && f["sha"]!.GetValue<string>() == "bc");
+    }
 }

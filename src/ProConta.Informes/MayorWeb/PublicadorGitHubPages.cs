@@ -65,6 +65,12 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
             if (!inicial.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(inicial.Errores);
         }
 
+        // GitHub Pages: si ya está activo y tiene dominio propio (p. ej. mayor.dinamica.tech, puesto en Settings › Pages), su fichero CNAME va
+        // también en el commit: sin él, al sustituir la rama, GitHub quitaría el dominio.
+        var pages = await PedirAsync(HttpMethod.Get, $"/repos/{repositorio}/pages", token, null, repositorio, cancelacion, HttpStatusCode.NotFound);
+        if (!pages.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(pages.Errores);
+        var dominio = pages.Valor.Json?["cname"]?.GetValue<string>() is { Length: > 0 } d ? d.Trim() : null;
+
         progreso?.Report("Subiendo la página a GitHub…");
         var blob = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/blobs", token,
             new JsonObject { ["content"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(html)), ["encoding"] = "base64" }, repositorio, cancelacion);
@@ -72,12 +78,17 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         var vacio = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/blobs", token,
             new JsonObject { ["content"] = "\n", ["encoding"] = "utf-8" }, repositorio, cancelacion);
         if (!vacio.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(vacio.Errores);
-        var arbol = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/trees", token, new JsonObject
+        var ficheros = new JsonArray(
+            new JsonObject { ["path"] = "index.html", ["mode"] = "100644", ["type"] = "blob", ["sha"] = Sha(blob) },
+            new JsonObject { ["path"] = ".nojekyll", ["mode"] = "100644", ["type"] = "blob", ["sha"] = Sha(vacio) });
+        if (dominio is not null)
         {
-            ["tree"] = new JsonArray(
-                new JsonObject { ["path"] = "index.html", ["mode"] = "100644", ["type"] = "blob", ["sha"] = Sha(blob) },
-                new JsonObject { ["path"] = ".nojekyll", ["mode"] = "100644", ["type"] = "blob", ["sha"] = Sha(vacio) }),
-        }, repositorio, cancelacion);
+            var cname = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/blobs", token,
+                new JsonObject { ["content"] = dominio + "\n", ["encoding"] = "utf-8" }, repositorio, cancelacion);
+            if (!cname.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(cname.Errores);
+            ficheros.Add(new JsonObject { ["path"] = "CNAME", ["mode"] = "100644", ["type"] = "blob", ["sha"] = Sha(cname) });
+        }
+        var arbol = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/trees", token, new JsonObject { ["tree"] = ficheros }, repositorio, cancelacion);
         if (!arbol.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(arbol.Errores);
         var commit = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/git/commits", token,
             new JsonObject { ["message"] = mensaje, ["tree"] = Sha(arbol), ["parents"] = new JsonArray() }, repositorio, cancelacion);
@@ -88,8 +99,6 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         if (!forzar.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(forzar.Errores);
 
         // GitHub Pages: se activa sobre la raíz de la rama la primera vez.
-        var pages = await PedirAsync(HttpMethod.Get, $"/repos/{repositorio}/pages", token, null, repositorio, cancelacion, HttpStatusCode.NotFound);
-        if (!pages.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(pages.Errores);
         var url = pages.Valor.Json?["html_url"]?.GetValue<string>();
         if (pages.Valor.Json is null)
         {
