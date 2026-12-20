@@ -69,6 +69,9 @@ public sealed record LineaN43(
     /// </summary>
     public IReadOnlyList<int> CompanerasPayPal { get; init; } = [];
 
+    /// <summary>Notas del operador sobre el movimiento (norma43/pantallas 2026-12-20 19:34), o null si no tiene.</summary>
+    public string? Notas { get; init; }
+
     /// <summary>Aparcada en la 555 y contabilizada: el banco está cuadrado, pero falta su cuenta buena.</summary>
     public bool AparcadaContabilizada => EnPendientes && IdAsiento is not null;
 
@@ -152,7 +155,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
         const string desde = "(LineasExtractoBancario AS l INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) " +
             "INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria";
         var sql = "SELECT l.IdLineaExtractoBancario, lo.IdLoteImportacionBancaria, e.IdCuentaBancaria, e.Entidad, e.Oficina, e.Cuenta, l.FechaOperacion, l.FechaValor, " +
-            "l.Sentido, l.Importe, l.ConceptoComun, l.ConceptoCompleto, l.Documento, l.Referencia1, l.Referencia2, e.IdLineaExtractoOrigen " +
+            "l.Sentido, l.Importe, l.ConceptoComun, l.ConceptoCompleto, l.Documento, l.Referencia1, l.Referencia2, l.Notas, e.IdLineaExtractoOrigen " +
             $"FROM {desde} WHERE lo.IdSociedad = ? AND lo.Estado <> ?";
         var parametros = new List<object?> { idSociedad, ServicioImportacionN43.EstadoRevertido };
         if (ids is null && anios is { Count: > 0 })
@@ -172,7 +175,8 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 f.Entero("IdLineaExtractoBancario"), f.Entero("IdLoteImportacionBancaria"), f.EnteroNulo("IdCuentaBancaria"), Limpio(f.Texto("Entidad")) ?? "",
                 $"{Limpio(f.Texto("Entidad"))} {Limpio(f.Texto("Oficina"))} {Limpio(f.Texto("Cuenta"))}", f.Fecha("FechaOperacion").Date, f.Fecha("FechaValor").Date,
                 (Limpio(f.Texto("Sentido")) ?? "").ToUpperInvariant(), f.Decimal("Importe"), Limpio(f.Texto("ConceptoComun")), Limpio(f.Texto("ConceptoCompleto")),
-                Limpio(f.Texto("Documento")), Limpio(f.Texto("Referencia1")), Limpio(f.Texto("Referencia2")), f.EnteroNulo("IdLineaExtractoOrigen")), [.. parametros]));
+                Limpio(f.Texto("Documento")), Limpio(f.Texto("Referencia1")), Limpio(f.Texto("Referencia2")), f.EnteroNulo("IdLineaExtractoOrigen"))
+            { Notas = Limpio(f.Texto("Notas")) }, [.. parametros]));
         }
         var porAnio = ejercicios.ToDictionary(e => e.Ejercicio);
         if (anios is { Count: > 0 } && ids is null)
@@ -331,6 +335,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 EnPendientes = enPendientes,
                 EsTraspasoPayPal = traspasosPayPal.Contains(f.Id),
                 CompanerasPayPal = companerasPayPal.TryGetValue(f.Id, out var cpp) ? cpp : [],
+                Notas = f.Notas,
             });
         }
         return r.OrderBy(l => l.FechaOperacion).ThenBy(l => l.Id).ToList();
@@ -352,6 +357,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
     private sealed record FilaLeida(int Id, int IdLote, int? IdCuentaBancaria, string Entidad, string Ccc, DateTime FechaOperacion, DateTime FechaValor, string Sentido,
         decimal Importe, string? ConceptoComun, string? Concepto, string? Documento, string? Referencia1, string? Referencia2, int? IdLineaOrigen)
     {
+        public string? Notas { get; init; }
         public DateTime FechaMovimiento => ServicioConciliacionN43.FechaMovimiento(FechaOperacion, FechaValor);
         public int Ejercicio => FechaMovimiento.Year;
     }

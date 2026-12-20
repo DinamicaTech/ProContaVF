@@ -449,6 +449,37 @@ public sealed class LineasN43Tests
         Assert.Equal("#3 #7", FiltroLineasN43.TextoIds([3, 7, 3]));
     }
 
+    // ---------- número y notas del movimiento (norma43/pantallas 2026-12-20 19:34) ----------
+
+    [Fact]
+    public void El_texto_busca_tambien_en_las_notas_pero_no_en_el_importe()
+    {
+        var lineas = new[]
+        {
+            L(1, 37.03m, concepto: "TRANSACCION CONTACTLESS FICTICIA") with { Notas = "Factura solicitada por email el 13/12/2026" },
+            L(2, 45m, concepto: "RECIBO REF 3712") with { Notas = null },
+        };
+        Assert.Equal([1], lineas.Where(new FiltroLineasN43(Texto: "solicitada email").Cumple).Select(l => l.Id));
+        // «37» es texto: encuentra la referencia 3712 del concepto, no el importe de 37,03 € (para eso está el filtro de importe).
+        Assert.Equal([2], lineas.Where(new FiltroLineasN43(Texto: "37").Cumple).Select(l => l.Id));
+        Assert.Equal([1], lineas.Where(new FiltroLineasN43(Importe: 37m).Cumple).Select(l => l.Id));
+    }
+
+    [Fact]
+    public void La_fila_ensena_el_numero_del_movimiento_y_sus_notas_y_Notas_pide_una_sola_linea()
+    {
+        var vm = Pantalla(L(6087, 37.03m, fecha: new DateTime(2026, 6, 1)) with { Notas = "Reclamar exceso\nal Ayuntamiento" }, L(2, 10m));
+        var fila = vm.Filas.Single(f => f.Id == 6087);
+        Assert.Equal("6087", fila.Numero);
+        Assert.Equal("Reclamar exceso al Ayuntamiento", fila.Notas);
+        Assert.Contains("Notas…", vm.Filas.Single(f => f.Id == 2).AyudaNotas);
+        vm.CambiarSeleccion([fila]);
+        Assert.True(vm.AccionNotas.Habilitada, vm.AccionNotas.Ayuda);
+        vm.CambiarSeleccion(vm.Filas.ToList());
+        Assert.False(vm.AccionNotas.Habilitada);
+        Assert.Contains("un solo movimiento", vm.AccionNotas.Ayuda);
+    }
+
     [Fact]
     public void Ir_a_unas_lineas_deja_marcados_solo_sus_ejercicios()
     {

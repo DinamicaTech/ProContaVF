@@ -82,8 +82,8 @@ public sealed record FiltroLineasN43(
     }
 
     /// <summary>
-    /// El texto se busca, sin distinguir mayúsculas, acentos ni signos, en el concepto, las referencias, el documento, el tipo, el banco y
-    /// las cuentas de origen y destino (código y nombre); varias palabras separadas por espacios deben aparecer todas. Una palabra «#Id»
+    /// El texto se busca, sin distinguir mayúsculas, acentos ni signos, en el concepto, las referencias, el documento, el tipo, el banco,
+    /// las cuentas de origen y destino (código y nombre) y las notas (norma43/pantallas 2026-12-20 19:34); no en el importe, que tiene su filtro; varias palabras separadas por espacios deben aparecer todas. Una palabra «#Id»
     /// (p. ej. «#12345») busca la línea con ese Id exacto; con varias, encaja cualquiera de ellas (norma43/pantallas 2026-12-11 10:40).
     /// </summary>
     private static bool CumpleTexto(LineaN43 l, string texto)
@@ -92,7 +92,7 @@ public sealed record FiltroLineasN43(
         var ids = palabras.Select(IdDePalabra).Where(i => i is not null).ToList();
         if (ids.Count > 0 && !ids.Contains(l.Id)) return false;
         var donde = ReglasPalabrasClave.Normalizar(string.Join(" ", l.TextoBusqueda, l.Tipo, l.NombreBanco, l.CuentaOrigen, l.NombreCuentaOrigen,
-            string.Join(" ", l.Destinos.Select(d => $"{d.Cuenta} {d.Nombre}"))));
+            string.Join(" ", l.Destinos.Select(d => $"{d.Cuenta} {d.Nombre}")), l.Notas));
         return palabras.Where(p => IdDePalabra(p) is null).Select(ReglasPalabrasClave.Normalizar).Where(p => p.Length > 0).All(p => donde.Contains(p, StringComparison.Ordinal));
     }
 

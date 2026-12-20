@@ -116,6 +116,26 @@ public sealed class LineasN43AccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Las_notas_se_guardan_se_leen_con_la_linea_y_vacias_se_borran()
+    {
+        var ids = await PrepararAsync([M(3, 2, 37.03m, true, "TRANSACCION CONTACTLESS FICTICIA")]);
+
+        var r = await Servicio.GuardarNotasAsync("T01", ids[0], "  Factura solicitada por email el 13/12/2026  ");
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("Factura solicitada por email el 13/12/2026", Assert.Single(await Consulta.LineasAsync("T01", [2026])).Notas);
+
+        // Demasiado largas: no se guardan y el aviso dice cuánto caben.
+        var larga = await Servicio.GuardarNotasAsync("T01", ids[0], new string('x', ServicioLineasN43.MaximoNotas + 1));
+        Assert.False(larga.EsCorrecto);
+        Assert.Contains("255", larga.Errores[0].Mensaje);
+        // De otra sociedad (o de un lote revertido): no se encuentra.
+        Assert.False((await Servicio.GuardarNotasAsync("T99", ids[0], "x")).EsCorrecto);
+
+        Assert.True((await Servicio.GuardarNotasAsync("T01", ids[0], "   ")).EsCorrecto);
+        Assert.Null(Assert.Single(await Consulta.LineasAsync("T01", [2026])).Notas);
+    }
+
+    [Fact]
     public async Task Asignar_cuenta_sustituye_la_anterior_sin_borrarla_y_avisa_de_las_que_hay_que_recontabilizar()
     {
         var ids = await PrepararAsync([M(3, 2, 120.50m, true, "RECIBO LUZ FICTICIA", comun: "03"), M(3, 3, 60m, true, "RECIBO AGUA FICTICIA", comun: "03")]);

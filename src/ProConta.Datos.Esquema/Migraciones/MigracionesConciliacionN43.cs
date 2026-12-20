@@ -285,4 +285,20 @@ public static class MigracionesConciliacionN43
             new("SociedadesEjercicios", "CarpetaBancos", "Carpeta de trabajo de los ficheros Norma 43 del ejercicio, relativa a la carpeta de documentos de la empresa (p. ej. 2026\\Bancos). Bancos la revisa para ver qué ficheros faltan por importar."),
         ],
     };
+
+    /// <summary>
+    /// Notas de los movimientos bancarios (norma43/pantallas 2026-12-20 19:34): un texto libre del operador en cada línea N43 («Factura solicitada
+    /// por email el 13/12/2026», «Reclamar exceso al Ayuntamiento»), que se escribe con «Notas…» en Líneas N43. Solo añade.
+    /// </summary>
+    public static Migracion NotasLineasN43 { get; } = new(
+        "20261220_1945_NOTAS_LINEAS_N43", 261220194,
+        "Norma 43: notas del operador en cada movimiento bancario.",
+        "norma43/pantallas",
+        new AnadirColumna("LineasExtractoBancario", "Notas", "TEXT(255)"))
+    {
+        Descripciones =
+        [
+            new("LineasExtractoBancario", "Notas", "Notas del operador sobre el movimiento (por ejemplo «Factura solicitada por email el 13/12/2026»), escritas con «Notas…» en Líneas N43. Vacía si no tiene."),
+        ],
+    };
 }

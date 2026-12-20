@@ -290,4 +290,34 @@ public sealed partial class ServicioLineasN43
         if (ValidarPalabra(p) is { } e) return Resultado<int>.Fallo(e);
         return await GuardarValidadaAsync(idSociedad, p);
     }
+
+    /// <summary>Largo máximo de las notas de un movimiento (LineasExtractoBancario.Notas, TEXT(255)).</summary>
+    public const int MaximoNotas = 255;
+
+    /// <summary>
+    /// Guarda las notas del operador en un movimiento (norma43/pantallas 2026-12-20 19:34); vacías, las borra. Las notas no tocan la
+    /// contabilidad, así que valen en cualquier movimiento de la sociedad, también en los de un ejercicio cerrado o ya contabilizados.
+    /// </summary>
+    public async Task<Resultado<string?>> GuardarNotasAsync(string idSociedad, int idLinea, string? notas)
+    {
+        var texto = string.IsNullOrWhiteSpace(notas) ? null : notas.Trim();
+        var rotulo = $"Movimiento {idLinea}";
+        if (texto is { Length: > MaximoNotas })
+            return Resultado<string?>.Fallo(new Error("N43.NotasLargas", $"Las notas tienen {texto.Length} caracteres y caben {MaximoNotas}.", rotulo,
+                "El campo de notas del movimiento es corto, para apuntes breves.", $"Acórtalas hasta {MaximoNotas} caracteres y vuelve a guardar."));
+        // Access no aplica bien un UPDATE con subconsulta en el WHERE: primero se comprueba que el movimiento es de la sociedad y no está revertido.
+        var n = await bd.EjecutarAsync(async s =>
+        {
+            var existe = await s.EscalarAsync(
+                "SELECT COUNT(*) FROM (LineasExtractoBancario AS l INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) " +
+                "INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+                "WHERE l.IdLineaExtractoBancario = ? AND lo.IdSociedad = ? AND lo.Estado <> ?",
+                idLinea, idSociedad, ServicioImportacionN43.EstadoRevertido);
+            if (Convert.ToInt32(existe, System.Globalization.CultureInfo.InvariantCulture) != 1) return 0;
+            return await s.EjecutarAsync("UPDATE LineasExtractoBancario SET Notas = ? WHERE IdLineaExtractoBancario = ?", (object?)texto ?? DBNull.Value, idLinea);
+        });
+        return n == 1 ? Resultado<string?>.Correcto(texto)
+            : Resultado<string?>.Fallo(new Error("N43.NotasSinLinea", "No encuentro el movimiento para guardar sus notas.", rotulo,
+                "Se ha revertido su extracto desde otro puesto o es de otra sociedad.", "Actualiza la pestaña (F5) y vuelve a intentarlo."));
+    }
 }

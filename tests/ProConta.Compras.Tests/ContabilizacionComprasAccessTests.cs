@@ -953,19 +953,45 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task La_original_de_una_rectificativa_o_una_conciliada_con_el_banco_no_se_eliminan()
+    public async Task La_original_de_una_rectificativa_no_se_elimina_aunque_ademas_este_conciliada_con_el_banco()
     {
         await EmpresaAsync();
         var (original, _) = await FacturaAsync();
         var (rectificativa, _) = await FacturaAsync(md5Letra: "b");
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET IdRegistroFacturaRectificada = ? WHERE IdRegistro = ?", original.IdRegistro, rectificativa.IdRegistro));
-        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", rectificativa.IdRegistro));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", original.IdRegistro));
 
-        var c = await Facturas().ComprobarEliminarAsync([original.IdRegistro, rectificativa.IdRegistro]);
-        Assert.All(c, x => Assert.Equal(ClaseEliminacion.Imposible, x.Clase));
-        Assert.Contains("FVb", c[0].Motivo);
-        Assert.Contains("banco", c[1].Motivo);
-        Assert.Contains("Líneas N43", c[1].QueHacer);
+        // Con otro motivo para quedarse, se dice ese y no se ofrece desenlazar el banco (compras/pantallas 2026-12-20 19:34).
+        var c = await ComprobarAsync(original.IdRegistro);
+        Assert.Equal(ClaseEliminacion.Imposible, c.Clase);
+        Assert.Contains("FVb", c.Motivo);
+        Assert.False(c.Desenlazar);
+        Assert.False((await Facturas().EliminarAsync(original.IdRegistro, desenlazar: true)).EsCorrecto);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE IdRegistro = ?", original.IdRegistro));
+    }
+
+    [Fact]
+    public async Task Una_conciliada_con_el_banco_se_elimina_solo_aceptando_desenlazar_el_movimiento()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal(ClaseEliminacion.Directa, c.Clase);
+        Assert.True(c.Desenlazar);
+        Assert.Equal(77, c.LineaN43);
+        Assert.Contains("movimiento 77 del banco", c.Movimiento);
+
+        // Sin aceptar el desenlace, no se elimina.
+        var sin = await Facturas().EliminarAsync(f.IdRegistro);
+        Assert.False(sin.EsCorrecto);
+        Assert.Contains("conciliada", sin.Errores[0].Mensaje);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE IdRegistro = ?", f.IdRegistro));
+
+        var r = await Facturas().EliminarAsync(f.IdRegistro, desenlazar: true);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77"));
     }
 
     // ---------- tipos de factura (compras/factura-compra/tipo-de-operacion 2026-12-09) ----------

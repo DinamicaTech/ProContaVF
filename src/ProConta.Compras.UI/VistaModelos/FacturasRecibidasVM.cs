@@ -1391,15 +1391,27 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             return;
         }
         var deshacer = eliminables.Count(c => c.Clase == ClaseEliminacion.DeshacerAntes);
-        var mensaje = (eliminables.Count == 1 ? "Se elimina la factura" : $"Se eliminan {eliminables.Count} facturas") +
+        // Conciliadas con un movimiento del banco (compras/pantallas 2026-12-20 19:34): se desenlaza la línea N43, que conserva su cuenta y su asiento.
+        var conciliadas = eliminables.Where(c => c.Desenlazar).ToList();
+        var mensaje = (conciliadas.Count == 0 ? "" : eliminables.Count == 1
+                          ? $"Está conciliada con el {conciliadas[0].Movimiento}. ¿Quieres que desenlace la línea N43 y borre la factura? El movimiento conserva su cuenta y su asiento. "
+                          : $"{Formatos.Plural(conciliadas.Count, "está conciliada", "están conciliadas")} con un movimiento del banco: desenlazaré antes la línea N43, que conserva su cuenta y su asiento. ") +
+                      (eliminables.Count == 1 ? "Se elimina la factura" : $"Se eliminan {eliminables.Count} facturas") +
                       " y su PDF va a la papelera de Windows (se puede recuperar de ahí)." +
                       (deshacer == 0 ? "" : deshacer == eliminables.Count && deshacer == 1
                           ? " Está exportada: antes borraré su asiento y su registro del libro de IVA; es del trimestre activo, así que no tiene consecuencias fiscales."
                           : $" {Formatos.Plural(deshacer, "está exportada", "están exportadas")}: antes borraré su asiento y su registro del libro de IVA; son del trimestre activo, así que no tiene consecuencias fiscales.") +
                       (imposibles.Count == 0 ? "" : $" {Formatos.Plural(imposibles.Count, "otra se queda", "otras se quedan")}: lo explico al terminar.");
-        var detalle = eliminables.Select(c => c.Clase == ClaseEliminacion.DeshacerAntes ? $"{c.Rotulo} (exportada)" : c.Rotulo).ToList();
+        var detalle = eliminables.Select(c => c.Rotulo + string.Join("", new[]
+            {
+                c.Clase == ClaseEliminacion.DeshacerAntes ? " (exportada)" : null,
+                c.Desenlazar ? $" (conciliada con el {c.Movimiento})" : null,
+            }.Where(t => t is not null))).ToList();
+        var boton = deshacer > 0 ? "Deshacer exportación y eliminar" : conciliadas.Count > 0 ? "Desenlazar y eliminar" : "Eliminar";
         if (_modulo.Dialogos.Preguntar(eliminables.Count == 1 ? "Eliminar la factura" : "Eliminar facturas", mensaje, detalle,
-                new OpcionMensaje(deshacer > 0 ? "Deshacer exportación y eliminar" : "Eliminar", "Las elimina y manda sus PDF a la papelera", Principal: true, Peligro: true),
+                new OpcionMensaje(boton, conciliadas.Count > 0
+                    ? "Quita el enlace con el movimiento del banco (que conserva su cuenta y su asiento), elimina las facturas y manda sus PDF a la papelera"
+                    : "Las elimina y manda sus PDF a la papelera", Principal: true, Peligro: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0)
             return;
         // Los cambios sin guardar de la ficha: si es una de las que se eliminan, se descartan; si no, se guardan antes.
@@ -1429,7 +1441,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                         continue;
                     }
                 }
-                var r = await _s.Facturas.EliminarAsync(c.IdRegistro);
+                var r = await _s.Facturas.EliminarAsync(c.IdRegistro, desenlazar: c.Desenlazar);
                 if (!r.EsCorrecto)
                 {
                     problemas.Add(c.Clase == ClaseEliminacion.DeshacerAntes

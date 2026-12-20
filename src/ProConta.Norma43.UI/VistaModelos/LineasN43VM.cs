@@ -76,6 +76,11 @@ public interface IDialogosLineasN43 : IDialogosBase
     bool RevisarLineas(RevisionLineasN43VM vm) => false;
     /// <summary>«Corregir…» de la pantalla de palabras clave (modal): true si se ha guardado.</summary>
     bool CorregirPalabra(CorregirPalabraN43VM vm) => false;
+    /// <summary>
+    /// «Notas…» de un movimiento (modal, Guardar/Cancelar): el texto que queda (vacío borra las notas), o null si se cancela
+    /// (norma43/pantallas 2026-12-20 19:34).
+    /// </summary>
+    string? EditarNotas(string titulo, string? notas, int maximo) => null;
 }
 
 /// <summary>Una acción del menú contextual: su texto, si se puede y, si no, por qué (en el tooltip).</summary>
@@ -120,6 +125,11 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
     }
 
     public int Id => _datos.Id;
+    /// <summary>Número del movimiento (su Id), el que citan los avisos de otras pantallas («conciliada con el movimiento 6087»).</summary>
+    public string Numero => _datos.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Notas del operador en una sola línea (la rejilla); completas en el tooltip y en el detalle.</summary>
+    public string Notas => (_datos.Notas ?? "").ReplaceLineEndings(" ");
+    public string AyudaNotas => _datos.Notas is null ? "Sin notas: escríbelas con «Notas…» (clic derecho)" : _datos.Notas;
     public string Fecha => Formatos.Fecha(_datos.FechaOperacion);
     public DateTime FechaOrden => _datos.FechaOperacion;
     public string FechaValor => Formatos.Fecha(_datos.FechaValor);
@@ -305,6 +315,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         ContabilizarPendientesCommand = new ComandoDelegado(() => _ = ContabilizarPendientesAsync(), () => !Ocupado && _filas.Count > 0);
         AbrirPalabrasClaveCommand = new ComandoDelegado(() => _contexto.AbrirPalabrasClave?.Invoke(), () => _contexto.AbrirPalabrasClave is not null);
         ConciliarPlataformasCommand = new ComandoDelegado(() => _ = ConciliarPlataformasAsync(), () => _plataformas is not null && !Ocupado && AniosMarcados.Count > 0);
+        AccionNotas = new("Notas…", "Escribe o cambia las notas del movimiento (por ejemplo «Factura solicitada por email el 13/12/2026»); no cambian la contabilidad", () => _ = NotasAsync());
         AccionQuitarCobroPlataforma = new("Quitar el cobro de la reserva", "Deshace la conciliación con plataformas de los cobros seleccionados y de todo su cruce (los demás trozos de la misma reserva y las demás reservas del mismo cobro): las facturas vuelven a estar pendientes de cobro; la cuenta de la línea no cambia", () => _ = QuitarCobroPlataformaAsync());
         ActualizarAcciones();
     }
@@ -493,6 +504,8 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public bool PuedeAbrirPalabrasClave => _contexto.AbrirPalabrasClave is not null;
     public bool HayPlataformas => _plataformas is not null;
     public AccionLineasVM AccionQuitarCobroPlataforma { get; }
+    /// <summary>«Notas…» de un movimiento (norma43/pantallas 2026-12-20 19:34).</summary>
+    public AccionLineasVM AccionNotas { get; }
     public ICommand RefrescarCommand { get; }
     public ICommand QuitarFiltrosCommand { get; }
 
@@ -693,6 +706,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         AccionDeshacerExplosion.Fijar("Deshacer explosión", a.DeshacerExplosion ?? sinRemesas ?? Ocupada());
         AccionPagoDividendos.Fijar("Pago de dividendos…", a.PagoDividendos ?? (_remesas is null ? "Los pagos de dividendos no están disponibles en esta pantalla." : null) ?? Ocupada());
         AccionActivo.Fijar(Seleccion is [{ EsCargo: false }] ? "Venta de activo…" : "Compra de activo…", MotivoActivo() ?? Ocupada());
+        AccionNotas.Fijar("Notas…", (Seleccion.Count == 1 ? null : "Selecciona un solo movimiento para escribir sus notas.") ?? Ocupada());
         AccionQuitarCobroPlataforma.Fijar("Quitar el cobro de la reserva" + (Seleccion.Count > 1 ? $" ({Seleccion.Count})" : ""), MotivoQuitarCobro() ?? Ocupada());
         Avisar(nameof(Resumen), nameof(Acciones));
     }
@@ -1277,6 +1291,18 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         _contexto.Avisar(hecho + ": sus líneas vuelven a estar pendientes.");
         InformarRechazos("Algunos asientos no se han borrado", r.Rechazadas, r.Hechas, hecho);
     }, "deshacer el asiento");
+
+    /// <summary>«Notas…»: pide las notas del movimiento seleccionado y las guarda (vacías, las borra).</summary>
+    public Task NotasAsync() => Ejecutar(async () =>
+    {
+        if (Seleccion is not [var fila]) return;
+        var notas = _dialogos.EditarNotas($"Notas · {fila.Datos.Rotulo}", fila.Datos.Notas, ServicioLineasN43.MaximoNotas);
+        if (notas is null || (notas.Trim().Length == 0 ? null : notas.Trim()) == fila.Datos.Notas) return;
+        var r = await _servicio.GuardarNotasAsync(_contexto.Trabajo.IdSociedad, fila.Id, notas);
+        if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se han guardado las notas", r.Errores); return; }
+        await RefrescarLineasAsync([fila.Id]);
+        _contexto.Avisar(r.Valor is null ? $"Notas del movimiento {fila.Id} borradas." : $"Notas del movimiento {fila.Id} guardadas.");
+    }, "guardar las notas");
 
     public Task ActualizarTextosAsync() => Ejecutar(async () =>
     {

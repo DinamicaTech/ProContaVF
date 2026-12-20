@@ -77,6 +77,7 @@
       <Separator />
       <MenuItem Header="{Binding AccionContabilizar.Texto}" Command="{Binding AccionContabilizar.Comando}" ToolTip="{Binding AccionContabilizar.Ayuda}" InputGestureText="{pc:Tecla Pantalla.Contabilizar}" />
       <MenuItem Header="{Binding AccionVerAsiento.Texto}" Command="{Binding AccionVerAsiento.Comando}" ToolTip="{Binding AccionVerAsiento.Ayuda}" InputGestureText="Doble clic" />
+      <MenuItem InputGestureText="{pc:Tecla LineasN43.Notas}" Header="{Binding AccionNotas.Texto}" Command="{Binding AccionNotas.Comando}" ToolTip="{Binding AccionNotas.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.Textos}" Header="{Binding AccionTextos.Texto}" Command="{Binding AccionTextos.Comando}" ToolTip="{Binding AccionTextos.Ayuda}" />
       <MenuItem InputGestureText="{pc:Tecla LineasN43.DeshacerAsiento}" Header="{Binding AccionDeshacer.Texto}" Command="{Binding AccionDeshacer.Comando}" ToolTip="{Binding AccionDeshacer.Ayuda}" />
       <Separator />
@@ -103,6 +104,7 @@
     <pc:Atajo Id="LineasN43.QuitarCobroPlataforma" Command="{Binding AccionQuitarCobroPlataforma.Comando}" />
     <pc:Atajo Id="LineasN43.VerAsiento" Command="{Binding AccionVerAsiento.Comando}" />
     <pc:Atajo Id="LineasN43.Textos" Command="{Binding AccionTextos.Comando}" />
+    <pc:Atajo Id="LineasN43.Notas" Command="{Binding AccionNotas.Comando}" />
     <pc:Atajo Id="LineasN43.DeshacerAsiento" Command="{Binding AccionDeshacer.Comando}" />
     <pc:Atajo Id="LineasN43.ContabilizarPendientes" Command="{Binding ContabilizarPendientesCommand}" />
     <pc:Atajo Id="LineasN43.ExplotarPendientes" Command="{Binding ExplotarPendientesCommand}" />
@@ -238,6 +240,8 @@
                           HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Lineas}"
                           SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown">
           <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Nº" Binding="{Binding Numero}" SortMemberPath="Id" Width="62" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="numero"
+                                HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Número del movimiento, el que citan los avisos de otras pantallas («conciliada con el movimiento 6087»). En la búsqueda, «#6087» lo encuentra" />
             <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
                                 pc:TablaProConta.Ayuda="Fecha de operación del movimiento" />
             <DataGridTextColumn Header="Fecha valor" Binding="{Binding FechaValor}" SortMemberPath="FechaValorOrden" Width="98" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha-valor"
@@ -257,6 +261,8 @@
             <DataGridTextColumn Header="Documento" Binding="{Binding Documento}" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="documento" />
             <DataGridTextColumn Header="Facturas" Binding="{Binding Facturas}" Width="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="facturas"
                                 pc:TablaProConta.Ayuda="Facturas de compra o de venta enlazadas con el movimiento («Buscar por importe…», Ctrl+B)" />
+            <DataGridTextColumn Header="Notas" Binding="{Binding Notas}" Width="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="notas"
+                                pc:TablaProConta.Ayuda="Notas del movimiento («Notas…», clic derecho); la búsqueda también las mira" />
             <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="160" ElementStyle="{StaticResource Celda.Estado}" pc:TablaProConta.Clave="estado" />
             <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" SortMemberPath="AsientoOrden" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="asiento"
                                 HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Ayuda="Número del asiento. Doble clic en la línea: verlo" />
@@ -273,6 +279,7 @@
           <TextBlock Text="Elige una línea para ver su detalle." Style="{StaticResource Texto.Apagado}" Visibility="{Binding HayActual, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
           <StackPanel Visibility="{Binding HayActual, Converter={StaticResource Visible}}">
             <TextBlock Text="{Binding Actual.Importe}" Style="{StaticResource Texto.Titulo}" ToolTip="{Binding Actual.AyudaImporte}" />
+            <TextBlock Text="{Binding Actual.Numero, StringFormat='Movimiento nº {0}'}" Style="{StaticResource Texto.Apagado}" ToolTip="Número del movimiento, el que citan los avisos de otras pantallas" />
             <TextBlock Text="{Binding DetalleFechas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,0" />
             <TextBlock Text="Estado" Style="{StaticResource Etiqueta.Campo}" />
             <TextBlock Text="{Binding Actual.AyudaEstado}" TextWrapping="Wrap" />
@@ -285,6 +292,8 @@
                      ToolTip="Concepto del banco tal cual, con sus referencias: puedes seleccionarlo y copiarlo" />
             <TextBlock Text="Documento" Style="{StaticResource Etiqueta.Campo}" />
             <TextBlock Text="{Binding Actual.Documento}" Style="{StaticResource Texto.Mono}" />
+            <TextBlock Text="Notas" Style="{StaticResource Etiqueta.Campo}" />
+            <TextBlock Text="{Binding Actual.AyudaNotas}" TextWrapping="Wrap" ToolTip="Se escriben con «Notas…» (clic derecho)" />
             <TextBlock Text="Facturas enlazadas" Style="{StaticResource Etiqueta.Campo}" />
             <TextBlock Text="{Binding Actual.AyudaFacturas}" TextWrapping="Wrap" />
             <TextBlock Text="Cuenta de destino" Style="{StaticResource Etiqueta.Campo}" />
