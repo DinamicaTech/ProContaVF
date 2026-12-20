@@ -173,6 +173,7 @@ public static class CatalogoMigraciones
         MigracionesCompras.DuplicadaRevisada,
         MigracionesCompras.CarpetaFacturasErp,
         MigracionesPlataforma.ConexionesGitHubPages,
+        MigracionesConciliacionN43.NotasLineasN43,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

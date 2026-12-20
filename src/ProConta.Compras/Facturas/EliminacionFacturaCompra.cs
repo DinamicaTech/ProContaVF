@@ -15,8 +15,17 @@ public enum ClaseEliminacion
 }
 
 /// <summary>Si una factura de compra se puede eliminar y, si no, por qué y qué hacer.</summary>
-public sealed record ComprobacionEliminacion(int IdRegistro, string Rotulo, ClaseEliminacion Clase, string? Motivo = null, string? QueHacer = null)
+/// <param name="LineaN43">
+/// Movimiento del banco con que está conciliada (FacturasCompra.LineaN43), o null. Si es lo único que impide eliminarla, la factura se puede
+/// eliminar desenlazándolo antes (compras/pantallas 2026-12-20 19:34): el movimiento conserva su cuenta y su asiento.
+/// </param>
+/// <param name="Movimiento">Cómo se nombra ese movimiento al operador: «movimiento 6087 del banco (01/06/2026, −37,03 €)».</param>
+public sealed record ComprobacionEliminacion(int IdRegistro, string Rotulo, ClaseEliminacion Clase, string? Motivo = null, string? QueHacer = null,
+    int? LineaN43 = null, string? Movimiento = null)
 {
+    /// <summary>Para eliminarla hay que desenlazar antes el movimiento del banco con que está conciliada.</summary>
+    public bool Desenlazar => LineaN43 is not null && Clase != ClaseEliminacion.Imposible;
+
     /// <summary>La explicación para el operador: «Factura de compra X: motivo. Qué hacer».</summary>
     public string Texto => Motivo is null ? Rotulo : $"{Rotulo}: {Motivo}{(QueHacer is null ? "" : " " + QueHacer)}";
 }
@@ -30,7 +39,8 @@ public sealed record FacturaCompraEliminada(int IdRegistro, string Rotulo, strin
 /// <summary>
 /// Reglas para eliminar una factura de compra registrada por error (compras/pantallas 2026-11-25, Q1 a): solo si no ha dejado rastro en la
 /// contabilidad ni la usa otra cosa. Exportada por ProContaVF en el trimestre activo, se deshace antes la exportación; con el asiento en un
-/// trimestre cerrado (ya declarado), en el ERP o con un contra-asiento, se queda.
+/// trimestre cerrado (ya declarado), en el ERP o con un contra-asiento, se queda. Conciliada con un movimiento del banco, se ofrece
+/// desenlazarlo y eliminarla (compras/pantallas 2026-12-20 19:34) si no hay otro motivo para que se quede.
 /// </summary>
 internal static class EliminacionFacturaCompra
 {
@@ -39,13 +49,28 @@ internal static class EliminacionFacturaCompra
         var f = await RepositorioFacturasCompra.CargarAsync(s, idRegistro);
         if (f is null) return null;
         var rotulo = f.Rotulo;
+        var c = await ComprobarSinConciliacionAsync(s, f, idRegistro, rotulo, hoy);
+        var valor = await s.EscalarAsync("SELECT LineaN43 FROM FacturasCompra WHERE IdRegistro = ?", idRegistro);
+        var linea = valor is null or DBNull ? 0 : Convert.ToInt32(valor, CultureInfo.InvariantCulture);
+        // Con otro motivo para que se quede, se dice ese: desenlazar el banco no la dejaría eliminar.
+        if (linea <= 0 || c.Clase == ClaseEliminacion.Imposible) return c;
+        return c with { LineaN43 = linea, Movimiento = await MovimientoAsync(s, linea) };
+    }
+
+    /// <summary>«movimiento 6087 del banco (01/06/2026, −37,03 €)»; sin fecha ni importe si ya no se encuentra.</summary>
+    private static async Task<string> MovimientoAsync(ISesionDatos s, int linea)
+    {
+        var es = CultureInfo.GetCultureInfo("es-ES");
+        var datos = await s.ConsultarAsync("SELECT FechaOperacion, Importe, Sentido FROM LineasExtractoBancario WHERE IdLineaExtractoBancario = ?",
+            x => (Fecha: x.Fecha("FechaOperacion"), Importe: x.Decimal("Importe"), Cargo: (x.Texto("Sentido") ?? "").Trim().Equals("D", StringComparison.OrdinalIgnoreCase)), linea);
+        return datos is [var d]
+            ? $"movimiento {linea} del banco ({d.Fecha:dd/MM/yyyy}, {(d.Cargo ? -d.Importe : d.Importe).ToString("#,##0.00 €;−#,##0.00 €", es)})"
+            : $"movimiento {linea} del banco";
+    }
+
+    private static async Task<ComprobacionEliminacion> ComprobarSinConciliacionAsync(ISesionDatos s, FacturaCompra f, int idRegistro, string rotulo, DateTime hoy)
+    {
         ComprobacionEliminacion No(string motivo, string queHacer) => new(idRegistro, rotulo, ClaseEliminacion.Imposible, motivo, queHacer);
-
-        var linea = await s.EscalarAsync("SELECT LineaN43 FROM FacturasCompra WHERE IdRegistro = ?", idRegistro);
-        if (linea is not null and not DBNull)
-            return No($"está conciliada con el movimiento {Convert.ToInt32(linea, CultureInfo.InvariantCulture)} del banco.",
-                "Deshaz antes la conciliación en Bancos › Líneas N43 y vuelve a eliminarla.");
-
         var activos = await s.ConsultarAsync("SELECT Codigo, Nombre FROM Activos WHERE IdFacturaCompra = ?",
             x => $"{x.Texto("Codigo")?.Trim()} {x.Texto("Nombre")?.Trim()}".Trim(), idRegistro);
         if (activos.Count > 0)
@@ -89,7 +114,10 @@ internal static class EliminacionFacturaCompra
             x => x.Entero("IdAsiento"), AsientoCompra.MotorPropietario, clave, clave + ".%");
     }
 
-    /// <summary>Borra la factura, su desglose y sus vínculos del gestor documental; el correo del que vino deja de apuntarle.</summary>
+    /// <summary>
+    /// Borra la factura, su desglose y sus vínculos del gestor documental; el correo del que vino deja de apuntarle. Si estaba conciliada con un
+    /// movimiento del banco, el enlace se va con ella: el movimiento conserva su cuenta y su asiento.
+    /// </summary>
     internal static async Task BorrarAsync(ISesionDatos s, int idRegistro)
     {
         await s.EjecutarAsync("UPDATE AdjuntosRecibidosCorreo SET IdFacturaCompra = NULL WHERE IdFacturaCompra = ?", idRegistro);

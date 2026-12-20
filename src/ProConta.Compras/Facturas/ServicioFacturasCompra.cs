@@ -597,9 +597,11 @@ public sealed partial class ServicioFacturasCompra(
     /// Elimina una factura de compra registrada por error que no ha llegado a la contabilidad (<see cref="ClaseEliminacion.Directa"/>; una
     /// exportada en el trimestre activo, después de deshacer su exportación): su registro, su desglose y sus vínculos del gestor documental, en
     /// una transacción. Su PDF va a la papelera de Windows (Q2 a), así se puede recuperar y «Buscar PDF nuevos» no lo vuelve a registrar; no va
-    /// si otra factura usa el mismo PDF o, en el entorno de pruebas, si está en una carpeta de producción.
+    /// si otra factura usa el mismo PDF o, en el entorno de pruebas, si está en una carpeta de producción. Conciliada con un movimiento del banco,
+    /// solo se elimina con <paramref name="desenlazar"/> (el operador ha aceptado desenlazarlo, compras/pantallas 2026-12-20 19:34): el enlace
+    /// se va con la factura y el movimiento conserva su cuenta y su asiento.
     /// </summary>
-    public async Task<Resultado<FacturaCompraEliminada>> EliminarAsync(int idRegistro, CancellationToken cancelacion = default)
+    public async Task<Resultado<FacturaCompraEliminada>> EliminarAsync(int idRegistro, CancellationToken cancelacion = default, bool desenlazar = false)
     {
         var factura = await CargarAsync(idRegistro, cancelacion);
         if (factura is null)
@@ -608,9 +610,13 @@ public sealed partial class ServicioFacturasCompra(
         var comprobacion = await bd.EnTransaccionAsync(async s =>
         {
             var c = await EliminacionFacturaCompra.ComprobarAsync(s, idRegistro, _reloj.Ahora.Date);
-            if (c is { Clase: ClaseEliminacion.Directa }) await EliminacionFacturaCompra.BorrarAsync(s, idRegistro);
+            if (c is { Clase: ClaseEliminacion.Directa } && (desenlazar || c.LineaN43 is null)) await EliminacionFacturaCompra.BorrarAsync(s, idRegistro);
             return c;
         });
+        if (comprobacion is { Clase: ClaseEliminacion.Directa, LineaN43: not null } && !desenlazar)
+            return Resultado<FacturaCompraEliminada>.Fallo(new Error("Compras.NoEliminableConciliada", $"No he eliminado la {factura.Rotulo.ToLowerInvariant()}: " +
+                $"está conciliada con el {comprobacion.Movimiento}.", factura.Rotulo, "Al eliminarla, ese movimiento se queda sin su factura.",
+                "Vuelve a eliminarla y acepta desenlazar la línea N43."));
         if (comprobacion is not { Clase: ClaseEliminacion.Directa })
             return Resultado<FacturaCompraEliminada>.Fallo(new Error("Compras.NoEliminable", $"No he eliminado la {factura.Rotulo.ToLowerInvariant()}: " +
                 (comprobacion?.Clase == ClaseEliminacion.DeshacerAntes ? "está exportada." : comprobacion?.Motivo ?? "ya no existe."), factura.Rotulo, null,

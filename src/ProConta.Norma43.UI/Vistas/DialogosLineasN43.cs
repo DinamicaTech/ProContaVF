@@ -47,6 +47,38 @@ public sealed partial class DialogosLineasN43(ICatalogoCuentas cuentas, Func<Win
         return dialogo.ShowDialog() == true ? caja.Text.Trim() : null;
     }
 
+    /// <summary>«Notas…» de un movimiento: caja de varias líneas con Guardar/Cancelar; vacía borra las notas.</summary>
+    public string? EditarNotas(string titulo, string? notas, int maximo)
+    {
+        var dialogo = new DialogoProConta { Title = titulo, Owner = Activa(), Width = 560 };
+        var caja = new TextBox
+        {
+            Text = notas ?? "", MaxLength = maximo, Style = (Style)dialogo.FindResource("Campo.Multilinea"), MinHeight = 90,
+            ToolTip = $"Apuntes sobre el movimiento, hasta {maximo} caracteres (por ejemplo «Factura solicitada por email el 13/12/2026»). Déjalo vacío para borrarlas",
+        };
+        var cuenta = new TextBlock { Style = (Style)dialogo.FindResource("Texto.Apagado"), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        void Contar() => cuenta.Text = $"{caja.Text.Length} de {maximo} caracteres";
+        caja.TextChanged += (_, _) => Contar();
+        Contar();
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Apuntes tuyos sobre el movimiento: no cambian la contabilidad. Se ven en la columna «Notas» y en el detalle, y la búsqueda también las mira.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+        });
+        panel.Children.Add(new TextBlock { Text = "Notas", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(caja);
+        panel.Children.Add(cuenta);
+        dialogo.Content = panel;
+        var guardar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda las notas del movimiento (vacías, las borra)" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar las notas" };
+        guardar.Click += (_, _) => dialogo.DialogResult = true;
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, guardar } };
+        dialogo.Loaded += (_, _) => { caja.Focus(); caja.CaretIndex = caja.Text.Length; };
+        return dialogo.ShowDialog() == true ? caja.Text.Trim() : null;
+    }
+
     public CuentaElegidaN43? ElegirCuenta(ContextoSociedadEjercicio ejercicio, string titulo, string? texto)
     {
         var vm = new BuscadorCuentasVM(cuentas, ejercicio, [], texto, centros);
