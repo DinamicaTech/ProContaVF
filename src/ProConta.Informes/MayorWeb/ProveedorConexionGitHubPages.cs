@@ -40,7 +40,10 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
             "Escríbelo aquí como propietario/nombre, igual que en su dirección (por ejemplo DinamicaTech/mayor)."),
         new("2. Crear el token", "En github.com › Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token: un nombre, la caducidad más larga, " +
             "«Only select repositories» con solo ese repositorio, y en «Repository permissions» «Contents» y «Pages» en «Read and write». Cópialo aquí y guarda: se guarda cifrado y no se vuelve a mostrar."),
-        new("3. Comprobarlo", "Pulsa «Probar la conexión». Después, Informes › «Publicar Mayor (web)» sube la página, activa GitHub Pages la primera vez y la abre con el enlace completo."),
+        new("3. Comprobarlo", "Pulsa «Probar la conexión». Después, Informes › «Publicar Mayor (web)» sube la página y la abre con el enlace completo."),
+        new("4. Activar Pages (una vez)", "Tras la primera publicación, en el repositorio › Settings › Pages › «Branch», elige «main» y «/ (root)» y pulsa «Save» " +
+            "(el token no puede hacerlo: GitHub pide el permiso «Administration», que no le damos). Si quieres un dominio propio (por ejemplo mayor.dinamica.tech), " +
+            "ponlo ahí en «Custom domain» con su CNAME en el DNS apuntando a <propietario>.github.io; cada publicación lo conserva."),
         new("Cuando caduque", "GitHub avisa por correo antes. Crea uno nuevo igual y pégalo aquí: la página y su enlace no cambian."),
     ];
 

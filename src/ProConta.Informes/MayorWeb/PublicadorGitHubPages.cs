@@ -102,10 +102,18 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         var url = pages.Valor.Json?["html_url"]?.GetValue<string>();
         if (pages.Valor.Json is null)
         {
+            // Activar Pages con el API pide además el permiso «Administration», que el token no lleva para no poder tocar la configuración
+            // del repositorio: si GitHub lo rechaza, la página ya está subida y basta con activarlo a mano una vez.
             progreso?.Report("Activando GitHub Pages en el repositorio…");
             var alta = await PedirAsync(HttpMethod.Post, $"/repos/{repositorio}/pages", token,
                 new JsonObject { ["source"] = new JsonObject { ["branch"] = rama, ["path"] = "/" } }, repositorio, cancelacion);
-            if (!alta.EsCorrecto) return Resultado<PublicacionWeb>.Fallo(alta.Errores);
+            if (!alta.EsCorrecto)
+                return Resultado<PublicacionWeb>.Fallo(alta.Error!.Codigo == "GitHubPages.SinPermiso"
+                    ? new Error("GitHubPages.PagesSinActivar", "He subido la página, pero GitHub Pages no está activado en el repositorio.", repositorio,
+                        "El token no puede activarlo: GitHub pide para eso el permiso «Administration», que el token no lleva a propósito.",
+                        $"Actívalo una vez a mano: en GitHub, el repositorio › Settings › Pages › «Branch», elige «{rama}» y «/ (root)» y pulsa «Save». Después vuelve a publicar.",
+                        alta.Error.DetalleTecnico)
+                    : alta.Error!);
             url = alta.Valor.Json?["html_url"]?.GetValue<string>();
         }
         url ??= $"https://{repositorio.Split('/')[0].ToLowerInvariant()}.github.io/{repositorio.Split('/')[1]}/";

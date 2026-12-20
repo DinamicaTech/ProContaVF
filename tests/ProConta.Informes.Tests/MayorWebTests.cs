@@ -213,4 +213,22 @@ public sealed class MayorWebTests
         var arbol = JsonNode.Parse(falso.Peticiones.Single(p => p.Ruta.EndsWith("/git/trees", StringComparison.Ordinal)).Cuerpo!)!["tree"]!.AsArray();
         Assert.Contains(arbol, f => f!["path"]!.GetValue<string>() == "CNAME" && f["sha"]!.GetValue<string>() == "bc");
     }
+
+    [Fact]
+    public async Task Si_el_token_no_puede_activar_Pages_dice_como_activarlo_a_mano()
+    {
+        var falso = new GitHubFalso((m, ruta, cuerpo) => (m.Method, ruta) switch
+        {
+            ("GET", "/repos/D/m") => (HttpStatusCode.OK, """{"default_branch":"main"}"""),
+            ("GET", "/repos/D/m/git/ref/heads/main") => (HttpStatusCode.OK, """{"object":{"sha":"c0"}}"""),
+            ("GET", "/repos/D/m/pages") => (HttpStatusCode.NotFound, """{"message":"Not Found"}"""),
+            ("POST", "/repos/D/m/pages") => (HttpStatusCode.Forbidden, """{"message":"Resource not accessible by personal access token"}"""),
+            _ => (HttpStatusCode.Created, """{"sha":"x"}"""),
+        });
+        var r = await new PublicadorGitHubPages(new HttpClient(falso)).PublicarAsync("D/m", "t", "<html/>", "m");
+        Assert.False(r.EsCorrecto);
+        Assert.Equal("GitHubPages.PagesSinActivar", r.Error!.Codigo);
+        Assert.Contains("Settings › Pages", r.Error.AccionCorrectora);
+        Assert.Contains(falso.Peticiones, p => p.Metodo == HttpMethod.Patch);   // la página ya se subió
+    }
 }
