@@ -1,6 +1,7 @@
 using ProConta.Norma43.Lineas;
 using ProConta.Norma43.Similares;
 using ProConta.Norma43.UI.VistaModelos;
+using ProConta.UI.Base.Formato;
 
 namespace ProConta.Norma43.Tests;
 
@@ -71,7 +72,7 @@ public sealed class MovimientosSimilaresN43Tests
     }
 
     [Fact]
-    public void El_avance_da_tres_desde_el_50_con_otra_cuenta_y_sin_repetirla()
+    public void El_avance_da_cinco_desde_el_50_con_otra_cuenta_y_sin_repetirla()
     {
         var linea = L(1, "RECIBO LUZ FICTICIA HOGAR", identidad: 10);
         var candidatos = new[]
@@ -80,12 +81,25 @@ public sealed class MovimientosSimilaresN43Tests
             C(3, "RECIBO LUZ FICTICIA HOGAR", identidad: 20, cuenta: "6280002", dia: 5),
             C(4, "RECIBO LUZ FICTICIA", identidad: 20, cuenta: "6280002"),  // misma cuenta que la 3, menos parecida: fuera
             C(5, "RECIBO LUZ FICTICIA", identidad: 30, cuenta: "6280003"),
-            C(6, "RECIBO LUZ", identidad: 40, cuenta: "6280004"),           // 50 %
-            C(7, "RECIBO LUZ", identidad: 50, cuenta: "6280005", dia: 9),   // 50 %, más reciente, pero ya hay tres
+            C(6, "RECIBO LUZ", identidad: 40, cuenta: "6280004"),           // 50 %, la más antigua: ya hay cinco
+            C(7, "RECIBO LUZ", identidad: 50, cuenta: "6280005", dia: 9),   // 50 %, la más reciente
+            C(9, "RECIBO LUZ", identidad: 70, cuenta: "6280007", dia: 3),   // 50 %
+            C(10, "RECIBO LUZ", identidad: 80, cuenta: "6280008", dia: 2),  // 50 %
             C(8, "RECIBO", identidad: 60, cuenta: "6280006"),               // 25 %: fuera
         };
         var a = ReglasSimilaresN43.Avance(linea, candidatos);
-        Assert.Equal([3, 5, 7], a.Select(x => x.Linea.IdLinea));
+        Assert.Equal(5, ReglasSimilaresN43.MaximoAvance);
+        Assert.Equal([3, 5, 7, 9, 10], a.Select(x => x.Linea.IdLinea));
+    }
+
+    [Fact]
+    public void El_avance_ensena_el_importe_con_signo()
+    {
+        var linea = L(1, "RECIBO LUZ FICTICIA HOGAR", identidad: 10);
+        var s = Assert.Single(ReglasSimilaresN43.Avance(linea, [C(3, "RECIBO LUZ FICTICIA HOGAR", identidad: 20, cuenta: "6280002", dia: 5)]));
+        var vm = new AvanceSimilarN43VM(s, null, () => { });
+        Assert.Equal(Formatos.Importe(-10m), vm.Importe);                 // un cargo, en negativo como en la rejilla
+        Assert.StartsWith(Formatos.Importe(-10m) + " · 6280002 · Cuenta 6280002 · ", vm.Pie);
     }
 
     [Fact]

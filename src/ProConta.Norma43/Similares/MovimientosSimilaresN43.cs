@@ -37,7 +37,7 @@ public static class ReglasSimilaresN43
     /// <summary>Porcentaje mínimo del avance del detalle.</summary>
     public const int MinimoAvance = 50;
     /// <summary>Resultados del avance del detalle.</summary>
-    public const int MaximoAvance = 3;
+    public const int MaximoAvance = 5;
     /// <summary>Ejercicios en que se busca: el de la línea y los dos anteriores (propietario 2026-11-16 11:17).</summary>
     public const int Ejercicios = 3;
 
@@ -113,7 +113,7 @@ public static class ReglasSimilaresN43
 
     /// <summary>
     /// Avance del detalle: los mejores desde el 50 % con una cuenta distinta de la que ya tiene la línea, una vez cada cuenta (el más
-    /// parecido de cada una), hasta tres.
+    /// parecido de cada una), hasta cinco (propietario 2026-12-20 19:04).
     /// </summary>
     public static IReadOnlyList<SimilarN43> Avance(LineaN43 linea, IEnumerable<CandidatoSimilarN43> candidatos)
     {
