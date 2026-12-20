@@ -14,6 +14,7 @@ threads:
   - 2026-12-10 10:32 · Asignar número de factura en 4XX | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRVHeYEtdRHhoWHQvBnFSAV
   - 2026-12-11 10:20 · Rellenar las recientes con criterios | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GWTxwCxcNewszPSZ1apoDC3
   - 2026-12-16 20:37 · Asignar centro de coste en Mayor y Asientos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GY51VEne6ZubykBQgy6kCgm
+  - 2026-12-20 20:35 · Corregir saldo a cero en el buscador de subcuentas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G43goV8P4uJu2hDgLSe64mj
 ---
 ## Summary
 Mayor «vitaminado» reutilizable desde contabilidad y desde la ficha de terceros: apertura, movimientos, saldo, filtros, navegación al asiento e impresión. Toma como base la pantalla Mayor de ProConta antiguo (revisión y cuadre de cuentas: mayor combinado de varias cuentas, vistas compactas por factura, punteo, asignación de número de factura a cobros y pagos, búsqueda del importe en Norma 43 y en asientos, asistente de asientos de corrección y marca de cuenta cuadrada), sin límite de filas ni cuadre contra el ERP.
@@ -22,6 +23,7 @@ La tabla tiene la columna «Centro de coste» de cada apunte («Varios» en las 
 El menú contextual y la ventana «Ver asiento» (también la que abren otras pantallas, como la liquidación de IVA o las líneas N43) tienen las opciones de origen del tipo del asiento («Ver» e «Ir a la factura de venta / de compra», «Ir a la línea N43», «Ir a la importación de nóminas» e «Ir al proceso»; `EnlacesOrigenAsiento.Opciones` y `BotonesAsync`), las mismas que el Diario y la pantalla Asientos (contabilidad/pantalla-de-asientos 2026-12-04 10:57).
 Botón «Numerar facturas…» en la cabecera: abre el proceso contabilidad/procesos/numerar-facturas con las subcuentas 40, 41 y 43 de la vista, que pone el número de la factura a sus cobros y pagos sin número cuando no hay duda; el número que se pone o se borra a mano con Ctrl+N queda marcado como manual y el proceso ya no lo toca.
 El selector de vistas tiene además «Mensual» (contabilidad/mayor/vista-mensual): con una subcuenta 40, 41 o 43, una fila por mes de factura con lo facturado, lo cobrado o pagado y lo pendiente, y los movimientos sin mes aparte.
+Los saldos y apuntes del selector y de las recientes se leen de nuevo cada vez que se abre el selector («Elegir la cuenta», «Añadir una cuenta», «Rellenar con…»), para que se vea lo grabado en otras pestañas desde que se abrió el Mayor.
 Recientes: cada una enseña su saldo de los ejercicios elegidos; con la lista vacía, su primera línea «Rellenar con…» abre el selector de cuentas con sus filtros y la llena con las subcuentas que los cumplen (hasta 500), para revisarlas una a una. Otra pantalla también puede sustituirlas por una lista de subcuentas: «Mayor de todas las subcuentas» de los avisos de Inicio.
 **Aceptación:** el mayor embebido coincide con el completo bajo iguales filtros.
 
@@ -93,6 +95,7 @@ Recientes: cada una enseña su saldo de los ejercicios elegidos; con la lista va
 - 2026-12-17 04:35 · Validado por el propietario (2026-12-17 04:35, «Perfecto»): «Asignar centro de coste…» en el Mayor, el Diario y Asientos, y el rechazo de otra actividad de IVA en facturas (PR #426).
 - 2026-12-19 19:40 · El motivo de «Asignar centro de coste…» es opcional (propietario 2026-12-19 19:40: «asignar un centro de coste tampoco debería requerir de demasiadas explicaciones»): el diálogo común lo rotula «Motivo (opcional)» y ya no avisa si está vacío; el motor (`CambioDatosApunte.MotivoOpcional`) no lo pide cuando solo cambian el centro y el punteo, y en el historial queda «Cambio de centro de coste». Vale igual en el Mayor, el Diario y Asientos. Cualquier otro dato del apunte (concepto, documento, vencimiento) sigue pidiendo motivo.
 - 2026-12-20 14:29 · Validado por el propietario («Probado», PR #442): motivo opcional en «Asignar centro de coste…».
+- 2026-12-20 20:35 · Selector al día (propietario 2026-12-20 20:22, y 20:30 «Ok»): antes el selector y el saldo de las recientes usaban los saldos y apuntes leídos al abrir la pestaña, al cambiar de ejercicios, con F5 o al guardar un cuadre, y lo grabado después en otra pestaña (p. ej. una línea N43 imputada a una subcuenta) salía a cero hasta pulsar F5. Ahora `MayorVM` vuelve a leer el catálogo (`SesionMayor.RefrescarCatalogoAsync`) y el saldo de las recientes cada vez que abre el selector: «Elegir la cuenta», «Añadir una cuenta a la vista» y «Rellenar con…»; si la lectura falla, avisa en la barra de estado y abre el selector con la última lectura. No es la caché `CuentasContables.SaldoActual` (el motor de asientos la mantiene y el modo «Mayor» no la usa). Sin cambio de esquema; caso b de Fusión.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 15 RF-MAY-01: mayor reutilizable con servicios compartidos
@@ -161,6 +164,8 @@ Recientes: cada una enseña su saldo de los ejercicios elegidos; con la lista va
 - 2026-12-16 20:41 · Q1. a
 - 2026-12-16 20:41 · Q2. a
 - 2026-12-16 20:41 · Q3. Está ok con el diálogo
+- 2026-12-20 20:22 · Acabo de imputar una línea N43 a una subcuenta de un proveedor, cuando busco la subcuenta, el saldo está a 0, sin embargo, no es así (en la captura se ve el saldo de su mayor).
+- 2026-12-20 20:30 · Ok
 
 ## Hand-over
 - 2026-11-11 18:30 · PR 1 (consulta y pantalla, rama `claude/project-thread-gihi37`). Hecho: servicio en `src/ProConta.Contabilidad/Mayor` (`SesionMayor`, `CalculadoraMayor`, `SelectorCuentasMayor`, `FuenteMayorAccess`, `FuenteMayorMemoria`), pantalla en `src/ProConta.Contabilidad.UI/Mayor` (`PantallaMayor`, `MayorVM`, `SelectorCuentasVM`, `DialogosMayor`, `ImpresionMayor`, `ModuloMayor` con la pestaña), navegación Contabilidad › Mayor en el contenedor y la pestaña Contabilidad de la ficha de terceros. Pruebas: `tests/ProConta.Contabilidad.Tests/MayorTests.cs` (sin BD: vistas, saldos, apertura, contrapartida, Solo pendientes, Debe = Haber, una carga por vista, error de carga y la aceptación embebido = completo) y `MayorAccessTests.cs` (Access sintético y, con `PROCONTA_BD_MAYOR` apuntando a una copia, el rendimiento de un banco grande). Capturas en `C:\Docs\ProContaVF-validacion\mayor-01\` (el mismo control dibujado fuera de pantalla, porque no hubo permiso para controlar la pantalla; falta mirarlo en la aplicación) con la copia `ProConta-mayor-01.accdb` (de la erp-03).

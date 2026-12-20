@@ -635,10 +635,31 @@ public sealed class MayorVM : ModeloVista
 
     public SelectorCuentasVM NuevoSelector() => new(_sesion.Catalogo, _filtroSelector, TextoEjercicios);
 
-    private async Task ElegirCuentaAsync(bool anadir)
+    /// <summary>
+    /// El selector con los saldos y apuntes leídos de nuevo (contabilidad/mayor 2026-12-20): lo grabado en otra pestaña desde que se abrió el
+    /// Mayor (p. ej. una línea N43 contabilizada) se ve en el selector y en el saldo de las recientes.
+    /// </summary>
+    private async Task<SelectorCuentasVM> SelectorAlDiaAsync()
     {
         if (!_iniciado) await IniciarAsync();
-        var selector = NuevoSelector();
+        else
+        {
+            try
+            {
+                await _sesion.RefrescarCatalogoAsync();
+                ActualizarSaldosRecientes();
+            }
+            catch (Exception ex)
+            {
+                _avisar(FallosLectura.Leer(ex, "volver a leer los saldos del selector (enseña los de la última lectura)", "F5"));
+            }
+        }
+        return NuevoSelector();
+    }
+
+    private async Task ElegirCuentaAsync(bool anadir)
+    {
+        var selector = await SelectorAlDiaAsync();
         var codigo = _dialogos.ElegirCuenta(selector, anadir ? "Añadir una cuenta a la vista" : "Elegir la cuenta");
         _filtroSelector = selector.Filtro;
         if (codigo is null) return;
@@ -727,8 +748,7 @@ public sealed class MayorVM : ModeloVista
     public async Task RellenarRecientesAsync()
     {
         if (Embebido || Recientes.Count > 0) return;
-        if (!_iniciado) await IniciarAsync();
-        var selector = NuevoSelector();
+        var selector = await SelectorAlDiaAsync();
         var codigos = _dialogos.ElegirCuentasParaRellenar(selector, "Rellenar las recientes");
         _filtroSelector = selector.Filtro;
         if (codigos is not { Count: > 0 }) return;
