@@ -134,7 +134,9 @@ public sealed class AvanceSimilarN43VM(SimilarN43 datos, string? motivo, Action 
     public SimilarN43 Datos { get; } = datos;
     public string Porcentaje => $"{Datos.Porcentaje} %";
     public string Concepto => Datos.Linea.Concepto;
-    public string Pie => $"{Datos.Linea.Cuenta} · {Datos.Linea.NombreCuenta} · {Formatos.Fecha(Datos.Linea.Fecha)}";
+    /// <summary>Importe con signo, como en la rejilla: los cargos en negativo.</summary>
+    public string Importe => Formatos.Importe(Datos.Linea.EsCargo ? -Datos.Linea.Importe : Datos.Linea.Importe);
+    public string Pie => $"{Importe} · {Datos.Linea.Cuenta} · {Datos.Linea.NombreCuenta} · {Formatos.Fecha(Datos.Linea.Fecha)}";
     public bool PuedeUsar => motivo is null;
     public string AyudaUsar => motivo ?? $"Pone la {Datos.Linea.Cuenta} ({Datos.Linea.NombreCuenta}) a esta línea; si ya estaba contabilizada, regenera su asiento";
     public ICommand UsarCommand { get; } = new ComandoDelegado(usar, () => motivo is null);

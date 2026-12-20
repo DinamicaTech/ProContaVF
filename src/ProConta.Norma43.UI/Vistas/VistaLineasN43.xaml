@@ -298,7 +298,7 @@
             <TextBlock Text="{Binding Actual.AyudaFacturas}" TextWrapping="Wrap" />
             <TextBlock Text="Cuenta de destino" Style="{StaticResource Etiqueta.Campo}" />
             <TextBlock Text="{Binding DetalleDestinos}" TextWrapping="Wrap" />
-            <!-- Avance de movimientos similares (norma43/movimientos-similares): los 3 mejores con otra cuenta, desde el 50 % -->
+            <!-- Avance de movimientos similares (norma43/movimientos-similares): los 5 mejores con otra cuenta, desde el 50 %, con su importe -->
             <StackPanel Visibility="{Binding HayAvanceVisible, Converter={StaticResource Visible}}">
               <DockPanel Margin="0,14,0,4">
                 <Button DockPanel.Dock="Right" Content="Ver todos" Style="{StaticResource Boton.Enlace}" Command="{Binding VerTodosSimilaresCommand}"
