@@ -117,7 +117,11 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
             "Pulsa «Actualizar» para repetir la revisión. Si sigue fallando, copia este texto (clic derecho › Copiar el texto) y envíaselo a soporte.");
 }
 
-/// <summary>Comparte entre las revisiones de una misma pasada las lecturas que usan varias (los bancos).</summary>
+/// <summary>
+/// Comparte entre las revisiones de una misma pasada las lecturas que usan varias (los bancos). Tiene que pasar TODAS las lecturas de
+/// <see cref="IFuenteSalud"/>: una que falte cae en el cuerpo vacío por defecto de la interfaz y su aviso no sale nunca
+/// (lo vigila <c>FuenteSaludCompartidaTests</c>).
+/// </summary>
 internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
 {
     public Task<IReadOnlyList<ProConta.Informes.Excel.ControlInforme>?> ControlesGestoriaAsync(ContextoSalud contexto, int trimestre, CancellationToken c = default) =>
@@ -162,6 +166,9 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
         f.FacturasCompraAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyList<ProConta.Compras.Recurrentes.FacturaRecurrentePendiente>> FacturasRecurrentesPendientesAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         f.FacturasRecurrentesPendientesAsync(idSociedad, hoy, c);
+    public Task<IReadOnlyList<ProConta.Compras.Facturas.ComisionPendiente>> ComisionesSinCompensarAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
+        f.ComisionesSinCompensarAsync(idSociedad, ejercicio, c);
+    public Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => f.ModelosAsync(idSociedad, c);
     public Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) => f.CuadrePayPalAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
         f.CentimosPosterioresAsync(ejercicio, corte, c);
