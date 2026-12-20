@@ -176,7 +176,9 @@ public sealed record AccionesLineasN43(
     string? ExplotarRemesa = "Selecciona una línea.",
     string? ConciliarDevueltas = "Selecciona una línea.",
     string? DeshacerExplosion = "Selecciona una línea.",
-    string? PagoDividendos = "Selecciona una línea.")
+    string? PagoDividendos = "Selecciona una línea.",
+    string? DividirLinea = "Selecciona una línea.",
+    string? DeshacerDivision = "Selecciona una línea.")
 {
     /// <summary>Líneas cuyo asiento es de ProContaVF: las únicas cuyos textos se actualizan (las del ERP conservan los suyos).</summary>
     public IReadOnlyList<int> AActualizar { get; init; } = [];
@@ -261,7 +263,9 @@ public sealed record AccionesLineasN43(
         var devueltas = una ?? soloLectura ?? (l1!.EsRecibo ? "Esta línea ya es un recibo de una devolución explotada: elige la devolución del banco."
             : l1.Explotada || conciliadaDevolucion ? "Esta devolución ya está conciliada: para repetirla, usa antes «Deshacer explosión»."
             : !l1.EsCargo ? "Un recibo devuelto es un cargo del banco; para una remesa usa «Explotar remesa…»." : null);
-        var deshacerExplosion = una ?? soloLectura ?? (l1!.Explotada || conciliadaDevolucion ? null
+        // Dividir línea (norma43/dividir-linea): sobre una sola línea del banco; la dividida se deshace con «Deshacer división».
+        var dividida = l1 is not null && l1.Explotada && l1.Destinos.Any(d => d.Origen == Remesas.ServicioRemesasN43.OrigenDivision);
+        var deshacerExplosion = dividida ? "Este movimiento está dividido a mano: usa «Deshacer división»." : una ?? soloLectura ?? (l1!.Explotada || conciliadaDevolucion ? null
             : l1.EsRecibo ? "Esta línea es un recibo: deshaz la explosión desde la remesa o la devolución del banco."
             : "Esta línea no está explotada ni conciliada con recibos devueltos.");
 
@@ -272,8 +276,13 @@ public sealed record AccionesLineasN43(
             : !l1.EsCargo ? "Un pago de dividendos es un cargo del banco y esta línea es un abono."
             : !l1.PendienteDeAplicar ? "La línea ya está contabilizada con su cuenta: deshaz antes su asiento con «Deshacer el asiento…»." : null);
 
+        var dividir = una ?? soloLectura ?? (l1 is null ? null : Remesas.ServicioRemesasN43.BloqueoDivision(l1) is { } bd ? $"{bd.Mensaje} {bd.AccionCorrectora}".Trim() : null);
+        var deshacerDivision = una ?? soloLectura ?? (dividida ? null
+            : l1!.EsRecibo ? "Esta línea es una parte de un desglose: deshazlo desde el movimiento del banco."
+            : "Este movimiento no está dividido.");
+
         return new AccionesLineasN43(asignar, textoContabilizar, contabilizar, aContabilizar, deshacer, aDeshacer, actualizar, textoReasignar, reasignar, palabras, traspaso, verAsiento, buscar,
-            explotar, devueltas, deshacerExplosion, dividendos) { AActualizar = propias };
+            explotar, devueltas, deshacerExplosion, dividendos, dividir, deshacerDivision) { AActualizar = propias };
     }
 
     private static string Minuscula(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];

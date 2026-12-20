@@ -138,6 +138,69 @@ public sealed partial class DialogosLineasN43
         return d;
     }
 
+    /// <summary>«Dividir línea» (norma43/dividir-linea): una fila por parte con su importe y sus notas; «Dividir» solo se activa si cuadra.</summary>
+    public bool DividirLinea(DivisionN43VM vm) => CrearDividirLinea(vm, Activa()).ShowDialog() == true;
+
+    /// <summary>Construye el diálogo «Dividir línea» sin abrirlo (también para capturas fuera de pantalla).</summary>
+    public static DialogoProConta CrearDividirLinea(DivisionN43VM vm, Window? propietario)
+    {
+        ArgumentNullException.ThrowIfNull(vm);
+        var d = Dialogo("Dividir línea", propietario, vm);
+        d.Width = 820;
+        d.Height = 480;
+        var (panel, apagado) = Cabecera(d, vm.Titulo, vm.Concepto, vm.Explicacion);
+        double[] anchos = [70, 130, double.NaN, 36];
+        panel.Children.Add(Titulos(d, anchos, ["", "Importe", "Notas", ""], apagado, [1]));
+        // Las filas se regeneran al añadir o quitar partes.
+        var contenedor = new ContentControl();
+        panel.Children.Add(contenedor);
+        void Rehacer()
+        {
+            var lista = new StackPanel();
+            foreach (var f in vm.Filas)
+            {
+                var g = Rejilla(anchos);
+                var rotulo = Celda(d, g, 0, f.Rotulo);
+                rotulo.DataContext = f;
+                rotulo.SetBinding(TextBlock.TextProperty, nameof(FilaDivisionN43VM.Rotulo));
+                var importe = new TextBox
+                {
+                    Style = (Style)d.FindResource("Campo"), TextAlignment = TextAlignment.Right, FontFamily = (FontFamily)d.FindResource("Fuente.Mono"), DataContext = f,
+                    ToolTip = "Importe de esta parte, en euros. La última parte propone lo que falta para llegar al movimiento hasta que escribas en ella",
+                    Margin = new Thickness(0, 1, 8, 1),
+                };
+                importe.SetBinding(TextBox.TextProperty, new Binding(nameof(FilaDivisionN43VM.ImporteTexto)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                Grid.SetColumn(importe, 1);
+                g.Children.Add(importe);
+                var notas = new TextBox
+                {
+                    Style = (Style)d.FindResource("Campo"), DataContext = f, MaxLength = ProConta.Norma43.Lineas.ServicioLineasN43.MaximoNotas,
+                    ToolTip = "Notas de esta parte para reconocerla después (por ejemplo, el proveedor de la factura). Se ven en la columna «Notas» de Líneas N43 y la búsqueda las mira",
+                    Margin = new Thickness(0, 1, 8, 1),
+                };
+                notas.SetBinding(TextBox.TextProperty, new Binding(nameof(FilaDivisionN43VM.Notas)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                Grid.SetColumn(notas, 2);
+                g.Children.Add(notas);
+                var quitar = new Button { Content = "✕", Command = f.QuitarCommand, Padding = new Thickness(6, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = "Quita esta parte (siempre quedan dos como mínimo)" };
+                ToolTipService.SetShowOnDisabled(quitar, true);
+                Grid.SetColumn(quitar, 3);
+                g.Children.Add(quitar);
+                lista.Children.Add(g);
+            }
+            contenedor.Content = lista;
+        }
+        vm.Filas.CollectionChanged += (_, _) => d.Dispatcher.Invoke(Rehacer);
+        Rehacer();
+        var anadir = new Button { Content = "Añadir parte", Command = vm.AnadirCommand, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0),
+            ToolTip = $"Añade otra parte al final, que propone lo que falta (hasta {ProConta.Norma43.Remesas.ServicioRemesasN43.MaximoPartes} partes)" };
+        panel.Children.Add(anadir);
+        d.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Botones(d, nameof(DivisionN43VM.Cuadre), nameof(DivisionN43VM.Cuadra), "Dividir",
+            "Divide el movimiento en las partes escritas, cada una con sus notas; el movimiento del banco va a la 555 de divisiones de su banco", "Cierra sin dividir nada");
+        return d;
+    }
+
     /// <summary>«Ajustes de importe» tras explotar una remesa con facturas cobradas por otro importe.</summary>
     public bool AjustarImportes(AjustesRemesaN43VM vm) => CrearAjustarImportes(vm, Activa()).ShowDialog() == true;
 

@@ -17,7 +17,14 @@ public sealed record FichaCuentaBancaria(
     int IdCuentaBancaria, string? Nombre, string? Iban, string Entidad, string Oficina, string Cuenta, string Divisa, bool Activa,
     int? IdIdentidad572, string? Codigo572, string? Nombre572, bool Cuenta572EnEjercicio,
     int? IdIdentidad555, string? Codigo555, string? Nombre555, bool Cuenta555EnEjercicio,
-    int Extractos);
+    int Extractos)
+{
+    /// <summary>555 de divisiones (norma43/dividir-linea): la contrapartida de los movimientos divididos a mano con «Dividir línea…».</summary>
+    public int? IdIdentidadDivisiones { get; init; }
+    public string? CodigoDivisiones { get; init; }
+    public string? NombreDivisiones { get; init; }
+    public bool CuentaDivisionesEnEjercicio { get; init; }
+}
 
 /// <summary>Datos que se guardan de una cuenta bancaria; <see cref="IdCuentaBancaria"/> null da de alta una nueva.</summary>
 /// <param name="Cuenta572">Código de la 572 en el ejercicio de trabajo; vacío, la cuenta se queda sin 572.</param>
@@ -26,7 +33,17 @@ public sealed record FichaCuentaBancaria(
 /// <param name="Conservar555">Lo mismo para la 555.</param>
 public sealed record DatosCuentaBancaria(
     int? IdCuentaBancaria, string? Nombre, string? Iban, string? Entidad, string? Oficina, string? Cuenta, string? Divisa, bool Activa,
-    string? Cuenta572, string? Cuenta555, int? Conservar572 = null, int? Conservar555 = null);
+    string? Cuenta572, string? Cuenta555, int? Conservar572 = null, int? Conservar555 = null)
+{
+    /// <summary>
+    /// Si se guarda la 555 de divisiones (norma43/dividir-linea) con <see cref="Cuenta555Divisiones"/> y <see cref="Conservar555Divisiones"/>; si no,
+    /// la que tenga la cuenta no se toca.
+    /// </summary>
+    public bool GuardarDivisiones { get; init; }
+    /// <summary>Código de la 555 de divisiones en el ejercicio de trabajo; vacío, sin 555 de divisiones (se crea sola al dividir una línea).</summary>
+    public string? Cuenta555Divisiones { get; init; }
+    public int? Conservar555Divisiones { get; init; }
+}
 
 /// <summary>
 /// Alta, cambio y baja de las cuentas bancarias de la empresa y de su configuración contable vigente (CuentasBancarias y
@@ -47,9 +64,10 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                     Divisa: f.Texto("Divisa") ?? "EUR", Nombre: f.Texto("Nombre"), Iban: f.Texto("Iban"), Activa: f.Logico("Activa")), trabajo.IdSociedad);
             // Sin parámetros en un ON (fallo de Access): configuraciones, extractos y códigos se cruzan en memoria.
             var config = (await s.ConsultarAsync(
-                "SELECT cfg.IdCuentaBancaria, cfg.IdIdentidadContableBanco, cfg.IdIdentidadCuentaPuente FROM ConfiguracionesContablesCuentaBancaria AS cfg " +
+                "SELECT cfg.IdCuentaBancaria, cfg.IdIdentidadContableBanco, cfg.IdIdentidadCuentaPuente, cfg.IdIdentidadSplit FROM ConfiguracionesContablesCuentaBancaria AS cfg " +
                 "INNER JOIN CuentasBancarias AS cb ON cfg.IdCuentaBancaria = cb.IdCuentaBancaria WHERE cb.IdSociedad = ? AND cfg.FechaHasta IS NULL",
-                f => (Id: f.Entero("IdCuentaBancaria"), Banco: f.EnteroNulo("IdIdentidadContableBanco"), Puente: f.EnteroNulo("IdIdentidadCuentaPuente")), trabajo.IdSociedad))
+                f => (Id: f.Entero("IdCuentaBancaria"), Banco: f.EnteroNulo("IdIdentidadContableBanco"), Puente: f.EnteroNulo("IdIdentidadCuentaPuente"),
+                    Split: f.EnteroNulo("IdIdentidadSplit")), trabajo.IdSociedad))
                 .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First());
             var extractos = (await s.ConsultarAsync(
                 "SELECT e.IdCuentaBancaria, COUNT(*) AS N FROM ExtractosBancarios AS e INNER JOIN CuentasBancarias AS cb ON e.IdCuentaBancaria = cb.IdCuentaBancaria " +
@@ -61,9 +79,13 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                 var cfg = config.GetValueOrDefault(c.Id);
                 var banco = await CodigoAsync(s, trabajo, cfg.Banco);
                 var puente = await CodigoAsync(s, trabajo, cfg.Puente);
+                var division = await CodigoAsync(s, trabajo, cfg.Split);
                 r.Add(new FichaCuentaBancaria(c.Id, c.Nombre, c.Iban, c.Entidad, c.Oficina, c.Cuenta, c.Divisa, c.Activa,
                     cfg.Banco, banco.Codigo, banco.Nombre, banco.EnEjercicio, cfg.Puente, puente.Codigo, puente.Nombre, puente.EnEjercicio,
-                    extractos.GetValueOrDefault(c.Id)));
+                    extractos.GetValueOrDefault(c.Id))
+                {
+                    IdIdentidadDivisiones = cfg.Split, CodigoDivisiones = division.Codigo, NombreDivisiones = division.Nombre, CuentaDivisionesEnEjercicio = division.EnEjercicio,
+                });
             }
             return r.OrderByDescending(x => x.Activa).ThenBy(x => x.Nombre ?? "", StringComparer.CurrentCultureIgnoreCase).ToList();
         });
@@ -135,8 +157,8 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                     return Resultado<int>.Fallo(new Error("Bancos.Cuenta", $"El número de cuenta «{cuenta}» tiene que tener diez caracteres.", nombre,
                         "Así viene en el fichero Norma 43.", "Copia las diez últimas cifras del IBAN."));
             }
-            // Las ficticias de remesas y devoluciones no son cuentas reales: no se les calcula IBAN.
-            if (cuenta is not (Remesas.ServicioRemesasN43.CuentaRemesas or Remesas.ServicioRemesasN43.CuentaDevueltos))
+            // Las ficticias de remesas, devoluciones y divisiones no son cuentas reales: no se les calcula IBAN.
+            if (!Remesas.ServicioRemesasN43.EsCuentaFicticia(cuenta))
                 iban ??= LectorCuaderno43.Iban(entidad, oficina, cuenta);
             nombre ??= $"{entidad} {oficina} {cuenta}";
             if (nombre.Length > 100) nombre = nombre[..100];
@@ -149,14 +171,18 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
 
             // Configuración vigente: una cuenta contable que no cambia no se vuelve a comprobar (las del ERP se guardan tal como vinieron).
             var actualCfg = d.IdCuentaBancaria is int idActual
-                ? await s.ConsultarPrimeroAsync("SELECT IdIdentidadContableBanco, IdIdentidadCuentaPuente FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
-                    f => (Banco: f.EnteroNulo("IdIdentidadContableBanco"), Puente: f.EnteroNulo("IdIdentidadCuentaPuente")), idActual)
+                ? await s.ConsultarPrimeroAsync("SELECT IdIdentidadContableBanco, IdIdentidadCuentaPuente, IdIdentidadSplit FROM ConfiguracionesContablesCuentaBancaria WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
+                    f => (Banco: f.EnteroNulo("IdIdentidadContableBanco"), Puente: f.EnteroNulo("IdIdentidadCuentaPuente"), Split: f.EnteroNulo("IdIdentidadSplit")), idActual)
                 : default;
             var bancoActual = actualCfg.Banco;
             var banco = await IdentidadAsync(s, trabajo, d.Cuenta572, d.Conservar572, bancoActual, ["57", "55"], "la cuenta contable del banco", "5720001", nombre);
             if (!banco.EsCorrecto) return Resultado<int>.Fallo(banco.Errores);
             var puente = await IdentidadAsync(s, trabajo, d.Cuenta555, d.Conservar555, actualCfg.Puente, ["55"], "la 555 de pendientes", "5550001", nombre);
             if (!puente.EsCorrecto) return Resultado<int>.Fallo(puente.Errores);
+            var split = d.GuardarDivisiones
+                ? await IdentidadAsync(s, trabajo, d.Cuenta555Divisiones, d.Conservar555Divisiones, actualCfg.Split, ["55"], "la 555 de divisiones", "5550045", nombre)
+                : Resultado<int?>.Correcto(actualCfg.Split);
+            if (!split.EsCorrecto) return Resultado<int>.Fallo(split.Errores);
             // Solo al poner una 572 nueva: las cuentas que ya la compartían (por ejemplo, las del ERP) se pueden seguir guardando.
             if (banco.Valor is int idBanco && d.Activa && banco.Valor != bancoActual)
             {
@@ -184,11 +210,11 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                 id = await s.UltimoIdAsync();
             }
             var filas = await s.EjecutarAsync(
-                "UPDATE ConfiguracionesContablesCuentaBancaria SET IdIdentidadContableBanco = ?, IdIdentidadCuentaPuente = ? WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
-                banco.Valor, puente.Valor, id);
-            if (filas == 0 && (banco.Valor is not null || puente.Valor is not null))
+                "UPDATE ConfiguracionesContablesCuentaBancaria SET IdIdentidadContableBanco = ?, IdIdentidadCuentaPuente = ?, IdIdentidadSplit = ? WHERE IdCuentaBancaria = ? AND FechaHasta IS NULL",
+                banco.Valor, puente.Valor, split.Valor, id);
+            if (filas == 0 && (banco.Valor is not null || puente.Valor is not null || split.Valor is not null))
                 await s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, IdIdentidadCuentaPuente, IdIdentidadSplit, IdIdentidadGastosDivisa, FechaDesde) " +
-                    "VALUES (?, ?, ?, ?, ?, ?)", id, banco.Valor, puente.Valor, null, null, new DateTime(2000, 1, 1));
+                    "VALUES (?, ?, ?, ?, ?, ?)", id, banco.Valor, puente.Valor, split.Valor, null, new DateTime(2000, 1, 1));
             return Resultado<int>.Correcto(id);
         });
         if (r.EsCorrecto) Cambiado?.Invoke();

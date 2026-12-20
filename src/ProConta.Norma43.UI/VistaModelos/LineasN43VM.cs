@@ -64,6 +64,8 @@ public interface IDialogosLineasN43 : IDialogosBase
     bool ConciliarDevolucion(DevolucionN43VM vm) => false;
     /// <summary>Diálogo «Pago de dividendos» (modal): true si se pulsa «Pagar».</summary>
     bool PagarDividendos(PagoDividendosN43VM vm) => false;
+    /// <summary>Diálogo «Dividir línea» (modal): true si se pulsa «Dividir» (norma43/dividir-linea).</summary>
+    bool DividirLinea(DivisionN43VM vm) => false;
     /// <summary>Diálogo «Ajustes de importe» tras explotar (modal): true si se pulsa «Aplicar».</summary>
     bool AjustarImportes(AjustesRemesaN43VM vm) => false;
     /// <summary>Diálogo «Movimientos similares» (modal): lo que se elige al cerrarlo (vm.Eleccion), o null.</summary>
@@ -192,6 +194,7 @@ public sealed class FilaLineaN43VM(LineaN43 datos) : ModeloVista
         ServicioRemesasN43.OrigenRemesa => "la del cliente del recibo (remesa explotada)",
         ServicioRemesasN43.OrigenDevolucion => "la del cliente del recibo devuelto",
         ServicioRemesasN43.OrigenDividendos => "pago de dividendos (la 526 del socio, o la 555 si se desglosó entre varios)",
+        ServicioRemesasN43.OrigenDivision => "dividido en partes con «Dividir línea…» (la 555 de divisiones de su banco)",
         ServicioActivosN43.OrigenActivo => "compra o venta de un activo financiero conciliada",
         CuentaPendientesN43.Origen => "aparcada en la 555 de pendientes de su banco por «Contabilizar pendientes»",
         ProConta.Norma43.PayPal.ServicioReasignacionPayPal.OrigenPayPal => "la que tenía el cargo de PayPal en el banco (reasignado a traspaso a PayPal)",
@@ -310,6 +313,8 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         AccionConciliarDevueltas = new("Conciliar facturas devueltas…", "Elige los recibos devueltos de la remesa anterior que suman el cargo: vuelven a la cuenta de su cliente y las facturas quedan pendientes de cobro", () => _ = ConciliarDevueltasAsync());
         AccionDeshacerExplosion = new("Deshacer explosión", "Quita el desglose en recibos de la remesa o la devolución (o en pagos de dividendos) y deja sus facturas como estaban (no si alguna línea del desglose ya tiene asiento)", () => _ = DeshacerExplosionAsync());
         AccionPagoDividendos = new("Pago de dividendos…", "Lleva el cargo a la 526 del socio que cobra o, si son varios, lo desglosa en una línea por socio con su importe y su 526", () => _ = PagoDividendosAsync());
+        AccionDividir = new("Dividir línea…", "Divide el movimiento en dos o más partes, cada una con su importe y sus notas, para darle a cada una su cuenta o su factura; el movimiento del banco va a la 555 de divisiones", () => _ = DividirAsync());
+        AccionDeshacerDivision = new("Deshacer división", "Quita las partes del movimiento dividido y lo deja entero y sin cuenta (no si alguna parte ya tiene asiento o factura enlazada)", () => _ = DeshacerDivisionAsync());
         AccionActivo = new("Compra de activo…", "Concilia el movimiento con una compra (cargo) o venta (abono) de un activo financiero sin conciliar: genera su asiento y la deja conciliada", () => _ = ConciliarActivoAsync());
         ExplotarPendientesCommand = new ComandoDelegado(() => _ = ExplotarPendientesAsync(), () => _remesas is not null && !Ocupado && AniosMarcados.Count > 0);
         ContabilizarPendientesCommand = new ComandoDelegado(() => _ = ContabilizarPendientesAsync(), () => !Ocupado && _filas.Count > 0);
@@ -488,6 +493,9 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     public AccionLineasVM AccionConciliarDevueltas { get; }
     public AccionLineasVM AccionDeshacerExplosion { get; }
     public AccionLineasVM AccionPagoDividendos { get; }
+    /// <summary>«Dividir línea…» y «Deshacer división» (norma43/dividir-linea).</summary>
+    public AccionLineasVM AccionDividir { get; }
+    public AccionLineasVM AccionDeshacerDivision { get; }
     /// <summary>«Compra de activo…» en un cargo, «Venta de activo…» en un abono (activos/activos-financieros).</summary>
     public AccionLineasVM AccionActivo { get; }
     /// <summary>Botón de cabecera: explota las remesas pendientes de los ejercicios marcados que cuadran solas (acción general, no de la selección).</summary>
@@ -705,6 +713,8 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         AccionConciliarDevueltas.Fijar("Conciliar facturas devueltas…", a.ConciliarDevueltas ?? sinRemesas ?? Ocupada());
         AccionDeshacerExplosion.Fijar("Deshacer explosión", a.DeshacerExplosion ?? sinRemesas ?? Ocupada());
         AccionPagoDividendos.Fijar("Pago de dividendos…", a.PagoDividendos ?? (_remesas is null ? "Los pagos de dividendos no están disponibles en esta pantalla." : null) ?? Ocupada());
+        AccionDividir.Fijar("Dividir línea…", a.DividirLinea ?? sinRemesas ?? Ocupada());
+        AccionDeshacerDivision.Fijar("Deshacer división", a.DeshacerDivision ?? sinRemesas ?? Ocupada());
         AccionActivo.Fijar(Seleccion is [{ EsCargo: false }] ? "Venta de activo…" : "Compra de activo…", MotivoActivo() ?? Ocupada());
         AccionNotas.Fijar("Notas…", (Seleccion.Count == 1 ? null : "Selecciona un solo movimiento para escribir sus notas.") ?? Ocupada());
         AccionQuitarCobroPlataforma.Fijar("Quitar el cobro de la reserva" + (Seleccion.Count > 1 ? $" ({Seleccion.Count})" : ""), MotivoQuitarCobro() ?? Ocupada());
@@ -1142,6 +1152,30 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         var r = await _remesas.PagarDividendosAsync(_contexto.Trabajo.IdSociedad, fila.Id, vm.Pagos(), _contexto.Actor);
         await TrasRemesaAsync(r, "No se ha grabado el pago de dividendos");
     }, "pagar los dividendos");
+
+    /// <summary>
+    /// «Dividir línea…» (norma43/dividir-linea): el diálogo con las partes (importe y notas); al pulsar «Dividir» se graba solo si suman el movimiento.
+    /// </summary>
+    public Task DividirAsync() => Ejecutar(async () =>
+    {
+        if (Seleccion is not [var fila] || _remesas is null || _acciones.DividirLinea is not null) return;
+        var vm = new DivisionN43VM(fila.Datos);
+        if (!_dialogos.DividirLinea(vm)) return;
+        var r = await _remesas.DividirAsync(_contexto.Trabajo.IdSociedad, fila.Id, vm.Partes(), _contexto.Actor);
+        await TrasRemesaAsync(r, "No se ha dividido el movimiento");
+    }, "dividir el movimiento");
+
+    public Task DeshacerDivisionAsync() => Ejecutar(async () =>
+    {
+        if (Seleccion is not [var fila] || _remesas is null || _acciones.DeshacerDivision is not null) return;
+        if (_dialogos.Preguntar("Deshacer división",
+                $"Se quitarán las partes del {FiltroMinuscula(fila.Datos.Rotulo)}, con sus notas, y el movimiento volverá a estar entero y sin cuenta. " +
+                "Queda registrado con tu nombre y la hora. No se puede si alguna parte ya tiene asiento o factura enlazada, ni si el movimiento del banco ya tiene asiento: deshaz eso antes.", null,
+                new OpcionMensaje("Deshacer división", "Quita las partes y deja el movimiento entero", Principal: true),
+                new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0) return;
+        var r = await _remesas.DeshacerAsync(_contexto.Trabajo.IdSociedad, fila.Id, _contexto.Actor);
+        await TrasRemesaAsync(r, "No se ha deshecho la división");
+    }, "deshacer la división");
 
     /// <summary>
     /// «Compra de activo…» / «Venta de activo…» (activos/activos-financieros 2026-11-24 09:14): elige la compra o venta sin conciliar, genera el asiento de
