@@ -41,6 +41,31 @@ public static class ValidacionesCompra
     public static Task<IReadOnlyList<FilaFacturaCompra>> ListarAsync(IBaseDatos bd, ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(s => RepositorioFacturasCompra.ListarAsync(s, ctx), cancelacion);
 
+    /// <summary>Las facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas (como la pantalla de Compras).</summary>
+    public static Task<IReadOnlyList<FacturaParaDuplicados>> ParaDuplicadosAsync(IBaseDatos bd, string idSociedad, CancellationToken cancelacion = default) =>
+        bd.EjecutarAsync(s => RepositorioFacturasCompra.ParaDuplicadosAsync(s, idSociedad), cancelacion);
+
+    /// <summary>
+    /// Grupos de posibles duplicadas con el criterio de la pantalla de Compras (<see cref="DuplicadasDeCada"/>: mismo proveedor y número, de este
+    /// ejercicio o de otro, o mismo total ±0,02 en la misma fecha; sin las marcadas como duplicadas ni las revisadas como correctas): cada grupo
+    /// reúne las facturas del ejercicio enlazadas entre sí y las de otros ejercicios con las que se parecen, ordenadas por fecha
+    /// (compras/factura-compra/aviso-duplicadas-mismo-criterio).
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<FacturaParaDuplicados>> GruposDuplicadas(IReadOnlyList<FacturaParaDuplicados> delEjercicio, IEnumerable<FacturaParaDuplicados> otrosEjercicios)
+    {
+        var mias = delEjercicio.Select(f => f.IdRegistro).ToHashSet();
+        var todas = otrosEjercicios.Where(o => !mias.Contains(o.IdRegistro)).Concat(delEjercicio).ToList();
+        var porId = todas.GroupBy(f => f.IdRegistro).ToDictionary(g => g.Key, g => g.First());
+        var padre = new Dictionary<int, int>();
+        int Raiz(int x) { while (padre.TryGetValue(x, out var p) && p != x) x = p; return x; }
+        void Unir(int a, int b) { padre.TryAdd(a, a); padre.TryAdd(b, b); var (ra, rb) = (Raiz(a), Raiz(b)); if (ra != rb) padre[ra] = rb; }
+        foreach (var (id, dups) in DuplicadasDeCada(delEjercicio, todas))
+            foreach (var d in dups) Unir(id, d.Otra.IdRegistro);
+        return padre.Keys.GroupBy(Raiz)
+            .Select(g => (IReadOnlyList<FacturaParaDuplicados>)g.Select(id => porId[id]).OrderBy(f => f.Fecha).ThenBy(f => f.IdRegistro).ToList())
+            .OrderBy(g => g[0].Fecha).ThenBy(g => g[0].IdRegistro).ToList();
+    }
+
     /// <summary>
     /// Los avisos V1 a V3 de una factura, con las demás facturas del ejercicio (las del mismo proveedor se eligen aquí). V1 compara el tipo con la
     /// zona fiscal del proveedor (<paramref name="zona"/>); sin zona, la operación con el país de su NIF.

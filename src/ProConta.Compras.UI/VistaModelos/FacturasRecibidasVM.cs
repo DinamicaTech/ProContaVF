@@ -1244,6 +1244,16 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     if (seguir is not (0 or 1)) return false;
                     if (seguir == 1) opciones = opciones with { EnSuTrimestre = true };
                 }
+                // Rehacer el asiento en su sitio en un trimestre liquidado: si cambia una cuenta de IVA, la liquidación deja de cuadrar
+                // (compras/factura-compra/reexportar-trimestre-liquidado).
+                if (reexportar && (opciones.EnSuTrimestre || !c.TrimestreCerrado) && await conta.CambioIvaEnLiquidadoAsync(f) is { } cambioIva)
+                {
+                    TextoOcupado = "";
+                    var seguir = _modulo.Dialogos.Preguntar("Cambia el IVA de un trimestre liquidado", cambioIva, null,
+                        new OpcionMensaje("Cancelar", "No cambia nada", Principal: true, Cancelar: true),
+                        new OpcionMensaje("Re-exportar igualmente", "Cambia las cuentas de IVA; después hay que rehacer la liquidación de ese trimestre"));
+                    if (seguir != 1) return false;
+                }
                 break;
             }
             TextoOcupado = reexportar ? "Re-exportando la factura…" : "Exportando la factura…";

@@ -1131,4 +1131,61 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.Equal((false, true), (g.Contabilizada, g.Duplicada));
         Assert.False((await servicio.ExportarAsync(g, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
     }
+
+    /// <summary>
+    /// informes/informe-gestoria/recibidas-anuladas: la anulada como duplicada en el 4T sale en el listado de recibidas con su base en el 3T
+    /// (asiento original) y en negativo en el 4T (anulación), como en el libro de soportado.
+    /// </summary>
+    [Fact]
+    public async Task La_anulada_en_otro_trimestre_sale_en_su_trimestre_y_en_negativo_en_el_de_la_anulacion()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        Assert.True((await Servicio().DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor, comoDuplicada: true)).EsCorrecto);
+
+        var filas = await new ListadoRecibidas(Bd).LeerAsync(_ctx, new DateTime(2026, 12, 31));
+        var libro = await Bd.EjecutarAsync(s => s.ConsultarAsync("SELECT a.FechaContable, i.BaseImponibleTotal FROM IVASoportado AS i INNER JOIN Asientos AS a ON a.IdAsiento = i.IdAsiento",
+            r => (Trimestre: (r.FechaNula("FechaContable")!.Value.Month - 1) / 3 + 1, Base: r.DecimalNulo("BaseImponibleTotal") ?? 0m)));
+        Assert.Equal(2, filas.Count);
+        foreach (var q in new[] { 3, 4 })
+            Assert.Equal(libro.Where(l => l.Trimestre == q).Sum(l => l.Base), filas.Where(x => x.Trimestre == q).Sum(x => x.BaseLibro));
+        Assert.Contains(filas, x => x.Trimestre == 3 && x.BaseLibro > 0m && x.Numero.EndsWith("(anulada como duplicada)", StringComparison.Ordinal));
+        Assert.Contains(filas, x => x.Trimestre == 4 && x.BaseLibro < 0m && x.Numero.EndsWith("(anulación)", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// compras/factura-compra/reexportar-trimestre-liquidado: re-exportar en su trimestre una factura de un trimestre con la liquidación confirmada
+    /// avisa solo si cambia alguna cuenta de IVA.
+    /// </summary>
+    [Fact]
+    public async Task Reexportar_en_un_trimestre_liquidado_avisa_si_cambia_la_cuenta_de_IVA()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        var g = await RecargarAsync(f.IdRegistro);
+        Assert.Null(await Servicio().CambioIvaEnLiquidadoAsync(g));   // sin liquidación
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO LiquidacionesIva (IdSociedadEjercicio, Trimestre, Prorrata, ResultadoCalculado, ImporteLiquidado, Compensado, Ajuste, IdAsiento, Operador, FechaHoraConfirmacion) " +
+            "VALUES (9001, 3, 1, 0, 0, 0, 0, ?, 'Pruebas', ?)", g.IdAsientoContable!.Value, new DateTime(2026, 10, 2)));
+        Assert.Null(await Servicio().CambioIvaEnLiquidadoAsync(g));   // mismas cuentas
+        var iva = Convert.ToString(await Bd.EjecutarAsync(s => s.EscalarAsync(
+            "SELECT TOP 1 CuentaContable FROM Apuntes WHERE IdAsiento = ? AND LEFT(CuentaContable, 3) = '472'", g.IdAsientoContable!.Value)))!.Trim();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE Apuntes SET CuentaContable = '4729999' WHERE IdAsiento = ? AND CuentaContable = ?", g.IdAsientoContable!.Value, iva));
+        var aviso = await Servicio().CambioIvaEnLiquidadoAsync(g);
+        Assert.NotNull(aviso);
+        Assert.Contains("4729999", aviso, StringComparison.Ordinal);
+        Assert.Contains(iva, aviso, StringComparison.Ordinal);
+        Assert.Contains("3T", aviso, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplicarCambioIva_no_dice_nada_si_las_cuentas_de_IVA_no_cambian()
+    {
+        Assert.Null(ContabilizadorCompras.ExplicarCambioIva([("4720021", 21m), ("6000000", 100m)], [("4720021", 21m), ("6220003", 100m)], 1));
+        Assert.NotNull(ContabilizadorCompras.ExplicarCambioIva([("4720021", 21m)], [("4726021", 21m)], 1));
+    }
 }

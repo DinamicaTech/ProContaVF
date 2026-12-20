@@ -201,4 +201,15 @@ public interface IFuenteSalud
     /// </summary>
     Task<IReadOnlyList<ProConta.Informes.Excel.ControlInforme>?> ControlesGestoriaAsync(ContextoSalud contexto, int trimestre, CancellationToken c = default) =>
         Task.FromResult<IReadOnlyList<ProConta.Informes.Excel.ControlInforme>?>(null);
+
+    /// <summary>
+    /// Saldo (debe menos haber) por cuenta de los asientos del proceso de céntimos residuales con fecha posterior a <paramref name="corte"/>
+    /// (los del 31/12): el aviso los cuenta para quedar en OK en cuanto se lanza el proceso (contabilidad/procesos/centimos-residuales/aviso-tras-el-proceso).
+    /// </summary>
+    Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, decimal>>(new Dictionary<string, decimal>());
+
+    /// <summary>Las facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas como la pantalla de Compras.</summary>
+    Task<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>> FacturasParaDuplicadosAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>>([]);
 }

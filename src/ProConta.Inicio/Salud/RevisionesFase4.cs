@@ -155,7 +155,8 @@ public sealed class RevisionAmortizaciones : IRevisionSalud
 /// proveedores (40, 41 y 43) cuyo saldo a la fecha de corte, redondeado a céntimos, no es cero y es menor que el umbral del ejercicio
 /// (Parámetros › Ejercicios › «Umbral de los céntimos residuales»; vacío, 1,00 €) en valor absoluto. Aviso informativo: no deforman las
 /// cuentas, pero ensucian el Mayor y los listados de pendientes. Abre el proceso de céntimos residuales, que los salda a 31/12
-/// (contabilidad/procesos/centimos-residuales 2026-11-17 19:05).
+/// (contabilidad/procesos/centimos-residuales 2026-11-17 19:05). En el ejercicio en curso cuenta también los asientos de ese proceso con fecha
+/// posterior al corte, para que el aviso desaparezca en cuanto se lanza (contabilidad/procesos/centimos-residuales/aviso-tras-el-proceso).
 /// </summary>
 public sealed class RevisionCentimosResiduales : IRevisionSalud
 {
@@ -166,7 +167,17 @@ public sealed class RevisionCentimosResiduales : IRevisionSalud
     public string Nodo => "contabilidad/procesos/centimos-residuales";
 
     public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c) =>
-        Evaluar(await fuente.SaldosAsync(ctx.Ejercicio, "40", "43", ctx.Corte, c), ctx.Corte, await fuente.UmbralCentimosResidualesAsync(ctx.Ejercicio, c));
+        Evaluar(ConPosteriores(await fuente.SaldosAsync(ctx.Ejercicio, "40", "43", ctx.Corte, c), await fuente.CentimosPosterioresAsync(ctx.Ejercicio, ctx.Corte, c)),
+            ctx.Corte, await fuente.UmbralCentimosResidualesAsync(ctx.Ejercicio, c));
+
+    /// <summary>Los saldos al corte más los asientos del proceso de céntimos residuales posteriores al corte (los del 31/12).</summary>
+    public static IReadOnlyDictionary<string, decimal> ConPosteriores(IReadOnlyDictionary<string, decimal> saldos, IReadOnlyDictionary<string, decimal> posteriores)
+    {
+        if (posteriores.Count == 0) return saldos;
+        var r = new Dictionary<string, decimal>(saldos, StringComparer.Ordinal);
+        foreach (var (cuenta, saldo) in posteriores) r[cuenta] = r.GetValueOrDefault(cuenta) + saldo;
+        return r;
+    }
 
     public static HallazgosSalud Evaluar(IReadOnlyDictionary<string, decimal> saldos, DateTime corte, decimal? umbral = null)
     {
