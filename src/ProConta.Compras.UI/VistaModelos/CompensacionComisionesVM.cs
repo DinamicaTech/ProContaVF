@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows.Input;
 using ClosedXML.Excel;
@@ -146,6 +147,9 @@ public sealed class FilaVentaVM(VentaPlataforma datos) : ModeloVista, IFilaMarca
 
     public DateTime FechaOrden => Datos.Fecha;
     public string Fecha => Formatos.Fecha(Datos.Fecha);
+    /// <summary>Periodo del servicio (no la fecha de emisión, que en las facturas de las plataformas puede ser la misma para todo el año).</summary>
+    public DateTime PeriodoOrden => Datos.PeriodoDesde ?? Datos.PeriodoHasta ?? Datos.Fecha;
+    public string Periodo => TextoPeriodo(Datos);
     public string Numero => Datos.Numero;
     public string Huesped => Datos.Nombre;
     public string Reserva => Datos.Reservas + Estancia(Datos);
@@ -165,6 +169,15 @@ public sealed class FilaVentaVM(VentaPlataforma datos) : ModeloVista, IFilaMarca
     public string AyudaFila => $"{Datos.Nombre} · {Reserva}";
 
     internal static string Estancia(VentaPlataforma v) => v.Entrada is { } e && v.Salida is { } s ? $" · {e:dd/MM}–{s:dd/MM/yyyy}" : "";
+
+    /// <summary>«01/2026» si el periodo es un mes natural; si no, «dd/MM/yyyy–dd/MM/yyyy»; sin periodo, la fecha de emisión.</summary>
+    internal static string TextoPeriodo(VentaPlataforma v)
+    {
+        if (v.PeriodoDesde is not { } d) return v.PeriodoHasta is { } h0 ? h0.ToString("MM/yyyy", CultureInfo.InvariantCulture) : Formatos.Fecha(v.Fecha);
+        var h = v.PeriodoHasta ?? d;
+        return d.Day == 1 && h.Year == d.Year && h.Month == d.Month && h.Day == DateTime.DaysInMonth(h.Year, h.Month)
+            ? d.ToString("MM/yyyy", CultureInfo.InvariantCulture) : $"{Formatos.Fecha(d)}–{Formatos.Fecha(h)}";
+    }
 
     internal static string Texto(EstadoVenta e) => e switch
     {
@@ -201,7 +214,12 @@ public sealed class LineaRepartoVM : ModeloVista
     public string Numero => Venta?.Numero ?? $"(factura {IdFactura})";
     public string Huesped => Venta is { } v ? v.Nombre + " · " + v.Reservas : "";
     public string Motivo => _linea?.Motivo ?? "";
-    public string PendienteHoy => Venta is { } v ? Formatos.Importe(v.Pendiente) : "";
+    /// <summary>Comisión que la plataforma debería cobrar por esa factura de venta (Avaibook, más el cargo por cobro en Booking).</summary>
+    public decimal PrevistaValor => Venta?.Prevista ?? 0m;
+    public string Prevista => Venta is null ? "" : Formatos.Importe(PrevistaValor);
+    /// <summary>Lo compensado contra esa factura por otras facturas de comisión (lo ya grabado de esta, en una línea fija, no cuenta).</summary>
+    private decimal Otros => Venta is null ? 0m : Editable ? Venta.Compensado : Venta.Compensado - Importe;
+    public decimal DiferenciaValor => Venta is null ? 0m : PrevistaValor - Otros - Importe;
     public decimal Importe => _linea?.Importe ?? Leer(_importeTexto) ?? 0m;
     public string ImporteFijo => Formatos.Importe(Importe);
 
@@ -223,21 +241,16 @@ public sealed class LineaRepartoVM : ModeloVista
 
     public string? Error { get => _error; private set => Fijar(ref _error, value); }
 
-    /// <summary>Lo que quedará en la 430 de esa factura si se compensa este reparto; vacío en lo ya compensado.</summary>
-    public string Quedara
-    {
-        get
-        {
-            if (_linea is null || Venta is null) return "";
-            var q = Venta.Pendiente - _linea.Importe;
-            return q == 0m ? "cuadra" : Formatos.Importe(q);
-        }
-    }
-    public bool QuedaNegativo => _linea is not null && Venta is not null && Venta.Pendiente - _linea.Importe < 0m;
+    /// <summary>Comisión prevista menos lo que se compensa (y lo que ya compensaron otras facturas de comisión): «cuadra» si es cero.</summary>
+    public string Diferencia => Venta is null ? "" : DiferenciaValor == 0m ? "cuadra" : Formatos.Importe(DiferenciaValor);
+    public bool DiferenciaNoCuadra => Venta is not null && DiferenciaValor != 0m;
+    public string AyudaDiferencia => Venta is null ? "" : Otros == 0m
+        ? "Comisión prevista menos lo que se compensa"
+        : $"Comisión prevista menos lo que se compensa y los {Formatos.Importe(Otros)} ya compensados por otras facturas de comisión";
 
     public ICommand QuitarCommand { get; }
 
-    internal void AvisarImporte() => Avisar(nameof(Quedara), nameof(QuedaNegativo), nameof(ImporteFijo));
+    internal void AvisarImporte() => Avisar(nameof(Diferencia), nameof(DiferenciaNoCuadra), nameof(DiferenciaValor), nameof(AyudaDiferencia), nameof(ImporteFijo));
 
     internal static decimal? Leer(string texto)
     {
@@ -414,14 +427,28 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     public string DetalleEstado => _detalleVenta ? _venta?.EstadoTexto ?? "" : _comision?.EstadoTexto ?? "";
     public string DetalleEstadoClave => _detalleVenta ? _venta?.Estado.ToString() ?? "" : _comision?.EstadoClave ?? "";
     public string DetalleSubtitulo => _detalleVenta
-        ? _venta is { } v ? $"{v.Fecha} · {v.Huesped} · {v.Reserva} · {Cuenta430}" : ""
+        ? _venta is { } v ? $"Periodo {v.Periodo} · emitida el {v.Fecha} · {v.Huesped} · {v.Reserva} · {Cuenta430}" : ""
         : _comision is { } c ? $"{c.Fecha} · {c.Importe} · {c.Datos.Cuenta410} · {_plataforma?.Nombre}" : "";
     public string AyudaSinDetalle => _plataformas.Count == 0 ? "" :
         "Elige una factura de comisión para ver o preparar su cruce con las facturas de venta, o una factura de venta para ver cómo se ha saldado: lo cobrado por el banco y las comisiones compensadas.";
 
     // comisión
-    public IReadOnlyList<LineaRepartoVM> Lineas { get => _lineas; private set { _lineas = value; Avisar(nameof(Lineas), nameof(HayLineas)); } }
+    public IReadOnlyList<LineaRepartoVM> Lineas { get => _lineas; private set { _lineas = value; Avisar(nameof(Lineas), nameof(HayLineas)); AvisarCuadre(); } }
     public bool HayLineas => _lineas.Count > 0;
+
+    // Totales del reparto y cuadre con la factura de comisión (la del proveedor).
+    public string TotalPrevista => Formatos.Importe(_lineas.Sum(l => l.PrevistaValor));
+    public string TotalSeCompensa => Formatos.Importe(_lineas.Sum(l => l.Importe));
+    private decimal TotalDiferenciaValor => _lineas.Sum(l => l.DiferenciaValor);
+    public string TotalDiferencia => TotalDiferenciaValor == 0m ? "cuadra" : Formatos.Importe(TotalDiferenciaValor);
+    public bool TotalNoCuadra => TotalDiferenciaValor != 0m;
+    private decimal SinRepartir => _comision is { } c ? c.Datos.Importe - _lineas.Sum(l => l.Importe) : 0m;
+    public bool Cuadra => _comision is not null && _lineas.Count > 0 && SinRepartir == 0m;
+    public string TextoCuadre => _comision is not { } c || _lineas.Count == 0 ? ""
+        : $"Factura de comisión {Formatos.Importe(c.Datos.Importe)} · Se compensa {Formatos.Importe(_lineas.Sum(l => l.Importe))} · Sin repartir {Formatos.Importe(SinRepartir)}"
+          + (SinRepartir == 0m ? " · ✓ Cuadra" : " · No cuadra");
+
+    private void AvisarCuadre() => Avisar(nameof(TotalPrevista), nameof(TotalSeCompensa), nameof(TotalDiferencia), nameof(TotalNoCuadra), nameof(Cuadra), nameof(TextoCuadre));
     public string NotaProblema => DetalleComision ? _comision!.Datos.Problema ?? "" : "";
     public string NotaAntigua => DetalleComision && _comision!.Datos.Antigua
         ? $"Compensada en el asiento {_comision.Datos.IdAsientoCompensacion}, grabado antes de esta pantalla: su apunte de la 430 lleva la factura de compra, así que ninguna factura de venta la tiene descontada. " +
@@ -538,8 +565,8 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
         foreach (var p in ReglasPropuestaComision.Proponer(d))
         {
             if (!porCompensar.Contains(p.IdRegistro) || !rehacer && _borradores.ContainsKey(p.IdRegistro)) continue;
-            var motivo = p.Confianza == ConfianzaCruce.SinCruce ? null : p.Motivo;
-            _borradores[p.IdRegistro] = new BorradorCruce(p.Confianza, p.Motivo, p.Lineas.Select(l => new LineaBorrador(l.IdFactura, l.Importe, motivo)));
+            // El motivo es de la propuesta entera y sale una vez, encima del cuadro; cada línea enseña su propia diferencia.
+            _borradores[p.IdRegistro] = new BorradorCruce(p.Confianza, p.Motivo, p.Lineas.Select(l => new LineaBorrador(l.IdFactura, l.Importe, null)));
         }
     }
 
@@ -561,7 +588,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
         var idComision = _comision?.Datos.IdRegistro;
         var idVenta = _venta?.Datos.IdFactura;
         _todasComisiones = p.Datos.Comisiones.Select(c => new FilaComisionVM(c, _borradores.GetValueOrDefault(c.IdRegistro))).OrderBy(c => c.FechaOrden).ThenBy(c => c.Numero).ToList();
-        _todasVentas = p.Datos.Ventas.Select(v => new FilaVentaVM(v)).OrderBy(v => v.Datos.Referencia ?? v.FechaOrden).ThenBy(v => v.Numero).ToList();
+        _todasVentas = p.Datos.Ventas.Select(v => new FilaVentaVM(v)).OrderBy(v => v.PeriodoOrden).ThenBy(v => v.Datos.Referencia ?? v.FechaOrden).ThenBy(v => v.Numero).ToList();
         _comision = _todasComisiones.FirstOrDefault(c => c.Datos.IdRegistro == idComision);
         _venta = _todasVentas.FirstOrDefault(v => v.Datos.IdFactura == idVenta);
         if (_detalleVenta && _venta is null) _detalleVenta = false;
@@ -690,6 +717,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
         Avisar(nameof(NotaResto), nameof(RestoExcede), nameof(AsientoPrevisto), nameof(HayAsientoPrevisto), nameof(AsientoTotal), nameof(NotaDudosa), nameof(MotivoPropuesta),
             nameof(DetalleEstado), nameof(DetalleEstadoClave), nameof(TextoCompensarPropuestas));
         foreach (var l in _lineas) l.AvisarImporte();
+        AvisarCuadre();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -884,10 +912,10 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
                             ? b.AMano ? "Cruce a mano" : b.Confianza == ConfianzaCruce.Segura ? "Propuesta" : "Dudosa" : e,
                         c.IdAsientoCompensacion,
                     })));
-                Hoja(libro, "Facturas de venta", titulo, ["Plataforma", "Fecha", "Nº factura", "Huésped", "Reservas", "Entrada", "Salida", "Total", "Cobrado", "Comisión prevista", "Comisión compensada", "Pendiente", "Estado"],
+                Hoja(libro, "Facturas de venta", titulo, ["Plataforma", "Periodo", "Fecha de emisión", "Nº factura", "Huésped", "Reservas", "Entrada", "Salida", "Total", "Cobrado", "Comisión prevista", "Comisión compensada", "Pendiente", "Estado"],
                     plataformas.SelectMany(p => p.Ventas.Select(v => new object?[]
                     {
-                        p.Plataforma.Nombre, v.Fecha, v.Numero, v.Nombre, v.Reservas, v.Entrada, v.Salida, v.Total, v.Cobrado, v.Prevista, v.Compensado, v.Pendiente, FilaVentaVM.Texto(v.Estado),
+                        p.Plataforma.Nombre, FilaVentaVM.TextoPeriodo(v), v.Fecha, v.Numero, v.Nombre, v.Reservas, v.Entrada, v.Salida, v.Total, v.Cobrado, v.Prevista, v.Compensado, v.Pendiente, FilaVentaVM.Texto(v.Estado),
                     })));
                 Hoja(libro, "Cruces", titulo, ["Plataforma", "Factura de comisión", "Fecha", "Factura de venta", "Importe", "Situación", "Motivo"],
                     plataformas.SelectMany(p =>

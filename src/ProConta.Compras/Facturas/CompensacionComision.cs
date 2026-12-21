@@ -206,7 +206,7 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
 
     /// <summary>Número completo (prefijo de la serie y número) de las facturas de venta, como en los apuntes de la 430.</summary>
     private const string FacturasVenta =
-        "SELECT f.IdFactura, s.Prefijo, f.NumeroFactura, f.FechaFactura, f.Nombre, f.ImporteTotal, f.LineaN43 " +
+        "SELECT f.IdFactura, s.Prefijo, f.NumeroFactura, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.Nombre, f.ImporteTotal, f.LineaN43 " +
         "FROM (Facturas AS f INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = f.IdCliente) LEFT JOIN SeriesFacturacion AS s ON s.IdSerie = f.IdSerie " +
         "WHERE x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND f.IdSociedadEjercicio = ? " +
         "AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 2, 4)";
@@ -217,6 +217,7 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             if (await Cuenta430Async(s, ctx, p.IdCliente) is not { } cuenta) return (IReadOnlyList<VentaPlataforma>)[];
             var facturas = await s.ConsultarAsync(FacturasVenta + " ORDER BY f.FechaFactura, f.IdFactura",
                 f => (Id: f.Entero("IdFactura"), Numero: ((f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim()), Fecha: f.FechaNula("FechaFactura") ?? DateTime.MinValue,
+                    Desde: f.FechaNula("FechaInicioValidez"), Hasta: f.FechaNula("FechaFinValidez") ?? f.FechaNula("FechaOperacion"),
                     Nombre: f.Texto("Nombre") ?? "", Total: f.DecimalNulo("ImporteTotal") ?? 0m, Linea: f.EnteroNulo("LineaN43")),
                 ctx.IdSociedad, cuenta.Identidad, ctx.IdSociedadEjercicio);
             facturas = facturas.GroupBy(f => f.Id).Select(g => g.First()).ToList();
@@ -244,7 +245,7 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
                     var (cobrado, lineas) = cobros.TryGetValue(f.Id, out var c) ? c : (0m, []);
                     r.Add(new VentaPlataforma(f.Id, f.Numero, f.Fecha, f.Nombre, refs, activos.Count == 1 ? activos[0] : null, entrada, salida,
                         p.CobroTrasSalida ? salida ?? entrada : suyas.Select(v => v.Entrada).Where(x => x is not null).Max() ?? salida,
-                        f.Total, cobrado, prevista, repartos.Where(x => x.IdFactura == f.Id).Sum(x => x.Importe), lineas));
+                        f.Total, cobrado, prevista, repartos.Where(x => x.IdFactura == f.Id).Sum(x => x.Importe), lineas, f.Desde, f.Hasta));
                 }
             }
             return r;

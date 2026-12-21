@@ -38,10 +38,12 @@ public enum EstadoComision { SinCompensar, Parcial, Compensada, SinFacturaVenta 
 /// Factura de venta de la plataforma (su cliente comparte la 430 del cliente de la regla de venta). <paramref name="Referencia"/>: la fecha de la
 /// estancia con la que se cruza (la salida o la entrada, según la plataforma; si tiene varias reservas, la última). <paramref name="Prevista"/>:
 /// comisión de sus ventas (Avaibook) más el cargo por cobrar de la plataforma. <paramref name="Cobrado"/>: cobros conciliados en Líneas N43.
-/// <paramref name="Compensado"/>: comisión ya compensada contra ella.
+/// <paramref name="Compensado"/>: comisión ya compensada contra ella. <paramref name="PeriodoDesde"/> y <paramref name="PeriodoHasta"/>: el periodo del
+/// servicio de la factura (FechaInicioValidez y FechaFinValidez, o la fecha de operación), que no es la fecha de emisión.
 /// </summary>
 public sealed record VentaPlataforma(int IdFactura, string Numero, DateTime Fecha, string Nombre, string Reservas, int? IdActivo, DateTime? Entrada, DateTime? Salida,
-    DateTime? Referencia, decimal Total, decimal Cobrado, decimal Prevista, decimal Compensado, IReadOnlyList<int> LineasN43)
+    DateTime? Referencia, decimal Total, decimal Cobrado, decimal Prevista, decimal Compensado, IReadOnlyList<int> LineasN43,
+    DateTime? PeriodoDesde = null, DateTime? PeriodoHasta = null)
 {
     /// <summary>Lo que queda vivo en la 430: total menos lo cobrado y lo compensado.</summary>
     public decimal Pendiente => Total - Cobrado - Compensado;
@@ -182,11 +184,11 @@ public static class ReglasPropuestaComision
         if (mejorGrupo.Ventas is not null && Math.Abs(mejorGrupo.Dif) <= umbral && (mejorUna.Venta is null || Math.Abs(mejorGrupo.Dif) < Math.Abs(mejorUna.Dif)))
             return new(c.IdRegistro, ConfianzaCruce.Dudosa,
                 $"Lo más parecido: la comisión prevista de las {mejorGrupo.Ventas.Count} reservas de {mejorGrupo.Rotulo} suma {Imp(mejorGrupo.Ventas.Sum(v => disponible[v.IdFactura]))}; " +
-                $"{(mejorGrupo.Dif > 0 ? "faltan" : "sobran")} {Imp(Math.Abs(mejorGrupo.Dif))}. Revísalo antes de compensar.",
+                $"la factura de comisión lleva {Imp(Math.Abs(mejorGrupo.Dif))} {(mejorGrupo.Dif > 0 ? "menos" : "más")}. Revísalo antes de compensar.",
                 Repartir(mejorGrupo.Ventas, importe, disponible));
         if (mejorUna.Venta is not null && Math.Abs(mejorUna.Dif) <= umbral)
             return new(c.IdRegistro, ConfianzaCruce.Dudosa,
-                $"La más parecida: comisión prevista {Imp(disponible[mejorUna.Venta.IdFactura])}; {(mejorUna.Dif > 0 ? "faltan" : "sobran")} {Imp(Math.Abs(mejorUna.Dif))}. Revísala antes de compensar.",
+                $"La más parecida: comisión prevista {Imp(disponible[mejorUna.Venta.IdFactura])}; la factura de comisión lleva {Imp(Math.Abs(mejorUna.Dif))} {(mejorUna.Dif > 0 ? "menos" : "más")}. Revísala antes de compensar.",
                 [new LineaCruce(mejorUna.Venta.IdFactura, importe)]);
 
         // (e) Sin cruce.

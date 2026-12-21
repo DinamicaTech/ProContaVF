@@ -227,8 +227,8 @@
                                   TituloExportacion="Facturas de venta de la plataforma" IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas de venta"
                                   ContextMenu="{StaticResource Menu.Ventas}" RowStyle="{StaticResource Fila.Venta}" HorizontalScrollBarVisibility="Auto">
                   <pc:TablaProConta.Columns>
-                    <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="92" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
-                                        pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de la factura de venta" />
+                    <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" SortMemberPath="PeriodoOrden" Width="92" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="periodo"
+                                        pc:TablaProConta.Ayuda="Periodo del servicio de la factura de venta; la fecha de emisión está en el detalle de la factura" />
                     <DataGridTextColumn Header="Nº factura" Binding="{Binding Numero}" Width="95" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero"
                                         pc:TablaProConta.Ayuda="Número de la factura de venta: el documento de su apunte de la 430 en el asiento de compensación" />
                     <DataGridTextColumn Header="Huésped · reserva" Binding="{Binding AyudaFila}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped"
@@ -308,9 +308,10 @@
                                   </Grid.ColumnDefinitions>
                                   <TextBlock Grid.Column="0" Text="Factura" Style="{StaticResource Texto.Apagado}" />
                                   <TextBlock Grid.Column="1" Text="Huésped · reserva" Style="{StaticResource Texto.Apagado}" />
-                                  <TextBlock Grid.Column="2" Text="Pendiente hoy" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Lo que queda vivo hoy en la 430 de esa factura" />
+                                  <TextBlock Grid.Column="2" Text="Comisión prevista" Style="{StaticResource Texto.Apagado}" TextAlignment="Right"
+                                             ToolTip="Lo que la plataforma debería cobrar por esa factura de venta según Avaibook (en Booking, más el cargo por cobro)" />
                                   <TextBlock Grid.Column="3" Text="Se compensa" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Parte de esta comisión que se compensa contra esa factura de venta" />
-                                  <TextBlock Grid.Column="4" Text="Quedará" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Lo que quedará en la 430 de esa factura al compensar" />
+                                  <TextBlock Grid.Column="4" Text="Diferencia" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Comisión prevista menos lo que se compensa: «cuadra» si es cero" />
                                 </Grid>
                                 <ItemsPresenter />
                               </StackPanel>
@@ -328,24 +329,55 @@
                                     <TextBlock Text="{Binding Huesped}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Huesped}" />
                                     <TextBlock Text="{Binding Motivo}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextWrapping="Wrap" Visibility="{Binding Motivo, Converter={StaticResource Visible}}" />
                                   </StackPanel>
-                                  <TextBlock Grid.Column="2" Text="{Binding PendienteHoy}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" />
+                                  <TextBlock Grid.Column="2" Text="{Binding Prevista}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" />
                                   <TextBox Grid.Column="3" Text="{Binding ImporteTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Margin="6,0,0,0"
                                            Visibility="{Binding Editable, Converter={StaticResource Visible}}" AutomationProperties.Name="Importe a compensar"
                                            ToolTip="{Binding Error, TargetNullValue='Parte de esta comisión que se compensa contra esta factura de venta (se aplica al salir del campo)'}" />
                                   <TextBlock Grid.Column="3" Text="{Binding ImporteFijo}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center"
                                              Visibility="{Binding Editable, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
-                                  <TextBlock x:Name="Queda" Grid.Column="4" Text="{Binding Quedara}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" />
+                                  <TextBlock x:Name="Queda" Grid.Column="4" Text="{Binding Diferencia}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding AyudaDiferencia}" />
                                   <Button Grid.Column="5" Content="✕" Style="{StaticResource Boton.Aspa}" Command="{Binding QuitarCommand}" HorizontalAlignment="Right"
                                           Visibility="{Binding Editable, Converter={StaticResource Visible}}" ToolTip="Quita esta factura de venta del cruce" AutomationProperties.Name="Quitar del cruce" />
                                 </Grid>
                               </Border>
                               <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding QuedaNegativo}" Value="True"><Setter TargetName="Queda" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding DiferenciaNoCuadra}" Value="True"><Setter TargetName="Queda" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
                               </DataTemplate.Triggers>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </Grid>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,4,0,0" Visibility="{Binding HayLineas, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="90" /><ColumnDefinition Width="30" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Total" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="2" Text="{Binding TotalPrevista}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" TextAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="{Binding TotalSeCompensa}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" TextAlignment="Right" />
+                            <TextBlock Grid.Column="4" Text="{Binding TotalDiferencia}" TextAlignment="Right" FontWeight="SemiBold">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Mono}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TotalNoCuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                          </Grid>
+                          <TextBlock Text="{Binding TextoCuadre}" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                              <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Cuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </TextBlock.Style>
+                          </TextBlock>
+                        </StackPanel>
+                      </Border>
                       <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding NotaSinCruce, Converter={StaticResource Visible}}">
                         <TextBlock Text="{Binding NotaSinCruce}" TextWrapping="Wrap" />
                       </pc:Nota>
