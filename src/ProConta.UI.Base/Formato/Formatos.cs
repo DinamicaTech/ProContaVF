@@ -105,10 +105,13 @@ public static class Formatos
             fecha = f.Date;
             return true;
         }
-        if (!DateTime.TryParseExact(t, FormatosSinAnio, CultureInfo.InvariantCulture, DateTimeStyles.None, out var sinAnio)) return false;
+        // Sin año se le añade el que toca antes de leerla: TryParseExact con «d/M» usaría el año en curso y rechazaría el
+        // 29/2 en un ejercicio bisiesto cuando el año en curso no lo es.
         var anio = anioSinAnio ?? EjercicioDeTrabajo ?? DateTime.Today.Year;
-        if (sinAnio.Day > DateTime.DaysInMonth(anio, sinAnio.Month)) return false; // 29/2 en un año no bisiesto
-        fecha = new DateTime(anio, sinAnio.Month, sinAnio.Day);
+        var conAnio = t + "/" + anio.ToString("0000", CultureInfo.InvariantCulture);
+        var formatos = Array.ConvertAll(FormatosSinAnio, f => f + "/yyyy");
+        if (!DateTime.TryParseExact(conAnio, formatos, CultureInfo.InvariantCulture, DateTimeStyles.None, out var leida)) return false;
+        fecha = leida.Date;
         return true;
     }
 
