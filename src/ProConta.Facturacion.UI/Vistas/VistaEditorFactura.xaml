@@ -205,7 +205,20 @@
                     </StackPanel>
                   </WrapPanel>
                   <TextBlock Text="{Binding TextoProximas}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,2" />
-                  <TextBlock Text="{Binding TextoPeriodoProximo}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding ProximosVencimientos}" Focusable="False" Margin="0,0,0,2" ToolTip="Fecha en que se emite cada factura y periodo que factura">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid Margin="0,1">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" /><ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Emision}" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Style="{StaticResource Texto.Apagado}"><Run Text="periodo " /><Run Text="{Binding Periodo, Mode=OneWay}" Foreground="{StaticResource Pincel.Tinta}" /></TextBlock>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding TextoPeriodoProximo}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Visibility="{Binding TextoPeriodoProximo, Converter={StaticResource Visible}}" />
                   <TextBlock Text="{Binding TextoGeneradas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                   <TextBlock Text="En cada vencimiento genera" Style="{StaticResource Etiqueta.Campo}" />
@@ -351,6 +364,9 @@
                         <TextBox Width="110" Text="{Binding PeriodoHasta, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
                                  ToolTip="{Binding AyudaPeriodoHasta}" />
                       </StackPanel>
+                      <TextBlock Text="{Binding TextoPeriodoSiguiente}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="260" VerticalAlignment="Bottom" Margin="0,0,16,10"
+                                 Visibility="{Binding TextoPeriodoSiguiente, Converter={StaticResource Visible}}"
+                                 ToolTip="Los campos de la izquierda son la base de cálculo: el periodo de la primera factura, que avanza con la periodicidad en cada factura generada" />
                       <StackPanel Style="{StaticResource Bloque.Campo}">
                         <TextBlock Text="Forma de pago" Style="{StaticResource Etiqueta.Campo}" />
                         <ComboBox Width="200" ItemsSource="{Binding FormasPago}" SelectedItem="{Binding FormaPago}" DisplayMemberPath="Descripcion" IsEnabled="{Binding Editable}" ToolTip="Forma de pago pactada" />

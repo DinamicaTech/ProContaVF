@@ -116,6 +116,8 @@
             <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="descripcion" />
             <DataGridTextColumn Header="Periodicidad" Binding="{Binding Periodicidad}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="periodicidad" />
             <DataGridTextColumn Header="Próxima" Binding="{Binding Proxima}" SortMemberPath="ProximaOrden" Width="100" ElementStyle="{StaticResource Texto.Celda.Vencida}" pc:TablaProConta.Clave="proxima" />
+            <DataGridTextColumn Header="Periodo" Binding="{Binding PeriodoProximo}" SortMemberPath="PeriodoProximoOrden" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="periodo"
+                                pc:TablaProConta.Ayuda="Periodo que facturará la próxima emisión; no tiene por qué coincidir con su fecha (la factura del 01/01 puede facturar diciembre)" />
             <DataGridTextColumn Header="Final" Binding="{Binding Final}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="final" />
             <DataGridTextColumn Header="Generadas" Binding="{Binding TextoGeneradas}" SortMemberPath="Generadas" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="generadas" />
             <DataGridTextColumn Header="Total" Binding="{Binding TextoTotal}" SortMemberPath="Total" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
@@ -181,8 +183,20 @@
                   <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding DetalleEnvio}" />
                 </Grid>
                 <TextBlock Text="Próximas emisiones" Style="{StaticResource Etiqueta.Campo}" />
-                <TextBlock Text="{Binding DetalleProximas}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding DetallePeriodo}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <ItemsControl ItemsSource="{Binding DetalleProximas}" Focusable="False" ToolTip="Fecha en que se emite cada factura y periodo que factura">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Margin="0,1">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="90" /><ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Emision}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Texto.Apagado}"><Run Text="periodo " /><Run Text="{Binding Periodo, Mode=OneWay}" Foreground="{StaticResource Pincel.Tinta}" /></TextBlock>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding DetalleSinProximas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding DetalleSinProximas, Converter={StaticResource Visible}}" />
                 <TextBlock Text="{Binding DetalleGeneradas}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
               </StackPanel>
             </Border>

@@ -59,6 +59,18 @@ public static class CalendarioProgramacion
     public static DateTime Desplazar(DateTime origen, int meses) => Anclar(origen.AddDays(1 - origen.Day).AddMonths(meses), origen.Day);
 
     /// <summary>
+    /// Extremo de un periodo desplazado <paramref name="meses"/> meses: como <see cref="Desplazar"/>, pero si el origen es
+    /// el último día de su mes, el resultado es el último día del mes de destino (30/11 → 31/12; 28/02 → 31/03), para
+    /// que un periodo de mes completo siga siéndolo (facturacion/programadas 2026-12-21 11:10).
+    /// </summary>
+    public static DateTime DesplazarPeriodo(DateTime origen, int meses)
+    {
+        if (origen.Day != DateTime.DaysInMonth(origen.Year, origen.Month)) return Desplazar(origen, meses);
+        var mes = origen.AddDays(1 - origen.Day).AddMonths(meses);
+        return new DateTime(mes.Year, mes.Month, DateTime.DaysInMonth(mes.Year, mes.Month));
+    }
+
+    /// <summary>
     /// Primera emisión: el día de emisión en el mes de la fecha de inicio o, si ya ha pasado, en el siguiente. Sin día
     /// de emisión, la propia fecha de inicio.
     /// </summary>
@@ -212,8 +224,8 @@ public sealed class FacturaProgramada
     public (DateTime? Desde, DateTime? Hasta) Periodo(int indice)
     {
         var meses = indice * Periodicidad.Meses;
-        return (Plantilla.FechaInicioValidez is { } d ? CalendarioProgramacion.Desplazar(d, meses) : null,
-            Plantilla.FechaFinValidez is { } h ? CalendarioProgramacion.Desplazar(h, meses) : null);
+        return (Plantilla.FechaInicioValidez is { } d ? CalendarioProgramacion.DesplazarPeriodo(d, meses) : null,
+            Plantilla.FechaFinValidez is { } h ? CalendarioProgramacion.DesplazarPeriodo(h, meses) : null);
     }
 
     /// <summary>
@@ -239,6 +251,24 @@ public sealed class FacturaProgramada
         for (var i = FacturasGeneradas; r.Count < cuantas && ExisteVencimiento(i); i++) r.Add(Emision(i)!.Value);
         return r;
     }
+
+    /// <summary>
+    /// Las próximas <paramref name="cuantas"/> emisiones, cada una con el periodo que facturará (facturacion/programadas
+    /// 2026-12-21 10:50): la fecha de emisión y el periodo son cosas distintas (la de enero puede facturar diciembre).
+    /// </summary>
+    public IReadOnlyList<VencimientoProgramada> ProximosVencimientos(int cuantas)
+    {
+        var r = new List<VencimientoProgramada>();
+        for (var i = FacturasGeneradas; r.Count < cuantas && ExisteVencimiento(i); i++)
+        {
+            var (desde, hasta) = Periodo(i);
+            r.Add(new VencimientoProgramada(Emision(i)!.Value, desde, hasta));
+        }
+        return r;
+    }
+
+    /// <summary>Periodo de la próxima factura (null en los dos si está finalizada, le falta el inicio o no lleva periodo).</summary>
+    public (DateTime? Desde, DateTime? Hasta) PeriodoProximo => ProximaCalculada is null ? (null, null) : Periodo(FacturasGeneradas);
 
     internal void Anotar(DateTime ahora, string operador, string accion)
     {
@@ -309,6 +339,13 @@ public static class ReglasProgramada
         return r;
     }
 
+    /// <summary>
+    /// Periodo para pantallas: «01/12/2026 – 31/12/2026», con «…» en el extremo que falte, o «» si no lleva periodo.
+    /// </summary>
+    public static string TextoPeriodo(DateTime? desde, DateTime? hasta) =>
+        desde is null && hasta is null ? ""
+        : $"{(desde is { } d ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "…")} – {(hasta is { } h ? h.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "…")}";
+
     /// <summary>Texto del final para listados: «Sin final», «12 facturas», «Hasta 31/12/2027».</summary>
     public static string TextoFinal(FacturaProgramada p) =>
         p.Periodicidad.EsPuntual ? "Una sola factura"
@@ -316,3 +353,6 @@ public static class ReglasProgramada
         : p.FechaFin is { } f ? $"Hasta {f:dd/MM/yyyy}"
         : "Sin final";
 }
+
+/// <summary>Un vencimiento de una programada: su fecha de emisión y el periodo que factura (sin periodo, null).</summary>
+public sealed record VencimientoProgramada(DateTime Emision, DateTime? Desde, DateTime? Hasta);

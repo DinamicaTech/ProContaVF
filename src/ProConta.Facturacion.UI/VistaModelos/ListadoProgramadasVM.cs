@@ -23,6 +23,9 @@ public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, in
     public string Periodicidad => Datos.Periodicidad.EsPuntual ? "Una vez" : Datos.Periodicidad.Codigo[..1] + Datos.Periodicidad.Codigo[1..].ToLowerInvariant();
     public DateTime? ProximaOrden => Datos.ProximaCalculada;
     public string Proxima => Datos.ProximaCalculada is { } d ? Formatos.Fecha(d) : "—";
+    /// <summary>Periodo que facturará la próxima emisión («01/12/2026 – 31/12/2026»), o «—» sin próxima o sin periodo.</summary>
+    public string PeriodoProximo => ReglasProgramada.TextoPeriodo(Datos.PeriodoProximo.Desde, Datos.PeriodoProximo.Hasta) is { Length: > 0 } t ? t : "—";
+    public DateTime? PeriodoProximoOrden => Datos.PeriodoProximo.Desde ?? Datos.PeriodoProximo.Hasta;
     /// <summary>Activa con la próxima emisión hoy o antes: toca facturarla (se destaca en la tabla).</summary>
     public bool Vencida => Grupo == 0 && Datos.ProximaCalculada is { } d && d <= DateTime.Today;
     public string Final => ReglasProgramada.TextoFinal(Datos);
@@ -278,26 +281,13 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public string DetalleGenera => D is null ? "" : D.AlGenerar == AlGenerar.Validar ? "Una factura validada" : "Un borrador";
     public string DetalleEnvio => D is null ? "" : D.EnviarPorEmail ? "Por correo, al generarla validada (con su PDF)" : "No se envía";
 
-    public string DetalleProximas
-    {
-        get
-        {
-            if (D is null) return "";
-            var proximas = D.ProximasEmisiones(4);
-            return proximas.Count == 0 ? "No le quedan facturas por emitir." : string.Join(" · ", proximas.Select(x => Formatos.Fecha(x)));
-        }
-    }
+    /// <summary>Las próximas cuatro emisiones, cada una con el periodo que facturará (facturacion/programadas 2026-12-21 10:50).</summary>
+    public IReadOnlyList<VencimientoDetalle> DetalleProximas =>
+        D?.ProximosVencimientos(4).Select(v => new VencimientoDetalle(v)).ToList() ?? [];
 
-    public string DetallePeriodo
-    {
-        get
-        {
-            if (D?.ProximaCalculada is null) return "";
-            var (d, h) = D.Periodo(D.FacturasGeneradas);
-            return d is null && h is null ? "Las facturas no llevarán periodo."
-                : $"La próxima factura facturará el periodo {(d is { } x ? Formatos.Fecha(x) : "…")} – {(h is { } y ? Formatos.Fecha(y) : "…")}.";
-        }
-    }
+    public string DetalleSinProximas => D is null ? ""
+        : D.ProximaCalculada is null ? "No le quedan facturas por emitir."
+        : D.PeriodoProximo is (null, null) ? "Las facturas no llevarán periodo." : "";
 
     public string DetalleGeneradas => _activa is null ? "" : _activa.Generadas == 0
         ? $"Sin facturas generadas en {_s.Trabajo.Ejercicio}."
@@ -326,7 +316,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     private void AvisarDetalle() =>
         Avisar(nameof(HayDetalle), nameof(DetalleTitulo), nameof(DetalleEstado), nameof(DetalleCliente), nameof(DetalleNif), nameof(DetalleDomicilio), nameof(DetalleDescripcion),
             nameof(DetallePeriodicidad), nameof(DetalleInicio), nameof(DetalleDia), nameof(DetalleFinal), nameof(DetalleGenera), nameof(DetalleEnvio), nameof(DetalleProximas),
-            nameof(DetallePeriodo), nameof(DetalleGeneradas), nameof(DetalleLineas), nameof(DetalleBase), nameof(DetalleIvas), nameof(DetalleTextoRetencion), nameof(DetalleRetencion),
+            nameof(DetalleSinProximas), nameof(DetalleGeneradas), nameof(DetalleLineas), nameof(DetalleBase), nameof(DetalleIvas), nameof(DetalleTextoRetencion), nameof(DetalleRetencion),
             nameof(DetalleTotal), nameof(DetalleNotas), nameof(DetalleHistorial), nameof(AvisoSeleccion));
 
     private async Task CargarClienteAsync(FilaProgramadaVM? fila)
@@ -588,4 +578,11 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     private void Error(string titulo, IReadOnlyList<string> detalles) =>
         _modulo.Dialogos.Preguntar(titulo, detalles.Count == 1 ? detalles[0] : "Revisa lo siguiente:", detalles.Count == 1 ? null : detalles,
             new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+}
+
+/// <summary>Una próxima emisión de una programada en pantalla: su fecha y el periodo que factura («sin periodo» si no lleva).</summary>
+public sealed record VencimientoDetalle(VencimientoProgramada Vencimiento)
+{
+    public string Emision => Formatos.Fecha(Vencimiento.Emision);
+    public string Periodo => ReglasProgramada.TextoPeriodo(Vencimiento.Desde, Vencimiento.Hasta) is { Length: > 0 } t ? t : "sin periodo";
 }
