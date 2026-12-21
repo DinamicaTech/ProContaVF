@@ -91,8 +91,8 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - [x] Empresas: teléfono y CNAE (hecho 2026-12-21, ver datos-comunes-modelos).
 
 *390*
-- [ ] Actividades: clave del 390, epígrafe IAE y CNAE de cada actividad. En 2025 la gestoría declaró A01 (epígrafe 8612, locales) y A03 (epígrafe 845). Revisarlo cuando la actividad General esté bien migrada.
-- [ ] Cargos de la empresa: representante legal, con fecha del poder y notaría.
+- [x] Actividades: clave del 390, epígrafe IAE y CNAE de cada actividad. En 2025 la gestoría declaró A01 (epígrafe 8612, locales) y A03 (epígrafe 845). Revisarlo cuando la actividad General esté bien migrada. (Ya estaban; epígrafes corregidos sin punto a 8611 y 8612; datos-modelo-390.)
+- [x] Cargos de la empresa: representante legal, con fecha del poder y notaría. (Ya estaba; notaría corregida a J V LANZAROT; datos-modelo-390.)
 
 *190*
 - [ ] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
