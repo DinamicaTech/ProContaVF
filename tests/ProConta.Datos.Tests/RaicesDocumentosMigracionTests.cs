@@ -11,6 +11,20 @@ public sealed class DeducirNasTests
     private static readonly string Base = Path.Combine(Path.GetTempPath(), "nas-pruebas");
 
     [Fact]
+    public void Una_ruta_antigua_se_recoloca_en_el_nas_solo_si_el_fichero_existe_alli()
+    {
+        var nas = Path.Combine(Base, "SynologyDrive");
+        var existente = Path.Combine(nas, "2025", "Proveedores", "Varios", "a.pdf");
+        bool Existe(string r) => string.Equals(r, existente, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(@"%NAS%\2025\Proveedores\Varios\a.pdf",
+            ConversionRutasDocumentos.RecolocarEnNas(nas, @"D:\SynologyBox\2025\Proveedores\Varios\a.pdf", Existe));
+        Assert.Null(ConversionRutasDocumentos.RecolocarEnNas(nas, @"D:\SynologyBox\2025\Proveedores\Varios\b.pdf", Existe));
+        Assert.Null(ConversionRutasDocumentos.RecolocarEnNas(nas, @"D:\Otra\Varios\a.pdf", Existe));
+        Assert.Null(ConversionRutasDocumentos.RecolocarEnNas(null, @"D:\SynologyBox\2025\Proveedores\Varios\a.pdf", Existe));
+    }
+
+    [Fact]
     public void Es_lo_que_va_delante_de_anio_proveedores_la_mas_repetida()
     {
         var nas = Path.Combine(Base, "SynologyDrive");

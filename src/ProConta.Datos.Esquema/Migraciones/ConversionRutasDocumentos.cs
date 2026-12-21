@@ -91,8 +91,9 @@ public static class ConversionRutasDocumentos
     private static readonly Regex _proveedores = new(@"^(.*?)[\\/]\d{4}[\\/]Proveedores[\\/]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Convierte las rutas completas de las <see cref="Columnas"/> que cuelgan de una raíz. Devuelve el informe.</summary>
-    public static async Task<InformeConversionRutas> ConvertirAsync(ISesionDatos s, RaicesDocumentos raices, string? avisoRaices = null)
+    public static async Task<InformeConversionRutas> ConvertirAsync(ISesionDatos s, RaicesDocumentos raices, string? avisoRaices = null, Func<string, bool>? existe = null)
     {
+        existe ??= File.Exists;
         var esquema = s.LeerEsquema();
         var convertidas = 0;
         var fuera = new List<RutaFueraDeRaices>();
@@ -106,6 +107,7 @@ public static class ConversionRutasDocumentos
                 var t = ruta.Trim();
                 if (t.Length == 0 || !Path.IsPathFullyQualified(t)) continue;
                 var nueva = RaicesFicheros.ParaGuardar(raices, t);
+                if (nueva == t) nueva = RecolocarEnNas(raices.Nas, t, existe) ?? t;
                 if (nueva == t || nueva.Length > Largo)
                 {
                     fuera.Add(new(tabla, columna, id, t));
@@ -116,6 +118,22 @@ public static class ConversionRutasDocumentos
         }
         return new(convertidas, fuera, avisoRaices);
     }
+
+    /// <summary>
+    /// Ruta antigua que no cuelga de ninguna raíz (p. ej. D:\SynologyBox\2025\Proveedores\… sin «SynologyDrive»): si el mismo
+    /// fichero existe en la carpeta del NAS a partir de la carpeta del año, devuelve <c>%NAS%\&lt;año&gt;\…</c>; si no, null.
+    /// </summary>
+    public static string? RecolocarEnNas(string? nas, string ruta, Func<string, bool> existe)
+    {
+        if (string.IsNullOrWhiteSpace(nas)) return null;
+        var m = _anio.Match(ruta);
+        if (!m.Success) return null;
+        var resto = ruta[(m.Index + 1)..].Replace('/', '\\');
+        var candidata = Path.Combine(nas.Trim(), resto.Replace('\\', Path.DirectorySeparatorChar));
+        return existe(candidata) ? RaicesFicheros.MarcaNas + "\\" + resto : null;
+    }
+
+    private static readonly Regex _anio = new(@"[\\/](19|20)\d{2}[\\/]", RegexOptions.CultureInvariant);
 
     /// <summary>¿Queda alguna ruta completa que cuelgue de una raíz? (para no repetir la conversión).</summary>
     public static async Task<bool> HayConvertiblesAsync(ISesionDatos s, RaicesDocumentos raices)
