@@ -64,7 +64,7 @@ public sealed class DatoPlantillaVM : ModeloVista
     {
         TipoDato.Cuenta => Dato.FiltroCuenta is { Length: > 0 } f ? $" Solo subcuentas {f}; {AsientoManualVM.TeclaBuscador} o la lupa abre el buscador." : $" {AsientoManualVM.TeclaBuscador} o la lupa abre el buscador de cuentas.",
         TipoDato.Importe => " En negativo, los apuntes van al lado contrario.",
-        TipoDato.Fecha => " Escríbela como dd/mm/aaaa.",
+        TipoDato.Fecha => " Escríbela como día/mes/año (por ejemplo 1/3/2027).",
         _ => "",
     };
 
@@ -296,10 +296,10 @@ public sealed class BloqueAsientoVM : ModeloVista
     /// <summary>Se ve «Quitar este asiento» cuando la pantalla tiene varios (p. ej. una guía de dos pasos en la que aún no toca el segundo).</summary>
     public bool PuedeQuitarse => Vm.Bloques.Count > 1 && !Vm.SoloLectura;
 
-    internal DateTime? FechaLeida => DateTime.TryParseExact(_fecha.Trim(), ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "dd/MM/yy"], Formatos.Cultura, DateTimeStyles.None, out var f) ? f.Date : null;
+    internal DateTime? FechaLeida => Formatos.FechaONula(_fecha, Vm.Contexto.Ejercicio);
 
     public bool FechaValida => Vm.ProblemaFecha(this) is null;
-    public string AyudaFecha => Vm.ProblemaFecha(this) ?? $"Fecha contable del asiento (dd/mm/aaaa), dentro del ejercicio {Vm.Contexto.Ejercicio}; en un trimestre cerrado solo si el asiento no lleva cuentas fiscales (IVA, retenciones o sueldos)";
+    public string AyudaFecha => Vm.ProblemaFecha(this) ?? $"Fecha contable del asiento (día/mes/año), dentro del ejercicio {Vm.Contexto.Ejercicio}; en un trimestre cerrado solo si el asiento no lleva cuentas fiscales (IVA, retenciones o sueldos)";
 
     public decimal SumaDebe => Lineas.Sum(l => l.ValorDebe);
     public decimal SumaHaber => Lineas.Sum(l => l.ValorHaber);
@@ -747,7 +747,7 @@ public sealed class AsientoManualVM : ModeloVista, IEdicionEnCurso
     internal string? ProblemaFecha(BloqueAsientoVM b)
     {
         if (SoloLectura) return null;
-        if (b.FechaLeida is not { } f) return "La fecha no se entiende: escríbela como dd/mm/aaaa";
+        if (b.FechaLeida is not { } f) return "La fecha no se entiende: escríbela como día/mes/año (por ejemplo 1/3/2027)";
         if (f.Year != Contexto.Ejercicio) return $"La fecha {Formatos.Fecha(f)} no es del ejercicio {Contexto.Ejercicio}";
         var inicio = MotorPlantillas.InicioPeriodo(_entorno);
         if (f >= inicio) return null;

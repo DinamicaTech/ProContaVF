@@ -210,7 +210,7 @@ public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDia
             cuerpo.Children.Add(t);
             return t;
         }
-        var fecha = Campo("Fecha de presentación", 10, 110, "Día en que se presentó, como dd/mm/aaaa");
+        var fecha = Campo("Fecha de presentación", 10, 110, "Día en que se presentó, como día/mes/año (por ejemplo 1/3/2027)");
         var justificante = Campo("Número de justificante", 13, 150, "Las 13 cifras del número de justificante, en la primera página del justificante de la AEAT");
         var csv = Campo("CSV", 16, 190, "Código seguro de verificación: 16 letras o cifras, en el justificante de la AEAT");
         var error = new TextBlock { Foreground = (Brush)dlg.FindResource("Pincel.RojoError"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
@@ -222,8 +222,7 @@ public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDia
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No registra nada" };
         aceptar.Click += (_, _) =>
         {
-            DateTime? f = DateTime.TryParseExact(fecha.Text.Trim(), ["dd/MM/yyyy", "d/M/yyyy"], System.Globalization.CultureInfo.GetCultureInfo("es-ES"),
-                System.Globalization.DateTimeStyles.None, out var v) ? v : null;
+            DateTime? f = ProConta.UI.Base.Formato.Formatos.FechaONula(fecha.Text);
             if (validar(f, justificante.Text, csv.Text) is { } e) { error.Text = e; return; }
             resultado = (f!.Value, justificante.Text.Trim(), csv.Text.Trim().ToUpperInvariant());
             dlg.DialogResult = true;
@@ -255,7 +254,7 @@ public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDia
             cuerpo.Children.Add(t);
             return t;
         }
-        var fecha = Campo("Fecha de presentación", 10, 110, soloPdf ? "Sale del justificante en PDF" : "Día en que se presentó, como dd/mm/aaaa (o léelo del PDF)");
+        var fecha = Campo("Fecha de presentación", 10, 110, soloPdf ? "Sale del justificante en PDF" : "Día en que se presentó, como día/mes/año, por ejemplo 1/3/2027 (o léelo del PDF)");
         var justificante = Campo("Número de justificante", 13, 150, soloPdf ? "Sale del justificante en PDF" : "Las 13 cifras del número de justificante, en la primera página del justificante de la AEAT");
         var csv = Campo("CSV", 16, 190, soloPdf ? "Sale del justificante en PDF" : "Código seguro de verificación: 16 letras o cifras, en el justificante de la AEAT");
         var error = new TextBlock { Foreground = (Brush)dlg.FindResource("Pincel.RojoError"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
@@ -286,8 +285,7 @@ public sealed class DialogosModelosTributarios(Func<Window?> propietario) : IDia
         aceptar.Click += (_, _) =>
         {
             if (soloPdf && pdf is null) { error.Text = "Pulsa «Leer el justificante (PDF)…» y elige el justificante de este periodo."; return; }
-            DateTime? f = DateTime.TryParseExact(fecha.Text.Trim(), ["dd/MM/yyyy", "d/M/yyyy"], System.Globalization.CultureInfo.GetCultureInfo("es-ES"),
-                System.Globalization.DateTimeStyles.None, out var v) ? v : null;
+            DateTime? f = ProConta.UI.Base.Formato.Formatos.FechaONula(fecha.Text);
             if (validar(f, justificante.Text, csv.Text) is { } e) { error.Text = e; return; }
             resultado = (f!.Value, justificante.Text.Trim(), csv.Text.Trim().ToUpperInvariant(), pdf);
             dlg.DialogResult = true;

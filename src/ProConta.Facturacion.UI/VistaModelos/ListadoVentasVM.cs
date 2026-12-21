@@ -534,8 +534,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     {
         if (_ficha is null) return null;
         var v = _ficha.Clonar();
-        if (!VistaModelos.Texto.LeerFecha(_fFecha, out var fecha) || fecha is null) { FichaError = "Escribe la fecha de entrada como dd/mm/aaaa."; return null; }
-        if (!VistaModelos.Texto.LeerFecha(_fSalida, out var salida)) { FichaError = "Escribe la fecha de salida como dd/mm/aaaa (o déjala vacía)."; return null; }
+        if (!VistaModelos.Texto.LeerFecha(_fFecha, out var fecha) || fecha is null) { FichaError = "Escribe la fecha de entrada como día/mes/año (por ejemplo 1/3/2027)."; return null; }
+        if (!VistaModelos.Texto.LeerFecha(_fSalida, out var salida)) { FichaError = "Escribe la fecha de salida como día/mes/año, por ejemplo 1/3/2027, o déjala vacía."; return null; }
         if (!VistaModelos.Texto.LeerNumero(_fCantidad, out var cantidad)) { FichaError = "Escribe la cantidad (noches) como un número."; return null; }
         if (!VistaModelos.Texto.LeerNumero(_fImporte, out var importe)) { FichaError = "Escribe el importe que se factura (lo que paga el huésped)."; return null; }
         decimal? comision = null;

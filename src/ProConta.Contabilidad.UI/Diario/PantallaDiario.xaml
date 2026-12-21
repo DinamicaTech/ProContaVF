@@ -169,12 +169,12 @@
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
             <TextBlock Text="Desde" Style="{StaticResource Etiqueta.Filtro}" />
             <TextBox Width="112" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Desde"
-                     ToolTip="Primera fecha contable que se muestra (dd/mm/aaaa), del ejercicio de trabajo o del anterior; se aplica al salir del campo" />
+                     ToolTip="Primera fecha contable que se muestra (día/mes/año), del ejercicio de trabajo o del anterior; se aplica al salir del campo" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
             <TextBlock Text="Hasta" Style="{StaticResource Etiqueta.Filtro}" />
             <TextBox Width="112" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Hasta"
-                     ToolTip="Última fecha contable que se muestra (dd/mm/aaaa); se aplica al salir del campo" />
+                     ToolTip="Última fecha contable que se muestra (día/mes/año); se aplica al salir del campo" />
           </StackPanel>
           <Grid Width="280" Margin="0,0,10,4">
             <TextBox x:Name="CajaBusqueda" Text="{Binding TextoFiltro, UpdateSourceTrigger=PropertyChanged, Delay=300}" Padding="28,0,6,0" AutomationProperties.Name="Buscar"
@@ -453,7 +453,7 @@
                   <StackPanel Margin="0,0,14,0">
                     <TextBlock Text="Vencimiento" Style="{StaticResource Etiqueta.Campo}" />
                     <TextBox Text="{Binding EdVencimiento, UpdateSourceTrigger=PropertyChanged}" Width="112" HorizontalAlignment="Left" Style="{StaticResource Campo.Mono}" IsEnabled="{Binding TextosEditables}"
-                             AutomationProperties.Name="Vencimiento" ToolTip="Fecha de vencimiento del apunte (dd/mm/aaaa); vacía la quita" ToolTipService.ShowOnDisabled="True" />
+                             AutomationProperties.Name="Vencimiento" ToolTip="Fecha de vencimiento del apunte (día/mes/año); vacía la quita" ToolTipService.ShowOnDisabled="True" />
                   </StackPanel>
                   <StackPanel Grid.Column="1">
                     <TextBlock Text="Centro de coste" Style="{StaticResource Etiqueta.Campo}" />

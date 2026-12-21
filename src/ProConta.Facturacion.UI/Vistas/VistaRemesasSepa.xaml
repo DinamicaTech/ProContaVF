@@ -71,7 +71,7 @@
               <StackPanel Margin="0,0,14,0">
                 <TextBlock Text="Fecha de cargo" Style="{StaticResource Etiqueta.Campo}" />
                 <TextBox Width="100" Text="{Binding FechaCargo, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo}" AutomationProperties.Name="Fecha de cargo"
-                         ToolTip="Día en que el banco carga los recibos a los clientes (dd/mm/aaaa). Una sola fecha para toda la remesa; tiene que ser día hábil y el banco debe tener la remesa al menos un día hábil antes" />
+                         ToolTip="Día en que el banco carga los recibos a los clientes (día/mes/año). Una sola fecha para toda la remesa; tiene que ser día hábil y el banco debe tener la remesa al menos un día hábil antes" />
               </StackPanel>
               <StackPanel Margin="0,0,14,0">
                 <TextBlock Text="Vencen hasta" Style="{StaticResource Etiqueta.Campo}" />

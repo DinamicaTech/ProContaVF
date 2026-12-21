@@ -634,7 +634,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
             Grid.SetColumn(c, col);
             fila2.Children.Add(c);
         }
-        Columna(0, "Fecha de compra", nameof(a.FechaCompra), "La de la factura (dd/mm/aaaa): desde ella se amortiza");
+        Columna(0, "Fecha de compra", nameof(a.FechaCompra), "La de la factura (día/mes/año): desde ella se amortiza");
         Columna(2, "Coste", nameof(a.Coste), "La base de la factura: el precio sin el IVA deducible");
         Columna(4, "% anual", nameof(a.PorcentajeAnual), "Amortización lineal al año: 25 % equipos informáticos, 10 % mobiliario (tabla simplificada)");
         nuevo.Children.Add(fila2);

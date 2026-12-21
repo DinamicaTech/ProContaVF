@@ -24,7 +24,7 @@
       <StackPanel Style="{StaticResource Campo.Bloque}">
         <TextBlock Text="Fecha de baja" Style="{StaticResource Rotulo}" />
         <TextBox x:Name="CampoFecha" Text="{Binding Fecha, UpdateSourceTrigger=LostFocus}" Width="110"
-                 ToolTip="dd/mm/aaaa, dentro del ejercicio de trabajo. Es la fecha de los asientos y desde la que el activo deja de amortizarse" />
+                 ToolTip="día/mes/año, dentro del ejercicio de trabajo. Es la fecha de los asientos y desde la que el activo deja de amortizarse" />
       </StackPanel>
       <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding HayFacturas, Converter={StaticResource Visible}}">
         <TextBlock Text="Factura de venta" Style="{StaticResource Rotulo}" />

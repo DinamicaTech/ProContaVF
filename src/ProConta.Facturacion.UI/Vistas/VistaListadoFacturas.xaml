@@ -70,9 +70,9 @@
           <ComboBox Width="160" Margin="0,0,10,0" ItemsSource="{Binding OpcionesSerie}" SelectedItem="{Binding FiltroSerie}" ToolTip="Serie de facturación" />
           <ComboBox Width="170" Margin="0,0,14,0" ItemsSource="{Binding OpcionesOrigen}" SelectedItem="{Binding FiltroOrigen}" ToolTip="Manual, programada, de ventas por facturar o rectificativa" />
           <TextBlock Text="Desde" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Texto.Apagado}" />
-          <TextBox Width="110" Margin="0,0,10,0" Text="{Binding Desde}" Style="{StaticResource Campo}" ToolTip="Fecha de factura desde (dd/mm/aaaa)" />
+          <TextBox Width="110" Margin="0,0,10,0" Text="{Binding Desde}" Style="{StaticResource Campo}" ToolTip="Fecha de factura desde (día/mes/año)" />
           <TextBlock Text="Hasta" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Texto.Apagado}" />
-          <TextBox Width="110" Margin="0,0,10,0" Text="{Binding Hasta}" Style="{StaticResource Campo}" ToolTip="Fecha de factura hasta (dd/mm/aaaa)" />
+          <TextBox Width="110" Margin="0,0,10,0" Text="{Binding Hasta}" Style="{StaticResource Campo}" ToolTip="Fecha de factura hasta (día/mes/año)" />
           <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" />
         </WrapPanel>
       </DockPanel>

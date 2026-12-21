@@ -221,7 +221,7 @@ public static class MotorPlantillas
                     break;
                 case TipoDato.Fecha when !DateTime.TryParse(texto, CultureInfo.GetCultureInfo("es-ES"), DateTimeStyles.None, out _):
                     errores.Add(new Error("Plantillas.FechaNoValida", $"«{texto}» no es una fecha válida para «{d.Etiqueta}».", p.ToString(), "Debe ser una fecha.",
-                        "Escribe la fecha como dd/mm/aaaa."));
+                        "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027)."));
                     break;
                 case TipoDato.Cuenta:
                     if (d.FiltroCuenta is { Length: > 0 } prefijo && !texto.StartsWith(prefijo, StringComparison.Ordinal))

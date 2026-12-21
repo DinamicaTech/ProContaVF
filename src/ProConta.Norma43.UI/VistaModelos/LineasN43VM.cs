@@ -413,16 +413,14 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
         get => _hastaTexto;
         set { if (!Fijar(ref _hastaTexto, value ?? "")) return; var f = LeerFecha(_hastaTexto); if (f.Valida && _hasta != f.Fecha) { _hasta = f.Fecha; Avisar(nameof(Hasta)); Filtrar(); } Avisar(nameof(ErrorFechas)); }
     }
-    public string? ErrorFechas => !LeerFecha(_desdeTexto).Valida || !LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como dd/mm/aaaa"
+    public string? ErrorFechas => !LeerFecha(_desdeTexto).Valida || !LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027)"
         : _desde is DateTime d && _hasta is DateTime h && d > h ? "«Desde» es posterior a «Hasta»" : null;
 
     private static string Texto(DateTime? f) => f is DateTime x ? Formatos.Fecha(x) : "";
 
     internal static (bool Valida, DateTime? Fecha) LeerFecha(string texto)
     {
-        if (string.IsNullOrWhiteSpace(texto)) return (true, null);
-        return DateTime.TryParseExact(texto.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy", "d-M-yyyy", "ddMMyyyy"], System.Globalization.CultureInfo.GetCultureInfo("es-ES"),
-            System.Globalization.DateTimeStyles.None, out var f) ? (true, f.Date) : (false, null);
+        return Formatos.LeerFechaOpcional(texto, out var f) ? (true, f) : (false, null);
     }
 
     public FiltroLineasN43 Filtro => new(_estadoFiltro.Valor, _bancoFiltro.Valor, string.IsNullOrWhiteSpace(_textoFiltro) ? null : _textoFiltro.Trim(),

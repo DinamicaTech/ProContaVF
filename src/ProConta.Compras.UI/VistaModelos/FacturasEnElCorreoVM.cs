@@ -198,7 +198,7 @@ public sealed class FacturasEnElCorreoVM : ModeloVista, IPestanaTrabajo
         set { if (!Fijar(ref _hastaTexto, value ?? "")) return; var f = PendientesBancoVM.LeerFecha(_hastaTexto); if (f.Valida) { _hasta = f.Fecha; Filtrar(); } Avisar(nameof(ErrorFechas)); }
     }
 
-    public string? ErrorFechas => !PendientesBancoVM.LeerFecha(_desdeTexto).Valida || !PendientesBancoVM.LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como dd/mm/aaaa" : null;
+    public string? ErrorFechas => !PendientesBancoVM.LeerFecha(_desdeTexto).Valida || !PendientesBancoVM.LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027)" : null;
 
     // ---------- filas y detalle ----------
     public IReadOnlyList<FilaPdfCorreoVM> Filas { get => _filas; private set { _filas = value; Avisar(nameof(Filas)); } }
