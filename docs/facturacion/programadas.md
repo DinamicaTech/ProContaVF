@@ -59,6 +59,7 @@ Programaciones con cadencia y ancla de día, generación por lotes idempotente p
 - 2026-12-04 19:12 · Derived from facturacion/contratos: la programada guarda índice IPC/IRAV, mes de la próxima revisión, forma de aviso y la marca «Revisa» de cada línea; al generar la primera factura cuyo periodo empieza en la fecha de efecto de una revisión no aplazada, aplica antes sus nuevos precios en la misma transacción.
 - 2026-12-21 10:47 · Revisando las facturas programadas, no veo la fecha 'imputable' de dicha factura. Por ejemplo, la factura P-0002 que se emitirá en 1/1/2027 corresponde al período 1/12/2026 a 31/12/2026. En 'Así saldrá la próxima factura' sí se muestra el período, pero no lo veo explícito en otro sitio
 - 2026-12-21 10:48 · Ok, adelante
+- 2026-12-21 11:10 · Arreglarlo en esta misma PR (periodo que acaba a fin de un mes de 30 días o de febrero)
 
 ## Hand-over
 - 2026-11-04 18:50 · Hecho: dominio, calendario, servicio, lotes y migración `20261104_1820_FACTURAS_PROGRAMADAS`; editor con «Periódica» y «Programación», sección de programadas, «Generar programadas…» y «Programar…» en Facturas; pruebas sin BD y contra Access en verde; la copia de pruebas actualizada a la versión 15. Pendiente: revisión en pantalla y validación del propietario; envío automático con correo/envio y PDF; conversión de las programadas del ERP (implantacion/migracion-erp).
