@@ -171,6 +171,8 @@ public partial class VentanaPrincipal : Window
         _sesionAcceso = sesion;
         _operadoresSesion = new ServicioOperadores(bd);
         var ejercicio = contexto.Contexto.Ejercicio;
+        // Una fecha escrita sin año («1/3») toma el año del ejercicio de trabajo, en todas las pantallas (usabilidad 2026-12-21).
+        ProConta.UI.Base.Formato.Formatos.EjercicioDeTrabajo = ejercicio;
         Title = $"ProContaVF · {contexto.RazonSocial} · {ejercicio}";
         TextoSociedad.Text = contexto.RazonSocial;
         TextoEjercicio.Text = $"Ejercicio {ejercicio}";

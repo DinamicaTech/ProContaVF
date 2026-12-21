@@ -425,7 +425,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         set { if (Fijar(ref _fechaTexto, value ?? "")) Avisar(nameof(PorQueNoConfirmar)); }
     }
 
-    public string AyudaFecha => $"Fecha del reparto y de su asiento, dentro de {_ctx.Trabajo.Ejercicio} (dd/mm/aaaa). Al cambiarla, pulsa Intro: el neto propuesto de cada socio es lo que tiene pagado en su 526 hasta ese día";
+    public string AyudaFecha => $"Fecha del reparto y de su asiento, dentro de {_ctx.Trabajo.Ejercicio} (día/mes/año). Al cambiarla, pulsa Intro: el neto propuesto de cada socio es lo que tiene pagado en su 526 hasta ese día";
 
     public string NetoTotalTexto { get => _netoTotalTexto; set => Fijar(ref _netoTotalTexto, value ?? ""); }
 
@@ -484,7 +484,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
     /// <summary>Por qué no se puede confirmar ahora (null: se puede).</summary>
     public string? PorQueNoConfirmar =>
         !_fichaAbierta ? "Pulsa «Nuevo reparto…» o elige un reparto de la lista."
-        : LeerFecha() is null ? $"Escribe la fecha del reparto (dd/mm/aaaa, dentro de {_ctx.Trabajo.Ejercicio})."
+        : LeerFecha() is null ? $"Escribe la fecha del reparto (día/mes/año, dentro de {_ctx.Trabajo.Ejercicio})."
         : Socios.Any(s => s.Incluido && !s.NetoValido) ? "Hay un neto que no es un importe válido: escríbelo como 1.234,56."
         : _imputarAnticipo && _socioAnticipo.IdSocio is int ia0 && Socios.All(s => s.IdSocio != ia0 || !s.Incluido)
             ? $"El socio del anticipo ({_socioAnticipo.Nombre}) no está marcado: márcalo, elige otro o «{OpcionSocioAnticipo.TextoTodos}», o quita la marca del anticipo."
@@ -497,9 +497,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
 
     private DateTime? LeerFecha()
     {
-        var t = (_fechaTexto ?? "").Trim();
-        string[] formatos = ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "d-M-yyyy", "ddMMyyyy"];
-        return DateTime.TryParseExact(t, formatos, Formatos.Cultura, DateTimeStyles.None, out var f) && f.Year == _ctx.Trabajo.Ejercicio ? f.Date : null;
+        return Formatos.LeerFecha(_fechaTexto, out var f, _ctx.Trabajo.Ejercicio) && f.Year == _ctx.Trabajo.Ejercicio ? f : null;
     }
 
     // ---------- carga ----------
@@ -642,7 +640,7 @@ public sealed class RepartoDividendosVM : ModeloVista, IPestanaTrabajo
         if (!_fichaAbierta) return;
         var version = ++_version;
         ErrorPropuesta = null;
-        if (LeerFecha() is not DateTime fecha) { Propuesta = null; ErrorPropuesta = $"La fecha no es válida o no es de {_ctx.Trabajo.Ejercicio}: escríbela como dd/mm/aaaa."; return; }
+        if (LeerFecha() is not DateTime fecha) { Propuesta = null; ErrorPropuesta = $"La fecha no es válida o no es de {_ctx.Trabajo.Ejercicio}: escríbela como día/mes/año (por ejemplo 1/3/2027)."; return; }
         if (_datos is not null && _datos.Fecha != fecha && !_cargandoFicha)
         {
             await AbrirFichaAsync(_idReparto, fecha);

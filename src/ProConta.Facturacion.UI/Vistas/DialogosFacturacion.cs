@@ -248,8 +248,8 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
     public (DateTime Desde, DateTime Hasta)? ElegirFechasImportacion(DateTime desde, DateTime hasta)
     {
         var dialogo = new DialogoProConta { Title = "Importar reservas de Avaibook", Owner = Propietario, Width = 620 };
-        var cajaDesde = new TextBox { Text = Texto.Fecha(desde), Width = 110, Style = (Style)dialogo.FindResource("Campo"), ToolTip = "Primera fecha de entrada que se importa (dd/mm/aaaa)" };
-        var cajaHasta = new TextBox { Text = Texto.Fecha(hasta), Width = 110, Style = (Style)dialogo.FindResource("Campo"), ToolTip = "Última fecha de entrada que se importa (dd/mm/aaaa)" };
+        var cajaDesde = new TextBox { Text = Texto.Fecha(desde), Width = 110, Style = (Style)dialogo.FindResource("Campo"), ToolTip = "Primera fecha de entrada que se importa (día/mes/año)" };
+        var cajaHasta = new TextBox { Text = Texto.Fecha(hasta), Width = 110, Style = (Style)dialogo.FindResource("Campo"), ToolTip = "Última fecha de entrada que se importa (día/mes/año)" };
         var aviso = new TextBlock { Foreground = (Brush)dialogo.FindResource("Pincel.RojoError"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
@@ -274,7 +274,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         {
             if (!Texto.LeerFecha(cajaDesde.Text, out d1) || d1 is null || !Texto.LeerFecha(cajaHasta.Text, out d2) || d2 is null)
             {
-                aviso.Text = "Escribe las dos fechas como dd/mm/aaaa.";
+                aviso.Text = "Escribe las dos fechas como día/mes/año (por ejemplo 1/3/2027).";
                 aviso.Visibility = Visibility.Visible;
                 return;
             }
@@ -313,7 +313,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         panel.Children.Add(new TextBlock { Text = "Fecha de presentación", Style = (Style)d.FindResource("Etiqueta.Campo") });
         var fecha = new TextBox { Text = Texto.Fecha(propuesta), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
-            ToolTip = "Día en que presentaste el modelo 950 en la web de la Agència Tributària de Catalunya (dd/mm/aaaa)" };
+            ToolTip = "Día en que presentaste el modelo 950 en la web de la Agència Tributària de Catalunya (día/mes/año)" };
         panel.Children.Add(fecha);
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
         panel.Children.Add(error);
@@ -325,7 +325,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         aceptar.Click += (_, _) =>
         {
             if (Texto.LeerFecha(fecha.Text, out leida) && leida is DateTime x && x.Date >= minimo.Date && x.Date <= maximo.Date) { d.DialogResult = true; return; }
-            error.Text = $"Escribe la fecha como dd/mm/aaaa, entre el {Texto.Fecha(minimo)} y hoy.";
+            error.Text = $"Escribe la fecha como día/mes/año (por ejemplo 1/3/2027), entre el {Texto.Fecha(minimo)} y hoy.";
             error.Visibility = Visibility.Visible;
         };
         cancelar.Click += (_, _) => d.DialogResult = false;
@@ -398,7 +398,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         panel.Children.Add(new TextBlock { Text = "Fecha del aviso", Style = (Style)d.FindResource("Etiqueta.Campo") });
         var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(hoy), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
-            ToolTip = "Día en que avisaste al inquilino (dd/mm/aaaa)" };
+            ToolTip = "Día en que avisaste al inquilino (día/mes/año)" };
         panel.Children.Add(fecha);
         panel.Children.Add(new TextBlock { Text = "Cómo (opcional)", Style = (Style)d.FindResource("Etiqueta.Campo"), Margin = new Thickness(0, 10, 0, 0) });
         var medio = new TextBox { Text = "WhatsApp", MaxLength = 60, Width = 300, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
@@ -413,7 +413,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         aceptar.Click += (_, _) =>
         {
             if (VistaModelos.Texto.LeerFecha(fecha.Text, out leida) && leida is DateTime x && x.Date <= hoy.Date) { d.DialogResult = true; return; }
-            error.Text = "Escribe la fecha del aviso como dd/mm/aaaa; no puede ser posterior a hoy.";
+            error.Text = "Escribe la fecha del aviso como día/mes/año (por ejemplo 1/3/2027); no puede ser posterior a hoy.";
             error.Visibility = Visibility.Visible;
         };
         cancelar.Click += (_, _) => d.DialogResult = false;

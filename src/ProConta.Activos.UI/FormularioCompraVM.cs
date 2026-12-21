@@ -118,7 +118,7 @@ public sealed class FormularioCompraVM : ModeloVista
     public async Task ConsultarPrecioAsync()
     {
         if (_cotizaciones is null || _referencia is not { } r) return;
-        if (LeerFecha(_fecha) is not DateTime fecha) { ErrorPrecio = $"Escribe la fecha de {(EsVenta ? "venta" : "compra")} como dd/mm/aaaa para consultar su precio."; return; }
+        if (LeerFecha(_fecha) is not DateTime fecha) { ErrorPrecio = $"Escribe la fecha de {(EsVenta ? "venta" : "compra")} como día/mes/año, por ejemplo 1/3/2027, para consultar su precio."; return; }
         var peticion = ++_peticion;
         Consultando = true;
         Origen = "Consultando el precio…";
@@ -185,7 +185,7 @@ public sealed class FormularioCompraVM : ModeloVista
     public IReadOnlyList<string> Errores()
     {
         var e = new List<string>();
-        if (LeerFecha(_fecha) is null) e.Add($"Escribe la fecha de {(EsVenta ? "venta" : "compra")} como dd/mm/aaaa (por ejemplo 20/11/2026).");
+        if (LeerFecha(_fecha) is null) e.Add($"Escribe la fecha de {(EsVenta ? "venta" : "compra")} como día/mes/año (por ejemplo 20/11/2026).");
         if (_participaciones.Trim().Length > 0 && LeerNumero(_participaciones) is null) e.Add("Escribe las participaciones como un número (por ejemplo 12,345).");
         if (_precio.Trim().Length > 0 && LeerNumero(_precio) is null) e.Add("Escribe el precio como un número (por ejemplo 98,4512).");
         if (EnOtraMoneda && LeerNumero(_cambio) is null) e.Add($"Escribe el cambio como un número: cuántos {_moneda} vale un euro (por ejemplo 1,0532).");

@@ -159,7 +159,7 @@ public sealed class BajaActivoVM : ModeloVista
     private void Recalcular()
     {
         var errores = new List<string>();
-        if (LeerFecha() is null) errores.Add($"Escribe la fecha de baja como dd/mm/aaaa (por ejemplo 15/06/{_datos.Ejercicio}).");
+        if (LeerFecha() is null) errores.Add($"Escribe la fecha de baja como día/mes/año (por ejemplo 15/06/{_datos.Ejercicio}).");
         if (!SoloFecha && !Formatos.LeerImporte(_precio, out _)) errores.Add("Escribe el precio de venta sin IVA como un importe (por ejemplo 125.000,00), o 0 si no hay venta.");
         _propuesta = Calcular();
         if (errores.Count == 0) errores.AddRange(_propuesta.Errores);

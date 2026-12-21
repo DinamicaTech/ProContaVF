@@ -50,7 +50,7 @@ public sealed class LineaFacturaVM : ModeloVista, INotifyDataErrorInfo
         {
             _fecha = value ?? "";
             if (Texto.LeerFecha(_fecha, out var f)) { Datos.Fecha = f; QuitarError(nameof(Fecha)); }
-            else PonerError(nameof(Fecha), $"«{_fecha}» no es una fecha. Escríbela como dd/mm/aaaa, por ejemplo 01/07/2026, o déjala vacía.");
+            else PonerError(nameof(Fecha), $"«{_fecha}» no es una fecha. Escríbela como día/mes/año, por ejemplo 01/07/2026, o déjala vacía.");
             Cambiada(nameof(Fecha));
         }
     }
@@ -265,13 +265,6 @@ internal static class Texto
 
     public static string Fecha(DateTime? f) => f is { } d ? Formatos.Fecha(d) : "";
 
-    /// <summary>Lee una fecha dd/mm/aaaa (también d/m/aa y con guiones); vacía es null.</summary>
-    public static bool LeerFecha(string? texto, out DateTime? fecha)
-    {
-        fecha = null;
-        if (string.IsNullOrWhiteSpace(texto)) return true;
-        var formatos = new[] { "d/M/yyyy", "d/M/yy", "d-M-yyyy", "d-M-yy", "d.M.yyyy", "ddMMyyyy" };
-        if (DateTime.TryParseExact(texto.Trim(), formatos, Formatos.Cultura, DateTimeStyles.None, out var d)) { fecha = d.Date; return true; }
-        return false;
-    }
+    /// <summary>Lee una fecha con la lectura común (<see cref="Formatos.LeerFecha"/>); vacía es null.</summary>
+    public static bool LeerFecha(string? texto, out DateTime? fecha) => Formatos.LeerFechaOpcional(texto, out fecha);
 }

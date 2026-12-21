@@ -18,6 +18,18 @@ public static class ProveedoresModelos
 
     internal static string Texto(IFilaDatos f, string campo) => (f.Texto(campo) ?? "").Trim();
 
+    /// <summary>
+    /// Condición sobre «es» (EmpleadosSociedad) de los empleados que cuentan para el 190: los que siguen con el rol Empleado activo y los que
+    /// cobraron alguna nómina en la sociedad desde el ejercicio indicado (el parámetro: el anterior al de trabajo, porque el 190 de un año se
+    /// presenta en enero del siguiente). Los que dejaron la empresa sin nóminas en ese tiempo no salen en las listas del 190.
+    /// El año va escrito en la consulta, como texto (SociedadesEjercicios.Ejercicio es texto): con un parámetro dentro del EXISTS unido con OR
+    /// Access no devolvía ninguna fila, ni siquiera la de los empleados activos.
+    /// </summary>
+    internal static string EmpleadoDelEjercicio(ContextoMantenimiento c) =>
+        "(es.Activo = True OR EXISTS (SELECT n.IdNomina FROM (Nominas AS n INNER JOIN ImportacionesNomina AS i ON n.IdImportacionNomina = i.IdImportacionNomina) " +
+        "INNER JOIN SociedadesEjercicios AS se ON i.IdSociedadEjercicio = se.IdSociedadEjercicio " +
+        "WHERE n.IdEmpleado = es.IdEmpleado AND se.IdSociedad = es.IdSociedad AND se.Ejercicio >= '" + (c.Trabajo.Ejercicio - 1).ToString(CultureInfo.InvariantCulture) + "'))";
+
     internal static Resultado<RegistroMantenimiento> Fallo(string codigo, string mensaje, string? accion = null) =>
         Resultado<RegistroMantenimiento>.Fallo(new Error(codigo, mensaje, null, null, accion));
 
@@ -190,8 +202,10 @@ public sealed class ProveedorEmpleados190(IBaseDatos bd) : ProveedorBase
 
     public static readonly IReadOnlyList<OpcionCampo> SubclavesAdministrador =
     [
-        new("01", "01 · Consejeros y administradores"), new("02", "02 · Ver las instrucciones del 190"), new("03", "03 · Ver las instrucciones del 190"),
-        new("04", "04 · Administradores de entidades con cifra de negocios inferior a 100.000 €"),
+        new("01", "01 · Asimilado a asalariado en el régimen general (salvo la 02)"),
+        new("02", "02 · Asimilado a asalariado, entidad con cifra de negocios inferior a 100.000 €"),
+        new("03", "03 · Autónomo (RETA), entidad con cifra de negocios inferior a 100.000 €"),
+        new("04", "04 · Resto (p. ej. autónomo en entidad con cifra de negocios de 100.000 € o más)"),
     ];
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
@@ -220,7 +234,7 @@ public sealed class ProveedorEmpleados190(IBaseDatos bd) : ProveedorBase
             "SELECT e.IdEmpleado, t.Nombre, t.NIF, t.CodigoPostal, e.AnioNacimiento, e.SituacionFamiliar, e.NifConyuge, e.Discapacidad, e.ContratoRelacion, e.MovilidadGeografica, " +
             "es.Administrador, es.SubclaveAdministrador190 " +
             "FROM (EmpleadosSociedad AS es INNER JOIN Empleados AS e ON es.IdEmpleado = e.IdEmpleado) INNER JOIN Terceros AS t ON e.IdTercero = t.IdTercero " +
-            "WHERE es.IdSociedad = ? ORDER BY t.Nombre",
+            "WHERE es.IdSociedad = ? AND " + ProveedoresModelos.EmpleadoDelEjercicio(c) + " ORDER BY t.Nombre",
             f =>
             {
                 var cp = ProveedoresModelos.Texto(f, "CodigoPostal");
@@ -307,7 +321,8 @@ public sealed class ProveedorFamiliaresEmpleado(IBaseDatos bd) : ProveedorBase
         {
             var e = await s.ConsultarAsync(
                 "SELECT e.IdEmpleado, t.Nombre FROM (EmpleadosSociedad AS es INNER JOIN Empleados AS e ON es.IdEmpleado = e.IdEmpleado) INNER JOIN Terceros AS t ON e.IdTercero = t.IdTercero " +
-                "WHERE es.IdSociedad = ? ORDER BY t.Nombre", f => (Id: f.Entero("IdEmpleado"), Texto: ProveedoresModelos.Texto(f, "Nombre")), c.Trabajo.IdSociedad);
+                "WHERE es.IdSociedad = ? AND " + ProveedoresModelos.EmpleadoDelEjercicio(c) + " ORDER BY t.Nombre",
+                f => (Id: f.Entero("IdEmpleado"), Texto: ProveedoresModelos.Texto(f, "Nombre")), c.Trabajo.IdSociedad);
             var ids = e.Select(x => x.Id).ToHashSet();
             var r = await s.ConsultarAsync(
                 "SELECT IdFamiliarEmpleado, IdEmpleado, Parentesco, Nombre, AnioNacimiento, AnioAdopcion, Discapacidad, PorEntero, Activo FROM FamiliaresEmpleado ORDER BY IdEmpleado, AnioNacimiento",

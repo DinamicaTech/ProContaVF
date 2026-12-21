@@ -165,10 +165,10 @@
                   ToolTip="Solo los PDF de esa cuenta de QuickMail (las cuentas revisadas se eligen en la conexión)" />
         <TextBlock Text="Recibido desde" Style="{StaticResource Etiqueta.Filtro}" />
         <TextBox Width="100" Margin="0,0,10,0" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Recibido desde"
-                 ToolTip="Fecha de recepción del correo desde (dd/mm/aaaa); se aplica al salir del campo" />
+                 ToolTip="Fecha de recepción del correo desde (día/mes/año); se aplica al salir del campo" />
         <TextBlock Text="hasta" Style="{StaticResource Etiqueta.Filtro}" />
         <TextBox Width="100" Margin="0,0,10,0" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Recibido hasta"
-                 ToolTip="Fecha de recepción del correo hasta (dd/mm/aaaa); se aplica al salir del campo" />
+                 ToolTip="Fecha de recepción del correo hasta (día/mes/año); se aplica al salir del campo" />
         <TextBlock Text="{Binding ErrorFechas}" Foreground="{StaticResource Pincel.RojoError}" VerticalAlignment="Center" />
       </WrapPanel>
     </Border>

@@ -185,9 +185,9 @@
                   <TextBlock Grid.Row="5" Text="Entrada y salida" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" />
                   <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6">
                     <TextBox Width="100" Style="{StaticResource Campo}" Text="{Binding FichaFecha, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Fecha de entrada (dd/mm/aaaa): decide el mes en que se factura" />
+                             ToolTip="Fecha de entrada (día/mes/año): decide el mes en que se factura" />
                     <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0" />
-                    <TextBox Width="100" Style="{StaticResource Campo}" Text="{Binding FichaSalida, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fecha de salida (dd/mm/aaaa); opcional" />
+                    <TextBox Width="100" Style="{StaticResource Campo}" Text="{Binding FichaSalida, UpdateSourceTrigger=PropertyChanged}" ToolTip="Fecha de salida (día/mes/año); opcional" />
                     <TextBlock Text="Noches" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <TextBox Width="60" Style="{StaticResource Campo.Numero}" Text="{Binding FichaCantidad, UpdateSourceTrigger=PropertyChanged}" ToolTip="Cantidad de la línea de factura (noches)" />
                   </StackPanel>

@@ -132,7 +132,7 @@ public sealed class AsistenteActivoCompraVM : ModeloVista
         if (_codigo.Length == 0) return "Escribe un código corto para el activo (por ejemplo «PortatilJuan»): es único en la empresa.";
         if (_codigo.Length > ReglasFichaActivo.LongitudCodigo) return $"El código tiene {_codigo.Length} caracteres y caben {ReglasFichaActivo.LongitudCodigo}: acórtalo.";
         if (_nombre.Trim().Length == 0) return "Escribe el nombre del activo: se usa en el nombre de sus subcuentas.";
-        if (Texto.LeerFechaHora(_fecha) is null) return "Escribe la fecha de compra como dd/mm/aaaa: desde ella se amortiza.";
+        if (Texto.LeerFechaHora(_fecha) is null) return "Escribe la fecha de compra como día/mes/año (por ejemplo 1/3/2027): desde ella se amortiza.";
         if (Texto.LeerDecimal(_coste) is not { } c || c <= 0m) return "Escribe el coste (la base de la factura, sin el IVA deducible).";
         if (_centro is null) return "Elige el centro de coste del activo: en él se apuntan su amortización y sus gastos.";
         if (Texto.LeerDecimal(_porcentaje.Replace("%", "")) is not { } p || p <= 0m || p > 100m)

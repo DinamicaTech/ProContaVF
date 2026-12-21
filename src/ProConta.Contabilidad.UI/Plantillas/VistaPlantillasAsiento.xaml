@@ -516,7 +516,7 @@
                   <StackPanel Orientation="Horizontal">
                     <StackPanel>
                       <TextBlock Text="Fecha del asiento de origen" Style="{StaticResource Etiqueta}" />
-                      <TextBox Text="{Binding FechaAsientoEjemplo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="100" HorizontalAlignment="Left" ToolTip="dd/mm/aaaa" />
+                      <TextBox Text="{Binding FechaAsientoEjemplo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Campo}" Width="100" HorizontalAlignment="Left" ToolTip="día/mes/año" />
                     </StackPanel>
                     <StackPanel Margin="12,0,0,0">
                       <TextBlock Text="Descripción" Style="{StaticResource Etiqueta}" />

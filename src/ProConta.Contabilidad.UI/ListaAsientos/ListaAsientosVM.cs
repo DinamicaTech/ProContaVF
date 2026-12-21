@@ -280,14 +280,7 @@ public sealed class ListaAsientosVM : ModeloVista
         Filtrar();
     }
 
-    private static bool LeerFecha(string texto, out DateTime? fecha)
-    {
-        fecha = null;
-        if (string.IsNullOrWhiteSpace(texto)) return true;
-        if (!DateTime.TryParseExact(texto.Trim(), ["d/M/yyyy", "d/M/yy", "d-M-yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var f)) return false;
-        fecha = f.Date;
-        return true;
-    }
+    private static bool LeerFecha(string texto, out DateTime? fecha) => Formatos.LeerFechaOpcional(texto, out fecha);
 
     /// <summary>Filtro actual (sin la vista rápida); null si alguna fecha no se entiende.</summary>
     public FiltroAsientos? Filtro()
@@ -309,7 +302,7 @@ public sealed class ListaAsientosVM : ModeloVista
     private void Filtrar()
     {
         var filtro = Filtro();
-        _errorFechas = filtro is null ? "Fecha no válida: escribe dd/mm/aaaa" : null;
+        _errorFechas = filtro is null ? "Fecha no válida: escribe día/mes/año, por ejemplo 1/3/2027" : null;
         filtro ??= new FiltroAsientos { Vista = _vista };
         var hoy = Hoy;
         var base_ = _lote is { } l ? _datos.Asientos.Where(a => a.IdAsiento == l.IdAsiento || CalculadoraAsientos.MismoLote(a, l))

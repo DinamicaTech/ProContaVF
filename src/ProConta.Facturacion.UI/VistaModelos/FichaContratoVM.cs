@@ -714,8 +714,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         {
             if (texto.Trim().Length > 0 && !valido) e.Add(new Error("Contratos.Formato", $"No entiendo «{texto.Trim()}» en «{campo}».", _original.Rotulo, null, accion));
         }
-        Revisar(_firma, Fecha(_firma) is not null, "Fecha de firma", "Escribe la fecha como dd/mm/aaaa.");
-        Revisar(_inicio, Fecha(_inicio) is not null, "Fecha de inicio", "Escribe la fecha como dd/mm/aaaa.");
+        Revisar(_firma, Fecha(_firma) is not null, "Fecha de firma", "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027).");
+        Revisar(_inicio, Fecha(_inicio) is not null, "Fecha de inicio", "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027).");
         foreach (var (t, n) in new[] { (_duracion, "Duración (años)"), (_obligado, "Obligado cumplimiento (meses)"), (_preaviso, "Preaviso de renuncia (días)"), (_noProrroga, "Aviso de no prórroga (días)"),
                      (_fianza, "Fianza legal (mensualidades)"), (_garantia, "Garantía adicional (mensualidades)"), (_ocupantes, "Número máximo de ocupantes") })
             Revisar(t, Entero(t) is not null, n, "Escribe un número entero.");
@@ -927,12 +927,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     private static int? Entero(string? t) => int.TryParse((t ?? "").Trim(), NumberStyles.Integer, Es, out var n) ? n : null;
 
-    internal static DateTime? Fecha(string? t)
-    {
-        if (string.IsNullOrWhiteSpace(t)) return null;
-        string[] formatos = ["d/M/yyyy", "d/M/yy", "d-M-yyyy", "d.M.yyyy", "ddMMyyyy"];
-        return DateTime.TryParseExact(t.Trim(), formatos, Es, DateTimeStyles.None, out var f) ? f.Date : null;
-    }
+    internal static DateTime? Fecha(string? t) => Formatos.FechaONula(t);
 }
 
 /// <summary>Concepto de gasto con su casilla «a cargo del arrendatario».</summary>

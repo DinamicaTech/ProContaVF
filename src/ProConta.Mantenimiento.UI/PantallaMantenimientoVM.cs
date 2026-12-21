@@ -171,8 +171,8 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
             }
             else if (t.Length > 0 && Tipo == TipoCampo.Fecha)
             {
-                if (DateTime.TryParseExact(t, "dd/MM/yyyy", Formatos.Cultura, DateTimeStyles.None, out var f)) v = f;
-                else { _errorFormato = $"{Definicion.Etiqueta}: escribe la fecha como dd/mm/aaaa."; v = t; }
+                if (Formatos.LeerFecha(t, out var f)) v = f;
+                else { _errorFormato = $"{Definicion.Etiqueta}: «{t}» no es una fecha; escríbela como {Formatos.EjemploFecha}."; v = t; }
             }
             else if (Tipo is TipoCampo.TextoLargo) v = string.IsNullOrWhiteSpace(_texto) ? null : _texto;
             else if (t.Length > 0 && Tipo is TipoCampo.ListaAbierta)

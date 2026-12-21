@@ -21,7 +21,7 @@ public sealed class FichaPlantillaVM : ModeloVista
         new(TipoDato.Importe, "Importe", "Un número con decimales"),
         new(TipoDato.Cuenta, "Cuenta", "Una subcuenta, con buscador (y su filtro)"),
         new(TipoDato.Texto, "Texto", "Un texto libre (p. ej. el concepto)"),
-        new(TipoDato.Fecha, "Fecha", "Una fecha dd/mm/aaaa"),
+        new(TipoDato.Fecha, "Fecha", "Una fecha día/mes/año"),
     ];
 
     internal static readonly IReadOnlyList<OpcionPlantillaCampo<string>> Lados =
@@ -513,7 +513,7 @@ public sealed class FichaPlantillaVM : ModeloVista
         set
         {
             if (!Fijar(ref _fechaEjemplo, value ?? "")) return;
-            if (DateTime.TryParseExact(_fechaEjemplo.Trim(), ["dd/MM/yyyy", "d/M/yyyy"], Formatos.Cultura, System.Globalization.DateTimeStyles.None, out var f)) _ejemplo.FechaAsiento = f;
+            if (Formatos.LeerFecha(_fechaEjemplo, out var f)) _ejemplo.FechaAsiento = f;
             EjemploCambiado();
         }
     }

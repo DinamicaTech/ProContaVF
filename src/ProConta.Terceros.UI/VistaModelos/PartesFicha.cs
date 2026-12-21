@@ -285,7 +285,7 @@ public sealed class RelacionVM : ParteFicha
         set
         {
             if (!Fijar(ref _textoDesde, value)) return;
-            _errorDesde = ValidacionFicha.LeerFecha(value, out var f) ? null : $"«{value}» no es una fecha: escríbela como dd/mm/aaaa.";
+            _errorDesde = ValidacionFicha.LeerFecha(value, out var f) ? null : $"«{value}» no es una fecha: escríbela como día/mes/año (por ejemplo 1/3/2027).";
             if (_errorDesde is null) Relacion.FechaInicio = f;
             Avisar(nameof(Estado), nameof(EsVigente));
             Cambiado(nameof(TextoDesde));
@@ -298,7 +298,7 @@ public sealed class RelacionVM : ParteFicha
         set
         {
             if (!Fijar(ref _textoHasta, value)) return;
-            _errorHasta = ValidacionFicha.LeerFecha(value, out var f) ? null : $"«{value}» no es una fecha: escríbela como dd/mm/aaaa.";
+            _errorHasta = ValidacionFicha.LeerFecha(value, out var f) ? null : $"«{value}» no es una fecha: escríbela como día/mes/año (por ejemplo 1/3/2027).";
             if (_errorHasta is null) Relacion.FechaFin = f;
             Avisar(nameof(Estado), nameof(EsVigente), nameof(AccionTexto), nameof(AccionAyuda), nameof(HayAccion));
             Cambiado(nameof(TextoHasta));

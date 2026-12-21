@@ -168,7 +168,7 @@
                 <UniformGrid Columns="3">
                   <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Firma" Style="{StaticResource Etiqueta.Campo}" />
-                    <TextBox x:Name="C_FechaFirma" Text="{Binding FechaFirma, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="dd/mm/aaaa" />
+                    <TextBox x:Name="C_FechaFirma" Text="{Binding FechaFirma, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="día/mes/año" />
                   </StackPanel>
                   <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Lugar de firma" Style="{StaticResource Etiqueta.Campo}" />
@@ -176,7 +176,7 @@
                   </StackPanel>
                   <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Inicio" Style="{StaticResource Etiqueta.Campo}" />
-                    <TextBox x:Name="C_FechaInicio" Text="{Binding FechaInicio, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="dd/mm/aaaa: desde aquí corre el plazo y se emite la primera factura" />
+                    <TextBox x:Name="C_FechaInicio" Text="{Binding FechaInicio, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="día/mes/año: desde aquí corre el plazo y se emite la primera factura" />
                   </StackPanel>
                   <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Duración (años)" Style="{StaticResource Etiqueta.Campo}" />
