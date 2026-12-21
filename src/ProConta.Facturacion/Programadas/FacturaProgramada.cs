@@ -59,6 +59,18 @@ public static class CalendarioProgramacion
     public static DateTime Desplazar(DateTime origen, int meses) => Anclar(origen.AddDays(1 - origen.Day).AddMonths(meses), origen.Day);
 
     /// <summary>
+    /// Extremo de un periodo desplazado <paramref name="meses"/> meses: como <see cref="Desplazar"/>, pero si el origen es
+    /// el último día de su mes, el resultado es el último día del mes de destino (30/11 → 31/12; 28/02 → 31/03), para
+    /// que un periodo de mes completo siga siéndolo (facturacion/programadas 2026-12-21 11:10).
+    /// </summary>
+    public static DateTime DesplazarPeriodo(DateTime origen, int meses)
+    {
+        if (origen.Day != DateTime.DaysInMonth(origen.Year, origen.Month)) return Desplazar(origen, meses);
+        var mes = origen.AddDays(1 - origen.Day).AddMonths(meses);
+        return new DateTime(mes.Year, mes.Month, DateTime.DaysInMonth(mes.Year, mes.Month));
+    }
+
+    /// <summary>
     /// Primera emisión: el día de emisión en el mes de la fecha de inicio o, si ya ha pasado, en el siguiente. Sin día
     /// de emisión, la propia fecha de inicio.
     /// </summary>
@@ -212,8 +224,8 @@ public sealed class FacturaProgramada
     public (DateTime? Desde, DateTime? Hasta) Periodo(int indice)
     {
         var meses = indice * Periodicidad.Meses;
-        return (Plantilla.FechaInicioValidez is { } d ? CalendarioProgramacion.Desplazar(d, meses) : null,
-            Plantilla.FechaFinValidez is { } h ? CalendarioProgramacion.Desplazar(h, meses) : null);
+        return (Plantilla.FechaInicioValidez is { } d ? CalendarioProgramacion.DesplazarPeriodo(d, meses) : null,
+            Plantilla.FechaFinValidez is { } h ? CalendarioProgramacion.DesplazarPeriodo(h, meses) : null);
     }
 
     /// <summary>

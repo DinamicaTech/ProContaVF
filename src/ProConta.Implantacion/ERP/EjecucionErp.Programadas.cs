@@ -47,8 +47,8 @@ internal sealed partial class EjecucionErp
             var generadas = Math.Max(0, p.E("FacturasGeneradas") ?? 0);
             var atras = -generadas * periodicidad.Meses;
             var inicio = CalendarioProgramacion.Desplazar(proxima, atras);
-            DateTime? periodoDesde = p.F("FechaInicio") is DateTime fi ? CalendarioProgramacion.Desplazar(fi, atras) : null;
-            DateTime? periodoHasta = p.F("FechaFin") is DateTime ff ? CalendarioProgramacion.Desplazar(ff, atras) : null;
+            DateTime? periodoDesde = p.F("FechaInicio") is DateTime fi ? CalendarioProgramacion.DesplazarPeriodo(fi, atras) : null;
+            DateTime? periodoHasta = p.F("FechaFin") is DateTime ff ? CalendarioProgramacion.DesplazarPeriodo(ff, atras) : null;
             var repeticiones = p.E("NumeroRepeticiones") is int nr and > 0 ? nr : (int?)null;
 
             var lineas = new List<(Facturacion.Facturas.LineaFacturaVenta Linea, int? Concepto)>();
