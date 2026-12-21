@@ -278,8 +278,8 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
 
     public string FechaFactura { get => _fechaFactura; set => FijarFecha(ref _fechaFactura, value, nameof(FechaFactura), d => _f.FechaFactura = d); }
     public string FechaOperacion { get => _fechaOperacion; set => FijarFecha(ref _fechaOperacion, value, nameof(FechaOperacion), d => _f.FechaOperacion = d); }
-    public string PeriodoDesde { get => _periodoDesde; set => FijarFecha(ref _periodoDesde, value, nameof(PeriodoDesde), d => _f.FechaInicioValidez = d); }
-    public string PeriodoHasta { get => _periodoHasta; set => FijarFecha(ref _periodoHasta, value, nameof(PeriodoHasta), d => _f.FechaFinValidez = d); }
+    public string PeriodoDesde { get => _periodoDesde; set => FijarFecha(ref _periodoDesde, value, nameof(PeriodoDesde), d => { _f.FechaInicioValidez = d; if (_p is not null) AvisarProgramacion(); }); }
+    public string PeriodoHasta { get => _periodoHasta; set => FijarFecha(ref _periodoHasta, value, nameof(PeriodoHasta), d => { _f.FechaFinValidez = d; if (_p is not null) AvisarProgramacion(); }); }
 
     public string DiaPago
     {
@@ -498,28 +498,35 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         set { if (_p is null || value == _p.Activa) return; _p.Activa = value; Avisar(); AvisarProgramacion(); Cambio(); }
     }
 
+    /// <summary>Encabezado de las próximas emisiones, o por qué no hay (sin fecha de inicio, finalizada).</summary>
     public string TextoProximas
     {
         get
         {
             if (_p is null) return "";
             if (_p.FechaInicio is null) return "Escribe la fecha de inicio para ver las próximas emisiones.";
-            var proximas = _p.ProximasEmisiones(4);
-            if (proximas.Count == 0) return "No le quedan facturas por emitir: está finalizada.";
-            return (proximas.Count == 1 ? "Próxima emisión: " : "Próximas emisiones: ") + string.Join(" · ", proximas.Select(d => Formatos.Fecha(d)));
+            var n = _p.ProximosVencimientos(4).Count;
+            return n == 0 ? "No le quedan facturas por emitir: está finalizada." : n == 1 ? "Próxima emisión y periodo que factura" : "Próximas emisiones y periodo que factura cada una";
         }
     }
 
-    public string TextoPeriodoProximo
-    {
-        get
-        {
-            if (_p is null || _p.ProximaCalculada is null) return "";
-            var (d, h) = _p.Periodo(_p.FacturasGeneradas);
-            return d is null && h is null ? "Las facturas no llevarán periodo: escribe el de la primera en «Datos de la factura»."
-                : $"La próxima factura facturará el periodo {(d is { } x ? Formatos.Fecha(x) : "…")} – {(h is { } y ? Formatos.Fecha(y) : "…")}.";
-        }
-    }
+    /// <summary>Las próximas cuatro emisiones, cada una con su periodo (facturacion/programadas 2026-12-21 10:50).</summary>
+    public IReadOnlyList<VencimientoDetalle> ProximosVencimientos =>
+        _p?.ProximosVencimientos(4).Select(v => new VencimientoDetalle(v)).ToList() ?? [];
+
+    /// <summary>Aviso cuando las facturas no llevarán periodo.</summary>
+    public string TextoPeriodoProximo =>
+        _p is null || _p.ProximaCalculada is null || _p.PeriodoProximo is not (null, null) ? ""
+        : "Las facturas no llevarán periodo: escribe el de la primera en «Datos de la factura».";
+
+    /// <summary>
+    /// Bajo «Primer periodo desde / hasta» de una programada que ya ha generado facturas: el periodo de la próxima, para
+    /// no confundirlo con el de la primera (facturacion/programadas 2026-12-21 10:50).
+    /// </summary>
+    public string TextoPeriodoSiguiente =>
+        _p is null || _p.FacturasGeneradas == 0 || _p.ProximaCalculada is null
+        || ReglasProgramada.TextoPeriodo(_p.PeriodoProximo.Desde, _p.PeriodoProximo.Hasta) is not { Length: > 0 } t ? ""
+        : $"Es el periodo de la primera factura. La próxima ({Formatos.Fecha(_p.ProximaCalculada.Value)}) factura el {t}.";
 
     public string TextoGeneradas => _p is null ? ""
         : _p.FacturasGeneradas == 0 ? "Aún no ha generado ninguna factura."
@@ -564,7 +571,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
     }
 
     private void AvisarProgramacion() =>
-        Avisar(nameof(TextoProximas), nameof(TextoPeriodoProximo), nameof(TextoEstado), nameof(Subtitulo), nameof(TextoGeneradas), nameof(Titulo), nameof(Ayuda), nameof(VistaPreviaProxima));
+        Avisar(nameof(TextoProximas), nameof(ProximosVencimientos), nameof(TextoPeriodoProximo), nameof(TextoPeriodoSiguiente), nameof(TextoEstado), nameof(Subtitulo), nameof(TextoGeneradas), nameof(Titulo), nameof(Ayuda), nameof(VistaPreviaProxima));
 
     // ---------- líneas, totales y asiento ----------
 

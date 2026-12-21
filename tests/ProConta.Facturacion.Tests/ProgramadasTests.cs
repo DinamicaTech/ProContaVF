@@ -77,6 +77,32 @@ public sealed class ProgramadasTests
     }
 
     [Fact]
+    public void CadaProximaEmisionLlevaElPeriodoQueFactura()
+    {
+        // Mes vencido: la factura del 01/01/2027 factura diciembre de 2026 (facturacion/programadas 2026-12-21 10:50).
+        var p = new FacturaProgramada { FechaInicio = D(2026, 12, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual, FacturasGeneradas = 1, NumeroRepeticiones = 3 };
+        p.Plantilla.FechaInicioValidez = D(2026, 11, 1);
+        p.Plantilla.FechaFinValidez = D(2026, 11, 30);
+
+        Assert.Equal(
+            [new VencimientoProgramada(D(2027, 1, 1), D(2026, 12, 1), D(2026, 12, 31)), new VencimientoProgramada(D(2027, 2, 1), D(2027, 1, 1), D(2027, 1, 31))],
+            p.ProximosVencimientos(4));
+        Assert.Equal((D(2026, 12, 1), D(2026, 12, 31)), p.PeriodoProximo);
+        Assert.Equal("01/12/2026 – 31/12/2026", ReglasProgramada.TextoPeriodo(p.PeriodoProximo.Desde, p.PeriodoProximo.Hasta));
+
+        // Finalizada: sin próximas ni periodo.
+        p.FacturasGeneradas = 3;
+        Assert.Empty(p.ProximosVencimientos(4));
+        Assert.Equal((null, null), p.PeriodoProximo);
+
+        // Sin periodo en la plantilla: las emisiones siguen, sin periodo.
+        var sinPeriodo = new FacturaProgramada { FechaInicio = D(2026, 1, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual };
+        Assert.Equal([new VencimientoProgramada(D(2026, 1, 1), null, null)], sinPeriodo.ProximosVencimientos(1));
+        Assert.Equal("", ReglasProgramada.TextoPeriodo(null, null));
+        Assert.Equal("01/01/2026 – …", ReglasProgramada.TextoPeriodo(D(2026, 1, 1), null));
+    }
+
+    [Fact]
     public void FinalPorRepeticionesPorFechaYPuntual()
     {
         var p = new FacturaProgramada { FechaInicio = D(2026, 1, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual, NumeroRepeticiones = 3 };

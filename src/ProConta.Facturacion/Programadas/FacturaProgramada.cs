@@ -240,6 +240,24 @@ public sealed class FacturaProgramada
         return r;
     }
 
+    /// <summary>
+    /// Las próximas <paramref name="cuantas"/> emisiones, cada una con el periodo que facturará (facturacion/programadas
+    /// 2026-12-21 10:50): la fecha de emisión y el periodo son cosas distintas (la de enero puede facturar diciembre).
+    /// </summary>
+    public IReadOnlyList<VencimientoProgramada> ProximosVencimientos(int cuantas)
+    {
+        var r = new List<VencimientoProgramada>();
+        for (var i = FacturasGeneradas; r.Count < cuantas && ExisteVencimiento(i); i++)
+        {
+            var (desde, hasta) = Periodo(i);
+            r.Add(new VencimientoProgramada(Emision(i)!.Value, desde, hasta));
+        }
+        return r;
+    }
+
+    /// <summary>Periodo de la próxima factura (null en los dos si está finalizada, le falta el inicio o no lleva periodo).</summary>
+    public (DateTime? Desde, DateTime? Hasta) PeriodoProximo => ProximaCalculada is null ? (null, null) : Periodo(FacturasGeneradas);
+
     internal void Anotar(DateTime ahora, string operador, string accion)
     {
         var linea = $"{ahora:dd/MM/yyyy HH:mm} · {operador} · {accion}";
@@ -309,6 +327,13 @@ public static class ReglasProgramada
         return r;
     }
 
+    /// <summary>
+    /// Periodo para pantallas: «01/12/2026 – 31/12/2026», con «…» en el extremo que falte, o «» si no lleva periodo.
+    /// </summary>
+    public static string TextoPeriodo(DateTime? desde, DateTime? hasta) =>
+        desde is null && hasta is null ? ""
+        : $"{(desde is { } d ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "…")} – {(hasta is { } h ? h.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "…")}";
+
     /// <summary>Texto del final para listados: «Sin final», «12 facturas», «Hasta 31/12/2027».</summary>
     public static string TextoFinal(FacturaProgramada p) =>
         p.Periodicidad.EsPuntual ? "Una sola factura"
@@ -316,3 +341,6 @@ public static class ReglasProgramada
         : p.FechaFin is { } f ? $"Hasta {f:dd/MM/yyyy}"
         : "Sin final";
 }
+
+/// <summary>Un vencimiento de una programada: su fecha de emisión y el periodo que factura (sin periodo, null).</summary>
+public sealed record VencimientoProgramada(DateTime Emision, DateTime? Desde, DateTime? Hasta);
