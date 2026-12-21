@@ -156,17 +156,18 @@ tr.pair td:first-child{box-shadow:inset 3px 0 0 var(--or)}
 </style>
 </head>
 <body>
-<div class="demo gut"><b>MAQUETA v1</b> 21/12/2026 · Ventas › «Compensación de comisiones» · datos ficticios · clic en una fila ilumina sus parejas en la otra lista · clic derecho abre el menú</div>
+<div class="demo gut"><b>MAQUETA v2</b> 21/12/2026 · Ventas › «Compensación de comisiones» · datos ficticios · clic en una fila ilumina sus parejas en la otra lista · clic derecho abre el menú</div>
 <div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
 <div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Ventas por facturar</button><button class="tab" role="tab" aria-selected="false">Líneas N43</button><button class="tab" role="tab" aria-selected="true">Compensación de comisiones</button></div>
 
 <main class="gut">
   <div class="ph">
     <h1>Compensación de comisiones</h1>
-    <span class="sub">Cruza cada factura de comisión de la plataforma (410) con las facturas de venta de sus reservas (430)</span>
+    <span class="sub">Cruza cada comisión (410) con las facturas de venta de sus reservas (430)</span>
     <span class="sp"></span>
     <button class="btn" id="bProp" title="Busca para cada factura de comisión sin compensar las facturas de venta que le corresponden, por la comisión prevista de la reserva y las fechas. No graba nada: deja los cruces como propuestas para revisarlos">Proponer cruces</button>
     <button class="btn pri" id="bAll" title="Graba el asiento de compensación de todas las propuestas seguras de esta plataforma, uno por factura de comisión. Las dudosas se quedan para revisarlas a mano"></button>
+    <button class="btn" id="bReh" title="Compensaciones grabadas antes de esta pantalla: su apunte de la 430 lleva la factura de compra y no la de venta. Borra sus asientos y las deja como propuestas, cruzadas con sus facturas de venta, para revisarlas y volver a compensarlas"></button>
     <button class="btn" id="bExp" title="Exporta a Excel las dos listas con su estado y sus cruces">Exportar a Excel</button>
   </div>
 
@@ -177,7 +178,7 @@ tr.pair td:first-child{box-shadow:inset 3px 0 0 var(--or)}
       <div class="duo">
         <section class="card">
           <div class="lh"><h2>Comisiones</h2><span class="acc" id="acc410"></span><span class="sp"></span>
-            <select class="inp" id="fC" title="Filtra las facturas de comisión por su estado"><option value="pend">Por compensar</option><option value="">Todas</option><option value="ok">Compensadas</option></select></div>
+            <select class="inp" id="fC" title="Filtra las facturas de comisión por su estado"><option value="pend">Por compensar</option><option value="">Todas</option><option value="ok">Compensadas</option><option value="leg">Compensadas sin factura de venta</option></select></div>
           <div class="tw"><table id="tc"><thead><tr><th>Fecha</th><th>Nº factura</th><th class="num">Importe</th><th class="num" title="Parte de la factura que sigue viva en la 410">Sin comp.</th><th>Estado</th></tr></thead><tbody></tbody></table><div class="empty" id="ec" hidden><b>Ninguna factura de comisión en esta vista</b><br>Cambia el filtro de estado.</div></div>
           <div class="foot" id="footc"></div>
         </section>
@@ -208,8 +209,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const P={
  airbnb:{nom:'Airbnb',acre:'4100236 · Airbnb Ireland UC',cli:'4300080 · Clientes Airbnb',
   c:[
-   {id:'c1',f:'14/11/2026',n:'AIUC-2611-0871',imp:120.30,asi:13811},
-   {id:'c2',f:'21/11/2026',n:'AIUC-2611-0902',imp:98.40,asi:13846},
+   {id:'c1',f:'14/11/2026',n:'AIUC-2611-0871',imp:120.30,asi:13811,leg:1,reh:[{v:'v1',imp:120.30}]},
+   {id:'c2',f:'21/11/2026',n:'AIUC-2611-0902',imp:98.40,asi:13846,leg:1,reh:[{v:'v1',imp:98.40}]},
    {id:'c3',f:'28/11/2026',n:'AIUC-2611-0955',imp:102.30},
    {id:'c4',f:'03/12/2026',n:'AIUC-2612-1001',imp:46.20},
    {id:'c5',f:'05/12/2026',n:'AIUC-2612-1002',imp:71.55},
@@ -225,8 +226,8 @@ const P={
    {id:'v6',f:'12/12/2026',n:'T26-0421',h:'Tomás Arrieta',r:'HMZ5J6LD90',tot:265.00,cob:225.25,prev:39.75},
    {id:'v7',f:'16/12/2026',n:'T26-0424',h:'Sanne de Wit',r:'HMP3C8VU42',tot:540.00,cob:0,prev:81.00},
    {id:'v8',f:'18/12/2026',n:'T26-0427',h:'Olivia Hartmann',r:'HMR9F4QS18',tot:296.00,cob:251.60,prev:44.40}],
-  x:[{c:'c1',v:'v1',imp:120.30,st:'ok'},{c:'c2',v:'v1',imp:98.40,st:'ok'},{c:'c8',v:'v2',imp:63.00,st:'ok'},
-     {c:'c3',v:'v1',imp:102.30,st:'prop',why:'Completa la comisión prevista de la factura mensual de noviembre (321,00 €)'},
+  x:[{c:'c8',v:'v2',imp:63.00,st:'ok'},
+     {c:'c3',v:'v1',imp:102.30,st:'prop',why:'Comisión de una reserva de la factura mensual de noviembre (prevista 321,00 € entre sus 7 reservas)'},
      {c:'c4',v:'v3',imp:46.20,st:'prop',why:'Coincide con la comisión prevista de la reserva y con lo que falta por cobrar'},
      {c:'c5',v:'v4',imp:71.55,st:'prop',why:'Coincide con la comisión prevista de la reserva y con lo que falta por cobrar'},
      {c:'c6',v:'v5',imp:58.05,st:'prop',why:'No coincide con la comisión prevista (55,80 €), pero sí con lo que falta por cobrar de la factura (58,05 €)'},
@@ -253,11 +254,11 @@ let plat='airbnb', sel=null, nextAsi=14120; // sel: {t:'c'|'v', id}
 const D=()=>P[plat];
 
 // ---- Cálculo
-const compC=c=>r2(D().x.filter(x=>x.c===c.id&&x.st==='ok').reduce((s,x)=>s+x.imp,0));
+const compC=c=>c.leg?c.imp:r2(D().x.filter(x=>x.c===c.id&&x.st==='ok').reduce((s,x)=>s+x.imp,0));
 const propC=c=>D().x.filter(x=>x.c===c.id&&x.st!=='ok');
 const compV=v=>r2(D().x.filter(x=>x.v===v.id&&x.st==='ok').reduce((s,x)=>s+x.imp,0));
 const pendV=v=>r2(v.tot-v.cob-compV(v));
-function stC(c){const p=r2(c.imp-compC(c)); if(p===0)return{k:'ok',cls:'s-ok',t:'Compensada'};
+function stC(c){const p=r2(c.imp-compC(c)); if(c.leg)return{k:'leg',cls:'s-prob',t:'Sin factura de venta'}; if(p===0)return{k:'ok',cls:'s-ok',t:'Compensada'};
   const pr=propC(c); if(compC(c)>0)return{k:'pend',cls:'s-part',t:'Parcial'};
   if(pr.some(x=>x.st==='duda'))return{k:'pend',cls:'s-prob',t:'Dudosa'};
   if(pr.length)return{k:'pend',cls:'s-enc',t:'Propuesta'}; return{k:'pend',cls:'s-falta',t:'Sin cruce'};}
@@ -272,26 +273,27 @@ const pairs=()=>{if(!sel)return new Set(); const k=sel.t; return new Set(D().x.f
 
 // ---- Pintar
 function rail(){ $('rail').innerHTML='<h2>Plataformas</h2>'+Object.entries(P).map(([k,p])=>{
-    const n=p.c.filter(c=>{const o=plat;plat=k;const s=stC(c).k;plat=o;return s!=='ok';}).length;
+    const n=p.c.filter(c=>{const o=plat;plat=k;const s=stC(c).k;plat=o;return s==='pend';}).length;
     const o=plat;plat=k;const e=r2(p.c.reduce((s,c)=>s+c.imp-compC(c),0));plat=o;
     return `<button aria-pressed="${k===plat}" data-p="${k}" title="Facturas de comisión de ${p.nom} sin compensar y su importe"><i class="dot ${n?'d-prob':'d-no'}"></i><span>${p.nom}</span><span class="n">${n}</span><span class="e">${n?eur(e)+' sin compensar':'todo compensado'}</span></button>`;}).join('')
   +'<div class="hint">Una plataforma es el acreedor indicado en una regla de venta activa (Ventas › Reglas de venta).</div>';}
 function kpis(){const d=D();
-  const fac=r2(d.v.reduce((s,v)=>s+v.tot,0)), cob=r2(d.v.reduce((s,v)=>s+v.cob,0)), com=r2(d.v.reduce((s,v)=>s+compV(v),0));
+  const fac=r2(d.v.reduce((s,v)=>s+v.tot,0)), cob=r2(d.v.reduce((s,v)=>s+v.cob,0)), com=r2(d.c.reduce((s,c)=>s+compC(c),0)), nl=d.c.filter(c=>c.leg).length;
   const p430=r2(fac-cob-com), p410=r2(d.c.reduce((s,c)=>s+c.imp-compC(c),0));
   const nv=d.v.filter(v=>stV(v).k==='com').length;
   $('kpis').innerHTML=[
    ['','Facturado a huéspedes',eur(fac),d.v.length+' facturas de venta'],
    ['','Cobrado por el banco',eur(cob),'conciliado en Líneas N43'],
-   ['ok','Comisión compensada',eur(com),'410 contra 430'],
+   [nl?'warn':'ok','Comisión compensada',eur(com),nl?nl+' sin su factura de venta':'410 contra 430'],
    [p410?'warn':'ok','Comisión sin compensar',eur(p410),'saldo de la '+d.acre.split(' ')[0]],
    [p430?'warn':'ok','Pendiente en la 430',eur(p430),nv+' con el cobro hecho y sin su comisión']
   ].map(k=>`<div class="card kpi ${k[0]}"><small>${k[1]}</small><b>${k[2]}</b><span>${k[3]}</span></div>`).join('');
   $('acc410').textContent=d.acre.split(' ')[0]; $('acc430').textContent=d.cli;
   const seg=d.c.filter(c=>stC(c).t==='Propuesta').length;
-  $('bAll').textContent=`Compensar las propuestas (${seg})`; $('bAll').disabled=!seg;}
+  $('bAll').textContent=`Compensar las propuestas (${seg})`; $('bAll').disabled=!seg;
+  $('bReh').textContent=`Rehacer las antiguas (${nl})`; $('bReh').disabled=!nl;}
 function lists(){const d=D(), pr=pairs(), fc=$('fC').value, fv=$('fV').value, q=$('fQ').value.trim().toLowerCase();
-  const cs=d.c.filter(c=>!fc||stC(c).k===fc||(sel&&sel.t==='v'&&pr.has(c.id))||(sel&&sel.t==='c'&&sel.id===c.id));
+  const cs=d.c.filter(c=>!fc||stC(c).k===fc||(fc==='pend'&&c.leg)||(sel&&sel.t==='v'&&pr.has(c.id))||(sel&&sel.t==='c'&&sel.id===c.id));
   $('tc').tBodies[0].innerHTML=cs.map(c=>{const s=stC(c),p=r2(c.imp-compC(c));
     return `<tr data-t="c" data-id="${c.id}" class="${sel&&sel.t==='c'&&sel.id===c.id?'sel':''} ${sel&&sel.t==='v'&&pr.has(c.id)?'pair':''}"><td>${c.f}</td><td class="mono">${c.n}</td><td class="num">${eur(c.imp)}</td><td class="num">${p?eur(p):'–'}</td><td><span class="pill ${s.cls}">${s.t}</span></td></tr>`;}).join('');
   $('ec').hidden=cs.length>0;
@@ -314,6 +316,7 @@ function ficha(){const d=D(), el=$('ficha');
        </tbody><tfoot><tr><td colspan="2">Compensación comisión ${d.nom} fra. ${c.n} · ${c.f}</td><td class="num">${eur(r2(pr.reduce((s,x)=>s+x.imp,0)))}</td><td class="num">${eur(r2(pr.reduce((s,x)=>s+x.imp,0)))}</td></tr></tfoot></table>
        <p class="hint" style="margin-top:6px">El apunte de la 410 lleva la factura de compra y cada apunte de la 430 su factura de venta: así el Mayor de la 430 enseña qué facturas quedan vivas.</p>`
       :(ok.length?`<h3>Asiento</h3><p class="note g">Compensada en el asiento ${c.asi}. <button class="btn sm" data-act="asi">Ver el asiento</button></p>`:'');
+    if(c.leg){el.innerHTML=`<header><h2>Factura de comisión ${c.n}</h2><span class="pill ${s.cls}">${s.t}</span><span class="hint">${c.f} · ${eur(c.imp)} · ${d.acre}</span></header><div class="body"><p class="note w">Compensada en el asiento ${c.asi}, grabado antes de esta pantalla: su apunte de la 430 lleva la factura de compra, así que ninguna factura de venta la tiene descontada.</p><p class="hint">«Rehacer la compensación» borra ese asiento y deja la comisión como propuesta, cruzada con sus facturas de venta. No se graba nada nuevo hasta que pulses «Compensar». Si el asiento es de un trimestre cerrado, no se borra: se anula con un contra-asiento.</p><div class="row" style="margin-top:10px"><button class="btn pri" data-act="reh" title="Borra el asiento ${c.asi} y propone el cruce con sus facturas de venta">Rehacer la compensación</button><button class="btn" data-act="asi" title="Abre el asiento de compensación actual">Ver el asiento</button><button class="btn" data-act="pdf" title="Abre el PDF de la factura de comisión">Ver la factura</button></div></div>`;return;}
     el.innerHTML=`<header><h2>Factura de comisión ${c.n}</h2><span class="pill ${s.cls}">${s.t}</span><span class="hint">${c.f} · ${eur(c.imp)} · ${d.acre}</span></header><div class="body"><div class="cols2"><div>
       <h3>Facturas de venta que compensa</h3>
       ${xs.length?`<table class="asi alloc"><thead><tr><th>Factura</th><th>Huésped · reserva</th><th class="num">Pendiente hoy</th><th class="num">Se compensa</th><th class="num">Quedará</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`:'<p class="note w">Sin cruce. Marca en la lista de la derecha las facturas de venta de esta comisión y elige «Añadir al cruce» en su menú contextual.</p>'}
@@ -344,17 +347,20 @@ function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout
 
 // ---- Acciones
 function compensar(c){const pr=D().x.filter(x=>x.c===c.id&&x.st!=='ok'); if(!pr.length)return 0; pr.forEach(x=>{x.st='ok';delete x.why;}); c.asi=nextAsi++; return 1;}
+function rehacer(c){delete c.leg; delete c.asi; (c.reh||[]).forEach(r=>D().x.push({c:c.id,v:r.v,imp:r.imp,st:'prop',why:'Rehecha: propuesta con su factura de venta'}));}
 function deshacer(c){D().x.filter(x=>x.c===c.id).forEach(x=>{x.st='prop';}); delete c.asi;}
 $('rail').addEventListener('click',e=>{const b=e.target.closest('button[data-p]'); if(!b)return; plat=b.dataset.p; sel=null; draw();});
 for(const id of['tc','tv']) $(id).addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]'); if(!tr)return; sel={t:tr.dataset.t,id:tr.dataset.id}; lists(); ficha();});
 for(const id of['fC','fV','fQ']) $(id).addEventListener('input',lists);
 $('bAll').addEventListener('click',()=>{let n=0,imp=0; D().c.forEach(c=>{if(stC(c).t==='Propuesta'){imp+=propC(c).reduce((s,x)=>s+x.imp,0); n+=compensar(c);}}); draw(); toast(`He compensado ${n} facturas de comisión por ${eur(r2(imp))}. Las dudosas siguen pendientes.`);});
+$('bReh').addEventListener('click',()=>{const l=D().c.filter(c=>c.leg); l.forEach(rehacer); sel=null; draw(); toast(`He borrado ${l.length} compensaciones antiguas. Están como propuestas: revísalas y pulsa «Compensar las propuestas».`);});
 $('bProp').addEventListener('click',()=>toast('He vuelto a buscar cruces: no hay propuestas nuevas.'));
 $('bExp').addEventListener('click',()=>toast('En el programa, esto guarda un Excel con las dos listas y sus cruces.'));
 $('ficha').addEventListener('click',e=>{const d=D();
   const del=e.target.closest('[data-del]'); if(del){d.x.splice(+del.dataset.del,1); draw(); return;}
   const b=e.target.closest('[data-act]'); if(!b||!sel)return; const c=d.c.find(c=>c.id===sel.id);
   if(b.dataset.act==='comp'){compensar(c); draw(); toast(`Compensada la factura ${c.n} en el asiento ${c.asi}.`);}
+  else if(b.dataset.act==='reh'){const a=c.asi; rehacer(c); draw(); toast(`He borrado el asiento ${a}. Revisa el cruce de ${c.n} y pulsa «Compensar».`);}
   else if(b.dataset.act==='undo'){deshacer(c); draw(); toast(`He borrado la compensación de ${c.n}; su cruce queda como propuesta.`);}
   else toast('En el programa, esto abre la pantalla correspondiente.');});
 $('ficha').addEventListener('change',e=>{const i=e.target.dataset.x; if(i===undefined)return; const n=parseFloat(e.target.value.replace(/\./g,'').replace(',','.')); if(!isNaN(n)&&n>0)D().x[+i].imp=r2(n); if(D().x[+i].st==='duda')D().x[+i].st='prop'; draw();});
@@ -368,12 +374,13 @@ addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
 for(const id of['tc','tv']) $(id).addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]'); if(!tr)return; e.preventDefault(); const d=D();
   if(tr.dataset.t==='c'){sel={t:'c',id:tr.dataset.id}; lists(); ficha(); const c=d.c.find(c=>c.id===sel.id), s=stC(c);
     openMenu(e.clientX,e.clientY,[
-     {t:'Compensar',off:propC(c).length?'':(s.k==='ok'?'ya compensada':'sin cruce'),tip:'Graba el asiento de compensación con el reparto del panel de abajo',go(){compensar(c);draw();toast(`Compensada la factura ${c.n} en el asiento ${c.asi}.`);}},
-     {t:'Deshacer la compensación',off:compC(c)?'':'no está compensada',tip:'Borra su asiento de compensación',go(){deshacer(c);draw();toast(`He borrado la compensación de ${c.n}.`);}},
+     {t:'Compensar',off:propC(c).length?'':(s.k!=='pend'?'ya compensada':'sin cruce'),tip:'Graba el asiento de compensación con el reparto del panel de abajo',go(){compensar(c);draw();toast(`Compensada la factura ${c.n} en el asiento ${c.asi}.`);}},
+     {t:'Rehacer con sus facturas de venta',off:c.leg?'':'ya lleva su factura de venta',tip:'Borra su asiento antiguo y propone el cruce con sus facturas de venta',go(){rehacer(c);draw();toast(`He borrado la compensación antigua de ${c.n}. Revisa su cruce y pulsa «Compensar».`);}},
+     {t:'Deshacer la compensación',off:c.leg?'usa «Rehacer»':(compC(c)?'':'no está compensada'),tip:'Borra su asiento de compensación',go(){deshacer(c);draw();toast(`He borrado la compensación de ${c.n}.`);}},
      '-',{t:'Ver la factura de comisión',go(){toast('En el programa, abre el PDF de la factura.');}},{t:'Ver el asiento de compensación',off:c.asi?'':'no tiene',go(){toast('En el programa, abre el asiento '+c.asi+'.');}},{t:'Ver la 410 en el Mayor',go(){toast('En el programa, abre el Mayor de la '+d.acre.split(' ')[0]+'.');}}]);
   } else {const v=d.v.find(v=>v.id===tr.dataset.id); const c=sel&&sel.t==='c'?d.c.find(c=>c.id===sel.id):null; const ya=c&&d.x.some(x=>x.c===c.id&&x.v===v.id);
     openMenu(e.clientX,e.clientY,[
-     {t:c?`Añadir al cruce de ${c.n}`:'Añadir al cruce de la factura de comisión elegida',off:!c?'elige antes una comisión':(ya?'ya está en el cruce':(stC(c).k==='ok'?'comisión ya compensada':'')),tip:'Añade esta factura de venta al reparto de la factura de comisión elegida en la lista de la izquierda',
+     {t:c?`Añadir al cruce de ${c.n}`:'Añadir al cruce de la factura de comisión elegida',off:!c?'elige antes una comisión':(ya?'ya está en el cruce':(stC(c).k!=='pend'?'comisión ya compensada':'')),tip:'Añade esta factura de venta al reparto de la factura de comisión elegida en la lista de la izquierda',
       go(){const resto=r2(c.imp-d.x.filter(x=>x.c===c.id).reduce((s,x)=>s+x.imp,0)); d.x.push({c:c.id,v:v.id,imp:Math.max(0.01,Math.min(resto>0?resto:v.prev,pendV(v)>0?pendV(v):v.prev)),st:'prop',why:'Añadida a mano'}); draw();}},
      '-',{t:'Ver la factura de venta',go(){toast('En el programa, abre el PDF de la factura.');}},{t:'Ver la 430 en el Mayor',go(){toast('En el programa, abre el Mayor de la '+d.cli.split(' ')[0]+'.');}},{t:'Ir a la línea N43 del cobro',off:v.cob?'':'sin cobro',go(){toast('En el programa, abre Líneas N43 en el cobro de esta factura.');}}]);}});
 draw();
