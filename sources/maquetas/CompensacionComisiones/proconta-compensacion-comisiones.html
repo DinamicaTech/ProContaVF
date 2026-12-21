@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compensación de comisiones</title>
+<meta name="claude:search" content="Maqueta de la pantalla «Compensación de comisiones» de ProContaVF, un programa de contabilidad de escritorio. Cruza las facturas de comisión de plataformas de alquiler turístico con las facturas de venta de las reservas y enseña qué queda sin compensar. Dos listas enfrentadas con un panel de detalle y el asiento previsto, con datos ficticios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de escritorio, densa y tranquila, como el resto de ProContaVF.
+   IDEA: dos montones enfrentados, lo que la plataforma nos factura (410) y lo que facturamos a sus huéspedes (430), y el hilo que los une.
+   PICTURE: las dos listas con su estado en color; al elegir una fila se iluminan sus parejas en la otra.
+   COLOUR and TYPE: tokens de las maquetas del proyecto (azul marino, naranja, papel claro), IBM Plex.
+   LAYOUT: plataformas a la izquierda, cifras arriba, las dos listas en el centro y el cruce con su asiento debajo. */
+:root{
+  --navy:#14213A;--navy3:#1B2A47;--ink:#16213A;--mut:#646A78;--mut2:#7A8090;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--act:#FFF3E6;--selb:#E8F0F9;--top1:#DCE1EA;--top2:#C9CED8;--topln:#3A4A6A;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;--f-disp:"Bricolage Grotesque","IBM Plex Sans",sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.gut{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.logo{font:700 17px var(--f-disp);display:flex;gap:8px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:5px;background:var(--or);display:inline-block}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:3px 10px;font-size:13px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.tabs{background:var(--navy3);display:flex;gap:2px;padding-top:6px;overflow-x:auto}
+.tab{background:transparent;border:0;color:var(--top2);padding:7px 14px;border-radius:7px 7px 0 0;white-space:nowrap;font-size:13.5px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{padding-block:16px;display:flex;flex-direction:column;gap:12px}
+.ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h1{font:600 22px var(--f-disp);margin:0}
+.ph .sub{color:var(--mut);font-size:13px}
+.ph .sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13.5px;white-space:nowrap}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:10px}
+.work{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
+.rail{padding:8px;display:flex;flex-direction:column;gap:2px}
+.rail h2{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 8px 4px}
+.rail button{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:2px 8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;cursor:pointer;font-size:13.5px}
+.rail button:hover{background:var(--bg2)}
+.rail button[aria-pressed=true]{background:var(--act);font-weight:600;box-shadow:inset 3px 0 0 var(--or2)}
+.rail button .n{color:var(--mut);font:500 12px var(--f-mono)}
+.rail button .e{grid-column:2/4;color:var(--mut);font:400 12px var(--f-mono)}
+.dot{width:10px;height:10px;border-radius:50%}
+.rail .hint{padding:8px;margin-top:6px;border-top:1px solid var(--ln)}
+@media (max-width:760px){.rail{flex-direction:row;flex-wrap:wrap}.rail h2,.rail .hint{width:100%}.rail button{width:auto}}
+.filters{display:flex;gap:8px 10px;flex-wrap:wrap;padding:10px 14px;align-items:center;border-bottom:1px solid var(--ln)}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.inp{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:5px 9px;font-size:13px;color:var(--ink)}
+.inp.w-date{width:8.6em}.inp.w-q{width:16em;max-width:100%}
+.tw{overflow:auto;height:40vh;min-height:240px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:600;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:12px;position:sticky;top:0;background:var(--card);z-index:2;cursor:pointer;user-select:none}
+td{padding:5px 8px;border-bottom:1px solid var(--ln2);white-space:nowrap;max-width:20em;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+tbody tr{cursor:default;user-select:none}
+tbody tr:hover{background:var(--bg2)}
+tbody tr.sel,tbody tr.sel:hover{background:var(--selb)}
+tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--or2)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:500}
+.s-falta{background:var(--redb);color:var(--red)}.s-prob{background:var(--ambb);color:var(--amb)}
+.s-enc{background:var(--blueb);color:var(--blue)}.s-no{background:var(--ln2);color:var(--txt2)}
+.d-falta{background:var(--red)}.d-prob{background:var(--or2)}.d-enc{background:var(--blue)}.d-no{background:var(--mut2)}.d-all{background:var(--ink)}
+.tag{font-size:11px;color:var(--pur);background:var(--purb);border-radius:4px;padding:0 5px;margin-left:6px}
+.en{font-size:12px;color:var(--mut)}
+.conf{display:inline-block;width:46px;height:6px;background:var(--ln2);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--ink)}
+.foot{display:flex;gap:6px 18px;flex-wrap:wrap;padding:9px 14px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.foot .selinfo{margin-left:auto;color:var(--blue)}.foot .selinfo b{color:var(--blue)}
+.empty{padding:36px 16px;text-align:center;color:var(--mut)}
+.ficha>header{padding:11px 14px 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ficha>header h2{font:600 16px var(--f-disp);margin:0}
+.ficha .body{padding:6px 14px 14px}
+.cols{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(260px,1fr) minmax(260px,1.1fr);gap:12px 22px;align-items:start}
+@media (max-width:1050px){.cols{grid-template-columns:minmax(0,1fr)}}
+.ficha h3{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0 0 10px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.raw{font:12px/1.5 var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--txt2)}
+.raw mark{background:var(--ambb);color:var(--amb);border-radius:3px;padding:0 2px}
+.sig{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.sig li{display:grid;grid-template-columns:3.2em 1fr;gap:8px}
+.sig b{font:600 12px var(--f-mono);text-align:right}
+.sig .p{color:var(--red)}.sig .m{color:var(--green)}.sig .z{color:var(--mut)}
+.score{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:8px}
+.score .bar{flex:1;height:8px;border-radius:4px;background:var(--ln2);overflow:hidden}.score .bar i{display:block;height:100%}
+.note{border-radius:8px;padding:8px 11px;font-size:12.5px;background:var(--blueb);color:var(--blue);margin:0 0 8px}
+.note.w{background:var(--ambb);color:var(--amb)}.note.g{background:var(--ln2);color:var(--txt2)}
+.hint{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.menu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,58,.18);padding:4px;min-width:300px;max-width:calc(100vw - 32px)}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:10px}
+.menu button:hover:not(:disabled){background:var(--act)}
+.menu button:disabled{color:var(--mut2);cursor:not-allowed}
+.menu button small{margin-left:auto;color:var(--mut2);font-size:11.5px}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.menu .t{font-size:11.5px;color:var(--mut);padding:4px 10px}
+.ov{position:fixed;inset:0;background:rgba(20,33,58,.35);display:grid;place-items:center;z-index:60;padding:16px}
+.dlg{background:var(--card);border-radius:12px;width:min(560px,100%);box-shadow:0 18px 48px rgba(20,33,58,.3);max-height:90vh;overflow:auto}
+.dlg header{padding:14px 18px 6px}.dlg header h2{font:600 17px var(--f-disp);margin:0}
+.dlg .b{padding:6px 18px 12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.dlg footer{padding:10px 18px 14px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--ln)}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--ln);border-radius:8px;padding:8px 10px;cursor:pointer}
+.opt input{margin-top:3px}
+.opt small{display:block;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:70;max-width:calc(100vw - 32px)}
+
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{padding:10px 14px}
+.kpi small{display:block;color:var(--mut);font-size:12px}
+.kpi b{font:600 19px var(--f-disp);font-variant-numeric:tabular-nums}
+.kpi span{display:block;color:var(--mut);font-size:12px}
+.kpi.warn b{color:var(--or2)}.kpi.ok b{color:var(--green)}
+.work{grid-template-columns:minmax(0,1fr)}
+.rail{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}.rail h2{margin:0 8px}.rail button{width:auto;min-width:190px}.rail .hint{border:0;margin:0 0 0 auto;padding:0 8px;max-width:30em}
+.duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,10fr);gap:12px;align-items:start}
+@media (max-width:1100px){.duo{grid-template-columns:minmax(0,1fr)}}
+.lh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid var(--ln)}
+.lh h2{font:600 15px var(--f-disp);margin:0}
+.lh .acc{font:500 12px var(--f-mono);color:var(--mut)}
+.lh .sp{margin-left:auto}
+.tw{height:27vh;min-height:215px}
+tr.pair td{background:var(--act)}
+tr.pair td:first-child{box-shadow:inset 3px 0 0 var(--or)}
+.s-ok{background:var(--greenb);color:var(--green)}
+.s-part{background:var(--purb);color:var(--pur)}
+.neg{color:var(--red)}
+.alloc input{width:7.2em;text-align:right;font-variant-numeric:tabular-nums}
+.alloc td{white-space:normal}
+.asi{font-size:12.5px}
+.asi td,.asi th{position:static;padding:4px 8px}
+.asi tfoot td{font-weight:600;border-top:1px solid var(--ln3);border-bottom:0}
+.cols2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px 24px;align-items:start}
+@media (max-width:1050px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.x{border:0;background:transparent;color:var(--mut);cursor:pointer;border-radius:4px;padding:0 6px}
+.x:hover{background:var(--redb);color:var(--red)}
+.why{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="demo gut"><b>MAQUETA v1</b> 21/12/2026 · Ventas › «Compensación de comisiones» · datos ficticios · clic en una fila ilumina sus parejas en la otra lista · clic derecho abre el menú</div>
+<div class="top gut"><div class="logo"><i></i>ProContaVF</div><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="tabs gut" role="tablist"><button class="tab" role="tab" aria-selected="false">Inicio</button><button class="tab" role="tab" aria-selected="false">Ventas por facturar</button><button class="tab" role="tab" aria-selected="false">Líneas N43</button><button class="tab" role="tab" aria-selected="true">Compensación de comisiones</button></div>
+
+<main class="gut">
+  <div class="ph">
+    <h1>Compensación de comisiones</h1>
+    <span class="sub">Cruza cada factura de comisión de la plataforma (410) con las facturas de venta de sus reservas (430)</span>
+    <span class="sp"></span>
+    <button class="btn" id="bProp" title="Busca para cada factura de comisión sin compensar las facturas de venta que le corresponden, por la comisión prevista de la reserva y las fechas. No graba nada: deja los cruces como propuestas para revisarlos">Proponer cruces</button>
+    <button class="btn pri" id="bAll" title="Graba el asiento de compensación de todas las propuestas seguras de esta plataforma, uno por factura de comisión. Las dudosas se quedan para revisarlas a mano"></button>
+    <button class="btn" id="bExp" title="Exporta a Excel las dos listas con su estado y sus cruces">Exportar a Excel</button>
+  </div>
+
+  <div class="work">
+    <nav class="card rail" id="rail" aria-label="Plataformas"></nav>
+    <div class="col">
+      <div class="kpis" id="kpis"></div>
+      <div class="duo">
+        <section class="card">
+          <div class="lh"><h2>Comisiones</h2><span class="acc" id="acc410"></span><span class="sp"></span>
+            <select class="inp" id="fC" title="Filtra las facturas de comisión por su estado"><option value="pend">Por compensar</option><option value="">Todas</option><option value="ok">Compensadas</option></select></div>
+          <div class="tw"><table id="tc"><thead><tr><th>Fecha</th><th>Nº factura</th><th class="num">Importe</th><th class="num" title="Parte de la factura que sigue viva en la 410">Sin comp.</th><th>Estado</th></tr></thead><tbody></tbody></table><div class="empty" id="ec" hidden><b>Ninguna factura de comisión en esta vista</b><br>Cambia el filtro de estado.</div></div>
+          <div class="foot" id="footc"></div>
+        </section>
+        <section class="card">
+          <div class="lh"><h2>Facturas de venta</h2><span class="acc" id="acc430"></span><span class="sp"></span>
+            <input class="inp w-q" id="fQ" type="search" placeholder="Huésped, reserva, nº, importe…" title="Busca en el número de factura, el huésped, el código de reserva y los importes" style="width:13em">
+            <select class="inp" id="fV" title="Filtra las facturas de venta por su estado"><option value="pend">Sin cuadrar</option><option value="com">Falta la comisión</option><option value="">Todas</option><option value="ok">Cuadradas</option></select></div>
+          <div class="tw"><table id="tv"><thead><tr><th>Fecha</th><th>Nº factura</th><th>Huésped · reserva</th><th class="num" title="Total de la factura, lo que paga el huésped">Total</th><th class="num" title="Lo que ha ingresado la plataforma en el banco por esta factura (Líneas N43 › Conciliar plataformas)">Cobrado</th><th class="num" title="Comisión de la reserva según Avaibook">Com. prev.</th><th class="num" title="Comisión ya compensada contra esta factura">Com. comp.</th><th class="num" title="Total menos lo cobrado y lo compensado: lo que queda vivo en la 430">Pendiente</th><th>Estado</th></tr></thead><tbody></tbody></table><div class="empty" id="ev" hidden><b>Ninguna factura de venta en esta vista</b><br>Cambia el filtro o borra la búsqueda.</div></div>
+          <div class="foot" id="footv"></div>
+        </section>
+      </div>
+      <aside class="card ficha" id="ficha"></aside>
+    </div>
+  </div>
+</main>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const num=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'});
+const eur=n=>num(n)+' €';
+const r2=n=>Math.round(n*100)/100;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---- Datos ficticios. c: facturas de comisión (compra). v: facturas de venta. x: cruces {c,v,imp,st:'prop'|'ok'}.
+const P={
+ airbnb:{nom:'Airbnb',acre:'4100236 · Airbnb Ireland UC',cli:'4300080 · Clientes Airbnb',
+  c:[
+   {id:'c1',f:'14/11/2026',n:'AIUC-2611-0871',imp:120.30,asi:13811},
+   {id:'c2',f:'21/11/2026',n:'AIUC-2611-0902',imp:98.40,asi:13846},
+   {id:'c3',f:'28/11/2026',n:'AIUC-2611-0955',imp:102.30},
+   {id:'c4',f:'03/12/2026',n:'AIUC-2612-1001',imp:46.20},
+   {id:'c5',f:'05/12/2026',n:'AIUC-2612-1002',imp:71.55},
+   {id:'c6',f:'09/12/2026',n:'AIUC-2612-1003',imp:58.05},
+   {id:'c7',f:'12/12/2026',n:'AIUC-2612-1004',imp:39.90},
+   {id:'c8',f:'02/12/2026',n:'AIUC-2612-0990',imp:63.00,asi:14012}],
+  v:[
+   {id:'v1',f:'30/11/2026',n:'T26-0398',h:'Clientes Airbnb',r:'noviembre · 7 reservas',tot:2140.00,cob:1819.00,prev:321.00},
+   {id:'v2',f:'02/12/2026',n:'T26-0401',h:'Íñigo Barrenetxea',r:'HMQ4T2ZK81',tot:420.00,cob:357.00,prev:63.00},
+   {id:'v3',f:'03/12/2026',n:'T26-0412',h:'Lena Vogt',r:'HMX8D3PA55',tot:308.00,cob:261.80,prev:46.20},
+   {id:'v4',f:'05/12/2026',n:'T26-0415',h:'Marc Tessier',r:'HMB2W9RC07',tot:477.00,cob:405.45,prev:71.55},
+   {id:'v5',f:'09/12/2026',n:'T26-0419',h:'Giulia Ferrante',r:'HMK7N1YE33',tot:372.00,cob:313.95,prev:55.80},
+   {id:'v6',f:'12/12/2026',n:'T26-0421',h:'Tomás Arrieta',r:'HMZ5J6LD90',tot:265.00,cob:225.25,prev:39.75},
+   {id:'v7',f:'16/12/2026',n:'T26-0424',h:'Sanne de Wit',r:'HMP3C8VU42',tot:540.00,cob:0,prev:81.00},
+   {id:'v8',f:'18/12/2026',n:'T26-0427',h:'Olivia Hartmann',r:'HMR9F4QS18',tot:296.00,cob:251.60,prev:44.40}],
+  x:[{c:'c1',v:'v1',imp:120.30,st:'ok'},{c:'c2',v:'v1',imp:98.40,st:'ok'},{c:'c8',v:'v2',imp:63.00,st:'ok'},
+     {c:'c3',v:'v1',imp:102.30,st:'prop',why:'Completa la comisión prevista de la factura mensual de noviembre (321,00 €)'},
+     {c:'c4',v:'v3',imp:46.20,st:'prop',why:'Coincide con la comisión prevista de la reserva y con lo que falta por cobrar'},
+     {c:'c5',v:'v4',imp:71.55,st:'prop',why:'Coincide con la comisión prevista de la reserva y con lo que falta por cobrar'},
+     {c:'c6',v:'v5',imp:58.05,st:'prop',why:'No coincide con la comisión prevista (55,80 €), pero sí con lo que falta por cobrar de la factura (58,05 €)'},
+     {c:'c7',v:'v6',imp:39.90,st:'duda',why:'La más parecida: comisión prevista 39,75 € y pendiente 39,75 €. Sobran 0,15 €'}]},
+ booking:{nom:'Booking',acre:'4100094 · Booking.com B.V.',cli:'4300081 · Clientes Booking',
+  c:[
+   {id:'c1',f:'03/11/2026',n:'1652287341',imp:305.10,asi:13702},
+   {id:'c2',f:'03/12/2026',n:'1653401872',imp:412.35}],
+  v:[
+   {id:'v1',f:'31/10/2026',n:'T26-0371',h:'Clientes Booking',r:'octubre · 4 reservas',tot:2034.00,cob:1728.90,prev:305.10},
+   {id:'v2',f:'06/11/2026',n:'T26-0380',h:'Clientes Booking',r:'4471902288',tot:690.00,cob:586.50,prev:103.50},
+   {id:'v3',f:'13/11/2026',n:'T26-0386',h:'Clientes Booking',r:'4479310655',tot:812.00,cob:690.20,prev:121.80},
+   {id:'v4',f:'22/11/2026',n:'T26-0393',h:'Clientes Booking',r:'4484776120',tot:549.00,cob:466.65,prev:82.35},
+   {id:'v5',f:'29/11/2026',n:'T26-0397',h:'Clientes Booking',r:'4490025531',tot:698.00,cob:593.30,prev:104.70},
+   {id:'v6',f:'08/12/2026',n:'T26-0417',h:'Pieter Maes',r:'4497718204',tot:455.00,cob:386.75,prev:68.25}],
+  x:[{c:'c1',v:'v1',imp:305.10,st:'ok'},
+     {c:'c2',v:'v2',imp:103.50,st:'prop',why:'Reserva con salida en noviembre; su comisión prevista entra en el total de la factura'},
+     {c:'c2',v:'v3',imp:121.80,st:'prop',why:'Reserva con salida en noviembre; su comisión prevista entra en el total de la factura'},
+     {c:'c2',v:'v4',imp:82.35,st:'prop',why:'Reserva con salida en noviembre; su comisión prevista entra en el total de la factura'},
+     {c:'c2',v:'v5',imp:104.70,st:'prop',why:'Reserva con salida en noviembre; su comisión prevista entra en el total de la factura'}]},
+ vrbo:{nom:'VRBO',acre:'4100297 · EG Vacation Rentals Ireland',cli:'4300093 · Clientes VRBO',c:[],v:[],x:[]}
+};
+let plat='airbnb', sel=null, nextAsi=14120; // sel: {t:'c'|'v', id}
+const D=()=>P[plat];
+
+// ---- Cálculo
+const compC=c=>r2(D().x.filter(x=>x.c===c.id&&x.st==='ok').reduce((s,x)=>s+x.imp,0));
+const propC=c=>D().x.filter(x=>x.c===c.id&&x.st!=='ok');
+const compV=v=>r2(D().x.filter(x=>x.v===v.id&&x.st==='ok').reduce((s,x)=>s+x.imp,0));
+const pendV=v=>r2(v.tot-v.cob-compV(v));
+function stC(c){const p=r2(c.imp-compC(c)); if(p===0)return{k:'ok',cls:'s-ok',t:'Compensada'};
+  const pr=propC(c); if(compC(c)>0)return{k:'pend',cls:'s-part',t:'Parcial'};
+  if(pr.some(x=>x.st==='duda'))return{k:'pend',cls:'s-prob',t:'Dudosa'};
+  if(pr.length)return{k:'pend',cls:'s-enc',t:'Propuesta'}; return{k:'pend',cls:'s-falta',t:'Sin cruce'};}
+function stV(v){const p=pendV(v), co=compV(v);
+  if(p===0)return{k:'ok',cls:'s-ok',t:'Cuadrada'};
+  if(p<0)return{k:'pend',cls:'s-falta',t:'Compensada de más'};
+  if(v.cob===0&&co===0)return{k:'pend',cls:'s-no',t:'Sin cobro ni comisión'};
+  if(v.cob===0)return{k:'pend',cls:'s-prob',t:'Falta el cobro'};
+  if(co===0)return{k:'com',cls:'s-falta',t:'Falta la comisión'};
+  return{k:'com',cls:'s-part',t:'Comisión a medias'};}
+const pairs=()=>{if(!sel)return new Set(); const k=sel.t; return new Set(D().x.filter(x=>x[k]===sel.id).map(x=>k==='c'?x.v:x.c));};
+
+// ---- Pintar
+function rail(){ $('rail').innerHTML='<h2>Plataformas</h2>'+Object.entries(P).map(([k,p])=>{
+    const n=p.c.filter(c=>{const o=plat;plat=k;const s=stC(c).k;plat=o;return s!=='ok';}).length;
+    const o=plat;plat=k;const e=r2(p.c.reduce((s,c)=>s+c.imp-compC(c),0));plat=o;
+    return `<button aria-pressed="${k===plat}" data-p="${k}" title="Facturas de comisión de ${p.nom} sin compensar y su importe"><i class="dot ${n?'d-prob':'d-no'}"></i><span>${p.nom}</span><span class="n">${n}</span><span class="e">${n?eur(e)+' sin compensar':'todo compensado'}</span></button>`;}).join('')
+  +'<div class="hint">Una plataforma es el acreedor indicado en una regla de venta activa (Ventas › Reglas de venta).</div>';}
+function kpis(){const d=D();
+  const fac=r2(d.v.reduce((s,v)=>s+v.tot,0)), cob=r2(d.v.reduce((s,v)=>s+v.cob,0)), com=r2(d.v.reduce((s,v)=>s+compV(v),0));
+  const p430=r2(fac-cob-com), p410=r2(d.c.reduce((s,c)=>s+c.imp-compC(c),0));
+  const nv=d.v.filter(v=>stV(v).k==='com').length;
+  $('kpis').innerHTML=[
+   ['','Facturado a huéspedes',eur(fac),d.v.length+' facturas de venta'],
+   ['','Cobrado por el banco',eur(cob),'conciliado en Líneas N43'],
+   ['ok','Comisión compensada',eur(com),'410 contra 430'],
+   [p410?'warn':'ok','Comisión sin compensar',eur(p410),'saldo de la '+d.acre.split(' ')[0]],
+   [p430?'warn':'ok','Pendiente en la 430',eur(p430),nv+' con el cobro hecho y sin su comisión']
+  ].map(k=>`<div class="card kpi ${k[0]}"><small>${k[1]}</small><b>${k[2]}</b><span>${k[3]}</span></div>`).join('');
+  $('acc410').textContent=d.acre.split(' ')[0]; $('acc430').textContent=d.cli;
+  const seg=d.c.filter(c=>stC(c).t==='Propuesta').length;
+  $('bAll').textContent=`Compensar las propuestas (${seg})`; $('bAll').disabled=!seg;}
+function lists(){const d=D(), pr=pairs(), fc=$('fC').value, fv=$('fV').value, q=$('fQ').value.trim().toLowerCase();
+  const cs=d.c.filter(c=>!fc||stC(c).k===fc||(sel&&sel.t==='v'&&pr.has(c.id))||(sel&&sel.t==='c'&&sel.id===c.id));
+  $('tc').tBodies[0].innerHTML=cs.map(c=>{const s=stC(c),p=r2(c.imp-compC(c));
+    return `<tr data-t="c" data-id="${c.id}" class="${sel&&sel.t==='c'&&sel.id===c.id?'sel':''} ${sel&&sel.t==='v'&&pr.has(c.id)?'pair':''}"><td>${c.f}</td><td class="mono">${c.n}</td><td class="num">${eur(c.imp)}</td><td class="num">${p?eur(p):'–'}</td><td><span class="pill ${s.cls}">${s.t}</span></td></tr>`;}).join('');
+  $('ec').hidden=cs.length>0;
+  $('footc').innerHTML=`<span>${cs.length} ${cs.length===1?'factura':'facturas'} · <b>${eur(r2(cs.reduce((s,c)=>s+c.imp,0)))}</b></span><span>sin compensar <b>${eur(r2(cs.reduce((s,c)=>s+c.imp-compC(c),0)))}</b></span>`;
+  const vs=d.v.filter(v=>{const k=stV(v).k; const keep=(sel&&sel.t==='c'&&pr.has(v.id))||(sel&&sel.t==='v'&&sel.id===v.id);
+    const okF=!fv||(fv==='pend'?k!=='ok':k===fv); const okQ=!q||[v.n,v.h,v.r,eur(v.tot),eur(v.prev)].join(' ').toLowerCase().includes(q); return (okF&&okQ)||keep;});
+  $('tv').tBodies[0].innerHTML=vs.map(v=>{const s=stV(v),p=pendV(v),co=compV(v);
+    return `<tr data-t="v" data-id="${v.id}" class="${sel&&sel.t==='v'&&sel.id===v.id?'sel':''} ${sel&&sel.t==='c'&&pr.has(v.id)?'pair':''}"><td>${v.f}</td><td class="mono">${v.n}</td><td title="${esc(v.h)} · ${esc(v.r)}">${esc(v.h)} <span class="en">· ${esc(v.r)}</span></td><td class="num">${eur(v.tot)}</td><td class="num">${v.cob?eur(v.cob):'–'}</td><td class="num">${eur(v.prev)}</td><td class="num">${co?eur(co):'–'}</td><td class="num ${p<0?'neg':''}">${p?eur(p):'–'}</td><td><span class="pill ${s.cls}">${s.t}</span></td></tr>`;}).join('');
+  $('ev').hidden=vs.length>0;
+  $('footv').innerHTML=`<span>${vs.length} ${vs.length===1?'factura':'facturas'} · <b>${eur(r2(vs.reduce((s,v)=>s+v.tot,0)))}</b></span><span>pendiente <b>${eur(r2(vs.reduce((s,v)=>s+pendV(v),0)))}</b></span>`;}
+function ficha(){const d=D(), el=$('ficha');
+  if(!sel){el.innerHTML=`<header><h2>Cruce</h2></header><div class="body"><p class="hint">Elige una factura de comisión para ver o preparar su cruce con las facturas de venta, o una factura de venta para ver cómo se ha saldado: lo cobrado por el banco y las comisiones compensadas.</p>${d.c.length?'':'<p class="note g">Esta plataforma no tiene facturas de comisión ni de venta en el ejercicio.</p>'}</div>`;return;}
+  if(sel.t==='c'){const c=d.c.find(c=>c.id===sel.id), s=stC(c), xs=d.x.filter(x=>x.c===c.id), ok=xs.filter(x=>x.st==='ok'), pr=xs.filter(x=>x.st!=='ok');
+    const rep=r2(xs.reduce((s,x)=>s+x.imp,0)), resto=r2(c.imp-rep);
+    const row=x=>{const v=d.v.find(v=>v.id===x.v); const tras=r2(pendV(v)-(x.st==='ok'?0:x.imp));
+      return `<tr><td class="mono">${v.n}</td><td>${esc(v.h)} <span class="en">· ${esc(v.r)}</span>${x.why?`<div class="why">${esc(x.why)}</div>`:''}</td><td class="num">${eur(pendV(v))}</td><td class="num">${x.st==='ok'?eur(x.imp):`<input class="inp" data-x="${d.x.indexOf(x)}" value="${num(x.imp)}" title="Parte de esta comisión que se compensa contra esta factura de venta" aria-label="Importe a compensar contra ${v.n}">`}</td><td class="num ${tras<0?'neg':''}">${x.st==='ok'?'':(tras?eur(tras):'cuadra')}</td><td>${x.st==='ok'?'':`<button class="x" data-del="${d.x.indexOf(x)}" title="Quita esta factura de venta del cruce">✕</button>`}</td></tr>`;};
+    const apu=pr.length?`<h3>Asiento que se grabará</h3><table class="asi"><thead><tr><th>Cuenta</th><th>Documento</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead><tbody>
+       <tr><td class="mono">${d.acre.split(' ')[0]}</td><td class="mono">${c.n}</td><td class="num">${eur(r2(pr.reduce((s,x)=>s+x.imp,0)))}</td><td></td></tr>
+       ${pr.map(x=>{const v=d.v.find(v=>v.id===x.v);return `<tr><td class="mono">${d.cli.split(' ')[0]}</td><td class="mono">${v.n}</td><td></td><td class="num">${eur(x.imp)}</td></tr>`;}).join('')}
+       </tbody><tfoot><tr><td colspan="2">Compensación comisión ${d.nom} fra. ${c.n} · ${c.f}</td><td class="num">${eur(r2(pr.reduce((s,x)=>s+x.imp,0)))}</td><td class="num">${eur(r2(pr.reduce((s,x)=>s+x.imp,0)))}</td></tr></tfoot></table>
+       <p class="hint" style="margin-top:6px">El apunte de la 410 lleva la factura de compra y cada apunte de la 430 su factura de venta: así el Mayor de la 430 enseña qué facturas quedan vivas.</p>`
+      :(ok.length?`<h3>Asiento</h3><p class="note g">Compensada en el asiento ${c.asi}. <button class="btn sm" data-act="asi">Ver el asiento</button></p>`:'');
+    el.innerHTML=`<header><h2>Factura de comisión ${c.n}</h2><span class="pill ${s.cls}">${s.t}</span><span class="hint">${c.f} · ${eur(c.imp)} · ${d.acre}</span></header><div class="body"><div class="cols2"><div>
+      <h3>Facturas de venta que compensa</h3>
+      ${xs.length?`<table class="asi alloc"><thead><tr><th>Factura</th><th>Huésped · reserva</th><th class="num">Pendiente hoy</th><th class="num">Se compensa</th><th class="num">Quedará</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table>`:'<p class="note w">Sin cruce. Marca en la lista de la derecha las facturas de venta de esta comisión y elige «Añadir al cruce» en su menú contextual.</p>'}
+      ${pr.some(x=>x.st==='duda')?'<p class="note w" style="margin-top:8px">Propuesta dudosa: los importes no coinciden. Revísala antes de compensar; no entra en «Compensar las propuestas».</p>':''}
+      ${resto&&s.k!=='ok'?`<p class="note ${resto<0?'w':''}" style="margin-top:8px">${resto>0?`Quedan <b>${eur(resto)}</b> de esta comisión sin repartir: se quedan en la 410 como «sin compensar».`:`El reparto supera el importe de la factura en <b>${eur(-resto)}</b>. Corrige los importes.`}</p>`:''}
+      <div class="row" style="margin-top:10px">
+       ${pr.length?`<button class="btn pri" data-act="comp" ${resto<0?'disabled':''} title="Graba el asiento de compensación de esta factura de comisión con el reparto que se ve">Compensar</button>`:''}
+       ${ok.length?`<button class="btn" data-act="undo" title="Borra el asiento de compensación de esta factura y deja sus facturas de venta como estaban">Deshacer la compensación</button>`:''}
+       <button class="btn" data-act="pdf" title="Abre el PDF de la factura de comisión">Ver la factura</button></div>
+      </div><div>${apu}</div></div></div>`;
+  } else {const v=d.v.find(v=>v.id===sel.id), s=stV(v), xs=d.x.filter(x=>x.v===v.id);
+    el.innerHTML=`<header><h2>Factura de venta ${v.n}</h2><span class="pill ${s.cls}">${s.t}</span><span class="hint">${v.f} · ${esc(v.h)} · ${esc(v.r)} · ${d.cli}</span></header><div class="body"><div class="cols2"><div>
+      <h3>Cómo se salda</h3>
+      <table class="asi"><tbody>
+       <tr><td>Total de la factura</td><td></td><td class="num">${eur(v.tot)}</td></tr>
+       <tr><td>Cobrado por el banco</td><td class="en">${v.cob?'transferencia de '+d.nom+' conciliada en Líneas N43':'todavía sin cobro conciliado'}</td><td class="num">${v.cob?'− '+eur(v.cob):'–'}</td></tr>
+       ${xs.filter(x=>x.st==='ok').map(x=>{const c=d.c.find(c=>c.id===x.c);return `<tr><td>Comisión compensada</td><td class="mono">${c.n} · asiento ${c.asi}</td><td class="num">− ${eur(x.imp)}</td></tr>`;}).join('')}
+       </tbody><tfoot><tr><td colspan="2">Pendiente en la 430</td><td class="num">${eur(pendV(v))}</td></tr></tfoot></table>
+      </div><div>
+      <h3>Comisión</h3>
+      <dl class="kv"><dt>Prevista (Avaibook)</dt><dd>${eur(v.prev)}</dd><dt>Compensada</dt><dd>${eur(compV(v))}</dd><dt>Propuesta</dt><dd>${xs.filter(x=>x.st!=='ok').map(x=>d.c.find(c=>c.id===x.c).n+' · '+eur(x.imp)).join('<br>')||'ninguna'}</dd></dl>
+      ${s.t==='Falta la comisión'&&!xs.some(x=>x.st!=='ok')?`<p class="note w">Cobrada y sin factura de comisión que la compense. Si ${d.nom} aún no la ha enviado, aparecerá también en Compras › Facturas recurrentes pendientes.</p>`:''}
+      ${v.cob===0?'<p class="note g">La plataforma aún no ha pagado esta reserva, o su cobro está sin conciliar en Líneas N43 › «Conciliar plataformas…».</p>':''}
+      <div class="row"><button class="btn" data-act="pdf" title="Abre el PDF de la factura de venta">Ver la factura</button><button class="btn" data-act="mayor" title="Abre el Mayor de la 430 de la plataforma filtrado por esta factura">Ver en el Mayor</button></div>
+      </div></div></div>`;}}
+function draw(){rail();kpis();lists();ficha();}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200);}
+
+// ---- Acciones
+function compensar(c){const pr=D().x.filter(x=>x.c===c.id&&x.st!=='ok'); if(!pr.length)return 0; pr.forEach(x=>{x.st='ok';delete x.why;}); c.asi=nextAsi++; return 1;}
+function deshacer(c){D().x.filter(x=>x.c===c.id).forEach(x=>{x.st='prop';}); delete c.asi;}
+$('rail').addEventListener('click',e=>{const b=e.target.closest('button[data-p]'); if(!b)return; plat=b.dataset.p; sel=null; draw();});
+for(const id of['tc','tv']) $(id).addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]'); if(!tr)return; sel={t:tr.dataset.t,id:tr.dataset.id}; lists(); ficha();});
+for(const id of['fC','fV','fQ']) $(id).addEventListener('input',lists);
+$('bAll').addEventListener('click',()=>{let n=0,imp=0; D().c.forEach(c=>{if(stC(c).t==='Propuesta'){imp+=propC(c).reduce((s,x)=>s+x.imp,0); n+=compensar(c);}}); draw(); toast(`He compensado ${n} facturas de comisión por ${eur(r2(imp))}. Las dudosas siguen pendientes.`);});
+$('bProp').addEventListener('click',()=>toast('He vuelto a buscar cruces: no hay propuestas nuevas.'));
+$('bExp').addEventListener('click',()=>toast('En el programa, esto guarda un Excel con las dos listas y sus cruces.'));
+$('ficha').addEventListener('click',e=>{const d=D();
+  const del=e.target.closest('[data-del]'); if(del){d.x.splice(+del.dataset.del,1); draw(); return;}
+  const b=e.target.closest('[data-act]'); if(!b||!sel)return; const c=d.c.find(c=>c.id===sel.id);
+  if(b.dataset.act==='comp'){compensar(c); draw(); toast(`Compensada la factura ${c.n} en el asiento ${c.asi}.`);}
+  else if(b.dataset.act==='undo'){deshacer(c); draw(); toast(`He borrado la compensación de ${c.n}; su cruce queda como propuesta.`);}
+  else toast('En el programa, esto abre la pantalla correspondiente.');});
+$('ficha').addEventListener('change',e=>{const i=e.target.dataset.x; if(i===undefined)return; const n=parseFloat(e.target.value.replace(/\./g,'').replace(',','.')); if(!isNaN(n)&&n>0)D().x[+i].imp=r2(n); if(D().x[+i].st==='duda')D().x[+i].st='prop'; draw();});
+
+// ---- Menú contextual
+const menu=$('menu');
+function openMenu(x,y,items){menu.innerHTML=items.map(i=>i==='-'?'<hr>':`<button ${i.off?'disabled':''} data-i="${items.indexOf(i)}" title="${esc(i.tip||'')}">${esc(i.t)}${i.off?`<small>${esc(i.off)}</small>`:''}</button>`).join(''); menu.hidden=false;
+  const r=menu.getBoundingClientRect(); menu.style.left=Math.min(x,innerWidth-r.width-8)+'px'; menu.style.top=Math.min(y,innerHeight-r.height-8)+'px'; menu.onclick=e=>{const b=e.target.closest('button'); if(!b||b.disabled)return; menu.hidden=true; items[+b.dataset.i].go();};}
+addEventListener('click',e=>{if(!menu.contains(e.target))menu.hidden=true;});
+addEventListener('keydown',e=>{if(e.key==='Escape')menu.hidden=true;});
+for(const id of['tc','tv']) $(id).addEventListener('contextmenu',e=>{const tr=e.target.closest('tr[data-id]'); if(!tr)return; e.preventDefault(); const d=D();
+  if(tr.dataset.t==='c'){sel={t:'c',id:tr.dataset.id}; lists(); ficha(); const c=d.c.find(c=>c.id===sel.id), s=stC(c);
+    openMenu(e.clientX,e.clientY,[
+     {t:'Compensar',off:propC(c).length?'':(s.k==='ok'?'ya compensada':'sin cruce'),tip:'Graba el asiento de compensación con el reparto del panel de abajo',go(){compensar(c);draw();toast(`Compensada la factura ${c.n} en el asiento ${c.asi}.`);}},
+     {t:'Deshacer la compensación',off:compC(c)?'':'no está compensada',tip:'Borra su asiento de compensación',go(){deshacer(c);draw();toast(`He borrado la compensación de ${c.n}.`);}},
+     '-',{t:'Ver la factura de comisión',go(){toast('En el programa, abre el PDF de la factura.');}},{t:'Ver el asiento de compensación',off:c.asi?'':'no tiene',go(){toast('En el programa, abre el asiento '+c.asi+'.');}},{t:'Ver la 410 en el Mayor',go(){toast('En el programa, abre el Mayor de la '+d.acre.split(' ')[0]+'.');}}]);
+  } else {const v=d.v.find(v=>v.id===tr.dataset.id); const c=sel&&sel.t==='c'?d.c.find(c=>c.id===sel.id):null; const ya=c&&d.x.some(x=>x.c===c.id&&x.v===v.id);
+    openMenu(e.clientX,e.clientY,[
+     {t:c?`Añadir al cruce de ${c.n}`:'Añadir al cruce de la factura de comisión elegida',off:!c?'elige antes una comisión':(ya?'ya está en el cruce':(stC(c).k==='ok'?'comisión ya compensada':'')),tip:'Añade esta factura de venta al reparto de la factura de comisión elegida en la lista de la izquierda',
+      go(){const resto=r2(c.imp-d.x.filter(x=>x.c===c.id).reduce((s,x)=>s+x.imp,0)); d.x.push({c:c.id,v:v.id,imp:Math.max(0.01,Math.min(resto>0?resto:v.prev,pendV(v)>0?pendV(v):v.prev)),st:'prop',why:'Añadida a mano'}); draw();}},
+     '-',{t:'Ver la factura de venta',go(){toast('En el programa, abre el PDF de la factura.');}},{t:'Ver la 430 en el Mayor',go(){toast('En el programa, abre el Mayor de la '+d.cli.split(' ')[0]+'.');}},{t:'Ir a la línea N43 del cobro',off:v.cob?'':'sin cobro',go(){toast('En el programa, abre Líneas N43 en el cobro de esta factura.');}}]);}});
+draw();
+}
+</script>
+</body>
+</html>
