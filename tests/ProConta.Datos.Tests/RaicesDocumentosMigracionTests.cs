@@ -115,8 +115,13 @@ public sealed class RaicesDocumentosMigracionAccessTests : IDisposable
         // La de fuera se avisa, con la lista en un fichero junto a la BD.
         Assert.Contains(contexto.Avisos, a => a.Contains("1 ruta de documento no cuelga", StringComparison.Ordinal));
         Assert.Contains(contexto.Avisos, a => a.Contains(fuera, StringComparison.Ordinal));
-        var lista = Directory.GetFiles(Path.GetDirectoryName(bd.Ruta)!, "rutas-fuera-de-raices-*.txt").Single();
-        Assert.Contains(fuera, await File.ReadAllTextAsync(lista));
+        // El fichero es el que nombra el aviso (en la carpeta de la BD de pruebas pueden quedar los de otras pasadas).
+        var resumen = contexto.Avisos.Single(a => a.Contains("La lista completa está en ", StringComparison.Ordinal));
+        var desde = resumen.IndexOf("La lista completa está en ", StringComparison.Ordinal) + "La lista completa está en ".Length;
+        var lista = resumen[desde..(resumen.IndexOf(".txt", desde, StringComparison.Ordinal) + 4)];
+        Assert.Equal(Path.GetDirectoryName(bd.Ruta), Path.GetDirectoryName(lista));
+        try { Assert.Contains(fuera, await File.ReadAllTextAsync(lista)); }
+        finally { File.Delete(lista); }
 
         // Y vuelven a sus carpetas tal como las ve otro equipo.
         var segundo = new RaicesDocumentos(documentos, nas, @"\\EQUIPO\datos", @"\\NAS\drive");
