@@ -13,9 +13,11 @@ using static ProConta.Compras.Tests.Documentos;
 namespace ProConta.Compras.Tests;
 
 /// <summary>
-/// Compensación de la comisión de las plataformas (facturacion/reservas/compensacion-comision) contra una copia con datos sintéticos: al exportar la
-/// factura de comisión de un proveedor que es también el cliente de una regla de venta, su 410 se compensa contra su 430 con un asiento propio, que
-/// re-exportar no duplica, deshacer quita y un trimestre cerrado no toca (contra-asiento en el lote siguiente).
+/// Compensación de la comisión de las plataformas (facturacion/reservas/compensacion-comision y su pantalla) contra una copia con datos sintéticos:
+/// exportar la factura de comisión ya no la compensa; la pantalla la reparte entre las facturas de venta de la plataforma y graba un asiento con un
+/// apunte de la 410 (documento: la factura de compra) y uno de la 430 por factura de venta (documento: su número). Deshacer, re-exportar con otro
+/// importe y deshacer la exportación la quitan; un trimestre cerrado no se toca (contra-asiento en el lote siguiente); las compensaciones antiguas
+/// (sin reparto) se sustituyen en un solo paso.
 /// </summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "Compras")]
@@ -42,6 +44,8 @@ public sealed class CompensacionComisionAccessTests : IDisposable
     }
 
     private CompensacionComision Compensacion() => new(Bd, new MotorAsientosAccess(Bd, reloj: _reloj), _reloj);
+    private int _serie;
+    private int _origen;
 
     private Task TrimestreAsync(int trimestre) =>
         Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = ? WHERE IdSociedadEjercicio = ?", trimestre, 9001));
@@ -84,7 +88,7 @@ public sealed class CompensacionComisionAccessTests : IDisposable
             await s.EjecutarAsync("INSERT INTO CuentasClientesSociedad (IdCliente, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", cliente.Valor, "T01", "CLIENTE", identidad);
             await s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, TextosImportacion, EsDirecta, Activo) VALUES (?, ?, ?, ?, ?, ?)",
                 "T01", "FICTICIA", "Ficticia", "Ficticia", false, true);
-            var origen = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
+            var origen = _origen = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
             await s.EjecutarAsync("INSERT INTO ReglasVenta (IdSociedad, IdOrigenVenta, IdCliente, Activa, Agrupar, AlFacturar) VALUES (?, ?, ?, ?, ?, ?)",
                 "T01", origen, cliente.Valor, reglaActiva, "MENSUAL", "BORRADOR");
             return true;
@@ -126,144 +130,326 @@ public sealed class CompensacionComisionAccessTests : IDisposable
         return await RecargarAsync(f.IdRegistro);
     }
 
-    [Fact]
-    public async Task Exportar_la_comision_de_una_plataforma_compensa_su_410_contra_su_430_con_la_plantilla_de_sistema()
-    {
-        await EmpresaAsync();
-        var prov = await PlataformaAsync();
-        var f = await ExportarAsync(await FacturaAsync(prov), "He compensado su 410 contra la 4300001");
 
-        var ids = await CompensacionesAsync(f.IdRegistro);
-        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(Assert.Single(ids)))!;
-        Assert.Equal(new DateTime(2026, 7, 25), asiento.FechaContable);
-        Assert.Equal(asiento.TotalDebe, asiento.TotalHaber);
-        Assert.Equal(66.19m, asiento.Apuntes.Single(a => a.CodigoCuenta == prov.Cuenta).Debe.Valor);
-        Assert.Equal(66.19m, asiento.Apuntes.Single(a => a.CodigoCuenta == "4300001").Haber.Valor);
-        Assert.Equal("Compensación comisión Plataforma Ficticia Ltd. fra. COM-a", asiento.Descripcion);
-        Assert.All(asiento.Apuntes, a => Assert.Equal("COM-a", a.NumeroDocumento));
-        // Con la plantilla de sistema que siembra la migración 20261116_1700_COMPENSACION_COMISION.
-        Assert.NotNull(asiento.IdPlantilla);
-        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
-        Assert.Equal(-66.19m, await SaldoAsync("4300001"));
-        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
+    /// <summary>Serie, estado validado y tipo F1 para las facturas de venta sintéticas.</summary>
+    private Task SerieVentasAsync() => Bd.EjecutarAsync(async s =>
+    {
+        if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM EstadosFactura WHERE IdEstado = 1")) == 0)
+            await s.EjecutarAsync("INSERT INTO EstadosFactura (IdEstado, Nombre, EsModificable, EsTerminal) VALUES (?, ?, ?, ?)", (byte)1, "Validada", false, false);
+        if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM TiposFactura WHERE TipoFactura = 'F1'")) == 0)
+            await s.EjecutarAsync("INSERT INTO TiposFactura (TipoFactura, Descripcion, EsRectificativa) VALUES ('F1', 'Factura', False)");
+        await s.EjecutarAsync("INSERT INTO SeriesFacturacion (IdSociedadEjercicio, Descripcion, RangoDesde, RangoHasta, Prefijo, EsRectificativa, EsPredeterminada) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            9001, "Facturas 2026", 1, 99999, "V", false, true);
+        _serie = await s.UltimoIdAsync();
+        return 0;
+    });
+
+    /// <summary>Factura de venta validada de la plataforma (cliente de la regla) con una reserva de la comisión y las fechas dadas.</summary>
+    private Task<int> VentaAsync(string numero, decimal total, decimal comision, DateTime entrada, DateTime salida) => Bd.EjecutarAsync(async s =>
+    {
+        var cliente = Convert.ToInt32(await s.EscalarAsync("SELECT TOP 1 IdCliente FROM ReglasVenta ORDER BY IdReglaVenta"));
+        await s.EjecutarAsync("INSERT INTO Facturas (IdSociedadEjercicio, IdSerie, NumeroFactura, Nombre, Descripcion, EstadoFactura, TipoFactura, FechaCreacion, FechaFactura, ImporteTotal, IdCliente) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", 9001, _serie, numero, "Huésped sintético", "Reserva", (byte)1, "F1", salida, salida, total, cliente);
+        var id = await s.UltimoIdAsync();
+        await s.EjecutarAsync("INSERT INTO VentasPorFacturar (IdSociedad, IdOrigenVenta, IdActivo, FechaReferencia, FechaFin, Cantidad, Importe, Comision, Referencia, Anulada, FacturadaFuera, IdFactura, Fuente, IdExterno, FechaAlta, Version) " +
+            "VALUES ('T01', ?, ?, ?, ?, 1, ?, ?, ?, False, False, ?, 'MANUAL', ?, ?, 0)", _origen, DBNull.Value, entrada, salida, total, comision, "R-" + numero, id, "X" + numero, _reloj.Ahora);
+        return id;
+    });
+
+    private Task<IReadOnlyList<RepartoComision>> RepartoAsync(int idRegistro) => Bd.EjecutarAsync(s => s.ConsultarAsync(
+        "SELECT IdRegistro, IdFactura, Importe FROM RepartosComision WHERE IdRegistro = ? ORDER BY IdFactura",
+        f => new RepartoComision(f.Entero("IdRegistro"), f.Entero("IdFactura"), f.Decimal("Importe")), idRegistro));
+
+    private async Task<DatosCompensacionPlataforma> LeerAsync(ProveedorCreado prov) => (await Compensacion().LeerAsync(_ctx, prov.IdProveedor))!;
+
+    /// <summary>Compensación grabada antes de la pantalla: un asiento 410/430 con la factura de compra en los dos apuntes y sin reparto.</summary>
+    private async Task<int> CompensacionAntiguaAsync(FacturaCompra f, ProveedorCreado prov, DateTime fecha)
+    {
+        var a = new Asiento(_ctx, fecha, "Compensación comisión Plataforma Ficticia Ltd. fra. " + f.NumeroFactura);
+        var d = Apunte.AlDebe(prov.Cuenta, f.ImporteTotal ?? 0m, a.Descripcion);
+        d.NumeroDocumento = f.NumeroFactura;
+        var h = Apunte.AlHaber("4300001", f.ImporteTotal ?? 0m, a.Descripcion);
+        h.NumeroDocumento = f.NumeroFactura;
+        a.Apuntes.Add(d);
+        a.Apuntes.Add(h);
+        var r = await new MotorAsientosAccess(Bd, reloj: _reloj).ReemplazarLoteAsync(_ctx, CompensacionComision.Lote(f.IdRegistro, 0), [a], _actor, "Compensación antigua");
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        return r.Valor[0];
     }
 
     [Fact]
-    public async Task Re_exportar_no_duplica_la_compensacion_y_la_ajusta_al_nuevo_importe()
+    public async Task Exportar_la_comision_ya_no_la_compensa_y_queda_como_propuesta_segura()
     {
         await EmpresaAsync();
         var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var venta = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
         var f = await ExportarAsync(await FacturaAsync(prov));
+
+        Assert.Empty(await CompensacionesAsync(f.IdRegistro));
+        Assert.Equal(-66.19m, await SaldoAsync(prov.Cuenta));
+        var pendiente = Assert.Single(await Compensacion().PendientesAsync("T01", 9001));
+        Assert.Equal(66.19m, pendiente.Importe);
+        Assert.False(pendiente.Antigua);
+
+        var datos = await LeerAsync(prov);
+        var comision = Assert.Single(datos.Comisiones);
+        Assert.Equal(EstadoComision.SinCompensar, comision.Estado);
+        Assert.Equal(66.19m, comision.Importe);
+        var v = Assert.Single(datos.Ventas);
+        Assert.Equal("V1", v.Numero);
+        Assert.Equal(66.19m, v.Prevista);
+        Assert.Equal(EstadoVenta.SinCobroNiComision, v.Estado);
+        var propuesta = Assert.Single(ReglasPropuestaComision.Proponer(datos));
+        Assert.Equal(ConfianzaCruce.Segura, propuesta.Confianza);
+        Assert.Equal(venta, Assert.Single(propuesta.Lineas).IdFactura);
+    }
+
+    [Fact]
+    public async Task Compensar_graba_un_apunte_de_la_410_y_uno_de_la_430_por_factura_de_venta_con_su_numero()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 300m, 45m, new DateTime(2026, 6, 2), new DateTime(2026, 6, 5));
+        var v2 = await VentaAsync("2", 200m, 21.19m, new DateTime(2026, 6, 10), new DateTime(2026, 6, 12));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+
+        var r = await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 45m), new LineaCruce(v2, 21.19m)], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var asiento = (await new MotorAsientosAccess(Bd).ObtenerAsync(Assert.Single(await CompensacionesAsync(f.IdRegistro))))!;
+        Assert.Equal(asiento.TotalDebe, asiento.TotalHaber);
+        Assert.Equal(new DateTime(2026, 7, 25), asiento.FechaContable);
+        Assert.Equal("Compensación comisión Plataforma Ficticia Ltd. fra. COM-a", asiento.Descripcion);
+        var a410 = Assert.Single(asiento.Apuntes, a => a.CodigoCuenta == prov.Cuenta);
+        Assert.Equal(66.19m, a410.Debe.Valor);
+        Assert.Equal("COM-a", a410.NumeroDocumento);
+        var a430 = asiento.Apuntes.Where(a => a.CodigoCuenta == "4300001").OrderBy(a => a.NumeroDocumento).ToList();
+        Assert.Equal(["V1", "V2"], a430.Select(a => a.NumeroDocumento));
+        Assert.Equal([45m, 21.19m], a430.Select(a => a.Haber.Valor));
+        Assert.NotNull(asiento.IdPlantilla);
+        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(-66.19m, await SaldoAsync("4300001"));
+        Assert.Equal([45m, 21.19m], (await RepartoAsync(f.IdRegistro)).Select(x => x.Importe));
+        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
+
+        var datos = await LeerAsync(prov);
+        Assert.Equal(EstadoComision.Compensada, Assert.Single(datos.Comisiones).Estado);
+        Assert.Equal(45m, datos.Ventas.Single(v => v.IdFactura == v1).Compensado);
+        Assert.Empty(ReglasPropuestaComision.Proponer(datos));
+
+        // Compensarla otra vez no duplica: hay que deshacerla antes.
+        var otra = await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 10m)], _actor);
+        Assert.False(otra.EsCorrecto);
+        Assert.Equal("Compensacion.YaCompensada", otra.Errores[0].Codigo);
+        Assert.Single(await CompensacionesAsync(f.IdRegistro));
+    }
+
+    [Fact]
+    public async Task Un_reparto_parcial_deja_el_resto_en_la_410_y_no_se_puede_repartir_de_mas()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 300m, 45m, new DateTime(2026, 6, 2), new DateTime(2026, 6, 5));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+
+        var demas = await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 70m)], _actor);
+        Assert.False(demas.EsCorrecto);
+        Assert.Equal("Compensacion.Excede", demas.Errores[0].Codigo);
+
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 45m)], _actor)).EsCorrecto);
+        Assert.Equal(-21.19m, await SaldoAsync(prov.Cuenta));
+        var c = Assert.Single((await LeerAsync(prov)).Comisiones);
+        Assert.Equal(EstadoComision.Parcial, c.Estado);
+        Assert.Equal(21.19m, c.SinCompensar);
+    }
+
+    [Fact]
+    public async Task Deshacer_la_compensacion_borra_el_asiento_y_el_reparto()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
+
+        var r = await Compensacion().DeshacerAsync(f.IdRegistro, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Empty(await CompensacionesAsync(f.IdRegistro));
+        Assert.Empty(await RepartoAsync(f.IdRegistro));
+        Assert.Equal(-66.19m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(0m, await SaldoAsync("4300001"));
+        Assert.Single(await Compensacion().PendientesAsync("T01", 9001));
+    }
+
+    [Fact]
+    public async Task Deshacer_en_un_trimestre_cerrado_anula_con_contra_asiento()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
+        var primera = Assert.Single(await CompensacionesAsync(f.IdRegistro));
+
+        await TrimestreAsync(4);
+        var r = await Compensacion().DeshacerAsync(f.IdRegistro, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Contains("contra-asiento", r.Valor, StringComparison.Ordinal);
+        var ids = await CompensacionesAsync(f.IdRegistro);
+        Assert.Equal(2, ids.Count);
+        Assert.Equal(primera, ids[0]);
+        var contra = (await new MotorAsientosAccess(Bd).ObtenerAsync(ids[1]))!;
+        Assert.StartsWith(CompensacionComision.PrefijoAnulacion, contra.Descripcion, StringComparison.Ordinal);
+        Assert.Equal(new DateTime(2026, 10, 1), contra.FechaContable);
+        Assert.Equal("V1", contra.Apuntes.Single(a => a.CodigoCuenta == "4300001").NumeroDocumento);
+        Assert.Empty(await RepartoAsync(f.IdRegistro));
+        Assert.Equal(-66.19m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(EstadoComision.SinCompensar, Assert.Single((await LeerAsync(prov)).Comisiones).Estado);
+
+        // Compensarla de nuevo va en la misma generación del lote, después del contra-asiento (el día 1 del trimestre activo).
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
+        ids = await CompensacionesAsync(f.IdRegistro);
+        Assert.Equal(3, ids.Count);
+        Assert.Equal(new DateTime(2026, 10, 1), (await new MotorAsientosAccess(Bd).ObtenerAsync(ids[2]))!.FechaContable);
+        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
+    }
+
+    [Fact]
+    public async Task Una_compensacion_antigua_sale_sin_factura_de_venta_y_se_sustituye_en_un_solo_paso()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+        var antigua = await CompensacionAntiguaAsync(f, prov, new DateTime(2026, 7, 25));
+
+        var datos = await LeerAsync(prov);
+        var c = Assert.Single(datos.Comisiones);
+        Assert.Equal(EstadoComision.SinFacturaVenta, c.Estado);
+        Assert.Equal(66.19m, c.SinCompensar);
+        Assert.Equal(antigua, c.IdAsientoCompensacion);
+        Assert.True(Assert.Single(await Compensacion().PendientesAsync("T01", 9001)).Antigua);
+        var propuesta = Assert.Single(ReglasPropuestaComision.Proponer(datos));
+        Assert.Equal(ConfianzaCruce.Segura, propuesta.Confianza);
+
+        var r = await Compensacion().CompensarAsync(f.IdRegistro, propuesta.Lineas, _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Contains($"sustituye a su compensación antigua (asiento {antigua})", r.Valor, StringComparison.Ordinal);
+        var nuevo = (await new MotorAsientosAccess(Bd).ObtenerAsync(Assert.Single(await CompensacionesAsync(f.IdRegistro))))!;
+        Assert.Equal("V1", nuevo.Apuntes.Single(a => a.CodigoCuenta == "4300001").NumeroDocumento);
+        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(-66.19m, await SaldoAsync("4300001"));
+        Assert.Equal(EstadoComision.Compensada, Assert.Single((await LeerAsync(prov)).Comisiones).Estado);
+        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
+        _ = v1;
+    }
+
+    [Fact]
+    public async Task Una_compensacion_antigua_de_un_trimestre_cerrado_se_anula_y_se_rehace_en_el_lote_siguiente()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+        var antigua = await CompensacionAntiguaAsync(f, prov, new DateTime(2026, 7, 25));
+        await TrimestreAsync(4);
+
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
+        var ids = await CompensacionesAsync(f.IdRegistro);
+        Assert.Equal(3, ids.Count);
+        Assert.Equal(antigua, ids[0]);
+        var motor = new MotorAsientosAccess(Bd);
+        Assert.StartsWith(CompensacionComision.PrefijoAnulacion, (await motor.ObtenerAsync(ids[1]))!.Descripcion, StringComparison.Ordinal);
+        var nuevo = (await motor.ObtenerAsync(ids[2]))!;
+        Assert.Equal(new DateTime(2026, 10, 1), nuevo.FechaContable);
+        Assert.Equal("V1", nuevo.Apuntes.Single(a => a.CodigoCuenta == "4300001").NumeroDocumento);
+        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(-66.19m, await SaldoAsync("4300001"));
+        Assert.Equal(EstadoComision.Compensada, Assert.Single((await LeerAsync(prov)).Comisiones).Estado);
+    }
+
+    [Fact]
+    public async Task Re_exportar_con_el_mismo_importe_la_conserva_y_con_otro_la_quita()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
+        var f = await ExportarAsync(await FacturaAsync(prov));
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
         var primera = Assert.Single(await CompensacionesAsync(f.IdRegistro));
 
         f = await ExportarAsync(f);
         Assert.Equal(primera, Assert.Single(await CompensacionesAsync(f.IdRegistro)));
+        Assert.Single(await RepartoAsync(f.IdRegistro));
 
         f.BaseImponible = f.ImporteTotal = 70m;
         f.Desgloses.Clear();
         f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 70m, 0m));
-        f = await ExportarAsync(f, "70,00 €");
-        Assert.Equal(primera, Assert.Single(await CompensacionesAsync(f.IdRegistro)));
-        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
-        Assert.Equal(-70m, await SaldoAsync("4300001"));
+        f = await ExportarAsync(f, "Vuelve a compensarla en Ventas › Compensar comisiones");
+        Assert.Empty(await CompensacionesAsync(f.IdRegistro));
+        Assert.Empty(await RepartoAsync(f.IdRegistro));
+        Assert.Equal(-70m, await SaldoAsync(prov.Cuenta));
+        Assert.Equal(70m, Assert.Single(await Compensacion().PendientesAsync("T01", 9001)).Importe);
     }
 
     [Fact]
-    public async Task Deshacer_la_exportacion_quita_la_compensacion()
+    public async Task Deshacer_la_exportacion_quita_la_compensacion_y_su_reparto()
     {
         await EmpresaAsync();
         var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
         var f = await ExportarAsync(await FacturaAsync(prov));
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor)).EsCorrecto);
+
         var r = await Servicio().DeshacerAsync(f, _actor);
         Assert.True(r.EsCorrecto, r.Error?.ToString());
-        Assert.Contains("He quitado su compensación", r.Valor.Aviso, StringComparison.Ordinal);
+        Assert.Contains("He borrado su asiento de compensación", r.Valor.Aviso, StringComparison.Ordinal);
         Assert.Empty(await CompensacionesAsync(f.IdRegistro));
+        Assert.Empty(await RepartoAsync(f.IdRegistro));
         Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
         Assert.Equal(0m, await SaldoAsync("4300001"));
+        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
     }
 
     [Fact]
-    public async Task Un_proveedor_que_no_es_plataforma_no_se_compensa()
+    public async Task Un_proveedor_que_no_es_plataforma_no_sale_ni_se_compensa()
     {
         await EmpresaAsync();
         var prov = await PlataformaAsync(esPlataforma: false);
         var f = await ExportarAsync(await FacturaAsync(prov));
         Assert.Empty(await CompensacionesAsync(f.IdRegistro));
-        Assert.Equal(-66.19m, await SaldoAsync(prov.Cuenta));
+        Assert.Empty(await Compensacion().PlataformasAsync(_ctx));
+        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
+        Assert.False((await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(1, 10m)], _actor)).EsCorrecto);
     }
 
     [Fact]
-    public async Task Si_la_compensacion_es_de_un_trimestre_cerrado_no_se_toca_y_el_lote_siguiente_la_anula()
+    public async Task Sin_cuenta_430_en_el_ejercicio_no_compensa_y_dice_que_corregir()
     {
         await EmpresaAsync();
         var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 441.27m, 66.19m, new DateTime(2026, 7, 20), new DateTime(2026, 7, 23));
         var f = await ExportarAsync(await FacturaAsync(prov));
-        var primera = Assert.Single(await CompensacionesAsync(f.IdRegistro));
-
-        // Pasa al 4T: el asiento de la factura y su compensación (25/07) quedan en un trimestre cerrado.
-        await TrimestreAsync(4);
-        f.BaseImponible = f.ImporteTotal = 70m;
-        f.Desgloses.Clear();
-        f.Desgloses.Add(new DesgloseFacturaCompra(1, 21m, 70m, 0m));
-        f = await ExportarAsync(f);
-        var ids = await CompensacionesAsync(f.IdRegistro);
-        Assert.Equal(3, ids.Count);
-        Assert.Equal(primera, ids[0]);
-        var motor = new MotorAsientosAccess(Bd);
-        Assert.Equal(new DateTime(2026, 7, 25), (await motor.ObtenerAsync(primera))!.FechaContable);
-        var contra = (await motor.ObtenerAsync(ids[1]))!;
-        Assert.StartsWith(CompensacionComision.PrefijoAnulacion, contra.Descripcion, StringComparison.Ordinal);
-        Assert.Equal(new DateTime(2026, 10, 1), contra.FechaContable);
-        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
-        Assert.Equal(-70m, await SaldoAsync("4300001"));
-
-        // Repetir no cambia nada.
-        f = await ExportarAsync(f);
-        Assert.Equal(ids, await CompensacionesAsync(f.IdRegistro));
-    }
-
-    [Fact]
-    public async Task Las_pendientes_se_compensan_desde_el_aviso_de_inicio()
-    {
-        await EmpresaAsync();
-        var prov = await PlataformaAsync(reglaActiva: false);
-        var f1 = await ExportarAsync(await FacturaAsync(prov, 66.19m, "a"));
-        var f2 = await ExportarAsync(await FacturaAsync(prov, 33.81m, "b", new DateTime(2026, 7, 28)));
-        Assert.Empty(await CompensacionesAsync(f1.IdRegistro));
-        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
-
-        // La regla de venta se activa después (como las facturas que contabilizó el ERP): quedan dos pendientes.
-        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ReglasVenta SET Activa = True"));
-        var pendientes = await Compensacion().PendientesAsync("T01", 9001);
-        Assert.Equal(2, pendientes.Count);
-        Assert.Equal(100m, pendientes.Sum(p => p.Importe));
-        Assert.All(pendientes, p => Assert.Equal("Plataforma Ficticia Ltd.", p.Plataforma));
-
-        var r = await Compensacion().CompensarPendientesAsync("T01", 9001, _actor);
-        Assert.Equal(2, r.Hechas);
-        Assert.Equal(100m, r.Importe);
-        Assert.Empty(r.Problemas);
-        Assert.Single(await CompensacionesAsync(f1.IdRegistro));
-        Assert.Single(await CompensacionesAsync(f2.IdRegistro));
-        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
-        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
-        Assert.Equal(0, (await Compensacion().CompensarPendientesAsync("T01", 9001, _actor)).Hechas);
-    }
-
-    [Fact]
-    public async Task Sin_cuenta_430_en_el_ejercicio_exporta_igual_y_el_aviso_dice_que_corregir()
-    {
-        await EmpresaAsync();
-        var prov = await PlataformaAsync();
         await Bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM CuentasClientesSociedad"));
-        var f = await ExportarAsync(await FacturaAsync(prov), "no tiene cuenta 430");
-        Assert.True(f.Contabilizada);
+        var r = await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 66.19m)], _actor);
+        Assert.False(r.EsCorrecto);
+        Assert.Equal("Compensacion.SinCuentaCliente", r.Errores[0].Codigo);
+        Assert.Contains("dale su cuenta de cliente", r.Errores[0].AccionCorrectora, StringComparison.Ordinal);
         Assert.Empty(await CompensacionesAsync(f.IdRegistro));
         Assert.Single(await Compensacion().PendientesAsync("T01", 9001));
     }
 
     [Fact]
-    public async Task Con_el_acreedor_en_la_regla_compensa_aunque_cliente_y_acreedor_sean_terceros_distintos()
+    public async Task Con_el_acreedor_en_la_regla_sale_la_plataforma_aunque_cliente_y_acreedor_sean_terceros_distintos()
     {
         // facturacion/reservas 2026-11-25 14:13: el cliente de la regla («clientes varios», sin NIF) y el acreedor que factura la comisión son fichas distintas.
         await EmpresaAsync();
@@ -278,18 +464,29 @@ public sealed class CompensacionComisionAccessTests : IDisposable
         {
             await s.EjecutarAsync("DELETE FROM CuentasClientesSociedad WHERE IdCliente = ? AND IdSociedad = ?", cliente, "T01");
             await s.EjecutarAsync("INSERT INTO CuentasClientesSociedad (IdCliente, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", cliente, "T01", "CLIENTE", identidad);
-            await s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, TextosImportacion, EsDirecta, Activo) VALUES (?, ?, ?, ?, ?, ?)",
-                "T01", "FICTICIA", "Ficticia", "Ficticia", false, true);
-            var origen = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
+            await s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, TextosImportacion, EsDirecta, Activo, CargoCobroPorcentaje, ReferenciaCobro) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "T01", "FICTICIA", "Ficticia", "Ficticia", false, true, 1.3m, "SALIDA");
+            var origen = _origen = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
             await s.EjecutarAsync("INSERT INTO ReglasVenta (IdSociedad, IdOrigenVenta, IdCliente, Activa, Agrupar, AlFacturar, FacturaAlHuesped, IdAcreedor) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 "T01", origen, cliente, true, "MENSUAL", "BORRADOR", true, prov.IdProveedor);
             return true;
         });
+        await SerieVentasAsync();
+        // Comisión mensual con el cargo por cobro del 1,3 %: 30 + 3,90 y 20 + 2,60.
+        var v1 = await VentaAsync("1", 300m, 30m, new DateTime(2026, 6, 2), new DateTime(2026, 6, 5));
+        var v2 = await VentaAsync("2", 200m, 20m, new DateTime(2026, 6, 20), new DateTime(2026, 6, 25));
+        var f = await ExportarAsync(await FacturaAsync(prov, 56.50m));
 
-        var f = await ExportarAsync(await FacturaAsync(prov), "He compensado su 410 contra la 4300001");
-        Assert.Single(await CompensacionesAsync(f.IdRegistro));
+        var plataforma = Assert.Single(await Compensacion().PlataformasAsync(_ctx));
+        Assert.Equal("4300001", plataforma.Cuenta430);
+        Assert.True(plataforma.CobroTrasSalida);
+        var datos = await LeerAsync(prov);
+        Assert.Equal([33.90m, 22.60m], datos.Ventas.Select(v => v.Prevista));
+        var propuesta = Assert.Single(ReglasPropuestaComision.Proponer(datos));
+        Assert.Equal(ConfianzaCruce.Segura, propuesta.Confianza);
+        Assert.Equal([v1, v2], propuesta.Lineas.Select(l => l.IdFactura));
+        Assert.True((await Compensacion().CompensarAsync(f.IdRegistro, propuesta.Lineas, _actor)).EsCorrecto);
         Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
-        Assert.Equal(-66.19m, await SaldoAsync("4300001"));
-        Assert.Empty(await Compensacion().PendientesAsync("T01", 9001));
+        Assert.Equal(-56.50m, await SaldoAsync("4300001"));
     }
 }

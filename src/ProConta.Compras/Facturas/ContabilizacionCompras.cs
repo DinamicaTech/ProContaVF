@@ -794,12 +794,13 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     }
 
     /// <summary>
-    /// Pone al día la compensación de la comisión si el proveedor es una plataforma (facturacion/reservas/compensacion-comision): va después del
-    /// lote de la factura y, si falla, no deshace la exportación; el aviso dice qué corregir y el aviso de Inicio la deja pendiente.
+    /// Compensación de la comisión si el proveedor es una plataforma (facturacion/reservas/compensacion-comision/pantalla 2026-12-21): exportar ya no
+    /// compensa (queda como propuesta en Ventas › Compensar comisiones); re-exportar con otra 410 u otro importe, o deshacer la exportación, quita la
+    /// compensación y su reparto. Va después del lote de la factura y, si falla, no deshace la exportación; el aviso dice qué corregir.
     /// </summary>
     private async Task<string> CompensarAsync(FacturaCompra f, Actor actor)
     {
-        var r = await new CompensacionComision(bd, motor, _reloj).SincronizarAsync(f.IdRegistro, actor);
+        var r = await new CompensacionComision(bd, motor, _reloj).RevisarTrasExportacionAsync(f.IdRegistro, actor);
         if (r.EsCorrecto) return r.Valor.Length == 0 ? "" : " " + r.Valor;
         return " " + string.Join(" ", r.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje));
     }

@@ -46,11 +46,8 @@ public sealed record AccionesInicio(
     public Action? AbrirProgramadas { get; init; }
     /// <summary>Contabilidad › Modelos tributarios con un periodo marcado (modelo y periodo), desde los plazos de la agenda y de la salud.</summary>
     public Action<string?, string?>? AbrirModelosTributarios { get; init; }
-    /// <summary>
-    /// Botón del aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision): compensa las pendientes tras confirmarlo;
-    /// true si ha hecho algo y hay que volver a revisar la salud.
-    /// </summary>
-    public Func<Task<bool>>? CompensarComisiones { get; init; }
+    /// <summary>Ventas › Compensar comisiones, desde el aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision/pantalla).</summary>
+    public Action? AbrirCompensacionComisiones { get; init; }
     /// <summary>
     /// Botón del aviso «Subcuentas sin descripción» (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17): pone el nombre comercial en
     /// la descripción vacía tras confirmarlo; true si ha hecho algo y hay que volver a revisar la salud.

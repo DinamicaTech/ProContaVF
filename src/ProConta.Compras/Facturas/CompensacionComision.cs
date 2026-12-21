@@ -10,9 +10,9 @@ namespace ProConta.Compras.Facturas;
 
 /// <summary>
 /// Plantilla de sistema «Compensación de comisión de plataforma» (facturacion/reservas/compensacion-comision): la misma que da de alta la
-/// migración 20261116_1700_COMPENSACION_COMISION en PlantillasAsiento. Recibe un registro con CuentaProveedor (la 410 de la factura de
-/// comisión), CuentaCliente (la 430 del mismo tercero), Importe (lo que la factura llevó a la 410; negativo en un abono) y Concepto, y genera
-/// un asiento: la 410 al Debe y la 430 al Haber. Se usa si la BD aún no tiene la plantilla (o la han borrado).
+/// migración 20261116_1700_COMPENSACION_COMISION en PlantillasAsiento. Sigue dando nombre y clave a los asientos de compensación, pero desde la
+/// pantalla «Compensar comisiones» (facturacion/reservas/compensacion-comision/pantalla 2026-12-21) el asiento lo arma <see cref="CompensacionComision"/>:
+/// un apunte de la 410 y uno de la 430 por cada factura de venta, que la plantilla (dos líneas fijas) no sabe expresar.
 /// </summary>
 public static class PlantillaCompensacionComision
 {
@@ -24,8 +24,8 @@ public static class PlantillaCompensacionComision
 
     public const string Descripcion =
         "Compensa la comisión de una plataforma (Airbnb, Booking…) que la plataforma descuenta de lo que paga: la cuenta de acreedor (410) de la " +
-        "factura de comisión al Debe contra la cuenta de cliente (430) del mismo tercero al Haber, por lo que la factura llevó a la 410. Así la 430 " +
-        "queda con lo que ingresa el banco. Es una plantilla de sistema: la ejecuta la exportación de las facturas de compra y no se usa a mano.";
+        "factura de comisión al Debe contra la cuenta de cliente (430) de la plataforma al Haber, con un apunte por cada factura de venta que compensa. " +
+        "Así la 430 queda con lo que ingresa el banco. Es una plantilla de sistema: la usa Ventas › Compensar comisiones y no se usa a mano.";
 
     public static PlantillaAsiento Predeterminada { get; } = new(
         0, Nombre, Descripcion, TipoPlantilla.Sistema, OrigenPlantilla.Proceso, [],
@@ -36,24 +36,26 @@ public static class PlantillaCompensacionComision
         ClaveProceso: ClaveProceso, ReglaFecha: ReglaFecha.FechaOrigen, Orden: 102, Clase: ClasePlantilla.Proceso);
 }
 
-/// <summary>Factura de comisión de una plataforma exportada y sin compensar (aviso de Inicio).</summary>
-public sealed record ComisionPendiente(int IdRegistro, string Plataforma, string? NumeroFactura, DateTime? Fecha, decimal Importe);
+/// <summary>Factura de comisión de una plataforma exportada y sin compensar o compensada antes de la pantalla (aviso de Inicio).</summary>
+public sealed record ComisionPendiente(int IdRegistro, string Plataforma, string? NumeroFactura, DateTime? Fecha, decimal Importe, bool Antigua = false);
 
-/// <summary>Resultado de compensar las comisiones pendientes de un ejercicio.</summary>
+/// <summary>Resultado de compensar varias comisiones a la vez («Compensar las propuestas»).</summary>
 public sealed record ResultadoCompensaciones(int Hechas, decimal Importe, IReadOnlyList<string> Problemas)
 {
-    public string Texto => (Hechas == 0 ? "No había comisiones por compensar." :
+    public string Texto => (Hechas == 0 ? "No he compensado ninguna comisión." :
         $"He compensado {Hechas} {(Hechas == 1 ? "factura de comisión" : "facturas de comisión")} por {Importe.ToString("N2", CultureInfo.GetCultureInfo("es-ES"))} €.")
         + (Problemas.Count == 0 ? "" : " No he podido compensar: " + string.Join(" ", Problemas));
 }
 
 /// <summary>
-/// Compensación de la comisión de las plataformas (facturacion/reservas/compensacion-comision): la plataforma paga lo que paga el huésped menos su
-/// comisión, que factura aparte (factura de compra). Cuando el proveedor de una factura de compra exportada es el mismo tercero que el cliente de
-/// una regla de venta activa de la sociedad (una plataforma), su 410 se compensa contra su 430 con un asiento propio por factura, generado con la
-/// plantilla de sistema <see cref="PlantillaCompensacionComision"/>, en el lote «compras/factura-compra/COMPENSACION/IdRegistro». Exportar,
-/// re-exportar y deshacer la exportación lo ponen al día (<see cref="SincronizarAsync"/>): nunca hay dos compensaciones de una factura. Si el
-/// asiento vigente es de un trimestre cerrado, no se toca: el lote siguiente («IdRegistro.n») lleva su contra-asiento y, si toca, el nuevo.
+/// Compensación de la comisión de las plataformas (facturacion/reservas/compensacion-comision y su pantalla): la plataforma paga lo que paga el
+/// huésped menos su comisión, que factura aparte (factura de compra). Desde la pantalla Ventas › «Compensar comisiones», cada factura de comisión se
+/// reparte entre las facturas de venta que compensa (tabla RepartosComision) y se graba un asiento por factura de comisión en el lote
+/// «compras/factura-compra/COMPENSACION/IdRegistro»: la 410 al Debe por lo repartido, con el número de la factura de compra como documento, y la 430
+/// de la plataforma al Haber con un apunte por factura de venta, con su número como documento. Lo que no se reparte sigue en la 410. Si el asiento
+/// vigente es de un trimestre cerrado no se toca: el lote siguiente («IdRegistro.n») lleva su contra-asiento y, si toca, el nuevo.
+/// Exportar una factura de comisión ya no la compensa; re-exportarla con otro importe o deshacer su exportación quita su compensación
+/// (<see cref="RevisarTrasExportacionAsync"/>). Las compensaciones de antes de la pantalla (asiento sin reparto) salen como «Sin factura de venta».
 /// </summary>
 public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IReloj? reloj = null)
 {
@@ -65,17 +67,17 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
     public static IdentidadLote Lote(int idRegistro, int generacion) => new(AsientoCompra.MotorPropietario, CodigoProceso,
         generacion <= 0 ? idRegistro.ToString(CultureInfo.InvariantCulture) : $"{idRegistro.ToString(CultureInfo.InvariantCulture)}.{generacion.ToString(CultureInfo.InvariantCulture)}");
 
-    /// <summary>Lo que debe haber: cuentas, importe, fecha y textos del asiento de compensación de una factura.</summary>
-    private sealed record Deseada(string CuentaProveedor, string CuentaCliente, decimal Importe, DateTime Fecha, string Concepto, string? Documento);
+    /// <summary>Datos de la factura de comisión que hacen falta para compensarla.</summary>
+    private sealed record DatosFactura(int IdRegistro, ContextoSociedadEjercicio Contexto, int? IdProveedor, string? Cuenta, string? Numero, DateTime? Fecha, string Rotulo);
 
-    /// <summary>Datos de la factura que hacen falta para compensarla.</summary>
-    private sealed record DatosFactura(int IdRegistro, ContextoSociedadEjercicio Contexto, int? IdProveedor, string? Cuenta, string? Numero, string Rotulo);
+    /// <summary>Lo que la exportación llevó a la 410: cuenta, importe y asiento de la factura.</summary>
+    private sealed record Base410(string Cuenta, decimal Importe, int IdAsiento, DateTime FechaAsiento);
 
     // ---------- plataforma ----------
 
     /// <summary>
-    /// Cliente de la plataforma del proveedor: el rol de cliente del mismo tercero si es el cliente de alguna regla de venta activa de la
-    /// sociedad; null si el proveedor no es una plataforma.
+    /// Cliente de la plataforma del proveedor: el de la regla de venta activa que lo tiene como acreedor o, sin acreedor en la regla, el rol de
+    /// cliente del mismo tercero si es el cliente de alguna regla de venta activa de la sociedad; null si el proveedor no es una plataforma.
     /// </summary>
     internal static async Task<(int IdCliente, string Nombre)?> PlataformaAsync(ISesionDatos s, string idSociedad, int idProveedor)
     {
@@ -94,7 +96,7 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
         return fila.Id > 0 ? (fila.Id, fila.Nombre) : null;
     }
 
-    /// <summary>Proveedores que son plataformas en la sociedad (su tercero es el cliente de una regla de venta activa).</summary>
+    /// <summary>Proveedores que son plataformas en la sociedad (acreedor de una regla de venta activa, o su tercero es el cliente de una).</summary>
     internal static async Task<IReadOnlyDictionary<int, string>> PlataformasAsync(ISesionDatos s, string idSociedad) =>
         (await s.ConsultarAsync(
             "SELECT DISTINCT p.IdProveedor, t.Nombre FROM ((Proveedores AS p INNER JOIN Clientes AS c ON c.IdTercero = p.IdTercero) " +
@@ -107,138 +109,397 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             f => (Id: f.Entero("IdProveedor"), Nombre: f.Texto("Nombre") ?? ""), idSociedad))
         .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Nombre);
 
-    // ---------- poner al día ----------
+    /// <summary>La 430 del cliente en el ejercicio (código e identidad contable), o null si no la tiene.</summary>
+    private static async Task<(string Codigo, int Identidad)?> Cuenta430Async(ISesionDatos s, ContextoSociedadEjercicio ctx, int idCliente)
+    {
+        var f = await s.ConsultarPrimeroAsync(
+            "SELECT TOP 1 cc.Codigo, x.IdIdentidadContable FROM CuentasClientesSociedad AS x INNER JOIN CuentasContables AS cc ON cc.IdIdentidadContable = x.IdIdentidadContable " +
+            "WHERE x.IdCliente = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND cc.IdSociedadEjercicio = ?",
+            x => (Codigo: x.Texto("Codigo"), Identidad: x.Entero("IdIdentidadContable")), idCliente, ctx.IdSociedad, ctx.IdSociedadEjercicio);
+        return string.IsNullOrWhiteSpace(f.Codigo) ? null : (f.Codigo.Trim(), f.Identidad);
+    }
+
+    /// <summary>Plataformas de la sociedad en el ejercicio, por nombre.</summary>
+    public async Task<IReadOnlyList<PlataformaComision>> PlataformasAsync(ContextoSociedadEjercicio ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return await bd.EjecutarAsync(async s =>
+        {
+            var r = new List<PlataformaComision>();
+            foreach (var (id, nombre) in await PlataformasAsync(s, ctx.IdSociedad))
+                if (await LeerPlataformaAsync(s, ctx, id, nombre) is { } p) r.Add(p);
+            return (IReadOnlyList<PlataformaComision>)r.OrderBy(p => p.Nombre, StringComparer.CurrentCultureIgnoreCase).ToList();
+        });
+    }
+
+    private static async Task<PlataformaComision?> LeerPlataformaAsync(ISesionDatos s, ContextoSociedadEjercicio ctx, int idProveedor, string nombre)
+    {
+        if (await PlataformaAsync(s, ctx.IdSociedad, idProveedor) is not { } p) return null;
+        var cuenta = await Cuenta430Async(s, ctx, p.IdCliente);
+        // Cómo cobra la plataforma (norma43/conciliacion/plataformas 2026-11-25 15:21): el origen de venta de su regla, con los valores de su código si no los tiene.
+        var origen = await s.ConsultarPrimeroAsync(
+            "SELECT TOP 1 o.Codigo, o.CargoCobroPorcentaje, o.ReferenciaCobro FROM ReglasVenta AS r INNER JOIN OrigenesVenta AS o ON o.IdOrigenVenta = r.IdOrigenVenta " +
+            "WHERE r.IdSociedad = ? AND r.Activa = True AND r.IdCliente = ? AND (r.IdAcreedor = ? OR r.IdAcreedor IS NULL) ORDER BY r.IdReglaVenta",
+            f => (Codigo: (f.Texto("Codigo") ?? "").Trim().ToUpperInvariant(), Cargo: f.DecimalNulo("CargoCobroPorcentaje"), Referencia: f.Texto("ReferenciaCobro")),
+            ctx.IdSociedad, p.IdCliente, idProveedor);
+        var cargo = origen.Cargo ?? (origen.Codigo == "BOOKING" ? 1.3m : 0m);
+        var trasSalida = origen.Referencia is { } refe ? refe.Trim().Equals("SALIDA", StringComparison.OrdinalIgnoreCase) : origen.Codigo == "BOOKING";
+        return new PlataformaComision(idProveedor, string.IsNullOrWhiteSpace(nombre) ? p.Nombre : nombre, p.IdCliente, cuenta?.Codigo, cargo, trasSalida);
+    }
+
+    // ---------- lectura de la pantalla ----------
 
     /// <summary>
-    /// Pone al día la compensación de una factura de compra: si está exportada y su proveedor es una plataforma, su asiento de compensación por
-    /// lo que la factura llevó a la 410; si no, ninguno. Devuelve un texto para el operador (vacío si no ha cambiado nada) o el error que lo
-    /// impide (sin cuenta de cliente en el ejercicio…), que no deshace la exportación.
+    /// Las facturas de comisión exportadas de la plataforma en el ejercicio, sus facturas de venta (las validadas cuyo cliente comparte la 430 del cliente de
+    /// la regla) y el reparto grabado. El cruce propuesto lo calcula <see cref="ReglasPropuestaComision"/>.
     /// </summary>
-    public async Task<Resultado<string>> SincronizarAsync(int idRegistro, Actor actor)
+    public async Task<DatosCompensacionPlataforma?> LeerAsync(ContextoSociedadEjercicio ctx, int idProveedor)
     {
-        var datos = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
-        if (datos is null) return Resultado<string>.Correcto("");
-        var deseada = await DeseadaAsync(datos);
-        if (!deseada.EsCorrecto) return Resultado<string>.Fallo(deseada.Errores);
-        return await AplicarAsync(datos, deseada.Valor, actor);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var plataforma = await bd.EjecutarAsync(async s =>
+        {
+            var nombres = await PlataformasAsync(s, ctx.IdSociedad);
+            return nombres.TryGetValue(idProveedor, out var n) ? await LeerPlataformaAsync(s, ctx, idProveedor, n) : null;
+        });
+        if (plataforma is null) return null;
+        var repartos = await bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT r.IdRegistro, r.IdFactura, r.Importe FROM RepartosComision AS r INNER JOIN FacturasCompra AS fc ON fc.IdRegistro = r.IdRegistro " +
+            "WHERE fc.IdSociedadEjercicio = ? AND fc.IdProveedor = ? ORDER BY r.IdRepartoComision",
+            f => new RepartoComision(f.Entero("IdRegistro"), f.Entero("IdFactura"), f.Decimal("Importe")), ctx.IdSociedadEjercicio, idProveedor));
+        var comisiones = await ComisionesAsync(ctx, plataforma, repartos);
+        var ventas = await VentasAsync(ctx, plataforma, repartos);
+        return new DatosCompensacionPlataforma(plataforma, comisiones, ventas, repartos);
     }
 
-    private async Task<Resultado<Deseada?>> DeseadaAsync(DatosFactura d)
+    private async Task<IReadOnlyList<ComisionPlataforma>> ComisionesAsync(ContextoSociedadEjercicio ctx, PlataformaComision p, IReadOnlyList<RepartoComision> repartos)
     {
-        if (d.IdProveedor is not int idProveedor) return Resultado<Deseada?>.Correcto(null);
-        var estado = await bd.EjecutarAsync(s => ContabilizadorCompras.EstadoAsync(s, d.IdRegistro));
-        if (estado.IdAsiento is not int idAsiento) return Resultado<Deseada?>.Correcto(null);
+        var ids = await bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT IdRegistro FROM FacturasCompra WHERE IdSociedadEjercicio = ? AND IdProveedor = ? AND (Duplicada = False OR Duplicada IS NULL) ORDER BY Fecha, IdRegistro",
+            f => f.Entero("IdRegistro"), ctx.IdSociedadEjercicio, p.IdProveedor));
+        var r = new List<ComisionPlataforma>();
+        foreach (var id in ids)
+            if (await ComisionAsync(id, repartos) is { } c) r.Add(c);
+        return r;
+    }
+
+    /// <summary>Estado de una factura de comisión exportada; null si no está exportada o su proveedor no es una plataforma.</summary>
+    private async Task<ComisionPlataforma?> ComisionAsync(int idRegistro, IReadOnlyList<RepartoComision>? repartos = null)
+    {
+        var d = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
+        if (d is null) return null;
+        var base410 = await Base410Async(d);
+        if (!base410.EsCorrecto)
+            return new ComisionPlataforma(idRegistro, d.Numero, d.Fecha, d.Cuenta, 0m, 0m, null, false, null, base410.Errores[0].Mensaje);
+        if (base410.Valor is not { } b) return null;
+        repartos ??= await bd.EjecutarAsync(s => RepartoAsync(s, idRegistro));
+        var suyos = repartos.Where(x => x.IdRegistro == idRegistro).ToList();
+        var (_, actuales) = await LoteVigenteAsync(d.Contexto, idRegistro);
+        var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
+        var antigua = vigente is not null && suyos.Count == 0;
+        return new ComisionPlataforma(idRegistro, d.Numero, d.Fecha, b.Cuenta, b.Importe, vigente is null ? 0m : suyos.Sum(x => x.Importe),
+            vigente?.IdAsiento, antigua, b.IdAsiento);
+    }
+
+    private static async Task<IReadOnlyList<RepartoComision>> RepartoAsync(ISesionDatos s, int idRegistro) =>
+        await s.ConsultarAsync("SELECT IdRegistro, IdFactura, Importe FROM RepartosComision WHERE IdRegistro = ? ORDER BY IdRepartoComision",
+            f => new RepartoComision(f.Entero("IdRegistro"), f.Entero("IdFactura"), f.Decimal("Importe")), idRegistro);
+
+    /// <summary>Número completo (prefijo de la serie y número) de las facturas de venta, como en los apuntes de la 430.</summary>
+    private const string FacturasVenta =
+        "SELECT f.IdFactura, s.Prefijo, f.NumeroFactura, f.FechaFactura, f.Nombre, f.ImporteTotal, f.LineaN43 " +
+        "FROM (Facturas AS f INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = f.IdCliente) LEFT JOIN SeriesFacturacion AS s ON s.IdSerie = f.IdSerie " +
+        "WHERE x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND f.IdSociedadEjercicio = ? " +
+        "AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 2, 4)";
+
+    private async Task<IReadOnlyList<VentaPlataforma>> VentasAsync(ContextoSociedadEjercicio ctx, PlataformaComision p, IReadOnlyList<RepartoComision> repartos) =>
+        await bd.EjecutarAsync(async s =>
+        {
+            if (await Cuenta430Async(s, ctx, p.IdCliente) is not { } cuenta) return (IReadOnlyList<VentaPlataforma>)[];
+            var facturas = await s.ConsultarAsync(FacturasVenta + " ORDER BY f.FechaFactura, f.IdFactura",
+                f => (Id: f.Entero("IdFactura"), Numero: ((f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim()), Fecha: f.FechaNula("FechaFactura") ?? DateTime.MinValue,
+                    Nombre: f.Texto("Nombre") ?? "", Total: f.DecimalNulo("ImporteTotal") ?? 0m, Linea: f.EnteroNulo("LineaN43")),
+                ctx.IdSociedad, cuenta.Identidad, ctx.IdSociedadEjercicio);
+            facturas = facturas.GroupBy(f => f.Id).Select(g => g.First()).ToList();
+            if (facturas.Count == 0) return [];
+            var r = new List<VentaPlataforma>();
+            var cobros = await CobradoAsync(s, facturas.Select(f => (f.Id, f.Total, f.Linea)).ToList(), p);
+            foreach (var bloque in facturas.Chunk(200))
+            {
+                var lista = string.Join(",", bloque.Select(f => f.Id.ToString(CultureInfo.InvariantCulture)));
+                var ventas = (await s.ConsultarAsync(
+                        $"SELECT IdFactura, IdActivo, FechaReferencia, FechaFin, Comision, Referencia FROM VentasPorFacturar WHERE IdFactura IN ({lista}) AND (Anulada = False OR Anulada IS NULL)",
+                        f => (Factura: f.Entero("IdFactura"), Activo: f.EnteroNulo("IdActivo"), Entrada: f.FechaNula("FechaReferencia"), Salida: f.FechaNula("FechaFin"),
+                            Comision: f.DecimalNulo("Comision") ?? 0m, Referencia: f.Texto("Referencia"))))
+                    .ToLookup(v => v.Factura);
+                foreach (var f in bloque)
+                {
+                    var suyas = ventas[f.Id].ToList();
+                    var comision = suyas.Sum(v => v.Comision);
+                    // La plataforma factura con la comisión su cargo por cobrar (Booking 1,3 % del total), que también descuenta del cobro.
+                    var prevista = suyas.Count == 0 ? 0m : comision + Math.Round(f.Total * p.CargoCobro / 100m, 2, MidpointRounding.AwayFromZero);
+                    var entrada = suyas.Select(v => v.Entrada).Where(x => x is not null).Min();
+                    var salida = suyas.Select(v => v.Salida).Where(x => x is not null).Max();
+                    var activos = suyas.Select(v => v.Activo).Distinct().ToList();
+                    var refs = string.Join(", ", suyas.Select(v => (v.Referencia ?? "").Trim()).Where(x => x.Length > 0).Distinct());
+                    var (cobrado, lineas) = cobros.TryGetValue(f.Id, out var c) ? c : (0m, []);
+                    r.Add(new VentaPlataforma(f.Id, f.Numero, f.Fecha, f.Nombre, refs, activos.Count == 1 ? activos[0] : null, entrada, salida,
+                        p.CobroTrasSalida ? salida ?? entrada : suyas.Select(v => v.Entrada).Where(x => x is not null).Max() ?? salida,
+                        f.Total, cobrado, prevista, repartos.Where(x => x.IdFactura == f.Id).Sum(x => x.Importe), lineas));
+                }
+            }
+            return r;
+        });
+
+    /// <summary>
+    /// Lo cobrado de cada factura (norma43/conciliacion/plataformas): sus trozos (CobrosParcialesN43) más, si un movimiento la completa (Facturas.LineaN43),
+    /// lo que queda del movimiento tras sus trozos, repartido entre las facturas que completa en proporción a lo que les faltaba por cobrar.
+    /// </summary>
+    private static async Task<Dictionary<int, (decimal Cobrado, IReadOnlyList<int> Lineas)>> CobradoAsync(ISesionDatos s,
+        IReadOnlyList<(int Id, decimal Total, int? Linea)> facturas, PlataformaComision p)
+    {
+        var r = new Dictionary<int, (decimal, IReadOnlyList<int>)>();
+        var trozos = new List<(int Factura, int Linea, decimal Importe)>();
+        foreach (var bloque in facturas.Chunk(200))
+            trozos.AddRange(await s.ConsultarAsync(
+                $"SELECT IdFactura, LineaN43, Importe FROM CobrosParcialesN43 WHERE IdFactura IN ({string.Join(",", bloque.Select(f => f.Id.ToString(CultureInfo.InvariantCulture)))})",
+                f => (f.Entero("IdFactura"), f.Entero("LineaN43"), f.Decimal("Importe"))));
+        var lineasCompletas = facturas.Where(f => f.Linea is > 0).Select(f => f.Linea!.Value).Distinct().ToList();
+        var importes = new Dictionary<int, decimal>();
+        var trozosDeLinea = new Dictionary<int, decimal>();
+        foreach (var l in lineasCompletas)
+        {
+            importes[l] = Math.Abs(Convert.ToDecimal(await s.EscalarAsync("SELECT Importe FROM LineasExtractoBancario WHERE IdLineaExtractoBancario = ?", l) ?? 0m, CultureInfo.InvariantCulture));
+            trozosDeLinea[l] = Convert.ToDecimal(await s.EscalarAsync("SELECT SUM(Importe) FROM CobrosParcialesN43 WHERE LineaN43 = ?", l) is { } v and not DBNull ? v : 0m, CultureInfo.InvariantCulture);
+        }
+        foreach (var f in facturas)
+            r[f.Id] = (trozos.Where(t => t.Factura == f.Id).Sum(t => t.Importe), trozos.Where(t => t.Factura == f.Id).Select(t => t.Linea).ToList());
+        foreach (var l in lineasCompletas)
+        {
+            var completas = facturas.Where(f => f.Linea == l).ToList();
+            var queda = importes[l] - trozosDeLinea[l];
+            var faltas = completas.Select(f => Math.Max(0m, f.Total - r[f.Id].Item1)).ToList();
+            var totalFaltas = faltas.Sum();
+            for (var i = 0; i < completas.Count; i++)
+            {
+                var parte = i == completas.Count - 1 || totalFaltas == 0m ? queda
+                    : Math.Round((importes[l] - trozosDeLinea[l]) * faltas[i] / totalFaltas, 2, MidpointRounding.AwayFromZero);
+                if (i < completas.Count - 1) queda -= parte;
+                var (cobrado, lineas) = r[completas[i].Id];
+                r[completas[i].Id] = (cobrado + parte, lineas.Append(l).Distinct().ToList());
+            }
+        }
+        return r;
+    }
+
+    // ---------- compensar, deshacer y poner al día ----------
+
+    /// <summary>
+    /// Compensa una factura de comisión con el reparto dado (facturas de venta de la plataforma e importes, del mismo signo que la comisión y sin pasar
+    /// de ella): graba su asiento y su reparto en una sola transacción. Si tenía una compensación antigua (sin reparto) la sustituye en el mismo paso
+    /// (contra-asiento más asiento nuevo si era de un trimestre cerrado). Si ya está compensada con la pantalla, hay que deshacerla antes.
+    /// </summary>
+    public async Task<Resultado<string>> CompensarAsync(int idRegistro, IReadOnlyList<LineaCruce> reparto, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(reparto);
+        var d = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
+        if (d is null) return Fallo("Compensacion.NoExiste", $"No encuentro la factura de compra {idRegistro}.", null, "Se ha borrado mientras tenías la pantalla abierta.",
+            "Pulsa «Refrescar».");
+        var base410 = await Base410Async(d);
+        if (!base410.EsCorrecto) return Resultado<string>.Fallo(base410.Errores);
+        if (base410.Valor is not { } b)
+            return Fallo("Compensacion.NoExportada", $"La {Minuscula(d.Rotulo)} no está exportada o su proveedor no es una plataforma.", d.Rotulo,
+                "Solo se compensan las facturas de comisión contabilizadas de un acreedor de una regla de venta.", "Expórtala en Compras › Facturas de compra y vuelve a esta pantalla.");
+        var lineas = reparto.Where(l => l.Importe != 0m).GroupBy(l => l.IdFactura).Select(g => new LineaCruce(g.Key, g.Sum(x => x.Importe))).ToList();
+        if (lineas.Count == 0)
+            return Fallo("Compensacion.SinReparto", $"La {Minuscula(d.Rotulo)} no tiene ninguna factura de venta en su cruce.", d.Rotulo,
+                "El asiento lleva un apunte de la 430 por cada factura de venta que compensa.", "Añade al cruce sus facturas de venta (menú contextual de la lista de la derecha).");
+        if (lineas.Any(l => Math.Sign(l.Importe) != Math.Sign(b.Importe)))
+            return Fallo("Compensacion.Signo", $"El cruce de la {Minuscula(d.Rotulo)} tiene importes de signo contrario al de la factura ({Imp(b.Importe)}).", d.Rotulo,
+                "Una comisión se compensa con importes positivos y un abono, con negativos.", "Corrige los importes del cruce.");
+        var repartido = lineas.Sum(l => l.Importe);
+        if (Math.Abs(repartido) > Math.Abs(b.Importe))
+            return Fallo("Compensacion.Excede", $"El cruce de la {Minuscula(d.Rotulo)} reparte {Imp(repartido)} y la factura llevó {Imp(b.Importe)} a la {b.Cuenta}.", d.Rotulo,
+                $"No se puede compensar más de lo que la factura dejó en la 410: sobran {Imp(Math.Abs(repartido) - Math.Abs(b.Importe))}.", "Baja los importes del cruce.");
+
         var ctx = d.Contexto;
-        var plataforma = await bd.EjecutarAsync(s => PlataformaAsync(s, ctx.IdSociedad, idProveedor));
-        if (plataforma is not { } p) return Resultado<Deseada?>.Correcto(null);
+        var plataforma = await bd.EjecutarAsync(s => PlataformaAsync(s, ctx.IdSociedad, d.IdProveedor ?? 0));
+        if (plataforma is not { } p) return Fallo("Compensacion.NoPlataforma", $"El proveedor de la {Minuscula(d.Rotulo)} ya no es una plataforma.", d.Rotulo,
+            "No es el acreedor de ninguna regla de venta activa.", "Revisa la regla de venta en Ventas › Ventas por facturar.");
+        var cuenta = await bd.EjecutarAsync(s => Cuenta430Async(s, ctx, p.IdCliente));
+        if (cuenta is not { } c430)
+            return Fallo("Compensacion.SinCuentaCliente", $"No he podido compensar la comisión de {p.Nombre}: su cliente no tiene cuenta 430 en {ctx.Ejercicio}.", d.Rotulo,
+                "La compensación lleva la 410 de la factura contra la 430 del cliente de la regla de venta.",
+                $"Abre la ficha del tercero {p.Nombre} en Terceros, dale su cuenta de cliente y vuelve a compensar.");
+        var numeros = await bd.EjecutarAsync(async s =>
+        {
+            var n = new Dictionary<int, string>();
+            foreach (var l in lineas)
+            {
+                var f = await s.ConsultarPrimeroAsync(FacturasVenta + " AND f.IdFactura = ?",
+                    x => (Id: x.Entero("IdFactura"), Numero: (x.Texto("Prefijo") ?? "").Trim() + (x.Texto("NumeroFactura") ?? "").Trim()), ctx.IdSociedad, c430.Identidad, ctx.IdSociedadEjercicio, l.IdFactura);
+                if (f.Id > 0) n[l.IdFactura] = f.Numero;
+            }
+            return n;
+        });
+        if (lineas.FirstOrDefault(l => !numeros.ContainsKey(l.IdFactura)) is { } ajena)
+            return Fallo("Compensacion.VentaAjena", $"La factura de venta {ajena.IdFactura} no es de {p.Nombre} en {ctx.Ejercicio}.", d.Rotulo,
+                $"Solo se compensan facturas de venta validadas del ejercicio cuyo cliente lleva la {c430.Codigo}.", "Pulsa «Refrescar» y vuelve a preparar el cruce.");
 
-        var asiento = await motor.ObtenerAsync(idAsiento);
-        if (asiento is null) return Resultado<Deseada?>.Correcto(null);
-        // La cuenta del proveedor es la de la factura; si el asiento (del ERP) no la lleva, la 40/41 del asiento.
-        var apuntes = asiento.Apuntes.Where(a => a.CodigoCuenta == d.Cuenta).ToList();
-        if (apuntes.Count == 0) apuntes = asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("40", StringComparison.Ordinal) || a.CodigoCuenta.StartsWith("41", StringComparison.Ordinal)).ToList();
-        var cuentasProveedor = apuntes.Select(a => a.CodigoCuenta).Distinct().ToList();
-        if (cuentasProveedor.Count != 1)
-            return Resultado<Deseada?>.Fallo(new Error("Compensacion.SinCuentaProveedor",
-                $"No sé qué cuenta de proveedor compensar en el asiento {idAsiento} de la {d.Rotulo.ToLowerInvariant()}.", d.Rotulo,
-                cuentasProveedor.Count == 0 ? "El asiento no tiene ningún apunte a una cuenta 400 o 410." : $"El asiento tiene apuntes a {string.Join(" y ", cuentasProveedor)}.",
-                "Revisa la cuenta del proveedor en la factura y vuelve a exportarla."));
-        var importe = apuntes.Sum(a => a.Haber.Valor - a.Debe.Valor);
-        if (importe == 0m) return Resultado<Deseada?>.Correcto(null);
+        var (_, actuales) = await LoteVigenteAsync(ctx, idRegistro);
+        var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
+        if (vigente is not null && (await bd.EjecutarAsync(s => RepartoAsync(s, idRegistro))).Count > 0)
+            return Fallo("Compensacion.YaCompensada", $"La {Minuscula(d.Rotulo)} ya está compensada (asiento {vigente.IdAsiento}).", d.Rotulo,
+                "Cada factura de comisión tiene un solo asiento de compensación.", "Deshaz antes su compensación y vuelve a prepararla.");
 
-        var cuentaCliente = await bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-            "SELECT TOP 1 cc.Codigo FROM CuentasClientesSociedad AS x INNER JOIN CuentasContables AS cc ON cc.IdIdentidadContable = x.IdIdentidadContable " +
-            "WHERE x.IdCliente = ? AND x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND cc.IdSociedadEjercicio = ?",
-            f => f.Texto("Codigo"), p.IdCliente, ctx.IdSociedad, ctx.IdSociedadEjercicio));
-        if (string.IsNullOrWhiteSpace(cuentaCliente))
-            return Resultado<Deseada?>.Fallo(new Error("Compensacion.SinCuentaCliente",
-                $"No he podido compensar la comisión de {p.Nombre}: su cliente no tiene cuenta 430 en {ctx.Ejercicio}.", d.Rotulo,
-                "La compensación lleva la 410 de la factura contra la 430 del mismo tercero.",
-                $"Abre la ficha del tercero {p.Nombre} en Terceros, dale su cuenta de cliente y pulsa «Compensar» en el aviso de Inicio."));
-
-        var config = await bd.EjecutarAsync(s => ContabilizadorCompras.ConfiguracionAsync(s, ctx.IdSociedadEjercicio));
-        var activo = TrimestreContable.Activo(config?.TrimestreActivo, ctx.Ejercicio, _reloj.Ahora.Date);
-        var fecha = TrimestreContable.FechaAsiento(asiento.FechaContable, ctx.Ejercicio, activo);
-        var numero = string.IsNullOrWhiteSpace(d.Numero) ? null : d.Numero.Trim();
-        var concepto = $"Compensación comisión {p.Nombre}" + (numero is null ? "" : $" fra. {numero}");
-        return Resultado<Deseada?>.Correcto(new Deseada(cuentasProveedor[0], cuentaCliente.Trim(), importe, fecha, concepto, numero));
+        var fecha = await FechaAsync(ctx, b.FechaAsiento);
+        var concepto = Recortar($"Compensación comisión {p.Nombre}" + (d.Numero is null ? "" : $" fra. {d.Numero}"));
+        var asiento = new Asiento(ctx, fecha, concepto) { IdPlantilla = await IdPlantillaAsync(ctx) };
+        var debe = repartido > 0m ? Apunte.AlDebe(b.Cuenta, repartido, concepto) : Apunte.AlHaber(b.Cuenta, -repartido, concepto);
+        debe.NumeroDocumento = d.Numero;
+        asiento.Apuntes.Add(debe);
+        foreach (var l in lineas)
+        {
+            var texto = Recortar($"{concepto} · fra. venta {numeros[l.IdFactura]}");
+            var x = l.Importe > 0m ? Apunte.AlHaber(c430.Codigo, l.Importe, texto) : Apunte.AlDebe(c430.Codigo, -l.Importe, texto);
+            x.NumeroDocumento = numeros[l.IdFactura];
+            asiento.Apuntes.Add(x);
+        }
+        var r = await AplicarAsync(d, asiento, actor, async s =>
+        {
+            await s.EjecutarAsync("DELETE FROM RepartosComision WHERE IdRegistro = ?", idRegistro);
+            foreach (var l in lineas)
+                await s.EjecutarAsync("INSERT INTO RepartosComision (IdRegistro, IdFactura, Importe, Importe410) VALUES (?, ?, ?, ?)", idRegistro, l.IdFactura, l.Importe, b.Importe);
+        });
+        if (!r.EsCorrecto) return Resultado<string>.Fallo(r.Errores);
+        return Resultado<string>.Correcto($"He compensado la {Minuscula(d.Rotulo)} con el asiento {r.Valor} ({Imp(repartido)} contra {lineas.Count} " +
+            $"{(lineas.Count == 1 ? "factura de venta" : "facturas de venta")})" + (vigente is not null ? $"; sustituye a su compensación antigua (asiento {vigente.IdAsiento}), que no llevaba las facturas de venta." : "."));
     }
 
-    private async Task<Resultado<string>> AplicarAsync(DatosFactura d, Deseada? deseada, Actor actor)
+    /// <summary>«Deshacer la compensación»: borra su asiento y su reparto (contra-asiento si el asiento es de un trimestre cerrado).</summary>
+    public async Task<Resultado<string>> DeshacerAsync(int idRegistro, Actor actor)
+    {
+        var d = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
+        if (d is null) return Resultado<string>.Correcto("");
+        var r = await QuitarAsync(d, actor, $"Deshacer la compensación de la {Minuscula(d.Rotulo)}");
+        if (!r.EsCorrecto) return r;
+        return Resultado<string>.Correcto(r.Valor.Length == 0 ? $"La {Minuscula(d.Rotulo)} no estaba compensada." : r.Valor);
+    }
+
+    /// <summary>
+    /// Tras exportar, re-exportar o deshacer la exportación de una factura de compra (compras/factura-compra/contabilizacion): la exportación ya no
+    /// compensa; si la factura tenía compensación y ya no está exportada, o su 410 cambia de cuenta o de importe, se quitan su asiento y su reparto
+    /// (contra-asiento si es de un trimestre cerrado) y vuelve a quedar pendiente en la pantalla. Devuelve un texto para el operador (vacío si no cambia nada).
+    /// </summary>
+    public async Task<Resultado<string>> RevisarTrasExportacionAsync(int idRegistro, Actor actor)
+    {
+        var d = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
+        if (d is null) return Resultado<string>.Correcto("");
+        var (_, actuales) = await LoteVigenteAsync(d.Contexto, idRegistro);
+        var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
+        var reparto = await bd.EjecutarAsync(s => s.ConsultarAsync("SELECT Importe410 FROM RepartosComision WHERE IdRegistro = ?", f => f.DecimalNulo("Importe410"), idRegistro));
+        if (vigente is null && reparto.Count == 0) return Resultado<string>.Correcto("");
+        var base410 = await Base410Async(d);
+        if (base410.EsCorrecto && base410.Valor is { } b && vigente is not null)
+        {
+            // La compensación sigue valiendo si la 410 es la misma y por el mismo importe que cuando se compensó.
+            var cuenta410 = vigente.Apuntes.Where(a => a.CodigoCuenta.StartsWith("40", StringComparison.Ordinal) || a.CodigoCuenta.StartsWith("41", StringComparison.Ordinal))
+                .Select(a => a.CodigoCuenta).Distinct().ToList();
+            var importeAntes = reparto.Count > 0 ? reparto[0] : vigente.Apuntes.Where(a => cuenta410.Contains(a.CodigoCuenta)).Sum(a => a.Debe.Valor - a.Haber.Valor);
+            if (cuenta410.Count == 1 && cuenta410[0] == b.Cuenta && importeAntes == b.Importe) return Resultado<string>.Correcto("");
+        }
+        var r = await QuitarAsync(d, actor, $"Quitar la compensación de la {Minuscula(d.Rotulo)}");
+        if (!r.EsCorrecto) return r;
+        return Resultado<string>.Correcto(r.Valor.Length == 0 ? "" : r.Valor + " Vuelve a compensarla en Ventas › Compensar comisiones.");
+    }
+
+    private async Task<Resultado<string>> QuitarAsync(DatosFactura d, Actor actor, string motivo)
     {
         var ctx = d.Contexto;
         var (generacion, actuales) = await LoteVigenteAsync(ctx, d.IdRegistro);
         var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
-        if (deseada is null && vigente is null) return Resultado<string>.Correcto("");
-        if (deseada is not null && vigente is not null && Igual(vigente, deseada)) return Resultado<string>.Correcto("");
-        if (deseada is null && actuales.All(a => !Cerrado(a, ctx) && !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal)))
+        Func<ISesionDatos, IReadOnlyList<int>, Task<Resultado>> borrarReparto = async (s, _) =>
         {
-            // Sin nada de un trimestre cerrado que anular: se borra el lote.
-            var borrado = await motor.EliminarLoteAsync(ctx, Lote(d.IdRegistro, generacion), actor, $"Quitar la compensación de la {d.Rotulo.ToLowerInvariant()}");
-            return borrado.EsCorrecto ? Resultado<string>.Correcto("He quitado su compensación con la 430.") : Resultado<string>.Fallo(borrado.Errores);
+            await s.EjecutarAsync("DELETE FROM RepartosComision WHERE IdRegistro = ?", d.IdRegistro);
+            return Resultado.Correcto();
+        };
+        if (vigente is null)
+        {
+            await bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM RepartosComision WHERE IdRegistro = ?", d.IdRegistro));
+            return Resultado<string>.Correcto("");
         }
-
-        Asiento? nuevo = null;
-        if (deseada is not null)
+        if (actuales.All(a => !Cerrado(a, ctx) && !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal)))
         {
-            var construido = await ConstruirAsync(ctx, deseada);
-            if (!construido.EsCorrecto) return Resultado<string>.Fallo(construido.Errores);
-            nuevo = construido.Valor;
+            var borrado = await motor.EliminarLoteAsync(ctx, Lote(d.IdRegistro, generacion), actor, motivo, new TrabajoLote(Despues: borrarReparto));
+            return borrado.EsCorrecto ? Resultado<string>.Correcto($"He borrado su asiento de compensación {vigente.IdAsiento}.") : Resultado<string>.Fallo(borrado.Errores);
         }
         var asientos = new List<Asiento>();
-        var cerrado = actuales.Any(a => Cerrado(a, ctx));
-        if (cerrado)
+        if (actuales.Any(a => Cerrado(a, ctx)))
         {
-            // El lote vigente tiene un asiento de un trimestre cerrado: no se toca; el siguiente lleva el contra-asiento de su compensación.
+            generacion++;
+            asientos.Add(Contra(vigente, ctx));
+        }
+        else asientos.AddRange(actuales.Where(a => a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal)).Select(Copia));
+        var r = await motor.ReemplazarLoteAsync(ctx, Lote(d.IdRegistro, generacion), asientos, actor, motivo, new TrabajoLote(Despues: borrarReparto));
+        if (!r.EsCorrecto) return Resultado<string>.Fallo(r.Errores);
+        return Resultado<string>.Correcto(Cerrado(vigente, ctx)
+            ? $"Su asiento de compensación {vigente.IdAsiento} es de un trimestre cerrado: queda como estaba y lo he anulado con el contra-asiento {r.Valor[^1]}."
+            : $"He borrado su asiento de compensación {vigente.IdAsiento}.");
+    }
+
+    /// <summary>
+    /// Graba el asiento nuevo en el lote de la factura: sustituye al vigente si no es de un trimestre cerrado (conservando las anulaciones del lote);
+    /// si lo es, el lote siguiente lleva su contra-asiento y el nuevo. <paramref name="despues"/> corre en la misma transacción. Devuelve el asiento nuevo.
+    /// </summary>
+    private async Task<Resultado<int>> AplicarAsync(DatosFactura d, Asiento nuevo, Actor actor, Func<ISesionDatos, Task> despues)
+    {
+        var ctx = d.Contexto;
+        var (generacion, actuales) = await LoteVigenteAsync(ctx, d.IdRegistro);
+        var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
+        var asientos = new List<Asiento>();
+        if (actuales.Any(a => Cerrado(a, ctx)))
+        {
             generacion++;
             if (vigente is not null) asientos.Add(Contra(vigente, ctx));
         }
         else asientos.AddRange(actuales.Where(a => a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal)).Select(Copia));
-        if (nuevo is not null) asientos.Add(nuevo);
-        var motivo = $"Compensar la comisión de la {d.Rotulo.ToLowerInvariant()}";
-        var r = await motor.ReemplazarLoteAsync(ctx, Lote(d.IdRegistro, generacion), asientos, actor, motivo);
-        if (!r.EsCorrecto) return Resultado<string>.Fallo(r.Errores);
-        return Resultado<string>.Correcto(deseada is null
-            ? $"He anulado su compensación con la 430 con el asiento {r.Valor[^1]}."
-            : $"He compensado su 410 contra la {deseada.CuentaCliente} con el asiento {r.Valor[^1]} ({deseada.Importe.ToString("N2", Es)} €).");
+        asientos.Add(nuevo);
+        var r = await motor.ReemplazarLoteAsync(ctx, Lote(d.IdRegistro, generacion), asientos, actor, $"Compensar la comisión de la {Minuscula(d.Rotulo)}",
+            new TrabajoLote(Despues: async (s, _) => { await despues(s); return Resultado.Correcto(); }));
+        return r.EsCorrecto ? Resultado<int>.Correcto(r.Valor[^1]) : Resultado<int>.Fallo(r.Errores);
     }
 
-    private async Task<Resultado<Asiento>> ConstruirAsync(ContextoSociedadEjercicio ctx, Deseada d)
+    /// <summary>Lo que el asiento de la factura llevó a la 410; null si no está exportada o no es de una plataforma; error si no se sabe qué cuenta compensar.</summary>
+    private async Task<Resultado<Base410?>> Base410Async(DatosFactura d)
     {
-        var plantilla = await new ServicioPlantillasAsiento(bd).DeProcesoAsync(PlantillaCompensacionComision.ClaveProceso, ctx.IdSociedad)
-            ?? PlantillaCompensacionComision.Predeterminada;
-        var registro = new RegistroProceso("1", d.Fecha, new Dictionary<string, object?>
-        {
-            ["CuentaProveedor"] = d.CuentaProveedor,
-            ["CuentaCliente"] = d.CuentaCliente,
-            ["Importe"] = d.Importe,
-            ["Concepto"] = d.Concepto,
-        });
-        var propuesta = MotorPlantillas.Proponer(plantilla, new OrigenProceso(PlantillaCompensacionComision.ClaveProceso, [registro]), null,
-            new EntornoSociedad(ctx, Centros: await bd.EjecutarAsync(s => ServicioPlantillasAsiento.CentrosAsync(s, ctx.IdSociedad))), d.Fecha);
-        if (!propuesta.EsCorrecto) return Resultado<Asiento>.Fallo(propuesta.Errores);
-        if (propuesta.Valor.Asientos.Count != 1)
-            return Resultado<Asiento>.Fallo(new Error("Compensacion.PlantillaNoValida",
-                $"La plantilla «{plantilla.Nombre}» genera {propuesta.Valor.Asientos.Count} asientos para una factura.", null,
-                "Cada factura de comisión se compensa con un único asiento.", "Corrige la plantilla para que tenga un solo número de asiento."));
-        var p = propuesta.Valor.Asientos[0];
-        var asiento = new Asiento(ctx, p.Fecha, p.Descripcion) { IdPlantilla = plantilla.IdPlantilla > 0 ? plantilla.IdPlantilla : null };
-        foreach (var x in p.Apuntes)
-        {
-            var apunte = x.AlDebe ? Apunte.AlDebe(x.Cuenta, x.Importe, x.Concepto) : Apunte.AlHaber(x.Cuenta, x.Importe, x.Concepto);
-            apunte.NumeroDocumento = x.Documento ?? d.Documento;
-            asiento.Apuntes.Add(apunte);
-        }
-        return Resultado<Asiento>.Correcto(asiento);
+        if (d.IdProveedor is not int idProveedor) return Resultado<Base410?>.Correcto(null);
+        var estado = await bd.EjecutarAsync(s => ContabilizadorCompras.EstadoAsync(s, d.IdRegistro));
+        if (estado.IdAsiento is not int idAsiento) return Resultado<Base410?>.Correcto(null);
+        var ctx = d.Contexto;
+        if (await bd.EjecutarAsync(s => PlataformaAsync(s, ctx.IdSociedad, idProveedor)) is null) return Resultado<Base410?>.Correcto(null);
+        var asiento = await motor.ObtenerAsync(idAsiento);
+        if (asiento is null) return Resultado<Base410?>.Correcto(null);
+        // La cuenta del proveedor es la de la factura; si el asiento (del ERP) no la lleva, la 40/41 del asiento.
+        var apuntes = asiento.Apuntes.Where(a => a.CodigoCuenta == d.Cuenta).ToList();
+        if (apuntes.Count == 0) apuntes = asiento.Apuntes.Where(a => a.CodigoCuenta.StartsWith("40", StringComparison.Ordinal) || a.CodigoCuenta.StartsWith("41", StringComparison.Ordinal)).ToList();
+        var cuentas = apuntes.Select(a => a.CodigoCuenta).Distinct().ToList();
+        if (cuentas.Count != 1)
+            return Resultado<Base410?>.Fallo(new Error("Compensacion.SinCuentaProveedor",
+                $"No sé qué cuenta de proveedor compensar en el asiento {idAsiento} de la {Minuscula(d.Rotulo)}.", d.Rotulo,
+                cuentas.Count == 0 ? "El asiento no tiene ningún apunte a una cuenta 400 o 410." : $"El asiento tiene apuntes a {string.Join(" y ", cuentas)}.",
+                "Revisa la cuenta del proveedor en la factura y vuelve a exportarla."));
+        var importe = apuntes.Sum(a => a.Haber.Valor - a.Debe.Valor);
+        return importe == 0m ? Resultado<Base410?>.Correcto(null) : Resultado<Base410?>.Correcto(new Base410(cuentas[0], importe, idAsiento, asiento.FechaContable));
     }
 
-    /// <summary>La compensación vigente ya es la que toca (mismas cuentas e importes; la fecha no cuenta).</summary>
-    private static bool Igual(Asiento a, Deseada d)
+    /// <summary>Fecha del asiento de compensación: la del asiento de la factura, o el día 1 del trimestre activo si es anterior.</summary>
+    private async Task<DateTime> FechaAsync(ContextoSociedadEjercicio ctx, DateTime fechaFactura)
     {
-        var debe = a.Apuntes.Where(x => x.CodigoCuenta == d.CuentaProveedor).Sum(x => x.Debe.Valor - x.Haber.Valor);
-        var haber = a.Apuntes.Where(x => x.CodigoCuenta == d.CuentaCliente).Sum(x => x.Haber.Valor - x.Debe.Valor);
-        return a.Apuntes.All(x => x.CodigoCuenta == d.CuentaProveedor || x.CodigoCuenta == d.CuentaCliente) && debe == d.Importe && haber == d.Importe;
+        var config = await bd.EjecutarAsync(s => ContabilizadorCompras.ConfiguracionAsync(s, ctx.IdSociedadEjercicio));
+        return TrimestreContable.FechaAsiento(fechaFactura, ctx.Ejercicio, TrimestreContable.Activo(config?.TrimestreActivo, ctx.Ejercicio, _reloj.Ahora.Date));
     }
+
+    private async Task<int?> IdPlantillaAsync(ContextoSociedadEjercicio ctx) =>
+        await new ServicioPlantillasAsiento(bd).DeProcesoAsync(PlantillaCompensacionComision.ClaveProceso, ctx.IdSociedad) is { IdPlantilla: > 0 } p ? p.IdPlantilla : null;
 
     private bool Cerrado(Asiento a, ContextoSociedadEjercicio ctx) =>
         a.FechaContable < TrimestreContable.Inicio(ctx.Ejercicio, TrimestreActivo(ctx));
@@ -275,6 +536,10 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
     }
 
     private static string Recortar(string texto) => texto.Length <= ReglasAsiento.LongitudDescripcion ? texto : texto[..ReglasAsiento.LongitudDescripcion];
+    private static string Imp(decimal v) => v.ToString("N2", Es) + " €";
+
+    private static Resultado<string> Fallo(string codigo, string mensaje, string? registro, string? causa, string accion) =>
+        Resultado<string>.Fallo(new Error(codigo, mensaje, registro, causa, accion));
 
     /// <summary>Generación vigente del lote de compensación de la factura (la más alta que tiene asientos) y sus asientos, en orden.</summary>
     private async Task<(int Generacion, IReadOnlyList<Asiento> Asientos)> LoteVigenteAsync(ContextoSociedadEjercicio ctx, int idRegistro)
@@ -300,66 +565,64 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
     private static async Task<DatosFactura?> LeerFacturaAsync(ISesionDatos s, int idRegistro)
     {
         var f = await s.ConsultarPrimeroAsync(
-            "SELECT fc.IdSociedadEjercicio, fc.IdProveedor, fc.CuentaContableProveedor, fc.NumeroFactura, se.IdSociedad, se.Ejercicio " +
+            "SELECT fc.IdSociedadEjercicio, fc.IdProveedor, fc.CuentaContableProveedor, fc.NumeroFactura, fc.Fecha, se.IdSociedad, se.Ejercicio " +
             "FROM FacturasCompra AS fc INNER JOIN SociedadesEjercicios AS se ON se.IdSociedadEjercicio = fc.IdSociedadEjercicio WHERE fc.IdRegistro = ?",
             x => (IdSe: x.Entero("IdSociedadEjercicio"), Prov: x.EnteroNulo("IdProveedor"), Cuenta: x.Texto("CuentaContableProveedor"), Numero: x.Texto("NumeroFactura"),
-                Sociedad: x.Texto("IdSociedad") ?? "", Ejercicio: x.Texto("Ejercicio")), idRegistro);
+                Fecha: x.FechaNula("Fecha"), Sociedad: x.Texto("IdSociedad") ?? "", Ejercicio: x.Texto("Ejercicio")), idRegistro);
         if (f.IdSe == 0 || !int.TryParse(f.Ejercicio, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ejercicio)) return null;
         var numero = string.IsNullOrWhiteSpace(f.Numero) ? null : f.Numero.Trim();
-        return new DatosFactura(idRegistro, new ContextoSociedadEjercicio(f.Sociedad, f.IdSe, ejercicio), f.Prov, f.Cuenta?.Trim(), numero,
+        return new DatosFactura(idRegistro, new ContextoSociedadEjercicio(f.Sociedad, f.IdSe, ejercicio), f.Prov, f.Cuenta?.Trim(), numero, f.Fecha,
             numero is null ? $"Factura de compra {idRegistro}" : $"Factura de compra {numero}");
+    }
+
+    /// <summary>«Factura de compra X» → «factura de compra X», sin tocar el número.</summary>
+    private static string Minuscula(string rotulo) => rotulo.Length == 0 ? rotulo : char.ToLowerInvariant(rotulo[0]) + rotulo[1..];
+
+    // ---------- varias a la vez ----------
+
+    /// <summary>«Compensar las propuestas»: compensa cada cruce, uno por uno; un fallo no para los demás.</summary>
+    public async Task<ResultadoCompensaciones> CompensarVariasAsync(IReadOnlyList<PropuestaCruce> propuestas, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(propuestas);
+        int hechas = 0;
+        decimal total = 0m;
+        var problemas = new List<string>();
+        foreach (var p in propuestas)
+        {
+            var r = await CompensarAsync(p.IdRegistro, p.Lineas, actor);
+            if (r.EsCorrecto) { hechas++; total += p.Repartido; }
+            else problemas.AddRange(r.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje));
+        }
+        return new ResultadoCompensaciones(hechas, total, problemas);
     }
 
     // ---------- pendientes (aviso de Inicio) ----------
 
     /// <summary>
-    /// Facturas de comisión de plataformas del ejercicio exportadas (por ProContaVF o en el ERP) sin compensación vigente, con lo que llevaron a
-    /// la 410 (facturacion/reservas/compensacion-comision, propietario 2026-11-16: el ejercicio de trabajo; 2025 lo cubre el asiento anual del ERP).
+    /// Facturas de comisión de plataformas del ejercicio exportadas (por ProContaVF o en el ERP) sin compensación vigente o con una compensación antigua
+    /// (sin reparto entre sus facturas de venta), con lo que llevaron a la 410 (facturacion/reservas/compensacion-comision, propietario 2026-11-16: el
+    /// ejercicio de trabajo; 2025 lo cubre el asiento anual del ERP). Las que no se pueden compensar salen con importe 0.
     /// </summary>
     public async Task<IReadOnlyList<ComisionPendiente>> PendientesAsync(string idSociedad, int idSociedadEjercicio)
     {
         var (plataformas, facturas) = await bd.EjecutarAsync(async s =>
         {
             var p = await PlataformasAsync(s, idSociedad);
-            if (p.Count == 0) return (p, (IReadOnlyList<(int Id, int Prov, string? Numero, DateTime? Fecha)>)[]);
+            if (p.Count == 0) return (p, (IReadOnlyList<(int Id, int Prov)>)[]);
             var lista = await s.ConsultarAsync(
-                "SELECT IdRegistro, IdProveedor, NumeroFactura, Fecha FROM FacturasCompra WHERE IdSociedadEjercicio = ? AND IdProveedor IN (" +
+                "SELECT IdRegistro, IdProveedor FROM FacturasCompra WHERE IdSociedadEjercicio = ? AND IdProveedor IN (" +
                 string.Join(",", p.Keys.Select(k => k.ToString(CultureInfo.InvariantCulture))) + ") AND (Duplicada = False OR Duplicada IS NULL) ORDER BY Fecha, IdRegistro",
-                x => (Id: x.Entero("IdRegistro"), Prov: x.Entero("IdProveedor"), Numero: x.Texto("NumeroFactura"), Fecha: x.FechaNula("Fecha")), idSociedadEjercicio);
+                x => (Id: x.Entero("IdRegistro"), Prov: x.Entero("IdProveedor")), idSociedadEjercicio);
             return (p, lista);
         });
         var r = new List<ComisionPendiente>();
         foreach (var f in facturas)
         {
-            var datos = await bd.EjecutarAsync(s => LeerFacturaAsync(s, f.Id));
-            if (datos is null) continue;
-            var deseada = await DeseadaAsync(datos);
-            var (_, actuales) = await LoteVigenteAsync(datos.Contexto, f.Id);
-            var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
-            if (!deseada.EsCorrecto)
-            {
-                r.Add(new ComisionPendiente(f.Id, plataformas[f.Prov], f.Numero, f.Fecha, 0m));
-                continue;
-            }
-            if (deseada.Valor is { } d && (vigente is null || !Igual(vigente, d)))
-                r.Add(new ComisionPendiente(f.Id, plataformas[f.Prov], f.Numero, f.Fecha, d.Importe));
+            if (await ComisionAsync(f.Id) is not { } c) continue;
+            if (c.Problema is not null) r.Add(new ComisionPendiente(f.Id, plataformas[f.Prov], c.Numero, c.Fecha, 0m));
+            else if (c.Estado is EstadoComision.SinCompensar or EstadoComision.SinFacturaVenta)
+                r.Add(new ComisionPendiente(f.Id, plataformas[f.Prov], c.Numero, c.Fecha, c.Importe, c.Antigua));
         }
         return r;
-    }
-
-    /// <summary>Compensa las facturas de comisión pendientes del ejercicio (botón del aviso de Inicio), una por una: un fallo no para las demás.</summary>
-    public async Task<ResultadoCompensaciones> CompensarPendientesAsync(string idSociedad, int idSociedadEjercicio, Actor actor)
-    {
-        var pendientes = await PendientesAsync(idSociedad, idSociedadEjercicio);
-        int hechas = 0;
-        decimal total = 0m;
-        var problemas = new List<string>();
-        foreach (var p in pendientes)
-        {
-            var r = await SincronizarAsync(p.IdRegistro, actor);
-            if (r.EsCorrecto) { hechas++; total += p.Importe; }
-            else problemas.AddRange(r.Errores.Select(e => e.AccionCorrectora is { } a ? $"{e.Mensaje} {a}" : e.Mensaje));
-        }
-        return new ResultadoCompensaciones(hechas, total, problemas);
     }
 }

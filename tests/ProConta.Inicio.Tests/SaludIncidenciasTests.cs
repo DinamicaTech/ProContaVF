@@ -277,7 +277,7 @@ public sealed class SaludIncidenciasTests
     }
 
     [Fact]
-    public void ComisionesSinCompensar_AvisaPorPlataformaYSuBotonLasCompensa()
+    public void ComisionesSinCompensar_AvisaPorPlataformaYAbreLaPantalla()
     {
         Assert.Empty(RevisionComisionesSinCompensar.Evaluar([]).Elementos);
         var e = Unico(RevisionComisionesSinCompensar.Evaluar(
@@ -290,8 +290,27 @@ public sealed class SaludIncidenciasTests
         Assert.Equal(3, e.Cantidad);
         Assert.Equal(150m, e.Importe);
         Assert.Equal(PantallaSalud.CompensarComisiones, e.Destino.Pantalla);
-        Assert.Contains("Plataforma A: 2 facturas", e.Explicacion, StringComparison.Ordinal);
+        Assert.Equal("Ventas › Compensar comisiones", e.Destino.Nombre);
+        Assert.Equal("3 comisiones sin compensar", e.Titulo);
+        Assert.Contains("Plataforma A: 2 sin compensar", e.Explicacion, StringComparison.Ordinal);
         Assert.Contains("comisiones-sin-compensar", ServicioSalud.Todas.Select(r => r.Clave));
+    }
+
+    [Fact]
+    public void ComisionesSinCompensar_CuentaTambienLasCompensadasSinFacturaDeVenta()
+    {
+        var e = Unico(RevisionComisionesSinCompensar.Evaluar(
+        [
+            new ProConta.Compras.Facturas.ComisionPendiente(1, "Plataforma A", "A-1", new(2026, 1, 25), 66.19m),
+            new ProConta.Compras.Facturas.ComisionPendiente(2, "Plataforma A", "A-2", new(2026, 2, 24), 33.81m, Antigua: true),
+            new ProConta.Compras.Facturas.ComisionPendiente(3, "Plataforma B", "B-1", new(2026, 2, 16), 50m, Antigua: true),
+        ]));
+        Assert.Equal(3, e.Cantidad);
+        Assert.Equal(66.19m, e.Importe);
+        Assert.Equal("1 comisión sin compensar y 2 compensadas sin factura de venta", e.Titulo);
+        Assert.Contains("Plataforma B: 1 sin factura de venta", e.Explicacion, StringComparison.Ordinal);
+        var solo = Unico(RevisionComisionesSinCompensar.Evaluar([new ProConta.Compras.Facturas.ComisionPendiente(2, "Plataforma A", "A-2", new(2026, 2, 24), 33.81m, Antigua: true)]));
+        Assert.Equal("1 comisión compensada sin factura de venta", solo.Titulo);
     }
 
     [Fact]

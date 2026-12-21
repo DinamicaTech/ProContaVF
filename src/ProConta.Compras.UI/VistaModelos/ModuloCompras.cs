@@ -17,6 +17,7 @@ namespace ProConta.Compras.UI.VistaModelos;
 /// <c>PendientesBanco</c>: Facturas pendientes desde el banco (compras/facturas-pendientes-desde-banco).
 /// <c>FacturasCorreo</c>: Facturas en el correo (integraciones/eudora-quickmail).
 /// <c>Activos</c>: el asistente de «¿Es activo?» de la ficha (activos/alta-desde-compra).
+/// <c>Comisiones</c>: Ventas › «Compensar comisiones» (facturacion/reservas/compensacion-comision/pantalla).
 /// </summary>
 public sealed record ServiciosCompras(
     ServicioFacturasCompra Facturas,
@@ -37,7 +38,8 @@ public sealed record ServiciosCompras(
     ProConta.Compras.Recurrentes.ServicioFacturasRecurrentes? Recurrentes = null,
     AccesosPendientesBanco? PendientesBanco = null,
     AccesosFacturasCorreo? FacturasCorreo = null,
-    ProConta.Activos.Gestion.ServicioActivos? Activos = null);
+    ProConta.Activos.Gestion.ServicioActivos? Activos = null,
+    AccesosCompensacionComisiones? Comisiones = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
 public interface IDialogosCompras : IDialogosBase
@@ -138,6 +140,7 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
     private FacturasRecibidasVM? _recibidas;
     private PendientesBancoVM? _pendientesBanco;
     private FacturasEnElCorreoVM? _facturasCorreo;
+    private CompensacionComisionesVM? _comisiones;
 
     internal ServiciosCompras Servicios => servicios;
     internal IDialogosCompras Dialogos => dialogos;
@@ -226,6 +229,33 @@ public sealed class ModuloCompras(ServiciosCompras servicios, IAnfitrionPestanas
         _facturasCorreo = new FacturasEnElCorreoVM(this, accesos);
         anfitrion.Abrir(_facturasCorreo);
         _ = _facturasCorreo.IniciarAsync();
+    }
+
+    /// <summary>
+    /// Abre (o activa y vuelve a leer) Ventas › «Compensar comisiones» (facturacion/reservas/compensacion-comision/pantalla): desde el menú Ventas y el
+    /// aviso «Comisiones sin compensar» de Inicio. Sin el servicio, avisa.
+    /// </summary>
+    public void AbrirCompensacionComisiones()
+    {
+        if (_comisiones is not null)
+        {
+            anfitrion.Activar(_comisiones);
+            _ = _comisiones.CargarAsync();
+            return;
+        }
+        if (servicios.Comisiones is not { } accesos)
+        {
+            anfitrion.Avisar("Compensar comisiones no está disponible en este puesto.");
+            return;
+        }
+        _comisiones = new CompensacionComisionesVM(this, accesos);
+        anfitrion.Abrir(_comisiones);
+        _ = _comisiones.CargarAsync();
+    }
+
+    internal void Cerrada(CompensacionComisionesVM pestana)
+    {
+        if (ReferenceEquals(pestana, _comisiones)) _comisiones = null;
     }
 
     /// <summary>Si se puede abrir Facturas en el correo (hay servicio).</summary>

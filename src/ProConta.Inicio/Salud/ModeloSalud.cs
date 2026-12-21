@@ -15,7 +15,7 @@ public enum PantallaSalud { Ninguna, VentasPorFacturar, Ejercicios, LineasN43, B
     Amortizacion,
     /// <summary>Contabilidad › Procesos contables › Fin de ejercicio › Céntimos residuales (contabilidad/procesos/centimos-residuales).</summary>
     CentimosResiduales,
-    /// <summary>No abre una pantalla: compensa las comisiones de las plataformas pendientes (facturacion/reservas/compensacion-comision).</summary>
+    /// <summary>Ventas › Compensar comisiones (facturacion/reservas/compensacion-comision/pantalla).</summary>
     CompensarComisiones,
     /// <summary>Contabilidad › Modelos tributarios, en el periodo del destino (contabilidad/modelos-tributarios).</summary>
     ModelosTributarios,
