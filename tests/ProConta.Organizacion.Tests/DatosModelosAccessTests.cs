@@ -122,7 +122,7 @@ public sealed class DatosModelosAccessTests : IDisposable
             await s.EjecutarAsync("INSERT INTO ImportacionesNomina (IdSociedadEjercicio, NombreFichero, Huella, Origen, TipoPaga, FechaNomina, Estado, FechaHoraImportacion) " +
                 "VALUES (9000, 'n.xlsx', 'h1', 'FICHERO', 'MENSUAL', ?, 'IMPORTADA', ?)", new DateTime(2024, 12, 31), new DateTime(2024, 12, 31));
             var importacion = await s.UltimoIdAsync();
-            await s.EjecutarAsync("INSERT INTO Nominas (IdImportacionNomina, Ordinal, IdEmpleado, NombreOrigen, TipoPaga, FechaNomina) VALUES (?, 1, ?, 'Persona sintética', 'MENSUAL', ?)",
+            return await s.EjecutarAsync("INSERT INTO Nominas (IdImportacionNomina, Ordinal, IdEmpleado, NombreOrigen, TipoPaga, FechaNomina) VALUES (?, 1, ?, 'Persona sintética', 'MENSUAL', ?)",
                 importacion, empleado, new DateTime(2024, 12, 31));
         });
         Assert.Single(await p.ListarAsync(_ctx));
