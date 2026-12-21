@@ -87,7 +87,7 @@ Pasado a seis borradores el 2026-12-17 (propietario): `datos-comunes-modelos` (t
 Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema 73). Va después del arranque, antes de presentar cada modelo: el 390 y los informativos 190, 180 y 347 en enero de 2027, el 202 en abril y el 200 en julio. Todo se rellena en Configuración › Parámetros y tablas (salvo donde se indica). Si falta un dato obligatorio, el modelo no se genera y dice qué ficha completar.
 
 *Para todos los modelos*
-- [ ] Empresas: teléfono y CNAE.
+- [x] Empresas: teléfono y CNAE (hecho 2026-12-21, ver datos-comunes-modelos).
 
 *390*
 - [ ] Actividades: clave del 390, epígrafe IAE y CNAE de cada actividad. En 2025 la gestoría declaró A01 (epígrafe 8612, locales) y A03 (epígrafe 845). Revisarlo cuando la actividad General esté bien migrada.
