@@ -213,7 +213,7 @@
                             <ColumnDefinition Width="90" /><ColumnDefinition Width="*" />
                           </Grid.ColumnDefinitions>
                           <TextBlock Text="{Binding Emision}" FontWeight="SemiBold" />
-                          <TextBlock Grid.Column="1" Style="{StaticResource Texto.Apagado}"><Run Text="periodo " /><Run Text="{Binding Periodo, Mode=OneWay}" Foreground="{StaticResource Pincel.Texto}" /></TextBlock>
+                          <TextBlock Grid.Column="1" Style="{StaticResource Texto.Apagado}"><Run Text="periodo " /><Run Text="{Binding Periodo, Mode=OneWay}" Foreground="{StaticResource Pincel.Tinta}" /></TextBlock>
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
