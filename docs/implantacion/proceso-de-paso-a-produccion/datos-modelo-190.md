@@ -15,6 +15,7 @@ Estado (2026-12-21): el propietario ha rellenado los datos de los empleados y su
 - 2026-12-21 12:40 · El administrador va en la clave E con la subclave 04: la sociedad factura más de 100.000 € y el administrador cotiza como autónomo, y 04 es «el resto» en el diseño de registro del 190 de 2026 (la etiqueta del programa decía lo contrario y se corrige en modelo-190).
 - 2026-12-21 12:46 · Marta, socia al 50 % y autónoma societaria que cobra nómina sin ser administradora, va en la clave A como empleada, sin subclave; solo iría en la E si cobrase por ser administradora. Lo que cobra como dividendos va en el 193.
 - 2026-12-21 12:46 · Rubén y Toni, sin el rol Empleado y sin nóminas en 2025 ni 2026, no deben salir en las listas del 190: se arregla la lista en modelo-190.
+- 2026-12-21 13:09 · El propietario valida en pantalla el arreglo de la lista de empleados y de la etiqueta de la subclave 04 (PR #467). El nodo sigue en borrador hasta comprobar el 190 de 2026 con los datos de producción.
 
 ## Requirements
 - 2026-12-17 09:30 · Vale, puedes abrir un draft para cada uno de los puntos de J ?
@@ -23,3 +24,4 @@ Estado (2026-12-21): el propietario ha rellenado los datos de los empleados y su
 - 2026-12-21 12:31 · hay dos empleados que no deberían aparecer (Ruben y Toni) y no sé como quitarlos (ya no tienen el rol de empleado)
 - 2026-12-21 12:38 · Marta, que es accionista del 50% la pongo también en 04 ?
 - 2026-12-21 12:46 · Ok con el cambio de la lista y etiqueta.
+- 2026-12-21 13:09 · Validado.
