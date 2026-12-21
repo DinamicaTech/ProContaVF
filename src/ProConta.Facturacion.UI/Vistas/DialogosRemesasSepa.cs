@@ -22,7 +22,7 @@ public sealed partial class DialogosFacturacion
         var fila = new WrapPanel();
         var pFecha = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
         pFecha.Children.Add(new TextBlock { Text = "Fecha de la devolución", Style = (Style)d.FindResource("Etiqueta.Campo") });
-        var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(hoy), Width = 110, Style = (Style)d.FindResource("Campo"), ToolTip = "Día en que el banco devolvió el recibo (dd/mm/aaaa)" };
+        var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(hoy), Width = 110, Style = (Style)d.FindResource("Campo"), ToolTip = "Día en que el banco devolvió el recibo (día/mes/año)" };
         pFecha.Children.Add(fecha);
         fila.Children.Add(pFecha);
         var pMotivo = new StackPanel();
@@ -52,7 +52,7 @@ public sealed partial class DialogosFacturacion
         aceptar.Click += (_, _) =>
         {
             if (VistaModelos.Texto.LeerFecha(fecha.Text, out leida) && leida is DateTime x && x.Date <= hoy.Date && motivo.SelectedItem is MotivoDevolucionSepa) { d.DialogResult = true; return; }
-            error.Text = "Escribe la fecha de la devolución como dd/mm/aaaa (no posterior a hoy) y elige el motivo.";
+            error.Text = "Escribe la fecha de la devolución como día/mes/año (por ejemplo 1/3/2027) (no posterior a hoy) y elige el motivo.";
             error.Visibility = Visibility.Visible;
         };
         cancelar.Click += (_, _) => d.DialogResult = false;

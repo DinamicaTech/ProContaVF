@@ -36,7 +36,7 @@ public static class AyudaFormulas
         ["Haber"] = "Haber del apunte",
         ["Concepto"] = "Concepto del apunte (o la descripción del asiento si no tiene); en una subcuenta, su nombre",
         ["Documento"] = "Documento del apunte",
-        ["Fecha"] = "Fecha del asiento de origen (dd/mm/aaaa)",
+        ["Fecha"] = "Fecha del asiento de origen (día/mes/año)",
         ["Centro"] = "Centro de coste del apunte",
         ["DescripcionAsiento"] = "Descripción del asiento de origen",
         ["EsApunteOrigen"] = "Verdadero en la repetición del apunte elegido (líneas «por cada apunte»)",

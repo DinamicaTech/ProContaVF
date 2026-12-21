@@ -74,6 +74,60 @@ public static class Formatos
     /// <summary>Fecha corta de un instante (se ignora la hora).</summary>
     public static string Fecha(DateTime fecha) => fecha.ToString("dd/MM/yyyy", Cultura);
 
+    /// <summary>
+    /// Año que toma una fecha escrita sin año («1/3»): el del ejercicio de trabajo. Lo fija la ventana principal al abrir
+    /// el ejercicio; sin él (pruebas, diálogos sueltos), el año en curso (usabilidad 2026-12-21).
+    /// </summary>
+    public static int? EjercicioDeTrabajo { get; set; }
+
+    /// <summary>Ejemplo de fecha para los mensajes y las ayudas: «día/mes/año, por ejemplo 1/3/2027».</summary>
+    public const string EjemploFecha = "día/mes/año, por ejemplo 1/3/2027";
+
+    private static readonly string[] FormatosConAnio =
+    [
+        "d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy", "d-M-yy", "d.M.yy", "ddMMyyyy", "ddMMyy", "yyyy-M-d",
+    ];
+
+    private static readonly string[] FormatosSinAnio = ["d/M", "d-M", "d.M"];
+
+    /// <summary>
+    /// Lee una fecha escrita por el operador, igual en todo el programa (usabilidad 2026-12-21): 1/3/2027, 01/03/2027,
+    /// 1/3/27, 1-3-2027, 1.3.2027, 01032027, 010327, 2027-03-01 y, sin año, 1/3 (año <paramref name="anioSinAnio"/>,
+    /// si no el del ejercicio de trabajo, si no el actual). Los años de dos cifras van de 1950 a 2049. Devuelve solo el día.
+    /// </summary>
+    public static bool LeerFecha(string? texto, out DateTime fecha, int? anioSinAnio = null)
+    {
+        fecha = default;
+        var t = (texto ?? "").Trim();
+        if (t.Length == 0) return false;
+        if (DateTime.TryParseExact(t, FormatosConAnio, CultureInfo.InvariantCulture, DateTimeStyles.None, out var f))
+        {
+            fecha = f.Date;
+            return true;
+        }
+        // Sin año se le añade el que toca antes de leerla: TryParseExact con «d/M» usaría el año en curso y rechazaría el
+        // 29/2 en un ejercicio bisiesto cuando el año en curso no lo es.
+        var anio = anioSinAnio ?? EjercicioDeTrabajo ?? DateTime.Today.Year;
+        var conAnio = t + "/" + anio.ToString("0000", CultureInfo.InvariantCulture);
+        var formatos = Array.ConvertAll(FormatosSinAnio, f => f + "/yyyy");
+        if (!DateTime.TryParseExact(conAnio, formatos, CultureInfo.InvariantCulture, DateTimeStyles.None, out var leida)) return false;
+        fecha = leida.Date;
+        return true;
+    }
+
+    /// <summary>Como <see cref="LeerFecha(string?, out DateTime, int?)"/>, pero un texto vacío vale y da null.</summary>
+    public static bool LeerFechaOpcional(string? texto, out DateTime? fecha, int? anioSinAnio = null)
+    {
+        fecha = null;
+        if (string.IsNullOrWhiteSpace(texto)) return true;
+        if (!LeerFecha(texto, out var f, anioSinAnio)) return false;
+        fecha = f;
+        return true;
+    }
+
+    /// <summary>La fecha leída o null (texto vacío o que no es una fecha).</summary>
+    public static DateTime? FechaONula(string? texto, int? anioSinAnio = null) => LeerFecha(texto, out var f, anioSinAnio) ? f : null;
+
     /// <summary>Recuento con separador de miles: 5.242.</summary>
     public static string Recuento(int n) => n.ToString("#,##0", Cultura);
 

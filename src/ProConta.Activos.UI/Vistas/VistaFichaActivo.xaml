@@ -461,7 +461,7 @@
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Fecha de compra" Style="{StaticResource Rotulo}" />
                       <TextBox Text="{Binding FechaCompra, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="110" IsReadOnly="{Binding EsFinanciero}"
-                               ToolTip="dd/mm/aaaa. Normalmente desde este día se amortiza (en un activo financiero, la del primer lote)" />
+                               ToolTip="día/mes/año. Normalmente desde este día se amortiza (en un activo financiero, la del primer lote)" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding VerCompraPropia, Converter={StaticResource Visible}}">
                       <TextBlock Text="Coste de compra (€)" Style="{StaticResource Rotulo}" />
@@ -521,7 +521,7 @@
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Inicio del alquiler" Style="{StaticResource Rotulo}" />
-                      <TextBox Text="{Binding InicioAlquiler, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="110" ToolTip="dd/mm/aaaa: inicio del contrato en vigor" />
+                      <TextBox Text="{Binding InicioAlquiler, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="110" ToolTip="día/mes/año: inicio del contrato en vigor" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Tributo metropolitano (€)" Style="{StaticResource Rotulo}" />
@@ -679,7 +679,7 @@
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Desde" Style="{StaticResource Rotulo}" />
                       <TextBox Text="{Binding InicioAmortizacion, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Width="110"
-                               ToolTip="dd/mm/aaaa: desde qué día se amortiza (normalmente, la fecha de compra). El primer año cuenta solo los días desde esa fecha" />
+                               ToolTip="día/mes/año: desde qué día se amortiza (normalmente, la fecha de compra). El primer año cuenta solo los días desde esa fecha" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
                       <TextBlock Text="Base que se amortiza (€)" Style="{StaticResource Rotulo}" />

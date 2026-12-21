@@ -352,7 +352,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
             QuitarError(propiedad);
             if (d is not null) campo = Texto.Fecha(d);
         }
-        else PonerError(propiedad, $"«{valor}» no es una fecha. Escríbela como dd/mm/aaaa.");
+        else PonerError(propiedad, $"«{valor}» no es una fecha. Escríbela como día/mes/año (por ejemplo 1/3/2027).");
         Avisar(propiedad);
         Avisar(nameof(Subtitulo));
         Cambio();

@@ -47,20 +47,8 @@ public static class ValidacionFicha
         return v.Count(char.IsAsciiDigit) < 6 ? $"El teléfono «{v}» tiene menos de 6 cifras." : null;
     }
 
-    /// <summary>Lee una fecha escrita como dd/mm/aaaa (también con guiones o sin año, que toma el actual).</summary>
-    public static bool LeerFecha(string? texto, out DateTime? fecha)
-    {
-        fecha = null;
-        var t = texto?.Trim() ?? "";
-        if (t.Length == 0) return true;
-        string[] formatos = ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy", "d-M-yy", "d/M", "ddMMyyyy"];
-        if (DateTime.TryParseExact(t, formatos, CultureInfo.GetCultureInfo("es-ES"), DateTimeStyles.None, out var f))
-        {
-            fecha = f.Date;
-            return true;
-        }
-        return false;
-    }
+    /// <summary>Lee una fecha con la lectura común (<see cref="ProConta.UI.Base.Formato.Formatos.LeerFecha"/>); vacía vale y es null.</summary>
+    public static bool LeerFecha(string? texto, out DateTime? fecha) => ProConta.UI.Base.Formato.Formatos.LeerFechaOpcional(texto, out fecha);
 
     /// <summary>Errores de la ficha completa (los que se ven en el resumen al intentar guardar).</summary>
     /// <param name="proveedorNuevo">La ficha da de alta el rol Proveedor (no lo tenía activo al abrirla): la zona fiscal es obligatoria.</param>
