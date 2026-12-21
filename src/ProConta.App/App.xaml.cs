@@ -124,6 +124,8 @@ public partial class App : Application
             Informes.ConversorHtmlPdf.MarcaDeAgua = entorno.EsPruebas ? "PRUEBAS" : null;
             // En pruebas nada se escribe, mueve ni sobrescribe fuera de la carpeta de pruebas (plataforma/entorno-pruebas 2026-11-24).
             ProConta.Nucleo.Ficheros.EntornoFicheros.Configurar(entorno.EsPruebas ? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(ubicacion.RutaBaseDatos)) : null);
+            // Raíces de las rutas de documentos (plataforma/configuracion/raices-documentos): las de la BD y, encima, dónde las ve este equipo.
+            ProConta.Nucleo.Ficheros.RaicesFicheros.Configurar(await RaicesEquipo.LeerAsync(bd, local));
             var sociedades = new ServicioSociedadesAccess(bd);
             _acceso = new ServicioAcceso(bd, sociedades);
 
@@ -211,6 +213,11 @@ public partial class App : Application
             VentanaAviso.Mostrar("No he podido actualizar la base de datos", actualizada.Error!);
             return null;
         }
+        // Lo que la actualización deja dicho sin impedirla (p. ej. rutas de documentos que no cuelgan de ninguna raíz) se enseña antes de entrar.
+        if (actualizada.Valor.Avisos is { Count: > 0 } avisos)
+            VentanaAviso.Crear("Base de datos actualizada, con avisos", new Error("Esquema.Avisos",
+                "La base de datos se ha actualizado bien, pero hay cosas que conviene que sepas.", ubicacion.RutaBaseDatos, null,
+                "Lee la lista. Nada de esto impide trabajar; cada aviso dice qué hacer si quieres resolverlo."), null, null, "Avisos:", avisos).ShowDialog();
         comprobacion = await ComprobadorArranque.DiagnosticarAsync(ubicacion);
         if (comprobacion.EsCompatible) return comprobacion.Diagnostico;
         VentanaAviso.Mostrar("La base de datos no se puede usar con esta versión", comprobacion.Error!);

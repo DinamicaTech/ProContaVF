@@ -3,6 +3,7 @@ using System.Text;
 using ProConta.Compras.Reconocimiento;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Contexto;
+using ProConta.Nucleo.Ficheros;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Compras.Facturas;
@@ -17,7 +18,7 @@ internal static class RepositorioFacturasCompra
     public static Task<(int IdRegistro, string? Archivo)> BuscarPorMd5Async(ISesionDatos s, string md5) =>
         s.ConsultarPrimeroAsync(
             "SELECT TOP 1 IdRegistro, ArchivoOriginal, Archivo FROM FacturasCompra WHERE MD5 = ? ORDER BY IdRegistro",
-            f => (f.Entero("IdRegistro"), f.Texto("ArchivoOriginal") ?? f.Texto("Archivo")), md5);
+            f => (f.Entero("IdRegistro"), RaicesFicheros.Completa(f.Texto("ArchivoOriginal") ?? f.Texto("Archivo")) is { Length: > 0 } a ? a : null), md5);
 
     /// <summary>Todos los MD5 registrados, en minúsculas (el ERP los guardaba igual).</summary>
     public static async Task<HashSet<string>> Md5RegistradosAsync(ISesionDatos s) =>
@@ -55,7 +56,7 @@ internal static class RepositorioFacturasCompra
             Nulo(f.NumeroFactura), f.Fecha?.Date, Nulo(f.Concepto), f.BaseImponible, f.CuotaIva, f.ImporteTotal,
             f.PorcentajeRetencion is { } pr ? (float)pr : null, f.ImporteRetencion, f.InversionSujetoPasivo,
             f.Divisa, f.ImporteTotalDivisa, f.TipoCambioAplicado is { } tc ? (double)tc : null, f.FechaTipoCambio?.Date, f.IdRegistroFacturaRectificada,
-            f.RutaPdf, Nulo(f.Carpeta), f.NombreFichero, f.Md5,
+            RaicesFicheros.ParaGuardar(f.RutaPdf), Nulo(f.Carpeta), f.NombreFichero, f.Md5,
             false, false, false, ahora, f.Confianza, f.RequiereRevision, f.Fuente, Nulo(f.Log), 0,
             (int)f.Operacion, f.Producto is { } p ? (int)p : null, f.ClaseRetencion is { } cr ? (byte)cr : null, f.Suplido,
             Nulo(f.CuentaGasto), f.IdCentroCoste, Nulo(f.CuentaFormaPago), Nulo(f.Notas), f.IdFormaPago,
@@ -259,7 +260,7 @@ internal static class RepositorioFacturasCompra
                 Contabilizada = r.Logico("Exportada"),
                 Duplicada = r.Logico("Duplicada"),
                 DuplicadaRevisada = !r.EsNulo("DuplicadaRevisada") && r.Logico("DuplicadaRevisada"),
-                RutaPdf = r.Texto("ArchivoOriginal") ?? r.Texto("Archivo") ?? "",
+                RutaPdf = RaicesFicheros.Completa(r.Texto("ArchivoOriginal") ?? r.Texto("Archivo")),
                 RutasGuardadas = Rutas(r),
                 Carpeta = r.Texto("Carpeta")?.Trim() ?? "",
                 CuentaGasto = r.Texto("ConceptoGasto")?.Trim(),
@@ -460,7 +461,7 @@ internal static class RepositorioFacturasCompra
     /// <summary>Nueva ubicación del PDF, sin tocar la versión (no es un cambio del operador).</summary>
     public static Task ReubicarPdfAsync(ISesionDatos s, int idRegistro, string ruta, string carpeta) =>
         s.EjecutarAsync("UPDATE FacturasCompra SET ArchivoOriginal = ?, Carpeta = ?, NombreFichero = ? WHERE IdRegistro = ?",
-            ruta, Recortar(carpeta, 255), Recortar(Path.GetFileName(ruta), 255), idRegistro);
+            RaicesFicheros.ParaGuardar(ruta), Recortar(carpeta, 255), Recortar(Path.GetFileName(ruta), 255), idRegistro);
 
     /// <summary>
     /// IdSociedadEjercicio de una sociedad y un año. Las facturas del ERP no lo tienen grabado (solo Sociedad y Ejercicio).
@@ -545,7 +546,7 @@ internal static class RepositorioFacturasCompra
             TipoCambioAplicado = r.DecimalNulo("TipoCambioAplicado"),
             FechaTipoCambio = r.FechaNula("FechaTipoCambio"),
             IdRegistroFacturaRectificada = r.EnteroNulo("IdRegistroFacturaRectificada"),
-            RutaPdf = r.Texto("ArchivoOriginal") ?? r.Texto("Archivo") ?? string.Empty,
+            RutaPdf = RaicesFicheros.Completa(r.Texto("ArchivoOriginal") ?? r.Texto("Archivo")),
             RutasGuardadas = Rutas(r),
             Carpeta = r.Texto("Carpeta") ?? string.Empty,
             Md5 = r.Texto("MD5")?.Trim().ToLowerInvariant() ?? string.Empty,

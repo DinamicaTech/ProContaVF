@@ -321,7 +321,7 @@ public sealed class ServicioImportacionN43
             "INSERT INTO LotesImportacionBancaria (IdSociedad, Formato, VersionEsquema, NombreFichero, RutaOrigen, HashSha256Contenido, TamanoBytes, Codificacion, Estado, " +
             "FechaHoraInicio, FechaHoraFin, NumeroRegistrosDeclarado, NumeroRegistrosLeido, NumeroExtractos, NumeroMovimientos, NumeroErrores, NumeroAdvertencias) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            contexto.IdSociedad, Formato, VersionLector, Recortar(Path.GetFileName(nombre), 255), ruta, a.Hash, contenido.Length, f.Codificacion, EstadoImportado,
+            contexto.IdSociedad, Formato, VersionLector, Recortar(Path.GetFileName(nombre), 255), ruta is null ? null : Recortar(ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(ruta), 255), a.Hash, contenido.Length, f.Codificacion, EstadoImportado,
             ahora, ahora, f.RegistrosDeclarados, f.RegistrosLeidos, f.Extractos.Count, f.NumeroMovimientos, 0, f.Advertencias.Count());
         var idLote = await s.UltimoIdAsync();
         foreach (var e in f.Extractos)

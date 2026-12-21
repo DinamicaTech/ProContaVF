@@ -31,7 +31,7 @@ public sealed class ActualizadorEsquema
     private readonly Actor _actor;
     private readonly IReloj _reloj;
     private readonly string _versionAplicacion;
-    private readonly ContextoMigracion _contexto;
+    private ContextoMigracion _contexto;
 
     public ActualizadorEsquema(Actor actor, IReadOnlyList<Migracion>? catalogo = null, IReloj? reloj = null, string? versionAplicacion = null,
         IReadOnlyDictionary<string, string>? parametros = null)
@@ -81,6 +81,8 @@ public sealed class ActualizadorEsquema
 
         var aplicadas = new List<string>();
         var avisos = new List<string>();
+        // Cada actualización lleva su propio contexto: la ruta de la BD y los avisos que dejan los pasos (p. ej. rutas que no se han podido convertir).
+        _contexto = _contexto with { RutaBd = exclusiva.Ruta, Avisos = avisos };
         foreach (var migracion in diagnostico.Pendientes)
         {
             var aplicada = await AplicarAsync(exclusiva, migracion, copia.Valor);

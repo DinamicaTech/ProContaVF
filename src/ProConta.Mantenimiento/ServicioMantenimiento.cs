@@ -281,6 +281,13 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
     [
         new("UmbralCuadreMayor", "Umbral para reiniciar el cuadre del Mayor", TipoCampo.Importe) { Grupo = "con", Ancho = "s", Sinonimos = ["cuadre", "mayor", "umbral", "tolerancia"],
             Ayuda = "Contabilidad › Reiniciar el cuadre del Mayor marca como cuadradas las subcuentas del ejercicio de trabajo con un saldo de hasta este importe, positivo o negativo, y quita la casilla a las demás. Vacío: 0,05 €." },
+        new("RutaNas", "Carpeta del NAS", TipoCampo.Ruta)
+        {
+            Grupo = "doc", Longitud = 255, Ancho = "l", Sinonimos = ["nas", "synology", "carpeta", "raiz", "compras", "proveedores", "otro puesto"],
+            Ayuda = "Carpeta del NAS tal como la ve este equipo (por ejemplo D:\\SynologyBox\\SynologyDrive), donde están las carpetas de compras de cada año. " +
+                "Las rutas de documentos que cuelgan de ella se guardan relativas a ella, así que otro puesto las encuentra aunque vea el NAS en otro sitio: lo indica en Configuración › «Carpetas en este equipo». " +
+                "La carpeta de documentos de cada empresa está en Empresas. Si la cambias, cierra y vuelve a abrir ProContaVF.",
+        },
         new("EmailIncidencias", "Correo para incidencias", TipoCampo.Email) { Grupo = "cor", Longitud = 255, Ancho = "l", Sinonimos = ["email", "correo"], Ayuda = "Recibe los resúmenes de incidencias de los procesos. Vacío: no se envían avisos." },
         new("CorreoDesviarA", "Desviar todo el correo a", TipoCampo.Email) { Grupo = "cor", Longitud = 254, Ancho = "l", Sinonimos = ["pruebas", "desvio", "correo", "email"],
             Nota = "Solo para una base de datos de pruebas.",
@@ -321,11 +328,12 @@ public sealed class ProveedorConfiguracionGeneral(IBaseDatos bd) : ProveedorTabl
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
     public override bool PermiteAlta => false;
     public override bool PermiteBaja => false;
-    public override IReadOnlyList<string> Sinonimos => ["sistema informatico", "nif", "version", "instalacion", "incidencias", "endpoint", "cuadre", "verifactu", "correo", "acceso"];
+    public override IReadOnlyList<string> Sinonimos => ["nas", "sistema informatico", "nif", "version", "instalacion", "incidencias", "endpoint", "cuadre", "verifactu", "correo", "acceso"];
 
     public override IReadOnlyList<GrupoCampos> Grupos =>
     [
         new("con", "Contabilidad"),
+        new("doc", "Carpetas de documentos") { Descripcion = "La carpeta de documentos de cada empresa está en Empresas; cada equipo puede ver las dos en otro sitio (Configuración › «Carpetas en este equipo»)." },
         new("cor", "Correo"),
         new("acc", "Acceso"),
         new("ext", "Servicios externos") { Descripcion = "Direcciones de las que el programa lee datos. Vacías, se usa la dirección oficial." },

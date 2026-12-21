@@ -140,6 +140,8 @@ public class ProveedorTablaAccess : ProveedorBase
     {
         float x => Math.Round((decimal)x, 4),
         double x => Math.Round((decimal)x, 4),
+        // Una ruta con raíz se enseña completa, tal como la ve este equipo (plataforma/configuracion/raices-documentos).
+        string t when c.ConRaiz => ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(t),
         string t => c.Tipo is TipoCampo.TextoLargo ? t : t.TrimEnd(),
         _ => v
     };
@@ -154,6 +156,7 @@ public class ProveedorTablaAccess : ProveedorBase
         TipoCampo.Lista or TipoCampo.Referencia => r[c.Clave] switch { null => null, string s when s.Length == 0 => null, var o => o },
         TipoCampo.Fecha => r[c.Clave] as DateTime?,
         TipoCampo.TextoLargo => r[c.Clave] is string s && !string.IsNullOrWhiteSpace(s) ? s : null,
+        _ when c.ConRaiz => r.Texto(c.Clave) is { } ruta ? ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(ruta) : null,
         _ => r.Texto(c.Clave)
     };
 

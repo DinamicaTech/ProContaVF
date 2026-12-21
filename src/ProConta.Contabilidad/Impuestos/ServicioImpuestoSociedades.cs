@@ -250,8 +250,7 @@ public sealed class ServicioImpuestoSociedades(IBaseDatos bd, IMotorAsientos mot
     {
         var raiz = await bd.EjecutarAsync(s => s.EscalarAsync("SELECT RutaDocumentos FROM Sociedades WHERE IdSociedad = ?", ctx.IdSociedad)) as string;
         if (string.IsNullOrWhiteSpace(raiz)) return null;
-        var ruta = raiz.Trim();
-        if (!Path.IsPathFullyQualified(ruta)) ruta = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(bd.Ruta)) ?? string.Empty, ruta));
+        var ruta = ProConta.Nucleo.Ficheros.RaicesFicheros.RaizDocumentos(raiz, bd.Ruta); // tal como la ve este equipo (plataforma/configuracion/raices-documentos)
         var anio = ctx.Ejercicio.ToString(CultureInfo.InvariantCulture);
         return Path.Combine(ruta, anio, "Impuestos", $"DatosFiscalesIS-{anio}.htm");
     }
