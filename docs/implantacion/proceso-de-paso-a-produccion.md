@@ -106,8 +106,8 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - [x] El inmueble alquilado está dado de alta en Activos (como ajeno si no es de la empresa), con su situación, referencia catastral y dirección (Activos › Inmuebles para los modelos). — 2026-12-21: no aplica en 2026 (datos-modelo-180).
 
 *347*
-- [ ] Situación, referencia catastral y dirección de cada local: Palafox 8, Montflorit local y Eramprunya local.
-- [ ] Revisar los 37 terceros sin NIF español, por si alguno lo es.
+- [x] Situación, referencia catastral y dirección de cada local: Palafox 8, Montflorit local y Eramprunya local (ya estaban; datos-modelo-347).
+- [x] Revisar los 37 terceros sin NIF español, por si alguno lo es (en 2026 solo uno pasa del umbral y es un pasaporte; además se completó el código postal de 15 declarados; datos-modelo-347).
 
 *202*
 - [ ] Empresas: CNAE.
