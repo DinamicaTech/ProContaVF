@@ -156,6 +156,12 @@ internal static class CierreParaActualizar
         {
             _aviso = aviso;
             Topmost = true;
+            // En el mismo monitor que la ventana principal: con dos pantallas, centrado en la otra pasaba desapercibido.
+            if (Application.Current.MainWindow is { IsVisible: true } principal)
+            {
+                Owner = principal;
+                WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
             ShowInTaskbar = true;
             Detalle.Text = "Lo que tengas sin guardar cuando se cierre se perderá. Puedes apartar este aviso y guardar ahora; " +
                 "la cuenta atrás sigue en el título de la ventana. Cuando termine la actualización podrás volver a entrar.";
