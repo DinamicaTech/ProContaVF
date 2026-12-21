@@ -2543,6 +2543,19 @@ public partial class VentanaPrincipal : Window
 
     private bool _preguntandoSalida;
 
+    /// <summary>Cierre para actualizar (plataforma/entrega/cierre-para-actualizar): sale sin preguntar por los cambios sin guardar.</summary>
+    internal void SalirSinPreguntar() => _saliendo = true;
+
+    private string? _tituloSinCuentaAtras;
+
+    /// <summary>Pone delante del título la cuenta atrás del cierre para actualizar («Se cierra en 42 s…»), o la quita con null.</summary>
+    internal void MostrarCuentaAtras(string? texto)
+    {
+        _tituloSinCuentaAtras ??= Title;
+        Title = texto is null ? _tituloSinCuentaAtras : $"{texto} · {_tituloSinCuentaAtras}";
+        if (texto is null) _tituloSinCuentaAtras = null;
+    }
+
     private void Separador_MouseDoubleClick(object sender, MouseButtonEventArgs e) => AlternarNavegacion();
 
     /// <summary>Oculta o muestra el menú; oculto, el separador sigue visible para recuperarlo.</summary>
