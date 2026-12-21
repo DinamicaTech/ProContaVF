@@ -95,11 +95,11 @@ Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema
 - [x] Cargos de la empresa: representante legal, con fecha del poder y notaría. (Ya estaba; notaría corregida a J V LANZAROT; datos-modelo-390.)
 
 *190*
-- [ ] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
-- [ ] Familiares de los empleados (190): sus hijos y ascendientes.
-- [ ] El administrador: marcado con el rol Empleado en su ficha de tercero, con su subclave (la gestoría usa la 04).
-- [ ] Código postal de todos los perceptores. Si falta, sale la provincia «00».
-- [ ] Corregir los NIF de profesionales que no son españoles válidos (hay uno sin letra).
+- [x] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
+- [x] Familiares de los empleados (190): sus hijos y ascendientes.
+- [x] El administrador: marcado con el rol Empleado en su ficha de tercero, con su subclave (la gestoría usa la 04).
+- [x] Código postal de todos los perceptores. Si falta, sale la provincia «00».
+- [x] Corregir los NIF de profesionales que no son españoles válidos (hay uno sin letra).
 
 *180*
 - [x] Cada factura de alquiler con retención lleva el centro de coste del inmueble. — 2026-12-21: no aplica en 2026, la sociedad no paga alquileres con retención (datos-modelo-180).
