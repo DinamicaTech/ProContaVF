@@ -18,7 +18,9 @@ public sealed class VinculosRotosTests : IDisposable
     [Fact]
     public async Task La_estructura_se_lee_aunque_una_tabla_vinculada_apunte_a_un_fichero_que_no_existe()
     {
-        var origen = Path.Combine(_carpeta, "origen.accdb");
+        // Solo falla si falta la carpeta del origen (como C:\docs\VeriFactu en otro equipo); si solo falta el fichero, ACE omite el vínculo.
+        var carpetaOrigen = Directory.CreateDirectory(Path.Combine(_carpeta, "origen")).FullName;
+        var origen = Path.Combine(carpetaOrigen, "origen.accdb");
         var bd = Path.Combine(_carpeta, "con-vinculo.accdb");
         BdPruebas.CrearBdVacia(origen);
         BdPruebas.CrearBdVacia(bd);
@@ -29,7 +31,7 @@ public sealed class VinculosRotosTests : IDisposable
             return true;
         });
         Vincular(bd, "Rota", origen, "T");
-        File.Delete(origen);
+        Directory.Delete(carpetaOrigen, recursive: true);
 
         var esquema = await new BaseDatosAccess(bd).EjecutarAsync(s => Task.FromResult(s.LeerEsquema()));
 
