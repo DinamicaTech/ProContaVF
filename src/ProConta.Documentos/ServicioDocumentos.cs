@@ -124,10 +124,12 @@ public sealed partial class ServicioDocumentos
         {
             if (v.Ruta.Length == 0 || !nombres.Contains(Path.GetFileName(v.Ruta))) continue;
             var raiz = raices.GetValueOrDefault(v.Soc);
-            if (raiz is null && !Path.IsPathFullyQualified(v.Ruta)) continue;
-            var completa = raiz is null ? Path.GetFullPath(v.Ruta) : RutasDocumentos.Completa(raiz, v.Ruta);
+            var expandida = ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(v.Ruta);
+            if (raiz is null && !Path.IsPathFullyQualified(expandida)) continue;
+            var completa = raiz is null ? Path.GetFullPath(expandida) : RutasDocumentos.Completa(raiz, v.Ruta);
             if (!cambios.TryGetValue(completa, out var nueva)) continue;
-            await s.EjecutarAsync("UPDATE DocumentosVersiones SET Ruta = ? WHERE IdVersionDocumento = ?", raiz is null ? nueva : RutasDocumentos.ParaGuardar(raiz, nueva), v.Id);
+            await s.EjecutarAsync("UPDATE DocumentosVersiones SET Ruta = ? WHERE IdVersionDocumento = ?",
+                raiz is null ? ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(nueva) : RutasDocumentos.ParaGuardar(raiz, nueva), v.Id);
             n++;
         }
         return n;
@@ -138,7 +140,8 @@ public sealed partial class ServicioDocumentos
         : ("v.TipoEntidad = ? AND v.ClaveEntidad = ?", [v.TipoEntidad, v.Clave ?? ""]);
 
     private static VersionDocumento Version(IFilaDatos f, string raiz) => new(f.Entero("IdVersionDocumento"), f.Entero("NumeroVersion"), f.Texto("Ruta") ?? "",
-        raiz.Length == 0 && !Path.IsPathFullyQualified(f.Texto("Ruta") ?? "") ? f.Texto("Ruta") ?? "" : RutasDocumentos.Completa(raiz, f.Texto("Ruta") ?? ""),
+        raiz.Length == 0 && !Path.IsPathFullyQualified(ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(f.Texto("Ruta"))) ? f.Texto("Ruta") ?? ""
+            : RutasDocumentos.Completa(raiz, f.Texto("Ruta") ?? ""),
         f.Texto("NombreOriginal"), f.EnteroLargo("TamanoBytes"), f.Texto("Huella") ?? "", f.Fecha("FechaAlta"), f.Texto("Operador"), f.Texto("Motivo"));
 
     private static Vinculo VinculoDe(IFilaDatos f) =>

@@ -74,6 +74,15 @@ public sealed record ContextoMigracion(IReadOnlyDictionary<string, string> Param
     public static readonly ContextoMigracion Vacio = new(new Dictionary<string, string>());
 
     public string? Parametro(string nombre) => Parametros.TryGetValue(nombre, out var valor) && !string.IsNullOrWhiteSpace(valor) ? valor : null;
+
+    /// <summary>Ruta de la BD que se actualiza (la fija el ActualizadorEsquema); null fuera de una actualización.</summary>
+    public string? RutaBd { get; init; }
+
+    /// <summary>
+    /// Lo que un paso quiere que sepa el operador sin impedir la actualización: el ActualizadorEsquema lo devuelve en los avisos de su informe
+    /// y el arranque lo enseña al terminar.
+    /// </summary>
+    public IList<string> Avisos { get; init; } = new List<string>();
 }
 
 /// <summary>Paso idempotente de una migración.</summary>

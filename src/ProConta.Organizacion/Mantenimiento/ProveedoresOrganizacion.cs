@@ -185,6 +185,7 @@ public static class ProveedoresOrganizacion
             },
             Ruta("Logo", "Logo de las facturas") with
             {
+                ConRaiz = true,
                 Ayuda = "Fichero JPG o PNG con el logo que sale arriba a la izquierda en las facturas y proformas. Si la ruta es relativa (por ejemplo, Logos\\logo.jpg), " +
                     "se busca dentro de la carpeta de documentos. Vacío o si no se encuentra: en su lugar sale el nombre de la empresa.",
                 Sinonimos = ["logotipo", "imagen", "marca"],
@@ -254,6 +255,7 @@ public static class ProveedoresOrganizacion
             .. CuentasEjercicio.Todas.Select(CuentasEjercicio.Campo),
             Ruta("CarpetaFacturasCompra", "Carpeta de facturas de compra") with
             {
+                ConRaiz = true,
                 Grupo = "compras",
                 Ayuda = "Dónde se buscan los PDF de compra de este ejercicio, dentro de la carpeta de documentos de la empresa (Empresas › Carpeta de documentos, la ruta base), por ejemplo 2026\\Proveedores. " +
                     "Vacía: <año>\\Proveedores. Una ruta completa (con unidad) se usa tal cual.",
@@ -261,6 +263,7 @@ public static class ProveedoresOrganizacion
             },
             Ruta("CarpetaBancos", "Carpeta de bancos") with
             {
+                ConRaiz = true,
                 Grupo = "compras",
                 Ayuda = "Carpeta de trabajo de los ficheros Norma 43 de este ejercicio, dentro de la carpeta de documentos de la empresa, por ejemplo 2026\\Bancos. " +
                     "Bancos la revisa (también sus subcarpetas) para decir qué ficheros faltan por importar, y los que llegan por correo o se importan desde otra carpeta se copian aquí. " +

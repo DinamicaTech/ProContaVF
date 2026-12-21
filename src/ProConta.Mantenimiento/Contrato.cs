@@ -133,6 +133,12 @@ public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo
     public bool SoloLectura { get; init; }
     /// <summary>Solo se escribe al crear el registro (claves escritas por el operador).</summary>
     public bool SoloAlta { get; init; }
+
+    /// <summary>
+    /// Ruta de documento que se guarda con la marca de su raíz (%DOCUMENTOS%\… o %NAS%\…) si cuelga de una y se enseña completa, tal como
+    /// la ve este equipo (plataforma/configuracion/raices-documentos). Nunca en las propias raíces.
+    /// </summary>
+    public bool ConRaiz { get; init; }
     /// <summary>Significado aún por confirmar: la pantalla lo marca para que no se tome como definitivo.</summary>
     public bool Pendiente { get; init; }
     public decimal? Minimo { get; init; }

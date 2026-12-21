@@ -188,7 +188,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
             {
                 idMensaje = IdMensaje(numero, ahora);
                 bytes = FicheroPain008.Bytes(await FicheroAsync(s, idSociedad, idRemesa, idMensaje, ahora) ?? throw new InvalidOperationException("La remesa recién guardada no se encuentra."));
-                await s.EjecutarAsync("UPDATE RemesasSEPA SET IdMensaje = ?, Fichero = ?, FechaGeneracion = ? WHERE IdRemesaSEPA = ?", idMensaje, ruta, ahora, idRemesa);
+                await s.EjecutarAsync("UPDATE RemesasSEPA SET IdMensaje = ?, Fichero = ?, FechaGeneracion = ? WHERE IdRemesaSEPA = ?", idMensaje, ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(ruta), ahora, idRemesa);
             }
             return Resultado<(RemesaGuardada, byte[]?)>.Correcto((new RemesaGuardada(idRemesa, numero, recibos.Count, importe, ruta,
                 generar ? $"Remesa {numero} generada: {ReglasRemesasSepa.Resumen(recibos.Select(r => r.Factura.Importe).ToList())}. Súbela a la banca electrónica y márcala como enviada."
@@ -218,7 +218,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
                 return Resultado<(RemesaGuardada, byte[])>.Fallo(new Error("Remesa.Acreedor", "Faltan datos del acreedor o de la cuenta de cobro para el fichero.", rem.Numero, null,
                     "Complétalos en Parámetros y tablas › Empresas y ejercicios."));
             await s.EjecutarAsync("UPDATE RemesasSEPA SET IdMensaje = ?, Fichero = ?, FechaGeneracion = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdRemesaSEPA = ?",
-                idMensaje, ruta, ahora, ahora, actor.Nombre, idRemesa);
+                idMensaje, ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(ruta), ahora, ahora, actor.Nombre, idRemesa);
             return Resultado<(RemesaGuardada, byte[])>.Correcto((new RemesaGuardada(idRemesa, rem.Numero, fichero.Recibos.Count, fichero.Total, ruta,
                 $"Fichero de la remesa {rem.Numero} guardado en {ruta}."), FicheroPain008.Bytes(fichero)));
         });
@@ -240,7 +240,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
             "ORDER BY FechaAlta DESC, IdRemesaSEPA DESC",
             f => new RemesaSepa(f.Entero("IdRemesaSEPA"), f.Texto("Numero") ?? "", f.Texto("Estado") ?? "", f.Fecha("FechaAlta"), f.Fecha("FechaCargo"), f.Entero("IdCuentaBancaria"),
                 cuentas.TryGetValue(f.Entero("IdCuentaBancaria"), out var c) ? c.Texto : "", f.Entero("NumeroRecibos"), f.Decimal("Importe"),
-                devueltos.GetValueOrDefault(f.Entero("IdRemesaSEPA")), f.Texto("Fichero"), f.EnteroNulo("LineaN43")), idSociedad);
+                devueltos.GetValueOrDefault(f.Entero("IdRemesaSEPA")), ProConta.Nucleo.Ficheros.RaicesFicheros.CompletaONula(f.Texto("Fichero")), f.EnteroNulo("LineaN43")), idSociedad);
     });
 
     public Task<IReadOnlyList<ReciboSepa>> RecibosAsync(string idSociedad, int idRemesa) => bd.EjecutarAsync(async s =>

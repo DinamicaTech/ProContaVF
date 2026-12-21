@@ -385,7 +385,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
                 else
                     await s.EjecutarAsync("UPDATE PresentacionesAeat SET CasillasJustificante = ? WHERE IdPresentacionAeat = ?", casillas, ya.Id);
                 if (rutaPdf is not null && string.IsNullOrWhiteSpace(ya.RutaPdf))
-                    await s.EjecutarAsync("UPDATE PresentacionesAeat SET RutaPdf = ? WHERE IdPresentacionAeat = ?", Recortar(rutaPdf, 255), ya.Id);
+                    await s.EjecutarAsync("UPDATE PresentacionesAeat SET RutaPdf = ? WHERE IdPresentacionAeat = ?", Recortar(ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(rutaPdf), 255), ya.Id);
                 if (idDocumento is int doc && conDocumento && await s.EscalarAsync("SELECT IdDocumento FROM PresentacionesAeat WHERE IdPresentacionAeat = ?", ya.Id) is null or DBNull)
                     await s.EjecutarAsync("UPDATE PresentacionesAeat SET IdDocumento = ? WHERE IdPresentacionAeat = ?", doc, ya.Id);
                 return true;
@@ -407,7 +407,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
                 "NifPresentador, Presentador, Operador, Fichero, Respuesta, Avisos, UrlPdf, RutaPdf, Origen, CasillasJustificante) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 g.IdSociedad, Recortar(g.Modelo, 3), (short)g.Ejercicio, Recortar(g.Periodo, 2), g.Entorno, g.FechaHora, Recortar(g.Csv, 16), Recortar(g.Expediente, 25),
                 Recortar(g.Justificante, 13), null, null, g.Importe, g.Resultado, Recortar(g.NifPresentador, 9), g.Presentador, g.Operador, "(presentada fuera del programa)", null,
-                g.Avisos, null, Recortar(rutaPdf, 255), PresentacionGuardada.OrigenAeat, casillas);
+                g.Avisos, null, Recortar(rutaPdf is null ? null : ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(rutaPdf), 255), PresentacionGuardada.OrigenAeat, casillas);
             var nuevo = await s.UltimoIdAsync();
             if (idDocumento is int doc && s.LeerEsquema().ExisteColumna("PresentacionesAeat", "IdDocumento"))
                 await s.EjecutarAsync("UPDATE PresentacionesAeat SET IdDocumento = ? WHERE IdPresentacionAeat = ?", doc, nuevo);
@@ -428,7 +428,7 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
                 f => new PresentacionGuardada(f.Entero("IdPresentacionAeat"), f.Texto("IdSociedad") ?? "", f.Texto("Modelo") ?? "", f.Entero("Ejercicio"), f.Texto("Periodo") ?? "",
                     f.Texto("Entorno") ?? "", f.Fecha("FechaHora"), f.Texto("Csv") ?? "", f.Texto("Expediente"), f.Texto("Justificante") ?? "", f.Texto("ComplementariaDe"),
                     f.Texto("FormaPago"), f.DecimalNulo("Importe") ?? 0m, f.DecimalNulo("Resultado") ?? 0m, f.Texto("NifPresentador"), f.Texto("Presentador"), f.Texto("Operador"),
-                    f.Texto("Avisos"), f.Texto("UrlPdf"), f.Texto("RutaPdf"), f.Texto("Origen"), f.Texto("CasillasJustificante")),
+                    f.Texto("Avisos"), f.Texto("UrlPdf"), ProConta.Nucleo.Ficheros.RaicesFicheros.CompletaONula(f.Texto("RutaPdf")), f.Texto("Origen"), f.Texto("CasillasJustificante")),
                 idSociedad, modelo, (short)ejercicio)
             : (IReadOnlyList<PresentacionGuardada>)[], cancelacion);
 
@@ -457,14 +457,13 @@ public sealed class ServicioPresentacionAeat(IBaseDatos bd, IClienteAeat cliente
     /// «Modelos AEAT» \ modelo, con el nombre «303 2026 1T 3030000000000.pdf»; en el entorno de pruebas, con «PRUEBAS» delante.
     /// Sin carpeta de documentos, junto a la BD.
     /// </summary>
-    /// <summary>Carpeta de la empresa: la ruta completa tal cual; una relativa o vacía, junto a la BD.</summary>
-    public static string CarpetaEmpresa(string rutaBd, string? rutaDocumentos)
-    {
-        var dirBd = Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? "";
-        if (string.IsNullOrWhiteSpace(rutaDocumentos)) return dirBd;
-        var r = rutaDocumentos.Trim();
-        return Path.IsPathFullyQualified(r) ? r : Path.GetFullPath(Path.Combine(dirBd, r));
-    }
+    /// <summary>
+    /// Carpeta de la empresa: la ruta completa tal cual; una relativa, junto a la BD; vacía, la carpeta de la BD. Tal como la ve este equipo
+    /// (plataforma/configuracion/raices-documentos).
+    /// </summary>
+    public static string CarpetaEmpresa(string rutaBd, string? rutaDocumentos) =>
+        string.IsNullOrWhiteSpace(rutaDocumentos) ? Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? ""
+            : ProConta.Nucleo.Ficheros.RaicesFicheros.RaizDocumentos(rutaDocumentos, rutaBd);
 
     private async Task<string> CopiaDeSeguridadAsync(DeclaracionAeat d, RespuestaPresentacionAeat r, DateTime fecha)
     {

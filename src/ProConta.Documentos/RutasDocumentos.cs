@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ProConta.Nucleo.Ficheros;
 
 namespace ProConta.Documentos;
 
@@ -20,25 +21,27 @@ public static class RutasDocumentos
 
     /// <summary>
     /// Carpeta de documentos de la empresa: Sociedades.RutaDocumentos tal cual si es una ruta completa; si es relativa, dentro de la carpeta que
-    /// contiene la BD (como en compras/reconocimiento y en el correo).
+    /// contiene la BD (como en compras/reconocimiento y en el correo). Tal como la ve este equipo (plataforma/configuracion/raices-documentos).
     /// </summary>
-    public static string Raiz(string rutaDocumentos, string rutaBd)
-    {
-        var ruta = rutaDocumentos.Trim();
-        return Path.IsPathFullyQualified(ruta) ? ruta : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? string.Empty, ruta));
-    }
+    public static string Raiz(string rutaDocumentos, string rutaBd) => RaicesFicheros.RaizDocumentos(rutaDocumentos, rutaBd);
 
-    /// <summary>Ruta guardada en la BD: relativa a la raíz si está dentro de ella; si no, la completa.</summary>
+    /// <summary>
+    /// Ruta guardada en la BD: relativa a la raíz si está dentro de ella; si no, con la marca de la otra raíz (%NAS%\…) si cuelga de ella, o la
+    /// completa (plataforma/configuracion/raices-documentos).
+    /// </summary>
     public static string ParaGuardar(string raiz, string rutaCompleta)
     {
         var r = Path.GetFullPath(raiz).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var c = Path.GetFullPath(rutaCompleta);
-        return c.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? c[r.Length..] : c;
+        return c.StartsWith(r, StringComparison.OrdinalIgnoreCase) ? c[r.Length..] : RaicesFicheros.ParaGuardar(c);
     }
 
-    /// <summary>Ruta completa de una ruta guardada.</summary>
-    public static string Completa(string raiz, string rutaGuardada) =>
-        Path.IsPathFullyQualified(rutaGuardada) ? rutaGuardada : Path.GetFullPath(Path.Combine(raiz, rutaGuardada));
+    /// <summary>Ruta completa de una ruta guardada (con marca de raíz, completa o relativa a <paramref name="raiz"/>).</summary>
+    public static string Completa(string raiz, string rutaGuardada)
+    {
+        var ruta = RaicesFicheros.Completa(rutaGuardada);
+        return Path.IsPathFullyQualified(ruta) ? ruta : Path.GetFullPath(Path.Combine(raiz, ruta));
+    }
 
     /// <summary>
     /// Nombre de fichero válido en Windows: quita los caracteres no admitidos y los espacios y puntos del final, evita los nombres reservados

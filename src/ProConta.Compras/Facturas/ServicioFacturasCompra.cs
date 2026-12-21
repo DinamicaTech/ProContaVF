@@ -59,11 +59,9 @@ public sealed partial class ServicioFacturasCompra(
     internal string RaizEmpresa(string rutaDocumentos) => RaizEmpresa(bd.Ruta, rutaDocumentos);
 
     /// <summary>Carpeta de la empresa para la BD de <paramref name="rutaBd"/> (ver <see cref="RaizEmpresa(string)"/>).</summary>
-    internal static string RaizEmpresa(string rutaBd, string rutaDocumentos)
-    {
-        var ruta = rutaDocumentos.Trim();
-        return Path.IsPathFullyQualified(ruta) ? ruta : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? string.Empty, ruta));
-    }
+    internal static string RaizEmpresa(string rutaBd, string rutaDocumentos) =>
+        // Tal como la ve este equipo (plataforma/configuracion/raices-documentos): otro puesto puede situarla en otro sitio.
+        ProConta.Nucleo.Ficheros.RaicesFicheros.RaizDocumentos(rutaDocumentos, rutaBd);
 
     /// <summary>
     /// Carpeta de compras de un ejercicio (compras/factura-compra 2026-11-11 17:33): la carpeta de documentos de la empresa más la
@@ -72,14 +70,19 @@ public sealed partial class ServicioFacturasCompra(
     /// <remarks>Null si la carpeta del ejercicio es relativa y la empresa no tiene carpeta de documentos.</remarks>
     public static string? CarpetaEjercicio(string? raizEmpresa, string? carpetaCompras, int ejercicio)
     {
-        var c = string.IsNullOrWhiteSpace(carpetaCompras) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), "Proveedores") : carpetaCompras.Trim();
+        // Con marca (%NAS%\…, %DOCUMENTOS%\…) o ruta completa, ya resuelta para este equipo (plataforma/configuracion/raices-documentos).
+        var c = string.IsNullOrWhiteSpace(carpetaCompras) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), "Proveedores")
+            : ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(carpetaCompras);
         if (Path.IsPathFullyQualified(c)) return c;
         return string.IsNullOrWhiteSpace(raizEmpresa) ? null : Path.Combine(raizEmpresa, c);
     }
 
     /// <summary>Ruta de un PDF guardado: si es completa, tal cual; si no (la migración del ERP las guarda así), dentro de la carpeta del ejercicio.</summary>
-    public static string Resolver(string guardada, string? carpetaEjercicio) =>
-        Path.IsPathFullyQualified(guardada) || string.IsNullOrWhiteSpace(carpetaEjercicio) ? guardada : Path.Combine(carpetaEjercicio, guardada);
+    public static string Resolver(string guardada, string? carpetaEjercicio)
+    {
+        guardada = ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(guardada); // marcas de raíz y rutas de otro equipo (plataforma/configuracion/raices-documentos)
+        return Path.IsPathFullyQualified(guardada) || string.IsNullOrWhiteSpace(carpetaEjercicio) ? guardada : Path.Combine(carpetaEjercicio, guardada);
+    }
 
     /// <summary>PDF de las carpetas de proveedor cuyo MD5 no está registrado, en orden de carpeta y fichero.</summary>
     public async Task<Resultado<IReadOnlyList<PdfPendiente>>> BuscarPdfNuevosAsync(ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default)

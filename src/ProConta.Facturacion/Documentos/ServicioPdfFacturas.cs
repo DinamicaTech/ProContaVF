@@ -306,7 +306,8 @@ public sealed class ServicioPdfFacturas
         if (string.IsNullOrWhiteSpace(logo)) return null;
         try
         {
-            var ruta = Path.IsPathRooted(logo.Trim()) || string.IsNullOrWhiteSpace(raiz) ? logo.Trim() : Path.Combine(raiz.Trim(), logo.Trim());
+            var l = ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(logo); // con marca de raíz o de otro equipo (plataforma/configuracion/raices-documentos)
+            var ruta = Path.IsPathRooted(l) || string.IsNullOrWhiteSpace(raiz) ? l : Path.Combine(ProConta.Nucleo.Ficheros.RaicesFicheros.EnEsteEquipo(raiz.Trim()), l);
             return File.Exists(ruta) ? File.ReadAllBytes(ruta) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
