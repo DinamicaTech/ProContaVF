@@ -3,7 +3,7 @@ using ProConta.Nucleo.Contexto;
 
 namespace ProConta.Compras.Tests;
 
-/// <summary>Reglas de los textos clave de compras (compras/pantallas 2026-11-06 17:02).</summary>
+/// <summary>Reglas de los textos clave de compras (compras/pantallas 2026-11-06 17:02 y 2026-12-22).</summary>
 [Trait("Area", "Compras")]
 public sealed class TextosClaveTests
 {
@@ -38,6 +38,25 @@ public sealed class TextosClaveTests
         Assert.False(a.EmpateCentro);
         Assert.Single(a.Avisos);
         Assert.Contains("«agua» y «gas.»", a.Avisos[0]);
+    }
+
+    [Fact]
+    public void El_abreviado_se_elige_aparte_y_gana_el_texto_mas_largo()
+    {
+        var textos = new[] { Texto("Càdiz", "6280102") with { ConceptoAbreviado = "Luz Cádiz" }, Texto("Carrer de Càdiz", "6230002") with { ConceptoAbreviado = "Comisión Airbnb Cádiz" },
+            Texto("Airbnb", centro: 35) };
+        var a = ReglasTextosClave.Elegir(textos, "DIRECCIÓN DEL ALOJAMIENTO Carrer de Cadiz, 08860 Castelldefels", @"D:\Proveedores\Airbnb\f.pdf");
+        Assert.Equal(("6230002", (int?)35, "Comisión Airbnb Cádiz", false), (a.Cuenta, a.IdCentroCoste, a.ConceptoAbreviado, a.EmpateAbreviado));
+    }
+
+    [Fact]
+    public void Un_empate_en_el_abreviado_no_lo_asigna_y_avisa()
+    {
+        var textos = new[] { Texto("agua") with { ConceptoAbreviado = "Agua" }, Texto("gas.") with { ConceptoAbreviado = "Gas" } };
+        var a = ReglasTextosClave.Elegir(textos, "agua y gas. del local", null);
+        Assert.Null(a.ConceptoAbreviado);
+        Assert.True(a.EmpateAbreviado);
+        Assert.Contains("concepto abreviado", a.Avisos.Single());
     }
 
     [Fact]

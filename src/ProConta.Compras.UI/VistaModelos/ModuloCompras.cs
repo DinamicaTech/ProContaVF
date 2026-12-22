@@ -80,12 +80,13 @@ public interface IDialogosCompras : IDialogosBase
     ProConta.Compras.Facturas.ProveedorFicha? ElegirProveedor(IReadOnlyList<ProConta.Compras.Facturas.ProveedorFicha> proveedores, string texto);
 
     /// <summary>
-    /// «Añadir texto clave…»: pide el texto y qué asigna (la cuenta, el centro o los dos, de los que se dan) y lo guarda con
+    /// «Añadir texto clave…»: pide el texto y qué asigna (la cuenta, el centro, el abreviado o varios, de los que se dan) y lo guarda con
     /// <paramref name="guardar"/>, que devuelve el error que se enseña en el diálogo o null. True si se guardó.
     /// </summary>
-    /// <param name="textoInicial">Texto ya escrito (el seleccionado en el PDF).</param>
-    /// <param name="soloCampo">«cuenta» o «centro»: solo esa casilla marcada (la del campo con el foco); null, las dos.</param>
-    bool PedirTextoClave(string? cuenta, string? centro, Func<string, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
+    /// <param name="textoInicial">Texto ya escrito (el seleccionado en el PDF o en su ruta).</param>
+    /// <param name="proveedor">Nombre del proveedor de la factura: el texto clave será suyo.</param>
+    /// <param name="soloCampo">«cuenta», «centro» o «abreviado»: solo esa casilla marcada (la del campo con el foco); null, todas las que tienen valor.</param>
+    bool PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
 
     /// <summary>
     /// Alta de proveedor sin razón social confirmada por la AEAT: formulario con el NIF y la razón social obligatorios y

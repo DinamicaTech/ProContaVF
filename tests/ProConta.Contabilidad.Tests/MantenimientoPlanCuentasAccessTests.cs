@@ -1,4 +1,4 @@
-using ProConta.Contabilidad.Asientos;
+﻿using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
@@ -318,7 +318,10 @@ public sealed class MantenimientoPlanCuentasAccessTests : IDisposable
             await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Línea fija de la oficina' WHERE IdIdentidadContable = ?", vieja);
             await s.EjecutarAsync("UPDATE CuentasContables SET Descripcion = 'Fibra y móviles' WHERE IdIdentidadContable = ?", queda);
             await s.EjecutarAsync("UPDATE CuentasContables SET SaldoInicial = 10, SaldoActual = 10 WHERE IdIdentidadContable = ? AND IdSociedadEjercicio = 9203", vieja);
-            await s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, Texto, IdIdentidadContable) VALUES (?, ?, ?)", Sociedad, "TELEFONICA", vieja);
+            // Cada texto clave es de un proveedor (compras/pantallas 2026-12-22).
+            await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo) VALUES (?, ?)", "Proveedor sintético", true);
+            await s.EjecutarAsync("INSERT INTO Proveedores (IdTercero, Activo) VALUES (?, ?)", await s.UltimoIdAsync(), true);
+            await s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, IdProveedor, Texto, IdIdentidadContable) VALUES (?, ?, ?, ?)", Sociedad, await s.UltimoIdAsync(), "TELEFONICA", vieja);
             return 0;
         });
         await AsientoAsync(_e2025, new(2025, 4, 1), "Teléfono 2025", Apunte.AlDebe("6280006", 30m), Apunte.AlHaber("5720001", 30m));

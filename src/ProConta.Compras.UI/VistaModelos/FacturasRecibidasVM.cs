@@ -1066,24 +1066,41 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         return await AltaProveedorAsync(ficha, comoProveedor: eleccion == 0) ? RespuestaAlta.Seguir : RespuestaAlta.Cancelar;
     }
 
-    /// <summary>Pide un texto clave con la cuenta y el centro de la ficha y lo guarda en la empresa (compras/pantallas 2026-11-06 17:02).</summary>
+    /// <summary>
+    /// Pide un texto clave con la cuenta, el centro y el abreviado de la ficha y lo guarda para su proveedor (compras/pantallas 2026-11-06 17:02 y
+    /// 2026-12-22): sin proveedor en la ficha no se puede, porque un texto clave solo se busca en las facturas de su proveedor.
+    /// </summary>
     private Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
     {
         if (_s.TextosClave is not { } catalogo) return Task.CompletedTask;
-        var cuenta = ficha.CuentaGastoActual;
-        var centro = ficha.CentroCosteActual;
-        // Desde el PDF, el campo con el foco tiene que tener ya su valor.
-        if (soloCampo == "cuenta" && cuenta is null || soloCampo == "centro" && centro is null)
+        if (ficha.ProveedorActual is not { } proveedor)
         {
-            _modulo.Avisar(soloCampo == "cuenta" ? "Elige primero la cuenta de gasto y vuelve a seleccionar el texto en el PDF." : "Elige primero el centro de coste y vuelve a seleccionar el texto en el PDF.");
+            _modulo.Avisar("Un texto clave es de un proveedor y esta factura aún no tiene. Elige o da de alta el proveedor y vuelve a añadir el texto clave.");
             return Task.CompletedTask;
         }
-        var guardado = _modulo.Dialogos.PedirTextoClave(cuenta?.Texto, centro?.Texto, async (texto, conCuenta, conCentro) =>
+        var cuenta = ficha.CuentaGastoActual;
+        var centro = ficha.CentroCosteActual;
+        var abreviado = ficha.AbreviadoActual;
+        // Desde el PDF o la ruta, el campo elegido tiene que tener ya su valor.
+        var falta = soloCampo switch
         {
-            var r = await catalogo.GuardarAsync(_s.Trabajo, null, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null);
+            "cuenta" when cuenta is null => "Elige primero la cuenta de gasto",
+            "centro" when centro is null => "Elige primero el centro de coste",
+            "abreviado" when abreviado is null => "Escribe primero el concepto abreviado",
+            _ => null,
+        };
+        if (falta is not null)
+        {
+            _modulo.Avisar($"{falta} y vuelve a seleccionar el texto en el PDF o en su ruta.");
+            return Task.CompletedTask;
+        }
+        var guardado = _modulo.Dialogos.PedirTextoClave(proveedor.Nombre, cuenta?.Texto, centro?.Texto, abreviado, async (texto, conCuenta, conCentro, conAbreviado) =>
+        {
+            var r = await catalogo.GuardarAsync(_s.Trabajo, null, proveedor.IdProveedor, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null,
+                conAbreviado ? abreviado : null);
             return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
         }, textoInicial, soloCampo);
-        if (guardado) _modulo.Avisar("Texto clave guardado: se aplicará a los PDF que se lean a partir de ahora.");
+        if (guardado) _modulo.Avisar($"Texto clave guardado para {proveedor.Nombre}: se aplicará a sus PDF que se lean a partir de ahora y al volver a reconocerlos (Ctrl+R).");
         return Task.CompletedTask;
     }
 

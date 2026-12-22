@@ -6,7 +6,8 @@ using ProConta.Nucleo.Importes;
 namespace ProConta.Implantacion.ERP;
 
 // Fase 4: facturas de compra con sus desgloses, proveedor, PDF relativo a la raíz, asiento y libro F_IVS; valores por defecto
-// del proveedor según su última factura y textos clave (PalabrasClaveTipoGasto, PalabrasClaveSubDepartamento).
+// del proveedor según su última factura. Los textos clave del ERP (PalabrasClaveTipoGasto, PalabrasClaveSubDepartamento) no se migran: no
+// tienen proveedor y en ProContaVF cada texto clave es de un proveedor (compras/pantallas 2026-12-22).
 internal sealed partial class EjecucionErp
 {
     private const string Fase4 = "4 compras";
@@ -149,7 +150,6 @@ internal sealed partial class EjecucionErp
         estDesgloses.Cargadas = desglosesFilas.Count;
 
         await DefectosProveedorAsync(preparadas.Where(p => p.Proveedor is not null).Select(p => (p.Erp, p.Proveedor!.Value)).ToList());
-        await TextosClaveAsync();
     }
 
     /// <summary>
@@ -195,46 +195,5 @@ internal sealed partial class EjecucionErp
             est.Leidas++;
             if (n > 0) est.Cargadas++;
         }
-    }
-
-    /// <summary>TextosClaveCompra: un mismo texto en las dos tablas es una sola fila con la cuenta y el centro.</summary>
-    private async Task TextosClaveAsync()
-    {
-        var estGasto = Est(Fase4, "PalabrasClaveTipoGasto");
-        var estSub = Est(Fase4, "PalabrasClaveSubDepartamento");
-        var textos = new Dictionary<string, (int? Identidad, int? Centro)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in o.Tabla("PalabrasClaveTipoGasto"))
-        {
-            estGasto.Leidas++;
-            if (ReglasErp.Recortar(p.T("PalabraClave"), 255) is not { } texto) { Excluir(Fase4, "PalabrasClaveTipoGasto", p.T("TipoGasto") ?? "", "Palabra clave vacía."); continue; }
-            var identidad = Identidad(p.T("TipoGasto"));
-            if (identidad is null) ClaveNula(Fase4, "PalabrasClaveTipoGasto", texto, "TipoGasto", p.T("TipoGasto"), $"La cuenta de gasto {p.T("TipoGasto")} del texto «{texto}» no existe.");
-            textos[texto] = (identidad, textos.GetValueOrDefault(texto).Centro);
-            estGasto.Cargadas++;
-        }
-        foreach (var p in o.Tabla("PalabrasClaveSubDepartamento"))
-        {
-            estSub.Leidas++;
-            if (ReglasErp.Recortar(p.T("PalabraClave"), 255) is not { } texto) { Excluir(Fase4, "PalabrasClaveSubDepartamento", Txt(p.E("IdSubDepartamento")), "Palabra clave vacía."); continue; }
-            var clave = ReglasErp.ClaveCentro(p.E("IdDepartamento"), p.E("IdSubDepartamento"));
-            var centro = Centro(clave);
-            if (centro is null) ClaveNula(Fase4, "PalabrasClaveSubDepartamento", texto, "IdSubDepartamento", clave, $"El centro {clave} del texto «{texto}» no existe.");
-            textos[texto] = (textos.GetValueOrDefault(texto).Identidad, centro);
-            estSub.Cargadas++;
-        }
-        var existentes = (await ConsultarAsync("SELECT IdTextoClave, Texto FROM TextosClaveCompra WHERE IdSociedad = ?", f => (Id: f.Entero("IdTextoClave"), Texto: (f.Texto("Texto") ?? "").Trim()), Sociedad))
-            .GroupBy(x => x.Texto, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
-        await EnLotesAsync(textos, async (s, t) =>
-        {
-            if (existentes.TryGetValue(t.Key, out var id))
-                await s.EjecutarAsync("UPDATE TextosClaveCompra SET IdIdentidadContable = ?, IdCentroCoste = ? WHERE IdTextoClave = ?", t.Value.Identidad, t.Value.Centro, id);
-            else
-            {
-                await s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, Texto, IdIdentidadContable, IdCentroCoste) VALUES (?, ?, ?, ?)", Sociedad, t.Key, t.Value.Identidad, t.Value.Centro);
-                id = await s.UltimoIdAsync();
-            }
-            Mapear(TiposErp.TextoClave, t.Key, id);
-        });
-        Est(Fase4, "TextosClaveCompra (destino)").Cargadas = textos.Count;
     }
 }

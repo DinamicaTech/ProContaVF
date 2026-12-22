@@ -175,6 +175,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.ConexionesGitHubPages,
         MigracionesConciliacionN43.NotasLineasN43,
         MigracionesPlataforma.RaicesDocumentos,
+        MigracionesCompras.TextosClaveProveedor,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

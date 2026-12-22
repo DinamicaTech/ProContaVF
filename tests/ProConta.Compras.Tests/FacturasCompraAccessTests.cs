@@ -471,21 +471,23 @@ public sealed class FacturasCompraAccessTests : IDisposable
     [Fact]
     public async Task Los_textos_clave_asignan_cuenta_y_centro_y_si_no_los_del_proveedor_aprendidos_al_guardar()
     {
-        await EmpresaConProveedorAsync();
+        var proveedor = await EmpresaConProveedorAsync();
         await CuentaGastoAsync("6280001");
         await CuentaGastoAsync("6290001");
         var centro = await CentroAsync("C1");
         var catalogo = new CatalogoTextosClaveCompra(Bd);
-        Assert.True((await catalogo.GuardarAsync(_ctx, null, "Total factura", "6280001", null)).EsCorrecto);
-        // Dar de alta el mismo texto con otra cosa se la añade (y no lo repite).
-        Assert.True((await catalogo.GuardarAsync(_ctx, null, "TOTAL FACTURA", null, centro)).EsCorrecto);
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, proveedor, "Total factura", "6280001", null)).EsCorrecto);
+        // Dar de alta el mismo texto del proveedor con otra cosa se la añade (y no lo repite).
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, proveedor, "TOTAL FACTURA", null, centro)).EsCorrecto);
         var textos = await catalogo.ListarAsync(_ctx);
-        Assert.Equal(("6280001", (int?)centro), (textos.Single().Cuenta, textos.Single().IdCentroCoste));
-        Assert.Equal("TextosClave.CuentaNoExiste", (await catalogo.GuardarAsync(_ctx, null, "otro", "6999999", null)).Error!.Codigo);
+        Assert.Equal(("6280001", (int?)centro, proveedor), (textos.Single().Cuenta, textos.Single().IdCentroCoste, textos.Single().IdProveedor));
+        Assert.Equal("TextosClave.CuentaNoExiste", (await catalogo.GuardarAsync(_ctx, null, proveedor, "otro", "6999999", null)).Error!.Codigo);
+        Assert.Equal("TextosClave.SinProveedor", (await catalogo.GuardarAsync(_ctx, null, null, "otro", "6280001", null)).Error!.Codigo);
 
         var servicio = Servicio();
         var r = await servicio.ImportarAsync(_ctx, Pdf("Ficticio", "tc1.pdf", "texto uno"));
         Assert.True(r.Registrada, r.Error?.ToString());
+        Assert.True(r.Factura!.CuentaPorTextoClave && r.Factura.CentroPorTextoClave);
         var f = (await servicio.CargarAsync(r.Factura!.IdRegistro))!;
         Assert.Equal(("6280001", (int?)centro), (f.CuentaGasto, f.IdCentroCoste));
 
@@ -495,19 +497,46 @@ public sealed class FacturasCompraAccessTests : IDisposable
         Assert.True((await servicio.GuardarAsync(f)).EsCorrecto);
         var siguiente = await servicio.ImportarAsync(_ctx, Pdf("Ficticio", "tc2.pdf", "texto dos"));
         Assert.True(siguiente.Registrada, siguiente.Error?.ToString());
+        Assert.False(siguiente.Factura!.CuentaPorTextoClave);
         var g = (await servicio.CargarAsync(siguiente.Factura!.IdRegistro))!;
         Assert.Equal(("6290001", (int?)centro), (g.CuentaGasto, g.IdCentroCoste));
     }
 
     [Fact]
+    public async Task Un_texto_clave_solo_vale_para_su_proveedor_y_puede_asignar_el_abreviado()
+    {
+        var proveedor = await EmpresaConProveedorAsync();
+        await CuentaGastoAsync("6280001");
+        await CuentaGastoAsync("6290001");
+        var otro = await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo, NIF) VALUES (?, ?, ?)", "Otro Proveedor Ficticio S.L.", true, "B00000000");
+            await s.EjecutarAsync("INSERT INTO Proveedores (IdTercero, Activo) VALUES (?, ?)", await s.UltimoIdAsync(), true);
+            var id = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO CuentasProveedoresSociedad (IdProveedor, IdSociedad, Clase) VALUES (?, ?, ?)", id, "T01", "PROVEEDOR");
+            return id;
+        });
+        var catalogo = new CatalogoTextosClaveCompra(Bd);
+        // El mismo texto en dos proveedores son dos textos clave distintos.
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, otro, "Total factura", "6290001", null)).EsCorrecto);
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, proveedor, "Total factura", "6280001", null, "Luz del piso")).EsCorrecto);
+        Assert.Equal(2, (await catalogo.ListarAsync(_ctx)).Count);
+        Assert.Equal("TextosClave.SinAsignacion", (await catalogo.GuardarAsync(_ctx, null, proveedor, "vacío", null, null, " ")).Error!.Codigo);
+
+        var r = await Servicio().ImportarAsync(_ctx, Pdf("Ficticio", "tc4.pdf", "texto cuatro"));
+        Assert.True(r.Registrada, r.Error?.ToString());
+        Assert.Equal(("6280001", "Luz del piso", true), (r.Factura!.CuentaGasto, r.Factura.ConceptoAbreviado, r.Factura.AbreviadoPorTextoClave));
+    }
+
+    [Fact]
     public async Task Un_empate_entre_textos_clave_no_asigna_la_cuenta_ni_toma_la_del_proveedor_y_avisa()
     {
-        await EmpresaConProveedorAsync();
+        var proveedor = await EmpresaConProveedorAsync();
         await CuentaGastoAsync("6280001");
         await CuentaGastoAsync("6290001");
         var catalogo = new CatalogoTextosClaveCompra(Bd);
-        Assert.True((await catalogo.GuardarAsync(_ctx, null, "Emisor", "6280001", null)).EsCorrecto);
-        Assert.True((await catalogo.GuardarAsync(_ctx, null, "Número", "6290001", null)).EsCorrecto);
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, proveedor, "Emisor", "6280001", null)).EsCorrecto);
+        Assert.True((await catalogo.GuardarAsync(_ctx, null, proveedor, "Número", "6290001", null)).EsCorrecto);
         var r = await Servicio().ImportarAsync(_ctx, Pdf("Ficticio", "tc3.pdf", "texto tres"));
         Assert.True(r.Registrada, r.Error?.ToString());
         Assert.Null(r.Factura!.CuentaGasto);

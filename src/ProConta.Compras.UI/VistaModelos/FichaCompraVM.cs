@@ -286,7 +286,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         EsProveedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, true), _ => PreguntarClase);
         EsAcreedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, false), _ => PreguntarClase);
         AnadirTextoClaveCommand = new ComandoDelegado(_ => _ = AnadirTextoClave?.Invoke(this, null, null),
-            _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null));
+            _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null || _conceptoAbreviado.Length > 0));
         _rectifica = Rectificables.FirstOrDefault(r => r.Valor == factura.IdRegistroFacturaRectificada) ?? Rectificables[0];
         _formaPago = FormasPago.FirstOrDefault(x => x.Valor == factura.IdFormaPago) ?? FormasPago[0];
         _notas = factura.Notas ?? "";
@@ -1086,10 +1086,11 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     internal Func<FichaCompraVM, string?, string?, Task>? AnadirTextoClave { get; set; }
 
     /// <summary>
-    /// Texto seleccionado en el PDF con el foco en la cuenta de gasto o en el centro de coste (propietario 2026-11-07 19:55):
-    /// abre «Añadir texto clave» con ese texto y solo la casilla de ese campo marcada.
+    /// Texto seleccionado en el PDF con el foco en la cuenta de gasto, el centro de coste o el concepto abreviado (propietario 2026-11-07 19:55),
+    /// o en la ruta del PDF con uno de esos campos como el último elegido (compras/pantallas 2026-12-22): abre «Añadir texto clave» con ese texto
+    /// y solo la casilla de ese campo marcada.
     /// </summary>
-    internal void AnadirTextoClaveDesdePdf(string texto, string campo)
+    internal void AnadirTextoClaveDesdePdf(string texto, string? campo)
     {
         if (AnadirTextoClave is null || string.IsNullOrWhiteSpace(texto)) return;
         _ = AnadirTextoClave(this, texto, campo);
@@ -1100,6 +1101,9 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     /// <summary>Centro de coste elegido en la ficha, o null.</summary>
     internal (int Id, string Texto)? CentroCosteActual => _centroCoste.Valor is int v ? (v, _centroCoste.Texto) : null;
+
+    /// <summary>Concepto abreviado de la ficha, o null si está vacío.</summary>
+    internal string? AbreviadoActual => _conceptoAbreviado.Length > 0 ? _conceptoAbreviado : null;
 
     private void EscribirCuentaGasto(string? texto)
     {
@@ -1413,7 +1417,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     /// <summary>
     /// Vuelca lo leído de nuevo del PDF («Volver a reconocer») sobre la ficha, como cambios sin guardar: el número, la
-    /// fecha, el NIF, los importes y el concepto; la cuenta de gasto y el centro solo si la ficha no los tiene. No toca las notas.
+    /// fecha, el NIF, los importes y el concepto; la cuenta de gasto, el centro y el abreviado si los pone un texto clave del proveedor y, si no,
+    /// la cuenta y el centro solo si la ficha no los tiene (compras/pantallas 2026-12-22). No toca las notas.
     /// </summary>
     internal void AplicarLectura(FacturaCompra leida)
     {
@@ -1457,9 +1462,12 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             }
             else if (_conceptoAbreviado.Length == 0 && leida.ConceptoAbreviado is { Length: > 0 } defecto)
                 _conceptoAbreviado = defecto.Trim();
-            // Sin cuenta de gasto (o con la genérica 6000000), la de la lectura: textos clave o la del proveedor por defecto.
-            // Lo mismo el centro de coste. Una imputación ya elegida no se toca.
-            if ((_cuentaGasto.Valor is null || _cuentaGasto.Valor == CuentaGastoGenerica) && leida.CuentaGasto is { Length: > 0 } cg && cg != _cuentaGasto.Valor)
+            // Un texto clave del proveedor que coincide manda sobre lo que tenga la ficha (compras/pantallas 2026-12-22).
+            if (leida.AbreviadoPorTextoClave && leida.ConceptoAbreviado is { Length: > 0 } porClave)
+                _conceptoAbreviado = porClave.Trim();
+            // La cuenta de gasto de la lectura entra si la puso un texto clave del proveedor o si la ficha no tiene (o tiene la genérica
+            // 6000000); entonces, la del proveedor por defecto. Lo mismo el centro de coste. Sin texto clave, una imputación ya elegida no se toca.
+            if ((leida.CuentaPorTextoClave || _cuentaGasto.Valor is null || _cuentaGasto.Valor == CuentaGastoGenerica) && leida.CuentaGasto is { Length: > 0 } cg && cg != _cuentaGasto.Valor)
             {
                 var op = _cuentasGasto.FirstOrDefault(c => c.Valor == cg);
                 if (op is null)
@@ -1469,7 +1477,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
                 }
                 _cuentaGasto = op;
             }
-            if (_centroCoste.Valor is null && leida.IdCentroCoste is int cc && CentrosCoste.FirstOrDefault(c => c.Valor == cc) is { } centro)
+            if ((leida.CentroPorTextoClave || _centroCoste.Valor is null) && leida.IdCentroCoste is int cc && CentrosCoste.FirstOrDefault(c => c.Valor == cc) is { } centro)
                 _centroCoste = centro;
         }
         finally { _cargando = false; }

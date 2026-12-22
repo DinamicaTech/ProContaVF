@@ -47,6 +47,18 @@ public sealed class FacturaCompra
     /// (FacturasCompra.ConceptoAbreviado).
     /// </summary>
     public string? ConceptoAbreviado { get; set; }
+
+    /// <summary>
+    /// La cuenta de gasto, el centro de coste o el concepto abreviado los ha puesto un texto clave del proveedor al leer el PDF (no se
+    /// guardan): con ellos, «Reconocer de nuevo» sustituye lo que tenga la ficha (compras/pantallas 2026-12-22).
+    /// </summary>
+    public bool CuentaPorTextoClave { get; set; }
+
+    /// <inheritdoc cref="CuentaPorTextoClave"/>
+    public bool CentroPorTextoClave { get; set; }
+
+    /// <inheritdoc cref="CuentaPorTextoClave"/>
+    public bool AbreviadoPorTextoClave { get; set; }
     /// <summary>De dónde llegó el PDF: «carpeta» (la del proveedor), «raiz» (la carpeta raíz) o «email» (FacturasCompra.OrigenDocumento).</summary>
     public string? OrigenDocumento { get; set; }
 

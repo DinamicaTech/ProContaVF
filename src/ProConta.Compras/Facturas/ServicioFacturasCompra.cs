@@ -338,28 +338,41 @@ public sealed partial class ServicioFacturasCompra(
     }
 
     /// <summary>
-    /// Cuenta de gasto y centro de coste de una factura leída (compras/pantallas 2026-11-06 17:02): primero los textos clave
-    /// de la empresa que aparezcan en el contenido o en la ruta del PDF (gana el más largo; con empate no se asigna y se
-    /// avisa); si no, los del proveedor por defecto; el centro, por último, el de la cuenta. Lo que ya tiene la factura no se toca.
+    /// Cuenta de gasto, centro de coste y concepto abreviado de una factura leída (compras/pantallas 2026-11-06 17:02 y 2026-12-22): primero
+    /// los textos clave de su proveedor que aparezcan en el contenido o en la ruta del PDF (gana el más largo; con empate no se asigna y se
+    /// avisa); si no, los del proveedor por defecto; el centro, por último, el de la cuenta. Sin proveedor no hay textos clave. Lo que ya tiene
+    /// la factura no se toca; lo que viene de un texto clave queda marcado para que «Reconocer de nuevo» lo ponga en la ficha.
     /// </summary>
     internal Task AsignarImputacionAsync(FacturaCompra factura, string? texto, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(async s =>
         {
             var ctx = factura.Ejercicio;
-            var textos = await CatalogoTextosClaveCompra.ListarAsync(s, ctx);
+            var textos = factura.IdProveedor is int idProveedor ? await CatalogoTextosClaveCompra.ListarAsync(s, ctx, idProveedor) : [];
             var activos = new List<TextoClaveCompra>(textos.Count);
             foreach (var t in textos)
                 activos.Add(t.IdCentroCoste is int c && !await RepositorioFacturasCompra.CentroImputableAsync(s, ctx.IdSociedad, c) ? t with { IdCentroCoste = null } : t);
             var porTexto = ReglasTextosClave.Elegir(activos, texto, factura.RutaPdf);
             var (cuentaProveedor, centroProveedor) = await RepositorioFacturasCompra.ImputacionDefectoAsync(s, ctx, factura.IdProveedor);
             if (string.IsNullOrWhiteSpace(factura.CuentaGasto))
+            {
                 factura.CuentaGasto = porTexto.Cuenta ?? (porTexto.EmpateCuenta ? null : cuentaProveedor);
+                factura.CuentaPorTextoClave = porTexto.Cuenta is not null;
+            }
             if (factura.IdCentroCoste is null)
+            {
                 factura.IdCentroCoste = porTexto.IdCentroCoste ?? (porTexto.EmpateCentro ? null : centroProveedor
                     ?? (factura.CuentaGasto is { Length: > 0 } cuenta ? await RepositorioFacturasCompra.CentroDeCuentaAsync(s, ctx, cuenta) : null));
+                factura.CentroPorTextoClave = porTexto.IdCentroCoste is not null;
+            }
             factura.AnadirAvisos(porTexto.Avisos);
-            // El abreviado por defecto del proveedor gana al del concepto leído (propietario 2026-11-07 19:21).
-            if (await RepositorioFacturasCompra.ConceptoAbreviadoDefectoAsync(s, ctx.IdSociedad, factura.IdProveedor) is { } abreviado)
+            // El abreviado de un texto clave gana al del proveedor por defecto (compras/pantallas 2026-12-22), y este al del concepto leído
+            // (propietario 2026-11-07 19:21).
+            if (porTexto.ConceptoAbreviado is { } porClave)
+            {
+                factura.ConceptoAbreviado = porClave;
+                factura.AbreviadoPorTextoClave = true;
+            }
+            else if (await RepositorioFacturasCompra.ConceptoAbreviadoDefectoAsync(s, ctx.IdSociedad, factura.IdProveedor) is { } abreviado)
                 factura.ConceptoAbreviado = abreviado;
             // Tipo de factura y «¿Es activo?» propuestos (tipo-de-operacion y activos/alta-desde-compra 2026-12-09); el operador los cambia en la ficha.
             PropuestaTipoCompra.Aplicar(factura, await PropuestaTipoCompra.DatosAsync(s, ctx.IdSociedad, factura.IdProveedor, factura.IdRegistro), texto);

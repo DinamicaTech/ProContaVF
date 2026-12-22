@@ -58,10 +58,26 @@ public partial class VistaFacturasRecibidas : UserControl
 
     private FacturasRecibidasVM? Vm => DataContext as FacturasRecibidasVM;
 
-    /// <summary>Clic en la ruta de la cabecera del visor: abre el PDF con el lector de Windows (compras/pantallas 2026-12-11).</summary>
-    private void RotuloVisor_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    /// <summary>
+    /// Ruta de la cabecera del visor: un clic sin arrastrar abre el PDF con el lector de Windows (compras/pantallas 2026-12-11); arrastrar
+    /// selecciona un trozo y, al soltar, abre «Añadir texto clave» con ese texto para el último campo elegido de la ficha (cuenta de gasto,
+    /// centro de coste o abreviado; ninguno, todos los que tienen valor) (compras/pantallas 2026-12-22). La selección se mira cuando el
+    /// cuadro ya la ha fijado.
+    /// </summary>
+    private void RotuloVisor_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (Vm?.AbrirPdfCommand is { } abrir && abrir.CanExecute(null)) { abrir.Execute(null); e.Handled = true; }
+        if (sender is not TextBox caja) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var seleccion = caja.SelectedText.Trim();
+            if (seleccion.Length == 0)
+            {
+                if (Vm?.AbrirPdfCommand is { } abrir && abrir.CanExecute(null)) abrir.Execute(null);
+                return;
+            }
+            caja.Select(caja.SelectionStart, 0);
+            if (Vm?.Ficha is { Editable: true } ficha) ficha.AnadirTextoClaveDesdePdf(seleccion, _campoClave);
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     /// <summary>Doble clic en «Total del PDF»: lo rellena con el total calculado (compras/pantallas 2026-12-11).</summary>

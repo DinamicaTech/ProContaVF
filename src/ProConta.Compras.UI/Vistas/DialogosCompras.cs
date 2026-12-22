@@ -166,41 +166,52 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         return dialogo.ShowDialog() == true ? nombre.Text.Trim() : null;
     }
 
-    public bool PedirTextoClave(string? cuenta, string? centro, Func<string, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null)
+    public bool PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar,
+        string? textoInicial = null, string? soloCampo = null)
     {
         var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = ventana(), Width = 560 };
         var texto = new TextBox { Text = (textoInicial ?? "").Trim(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudMaxima,
-            ToolTip = "Palabra o frase del PDF (o de su carpeta) que identifica el gasto; no distingue mayúsculas ni acentos" };
-        var conCuenta = new CheckBox { Content = $"Asignar la cuenta de gasto {cuenta}", IsChecked = cuenta is not null && soloCampo is null or "cuenta", IsEnabled = cuenta is not null, Margin = new Thickness(0, 12, 0, 0),
-            Visibility = cuenta is null ? Visibility.Collapsed : Visibility.Visible };
-        var conCentro = new CheckBox { Content = $"Asignar el centro de coste {centro}", IsChecked = centro is not null && soloCampo is null or "centro", IsEnabled = centro is not null, Margin = new Thickness(0, 6, 0, 0),
-            Visibility = centro is null ? Visibility.Collapsed : Visibility.Visible };
+            ToolTip = "Palabra o frase del PDF (o de su ruta) que identifica el gasto en las facturas de este proveedor; no distingue mayúsculas ni acentos" };
+        CheckBox Casilla(string contenido, string? valor, string campo, double arriba) => new()
+        {
+            Content = contenido, IsChecked = valor is not null && soloCampo is null || soloCampo == campo, IsEnabled = valor is not null, Margin = new Thickness(0, arriba, 0, 0),
+            Visibility = valor is null ? Visibility.Collapsed : Visibility.Visible,
+        };
+        var conCuenta = Casilla($"Asignar la cuenta de gasto {cuenta}", cuenta, "cuenta", 12);
+        conCuenta.ToolTip = "Las facturas del proveedor con este texto tomarán esta cuenta de gasto";
+        var conCentro = Casilla($"Asignar el centro de coste {centro}", centro, "centro", 6);
+        conCentro.ToolTip = "Las facturas del proveedor con este texto tomarán este centro de coste";
+        var conAbreviado = Casilla($"Asignar el concepto abreviado «{abreviado}»", abreviado, "abreviado", 6);
+        conAbreviado.ToolTip = "Las facturas del proveedor con este texto tomarán este concepto abreviado, el que va en los apuntes";
         var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = "Al leer un PDF, si este texto aparece en su contenido o en su ruta, la factura toma lo que marques. Si coinciden varios textos, gana el más largo. No cambia esta factura.",
+            Text = $"Al leer un PDF de {proveedor}, si este texto aparece en su contenido o en su ruta, la factura toma lo que marques, también al volver a reconocerla (Ctrl+R). " +
+                   "Solo vale para este proveedor. Si coinciden varios textos, gana el más largo. No cambia esta factura.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
         });
         panel.Children.Add(new TextBlock { Text = "Texto clave *", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
         panel.Children.Add(texto);
         panel.Children.Add(conCuenta);
         panel.Children.Add(conCentro);
+        panel.Children.Add(conAbreviado);
         panel.Children.Add(error);
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
-            ToolTip = "Guarda el texto clave en la empresa" };
+            ToolTip = "Guarda el texto clave para este proveedor" };
         dialogo.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No guarda nada" };
         void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
         aceptar.Click += async (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(texto.Text)) { Error("Escribe el texto clave."); texto.Focus(); return; }
-            if (conCuenta.IsChecked != true && conCentro.IsChecked != true) { Error("Marca la cuenta de gasto, el centro de coste o los dos."); return; }
+            if (conCuenta.IsChecked != true && conCentro.IsChecked != true && conAbreviado.IsChecked != true)
+            { Error("Marca qué asigna el texto clave: la cuenta de gasto, el centro de coste, el concepto abreviado o varios."); return; }
             aceptar.IsEnabled = false;
             try
             {
-                var fallo = await guardar(texto.Text.Trim(), conCuenta.IsChecked == true, conCentro.IsChecked == true);
+                var fallo = await guardar(texto.Text.Trim(), conCuenta.IsChecked == true, conCentro.IsChecked == true, conAbreviado.IsChecked == true);
                 if (fallo is null) dialogo.DialogResult = true;
                 else Error(fallo);
             }
