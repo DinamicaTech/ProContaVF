@@ -71,7 +71,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("VentasPorFacturar", "IdCliente", "Clientes"), ("MandatosSEPA", "IdCliente", "Clientes"),
         ("Apuntes", "IdProveedor", "Proveedores"), ("ApuntesBorrados", "IdProveedor", "Proveedores"), ("CuentasProveedoresSociedad", "IdProveedor", "Proveedores"),
         ("FacturasCompra", "IdProveedor", "Proveedores"), ("FacturasRecurrentesDescartadas", "IdProveedor", "Proveedores"), ("IVASoportado", "IdProveedor", "Proveedores"),
-        ("ReglasVenta", "IdAcreedor", "Proveedores"),
+        ("ReglasVenta", "IdAcreedor", "Proveedores"), ("TextosClaveCompra", "IdProveedor", "Proveedores"),
         ("RelacionesContactos", "IdContacto", "Contactos"),
         ("EmpleadosSociedad", "IdEmpleado", "Empleados"), ("FamiliaresEmpleado", "IdEmpleado", "Empleados"), ("Nominas", "IdEmpleado", "Empleados"),
         ("SociosSociedad", "IdSocio", "Socios"), ("RepartosDividendosSocios", "IdSocio", "Socios"), ("RepartosDividendos", "IdSocioAnticipo", "Socios"),
@@ -106,6 +106,23 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
     private sealed record FilaTercero(int Id, string Nombre, string? Tipo, string? NombrePersona, string? PrimerApellido, string? SegundoApellido,
         string? RazonSocial, string? NombreComercial, string? Nif, string? TipoIdentificacion, string? Telefono, string? Email, string? Direccion,
         string? CodigoPostal, string? Poblacion, string? Provincia, string? Pais, string? Notas, string? NotasInternas, bool Activo, string? ZonaFiscal = null);
+
+    /// <summary>Texto clave en minúsculas, sin acentos y con los espacios seguidos reducidos a uno (como ReglasTextosClave.Plano de Compras).</summary>
+    private static string TextoClavePlano(string? texto)
+    {
+        if (string.IsNullOrEmpty(texto)) return "";
+        var sb = new System.Text.StringBuilder(texto.Length);
+        var espacio = false;
+        foreach (var ch in texto.Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsWhiteSpace(ch)) { espacio = true; continue; }
+            if (espacio && sb.Length > 0) sb.Append(' ');
+            espacio = false;
+            sb.Append(char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
+    }
 
     // ---------- diagnóstico ----------
 
@@ -270,6 +287,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         {
             await s.EjecutarAsync("DELETE FROM CuentasProveedoresSociedad WHERE IdProveedor = ?", p);
             await s.EjecutarAsync("DELETE FROM FacturasRecurrentesDescartadas WHERE IdProveedor = ?", p);
+            await s.EjecutarAsync("DELETE FROM TextosClaveCompra WHERE IdProveedor = ?", p);
             await s.EjecutarAsync("DELETE FROM MapasIdentidadContaSol WHERE TipoEntidad = 'PROVEEDOR' AND IdDestino = ?", p);
             await s.EjecutarAsync("DELETE FROM Proveedores WHERE IdProveedor = ?", p);
         }
@@ -456,6 +474,14 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
                     await s.EjecutarAsync(descartadas.Add(d.Clave)
                         ? "UPDATE FacturasRecurrentesDescartadas SET IdProveedor = ? WHERE IdFacturaRecurrenteDescartada = ?"
                         : "DELETE FROM FacturasRecurrentesDescartadas WHERE IdProveedor <> ? AND IdFacturaRecurrenteDescartada = ?", pb, d.Id);
+                // Textos clave de compras (compras/pantallas 2026-12-22): pasan a la buena; uno que la buena ya tiene en la misma empresa se queda el suyo.
+                var textosBuena = (await s.ConsultarAsync("SELECT IdSociedad, Texto FROM TextosClaveCompra WHERE IdProveedor = ?",
+                    f => $"{(f.Texto("IdSociedad") ?? "").Trim()}|{TextoClavePlano(f.Texto("Texto"))}", pb)).ToHashSet(StringComparer.Ordinal);
+                foreach (var t in await s.ConsultarAsync("SELECT IdTextoClave, IdSociedad, Texto FROM TextosClaveCompra WHERE IdProveedor = ?",
+                             f => (Id: f.Entero("IdTextoClave"), Clave: $"{(f.Texto("IdSociedad") ?? "").Trim()}|{TextoClavePlano(f.Texto("Texto"))}"), pr))
+                    await s.EjecutarAsync(textosBuena.Add(t.Clave)
+                        ? "UPDATE TextosClaveCompra SET IdProveedor = ? WHERE IdTextoClave = ?"
+                        : "DELETE FROM TextosClaveCompra WHERE IdProveedor <> ? AND IdTextoClave = ?", pb, t.Id);
                 await s.EjecutarAsync("UPDATE MapasIdentidadContaSol SET IdDestino = ? WHERE TipoEntidad = 'PROVEEDOR' AND IdDestino = ?", pb, pr);
                 await PasarCuentasRolAsync(s, "CuentasProveedoresSociedad", "IdProveedor", "IdCuentaProveedorSociedad", pb, pr, ClaseProveedor, cambios);
                 var dp = await s.ConsultarPrimeroAsync("SELECT NotasProveedor, Activo, PeriodicidadFacturas, EstadoVies, FechaVies, ClaseConfirmada FROM Proveedores WHERE IdProveedor = ?",

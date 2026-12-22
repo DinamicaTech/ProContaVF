@@ -336,7 +336,13 @@
                           </ContextMenu>
                         </Border.ContextMenu>
                         <StackPanel>
-                          <TextBlock Text="Proveedor" Style="{StaticResource Titulo.Tarjeta}" />
+                          <DockPanel LastChildFill="False">
+                            <!-- Textos clave del proveedor (compras/pantallas 2026-12-22, opción A): abre la ventana con su lista -->
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="{Binding EnlaceTextosClave}" Command="{Binding VerTextosClaveCommand}"
+                                    VerticalAlignment="Top" Visibility="{Binding VerEnlaceTextosClave, Converter={StaticResource Visible}}"
+                                    ToolTip="Textos clave de este proveedor: los que, si aparecen en el PDF o en su ruta, asignan la cuenta de gasto, el centro de coste o el concepto abreviado. Ábrelos para verlos, cambiarlos, eliminarlos o añadir uno" />
+                            <TextBlock DockPanel.Dock="Left" Text="Proveedor" Style="{StaticResource Titulo.Tarjeta}" />
+                          </DockPanel>
                           <DockPanel LastChildFill="False">
                             <!-- Marca VIES del proveedor comunitario, arriba a la derecha del NIF (Ronald, 2026-11-07 20:25). -->
                             <Border DockPanel.Dock="Right" CornerRadius="3" Padding="5,0" BorderThickness="1" VerticalAlignment="Bottom" Margin="0,0,0,2"
@@ -495,7 +501,7 @@
                                 <ContextMenu>
                                   <MenuItem Header="Buscar cuenta…" InputGestureText="{pc:Tecla Campo.AbrirBuscador}" Command="{Binding BuscarCuentaGastoCommand}" CommandParameter="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                   <MenuItem Header="Añadir texto clave…" Command="{Binding AnadirTextoClaveCommand}"
-                                            ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF, le asigna esta cuenta de gasto y, si quieres, este centro de coste" />
+                                            ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF de este proveedor, le asigna esta cuenta de gasto y, si quieres, el centro de coste y el abreviado" />
                                   <Separator />
                                   <MenuItem Command="ApplicationCommands.Cut" Header="Cortar" />
                                   <MenuItem Command="ApplicationCommands.Copy" Header="Copiar" />
@@ -508,6 +514,10 @@
                             </TextBox>
                             <TextBlock Text="{Binding NombreCuentaGasto}" ToolTip="{Binding NombreCuentaGasto}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
                           </DockPanel>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaCuenta}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="cuenta" Visibility="{Binding HayMarcaCuenta, Converter={StaticResource Visible}}"
+                                  ToolTip="La cuenta de gasto la ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                           <TextBlock Text="Centro de coste" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True" Margin="0,0,0,8"
                                     Tag="centro" GotKeyboardFocus="CampoClave_GotKeyboardFocus"
@@ -515,10 +525,14 @@
                             <ComboBox.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Añadir texto clave…" Command="{Binding AnadirTextoClaveCommand}"
-                                          ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF, le asigna este centro de coste y, si quieres, esta cuenta de gasto" />
+                                          ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF de este proveedor, le asigna este centro de coste y, si quieres, la cuenta de gasto y el abreviado" />
                               </ContextMenu>
                             </ComboBox.ContextMenu>
                           </ComboBox>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="{Binding MarcaCentro}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="centro" Visibility="{Binding HayMarcaCentro, Converter={StaticResource Visible}}"
+                                  ToolTip="El centro de coste lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                           <TextBlock Text="Forma de pago" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding FormasPago}" SelectedItem="{Binding FormaPago}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True"
                                     ToolTip="Al guardar, pasa a ser la forma de pago del proveedor; escribe parte del nombre para filtrar la lista" />
@@ -648,7 +662,23 @@
                                    TextWrapping="Wrap" ToolTip="Concepto de la factura; selecciónalo en el PDF y la plantilla del proveedor aprenderá a leerlo" />
                           <TextBlock Text="Abreviado (va en los apuntes)" Style="{StaticResource Etiqueta.Campo}" Margin="0,8,0,0" />
                           <TextBox Text="{Binding ConceptoAbreviado, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding SoloLectura}" MaxLength="60"
-                                   ToolTip="Unos 40 caracteres; sustituye al nombre de la cuenta de gasto en la descripción de su apunte" />
+                                   Tag="abreviado" GotKeyboardFocus="CampoClave_GotKeyboardFocus"
+                                   ToolTip="Unos 40 caracteres; sustituye al nombre de la cuenta de gasto en la descripción de su apunte. Con el foco aquí, selecciona un texto en el PDF o en su ruta para añadirlo como texto clave">
+                            <TextBox.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Añadir texto clave…" Command="{Binding AnadirTextoClaveCommand}"
+                                          ToolTip="Texto que, si aparece en el contenido o la ruta de un PDF de este proveedor, le asigna este concepto abreviado y, si quieres, la cuenta de gasto y el centro de coste" />
+                                <Separator />
+                                <MenuItem Command="ApplicationCommands.Cut" Header="Cortar" />
+                                <MenuItem Command="ApplicationCommands.Copy" Header="Copiar" />
+                                <MenuItem Command="ApplicationCommands.Paste" Header="Pegar" />
+                              </ContextMenu>
+                            </TextBox.ContextMenu>
+                          </TextBox>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaAbreviado}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="abreviado" Visibility="{Binding HayMarcaAbreviado, Converter={StaticResource Visible}}"
+                                  ToolTip="El concepto abreviado lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                         </StackPanel>
                       </Border>
 
@@ -716,15 +746,19 @@
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Desacoplar" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.undock}" Click="Desacoplar_Click"
                     ToolTip="Lleva el visor a una ventana aparte (por ejemplo, a la segunda pantalla); su hueco pasa a la lista" />
-            <!-- Ruta relativa a la carpeta de compras del ejercicio; un clic abre el PDF con el lector de Windows (compras/pantallas 2026-12-11) -->
-            <TextBlock Text="{Binding RotuloVisor}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MouseLeftButtonUp="RotuloVisor_MouseLeftButtonUp"
-                       AutomationProperties.Name="Abrir el PDF con el lector de Windows">
-              <TextBlock.Style>
-                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+            <!-- Ruta relativa a la carpeta de compras del ejercicio; un clic abre el PDF con el lector de Windows (compras/pantallas 2026-12-11) y
+                 arrastrar selecciona un trozo para añadirlo como texto clave (compras/pantallas 2026-12-22) -->
+            <TextBox x:Name="RutaVisor" Text="{Binding RotuloVisor, Mode=OneWay}" VerticalAlignment="Center" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                     BorderThickness="0" Background="Transparent" Padding="0" IsUndoEnabled="False"
+                     PreviewMouseLeftButtonUp="RotuloVisor_PreviewMouseLeftButtonUp" AutomationProperties.Name="Ruta del PDF: clic para abrirlo, arrastra para elegir un texto clave">
+              <TextBox.Style>
+                <Style TargetType="TextBox">
+                  <Setter Property="FontSize" Value="{StaticResource Letra.Secundaria}" />
+                  <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
                   <Style.Triggers>
                     <DataTrigger Binding="{Binding HayPdf}" Value="True">
                       <Setter Property="Cursor" Value="Hand" />
-                      <Setter Property="ToolTip" Value="{Binding RutaPdf, StringFormat='{}{0}&#x0a;Clic: abre el PDF con el lector de PDF de Windows'}" />
+                      <Setter Property="ToolTip" Value="{Binding RutaPdf, StringFormat='{}{0}&#x0a;Clic: abre el PDF con el lector de PDF de Windows&#x0a;Arrastra para seleccionar un trozo: lo añade como texto clave del proveedor (para el campo de la ficha que elegiste por último: cuenta de gasto, centro de coste o abreviado)'}" />
                     </DataTrigger>
                     <MultiDataTrigger>
                       <MultiDataTrigger.Conditions>
@@ -736,8 +770,8 @@
                     </MultiDataTrigger>
                   </Style.Triggers>
                 </Style>
-              </TextBlock.Style>
-            </TextBlock>
+              </TextBox.Style>
+            </TextBox>
           </DockPanel>
         </Border>
         <v:VisorPdf x:Name="Visor" Ruta="{Binding RutaPdf}" />

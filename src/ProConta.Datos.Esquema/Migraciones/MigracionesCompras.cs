@@ -614,4 +614,43 @@ public static class MigracionesCompras
                     if (nombre is not null) await s.EjecutarAsync("UPDATE FacturasCompra SET NombreFichero = ? WHERE IdRegistro = ?", nombre, id);
                 }
             }));
+
+    /// <summary>
+    /// Textos clave de compras por proveedor (compras/pantallas 2026-12-22, propietario: «el texto clave debería ser por proveedor, no global»;
+    /// «Proveedor obligatorio»; «Se pueden eliminar todos los textos clave actuales»; «Concepto Abreviado también puede asignarse por texto
+    /// clave»). Borra los textos que había (no tenían proveedor), añade el proveedor obligatorio y el concepto abreviado y cambia el índice
+    /// único a empresa, proveedor y texto.
+    /// </summary>
+    public static Migracion TextosClaveProveedor { get; } = new(
+        "20261222_1010_TEXTOS_CLAVE_PROVEEDOR", 261222101,
+        "Textos clave de compras por proveedor (obligatorio) y con concepto abreviado; se borran los textos clave que había.",
+        "compras/pantallas",
+        new PasoDatos(
+            "Borrar los textos clave de compras sin proveedor",
+            "DELETE FROM TextosClaveCompra",
+            (_, e) => Task.FromResult(e.ExisteColumna("TextosClaveCompra", "IdProveedor")),
+            (s, _) => s.EjecutarAsync("DELETE FROM TextosClaveCompra")),
+        new PasoPersonalizado(
+            "Quitar el índice único UX_TCC_SociedadTexto (empresa y texto)",
+            "DROP INDEX UX_TCC_SociedadTexto ON TextosClaveCompra",
+            (_, e) => Task.FromResult(!e.ExisteIndice("TextosClaveCompra", "UX_TCC_SociedadTexto")),
+            (s, _) => s.EjecutarAsync("DROP INDEX UX_TCC_SociedadTexto ON TextosClaveCompra")),
+        new AnadirColumna("TextosClaveCompra", "IdProveedor", "LONG NOT NULL"),
+        new PasoPersonalizado(
+            "Relacionar TextosClaveCompra (FK_TCC_Proveedor)",
+            "ALTER TABLE TextosClaveCompra ADD CONSTRAINT FK_TCC_Proveedor FOREIGN KEY (IdProveedor) REFERENCES Proveedores (IdProveedor)",
+            (_, e) => Task.FromResult(MigracionesOrganizacion.TieneRelacion(e, "TextosClaveCompra", "FK_TCC_Proveedor")),
+            (s, _) => s.EjecutarAsync("ALTER TABLE TextosClaveCompra ADD CONSTRAINT FK_TCC_Proveedor FOREIGN KEY (IdProveedor) REFERENCES Proveedores (IdProveedor)")),
+        new AnadirColumna("TextosClaveCompra", "ConceptoAbreviado", "TEXT(60)"),
+        new CrearIndice("TextosClaveCompra", "UX_TCC_SociedadProveedorTexto",
+            "CREATE UNIQUE INDEX UX_TCC_SociedadProveedorTexto ON TextosClaveCompra (IdSociedad, IdProveedor, Texto)"))
+    {
+        // El índice por empresa y texto de 20261106_2000_TEXTOS_CLAVE_COMPRA se sustituye por el de empresa, proveedor y texto.
+        Retira = [("20261106_2000_TEXTOS_CLAVE_COMPRA", "Crear el índice UX_TCC_SociedadTexto de TextosClaveCompra")],
+        Descripciones =
+        [
+            new("TextosClaveCompra", "IdProveedor", "Proveedor del texto clave: solo se busca en las facturas de compra de este proveedor."),
+            new("TextosClaveCompra", "ConceptoAbreviado", "Concepto abreviado que el texto clave asigna a la factura (va en la descripción de los apuntes); vacío, no asigna abreviado. Gana al abreviado por defecto del proveedor."),
+        ],
+    };
 }

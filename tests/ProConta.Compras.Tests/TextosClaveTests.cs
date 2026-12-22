@@ -3,7 +3,7 @@ using ProConta.Nucleo.Contexto;
 
 namespace ProConta.Compras.Tests;
 
-/// <summary>Reglas de los textos clave de compras (compras/pantallas 2026-11-06 17:02).</summary>
+/// <summary>Reglas de los textos clave de compras (compras/pantallas 2026-11-06 17:02 y 2026-12-22).</summary>
 [Trait("Area", "Compras")]
 public sealed class TextosClaveTests
 {
@@ -38,6 +38,35 @@ public sealed class TextosClaveTests
         Assert.False(a.EmpateCentro);
         Assert.Single(a.Avisos);
         Assert.Contains("«agua» y «gas.»", a.Avisos[0]);
+    }
+
+    [Fact]
+    public void El_abreviado_se_elige_aparte_y_gana_el_texto_mas_largo()
+    {
+        var textos = new[] { Texto("Càdiz", "6280102") with { ConceptoAbreviado = "Luz Cádiz" }, Texto("Carrer de Càdiz", "6230002") with { ConceptoAbreviado = "Comisión Airbnb Cádiz" },
+            Texto("Airbnb", centro: 35) };
+        var a = ReglasTextosClave.Elegir(textos, "DIRECCIÓN DEL ALOJAMIENTO Carrer de Cadiz, 08860 Castelldefels", @"D:\Proveedores\Airbnb\f.pdf");
+        Assert.Equal(("6230002", (int?)35, "Comisión Airbnb Cádiz", false), (a.Cuenta, a.IdCentroCoste, a.ConceptoAbreviado, a.EmpateAbreviado));
+    }
+
+    [Fact]
+    public void Dice_que_texto_ha_puesto_cada_parte_y_cuales_coinciden()
+    {
+        var textos = new[] { Texto("Càdiz", "6280102") with { IdTextoClave = 1 }, Texto("Carrer de Càdiz", "6230002") with { IdTextoClave = 2 },
+            Texto("Airbnb", centro: 35) with { IdTextoClave = 3 }, Texto("no está", "6290001") with { IdTextoClave = 4 } };
+        var a = ReglasTextosClave.Elegir(textos, "Carrer de Cadiz, Castelldefels", @"D:\Proveedores\Airbnb\f.pdf");
+        Assert.Equal(("Carrer de Càdiz", "Airbnb", null), (a.TextoCuenta?.Texto, a.TextoCentro?.Texto, a.TextoAbreviado?.Texto));
+        Assert.Equal([1, 2, 3], a.Coinciden.Order());
+    }
+
+    [Fact]
+    public void Un_empate_en_el_abreviado_no_lo_asigna_y_avisa()
+    {
+        var textos = new[] { Texto("agua") with { ConceptoAbreviado = "Agua" }, Texto("gas.") with { ConceptoAbreviado = "Gas" } };
+        var a = ReglasTextosClave.Elegir(textos, "agua y gas. del local", null);
+        Assert.Null(a.ConceptoAbreviado);
+        Assert.True(a.EmpateAbreviado);
+        Assert.Contains("concepto abreviado", a.Avisos.Single());
     }
 
     [Fact]

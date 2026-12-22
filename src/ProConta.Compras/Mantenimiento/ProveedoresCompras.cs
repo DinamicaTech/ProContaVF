@@ -326,52 +326,62 @@ public sealed class ProveedorActividadCentros(IBaseDatos bd) : ProveedorBase
 
 
 /// <summary>
-/// Textos clave de compras de la empresa de trabajo (TextosClaveCompra, compras/pantallas 2026-11-06 17:02): el texto que se
-/// busca en el contenido y la ruta de los PDF y la cuenta de gasto y el centro de coste que asigna.
+/// Textos clave de compras de los proveedores de la empresa de trabajo (TextosClaveCompra, compras/pantallas 2026-11-06 17:02 y 2026-12-22):
+/// el texto que se busca en el contenido y la ruta de los PDF de su proveedor y la cuenta de gasto, el centro de coste y el concepto abreviado
+/// que asigna.
 /// </summary>
 public sealed class ProveedorTextosClaveCompra(CatalogoTextosClaveCompra catalogo) : ProveedorBase
 {
     private IReadOnlyList<OpcionCampo> _centros = [];
+    private IReadOnlyList<OpcionCampo> _proveedores = [];
 
     public override string Clave => "textosclavecompra";
     public override string Titulo => "Textos clave de compras";
     public override string Categoria => "Catálogos";
-    public override string Finalidad => "Textos que, si aparecen en el contenido o la ruta de un PDF de compra, le asignan una cuenta de gasto, un centro de coste o los dos.";
+    public override string Finalidad => "Textos que, si aparecen en el contenido o la ruta de un PDF de compra de su proveedor, le asignan una cuenta de gasto, un centro de coste, un concepto abreviado o varios.";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override string NombreRegistro => "texto clave";
-    public override IReadOnlyList<string> Sinonimos => ["texto clave", "palabra clave", "cuenta de gasto", "centro de coste", "departamento", "compras"];
+    public override IReadOnlyList<string> Sinonimos => ["texto clave", "palabra clave", "cuenta de gasto", "centro de coste", "departamento", "compras", "proveedor", "abreviado"];
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
     [
+        new("IdProveedor", "Proveedor", TipoCampo.Lista) { Obligatorio = true, Opciones = _proveedores, Ancho = "l",
+            Ayuda = "El texto solo se busca en las facturas de compra de este proveedor." },
         new("Texto", "Texto clave") { Obligatorio = true, Longitud = ReglasTextosClave.LongitudMaxima, Ancho = "l",
-            Ayuda = "Se busca sin distinguir mayúsculas ni acentos. Si coinciden varios textos, gana el más largo; si empatan, no se asigna nada y la factura avisa." },
+            Ayuda = "Se busca sin distinguir mayúsculas ni acentos en el contenido y la ruta del PDF. Si coinciden varios textos del proveedor, gana el más largo; si empatan, no se asigna nada y la factura avisa." },
         new("Cuenta", "Cuenta de gasto", TipoCampo.Cuenta) { Longitud = 30, Ancho = "s", Sinonimos = ["cuenta", "gasto", "6"], GruposCuenta = Facturas.FacturaCompra.GruposCuentaGasto,
             Ayuda = "Subcuenta del ejercicio de trabajo. Se guarda su identidad contable, así vale en los demás ejercicios aunque cambie el código. Vacía, el texto no asigna cuenta." },
         new("NombreCuenta", "Nombre de la cuenta") { Ayuda = "Nombre de la cuenta de gasto en el ejercicio de trabajo, para comprobar que es la buena. Se rellena solo.", SoloLectura = true, Ancho = "l" },
         new("IdCentroCoste", "Centro de coste", TipoCampo.Lista) { Opciones = _centros, Ancho = "l", Ayuda = "Vacío, el texto no asigna centro de coste." },
+        new("ConceptoAbreviado", "Concepto abreviado") { Longitud = ReglasTextosClave.LongitudAbreviado, Ancho = "l",
+            Ayuda = "El que va en la descripción de los apuntes de la factura; gana al abreviado por defecto del proveedor. Vacío, el texto no asigna abreviado." },
     ];
 
-    public override IReadOnlyList<ColumnaLista> Columnas => [new("Texto", "Texto clave"), new("Cuenta", "Cuenta", 90), new("NombreCuenta", "Nombre de la cuenta"), new("Centro", "Centro de coste")];
+    public override IReadOnlyList<ColumnaLista> Columnas =>
+        [new("Proveedor", "Proveedor"), new("Texto", "Texto clave"), new("Cuenta", "Cuenta", 90), new("NombreCuenta", "Nombre de la cuenta"), new("Centro", "Centro de coste"),
+         new("ConceptoAbreviado", "Concepto abreviado")];
 
     public override string TituloRegistro(RegistroMantenimiento r) => r.EsNuevo ? "Nuevo texto clave" : r.Texto("Texto") ?? "Texto clave sin texto";
 
     public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c)
     {
         _centros = [new OpcionCampo(null, "Sin centro de coste"), .. (await catalogo.CentrosAsync(c.Trabajo.IdSociedad)).Select(x => new OpcionCampo(x.Id, x.Texto))];
+        _proveedores = (await catalogo.ProveedoresAsync(c.Trabajo.IdSociedad)).Select(x => new OpcionCampo(x.Id, x.Nombre)).ToList();
         return (await catalogo.ListarAsync(c.Trabajo)).Select(AsRegistro).ToList();
     }
 
     private static RegistroMantenimiento AsRegistro(TextoClaveCompra x) => new(x.IdTextoClave, new Dictionary<string, object?>
     {
+        ["IdProveedor"] = x.IdProveedor, ["Proveedor"] = x.NombreProveedor,
         ["Texto"] = x.Texto, ["Cuenta"] = x.Cuenta,
         ["NombreCuenta"] = x.Cuenta is null ? null : x.CuentaEnEjercicio ? x.NombreCuenta : $"{x.NombreCuenta} (no existe en este ejercicio)",
-        ["IdCentroCoste"] = x.IdCentroCoste, ["Centro"] = x.NombreCentro,
+        ["IdCentroCoste"] = x.IdCentroCoste, ["Centro"] = x.NombreCentro, ["ConceptoAbreviado"] = x.ConceptoAbreviado,
     });
 
     public override async Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento r, ContextoMantenimiento c)
     {
         int? id = r.Clave is null ? null : Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture);
-        var g = await catalogo.GuardarAsync(c.Trabajo, id, r.Texto("Texto") ?? "", r.Texto("Cuenta"), r.Entero("IdCentroCoste"));
+        var g = await catalogo.GuardarAsync(c.Trabajo, id, r.Entero("IdProveedor"), r.Texto("Texto") ?? "", r.Texto("Cuenta"), r.Entero("IdCentroCoste"), r.Texto("ConceptoAbreviado"));
         if (!g.EsCorrecto) return Resultado<RegistroMantenimiento>.Fallo(g.Errores);
         var guardado = (await catalogo.ListarAsync(c.Trabajo)).First(x => x.IdTextoClave == g.Valor);
         return Resultado<RegistroMantenimiento>.Correcto(AsRegistro(guardado));

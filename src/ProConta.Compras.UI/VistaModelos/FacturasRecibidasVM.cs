@@ -1066,25 +1066,107 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         return await AltaProveedorAsync(ficha, comoProveedor: eleccion == 0) ? RespuestaAlta.Seguir : RespuestaAlta.Cancelar;
     }
 
-    /// <summary>Pide un texto clave con la cuenta y el centro de la ficha y lo guarda en la empresa (compras/pantallas 2026-11-06 17:02).</summary>
+    /// <summary>
+    /// Pide un texto clave con la cuenta, el centro y el abreviado de la ficha y lo guarda para su proveedor (compras/pantallas 2026-11-06 17:02 y
+    /// 2026-12-22): sin proveedor en la ficha no se puede, porque un texto clave solo se busca en las facturas de su proveedor.
+    /// </summary>
     private Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
     {
         if (_s.TextosClave is not { } catalogo) return Task.CompletedTask;
-        var cuenta = ficha.CuentaGastoActual;
-        var centro = ficha.CentroCosteActual;
-        // Desde el PDF, el campo con el foco tiene que tener ya su valor.
-        if (soloCampo == "cuenta" && cuenta is null || soloCampo == "centro" && centro is null)
+        if (ficha.ProveedorActual is not { } proveedor)
         {
-            _modulo.Avisar(soloCampo == "cuenta" ? "Elige primero la cuenta de gasto y vuelve a seleccionar el texto en el PDF." : "Elige primero el centro de coste y vuelve a seleccionar el texto en el PDF.");
+            _modulo.Avisar("Un texto clave es de un proveedor y esta factura aún no tiene. Elige o da de alta el proveedor y vuelve a añadir el texto clave.");
             return Task.CompletedTask;
         }
-        var guardado = _modulo.Dialogos.PedirTextoClave(cuenta?.Texto, centro?.Texto, async (texto, conCuenta, conCentro) =>
+        var cuenta = ficha.CuentaGastoActual;
+        var centro = ficha.CentroCosteActual;
+        var abreviado = ficha.AbreviadoActual;
+        // Desde el PDF o la ruta, el campo elegido tiene que tener ya su valor.
+        var falta = soloCampo switch
         {
-            var r = await catalogo.GuardarAsync(_s.Trabajo, null, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null);
+            "cuenta" when cuenta is null => "Elige primero la cuenta de gasto",
+            "centro" when centro is null => "Elige primero el centro de coste",
+            "abreviado" when abreviado is null => "Escribe primero el concepto abreviado",
+            _ => null,
+        };
+        if (falta is not null)
+        {
+            _modulo.Avisar($"{falta} y vuelve a seleccionar el texto en el PDF o en su ruta.");
+            return Task.CompletedTask;
+        }
+        var guardado = _modulo.Dialogos.PedirTextoClave(proveedor.Nombre, cuenta?.Texto, centro?.Texto, abreviado, async (texto, conCuenta, conCentro, conAbreviado) =>
+        {
+            var r = await catalogo.GuardarAsync(_s.Trabajo, null, proveedor.IdProveedor, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null,
+                conAbreviado ? abreviado : null);
             return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
         }, textoInicial, soloCampo);
-        if (guardado) _modulo.Avisar("Texto clave guardado: se aplicará a los PDF que se lean a partir de ahora.");
+        if (guardado)
+        {
+            _modulo.Avisar($"Texto clave guardado para {proveedor.Nombre}: se aplicará a sus PDF que se lean a partir de ahora y al volver a reconocerlos (Ctrl+R).");
+            _ = CargarTextosClaveAsync(ficha);
+        }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Lee los textos clave del proveedor de la ficha y lo que asignan a su PDF, para el enlace «Textos clave (n)» y las marcas «por texto
+    /// clave» (compras/pantallas 2026-12-22). En segundo plano: si falla, la ficha se queda sin ellos y no molesta.
+    /// </summary>
+    private async Task CargarTextosClaveAsync(FichaCompraVM ficha)
+    {
+        if (_s.TextosClave is null) return;
+        if (ficha.ProveedorActual is not { } proveedor) { ficha.PonerTextosClave(null); return; }
+        try
+        {
+            var textos = await _s.Facturas.TextosClaveDeFacturaAsync(_s.Trabajo, proveedor.IdProveedor, ficha.Factura.RutaPdf);
+            if (ReferenceEquals(_ficha, ficha) && ficha.ProveedorActual?.IdProveedor == proveedor.IdProveedor) ficha.PonerTextosClave(textos);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ReferenceEquals(_ficha, ficha)) ficha.PonerTextosClave(null);
+        }
+    }
+
+    /// <summary>
+    /// «Textos clave (n)» de la ficha (compras/pantallas 2026-12-22): la ventana con los textos clave del proveedor, para verlos, cambiarlos,
+    /// eliminarlos o añadir uno. Con <paramref name="campo"/> («cuenta», «centro» o «abreviado»), abre para cambiar el texto clave que ha
+    /// puesto ese campo (la marca «por texto clave»).
+    /// </summary>
+    private async Task VerTextosClaveAsync(FichaCompraVM ficha, string? campo)
+    {
+        if (_s.TextosClave is not { } catalogo || ficha.ProveedorActual is not { } proveedor) return;
+        try
+        {
+            var centros = await catalogo.CentrosAsync(_s.Trabajo.IdSociedad);
+            bool Cambiar(TextoClaveCompra t) => _modulo.Dialogos.EditarTextoClave(proveedor.Nombre, t, centros, async (texto, cuenta, centro, abreviado) =>
+            {
+                var r = await catalogo.GuardarAsync(_s.Trabajo, t.IdTextoClave, proveedor.IdProveedor, texto, cuenta, centro, abreviado);
+                return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
+            });
+            if (campo is not null)
+            {
+                if (ficha.TextoClaveDe(campo) is { } suyo && Cambiar(suyo)) _modulo.Avisar("Texto clave cambiado: vuelve a reconocer la factura (Ctrl+R) para aplicarlo.");
+            }
+            else
+                _modulo.Dialogos.VerTextosClaveProveedor(proveedor.Nombre,
+                    async () =>
+                    {
+                        var t = await _s.Facturas.TextosClaveDeFacturaAsync(_s.Trabajo, proveedor.IdProveedor, ficha.Factura.RutaPdf);
+                        return t.Textos.Select(x => (x, t.Asignacion.Coinciden.Contains(x.IdTextoClave))).ToList();
+                    },
+                    Cambiar,
+                    async t =>
+                    {
+                        var r = await catalogo.EliminarAsync(_s.Trabajo, t.IdTextoClave);
+                        return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
+                    },
+                    () => AnadirTextoClaveAsync(ficha, null, null));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _modulo.Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los textos clave del proveedor.", CausaBd, "Vuelve a intentarlo; también están en Parámetros y tablas › Catálogos › Textos clave de compras."));
+        }
+        await CargarTextosClaveAsync(ficha);
     }
 
     public FichaCompraVM? Ficha
@@ -1099,7 +1181,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 value.PropertyChanged += AlCambiarFicha;
                 value.BuscarCuenta = BuscarCuentaGastoAsync;
                 value.ElegirProveedor = (lista, texto) => _modulo.Dialogos.ElegirProveedor(lista, texto);
-                if (_s.TextosClave is not null && _puedeEditar && !Prueba) value.AnadirTextoClave = AnadirTextoClaveAsync;
+                if (_s.TextosClave is not null && _puedeEditar && !Prueba)
+                {
+                    value.AnadirTextoClave = AnadirTextoClaveAsync;
+                    value.VerTextosClave = VerTextosClaveAsync;
+                    _ = CargarTextosClaveAsync(value);
+                }
                 if (_s.AltaProveedor is not null && _puedeEditar && !Prueba)
                 {
                     value.DarDeAltaProveedor = DarDeAltaProveedorAsync;
@@ -1537,6 +1624,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     private void AlCambiarFicha(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        // Otro proveedor en la ficha: sus textos clave (compras/pantallas 2026-12-22).
+        if (e.PropertyName == nameof(FichaCompraVM.HayProveedor) && _ficha is { } conProveedor) _ = CargarTextosClaveAsync(conProveedor);
         if (e.PropertyName == nameof(FichaCompraVM.TieneCambios))
         {
             Avisar(nameof(TieneCambios));
@@ -1952,6 +2041,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             var ficha = _ficha;
             var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor || ficha.ProveedorConOtroNif);
             ficha.AplicarLectura(leida);
+            _ = CargarTextosClaveAsync(ficha);
             // Alta automática del proveedor (su razón social de la AEAT está en el PDF): la ficha lo toma.
             if (leida.IdProveedor is int nuevo && !_proveedores.Any(p => p.IdProveedor == nuevo))
             {

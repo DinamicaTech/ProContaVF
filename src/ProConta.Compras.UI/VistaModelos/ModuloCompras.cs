@@ -80,12 +80,28 @@ public interface IDialogosCompras : IDialogosBase
     ProConta.Compras.Facturas.ProveedorFicha? ElegirProveedor(IReadOnlyList<ProConta.Compras.Facturas.ProveedorFicha> proveedores, string texto);
 
     /// <summary>
-    /// «Añadir texto clave…»: pide el texto y qué asigna (la cuenta, el centro o los dos, de los que se dan) y lo guarda con
+    /// «Añadir texto clave…»: pide el texto y qué asigna (la cuenta, el centro, el abreviado o varios, de los que se dan) y lo guarda con
     /// <paramref name="guardar"/>, que devuelve el error que se enseña en el diálogo o null. True si se guardó.
     /// </summary>
-    /// <param name="textoInicial">Texto ya escrito (el seleccionado en el PDF).</param>
-    /// <param name="soloCampo">«cuenta» o «centro»: solo esa casilla marcada (la del campo con el foco); null, las dos.</param>
-    bool PedirTextoClave(string? cuenta, string? centro, Func<string, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
+    /// <param name="textoInicial">Texto ya escrito (el seleccionado en el PDF o en su ruta).</param>
+    /// <param name="proveedor">Nombre del proveedor de la factura: el texto clave será suyo.</param>
+    /// <param name="soloCampo">«cuenta», «centro» o «abreviado»: solo esa casilla marcada (la del campo con el foco); null, todas las que tienen valor.</param>
+    bool PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
+
+    /// <summary>
+    /// «Textos clave (n)» de la ficha (compras/pantallas 2026-12-22): la ventana con los textos clave del proveedor; resalta los que coinciden con
+    /// el PDF de la factura. Doble clic o «Cambiar…» llama a <paramref name="cambiar"/> (true si se guardó), «Eliminar» a <paramref name="eliminar"/>
+    /// (el error que se enseña, o null) y «Nuevo…» a <paramref name="nuevo"/>; después de cada uno vuelve a pedir la lista con <paramref name="cargar"/>.
+    /// </summary>
+    void VerTextosClaveProveedor(string proveedor, Func<Task<List<(ProConta.Compras.Facturas.TextoClaveCompra Texto, bool Coincide)>>> cargar,
+        Func<ProConta.Compras.Facturas.TextoClaveCompra, bool> cambiar, Func<ProConta.Compras.Facturas.TextoClaveCompra, Task<string?>> eliminar, Func<Task> nuevo);
+
+    /// <summary>
+    /// Cambia un texto clave del proveedor: el texto, el código de la cuenta de gasto, el centro de coste (de <paramref name="centros"/>) y el
+    /// concepto abreviado; <paramref name="guardar"/> devuelve el error que se enseña en el diálogo o null. True si se guardó.
+    /// </summary>
+    bool EditarTextoClave(string proveedor, ProConta.Compras.Facturas.TextoClaveCompra texto, IReadOnlyList<(int Id, string Texto)> centros,
+        Func<string, string?, int?, string?, Task<string?>> guardar);
 
     /// <summary>
     /// Alta de proveedor sin razón social confirmada por la AEAT: formulario con el NIF y la razón social obligatorios y

@@ -285,8 +285,15 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         NombreComercialCommand = new ComandoDelegado(_ => _ = EditarNombreComercial?.Invoke(this), _ => PuedeEditarNombreComercial);
         EsProveedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, true), _ => PreguntarClase);
         EsAcreedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, false), _ => PreguntarClase);
+        VerTextosClaveCommand = new ComandoDelegado(p => _ = VerTextosClave?.Invoke(this, p as string), _ => VerTextosClave is not null && _proveedor is not null);
+        // Las marcas «por texto clave» dependen de lo que tiene ahora cada campo (compras/pantallas 2026-12-22).
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(CuentaGasto) or nameof(CentroCoste) or nameof(ConceptoAbreviado)) AvisarTextosClave();
+            else if (e.PropertyName is nameof(HayProveedor)) Avisar(nameof(VerEnlaceTextosClave));
+        };
         AnadirTextoClaveCommand = new ComandoDelegado(_ => _ = AnadirTextoClave?.Invoke(this, null, null),
-            _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null));
+            _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null || _conceptoAbreviado.Length > 0));
         _rectifica = Rectificables.FirstOrDefault(r => r.Valor == factura.IdRegistroFacturaRectificada) ?? Rectificables[0];
         _formaPago = FormasPago.FirstOrDefault(x => x.Valor == factura.IdFormaPago) ?? FormasPago[0];
         _notas = factura.Notas ?? "";
@@ -1086,20 +1093,86 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     internal Func<FichaCompraVM, string?, string?, Task>? AnadirTextoClave { get; set; }
 
     /// <summary>
-    /// Texto seleccionado en el PDF con el foco en la cuenta de gasto o en el centro de coste (propietario 2026-11-07 19:55):
-    /// abre «Añadir texto clave» con ese texto y solo la casilla de ese campo marcada.
+    /// Texto seleccionado en el PDF con el foco en la cuenta de gasto, el centro de coste o el concepto abreviado (propietario 2026-11-07 19:55),
+    /// o en la ruta del PDF con uno de esos campos como el último elegido (compras/pantallas 2026-12-22): abre «Añadir texto clave» con ese texto
+    /// y solo la casilla de ese campo marcada.
     /// </summary>
-    internal void AnadirTextoClaveDesdePdf(string texto, string campo)
+    internal void AnadirTextoClaveDesdePdf(string texto, string? campo)
     {
         if (AnadirTextoClave is null || string.IsNullOrWhiteSpace(texto)) return;
         _ = AnadirTextoClave(this, texto, campo);
     }
+
+    // ---------- textos clave del proveedor en la ficha (compras/pantallas 2026-12-22) ----------
+
+    private TextosClaveFactura? _textosClave;
+
+    /// <summary>
+    /// «Textos clave (n)» de la tarjeta del proveedor y las marcas «por texto clave» (propietario 2026-12-22 11:04, «A+B»): abre la ventana con
+    /// los textos clave del proveedor; con «cuenta», «centro» o «abreviado» de parámetro, abre para cambiar el texto clave que ha puesto ese campo.
+    /// </summary>
+    public System.Windows.Input.ICommand VerTextosClaveCommand { get; }
+
+    /// <summary>Lo pone la pantalla: enseña los textos clave del proveedor o abre el que ha puesto un campo.</summary>
+    internal Func<FichaCompraVM, string?, Task>? VerTextosClave { get; set; }
+
+    /// <summary>Textos clave del proveedor de la ficha y lo que asignan a esta factura; null mientras no se han leído o sin proveedor.</summary>
+    internal TextosClaveFactura? TextosClave => _textosClave;
+
+    /// <summary>La pantalla los lee al abrir la ficha, al cambiar el proveedor, al volver a reconocer y al cambiar un texto clave.</summary>
+    internal void PonerTextosClave(TextosClaveFactura? textos)
+    {
+        _textosClave = textos;
+        Avisar(nameof(EnlaceTextosClave), nameof(HayTextosClave), nameof(VerEnlaceTextosClave));
+        AvisarTextosClave();
+    }
+
+    private void AvisarTextosClave() =>
+        Avisar(nameof(MarcaCuenta), nameof(HayMarcaCuenta), nameof(MarcaCentro), nameof(HayMarcaCentro), nameof(MarcaAbreviado), nameof(HayMarcaAbreviado));
+
+    /// <summary>El enlace se ve con proveedor y con la pantalla dispuesta a enseñarlos (no en el modo prueba ni sin permiso).</summary>
+    public bool VerEnlaceTextosClave => VerTextosClave is not null && _proveedor is not null;
+
+    public bool HayTextosClave => _textosClave is { Textos.Count: > 0 };
+
+    /// <summary>«Textos clave (3)», o «Sin textos clave» si el proveedor no tiene ninguno.</summary>
+    public string EnlaceTextosClave => _textosClave is { Textos.Count: > 0 } t ? $"Textos clave ({t.Textos.Count})" : "Sin textos clave";
+
+    /// <summary>
+    /// Bajo la cuenta de gasto, el texto clave del proveedor que la pone al leer el PDF, si la ficha tiene ahora esa cuenta; vacío si no.
+    /// Lo mismo el centro de coste y el concepto abreviado.
+    /// </summary>
+    public string MarcaCuenta => _textosClave?.Asignacion is { TextoCuenta: { } t, Cuenta: { } c } && c == _cuentaGasto.Valor ? Marca(t) : "";
+    public bool HayMarcaCuenta => MarcaCuenta.Length > 0;
+
+    /// <inheritdoc cref="MarcaCuenta"/>
+    public string MarcaCentro => _textosClave?.Asignacion is { TextoCentro: { } t, IdCentroCoste: int c } && c == _centroCoste.Valor ? Marca(t) : "";
+    public bool HayMarcaCentro => MarcaCentro.Length > 0;
+
+    /// <inheritdoc cref="MarcaCuenta"/>
+    public string MarcaAbreviado => _textosClave?.Asignacion is { TextoAbreviado: { } t, ConceptoAbreviado: { } a }
+        && string.Equals(a, _conceptoAbreviado, StringComparison.CurrentCultureIgnoreCase) ? Marca(t) : "";
+    public bool HayMarcaAbreviado => MarcaAbreviado.Length > 0;
+
+    private static string Marca(TextoClaveCompra t) => $"por texto clave: «{t.Texto}»";
+
+    /// <summary>Texto clave que ha puesto un campo («cuenta», «centro» o «abreviado») y sigue en la ficha, o null.</summary>
+    internal TextoClaveCompra? TextoClaveDe(string campo) => campo switch
+    {
+        "cuenta" when HayMarcaCuenta => _textosClave?.Asignacion.TextoCuenta,
+        "centro" when HayMarcaCentro => _textosClave?.Asignacion.TextoCentro,
+        "abreviado" when HayMarcaAbreviado => _textosClave?.Asignacion.TextoAbreviado,
+        _ => null,
+    };
 
     /// <summary>Cuenta de gasto elegida en la ficha (código y «código · nombre»), o null.</summary>
     internal (string Codigo, string Texto)? CuentaGastoActual => _cuentaGasto.Valor is { } v ? (v, _cuentaGasto.Texto) : null;
 
     /// <summary>Centro de coste elegido en la ficha, o null.</summary>
     internal (int Id, string Texto)? CentroCosteActual => _centroCoste.Valor is int v ? (v, _centroCoste.Texto) : null;
+
+    /// <summary>Concepto abreviado de la ficha, o null si está vacío.</summary>
+    internal string? AbreviadoActual => _conceptoAbreviado.Length > 0 ? _conceptoAbreviado : null;
 
     private void EscribirCuentaGasto(string? texto)
     {
@@ -1413,7 +1486,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     /// <summary>
     /// Vuelca lo leído de nuevo del PDF («Volver a reconocer») sobre la ficha, como cambios sin guardar: el número, la
-    /// fecha, el NIF, los importes y el concepto; la cuenta de gasto y el centro solo si la ficha no los tiene. No toca las notas.
+    /// fecha, el NIF, los importes y el concepto; la cuenta de gasto, el centro y el abreviado si los pone un texto clave del proveedor y, si no,
+    /// la cuenta y el centro solo si la ficha no los tiene (compras/pantallas 2026-12-22). No toca las notas.
     /// </summary>
     internal void AplicarLectura(FacturaCompra leida)
     {
@@ -1457,9 +1531,12 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
             }
             else if (_conceptoAbreviado.Length == 0 && leida.ConceptoAbreviado is { Length: > 0 } defecto)
                 _conceptoAbreviado = defecto.Trim();
-            // Sin cuenta de gasto (o con la genérica 6000000), la de la lectura: textos clave o la del proveedor por defecto.
-            // Lo mismo el centro de coste. Una imputación ya elegida no se toca.
-            if ((_cuentaGasto.Valor is null || _cuentaGasto.Valor == CuentaGastoGenerica) && leida.CuentaGasto is { Length: > 0 } cg && cg != _cuentaGasto.Valor)
+            // Un texto clave del proveedor que coincide manda sobre lo que tenga la ficha (compras/pantallas 2026-12-22).
+            if (leida.AbreviadoPorTextoClave && leida.ConceptoAbreviado is { Length: > 0 } porClave)
+                _conceptoAbreviado = porClave.Trim();
+            // La cuenta de gasto de la lectura entra si la puso un texto clave del proveedor o si la ficha no tiene (o tiene la genérica
+            // 6000000); entonces, la del proveedor por defecto. Lo mismo el centro de coste. Sin texto clave, una imputación ya elegida no se toca.
+            if ((leida.CuentaPorTextoClave || _cuentaGasto.Valor is null || _cuentaGasto.Valor == CuentaGastoGenerica) && leida.CuentaGasto is { Length: > 0 } cg && cg != _cuentaGasto.Valor)
             {
                 var op = _cuentasGasto.FirstOrDefault(c => c.Valor == cg);
                 if (op is null)
@@ -1469,7 +1546,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
                 }
                 _cuentaGasto = op;
             }
-            if (_centroCoste.Valor is null && leida.IdCentroCoste is int cc && CentrosCoste.FirstOrDefault(c => c.Valor == cc) is { } centro)
+            if ((leida.CentroPorTextoClave || _centroCoste.Valor is null) && leida.IdCentroCoste is int cc && CentrosCoste.FirstOrDefault(c => c.Valor == cc) is { } centro)
                 _centroCoste = centro;
         }
         finally { _cargando = false; }
