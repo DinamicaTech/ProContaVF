@@ -198,7 +198,7 @@ public sealed class PublicadorGitHubPages(HttpClient http, Func<TimeSpan, Cancel
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancelacion.IsCancellationRequested)
         {
             return Resultado<Respuesta>.Fallo(new Error("GitHubPages.SinConexion", "No he podido conectar con GitHub.", repositorio,
-                "No hay conexión a Internet o GitHub no ha contestado a tiempo.", "Comprueba la conexión y vuelve a intentarlo.", $"{metodo} {ruta}: {ex.Message}"));
+                "No hay conexión a Internet o GitHub no ha contestado a tiempo.", "Comprueba la conexión y vuelve a intentarlo.", DetalleTecnico: $"{metodo} {ruta}: {ex.Message}"));
         }
         using (respuesta)
         {
