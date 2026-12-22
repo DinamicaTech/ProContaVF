@@ -499,17 +499,17 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     {
         var e = new Dictionary<string, string>();
         void Leer(string campo, string texto, Func<string, bool> lee, string mensaje) { if (texto.Trim().Length > 0 && !lee(texto)) e.TryAdd(campo, mensaje); }
-        Leer(nameof(FechaCompra), _fechaCompra, t => Fecha(t) is not null, "Escribe la fecha como dd/mm/aaaa (por ejemplo 13/02/2023).");
+        Leer(nameof(FechaCompra), _fechaCompra, t => Fecha(t) is not null, "Escribe la fecha como día/mes/año (por ejemplo 13/02/2023).");
         Leer(nameof(Coste), _coste, t => Importe(t) is not null, "Escribe un importe (por ejemplo 125.000,00).");
         Leer(nameof(Suelo), _suelo, t => Importe(t) is not null, "Escribe un importe, el del recibo del IBI.");
         Leer(nameof(Construccion), _construccion, t => Importe(t) is not null, "Escribe un importe, el del recibo del IBI.");
         Leer(nameof(PorcentajeConstruccion), _porcentajeConstruccion, t => Porcentaje(t) is not null, "Escribe un porcentaje entre 0 y 100 (por ejemplo 48,51).");
         Leer(nameof(Alquiler), _alquiler, t => Importe(t) is not null, "Escribe un importe mensual.");
-        Leer(nameof(InicioAlquiler), _inicioAlquiler, t => Fecha(t) is not null, "Escribe la fecha como dd/mm/aaaa.");
+        Leer(nameof(InicioAlquiler), _inicioAlquiler, t => Fecha(t) is not null, "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027).");
         Leer(nameof(Tributo), _tributo, t => Importe(t) is not null, "Escribe un importe.");
         Leer(nameof(SuperficieUtil), _superficieUtil, t => Importe(t) is not null, "Escribe los m² (por ejemplo 74,50).");
         Leer(nameof(SuperficieConstruida), _superficieConstruida, t => Importe(t) is not null, "Escribe los m² (por ejemplo 82,00).");
-        Leer(nameof(InicioAmortizacion), _inicioAmortizacion, t => Fecha(t) is not null, "Escribe la fecha como dd/mm/aaaa.");
+        Leer(nameof(InicioAmortizacion), _inicioAmortizacion, t => Fecha(t) is not null, "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027).");
         Leer(nameof(Base), _base, t => Importe(t) is not null, "Escribe un importe.");
         Leer(nameof(Residual), _residual, t => Importe(t) is not null, "Escribe un importe (lo normal es 0).");
         Leer(nameof(PorcentajeAnual), _porcentajeAnual, t => Porcentaje(t) is not null, "Escribe un porcentaje entre 0 y 100 (por ejemplo 3).");
@@ -871,10 +871,5 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
         return Math.Round(v / 100m, 6, MidpointRounding.AwayFromZero);
     }
 
-    internal static DateTime? Fecha(string? t)
-    {
-        if (string.IsNullOrWhiteSpace(t)) return null;
-        string[] formatos = ["d/M/yyyy", "d/M/yy", "d-M-yyyy", "d.M.yyyy", "ddMMyyyy"];
-        return DateTime.TryParseExact(t.Trim(), formatos, Es, DateTimeStyles.None, out var f) ? f.Date : null;
-    }
+    internal static DateTime? Fecha(string? t) => Formatos.FechaONula(t);
 }

@@ -61,8 +61,12 @@ public static class ServicioMensajes
 
     private static DialogoProConta Nuevo(Window? propietario, string titulo)
     {
-        var dialogo = new DialogoProConta { Title = titulo, Owner = propietario ?? Application.Current?.MainWindow, Width = 640 };
-        if (dialogo.Owner is null) dialogo.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var dialogo = new DialogoProConta { Title = titulo, Width = 640 };
+        // Al arrancar aún no hay ventana principal y WPF toma como tal la primera que se crea, este mismo diálogo:
+        // ser su propio dueño lanzaba una excepción y el aviso de error no salía (el programa se cerraba sin decir nada).
+        var dueno = propietario ?? Application.Current?.MainWindow;
+        if (dueno is not null && !ReferenceEquals(dueno, dialogo) && dueno.IsLoaded) dialogo.Owner = dueno;
+        else dialogo.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return dialogo;
     }
 

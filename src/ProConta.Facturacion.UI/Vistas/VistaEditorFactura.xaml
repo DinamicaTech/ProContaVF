@@ -181,7 +181,7 @@
                     <StackPanel Style="{StaticResource Bloque.Campo}">
                       <TextBlock Text="Fecha de inicio" Style="{StaticResource Etiqueta.Campo}" />
                       <TextBox Width="110" Text="{Binding FechaInicioProgramacion, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
-                               ToolTip="Desde esta fecha se emite la primera factura, el primer día de emisión que llegue (dd/mm/aaaa)" />
+                               ToolTip="Desde esta fecha se emite la primera factura, el primer día de emisión que llegue (día/mes/año)" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Bloque.Campo}">
                       <TextBlock Text="Día de emisión" Style="{StaticResource Etiqueta.Campo}" />
@@ -196,7 +196,7 @@
                     <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding FinPorFecha, Converter={StaticResource Visible}}">
                       <TextBlock Text="Última fecha" Style="{StaticResource Etiqueta.Campo}" />
                       <TextBox Width="110" Text="{Binding FechaFinProgramacion, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
-                               ToolTip="No se emite ninguna factura después de esta fecha (dd/mm/aaaa)" />
+                               ToolTip="No se emite ninguna factura después de esta fecha (día/mes/año)" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding FinPorRepeticiones, Converter={StaticResource Visible}}">
                       <TextBlock Text="Nº de facturas" Style="{StaticResource Etiqueta.Campo}" />
@@ -505,7 +505,7 @@
                       <TextBox Grid.Column="2" Margin="2,0" VerticalAlignment="Top" Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo.Multilinea}" MinHeight="{StaticResource Alto.Campo}" Padding="6,3" VerticalContentAlignment="Center"
                                ToolTip="Descripción ampliada que sale debajo del nombre; crece con el texto" />
                       <TextBox Grid.Column="3" Margin="2,0" VerticalAlignment="Top" Text="{Binding Fecha, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo}"
-                               ToolTip="Fecha de entrega o consumo (dd/mm/aaaa); déjala vacía si no corresponde" />
+                               ToolTip="Fecha de entrega o consumo (día/mes/año); déjala vacía si no corresponde" />
                       <TextBox Grid.Column="4" Tag="Cantidad" Margin="2,0" VerticalAlignment="Top" Text="{Binding Cantidad, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo.Numero}" ToolTip="Unidades facturadas" />
                       <TextBox Grid.Column="5" Margin="2,0" VerticalAlignment="Top" Text="{Binding Precio, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo.Numero}" ToolTip="Precio por unidad antes de descuentos (hasta 4 decimales)" />
                       <TextBox Grid.Column="6" Margin="2,0" VerticalAlignment="Top" Text="{Binding DescuentoPorcentaje, ValidatesOnNotifyDataErrors=True}" IsReadOnly="{Binding SoloLectura}" Style="{StaticResource Campo.Numero}" ToolTip="Descuento en porcentaje; se aplica antes que el descuento fijo" />

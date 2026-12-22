@@ -435,7 +435,7 @@
                               <StackPanel Orientation="Horizontal"><TextBlock Text="Fecha" Style="{StaticResource Etiqueta.Campo}" />
                                 <Border Style="{StaticResource Confianza}" DataContext="{Binding ConfianzaFecha}"><TextBlock Style="{StaticResource Texto.Confianza}" /></Border></StackPanel>
                               <TextBox Text="{Binding Fecha, UpdateSourceTrigger=LostFocus}" IsReadOnly="{Binding SoloLectura}" Tag="fecha" GotKeyboardFocus="Campo_GotKeyboardFocus"
-                                       ToolTip="Fecha de expedición de la factura (dd/mm/aaaa)" />
+                                       ToolTip="Fecha de expedición de la factura (día/mes/año)" />
                             </StackPanel>
                           </Grid>
                           <TextBlock Text="{Binding ErrorFecha}" Foreground="{StaticResource Pincel.RojoError}" Visibility="{Binding ErrorFecha, Converter={StaticResource Visible}}" Margin="0,4,0,0" />

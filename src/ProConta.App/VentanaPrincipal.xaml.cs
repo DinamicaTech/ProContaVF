@@ -171,6 +171,8 @@ public partial class VentanaPrincipal : Window
         _sesionAcceso = sesion;
         _operadoresSesion = new ServicioOperadores(bd);
         var ejercicio = contexto.Contexto.Ejercicio;
+        // Una fecha escrita sin año («1/3») toma el año del ejercicio de trabajo, en todas las pantallas (usabilidad 2026-12-21).
+        ProConta.UI.Base.Formato.Formatos.EjercicioDeTrabajo = ejercicio;
         Title = $"ProContaVF · {contexto.RazonSocial} · {ejercicio}";
         TextoSociedad.Text = contexto.RazonSocial;
         TextoEjercicio.Text = $"Ejercicio {ejercicio}";
@@ -1281,6 +1283,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Registro de errores", null, true, false,
                 "Errores inesperados de ProContaVF y del conector de Claude Desktop guardados en este equipo (últimos 12 meses), con su detalle técnico para enviarlo a soporte",
                 new ComandoDelegado(AbrirRegistroErrores), EsHija: true),
+            // Raíces de las rutas de documentos (plataforma/configuracion/raices-documentos): para un segundo puesto que ve las carpetas por la red.
+            new OpcionNavegacion("Carpetas en este equipo…", null, true, false,
+                "Dónde ve este equipo la carpeta de documentos y la del NAS, si no es donde las ve el equipo principal (por ejemplo, por la red). Solo cambia este equipo",
+                new ComandoDelegado(AbrirCarpetasEsteEquipo), EsHija: true),
         }.Concat(entorno.EsPruebas ? [] : new[]
         {
             // Entorno de pruebas (plataforma/entorno-pruebas): el refresco se lanza desde producción.
@@ -1696,12 +1702,17 @@ public partial class VentanaPrincipal : Window
         }
         if (!System.IO.File.Exists(f.RutaPdf))
         {
-            OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta.",
+            OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta" +
+                (EsteEquipoSinRaices ? ", o que este equipo vea la carpeta de documentos o la del NAS en otro sitio: indícalo en Configuración › «Carpetas en este equipo»." : "."),
                 "Abre la factura en Compras › Facturas de compra, donde puedes ver su ruta y sus datos", Abrir);
             return;
         }
         AbrirPdf(f.RutaPdf, Abrir);
     }
+
+    /// <summary>Este equipo no ha situado ninguna de las dos raíces de documentos (plataforma/configuracion/raices-documentos).</summary>
+    private static bool EsteEquipoSinRaices =>
+        string.IsNullOrWhiteSpace(ProConta.Nucleo.Ficheros.RaicesFicheros.Actuales.DocumentosLocal) && string.IsNullOrWhiteSpace(ProConta.Nucleo.Ficheros.RaicesFicheros.Actuales.NasLocal);
 
     private void AbrirPdf(string ruta, Action abrirFactura)
     {

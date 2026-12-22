@@ -137,7 +137,9 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
     /// </summary>
     public static string? Resolver(string? raizEmpresa, string? guardada, int ejercicio)
     {
-        var c = string.IsNullOrWhiteSpace(guardada) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), SubcarpetaPorDefecto) : guardada.Trim();
+        // Con marca de raíz o ruta completa, ya resuelta para este equipo (plataforma/configuracion/raices-documentos).
+        var c = string.IsNullOrWhiteSpace(guardada) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), SubcarpetaPorDefecto)
+            : ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(guardada);
         if (Path.IsPathFullyQualified(c) || c.StartsWith(@"\\", StringComparison.Ordinal)) return c;
         return string.IsNullOrWhiteSpace(raizEmpresa) ? null : Path.Combine(raizEmpresa, c);
     }

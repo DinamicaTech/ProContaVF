@@ -284,7 +284,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     public bool VerCobradas { get => _verCobradas; set { if (Fijar(ref _verCobradas, value)) _ = ProponerAsync(); } }
 
 
-    public string TextoPlazo => _plazo is null ? "Escribe la fecha de cargo (dd/mm/aaaa)." : _plazo.Error is { } e ? $"{e.Mensaje} {e.AccionCorrectora}" : _plazo.Texto;
+    public string TextoPlazo => _plazo is null ? "Escribe la fecha de cargo (día/mes/año)." : _plazo.Error is { } e ? $"{e.Mensaje} {e.AccionCorrectora}" : _plazo.Texto;
     public bool PlazoMal => _plazo?.Valida != true;
     public string Aviso { get => _aviso; private set => Fijar(ref _aviso, value); }
 
@@ -335,8 +335,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
         }
     }
 
-    private static DateTime? LeerFecha(string texto) =>
-        DateTime.TryParseExact(texto.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy"], Es, DateTimeStyles.None, out var f) ? f.Date : null;
+    private static DateTime? LeerFecha(string texto) => Formatos.FechaONula(texto);
 
     private void ComprobarPlazo()
     {

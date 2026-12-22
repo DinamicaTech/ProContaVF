@@ -136,7 +136,7 @@ public static class ReglasFichaActivo
         if (d.Coste < 0m) e.Add(new(nameof(DatosActivo.Coste), "El coste de compra no puede ser negativo: escribe el precio más los gastos de compra."));
         if (!d.EsAjeno)
         {
-            if (d.FechaCompra is null) e.Add(new(nameof(DatosActivo.FechaCompra), "Escribe la fecha de compra (dd/mm/aaaa): desde ella se amortiza."));
+            if (d.FechaCompra is null) e.Add(new(nameof(DatosActivo.FechaCompra), "Escribe la fecha de compra (día/mes/año): desde ella se amortiza."));
             if (d.IdCentroCoste is null)
                 e.Add(new(nameof(DatosActivo.IdCentroCoste), "Elige su centro de coste con «Elegir…»: de él hereda la actividad de IVA y en él se apuntan sus gastos e ingresos."));
         }

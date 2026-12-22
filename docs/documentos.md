@@ -31,6 +31,7 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-12-04 10:05 · Tipo de entidad «Reparto de dividendos» (contabilidad/procesos/aplicacion-resultado 2026-12-04 10:05): el acta del reparto se vincula a él; la bandeja propone ese vínculo por la fecha del acta y, si el reparto ya tiene acta, la guarda como su versión «Firmada». Hecho, pendiente de validar.
 - 2026-12-13 20:50 · Tipo de documento «Certificado» (CERTIFICADO), carpeta «<año>\Certificados»: los certificados para terceros los guarda contabilidad/modelos-tributarios/certificados por `GuardarAsync`, vinculados al tercero, al ejercicio y a la empresa; volver a generarlos crea una versión nueva.
 - 2026-12-15 23:35 · Una tarea (tareas) puede enlazar un documento: se elige en un buscador de los documentos de la sociedad que también permite añadir un fichero nuevo, y se abre desde la tarea. Eliminar el documento deja la tarea sin él.
+- 2026-12-21 11:53 · `DocumentosVersiones.Ruta` puede guardar también `%NAS%\…` o `%DOCUMENTOS%\…` (ficheros bajo una de las raíces de plataforma/configuracion/raices-documentos); `RutasDocumentos` las completa con `RaicesFicheros` antes de abrir o mover el fichero.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 21 RF-DOC-01..07: tabla base, rutas relativas, vínculos, versiones, almacén

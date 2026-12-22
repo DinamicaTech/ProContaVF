@@ -347,7 +347,7 @@ public sealed class DiarioVM : ModeloVista
     {
         var bienDesde = LeerFecha(_desdeTexto, out var d);
         var bienHasta = LeerFecha(_hastaTexto, out var h);
-        _errorFechas = !bienDesde || !bienHasta ? "Fecha no válida: escribe dd/mm/aaaa" : d is not null && h is not null && d > h ? "«Desde» es posterior a «Hasta»" : null;
+        _errorFechas = !bienDesde || !bienHasta ? "Fecha no válida: escribe día/mes/año, por ejemplo 1/3/2027" : d is not null && h is not null && d > h ? "«Desde» es posterior a «Hasta»" : null;
         Avisar(nameof(ErrorFechas));
         if (_errorFechas is not null) return;
         _desde = d;
@@ -357,16 +357,8 @@ public sealed class DiarioVM : ModeloVista
         Filtrar();
     }
 
-    /// <summary>Lee una fecha escrita (dd/mm/aaaa, también con - o . y con el año en dos cifras); vacía vale y es null.</summary>
-    public static bool LeerFecha(string? texto, out DateTime? fecha)
-    {
-        fecha = null;
-        var t = (texto ?? "").Trim().Replace('-', '/').Replace('.', '/');
-        if (t.Length == 0) return true;
-        if (!DateTime.TryParseExact(t, ["d/M/yyyy", "d/M/yy"], Formatos.Cultura, DateTimeStyles.None, out var f)) return false;
-        fecha = f.Date;
-        return true;
-    }
+    /// <summary>Lee una fecha escrita con la lectura común (<see cref="Formatos.LeerFecha"/>); vacía vale y es null.</summary>
+    public static bool LeerFecha(string? texto, out DateTime? fecha) => Formatos.LeerFechaOpcional(texto, out fecha);
 
     public string TextoFiltro { get => _texto; set { if (Fijar(ref _texto, value ?? "")) Filtrar(); } }
     public string Cuenta { get => _cuenta; set { if (Fijar(ref _cuenta, (value ?? "").Trim())) Filtrar(); } }
@@ -1027,7 +1019,7 @@ public sealed class DiarioVM : ModeloVista
     public bool FichaCambiada => _editado is not null && CambioFicha() is not { Vacio: true };
     public bool PuedeGuardarFicha => FichaCambiada && CambioFicha() is not null;
     public string AyudaGuardarFicha => !FichaCambiada ? "No hay cambios que guardar"
-        : CambioFicha() is null ? "La fecha de vencimiento no se entiende: escribe dd/mm/aaaa, o déjala vacía"
+        : CambioFicha() is null ? "La fecha de vencimiento no se entiende: escribe día/mes/año, por ejemplo 1/3/2027, o déjala vacía"
         : CatalogoAtajos.Actual.ConTecla(OperativasPlataforma.Guardar, "Guarda los cambios del apunte por el motor de asientos, que los anota en el historial; pide el motivo salvo que solo cambie el punteo");
 
     /// <summary>La ficha tiene cambios sin guardar (la pestaña lo enseña y pregunta al cerrar).</summary>

@@ -94,7 +94,7 @@ public sealed class ConsultaBancos(IBaseDatos bd)
             "lo.FechaHoraReversion, lo.OperadorReversion, lo.MotivoReversion",
             f => new LoteN43(f.Entero("IdLoteImportacionBancaria"), f.Texto("NombreFichero") ?? "", f.Texto("Formato") ?? "", Origen(f.Texto("Formato"), f.Texto("VersionEsquema")),
                 f.Texto("Estado") ?? "", f.Fecha("FechaHoraInicio"), f.Fecha("Desde"), f.Fecha("Hasta"), movs.GetValueOrDefault(f.Entero("IdLoteImportacionBancaria")),
-                f.EnteroNulo("NumeroMovimientos") ?? 0, f.EnteroNulo("NumeroAdvertencias") ?? 0, f.Texto("RutaOrigen"), f.FechaNula("FechaHoraReversion"), f.Texto("OperadorReversion"),
+                f.EnteroNulo("NumeroMovimientos") ?? 0, f.EnteroNulo("NumeroAdvertencias") ?? 0, ProConta.Nucleo.Ficheros.RaicesFicheros.CompletaONula(f.Texto("RutaOrigen")), f.FechaNula("FechaHoraReversion"), f.Texto("OperadorReversion"),
                 f.Texto("MotivoReversion")),
             contexto.IdSociedad, idCuentaBancaria);
         return filas.OrderByDescending(l => l.Hasta).ThenByDescending(l => l.IdLote).ToList();

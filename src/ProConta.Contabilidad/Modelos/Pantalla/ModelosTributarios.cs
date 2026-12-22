@@ -454,7 +454,7 @@ public sealed class ServicioModelosTributarios
     {
         var j = (justificante ?? "").Trim();
         var v = (csv ?? "").Trim().ToUpperInvariant();
-        if (fecha is not DateTime f) return "Escribe la fecha de la presentación (dd/mm/aaaa).";
+        if (fecha is not DateTime f) return "Escribe la fecha de la presentación (día/mes/año).";
         if (f.Date > hoy.Date) return "La fecha de la presentación no puede ser posterior a hoy.";
         if (j.Length != 13 || !j.All(char.IsAsciiDigit)) return "El número de justificante tiene 13 cifras (está en la primera página del justificante de la AEAT).";
         if (v.Length != 16 || !v.All(char.IsAsciiLetterOrDigit)) return "El CSV (código seguro de verificación) tiene 16 letras o cifras.";

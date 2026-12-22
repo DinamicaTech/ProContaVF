@@ -13,7 +13,20 @@ public sealed record ConfiguracionLocal
 
     /// <summary>Copia de pruebas de la BD de producción de este puesto (plataforma/entorno-pruebas); null si no se ha creado.</summary>
     public EntornoPruebasLocal? Pruebas { get; init; }
+
+    /// <summary>Dónde ve este equipo la carpeta de documentos de la empresa (plataforma/configuracion/raices-documentos); null: donde dice la BD.</summary>
+    public RaizEnEsteEquipo? RaizDocumentos { get; init; }
+
+    /// <summary>Dónde ve este equipo la carpeta del NAS (plataforma/configuracion/raices-documentos); null: donde dice la BD.</summary>
+    public RaizEnEsteEquipo? RaizNas { get; init; }
 }
+
+/// <summary>
+/// Una raíz de documentos situada en este equipo: la carpeta tal como la guarda la BD (<paramref name="EnBd"/>) y dónde la ve este equipo
+/// (<paramref name="EnEsteEquipo"/>). Solo vale mientras la BD guarde esa misma carpeta: en la copia de pruebas, cuya carpeta de documentos es
+/// otra, no se aplica.
+/// </summary>
+public sealed record RaizEnEsteEquipo(string EnBd, string EnEsteEquipo);
 
 /// <summary>Preferencias del puesto que no son la ubicación de datos.</summary>
 public static class PreferenciasPuesto

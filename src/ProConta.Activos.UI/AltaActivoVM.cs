@@ -154,7 +154,7 @@ public sealed class AltaActivoVM : ModeloVista
     public bool EsCuentaCorriente => _tipo?.Tipo.EsCuentaCorriente == true;
     public bool PideCoste => PropioNoInversion && !EsCuentaCorriente;
     public string TextoFecha => EsCuentaCorriente ? "Fecha de apertura" : "Fecha de compra";
-    public string AyudaFecha => EsCuentaCorriente ? "dd/mm/aaaa. Hoy por defecto. Día en que se abrió la cuenta en el banco" : "dd/mm/aaaa. Hoy por defecto. Desde este día empieza a amortizarse";
+    public string AyudaFecha => EsCuentaCorriente ? "día/mes/año. Hoy por defecto. Día en que se abrió la cuenta en el banco" : "día/mes/año. Hoy por defecto. Desde este día empieza a amortizarse";
 
     /// <summary>Una cuenta corriente no tiene nada que rellenar en la amortización: se pasa del paso 2 al 4 (y Atrás, del 4 al 2).</summary>
     private bool SaltaAmortizacion => EsCuentaCorriente;
@@ -431,7 +431,7 @@ public sealed class AltaActivoVM : ModeloVista
                 break;
             case 2:
                 if (_fecha.Trim().Length > 0 && FichaActivoVM.Fecha(_fecha) is null)
-                    e.Add($"Escribe la {(EsCuentaCorriente ? "fecha de apertura" : "fecha de compra")} como dd/mm/aaaa (por ejemplo 13/02/2023).");
+                    e.Add($"Escribe la {(EsCuentaCorriente ? "fecha de apertura" : "fecha de compra")} como día/mes/año (por ejemplo 13/02/2023).");
                 if (PideCoste && _coste.Trim().Length > 0 && FichaActivoVM.Importe(_coste) is null) e.Add("Escribe el coste como un importe (por ejemplo 125.000,00).");
                 if (PideCoste && _coste.Trim().Length == 0) e.Add("Escribe el coste de compra: el precio más los gastos de compra.");
                 foreach (var (t, n) in new[] { (_suelo, "suelo"), (_construccion, "construcción") })

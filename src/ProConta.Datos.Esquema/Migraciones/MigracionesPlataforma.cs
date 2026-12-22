@@ -133,4 +133,46 @@ public static class MigracionesPlataforma
     };
 
     private const string ReconocimientoCompras = "ConfiguracionReconocimientoFacturasCompra";
+
+    /// <summary>
+    /// Raíces de las rutas de documentos (plataforma/configuracion/raices-documentos 2026-12-21): la carpeta del NAS pasa a la configuración
+    /// general (la de documentos ya está en Sociedades.RutaDocumentos) y las rutas completas de documentos que cuelgan de una de las dos se
+    /// guardan con la marca de su raíz (%DOCUMENTOS%\… o %NAS%\…), para que otro puesto que vea esas carpetas en otro sitio encuentre los
+    /// ficheros. La carpeta del NAS se deduce de las carpetas de compras guardadas con ruta completa (lo que va delante de «\&lt;año&gt;\Proveedores»).
+    /// Las rutas que no cuelgan de ninguna raíz se quedan como estaban y se avisan al terminar, con la lista en un fichero junto a la BD.
+    /// </summary>
+    public static Migracion RaicesDocumentos { get; } = new(
+        "20261221_1145_RAICES_DOCUMENTOS", 261221114,
+        "Rutas de documentos relativas a dos raíces: carpeta del NAS en la configuración general y conversión de las rutas completas a %DOCUMENTOS% y %NAS%.",
+        "plataforma/configuracion/raices-documentos",
+        new AnadirColumna("Configuracion", "RutaNas", "TEXT(255)"),
+        new PasoDatos(
+            "Deducir la carpeta del NAS de las carpetas de compras de los ejercicios",
+            "UPDATE Configuracion SET RutaNas = <lo que va delante de \\<año>\\Proveedores en CarpetaFacturasCompra> WHERE RutaNas Is Null",
+            async (s, _) => await s.EscalarAsync("SELECT TOP 1 RutaNas FROM Configuracion") is string { Length: > 0 }
+                || await ConversionRutasDocumentos.DeducirNasAsync(s, null) is null,
+            async (s, c) =>
+            {
+                var (raices, _) = await ConversionRutasDocumentos.RaicesBdAsync(s, c.RutaBd);
+                if (await ConversionRutasDocumentos.DeducirNasAsync(s, raices.DocumentosBd) is { } nas)
+                    await s.EjecutarAsync("UPDATE Configuracion SET RutaNas = ? WHERE RutaNas Is Null OR RutaNas = ''", nas);
+            }),
+        new PasoDatos(
+            "Convertir a %DOCUMENTOS% y %NAS% las rutas completas de documentos que cuelgan de esas carpetas",
+            "UPDATE <tabla> SET <ruta> = %DOCUMENTOS%\\… o %NAS%\\… en " + string.Join(", ", ConversionRutasDocumentos.Columnas.Select(x => x.Tabla + "." + x.Columna)),
+            async (s, _) => !await ConversionRutasDocumentos.HayConvertiblesAsync(s, (await ConversionRutasDocumentos.RaicesBdAsync(s, null)).Raices),
+            async (s, c) =>
+            {
+                var (raices, aviso) = await ConversionRutasDocumentos.RaicesBdAsync(s, c.RutaBd);
+                var informe = await ConversionRutasDocumentos.ConvertirAsync(s, raices, aviso);
+                foreach (var a in ConversionRutasDocumentos.Avisos(informe, c.RutaBd, DateTime.Now)) c.Avisos.Add(a);
+            }))
+    {
+        Descripciones =
+        [
+            new("Configuracion", "RutaNas",
+                "Carpeta del NAS tal como la ve el equipo principal (p. ej. D:\\SynologyBox\\SynologyDrive). Las rutas guardadas que empiezan por %NAS% cuelgan de ella; " +
+                "cada equipo puede situarla en otro sitio en «Carpetas en este equipo»."),
+        ],
+    };
 }

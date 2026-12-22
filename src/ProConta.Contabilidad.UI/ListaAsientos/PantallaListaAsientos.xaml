@@ -152,18 +152,18 @@
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
             <TextBlock Text="Fecha" Style="{StaticResource Etiqueta.Filtro}" />
             <TextBox Width="96" Text="{Binding FechaDesde, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Fecha contable desde"
-                     ToolTip="Fecha contable desde (dd/mm/aaaa); se aplica al salir del campo" />
+                     ToolTip="Fecha contable desde (día/mes/año); se aplica al salir del campo" />
             <TextBlock Text="a" Style="{StaticResource Etiqueta.Filtro}" Margin="6,0,6,0" />
             <TextBox Width="96" Text="{Binding FechaHasta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Fecha contable hasta"
-                     ToolTip="Fecha contable hasta (dd/mm/aaaa)" />
+                     ToolTip="Fecha contable hasta (día/mes/año)" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
             <TextBlock Text="Grabado" Style="{StaticResource Etiqueta.Filtro}" />
             <TextBox Width="96" Text="{Binding GrabadoDesde, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Grabado desde"
-                     ToolTip="Día de grabación desde (dd/mm/aaaa)" />
+                     ToolTip="Día de grabación desde (día/mes/año)" />
             <TextBlock Text="a" Style="{StaticResource Etiqueta.Filtro}" Margin="6,0,6,0" />
             <TextBox Width="96" Text="{Binding GrabadoHasta, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Grabado hasta"
-                     ToolTip="Día de grabación hasta (dd/mm/aaaa)" />
+                     ToolTip="Día de grabación hasta (día/mes/año)" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
             <TextBlock Text="Agrupar" Style="{StaticResource Etiqueta.Filtro}" />

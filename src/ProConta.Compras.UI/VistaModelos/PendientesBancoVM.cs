@@ -211,16 +211,14 @@ public sealed class PendientesBancoVM : ModeloVista, IPestanaTrabajo
         set { if (!Fijar(ref _hastaTexto, value ?? "")) return; var f = LeerFecha(_hastaTexto); if (f.Valida && _hasta != f.Fecha) { _hasta = f.Fecha; Filtrar(); } Avisar(nameof(ErrorFechas)); }
     }
 
-    public string? ErrorFechas => !LeerFecha(_desdeTexto).Valida || !LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como dd/mm/aaaa" : null;
+    public string? ErrorFechas => !LeerFecha(_desdeTexto).Valida || !LeerFecha(_hastaTexto).Valida ? "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027)" : null;
 
     private string _desdeTexto = "";
     private string _hastaTexto = "";
 
     internal static (bool Valida, DateTime? Fecha) LeerFecha(string texto)
     {
-        if (string.IsNullOrWhiteSpace(texto)) return (true, null);
-        return DateTime.TryParseExact(texto.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy", "d-M-yyyy", "ddMMyyyy"], Formatos.Cultura,
-            System.Globalization.DateTimeStyles.None, out var f) ? (true, f.Date) : (false, null);
+        return Formatos.LeerFechaOpcional(texto, out var f) ? (true, f) : (false, null);
     }
 
     // ---------- filas ----------

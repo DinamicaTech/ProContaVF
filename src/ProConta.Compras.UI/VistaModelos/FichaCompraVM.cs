@@ -711,7 +711,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
 
     public string Numero { get => _numero; set => Cambiar(ref _numero, value ?? "", "numero"); }
     public string Fecha { get => _fecha; set { if (Cambiar(ref _fecha, value ?? "", "fecha")) Avisar(nameof(ErrorFecha)); } }
-    public string? ErrorFecha => _fecha.Length > 0 && Texto.LeerFechaHora(_fecha) is null ? "Escribe la fecha como dd/mm/aaaa." : null;
+    public string? ErrorFecha => _fecha.Length > 0 && Texto.LeerFechaHora(_fecha) is null ? "Escribe la fecha como día/mes/año (por ejemplo 1/3/2027)." : null;
 
     // ---------- tipo de factura (compras/factura-compra/tipo-de-operacion 2026-12-09) ----------
 
@@ -1639,9 +1639,7 @@ internal static class Texto
             : decimal.TryParse(t, NumberStyles.Number, Formatos.Cultura, out v) ? v : null;
     }
 
-    public static DateTime? LeerFechaHora(string? texto) =>
-        !string.IsNullOrWhiteSpace(texto) && DateTime.TryParseExact(texto.Trim(), ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "d-M-yyyy", "d.M.yyyy"], Formatos.Cultura, DateTimeStyles.None, out var f)
-            ? f.Date : null;
+    public static DateTime? LeerFechaHora(string? texto) => Formatos.FechaONula(texto);
 }
 
 /// <summary>Botón de tipo de factura de la ficha: el tipo, su texto corto, su ayuda y si es el elegido.</summary>

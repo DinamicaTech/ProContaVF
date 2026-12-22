@@ -215,7 +215,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     }
 
     public string? ErrorFechas =>
-        !VistaModelos.Texto.LeerFecha(_desde, out _) || !VistaModelos.Texto.LeerFecha(_hasta, out _) ? "Escribe las fechas como dd/mm/aaaa." : null;
+        !VistaModelos.Texto.LeerFecha(_desde, out _) || !VistaModelos.Texto.LeerFecha(_hasta, out _) ? "Escribe las fechas como día/mes/año (por ejemplo 1/3/2027)." : null;
 
     public bool HayFiltros => _texto.Length > 0 || _filtroProgramada is not null || _conjunto is not null || _vistaRapida != 0 || _filtroEstado.Valor is not null || _filtroVeriFactu.Valor is not null || _filtroSerie.Valor is not null
                               || _filtroOrigen.Valor is not null || _desde.Length > 0 || _hasta.Length > 0;

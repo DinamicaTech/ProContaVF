@@ -104,4 +104,41 @@ public sealed class DatosModelosAccessTests : IDisposable
         Assert.True((await fam.GuardarAsync(h, _ctx)).EsCorrecto);
         Assert.Single(await fam.ListarAsync(_ctx));
     }
+    [Fact]
+    public async Task ElEmpleadoDeBajaSoloSaleSiCobroNominasEnElEjercicioOElAnterior()
+    {
+        var (_, empleado) = await EmpleadoAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE EmpleadosSociedad SET Activo = False WHERE IdEmpleado = ?", empleado));
+        var p = new ProveedorEmpleados190(Bd);
+        var fam = new ProveedorFamiliaresEmpleado(Bd);
+        Assert.Empty(await p.ListarAsync(_ctx));                                                      // de baja y sin nóminas: no cuenta para el 190
+        await fam.ListarAsync(_ctx);
+        Assert.Empty(Assert.Single(fam.Campos, x => x.Clave == "IdEmpleado").Opciones!);
+
+        // Una nómina del ejercicio anterior (2024, con el de trabajo 2025): vuelve a salir, porque el 190 de 2024 se presenta en enero de 2025.
+        await DatosSinteticos.EjercicioAsync(Bd, 9000, "T01", 2024, activa: false);
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO ImportacionesNomina (IdSociedadEjercicio, NombreFichero, Huella, Origen, TipoPaga, FechaNomina, Estado, FechaHoraImportacion) " +
+                "VALUES (9000, 'n.xlsx', 'h1', 'FICHERO', 'MENSUAL', ?, 'IMPORTADA', ?)", new DateTime(2024, 12, 31), new DateTime(2024, 12, 31));
+            var importacion = await s.UltimoIdAsync();
+            return await s.EjecutarAsync("INSERT INTO Nominas (IdImportacionNomina, Ordinal, IdEmpleado, NombreOrigen, TipoPaga, FechaNomina) VALUES (?, 1, ?, 'Persona sintética', 'MENSUAL', ?)",
+                importacion, empleado, new DateTime(2024, 12, 31));
+        });
+        Assert.Single(await p.ListarAsync(_ctx));
+        await fam.ListarAsync(_ctx);
+        Assert.Single(Assert.Single(fam.Campos, x => x.Clave == "IdEmpleado").Opciones!);
+
+        // Con el ejercicio de trabajo 2027 esa nómina ya queda lejos: no sale.
+        var en2027 = _ctx with { Trabajo = new ContextoSociedadEjercicio("T01", 9001, 2027) };
+        Assert.Empty(await p.ListarAsync(en2027));
+    }
+
+    [Fact]
+    public void LaSubclaveCuatroEsElRestoDeAdministradores()
+    {
+        var cuatro = Assert.Single(ProveedorEmpleados190.SubclavesAdministrador, o => Equals(o.Valor, "04"));
+        Assert.DoesNotContain("inferior a 100.000", cuatro.Texto);
+        Assert.Contains("inferior a 100.000", Assert.Single(ProveedorEmpleados190.SubclavesAdministrador, o => Equals(o.Valor, "02")).Texto);
+    }
 }
