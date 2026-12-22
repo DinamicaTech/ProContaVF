@@ -14,9 +14,11 @@ Para instalar una versión o actualizar el esquema hace falta que nadie tenga ab
 - 2026-12-21 11:05 · Creado como borrador en el hilo «Decidir cómo trabajar en dos puestos» (architecture 2026-12-21 11:05). Diseño propuesto en el hilo y ajustado por el propietario (2026-12-21 11:01): comprobación cada 10 s y aviso de 1 minuto con «Cerrar ahora».
 - 2026-12-21 11:37 · Diseño aprobado por el propietario: `instalar.cmd` deja el aviso junto al programa y «Actualizar ahora» junto a la BD, y cada ProContaVF mira las dos carpetas; aviso caducado a los 30 minutos con «Quitar el aviso y entrar»; `instalar.cmd` espera hasta 2 minutos y, si sigue abierto, se para sin copiar. El aviso de 1 minuto no bloquea: se puede apartar para acabar de guardar y la cuenta atrás sigue en el título de la ventana.
 - 2026-12-21 11:50 · Las versiones de ProContaVF anteriores a esta no atienden el aviso: la primera instalación con un puesto abierto con la versión vieja espera 2 minutos y se para; hay que cerrarlo a mano esa vez. El ActualizadorEsquema tampoco lo atiende y `instalar.cmd` se sigue parando si está abierto.
+- 2026-12-22 11:20 · Fusionado por indicación del propietario sin la prueba con dos equipos: sigue en borrador hasta que la haga (instalar con ProContaVF abierto en los dos puestos y comprobar que se cierran en ≤70 s y vuelven a entrar; «Actualizar ahora» con otro puesto dentro, en el próximo cambio de esquema).
 
 ## Requirements
 - 2026-12-21 10:54 · Poder cerrar la aplicación remota (mediante un fichero flag?) para poder actualizar la BD
 - 2026-12-21 11:01 · Ok, pero el polling del flag cada 10 segundos y el aviso de 1 minuto con una opción de 'cerrar ahora'
 - 2026-12-21 11:05 · draft: Cerrar los ProContaVF abiertos en otros puestos antes de instalar o actualizar el esquema mediante un fichero de aviso junto a la BD (comprobado cada 10 s, aviso de 1 minuto con «Cerrar ahora», sin dejar entrar mientras exista), e indicar en «Actualizar ahora» qué equipos siguen dentro.
 - 2026-12-21 11:37 · Entiendo que el mensaje se puede cerrar para acabar de guardar en esos 60 segundos lo que haya pendiente
+- 2026-12-22 11:20 · Compilo producción en otro hilo, tu solo tienes que fusionar
