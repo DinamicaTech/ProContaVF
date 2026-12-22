@@ -338,6 +338,25 @@ public sealed partial class ServicioFacturasCompra(
     }
 
     /// <summary>
+    /// Textos clave del proveedor de una factura y lo que le asignan según el contenido (sin OCR) y la ruta de su PDF (compras/pantallas
+    /// 2026-12-22). No escribe nada: es para enseñarlos en la ficha y decir qué texto clave ha puesto cada campo.
+    /// </summary>
+    public async Task<TextosClaveFactura> TextosClaveDeFacturaAsync(ContextoSociedadEjercicio ctx, int idProveedor, string rutaPdf, CancellationToken cancelacion = default)
+    {
+        var textos = await bd.EjecutarAsync(async s =>
+        {
+            var lista = await CatalogoTextosClaveCompra.ListarAsync(s, ctx, idProveedor);
+            var activos = new List<TextoClaveCompra>(lista.Count);
+            foreach (var t in lista)
+                activos.Add(t.IdCentroCoste is int c && !await RepositorioFacturasCompra.CentroImputableAsync(s, ctx.IdSociedad, c) ? t with { IdCentroCoste = null, NombreCentro = null } : t);
+            return (Todos: lista, Activos: (IReadOnlyList<TextoClaveCompra>)activos);
+        }, cancelacion);
+        if (textos.Todos.Count == 0) return new TextosClaveFactura([], ReglasTextosClave.Elegir([], null, null));
+        var contenido = await TextoPdfAsync(rutaPdf, cancelacion);
+        return new TextosClaveFactura(textos.Todos, ReglasTextosClave.Elegir(textos.Activos, contenido, rutaPdf));
+    }
+
+    /// <summary>
     /// Cuenta de gasto, centro de coste y concepto abreviado de una factura leída (compras/pantallas 2026-11-06 17:02 y 2026-12-22): primero
     /// los textos clave de su proveedor que aparezcan en el contenido o en la ruta del PDF (gana el más largo; con empate no se asigna y se
     /// avisa); si no, los del proveedor por defecto; el centro, por último, el de la cuenta. Sin proveedor no hay textos clave. Lo que ya tiene

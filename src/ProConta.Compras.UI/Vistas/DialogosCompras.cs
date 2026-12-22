@@ -226,6 +226,147 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         return dialogo.ShowDialog() == true;
     }
 
+    public void VerTextosClaveProveedor(string proveedor, Func<Task<List<(ProConta.Compras.Facturas.TextoClaveCompra Texto, bool Coincide)>>> cargar,
+        Func<ProConta.Compras.Facturas.TextoClaveCompra, bool> cambiar, Func<ProConta.Compras.Facturas.TextoClaveCompra, Task<string?>> eliminar, Func<Task> nuevo)
+    {
+        var dialogo = new DialogoProConta { Title = $"Textos clave de {proveedor}", Owner = ventana(), Width = 760 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Si uno de estos textos aparece en el contenido o en la ruta de un PDF de este proveedor, la factura toma lo que asigna. " +
+                   "En negrita, los que coinciden con el PDF de esta factura. Doble clic cambia uno; el menú contextual también lo elimina.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        var vacio = new TextBlock { Text = "Este proveedor no tiene textos clave. Añade uno con «Nuevo…».", Style = (Style)dialogo.FindResource("Texto.Apagado"), Visibility = Visibility.Collapsed };
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var vista = new GridView();
+        GridViewColumn Columna(string titulo, string propiedad, double ancho) => new() { Header = titulo, Width = ancho, DisplayMemberBinding = new System.Windows.Data.Binding(propiedad) };
+        vista.Columns.Add(Columna("Texto clave", nameof(FilaTextoClave.Texto), 240));
+        vista.Columns.Add(Columna("Cuenta", nameof(FilaTextoClave.Cuenta), 80));
+        vista.Columns.Add(Columna("Centro de coste", nameof(FilaTextoClave.Centro), 180));
+        vista.Columns.Add(Columna("Abreviado", nameof(FilaTextoClave.Abreviado), 200));
+        var lista = new ListView { View = vista, MaxHeight = 360, SelectionMode = SelectionMode.Single, ToolTip = "Textos clave del proveedor; doble clic para cambiar uno" };
+        var estiloFila = new Style(typeof(ListViewItem), (Style?)dialogo.TryFindResource(typeof(ListViewItem)));
+        var coincide = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(FilaTextoClave.Coincide)), Value = true };
+        coincide.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        estiloFila.Triggers.Add(coincide);
+        lista.ItemContainerStyle = estiloFila;
+        void Error(string? mensaje) { error.Text = mensaje ?? ""; error.Visibility = mensaje is null ? Visibility.Collapsed : Visibility.Visible; }
+        async Task RecargarAsync()
+        {
+            try
+            {
+                var filas = (await cargar()).Select(x => new FilaTextoClave(x.Texto, x.Coincide)).ToList();
+                lista.ItemsSource = filas;
+                lista.Visibility = filas.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                vacio.Visibility = filas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Error("No he podido leer los textos clave del proveedor. Cierra esta ventana y vuelve a abrirla; también están en Parámetros y tablas › Catálogos › Textos clave de compras.");
+            }
+        }
+        async Task CambiarAsync()
+        {
+            if (lista.SelectedItem is not FilaTextoClave fila) return;
+            Error(null);
+            if (cambiar(fila.Origen)) await RecargarAsync();
+        }
+        async Task EliminarAsync()
+        {
+            if (lista.SelectedItem is not FilaTextoClave fila) return;
+            Error(null);
+            if (Preguntar("Eliminar texto clave", $"¿Elimino el texto clave «{fila.Texto}» de {proveedor}? Las facturas ya leídas no cambian.", null,
+                    new OpcionMensaje("Eliminar", "Borra el texto clave"), new OpcionMensaje("Cancelar", "No borra nada", Cancelar: true)) != 0) return;
+            if (await eliminar(fila.Origen) is { } fallo) Error(fallo);
+            await RecargarAsync();
+        }
+        lista.MouseDoubleClick += async (_, _) => await CambiarAsync();
+        var opcionCambiar = new MenuItem { Header = "Cambiar…", ToolTip = "Cambia el texto y lo que asigna" };
+        opcionCambiar.Click += async (_, _) => await CambiarAsync();
+        var opcionEliminar = new MenuItem { Header = "Eliminar", ToolTip = "Borra el texto clave del proveedor" };
+        opcionEliminar.Click += async (_, _) => await EliminarAsync();
+        lista.ContextMenu = new ContextMenu { Items = { opcionCambiar, opcionEliminar } };
+        panel.Children.Add(lista);
+        panel.Children.Add(vacio);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var botonNuevo = new Button { Content = "Nuevo…", ToolTip = "Añade un texto clave a este proveedor con la cuenta, el centro y el abreviado que tiene ahora la ficha" };
+        botonNuevo.Click += async (_, _) => { Error(null); await nuevo(); await RecargarAsync(); };
+        var cerrar = new Button { Content = "Cerrar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true, IsCancel = true, ToolTip = "Cierra la lista" };
+        cerrar.Click += (_, _) => dialogo.DialogResult = true;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { botonNuevo, cerrar } };
+        dialogo.Loaded += async (_, _) => await RecargarAsync();
+        dialogo.ShowDialog();
+    }
+
+    /// <summary>Fila de la ventana «Textos clave de …».</summary>
+    private sealed record FilaTextoClave(ProConta.Compras.Facturas.TextoClaveCompra Origen, bool Coincide)
+    {
+        public string Texto => Origen.Texto;
+        public string Cuenta => Origen.Cuenta ?? "";
+        public string Centro => Origen.NombreCentro ?? "";
+        public string Abreviado => Origen.ConceptoAbreviado ?? "";
+    }
+
+    public bool EditarTextoClave(string proveedor, ProConta.Compras.Facturas.TextoClaveCompra texto, IReadOnlyList<(int Id, string Texto)> centros,
+        Func<string, string?, int?, string?, Task<string?>> guardar)
+    {
+        var dialogo = new DialogoProConta { Title = "Cambiar texto clave", Owner = ventana(), Width = 560 };
+        var cajaTexto = new TextBox { Text = texto.Texto, Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudMaxima,
+            ToolTip = "Palabra o frase que se busca en el contenido y la ruta de los PDF de este proveedor; no distingue mayúsculas ni acentos" };
+        var cajaCuenta = new TextBox { Text = texto.Cuenta ?? "", Width = 110, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 10, Style = (Style)dialogo.FindResource("Campo.Mono"),
+            ToolTip = "Código de la subcuenta de gasto que asigna (por ejemplo 6230002); vacío, no asigna cuenta" };
+        var opciones = new List<KeyValuePair<int?, string>> { new(null, "Sin centro de coste") };
+        opciones.AddRange(centros.Select(c => new KeyValuePair<int?, string>(c.Id, c.Texto)));
+        // Un centro que ya no está activo se sigue viendo, para no quitarlo sin querer.
+        if (texto.IdCentroCoste is int actual && centros.All(c => c.Id != actual)) opciones.Add(new(actual, $"{texto.NombreCentro} (inactivo)"));
+        var comboCentro = new ComboBox { ItemsSource = opciones, DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = texto.IdCentroCoste, Width = 420,
+            HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Centro de coste que asigna; «Sin centro de coste», no asigna centro" };
+        if (texto.IdCentroCoste is null) comboCentro.SelectedIndex = 0;
+        var cajaAbreviado = new TextBox { Text = texto.ConceptoAbreviado ?? "", Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudAbreviado,
+            ToolTip = "Concepto abreviado que asigna, el que va en los apuntes; vacío, no asigna abreviado" };
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = $"Texto clave de {proveedor}: solo se busca en sus facturas. Las facturas ya leídas no cambian hasta volver a reconocerlas (Ctrl+R).",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        void Campo(string etiqueta, FrameworkElement control)
+        {
+            panel.Children.Add(new TextBlock { Text = etiqueta, Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, panel.Children.Count > 1 ? 10 : 0, 0, 4) });
+            panel.Children.Add(control);
+        }
+        Campo("Texto clave *", cajaTexto);
+        Campo("Cuenta de gasto", cajaCuenta);
+        Campo("Centro de coste", comboCentro);
+        Campo("Concepto abreviado", cajaAbreviado);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true, ToolTip = "Guarda los cambios del texto clave" };
+        dialogo.BotonGuardar = aceptar;
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
+        aceptar.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(cajaTexto.Text)) { Error("Escribe el texto clave."); cajaTexto.Focus(); return; }
+            aceptar.IsEnabled = false;
+            try
+            {
+                string? Vacio(string t) => string.IsNullOrWhiteSpace(t) ? null : t.Trim();
+                var fallo = await guardar(cajaTexto.Text.Trim(), Vacio(cajaCuenta.Text), comboCentro.SelectedValue as int?, Vacio(cajaAbreviado.Text));
+                if (fallo is null) dialogo.DialogResult = true;
+                else Error(fallo);
+            }
+            finally
+            {
+                aceptar.IsEnabled = true;
+            }
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        dialogo.Loaded += (_, _) => { cajaTexto.Focus(); cajaTexto.SelectAll(); };
+        return dialogo.ShowDialog() == true;
+    }
+
     public bool PedirNombreComercial(string razonSocial, string? actual, Func<string, Task<string?>> guardar)
     {
         var dialogo = new DialogoProConta { Title = "Nombre comercial del proveedor", Owner = ventana(), Width = 520 };

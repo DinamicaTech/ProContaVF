@@ -336,7 +336,13 @@
                           </ContextMenu>
                         </Border.ContextMenu>
                         <StackPanel>
-                          <TextBlock Text="Proveedor" Style="{StaticResource Titulo.Tarjeta}" />
+                          <DockPanel LastChildFill="False">
+                            <!-- Textos clave del proveedor (compras/pantallas 2026-12-22, opción A): abre la ventana con su lista -->
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Boton.Enlace}" Content="{Binding EnlaceTextosClave}" Command="{Binding VerTextosClaveCommand}"
+                                    VerticalAlignment="Top" Visibility="{Binding VerEnlaceTextosClave, Converter={StaticResource Visible}}"
+                                    ToolTip="Textos clave de este proveedor: los que, si aparecen en el PDF o en su ruta, asignan la cuenta de gasto, el centro de coste o el concepto abreviado. Ábrelos para verlos, cambiarlos, eliminarlos o añadir uno" />
+                            <TextBlock DockPanel.Dock="Left" Text="Proveedor" Style="{StaticResource Titulo.Tarjeta}" />
+                          </DockPanel>
                           <DockPanel LastChildFill="False">
                             <!-- Marca VIES del proveedor comunitario, arriba a la derecha del NIF (Ronald, 2026-11-07 20:25). -->
                             <Border DockPanel.Dock="Right" CornerRadius="3" Padding="5,0" BorderThickness="1" VerticalAlignment="Bottom" Margin="0,0,0,2"
@@ -508,6 +514,10 @@
                             </TextBox>
                             <TextBlock Text="{Binding NombreCuentaGasto}" ToolTip="{Binding NombreCuentaGasto}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
                           </DockPanel>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaCuenta}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="cuenta" Visibility="{Binding HayMarcaCuenta, Converter={StaticResource Visible}}"
+                                  ToolTip="La cuenta de gasto la ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                           <TextBlock Text="Centro de coste" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True" Margin="0,0,0,8"
                                     Tag="centro" GotKeyboardFocus="CampoClave_GotKeyboardFocus"
@@ -519,6 +529,10 @@
                               </ContextMenu>
                             </ComboBox.ContextMenu>
                           </ComboBox>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="{Binding MarcaCentro}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="centro" Visibility="{Binding HayMarcaCentro, Converter={StaticResource Visible}}"
+                                  ToolTip="El centro de coste lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                           <TextBlock Text="Forma de pago" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding FormasPago}" SelectedItem="{Binding FormaPago}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True"
                                     ToolTip="Al guardar, pasa a ser la forma de pago del proveedor; escribe parte del nombre para filtrar la lista" />
@@ -661,6 +675,10 @@
                               </ContextMenu>
                             </TextBox.ContextMenu>
                           </TextBox>
+                          <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaAbreviado}"
+                                  Command="{Binding VerTextosClaveCommand}" CommandParameter="abreviado" Visibility="{Binding HayMarcaAbreviado, Converter={StaticResource Visible}}"
+                                  ToolTip="El concepto abreviado lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
                         </StackPanel>
                       </Border>
 

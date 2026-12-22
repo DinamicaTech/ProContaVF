@@ -285,6 +285,13 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         NombreComercialCommand = new ComandoDelegado(_ => _ = EditarNombreComercial?.Invoke(this), _ => PuedeEditarNombreComercial);
         EsProveedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, true), _ => PreguntarClase);
         EsAcreedorCommand = new ComandoDelegado(_ => _ = ConfirmarClase?.Invoke(this, false), _ => PreguntarClase);
+        VerTextosClaveCommand = new ComandoDelegado(p => _ = VerTextosClave?.Invoke(this, p as string), _ => VerTextosClave is not null && _proveedor is not null);
+        // Las marcas «por texto clave» dependen de lo que tiene ahora cada campo (compras/pantallas 2026-12-22).
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(CuentaGasto) or nameof(CentroCoste) or nameof(ConceptoAbreviado)) AvisarTextosClave();
+            else if (e.PropertyName is nameof(HayProveedor)) Avisar(nameof(VerEnlaceTextosClave));
+        };
         AnadirTextoClaveCommand = new ComandoDelegado(_ => _ = AnadirTextoClave?.Invoke(this, null, null),
             _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null || _conceptoAbreviado.Length > 0));
         _rectifica = Rectificables.FirstOrDefault(r => r.Valor == factura.IdRegistroFacturaRectificada) ?? Rectificables[0];
@@ -1095,6 +1102,68 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         if (AnadirTextoClave is null || string.IsNullOrWhiteSpace(texto)) return;
         _ = AnadirTextoClave(this, texto, campo);
     }
+
+    // ---------- textos clave del proveedor en la ficha (compras/pantallas 2026-12-22) ----------
+
+    private TextosClaveFactura? _textosClave;
+
+    /// <summary>
+    /// «Textos clave (n)» de la tarjeta del proveedor y las marcas «por texto clave» (propietario 2026-12-22 11:04, «A+B»): abre la ventana con
+    /// los textos clave del proveedor; con «cuenta», «centro» o «abreviado» de parámetro, abre para cambiar el texto clave que ha puesto ese campo.
+    /// </summary>
+    public System.Windows.Input.ICommand VerTextosClaveCommand { get; }
+
+    /// <summary>Lo pone la pantalla: enseña los textos clave del proveedor o abre el que ha puesto un campo.</summary>
+    internal Func<FichaCompraVM, string?, Task>? VerTextosClave { get; set; }
+
+    /// <summary>Textos clave del proveedor de la ficha y lo que asignan a esta factura; null mientras no se han leído o sin proveedor.</summary>
+    internal TextosClaveFactura? TextosClave => _textosClave;
+
+    /// <summary>La pantalla los lee al abrir la ficha, al cambiar el proveedor, al volver a reconocer y al cambiar un texto clave.</summary>
+    internal void PonerTextosClave(TextosClaveFactura? textos)
+    {
+        _textosClave = textos;
+        Avisar(nameof(EnlaceTextosClave), nameof(HayTextosClave), nameof(VerEnlaceTextosClave));
+        AvisarTextosClave();
+    }
+
+    private void AvisarTextosClave() =>
+        Avisar(nameof(MarcaCuenta), nameof(HayMarcaCuenta), nameof(MarcaCentro), nameof(HayMarcaCentro), nameof(MarcaAbreviado), nameof(HayMarcaAbreviado));
+
+    /// <summary>El enlace se ve con proveedor y con la pantalla dispuesta a enseñarlos (no en el modo prueba ni sin permiso).</summary>
+    public bool VerEnlaceTextosClave => VerTextosClave is not null && _proveedor is not null;
+
+    public bool HayTextosClave => _textosClave is { Textos.Count: > 0 };
+
+    /// <summary>«Textos clave (3)», o «Sin textos clave» si el proveedor no tiene ninguno.</summary>
+    public string EnlaceTextosClave => _textosClave is { Textos.Count: > 0 } t ? $"Textos clave ({t.Textos.Count})" : "Sin textos clave";
+
+    /// <summary>
+    /// Bajo la cuenta de gasto, el texto clave del proveedor que la pone al leer el PDF, si la ficha tiene ahora esa cuenta; vacío si no.
+    /// Lo mismo el centro de coste y el concepto abreviado.
+    /// </summary>
+    public string MarcaCuenta => _textosClave?.Asignacion is { TextoCuenta: { } t, Cuenta: { } c } && c == _cuentaGasto.Valor ? Marca(t) : "";
+    public bool HayMarcaCuenta => MarcaCuenta.Length > 0;
+
+    /// <inheritdoc cref="MarcaCuenta"/>
+    public string MarcaCentro => _textosClave?.Asignacion is { TextoCentro: { } t, IdCentroCoste: int c } && c == _centroCoste.Valor ? Marca(t) : "";
+    public bool HayMarcaCentro => MarcaCentro.Length > 0;
+
+    /// <inheritdoc cref="MarcaCuenta"/>
+    public string MarcaAbreviado => _textosClave?.Asignacion is { TextoAbreviado: { } t, ConceptoAbreviado: { } a }
+        && string.Equals(a, _conceptoAbreviado, StringComparison.CurrentCultureIgnoreCase) ? Marca(t) : "";
+    public bool HayMarcaAbreviado => MarcaAbreviado.Length > 0;
+
+    private static string Marca(TextoClaveCompra t) => $"por texto clave: «{t.Texto}»";
+
+    /// <summary>Texto clave que ha puesto un campo («cuenta», «centro» o «abreviado») y sigue en la ficha, o null.</summary>
+    internal TextoClaveCompra? TextoClaveDe(string campo) => campo switch
+    {
+        "cuenta" when HayMarcaCuenta => _textosClave?.Asignacion.TextoCuenta,
+        "centro" when HayMarcaCentro => _textosClave?.Asignacion.TextoCentro,
+        "abreviado" when HayMarcaAbreviado => _textosClave?.Asignacion.TextoAbreviado,
+        _ => null,
+    };
 
     /// <summary>Cuenta de gasto elegida en la ficha (código y «código · nombre»), o null.</summary>
     internal (string Codigo, string Texto)? CuentaGastoActual => _cuentaGasto.Valor is { } v ? (v, _cuentaGasto.Texto) : null;

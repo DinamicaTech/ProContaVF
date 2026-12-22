@@ -20,7 +20,26 @@ public sealed record TextoClaveCompra(int IdTextoClave, string Texto, int? IdIde
 /// del proveedor: la decide el operador.
 /// </summary>
 public sealed record AsignacionTextosClave(string? Cuenta, int? IdCentroCoste, bool EmpateCuenta, bool EmpateCentro, IReadOnlyList<string> Avisos,
-    string? ConceptoAbreviado = null, bool EmpateAbreviado = false);
+    string? ConceptoAbreviado = null, bool EmpateAbreviado = false)
+{
+    /// <summary>Texto clave que ha puesto la cuenta de gasto, el centro de coste o el abreviado (el ganador de cada parte); null si ninguno.</summary>
+    public TextoClaveCompra? TextoCuenta { get; init; }
+
+    /// <inheritdoc cref="TextoCuenta"/>
+    public TextoClaveCompra? TextoCentro { get; init; }
+
+    /// <inheritdoc cref="TextoCuenta"/>
+    public TextoClaveCompra? TextoAbreviado { get; init; }
+
+    /// <summary>Identificadores de los textos clave que aparecen en el contenido o en la ruta del PDF, ganen o no.</summary>
+    public IReadOnlySet<int> Coinciden { get; init; } = new HashSet<int>();
+}
+
+/// <summary>
+/// Textos clave del proveedor de una factura y lo que le asignan según su PDF (compras/pantallas 2026-12-22): para enseñarlos en la ficha
+/// («Textos clave (n)») y decir junto a cada campo qué texto clave lo ha puesto.
+/// </summary>
+public sealed record TextosClaveFactura(IReadOnlyList<TextoClaveCompra> Textos, AsignacionTextosClave Asignacion);
 
 /// <summary>
 /// Reglas de los textos clave (compras/pantallas 2026-11-06 17:02 y 2026-12-22). Cada texto es de un proveedor y solo cuenta en sus
@@ -42,21 +61,24 @@ public static class ReglasTextosClave
         var coinciden = textos.Where(t => Plano(t.Texto) is { Length: > 0 } p && (enContenido.Contains(p, StringComparison.Ordinal) || enRuta.Contains(p, StringComparison.Ordinal)))
             .ToList();
         var avisos = new List<string>();
-        var (cuenta, empateCuenta) = Ganador(coinciden.Where(t => t.CuentaEnEjercicio && t.Cuenta is not null), t => t.Cuenta, "la cuenta de gasto", avisos);
-        var (centro, empateCentro) = Ganador(coinciden.Where(t => t.IdCentroCoste is not null), t => t.IdCentroCoste, "el centro de coste", avisos);
-        var (abreviado, empateAbreviado) = Ganador(coinciden.Where(t => !string.IsNullOrWhiteSpace(t.ConceptoAbreviado)), t => t.ConceptoAbreviado?.Trim(), "el concepto abreviado", avisos);
-        return new AsignacionTextosClave(cuenta, centro, empateCuenta, empateCentro, avisos, abreviado, empateAbreviado);
+        var (cuenta, empateCuenta, textoCuenta) = Ganador(coinciden.Where(t => t.CuentaEnEjercicio && t.Cuenta is not null), t => t.Cuenta, "la cuenta de gasto", avisos);
+        var (centro, empateCentro, textoCentro) = Ganador(coinciden.Where(t => t.IdCentroCoste is not null), t => t.IdCentroCoste, "el centro de coste", avisos);
+        var (abreviado, empateAbreviado, textoAbreviado) = Ganador(coinciden.Where(t => !string.IsNullOrWhiteSpace(t.ConceptoAbreviado)), t => t.ConceptoAbreviado?.Trim(), "el concepto abreviado", avisos);
+        return new AsignacionTextosClave(cuenta, centro, empateCuenta, empateCentro, avisos, abreviado, empateAbreviado)
+        {
+            TextoCuenta = textoCuenta, TextoCentro = textoCentro, TextoAbreviado = textoAbreviado, Coinciden = coinciden.Select(t => t.IdTextoClave).ToHashSet(),
+        };
     }
 
-    private static (T? Valor, bool Empate) Ganador<T>(IEnumerable<TextoClaveCompra> candidatos, Func<TextoClaveCompra, T?> valor, string que, List<string> avisos)
+    private static (T? Valor, bool Empate, TextoClaveCompra? Texto) Ganador<T>(IEnumerable<TextoClaveCompra> candidatos, Func<TextoClaveCompra, T?> valor, string que, List<string> avisos)
     {
         var lista = candidatos.ToList();
-        if (lista.Count == 0) return (default, false);
+        if (lista.Count == 0) return (default, false, null);
         var largo = lista.Max(t => Plano(t.Texto).Length);
         var primeros = lista.Where(t => Plano(t.Texto).Length == largo).ToList();
-        if (primeros.Select(valor).Distinct().Count() == 1) return (valor(primeros[0]), false);
+        if (primeros.Select(valor).Distinct().Count() == 1) return (valor(primeros[0]), false, primeros[0]);
         avisos.Add($"Los textos clave {string.Join(" y ", primeros.Select(t => $"«{t.Texto}»"))} asignan {que} distinto y son igual de largos: no he asignado {que}.");
-        return (default, true);
+        return (default, true, null);
     }
 
     /// <summary>Minúsculas, sin acentos y con los espacios seguidos reducidos a uno.</summary>
