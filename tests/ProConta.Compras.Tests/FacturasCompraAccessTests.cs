@@ -513,7 +513,9 @@ public sealed class FacturasCompraAccessTests : IDisposable
             await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo, NIF) VALUES (?, ?, ?)", "Otro Proveedor Ficticio S.L.", true, "B00000000");
             await s.EjecutarAsync("INSERT INTO Proveedores (IdTercero, Activo) VALUES (?, ?)", await s.UltimoIdAsync(), true);
             var id = await s.UltimoIdAsync();
-            await s.EjecutarAsync("INSERT INTO CuentasProveedoresSociedad (IdProveedor, IdSociedad, Clase) VALUES (?, ?, ?)", id, "T01", "PROVEEDOR");
+            await s.EjecutarAsync("INSERT INTO IdentidadesContables (IdSociedad, Naturaleza, FechaAlta) VALUES (?, ?, ?)", "T01", (byte)0, DateTime.Today);
+            var identidad = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO CuentasProveedoresSociedad (IdProveedor, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", id, "T01", "PROVEEDOR", identidad);
             return id;
         });
         var catalogo = new CatalogoTextosClaveCompra(Bd);
