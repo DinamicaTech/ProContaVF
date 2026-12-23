@@ -102,7 +102,7 @@ public static class TareaWindows
             dynamic carpeta = servicio.GetFolder("\\");
             dynamic tarea;
             try { tarea = carpeta.GetTask(nombre); }
-            catch (COMException ex) when ((uint)ex.HResult is 0x80070002 or 0x80070003) { return new EstadoTarea(SituacionTarea.NoExiste, nombre); }
+            catch (Exception ex) when (NoExiste(ex)) { return new EstadoTarea(SituacionTarea.NoExiste, nombre); }
             DateTime? Fecha(object v) => v is DateTime d && d.Year > 2000 ? d : null; // sin ejecutar, Windows da el 30/11/1999
             DateTime? ultima = Fecha(tarea.LastRunTime), proxima = Fecha(tarea.NextRunTime);
             var xml = (string)tarea.Xml;
@@ -115,7 +115,7 @@ public static class TareaWindows
                 ? new EstadoTarea(SituacionTarea.Correcta, nombre, ultima, proxima)
                 : new EstadoTarea(SituacionTarea.Distinta, nombre, ultima, proxima, $"Lanza {comando} {argumentos}");
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is COMException or IOException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException or ArgumentException)
         {
             return new EstadoTarea(SituacionTarea.Ilegible, nombre, Detalle: Motivo(ex, "leer"));
         }
@@ -142,7 +142,7 @@ public static class TareaWindows
             carpeta.RegisterTask(nombre, Xml(agente, rutaBd, usuario, inicio, descripcion), CrearOActualizar, usuario, null, SesionInteractiva, null);
             return null;
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or ArgumentException)
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or ArgumentException)
         {
             return Motivo(ex, "crear");
         }
@@ -158,9 +158,15 @@ public static class TareaWindows
             carpeta.DeleteTask(nombre, 0);
             return null;
         }
-        catch (COMException ex) when ((uint)ex.HResult is 0x80070002 or 0x80070003) { return null; }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return Motivo(ex, "borrar"); }
+        catch (Exception ex) when (NoExiste(ex)) { return null; }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return Motivo(ex, "borrar"); }
     }
+
+    /// <summary>
+    /// Windows dice que la tarea (o su carpeta) no existe. Con las llamadas dinámicas a COM ese código no llega como COMException sino
+    /// traducido a FileNotFoundException o DirectoryNotFoundException, así que se mira el código y no el tipo.
+    /// </summary>
+    internal static bool NoExiste(Exception ex) => (uint)ex.HResult is 0x80070002 or 0x80070003;
 
     /// <summary>El motivo en palabras del operador, con el código de Windows para soporte (el texto de la excepción va en inglés o vacío).</summary>
     internal static string Motivo(Exception ex, string que) => ex switch
@@ -168,7 +174,7 @@ public static class TareaWindows
         UnauthorizedAccessException => $"Windows no te deja {que} la tarea con tu usuario: hace falta poder crear tareas programadas propias (lo puede cualquier usuario salvo que una directiva lo impida).",
         COMException c when (uint)c.HResult == 0x80070005 => $"Windows no te deja {que} la tarea con tu usuario (acceso denegado, 0x80070005): pide a quien administre el equipo que permita las tareas programadas.",
         COMException c when (uint)c.HResult == 0x80041315 => $"No se puede {que} la tarea porque el Programador de tareas de Windows está parado (0x80041315): arráncalo en Servicios de Windows.",
-        COMException c => $"El Programador de tareas de Windows ha rechazado la operación (código 0x{(uint)c.HResult:X8}). Vuelve a intentarlo; si sigue, envía este código a soporte.",
+        COMException or IOException => $"El Programador de tareas de Windows ha rechazado la operación (código 0x{(uint)ex.HResult:X8}). Vuelve a intentarlo; si sigue, envía este código a soporte.",
         _ => $"No he podido {que} la tarea: este Windows no tiene el Programador de tareas que espera ProContaVF ({ex.GetType().Name}).",
     };
 
