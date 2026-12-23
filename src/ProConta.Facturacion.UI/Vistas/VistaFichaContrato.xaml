@@ -291,7 +291,7 @@
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}">
                         <TextBlock Text="Causa" Style="{StaticResource Etiqueta.Campo}" />
-                        <ComboBox Width="170" HorizontalAlignment="Left" ItemsSource="{Binding MotivosBaja}" SelectedItem="{Binding BajaMotivo}"
+                        <ComboBox Width="215" HorizontalAlignment="Left" ItemsSource="{Binding MotivosBaja}" SelectedItem="{Binding BajaMotivo}"
                                   ToolTip="Por qué termina el contrato; sale en «Exponen» y en la primera cláusula. Con «Otro» la escribes tú" />
                       </StackPanel>
                       <StackPanel Style="{StaticResource Bloque.Campo}">

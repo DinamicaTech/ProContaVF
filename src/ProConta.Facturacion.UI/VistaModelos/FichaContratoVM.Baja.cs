@@ -74,7 +74,7 @@ public sealed partial class FichaContratoVM
         : $"{_origen.Rotulo} · inicio {(_origen.FechaInicio is { } i ? Formatos.Fecha(i) : "—")} · renta {(_origen.Renta is decimal r ? Formatos.Importe(r) : "—")}" +
           (_origen.IdFacturaProgramada is int p ? $" · programada {Programadas.FacturaProgramada.RotuloDe(p)}" : " · sin factura programada");
 
-    public string TextoUltimoDia => ConstruirBaja()?.UltimoDia is { } u ? TextosContrato.FechaLarga(u) : "—";
+    public string TextoUltimoDia => ConstruirBaja()?.UltimoDia is { } u ? u.ToString("dd/MM/yyyy") : "—";
     public bool BajaAMitadDeMes => ConstruirBaja()?.AMitadDeMes == true;
 
     /// <summary>Qué pasará con la factura del mes de la baja, según la fecha y la opción elegida.</summary>
