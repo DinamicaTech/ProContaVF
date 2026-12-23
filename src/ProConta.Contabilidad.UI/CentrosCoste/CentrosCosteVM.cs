@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Input;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.UI.Base.Comandos;
@@ -38,6 +38,8 @@ public sealed class FilaCentroVM : ModeloVista, IFilaMarcable
     public bool Plegado { get; }
     public string Codigo => Datos.Codigo;
     public string Nombre => Datos.Nombre;
+    /// <summary>Descripción del centro (p. ej. el nombre del fondo tal como sale en el bróker); vacía si no tiene.</summary>
+    public string Descripcion => Datos.Descripcion ?? "";
     public Thickness Sangria => new(Nivel * 18, 0, 0, 0);
     public string Flecha => !TieneHijos ? "" : Plegado ? "▶" : "▼";
     public string AyudaFlecha => Plegado ? $"Despliega los hijos de {Codigo}" : $"Pliega los hijos de {Codigo}";
@@ -93,6 +95,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
     private CentroCosteFicha? _ficha;
     private string _codigo = "";
     private string _nombre = "";
+    private string _descripcion = "";
     private OpcionActividad? _actividad;
     private bool _imputable;
     private IReadOnlyList<OpcionActividad> _opcionesActividad = [];
@@ -126,7 +129,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
     public string Ayuda => TieneCambios ? $"Centros de coste de {_ctx.RazonSocial}: la ficha de {_ficha?.Codigo} tiene cambios sin guardar" : $"Centros de coste de {_ctx.RazonSocial}";
     public string Icono => "layers";
     public bool TieneCambios => _ficha is not null && (
-        _codigo.Trim() != _ficha.Codigo || _nombre.Trim() != _ficha.Nombre || _actividad?.Id != _ficha.IdActividad || _imputable != _ficha.EsImputable);
+        _codigo.Trim() != _ficha.Codigo || _nombre.Trim() != _ficha.Nombre || _descripcion.Trim() != (_ficha.Descripcion ?? "") || _actividad?.Id != _ficha.IdActividad || _imputable != _ficha.EsImputable);
     public bool GuardadoFallido { get => _guardadoFallido; private set => Fijar(ref _guardadoFallido, value); }
     public object Vista => _vista ??= new PantallaCentrosCoste { DataContext = this };
     public IReadOnlyList<string> DescribirCambios() => TieneCambios ? [$"Ficha del centro {_ficha!.Codigo} · {_ficha.Nombre}"] : [];
@@ -226,7 +229,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         var q = _busqueda.Trim();
         bool Pasa(CentroCosteFicha c) =>
             (_filtroEstado == "Todos" || (_filtroEstado == "Activos") == c.EstaActivo)
-            && (q.Length == 0 || $"{c.Codigo} {c.Nombre}".Contains(q, StringComparison.CurrentCultureIgnoreCase));
+            && (q.Length == 0 || $"{c.Codigo} {c.Nombre} {c.Descripcion}".Contains(q, StringComparison.CurrentCultureIgnoreCase));
         var conPasa = new Dictionary<int, bool>();
         bool ConPasa(CentroCosteFicha c)
         {
@@ -339,6 +342,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
 
     public string Codigo { get => _codigo; set { if (Fijar(ref _codigo, value ?? "")) FichaCambiada(); } }
     public string Nombre { get => _nombre; set { if (Fijar(ref _nombre, value ?? "")) FichaCambiada(); } }
+    public string Descripcion { get => _descripcion; set { if (Fijar(ref _descripcion, value ?? "")) FichaCambiada(); } }
     public IReadOnlyList<OpcionActividad> OpcionesActividad { get => _opcionesActividad; private set { _opcionesActividad = value; Avisar(); } }
     public OpcionActividad? ActividadFicha { get => _actividad; set { if (value is not null && Fijar(ref _actividad, value)) FichaCambiada(); } }
     public bool Imputable { get => _imputable; set { if (Fijar(ref _imputable, value)) FichaCambiada(); } }
@@ -357,6 +361,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         {
             _codigo = _ficha.Codigo;
             _nombre = _ficha.Nombre;
+            _descripcion = _ficha.Descripcion ?? "";
             _imputable = _ficha.EsImputable;
             OpcionesActividad = _arbol.OpcionesActividad(_ficha.IdCentroCostePadre, _ficha.IdActividad);
             _actividad = OpcionesActividad.FirstOrDefault(o => o.Id == _ficha.IdActividad) ?? OpcionesActividad[0];
@@ -377,7 +382,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         else Usos = [];
         GuardadoFallido = false;
         Avisar(nameof(HayFicha), nameof(SinFicha), nameof(TituloFicha), nameof(TextoSinFicha), nameof(RutaFicha), nameof(PadreFicha), nameof(Codigo), nameof(Nombre),
-            nameof(ActividadFicha), nameof(Imputable), nameof(Usos));
+            nameof(Descripcion), nameof(ActividadFicha), nameof(Imputable), nameof(Usos));
         FichaCambiada();
     }
 
@@ -426,7 +431,7 @@ public sealed class CentrosCosteVM : ModeloVista, IPestanaTrabajo
         Ocupado = true;
         try
         {
-            var r = await _ctx.Servicio.ModificarAsync(_ctx.IdSociedad, c.IdCentroCoste, new CambiosCentro(_codigo.Trim(), _nombre.Trim(), _actividad?.Id, _imputable));
+            var r = await _ctx.Servicio.ModificarAsync(_ctx.IdSociedad, c.IdCentroCoste, new CambiosCentro(_codigo.Trim(), _nombre.Trim(), _actividad?.Id, _imputable, _descripcion.Trim()));
             if (!r.EsCorrecto)
             {
                 GuardadoFallido = true;

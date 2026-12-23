@@ -28,7 +28,8 @@ public sealed record TipoActivo(int IdTipoActivo, string Codigo, string Nombre, 
 /// <summary>Cuántos activos propios hay de un tipo y el centro del último dado de alta.</summary>
 public sealed record UsoTipoActivo(int IdTipoActivo, int Activos, int? IdCentroUltimo);
 
-public sealed record CentroParaActivo(int IdCentroCoste, string Codigo, string Nombre, int? IdPadre, int Nivel, bool EsImputable, bool EstaActivo)
+/// <param name="Descripcion">Descripción del centro (en un activo financiero, el nombre del fondo tal como sale en el bróker); null si no tiene.</param>
+public sealed record CentroParaActivo(int IdCentroCoste, string Codigo, string Nombre, int? IdPadre, int Nivel, bool EsImputable, bool EstaActivo, string? Descripcion = null)
 {
     public string Texto => $"{Codigo} {Nombre}".Trim();
 }
@@ -62,8 +63,9 @@ public sealed record ActivoListado(int IdActivo, string Codigo, string Nombre, s
 
 /// <summary>La ficha del activo: sus datos editables y lo que se enseña de solo lectura.</summary>
 /// <param name="MotivoBloqueoTipo">Por qué no se pueden cambiar el tipo ni la marca de ajeno; null si se puede.</param>
+/// <param name="DescripcionCentro">Descripción de su centro de coste (el nombre del fondo en un activo financiero); null si no tiene.</param>
 public sealed record FichaActivo(DatosActivo Datos, int Version, string Tipo, string? Centro, string? Actividad, DateTime? FechaBaja, string? MotivoBloqueoTipo,
-    decimal Amortizable, decimal Amortizado, IReadOnlyList<SubcuentaDelActivo> Subcuentas)
+    decimal Amortizable, decimal Amortizado, IReadOnlyList<SubcuentaDelActivo> Subcuentas, string? DescripcionCentro = null)
 {
     public bool DeBaja => FechaBaja is not null;
     public string Estado => Datos.EsAjeno ? "Ajeno" : DeBaja ? "Inactivo" : "En uso";

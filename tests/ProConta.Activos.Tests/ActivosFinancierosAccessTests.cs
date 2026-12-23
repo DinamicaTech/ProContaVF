@@ -135,6 +135,62 @@ public sealed class ActivosFinancierosAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Cambiar_la_fecha_de_una_compra_mueve_la_del_activo_sin_asientos_y_respeta_las_ventas()
+    {
+        // activos/activos-financieros/fecha-compra-y-nombre-del-fondo: 10 participaciones el 02/03, 5 el 01/04 y una venta de 7 el 04/05.
+        await PrepararAsync();
+        var dia = new DateTime(2026, 3, 2);
+        var r = await Servicio.AltaAsync(_ctx, new AltaActivo(Etf(dia, 1000m), null, Msci, new CompraInversion(dia, 10m, 100m, "EUR", 1m, 1000m, null)));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        var id = r.Valor;
+        Assert.True((await Servicio.NuevaCompraAsync(_ctx, id, new CompraInversion(new DateTime(2026, 4, 1), 5m, 130m, "EUR", 1m, 650m, null))).EsCorrecto);
+        Assert.True((await Servicio.VenderAsync(_ctx, id, new CompraInversion(new DateTime(2026, 5, 4), 7m, 150m, "EUR", 1m, 1050m, null), importeEscrito: true)).EsCorrecto);
+        var ops = (await Servicio.InversionAsync(id))!.Operaciones;
+        var primera = ops.Single(o => o.EsCompra && o.Fecha == dia);
+        var segunda = ops.Single(o => o.EsCompra && o.Fecha == new DateTime(2026, 4, 1));
+        var venta = ops.Single(o => o.EsVenta);
+
+        // Antes: cambian a la vez la operación y la fecha de compra del activo; el coste no cambia y no hay asientos.
+        var antes = new DateTime(2026, 2, 10);
+        var c = await Servicio.CambiarFechaCompraAsync(_ctx, primera.IdOperacion, antes);
+        Assert.True(c.EsCorrecto, c.Error?.ToString());
+        Assert.False(c.Valor);
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM OperacionesInversion WHERE IdOperacionInversion = ? AND FechaOperacion = ?", primera.IdOperacion, antes));
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Activos WHERE IdActivo = ? AND FechaAdquisicion = ? AND CosteAdquisicionActual = 880", id, antes));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos"));
+
+        // Después de la venta: el 04/05 solo habría 5 participaciones para vender 7. No se graba nada.
+        var tarde = await Servicio.CambiarFechaCompraAsync(_ctx, primera.IdOperacion, new DateTime(2026, 5, 10));
+        Assert.Equal("Inversiones.SinParticipaciones", tarde.Error!.Codigo);
+        Assert.Contains("04/05/2026", tarde.Error.TextoOperador());
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Activos WHERE IdActivo = ? AND FechaAdquisicion = ?", id, antes));
+
+        // Ni a una fecha futura ni sobre una venta.
+        Assert.Equal("Inversiones.FechaFutura", (await Servicio.CambiarFechaCompraAsync(_ctx, primera.IdOperacion, DateTime.Today.AddDays(1))).Error!.Codigo);
+        Assert.Equal("Inversiones.NoEsCompra", (await Servicio.CambiarFechaCompraAsync(_ctx, venta.IdOperacion, antes)).Error!.Codigo);
+
+        // Con la venta conciliada con el banco: mover la segunda compra sin cambiar el coste medio de la venta se puede; pasarla detrás de la venta, no.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE OperacionesInversion SET LineaN43 = 999999 WHERE IdOperacionInversion = ?", venta.IdOperacion));
+        Assert.True((await Servicio.CambiarFechaCompraAsync(_ctx, segunda.IdOperacion, new DateTime(2026, 4, 20))).EsCorrecto);
+        var conciliada = await Servicio.CambiarFechaCompraAsync(_ctx, segunda.IdOperacion, new DateTime(2026, 5, 20));
+        Assert.Equal("Inversiones.VentaConciliada", conciliada.Error!.Codigo);
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM OperacionesInversion WHERE IdOperacionInversion = ? AND FechaOperacion = ?", segunda.IdOperacion, new DateTime(2026, 4, 20)));
+        Assert.Equal(0, await ContarAsync("SELECT COUNT(*) FROM Asientos"));
+    }
+
+    [Fact]
+    public async Task La_descripcion_del_centro_se_ve_en_la_ficha_y_en_los_centros_para_elegir()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CentrosCoste SET Descripcion = ? WHERE IdCentroCoste = ?", "ISHARES CORE MSCI WORLD UCITS ETF", _centro));
+        var dia = new DateTime(2026, 3, 2);
+        var r = await Servicio.AltaAsync(_ctx, new AltaActivo(Etf(dia, 1000m), null, Msci, new CompraInversion(dia, 10m, 100m, "EUR", 1m, 1000m, null)));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("ISHARES CORE MSCI WORLD UCITS ETF", (await Servicio.FichaAsync(_ctx, r.Valor))!.DescripcionCentro);
+        Assert.Equal("ISHARES CORE MSCI WORLD UCITS ETF", (await Servicio.CentrosAsync("T01")).Single(c => c.IdCentroCoste == _centro).Descripcion);
+    }
+
+    [Fact]
     public async Task Un_activo_que_no_es_financiero_no_lleva_isin_ni_compras()
     {
         await PrepararAsync();
