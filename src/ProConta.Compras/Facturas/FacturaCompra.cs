@@ -446,20 +446,45 @@ public sealed class FacturaCompra
     public const int LongitudConceptoAbreviado = 40;
 
     /// <summary>
-    /// Concepto abreviado: el concepto cortado por palabras completas hasta <paramref name="maximo"/> caracteres (si la
-    /// primera palabra ya es más larga, se corta ella). Null si no hay concepto.
+    /// Concepto abreviado propuesto a partir de «qué se compra» (compras/pantallas 2026-12-23 08:15): sin espacios y con la inicial
+    /// de cada palabra en mayúscula (el resto de la palabra queda como está), «Tarifa de servicio de anfitrión» → «TarifaDeServicioDeAnfitrión»,
+    /// cortado por palabras completas hasta <paramref name="maximo"/> caracteres (si la primera palabra ya es más larga, se corta ella).
+    /// Los signos , ; : - . del final de cada palabra se quitan, para que no queden pegados a la siguiente. Null si no hay concepto.
     /// </summary>
     public static string? Abreviar(string? concepto, int maximo = LongitudConceptoAbreviado)
     {
-        var palabras = (concepto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (palabras.Length == 0) return null;
+        var palabras = (concepto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.TrimEnd(',', ';', ':', '-', '.'))
+            .Where(p => p.Length > 0)
+            .Select(p => char.ToUpper(p[0], System.Globalization.CultureInfo.GetCultureInfo("es-ES")) + p[1..])
+            .ToList();
+        if (palabras.Count == 0) return null;
         var texto = palabras[0].Length > maximo ? palabras[0][..maximo] : palabras[0];
         foreach (var p in palabras.Skip(1))
         {
-            if (texto.Length + 1 + p.Length > maximo) break;
-            texto += " " + p;
+            if (texto.Length + p.Length > maximo) break;
+            texto += p;
         }
         return texto.TrimEnd(',', ';', ':', '-', '.');
+    }
+
+    /// <summary>
+    /// El abreviado es el que se propone para ese concepto, no uno escrito a mano: el de <see cref="Abreviar"/> o el del formato de antes
+    /// del 2026-12-23 (las palabras con sus espacios), que siguen en las facturas ya guardadas. Vacío cuenta como propuesto.
+    /// </summary>
+    public static bool EsAbreviadoPropuesto(string? abreviado, string? concepto)
+    {
+        if (string.IsNullOrEmpty(abreviado)) return true;
+        if (abreviado == (Abreviar(concepto) ?? "")) return true;
+        var palabras = (concepto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (palabras.Length == 0) return false;
+        var antiguo = palabras[0].Length > LongitudConceptoAbreviado ? palabras[0][..LongitudConceptoAbreviado] : palabras[0];
+        foreach (var p in palabras.Skip(1))
+        {
+            if (antiguo.Length + 1 + p.Length > LongitudConceptoAbreviado) break;
+            antiguo += " " + p;
+        }
+        return abreviado == antiguo.TrimEnd(',', ';', ':', '-', '.');
     }
 
     /// <summary>Mismo NIF sin separadores, sin distinguir mayúsculas y sin el prefijo ES (ver <see cref="ComparadorNif"/>).</summary>
