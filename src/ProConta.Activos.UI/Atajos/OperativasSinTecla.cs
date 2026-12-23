@@ -1,4 +1,4 @@
-using ProConta.UI.Base.Atajos;
+﻿using ProConta.UI.Base.Atajos;
 
 namespace ProConta.Activos.UI.Atajos;
 
@@ -22,6 +22,7 @@ public static class OperativasSinTecla
         new("Activos.GenerarTodas", "Generar subcuentas…", "Para todos los activos propios en uso, propone las subcuentas de la plantilla de su tipo que faltan en el ejercicio de trabajo (o con otro nombre) y las crea al confirmar", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Activos", Ruta = "Datos maestros › Activos", Donde = "Botón de la pantalla" },
         // Ficha del activo
         new("FichaActivo.CambiarCoste", "Cambiar el importe…", "Pone el importe total que te ha confirmado el bróker para la compra o venta marcada; el coste del activo se recalcula (no en las ya conciliadas con el banco)", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Ficha del activo", Ruta = "Datos maestros › Activos › ficha", Donde = "Menú contextual" },
+        new("FichaActivo.CambiarFecha", "Cambiar la fecha…", "Corrige la fecha de la compra marcada; la fecha de compra del activo (la de su primera compra) cambia con ella. No toca ningún asiento", AmbitoAtajo.Pantalla, "Lo seleccionado", "") { Pantalla = "Ficha del activo", Ruta = "Datos maestros › Activos › ficha", Donde = "Menú contextual" },
         new("FichaActivo.NuevaCompra", "Nueva compra…", "Anota otra compra de participaciones: fecha (hoy por defecto) y participaciones; el precio del día se consulta solo", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Ficha del activo", Ruta = "Datos maestros › Activos › ficha", Donde = "Botón de la pantalla" },
         new("FichaActivo.Vender", "Vender…", "Anota una venta de participaciones: participaciones, fecha (hoy por defecto) e importe total (opcional; si no, con el precio del día). Si no le quedan, el activo pasa a inactivo", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Ficha del activo", Ruta = "Datos maestros › Activos › ficha", Donde = "Botón de la pantalla" },
         new("FichaActivo.Mayor", "Ver el Mayor", "Abre el Mayor con todas las subcuentas del activo en el ejercicio de trabajo", AmbitoAtajo.Pantalla, "—", "") { Pantalla = "Ficha del activo", Ruta = "Datos maestros › Activos › ficha", Donde = "Botón de la pantalla" },

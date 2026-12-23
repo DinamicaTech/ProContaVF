@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using ProConta.Activos.Financieros;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Formato;
@@ -13,8 +13,8 @@ public sealed record FilaOperacionVM(OperacionDeInversion Operacion, string Fech
     string Coste, string Notas, ICommand? AbrirCommand, string Resultado = "", string Banco = "") : IFilaAbrible
 {
     public string Ayuda => Operacion.Conciliada
-        ? $"Conciliada con el banco: su importe es el del movimiento. Para cambiarlo, deshaz el asiento de la línea en Líneas N43."
-        : "Doble clic o menú contextual: cambiar el importe total con el que confirma el bróker" +
+        ? $"Conciliada con el banco: su importe es el del movimiento. Para cambiarlo, deshaz el asiento de la línea en Líneas N43." + (Operacion.EsCompra ? " La fecha sí se corrige con el menú contextual." : "")
+        : "Doble clic o menú contextual: cambiar el importe total con el que confirma el bróker" + (Operacion.EsCompra ? "; en el menú contextual, también la fecha" : "") +
           (Operacion.EsVenta && Operacion.CosteVendido is decimal c ? $". Coste medio de lo vendido: {Formatos.Importe(c)}" : "");
 }
 
@@ -28,7 +28,7 @@ public sealed partial class FichaActivoVM
     private InversionDeActivo? _inversion;
     private bool _operacionesLeidas;
     private FilaOperacionVM? _operacionElegida;
-    private ICommand? _cambiarCosteCommand, _nuevaCompraCommand, _venderCommand;
+    private ICommand? _cambiarCosteCommand, _cambiarFechaCommand, _nuevaCompraCommand, _venderCommand;
 
     /// <summary>Si el activo es de tipo «Inversión financiera»: tiene el apartado Operaciones y no se amortiza.</summary>
     public bool EsFinanciero => TiposActivoPgc.EsInversion(_ficha?.Datos.CodigoTipo ?? "");
@@ -45,6 +45,9 @@ public sealed partial class FichaActivoVM
 
     public ICommand CambiarCosteCommand => _cambiarCosteCommand ??= new ComandoDelegado(() => { if (_operacionElegida is { } f) _ = CambiarCosteAsync(f.Operacion); },
         () => !_ocupado && _operacionElegida is { Operacion.Conciliada: false });
+
+    public ICommand CambiarFechaCommand => _cambiarFechaCommand ??= new ComandoDelegado(() => { if (_operacionElegida is { } f) _ = CambiarFechaAsync(f.Operacion); },
+        () => !_ocupado && _operacionElegida is { Operacion.EsCompra: true });
 
     public ICommand NuevaCompraCommand => _nuevaCompraCommand ??= new ComandoDelegado(() => _ = _modulo.NuevaCompraAsync(IdActivo, Codigo),
         () => !_ocupado && EsFinanciero && _ficha is { DeBaja: false });
@@ -98,6 +101,28 @@ public sealed partial class FichaActivoVM
             await RecargarTrasCompraAsync();
         }
         catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No se ha cambiado el coste", [FalloActivos.Explicar(ex, "Activos.CambiarCoste", "No he podido cambiar el importe de la operación; no se ha grabado nada.", "Vuelve a cambiarlo.")]); }
+    }
+
+    /// <summary>
+    /// Corrige la fecha de una compra (activos/activos-financieros/fecha-compra-y-nombre-del-fondo): cambia la de la operación y la fecha de compra del
+    /// activo, sin tocar asientos.
+    /// </summary>
+    private async Task CambiarFechaAsync(OperacionDeInversion o)
+    {
+        var fecha = _modulo.Dialogos.PedirFecha($"Fecha de la compra del {Formatos.Fecha(o.Fecha)}",
+            $"Escribe la fecha en que se compraron las {o.Participaciones.ToString("#,##0.######", Es)} participaciones, tal como sale en el extracto del bróker. " +
+            "La fecha de compra del activo es la de su primera compra y cambia con ella. No se toca ningún asiento ni el precio guardado" +
+            (o.Conciliada ? "; el asiento del banco conserva la fecha de su movimiento." : "."), o.Fecha);
+        if (fecha is not DateTime f || f.Date == o.Fecha.Date) return;
+        try
+        {
+            var r = await _modulo.Contexto.Servicio.CambiarFechaCompraAsync(_modulo.Contexto.Trabajo, o.IdOperacion, f);
+            if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha cambiado la fecha", r.Errores); return; }
+            _modulo.Contexto.Avisar($"Compra del {Formatos.Fecha(o.Fecha)} pasada al {Formatos.Fecha(f)}." + (r.Valor ? " El asiento del banco conserva su fecha." : ""));
+            _modulo.Cambiado();
+            await RecargarTrasCompraAsync();
+        }
+        catch (Exception ex) { _modulo.Dialogos.MostrarErrores("No se ha cambiado la fecha", [FalloActivos.Explicar(ex, "Activos.CambiarFecha", "No he podido cambiar la fecha de la compra; no se ha grabado nada.", "Vuelve a cambiarla.")]); }
     }
 
     /// <summary>Tras una compra o un cambio de coste: vuelve a leer la ficha (coste y fecha de compra) y las operaciones, sin tocar lo que se esté editando.</summary>
