@@ -306,7 +306,7 @@ public sealed class ServicioImportacionN43
         await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa, EsVirtual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             sociedad, null, a.Entidad.Trim(), a.Oficina.Trim(), a.Cuenta.Trim(), string.IsNullOrWhiteSpace(a.Iban) ? null : a.Iban.Replace(" ", "").ToUpperInvariant(),
             a.Divisa.Trim(), Recortar(string.IsNullOrWhiteSpace(a.Nombre) ? $"{a.Entidad} {a.Oficina} {a.Cuenta}" : a.Nombre.Trim(), 150), true,
-            Remesas.ServicioRemesasN43.EsCuentaFicticia(a.Cuenta));
+            Remesas.ServicioRemesasN43.EsVirtualPorDefecto(a.Entidad, a.Cuenta));
         var id = await s.UltimoIdAsync();
         if (a.IdIdentidadContableBanco is int banco)
             await s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, IdIdentidadCuentaPuente, IdIdentidadSplit, IdIdentidadGastosDivisa, FechaDesde) " +

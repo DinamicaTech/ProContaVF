@@ -214,7 +214,7 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
             else
             {
                 await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa, EsVirtual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    trabajo.IdSociedad, null, entidad, oficina, cuenta, iban, divisa, nombre, d.Activa, d.GuardarVirtual ? d.EsVirtual : Remesas.ServicioRemesasN43.EsCuentaFicticia(cuenta));
+                    trabajo.IdSociedad, null, entidad, oficina, cuenta, iban, divisa, nombre, d.Activa, d.GuardarVirtual ? d.EsVirtual : Remesas.ServicioRemesasN43.EsVirtualPorDefecto(entidad, cuenta));
                 id = await s.UltimoIdAsync();
             }
             var filas = await s.EjecutarAsync(

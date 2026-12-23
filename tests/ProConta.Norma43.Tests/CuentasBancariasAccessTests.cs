@@ -1,4 +1,4 @@
-using ProConta.Contabilidad.Cuentas;
+﻿using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Bancos;
 using ProConta.Norma43.Cuaderno43;
@@ -146,6 +146,16 @@ public sealed class CuentasBancariasAccessTests : IDisposable
         Assert.Null(ficha.Iban);
         // Una ficticia nace virtual si la ficha no dice otra cosa (norma43/bancos 2026-12-23 19:12).
         Assert.True(ficha.EsVirtual);
+    }
+
+    [Fact]
+    public void PayPal_no_nace_virtual_aunque_lleve_la_cuenta_de_las_remesas()
+    {
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0000000000"));
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0000000001"));
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "D012345678"));
+        Assert.False(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto(ProConta.Norma43.PayPal.ServicioExtractoPayPal.Entidad, ProConta.Norma43.PayPal.ServicioExtractoPayPal.Cuenta));
+        Assert.False(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0012345678"));
     }
 
     [Fact]

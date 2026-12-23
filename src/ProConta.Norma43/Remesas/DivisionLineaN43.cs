@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Importacion;
@@ -173,6 +173,13 @@ public sealed partial class ServicioRemesasN43
         var c = (cuenta ?? "").Trim();
         return c is CuentaRemesas or CuentaDevueltos || c.StartsWith(PrefijoDivisiones, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Si una cuenta bancaria nace virtual (norma43/bancos 2026-12-23 19:30): las ficticias de remesas, devueltos y divisiones, pero no la de
+    /// PayPal, que también lleva la cuenta 0000000000 y es una cuenta real con su extracto.
+    /// </summary>
+    public static bool EsVirtualPorDefecto(string? entidad, string? cuenta) =>
+        EsCuentaFicticia(cuenta) && !string.Equals((entidad ?? "").Trim(), PayPal.ServicioExtractoPayPal.Entidad, StringComparison.Ordinal);
 
     /// <summary>
     /// Cuenta bancaria ficticia de divisiones del banco de la línea (misma entidad, oficina y divisa; cuenta <see cref="CuentaDivisionesDe"/>), con la 555
