@@ -487,8 +487,9 @@ public sealed class RevisionComprasDuplicadas : IRevisionSalud
 }
 
 /// <summary>
-/// «Comisiones sin compensar» (facturacion/reservas/compensacion-comision, propietario 2026-11-16): facturas de comisión de las plataformas del
-/// ejercicio de trabajo exportadas (por ProContaVF o en el ERP) sin su asiento de compensación de la 410 contra la 430. Su botón las compensa.
+/// «Comisiones sin compensar» (facturacion/reservas/compensacion-comision y su pantalla): facturas de comisión de las plataformas del ejercicio de trabajo
+/// exportadas (por ProContaVF o en el ERP) sin su asiento de compensación de la 410 contra la 430, y las compensadas antes de la pantalla, cuyo apunte de
+/// la 430 lleva la factura de compra y no la de venta («Sin factura de venta», punto 7 del desglose). Su botón abre Ventas › Compensar comisiones.
 /// </summary>
 public sealed class RevisionComisionesSinCompensar : IRevisionSalud
 {
@@ -501,17 +502,31 @@ public sealed class RevisionComisionesSinCompensar : IRevisionSalud
 
     public static HallazgosSalud Evaluar(IReadOnlyList<ComisionPendiente> pendientes)
     {
-        if (pendientes.Count == 0) return HallazgosSalud.Correcta("Las comisiones de las plataformas están compensadas con su 430", "facturacion/reservas/compensacion-comision");
-        var importe = pendientes.Sum(p => p.Importe);
-        var detalle = Apuntes.Lista(pendientes.GroupBy(p => p.Plataforma).Select(g => $"{g.Key}: {N(g.Count(), "factura", "facturas")} ({Imp(g.Sum(p => p.Importe))})"), 3);
+        if (pendientes.Count == 0) return HallazgosSalud.Correcta("Las comisiones de las plataformas están compensadas con su 430 y sus facturas de venta", "facturacion/reservas/compensacion-comision");
+        var sin = pendientes.Where(p => !p.Antigua).ToList();
+        var antiguas = pendientes.Where(p => p.Antigua).ToList();
+        var importe = sin.Sum(p => p.Importe);
+        var detalle = Apuntes.Lista(pendientes.GroupBy(p => p.Plataforma).Select(g =>
+            $"{g.Key}: {string.Join(" y ", new[]
+            {
+                g.Count(p => !p.Antigua) is > 0 and var n ? $"{N(n, "sin compensar", "sin compensar")} ({Imp(g.Where(p => !p.Antigua).Sum(p => p.Importe))})" : null,
+                g.Count(p => p.Antigua) is > 0 and var a ? $"{N(a, "sin factura de venta", "sin factura de venta")}" : null,
+            }.Where(x => x is not null))}"), 3);
+        var titulo = string.Join(" y ", new[]
+        {
+            sin.Count > 0 ? N(sin.Count, "comisión sin compensar", "comisiones sin compensar") : null,
+            antiguas.Count > 0 ? N(antiguas.Count, sin.Count > 0 ? "compensada sin factura de venta" : "comisión compensada sin factura de venta",
+                sin.Count > 0 ? "compensadas sin factura de venta" : "comisiones compensadas sin factura de venta") : null,
+        }.Where(x => x is not null));
+        var efecto = (sin.Count > 0 ? "Su 410 sigue sin compensar contra la 430 de la plataforma, que no cuadra con lo que ingresa el banco. " : "")
+            + (antiguas.Count > 0 ? "Las compensadas antes de la pantalla llevan la factura de compra en el apunte de la 430, así que no se sabe qué facturas de venta quedan vivas." : "");
         return HallazgosSalud.De(new ElementoSalud("comisiones-sin-compensar", TipoSalud.Aviso, GravedadSalud.Atencion,
-            $"{N(pendientes.Count, "comisión sin compensar", "comisiones sin compensar")}",
-            $"{detalle}. Su 410 sigue sin compensar contra la 430 de la plataforma, que no cuadra con lo que ingresa el banco.",
-            null, new DestinoSalud(PantallaSalud.CompensarComisiones, "Compensar las comisiones"), "facturacion/reservas/compensacion-comision",
-            "Hay facturas de compra del ejercicio exportadas de un proveedor que es también el cliente de una regla de venta (una plataforma) sin su asiento de " +
-            "compensación (410 al Debe contra la 430 del mismo tercero al Haber); suelen ser las que contabilizó el ERP.",
-            "Pulsa «Compensar las comisiones» (doble clic o Intro): hace un asiento de compensación por factura, con la fecha de su asiento (o el día 1 del " +
-            "trimestre activo si es anterior). Si alguna no se puede compensar, el resultado dice por qué.")
+            titulo, $"{detalle}. {efecto.Trim()}",
+            null, new DestinoSalud(PantallaSalud.CompensarComisiones, "Ventas › Compensar comisiones"), "facturacion/reservas/compensacion-comision",
+            "Hay facturas de compra del ejercicio exportadas de una plataforma (el acreedor de una regla de venta) sin su asiento de compensación (410 al Debe " +
+            "contra la 430 del cliente de la plataforma al Haber), o con un asiento de compensación de antes de la pantalla, sin reparto entre las facturas de venta.",
+            "Abre Ventas › Compensar comisiones (doble clic o Intro): revisa el cruce que propone para cada factura de comisión con sus facturas de venta y " +
+            "pulsa «Compensar las propuestas» para las seguras, o «Compensar» una a una. Las antiguas se sustituyen en un solo paso por el asiento nuevo.")
         { Cantidad = pendientes.Count, Importe = importe });
     }
 }

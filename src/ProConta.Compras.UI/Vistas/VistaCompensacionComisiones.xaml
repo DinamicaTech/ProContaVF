@@ -1,0 +1,493 @@
+<UserControl x:Class="ProConta.Compras.UI.Vistas.VistaCompensacionComisiones"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+    <Style x:Key="Detalle.Texto" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,2,0,2" />
+    </Style>
+    <Style x:Key="Cabecera.Lista" TargetType="TextBlock" BasedOn="{StaticResource Texto.Seccion}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <ContextMenu x:Key="Menu.Comisiones">
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.Compensar}" Header="Compensar" Command="{Binding CompensarCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Graba el asiento de compensación con el reparto del panel de abajo (solo si está por compensar y tiene cruce)" />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.Deshacer}" Header="Deshacer la compensación" Command="{Binding DeshacerCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Borra su asiento de compensación y su reparto; si el asiento es de un trimestre cerrado, lo anula con un contra-asiento. Vuelve a quedar por compensar" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.VerFacturaComision}" Header="Ver la factura de comisión" Command="{Binding VerFacturaComisionCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre la factura de comisión, con su PDF, en Compras › Facturas de compra" />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.VerAsiento}" Header="Ver el asiento de compensación" Command="{Binding VerAsientoCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre su asiento de compensación (solo si está compensada)" />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.Mayor410}" Header="Ver la 410 en el Mayor" Command="{Binding Mayor410Command}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el Mayor de la cuenta de acreedor de la plataforma" />
+    </ContextMenu>
+    <ContextMenu x:Key="Menu.Ventas">
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.AnadirAlCruce}" Header="{Binding TextoAnadirAlCruce}" Command="{Binding AnadirAlCruceCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Añade esta factura de venta al reparto de la factura de comisión elegida en la lista de la izquierda (solo si está por compensar)" />
+      <Separator />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.VerFacturaVenta}" Header="Ver la factura de venta" Command="{Binding VerFacturaVentaCommand}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre la factura de venta en Ventas › Facturas" />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.Mayor430}" Header="Ver la 430 en el Mayor" Command="{Binding Mayor430Command}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre el Mayor de la 430 de la plataforma: cada apunte de compensación lleva su factura de venta como documento" />
+      <MenuItem InputGestureText="{pc:Tecla Comisiones.VerLineaN43}" Header="Ir a la línea N43 del cobro" Command="{Binding VerLineaN43Command}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="Abre Bancos › Líneas N43 con las líneas que cobraron esta factura (solo si tiene cobro conciliado)" />
+    </ContextMenu>
+
+    <Style x:Key="Fila.Comision" TargetType="DataGridRow" BasedOn="{StaticResource Tabla.Fila}">
+      <Setter Property="ToolTip" Value="{Binding AyudaFila}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Pareja}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.AcentoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Marcado}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Seleccion}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Fila.Venta" TargetType="DataGridRow" BasedOn="{StaticResource Fila.Comision}" />
+
+    <Style x:Key="Celda.EstadoComision" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="ok"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="parcial"><Setter Property="Foreground" Value="{StaticResource Pincel.Morado}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="antigua"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="dudosa"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="amano"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="propuesta"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="sincruce"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+        <DataTrigger Binding="{Binding EstadoClave}" Value="problema"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.EstadoVenta" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="Cuadrada"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="CompensadaDeMas"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="SinCobroNiComision"><Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="FaltaCobro"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="FaltaComision"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="ComisionAMedias"><Setter Property="Foreground" Value="{StaticResource Pincel.Morado}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Celda.Pendiente" TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding PendienteNegativo}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
+    <pc:Atajo Id="Comisiones.Proponer" Command="{Binding ProponerCommand}" />
+    <pc:Atajo Id="Comisiones.CompensarPropuestas" Command="{Binding CompensarPropuestasCommand}" />
+    <pc:Atajo Id="Comisiones.Compensar" Command="{Binding CompensarCommand}" />
+    <pc:Atajo Id="Comisiones.Deshacer" Command="{Binding DeshacerCommand}" />
+    <pc:Atajo Id="Comisiones.VerFacturaComision" Command="{Binding VerFacturaComisionCommand}" />
+    <pc:Atajo Id="Comisiones.VerAsiento" Command="{Binding VerAsientoCommand}" />
+    <pc:Atajo Id="Comisiones.Mayor410" Command="{Binding Mayor410Command}" />
+    <pc:Atajo Id="Comisiones.AnadirAlCruce" Command="{Binding AnadirAlCruceCommand}" />
+    <pc:Atajo Id="Comisiones.VerFacturaVenta" Command="{Binding VerFacturaVentaCommand}" />
+    <pc:Atajo Id="Comisiones.Mayor430" Command="{Binding Mayor430Command}" />
+    <pc:Atajo Id="Comisiones.VerLineaN43" Command="{Binding VerLineaN43Command}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título y acciones generales -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Content="Proponer cruces" Style="{StaticResource Boton}" Command="{Binding ProponerCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Busca para cada factura de comisión por compensar las facturas de venta que le corresponden, por la comisión prevista de la reserva y las fechas. No graba nada: deja los cruces como propuestas para revisarlos" />
+          <Button Content="{Binding TextoCompensarPropuestas}" Style="{StaticResource Boton.Primario}" Command="{Binding CompensarPropuestasCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Graba el asiento de compensación de todas las propuestas seguras de esta plataforma, uno por factura de comisión. Las dudosas y las cambiadas a mano se quedan para revisarlas" />
+          <Button Content="Exportar a Excel" Style="{StaticResource Boton}" Command="{Binding ExportarCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  ToolTip="Exporta a Excel las dos listas de todas las plataformas, con su estado, y los cruces compensados y propuestos" />
+          <Button Content="Refrescar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
+                  ToolTip="Vuelve a leer las facturas de comisión y de venta (F5). Los cruces cambiados a mano sin compensar se conservan" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Compensar comisiones" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock Text="{Binding Subtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <pc:VistaEstado Estado="{Binding Estado}" Mensaje="{Binding MensajeEstado}" TextoAccion="Refrescar" ComandoAccion="{Binding RefrescarCommand}">
+      <DockPanel>
+        <!-- Plataformas -->
+        <Border DockPanel.Dock="Left" Width="210" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0" Background="{StaticResource Pincel.Fondo2}">
+          <DockPanel Margin="6,8">
+            <TextBlock DockPanel.Dock="Top" Text="Plataformas" Style="{StaticResource Texto.Seccion}" Margin="6,0,0,6" />
+            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" FontSize="11" Margin="6,8,6,0"
+                       Text="Una plataforma es el acreedor indicado en una regla de venta activa (Ventas › Reglas de venta)." />
+            <ListBox ItemsSource="{Binding Plataformas}" SelectedItem="{Binding Plataforma}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Plataformas"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="4,5" ToolTip="{Binding Ayuda}">
+                    <TextBlock x:Name="Num" DockPanel.Dock="Right" Text="{Binding Recuento}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" VerticalAlignment="Top" Margin="8,0,0,0" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Importe}" Style="{StaticResource Texto.Apagado}" FontSize="11" />
+                    </StackPanel>
+                  </DockPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding HayPendientes}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Grid Margin="10,8,10,8">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="160" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="320" MinHeight="120" />
+          </Grid.RowDefinitions>
+
+          <!-- Cifras -->
+          <ItemsControl Grid.Row="0" ItemsSource="{Binding Cifras}" Margin="0,0,0,8">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border x:Name="Caja" Style="{StaticResource Tarjeta}" Margin="0,0,8,0" Padding="10,6" ToolTip="{Binding Ayuda}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.Apagado}" FontSize="11" />
+                    <TextBlock x:Name="Valor" Text="{Binding Valor}" Style="{StaticResource Texto.Mono}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Nota}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Aviso}" Value="True"><Setter TargetName="Valor" Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Bien}" Value="True"><Setter TargetName="Valor" Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Las dos listas -->
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="2*" MinWidth="300" />
+              <ColumnDefinition Width="6" />
+              <ColumnDefinition Width="3*" MinWidth="400" />
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <ComboBox DockPanel.Dock="Right" Width="220" ItemsSource="{Binding FiltrosComisiones}" SelectedItem="{Binding FiltroComisiones}" AutomationProperties.Name="Estado de las comisiones"
+                          ToolTip="Filtra las facturas de comisión por su estado. Las del cruce de la factura de venta elegida se ven siempre" />
+                <TextBlock Text="Comisiones" Style="{StaticResource Cabecera.Lista}" />
+                <TextBlock Text="{Binding Cuenta410}" Style="{StaticResource Texto.Mono}" Foreground="{StaticResource Pincel.Texto2}" VerticalAlignment="Center" />
+              </DockPanel>
+              <TextBlock DockPanel.Dock="Bottom" Text="{Binding PieComisiones}" Style="{StaticResource Texto.Apagado}" Margin="2,4,0,0" />
+              <Grid>
+                <pc:TablaProConta x:Name="TablaComisiones" ItemsSource="{Binding Comisiones}" SelectedItem="{Binding Comision}" ClavePreferencias="ventas.compensar-comisiones.comisiones"
+                                  TituloExportacion="Comisiones" IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas de comisión"
+                                  ContextMenu="{StaticResource Menu.Comisiones}" RowStyle="{StaticResource Fila.Comision}">
+                  <pc:TablaProConta.Columns>
+                    <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" SortMemberPath="FechaOrden" Width="92" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha"
+                                        pc:TablaProConta.RutaExportar="FechaOrden" pc:TablaProConta.Ayuda="Fecha de la factura de comisión" />
+                    <DataGridTextColumn Header="Nº factura" Binding="{Binding Numero}" Width="*" MinWidth="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero"
+                                        pc:TablaProConta.Ayuda="Número de la factura de comisión (factura de compra): el documento del apunte de la 410" />
+                    <DataGridTextColumn Header="Importe" Binding="{Binding Importe}" SortMemberPath="ImporteOrden" Width="95" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" pc:TablaProConta.RutaExportar="ImporteOrden"
+                                        pc:TablaProConta.Ayuda="Lo que la factura llevó a la 410 (total menos retención; negativo en un abono)" />
+                    <DataGridTextColumn Header="Sin comp." Binding="{Binding SinCompensar}" SortMemberPath="SinCompensarOrden" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="sin-compensar" pc:TablaProConta.RutaExportar="SinCompensarOrden"
+                                        pc:TablaProConta.Ayuda="Parte de la factura que sigue viva en la 410" />
+                    <DataGridTextColumn Header="Estado" Binding="{Binding EstadoTexto}" Width="135" ElementStyle="{StaticResource Celda.EstadoComision}" pc:TablaProConta.Clave="estado"
+                                        pc:TablaProConta.Ayuda="Propuesta (segura), Dudosa, Cruce a mano, Sin cruce, Compensada, Parcial, Sin factura de venta (compensada antes de esta pantalla) o No se puede compensar" />
+                  </pc:TablaProConta.Columns>
+                </pc:TablaProConta>
+                <TextBlock Style="{StaticResource Texto.Apagado}" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" Margin="20"
+                           Visibility="{Binding SinComisiones, Converter={StaticResource Visible}}"
+                           Text="Ninguna factura de comisión en esta vista. Cambia el filtro de estado." />
+              </Grid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+
+            <DockPanel Grid.Column="2">
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <ComboBox DockPanel.Dock="Right" Width="150" ItemsSource="{Binding FiltrosVentas}" SelectedItem="{Binding FiltroVentas}" AutomationProperties.Name="Estado de las facturas de venta"
+                          ToolTip="Filtra las facturas de venta por su estado. Las del cruce de la factura de comisión elegida se ven siempre" />
+                <TextBox DockPanel.Dock="Right" Width="200" Margin="0,0,8,0" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=250}" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Buscar factura de venta" ToolTip="Busca en el número de factura, el huésped, el código de reserva y los importes" />
+                <TextBlock Text="Facturas de venta" Style="{StaticResource Cabecera.Lista}" />
+                <TextBlock Text="{Binding Cuenta430}" Style="{StaticResource Texto.Mono}" Foreground="{StaticResource Pincel.Texto2}" VerticalAlignment="Center" />
+              </DockPanel>
+              <TextBlock DockPanel.Dock="Bottom" Text="{Binding PieVentas}" Style="{StaticResource Texto.Apagado}" Margin="2,4,0,0" />
+              <Grid>
+                <pc:TablaProConta x:Name="TablaVentas" ItemsSource="{Binding Ventas}" SelectedItem="{Binding Venta}" ClavePreferencias="ventas.compensar-comisiones.ventas"
+                                  TituloExportacion="Facturas de venta de la plataforma" IsReadOnly="True" pc:SeleccionMarcada.Activa="True" AutomationProperties.Name="Facturas de venta"
+                                  ContextMenu="{StaticResource Menu.Ventas}" RowStyle="{StaticResource Fila.Venta}" HorizontalScrollBarVisibility="Auto">
+                  <pc:TablaProConta.Columns>
+                    <DataGridTextColumn Header="Periodo" Binding="{Binding Periodo}" SortMemberPath="PeriodoOrden" Width="92" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="periodo"
+                                        pc:TablaProConta.Ayuda="Periodo del servicio de la factura de venta; la fecha de emisión está en el detalle de la factura" />
+                    <DataGridTextColumn Header="Nº factura" Binding="{Binding Numero}" Width="95" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="numero"
+                                        pc:TablaProConta.Ayuda="Número de la factura de venta: el documento de su apunte de la 430 en el asiento de compensación" />
+                    <DataGridTextColumn Header="Huésped · reserva" Binding="{Binding AyudaFila}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="huesped"
+                                        pc:TablaProConta.Ayuda="Huésped, reservas de la factura y fechas de la estancia" />
+                    <DataGridTextColumn Header="Total" Binding="{Binding Total}" SortMemberPath="TotalOrden" Width="88" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" pc:TablaProConta.RutaExportar="TotalOrden"
+                                        pc:TablaProConta.Ayuda="Total de la factura, lo que paga el huésped" />
+                    <DataGridTextColumn Header="Cobrado" Binding="{Binding Cobrado}" SortMemberPath="CobradoOrden" Width="88" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cobrado" pc:TablaProConta.RutaExportar="CobradoOrden"
+                                        pc:TablaProConta.Ayuda="Lo que ha ingresado la plataforma en el banco por esta factura (Líneas N43 › Conciliar plataformas)" />
+                    <DataGridTextColumn Header="Com. prev." Binding="{Binding Prevista}" SortMemberPath="PrevistaOrden" Width="85" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="prevista" pc:TablaProConta.RutaExportar="PrevistaOrden"
+                                        pc:TablaProConta.Ayuda="Comisión de la reserva según Avaibook (en Booking, más el 1,3 % del cobro, que factura con la comisión)" />
+                    <DataGridTextColumn Header="Com. comp." Binding="{Binding Compensada}" SortMemberPath="CompensadaOrden" Width="85" ElementStyle="{StaticResource Texto.Celda.Importe}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="compensada" pc:TablaProConta.RutaExportar="CompensadaOrden"
+                                        pc:TablaProConta.Ayuda="Comisión ya compensada contra esta factura" />
+                    <DataGridTextColumn Header="Pendiente" Binding="{Binding Pendiente}" SortMemberPath="PendienteOrden" Width="88" ElementStyle="{StaticResource Celda.Pendiente}"
+                                        HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="pendiente" pc:TablaProConta.RutaExportar="PendienteOrden"
+                                        pc:TablaProConta.Ayuda="Total menos lo cobrado y lo compensado: lo que queda vivo en la 430" />
+                    <DataGridTextColumn Header="Estado" Binding="{Binding EstadoTexto}" Width="140" ElementStyle="{StaticResource Celda.EstadoVenta}" pc:TablaProConta.Clave="estado"
+                                        pc:TablaProConta.Ayuda="Cuadrada, Falta la comisión, Comisión a medias, Falta el cobro, Sin cobro ni comisión o Compensada de más" />
+                  </pc:TablaProConta.Columns>
+                </pc:TablaProConta>
+                <TextBlock Style="{StaticResource Texto.Apagado}" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" Margin="20"
+                           Visibility="{Binding SinVentas, Converter={StaticResource Visible}}"
+                           Text="Ninguna factura de venta en esta vista. Cambia el filtro o borra la búsqueda." />
+              </Grid>
+            </DockPanel>
+          </Grid>
+
+          <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" />
+
+          <!-- Panel del cruce o de la factura de venta -->
+          <Border Grid.Row="3" Style="{StaticResource Tarjeta}" Padding="0">
+            <DockPanel>
+              <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="12,8">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding DetalleTitulo}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0" />
+                  <TextBlock Text="Cruce" FontWeight="SemiBold" FontSize="14" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                  <Border Background="{StaticResource Pincel.Fondo2}" CornerRadius="9" Padding="8,1" Margin="0,0,10,0" VerticalAlignment="Center"
+                          Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding DetalleEstado}" FontSize="12" FontWeight="SemiBold" />
+                  </Border>
+                  <TextBlock Text="{Binding DetalleSubtitulo}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="12,8">
+                  <TextBlock Text="{Binding AyudaSinDetalle}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap"
+                             Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+
+                  <!-- Factura de comisión -->
+                  <Grid Visibility="{Binding DetalleComision, Converter={StaticResource Visible}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="3*" />
+                      <ColumnDefinition Width="16" />
+                      <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <pc:Nota Tipo="Error" Margin="0,0,0,8" Visibility="{Binding NotaProblema, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaProblema}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <pc:Nota Tipo="Aviso" Margin="0,0,0,8" Visibility="{Binding NotaAntigua, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaAntigua}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <TextBlock Text="Facturas de venta que compensa" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />
+                      <TextBlock Text="{Binding MotivoPropuesta}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                 Visibility="{Binding MotivoPropuesta, Converter={StaticResource Visible}}" />
+                      <Grid Visibility="{Binding HayLineas, Converter={StaticResource Visible}}">
+                        <ItemsControl ItemsSource="{Binding Lineas}" Grid.IsSharedSizeScope="True">
+                          <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                              <StackPanel>
+                                <Grid Margin="0,0,0,2">
+                                  <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="90" /><ColumnDefinition Width="30" />
+                                  </Grid.ColumnDefinitions>
+                                  <TextBlock Grid.Column="0" Text="Factura" Style="{StaticResource Texto.Apagado}" />
+                                  <TextBlock Grid.Column="1" Text="Huésped · reserva" Style="{StaticResource Texto.Apagado}" />
+                                  <TextBlock Grid.Column="2" Text="Comisión prevista" Style="{StaticResource Texto.Apagado}" TextAlignment="Right"
+                                             ToolTip="Lo que la plataforma debería cobrar por esa factura de venta según Avaibook (en Booking, más el cargo por cobro)" />
+                                  <TextBlock Grid.Column="3" Text="Se compensa" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Parte de esta comisión que se compensa contra esa factura de venta" />
+                                  <TextBlock Grid.Column="4" Text="Diferencia" Style="{StaticResource Texto.Apagado}" TextAlignment="Right" ToolTip="Comisión prevista menos lo que se compensa: «cuadra» si es cero" />
+                                </Grid>
+                                <ItemsPresenter />
+                              </StackPanel>
+                            </ControlTemplate>
+                          </ItemsControl.Template>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,3">
+                                <Grid>
+                                  <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="90" /><ColumnDefinition Width="30" />
+                                  </Grid.ColumnDefinitions>
+                                  <TextBlock Grid.Column="0" Text="{Binding Numero}" Style="{StaticResource Texto.Mono}" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Huesped}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Huesped}" />
+                                    <TextBlock Text="{Binding Motivo}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextWrapping="Wrap" Visibility="{Binding Motivo, Converter={StaticResource Visible}}" />
+                                  </StackPanel>
+                                  <TextBlock Grid.Column="2" Text="{Binding Prevista}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" />
+                                  <TextBox Grid.Column="3" Text="{Binding ImporteTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Margin="6,0,0,0"
+                                           Visibility="{Binding Editable, Converter={StaticResource Visible}}" AutomationProperties.Name="Importe a compensar"
+                                           ToolTip="{Binding Error, TargetNullValue='Parte de esta comisión que se compensa contra esta factura de venta (se aplica al salir del campo)'}" />
+                                  <TextBlock Grid.Column="3" Text="{Binding ImporteFijo}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center"
+                                             Visibility="{Binding Editable, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                                  <TextBlock x:Name="Queda" Grid.Column="4" Text="{Binding Diferencia}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding AyudaDiferencia}" />
+                                  <Button Grid.Column="5" Content="✕" Style="{StaticResource Boton.Aspa}" Command="{Binding QuitarCommand}" HorizontalAlignment="Right"
+                                          Visibility="{Binding Editable, Converter={StaticResource Visible}}" ToolTip="Quita esta factura de venta del cruce" AutomationProperties.Name="Quitar del cruce" />
+                                </Grid>
+                              </Border>
+                              <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding DiferenciaNoCuadra}" Value="True"><Setter TargetName="Queda" Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                              </DataTemplate.Triggers>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,4,0,0" Visibility="{Binding HayLineas, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="100" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="100" /><ColumnDefinition Width="90" /><ColumnDefinition Width="30" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Total" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="2" Text="{Binding TotalPrevista}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" TextAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="{Binding TotalSeCompensa}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" TextAlignment="Right" />
+                            <TextBlock Grid.Column="4" Text="{Binding TotalDiferencia}" TextAlignment="Right" FontWeight="SemiBold">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Mono}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TotalNoCuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                          </Grid>
+                          <TextBlock Text="{Binding TextoCuadre}" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                              <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Cuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </TextBlock.Style>
+                          </TextBlock>
+                        </StackPanel>
+                      </Border>
+                      <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding NotaSinCruce, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaSinCruce}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding NotaDudosa, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaDudosa}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <pc:Nota Tipo="Info" Margin="0,6,0,0" Visibility="{Binding NotaResto, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaResto}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <pc:Nota Tipo="Ok" Margin="0,6,0,0" Visibility="{Binding NotaCompensada, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaCompensada}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Compensar" Style="{StaticResource Boton.Primario}" Command="{Binding CompensarCommand}" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Graba el asiento de compensación de esta factura de comisión con el reparto que se ve" />
+                        <Button Content="Deshacer la compensación" Style="{StaticResource Boton}" Command="{Binding DeshacerCommand}" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Borra el asiento de compensación de esta factura y su reparto (contra-asiento si es de un trimestre cerrado); vuelve a quedar por compensar" />
+                        <Button Content="Ver el asiento" Style="{StaticResource Boton}" Command="{Binding VerAsientoCommand}" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Abre el asiento de compensación grabado" />
+                        <Button Content="Ver la factura" Style="{StaticResource Boton}" Command="{Binding VerFacturaComisionCommand}"
+                                ToolTip="Abre la factura de comisión, con su PDF, en Compras › Facturas de compra" />
+                      </WrapPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Visibility="{Binding HayAsientoPrevisto, Converter={StaticResource Visible}}">
+                      <TextBlock Text="Asiento que se grabará" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />
+                      <ItemsControl ItemsSource="{Binding AsientoPrevisto}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="0,3">
+                              <Grid>
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition Width="80" /><ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="90" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Cuenta}" Style="{StaticResource Texto.Mono}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Documento}" Style="{StaticResource Texto.Mono}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Text="{Binding Debe}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" />
+                                <TextBlock Grid.Column="3" Text="{Binding Haber}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" />
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <DockPanel Margin="0,4,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding AsientoTotal}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding AsientoConcepto}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <TextBlock Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"
+                                 Text="El apunte de la 410 lleva la factura de compra y cada apunte de la 430 su factura de venta: así el Mayor de la 430 enseña qué facturas quedan vivas." />
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- Factura de venta -->
+                  <Grid Visibility="{Binding DetalleVenta, Converter={StaticResource Visible}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="3*" />
+                      <ColumnDefinition Width="16" />
+                      <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Cómo se salda" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />
+                      <ItemsControl ItemsSource="{Binding Saldo}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="0,3">
+                              <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Concepto}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detalle}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Importe}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" />
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <DockPanel Margin="0,4,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SaldoPendiente}" Style="{StaticResource Texto.Mono}" FontWeight="SemiBold" />
+                        <TextBlock Text="Pendiente en la 430" FontWeight="SemiBold" />
+                      </DockPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Comisión" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,4" />
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="130" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="Prevista (Avaibook)" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding VentaPrevista}" Style="{StaticResource Texto.Mono}" />
+                        <TextBlock Grid.Row="1" Text="Compensada" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding VentaCompensada}" Style="{StaticResource Texto.Mono}" />
+                        <TextBlock Grid.Row="2" Text="Propuesta" Style="{StaticResource Texto.Apagado}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding VentaPropuesta}" Style="{StaticResource Texto.Mono}" TextWrapping="Wrap" />
+                      </Grid>
+                      <pc:Nota Tipo="Info" Margin="0,8,0,0" Visibility="{Binding NotaVenta, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaVenta}" TextWrapping="Wrap" />
+                      </pc:Nota>
+                      <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Ver la factura" Style="{StaticResource Boton}" Command="{Binding VerFacturaVentaCommand}" Margin="0,0,8,0" ToolTip="Abre la factura de venta" />
+                        <Button Content="Ver en el Mayor" Style="{StaticResource Boton}" Command="{Binding Mayor430Command}" Margin="0,0,8,0"
+                                ToolTip="Abre el Mayor de la 430 de la plataforma: cada compensación lleva su factura de venta como documento" />
+                        <Button Content="Ir al cobro" Style="{StaticResource Boton}" Command="{Binding VerLineaN43Command}" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Abre Bancos › Líneas N43 con las líneas que cobraron esta factura" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </Grid>
+                </Grid>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </DockPanel>
+    </pc:VistaEstado>
+  </DockPanel>
+</UserControl>

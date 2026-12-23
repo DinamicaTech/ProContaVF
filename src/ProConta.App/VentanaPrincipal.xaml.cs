@@ -232,8 +232,8 @@ public partial class VentanaPrincipal : Window
                 AbrirAutomatizaciones = () => _ = AbrirAutomatizacionesAsync(),
                 // Plazos de los modelos (contabilidad/modelos-tributarios): abren Modelos tributarios en su periodo.
                 AbrirModelosTributarios = (modelo, periodo) => _ = AbrirModelosAsync(modelo, periodo),
-                // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision).
-                CompensarComisiones = () => CompensarComisionesAsync(bd, new Actor(sesion.NombreOperador)),
+                // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision/pantalla): abre Ventas › Compensar comisiones.
+                AbrirCompensacionComisiones = () => _compras!.AbrirCompensacionComisiones(),
                 // Aviso «Subcuentas sin descripción» (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17).
                 CompletarDescripcionSubcuentas = () => CompletarDescripcionSubcuentasAsync(bd),
                 // Tarjeta «Revisiones de renta IPC/IRAV» (facturacion/contratos 2026-12-04 19:12).
@@ -437,7 +437,14 @@ public partial class VentanaPrincipal : Window
                 new ProConta.Compras.FacturasCorreo.ServicioFacturasCorreo(bd, facturasCompra, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras)),
                 () => AbrirParametros(ProConta.Compras.Mantenimiento.ProveedorConexionQuickMail.ClaveProveedor)),
             // «¿Es activo?» de la ficha (activos/alta-desde-compra): alta del activo, su plan y sus subcuentas con el permiso de activos.
-            new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)) { Catastro = Catastro });
+            new ProConta.Activos.Gestion.ServicioActivos(bd, cuentas, () => autorizador.PuedeAsync(Acciones.Activos)) { Catastro = Catastro },
+            // Ventas › Compensar comisiones (facturacion/reservas/compensacion-comision/pantalla).
+            new AccesosCompensacionComisiones(
+                new ProConta.Compras.Facturas.CompensacionComision(bd, new MotorAsientosAccess(bd)),
+                id => _mayor.VerAsientoAsync(id),
+                cuenta => _mayor.Abrir([cuenta]),
+                id => _facturacion!.AbrirFactura(id),
+                ids => _lineasN43!.AbrirLineasAsync(ids)));
         _compras = new ModuloCompras(serviciosCompras, _area, new DialogosCompras(() => this, selectorTerceros), _terceros.AbrirFicha);
         // Pestañas Ventas y Compras de la ficha del tercero (terceros/pantallas 2026-12-01): las crean facturación y compras.
         _terceros.VentasEmbebidas = _facturacion.CrearVentasTerceroAsync;
@@ -1110,6 +1117,9 @@ public partial class VentanaPrincipal : Window
                 new ComandoDelegado(() => _facturacion.AbrirRemesasSepa()), EsHija: true),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
             new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
+            new OpcionNavegacion("Compensar comisiones", null, true, false,
+                "Facturas de comisión de las plataformas (Airbnb, Booking…) frente a las facturas de venta de sus reservas: propone el cruce, compensa la 410 contra la 430 con un apunte por factura de venta y lo deshace",
+                new ComandoDelegado(() => _compras.AbrirCompensacionComisiones()), EsHija: true),
             new OpcionNavegacion("Impuesto turístico", null, true, false,
                 "Impuesto sobre las estancias turísticas de Cataluña: cálculo del semestre desde las reservas, cifras para copiar en el modelo 950 de la ATC, exportación a Excel y marca de presentado",
                 new ComandoDelegado(() => _ = AbrirImpuestoTuristicoAsync(null)), EsHija: true),
@@ -2444,40 +2454,6 @@ public partial class VentanaPrincipal : Window
             $"{f.Cliente} · {f.Inmueble} · revisión {ProConta.UI.Base.Formato.Formatos.Fecha(f.Revision.FechaEfecto)} · {(f.FueraDePlazo ? "plazo de aviso pasado" : "avisar antes del " + ProConta.UI.Base.Formato.Formatos.Fecha(f.AvisarAntesDel))}").ToList();
         if (filas.Count > 6) lineas.Add($"… y {filas.Count - 6} más en la pantalla.");
         return new(filas.Count, filas.Count(f => f.FueraDePlazo), lineas);
-    }
-
-    private async Task<bool> CompensarComisionesAsync(IBaseDatos bd, Actor actor)
-    {
-        var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
-        var servicio = new ProConta.Compras.Facturas.CompensacionComision(bd, new MotorAsientosAccess(bd));
-        var ctx = _ejercicioTrabajo;
-        var pendientes = await Task.Run(() => servicio.PendientesAsync(ctx.IdSociedad, ctx.IdSociedadEjercicio));
-        if (pendientes.Count == 0)
-        {
-            Avisar("No hay comisiones de plataformas por compensar.");
-            return true;
-        }
-        var total = pendientes.Sum(p => p.Importe);
-        var detalles = pendientes.Select(p => $"{p.Plataforma} · {(p.NumeroFactura ?? "sin número")} · {p.Fecha:dd/MM/yyyy} · {p.Importe.ToString("N2", es)} €").ToList();
-        var eleccion = ServicioMensajes.Preguntar(this, "Compensar las comisiones",
-            $"Voy a compensar {pendientes.Count} {(pendientes.Count == 1 ? "factura de comisión" : "facturas de comisión")} de {ctx.Ejercicio} por {total.ToString("N2", es)} €: " +
-            "un asiento por factura, con su 410 al Debe y la 430 de la plataforma al Haber, con la fecha de su asiento (o el día 1 del trimestre activo si es anterior).",
-            detalles,
-            new OpcionMensaje("Compensar", "Hace los asientos de compensación", Principal: true),
-            new OpcionMensaje("Cancelar", "No hace nada", Cancelar: true));
-        if (eleccion != 0) return false;
-        var anterior = Cursor;
-        Cursor = Cursors.Wait;
-        try
-        {
-            var r = await Task.Run(() => servicio.CompensarPendientesAsync(ctx.IdSociedad, ctx.IdSociedadEjercicio, actor));
-            if (r.Problemas.Count == 0) Avisar(r.Texto);
-            else
-                ServicioMensajes.Preguntar(this, "Compensar las comisiones", r.Texto, r.Problemas,
-                    new OpcionMensaje("Cerrar", "Vuelve a Inicio; el aviso sigue con las que faltan", Principal: true, Cancelar: true));
-            return true;
-        }
-        finally { Cursor = anterior; }
     }
 
     /// <summary>
