@@ -1,4 +1,4 @@
-using ProConta.Compras.Mantenimiento;
+﻿using ProConta.Compras.Mantenimiento;
 using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Auditoria;
@@ -67,5 +67,25 @@ public sealed class ActividadesAccessTests : IDisposable
         otra["BonificacionIS"] = false;
         Assert.True((await proveedor.GuardarAsync(otra, _ctx)).EsCorrecto);
         Assert.False((await proveedor.ListarAsync(_ctx)).Single().Logico("BonificacionIS"));
+    }
+
+    [Fact]
+    public async Task Un_epigrafe_con_punto_se_senala_en_su_campo_con_el_valor_corregido()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética");
+        await DatosSinteticos.EjercicioAsync(Bd, 9001, "T01", 2026);
+        var proveedor = new ProveedorActividades(Bd);
+
+        var nuevo = await proveedor.NuevoAsync(_ctx);
+        foreach (var (clave, valor) in Valores) nuevo[clave] = valor;
+        nuevo["EpigrafeIae"] = "861.1";
+        var error = Assert.Single(proveedor.Validar(nuevo), e => e.Campo == "EpigrafeIae");
+        Assert.Contains("escribe 8611", error.Mensaje);
+
+        // La pantalla no guarda mientras haya errores de campo (ServicioMantenimiento). Con tres cifras, como el 845, guarda sin aviso.
+        nuevo["EpigrafeIae"] = "845";
+        Assert.DoesNotContain(proveedor.Validar(nuevo), e => e.Campo == "EpigrafeIae");
+        Assert.True((await proveedor.GuardarAsync(nuevo, _ctx)).EsCorrecto);
+        Assert.Equal("845", (await proveedor.ListarAsync(_ctx)).Single().Texto("EpigrafeIae"));
     }
 }

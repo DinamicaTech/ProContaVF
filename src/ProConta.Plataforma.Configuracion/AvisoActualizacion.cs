@@ -159,3 +159,52 @@ public static class BloqueoAccess
         return equipos;
     }
 }
+
+/// <summary>Un proceso de este equipo que puede tener abierta la BD: nombre del ejecutable, id y título de su ventana.</summary>
+public sealed record ProcesoLocal(string Nombre, int Id, string Titulo);
+
+/// <summary>
+/// Programas de este equipo que pueden tener abierta la BD (plataforma/entrega/cierre-para-actualizar 2026-12-23): el aviso de
+/// actualización solo cierra ProContaVF, así que si la tiene Access u otro programa propio hay que decir cuál, para cerrarlo a mano.
+/// </summary>
+public static class ProgramasEnEsteEquipo
+{
+    private static readonly string[] Nombres = ["MSACCESS", "ProContaVF", "ProContaConector", "ProContaAgente", "ActualizadorEsquema"];
+
+    /// <summary>Los procesos de este equipo con esos nombres.</summary>
+    public static IReadOnlyList<ProcesoLocal> Leer()
+    {
+        var lista = new List<ProcesoLocal>();
+        foreach (var nombre in Nombres)
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName(nombre))
+                using (p)
+                {
+                    string titulo;
+                    try { titulo = p.MainWindowTitle; } catch (InvalidOperationException) { titulo = ""; }
+                    lista.Add(new ProcesoLocal(nombre, p.Id, titulo));
+                }
+        return lista;
+    }
+
+    /// <summary>Qué cerrar, en palabras del operador, sin contar este mismo proceso.</summary>
+    public static IReadOnlyList<string> Describir(IEnumerable<ProcesoLocal> procesos, string rutaBaseDatos, int procesoPropio)
+    {
+        var bd = Path.GetFileNameWithoutExtension(rutaBaseDatos);
+        var textos = new List<string>();
+        foreach (var p in procesos.Where(p => p.Id != procesoPropio))
+        {
+            var texto = p.Nombre.ToUpperInvariant() switch
+            {
+                "MSACCESS" => p.Titulo.Contains(bd, StringComparison.OrdinalIgnoreCase)
+                    ? $"Microsoft Access, con esta base de datos abierta (ventana «{p.Titulo}»)"
+                    : "Microsoft Access (puede que con esta base de datos)",
+                "PROCONTAVF" => "otro ProContaVF de este equipo",
+                "PROCONTACONECTOR" => "el conector de Claude Desktop (cierra Claude Desktop del todo)",
+                "PROCONTAAGENTE" => "el agente de automatizaciones (ProContaAgente)",
+                _ => "el ActualizadorEsquema",
+            };
+            if (!textos.Contains(texto)) textos.Add(texto);
+        }
+        return textos;
+    }
+}

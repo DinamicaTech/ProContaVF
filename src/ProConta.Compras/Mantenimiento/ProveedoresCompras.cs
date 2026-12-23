@@ -2,6 +2,7 @@
 using System.Globalization;
 using ProConta.Compras.Facturas;
 using ProConta.Contabilidad.CentrosCoste;
+using ProConta.Contabilidad.Modelos;
 using ProConta.Compras.Integraciones;
 using ProConta.Compras.Reconocimiento;
 using ProConta.Datos.Persistencia;
@@ -47,7 +48,7 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
             new("Clave390", "Clave de actividad (390)", TipoCampo.Codigo) { Longitud = 3, Ancho = "xs", Sinonimos = ["390", "clave", "a01", "a03", "estadisticos"],
                 Ayuda = "Clave de la actividad en los datos estadísticos del 390: A01 arrendadores de inmuebles (alquiler de locales o viviendas), A02 ganadería independiente, A03 resto de actividades empresariales, A04 y A05 profesionales. Vacía: la actividad no va al 390." },
             new("EpigrafeIae", "Epígrafe del IAE (390)", TipoCampo.Codigo) { Longitud = 10, Ancho = "xs", Sinonimos = ["iae", "epigrafe", "390"],
-                Ayuda = "Epígrafe del IAE de la actividad para el 390, por ejemplo 8612 (alquiler de locales) o 845. Las actividades con la misma clave y epígrafe van una sola vez." },
+                Ayuda = "Epígrafe del IAE de la actividad para el 390, de 1 a 4 cifras sin punto: por ejemplo 8612 (alquiler de locales, no 861.2) o 845. Las actividades con la misma clave y epígrafe van una sola vez." },
             new("Cnae", "CNAE (390)", TipoCampo.Codigo) { Longitud = 4, Ancho = "xs", Sinonimos = ["cnae", "390", "prorrata"],
                 Ayuda = "CNAE de la actividad (cuatro cifras). El 390 lo usa en la prorrata. Vacío: el de la empresa (Empresas › CNAE)." },
             new("Orden390", "Orden en el 390", TipoCampo.Entero) { Ancho = "xs", Minimo = 1, Maximo = 99, Sinonimos = ["390", "principal"],
@@ -65,14 +66,25 @@ public sealed class ProveedorActividades : ProveedorTablaAccess
         Usos = [new UsoRegistro("CentrosCoste", "IdActividad", "centros de coste")];
         Alias = ["actividad", "categoria de iva", "prorrata", "deducible", "472"];
         Titular = r => r.EsNuevo ? "Nueva actividad" : $"{r.Texto("Codigo")} · {r.Texto("Nombre")}";
-        Reglas = r => r.Texto("SerieCuentaIva") is { } serie && (serie.Length != 4 || !serie.StartsWith("472", StringComparison.Ordinal) || !serie.All(char.IsAsciiDigit))
-            ? [new ErrorCampo("SerieCuentaIva", "La serie son cuatro cifras que empiezan por 472, por ejemplo 4728.")] : [];
+        Reglas = r => ReglasActividad(r);
         AntesDeGuardar = async (s, r, c) =>
         {
             var repetidas = Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Actividades WHERE IdSociedad = ? AND Codigo = ? AND IdActividad <> ?",
                 c.Trabajo.IdSociedad, r.Texto("Codigo") ?? "", r.Clave is null ? -1 : Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture);
             return repetidas > 0 ? new Error("Actividades.Repetida", $"Ya hay una actividad con el código {r.Texto("Codigo")}.", null, null, "Usa otro código.") : null;
         };
+    }
+
+    /// <summary>
+    /// Serie de la 472 de cuatro cifras y epígrafe del IAE que quepa en el 390 (1 a 4 cifras sin punto; validar-epigrafe-iae
+    /// 2026-12-23): un «861.1» se señala en su campo con el valor corregido (8611).
+    /// </summary>
+    private static IEnumerable<ErrorCampo> ReglasActividad(RegistroMantenimiento r)
+    {
+        if (r.Texto("SerieCuentaIva") is { } serie && (serie.Length != 4 || !serie.StartsWith("472", StringComparison.Ordinal) || !serie.All(char.IsAsciiDigit)))
+            yield return new ErrorCampo("SerieCuentaIva", "La serie son cuatro cifras que empiezan por 472, por ejemplo 4728.");
+        if (r.Texto("EpigrafeIae") is { } epigrafe && !EpigrafeIae.EsValido(epigrafe))
+            yield return new ErrorCampo("EpigrafeIae", EpigrafeIae.Explicacion(epigrafe));
     }
 
     private const string CampoSubcuentas = "Subcuentas";

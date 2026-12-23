@@ -177,6 +177,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.RaicesDocumentos,
         MigracionesCompras.TextosClaveProveedor,
         MigracionesPlataforma.Automatizaciones,
+        MigracionesVentas.RepartoCompensacionComision,
         MigracionesVentas.WebHuespedes,
     ];
 

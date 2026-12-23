@@ -105,4 +105,22 @@ public sealed class AvisoActualizacionTests : IDisposable
             Assert.True(BloqueoAccess.EnUso(Bd));
         Assert.False(BloqueoAccess.EnUso(Path.Combine(_carpeta, "no-existe.accdb")));
     }
+
+    [Fact]
+    public void DiceQueProgramaDeEsteEquipoTieneLaBdSinContarseASiMismo()
+    {
+        var procesos = new[]
+        {
+            new ProcesoLocal("MSACCESS", 10, @"Access - ProConta : Base de datos- C:\docs\proconta\datos\ProConta.accdb"),
+            new ProcesoLocal("ProContaVF", 20, "ProContaVF"),
+            new ProcesoLocal("ProContaConector", 30, ""),
+        };
+        var textos = ProgramasEnEsteEquipo.Describir(procesos, @"C:\Docs\ProConta\datos\ProConta.accdb", procesoPropio: 20);
+        Assert.Equal(2, textos.Count);
+        Assert.StartsWith("Microsoft Access, con esta base de datos abierta", textos[0]);
+        Assert.Contains("Claude Desktop", textos[1]);
+
+        var otraBd = ProgramasEnEsteEquipo.Describir([new ProcesoLocal("MSACCESS", 10, "Access - Otra")], @"C:\x\ProConta.accdb", 1);
+        Assert.Equal(["Microsoft Access (puede que con esta base de datos)"], otraBd);
+    }
 }

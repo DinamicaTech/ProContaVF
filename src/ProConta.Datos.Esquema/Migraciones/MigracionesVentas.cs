@@ -345,11 +345,41 @@ public static class MigracionesVentas
             async (s, _) => await CorreccionNombreLibro.AplicarAsync(s)));
 
     /// <summary>
+    /// Reparto de la compensación de las comisiones de las plataformas (facturacion/reservas/compensacion-comision/pantalla 2026-12-21 09:25): una fila
+    /// por factura de comisión (FacturasCompra) y factura de venta compensada contra ella, con el importe. El asiento de compensación lleva un apunte de la
+    /// 430 por fila, con el número de la factura de venta como documento. Solo guarda lo compensado (las propuestas se calculan al abrir la pantalla).
+    /// IdFactura va sin relación: Facturas ya tiene el máximo de índices de Access (32). Solo añade.
+    /// </summary>
+    public static Migracion RepartoCompensacionComision { get; } = new(
+        "20261223_1310_REPARTO_COMPENSACION_COMISION", 261223131,
+        "Ventas: reparto de cada factura de comisión de una plataforma entre las facturas de venta que compensa.",
+        "facturacion/reservas/compensacion-comision/pantalla",
+        new CrearTabla("RepartosComision",
+            "CREATE TABLE RepartosComision (IdRepartoComision COUNTER CONSTRAINT PK_RepartosComision PRIMARY KEY, " +
+            "IdRegistro LONG NOT NULL CONSTRAINT FK_RepartosComision_FacturaCompra REFERENCES FacturasCompra (IdRegistro), " +
+            "IdFactura LONG NOT NULL, " + // sin relación: Facturas ya tiene el máximo de índices de Access (32)
+            "Importe CURRENCY NOT NULL, Importe410 CURRENCY NOT NULL)"),
+        new CrearIndice("RepartosComision", "UX_RepartosComision_CompraVenta",
+            "CREATE UNIQUE INDEX UX_RepartosComision_CompraVenta ON RepartosComision (IdRegistro, IdFactura)"),
+        new CrearIndice("RepartosComision", "IX_RepartosComision_Factura", "CREATE INDEX IX_RepartosComision_Factura ON RepartosComision (IdFactura)"))
+    {
+        Descripciones =
+        [
+            new("RepartosComision", null, "Reparto de la compensación de la comisión de una plataforma (Airbnb, Booking…): qué parte de cada factura de comisión se ha compensado contra cada factura de venta, en Ventas › Compensar comisiones. Su asiento lleva un apunte de la 430 por fila."),
+            new("RepartosComision", "IdRepartoComision", "Identificador autonumérico de la fila del reparto."),
+            new("RepartosComision", "IdRegistro", "Factura de comisión de la plataforma (factura de compra) que se compensa."),
+            new("RepartosComision", "IdFactura", "Factura de venta contra la que se compensa esa parte de la comisión."),
+            new("RepartosComision", "Importe", "Parte de la comisión compensada contra la factura de venta, en euros (negativa en un abono)."),
+            new("RepartosComision", "Importe410", "Lo que la factura de comisión llevó a la 410 cuando se compensó: si al re-exportarla cambia, la compensación se quita."),
+        ],
+    };
+
+    /// <summary>
     /// Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped, entrega 2): conexión con la web de cobro de la tasa
     /// turística y, en cada venta, el id de la reserva en el API de Avaibook, cuándo se le envió el enlace y lo que pagó en la web.
     /// </summary>
     public static Migracion WebHuespedes { get; } = new(
-        "20261223_1300_WEB_HUESPEDES", 261223130,
+        "20261223_1840_WEB_HUESPEDES", 261223184,
         "Web de huéspedes: conexión (dirección, clave de los enlaces, días antes de la entrada, texto del mensaje e IVA) y, en cada venta por facturar, " +
         "el id de la reserva en el API de Avaibook, el envío del enlace de cobro y el cobro de la tasa turística en la web.",
         "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped",

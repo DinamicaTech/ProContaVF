@@ -312,7 +312,7 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.Amortizacion => _acciones.AbrirAmortizacion,
         PantallaSalud.CentimosResiduales => _acciones.AbrirCentimosResiduales,
         PantallaSalud.ModelosTributarios => _acciones.AbrirModelosTributarios is { } m ? () => m(d.Modelo, d.Periodo) : null,
-        PantallaSalud.CompensarComisiones => _acciones.CompensarComisiones is { } compensar ? () => _ = CompensarAsync(compensar) : null,
+        PantallaSalud.CompensarComisiones => _acciones.AbrirCompensacionComisiones,
         PantallaSalud.CompletarDescripcionSubcuentas => _acciones.CompletarDescripcionSubcuentas is { } completar ? () => _ = CompensarAsync(completar) : null,
         PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         PantallaSalud.Automatizaciones => _acciones.AbrirAutomatizaciones,
@@ -326,7 +326,7 @@ public sealed class SaludVM : ModeloVista
     }
 
     /// <summary>¿El destino es una acción (hace algo sin abrir una pantalla) en vez de una pantalla?</summary>
-    private static bool EsAccion(DestinoSalud? d) => d?.Pantalla is PantallaSalud.CompensarComisiones or PantallaSalud.CompletarDescripcionSubcuentas;
+    private static bool EsAccion(DestinoSalud? d) => d?.Pantalla is PantallaSalud.CompletarDescripcionSubcuentas;
 
     /// <summary>Texto del botón de un destino: «Abrir …» para una pantalla; el nombre de la acción si el destino es una acción.</summary>
     private static string TextoBoton(DestinoSalud? d, string destino) =>
@@ -352,9 +352,7 @@ public sealed class SaludVM : ModeloVista
             Destino = e.Destino.Nombre, PuedeAbrir = puede, Elemento = e, Nodo = e.Nodo, DestinoModelo = e.Destino,
             Tendencia = TendenciaSalud.Texto(variacion), TonoTendencia = variacion > 0 ? "Sube" : variacion < 0 ? "Baja" : "",
             Ayuda = $"{texto}. Lo detecta {e.Nodo}. " + (puede
-                ? e.Destino.Pantalla == PantallaSalud.CompensarComisiones
-                    ? "Doble clic o Intro: compensa las comisiones pendientes, un asiento por factura, tras confirmarlo. Clic derecho: «¿Por qué aparece?» y copiar el texto."
-                : e.Destino.Pantalla == PantallaSalud.CompletarDescripcionSubcuentas
+                ? e.Destino.Pantalla == PantallaSalud.CompletarDescripcionSubcuentas
                     ? "Doble clic o Intro: pone el nombre comercial del tercero en la descripción vacía de esas subcuentas, tras confirmarlo. Clic derecho: «¿Por qué aparece?» y copiar el texto."
                     : $"Doble clic o Intro: abre {e.Destino.Nombre}. Clic derecho: «¿Por qué aparece?» y copiar el texto."
                 : $"La pantalla donde se resuelve ({e.Destino.Nombre}) aún no existe en ProContaVF: no se abre nada. Clic derecho: «¿Por qué aparece?» dice cómo resolverlo."),

@@ -64,6 +64,7 @@ public static class DuenosTablas
             "ContratosAlquilerClausulas", "ContratosAlquilerClausulasPropias");
         Asignar("facturacion", "facturacion/contratos", "RevisionesRenta", "RevisionesRentaLineas", "IndicesRevisionRenta", "PlantillasAvisoRevision");
         Asignar("facturacion", "facturacion/reservas", "OrigenesVenta", "ReglasVenta", "VentasPorFacturar", "AlojamientosAvaibook", "ConexionesAvaibook");
+        Asignar("facturacion", "facturacion/reservas/compensacion-comision/pantalla", "RepartosComision");
         Asignar("facturacion", "facturacion/reservas/impuesto-turistico", "ImpuestoTuristicoTarifas", "ImpuestoTuristicoSemestres");
         Asignar("facturacion", "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped", "ConexionesWebHuespedes");
         Asignar("facturacion", "facturacion/verifactu", "VeriFactuConfiguracion", "VeriFactuEnvios", "VeriFactuLotesEnvio", "VeriFactuRespuestas");
