@@ -1,7 +1,6 @@
 ---
 title: Cierre de los puestos para actualizar
 depends_on: [architecture, plataforma/contenedor, datos/esquema]
-status: draft
 threads:
   - 2026-12-21 11:05 · Decidir cómo trabajar en dos puestos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GVKzn6m9867pvaG4A7ak2bQ
   - 2026-12-21 11:50 · Cerrar los otros puestos para actualizar | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GEWsKeawWbhntvdpVNSURrq
@@ -16,6 +15,7 @@ Para instalar una versión o actualizar el esquema hace falta que nadie tenga ab
 - 2026-12-21 11:50 · Las versiones de ProContaVF anteriores a esta no atienden el aviso: la primera instalación con un puesto abierto con la versión vieja espera 2 minutos y se para; hay que cerrarlo a mano esa vez. El ActualizadorEsquema tampoco lo atiende y `instalar.cmd` se sigue parando si está abierto.
 - 2026-12-22 11:20 · Fusionado por indicación del propietario sin la prueba con dos equipos: sigue en borrador hasta que la haga (instalar con ProContaVF abierto en los dos puestos y comprobar que se cierran en ≤70 s y vuelven a entrar; «Actualizar ahora» con otro puesto dentro, en el próximo cambio de esquema).
 - 2026-12-23 14:35 · «Actualizar ahora» se quedaba esperando con «Siguen dentro: RONALD (este equipo)» porque Microsoft Access tenía abierta la BD de producción en el mismo equipo; el aviso solo cierra ProContaVF. Desde ahora la espera separa los otros equipos y dice qué programa de este equipo puede tenerla abierta (Microsoft Access, con su ventana si coincide con la BD; otro ProContaVF; el conector de Claude Desktop; el agente; el ActualizadorEsquema) para cerrarlo a mano. Si no ve a nadie, sugiere una copia de seguridad o un antivirus.
+- 2026-12-23 17:15 · Validado por el propietario.
 
 ## Requirements
 - 2026-12-21 10:54 · Poder cerrar la aplicación remota (mediante un fichero flag?) para poder actualizar la BD
@@ -24,3 +24,4 @@ Para instalar una versión o actualizar el esquema hace falta que nadie tenga ab
 - 2026-12-21 11:37 · Entiendo que el mensaje se puede cerrar para acabar de guardar en esos 60 segundos lo que haya pendiente
 - 2026-12-22 11:20 · Compilo producción en otro hilo, tu solo tienes que fusionar
 - 2026-12-23 14:31 · Ok, sí, mejor afinar el aviso. Adelante.
+- 2026-12-23 17:15 · Ok, lo damos por validado
