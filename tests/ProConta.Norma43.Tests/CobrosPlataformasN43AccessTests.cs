@@ -179,6 +179,30 @@ public sealed class CobrosPlataformasN43AccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Con_la_comision_ya_repartida_de_su_factura_de_comision_se_espera_la_real_y_no_la_de_Avaibook()
+    {
+        var ids = await PrepararAsync();
+        // La reserva A1 se modificó después: Avaibook sigue con 186,00 de comisión, pero su factura de comisión, compensada, le cargó 108,23.
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO FacturasCompra (Sociedad, Ejercicio, NumeroFactura, Fecha, ImporteTotal, MD5, Pagada, Exportada, Duplicada, InversionSujetoPasivo) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", "T01", 2026, "AIUC-1-ES-1", new DateTime(2026, 6, 15), 108.23m, "md5-ficticio", false, true, false, false);
+            var compra = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO RepartosComision (IdRegistro, IdFactura, Importe, Importe410) VALUES (?, ?, ?, ?)", compra, _facturas["A1"], 108.23m, 108.23m);
+            return 0;
+        });
+
+        var p = await Servicio.ProponerAsync("T01", new DateTime(2026, 5, 1), new DateTime(2026, 5, 31));
+
+        // Espera 1.200,00 − 108,23 = 1.091,77: los cuatro cobros de Airbnb, también el de 77,77 que antes no cruzaba.
+        Assert.Equal(1091.77m, p.Facturas[_facturas["A1"]].Esperado);
+        Assert.Equal(108.23m, p.Facturas[_facturas["A1"]].Comision);
+        var fraccionado = Assert.Single(p.Cruces, c => c.Tipo == TipoCrucePlataforma.Fraccionado);
+        Assert.Equal([ids[0], ids[1], ids[3], ids[4]], fraccionado.Lineas);
+        Assert.Empty(p.SinCruzar);
+    }
+
+    [Fact]
     public async Task Un_cruce_cuya_linea_se_enlazo_mientras_tanto_se_rechaza_entero()
     {
         var ids = await PrepararAsync();
