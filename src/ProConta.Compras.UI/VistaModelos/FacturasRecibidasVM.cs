@@ -308,7 +308,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool EnContabilizadas => _pestanaLista == "contabilizadas";
     public bool EnTodas => _pestanaLista == "todas";
     // Los contadores de las pestañas cuentan lo que cumple los filtros (texto, rápido y criterios), sin la pestaña.
-    // Las eliminadas no cuentan en Pendientes ni en Contabilizadas (compras/factura-compra 2026-12-23): solo se ven con «Eliminadas» en Todas.
+    // Las eliminadas no cuentan en Pendientes ni en Contabilizadas (compras/factura-compra 2026-12-23): solo se ven con «Eliminadas» en Pendientes
+    // (propietario 17:26: la pestaña Todas solo está en el modo de prueba).
     public string TextoPendientes => $"Pendientes ({Formatos.Recuento(_todas.Count(f => !f.Datos.Contabilizada && !f.Datos.Duplicada && Cumple(f, conPestana: false)))})";
     public string TextoContabilizadas => $"Contabilizadas ({Formatos.Recuento(_todas.Count(f => f.Datos.Contabilizada && !f.Datos.Duplicada && Cumple(f, conPestana: false)))})";
     public string TextoTodas => $"Todas ({Formatos.Recuento(_todas.Count(f => Cumple(f, conPestana: false)))})";
@@ -331,7 +332,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         [
             new("Todas", "", "Todas las facturas pendientes"), new("Sin rellenar", "vac", "Sin reconocer ni rellenar, o por revisar"),
             new("Listas", "com", "Con proveedor, número, fecha e importes que cuadran"), new("Sin centro de coste", "cc", "Sin cuenta de gasto o sin centro de coste"),
-            new("PDF no encontrado", "fal", "El fichero ya no está en la carpeta")
+            new("PDF no encontrado", "fal", "El fichero ya no está en la carpeta"),
+            // compras/factura-compra 2026-12-23 17:26: el sitio donde se ven las eliminadas, que no están contabilizadas.
+            new("Eliminadas", "elim", "Las eliminadas: no se contabilizan ni cuentan en avisos; las que tuvieron asiento se quedan como constancia")
         ]
     };
 
@@ -364,7 +367,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             var origen = _datos.FirstOrDefault(x => x.IdRegistro == rel);
             return d.IdRegistro == rel || d.IdRegistroFacturaRectificada == rel || origen?.IdRegistroFacturaRectificada == d.IdRegistro;
         }
-        // Las eliminadas solo salen con «Eliminadas», que solo está en la pestaña Todas (compras/factura-compra 2026-12-23).
+        // Las eliminadas solo salen con «Eliminadas», en Pendientes (y en Todas, en el modo de prueba) (compras/factura-compra 2026-12-23 17:26).
         if (d.Duplicada != (_rapido.Clave == "elim")) return false;
         if (conPestana && _pestanaLista == "pendientes" && d.Contabilizada) return false;
         if (conPestana && _pestanaLista == "contabilizadas" && !d.Contabilizada) return false;
@@ -443,8 +446,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         LimpiarFiltros();
         if (d.Duplicada)
         {
-            // Una eliminada solo se ve en Todas con «Eliminadas» (compras/factura-compra 2026-12-23).
-            PestanaLista = "todas";
+            // Una eliminada solo se ve con «Eliminadas» en Pendientes (compras/factura-compra 2026-12-23 17:26).
+            if (!EnTodas) PestanaLista = "pendientes";
             FiltroRapido = OpcionesRapidas.First(o => o.Clave == "elim");
         }
         else if (!EnTodas) PestanaLista = d.Contabilizada ? "contabilizadas" : "pendientes";
@@ -577,7 +580,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             queHara += " Si está conciliada con un movimiento del banco, lo pasaré a la factura buena cuando sea una sola y cuadre con su importe; si no, la desenlazaré.";
             var eleccion = _modulo.Dialogos.Preguntar("Es una factura duplicada",
                 $"{nombre} es la misma que {ConQuien(fila)}, que se queda como está. {queHara} " +
-                "Después quedará como «Eliminada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio, y solo se verá en la pestaña Todas con el filtro «Eliminadas».",
+                "Después quedará como «Eliminada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio, y solo se verá en la pestaña Pendientes con el filtro «Eliminadas».",
                 null,
                 new OpcionMensaje("Anular como duplicada", f.Contabilizada ? "Anula el asiento y la deja como eliminada" : "La deja como eliminada", Principal: true, Peligro: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
@@ -1557,8 +1560,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                       (eliminables.Count == 0 ? "" : (eliminables.Count == 1 ? "Se elimina la factura" : $"Se eliminan {eliminables.Count} facturas") +
                       " y su PDF va a la papelera de Windows (se puede recuperar de ahí).") +
                       (marcables.Count == 0 ? "" : (eliminables.Count == 0 ? "" : " ") + (marcables.Count == 1
-                          ? "Ya está anulada con un contra-asiento de un trimestre cerrado, así que no se puede borrar: la marcaré como eliminada. Deja de verse (salvo en Todas › «Eliminadas»), se queda como constancia en el libro de recibidas y, si está conciliada con el banco, desenlazo el movimiento."
-                          : $"{marcables.Count} ya están anuladas con un contra-asiento de un trimestre cerrado, así que no se pueden borrar: las marcaré como eliminadas. Dejan de verse (salvo en Todas › «Eliminadas»), se quedan como constancia en el libro de recibidas y, si están conciliadas con el banco, desenlazo el movimiento.")) +
+                          ? "Ya está anulada con un contra-asiento de un trimestre cerrado, así que no se puede borrar: la marcaré como eliminada. Deja de verse (salvo en Pendientes › «Eliminadas»), se queda como constancia en el libro de recibidas y, si está conciliada con el banco, desenlazo el movimiento."
+                          : $"{marcables.Count} ya están anuladas con un contra-asiento de un trimestre cerrado, así que no se pueden borrar: las marcaré como eliminadas. Dejan de verse (salvo en Pendientes › «Eliminadas»), se quedan como constancia en el libro de recibidas y, si están conciliadas con el banco, desenlazo el movimiento.")) +
                       (deshacer == 0 ? "" : deshacer == eliminables.Count && deshacer == 1
                           ? " Está exportada: antes borraré su asiento y su registro del libro de IVA; es del trimestre activo, así que no tiene consecuencias fiscales."
                           : $" {Formatos.Plural(deshacer, "está exportada", "están exportadas")}: antes borraré su asiento y su registro del libro de IVA; son del trimestre activo, así que no tiene consecuencias fiscales.") +
@@ -1638,7 +1641,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             TextoOcupado = "";
         }
         var texto = (eliminables.Count == 0 ? "" : $"{Formatos.Plural(hechas, "factura eliminada", "facturas eliminadas")}." + (hechas > 0 ? " Sus PDF están en la papelera de Windows." : "")) +
-                    (marcables.Count == 0 ? "" : (eliminables.Count == 0 ? "" : " ") + $"{Formatos.Plural(marcadas, "factura marcada como eliminada", "facturas marcadas como eliminadas")}: se ven en Todas › «Eliminadas».");
+                    (marcables.Count == 0 ? "" : (eliminables.Count == 0 ? "" : " ") + $"{Formatos.Plural(marcadas, "factura marcada como eliminada", "facturas marcadas como eliminadas")}: se ven en Pendientes › «Eliminadas».");
         if (problemas.Count == 0) _modulo.Avisar(texto);
         else _modulo.Dialogos.Preguntar("Eliminar facturas", $"{texto} Revisa lo siguiente:", problemas, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
         // Si la activa se ha eliminado, se queda la que ocupa su sitio (como al exportar).
