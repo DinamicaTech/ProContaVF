@@ -258,4 +258,12 @@ public sealed class PropuestaCompensacionComisionTests
     [InlineData("F-2026/15", null)]
     public void El_numero_de_airbnb_sale_del_numero_o_del_nombre_del_pdf(string texto, string? esperado) =>
         Assert.Equal(esperado, CompensacionComision.DocumentoAirbnb(texto));
+    [Fact]
+    public void Un_cobro_que_completa_dos_reservas_se_reparte_por_lo_que_les_falta_del_cobro_esperado()
+    {
+        // Reserva A (1.000,00 − 150,00 = 850,00; ya tiene 700,00) y B (300,00 − 50,00 = 250,00) con un cobro de 400,00: 150,00 y 250,00.
+        Assert.Equal([150m, 250m], CompensacionComision.RepartirResto(400m, [850m - 700m, 250m]));
+        Assert.Equal([10m, 0m], CompensacionComision.RepartirResto(10m, [0m, -5m]));
+        Assert.Equal([33.33m, 33.33m, 33.34m], CompensacionComision.RepartirResto(100m, [1m, 1m, 1m]));
+    }
 }
