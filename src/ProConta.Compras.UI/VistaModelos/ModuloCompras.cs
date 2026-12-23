@@ -40,6 +40,25 @@ public sealed record ServiciosCompras(
     ProConta.Activos.Gestion.ServicioActivos? Activos = null);
 
 /// <summary>Diálogos de compras (en la vista, para que los modelos de vista se prueben sin ventanas).</summary>
+/// <summary>
+/// Ventana de compras que no bloquea ProContaVF (compras/pantallas 2026-12-23 08:15): «Añadir texto clave» y el alta del proveedor. Mientras
+/// está abierta, Facturas de compra bloquea la lista y la ficha y le pasa lo que se selecciona en el visor del PDF o en su ruta.
+/// </summary>
+public sealed class VentanaFlotante(Task<bool> cerrada, Action<string> recibir, Action cerrar)
+{
+    /// <summary>Termina al cerrarse la ventana: true si se aceptó (guardado o dado de alta).</summary>
+    public Task<bool> Cerrada => cerrada;
+
+    /// <summary>Texto seleccionado en el PDF o en su ruta: la ventana se pone delante y lo escribe en su campo (vacío: solo se pone delante).</summary>
+    public void Recibir(string texto) => recibir(texto);
+
+    /// <summary>Cierra la ventana sin aceptar (por ejemplo, al cerrar la pestaña).</summary>
+    public void Cerrar() => cerrar();
+
+    /// <summary>Ventana que ya se ha cerrado (la que se abrió modal).</summary>
+    public static VentanaFlotante Terminada(bool aceptada) => new(Task.FromResult(aceptada), _ => { }, () => { });
+}
+
 public interface IDialogosCompras : IDialogosBase
 {
     /// <summary>Abre un fichero o una carpeta con el programa predeterminado de Windows; si no puede, lo explica.</summary>
@@ -86,7 +105,12 @@ public interface IDialogosCompras : IDialogosBase
     /// <param name="textoInicial">Texto ya escrito (el seleccionado en el PDF o en su ruta).</param>
     /// <param name="proveedor">Nombre del proveedor de la factura: el texto clave será suyo.</param>
     /// <param name="soloCampo">«cuenta», «centro» o «abreviado»: solo esa casilla marcada (la del campo con el foco); null, todas las que tienen valor.</param>
-    bool PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
+    /// <remarks>
+    /// No es modal (compras/pantallas 2026-12-23 08:15): flota sobre ProContaVF y su tarea termina al cerrarse, con true si se guardó; lo que se
+    /// le da con <see cref="VentanaFlotante.Recibir"/> (lo seleccionado en el PDF o en su ruta) se escribe en el cuadro del texto clave. Abierta
+    /// desde otra ventana modal (la lista «Textos clave de …»), es modal y la tarea ya está terminada al volver.
+    /// </remarks>
+    VentanaFlotante PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null);
 
     /// <summary>
     /// «Textos clave (n)» de la ficha (compras/pantallas 2026-12-22): la ventana con los textos clave del proveedor; resalta los que coinciden con
@@ -103,17 +127,25 @@ public interface IDialogosCompras : IDialogosBase
     bool EditarTextoClave(string proveedor, ProConta.Compras.Facturas.TextoClaveCompra texto, IReadOnlyList<(int Id, string Texto)> centros,
         Func<string, string?, int?, string?, Task<string?>> guardar);
 
-    /// <summary>
-    /// Alta de proveedor sin razón social confirmada por la AEAT: formulario con el NIF y la razón social obligatorios y
-    /// el nombre comercial, la dirección, el teléfono y el email opcionales. <paramref name="motivo"/>: por qué no se
-    /// confirmó. Con <paramref name="urlEInforma"/>, un botón «Buscar en eInforma» la abre en el navegador.
-    /// <paramref name="guardar"/> da de alta y devuelve el error que se enseña o null. True si se dio de alta.
-    /// </summary>
     /// <summary>Nombre comercial del proveedor (compras/pantallas 2026-11-07 20:10): lo guarda con <paramref name="guardar"/>, que devuelve el error o null. True si se guardó.</summary>
     bool PedirNombreComercial(string razonSocial, string? actual, Func<string, Task<string?>> guardar);
 
+    /// <summary>
+    /// Alta de proveedor: formulario con el NIF, la razón social y la zona fiscal obligatorios y el nombre comercial, la dirección, el código
+    /// postal, el teléfono y el email opcionales. <paramref name="motivo"/>: de dónde sale la razón social o por qué no se confirmó. Con
+    /// <paramref name="urlEInforma"/>, un botón «Buscar en eInforma» la abre en el navegador. <paramref name="guardar"/> da de alta y devuelve
+    /// el error que se enseña o null. Modal: true si se dio de alta.
+    /// </summary>
     /// <remarks><paramref name="textoCuenta"/>: qué cuenta se le crea; null, el texto de siempre (acreedor 410, cambiable al exportar).</remarks>
     bool PedirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
+        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null);
+
+    /// <summary>
+    /// El mismo alta de proveedor sin ser modal (compras/pantallas 2026-12-23 08:15), para Facturas de compra: flota sobre ProContaVF y su
+    /// tarea termina al cerrarse, con true si se dio de alta. Lo que se le da con <see cref="VentanaFlotante.Recibir"/> (lo seleccionado en
+    /// el PDF o en su ruta) se escribe en el último campo de texto que tuvo el cursor. Abierta desde otra ventana modal, es modal.
+    /// </summary>
+    VentanaFlotante AbrirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
         Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null);
 
     /// <summary>

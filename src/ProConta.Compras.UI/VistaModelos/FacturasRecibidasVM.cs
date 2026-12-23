@@ -176,14 +176,18 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool GuardadoFallido => _errorFicha is not null;
     public object Vista => _vista ??= new Vistas.VistaFacturasRecibidas { DataContext = this };
     public IReadOnlyList<string> DescribirCambios() => TieneCambios ? [$"Datos de {_ficha!.Factura.Rotulo}"] : [];
-    public async Task<bool> GuardarAsync() => !TieneCambios || await GuardarFichaAsync();
+    public async Task<bool> GuardarAsync() => !TieneCambios || !AvisarVentanaAbierta() && await GuardarFichaAsync();
 
     public void Descartar()
     {
         if (_activa is not null) _ = AbrirFichaAsync(_activa, guardarAntes: false);
     }
 
-    public void AlCerrar() => _modulo.Cerrada(this);
+    public void AlCerrar()
+    {
+        _ventanaAbierta?.Cerrar();
+        _modulo.Cerrada(this);
+    }
 
     // ---------- estado ----------
 
@@ -1015,6 +1019,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> AltaProveedorAsync(FichaCompraVM ficha, bool comoProveedor)
     {
         if (_s.AltaProveedor is not { } alta || !ficha.PuedeDarDeAltaProveedor) return false;
+        if (AvisarVentanaAbierta()) return false;
         var nif = ficha.Nif;
         var leido = ficha.NombreLeido;
         ProConta.Compras.Proveedores.ResultadoNifAeat aeat;
@@ -1040,7 +1045,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         var url = aeat.Identificado ? null : "https://www.google.com/search?q=" + Uri.EscapeDataString($"{nif} site:einforma.com");
         var motivo = aeat.Identificado ? "Razón social confirmada con la AEAT o el VIES; el nombre comercial propuesto es el de la carpeta del PDF." : aeat.Motivo;
         var cuentaTexto = comoProveedor ? "Se crea como proveedor, con la siguiente subcuenta libre de la 400." : "Se crea como acreedor, con la siguiente subcuenta libre de la 410.";
-        if (!_modulo.Dialogos.PedirDatosProveedor(propuesta, motivo, url, Crear, cuentaTexto)) return false;
+        if (!await EsperarVentanaAsync(_modulo.Dialogos.AbrirDatosProveedor(propuesta, motivo, url, Crear, cuentaTexto))) return false;
         if (creado is null) return false;
         if (aeat.Vies is { } enVies) await alta.GuardarViesAsync(creado.IdProveedor, enVies);
         _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
@@ -1070,13 +1075,13 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     /// Pide un texto clave con la cuenta, el centro y el abreviado de la ficha y lo guarda para su proveedor (compras/pantallas 2026-11-06 17:02 y
     /// 2026-12-22): sin proveedor en la ficha no se puede, porque un texto clave solo se busca en las facturas de su proveedor.
     /// </summary>
-    private Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
+    private async Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
     {
-        if (_s.TextosClave is not { } catalogo) return Task.CompletedTask;
+        if (_s.TextosClave is not { } catalogo || AvisarVentanaAbierta()) return;
         if (ficha.ProveedorActual is not { } proveedor)
         {
             _modulo.Avisar("Un texto clave es de un proveedor y esta factura aún no tiene. Elige o da de alta el proveedor y vuelve a añadir el texto clave.");
-            return Task.CompletedTask;
+            return;
         }
         var cuenta = ficha.CuentaGastoActual;
         var centro = ficha.CentroCosteActual;
@@ -1092,20 +1097,67 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         if (falta is not null)
         {
             _modulo.Avisar($"{falta} y vuelve a seleccionar el texto en el PDF o en su ruta.");
-            return Task.CompletedTask;
+            return;
         }
-        var guardado = _modulo.Dialogos.PedirTextoClave(proveedor.Nombre, cuenta?.Texto, centro?.Texto, abreviado, async (texto, conCuenta, conCentro, conAbreviado) =>
+        var guardado = await EsperarVentanaAsync(_modulo.Dialogos.PedirTextoClave(proveedor.Nombre, cuenta?.Texto, centro?.Texto, abreviado, async (texto, conCuenta, conCentro, conAbreviado) =>
         {
             var r = await catalogo.GuardarAsync(_s.Trabajo, null, proveedor.IdProveedor, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null,
                 conAbreviado ? abreviado : null);
             return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
-        }, textoInicial, soloCampo);
+        }, textoInicial, soloCampo));
         if (guardado)
         {
             _modulo.Avisar($"Texto clave guardado para {proveedor.Nombre}: se aplicará a sus PDF que se lean a partir de ahora y al volver a reconocerlos (Ctrl+R).");
-            _ = CargarTextosClaveAsync(ficha);
+            await CargarTextosClaveAsync(ficha);
         }
-        return Task.CompletedTask;
+    }
+
+    // ---------- ventanas que dejan usar el visor (compras/pantallas 2026-12-23 08:15) ----------
+
+    private VentanaFlotante? _ventanaAbierta;
+
+    /// <summary>
+    /// «Añadir texto clave» o el alta del proveedor están abiertos: flotan sobre ProContaVF y la lista y la ficha quedan bloqueadas (solo se usa
+    /// el visor del PDF y su ruta), para que no se cambie de factura ni se guarde a medias.
+    /// </summary>
+    public bool HayVentanaAbierta => _ventanaAbierta is not null;
+    public bool SinVentanaAbierta => _ventanaAbierta is null;
+
+    /// <summary>Texto seleccionado en el visor del PDF o en su ruta: si hay una de esas ventanas abierta, se lo lleva ella. True si se lo ha llevado.</summary>
+    internal bool EnviarAVentanaAbierta(string texto)
+    {
+        if (_ventanaAbierta is not { } v) return false;
+        v.Recibir(texto);
+        return true;
+    }
+
+    /// <summary>Espera a que se cierre la ventana; mientras tanto la lista y la ficha quedan bloqueadas.</summary>
+    private async Task<bool> EsperarVentanaAsync(VentanaFlotante ventana)
+    {
+        if (ventana.Cerrada.IsCompleted) return await ventana.Cerrada;
+        _ventanaAbierta = ventana;
+        Avisar(nameof(HayVentanaAbierta), nameof(SinVentanaAbierta));
+        try
+        {
+            return await ventana.Cerrada;
+        }
+        finally
+        {
+            if (ReferenceEquals(_ventanaAbierta, ventana))
+            {
+                _ventanaAbierta = null;
+                Avisar(nameof(HayVentanaAbierta), nameof(SinVentanaAbierta));
+            }
+        }
+    }
+
+    /// <summary>Con una de esas ventanas abierta no se abre otra ni se guarda: se pone delante y se dice qué hacer. True si estaba abierta.</summary>
+    private bool AvisarVentanaAbierta()
+    {
+        if (_ventanaAbierta is not { } v) return false;
+        v.Recibir("");
+        _modulo.Avisar("Antes termina o cancela la ventana que tienes abierta («Añadir texto clave» o el alta del proveedor): mientras está abierta, la lista y la ficha esperan.");
+        return true;
     }
 
     /// <summary>

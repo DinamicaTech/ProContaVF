@@ -76,6 +76,7 @@ public partial class VistaFacturasRecibidas : UserControl
                 return;
             }
             caja.Select(caja.SelectionStart, 0);
+            if (Vm?.EnviarAVentanaAbierta(seleccion) == true) return;
             if (Vm?.Ficha is { Editable: true } ficha) ficha.AnadirTextoClaveDesdePdf(seleccion, _campoClave);
         }, System.Windows.Threading.DispatcherPriority.Input);
     }
@@ -163,6 +164,12 @@ public partial class VistaFacturasRecibidas : UserControl
 
     private void Capturar(SeleccionPdf seleccion)
     {
+        // Con «Añadir texto clave» o el alta del proveedor abiertos, lo seleccionado va a esa ventana y la ficha no cambia (compras/pantallas 2026-12-23 08:15).
+        if (Vm is { HayVentanaAbierta: true } vm)
+        {
+            if (seleccion.Texto.Trim().Length > 0) vm.EnviarAVentanaAbierta(seleccion.Texto);
+            return;
+        }
         if (Vm?.Ficha is not { Editable: true } ficha) return;
         var activo = _campoCaptura is { IsLoaded: true } ? _campoCaptura.Tag as string : null;
         // Clic en un valor resaltado: de esa aparición aprenderá la plantilla al guardar (compras/pantallas 2026-11-06 12:10).
@@ -197,6 +204,28 @@ public partial class VistaFacturasRecibidas : UserControl
     private void AlCambiarModelo(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(FacturasRecibidasVM.Ficha)) ObservarFicha();
+        else if (e.PropertyName == nameof(FacturasRecibidasVM.HayVentanaAbierta)) AtajosSegunVentana();
+    }
+
+    private List<InputBinding>? _atajosApartados;
+
+    /// <summary>
+    /// Con «Añadir texto clave» o el alta del proveedor abiertos, los atajos de la pantalla (Ctrl+R, exportar, eliminar…) no hacen nada aunque
+    /// el foco esté en el visor: se apartan hasta que se cierra la ventana.
+    /// </summary>
+    private void AtajosSegunVentana()
+    {
+        if (Vm?.HayVentanaAbierta == true)
+        {
+            if (_atajosApartados is not null) return;
+            _atajosApartados = InputBindings.Cast<InputBinding>().ToList();
+            InputBindings.Clear();
+        }
+        else if (_atajosApartados is not null)
+        {
+            foreach (var a in _atajosApartados) InputBindings.Add(a);
+            _atajosApartados = null;
+        }
     }
 
     private void ObservarFicha()

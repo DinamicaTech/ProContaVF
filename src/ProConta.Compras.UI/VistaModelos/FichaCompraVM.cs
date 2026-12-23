@@ -290,8 +290,10 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(CuentaGasto) or nameof(CentroCoste) or nameof(ConceptoAbreviado)) AvisarTextosClave();
-            else if (e.PropertyName is nameof(HayProveedor)) Avisar(nameof(VerEnlaceTextosClave));
+            else if (e.PropertyName is nameof(HayProveedor)) { Avisar(nameof(VerEnlaceTextosClave)); AvisarTextosClave(); }
         };
+        AsignarTextoClaveCommand = new ComandoDelegado(p => _ = AnadirTextoClave?.Invoke(this, null, p as string),
+            p => p switch { "cuenta" => VerAsignarCuenta, "centro" => VerAsignarCentro, "abreviado" => VerAsignarAbreviado, _ => false });
         AnadirTextoClaveCommand = new ComandoDelegado(_ => _ = AnadirTextoClave?.Invoke(this, null, null),
             _ => AnadirTextoClave is not null && (_cuentaGasto.Valor is not null || _centroCoste.Valor is not null || _conceptoAbreviado.Length > 0));
         _rectifica = Rectificables.FirstOrDefault(r => r.Valor == factura.IdRegistroFacturaRectificada) ?? Rectificables[0];
@@ -1128,7 +1130,8 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     }
 
     private void AvisarTextosClave() =>
-        Avisar(nameof(MarcaCuenta), nameof(HayMarcaCuenta), nameof(MarcaCentro), nameof(HayMarcaCentro), nameof(MarcaAbreviado), nameof(HayMarcaAbreviado));
+        Avisar(nameof(MarcaCuenta), nameof(HayMarcaCuenta), nameof(MarcaCentro), nameof(HayMarcaCentro), nameof(MarcaAbreviado), nameof(HayMarcaAbreviado),
+            nameof(VerAsignarCuenta), nameof(VerAsignarCentro), nameof(VerAsignarAbreviado));
 
     /// <summary>El enlace se ve con proveedor y con la pantalla dispuesta a enseñarlos (no en el modo prueba ni sin permiso).</summary>
     public bool VerEnlaceTextosClave => VerTextosClave is not null && _proveedor is not null;
@@ -1155,6 +1158,17 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     public bool HayMarcaAbreviado => MarcaAbreviado.Length > 0;
 
     private static string Marca(TextoClaveCompra t) => $"por texto clave: «{t.Texto}»";
+
+    /// <summary>
+    /// «Asignar por texto clave» bajo la cuenta de gasto, el centro de coste o el abreviado (compras/pantallas 2026-12-23 08:15): sale cuando el
+    /// campo tiene valor y no lo ha puesto un texto clave, con proveedor y con la ficha editable; abre «Añadir texto clave» con solo ese campo.
+    /// </summary>
+    public System.Windows.Input.ICommand AsignarTextoClaveCommand { get; }
+
+    private bool PuedeAsignarTextoClave => AnadirTextoClave is not null && VerEnlaceTextosClave && Editable;
+    public bool VerAsignarCuenta => PuedeAsignarTextoClave && _cuentaGasto.Valor is not null && !HayMarcaCuenta;
+    public bool VerAsignarCentro => PuedeAsignarTextoClave && _centroCoste.Valor is not null && !HayMarcaCentro;
+    public bool VerAsignarAbreviado => PuedeAsignarTextoClave && _conceptoAbreviado.Length > 0 && !HayMarcaAbreviado;
 
     /// <summary>Texto clave que ha puesto un campo («cuenta», «centro» o «abreviado») y sigue en la ficha, o null.</summary>
     internal TextoClaveCompra? TextoClaveDe(string campo) => campo switch
@@ -1273,7 +1287,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
         {
             var anterior = _conceptoFactura;
             if (!Cambiar(ref _conceptoFactura, (value ?? "").Trim(), "concepto")) return;
-            if (_conceptoAbreviado.Length == 0 || _conceptoAbreviado == (FacturaCompra.Abreviar(anterior) ?? ""))
+            if (FacturaCompra.EsAbreviadoPropuesto(_conceptoAbreviado, anterior))
                 ConceptoAbreviado = AbreviadoPropuesto(_conceptoFactura);
         }
     }
@@ -1286,7 +1300,7 @@ public sealed class FichaCompraVM : ModeloVista, IEdicionEnCurso
     private void ProponerAbreviado()
     {
         if (_manuales.Contains("conceptoabreviado") || _proveedor?.ConceptoAbreviadoDefecto is not { Length: > 0 } defecto || _conceptoAbreviado == defecto) return;
-        if (_conceptoAbreviado.Length > 0 && _conceptoAbreviado != (FacturaCompra.Abreviar(_conceptoFactura) ?? "")) return;
+        if (!FacturaCompra.EsAbreviadoPropuesto(_conceptoAbreviado, _conceptoFactura)) return;
         _conceptoAbreviado = defecto;
         Avisar(nameof(ConceptoAbreviado));
     }

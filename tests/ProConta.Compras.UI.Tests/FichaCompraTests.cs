@@ -234,6 +234,61 @@ public sealed class FichaCompraTests
     }
 
     [Fact]
+    public void Asignar_por_texto_clave_sale_en_los_campos_con_valor_que_no_puso_un_texto_clave()
+    {
+        // compras/pantallas 2026-12-23 08:15 (2): el enlace abre «Añadir texto clave» con solo la casilla de ese campo.
+        var con = Factura();
+        con.CuentaGasto = "6000000";
+        con.IdCentroCoste = 3;
+        con.ConceptoAbreviado = "Compras";
+        var f = Ficha(con);
+        (string? Texto, string? Campo)? pedido = null;
+        f.AnadirTextoClave = (_, texto, campo) => { pedido = (texto, campo); return Task.CompletedTask; };
+        f.VerTextosClave = (_, _) => Task.CompletedTask;
+        f.PonerTextosClave(new TextosClaveFactura([], new AsignacionTextosClave(null, null, false, false, [])));
+        Assert.Equal((true, true, true), (f.VerAsignarCuenta, f.VerAsignarCentro, f.VerAsignarAbreviado));
+        f.AsignarTextoClaveCommand.Execute("centro");
+        Assert.Equal((null, "centro"), pedido);
+
+        // La cuenta la ha puesto un texto clave: sale su marca y no el enlace.
+        var clave = new TextoClaveCompra(1, "Carrer de Càdiz", null, "6000000", "Compras", true, null, null, 7);
+        f.PonerTextosClave(new TextosClaveFactura([clave], new AsignacionTextosClave("6000000", null, false, false, []) { TextoCuenta = clave }));
+        Assert.Equal((true, false, true), (f.HayMarcaCuenta, f.VerAsignarCuenta, f.VerAsignarCentro));
+        Assert.False(f.AsignarTextoClaveCommand.CanExecute("cuenta"));
+
+        // Campo vacío: no hay qué asignar.
+        f.ConceptoAbreviado = "";
+        Assert.False(f.VerAsignarAbreviado);
+
+        // Solo lectura: no sale.
+        var lectura = Ficha(con, soloLectura: true);
+        lectura.AnadirTextoClave = f.AnadirTextoClave;
+        lectura.VerTextosClave = f.VerTextosClave;
+        lectura.PonerTextosClave(new TextosClaveFactura([], new AsignacionTextosClave(null, null, false, false, [])));
+        Assert.False(lectura.VerAsignarCuenta || lectura.VerAsignarCentro || lectura.VerAsignarAbreviado);
+    }
+
+    [Fact]
+    public void El_abreviado_propuesto_sigue_al_concepto_tambien_con_el_formato_antiguo()
+    {
+        // compras/pantallas 2026-12-23 08:15 (4): sin espacios y con la inicial de cada palabra en mayúscula; un abreviado guardado con el
+        // formato de antes (con espacios) sigue contando como propuesto y se recalcula al cambiar el concepto.
+        var f = Ficha();
+        f.ConceptoFactura = "Tarifa de servicio de anfitrión";
+        Assert.Equal("TarifaDeServicioDeAnfitrión", f.ConceptoAbreviado);
+        var vieja = Factura();
+        vieja.ConceptoFactura = "Reparación caldera";
+        vieja.ConceptoAbreviado = "Reparación caldera";
+        var g = Ficha(vieja);
+        g.ConceptoFactura = "Revisión anual caldera";
+        Assert.Equal("RevisiónAnualCaldera", g.ConceptoAbreviado);
+        // Uno escrito a mano no se toca.
+        g.ConceptoAbreviado = "Mantenimiento";
+        g.ConceptoFactura = "Otra cosa";
+        Assert.Equal("Mantenimiento", g.ConceptoAbreviado);
+    }
+
+    [Fact]
     public void El_abreviado_por_defecto_del_proveedor_gana_al_del_concepto_leido()
     {
         var conDefecto = Proveedor with { ConceptoAbreviadoDefecto = "Asesoría mensual" };
