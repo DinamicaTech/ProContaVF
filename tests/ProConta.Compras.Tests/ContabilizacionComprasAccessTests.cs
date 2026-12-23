@@ -1159,6 +1159,126 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     }
 
     /// <summary>
+    /// compras/factura-compra 2026-12-23: al anular como duplicada una factura conciliada con el banco, el movimiento pasa a la factura buena si es una
+    /// sola, cuadra en importe y no está conciliada; la anulada no se puede eliminar y el aviso dice que ya está anulada y no hay que hacer nada.
+    /// </summary>
+    [Fact]
+    public async Task Anular_como_duplicada_pasa_el_movimiento_del_banco_a_la_buena()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        var exportada = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(exportada.EsCorrecto, exportada.Error?.ToString());
+        // La buena se da de alta después: con la misma fecha y total, exportar la primera preguntaría si es una duplicada.
+        var (buena, _) = await FacturaAsync(md5Letra: "b");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+
+        var d = await Servicio().DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor, comoDuplicada: true, [buena.IdRegistro]);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        Assert.Contains("a la factura FVb", d.Valor.Aviso);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77 AND IdRegistro = ?", f.IdRegistro));
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77 AND IdRegistro = ?", buena.IdRegistro));
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal(ClaseEliminacion.Imposible, c.Clase);
+        Assert.Contains("ya está eliminada", c.Motivo);
+        Assert.Contains("No hace falta hacer nada más", c.QueHacer);
+        Assert.DoesNotContain("Buscar por importe", c.QueHacer);
+    }
+
+    /// <summary>
+    /// compras/factura-compra 2026-12-23: sin una factura buena que cuadre con el importe del movimiento, la duplicada se desenlaza del banco; si
+    /// una duplicada anulada sigue conciliada (anulada antes de este cambio), el aviso de eliminar dice cómo pasar el movimiento a la buena.
+    /// </summary>
+    [Fact]
+    public async Task Anular_como_duplicada_sin_buena_que_cuadre_desenlaza_el_movimiento()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        var (otra, _) = await FacturaAsync(total: 180m, md5Letra: "b");
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+
+        var d = await Servicio().DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor, comoDuplicada: true, [otra.IdRegistro]);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        Assert.Contains("Buscar por importe", d.Valor.Aviso);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77"));
+
+        // Como las anuladas antes de este cambio: sigue conciliada.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal(ClaseEliminacion.Imposible, c.Clase);
+        Assert.Contains("ya está eliminada", c.Motivo);
+        Assert.Contains("movimiento 77 del banco", c.QueHacer);
+        Assert.Contains("Buscar por importe", c.QueHacer);
+    }
+
+    /// <summary>compras/factura-compra 2026-12-23: marcar como duplicada una sin contabilizar también pasa su movimiento del banco a la buena.</summary>
+    [Fact]
+    public async Task Marcar_duplicada_sin_contabilizar_pasa_el_movimiento_del_banco_a_la_buena()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        var (buena, _) = await FacturaAsync(md5Letra: "b");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+
+        var r = await Facturas().MarcarDuplicadaAsync(f.IdRegistro, [buena.IdRegistro]);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Contains("a la factura FVb", r.Valor);
+        Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77 AND IdRegistro = ?", buena.IdRegistro));
+        Assert.True((await RecargarAsync(f.IdRegistro)).Duplicada);
+    }
+
+    /// <summary>compras/factura-compra 2026-12-23: una eliminada que no llegó a la contabilidad se puede eliminar de verdad.</summary>
+    [Fact]
+    public async Task Eliminada_sin_asiento_se_borra_de_verdad()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Facturas().MarcarDuplicadaAsync(f.IdRegistro)).EsCorrecto);
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Directa, false), (c.Clase, c.Marcable));
+        Assert.True((await Facturas().EliminarAsync(f.IdRegistro)).EsCorrecto);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE IdRegistro = ?", f.IdRegistro));
+    }
+
+    /// <summary>
+    /// compras/factura-compra 2026-12-23: la que ya está anulada con un contra-asiento de un trimestre cerrado, sin volver a contabilizar, no se borra
+    /// pero se puede marcar como eliminada, que la desenlaza del banco; después el aviso de eliminar dice que ya está eliminada.
+    /// </summary>
+    [Fact]
+    public async Task Anulada_con_contra_asiento_se_marca_como_eliminada_y_se_desenlaza()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        var d = await Servicio().DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Imposible, true), (c.Clase, c.Marcable));
+        Assert.Contains("marcarla como eliminada", c.QueHacer);
+
+        var m = await Facturas().MarcarDuplicadaAsync(f.IdRegistro);
+        Assert.True(m.EsCorrecto, m.Error?.ToString());
+        Assert.Contains("He quitado el movimiento 77", m.Valor);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77"));
+        Assert.True((await RecargarAsync(f.IdRegistro)).Duplicada);
+
+        var despues = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Imposible, false), (despues.Clase, despues.Marcable));
+        Assert.Contains("ya está eliminada", despues.Motivo);
+    }
+
+    /// <summary>
     /// informes/informe-gestoria/recibidas-anuladas: la anulada como duplicada en el 4T sale en el listado de recibidas con su base en el 3T
     /// (asiento original) y en negativo en el 4T (anulación), como en el libro de soportado.
     /// </summary>
