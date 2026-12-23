@@ -273,21 +273,26 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
             facturas = facturas.GroupBy(f => f.Id).Select(g => g.First()).ToList();
             if (facturas.Count == 0) return [];
             var r = new List<VentaPlataforma>();
-            var cobros = await CobradoAsync(s, facturas.Select(f => (f.Id, f.Total, f.Linea)).ToList(), p);
+            var todas = new List<(int Factura, int? Activo, DateTime? Entrada, DateTime? Salida, decimal Comision, string? Referencia)>();
             foreach (var bloque in facturas.Chunk(200))
             {
                 var lista = string.Join(",", bloque.Select(f => f.Id.ToString(CultureInfo.InvariantCulture)));
-                var ventas = (await s.ConsultarAsync(
-                        $"SELECT IdFactura, IdActivo, FechaReferencia, FechaFin, Comision, Referencia FROM VentasPorFacturar WHERE IdFactura IN ({lista}) AND (Anulada = False OR Anulada IS NULL)",
-                        f => (Factura: f.Entero("IdFactura"), Activo: f.EnteroNulo("IdActivo"), Entrada: f.FechaNula("FechaReferencia"), Salida: f.FechaNula("FechaFin"),
-                            Comision: f.DecimalNulo("Comision") ?? 0m, Referencia: f.Texto("Referencia"))))
-                    .ToLookup(v => v.Factura);
+                todas.AddRange(await s.ConsultarAsync(
+                    $"SELECT IdFactura, IdActivo, FechaReferencia, FechaFin, Comision, Referencia FROM VentasPorFacturar WHERE IdFactura IN ({lista}) AND (Anulada = False OR Anulada IS NULL)",
+                    f => (Factura: f.Entero("IdFactura"), Activo: f.EnteroNulo("IdActivo"), Entrada: f.FechaNula("FechaReferencia"), Salida: f.FechaNula("FechaFin"),
+                        Comision: f.DecimalNulo("Comision") ?? 0m, Referencia: f.Texto("Referencia"))));
+            }
+            var ventas = todas.ToLookup(v => v.Factura);
+            // La plataforma factura con la comisión su cargo por cobrar (Booking 1,3 % del total), que también descuenta del cobro.
+            var previstas = facturas.ToDictionary(f => f.Id, f => ventas[f.Id].Any()
+                ? ventas[f.Id].Sum(v => v.Comision) + Math.Round(f.Total * p.CargoCobro / 100m, 2, MidpointRounding.AwayFromZero) : 0m);
+            var cobros = await CobradoAsync(s, facturas.Select(f => (f.Id, f.Total - previstas[f.Id], f.Linea)).ToList());
+            foreach (var bloque in facturas.Chunk(200))
+            {
                 foreach (var f in bloque)
                 {
                     var suyas = ventas[f.Id].ToList();
-                    var comision = suyas.Sum(v => v.Comision);
-                    // La plataforma factura con la comisión su cargo por cobrar (Booking 1,3 % del total), que también descuenta del cobro.
-                    var prevista = suyas.Count == 0 ? 0m : comision + Math.Round(f.Total * p.CargoCobro / 100m, 2, MidpointRounding.AwayFromZero);
+                    var prevista = previstas[f.Id];
                     var entrada = suyas.Select(v => v.Entrada).Where(x => x is not null).Min();
                     var salida = suyas.Select(v => v.Salida).Where(x => x is not null).Max();
                     var activos = suyas.Select(v => v.Activo).Distinct().ToList();
@@ -303,10 +308,12 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
 
     /// <summary>
     /// Lo cobrado de cada factura (norma43/conciliacion/plataformas): sus trozos (CobrosParcialesN43) más, si un movimiento la completa (Facturas.LineaN43),
-    /// lo que queda del movimiento tras sus trozos, repartido entre las facturas que completa en proporción a lo que les faltaba por cobrar.
+    /// lo que queda del movimiento tras sus trozos, repartido entre las facturas que completa en proporción a lo que les faltaba por cobrar. Lo que falta se
+    /// mide sobre el cobro esperado (total menos la comisión prevista), como al conciliar, no sobre el total: con el total, un cobro que completa dos reservas
+    /// le daba a la de comisión más alta más de lo que pagó la plataforma (2026-12-23).
     /// </summary>
     private static async Task<Dictionary<int, (decimal Cobrado, IReadOnlyList<int> Lineas)>> CobradoAsync(ISesionDatos s,
-        IReadOnlyList<(int Id, decimal Total, int? Linea)> facturas, PlataformaComision p)
+        IReadOnlyList<(int Id, decimal Esperado, int? Linea)> facturas)
     {
         var r = new Dictionary<int, (decimal, IReadOnlyList<int>)>();
         var trozos = new List<(int Factura, int Linea, decimal Importe)>();
@@ -327,17 +334,33 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         foreach (var l in lineasCompletas)
         {
             var completas = facturas.Where(f => f.Linea == l).ToList();
-            var queda = importes[l] - trozosDeLinea[l];
-            var faltas = completas.Select(f => Math.Max(0m, f.Total - r[f.Id].Item1)).ToList();
-            var totalFaltas = faltas.Sum();
+            var partes = RepartirResto(importes[l] - trozosDeLinea[l], completas.Select(f => f.Esperado - r[f.Id].Item1).ToList());
             for (var i = 0; i < completas.Count; i++)
             {
-                var parte = i == completas.Count - 1 || totalFaltas == 0m ? queda
-                    : Math.Round((importes[l] - trozosDeLinea[l]) * faltas[i] / totalFaltas, 2, MidpointRounding.AwayFromZero);
-                if (i < completas.Count - 1) queda -= parte;
                 var (cobrado, lineas) = r[completas[i].Id];
-                r[completas[i].Id] = (cobrado + parte, lineas.Append(l).Distinct().ToList());
+                r[completas[i].Id] = (cobrado + partes[i], lineas.Append(l).Distinct().ToList());
             }
+        }
+        return r;
+    }
+
+    /// <summary>
+    /// Lo que queda de un movimiento entre las facturas que completa, en proporción a lo que le falta a cada una de su cobro esperado; la última se lleva
+    /// el redondeo, así que las partes suman <paramref name="resto"/>.
+    /// </summary>
+    internal static IReadOnlyList<decimal> RepartirResto(decimal resto, IReadOnlyList<decimal> faltas)
+    {
+        var f = faltas.Select(x => Math.Max(0m, x)).ToList();
+        var total = f.Sum();
+        // Sin nada que les falte (ya cobradas por otro lado), todo a la primera, como antes.
+        if (total == 0m) return f.Select((_, i) => i == 0 ? resto : 0m).ToList();
+        var r = new List<decimal>();
+        var queda = resto;
+        for (var i = 0; i < f.Count; i++)
+        {
+            var parte = i == f.Count - 1 ? queda : Math.Round(resto * f[i] / total, 2, MidpointRounding.AwayFromZero);
+            queda -= parte;
+            r.Add(parte);
         }
         return r;
     }
