@@ -34,6 +34,13 @@ public sealed record ContextoBancos(ContextoSociedadEjercicio Trabajo, string Ra
     /// (norma43/bancos 2026-12-13 13:49); sin él no se ofrece.
     /// </summary>
     public Action? EditarCarpeta { get; init; }
+
+    /// <summary>
+    /// Tras guardar una descarga de PayPal: reconoce los cobros de la tasa turística hechos en la web de huéspedes y los apunta en sus reservas
+    /// (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped); devuelve el texto para la barra de estado o null si no hay nada. Sin él,
+    /// no se reconocen.
+    /// </summary>
+    public Func<string, Task<string?>>? RecogerCobrosWeb { get; init; }
 }
 
 /// <summary>Alta propuesta de una cuenta bancaria desconocida, editable en el diálogo de la importación.</summary>
@@ -481,6 +488,20 @@ public sealed partial class BancosVM : ModeloVista, IPestanaTrabajo
                 return;
             }
             _contexto.Avisar($"PayPal: descarga {r.Valor.Texto}.");
+            // Cobros de la tasa turística en la web de huéspedes: lo descargado ya está guardado; un fallo aquí no lo deshace.
+            if (_contexto.RecogerCobrosWeb is { } recoger)
+            {
+                try
+                {
+                    if (await recoger(_contexto.Trabajo.IdSociedad) is { } textoCobros) _contexto.Avisar($"PayPal: descarga {r.Valor.Texto}. {textoCobros}");
+                }
+                catch (Exception ex)
+                {
+                    var ruta = _contexto.RegistrarError?.Invoke(ex, "Bancos.RecogerCobrosWeb");
+                    _contexto.Avisar($"PayPal: descarga {r.Valor.Texto}. No he podido apuntar los cobros de la web de huéspedes en sus reservas" +
+                        (ruta is null ? "" : $" (detalle en {ruta})") + ": vuelve a pulsar «Descargar PayPal…» para reintentarlo.");
+                }
+            }
             // Lo descargado ya está guardado: un fallo al enseñarlo no debe decir que no se ha guardado nada.
             try
             {

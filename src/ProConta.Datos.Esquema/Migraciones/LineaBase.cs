@@ -178,6 +178,7 @@ public static class CatalogoMigraciones
         MigracionesCompras.TextosClaveProveedor,
         MigracionesPlataforma.Automatizaciones,
         MigracionesVentas.RepartoCompensacionComision,
+        MigracionesVentas.WebHuespedes,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

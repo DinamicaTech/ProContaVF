@@ -72,6 +72,21 @@ public sealed class VentaPorFacturar
 
     /// <summary>Código de la reserva en la web de Avaibook (columna Id de sus informes), si se ha cruzado con un Excel.</summary>
     public string? IdAvaibook { get; set; }
+
+    /// <summary>Id de la reserva en el API de Avaibook (el que pide su API de mensajes); lo pone la importación de Avaibook.</summary>
+    public string? IdApiAvaibook { get; set; }
+
+    /// <summary>Cuándo se envió al huésped el enlace de cobro de la tasa por el API de mensajes de Avaibook (enlace-para-el-huesped); null, nunca.</summary>
+    public DateTime? EnlaceTasaEnviado { get; set; }
+
+    /// <summary>Lo que pagó el huésped en la web de huéspedes por la tasa turística, IVA incluido; null, no ha pagado en la web. No se factura ni se contabiliza.</summary>
+    public decimal? TasaCobrada { get; set; }
+
+    /// <summary>Fecha y hora del cobro de la tasa en la web (la del movimiento de PayPal).</summary>
+    public DateTime? TasaFechaCobro { get; set; }
+
+    /// <summary>Id de la transacción de PayPal del cobro de la tasa en la web.</summary>
+    public string? TasaTransaccion { get; set; }
     public bool Anulada { get; set; }
     public string? MotivoAnulacion { get; set; }
     public bool FacturadaFuera { get; set; }
@@ -128,6 +143,9 @@ public static class OrigenOcupacion
     public const string Avaibook = "AVAIBOOK";
     public const string Excel = "EXCEL";
     public const string Mano = "MANO";
+
+    /// <summary>Lo que declaró el huésped al pagar la tasa en la web de huéspedes (enlace-para-el-huesped).</summary>
+    public const string Web = "WEB";
     public const string Edad = "EDAD";
     public const string Registro = "REGISTRO";
     public const string Ninos = "NINOS";
@@ -135,7 +153,8 @@ public static class OrigenOcupacion
     /// <summary>Rango de fiabilidad de un origen de menores: cuanto mayor, más fiable (sin origen, 0).</summary>
     public static int RangoMenores(string? origen) => origen switch
     {
-        Mano => 4,
+        Mano => 5,
+        Web => 4,
         Edad => 3,
         Registro => 2,
         Ninos => 1,
@@ -147,6 +166,7 @@ public static class OrigenOcupacion
         Avaibook => "del API de Avaibook",
         Excel => "de «Exportar reservas»",
         Mano => "apuntado a mano",
+        Web => "declarado por el huésped al pagar la tasa en la web",
         Edad => "por la edad de los viajeros",
         Registro => "por los viajeros registrados",
         Ninos => "por los «Niños» de la reserva",

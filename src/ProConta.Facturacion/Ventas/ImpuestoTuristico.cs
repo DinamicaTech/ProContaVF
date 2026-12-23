@@ -100,9 +100,13 @@ public sealed record LineaImpuestoTuristico(
     decimal Cuota,
     decimal Recargo,
     bool Anulada,
-    IReadOnlyList<string> Observaciones)
+    IReadOnlyList<string> Observaciones,
+    decimal? Cobrado = null)
 {
     public decimal Total => Cuota + Recargo;
+
+    /// <summary>Reserva con tasa que el huésped aún no ha pagado en la web (enlace-para-el-huesped).</summary>
+    public bool PendienteDeCobro => Suma && Total > 0m && Cobrado is null;
 
     public decimal TarifaTotal => TarifaGeneral + RecargoMunicipal;
 
@@ -155,6 +159,18 @@ public sealed record InformeImpuestoTuristico(SemestreTuristico Semestre, IReadO
     public decimal Recargo => Pisos.Sum(p => p.Recargo);
     public decimal Total => Cuota + Recargo;
     public bool Presentado => FechaPresentacion is not null;
+
+    /// <summary>Lo cobrado en la web de huéspedes, IVA incluido (enlace-para-el-huesped): no se factura ni se contabiliza.</summary>
+    public decimal Cobrado => Lineas.Where(l => !l.Anulada).Sum(l => l.Cobrado ?? 0m);
+
+    /// <summary>Reservas que han pagado la tasa en la web.</summary>
+    public int ReservasCobradas => Lineas.Count(l => !l.Anulada && l.Cobrado is not null);
+
+    /// <summary>Reservas con tasa que no han pagado en la web (pueden haberla pagado en metálico, que no se apunta).</summary>
+    public int ReservasPendientesCobro => Lineas.Count(l => l.PendienteDeCobro);
+
+    /// <summary>Tasa (sin IVA) de las reservas que no han pagado en la web.</summary>
+    public decimal PendienteCobro => Lineas.Where(l => l.PendienteDeCobro).Sum(l => l.Total);
 
     /// <summary>
     /// Cifras para el modelo 950: una fila por piso (establecimiento) y tarifa, con las estancias sujetas, las exentas por menores, la cuota y el recargo.
@@ -288,7 +304,8 @@ public sealed class ServicioImpuestoTuristico
         if (!v.Anulada && noches > parametros.TopeNoches) observaciones.Add($"Tope de {parametros.TopeNoches} noches");
         if (!v.Anulada && !SemestreTuristico.De(entrada).Contiene(salida.AddDays(-1))) observaciones.Add("Sale en el semestre siguiente: cuenta entera aquí");
         return new LineaImpuestoTuristico(v.IdVentaPorFacturar, v.Rotulo, origen, v.Titular?.Trim(), v.IdActivo, piso, municipio, entrada, salida, noches, gravadas,
-            v.Personas, menores, v.EstanciaExenta, estancias, exentasMenores, tarifa?.TarifaGeneral ?? 0m, tarifa?.RecargoMunicipal ?? 0m, cuota, recargo, v.Anulada, observaciones);
+            v.Personas, menores, v.EstanciaExenta, estancias, exentasMenores, tarifa?.TarifaGeneral ?? 0m, tarifa?.RecargoMunicipal ?? 0m, cuota, recargo, v.Anulada, observaciones,
+            v.TasaCobrada);
     }
 
     /// <summary>Marca el semestre como presentado (con la fecha de presentación y el total del informe) o, con null, lo desmarca.</summary>
@@ -336,7 +353,7 @@ public sealed class ServicioImpuestoTuristico
 
     internal static bool MismoMunicipio(string? a, string? b) => string.Equals(SinAcentos(a), SinAcentos(b), StringComparison.Ordinal);
 
-    private static string MunicipioBonito(string municipio, ParametrosImpuestoTuristico p) =>
+    internal static string MunicipioBonito(string municipio, ParametrosImpuestoTuristico p) =>
         p.Tarifas.FirstOrDefault(t => MismoMunicipio(t.Municipio, municipio))?.Municipio ?? municipio;
 
     private static string SinAcentos(string? texto) =>

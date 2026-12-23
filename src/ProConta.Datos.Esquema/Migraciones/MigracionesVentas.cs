@@ -373,4 +373,44 @@ public static class MigracionesVentas
             new("RepartosComision", "Importe410", "Lo que la factura de comisión llevó a la 410 cuando se compensó: si al re-exportarla cambia, la compensación se quita."),
         ],
     };
+
+    /// <summary>
+    /// Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped, entrega 2): conexión con la web de cobro de la tasa
+    /// turística y, en cada venta, el id de la reserva en el API de Avaibook, cuándo se le envió el enlace y lo que pagó en la web.
+    /// </summary>
+    public static Migracion WebHuespedes { get; } = new(
+        "20261223_1840_WEB_HUESPEDES", 261223184,
+        "Web de huéspedes: conexión (dirección, clave de los enlaces, días antes de la entrada, texto del mensaje e IVA) y, en cada venta por facturar, " +
+        "el id de la reserva en el API de Avaibook, el envío del enlace de cobro y el cobro de la tasa turística en la web.",
+        "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAvaibook).
+        new CrearTabla("ConexionesWebHuespedes",
+            "CREATE TABLE ConexionesWebHuespedes (IdSociedad TEXT(3) CONSTRAINT PK_ConexionesWebHuespedes PRIMARY KEY, Activa YESNO NOT NULL, " +
+            "Direccion TEXT(255), ClaveProtegida MEMO, DiasAntes LONG NOT NULL, TextoMensaje MEMO, TipoIva LONG NOT NULL, " +
+            "FechaModificacion DATETIME, OperadorModificacion TEXT(100))"),
+        new AnadirColumna("VentasPorFacturar", "IdApiAvaibook", "TEXT(20)"),
+        new AnadirColumna("VentasPorFacturar", "EnlaceTasaEnviado", "DATETIME"),
+        new AnadirColumna("VentasPorFacturar", "TasaCobrada", "CURRENCY"),
+        new AnadirColumna("VentasPorFacturar", "TasaFechaCobro", "DATETIME"),
+        new AnadirColumna("VentasPorFacturar", "TasaTransaccion", "TEXT(30)"))
+    {
+        Descripciones =
+        [
+            new("ConexionesWebHuespedes", null, "Conexión de cada sociedad con la web pública donde el huésped paga la tasa turística (Integraciones › «Web de huéspedes · Conexión»)."),
+            new("ConexionesWebHuespedes", "IdSociedad", "Sociedad de la conexión (sin relación: Sociedades está en el máximo de Access)."),
+            new("ConexionesWebHuespedes", "Activa", "Desactivada, no se ofrecen «Copiar enlace de cobro» ni «Enviar enlace de cobro al huésped»."),
+            new("ConexionesWebHuespedes", "Direccion", "Dirección de la web de huéspedes, por ejemplo https://tasa.dinamica.tech/."),
+            new("ConexionesWebHuespedes", "ClaveProtegida", "Clave con que se firman los enlaces (la misma que CLAVE_ENLACES de la web), cifrada para este equipo y usuario de Windows."),
+            new("ConexionesWebHuespedes", "DiasAntes", "Días antes de la entrada en que se enviará el enlace solo (0, el mismo día; −1, el día después); lo usará el envío automático."),
+            new("ConexionesWebHuespedes", "TextoMensaje", "Texto del mensaje al huésped, con {enlace}, {huesped}, {piso}, {entrada} y {salida}; vacío, el texto por defecto."),
+            new("ConexionesWebHuespedes", "TipoIva", "IVA, en %, que la web suma a la tasa (10)."),
+            new("ConexionesWebHuespedes", "FechaModificacion", "Cuándo se guardó por última vez."),
+            new("ConexionesWebHuespedes", "OperadorModificacion", "Quién la guardó por última vez."),
+            new("VentasPorFacturar", "IdApiAvaibook", "Id de la reserva en el API de Avaibook (el que pide su API de mensajes); lo pone la importación de Avaibook."),
+            new("VentasPorFacturar", "EnlaceTasaEnviado", "Cuándo se envió al huésped el enlace de cobro de la tasa turística por el API de mensajes de Avaibook; vacío, nunca."),
+            new("VentasPorFacturar", "TasaCobrada", "Lo que pagó el huésped en la web de huéspedes por la tasa turística, IVA incluido (lo recoge «Descargar PayPal…»); no se factura ni se contabiliza."),
+            new("VentasPorFacturar", "TasaFechaCobro", "Fecha y hora del cobro de la tasa en la web (la del movimiento de PayPal)."),
+            new("VentasPorFacturar", "TasaTransaccion", "Id de la transacción de PayPal del cobro de la tasa en la web."),
+        ],
+    };
 }

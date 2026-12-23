@@ -167,6 +167,12 @@ public sealed class ModuloFacturacion
     /// <summary>«Importar ficheros de Avaibook…» (los informes de su web). Null, no se ofrece.</summary>
     public ImportadorFicherosAvaibook? FicherosAvaibook { get; set; }
 
+    /// <summary>
+    /// Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped): «Copiar enlace de cobro» y «Enviar enlace de cobro al huésped…»
+    /// en Ventas por facturar. Null, no se ofrecen.
+    /// </summary>
+    public ServicioWebHuespedes? WebHuespedes { get; set; }
+
     /// <summary>Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico). Null, la pantalla no está disponible.</summary>
     public ServicioImpuestoTuristico? ImpuestoTuristico { get; set; }
 
