@@ -23,7 +23,24 @@ public sealed record ContextoAplicacionResultado(ServicioAplicacionResultado Ser
     public Action? AbrirRepartos { get; init; }
     /// <summary>Lo llama la pantalla después de confirmar o deshacer.</summary>
     public Action? Cambiada { get; init; }
+    /// <summary>Lee y guarda el acta de la junta ordinaria (null: sin acta).</summary>
+    public ServicioActaJunta? Actas { get; init; }
+    /// <summary>Convierte el HTML del acta a PDF (el motor de informes).</summary>
+    public Func<string, byte[]>? HtmlAPdf { get; init; }
+    /// <summary>Abre un fichero con su programa.</summary>
+    public Action<string>? AbrirFichero { get; init; }
+    /// <summary>Pide la fecha y la hora de la junta, la fecha de formulación y las cuentas formuladas (null: cancelar).</summary>
+    public Func<PropuestaActaJunta, PeticionActaJunta?>? PedirDatosActa { get; init; }
+    /// <summary>Elige un PDF (el acta firmada); null si se cancela.</summary>
+    public Func<string, string?>? ElegirPdf { get; init; }
 }
+
+/// <summary>
+/// Lo que propone el diálogo del acta de la junta ordinaria: la fecha de la junta (la de la aplicación), la hora, la fecha de formulación y las
+/// cuentas formuladas encontradas en Documentos; <see cref="LeerPdf"/> lee otro PDF de las cuentas que elija el operador.
+/// </summary>
+public sealed record PropuestaActaJunta(int EjercicioCuentas, DateTime Fecha, string Hora, DateTime Formulacion, CuentasFormuladas? Cuentas,
+    Func<string, Task<CuentasFormuladas?>> LeerPdf);
 
 /// <summary>Línea de los asientos propuestos (la aplicación y, si hay dividendos, su reparto).</summary>
 public sealed record FilaLineaAplicacionVM(string Asiento, string Cuenta, string Concepto, string Debe, string Haber);
@@ -66,6 +83,9 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         MayorCommand = new ComandoDelegado(AbrirMayor, () => _ctx.AbrirMayor is not null && _propuesta is not null);
         RepartosCommand = new ComandoDelegado(() => _ctx.AbrirRepartos?.Invoke(), () => _ctx.AbrirRepartos is not null);
         DeshacerCommand = new ComandoDelegado(() => _ = DeshacerAsync(), () => !_ocupado && _situacion?.Guardada is not null);
+        GenerarActaCommand = new ComandoDelegado(() => _ = GenerarActaAsync(), () => !_ocupado && TieneActas);
+        AbrirActaCommand = new ComandoDelegado(AbrirActa, () => _acta.RutaVigente is not null && _ctx.AbrirFichero is not null);
+        AdjuntarActaFirmadaCommand = new ComandoDelegado(() => _ = AdjuntarActaFirmadaAsync(), () => !_ocupado && _acta.IdDocumento is not null && _ctx.Actas is not null);
     }
 
     // ---------- pestaña ----------
@@ -90,6 +110,36 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
     public ICommand MayorCommand { get; }
     public ICommand RepartosCommand { get; }
     public ICommand DeshacerCommand { get; }
+    public ICommand GenerarActaCommand { get; }
+    public ICommand AbrirActaCommand { get; }
+    public ICommand AdjuntarActaFirmadaCommand { get; }
+
+    // ---------- acta de la junta ordinaria ----------
+    private ActaJunta _acta = ActaJunta.Ninguna;
+
+    /// <summary>Hay con qué generar el acta (servicio, conversor a PDF y diálogo).</summary>
+    public bool TieneActas => _ctx.Actas is not null && _ctx.HtmlAPdf is not null && _ctx.PedirDatosActa is not null;
+
+    public ActaJunta Acta
+    {
+        get => _acta;
+        private set
+        {
+            _acta = value;
+            Avisar(nameof(Acta), nameof(ActaTexto), nameof(AyudaActa), nameof(HayActa));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public bool HayActa => _acta.IdDocumento is not null;
+    public string ActaTexto => $"Acta de la junta: {_acta.Texto.ToLower(Formatos.Cultura)}";
+
+    public string AyudaActa => _acta.Estado switch
+    {
+        EstadoActa.Firmada => $"El acta firmada de la junta del {(_acta.Fecha is DateTime f ? Formatos.Fecha(f) : "")} está en Documentos y entra en el libro de actas de {_ctx.Trabajo.Ejercicio}. «Abrir el acta» la enseña.",
+        EstadoActa.PendienteFirma => $"El acta de la junta del {(_acta.Fecha is DateTime f ? Formatos.Fecha(f) : "")} está generada, pero falta la copia firmada: pulsa «Adjuntar el acta firmada…» y elige el PDF con las firmas.",
+        _ => "Aún no hay acta de la junta ordinaria que aprueba las cuentas y esta aplicación: pulsa «Generar el acta…» cuando la aplicación esté confirmada.",
+    };
 
     // ---------- estado ----------
     public int EjercicioResultado => _ctx.Trabajo.Ejercicio - 1;
@@ -245,6 +295,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
             _dividendos = (_situacion?.DividendosNeto ?? 0m) == 0m ? "" : Formatos.Numero(_situacion!.DividendosNeto);
             _motivo = "";
             Avisar(nameof(Fecha), nameof(Compensacion), nameof(ReservaLegal), nameof(Dividendos), nameof(Motivo));
+            await LeerActaAsync();
             await ProponerAsync();
         }
         catch (Exception ex)
@@ -337,6 +388,88 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
         }
         finally { Ocupado = false; }
         await CargarAsync();
+    }
+
+    /// <summary>Vuelve a leer el estado del acta de la junta ordinaria; si no se puede, lo avisa y deja el anterior.</summary>
+    private async Task LeerActaAsync()
+    {
+        if (_ctx.Actas is not { } actas) return;
+        try { Acta = await actas.ActaAsync(_ctx.Trabajo); }
+        catch (Exception ex) { _ctx.Avisar(FallosLectura.Leer(ex, "leer el estado del acta de la junta")); }
+    }
+
+    /// <summary>
+    /// «Generar el acta…» (contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria): con la aplicación grabada (Q3 a), busca las cuentas
+    /// formuladas en Documentos, pide la fecha y la hora de la junta y la fecha de formulación, avisa de lo que falta, genera el PDF, lo guarda en
+    /// Documentos como Acta (entra en el libro de actas) y lo abre.
+    /// </summary>
+    public async Task GenerarActaAsync()
+    {
+        if (_ctx.Actas is not { } actas || _ctx.HtmlAPdf is not { } aPdf || _ctx.PedirDatosActa is not { } pedir) return;
+        const string titulo = "No se ha generado el acta de la junta";
+        try
+        {
+            var situacion = await _ctx.Servicio.SituacionAsync(_ctx.Trabajo);
+            Situacion = situacion;
+            if (ServicioActaJunta.Bloqueo(situacion, _ctx.Trabajo.Ejercicio) is { } bloqueo) { _dialogos.MostrarErrores(titulo, [bloqueo]); return; }
+            var cuentas = await actas.CuentasAsync(_ctx.Trabajo);
+            var propuesta = new PropuestaActaJunta(EjercicioResultado, _acta.Fecha ?? ActaJuntaOrdinaria.FechaPropuesta(situacion.Guardada!), "11:00",
+                ActaJuntaOrdinaria.FormulacionPropuesta(cuentas, _ctx.Trabajo.Ejercicio), cuentas, ruta => actas.DeFicheroAsync(ruta));
+            if (pedir(propuesta) is not { } peticion) return;
+            if (!ActaDividendos.HoraValida(peticion.Hora)) { _dialogos.Error(titulo, $"La hora «{peticion.Hora}» no es válida: escríbela como hh:mm, por ejemplo 11:00."); return; }
+            Ocupado = true;
+            var r = await actas.DatosAsync(_ctx.Trabajo, peticion);
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores(titulo, r.Errores); return; }
+            var datos = r.Valor;
+            if (datos.Avisos.Count > 0 && _dialogos.Preguntar("Acta de la junta ordinaria", "Revisa esto antes de generar el acta:", datos.Avisos,
+                    new OpcionMensaje("Generar igualmente", "Genera el acta con lo que hay", Principal: true), new OpcionMensaje("Cancelar", "Corrige antes las fichas o las fechas", Cancelar: true)) != 0)
+                return;
+            var pdf = aPdf(ActaJuntaOrdinaria.Html(datos));
+            var g = await actas.GuardarAsync(_ctx.Trabajo, datos, pdf, _ctx.Actor.ToString());
+            if (!g.EsCorrecto) { _dialogos.MostrarErrores(titulo, g.Errores); return; }
+            _ctx.AbrirFichero?.Invoke(g.Valor);
+            _ctx.Avisar($"Acta de la junta ordinaria guardada en {g.Valor}. Cuando esté firmada, adjúntala con «Adjuntar el acta firmada…» para que entre firmada en el libro de actas.");
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores(titulo, [FallosLectura.ErrorFichero(ex, "ActaJunta.Generar", "No he podido generar o guardar el PDF del acta de la junta.", "vuelve a generarla")]);
+        }
+        finally { Ocupado = false; }
+        await LeerActaAsync();
+    }
+
+    /// <summary>«Abrir el acta»: la versión vigente del acta de la junta (la firmada, si ya se adjuntó).</summary>
+    private void AbrirActa()
+    {
+        if (_acta.RutaVigente is not { } ruta) return;
+        if (!System.IO.File.Exists(ruta))
+        {
+            _dialogos.Error("No encuentro el acta", $"El acta de la junta debería estar en {ruta}, pero no está (se ha movido o la carpeta de documentos no está disponible). " +
+                "Compruébala en Datos maestros › Documentos, o vuelve a generarla con «Generar el acta…».");
+            return;
+        }
+        _ctx.AbrirFichero?.Invoke(ruta);
+    }
+
+    /// <summary>«Adjuntar el acta firmada…»: el PDF con las firmas se guarda como versión «Firmada» del acta de la junta.</summary>
+    public async Task AdjuntarActaFirmadaAsync(string? ruta = null)
+    {
+        if (_ctx.Actas is not { } actas) return;
+        ruta ??= _ctx.ElegirPdf?.Invoke("Acta firmada de la junta ordinaria");
+        if (string.IsNullOrWhiteSpace(ruta)) return;
+        Ocupado = true;
+        try
+        {
+            var r = await actas.AdjuntarFirmadaAsync(_ctx.Trabajo, ruta, _ctx.Actor.ToString());
+            if (!r.EsCorrecto) { _dialogos.MostrarErrores("No se ha adjuntado el acta firmada", r.Errores); return; }
+            _ctx.Avisar($"Acta firmada de la junta guardada en {r.Valor}: entra así en el libro de actas de {_ctx.Trabajo.Ejercicio}.");
+        }
+        catch (Exception ex)
+        {
+            _dialogos.MostrarErrores("No se ha adjuntado el acta firmada", [FallosLectura.ErrorFichero(ex, "ActaJunta.Firmada", "No he podido guardar el acta firmada.", "vuelve a adjuntarla", ruta)]);
+        }
+        finally { Ocupado = false; }
+        await LeerActaAsync();
     }
 
     private async Task VerAsientoAsync()

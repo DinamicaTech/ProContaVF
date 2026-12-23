@@ -41,6 +41,18 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <!-- Acta de la junta ordinaria (contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria): acciones generales de la pantalla -->
+          <TextBlock Text="{Binding ActaTexto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{Binding AyudaActa}"
+                     Visibility="{Binding TieneActas, Converter={StaticResource Visible}}" />
+          <Button Content="Generar el acta…" Style="{StaticResource Boton}" Command="{Binding GenerarActaCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  Visibility="{Binding TieneActas, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Genera el PDF del acta de la junta general ordinaria que aprueba las cuentas anuales, la gestión del administrador y esta aplicación del resultado, y lo guarda en Documentos como Acta para el libro de actas (generarla otra vez es una versión nueva)" />
+          <Button Content="Abrir el acta" Style="{StaticResource Boton}" Command="{Binding AbrirActaCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  Visibility="{Binding HayActa, Converter={StaticResource Visible}}"
+                  ToolTip="Abre la versión vigente del acta de la junta (la firmada, si ya se ha adjuntado)" />
+          <Button Content="Adjuntar el acta firmada…" Style="{StaticResource Boton}" Command="{Binding AdjuntarActaFirmadaCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                  Visibility="{Binding HayActa, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Elige el PDF del acta con las firmas y lo guarda como versión «Firmada» del acta, que es la que entra en el libro de actas" />
           <Button Content="Reparto de dividendos" Style="{StaticResource Boton}" Command="{Binding RepartosCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                   ToolTip="{pc:Tecla AplicacionResultado.Repartos, Texto='Abre los repartos de dividendos del ejercicio: el de la aplicación sale allí, con su acta'}" />
           <Button Content="Actualizar" Style="{StaticResource Boton}" Command="{Binding RefrescarCommand}" VerticalAlignment="Center"
