@@ -1,10 +1,36 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Contabilidad.Iva;
 
 namespace ProConta.Contabilidad.Modelos;
 
 /// <summary>Una actividad de los datos estadísticos del 390 (página 1, apartado 3): descripción, clave de actividad (A01, A03…) y epígrafe del IAE.</summary>
 public sealed record Actividad390(string Descripcion, string Clave, string Epigrafe);
+
+/// <summary>
+/// Forma del epígrafe del IAE (contabilidad/modelos-tributarios/validar-epigrafe-iae 2026-12-23): el fichero del 390 tiene 4 posiciones
+/// para el epígrafe, así que va sin punto y con 1 a 4 cifras (8611, 8612, 845). Un «861.1» saldría cortado como «861.».
+/// </summary>
+public static class EpigrafeIae
+{
+    /// <summary>Si el epígrafe cabe en el 390: vacío (no se comprueba aquí) o de 1 a 4 cifras.</summary>
+    public static bool EsValido(string? epigrafe)
+    {
+        var e = (epigrafe ?? "").Trim();
+        return e.Length == 0 || (e.Length <= 4 && e.All(char.IsAsciiDigit));
+    }
+
+    /// <summary>El epígrafe solo con sus cifras (861.1 → 8611), para proponerlo en el aviso.</summary>
+    public static string Corregido(string? epigrafe) => new((epigrafe ?? "").Where(char.IsAsciiDigit).ToArray());
+
+    /// <summary>Qué hacer con un epígrafe que no cabe: escribir sus cifras sin punto, si son 4 como mucho.</summary>
+    public static string Explicacion(string? epigrafe)
+    {
+        var corregido = Corregido(epigrafe);
+        return corregido.Length is > 0 and <= 4
+            ? $"El epígrafe del IAE va sin punto y con 4 cifras como mucho, porque el fichero del 390 solo admite 4: escribe {corregido}."
+            : "El epígrafe del IAE son de 1 a 4 cifras sin punto (por ejemplo 8611 o 845), porque el fichero del 390 solo admite 4: escribe el de la actividad tal como sale en el alta del IAE, sin el punto.";
+    }
+}
 
 /// <summary>
 /// Datos de la sociedad que el 390 pide y el programa no guarda (sin cambio de esquema): las actividades (la primera es la principal) y
@@ -258,6 +284,8 @@ public static class Modelo390
             errores.Add("Faltan las actividades de la sociedad de los datos estadísticos del 390: escribe la clave y el epígrafe del IAE de cada actividad en Parámetros y tablas › Actividades (IVA) (las que no tienen clave no van al 390).");
         else if (datos.Actividades.Count > 6)
             errores.Add("El 390 admite como mucho 6 actividades (la principal y 5 más): en Parámetros y tablas › Actividades (IVA), quita la clave del 390 a las que sobran o dales la misma clave y epígrafe.");
+        foreach (var a in datos?.Actividades.Where(a => !EpigrafeIae.EsValido(a.Epigrafe)) ?? [])
+            errores.Add($"La actividad {a.Descripcion} tiene el epígrafe del IAE «{a.Epigrafe}», que no cabe en el 390. {EpigrafeIae.Explicacion(a.Epigrafe)} Corrígelo en Parámetros y tablas › Actividades (IVA).");
         if (datos is not null && (datos.Representantes ?? []).Count == 0)
             errores.Add("Falta el representante legal de la sociedad (página 1 del 390): la AEAT lo exige a las personas jurídicas. Dalo de alta en Parámetros y tablas › Cargos de la empresa con el cargo «Representante legal».");
         if (hayProrrata && string.IsNullOrWhiteSpace(datos?.Cnae))

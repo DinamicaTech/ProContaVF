@@ -1,4 +1,4 @@
-using ProConta.Contabilidad.Iva;
+﻿using ProConta.Contabilidad.Iva;
 using ProConta.Contabilidad.Modelos;
 
 namespace ProConta.Contabilidad.Tests;
@@ -111,6 +111,37 @@ public sealed class Modelos390y202Tests
         var d = Modelo390.Calcular(lineas, iva, t, 2026, Sociedad, null, _ => false);
         Assert.Contains(d.Errores, e => e.Contains("actividades"));
         Assert.Contains(d.Errores, e => e.Contains("CNAE"));
+    }
+
+    [Theory]
+    [InlineData("8611", true)]
+    [InlineData("845", true)]
+    [InlineData("", true)]
+    [InlineData("861.1", false)]
+    [InlineData("86111", false)]
+    [InlineData("A845", false)]
+    public void ElEpigrafeDelIaeSonDeUnaACuatroCifrasSinPunto(string epigrafe, bool valido) => Assert.Equal(valido, EpigrafeIae.EsValido(epigrafe));
+
+    [Fact]
+    public void ElAvisoDelEpigrafeProponeElValorCorregido()
+    {
+        Assert.Equal("8611", EpigrafeIae.Corregido("861.1"));
+        Assert.Contains("escribe 8611", EpigrafeIae.Explicacion("861.1"));
+        Assert.DoesNotContain("escribe 86111", EpigrafeIae.Explicacion("861.11"));
+    }
+
+    [Fact]
+    public void UnEpigrafeQueNoCabeImpideGenerarEl390()
+    {
+        var lineas = Ano();
+        var iva = CalculoIvaEjercicio.Calcular(lineas, 0.15m, null);
+        var t = Enumerable.Range(1, 4).Select(q => Modelo303.Calcular(iva.Modelo303, 2026, q, Sociedad, 0m)).ToList();
+        var datos = Datos with { Actividades = [new Actividad390("ALQUILER SINTETICO", "A01", "861.2"), new Actividad390("OTRA ACTIVIDAD", "A03", "845")] };
+        var d = Modelo390.Calcular(lineas, iva, t, 2026, Sociedad, datos, _ => false);
+        Assert.False(d.Valida);
+        var error = Assert.Single(d.Errores, e => e.Contains("epígrafe del IAE «"));
+        Assert.Contains("ALQUILER SINTETICO", error);
+        Assert.Contains("escribe 8612", error);
     }
 
     [Fact]
