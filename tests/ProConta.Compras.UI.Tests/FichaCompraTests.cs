@@ -973,6 +973,21 @@ public sealed class FichaCompraTests
         finally { System.IO.File.Delete(pdf); }
     }
 
+    /// <summary>compras/factura-compra 2026-12-23: la marcada como duplicada se enseña como «Eliminada», con su ayuda.</summary>
+    [Fact]
+    public void La_marcada_como_duplicada_sale_como_eliminada()
+    {
+        var pdf = System.IO.Path.GetTempFileName();
+        try
+        {
+            var fila = new FilaCompraVM(new FilaFacturaCompra { IdRegistro = 7, Nif = "B61465332", NumeroFactura = "FA-1", ImporteTotal = 121m, Duplicada = true, RutaPdf = pdf });
+            Assert.Equal("Eliminada", fila.Estado);
+            Assert.StartsWith("Eliminada: no se contabiliza", fila.MotivoEstado);
+            Assert.DoesNotContain("ERP", fila.MotivoEstado);
+        }
+        finally { System.IO.File.Delete(pdf); }
+    }
+
     /// <summary>compras/factura-compra 2026-12-16: la posible duplicada de otro ejercicio se enseña en solo lectura con lo que sirve para comparar.</summary>
     [Fact]
     public void Factura_de_otro_ejercicio_en_solo_lectura_con_sus_datos_y_su_pdf()

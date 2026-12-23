@@ -20,8 +20,12 @@ public enum ClaseEliminacion
 /// eliminar desenlazándolo antes (compras/pantallas 2026-12-20 19:34): el movimiento conserva su cuenta y su asiento.
 /// </param>
 /// <param name="Movimiento">Cómo se nombra ese movimiento al operador: «movimiento 6087 del banco (01/06/2026, −37,03 €)».</param>
+/// <param name="Marcable">
+/// No se puede borrar solo porque ya está anulada con un contra-asiento de un trimestre cerrado y no se ha vuelto a contabilizar, y aún no está
+/// eliminada: «Eliminar» la marca como eliminada (compras/factura-compra 2026-12-23), que la quita de la vista y la desenlaza del banco.
+/// </param>
 public sealed record ComprobacionEliminacion(int IdRegistro, string Rotulo, ClaseEliminacion Clase, string? Motivo = null, string? QueHacer = null,
-    int? LineaN43 = null, string? Movimiento = null)
+    int? LineaN43 = null, string? Movimiento = null, bool Marcable = false)
 {
     /// <summary>Para eliminarla hay que desenlazar antes el movimiento del banco con que está conciliada.</summary>
     public bool Desenlazar => LineaN43 is not null && Clase != ClaseEliminacion.Imposible;
@@ -52,8 +56,8 @@ internal static class EliminacionFacturaCompra
         var c = await ComprobarSinConciliacionAsync(s, f, idRegistro, rotulo, hoy);
         var valor = await s.EscalarAsync("SELECT LineaN43 FROM FacturasCompra WHERE IdRegistro = ?", idRegistro);
         var linea = valor is null or DBNull ? 0 : Convert.ToInt32(valor, CultureInfo.InvariantCulture);
-        // Con otro motivo para que se quede, se dice ese: desenlazar el banco no la dejaría eliminar. Una duplicada ya anulada que sigue conciliada
-        // dice además cómo pasar el movimiento a la buena (compras/factura-compra 2026-12-23).
+        // Con otro motivo para que se quede, se dice ese: desenlazar el banco no la dejaría eliminar. Una eliminada ya anulada que sigue conciliada
+        // dice además cómo pasar el movimiento a la buena (compras/factura-compra 2026-12-23); la que se puede marcar como eliminada se desenlaza al marcarla.
         if (linea > 0 && c.Clase == ClaseEliminacion.Imposible && f.Duplicada && f.Contabilizada is false)
             return c with
             {
@@ -96,11 +100,11 @@ internal static class EliminacionFacturaCompra
         // Anulada después de cerrar su trimestre: se queda como constancia, porque el libro de recibidas la enseña anulada (compras/factura-compra 2026-12-23).
         if (estado.IdAsientoAnulado is int anulado)
             return f.Duplicada
-                ? No($"ya está anulada como duplicada: su asiento {anulado}, de un trimestre cerrado, tiene su contra-asiento en el trimestre activo, así que la contabilidad y el IVA ya cuadran.",
+                ? No($"ya está eliminada: su asiento {anulado}, de un trimestre cerrado, tiene su contra-asiento en el trimestre activo, así que la contabilidad y el IVA ya cuadran.",
                     "No hace falta hacer nada más: se queda como constancia, porque el libro de facturas recibidas la enseña anulada.")
                 : estado.IdAsiento is null
                 ? No($"ya está anulada: su asiento {anulado}, de un trimestre cerrado, tiene su contra-asiento en el trimestre activo, así que la contabilidad y el IVA ya cuadran.",
-                    "No hace falta hacer nada más: se queda como constancia, porque el libro de facturas recibidas la enseña anulada.")
+                    "No se puede borrar, porque el libro de facturas recibidas la enseña anulada, pero sí marcarla como eliminada: deja de verse y se queda como constancia.") with { Marcable = true }
                 : No($"su asiento {anulado}, de un trimestre cerrado, tiene un contra-asiento y la factura se ha vuelto a contabilizar (asiento {estado.IdAsiento}).",
                     "Si sobra, usa «Deshacer exportación» (o «Es una factura duplicada, anular asiento» si es una duplicada): la anula en el trimestre activo y se queda como constancia.");
         if (estado.IdAsiento is int asiento)

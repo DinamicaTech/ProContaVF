@@ -72,7 +72,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
     /// <summary>Situación de la factura para la columna de estado y los filtros rápidos.</summary>
     public string Estado => !_pdfExiste ? "PDF no encontrado"
         : _datos.Contabilizada ? "Contabilizada"
-        : _datos.Duplicada ? "Duplicada"
+        : _datos.Duplicada ? "Eliminada"
         : _duplicadas.Count > 0 ? "Posible duplicada"
         : _datos.Vacia ? "Sin rellenar"
         : _datos.Lista && !_datos.RequiereRevision ? "Lista"
@@ -94,7 +94,7 @@ public sealed class FilaCompraVM(FilaFacturaCompra datos) : ModeloVista
         "Posible duplicada" => TextoDuplicadas,
         "Sin rellenar" => "Sin rellenar: no se ha leído nada del PDF todavía.",
         "PDF no encontrado" => "No encuentro el PDF en la ruta guardada.",
-        "Duplicada" => "El ERP la marcó como duplicada de otra factura.",
+        "Eliminada" => "Eliminada: no se contabiliza ni cuenta en avisos. Si tenía asiento, se anuló (con contra-asiento si era de un trimestre cerrado) y se queda como constancia en el libro de recibidas.",
         _ => Estado
     };
 

@@ -1183,7 +1183,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
 
         var c = await ComprobarAsync(f.IdRegistro);
         Assert.Equal(ClaseEliminacion.Imposible, c.Clase);
-        Assert.Contains("ya está anulada como duplicada", c.Motivo);
+        Assert.Contains("ya está eliminada", c.Motivo);
         Assert.Contains("No hace falta hacer nada más", c.QueHacer);
         Assert.DoesNotContain("Buscar por importe", c.QueHacer);
     }
@@ -1212,7 +1212,7 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
         var c = await ComprobarAsync(f.IdRegistro);
         Assert.Equal(ClaseEliminacion.Imposible, c.Clase);
-        Assert.Contains("ya está anulada como duplicada", c.Motivo);
+        Assert.Contains("ya está eliminada", c.Motivo);
         Assert.Contains("movimiento 77 del banco", c.QueHacer);
         Assert.Contains("Buscar por importe", c.QueHacer);
     }
@@ -1231,6 +1231,51 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
         Assert.Contains("a la factura FVb", r.Valor);
         Assert.Equal(1, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77 AND IdRegistro = ?", buena.IdRegistro));
         Assert.True((await RecargarAsync(f.IdRegistro)).Duplicada);
+    }
+
+    /// <summary>compras/factura-compra 2026-12-23: una eliminada que no llegó a la contabilidad se puede eliminar de verdad.</summary>
+    [Fact]
+    public async Task Eliminada_sin_asiento_se_borra_de_verdad()
+    {
+        await EmpresaAsync();
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Facturas().MarcarDuplicadaAsync(f.IdRegistro)).EsCorrecto);
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Directa, false), (c.Clase, c.Marcable));
+        Assert.True((await Facturas().EliminarAsync(f.IdRegistro)).EsCorrecto);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE IdRegistro = ?", f.IdRegistro));
+    }
+
+    /// <summary>
+    /// compras/factura-compra 2026-12-23: la que ya está anulada con un contra-asiento de un trimestre cerrado, sin volver a contabilizar, no se borra
+    /// pero se puede marcar como eliminada, que la desenlaza del banco; después el aviso de eliminar dice que ya está eliminada.
+    /// </summary>
+    [Fact]
+    public async Task Anulada_con_contra_asiento_se_marca_como_eliminada_y_se_desenlaza()
+    {
+        await EmpresaAsync(trimestreActivo: 3);
+        var (f, _) = await FacturaAsync();
+        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
+        _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
+        var d = await Servicio().DeshacerAsync(await RecargarAsync(f.IdRegistro), _actor);
+        Assert.True(d.EsCorrecto, d.Error?.ToString());
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
+
+        var c = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Imposible, true), (c.Clase, c.Marcable));
+        Assert.Contains("marcarla como eliminada", c.QueHacer);
+
+        var m = await Facturas().MarcarDuplicadaAsync(f.IdRegistro);
+        Assert.True(m.EsCorrecto, m.Error?.ToString());
+        Assert.Contains("He quitado el movimiento 77", m.Valor);
+        Assert.Equal(0, await Contar("SELECT COUNT(*) FROM FacturasCompra WHERE LineaN43 = 77"));
+        Assert.True((await RecargarAsync(f.IdRegistro)).Duplicada);
+
+        var despues = await ComprobarAsync(f.IdRegistro);
+        Assert.Equal((ClaseEliminacion.Imposible, false), (despues.Clase, despues.Marcable));
+        Assert.Contains("ya está eliminada", despues.Motivo);
     }
 
     /// <summary>
