@@ -107,7 +107,7 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                     b.IdCuentaBancaria, ServicioImportacionN43.EstadoRevertido);
                 if (cuenta is not { Length: > 0 })
                 {
-                    r.Add(new BancoSalud(nombre, null, b.Activa, b.FechaSaldoBanco, b.SaldoBanco, null, 0m, false, await ExtractoCuadradoAsync(s, b.IdCuentaBancaria), ultimaLinea));
+                    r.Add(new BancoSalud(nombre, null, b.Activa, b.FechaSaldoBanco, b.SaldoBanco, null, 0m, false, await ExtractoCuadradoAsync(s, b.IdCuentaBancaria), ultimaLinea, b.EsVirtual));
                     continue;
                 }
                 var ultimoApunte = contexto.Ejercicios.Count == 0 ? null : await FechaAsync(s,
@@ -122,7 +122,7 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
                 decimal? alExtracto = null;
                 if (b.FechaSaldoBanco is DateTime f && contexto.Ejercicios.FirstOrDefault(x => x.Ejercicio == f.Year) is { } ef)
                     alExtracto = await SaldoAsync(s, ef.IdSociedadEjercicio, cuenta, f.Date);
-                r.Add(new BancoSalud(nombre, cuenta, b.Activa, b.FechaSaldoBanco, b.SaldoBanco, alExtracto, corte, apuntes > 0, await ExtractoCuadradoAsync(s, b.IdCuentaBancaria), ultimoMovimiento));
+                r.Add(new BancoSalud(nombre, cuenta, b.Activa, b.FechaSaldoBanco, b.SaldoBanco, alExtracto, corte, apuntes > 0, await ExtractoCuadradoAsync(s, b.IdCuentaBancaria), ultimoMovimiento, b.EsVirtual));
             }
             return r;
         }, c);

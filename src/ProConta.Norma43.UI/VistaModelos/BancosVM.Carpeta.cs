@@ -399,7 +399,8 @@ public sealed partial class BancosVM
         foreach (var f in filas.OrderByDescending(f => f.Hasta).ThenBy(f => f.EsHueco ? 0 : 1).ThenByDescending(f => f.Lote?.Id ?? 0)) Filas.Add(f);
         Fila = Filas.FirstOrDefault(f => seleccion is not null && f.Tipo == seleccion.Tipo && f.Lote?.Id == seleccion.Lote?.Id && f.Fichero?.Ruta == seleccion.Fichero?.Ruta &&
                 f.Desde == seleccion.Desde) ?? Filas.FirstOrDefault(f => f.Lote is not null && f.Lote.Id == _lote?.Id) ?? Filas.FirstOrDefault();
-        Meses = _barrido is null ? [] : CarpetaBancosN43.Cobertura(_barrido.Tramos, cuenta.Id, _contexto.Trabajo.Ejercicio, DateTime.Today)
+        // Una cuenta virtual (norma43/bancos 2026-12-23 19:12) no tiene un extracto por mes: sin tira de meses.
+        Meses = _barrido is null || cuenta.Datos.EsVirtual ? [] : CarpetaBancosN43.Cobertura(_barrido.Tramos, cuenta.Id, _contexto.Trabajo.Ejercicio, DateTime.Today)
             .Select((e, i) => new MesCoberturaVM(NombresMes[i], e, $"{NombresMes[i]} {_contexto.Trabajo.Ejercicio}: " + e switch
             {
                 CoberturaMesN43.Importado => "todo el mes importado",

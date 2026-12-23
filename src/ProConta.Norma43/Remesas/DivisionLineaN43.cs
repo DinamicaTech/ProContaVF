@@ -200,8 +200,9 @@ public sealed partial class ServicioRemesasN43
             return (existente.Id, existente.Nombre ?? cuenta);
         }
         var nombre = Recortar($"{banco.Nombre ?? l.NombreBanco} DIVISIONES", 100);
-        await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            idSociedad, null, entidad, banco.Oficina, cuenta, null, divisa, nombre, true);
+        // Nace virtual: no es una cuenta real del banco y no tiene extractos que importar (norma43/bancos 2026-12-23 19:12).
+        await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa, EsVirtual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            idSociedad, null, entidad, banco.Oficina, cuenta, null, divisa, nombre, true, true);
         var id = await s.UltimoIdAsync();
         await s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, IdIdentidadCuentaPuente, IdIdentidadSplit, IdIdentidadGastosDivisa, FechaDesde) " +
             "VALUES (?, ?, ?, ?, ?, ?)", id, identidad, null, null, null, new DateTime(2000, 1, 1));
