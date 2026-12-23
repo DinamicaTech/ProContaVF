@@ -1167,8 +1167,10 @@ public sealed class ContabilizacionComprasAccessTests : IDisposable
     {
         await EmpresaAsync(trimestreActivo: 3);
         var (f, _) = await FacturaAsync();
+        var exportada = await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false));
+        Assert.True(exportada.EsCorrecto, exportada.Error?.ToString());
+        // La buena se da de alta después: con la misma fecha y total, exportar la primera preguntaría si es una duplicada.
         var (buena, _) = await FacturaAsync(md5Letra: "b");
-        Assert.True((await Servicio().ExportarAsync(f, _actor, new OpcionesExportacion(EsProveedor: false))).EsCorrecto);
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE FacturasCompra SET LineaN43 = 77 WHERE IdRegistro = ?", f.IdRegistro));
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET TrimestreActivo = 4 WHERE IdSociedadEjercicio = 9001"));
         _reloj = new RelojFijo(new DateTime(2026, 10, 15, 9, 0, 0));
