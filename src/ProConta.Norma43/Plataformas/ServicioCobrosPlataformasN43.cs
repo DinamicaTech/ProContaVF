@@ -185,11 +185,15 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
         if (filas.Count == 0) return [];
         var pendientes = await CobrosFacturasN43.PendientesAsync(s, filas.Select(f => f.Id).ToList());
         var conTrozos = await ConTrozosAsync(s, filas.Select(f => f.Id).ToList());
+        var repartidas = await ComisionRepartidaAsync(s, filas.Select(f => f.Id).ToList());
         return filas.Where(f => pendientes.Contains(f.Id) && !conTrozos.Contains(f.Id)).Select(f =>
         {
             var p = porId[f.Origen];
-            var reserva = new ReservaFacturada(f.Id, f.Origen, f.Entrada, f.Salida ?? f.Entrada, f.Total, f.Comision);
-            return (reserva, new FacturaReservaPlataforma(f.Id, f.Numero, f.Titular, reserva.Entrada, reserva.Salida, f.Total, f.Comision,
+            // La comisión que de verdad descontó la plataforma, si ya se compensó en «Compensar comisiones» (sale de su factura de comisión);
+            // si no, la de la venta (Avaibook), que no cambia cuando la reserva se modifica después.
+            var comision = repartidas.TryGetValue(f.Id, out var repartida) ? repartida : f.Comision;
+            var reserva = new ReservaFacturada(f.Id, f.Origen, f.Entrada, f.Salida ?? f.Entrada, f.Total, comision);
+            return (reserva, new FacturaReservaPlataforma(f.Id, f.Numero, f.Titular, reserva.Entrada, reserva.Salida, f.Total, comision,
                 ReglasCobrosPlataformas.CobroEsperado(reserva, p.Plazos), p.Nombre));
         }).ToList();
     }
@@ -200,6 +204,21 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
         (ConsultaLineasN43.Limpio(f.Texto("Prefijo")) ?? "") + (ConsultaLineasN43.Limpio(f.Texto("NumeroFactura")) ?? ""),
         ConsultaLineasN43.Limpio(f.Texto("RazonSocial")) ?? ConsultaLineasN43.Limpio(f.Texto("Nombre")), f.Decimal("ImporteTotal"),
         f.Entero("IdOrigenVenta"), f.Fecha("FechaReferencia").Date, f.FechaNula("FechaFin")?.Date, f.DecimalNulo("Comision") ?? 0m);
+
+    /// <summary>
+    /// Comisión de cada factura de venta según el reparto de las facturas de comisión compensadas (RepartosComision, «Compensar comisiones»),
+    /// solo de las que tienen alguno.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<int, decimal>> ComisionRepartidaAsync(ISesionDatos s, IReadOnlyCollection<int> ids)
+    {
+        var r = new Dictionary<int, decimal>();
+        foreach (var bloque in ids.Distinct().Chunk(300))
+            foreach (var (id, importe) in await s.ConsultarAsync(
+                         $"SELECT IdFactura, SUM(Importe) AS Total FROM RepartosComision WHERE IdFactura IN ({ConsultaLineasN43.Lista(bloque)}) GROUP BY IdFactura",
+                         f => (f.Entero("IdFactura"), f.Decimal("Total"))))
+                r[id] = importe;
+        return r;
+    }
 
     private static async Task<IReadOnlySet<int>> ConTrozosAsync(ISesionDatos s, IReadOnlyCollection<int> ids)
     {
