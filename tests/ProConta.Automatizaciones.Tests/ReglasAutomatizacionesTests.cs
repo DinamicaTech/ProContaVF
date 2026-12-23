@@ -98,6 +98,19 @@ public sealed class ReglasAutomatizacionesTests
         Assert.Equal((@"C:\P\Agente\ProContaAgente.exe", "--bd \"C:\\d\\b.accdb\""), TareaWindows.Accion(xml));
     }
 
+    [Fact]
+    public void Una_tarea_que_no_existe_no_es_un_error()
+    {
+        // Las llamadas dinámicas a COM traducen «no existe» a FileNotFoundException, no a COMException: así falló la pantalla el 2026-12-23.
+        Assert.True(TareaWindows.NoExiste(new FileNotFoundException()));
+        Assert.True(TareaWindows.NoExiste(new DirectoryNotFoundException()));
+        Assert.True(TareaWindows.NoExiste(new System.Runtime.InteropServices.COMException("", unchecked((int)0x80070002))));
+        Assert.False(TareaWindows.NoExiste(new UnauthorizedAccessException()));
+        // Contra el Programador de tareas real, solo lectura: una tarea con un nombre que no existe.
+        var estado = TareaWindows.Consultar("ProContaVF Automatizaciones - Prueba - no existe " + Guid.NewGuid().ToString("N"), @"C:\P\Agente\ProContaAgente.exe", @"C:\d\b.accdb");
+        Assert.Equal(SituacionTarea.NoExiste, estado.Situacion);
+    }
+
     private static LineaHistorial Linea(ResultadoAutomatizacion r, EstadoPreparado? e = null) =>
         new(1, "T01", "PRUEBA", Ahora, Ahora, "Agente", r, "texto", [], r == ResultadoAutomatizacion.Fallo ? new("falló", "porque", "haz esto") : null,
             null, 1, null, null, e, null, null, null, null);
