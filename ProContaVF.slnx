@@ -33,6 +33,8 @@
     <Project Path="src/ProConta.Nominas.UI/ProConta.Nominas.UI.csproj" />
     <Project Path="src/ProConta.Nucleo/ProConta.Nucleo.csproj" />
     <Project Path="src/ProConta.Activos/ProConta.Activos.csproj" />
+    <Project Path="src/ProConta.Agente/ProConta.Agente.csproj" />
+    <Project Path="src/ProConta.Automatizaciones/ProConta.Automatizaciones.csproj" />
     <Project Path="src/ProConta.Activos.UI/ProConta.Activos.UI.csproj" />
     <Project Path="src/ProConta.Organizacion/ProConta.Organizacion.csproj" />
     <Project Path="src/ProConta.Plataforma.Configuracion/ProConta.Plataforma.Configuracion.csproj" />
@@ -46,6 +48,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ProConta.Activos.Tests/ProConta.Activos.Tests.csproj" />
+    <Project Path="tests/ProConta.Automatizaciones.Tests/ProConta.Automatizaciones.Tests.csproj" />
     <Project Path="tests/ProConta.Compras.Tests/ProConta.Compras.Tests.csproj" />
     <Project Path="tests/ProConta.Compras.UI.Tests/ProConta.Compras.UI.Tests.csproj" />
     <Project Path="tests/ProConta.Conector.Tests/ProConta.Conector.Tests.csproj" />

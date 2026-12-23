@@ -18,6 +18,7 @@ No construye nada propio: usa el script de instalación de plataforma/entrega, e
 - 2026-11-24 13:05 · Origen de la importación: ContaSol 0022018…0022026 (los 0032018/0032021 eran copias corregidas de un ensayo y el propietario los borró; la corrección de la 4770000 se hizo de nuevo en los originales) y el ERP `ProcontaEstructurav2.accdb`, con los maestros saneados por el propietario: no se arrastran clientes ni conceptos históricos que ya no son de la actividad, así que las ventas y líneas antiguas que los usaban quedan sin cliente o sin concepto (aceptado por el propietario 2026-11-24 12:52).
 - 2026-11-24 13:05 · La migración 20261117_2035_ACTIVO_LINEAS_VENTA (esquema 71) se aplica en la BD vacía, antes de cargar el ERP, y después el diagnóstico la da por parcial («MigracionParcial»). En producción se rellenó a mano con `RellenoActivoLineas.AplicarAsync` (1.706 líneas de factura y 25 de programada), tras copiar la BD en `datos\implantacion`. Pendiente para una BD nueva: que la migración del ERP haga ese relleno al terminar (implantacion/migracion-erp).
 - 2026-12-13 12:55 · Arranque cerrado con el propietario: los pasos A–I están hechos o cumplidos con el uso diario desde el 25/11; el nodo pasa a estable y lo que queda (paso J, ejercicio 2027, cierre de 2025, 4724001 → 4724021, 349 presentados fuera y las mejoras de activos financieros) sigue como tareas posteriores en el plan.
+- 2026-12-21 12:22 · Paso J: los dos puntos del 180 no aplican en 2026, porque la sociedad no paga alquileres con retención (implantacion/proceso-de-paso-a-produccion/datos-modelo-180 2026-12-21 12:22).
 
 ## Plan
 Cada paso se marca con la fecha en que se hace y cómo se comprobó.
@@ -87,26 +88,26 @@ Pasado a seis borradores el 2026-12-17 (propietario): `datos-comunes-modelos` (t
 Lista del hilo de modelos tributarios (pantalla fusionada en la PR #123, esquema 73). Va después del arranque, antes de presentar cada modelo: el 390 y los informativos 190, 180 y 347 en enero de 2027, el 202 en abril y el 200 en julio. Todo se rellena en Configuración › Parámetros y tablas (salvo donde se indica). Si falta un dato obligatorio, el modelo no se genera y dice qué ficha completar.
 
 *Para todos los modelos*
-- [ ] Empresas: teléfono y CNAE.
+- [x] Empresas: teléfono y CNAE (hecho 2026-12-21, ver datos-comunes-modelos).
 
 *390*
-- [ ] Actividades: clave del 390, epígrafe IAE y CNAE de cada actividad. En 2025 la gestoría declaró A01 (epígrafe 8612, locales) y A03 (epígrafe 845). Revisarlo cuando la actividad General esté bien migrada.
-- [ ] Cargos de la empresa: representante legal, con fecha del poder y notaría.
+- [x] Actividades: clave del 390, epígrafe IAE y CNAE de cada actividad. En 2025 la gestoría declaró A01 (epígrafe 8612, locales) y A03 (epígrafe 845). Revisarlo cuando la actividad General esté bien migrada. (Ya estaban; epígrafes corregidos sin punto a 8611 y 8612; datos-modelo-390.)
+- [x] Cargos de la empresa: representante legal, con fecha del poder y notaría. (Ya estaba; notaría corregida a J V LANZAROT; datos-modelo-390.)
 
 *190*
-- [ ] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
-- [ ] Familiares de los empleados (190): sus hijos y ascendientes.
-- [ ] El administrador: marcado con el rol Empleado en su ficha de tercero, con su subclave (la gestoría usa la 04).
-- [ ] Código postal de todos los perceptores. Si falta, sale la provincia «00».
-- [ ] Corregir los NIF de profesionales que no son españoles válidos (hay uno sin letra).
+- [x] Modelos tributarios › Empleados (190), por cada empleado (clave A): año de nacimiento, situación familiar (y NIF del cónyuge si es la situación 2), discapacidad, contrato y movilidad geográfica.
+- [x] Familiares de los empleados (190): sus hijos y ascendientes.
+- [x] El administrador: marcado con el rol Empleado en su ficha de tercero, con su subclave (la gestoría usa la 04).
+- [x] Código postal de todos los perceptores. Si falta, sale la provincia «00».
+- [x] Corregir los NIF de profesionales que no son españoles válidos (hay uno sin letra).
 
 *180*
-- [ ] Cada factura de alquiler con retención lleva el centro de coste del inmueble.
-- [ ] El inmueble alquilado está dado de alta en Activos (como ajeno si no es de la empresa), con su situación, referencia catastral y dirección (Activos › Inmuebles para los modelos).
+- [x] Cada factura de alquiler con retención lleva el centro de coste del inmueble. — 2026-12-21: no aplica en 2026, la sociedad no paga alquileres con retención (datos-modelo-180).
+- [x] El inmueble alquilado está dado de alta en Activos (como ajeno si no es de la empresa), con su situación, referencia catastral y dirección (Activos › Inmuebles para los modelos). — 2026-12-21: no aplica en 2026 (datos-modelo-180).
 
 *347*
-- [ ] Situación, referencia catastral y dirección de cada local: Palafox 8, Montflorit local y Eramprunya local.
-- [ ] Revisar los 37 terceros sin NIF español, por si alguno lo es.
+- [x] Situación, referencia catastral y dirección de cada local: Palafox 8, Montflorit local y Eramprunya local (ya estaban; datos-modelo-347).
+- [x] Revisar los 37 terceros sin NIF español, por si alguno lo es (en 2026 solo uno pasa del umbral y es un pasaporte; además se completó el código postal de 15 declarados; datos-modelo-347).
 
 *202*
 - [ ] Empresas: CNAE.

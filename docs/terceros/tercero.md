@@ -43,6 +43,7 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-16 17:07 · La corrección del esquema 123 también pone en las facturas de venta de 2026 y en su libro de IVA el NIF de la ficha del cliente cuando tenían el de otro (propietario 2026-12-16 17:07), y deduce la zona fiscal de los terceros que con la letra pasan a tener un NIF español: sin ella, la migración de la zona fiscal (20261209_0940_ZONA_FISCAL) se veía a medias y el programa no abría la BD.
 - 2026-12-16 17:50 · Certificados para terceros (contabilidad/modelos-tributarios/certificados) en eliminar y fusionar (propietario 2026-12-16 17:41, «Ok a todo. Q1 a»), pendiente de validar: CertificadosTerceros.IdTercero entra en `BajasFusionesTerceros.Referencias`. Un certificado generado impide eliminar la ficha («Tiene 1 certificado generado… en Contabilidad › Certificados, que se han emitido con sus datos»), porque es un documento fiscal emitido a ella. Al fusionar, los certificados de la repetida pasan a la buena y conservan el NIF y el nombre con que se generaron, como las facturas emitidas. Corrige la prueba de referencias que fallaba en main desde el esquema 120.
 - 2026-12-16 18:08 · Validado por el propietario: certificados al eliminar y fusionar terceros (decisión del 2026-12-16 17:50, PR #409).
+- 2026-12-22 10:30 · Textos clave de compras (TextosClaveCompra.IdProveedor, compras/pantallas 2026-12-22 10:30): eliminar un proveedor borra sus textos clave; fusionarlo los pasa a la ficha que queda y, si ya tiene el mismo texto en la misma empresa, se queda el suyo.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-01, 02, 06: identidad, tipos de persona, domicilios
@@ -66,3 +67,4 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.
+- 2026-12-22 10:30 · Derived from compras/pantallas: eliminar y fusionar tratan los textos clave de compras del proveedor.

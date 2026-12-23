@@ -8,10 +8,13 @@ internal static class LectorEsquemaAccess
 {
     public static EsquemaFisico Leer(OleDbConnection conexion, OleDbTransaction? transaccion)
     {
-        var tablas = conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, null)!;
-        var columnas = conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Columns, null)!;
-        var indices = conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Indexes, null)!;
-        var ajenas = conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Foreign_Keys, null)!;
+        // Una tabla vinculada a un fichero que este equipo no alcanza (p. ej. C:\… de otro puesto) hace fallar los conjuntos de esquema
+        // pedidos de una vez (plataforma/configuracion/raices-documentos 2026-12-21): entonces se piden tabla a tabla y se salta la rota.
+        var tablas = Tablas(conexion);
+        var nombres = tablas.Rows.Cast<DataRow>().Select(t => t["TABLE_NAME"].ToString()!).ToList();
+        var columnas = PorTabla(conexion, OleDbSchemaGuid.Columns, nombres, n => [null, null, n, null]);
+        var indices = PorTabla(conexion, OleDbSchemaGuid.Indexes, nombres, n => [null, null, null, null, n]);
+        var ajenas = PorTabla(conexion, OleDbSchemaGuid.Foreign_Keys, nombres, n => [null, null, null, null, null, n]);
 
         var resultado = new List<TablaFisica>();
         foreach (DataRow t in tablas.Rows)
@@ -69,6 +72,37 @@ internal static class LectorEsquemaAccess
         }
 
         return new EsquemaFisico(resultado.OrderBy(t => t.Nombre, StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    private static DataTable Tablas(OleDbConnection conexion)
+    {
+        try { return conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, null)!; }
+        catch (OleDbException)
+        {
+            var locales = conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, [null, null, null, "TABLE"])!;
+            try { locales.Merge(conexion.GetOleDbSchemaTable(OleDbSchemaGuid.Tables, [null, null, null, "LINK"])!); }
+            catch (OleDbException) { } // los vínculos no se pueden enumerar: solo se leen las tablas propias
+            return locales;
+        }
+    }
+
+    private static DataTable PorTabla(OleDbConnection conexion, Guid conjunto, IReadOnlyList<string> tablas, Func<string, object?[]> restriccion)
+    {
+        try { return conexion.GetOleDbSchemaTable(conjunto, null)!; }
+        catch (OleDbException)
+        {
+            DataTable? todo = null;
+            foreach (var t in tablas)
+            {
+                try
+                {
+                    var parte = conexion.GetOleDbSchemaTable(conjunto, restriccion(t))!;
+                    if (todo is null) todo = parte; else todo.Merge(parte);
+                }
+                catch (OleDbException) { } // tabla vinculada rota: queda sin columnas, índices ni relaciones
+            }
+            return todo ?? conexion.GetOleDbSchemaTable(conjunto, restriccion("\u0001"))!;
+        }
     }
 
     private static HashSet<string> Autonumericos(OleDbConnection conexion, OleDbTransaction? transaccion, string tabla)

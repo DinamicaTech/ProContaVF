@@ -187,10 +187,10 @@
                    ToolTip="Importe del movimiento, sin signo (cargos y abonos). Sin decimales busca por la parte entera (100 encuentra de 100,00 a 100,99); con decimales, con un margen de ±0,50 € (100,30 encuentra de 99,80 a 100,80)" />
           <TextBlock Text="Desde" Style="{StaticResource Etiqueta.Filtro}" />
           <TextBox Width="100" Margin="0,0,10,0" Text="{Binding DesdeTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Desde"
-                   ToolTip="Fecha de operación desde (dd/mm/aaaa); se aplica al salir del campo" />
+                   ToolTip="Fecha de operación desde (día/mes/año); se aplica al salir del campo" />
           <TextBlock Text="Hasta" Style="{StaticResource Etiqueta.Filtro}" />
           <TextBox Width="100" Margin="0,0,10,0" Text="{Binding HastaTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Mono}" AutomationProperties.Name="Hasta"
-                   ToolTip="Fecha de operación hasta (dd/mm/aaaa); se aplica al salir del campo" />
+                   ToolTip="Fecha de operación hasta (día/mes/año); se aplica al salir del campo" />
           <CheckBox Content="Ver recargas de PayPal" IsChecked="{Binding VerTraspasosPayPal}" VerticalAlignment="Center" Margin="0,0,10,0"
                     Visibility="{Binding HayTraspasosPayPal, Converter={StaticResource Visible}}" AutomationProperties.Name="Ver recargas de PayPal"
                     ToolTip="Enseña también las recargas desde el banco y las retiradas al banco del extracto de PayPal. Se ocultan porque son la otra cara del cargo o abono de PayPal del banco: se contabilizan solas al contabilizar esa línea o el pago en PayPal" />

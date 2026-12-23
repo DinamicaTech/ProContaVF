@@ -17,6 +17,28 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
     public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
         ServicioMensajes.MostrarErrores(ventana(), titulo, errores, explicacion, opciones);
 
+    /// <summary>Dueño de un diálogo: la ventana activa si hay otra modal abierta (la lista «Textos clave de …»); si no, la de ProContaVF.</summary>
+    private Window? Dueno() => System.Windows.Interop.ComponentDispatcher.IsThreadModal
+        ? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? ventana()
+        : ventana();
+
+    /// <summary>
+    /// Muestra un diálogo sin bloquear ProContaVF (compras/pantallas 2026-12-23 08:15): flota sobre su dueño, se pone delante con lo que recibe del
+    /// PDF y la tarea termina al cerrarlo. Si ya hay una ventana modal abierta, el visor del PDF no se puede usar: se abre modal, como antes.
+    /// </summary>
+    private static VentanaFlotante Mostrar(DialogoProConta dialogo, Action<string> recibir)
+    {
+        if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) return VentanaFlotante.Terminada(dialogo.ShowDialog() == true);
+        var cerrada = dialogo.MostrarFlotante();
+        return new VentanaFlotante(cerrada, t =>
+        {
+            if (cerrada.IsCompleted) return;
+            if (dialogo.WindowState == WindowState.Minimized) dialogo.WindowState = WindowState.Normal;
+            dialogo.Activate();
+            if (!string.IsNullOrWhiteSpace(t)) recibir(t);
+        }, () => { if (!cerrada.IsCompleted) dialogo.Terminar(false); });
+    }
+
     public void Abrir(string ruta)
     {
         try
@@ -166,41 +188,199 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         return dialogo.ShowDialog() == true ? nombre.Text.Trim() : null;
     }
 
-    public bool PedirTextoClave(string? cuenta, string? centro, Func<string, bool, bool, Task<string?>> guardar, string? textoInicial = null, string? soloCampo = null)
+    public VentanaFlotante PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar,
+        string? textoInicial = null, string? soloCampo = null)
     {
-        var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = ventana(), Width = 560 };
+        var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = Dueno(), Width = 560 };
         var texto = new TextBox { Text = (textoInicial ?? "").Trim(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudMaxima,
-            ToolTip = "Palabra o frase del PDF (o de su carpeta) que identifica el gasto; no distingue mayúsculas ni acentos" };
-        var conCuenta = new CheckBox { Content = $"Asignar la cuenta de gasto {cuenta}", IsChecked = cuenta is not null && soloCampo is null or "cuenta", IsEnabled = cuenta is not null, Margin = new Thickness(0, 12, 0, 0),
-            Visibility = cuenta is null ? Visibility.Collapsed : Visibility.Visible };
-        var conCentro = new CheckBox { Content = $"Asignar el centro de coste {centro}", IsChecked = centro is not null && soloCampo is null or "centro", IsEnabled = centro is not null, Margin = new Thickness(0, 6, 0, 0),
-            Visibility = centro is null ? Visibility.Collapsed : Visibility.Visible };
+            ToolTip = "Palabra o frase del PDF (o de su ruta) que identifica el gasto en las facturas de este proveedor; no distingue mayúsculas ni acentos. " +
+                      "Con esta ventana abierta, lo que selecciones en el PDF o en su ruta se escribe aquí" };
+        CheckBox Casilla(string contenido, string? valor, string campo, double arriba) => new()
+        {
+            Content = contenido, IsChecked = valor is not null && soloCampo is null || soloCampo == campo, IsEnabled = valor is not null, Margin = new Thickness(0, arriba, 0, 0),
+            Visibility = valor is null ? Visibility.Collapsed : Visibility.Visible,
+        };
+        var conCuenta = Casilla($"Asignar la cuenta de gasto {cuenta}", cuenta, "cuenta", 12);
+        conCuenta.ToolTip = "Las facturas del proveedor con este texto tomarán esta cuenta de gasto";
+        var conCentro = Casilla($"Asignar el centro de coste {centro}", centro, "centro", 6);
+        conCentro.ToolTip = "Las facturas del proveedor con este texto tomarán este centro de coste";
+        var conAbreviado = Casilla($"Asignar el concepto abreviado «{abreviado}»", abreviado, "abreviado", 6);
+        conAbreviado.ToolTip = "Las facturas del proveedor con este texto tomarán este concepto abreviado, el que va en los apuntes";
         var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
-            Text = "Al leer un PDF, si este texto aparece en su contenido o en su ruta, la factura toma lo que marques. Si coinciden varios textos, gana el más largo. No cambia esta factura.",
+            Text = $"Al leer un PDF de {proveedor}, si este texto aparece en su contenido o en su ruta, la factura toma lo que marques, también al volver a reconocerla (Ctrl+R). " +
+                   "Solo vale para este proveedor. Si coinciden varios textos, gana el más largo. No cambia esta factura.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
         });
         panel.Children.Add(new TextBlock { Text = "Texto clave *", Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 0, 0, 4) });
         panel.Children.Add(texto);
         panel.Children.Add(conCuenta);
         panel.Children.Add(conCentro);
+        panel.Children.Add(conAbreviado);
         panel.Children.Add(error);
         dialogo.Content = panel;
         var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
-            ToolTip = "Guarda el texto clave en la empresa" };
+            ToolTip = "Guarda el texto clave para este proveedor" };
         dialogo.BotonGuardar = aceptar;
         var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No guarda nada" };
         void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
         aceptar.Click += async (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(texto.Text)) { Error("Escribe el texto clave."); texto.Focus(); return; }
-            if (conCuenta.IsChecked != true && conCentro.IsChecked != true) { Error("Marca la cuenta de gasto, el centro de coste o los dos."); return; }
+            if (conCuenta.IsChecked != true && conCentro.IsChecked != true && conAbreviado.IsChecked != true)
+            { Error("Marca qué asigna el texto clave: la cuenta de gasto, el centro de coste, el concepto abreviado o varios."); return; }
             aceptar.IsEnabled = false;
             try
             {
-                var fallo = await guardar(texto.Text.Trim(), conCuenta.IsChecked == true, conCentro.IsChecked == true);
+                var fallo = await guardar(texto.Text.Trim(), conCuenta.IsChecked == true, conCentro.IsChecked == true, conAbreviado.IsChecked == true);
+                if (fallo is null) dialogo.Terminar(true);
+                else Error(fallo);
+            }
+            finally
+            {
+                aceptar.IsEnabled = true;
+            }
+        };
+        cancelar.Click += (_, _) => dialogo.Terminar(false);
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        dialogo.Loaded += (_, _) => texto.Focus();
+        return Mostrar(dialogo, t =>
+        {
+            texto.Text = t.Trim();
+            texto.Focus();
+            texto.CaretIndex = texto.Text.Length;
+        });
+    }
+
+    public void VerTextosClaveProveedor(string proveedor, Func<Task<List<(ProConta.Compras.Facturas.TextoClaveCompra Texto, bool Coincide)>>> cargar,
+        Func<ProConta.Compras.Facturas.TextoClaveCompra, bool> cambiar, Func<ProConta.Compras.Facturas.TextoClaveCompra, Task<string?>> eliminar, Func<Task> nuevo)
+    {
+        var dialogo = new DialogoProConta { Title = $"Textos clave de {proveedor}", Owner = ventana(), Width = 760 };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Si uno de estos textos aparece en el contenido o en la ruta de un PDF de este proveedor, la factura toma lo que asigna. " +
+                   "En negrita, los que coinciden con el PDF de esta factura. Doble clic cambia uno; el menú contextual también lo elimina.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12)
+        });
+        var vacio = new TextBlock { Text = "Este proveedor no tiene textos clave. Añade uno con «Nuevo…».", Style = (Style)dialogo.FindResource("Texto.Apagado"), Visibility = Visibility.Collapsed };
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var vista = new GridView();
+        GridViewColumn Columna(string titulo, string propiedad, double ancho) => new() { Header = titulo, Width = ancho, DisplayMemberBinding = new System.Windows.Data.Binding(propiedad) };
+        vista.Columns.Add(Columna("Texto clave", nameof(FilaTextoClave.Texto), 240));
+        vista.Columns.Add(Columna("Cuenta", nameof(FilaTextoClave.Cuenta), 80));
+        vista.Columns.Add(Columna("Centro de coste", nameof(FilaTextoClave.Centro), 180));
+        vista.Columns.Add(Columna("Abreviado", nameof(FilaTextoClave.Abreviado), 200));
+        var lista = new ListView { View = vista, MaxHeight = 360, SelectionMode = SelectionMode.Single, ToolTip = "Textos clave del proveedor; doble clic para cambiar uno" };
+        var estiloFila = new Style(typeof(ListViewItem), (Style?)dialogo.TryFindResource(typeof(ListViewItem)));
+        var coincide = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(FilaTextoClave.Coincide)), Value = true };
+        coincide.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        estiloFila.Triggers.Add(coincide);
+        lista.ItemContainerStyle = estiloFila;
+        void Error(string? mensaje) { error.Text = mensaje ?? ""; error.Visibility = mensaje is null ? Visibility.Collapsed : Visibility.Visible; }
+        async Task RecargarAsync()
+        {
+            try
+            {
+                var filas = (await cargar()).Select(x => new FilaTextoClave(x.Texto, x.Coincide)).ToList();
+                lista.ItemsSource = filas;
+                lista.Visibility = filas.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+                vacio.Visibility = filas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Error("No he podido leer los textos clave del proveedor. Cierra esta ventana y vuelve a abrirla; también están en Parámetros y tablas › Catálogos › Textos clave de compras.");
+            }
+        }
+        async Task CambiarAsync()
+        {
+            if (lista.SelectedItem is not FilaTextoClave fila) return;
+            Error(null);
+            if (cambiar(fila.Origen)) await RecargarAsync();
+        }
+        async Task EliminarAsync()
+        {
+            if (lista.SelectedItem is not FilaTextoClave fila) return;
+            Error(null);
+            if (Preguntar("Eliminar texto clave", $"¿Elimino el texto clave «{fila.Texto}» de {proveedor}? Las facturas ya leídas no cambian.", null,
+                    new OpcionMensaje("Eliminar", "Borra el texto clave"), new OpcionMensaje("Cancelar", "No borra nada", Cancelar: true)) != 0) return;
+            if (await eliminar(fila.Origen) is { } fallo) Error(fallo);
+            await RecargarAsync();
+        }
+        lista.MouseDoubleClick += async (_, _) => await CambiarAsync();
+        var opcionCambiar = new MenuItem { Header = "Cambiar…", ToolTip = "Cambia el texto y lo que asigna" };
+        opcionCambiar.Click += async (_, _) => await CambiarAsync();
+        var opcionEliminar = new MenuItem { Header = "Eliminar", ToolTip = "Borra el texto clave del proveedor" };
+        opcionEliminar.Click += async (_, _) => await EliminarAsync();
+        lista.ContextMenu = new ContextMenu { Items = { opcionCambiar, opcionEliminar } };
+        panel.Children.Add(lista);
+        panel.Children.Add(vacio);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var botonNuevo = new Button { Content = "Nuevo…", ToolTip = "Añade un texto clave a este proveedor con la cuenta, el centro y el abreviado que tiene ahora la ficha" };
+        botonNuevo.Click += async (_, _) => { Error(null); await nuevo(); await RecargarAsync(); };
+        var cerrar = new Button { Content = "Cerrar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true, IsCancel = true, ToolTip = "Cierra la lista" };
+        cerrar.Click += (_, _) => dialogo.DialogResult = true;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { botonNuevo, cerrar } };
+        dialogo.Loaded += async (_, _) => await RecargarAsync();
+        dialogo.ShowDialog();
+    }
+
+    /// <summary>Fila de la ventana «Textos clave de …».</summary>
+    private sealed record FilaTextoClave(ProConta.Compras.Facturas.TextoClaveCompra Origen, bool Coincide)
+    {
+        public string Texto => Origen.Texto;
+        public string Cuenta => Origen.Cuenta ?? "";
+        public string Centro => Origen.NombreCentro ?? "";
+        public string Abreviado => Origen.ConceptoAbreviado ?? "";
+    }
+
+    public bool EditarTextoClave(string proveedor, ProConta.Compras.Facturas.TextoClaveCompra texto, IReadOnlyList<(int Id, string Texto)> centros,
+        Func<string, string?, int?, string?, Task<string?>> guardar)
+    {
+        var dialogo = new DialogoProConta { Title = "Cambiar texto clave", Owner = ventana(), Width = 560 };
+        var cajaTexto = new TextBox { Text = texto.Texto, Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudMaxima,
+            ToolTip = "Palabra o frase que se busca en el contenido y la ruta de los PDF de este proveedor; no distingue mayúsculas ni acentos" };
+        var cajaCuenta = new TextBox { Text = texto.Cuenta ?? "", Width = 110, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = 10, Style = (Style)dialogo.FindResource("Campo.Mono"),
+            ToolTip = "Código de la subcuenta de gasto que asigna (por ejemplo 6230002); vacío, no asigna cuenta" };
+        var opciones = new List<KeyValuePair<int?, string>> { new(null, "Sin centro de coste") };
+        opciones.AddRange(centros.Select(c => new KeyValuePair<int?, string>(c.Id, c.Texto)));
+        // Un centro que ya no está activo se sigue viendo, para no quitarlo sin querer.
+        if (texto.IdCentroCoste is int actual && centros.All(c => c.Id != actual)) opciones.Add(new(actual, $"{texto.NombreCentro} (inactivo)"));
+        var comboCentro = new ComboBox { ItemsSource = opciones, DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = texto.IdCentroCoste, Width = 420,
+            HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Centro de coste que asigna; «Sin centro de coste», no asigna centro" };
+        if (texto.IdCentroCoste is null) comboCentro.SelectedIndex = 0;
+        var cajaAbreviado = new TextBox { Text = texto.ConceptoAbreviado ?? "", Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudAbreviado,
+            ToolTip = "Concepto abreviado que asigna, el que va en los apuntes; vacío, no asigna abreviado" };
+        var error = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = $"Texto clave de {proveedor}: solo se busca en sus facturas. Las facturas ya leídas no cambian hasta volver a reconocerlas (Ctrl+R).",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+        void Campo(string etiqueta, FrameworkElement control)
+        {
+            panel.Children.Add(new TextBlock { Text = etiqueta, Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, panel.Children.Count > 1 ? 10 : 0, 0, 4) });
+            panel.Children.Add(control);
+        }
+        Campo("Texto clave *", cajaTexto);
+        Campo("Cuenta de gasto", cajaCuenta);
+        Campo("Centro de coste", comboCentro);
+        Campo("Concepto abreviado", cajaAbreviado);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        var aceptar = new Button { Content = "Guardar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true, ToolTip = "Guarda los cambios del texto clave" };
+        dialogo.BotonGuardar = aceptar;
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No cambia nada" };
+        void Error(string mensaje) { error.Text = mensaje; error.Visibility = Visibility.Visible; }
+        aceptar.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(cajaTexto.Text)) { Error("Escribe el texto clave."); cajaTexto.Focus(); return; }
+            aceptar.IsEnabled = false;
+            try
+            {
+                string? Vacio(string t) => string.IsNullOrWhiteSpace(t) ? null : t.Trim();
+                var fallo = await guardar(cajaTexto.Text.Trim(), Vacio(cajaCuenta.Text), comboCentro.SelectedValue as int?, Vacio(cajaAbreviado.Text));
                 if (fallo is null) dialogo.DialogResult = true;
                 else Error(fallo);
             }
@@ -211,7 +391,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         };
         cancelar.Click += (_, _) => dialogo.DialogResult = false;
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
-        dialogo.Loaded += (_, _) => texto.Focus();
+        dialogo.Loaded += (_, _) => { cajaTexto.Focus(); cajaTexto.SelectAll(); };
         return dialogo.ShowDialog() == true;
     }
 
@@ -255,7 +435,25 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
     public bool PedirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
         Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null)
     {
-        var dialogo = new DialogoProConta { Title = "Dar de alta el proveedor", Owner = ventana(), Width = 600 };
+        var (dialogo, _) = DialogoDatosProveedor(propuesta, motivo, urlEInforma, guardar, textoCuenta, flotante: false);
+        return dialogo.ShowDialog() == true;
+    }
+
+    public VentanaFlotante AbrirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
+        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null)
+    {
+        var (dialogo, recibir) = DialogoDatosProveedor(propuesta, motivo, urlEInforma, guardar, textoCuenta, flotante: true);
+        return Mostrar(dialogo, recibir);
+    }
+
+    /// <summary>
+    /// Formulario del alta de proveedor y lo que hace con un texto seleccionado en el PDF o en su ruta (solo flotante): lo escribe en el último
+    /// campo de texto que tuvo el cursor (de entrada, la razón social).
+    /// </summary>
+    private (DialogoProConta Dialogo, Action<string> Recibir) DialogoDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo,
+        string? urlEInforma, Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta, bool flotante)
+    {
+        var dialogo = new DialogoProConta { Title = "Dar de alta el proveedor", Owner = Dueno(), Width = 600 };
         TextBox Campo(string texto, int max, string ayuda) => new() { Text = texto, MaxLength = max, HorizontalAlignment = HorizontalAlignment.Stretch, ToolTip = ayuda };
         var nif = Campo(propuesta.Nif, 20, "NIF de la factura; un NIF extranjero lleva delante el código del país (FR…, DE…)");
         var razon = Campo(propuesta.RazonSocial, 150, "Tal como figura en la factura o en el registro mercantil");
@@ -355,7 +553,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
             {
                 var fallo = await guardar(new ProConta.Compras.Proveedores.DatosAltaProveedor(nif.Text.Trim(), razon.Text.Trim(), comercial.Text, direccion.Text, telefono.Text, email.Text,
                     codigoPostal.Text, zona));
-                if (fallo is null) dialogo.DialogResult = true;
+                if (fallo is null) dialogo.Terminar(true);
                 else Error(fallo);
             }
             finally
@@ -363,10 +561,25 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
                 aceptar.IsEnabled = true;
             }
         };
-        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        cancelar.Click += (_, _) => dialogo.Terminar(false);
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         dialogo.Loaded += (_, _) => (string.IsNullOrWhiteSpace(razon.Text) ? razon : (UIElement)aceptar).Focus();
-        return dialogo.ShowDialog() == true;
+        // Flotante: lo seleccionado en el PDF o en su ruta va al último campo de texto con el cursor (compras/pantallas 2026-12-23 08:15).
+        var destino = razon;
+        foreach (var campo in new[] { nif, razon, comercial, direccion, codigoPostal, telefono, email })
+        {
+            campo.GotKeyboardFocus += (_, _) => destino = campo;
+            if (flotante) campo.ToolTip = $"{campo.ToolTip}. Con el cursor aquí, lo que selecciones en el PDF o en su ruta se escribe en este campo";
+        }
+        void Recibir(string t)
+        {
+            var valor = ReferenceEquals(destino, nif) ? new string(t.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant() : t.Trim();
+            if (valor.Length > destino.MaxLength && destino.MaxLength > 0) valor = valor[..destino.MaxLength];
+            destino.Text = valor;
+            destino.Focus();
+            destino.CaretIndex = destino.Text.Length;
+        }
+        return (dialogo, Recibir);
     }
 
     public string? PedirMotivoAjuste(string explicacion)
@@ -634,7 +847,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
             Grid.SetColumn(c, col);
             fila2.Children.Add(c);
         }
-        Columna(0, "Fecha de compra", nameof(a.FechaCompra), "La de la factura (dd/mm/aaaa): desde ella se amortiza");
+        Columna(0, "Fecha de compra", nameof(a.FechaCompra), "La de la factura (día/mes/año): desde ella se amortiza");
         Columna(2, "Coste", nameof(a.Coste), "La base de la factura: el precio sin el IVA deducible");
         Columna(4, "% anual", nameof(a.PorcentajeAnual), "Amortización lineal al año: 25 % equipos informáticos, 10 % mobiliario (tabla simplificada)");
         nuevo.Children.Add(fila2);

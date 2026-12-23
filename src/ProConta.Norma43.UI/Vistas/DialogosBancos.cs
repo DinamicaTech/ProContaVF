@@ -309,7 +309,7 @@ public sealed class DialogosBancos(Func<Window?> ventana) : IDialogosBancos
         var buscar = new TextBox
         {
             Width = 280, Style = (Style)d.FindResource("Campo"),
-            ToolTip = "Filtra por contraparte, correo, artículo, evento, importe, fecha (dd/mm/aaaa) o referencia; varias palabras deben estar todas",
+            ToolTip = "Filtra por contraparte, correo, artículo, evento, importe, fecha (día/mes/año) o referencia; varias palabras deben estar todas",
         };
         buscar.SetBinding(TextBox.TextProperty, new Binding(nameof(MovimientosPayPalVM.TextoFiltro)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         filtros.Children.Add(buscar);

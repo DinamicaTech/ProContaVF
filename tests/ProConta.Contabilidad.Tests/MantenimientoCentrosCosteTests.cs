@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Contabilidad.Cuentas;
 using ProConta.Nucleo.Contexto;
@@ -241,7 +241,13 @@ public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
         Assert.True((await LeerAsync())["Banco Norte"].EstaActivo); // no ha cambiado nada
 
         // Con el activo de baja ya se puede; la subcuenta y el texto clave de compras que proponían 431 pasan a proponer 44.
-        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, Texto, IdCentroCoste) VALUES ('T01', 'DEPOSITO SINTETICO', ?)", ids["431"]));
+        await _copia.Bd().EjecutarAsync(async s =>
+        {
+            // Cada texto clave es de un proveedor (compras/pantallas 2026-12-22).
+            await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo) VALUES (?, ?)", "Proveedor sintético", true);
+            await s.EjecutarAsync("INSERT INTO Proveedores (IdTercero, Activo) VALUES (?, ?)", await s.UltimoIdAsync(), true);
+            return await s.EjecutarAsync("INSERT INTO TextosClaveCompra (IdSociedad, IdProveedor, Texto, IdCentroCoste) VALUES ('T01', ?, 'DEPOSITO SINTETICO', ?)", await s.UltimoIdAsync(), ids["431"]);
+        });
         await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("UPDATE Activos SET FechaBaja = ? WHERE IdActivo = ?", new DateTime(2025, 12, 31), activo));
         var cuentas = new CatalogoCuentasAccess(_copia.Bd());
         var sub = await cuentas.AltaAsync(_c2026, new AltaCuenta("5720001", "Banco sintético"));

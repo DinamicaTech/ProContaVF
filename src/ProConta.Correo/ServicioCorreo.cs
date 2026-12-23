@@ -571,13 +571,10 @@ public sealed class ServicioCorreo
 
     /// <summary>
     /// Carpeta de documentos de la empresa: Sociedades.RutaDocumentos tal cual si es una ruta completa; si es relativa, dentro de
-    /// la carpeta que contiene la BD (como en compras/reconocimiento 2026-11-05 11:24).
+    /// la carpeta que contiene la BD (como en compras/reconocimiento 2026-11-05 11:24). Tal como la ve este equipo
+    /// (plataforma/configuracion/raices-documentos).
     /// </summary>
-    public static string RaizDocumentos(string rutaDocumentos, string rutaBd)
-    {
-        var ruta = rutaDocumentos.Trim();
-        return Path.IsPathFullyQualified(ruta) ? ruta : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? string.Empty, ruta));
-    }
+    public static string RaizDocumentos(string rutaDocumentos, string rutaBd) => ProConta.Nucleo.Ficheros.RaicesFicheros.RaizDocumentos(rutaDocumentos, rutaBd);
 
     /// <summary>
     /// Registra en el gestor documental los adjuntos guardados de un mensaje (documentos 2026-11-18, parte d), vinculados a él; un adjunto que ya es

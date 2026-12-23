@@ -351,7 +351,7 @@ public static class MigracionesVentas
     /// IdFactura va sin relación: Facturas ya tiene el máximo de índices de Access (32). Solo añade.
     /// </summary>
     public static Migracion RepartoCompensacionComision { get; } = new(
-        "20261221_0925_REPARTO_COMPENSACION_COMISION", 261221092,
+        "20261223_1310_REPARTO_COMPENSACION_COMISION", 261223131,
         "Ventas: reparto de cada factura de comisión de una plataforma entre las facturas de venta que compensa.",
         "facturacion/reservas/compensacion-comision/pantalla",
         new CrearTabla("RepartosComision",

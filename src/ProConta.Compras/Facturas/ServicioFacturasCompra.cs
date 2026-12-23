@@ -59,11 +59,9 @@ public sealed partial class ServicioFacturasCompra(
     internal string RaizEmpresa(string rutaDocumentos) => RaizEmpresa(bd.Ruta, rutaDocumentos);
 
     /// <summary>Carpeta de la empresa para la BD de <paramref name="rutaBd"/> (ver <see cref="RaizEmpresa(string)"/>).</summary>
-    internal static string RaizEmpresa(string rutaBd, string rutaDocumentos)
-    {
-        var ruta = rutaDocumentos.Trim();
-        return Path.IsPathFullyQualified(ruta) ? ruta : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(rutaBd)) ?? string.Empty, ruta));
-    }
+    internal static string RaizEmpresa(string rutaBd, string rutaDocumentos) =>
+        // Tal como la ve este equipo (plataforma/configuracion/raices-documentos): otro puesto puede situarla en otro sitio.
+        ProConta.Nucleo.Ficheros.RaicesFicheros.RaizDocumentos(rutaDocumentos, rutaBd);
 
     /// <summary>
     /// Carpeta de compras de un ejercicio (compras/factura-compra 2026-11-11 17:33): la carpeta de documentos de la empresa más la
@@ -72,14 +70,19 @@ public sealed partial class ServicioFacturasCompra(
     /// <remarks>Null si la carpeta del ejercicio es relativa y la empresa no tiene carpeta de documentos.</remarks>
     public static string? CarpetaEjercicio(string? raizEmpresa, string? carpetaCompras, int ejercicio)
     {
-        var c = string.IsNullOrWhiteSpace(carpetaCompras) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), "Proveedores") : carpetaCompras.Trim();
+        // Con marca (%NAS%\…, %DOCUMENTOS%\…) o ruta completa, ya resuelta para este equipo (plataforma/configuracion/raices-documentos).
+        var c = string.IsNullOrWhiteSpace(carpetaCompras) ? Path.Combine(ejercicio.ToString(CultureInfo.InvariantCulture), "Proveedores")
+            : ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(carpetaCompras);
         if (Path.IsPathFullyQualified(c)) return c;
         return string.IsNullOrWhiteSpace(raizEmpresa) ? null : Path.Combine(raizEmpresa, c);
     }
 
     /// <summary>Ruta de un PDF guardado: si es completa, tal cual; si no (la migración del ERP las guarda así), dentro de la carpeta del ejercicio.</summary>
-    public static string Resolver(string guardada, string? carpetaEjercicio) =>
-        Path.IsPathFullyQualified(guardada) || string.IsNullOrWhiteSpace(carpetaEjercicio) ? guardada : Path.Combine(carpetaEjercicio, guardada);
+    public static string Resolver(string guardada, string? carpetaEjercicio)
+    {
+        guardada = ProConta.Nucleo.Ficheros.RaicesFicheros.Completa(guardada); // marcas de raíz y rutas de otro equipo (plataforma/configuracion/raices-documentos)
+        return Path.IsPathFullyQualified(guardada) || string.IsNullOrWhiteSpace(carpetaEjercicio) ? guardada : Path.Combine(carpetaEjercicio, guardada);
+    }
 
     /// <summary>PDF de las carpetas de proveedor cuyo MD5 no está registrado, en orden de carpeta y fichero.</summary>
     public async Task<Resultado<IReadOnlyList<PdfPendiente>>> BuscarPdfNuevosAsync(ContextoSociedadEjercicio ctx, CancellationToken cancelacion = default)
@@ -335,28 +338,60 @@ public sealed partial class ServicioFacturasCompra(
     }
 
     /// <summary>
-    /// Cuenta de gasto y centro de coste de una factura leída (compras/pantallas 2026-11-06 17:02): primero los textos clave
-    /// de la empresa que aparezcan en el contenido o en la ruta del PDF (gana el más largo; con empate no se asigna y se
-    /// avisa); si no, los del proveedor por defecto; el centro, por último, el de la cuenta. Lo que ya tiene la factura no se toca.
+    /// Textos clave del proveedor de una factura y lo que le asignan según el contenido (sin OCR) y la ruta de su PDF (compras/pantallas
+    /// 2026-12-22). No escribe nada: es para enseñarlos en la ficha y decir qué texto clave ha puesto cada campo.
+    /// </summary>
+    public async Task<TextosClaveFactura> TextosClaveDeFacturaAsync(ContextoSociedadEjercicio ctx, int idProveedor, string rutaPdf, CancellationToken cancelacion = default)
+    {
+        var textos = await bd.EjecutarAsync(async s =>
+        {
+            var lista = await CatalogoTextosClaveCompra.ListarAsync(s, ctx, idProveedor);
+            var activos = new List<TextoClaveCompra>(lista.Count);
+            foreach (var t in lista)
+                activos.Add(t.IdCentroCoste is int c && !await RepositorioFacturasCompra.CentroImputableAsync(s, ctx.IdSociedad, c) ? t with { IdCentroCoste = null, NombreCentro = null } : t);
+            return (Todos: lista, Activos: (IReadOnlyList<TextoClaveCompra>)activos);
+        }, cancelacion);
+        if (textos.Todos.Count == 0) return new TextosClaveFactura([], ReglasTextosClave.Elegir([], null, null));
+        var contenido = await TextoPdfAsync(rutaPdf, cancelacion);
+        return new TextosClaveFactura(textos.Todos, ReglasTextosClave.Elegir(textos.Activos, contenido, rutaPdf));
+    }
+
+    /// <summary>
+    /// Cuenta de gasto, centro de coste y concepto abreviado de una factura leída (compras/pantallas 2026-11-06 17:02 y 2026-12-22): primero
+    /// los textos clave de su proveedor que aparezcan en el contenido o en la ruta del PDF (gana el más largo; con empate no se asigna y se
+    /// avisa); si no, los del proveedor por defecto; el centro, por último, el de la cuenta. Sin proveedor no hay textos clave. Lo que ya tiene
+    /// la factura no se toca; lo que viene de un texto clave queda marcado para que «Reconocer de nuevo» lo ponga en la ficha.
     /// </summary>
     internal Task AsignarImputacionAsync(FacturaCompra factura, string? texto, CancellationToken cancelacion = default) =>
         bd.EjecutarAsync(async s =>
         {
             var ctx = factura.Ejercicio;
-            var textos = await CatalogoTextosClaveCompra.ListarAsync(s, ctx);
+            var textos = factura.IdProveedor is int idProveedor ? await CatalogoTextosClaveCompra.ListarAsync(s, ctx, idProveedor) : [];
             var activos = new List<TextoClaveCompra>(textos.Count);
             foreach (var t in textos)
                 activos.Add(t.IdCentroCoste is int c && !await RepositorioFacturasCompra.CentroImputableAsync(s, ctx.IdSociedad, c) ? t with { IdCentroCoste = null } : t);
             var porTexto = ReglasTextosClave.Elegir(activos, texto, factura.RutaPdf);
             var (cuentaProveedor, centroProveedor) = await RepositorioFacturasCompra.ImputacionDefectoAsync(s, ctx, factura.IdProveedor);
             if (string.IsNullOrWhiteSpace(factura.CuentaGasto))
+            {
                 factura.CuentaGasto = porTexto.Cuenta ?? (porTexto.EmpateCuenta ? null : cuentaProveedor);
+                factura.CuentaPorTextoClave = porTexto.Cuenta is not null;
+            }
             if (factura.IdCentroCoste is null)
+            {
                 factura.IdCentroCoste = porTexto.IdCentroCoste ?? (porTexto.EmpateCentro ? null : centroProveedor
                     ?? (factura.CuentaGasto is { Length: > 0 } cuenta ? await RepositorioFacturasCompra.CentroDeCuentaAsync(s, ctx, cuenta) : null));
+                factura.CentroPorTextoClave = porTexto.IdCentroCoste is not null;
+            }
             factura.AnadirAvisos(porTexto.Avisos);
-            // El abreviado por defecto del proveedor gana al del concepto leído (propietario 2026-11-07 19:21).
-            if (await RepositorioFacturasCompra.ConceptoAbreviadoDefectoAsync(s, ctx.IdSociedad, factura.IdProveedor) is { } abreviado)
+            // El abreviado de un texto clave gana al del proveedor por defecto (compras/pantallas 2026-12-22), y este al del concepto leído
+            // (propietario 2026-11-07 19:21).
+            if (porTexto.ConceptoAbreviado is { } porClave)
+            {
+                factura.ConceptoAbreviado = porClave;
+                factura.AbreviadoPorTextoClave = true;
+            }
+            else if (await RepositorioFacturasCompra.ConceptoAbreviadoDefectoAsync(s, ctx.IdSociedad, factura.IdProveedor) is { } abreviado)
                 factura.ConceptoAbreviado = abreviado;
             // Tipo de factura y «¿Es activo?» propuestos (tipo-de-operacion y activos/alta-desde-compra 2026-12-09); el operador los cambia en la ficha.
             PropuestaTipoCompra.Aplicar(factura, await PropuestaTipoCompra.DatosAsync(s, ctx.IdSociedad, factura.IdProveedor, factura.IdRegistro), texto);
@@ -479,17 +514,19 @@ public sealed partial class ServicioFacturasCompra(
 
     /// <summary>
     /// «Es una factura duplicada, anular asiento» de una factura sin contabilizar (compras/factura-compra 2026-12-16): solo la marca como duplicada.
-    /// La contabilizada pasa por <see cref="ContabilizadorCompras.DeshacerAsync"/> con comoDuplicada, que anula antes su asiento.
+    /// La contabilizada pasa por <see cref="ContabilizadorCompras.DeshacerAsync"/> con comoDuplicada, que anula antes su asiento. Si estaba
+    /// conciliada con el banco, el movimiento pasa a la buena de <paramref name="buenas"/> o se desenlaza (compras/factura-compra 2026-12-23);
+    /// devuelve qué ha hecho con él ("" si no estaba conciliada).
     /// </summary>
-    public Task<Resultado> MarcarDuplicadaAsync(int idRegistro, CancellationToken cancelacion = default) =>
-        bd.EjecutarAsync(async s =>
+    public Task<Resultado<string>> MarcarDuplicadaAsync(int idRegistro, IReadOnlyCollection<int>? buenas = null, CancellationToken cancelacion = default) =>
+        bd.EnTransaccionAsync(async s =>
         {
             if (await s.EscalarAsync("SELECT Exportada FROM FacturasCompra WHERE IdRegistro = ?", idRegistro) is true)
-                return Resultado.Fallo(new Error("Compras.DuplicadaExportada", "La factura está contabilizada: no la marco como duplicada sin anular antes su asiento.",
+                return Resultado<string>.Fallo(new Error("Compras.DuplicadaExportada", "La factura está contabilizada: no la marco como duplicada sin anular antes su asiento.",
                     $"Registro {idRegistro.ToString(CultureInfo.InvariantCulture)}", "Otro operador la ha contabilizado mientras tanto.",
                     "Pulsa Actualizar (F5) y vuelve a elegir «Es una factura duplicada, anular asiento»: anulará su asiento."));
             await ContabilizadorCompras.MarcarDuplicadaAsync(s, idRegistro);
-            return Resultado.Correcto();
+            return Resultado<string>.Correcto(await TrasladoBancoDuplicada.TrasladarAsync(s, idRegistro, buenas ?? []));
         }, cancelacion);
 
     /// <summary>

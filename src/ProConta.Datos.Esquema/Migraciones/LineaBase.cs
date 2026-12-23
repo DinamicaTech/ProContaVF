@@ -174,6 +174,9 @@ public static class CatalogoMigraciones
         MigracionesCompras.CarpetaFacturasErp,
         MigracionesPlataforma.ConexionesGitHubPages,
         MigracionesConciliacionN43.NotasLineasN43,
+        MigracionesPlataforma.RaicesDocumentos,
+        MigracionesCompras.TextosClaveProveedor,
+        MigracionesPlataforma.Automatizaciones,
         MigracionesVentas.RepartoCompensacionComision,
     ];
 

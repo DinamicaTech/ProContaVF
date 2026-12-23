@@ -171,6 +171,8 @@ public partial class VentanaPrincipal : Window
         _sesionAcceso = sesion;
         _operadoresSesion = new ServicioOperadores(bd);
         var ejercicio = contexto.Contexto.Ejercicio;
+        // Una fecha escrita sin año («1/3») toma el año del ejercicio de trabajo, en todas las pantallas (usabilidad 2026-12-21).
+        ProConta.UI.Base.Formato.Formatos.EjercicioDeTrabajo = ejercicio;
         Title = $"ProContaVF · {contexto.RazonSocial} · {ejercicio}";
         TextoSociedad.Text = contexto.RazonSocial;
         TextoEjercicio.Text = $"Ejercicio {ejercicio}";
@@ -227,6 +229,7 @@ public partial class VentanaPrincipal : Window
                 AbrirParametros = clave => AbrirParametros(clave),
                 // Agenda (fase 4).
                 AbrirProgramadas = () => _facturacion!.AbrirProgramadas(),
+                AbrirAutomatizaciones = () => _ = AbrirAutomatizacionesAsync(),
                 // Plazos de los modelos (contabilidad/modelos-tributarios): abren Modelos tributarios en su periodo.
                 AbrirModelosTributarios = (modelo, periodo) => _ = AbrirModelosAsync(modelo, periodo),
                 // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision/pantalla): abre Ventas › Compensar comisiones.
@@ -302,6 +305,12 @@ public partial class VentanaPrincipal : Window
         _crearGruposPermisos = () => new PestanaGruposPermisos(new ServicioGruposPermisos(bd), sesion.IdOperador, new Actor(sesion.NombreOperador),
             idTercero => _terceros.AbrirFicha(idTercero, ProConta.Terceros.UI.Logica.PestanaFicha.Roles), Avisar, () => this);
         _puedeGestionarSeguridad = () => new ServicioOperadores(bd).PuedeGestionarAsync(sesion.IdOperador);
+        // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
+        _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
+        _crearAutomatizaciones = () => new PestanaAutomatizaciones(
+            new ProConta.Automatizaciones.MotorAutomatizaciones(bd, avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro),
+            contexto.Contexto.IdSociedad, ubicacion.RutaBaseDatos, entorno.EsPruebas, System.IO.Path.Combine(AppContext.BaseDirectory, "Agente", "ProContaAgente.exe"),
+            new Actor(sesion.NombreOperador), Avisar, () => this, AbrirRegistroErrores);
         // Mandato SEPA (terceros/roles/mandato-sepa): HTML › PDF con el motor de informes, A4 vertical, y se abre para imprimirlo.
         _terceros.HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18));
         _terceros.AbrirFichero = ruta =>
@@ -1286,11 +1295,19 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Grupos y permisos", null, true, false,
                 "Qué puede hacer cada grupo de operadores (acciones protegidas y sociedades) y quién está en cada grupo. Solo para quien gestiona operadores",
                 new ComandoDelegado(() => _ = AbrirGruposPermisosAsync()), EsHija: true),
+            // Automatizaciones (plataforma/automatizaciones): lo que el agente hace solo, con su nivel, su horario y su historial.
+            new OpcionNavegacion("Automatizaciones", null, true, false,
+                "Tareas que el agente de ProContaVF hace solo aunque el programa esté cerrado: nivel, horario, «Ejecutar ahora» e historial. Solo administradores",
+                new ComandoDelegado(() => _ = AbrirAutomatizacionesAsync()), EsHija: true),
             new OpcionNavegacion("Importar ContaSol", null, true, false, "Importa la contabilidad de ContaSol por ejercicios (una BD por ejercicio), con simulación previa", abrirContaSol, EsHija: true),
             // Registro de errores (plataforma/registro-errores): consulta de los errores inesperados guardados en este equipo.
             new OpcionNavegacion("Registro de errores", null, true, false,
                 "Errores inesperados de ProContaVF y del conector de Claude Desktop guardados en este equipo (últimos 12 meses), con su detalle técnico para enviarlo a soporte",
                 new ComandoDelegado(AbrirRegistroErrores), EsHija: true),
+            // Raíces de las rutas de documentos (plataforma/configuracion/raices-documentos): para un segundo puesto que ve las carpetas por la red.
+            new OpcionNavegacion("Carpetas en este equipo…", null, true, false,
+                "Dónde ve este equipo la carpeta de documentos y la del NAS, si no es donde las ve el equipo principal (por ejemplo, por la red). Solo cambia este equipo",
+                new ComandoDelegado(AbrirCarpetasEsteEquipo), EsHija: true),
         }.Concat(entorno.EsPruebas ? [] : new[]
         {
             // Entorno de pruebas (plataforma/entorno-pruebas): el refresco se lanza desde producción.
@@ -1706,12 +1723,17 @@ public partial class VentanaPrincipal : Window
         }
         if (!System.IO.File.Exists(f.RutaPdf))
         {
-            OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta.",
+            OfrecerAbrirFactura("No encuentro el PDF de la factura", $"El PDF de la factura de compra {nombre} ya no está donde se registró: {f.RutaPdf}. Puede que se haya movido o borrado la carpeta" +
+                (EsteEquipoSinRaices ? ", o que este equipo vea la carpeta de documentos o la del NAS en otro sitio: indícalo en Configuración › «Carpetas en este equipo»." : "."),
                 "Abre la factura en Compras › Facturas de compra, donde puedes ver su ruta y sus datos", Abrir);
             return;
         }
         AbrirPdf(f.RutaPdf, Abrir);
     }
+
+    /// <summary>Este equipo no ha situado ninguna de las dos raíces de documentos (plataforma/configuracion/raices-documentos).</summary>
+    private static bool EsteEquipoSinRaices =>
+        string.IsNullOrWhiteSpace(ProConta.Nucleo.Ficheros.RaicesFicheros.Actuales.DocumentosLocal) && string.IsNullOrWhiteSpace(ProConta.Nucleo.Ficheros.RaicesFicheros.Actuales.NasLocal);
 
     private void AbrirPdf(string ruta, Action abrirFactura)
     {
@@ -2518,6 +2540,19 @@ public partial class VentanaPrincipal : Window
     }
 
     private bool _preguntandoSalida;
+
+    /// <summary>Cierre para actualizar (plataforma/entrega/cierre-para-actualizar): sale sin preguntar por los cambios sin guardar.</summary>
+    internal void SalirSinPreguntar() => _saliendo = true;
+
+    private string? _tituloSinCuentaAtras;
+
+    /// <summary>Pone delante del título la cuenta atrás del cierre para actualizar («Se cierra en 42 s…»), o la quita con null.</summary>
+    internal void MostrarCuentaAtras(string? texto)
+    {
+        _tituloSinCuentaAtras ??= Title;
+        Title = texto is null ? _tituloSinCuentaAtras : $"{texto} · {_tituloSinCuentaAtras}";
+        if (texto is null) _tituloSinCuentaAtras = null;
+    }
 
     private void Separador_MouseDoubleClick(object sender, MouseButtonEventArgs e) => AlternarNavegacion();
 

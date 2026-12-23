@@ -188,7 +188,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
     public string Dividendos { get => _dividendos; set { if (Fijar(ref _dividendos, value)) Avisar(nameof(PorQueNoConfirmar)); } }
     public string Motivo { get => _motivo; set { if (Fijar(ref _motivo, value)) Avisar(nameof(PorQueNoConfirmar)); } }
 
-    public string AyudaFecha => $"Fecha de la junta que aprueba la aplicación y de su asiento, dentro de {_ctx.Trabajo.Ejercicio} (dd/mm/aaaa). Si hay dividendos, su retención (4751) tiene que caer en el trimestre activo";
+    public string AyudaFecha => $"Fecha de la junta que aprueba la aplicación y de su asiento, dentro de {_ctx.Trabajo.Ejercicio} (día/mes/año). Si hay dividendos, su retención (4751) tiene que caer en el trimestre activo";
     public string AyudaCompensacion => "Parte del beneficio que compensa pérdidas de ejercicios anteriores (121). Propone el menor del beneficio y las pérdidas pendientes";
     public string AyudaLegal => "Parte del beneficio para la reserva legal (112). Propone el mínimo de la ley: el 10 % del beneficio hasta que la reserva legal llegue al 20 % del capital";
     public string AyudaDividendos => "Neto total que perciben los socios con cargo al resultado (vacío o 0: sin dividendos). Se reparte por la participación de cada socio y se graba como un reparto de dividendos con su retención";
@@ -199,7 +199,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
 
     public string? PorQueNoConfirmar =>
         _propuesta is null ? "Espera a que se calcule la propuesta."
-        : LeerFecha() is null ? $"Escribe la fecha de la junta (dd/mm/aaaa, dentro de {_ctx.Trabajo.Ejercicio})."
+        : LeerFecha() is null ? $"Escribe la fecha de la junta (día/mes/año, dentro de {_ctx.Trabajo.Ejercicio})."
         : !Importe(_compensacion).Valido || !Importe(_legal).Valido || !Importe(_dividendos).Valido ? "Algún importe no es válido: escríbelo en euros, por ejemplo 1.234,56."
         : Cambiado() ? "Has cambiado algún dato: pulsa Intro o «Volver a calcular» para ver la propuesta con él."
         : _propuesta.Aplicacion.Errores.Count > 0 ? _propuesta.Aplicacion.Errores[0]
@@ -218,9 +218,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
 
     private DateTime? LeerFecha()
     {
-        var t = (_fecha ?? "").Trim();
-        string[] formatos = ["d/M/yyyy", "dd/MM/yyyy", "d/M/yy", "d-M-yyyy", "ddMMyyyy"];
-        return DateTime.TryParseExact(t, formatos, Formatos.Cultura, DateTimeStyles.None, out var f) && f.Year == _ctx.Trabajo.Ejercicio ? f.Date : null;
+        return Formatos.LeerFecha(_fecha, out var f, _ctx.Trabajo.Ejercicio) && f.Year == _ctx.Trabajo.Ejercicio ? f : null;
     }
 
     private static (bool Valido, decimal? Valor) Importe(string? texto)
@@ -260,7 +258,7 @@ public sealed class AplicacionResultadoVM : ModeloVista, IPestanaTrabajo
     {
         Propuesta = null;
         ErrorPropuesta = null;
-        if (LeerFecha() is not DateTime fecha) { ErrorPropuesta = $"Escribe la fecha de la junta (dd/mm/aaaa, dentro de {_ctx.Trabajo.Ejercicio})."; return; }
+        if (LeerFecha() is not DateTime fecha) { ErrorPropuesta = $"Escribe la fecha de la junta (día/mes/año, dentro de {_ctx.Trabajo.Ejercicio})."; return; }
         if (!Importe(_compensacion).Valido || !Importe(_legal).Valido || !Importe(_dividendos).Valido)
         {
             ErrorPropuesta = "Algún importe no es válido: escríbelo en euros y positivo, por ejemplo 1.234,56 (vacío: el propuesto).";

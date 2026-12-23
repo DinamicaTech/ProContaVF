@@ -44,8 +44,8 @@ public sealed class FichasConfiguracionTests
     {
         var p = new ProveedorConfiguracionGeneral(null!);
         Assert.True(p.SoloApartados);
-        Assert.Equal(["Contabilidad", "Correo", "Acceso", "Servicios externos", "VeriFactu", "Identificación del sistema informático"], p.Grupos.Select(g => g.Titulo));
-        Assert.Equal([false, false, false, false, false, true], p.Grupos.Select(g => g.Plegado));
+        Assert.Equal(["Contabilidad", "Carpetas de documentos", "Correo", "Acceso", "Servicios externos", "VeriFactu", "Identificación del sistema informático"], p.Grupos.Select(g => g.Titulo));
+        Assert.Equal([false, false, false, false, false, false, true], p.Grupos.Select(g => g.Plegado));
         // Cada campo visible está en uno de los temas; «Modificado el / por» no se ve en la ficha: va al pie.
         Assert.All(p.Campos.Where(c => !c.Oculto), c => Assert.Contains(p.Grupos, g => g.Clave == c.Grupo));
         Assert.Equal(["FechaModificacion", "OperadorModificacion"], p.Campos.Where(c => c.Oculto).Select(c => c.Clave));

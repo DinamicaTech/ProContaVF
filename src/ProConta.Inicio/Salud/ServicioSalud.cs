@@ -39,6 +39,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionImpuestoTuristicoSinPersonas(),
         // Subcuentas de terceros sin descripción (contabilidad/cuenta-contable/buscar-por-nombre-comercial 2026-12-17): antes impedía abrir la BD.
         new RevisionSubcuentasSinDescripcion(),
+        // Automatizaciones: fallos, lo preparado sin revisar y el agente en pausa o atrasado (plataforma/automatizaciones 2026-12-23).
+        new RevisionAutomatizaciones(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -169,6 +171,7 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<IReadOnlyList<ProConta.Compras.Facturas.ComisionPendiente>> ComisionesSinCompensarAsync(string idSociedad, EjercicioSociedad ejercicio, CancellationToken c = default) =>
         f.ComisionesSinCompensarAsync(idSociedad, ejercicio, c);
     public Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => f.ModelosAsync(idSociedad, c);
+    public Task<SaludAutomatizaciones?> AutomatizacionesAsync(string idSociedad, CancellationToken c = default) => f.AutomatizacionesAsync(idSociedad, c);
     public Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) => f.CuadrePayPalAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
         f.CentimosPosterioresAsync(ejercicio, corte, c);

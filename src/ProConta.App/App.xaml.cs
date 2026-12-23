@@ -101,6 +101,8 @@ public partial class App : Application
                 ubicacion = opciones.Valor.Elegida;
             }
             if (ubicacion is null) { Shutdown(0); return; }
+            // Mientras haya aviso de actualización no se entra (plataforma/entrega/cierre-para-actualizar).
+            if (!CierreParaActualizar.EsperarParaEntrar(ubicacion)) { CerrarEntorno(); Shutdown(0); return; }
             var quierePruebas = opciones.Valor.Pruebas is { } p && string.Equals(p.RutaBaseDatos, ubicacion.RutaBaseDatos, StringComparison.OrdinalIgnoreCase);
 
             // El esquema queda al día y no cambia mientras el programa está abierto: su estructura se lee una sola vez
@@ -124,6 +126,8 @@ public partial class App : Application
             Informes.ConversorHtmlPdf.MarcaDeAgua = entorno.EsPruebas ? "PRUEBAS" : null;
             // En pruebas nada se escribe, mueve ni sobrescribe fuera de la carpeta de pruebas (plataforma/entorno-pruebas 2026-11-24).
             ProConta.Nucleo.Ficheros.EntornoFicheros.Configurar(entorno.EsPruebas ? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(ubicacion.RutaBaseDatos)) : null);
+            // Raíces de las rutas de documentos (plataforma/configuracion/raices-documentos): las de la BD y, encima, dónde las ve este equipo.
+            ProConta.Nucleo.Ficheros.RaicesFicheros.Configurar(await RaicesEquipo.LeerAsync(bd, local));
             var sociedades = new ServicioSociedadesAccess(bd);
             _acceso = new ServicioAcceso(bd, sociedades);
 
@@ -160,6 +164,8 @@ public partial class App : Application
                 ex => ErroresInesperados.Registro.Registrar(ex, "Numeración automática de facturas (tras guardar asientos)"));
             _crearPrincipal = contexto => new VentanaPrincipal(contexto, ubicacion, compatible.VersionBd, bd, entorno);
             var principal = AbrirPrincipal(acceso.Resultado);
+            // Cada 10 s mira si otro puesto va a actualizar y, si es así, avisa y cierra en un minuto.
+            CierreParaActualizar.Vigilar(ubicacion);
             ErroresInesperados.RevisarCierresAnteriores(principal);
             if (e.Args.Contains("--provocar-error", StringComparer.OrdinalIgnoreCase)) ErroresInesperados.ProvocarDePrueba(principal);
         }
@@ -205,12 +211,28 @@ public partial class App : Application
         var carpeta = ComprobadorArranque.CarpetaCopias(ubicacion);
         if (VentanaActualizar(d, ubicacion.RutaBaseDatos, carpeta).ShowDialog() != true)
             return null;
-        var actualizada = await ComprobadorArranque.ActualizarAhoraAsync(ubicacion, Environment.UserName);
+        // Los demás puestos tienen que salir antes (plataforma/entrega/cierre-para-actualizar): se les avisa y se espera.
+        var aviso = CierreParaActualizar.AvisarYEsperar(ubicacion);
+        if (aviso is null) return null;
+        Resultado<Datos.Esquema.InformeActualizacion> actualizada;
+        try
+        {
+            actualizada = await ComprobadorArranque.ActualizarAhoraAsync(ubicacion, Environment.UserName);
+        }
+        finally
+        {
+            AvisoActualizacion.Borrar(aviso);
+        }
         if (!actualizada.EsCorrecto)
         {
             VentanaAviso.Mostrar("No he podido actualizar la base de datos", actualizada.Error!);
             return null;
         }
+        // Lo que la actualización deja dicho sin impedirla (p. ej. rutas de documentos que no cuelgan de ninguna raíz) se enseña antes de entrar.
+        if (actualizada.Valor.Avisos is { Count: > 0 } avisos)
+            VentanaAviso.Crear("Base de datos actualizada, con avisos", new Error("Esquema.Avisos",
+                "La base de datos se ha actualizado bien, pero hay cosas que conviene que sepas.", ubicacion.RutaBaseDatos, null,
+                "Lee la lista. Nada de esto impide trabajar; cada aviso dice qué hacer si quieres resolverlo."), null, null, "Avisos:", avisos).ShowDialog();
         comprobacion = await ComprobadorArranque.DiagnosticarAsync(ubicacion);
         if (comprobacion.EsCompatible) return comprobacion.Diagnostico;
         VentanaAviso.Mostrar("La base de datos no se puede usar con esta versión", comprobacion.Error!);

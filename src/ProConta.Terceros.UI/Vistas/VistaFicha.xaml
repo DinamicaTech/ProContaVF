@@ -589,9 +589,9 @@
                           <ComboBox Grid.Column="1" ItemsSource="{Binding Tipos}" Text="{Binding TipoRelacion, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" IsEditable="True"
                                     Margin="0,0,8,0" Tag="TipoRelacion" ToolTip="Tipo de relación: elige uno o escribe otro (hasta 40 caracteres)" />
                           <TextBox Grid.Column="2" Text="{Binding TextoDesde, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Margin="0,0,8,0" Tag="TextoDesde" Style="{StaticResource Campo.Mono}"
-                                   ToolTip="Fecha de inicio de la relación (dd/mm/aaaa); puede quedar vacía" />
+                                   ToolTip="Fecha de inicio de la relación (día/mes/año); puede quedar vacía" />
                           <TextBox Grid.Column="3" Text="{Binding TextoHasta, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}" Margin="0,0,8,0" Tag="TextoHasta" Style="{StaticResource Campo.Mono}"
-                                   ToolTip="Fecha de fin (dd/mm/aaaa); vacía si la relación sigue vigente" />
+                                   ToolTip="Fecha de fin (día/mes/año); vacía si la relación sigue vigente" />
                           <Border Grid.Column="4" x:Name="Estado" Style="{StaticResource Insignia.Ficha.Cliente}" HorizontalAlignment="Left" ToolTip="Vigente si no tiene fecha de fin o aún no ha llegado">
                             <TextBlock Text="{Binding Estado}" Style="{StaticResource Texto.Insignia}" />
                           </Border>

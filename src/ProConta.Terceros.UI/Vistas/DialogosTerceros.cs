@@ -89,7 +89,7 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
         var referencia = new TextBox { Text = actual.Referencia, Width = 300, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ReglasMandatosSepa.LongitudReferencia,
             ToolTip = "Hasta 35 caracteres, única en la empresa. Por defecto la subcuenta del cliente, como las que ya tiene el banco. Si la cambias, se guarda como un mandato nuevo y el cliente tiene que firmarlo" };
         var fecha = new TextBox { Text = actual.FechaFirma?.ToString("dd/MM/yyyy", es) ?? "", Width = 110, HorizontalAlignment = HorizontalAlignment.Left,
-            ToolTip = "Fecha en que el cliente firmó el mandato (dd/mm/aaaa). Vacía mientras no lo haya firmado: hasta entonces sus facturas no entran en las remesas" };
+            ToolTip = "Fecha en que el cliente firmó el mandato (día/mes/año). Vacía mientras no lo haya firmado: hasta entonces sus facturas no entran en las remesas" };
         var tipo = new ComboBox { Width = 220, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = new[] { "Periódico (cuotas y facturas mensuales)", "Único (un solo cargo)" },
             SelectedIndex = actual.Tipo == ProConta.Terceros.Roles.ValoresMandatoSepa.Unico ? 1 : 0, ToolTip = "Periódico para cargos repetidos; único para un solo cargo" };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
@@ -115,8 +115,8 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
             DateTime? f = null;
             if (fecha.Text.Trim().Length > 0)
             {
-                if (!DateTime.TryParseExact(fecha.Text.Trim(), ["dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy"], es, System.Globalization.DateTimeStyles.None, out var d))
-                { error.Text = "La fecha de firma no es válida: escríbela como dd/mm/aaaa."; error.Visibility = Visibility.Visible; fecha.Focus(); return false; }
+                if (!ProConta.UI.Base.Formato.Formatos.LeerFecha(fecha.Text, out var d))
+                { error.Text = "La fecha de firma no es válida: escríbela como día/mes/año (por ejemplo 1/3/2027)."; error.Visibility = Visibility.Visible; fecha.Focus(); return false; }
                 if (d.Date > DateTime.Today) { error.Text = "La fecha de firma no puede ser posterior a hoy."; error.Visibility = Visibility.Visible; fecha.Focus(); return false; }
                 f = d.Date;
             }

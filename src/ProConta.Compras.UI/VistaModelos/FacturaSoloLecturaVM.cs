@@ -48,7 +48,7 @@ public sealed class FacturaSoloLecturaVM
         datos.Add(("Total", f.ImporteTotal is { } t ? Formatos.Importe(t) : ""));
         datos.Add(("Concepto", f.Concepto));
         datos.Add(("Cuenta de gasto", f.CuentaGasto ?? ""));
-        datos.Add(("Estado", f.Duplicada ? "Duplicada" : f.Contabilizada
+        datos.Add(("Estado", f.Duplicada ? "Eliminada" : f.Contabilizada
             ? "Contabilizada" + (f.IdAsientoContable is int a ? $" (asiento {a.ToString(CultureInfo.InvariantCulture)})" : "")
             : "Sin contabilizar"));
         datos.Add(("PDF", f.RutaPdf.Length > 0 ? Path.GetFileName(f.RutaPdf) : "sin PDF"));

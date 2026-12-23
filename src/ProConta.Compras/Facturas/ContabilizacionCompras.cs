@@ -729,10 +729,13 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
     /// <summary>
     /// Deshace la exportación: si el lote vigente es del trimestre activo, borra su asiento (y su registro del libro), sin
     /// consecuencias fiscales; si es de un trimestre cerrado, hace un contra-asiento en el trimestre activo. Con <paramref name="comoDuplicada"/>
-    /// («Es una factura duplicada, anular asiento», compras/factura-compra 2026-12-16), en la misma transacción la marca además como duplicada.
+    /// («Es una factura duplicada, anular asiento», compras/factura-compra 2026-12-16), en la misma transacción la marca además como duplicada y su
+    /// movimiento del banco pasa a la factura buena de <paramref name="buenas"/> o se desenlaza (compras/factura-compra 2026-12-23).
     /// </summary>
-    public async Task<Resultado<ResultadoExportacionCompra>> DeshacerAsync(FacturaCompra f, Actor actor, bool comoDuplicada = false)
+    /// <param name="buenas">Con <paramref name="comoDuplicada"/>: sus posibles duplicadas, candidatas a quedarse con el movimiento del banco.</param>
+    public async Task<Resultado<ResultadoExportacionCompra>> DeshacerAsync(FacturaCompra f, Actor actor, bool comoDuplicada = false, IReadOnlyCollection<int>? buenas = null)
     {
+        var traslado = "";
         ArgumentNullException.ThrowIfNull(f);
         var registro = f.Rotulo;
         var estado = await EstadoAsync(f.IdRegistro);
@@ -759,13 +762,17 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                 Despues: async (s, _) =>
                 {
                     await MarcarAsync(s, f.IdRegistro, false, generacion, null, null, null);
-                    if (comoDuplicada) await MarcarDuplicadaAsync(s, f.IdRegistro);
+                    if (comoDuplicada)
+                    {
+                        await MarcarDuplicadaAsync(s, f.IdRegistro);
+                        traslado = await TrasladoBancoDuplicada.TrasladarAsync(s, f.IdRegistro, buenas ?? []);
+                    }
                     return Resultado.Correcto();
                 }));
             if (!borrado.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(borrado.Errores);
             f.Contabilizada = false;
             if (comoDuplicada) f.Duplicada = true;
-            return Resultado<ResultadoExportacionCompra>.Correcto(new ResultadoExportacionCompra(null, null, $"Exportación deshecha: he borrado el asiento {actual}." + await CompensarAsync(f, actor)));
+            return Resultado<ResultadoExportacionCompra>.Correcto(new ResultadoExportacionCompra(null, null, $"Exportación deshecha: he borrado el asiento {actual}." + traslado + await CompensarAsync(f, actor)));
         }
         var contra = await ContraAsync(idAnulado, f, activo);
         if (!contra.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(contra.Errores);
@@ -779,7 +786,11 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
                     await GrabarLibroAsync(s, f, ids[0], periodo, contra.Valor.Libro, actor, anulacion: true);
                 }
                 await MarcarAsync(s, f.IdRegistro, false, generacion, null, idAnulado, null);
-                if (comoDuplicada) await MarcarDuplicadaAsync(s, f.IdRegistro);
+                if (comoDuplicada)
+                {
+                    await MarcarDuplicadaAsync(s, f.IdRegistro);
+                    traslado = await TrasladoBancoDuplicada.TrasladarAsync(s, f.IdRegistro, buenas ?? []);
+                }
                 return Resultado.Correcto();
             }));
         if (!r.EsCorrecto) return Resultado<ResultadoExportacionCompra>.Fallo(r.Errores);
@@ -790,7 +801,7 @@ public sealed class ContabilizadorCompras(IBaseDatos bd, IMotorAsientos motor, I
             : cerrado
             ? $"El asiento {actual} es de un trimestre cerrado: queda como estaba y he hecho el contra-asiento {r.Valor[0]} ({Nombre(contra.Valor.Asiento.FechaContable)})."
             : $"Exportación deshecha: he quitado el asiento {actual}; queda el contra-asiento {r.Valor[0]} del asiento {idAnulado}, que es de un trimestre cerrado.";
-        return Resultado<ResultadoExportacionCompra>.Correcto(new ResultadoExportacionCompra(null, r.Valor[0], texto + await CompensarAsync(f, actor)));
+        return Resultado<ResultadoExportacionCompra>.Correcto(new ResultadoExportacionCompra(null, r.Valor[0], texto + traslado + await CompensarAsync(f, actor)));
     }
 
     /// <summary>

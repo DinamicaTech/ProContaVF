@@ -176,14 +176,18 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool GuardadoFallido => _errorFicha is not null;
     public object Vista => _vista ??= new Vistas.VistaFacturasRecibidas { DataContext = this };
     public IReadOnlyList<string> DescribirCambios() => TieneCambios ? [$"Datos de {_ficha!.Factura.Rotulo}"] : [];
-    public async Task<bool> GuardarAsync() => !TieneCambios || await GuardarFichaAsync();
+    public async Task<bool> GuardarAsync() => !TieneCambios || !AvisarVentanaAbierta() && await GuardarFichaAsync();
 
     public void Descartar()
     {
         if (_activa is not null) _ = AbrirFichaAsync(_activa, guardarAntes: false);
     }
 
-    public void AlCerrar() => _modulo.Cerrada(this);
+    public void AlCerrar()
+    {
+        _ventanaAbierta?.Cerrar();
+        _modulo.Cerrada(this);
+    }
 
     // ---------- estado ----------
 
@@ -304,8 +308,9 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     public bool EnContabilizadas => _pestanaLista == "contabilizadas";
     public bool EnTodas => _pestanaLista == "todas";
     // Los contadores de las pestañas cuentan lo que cumple los filtros (texto, rápido y criterios), sin la pestaña.
-    public string TextoPendientes => $"Pendientes ({Formatos.Recuento(_todas.Count(f => !f.Datos.Contabilizada && Cumple(f, conPestana: false)))})";
-    public string TextoContabilizadas => $"Contabilizadas ({Formatos.Recuento(_todas.Count(f => f.Datos.Contabilizada && Cumple(f, conPestana: false)))})";
+    // Las eliminadas no cuentan en Pendientes ni en Contabilizadas (compras/factura-compra 2026-12-23): solo se ven con «Eliminadas» en Todas.
+    public string TextoPendientes => $"Pendientes ({Formatos.Recuento(_todas.Count(f => !f.Datos.Contabilizada && !f.Datos.Duplicada && Cumple(f, conPestana: false)))})";
+    public string TextoContabilizadas => $"Contabilizadas ({Formatos.Recuento(_todas.Count(f => f.Datos.Contabilizada && !f.Datos.Duplicada && Cumple(f, conPestana: false)))})";
     public string TextoTodas => $"Todas ({Formatos.Recuento(_todas.Count(f => Cumple(f, conPestana: false)))})";
 
     public IReadOnlyList<OpcionCompra> OpcionesRapidas => _pestanaLista switch
@@ -316,7 +321,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             // compras/factura-compra 2026-12-16: el mismo criterio de las posibles duplicadas del 2026-12-12.
             new("Posibles duplicadas", "dup", "Mismo proveedor y número (de este ejercicio o de otro), o misma fecha y total con otro número")
         ],
-        "todas" => [new("Todas", "", "Todos los PDF registrados"), new("Pendientes", "pend", "Sin contabilizar"), new("Contabilizadas", "cont", "Contabilizadas: sirven para comparar el reconocimiento con lo grabado")],
+        "todas" =>
+        [
+            new("Todas", "", "Todos los PDF registrados, sin las eliminadas"), new("Pendientes", "pend", "Sin contabilizar"), new("Contabilizadas", "cont", "Contabilizadas: sirven para comparar el reconocimiento con lo grabado"),
+            // compras/factura-compra 2026-12-23: el único sitio donde se ven las eliminadas.
+            new("Eliminadas", "elim", "Las eliminadas: no se contabilizan ni cuentan en avisos; las que tuvieron asiento se quedan como constancia")
+        ],
         _ =>
         [
             new("Todas", "", "Todas las facturas pendientes"), new("Sin rellenar", "vac", "Sin reconocer ni rellenar, o por revisar"),
@@ -354,6 +364,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             var origen = _datos.FirstOrDefault(x => x.IdRegistro == rel);
             return d.IdRegistro == rel || d.IdRegistroFacturaRectificada == rel || origen?.IdRegistroFacturaRectificada == d.IdRegistro;
         }
+        // Las eliminadas solo salen con «Eliminadas», que solo está en la pestaña Todas (compras/factura-compra 2026-12-23).
+        if (d.Duplicada != (_rapido.Clave == "elim")) return false;
         if (conPestana && _pestanaLista == "pendientes" && d.Contabilizada) return false;
         if (conPestana && _pestanaLista == "contabilizadas" && !d.Contabilizada) return false;
         if (!f.Contiene(_texto)) return false;
@@ -429,7 +441,13 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             return;
         }
         LimpiarFiltros();
-        if (!EnTodas) PestanaLista = d.Contabilizada ? "contabilizadas" : "pendientes";
+        if (d.Duplicada)
+        {
+            // Una eliminada solo se ve en Todas con «Eliminadas» (compras/factura-compra 2026-12-23).
+            PestanaLista = "todas";
+            FiltroRapido = OpcionesRapidas.First(o => o.Clave == "elim");
+        }
+        else if (!EnTodas) PestanaLista = d.Contabilizada ? "contabilizadas" : "pendientes";
         Filtrar(idRegistro);
     }
 
@@ -555,34 +573,36 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     : $"Borraré su asiento {f.IdAsientoContable} y su registro del libro de IVA; es del trimestre activo, así que no tiene más consecuencias fiscales.";
             }
             else queHara = "No está contabilizada, así que no hay asiento que anular.";
+            var buenas = fila.Duplicadas.Select(d => d.Otra.IdRegistro).ToList();
+            queHara += " Si está conciliada con un movimiento del banco, lo pasaré a la factura buena cuando sea una sola y cuadre con su importe; si no, la desenlazaré.";
             var eleccion = _modulo.Dialogos.Preguntar("Es una factura duplicada",
                 $"{nombre} es la misma que {ConQuien(fila)}, que se queda como está. {queHara} " +
-                "Después la marcaré como «Duplicada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio.",
+                "Después quedará como «Eliminada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio, y solo se verá en la pestaña Todas con el filtro «Eliminadas».",
                 null,
-                new OpcionMensaje("Anular como duplicada", f.Contabilizada ? "Anula el asiento y la marca como duplicada" : "La marca como duplicada", Principal: true, Peligro: true),
+                new OpcionMensaje("Anular como duplicada", f.Contabilizada ? "Anula el asiento y la deja como eliminada" : "La deja como eliminada", Principal: true, Peligro: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true));
             if (eleccion != 0) return;
             TextoOcupado = "Anulando la factura duplicada…";
             string aviso;
             if (f.Contabilizada)
             {
-                var r = await _s.Contabilizador!.DeshacerAsync(f, _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF"), comoDuplicada: true);
+                var r = await _s.Contabilizador!.DeshacerAsync(f, _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF"), comoDuplicada: true, buenas);
                 if (!r.EsCorrecto)
                 {
                     MostrarErrores("No he podido anular la factura duplicada", r.Errores);
                     return;
                 }
-                aviso = r.Valor.Aviso + " Queda marcada como duplicada.";
+                aviso = r.Valor.Aviso + " Queda como eliminada.";
             }
             else
             {
-                var r = await _s.Facturas.MarcarDuplicadaAsync(f.IdRegistro);
+                var r = await _s.Facturas.MarcarDuplicadaAsync(f.IdRegistro, buenas);
                 if (!r.EsCorrecto)
                 {
                     MostrarErrores("No he podido marcar la factura como duplicada", r.Errores);
                     return;
                 }
-                aviso = $"{nombre} queda marcada como duplicada.";
+                aviso = $"{nombre} queda como eliminada." + r.Valor;
             }
             _modulo.Avisar(aviso);
             await RecargarTrasExportarAsync(f.IdRegistro);
@@ -1015,6 +1035,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
     private async Task<bool> AltaProveedorAsync(FichaCompraVM ficha, bool comoProveedor)
     {
         if (_s.AltaProveedor is not { } alta || !ficha.PuedeDarDeAltaProveedor) return false;
+        if (AvisarVentanaAbierta()) return false;
         var nif = ficha.Nif;
         var leido = ficha.NombreLeido;
         ProConta.Compras.Proveedores.ResultadoNifAeat aeat;
@@ -1040,7 +1061,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         var url = aeat.Identificado ? null : "https://www.google.com/search?q=" + Uri.EscapeDataString($"{nif} site:einforma.com");
         var motivo = aeat.Identificado ? "Razón social confirmada con la AEAT o el VIES; el nombre comercial propuesto es el de la carpeta del PDF." : aeat.Motivo;
         var cuentaTexto = comoProveedor ? "Se crea como proveedor, con la siguiente subcuenta libre de la 400." : "Se crea como acreedor, con la siguiente subcuenta libre de la 410.";
-        if (!_modulo.Dialogos.PedirDatosProveedor(propuesta, motivo, url, Crear, cuentaTexto)) return false;
+        if (!await EsperarVentanaAsync(_modulo.Dialogos.AbrirDatosProveedor(propuesta, motivo, url, Crear, cuentaTexto))) return false;
         if (creado is null) return false;
         if (aeat.Vies is { } enVies) await alta.GuardarViesAsync(creado.IdProveedor, enVies);
         _proveedores = await _s.Facturas.ProveedoresAsync(_s.Trabajo);
@@ -1066,25 +1087,154 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         return await AltaProveedorAsync(ficha, comoProveedor: eleccion == 0) ? RespuestaAlta.Seguir : RespuestaAlta.Cancelar;
     }
 
-    /// <summary>Pide un texto clave con la cuenta y el centro de la ficha y lo guarda en la empresa (compras/pantallas 2026-11-06 17:02).</summary>
-    private Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
+    /// <summary>
+    /// Pide un texto clave con la cuenta, el centro y el abreviado de la ficha y lo guarda para su proveedor (compras/pantallas 2026-11-06 17:02 y
+    /// 2026-12-22): sin proveedor en la ficha no se puede, porque un texto clave solo se busca en las facturas de su proveedor.
+    /// </summary>
+    private async Task AnadirTextoClaveAsync(FichaCompraVM ficha, string? textoInicial, string? soloCampo)
     {
-        if (_s.TextosClave is not { } catalogo) return Task.CompletedTask;
+        if (_s.TextosClave is not { } catalogo || AvisarVentanaAbierta()) return;
+        if (ficha.ProveedorActual is not { } proveedor)
+        {
+            _modulo.Avisar("Un texto clave es de un proveedor y esta factura aún no tiene. Elige o da de alta el proveedor y vuelve a añadir el texto clave.");
+            return;
+        }
         var cuenta = ficha.CuentaGastoActual;
         var centro = ficha.CentroCosteActual;
-        // Desde el PDF, el campo con el foco tiene que tener ya su valor.
-        if (soloCampo == "cuenta" && cuenta is null || soloCampo == "centro" && centro is null)
+        var abreviado = ficha.AbreviadoActual;
+        // Desde el PDF o la ruta, el campo elegido tiene que tener ya su valor.
+        var falta = soloCampo switch
         {
-            _modulo.Avisar(soloCampo == "cuenta" ? "Elige primero la cuenta de gasto y vuelve a seleccionar el texto en el PDF." : "Elige primero el centro de coste y vuelve a seleccionar el texto en el PDF.");
-            return Task.CompletedTask;
+            "cuenta" when cuenta is null => "Elige primero la cuenta de gasto",
+            "centro" when centro is null => "Elige primero el centro de coste",
+            "abreviado" when abreviado is null => "Escribe primero el concepto abreviado",
+            _ => null,
+        };
+        if (falta is not null)
+        {
+            _modulo.Avisar($"{falta} y vuelve a seleccionar el texto en el PDF o en su ruta.");
+            return;
         }
-        var guardado = _modulo.Dialogos.PedirTextoClave(cuenta?.Texto, centro?.Texto, async (texto, conCuenta, conCentro) =>
+        var guardado = await EsperarVentanaAsync(_modulo.Dialogos.PedirTextoClave(proveedor.Nombre, cuenta?.Texto, centro?.Texto, abreviado, async (texto, conCuenta, conCentro, conAbreviado) =>
         {
-            var r = await catalogo.GuardarAsync(_s.Trabajo, null, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null);
+            var r = await catalogo.GuardarAsync(_s.Trabajo, null, proveedor.IdProveedor, texto, conCuenta ? cuenta?.Codigo : null, conCentro ? centro?.Id : null,
+                conAbreviado ? abreviado : null);
             return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
-        }, textoInicial, soloCampo);
-        if (guardado) _modulo.Avisar("Texto clave guardado: se aplicará a los PDF que se lean a partir de ahora.");
-        return Task.CompletedTask;
+        }, textoInicial, soloCampo));
+        if (guardado)
+        {
+            _modulo.Avisar($"Texto clave guardado para {proveedor.Nombre}: se aplicará a sus PDF que se lean a partir de ahora y al volver a reconocerlos (Ctrl+R).");
+            await CargarTextosClaveAsync(ficha);
+        }
+    }
+
+    // ---------- ventanas que dejan usar el visor (compras/pantallas 2026-12-23 08:15) ----------
+
+    private VentanaFlotante? _ventanaAbierta;
+
+    /// <summary>
+    /// «Añadir texto clave» o el alta del proveedor están abiertos: flotan sobre ProContaVF y la lista y la ficha quedan bloqueadas (solo se usa
+    /// el visor del PDF y su ruta), para que no se cambie de factura ni se guarde a medias.
+    /// </summary>
+    public bool HayVentanaAbierta => _ventanaAbierta is not null;
+    public bool SinVentanaAbierta => _ventanaAbierta is null;
+
+    /// <summary>Texto seleccionado en el visor del PDF o en su ruta: si hay una de esas ventanas abierta, se lo lleva ella. True si se lo ha llevado.</summary>
+    internal bool EnviarAVentanaAbierta(string texto)
+    {
+        if (_ventanaAbierta is not { } v) return false;
+        v.Recibir(texto);
+        return true;
+    }
+
+    /// <summary>Espera a que se cierre la ventana; mientras tanto la lista y la ficha quedan bloqueadas.</summary>
+    private async Task<bool> EsperarVentanaAsync(VentanaFlotante ventana)
+    {
+        if (ventana.Cerrada.IsCompleted) return await ventana.Cerrada;
+        _ventanaAbierta = ventana;
+        Avisar(nameof(HayVentanaAbierta), nameof(SinVentanaAbierta));
+        try
+        {
+            return await ventana.Cerrada;
+        }
+        finally
+        {
+            if (ReferenceEquals(_ventanaAbierta, ventana))
+            {
+                _ventanaAbierta = null;
+                Avisar(nameof(HayVentanaAbierta), nameof(SinVentanaAbierta));
+            }
+        }
+    }
+
+    /// <summary>Con una de esas ventanas abierta no se abre otra ni se guarda: se pone delante y se dice qué hacer. True si estaba abierta.</summary>
+    private bool AvisarVentanaAbierta()
+    {
+        if (_ventanaAbierta is not { } v) return false;
+        v.Recibir("");
+        _modulo.Avisar("Antes termina o cancela la ventana que tienes abierta («Añadir texto clave» o el alta del proveedor): mientras está abierta, la lista y la ficha esperan.");
+        return true;
+    }
+
+    /// <summary>
+    /// Lee los textos clave del proveedor de la ficha y lo que asignan a su PDF, para el enlace «Textos clave (n)» y las marcas «por texto
+    /// clave» (compras/pantallas 2026-12-22). En segundo plano: si falla, la ficha se queda sin ellos y no molesta.
+    /// </summary>
+    private async Task CargarTextosClaveAsync(FichaCompraVM ficha)
+    {
+        if (_s.TextosClave is null) return;
+        if (ficha.ProveedorActual is not { } proveedor) { ficha.PonerTextosClave(null); return; }
+        try
+        {
+            var textos = await _s.Facturas.TextosClaveDeFacturaAsync(_s.Trabajo, proveedor.IdProveedor, ficha.Factura.RutaPdf);
+            if (ReferenceEquals(_ficha, ficha) && ficha.ProveedorActual?.IdProveedor == proveedor.IdProveedor) ficha.PonerTextosClave(textos);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ReferenceEquals(_ficha, ficha)) ficha.PonerTextosClave(null);
+        }
+    }
+
+    /// <summary>
+    /// «Textos clave (n)» de la ficha (compras/pantallas 2026-12-22): la ventana con los textos clave del proveedor, para verlos, cambiarlos,
+    /// eliminarlos o añadir uno. Con <paramref name="campo"/> («cuenta», «centro» o «abreviado»), abre para cambiar el texto clave que ha
+    /// puesto ese campo (la marca «por texto clave»).
+    /// </summary>
+    private async Task VerTextosClaveAsync(FichaCompraVM ficha, string? campo)
+    {
+        if (_s.TextosClave is not { } catalogo || ficha.ProveedorActual is not { } proveedor) return;
+        try
+        {
+            var centros = await catalogo.CentrosAsync(_s.Trabajo.IdSociedad);
+            bool Cambiar(TextoClaveCompra t) => _modulo.Dialogos.EditarTextoClave(proveedor.Nombre, t, centros, async (texto, cuenta, centro, abreviado) =>
+            {
+                var r = await catalogo.GuardarAsync(_s.Trabajo, t.IdTextoClave, proveedor.IdProveedor, texto, cuenta, centro, abreviado);
+                return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
+            });
+            if (campo is not null)
+            {
+                if (ficha.TextoClaveDe(campo) is { } suyo && Cambiar(suyo)) _modulo.Avisar("Texto clave cambiado: vuelve a reconocer la factura (Ctrl+R) para aplicarlo.");
+            }
+            else
+                _modulo.Dialogos.VerTextosClaveProveedor(proveedor.Nombre,
+                    async () =>
+                    {
+                        var t = await _s.Facturas.TextosClaveDeFacturaAsync(_s.Trabajo, proveedor.IdProveedor, ficha.Factura.RutaPdf);
+                        return t.Textos.Select(x => (x, t.Asignacion.Coinciden.Contains(x.IdTextoClave))).ToList();
+                    },
+                    Cambiar,
+                    async t =>
+                    {
+                        var r = await catalogo.EliminarAsync(_s.Trabajo, t.IdTextoClave);
+                        return r.EsCorrecto ? null : r.Error!.Mensaje + (r.Error.AccionCorrectora is { } a ? " " + a : "");
+                    },
+                    () => AnadirTextoClaveAsync(ficha, null, null));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _modulo.Avisar(ErrorDeExcepcion.Texto(ex, "No he podido leer los textos clave del proveedor.", CausaBd, "Vuelve a intentarlo; también están en Parámetros y tablas › Catálogos › Textos clave de compras."));
+        }
+        await CargarTextosClaveAsync(ficha);
     }
 
     public FichaCompraVM? Ficha
@@ -1099,7 +1249,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                 value.PropertyChanged += AlCambiarFicha;
                 value.BuscarCuenta = BuscarCuentaGastoAsync;
                 value.ElegirProveedor = (lista, texto) => _modulo.Dialogos.ElegirProveedor(lista, texto);
-                if (_s.TextosClave is not null && _puedeEditar && !Prueba) value.AnadirTextoClave = AnadirTextoClaveAsync;
+                if (_s.TextosClave is not null && _puedeEditar && !Prueba)
+                {
+                    value.AnadirTextoClave = AnadirTextoClaveAsync;
+                    value.VerTextosClave = VerTextosClaveAsync;
+                    _ = CargarTextosClaveAsync(value);
+                }
                 if (_s.AltaProveedor is not null && _puedeEditar && !Prueba)
                 {
                     value.DarDeAltaProveedor = DarDeAltaProveedorAsync;
@@ -1380,11 +1535,14 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             _modulo.Dialogos.MostrarErrores("No he podido eliminar", [ErrorDeExcepcion.Explicar(ex, "Compras.EliminarComprobar", "No he podido comprobar si las facturas se pueden eliminar: no he eliminado ninguna.", CausaBd, "Pulsa Actualizar (F5) y vuelve a intentarlo; si se repite, pulsa «Copiar» en el aviso y pásaselo a quien te da soporte.")]);
             return;
         }
+        // Ya anuladas con un contra-asiento de un trimestre cerrado y sin volver a contabilizar (compras/factura-compra 2026-12-23): no se borran,
+        // se marcan como eliminadas, que deja de verlas y las desenlaza del banco.
+        var marcables = comprobadas.Where(c => c.Marcable).ToList();
         // Sin el contabilizador no se puede deshacer la exportación: esas se quedan.
-        var imposibles = comprobadas.Where(c => c.Clase == ClaseEliminacion.Imposible || c.Clase == ClaseEliminacion.DeshacerAntes && _s.Contabilizador is null)
+        var imposibles = comprobadas.Where(c => !c.Marcable && (c.Clase == ClaseEliminacion.Imposible || c.Clase == ClaseEliminacion.DeshacerAntes && _s.Contabilizador is null))
             .Select(c => c.Clase == ClaseEliminacion.Imposible ? c.Texto : $"{c.Rotulo}: está exportada y en este puesto no se puede deshacer la exportación.").ToList();
         var eliminables = comprobadas.Where(c => c.Clase == ClaseEliminacion.Directa || c.Clase == ClaseEliminacion.DeshacerAntes && _s.Contabilizador is not null).ToList();
-        if (eliminables.Count == 0)
+        if (eliminables.Count == 0 && marcables.Count == 0)
         {
             _modulo.Dialogos.Preguntar(imposibles.Count == 1 ? "No se puede eliminar la factura" : "No se puede eliminar ninguna",
                 "Estas facturas ya han dejado rastro en la contabilidad o las usa otra cosa:", imposibles, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
@@ -1396,8 +1554,11 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         var mensaje = (conciliadas.Count == 0 ? "" : eliminables.Count == 1
                           ? $"Está conciliada con el {conciliadas[0].Movimiento}. ¿Quieres que desenlace la línea N43 y borre la factura? El movimiento conserva su cuenta y su asiento. "
                           : $"{Formatos.Plural(conciliadas.Count, "está conciliada", "están conciliadas")} con un movimiento del banco: desenlazaré antes la línea N43, que conserva su cuenta y su asiento. ") +
-                      (eliminables.Count == 1 ? "Se elimina la factura" : $"Se eliminan {eliminables.Count} facturas") +
-                      " y su PDF va a la papelera de Windows (se puede recuperar de ahí)." +
+                      (eliminables.Count == 0 ? "" : (eliminables.Count == 1 ? "Se elimina la factura" : $"Se eliminan {eliminables.Count} facturas") +
+                      " y su PDF va a la papelera de Windows (se puede recuperar de ahí).") +
+                      (marcables.Count == 0 ? "" : (eliminables.Count == 0 ? "" : " ") + (marcables.Count == 1
+                          ? "Ya está anulada con un contra-asiento de un trimestre cerrado, así que no se puede borrar: la marcaré como eliminada. Deja de verse (salvo en Todas › «Eliminadas»), se queda como constancia en el libro de recibidas y, si está conciliada con el banco, desenlazo el movimiento."
+                          : $"{marcables.Count} ya están anuladas con un contra-asiento de un trimestre cerrado, así que no se pueden borrar: las marcaré como eliminadas. Dejan de verse (salvo en Todas › «Eliminadas»), se quedan como constancia en el libro de recibidas y, si están conciliadas con el banco, desenlazo el movimiento.")) +
                       (deshacer == 0 ? "" : deshacer == eliminables.Count && deshacer == 1
                           ? " Está exportada: antes borraré su asiento y su registro del libro de IVA; es del trimestre activo, así que no tiene consecuencias fiscales."
                           : $" {Formatos.Plural(deshacer, "está exportada", "están exportadas")}: antes borraré su asiento y su registro del libro de IVA; son del trimestre activo, así que no tiene consecuencias fiscales.") +
@@ -1406,10 +1567,12 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             {
                 c.Clase == ClaseEliminacion.DeshacerAntes ? " (exportada)" : null,
                 c.Desenlazar ? $" (conciliada con el {c.Movimiento})" : null,
-            }.Where(t => t is not null))).ToList();
-        var boton = deshacer > 0 ? "Deshacer exportación y eliminar" : conciliadas.Count > 0 ? "Desenlazar y eliminar" : "Eliminar";
-        if (_modulo.Dialogos.Preguntar(eliminables.Count == 1 ? "Eliminar la factura" : "Eliminar facturas", mensaje, detalle,
-                new OpcionMensaje(boton, conciliadas.Count > 0
+            }.Where(t => t is not null))).Concat(marcables.Select(c => c.Rotulo + " (se marca como eliminada)")).ToList();
+        var boton = eliminables.Count == 0 ? "Marcar como eliminada" : deshacer > 0 ? "Deshacer exportación y eliminar" : conciliadas.Count > 0 ? "Desenlazar y eliminar" : "Eliminar";
+        if (_modulo.Dialogos.Preguntar(eliminables.Count + marcables.Count == 1 ? "Eliminar la factura" : "Eliminar facturas", mensaje, detalle,
+                new OpcionMensaje(boton, eliminables.Count == 0
+                    ? "La deja como eliminada: no se borra, deja de verse y se desenlaza del banco"
+                    : conciliadas.Count > 0
                     ? "Quita el enlace con el movimiento del banco (que conserva su cuenta y su asiento), elimina las facturas y manda sus PDF a la papelera"
                     : "Las elimina y manda sus PDF a la papelera", Principal: true, Peligro: true),
                 new OpcionMensaje("Cancelar", "No cambia nada", Cancelar: true)) != 0)
@@ -1423,9 +1586,22 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
         var actor = _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF");
         var hechas = 0;
+        var marcadas = 0;
         var problemas = new List<string>(imposibles);
         try
         {
+            foreach (var c in marcables)
+            {
+                TextoOcupado = "Marcando como eliminada…";
+                var m = await _s.Facturas.MarcarDuplicadaAsync(c.IdRegistro);
+                if (!m.EsCorrecto)
+                {
+                    problemas.Add($"{c.Rotulo}: {string.Join(" ", m.Errores.Select(e => e.AccionCorrectora is { } x ? $"{e.Mensaje} {x}" : e.Mensaje))}");
+                    continue;
+                }
+                marcadas++;
+                if (m.Valor.Length > 0) problemas.Add($"{c.Rotulo}: marcada como eliminada.{m.Valor}");
+            }
             for (var i = 0; i < eliminables.Count; i++)
             {
                 var c = eliminables[i];
@@ -1461,7 +1637,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
         {
             TextoOcupado = "";
         }
-        var texto = $"{Formatos.Plural(hechas, "factura eliminada", "facturas eliminadas")}." + (hechas > 0 ? " Sus PDF están en la papelera de Windows." : "");
+        var texto = (eliminables.Count == 0 ? "" : $"{Formatos.Plural(hechas, "factura eliminada", "facturas eliminadas")}." + (hechas > 0 ? " Sus PDF están en la papelera de Windows." : "")) +
+                    (marcables.Count == 0 ? "" : (eliminables.Count == 0 ? "" : " ") + $"{Formatos.Plural(marcadas, "factura marcada como eliminada", "facturas marcadas como eliminadas")}: se ven en Todas › «Eliminadas».");
         if (problemas.Count == 0) _modulo.Avisar(texto);
         else _modulo.Dialogos.Preguntar("Eliminar facturas", $"{texto} Revisa lo siguiente:", problemas, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true));
         // Si la activa se ha eliminado, se queda la que ocupa su sitio (como al exportar).
@@ -1537,6 +1714,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
 
     private void AlCambiarFicha(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        // Otro proveedor en la ficha: sus textos clave (compras/pantallas 2026-12-22).
+        if (e.PropertyName == nameof(FichaCompraVM.HayProveedor) && _ficha is { } conProveedor) _ = CargarTextosClaveAsync(conProveedor);
         if (e.PropertyName == nameof(FichaCompraVM.TieneCambios))
         {
             Avisar(nameof(TieneCambios));
@@ -1952,6 +2131,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             var ficha = _ficha;
             var (_, leida) = await _s.Facturas.ProbarAsync(_s.Trabajo, _activa.Datos.RutaPdf, altaAutomatica: !ficha.HayProveedor || ficha.ProveedorConOtroNif);
             ficha.AplicarLectura(leida);
+            _ = CargarTextosClaveAsync(ficha);
             // Alta automática del proveedor (su razón social de la AEAT está en el PDF): la ficha lo toma.
             if (leida.IdProveedor is int nuevo && !_proveedores.Any(p => p.IdProveedor == nuevo))
             {

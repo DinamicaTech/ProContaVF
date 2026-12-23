@@ -32,9 +32,9 @@ public static class JustificantesModelos
             var conDocumento = s.LeerEsquema().ExisteColumna("PresentacionesAeat", "IdDocumento");
             if (conDocumento)
                 await s.EjecutarAsync("UPDATE PresentacionesAeat SET RutaPdf = ?, IdDocumento = ? WHERE IdPresentacionAeat = ?",
-                    Recortar(r.Valor.RutaCompleta, 255), r.Valor.IdDocumento, idPresentacion);
+                    Recortar(ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(r.Valor.RutaCompleta), 255), r.Valor.IdDocumento, idPresentacion);
             else
-                await s.EjecutarAsync("UPDATE PresentacionesAeat SET RutaPdf = ? WHERE IdPresentacionAeat = ?", Recortar(r.Valor.RutaCompleta, 255), idPresentacion);
+                await s.EjecutarAsync("UPDATE PresentacionesAeat SET RutaPdf = ? WHERE IdPresentacionAeat = ?", Recortar(ProConta.Nucleo.Ficheros.RaicesFicheros.ParaGuardar(r.Valor.RutaCompleta), 255), idPresentacion);
             return true;
         }, cancelacion);
         return r.Valor.RutaCompleta;

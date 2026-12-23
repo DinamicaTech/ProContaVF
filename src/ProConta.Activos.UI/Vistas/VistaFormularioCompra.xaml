@@ -19,7 +19,7 @@
       <StackPanel Style="{StaticResource Campo.Bloque}">
         <TextBlock Text="{Binding RotuloFecha}" Style="{StaticResource Rotulo}" />
         <TextBox Text="{Binding Fecha, UpdateSourceTrigger=LostFocus}" Width="110"
-                 ToolTip="dd/mm/aaaa. Hoy por defecto; al cambiarla se consulta el precio de cierre de ese día (o del último día con cotización)" />
+                 ToolTip="día/mes/año. Hoy por defecto; al cambiarla se consulta el precio de cierre de ese día (o del último día con cotización)" />
       </StackPanel>
       <StackPanel Style="{StaticResource Campo.Bloque}">
         <TextBlock Text="Participaciones" Style="{StaticResource Rotulo}" />
