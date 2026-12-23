@@ -19,7 +19,7 @@ namespace ProConta.Facturacion.Tests;
 /// </summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "Facturacion")]
-public sealed class ContratosAccessTests : IDisposable
+public sealed partial class ContratosAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
     private readonly Actor _actor = new("operador.prueba");

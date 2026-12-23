@@ -38,6 +38,16 @@ public static class ComposicionContrato
             "CONGARANTIA" => c.GarantiaMensualidades > 0,
             "CONAVALISTAS" or "PORCADAAVALISTA" => c.Avalistas.Any(),
             "TIPO" => string.Equals(tipo.Codigo, valor, StringComparison.OrdinalIgnoreCase),
+            // Acuerdo de baja (facturacion/contratos/baja-de-contrato): en un contrato de alta no se cumple ninguna.
+            "FIANZA" => c.Baja is { } b && string.Equals(b.DestinoFianza, valor, StringComparison.OrdinalIgnoreCase),
+            "CONRETENCION" => c.Baja is { DestinoFianza: DestinosFianza.Devolucion, Retenido: > 0 },
+            "SINRETENCION" => c.Baja is { DestinoFianza: DestinosFianza.Devolucion, Retenido: 0 },
+            "CONDESPERFECTOS" => c.Baja is { ConDesperfectos: true },
+            "SINDESPERFECTOS" => c.Baja is { ConDesperfectos: false },
+            "CONPENDIENTE" => c.Baja is { ImportePendiente: > 0 },
+            "SINPENDIENTE" => c.Baja is not null and not { ImportePendiente: > 0 },
+            "CONCONTINUIDAD" => c.Baja is { ConContinuidad: true },
+            "SINCONTINUIDAD" => c.Baja is { ConContinuidad: false },
             _ => false,
         };
     }
@@ -53,6 +63,8 @@ public static class ComposicionContrato
         var s when s.Equals("ConAvalistas", StringComparison.OrdinalIgnoreCase) => "si hay avalistas",
         var s when s.Equals("PorCadaAvalista", StringComparison.OrdinalIgnoreCase) => "una por cada avalista",
         var s when s.StartsWith("Tipo=", StringComparison.OrdinalIgnoreCase) => "en los contratos de " + s[5..],
+        var s when CamposContrato.CondicionesBaja.FirstOrDefault(x => x.Condicion.Equals(s, StringComparison.OrdinalIgnoreCase)) is { Condicion: not null } x
+            => char.ToLowerInvariant(x.Texto[0]) + x.Texto[1..],
         var s => s,
     };
 
@@ -156,10 +168,11 @@ public static class ComposicionContrato
             }
             if (arrendatarios.Count == 0) Apuntar(FaltaArrendatario);
 
-            Parrafo(TipoParrafo.Normal, Fijo("Y en prueba de conformidad, las partes firman este contrato por duplicado en el lugar y la fecha del encabezamiento."));
+            Parrafo(TipoParrafo.Normal, Fijo($"Y en prueba de conformidad, las partes firman este {(c.EsBaja ? "acuerdo" : "contrato")} por duplicado en el lugar y la fecha del encabezamiento."));
 
-            // Resumen de lo más relevante, antes de las firmas (propietario 2026-12-10 10:12).
-            Resumen();
+            // Resumen de lo más relevante, antes de las firmas (propietario 2026-12-10 10:12); en un acuerdo de baja, el de la baja.
+            if (c.Baja is { } baja) ResumenBaja(baja);
+            else Resumen();
 
             // Un recuadro de firma por persona que firma (propietario 2026-12-10 10:12): el firmante de la sociedad, cada arrendatario
             // (o quien firma por la empresa) y cada avalista, con su nombre y en calidad de qué firma.
@@ -223,6 +236,63 @@ public static class ComposicionContrato
             Linea("Fianza", fianza);
             var gastos = ConceptoGasto.Todos.Where(g => c.ConceptosArrendatario.Contains(g.Codigo, StringComparer.OrdinalIgnoreCase)).Select(g => g.Texto).ToList();
             Linea("Gastos a cuenta del arrendatario", gastos.Count == 0 ? "ninguno" : TextosContrato.Capitalizar(TextosContrato.Lista(gastos)));
+        }
+
+        /// <summary>Resumen de la baja: fecha de efecto, último día de alquiler, fianza depositada y su destino.</summary>
+        private void ResumenBaja(DatosBaja b)
+        {
+            _parrafos.Add(new(TipoParrafo.Seccion, [new("Resumen de la baja")]));
+            void Linea(string etiqueta, string? valor) => Parrafo(TipoParrafo.Normal, Negrita(etiqueta + ": "), Dato(valor ?? "—", null));
+            Linea("Fecha de la baja", b.FechaEfecto is { } f ? TextosContrato.FechaLarga(f) : null);
+            Linea("Último día de alquiler", b.UltimoDia is { } u ? TextosContrato.FechaLarga(u) : null);
+            if (b.ImportePendiente is > 0) Linea("Importe pendiente del arrendatario", $"{TextosContrato.Cifra(b.ImportePendiente.Value)} €");
+            Linea("Fianza depositada", b.ImporteFianza is decimal fi ? $"{TextosContrato.Cifra(fi)} €" : null);
+            if (b.ImporteFianza is null) return;
+            switch (b.DestinoFianza)
+            {
+                case DestinosFianza.Retencion:
+                    Linea("Fianza que retiene el arrendador", $"{TextosContrato.Cifra(b.Retenido)} €");
+                    break;
+                case DestinosFianza.Traspaso:
+                    Linea("Fianza que pasa al contrato nuevo", $"{TextosContrato.Cifra(b.ADevolver)} €");
+                    break;
+                default:
+                    if (b.Retenido > 0) Linea("Fianza que retiene el arrendador", $"{TextosContrato.Cifra(b.Retenido)} €");
+                    Linea("Fianza que se devuelve", $"{TextosContrato.Cifra(b.ADevolver)} €" +
+                        (b.FechaEfecto is { } fe && b.DiasDevolucion is int dd ? $", antes del {TextosContrato.FechaLarga(fe.AddDays(dd))}" : ""));
+                    break;
+            }
+        }
+
+        /// <summary>Campos de un acuerdo de baja; en un contrato de alta salen vacíos (no existen para él).</summary>
+        private SegmentoContrato? CampoBaja(string campo)
+        {
+            if (!CamposContrato.Todos.Any(x => x.Grupo == "Baja" && x.Nombre == campo)) return null;
+            if (c.Baja is not { } b) return new("", EsDato: true);
+            var o = d.Origen;
+            static DatoQueFalta F(string etiqueta, string campoBaja) => FaltaContrato(etiqueta, "Baja" + campoBaja);
+            var faltaFianza = F("Fianza depositada", nameof(b.ImporteFianza));
+            return campo switch
+            {
+                "FechaBajaLarga" => Dato(b.FechaEfecto is { } f ? TextosContrato.FechaLarga(f) : null, F("Fecha de la baja", nameof(b.FechaEfecto))),
+                "FechaContratoLarga" => Dato((o?.FechaFirma ?? o?.FechaInicio) is { } ff ? TextosContrato.FechaLarga(ff) : null,
+                    new DatoQueFalta("Fecha de firma del contrato que termina", OrigenDato.Contrato, "BajaOrigen")),
+                "FechaInicioContratoLarga" => Dato(o?.FechaInicio is { } fi ? TextosContrato.FechaLarga(fi) : null,
+                    new DatoQueFalta("Fecha de inicio del contrato que termina", OrigenDato.Contrato, "BajaOrigen")),
+                "MotivoBaja" => Dato(b.FraseMotivo, F("Causa de la baja", nameof(b.MotivoTexto))),
+                "Desperfectos" => Dato(b.Desperfectos, F("Descripción de los desperfectos", nameof(b.Desperfectos))),
+                "ImportePendiente" => Dato(b.ImportePendiente is > 0 ? TextosContrato.Cifra(b.ImportePendiente.Value) : null, F("Importe pendiente", nameof(b.ImportePendiente))),
+                "ConceptoPendiente" => Dato(b.ConceptoPendiente, F("Concepto del importe pendiente", nameof(b.ConceptoPendiente))),
+                "FianzaDepositada" => Dato(b.ImporteFianza is decimal x ? TextosContrato.Cifra(x) : null, faltaFianza),
+                "FianzaDepositadaLetra" => Dato(b.ImporteFianza is decimal x ? TextosContrato.Euros(x) : null, faltaFianza),
+                "FianzaDevolver" => Dato(b.ImporteFianza is null ? null : TextosContrato.Cifra(b.ADevolver), faltaFianza),
+                "FianzaDevolverLetra" => Dato(b.ImporteFianza is null ? null : TextosContrato.Euros(b.ADevolver), faltaFianza),
+                "FianzaRetenida" => Dato(b.ImporteFianza is null ? null : TextosContrato.Cifra(b.Retenido), faltaFianza),
+                "MotivoRetencion" => Dato(b.MotivoRetencion, F("Motivo de la retención de la fianza", nameof(b.MotivoRetencion))),
+                "IbanDevolucion" => Dato(b.IbanDevolucion, F("Cuenta para devolver la fianza", nameof(b.IbanDevolucion))),
+                "DiasDevolucionLetra" => Dato(b.DiasDevolucion is int n and > 0 ? TextosContrato.EnLetra(n) : null, F("Plazo de devolución de la fianza (días)", nameof(b.DiasDevolucion))),
+                _ => null,
+            };
         }
 
         /// <summary>
@@ -345,6 +415,7 @@ public static class ComposicionContrato
             DatoQueFalta FA(string etiqueta, string campoActivo) => a is null ? faltaActivo : FaltaActivo(etiqueta, campoActivo);
             var firmante = s.Firmante;
 
+            if (CampoBaja(campo) is { } deBaja) return deBaja;
             return campo switch
             {
                 "TituloContrato" => Fijo(_tipo.Titulo),

@@ -23,6 +23,116 @@ public static class EstadosContrato
 {
     public const string Borrador = "BORRADOR";
     public const string Generado = "GENERADO";
+    /// <summary>Contrato terminado: su baja está confirmada (facturacion/contratos/baja-de-contrato).</summary>
+    public const string Baja = "BAJA";
+}
+
+/// <summary>Causa de la baja de un contrato (ContratosAlquilerBajas.Motivo), con la frase que sale en el acuerdo.</summary>
+public sealed record MotivoBaja(string Codigo, string Nombre, string Frase)
+{
+    public const string Otro = "OTRO";
+    public static IReadOnlyList<MotivoBaja> Todos { get; } =
+    [
+        new("RENUNCIA", "Renuncia del arrendatario", "la renuncia de la parte arrendataria"),
+        new("ACUERDO", "Mutuo acuerdo", "el mutuo acuerdo de las partes"),
+        new("VENCIMIENTO", "Fin del plazo", "el vencimiento del plazo pactado"),
+        new(Otro, "Otro (lo escribes tú)", ""),
+    ];
+    public override string ToString() => Nombre;
+}
+
+/// <summary>Destino de la fianza al dar de baja un contrato (ContratosAlquilerBajas.DestinoFianza).</summary>
+public static class DestinosFianza
+{
+    /// <summary>Se devuelve al arrendatario, menos lo que se retenga.</summary>
+    public const string Devolucion = "DEVOLUCION";
+    /// <summary>El arrendador se la queda entera.</summary>
+    public const string Retencion = "RETENCION";
+    /// <summary>Pasa como fianza al contrato nuevo del mismo activo.</summary>
+    public const string Traspaso = "TRASPASO";
+}
+
+/// <summary>Cómo se factura el mes de la baja cuando aún no está facturado (propietario 2026-12-23: se pregunta al hacer la baja).</summary>
+public static class UltimoMesBaja
+{
+    /// <summary>La factura normal del día 1, entera.</summary>
+    public const string Completo = "COMPLETO";
+    /// <summary>Solo los días anteriores a la fecha de efecto.</summary>
+    public const string Prorrata = "PRORRATA";
+}
+
+/// <summary>
+/// Datos de un acuerdo de baja (ContratosAlquilerBajas). El acuerdo es un contrato de un tipo de baja; aquí va lo propio de la baja y el contrato
+/// que termina. Mutable: lo edita la ficha.
+/// </summary>
+public sealed class DatosBaja
+{
+    /// <summary>El contrato que termina.</summary>
+    public int IdContratoOrigen { get; set; }
+    /// <summary>Primer día que el contrato ya no está en vigor (y ya no se factura).</summary>
+    public DateTime? FechaEfecto { get; set; }
+    public string Motivo { get; set; } = "RENUNCIA";
+    public string? MotivoTexto { get; set; }
+    public bool ConContinuidad { get; set; }
+    public bool ConDesperfectos { get; set; }
+    public string? Desperfectos { get; set; }
+    public decimal? ImportePendiente { get; set; }
+    public string? ConceptoPendiente { get; set; }
+    public decimal? ImporteFianza { get; set; }
+    public string DestinoFianza { get; set; } = DestinosFianza.Devolucion;
+    public decimal? ImporteRetenido { get; set; }
+    public string? MotivoRetencion { get; set; }
+    public string? IbanDevolucion { get; set; }
+    public int? DiasDevolucion { get; set; } = 30;
+    public string UltimoMes { get; set; } = UltimoMesBaja.Completo;
+    public DateTime? FechaConfirmacion { get; internal set; }
+    public string? OperadorConfirmacion { get; internal set; }
+    public DateTime? ProgramadaFechaFinAnterior { get; internal set; }
+    public bool ProgramadaPausadaPorBaja { get; internal set; }
+    public string? EstadoOrigenAnterior { get; internal set; }
+    public int? IdTareaFianza { get; internal set; }
+    public string? ResultadoConfirmacion { get; internal set; }
+
+    public bool Confirmada => FechaConfirmacion is not null;
+
+    /// <summary>Lo que no se devuelve: toda la fianza si el arrendador se la queda; si se devuelve, lo retenido (nunca más que la fianza); en un traspaso, nada.</summary>
+    public decimal Retenido => DestinoFianza switch
+    {
+        DestinosFianza.Retencion => ImporteFianza ?? 0m,
+        DestinosFianza.Devolucion => Math.Min(Math.Max(ImporteRetenido ?? 0m, 0m), ImporteFianza ?? 0m),
+        _ => 0m,
+    };
+
+    /// <summary>Lo que se devuelve al arrendatario (o, en un traspaso, lo que pasa al contrato nuevo): la fianza menos lo retenido.</summary>
+    public decimal ADevolver => (ImporteFianza ?? 0m) - Retenido;
+
+    /// <summary>La frase de la causa: la del motivo o, si es «Otro», la escrita.</summary>
+    public string? FraseMotivo => Motivo == MotivoBaja.Otro ? (string.IsNullOrWhiteSpace(MotivoTexto) ? null : MotivoTexto.Trim())
+        : MotivoBaja.Todos.FirstOrDefault(m => m.Codigo == Motivo)?.Frase;
+
+    /// <summary>Último día de alquiler: el anterior a la fecha de efecto.</summary>
+    public DateTime? UltimoDia => FechaEfecto?.Date.AddDays(-1);
+
+    /// <summary>Si la baja cae a mitad de mes (no el día 1): ese mes tiene días de alquiler.</summary>
+    public bool AMitadDeMes => FechaEfecto is { Day: > 1 };
+
+    /// <summary>Días de alquiler del mes de la baja: los anteriores a la fecha de efecto (una baja el día 1, ninguno).</summary>
+    public int DiasUltimoMes => FechaEfecto is { } f ? f.Day - 1 : 0;
+
+    /// <summary>
+    /// Importe de una cuota prorrateada por los días de alquiler del mes de la baja: cuota × días / días del mes, redondeado al céntimo con el
+    /// medio céntimo hacia arriba (AwayFromZero), como la primera cuota.
+    /// </summary>
+    public decimal Prorratear(decimal cuota) => FechaEfecto is { } f
+        ? Math.Round(cuota * DiasUltimoMes / DateTime.DaysInMonth(f.Year, f.Month), 2, MidpointRounding.AwayFromZero) : cuota;
+
+    /// <summary>
+    /// Fecha final que la baja pone a la factura programada: la de efecto si cae a mitad de mes (la del día 1 de ese mes es la última) o el día
+    /// anterior si la baja es el día 1 (la de ese mes ya no se genera).
+    /// </summary>
+    public DateTime? FechaFinProgramada => FechaEfecto is { } f ? (f.Day == 1 ? f.Date.AddDays(-1) : f.Date) : null;
+
+    public DatosBaja Clonar() => (DatosBaja)MemberwiseClone();
 }
 
 /// <summary>Índice de revisión de la renta (el mismo que usará la factura programada).</summary>
@@ -78,7 +188,7 @@ public sealed record TipoContrato(
     int Id, string Codigo, string Nombre, string Titulo, string ElInmueble, string UsoManifiestan, IReadOnlyList<string> TiposActivo,
     int DuracionAnios, int MesesObligado, int DiasPreaviso, int DiasAvisoNoProrroga, string ClaseFormaPago, string Indice,
     bool ConIva, decimal PorcentajeIva, decimal PorcentajeRetencion, int FianzaMensualidades, int GarantiaMensualidades,
-    IReadOnlyList<string> ConceptosArrendatario, int Orden)
+    IReadOnlyList<string> ConceptosArrendatario, int Orden, bool EsBaja = false, int? IdTipoBaja = null)
 {
     public override string ToString() => Nombre;
 }
@@ -124,6 +234,12 @@ public sealed record BibliotecaContratos(IReadOnlyList<TipoContrato> Tipos, IRea
 {
     public TipoContrato? Tipo(int id) => Tipos.FirstOrDefault(t => t.Id == id);
     public TipoContrato? Tipo(string codigo) => Tipos.FirstOrDefault(t => string.Equals(t.Codigo, codigo, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Los tipos que se ofrecen para un contrato nuevo: los de alta.</summary>
+    public IReadOnlyList<TipoContrato> TiposAlta => Tipos.Where(t => !t.EsBaja).ToList();
+
+    /// <summary>Los tipos de baja (plantillas del acuerdo de baja).</summary>
+    public IReadOnlyList<TipoContrato> TiposBaja => Tipos.Where(t => t.EsBaja).ToList();
 
     /// <summary>Las secciones de un tipo en el orden del documento.</summary>
     public IReadOnlyList<BloqueContrato> Secciones(int idTipo) => Bloques.Where(b => b.IdTipo == idTipo).OrderBy(b => b.Posicion).ToList();
@@ -176,6 +292,14 @@ public sealed class ContratoAlquiler
     public DateTime? FechaAlta { get; internal set; }
     public string? OperadorAlta { get; internal set; }
     public int Version { get; internal set; }
+
+    /// <summary>Fecha de efecto de su baja confirmada; null mientras está vigente.</summary>
+    public DateTime? FechaBaja { get; internal set; }
+
+    /// <summary>Si este contrato es un acuerdo de baja, sus datos (y el contrato que termina); null en un contrato de alta.</summary>
+    public DatosBaja? Baja { get; set; }
+    public bool EsBaja => Baja is not null;
+    public bool EstaDeBaja => Estado == EstadosContrato.Baja;
 
     public List<PersonaContrato> Personas { get; set; } = [];
     /// <summary>Casillas de las cláusulas opcionales (Id de la cláusula → marcada). La que no está aquí toma su valor por defecto.</summary>
@@ -245,6 +369,7 @@ public sealed class ContratoAlquiler
         c.Personas = [.. Personas];
         c.Marcadas = new(Marcadas);
         c.Propias = [.. Propias];
+        c.Baja = Baja?.Clonar();
         return c;
     }
 }
@@ -252,9 +377,15 @@ public sealed class ContratoAlquiler
 /// <summary>Fila del listado de contratos.</summary>
 public sealed record ResumenContrato(
     int Id, string Tipo, string Arrendatarios, string Activo, DateTime? FechaInicio, DateTime? FechaVencimiento, decimal? Renta, string Estado,
-    int? IdFacturaProgramada, DateTime? FechaGeneracion, bool GeneradoComoBorrador)
+    int? IdFacturaProgramada, DateTime? FechaGeneracion, bool GeneradoComoBorrador, int? IdContratoOrigen = null, DateTime? FechaBaja = null,
+    DateTime? FechaEfectoBaja = null, bool BajaConfirmada = false, int? IdAcuerdoBaja = null)
 {
     public string Rotulo => ContratoAlquiler.RotuloDe(Id);
-    public string TextoEstado => Estado == EstadosContrato.Generado ? (GeneradoComoBorrador ? "Generado (borrador)" : "Generado") : "Borrador";
+    /// <summary>Si la fila es un acuerdo de baja (y no un contrato de alta).</summary>
+    public bool EsBaja => IdContratoOrigen is not null;
+    public bool EstaDeBaja => Estado == EstadosContrato.Baja;
+    public string TextoEstado => EstaDeBaja ? "De baja"
+        : EsBaja && BajaConfirmada ? "Baja confirmada"
+        : Estado == EstadosContrato.Generado ? (GeneradoComoBorrador ? "Generado (borrador)" : "Generado") : "Borrador";
     public string Programada => IdFacturaProgramada is int p ? Programadas.FacturaProgramada.RotuloDe(p) : "";
 }

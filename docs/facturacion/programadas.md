@@ -62,6 +62,7 @@ Programaciones con cadencia y ancla de día, generación por lotes idempotente p
 - 2026-12-21 10:48 · Ok, adelante
 - 2026-12-21 11:10 · Arreglarlo en esta misma PR (periodo que acaba a fin de un mes de 30 días o de febrero)
 - 2026-12-21 11:32 · Ok, ahora sí. Está perfecto. Puedes fusionar.
+- 2026-12-23 20:25 · Derived from facturacion/contratos/baja-de-contrato: confirmar la baja de un contrato pone la fecha final a su programada y puede generar en borrador una última cuota prorrateada por días (un solo vencimiento, líneas prorrateadas y periodo hasta la víspera de la baja); la plantilla de la programada no cambia.
 
 ## Hand-over
 - 2026-11-04 18:50 · Hecho: dominio, calendario, servicio, lotes y migración `20261104_1820_FACTURAS_PROGRAMADAS`; editor con «Periódica» y «Programación», sección de programadas, «Generar programadas…» y «Programar…» en Facturas; pruebas sin BD y contra Access en verde; la copia de pruebas actualizada a la versión 15. Pendiente: revisión en pantalla y validación del propietario; envío automático con correo/envio y PDF; conversión de las programadas del ERP (implantacion/migracion-erp).

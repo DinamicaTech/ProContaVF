@@ -32,7 +32,7 @@ public sealed partial class FichaContratoVM
         var cambios = _tieneCambios;
         var c = Construir();
         _biblioteca = await _servicio.BibliotecaAsync();
-        Tipos = _biblioteca.Tipos;
+        Tipos = TiposOfrecidos();
         Avisar(nameof(Tipos));
         if (idTipo is int t && _biblioteca.Tipo(t) is { } nuevo && t != c.IdTipoContrato)
         {

@@ -246,7 +246,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña ----------
 
-    public string Titulo => _original.EsNuevo ? "Contrato nuevo" : $"Contrato {_original.Rotulo}";
+    public string Titulo => _original.Baja is { } baja ? $"Baja de {ContratoAlquiler.RotuloDe(baja.IdContratoOrigen)}" : _original.EsNuevo ? "Contrato nuevo" : $"Contrato {_original.Rotulo}";
     public string Ayuda => _tieneCambios ? $"{Titulo} · con cambios sin guardar" : Titulo;
     public string Icono => "doc";
     public bool TieneCambios => _tieneCambios;
@@ -256,6 +256,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
 
     public void Descartar()
     {
+        if (_original.EsNuevo && _original.Baja is { } baja) { _ = BajaDeAsync(baja.IdContratoOrigen); return; }
         if (_original.EsNuevo && _tipo is not null) { _ = NuevoAsync(_tipo.Codigo, marcarCambios: false); return; }
         _ = CargarAsync(_original.Id);
     }
@@ -290,7 +291,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         _biblioteca ??= await _servicio.BibliotecaAsync();
         if (_formas.Count == 0) _formas = await _servicio.FormasPagoAsync();
         if (_terceros.Count == 0) _terceros = await _servicio.TercerosAsync();
-        Tipos = _biblioteca.Tipos;
+        Tipos = TiposOfrecidos();
         FormasPago = _formas;
         Avisar(nameof(Tipos), nameof(FormasPago), nameof(PuedeEditar), nameof(SoloLectura));
         if (_biblioteca.Tipos.Count == 0)
@@ -304,7 +305,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             _cargando = true;
             Estado = EstadoVista.Cargando;
             await PrepararAsync();
-            var tipo = (codigoTipo is null ? null : _biblioteca!.Tipo(codigoTipo)) ?? _biblioteca!.Tipos[0];
+            var tipo = (codigoTipo is null ? null : _biblioteca!.Tipo(codigoTipo)) ?? _biblioteca!.TiposAlta.FirstOrDefault() ?? _biblioteca.Tipos[0];
             var c = await _servicio.NuevoAsync(_modulo.Servicios.Trabajo.IdSociedad, tipo);
             await Mostrar(c);
             _tieneCambios = marcarCambios;
@@ -351,6 +352,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         try
         {
             _original = c;
+            Tipos = TiposOfrecidos();
+            await CargarBajaAsync(c);
             if (_tareas is null && !c.EsNuevo) _tareas = _modulo.TareasDeContrato?.Invoke(c.Id, c.Rotulo);
             _tipo = _biblioteca!.Tipo(c.IdTipoContrato) ?? _biblioteca.Tipos[0];
             _activos = await _servicio.ActivosAsync(c.IdSociedad, _tipo, c.IdActivo);
@@ -454,6 +457,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         {
             if (value is null || value == _tipo || _cargando) return;
             if (_original.EsNuevo) { _ = CambiarTipoAsync(value); return; }
+            if (_original.EsBaja) { _ = CambiarTipoAsync(value); return; }
             var r = _modulo.Dialogos.Preguntar("Cambiar el tipo de contrato", $"¿Paso este contrato a «{value.Nombre}»?",
                 ["Se ponen los valores por defecto del tipo nuevo (duración, preavisos, forma de pago, índice, IVA, fianza y gastos) y las cláusulas opcionales vuelven a su valor por defecto.",
                  "El activo se mantiene solo si es de un tipo que admite el contrato nuevo."],
@@ -466,8 +470,10 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     private async Task CambiarTipoAsync(TipoContrato t)
     {
         var c = Construir();
-        c.AplicarTipo(t, ServicioContratos.FormaPorDefecto(_formas, t.ClaseFormaPago));
-        var activos = await _servicio.ActivosAsync(c.IdSociedad, t);
+        // Un acuerdo de baja solo cambia de plantilla: no tiene valores por defecto del tipo que poner.
+        if (c.EsBaja) { c.IdTipoContrato = t.Id; c.Marcadas.Clear(); }
+        else c.AplicarTipo(t, ServicioContratos.FormaPorDefecto(_formas, t.ClaseFormaPago));
+        var activos = await _servicio.ActivosAsync(c.IdSociedad, t, c.EsBaja ? c.IdActivo : null);
         if (c.IdActivo is int a && activos.All(x => x.Id != a)) c.IdActivo = null;
         await Mostrar(c);
         Cambiado(datos: true);
@@ -546,7 +552,9 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             return $"{quien} · {_activo?.Rotulo ?? "sin activo"}";
         }
     }
-    public string TextoEstadoContrato => _original.EsNuevo ? "Nuevo" : _original.Estado == EstadosContrato.Generado ? "Generado" : "Borrador";
+    public string TextoEstadoContrato => _original.EstaDeBaja ? $"De baja desde el {Formatos.Fecha(_original.FechaBaja ?? default)}"
+        : BajaConfirmada ? "Baja confirmada"
+        : _original.EsNuevo ? "Nuevo" : _original.Estado == EstadosContrato.Generado ? (EsBaja ? "Generado, sin confirmar" : "Generado") : "Borrador";
     public string? TextoGenerado => _original.FechaGeneracion is { } g ? $"Último documento: {Formatos.Fecha(g)} por {_original.OperadorGeneracion}" + (_original.GeneradoComoBorrador ? " (como BORRADOR)" : "") : null;
 
     public ICommand GuardarCommand { get; }
@@ -574,6 +582,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public string TextoPestanaFaltan => NumeroFaltan > 0 ? $"Faltan ({NumeroFaltan})" : "Faltan";
     public string InfoPie => NumeroFaltan > 0
         ? $"Faltan {Formatos.Plural(NumeroFaltan, "dato", "datos")}: el documento se puede generar como borrador (con la marca «BORRADOR»), pero no darse por definitivo."
+        : EsBaja ? "Todo completo. Genera el acuerdo, envíalo a firmar y confirma la baja cuando esté firmado."
         : "Todo completo. Al generar, el documento queda en el gestor documental y el contrato guarda el texto exacto que se generó.";
 
     private bool _pendienteDatos;
@@ -623,6 +632,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         foreach (var f in _documento.Faltan) Faltan.Add(new FaltaContratoVM(f, new ComandoDelegado(() => IrAFalta(f))));
         Avisar(nameof(Documento), nameof(ResumenDocumento), nameof(NumeroFaltan), nameof(HayFaltan), nameof(TextoPestanaFaltan), nameof(InfoPie), nameof(Subtitulo), nameof(TextoIva), nameof(TextoFianza),
             nameof(TextoProgramada), nameof(TextoPrimeraCuota), nameof(TextoEstadoContrato), nameof(TextoGenerado), nameof(Titulo), nameof(TieneProgramada), nameof(PuedeCrearProgramada));
+        AvisarBaja();
         DocumentoCambiado?.Invoke();
     }
 
@@ -703,6 +713,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         c.Marcadas = _marcadas.Where(m => _biblioteca?.Clausulas.FirstOrDefault(x => x.Id == m.Key) is { EsOpcional: true } cl && cl.MarcadaPorDefecto != m.Value)
             .ToDictionary(m => m.Key, m => m.Value);
         c.Propias = Bloques.SelectMany(b => b.Propias.Select(p => new ClausulaPropia(b.Bloque.Id, p.Nombre.Trim(), p.Texto))).ToList();
+        c.Baja = ConstruirBaja();
         return c;
     }
 
@@ -720,6 +731,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
                      (_fianza, "Fianza legal (mensualidades)"), (_garantia, "Garantía adicional (mensualidades)"), (_ocupantes, "Número máximo de ocupantes") })
             Revisar(t, Entero(t) is not null, n, "Escribe un número entero.");
         Revisar(_renta, Formatos.LeerImporte(_renta, out _), "Renta mensual", "Escribe un importe, por ejemplo 780,00.");
+        ErroresDeFormatoBaja(Revisar);
         return e;
     }
 
@@ -853,7 +865,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             else _modulo.Dialogos.Preguntar("Contrato guardado", "El contrato está guardado.", [aviso], AvisoErrores.Entendido);
             _modulo.ProgramadaCambiada(_original.IdFacturaProgramada);
         }
-        else _modulo.Avisar($"Contrato {_original.Rotulo} guardado.");
+        else _modulo.Avisar(EsBaja ? $"Acuerdo de baja {_original.Rotulo} guardado. El contrato sigue vigente hasta que confirmes la baja." : $"Contrato {_original.Rotulo} guardado.");
         return true;
     }
 
@@ -877,6 +889,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         foreach (var ruta in r.Valor.Rutas) _modulo.Dialogos.AbrirArchivo(ruta);
         _modulo.Avisar(r.Valor.Borrador
             ? $"Documento generado como BORRADOR porque faltan {Formatos.Plural(r.Valor.Faltan, "dato", "datos")}; está guardado en Documentos."
+            : EsBaja ? "Acuerdo de baja generado y guardado en Documentos, vinculado al contrato, a los arrendatarios y al activo. Cuando esté firmado, confirma la baja."
             : "Contrato generado y guardado en Documentos, vinculado al contrato, a los arrendatarios y al activo.");
         if (await _servicio.CargarAsync(_original.Id) is { } c) await Mostrar(c);
         _modulo.ContratoGuardado(this, false);
@@ -908,7 +921,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             ReferenciaOrigen = _original.Rotulo,
             Destinatarios = correos.Select(e => new ProConta.Correo.Destinatario(ProConta.Correo.TipoDestinatario.Para, e)).ToList(),
             Asunto = $"{titulo} · {_activo?.Nombre}".TrimEnd(' ', '·'),
-            CuerpoTexto = $"Buenos días:\n\nOs adjuntamos el {titulo.ToLower(CultureInfo.GetCultureInfo("es-ES"))} para su revisión y firma.\n\nUn saludo,\n{_modulo.Servicios.RazonSocial}",
+            CuerpoTexto = $"Buenos días:\n\nOs adjuntamos el {titulo.ToLower(CultureInfo.GetCultureInfo("es-ES"))} para su revisión y firma.{(EsBaja ? " Devolvednos una copia firmada, por favor." : "")}\n\nUn saludo,\n{_modulo.Servicios.RazonSocial}",
             Adjuntos = ficheros.Select(f => ProConta.Correo.AdjuntoNuevo.DesdeFichero(f)).ToList(),
         };
         var aviso = correos.Count == 0 ? "Los arrendatarios no tienen email en su ficha: escribe el destinatario a mano o añádelo en la ficha del tercero." : null;

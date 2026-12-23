@@ -436,4 +436,52 @@ public sealed class ContratosTests
         Assert.Equal(3, a.Clausulas);
         Assert.Equal(1, a.SeccionesNuevas);
     }
+
+    // ---------- baja de contrato (facturacion/contratos/baja-de-contrato) ----------
+
+    [Theory]
+    [InlineData("2027-02-15", 14, 390.00)]      // 780 × 14 / 28
+    [InlineData("2028-02-15", 14, 376.55)]      // bisiesto: 780 × 14 / 29 = 376,551…
+    [InlineData("2027-04-11", 10, 260.00)]      // 780 × 10 / 30
+    [InlineData("2026-12-16", 15, 377.42)]      // 780 × 15 / 31 = 377,419…
+    [InlineData("2027-01-31", 30, 754.84)]      // 780 × 30 / 31 = 754,838…
+    [InlineData("2027-03-01", 0, 0.00)]         // baja el día 1: ningún día de ese mes
+    public void Ultima_cuota_prorrateada_por_los_dias_anteriores_a_la_baja(string efecto, int dias, decimal cuota)
+    {
+        var b = new DatosBaja { FechaEfecto = DateTime.Parse(efecto, System.Globalization.CultureInfo.InvariantCulture) };
+        Assert.Equal(dias, b.DiasUltimoMes);
+        Assert.Equal(cuota, b.Prorratear(780m));
+    }
+
+    [Fact]
+    public void Medio_centimo_de_la_ultima_cuota_hacia_arriba()
+    {
+        var b = new DatosBaja { FechaEfecto = new DateTime(2027, 1, 2) };                   // 1 de 31 días
+        Assert.Equal(0.01m, b.Prorratear(0.155m));                                          // 0,005 → 0,01 (hacia arriba, no al par)
+        Assert.Equal(0.03m, b.Prorratear(0.775m));                                          // 0,025 → 0,03
+    }
+
+    [Theory]
+    [InlineData("2027-01-15", "2027-01-15")]    // a mitad de mes: la del día 1 de ese mes es la última
+    [InlineData("2027-01-01", "2026-12-31")]    // el día 1: la de ese mes ya no se genera
+    [InlineData("2027-03-31", "2027-03-31")]
+    public void Fecha_final_que_la_baja_pone_a_la_programada(string efecto, string fin)
+    {
+        var b = new DatosBaja { FechaEfecto = DateTime.Parse(efecto, System.Globalization.CultureInfo.InvariantCulture) };
+        Assert.Equal(DateTime.Parse(fin, System.Globalization.CultureInfo.InvariantCulture), b.FechaFinProgramada);
+        Assert.Equal(b.FechaEfecto!.Value.AddDays(-1), b.UltimoDia);
+    }
+
+    [Fact]
+    public void Destino_de_la_fianza_lo_que_se_devuelve_y_lo_que_se_retiene()
+    {
+        var b = new DatosBaja { ImporteFianza = 1560m, ImporteRetenido = 200m };
+        Assert.Equal((200m, 1360m), (b.Retenido, b.ADevolver));
+        b.DestinoFianza = DestinosFianza.Retencion;
+        Assert.Equal((1560m, 0m), (b.Retenido, b.ADevolver));
+        b.DestinoFianza = DestinosFianza.Traspaso;
+        Assert.Equal((0m, 1560m), (b.Retenido, b.ADevolver));
+        var c = new ContratoAlquiler { Baja = new DatosBaja { ImporteFianza = 100m, ImporteRetenido = 150m } };
+        Assert.Contains(ServicioContratos.ValidarBaja(c, c.Baja), e => e.Codigo == "Bajas.RetenidoMayor");
+    }
 }

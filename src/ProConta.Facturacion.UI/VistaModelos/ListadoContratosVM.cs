@@ -25,7 +25,14 @@ public sealed class FilaContratoVM(ResumenContrato datos) : ModeloVista
     public string Vencimiento => Datos.FechaVencimiento is { } d ? Formatos.Fecha(d) : "—";
     public decimal RentaOrden => Datos.Renta ?? 0m;
     public string Renta => Datos.Renta is decimal r ? Formatos.Importe(r) : "—";
-    public string Estado => Datos.Estado == EstadosContrato.Generado ? "Generado" : Datos.FechaGeneracion is not null ? "Borrador (generado con datos pendientes)" : "Borrador";
+    public string Estado => Datos.EstaDeBaja ? $"De baja desde el {(Datos.FechaBaja is { } b ? Formatos.Fecha(b) : "—")}"
+        : Datos.EsBaja && Datos.BajaConfirmada ? "Baja confirmada"
+        : Datos.EsBaja ? (Datos.FechaGeneracion is not null ? "Baja sin confirmar (acuerdo generado)" : "Baja sin confirmar")
+        : Datos.IdAcuerdoBaja is not null ? "Baja en preparación"
+        : Datos.Estado == EstadosContrato.Generado ? "Generado" : Datos.FechaGeneracion is not null ? "Borrador (generado con datos pendientes)" : "Borrador";
+    /// <summary>En un acuerdo de baja, la fecha de efecto de la baja.</summary>
+    public string Baja => (Datos.FechaBaja ?? Datos.FechaEfectoBaja) is { } f ? Formatos.Fecha(f) : "—";
+    public DateTime? BajaOrden => Datos.FechaBaja ?? Datos.FechaEfectoBaja;
     public string Generado => Datos.FechaGeneracion is { } g ? Formatos.Fecha(g) : "—";
     public string Programada => Datos.Programada.Length > 0 ? Datos.Programada : "—";
 
@@ -62,6 +69,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
         VerProgramadaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFacturaProgramada: int p }]) _modulo.AbrirProgramada(p); },
             () => Ambito is [{ Datos.IdFacturaProgramada: not null }]);
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Count > 0);
+        DarDeBajaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.EsBaja: false } f]) _modulo.DarDeBajaContrato(f.Id); }, () => _puedeEditar && Ambito is [{ Datos.EsBaja: false }]);
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(() => Texto = "", () => _texto.Length > 0);
     }
@@ -114,7 +122,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaContratoVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(TextoGenerar), nameof(TextoEliminar));
+        Avisar(nameof(Pie), nameof(TextoGenerar), nameof(TextoEliminar), nameof(TextoDarDeBaja));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -122,6 +130,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
     public string TextoGenerar => ConCuenta("Generar el documento en PDF", Ambito.Count);
     public string TextoEliminar => ConCuenta("Eliminar", Ambito.Count);
+    public string TextoDarDeBaja => Ambito is [{ Datos.IdAcuerdoBaja: not null }] ? "Abrir su acuerdo de baja" : "Dar de baja…";
 
     public string Pie
     {
@@ -129,7 +138,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
         {
             var texto = Filas.Count == _todas.Count ? Formatos.Plural(Filas.Count, "contrato", "contratos") : $"{Formatos.Plural(Filas.Count, "contrato", "contratos")} de {Formatos.Recuento(_todas.Count)}";
             if (_seleccion.Count > 1) texto += $" · {_seleccion.Count} seleccionados";
-            var borradores = _todas.Count(f => f.Datos.Estado != EstadosContrato.Generado);
+            var borradores = _todas.Count(f => f.Datos.Estado == EstadosContrato.Borrador);
             return borradores > 0 ? $"{texto} · {Formatos.Plural(borradores, "borrador", "borradores")}" : texto;
         }
     }
@@ -139,6 +148,7 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
     public ICommand GenerarCommand { get; }
     public ICommand VerProgramadaCommand { get; }
     public ICommand EliminarCommand { get; }
+    public ICommand DarDeBajaCommand { get; }
     public ICommand RefrescarCommand { get; }
     public ICommand LimpiarFiltrosCommand { get; }
 

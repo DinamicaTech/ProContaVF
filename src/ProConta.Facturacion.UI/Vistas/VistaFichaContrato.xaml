@@ -30,6 +30,7 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Contrato.Generar" Command="{Binding GenerarCommand}" />
     <pc:Atajo Id="Contrato.EnviarCorreo" Command="{Binding EnviarCorreoCommand}" />
+    <pc:Atajo Id="Contrato.ConfirmarBaja" Command="{Binding ConfirmarBajaCommand}" />
   </UserControl.InputBindings>
 
   <pc:VistaEstado Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}">
@@ -93,10 +94,10 @@
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Content="Abrir el activo" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirActivoCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
                           ToolTip="Abre la ficha del activo: superficies, referencia catastral, cédula y certificado energético se completan allí" />
-                  <ComboBox x:Name="C_IdActivo" ItemsSource="{Binding Activos}" SelectedItem="{Binding Activo}" DisplayMemberPath="Rotulo"
+                  <ComboBox x:Name="C_IdActivo" ItemsSource="{Binding Activos}" SelectedItem="{Binding Activo}" DisplayMemberPath="Rotulo" IsEnabled="{Binding NoEsBaja}"
                             ToolTip="Solo se ofrecen los activos de los tipos que admite el tipo de contrato (vivienda o local)" />
                 </DockPanel>
-                <WrapPanel Margin="0,10,0,0">
+                <WrapPanel Margin="0,10,0,0" Visibility="{Binding NoEsBaja, Converter={StaticResource Visible}}">
                   <StackPanel Style="{StaticResource Bloque.Campo}">
                     <TextBlock Text="Actividad a la que se destina" Style="{StaticResource Etiqueta.Campo}" />
                     <TextBox x:Name="C_Actividad" Text="{Binding Actividad, UpdateSourceTrigger=PropertyChanged}" Width="500" MaxLength="200"
@@ -142,6 +143,7 @@
                 <Button x:Name="C_Arrendatarios" Content="Añadir arrendatario…" Command="{Binding AnadirArrendatarioCommand}" HorizontalAlignment="Left"
                         ToolTip="Busca un tercero y lo añade como arrendatario; todos firman. Para la factura programada necesita el rol de cliente" />
 
+                <StackPanel Visibility="{Binding NoEsBaja, Converter={StaticResource Visible}}">
                 <TextBlock Text="Avalistas" Style="{StaticResource Apartado}" />
                 <ItemsControl ItemsSource="{Binding Avalistas}">
                   <ItemsControl.ItemTemplate>
@@ -263,6 +265,129 @@
                 <TextBlock Text="{Binding TextoProgramada}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="22,4,0,0" />
                 <Button Content="Ver la factura programada" Style="{StaticResource Boton.Enlace}" Command="{Binding VerProgramadaCommand}" HorizontalAlignment="Left" Margin="22,4,0,0"
                         Visibility="{Binding TieneProgramada, Converter={StaticResource Visible}}" ToolTip="Abre la factura programada del contrato" />
+
+                </StackPanel>
+
+                <!-- Acuerdo de baja (facturacion/contratos/baja-de-contrato): los datos de la baja en vez de los del alquiler -->
+                <StackPanel Visibility="{Binding EsBaja, Converter={StaticResource Visible}}">
+                  <TextBlock Text="Contrato que termina" Style="{StaticResource Apartado}" />
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Abrir el contrato" Style="{StaticResource Boton.Enlace}" Command="{Binding AbrirOrigenCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                            ToolTip="Abre la ficha del contrato de alquiler que se da de baja" />
+                    <TextBlock x:Name="C_BajaOrigen" Text="{Binding TextoOrigen}" Style="{StaticResource Calculado}" TextWrapping="Wrap" ToolTip="El contrato que termina con este acuerdo; sus fechas salen en «Exponen»" />
+                  </DockPanel>
+
+                  <StackPanel IsEnabled="{Binding BajaEditable}">
+                    <TextBlock Text="Baja" Style="{StaticResource Apartado}" />
+                    <UniformGrid Columns="3">
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Fecha de la baja" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaFechaEfecto" Text="{Binding BajaFechaEfecto, UpdateSourceTrigger=LostFocus}" Width="100"
+                                 ToolTip="día/mes/año: el primer día que el contrato ya no está en vigor. El último día de alquiler es el anterior" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Último día de alquiler" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBlock Text="{Binding TextoUltimoDia}" Style="{StaticResource Calculado}" ToolTip="El día anterior a la fecha de la baja; lo calcula el programa" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Causa" Style="{StaticResource Etiqueta.Campo}" />
+                        <ComboBox Width="170" HorizontalAlignment="Left" ItemsSource="{Binding MotivosBaja}" SelectedItem="{Binding BajaMotivo}"
+                                  ToolTip="Por qué termina el contrato; sale en «Exponen» y en la primera cláusula. Con «Otro» la escribes tú" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Firma" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaFechaFirma" Text="{Binding FechaFirma, UpdateSourceTrigger=LostFocus}" Width="100" ToolTip="día/mes/año en que se firma el acuerdo de baja" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Lugar de firma" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaLugarFirma" Text="{Binding LugarFirma, UpdateSourceTrigger=PropertyChanged}" Width="160" MaxLength="100" ToolTip="Población donde se firma («En …, a …»)" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Juzgados de" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaJuzgado" Text="{Binding Juzgado, UpdateSourceTrigger=PropertyChanged}" Width="160" MaxLength="100" ToolTip="Población de los juzgados competentes; vacío, la del inmueble" />
+                      </StackPanel>
+                    </UniformGrid>
+                    <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding BajaMotivoEsOtro, Converter={StaticResource Visible}}">
+                      <TextBlock Text="Causa (como sale en el acuerdo, detrás de «por»)" Style="{StaticResource Etiqueta.Campo}" />
+                      <TextBox x:Name="C_BajaMotivoTexto" Text="{Binding BajaMotivoTexto, UpdateSourceTrigger=PropertyChanged}" Width="500" MaxLength="255"
+                               ToolTip="Por ejemplo «el traslado de la parte arrendataria a otra ciudad»" />
+                    </StackPanel>
+
+                    <TextBlock Text="Última factura" Style="{StaticResource Apartado}" />
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="Mes de la baja" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <ComboBox Width="170" ItemsSource="{Binding OpcionesUltimoMes}" SelectedItem="{Binding BajaUltimoMes}" IsEnabled="{Binding BajaAMitadDeMes}"
+                                ToolTip="Solo cuenta si la baja cae a mitad de mes y la factura de ese mes aún no está generada: mes completo, o solo los días hasta la baja. Una factura ya emitida no se modifica nunca" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding TextoUltimoMes}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+                    <TextBlock Text="Entrega y estado del inmueble" Style="{StaticResource Apartado}" />
+                    <CheckBox IsChecked="{Binding BajaContinuidad}" Content="Se firma un contrato nuevo del mismo inmueble en el mismo acto" Margin="0,0,0,6"
+                              ToolTip="Marcado: las llaves pasan a los nuevos arrendatarios (cláusula de continuidad); sin marcar, se devuelven al arrendador" />
+                    <CheckBox IsChecked="{Binding BajaConDesperfectos}" Content="Hay desperfectos a cargo del arrendatario" Margin="0,0,0,6"
+                              ToolTip="Sin marcar sale la cláusula de buen estado; marcado, la que describe los desperfectos" />
+                    <TextBox x:Name="C_BajaDesperfectos" Text="{Binding BajaDesperfectos, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44"
+                             Visibility="{Binding BajaConDesperfectos, Converter={StaticResource Visible}}" ToolTip="Descripción de los desperfectos, tal como sale en el acuerdo" />
+
+                    <TextBlock Text="Liquidación" Style="{StaticResource Apartado}" />
+                    <WrapPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Importe pendiente (€)" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaImportePendiente" Text="{Binding BajaImportePendiente, UpdateSourceTrigger=LostFocus}" Width="110" TextAlignment="Right"
+                                 ToolTip="Lo que el arrendatario adeuda en la fecha de la baja (rentas, suministros…); vacío, no debe nada" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="De qué es" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaConceptoPendiente" Text="{Binding BajaConceptoPendiente, UpdateSourceTrigger=PropertyChanged}" Width="360" MaxLength="255"
+                                 ToolTip="Por ejemplo «la renta de marzo y el recibo de agua del primer trimestre»" />
+                      </StackPanel>
+                    </WrapPanel>
+
+                    <TextBlock Text="Fianza" Style="{StaticResource Apartado}" />
+                    <WrapPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Fianza depositada (€)" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaImporteFianza" Text="{Binding BajaImporteFianza, UpdateSourceTrigger=LostFocus}" Width="110" TextAlignment="Right"
+                                 ToolTip="Se propone la fianza más la garantía adicional del contrato; cámbiala si se entregó otro importe" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}">
+                        <TextBlock Text="Destino" Style="{StaticResource Etiqueta.Campo}" />
+                        <ComboBox Width="230" HorizontalAlignment="Left" ItemsSource="{Binding DestinosFianzaBaja}" SelectedItem="{Binding BajaDestinoFianza}"
+                                  ToolTip="Qué pasa con la fianza: se devuelve (entera o con un descuento), se la queda el arrendador o pasa al contrato nuevo. Solo se anota: no genera asiento" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding BajaSeDevuelve, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Se descuenta (€)" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaImporteRetenido" Text="{Binding BajaImporteRetenido, UpdateSourceTrigger=LostFocus}" Width="110" TextAlignment="Right"
+                                 ToolTip="Parte de la fianza que no se devuelve (desperfectos, importes pendientes…); vacío, se devuelve entera" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding BajaConMotivoRetencion, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Motivo de lo que no se devuelve" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaMotivoRetencion" Text="{Binding BajaMotivoRetencion, UpdateSourceTrigger=PropertyChanged}" Width="360" MaxLength="255"
+                                 ToolTip="Sale en el acuerdo detrás de «por»: por ejemplo «la reparación de la persiana del salón»" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding BajaSeDevuelve, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Cuenta de la devolución (IBAN)" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaIbanDevolucion" Text="{Binding BajaIbanDevolucion, UpdateSourceTrigger=PropertyChanged}" Width="260" MaxLength="40"
+                                 ToolTip="Se propone la cuenta del primer arrendatario como cliente" />
+                      </StackPanel>
+                      <StackPanel Style="{StaticResource Bloque.Campo}" Visibility="{Binding BajaSeDevuelve, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Plazo (días)" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox x:Name="C_BajaDiasDevolucion" Text="{Binding BajaDiasDevolucion, UpdateSourceTrigger=PropertyChanged}" Width="60" TextAlignment="Right"
+                                 ToolTip="Días naturales desde la baja para devolver la fianza; con él se pone el vencimiento de la tarea «Devolver la fianza»" />
+                      </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding TextoFianzaBaja}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <TextBlock Text="Confirmación" Style="{StaticResource Apartado}" />
+                  <TextBlock Text="{Binding TextoConfirmacion}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Confirmar la baja" Command="{Binding ConfirmarBajaCommand}" Visibility="{Binding BajaConfirmada, Converter={StaticResource Visible}, ConverterParameter=invertir}"
+                            ToolTip="{pc:Tecla Contrato.ConfirmarBaja, Texto='Con el acuerdo firmado: cierra la factura programada, deja el contrato de baja y anota el destino de la fianza. Las facturas ya emitidas no se tocan'}" />
+                    <Button Content="Deshacer la baja" Command="{Binding DeshacerBajaCommand}" Visibility="{Binding BajaConfirmada, Converter={StaticResource Visible}}"
+                            ToolTip="Devuelve el contrato y su factura programada a como estaban antes de confirmar la baja" />
+                  </StackPanel>
+                </StackPanel>
 
                 <TextBlock Text="Notas internas" Style="{StaticResource Apartado}" />
                 <TextBox Text="{Binding Notas, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Stretch" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" ToolTip="Notas para la gestión; no salen en el documento" />
