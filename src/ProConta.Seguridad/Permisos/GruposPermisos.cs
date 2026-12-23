@@ -15,7 +15,7 @@ public sealed record AccionProtegida(string Codigo, string Nombre, string Area, 
 /// </summary>
 public static class CatalogoAcciones
 {
-    public static IReadOnlyList<string> Areas { get; } = ["Facturas", "Contabilidad", "Datos maestros", "Modelos tributarios", "Documentos", "Seguridad"];
+    public static IReadOnlyList<string> Areas { get; } = ["Facturas", "Contabilidad", "Datos maestros", "Modelos tributarios", "Documentos", "Seguridad", "Configuración"];
 
     public static IReadOnlyList<AccionProtegida> Todas { get; } =
     [
@@ -41,6 +41,7 @@ public static class CatalogoAcciones
         new(Acciones.ImpuestoTuristico, "Impuesto turístico de Cataluña", "Modelos tributarios", "Ver el informe del semestre, exportarlo y marcarlo como presentado en el modelo 950"),
         new(Acciones.Documentos, "Gestionar documentos", "Documentos", "Añadir, archivar, vincular, versionar y eliminar documentos"),
         new(Acciones.Operadores, "Gestionar operadores, grupos y permisos", "Seguridad", "El rol de operador en Terceros, sus grupos y contraseñas, y la pantalla Grupos y permisos"),
+        new(Acciones.Automatizaciones, "Gestionar las automatizaciones", "Configuración", "Configuración › Automatizaciones: nivel y horario de lo que ProContaVF hace solo, ejecutarlo ahora, revisar lo preparado y crear la tarea de Windows"),
     ];
 
     public static AccionProtegida? Buscar(string codigo) => Todas.FirstOrDefault(a => string.Equals(a.Codigo, codigo, StringComparison.OrdinalIgnoreCase));

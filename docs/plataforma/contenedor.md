@@ -119,6 +119,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-14 10:50 · Derived from facturacion/reservas/impuesto-turistico: opción de menú Ventas › Impuesto turístico con su permiso.
 - 2026-12-15 23:35 · Derived from tareas: entrada «Tareas» de primer nivel en el menú, tras Inicio.
 - 2026-12-16 18:52 · Derived from usabilidad: el aviso de ejercicio toma como actual el ejercicio abierto del año en curso (si no lo hay, el último abierto), para que con el ejercicio siguiente ya abierto el del año no avise.
+- 2026-12-23 10:45 · Derived from plataforma/automatizaciones: opción Configuración › Automatizaciones en el menú lateral (después de Grupos y permisos), con su pestaña, solo para quien tiene PLATAFORMA.AUTOMATIZACIONES.
 
 ## Hand-over
 - 2026-10-31 19:30 · Hecho: ejecutable con arranque, primer administrador, acceso y ventana principal; revisado renderizando las ventanas fuera de pantalla contra una copia de la maestra en la versión 6. Pendiente (próximas entregas): búsqueda «Ir a», pestañas de pantallas con cambios pendientes, cambio de sociedad o ejercicio sin volver a entrar, franja de iconos por debajo de 150 px y posición del separador guardada por operador, barra de título propia de la maqueta, doble pantalla y el resto del catálogo de atajos.

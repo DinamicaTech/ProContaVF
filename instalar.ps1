@@ -3,7 +3,7 @@
 #  1. Compila la solución en Release x64 (compilar.cmd).
 #  2. Si ProContaVF está abierto desde la carpeta destino (aquí o en otro puesto), deja el aviso de actualización y espera a que se cierre.
 #  3. Guarda los ficheros del programa que va a sustituir en <destino>\versiones\<fecha hora>.
-#  4. Copia el programa (con su carpeta Conector) en <destino> y el ActualizadorEsquema en <destino>\herramientas\ActualizadorEsquema.
+#  4. Copia el programa (con sus carpetas Conector y Agente) en <destino> y el ActualizadorEsquema en <destino>\herramientas\ActualizadorEsquema.
 # Nunca toca las carpetas de datos (datos, datospruebas, documentos…): solo sustituye los ficheros que trae la versión nueva.
 # El esquema de la BD no se actualiza aquí: al abrir la BD, ProContaVF ofrece «Actualizar ahora» con copia previa.
 param([string]$Destino = 'C:\Docs\ProConta')
@@ -18,6 +18,7 @@ $programa = Join-Path $raiz 'src\ProConta.App\bin\Release\net10.0-windows'
 $actualizador = Join-Path $raiz 'src\ProConta.Datos.Esquema.Consola\bin\Release\net10.0-windows'
 if (-not (Test-Path (Join-Path $programa 'ProContaVF.exe'))) { throw "No encuentro ProContaVF.exe en $programa después de compilar." }
 if (-not (Test-Path (Join-Path $programa 'Conector\ProContaConector.exe'))) { throw "No encuentro el conector de Claude en $programa\Conector después de compilar." }
+if (-not (Test-Path (Join-Path $programa 'Agente\ProContaAgente.exe'))) { throw "No encuentro el agente de automatizaciones en $programa\Agente después de compilar." }
 
 # El ActualizadorEsquema no atiende el aviso de actualización: si está abierto desde el destino, se para.
 $actualizadores = Get-Process -Name ActualizadorEsquema -ErrorAction SilentlyContinue |
@@ -69,6 +70,19 @@ if (Test-ProgramaEnUso) {
         throw "ProContaVF sigue abierto desde $Destino después de 2 minutos.$quien Puede ser una versión anterior, que no atiende el aviso, o un diálogo de Windows abierto: ciérralo a mano en ese equipo y vuelve a ejecutar instalar.cmd; no se ha copiado nada."
     }
     Write-Host "ProContaVF ya está cerrado en todos los puestos."
+}
+
+# Agente de automatizaciones (plataforma/automatizaciones): no arranca mientras exista el aviso y, si estaba trabajando, lo deja en
+# cuanto lo ve (antes de su siguiente acción). Se espera hasta 2 minutos a que termine; lo que no hizo, lo hace en el siguiente latido.
+$agentes = { Get-Process -Name ProContaAgente -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Destino, [StringComparison]::OrdinalIgnoreCase) } }
+if (& $agentes) {
+    Write-Host "El agente de automatizaciones está trabajando: espero a que termine (como mucho 2 minutos)…"
+    $limite = (Get-Date).AddMinutes(2)
+    while ((& $agentes) -and (Get-Date) -lt $limite) { Start-Sleep -Seconds 2 }
+    if (& $agentes) {
+        Remove-Item -LiteralPath $aviso -Force -ErrorAction SilentlyContinue
+        throw "El agente de automatizaciones sigue trabajando desde $Destino después de 2 minutos. Mira en Configuración › Automatizaciones qué acción está haciendo y vuelve a ejecutar instalar.cmd cuando termine; no se ha copiado nada."
+    }
 }
 
 # El conector lo tiene abierto Claude Desktop mientras está en marcha: si es así, se instala todo menos la carpeta Conector, que sigue

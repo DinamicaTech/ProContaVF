@@ -174,3 +174,4 @@ Menú contextual de los avisos de Salud: «Mayor de todas las subcuentas» susti
 - 2026-12-16 20:13 · Ya tienes vía libre para los controles de la gestoría.
 - 2026-12-17 09:30 · Derived from contabilidad/cuenta-contable/buscar-por-nombre-comercial: aviso de salud de las subcuentas de terceros con la descripción vacía y nombre comercial, con un botón que se lo pone.
 - 2026-12-20 20:56 · Derived from facturacion/reservas/compensacion-comision: arreglar que el aviso «Comisiones sin compensar» no sale nunca (Ok, adelante).
+- 2026-12-23 10:45 · Derived from plataforma/automatizaciones: avisos de salud «Automatizaciones al día»: una acción que ha fallado (grave), trabajo preparado que espera revisión, automatizaciones en pausa y agente que no despierta desde hace más de 40 minutos (solo con acciones activas); abren Configuración › Automatizaciones.

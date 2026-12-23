@@ -219,4 +219,7 @@ public interface IFuenteSalud
     /// <summary>Las facturas de compra de la empresa de todos los ejercicios, para buscar duplicadas como la pantalla de Compras.</summary>
     Task<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>> FacturasParaDuplicadosAsync(string idSociedad, CancellationToken c = default) =>
         Task.FromResult<IReadOnlyList<ProConta.Compras.Facturas.FacturaParaDuplicados>>([]);
+
+    /// <summary>Las automatizaciones de la sociedad: acciones activas, estado del agente, fallos vivos y lo preparado (plataforma/automatizaciones).</summary>
+    Task<SaludAutomatizaciones?> AutomatizacionesAsync(string idSociedad, CancellationToken c = default) => Task.FromResult<SaludAutomatizaciones?>(null);
 }
