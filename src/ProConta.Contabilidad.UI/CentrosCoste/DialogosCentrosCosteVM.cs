@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using ProConta.Contabilidad.CentrosCoste;
 using ProConta.Nucleo.Resultados;
 using ProConta.UI.Base.Comandos;
@@ -65,6 +65,7 @@ public sealed class NuevoCentroVM : DialogoCentrosVM
     private OpcionPadre _padre;
     private string _codigo = "";
     private string _nombre = "";
+    private string _descripcion = "";
     private OpcionActividad? _actividad;
     private bool _imputable = true;
     private IReadOnlyList<OpcionActividad> _actividades = [];
@@ -91,6 +92,7 @@ public sealed class NuevoCentroVM : DialogoCentrosVM
 
     public string Codigo { get => _codigo; set { if (Fijar(ref _codigo, value ?? "")) Revisar(); } }
     public string Nombre { get => _nombre; set { if (Fijar(ref _nombre, value ?? "")) Revisar(); } }
+    public string Descripcion { get => _descripcion; set => Fijar(ref _descripcion, value ?? ""); }
     public IReadOnlyList<OpcionActividad> OpcionesActividad { get => _actividades; private set { _actividades = value; Avisar(); } }
     public OpcionActividad? Actividad { get => _actividad; set => Fijar(ref _actividad, value); }
     public bool Imputable { get => _imputable; set => Fijar(ref _imputable, value); }
@@ -141,7 +143,7 @@ public sealed class NuevoCentroVM : DialogoCentrosVM
 
     protected override async Task<Resultado> GrabarAsync()
     {
-        var r = await Ctx.Servicio.CrearAsync(Ctx.IdSociedad, new AltaCentro(_codigo.Trim(), _nombre.Trim(), _padre.Id, _imputable, _actividad?.Id));
+        var r = await Ctx.Servicio.CrearAsync(Ctx.IdSociedad, new AltaCentro(_codigo.Trim(), _nombre.Trim(), _padre.Id, _imputable, _actividad?.Id, _descripcion.Trim()));
         if (r.EsCorrecto) IdCreado = r.Valor.IdCentroCoste;
         return r;
     }

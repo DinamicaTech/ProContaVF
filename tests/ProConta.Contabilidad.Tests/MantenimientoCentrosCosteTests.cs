@@ -231,6 +231,23 @@ public sealed class MantenimientoCentrosCosteAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task LaDescripcionSeGuardaAlCrearYAlModificarYVaciaSeQuita()
+    {
+        // activos/activos-financieros/fecha-compra-y-nombre-del-fondo: el nombre del fondo tal como sale en el bróker.
+        var ids = await PrepararAsync();
+        var nuevo = await Servicio().CrearAsync("T01", new AltaCentro("45", "ETF MSCI World", ids["4"], Descripcion: "  ISHARES CORE MSCI WORLD UCITS ETF  "));
+        Assert.True(nuevo.EsCorrecto, nuevo.Error?.ToString());
+        Assert.Equal("ISHARES CORE MSCI WORLD UCITS ETF", (await LeerAsync())["ETF MSCI World"].Descripcion);
+
+        var r = await Servicio().ModificarAsync("T01", nuevo.Valor.IdCentroCoste, new CambiosCentro("45", "ETF MSCI World", null, true, "VANGUARD FTSE ALL-WORLD"));
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal("VANGUARD FTSE ALL-WORLD", (await LeerAsync())["ETF MSCI World"].Descripcion);
+
+        Assert.True((await Servicio().ModificarAsync("T01", nuevo.Valor.IdCentroCoste, new CambiosCentro("45", "ETF MSCI World", null, true, "  "))).EsCorrecto);
+        Assert.Null((await LeerAsync())["ETF MSCI World"].Descripcion);
+    }
+
+    [Fact]
     public async Task LaBajaVaConLosHijosNoSeDejaConUnActivoEnUsoYSustituyeElCentroPorDefecto()
     {
         var ids = await PrepararAsync();

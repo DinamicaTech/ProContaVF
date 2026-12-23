@@ -247,7 +247,8 @@ public sealed class RevisionesSaludTests
         Assert.Equal("Último extracto de Banco 5720001 de hace 41 días", e[0].Titulo);
         Assert.Equal(PantallaSalud.Bancos, e[0].Destino.Pantalla);
         // Sin ningún movimiento conocido tampoco avisa.
-        Assert.Empty(RevisionExtractoAntiguo.Evaluar([Banco("5720001", new DateTime(2026, 1, 1), 1, 1) with { UltimoMovimiento = null }], new HashSet<string>(), Hoy).Elementos);
+        Assert.Empty(RevisionExtractoAntiguo.Evaluar([Banco("5720001", new DateTime(2026, 1, 1), 1, 1) with { UltimoMovimiento = null }], new HashSet<string>(), Hoy).Elementos);        // Una cuenta bancaria virtual (remesas, devueltos, divisiones) no avisa aunque su último extracto sea antiguo (norma43/bancos 2026-12-23 19:12).
+        Assert.Empty(RevisionExtractoAntiguo.Evaluar([Banco("5550025", new DateTime(2026, 10, 5), 1, 1) with { Virtual = true }], new HashSet<string>(), Hoy).Elementos);
     }
 
     [Fact]

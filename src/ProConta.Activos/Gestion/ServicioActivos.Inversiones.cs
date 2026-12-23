@@ -164,6 +164,71 @@ public sealed partial class ServicioActivos
     }
 
     /// <summary>
+    /// Corrige la fecha de una compra (activos/activos-financieros/fecha-compra-y-nombre-del-fondo 2026-12-23): cambia la fecha de la operación y, con
+    /// ella, la fecha de compra del activo (la de su primera compra). No toca asientos ni el precio guardado. No se permite si con la fecha nueva una venta
+    /// vendería más participaciones de las que había, ni si cambia el coste medio de una venta ya conciliada con el banco (su asiento lo lleva grabado).
+    /// </summary>
+    /// <returns>Si la compra está conciliada con el banco (su asiento conserva la fecha del movimiento).</returns>
+    public async Task<Resultado<bool>> CambiarFechaCompraAsync(ContextoSociedadEjercicio ctx, int idOperacion, DateTime fecha)
+    {
+        var registro = $"Operación {idOperacion}";
+        if (!await PuedeAsync()) return Resultado<bool>.Fallo(SinPermiso(registro));
+        if (fecha.Date > DateTime.Today)
+            return Resultado<bool>.Fallo(new Error("Inversiones.FechaFutura", "La fecha de compra no puede ser posterior a hoy.", registro, null, "Escribe el día en que se compró, tal como sale en el extracto del bróker."));
+        return await _bd.EnTransaccionAsync(async s =>
+        {
+            var op = await s.ConsultarPrimeroAsync("SELECT o.IdActivo, o.Tipo, o.LineaN43, a.Codigo FROM OperacionesInversion AS o INNER JOIN Activos AS a ON o.IdActivo = a.IdActivo " +
+                "WHERE o.IdOperacionInversion = ? AND a.IdSociedad = ?",
+                f => (Activo: (int?)f.Entero("IdActivo"), Tipo: Convert.ToInt32(f.Valor("Tipo"), CultureInfo.InvariantCulture), Linea: f.EnteroNulo("LineaN43"), Codigo: (f.Texto("Codigo") ?? "").Trim()),
+                idOperacion, ctx.IdSociedad);
+            if (op.Activo is not int idActivo)
+                return Resultado<bool>.Fallo(new Error("Inversiones.NoExiste", "Esa operación ya no existe.", registro, null, "Pulsa Actualizar (F5) en la ficha."));
+            if (op.Tipo != OperacionDeInversion.TipoCompra)
+                return Resultado<bool>.Fallo(new Error("Inversiones.NoEsCompra", "Solo se puede cambiar la fecha de una compra.", registro, null, "Elige una compra en la lista de operaciones."));
+            var ops = await MovimientosAsync(s, idActivo);
+            var actual = ops.First(o => o.IdOperacion == idOperacion);
+            if (actual.Fecha.Date == fecha.Date) return Resultado<bool>.Correcto(op.Linea is not null);
+            var nuevas = ops.Select(o => o.IdOperacion == idOperacion ? o with { Fecha = fecha.Date } : o).ToList();
+            var antes = CosteMedioInversion.Calcular(ops);
+            var despues = CosteMedioInversion.Calcular(nuevas);
+            if (despues.Descubierto && !antes.Descubierto)
+            {
+                var venta = PrimeraVentaDescubierta(nuevas);
+                return Resultado<bool>.Fallo(new Error("Inversiones.SinParticipaciones",
+                    $"Con la compra el {fecha:dd/MM/yyyy}, la venta del {venta:dd/MM/yyyy} del activo {op.Codigo} vendería más participaciones de las que había ese día.",
+                    $"Activo {op.Codigo}", "Las participaciones de esa venta salían de esta compra.",
+                    $"Escribe una fecha de compra que no sea posterior al {venta:dd/MM/yyyy}, o corrige antes esa venta."));
+            }
+            var conciliadas = await s.ConsultarAsync("SELECT IdOperacionInversion, FechaOperacion FROM OperacionesInversion WHERE IdActivo = ? AND Tipo = ? AND LineaN43 IS NOT NULL",
+                f => (Id: f.Entero("IdOperacionInversion"), Fecha: f.Fecha("FechaOperacion").Date), idActivo, (byte)OperacionDeInversion.TipoVenta);
+            if (conciliadas.FirstOrDefault(v => antes.CosteVendido.GetValueOrDefault(v.Id) != despues.CosteVendido.GetValueOrDefault(v.Id)) is { Id: > 0 } c)
+                return Resultado<bool>.Fallo(new Error("Inversiones.VentaConciliada",
+                    $"Con la compra el {fecha:dd/MM/yyyy} cambiaría el coste medio de la venta del {c.Fecha:dd/MM/yyyy}, que ya está conciliada con el banco.",
+                    $"Activo {op.Codigo}", "El asiento de esa venta se grabó con el coste medio de entonces, y este cambio no toca asientos.",
+                    "Deshaz el asiento de esa venta en Líneas N43, cambia la fecha de la compra y vuelve a conciliar la venta."));
+            await s.EjecutarAsync("UPDATE OperacionesInversion SET FechaOperacion = ? WHERE IdOperacionInversion = ?", fecha.Date, idOperacion);
+            await RecalcularInversionAsync(s, idActivo, cambiarVersion: true);
+            return Resultado<bool>.Correcto(op.Linea is not null);
+        });
+    }
+
+    /// <summary>Fecha de la primera venta que vende más participaciones de las que había (con el orden de <see cref="CosteMedioInversion"/>).</summary>
+    private static DateTime PrimeraVentaDescubierta(IEnumerable<MovimientoCoste> ops)
+    {
+        var participaciones = 0m;
+        foreach (var o in ops.OrderBy(o => o.Fecha.Date).ThenBy(o => o.Tipo).ThenBy(o => o.IdOperacion))
+        {
+            if (o.Tipo == OperacionDeInversion.TipoCompra) participaciones += o.Participaciones;
+            else if (o.Tipo == OperacionDeInversion.TipoVenta)
+            {
+                if (o.Participaciones > participaciones) return o.Fecha;
+                participaciones -= o.Participaciones;
+            }
+        }
+        return DateTime.Today;
+    }
+
+    /// <summary>
     /// «Vender…» de un activo financiero (activos/activos-financieros 2026-11-24 09:14): participaciones (como mucho las que había en esa fecha), fecha
     /// e importe total (si no se escribe, participaciones × precio del día en euros). Las participaciones y el coste bajan a coste medio ponderado y, si
     /// no queda ninguna, el activo pasa a inactivo con la fecha de la venta (2026-11-24 09:27). No graba asientos: el de la venta sale de su línea

@@ -302,9 +302,11 @@ public sealed class ServicioImportacionN43
 
     private static async Task<int> AltaCuentaAsync(ISesionDatos s, string sociedad, AltaCuentaBancaria a)
     {
-        await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        // Una ficticia (remesas, devueltos, divisiones) nace virtual: no es una cuenta real del banco (norma43/bancos 2026-12-23 19:12).
+        await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa, EsVirtual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             sociedad, null, a.Entidad.Trim(), a.Oficina.Trim(), a.Cuenta.Trim(), string.IsNullOrWhiteSpace(a.Iban) ? null : a.Iban.Replace(" ", "").ToUpperInvariant(),
-            a.Divisa.Trim(), Recortar(string.IsNullOrWhiteSpace(a.Nombre) ? $"{a.Entidad} {a.Oficina} {a.Cuenta}" : a.Nombre.Trim(), 150), true);
+            a.Divisa.Trim(), Recortar(string.IsNullOrWhiteSpace(a.Nombre) ? $"{a.Entidad} {a.Oficina} {a.Cuenta}" : a.Nombre.Trim(), 150), true,
+            Remesas.ServicioRemesasN43.EsVirtualPorDefecto(a.Entidad, a.Cuenta));
         var id = await s.UltimoIdAsync();
         if (a.IdIdentidadContableBanco is int banco)
             await s.EjecutarAsync("INSERT INTO ConfiguracionesContablesCuentaBancaria (IdCuentaBancaria, IdIdentidadContableBanco, IdIdentidadCuentaPuente, IdIdentidadSplit, IdIdentidadGastosDivisa, FechaDesde) " +

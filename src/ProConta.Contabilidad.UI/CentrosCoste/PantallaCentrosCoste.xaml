@@ -1,4 +1,4 @@
-<UserControl x:Class="ProConta.Contabilidad.UI.CentrosCoste.PantallaCentrosCoste"
+﻿<UserControl x:Class="ProConta.Contabilidad.UI.CentrosCoste.PantallaCentrosCoste"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
@@ -93,7 +93,7 @@
         <DockPanel Grid.Column="0">
           <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
             <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged, Delay=200}" Width="220" Margin="0,0,12,4" VerticalAlignment="Center"
-                     ToolTip="Escribe parte del código o del nombre; se ven también sus padres para no perder el sitio en el árbol" AutomationProperties.Name="Buscar centros de coste" />
+                     ToolTip="Escribe parte del código, del nombre o de la descripción; se ven también sus padres para no perder el sitio en el árbol" AutomationProperties.Name="Buscar centros de coste" />
             <Border Style="{StaticResource Segmentado}" Margin="0,0,12,4" VerticalAlignment="Center"
                     ToolTip="Activos: los que se pueden elegir en apuntes y facturas. De baja: los desactivados, que siguen en lo ya grabado">
               <StackPanel Orientation="Horizontal">
@@ -133,6 +133,8 @@
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="nombre" />
+                <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="descripcion"
+                                    pc:TablaProConta.Ayuda="Descripción del centro; en los activos financieros, el nombre del fondo tal como sale en el bróker" />
                 <DataGridTextColumn Header="Actividad de IVA" Binding="{Binding Actividad}" Width="190" ElementStyle="{StaticResource Celda.Actividad}" pc:TablaProConta.Clave="actividad"
                                     pc:TablaProConta.Ayuda="Actividad a efectos de IVA. En cursiva, la que hereda de un centro de arriba" />
                 <DataGridTemplateColumn Header="Imputable" Width="86" pc:TablaProConta.Clave="imputable" pc:TablaProConta.RutaExportar="Imputable"
@@ -210,6 +212,9 @@
                              ToolTip="Nombre que se ve en el Mayor, el Diario, Activos y los selectores" />
                   </StackPanel>
                 </Grid>
+                <TextBlock Text="Descripción" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
+                <TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}" MaxLength="255" AutomationProperties.Name="Descripción del centro"
+                         ToolTip="Para qué sirve el centro. En un activo financiero, escribe el nombre del fondo tal como sale en el bróker (Renta 4) para cuadrarlo por nombre; la búsqueda también lo encuentra" />
                 <TextBlock Text="Centro padre" Style="{StaticResource Texto.Apagado}" Margin="0,10,0,3" />
                 <DockPanel ToolTip="Centro bajo el que cuelga. Para cambiarlo usa «Cambiar…», que enseña antes lo que cambia">
                   <Button DockPanel.Dock="Right" Content="Cambiar…" Style="{StaticResource Boton.Pequeno}" Command="{Binding CambiarPadreCommand}" Margin="6,0,0,0"

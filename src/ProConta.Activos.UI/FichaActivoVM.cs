@@ -370,6 +370,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     private bool _esAjeno, _seAmortiza;
     private int? _idCentro;
     private string? _textoCentro;
+    private string? _descripcionCentro;
 
     public IReadOnlyList<TipoActivo> Tipos => _tipos;
     public string? MotivoBloqueo => _ficha?.MotivoBloqueoTipo;
@@ -393,6 +394,9 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
     public string FechaCompra { get => _fechaCompra; set => Editar(ref _fechaCompra, value); }
     public string Coste { get => _coste; set => Editar(ref _coste, value); }
     public string Centro => _textoCentro ?? (_idCentro is null ? "sin centro: elígelo" : "");
+    /// <summary>Descripción del centro elegido (en un activo financiero, el nombre del fondo en el bróker); vacía si no tiene.</summary>
+    public string DescripcionCentro => _descripcionCentro ?? "";
+    public bool HayDescripcionCentro => !string.IsNullOrEmpty(_descripcionCentro);
     public string Referencia { get => _referencia; set => Editar(ref _referencia, value); }
     public string Suelo { get => _suelo; set { if (Editar(ref _suelo, value)) CalcularConstruccion(); } }
     public string Construccion { get => _construccion; set { if (Editar(ref _construccion, value)) CalcularConstruccion(); } }
@@ -452,6 +456,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             Coste = Formatos.Numero(d.Coste);
             _idCentro = d.IdCentroCoste;
             _textoCentro = d.IdCentroCoste is null ? null : _ficha?.Centro;
+            _descripcionCentro = d.IdCentroCoste is null ? null : _ficha?.DescripcionCentro;
             var i = d.Inmueble ?? new DatosInmueble();
             Referencia = i.ReferenciaCatastral ?? "";
             _suelo = TextoImporte(i.ValorSuelo); _construccion = TextoImporte(i.ValorConstruccion);
@@ -472,7 +477,7 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             Base = Formatos.Numero(d.BaseAmortizable);
             Residual = Formatos.Numero(d.ValorResidual);
             PorcentajeAnual = (d.PorcentajeAnual * 100m).ToString("0.####", Es);
-            Avisar(nameof(Centro));
+            Avisar(nameof(Centro), nameof(DescripcionCentro), nameof(HayDescripcionCentro));
         }
         finally { _cargando = false; }
     }
@@ -552,7 +557,8 @@ public sealed partial class FichaActivoVM : ModeloVista, IPestanaTrabajo, INotif
             if (c is null) return;
             _idCentro = c.IdCentroCoste;
             _textoCentro = c.Texto;
-            Avisar(nameof(Centro));
+            _descripcionCentro = c.Descripcion;
+            Avisar(nameof(Centro), nameof(DescripcionCentro), nameof(HayDescripcionCentro));
             Revalidar();
             Cambio();
         }

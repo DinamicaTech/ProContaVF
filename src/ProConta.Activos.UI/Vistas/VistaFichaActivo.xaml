@@ -207,6 +207,7 @@
   <UserControl.InputBindings>
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="FichaActivo.CambiarCoste" Command="{Binding CambiarCosteCommand}" />
+    <pc:Atajo Id="FichaActivo.CambiarFecha" Command="{Binding CambiarFechaCommand}" />
     <pc:Atajo Id="FichaActivo.NuevaCompra" Command="{Binding NuevaCompraCommand}" />
     <pc:Atajo Id="FichaActivo.Vender" Command="{Binding VenderCommand}" />
     <pc:Atajo Id="FichaActivo.Mayor" Command="{Binding MayorCommand}" />
@@ -371,6 +372,8 @@
                 <ContextMenu>
                   <MenuItem InputGestureText="{pc:Tecla FichaActivo.CambiarCoste}" Header="Cambiar el importe…" Command="{Binding CambiarCosteCommand}" ToolTipService.ShowOnDisabled="True"
                             ToolTip="Pone el importe total que te ha confirmado el bróker para la compra o venta marcada; el coste del activo se recalcula (no en las ya conciliadas con el banco)" />
+                  <MenuItem InputGestureText="{pc:Tecla FichaActivo.CambiarFecha}" Header="Cambiar la fecha…" Command="{Binding CambiarFechaCommand}" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="Corrige la fecha de la compra marcada; la fecha de compra del activo (la de su primera compra) cambia con ella. No toca ningún asiento" />
                 </ContextMenu>
               </DataGrid.ContextMenu>
               <DataGrid.RowStyle>
@@ -455,7 +458,7 @@
                 <StackPanel>
                   <TextBlock Text="Compra" Style="{StaticResource Texto.Seccion}" Margin="0,0,0,8" />
                   <pc:Nota Tipo="Info" Margin="0,0,0,10" Visibility="{Binding EsFinanciero, Converter={StaticResource Visible}}">
-                    <TextBlock TextWrapping="Wrap" Text="En un activo financiero, la fecha de compra es la del primer lote y el coste es la suma del coste de sus lotes: se cambian en el apartado Operaciones." />
+                    <TextBlock TextWrapping="Wrap" Text="En un activo financiero, la fecha de compra es la del primer lote y el coste es la suma del coste de sus lotes: se cambian en el apartado Operaciones, con el menú contextual de cada compra («Cambiar la fecha…» y «Cambiar el importe…»)." />
                   </pc:Nota>
                   <WrapPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}">
@@ -476,6 +479,9 @@
                         <Button Content="Elegir…" Style="{StaticResource Boton}" Command="{Binding ElegirCentroCommand}" Margin="6,0,0,0"
                                 ToolTip="{pc:Tecla FichaActivo.ElegirCentro, Texto='Elige el centro de coste del activo entre los centros activos e imputables de la sociedad'}" />
                       </StackPanel>
+                      <TextBlock Text="{Binding DescripcionCentro}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" MaxWidth="340" HorizontalAlignment="Left" Margin="0,3,0,0"
+                                 Visibility="{Binding HayDescripcionCentro, Converter={StaticResource Visible}}"
+                                 ToolTip="Descripción del centro de coste (en un activo financiero, el nombre del fondo tal como sale en el bróker). Se cambia en Parámetros y tablas › Contabilidad e IVA › Centros de coste" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Campo.Bloque}" Visibility="{Binding VerCompraPropia, Converter={StaticResource Visible}}">
                       <TextBlock Text="Actividad de IVA" Style="{StaticResource Rotulo}" />

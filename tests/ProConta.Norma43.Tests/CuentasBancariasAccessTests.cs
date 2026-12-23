@@ -1,4 +1,4 @@
-using ProConta.Contabilidad.Cuentas;
+﻿using ProConta.Contabilidad.Cuentas;
 using ProConta.Datos.Persistencia;
 using ProConta.Norma43.Bancos;
 using ProConta.Norma43.Cuaderno43;
@@ -142,7 +142,38 @@ public sealed class CuentasBancariasAccessTests : IDisposable
             ProConta.Norma43.Remesas.ServicioRemesasN43.CuentaRemesas, "EUR", true, "5550001", null), _ctx);
 
         Assert.True(r.EsCorrecto, r.Error?.ToString());
-        Assert.Null((await Servicio.FichaAsync(_ctx, r.Valor))!.Iban);
+        var ficha = (await Servicio.FichaAsync(_ctx, r.Valor))!;
+        Assert.Null(ficha.Iban);
+        // Una ficticia nace virtual si la ficha no dice otra cosa (norma43/bancos 2026-12-23 19:12).
+        Assert.True(ficha.EsVirtual);
+    }
+
+    [Fact]
+    public void PayPal_no_nace_virtual_aunque_lleve_la_cuenta_de_las_remesas()
+    {
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0000000000"));
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0000000001"));
+        Assert.True(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "D012345678"));
+        Assert.False(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto(ProConta.Norma43.PayPal.ServicioExtractoPayPal.Entidad, ProConta.Norma43.PayPal.ServicioExtractoPayPal.Cuenta));
+        Assert.False(ProConta.Norma43.Remesas.ServicioRemesasN43.EsVirtualPorDefecto("0049", "0012345678"));
+    }
+
+    [Fact]
+    public async Task La_marca_virtual_se_guarda_desde_la_ficha_y_no_cambia_si_se_guarda_sin_ella()
+    {
+        await PrepararAsync();
+        var alta = await Servicio.GuardarAsync(new DatosCuentaBancaria(null, "Banco SEPA", IbanUno, null, null, null, "EUR", true, "5720001", null), _ctx);
+        Assert.True(alta.EsCorrecto, alta.Error?.ToString());
+        Assert.False((await Servicio.FichaAsync(_ctx, alta.Valor))!.EsVirtual);
+
+        var marcar = await Servicio.GuardarAsync(new DatosCuentaBancaria(alta.Valor, "Banco SEPA", IbanUno, null, null, null, "EUR", true, "5720001", null)
+            { GuardarVirtual = true, EsVirtual = true }, _ctx);
+        Assert.True(marcar.EsCorrecto, marcar.Error?.ToString());
+        Assert.True((await Servicio.FichaAsync(_ctx, alta.Valor))!.EsVirtual);
+
+        // Guardar desde otro sitio, sin la marca, la deja como estaba.
+        Assert.True((await Servicio.GuardarAsync(new DatosCuentaBancaria(alta.Valor, "Banco SEPA 2", IbanUno, null, null, null, "EUR", true, "5720001", null), _ctx)).EsCorrecto);
+        Assert.True((await Servicio.FichaAsync(_ctx, alta.Valor))!.EsVirtual);
     }
 
     [Fact]

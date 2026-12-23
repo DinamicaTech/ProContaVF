@@ -14,6 +14,8 @@ public sealed record CuentaBancariaN43(
     int Movimientos, DateTime? UltimoMovimiento, int Lotes)
 {
     public string Ccc => $"{Entidad} {Oficina} {Cuenta}";
+    /// <summary>Cuenta virtual (norma43/bancos 2026-12-23 19:12): no es una cuenta real del banco; no avisa de extractos que faltan ni enseña huecos.</summary>
+    public bool EsVirtual { get; init; }
     public decimal? Diferencia => SaldoBanco is decimal b && SaldoContable is decimal c ? b - c : null;
 }
 
@@ -40,9 +42,9 @@ public sealed class ConsultaBancos(IBaseDatos bd)
     public Task<IReadOnlyList<CuentaBancariaN43>> CuentasAsync(ContextoSociedadEjercicio contexto) => bd.EjecutarAsync<IReadOnlyList<CuentaBancariaN43>>(async s =>
     {
         var cuentas = await s.ConsultarAsync(
-            "SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre, Iban, Activa FROM CuentasBancarias WHERE IdSociedad = ? ORDER BY EntidadOriginal, Oficina, Cuenta",
+            "SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre, Iban, Activa, EsVirtual FROM CuentasBancarias WHERE IdSociedad = ? ORDER BY EntidadOriginal, Oficina, Cuenta",
             f => (Id: f.Entero("IdCuentaBancaria"), Entidad: f.Texto("EntidadOriginal") ?? "", Oficina: f.Texto("Oficina") ?? "", Cuenta: f.Texto("Cuenta") ?? "",
-                Divisa: f.Texto("Divisa") ?? "EUR", Nombre: f.Texto("Nombre"), Iban: f.Texto("Iban"), Activa: f.Logico("Activa")), contexto.IdSociedad);
+                Divisa: f.Texto("Divisa") ?? "EUR", Nombre: f.Texto("Nombre"), Iban: f.Texto("Iban"), Activa: f.Logico("Activa"), Virtual: f.Logico("EsVirtual")), contexto.IdSociedad);
         var contables = (await s.ConsultarAsync(
             "SELECT cfg.IdCuentaBancaria, cc.Codigo, cc.Nombre FROM (ConfiguracionesContablesCuentaBancaria AS cfg INNER JOIN CuentasBancarias AS cb ON cfg.IdCuentaBancaria = cb.IdCuentaBancaria) " +
             "INNER JOIN CuentasContables AS cc ON cfg.IdIdentidadContableBanco = cc.IdIdentidadContable WHERE cb.IdSociedad = ? AND cfg.FechaHasta IS NULL AND cc.IdSociedadEjercicio = ?",
@@ -74,7 +76,7 @@ public sealed class ConsultaBancos(IBaseDatos bd)
             var mov = movimientos.TryGetValue(c.Id, out var m) ? m : default;
             return new CuentaBancariaN43(c.Id, c.Entidad, c.Oficina, c.Cuenta, c.Divisa, c.Nombre, c.Iban, c.Activa,
                 contable.Codigo, contable.Nombre, ultimo?.Saldo, ultimo?.Fin, contable.Codigo is { } cod ? saldosContables[cod] : null,
-                mov.N, mov.Ultimo, ext.Select(x => x.Lote).Distinct().Count());
+                mov.N, mov.Ultimo, ext.Select(x => x.Lote).Distinct().Count()) { EsVirtual = c.Virtual };
         }).ToList();
     });
 

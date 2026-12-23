@@ -71,9 +71,9 @@ public sealed partial class ServicioActivos
     }
 
     public Task<IReadOnlyList<CentroParaActivo>> CentrosAsync(string idSociedad) => _bd.EjecutarAsync<IReadOnlyList<CentroParaActivo>>(async s =>
-        await s.ConsultarAsync("SELECT IdCentroCoste, Codigo, Nombre, IdCentroCostePadre, Nivel, EsImputable, EstaActivo FROM CentrosCoste WHERE IdSociedad = ? ORDER BY RutaOrden",
+        await s.ConsultarAsync("SELECT IdCentroCoste, Codigo, Nombre, IdCentroCostePadre, Nivel, EsImputable, EstaActivo, Descripcion FROM CentrosCoste WHERE IdSociedad = ? ORDER BY RutaOrden",
             f => new CentroParaActivo(f.Entero("IdCentroCoste"), (f.Texto("Codigo") ?? "").Trim(), (f.Texto("Nombre") ?? "").Trim(), f.EnteroNulo("IdCentroCostePadre"),
-                Convert.ToInt32(f.Valor("Nivel"), CultureInfo.InvariantCulture), f.Logico("EsImputable"), f.Logico("EstaActivo")), idSociedad));
+                Convert.ToInt32(f.Valor("Nivel"), CultureInfo.InvariantCulture), f.Logico("EsImputable"), f.Logico("EstaActivo"), Vacio(f.Texto("Descripcion"))), idSociedad));
 
     public Task<IReadOnlyList<EjercicioSociedad>> EjerciciosAsync(string idSociedad) => _bd.EjecutarAsync<IReadOnlyList<EjercicioSociedad>>(async s =>
         await s.ConsultarAsync("SELECT IdSociedadEjercicio, Ejercicio FROM SociedadesEjercicios WHERE IdSociedad = ? ORDER BY Ejercicio DESC",
@@ -250,11 +250,11 @@ public sealed partial class ServicioActivos
             var (_, codigoDe) = await CuentasEjercicioAsync(s, ctx.IdSociedadEjercicio);
             var apuntes = await ApuntesEjercicioAsync(s, ctx.IdSociedadEjercicio);
             var subcuentas = await SubcuentasConApuntesAsync(s, ctx, enlaces);
-            string? centro = a.Centro is int c
-                ? await s.ConsultarPrimeroAsync("SELECT Codigo, Nombre FROM CentrosCoste WHERE IdCentroCoste = ?",
-                    f => $"{(f.Texto("Codigo") ?? "").Trim()} {(f.Texto("Nombre") ?? "").Trim()}".Trim(), c)
-                : null;
-            return new { a, inm, plan, enlaces, codigoDe, amortizado = Amortizado(apuntes, enlaces, codigoDe, idActivo), subcuentas, centro };
+            var (centro, descripcionCentro) = a.Centro is int c
+                ? await s.ConsultarPrimeroAsync("SELECT Codigo, Nombre, Descripcion FROM CentrosCoste WHERE IdCentroCoste = ?",
+                    f => ((string?)$"{(f.Texto("Codigo") ?? "").Trim()} {(f.Texto("Nombre") ?? "").Trim()}".Trim(), Vacio(f.Texto("Descripcion"))), c)
+                : (null, null);
+            return new { a, inm, plan, enlaces, codigoDe, amortizado = Amortizado(apuntes, enlaces, codigoDe, idActivo), subcuentas, centro, descripcionCentro };
         });
         if (leido is null) return null;
         var a = leido.a;
@@ -271,7 +271,7 @@ public sealed partial class ServicioActivos
             ValorResidual = p?.Residual ?? 0m, PorcentajeAnual = p?.Pct ?? 0m,
         };
         return new FichaActivo(datos, a.Version, a.Tipo, leido.centro, actividad, a.Baja, ReglasFichaActivo.MotivoBloqueoTipo(ctx.Ejercicio, leido.subcuentas),
-            p is null || a.Ajeno ? 0m : Math.Max(0m, p.Base - p.Residual), a.Ajeno ? 0m : leido.amortizado, leido.subcuentas);
+            p is null || a.Ajeno ? 0m : Math.Max(0m, p.Base - p.Residual), a.Ajeno ? 0m : leido.amortizado, leido.subcuentas, leido.descripcionCentro);
     }
 
     /// <summary>Las subcuentas del activo con sus apuntes: los recientes (ejercicio de trabajo y cuatro anteriores) y los de cualquier ejercicio.</summary>
