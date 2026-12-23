@@ -204,9 +204,21 @@ public sealed class MotorAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task Ejecutar_ahora_funciona_aunque_este_apagada()
+    public async Task Ejecutar_ahora_no_ejecuta_las_apagadas()
     {
         await ConfigurarAsync(NivelAutomatizacion.Apagada);
+        var r = await Motor().EjecutarAhoraAsync("T01", [AccionPrueba.CodigoPrueba], _ana);
+        Assert.Equal(Desenlace.Apagada, Assert.Single(r.Valor.Acciones).Desenlace);
+        Assert.Contains("Se ha saltado 1 acción apagada", r.Valor.Texto("Ejecutado ahora"));
+        Assert.Equal(0, await LineasAsync());
+        Assert.Null((await Repo.EntradaAsync("T01", new AccionPrueba())).UltimaEjecucion);
+    }
+
+    [Fact]
+    public async Task Ejecutar_ahora_hace_lo_pendiente_aunque_este_en_pausa()
+    {
+        await ConfigurarAsync(NivelAutomatizacion.Automatica);
+        await Repo.PausarAsync(true, _ana, _reloj.Ahora);
         var r = await Motor().EjecutarAhoraAsync("T01", [AccionPrueba.CodigoPrueba], _ana);
         Assert.Equal(Desenlace.Hecho, Assert.Single(r.Valor.Acciones).Desenlace);
         Assert.Equal("ana", (await Repo.HistorialAsync("T01"))[0].Operador);

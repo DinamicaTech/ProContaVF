@@ -17,6 +17,8 @@ public enum Desenlace
     FalloRepetido,
     /// <summary>Tiene algo preparado que espera la revisión del operador: no prepara otra vez.</summary>
     EsperaRevision,
+    /// <summary>Está apagada: no se ejecuta de ninguna forma, tampoco con «Ejecutar ahora» (propietario 2026-12-23 11:35).</summary>
+    Apagada,
 }
 
 /// <summary>Resumen de una pasada (un latido del agente o «Ejecutar ahora»).</summary>
@@ -34,7 +36,10 @@ public sealed record ResumenPasada(IReadOnlyList<(string IdSociedad, string Acci
         Sumar(Cuantas(Desenlace.Preparado), "preparada", "preparadas");
         Sumar(Cuantas(Desenlace.Fallo) + Cuantas(Desenlace.FalloRepetido), "con fallo", "con fallo");
         Sumar(Cuantas(Desenlace.EsperaRevision), "esperando tu revisión", "esperando tu revisión");
-        return $"{quien}: " + (p.Count > 0 ? string.Join(", ", p) + "." : "no había nada pendiente y no se ha hecho nada.");
+        var apagadas = Cuantas(Desenlace.Apagada);
+        var resto = apagadas == 0 ? "" : $" {(apagadas == 1 ? "Se ha saltado 1 acción apagada" : $"Se han saltado {apagadas} acciones apagadas")}: para ejecutarlas, cámbiales antes el nivel.";
+        if (apagadas > 0 && apagadas == Acciones.Count) return $"{quien}: no se ha ejecutado nada.{resto}";
+        return $"{quien}: " + (p.Count > 0 ? string.Join(", ", p) + "." : "no había nada pendiente y no se ha hecho nada.") + resto;
     }
 }
 
@@ -120,7 +125,7 @@ public sealed class MotorAutomatizaciones
 
     /// <summary>
     /// «Ejecutar ahora»: comprueba ya las acciones pedidas y hace lo pendiente, igual que el agente pero sin esperar a su horario (y
-    /// también si están apagadas: es el operador quien la lanza). Si el agente está trabajando, no empieza y lo dice.
+    /// también en pausa: es el operador quien la lanza). Las apagadas no se ejecutan (propietario 2026-12-23 11:35). Si el agente está trabajando, no empieza y lo dice.
     /// </summary>
     public async Task<Resultado<ResumenPasada>> EjecutarAhoraAsync(string idSociedad, IEnumerable<string> codigos, Actor actor, CancellationToken c = default)
     {
@@ -133,6 +138,7 @@ public sealed class MotorAutomatizaciones
             foreach (var codigo in codigos)
             {
                 if (Accion(codigo) is not { } accion || agenda.FirstOrDefault(a => string.Equals(a.CodigoAccion, codigo, StringComparison.OrdinalIgnoreCase)) is not { } entrada) continue;
+                if (entrada.Configuracion.Nivel == NivelAutomatizacion.Apagada) { hechas.Add((idSociedad, accion.Codigo, Desenlace.Apagada)); continue; }
                 await Repositorio.TomarTurnoAsync(Propietario, _reloj.Ahora, DuracionTurno, c);
                 hechas.Add((idSociedad, accion.Codigo, await ProcesarAsync(accion, entrada, actor, c)));
             }

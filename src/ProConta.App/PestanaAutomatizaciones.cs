@@ -451,7 +451,7 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
     {
         if (filas.Count == 0)
         {
-            _avisar(todas ? "No hay ninguna acción activa en esta sociedad: actívala con clic derecho › Nivel, o ejecuta una apagada con clic derecho › «Ejecutar ahora»." : "Selecciona alguna acción.");
+            _avisar(todas ? "No hay ninguna acción activa en esta sociedad: las apagadas no se ejecutan; cámbiales el nivel con clic derecho › Nivel." : "Selecciona alguna acción.");
             return;
         }
         if (_ocupado) return;
@@ -494,7 +494,8 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
             return m;
         }
         menu.Items.Add(Opcion(sel.Count == 1 ? "Ejecutar ahora" : $"Ejecutar ahora ({sel.Count})",
-            "Comprueba ya lo pendiente y lo hace según su nivel, sin esperar a su horario (también si está apagada: la lanzas tú)", () => EjecutarAsync(sel)));
+            sel.All(f => f.Configuracion.Nivel == NivelAutomatizacion.Apagada) ? "Una acción apagada no se ejecuta: para poder ejecutarla, cámbiale antes el nivel (clic derecho › Nivel)" : "Comprueba ya lo pendiente y lo hace según su nivel, sin esperar a su horario (las apagadas de la selección no se ejecutan)",
+            () => EjecutarAsync(sel), sel.Any(f => f.Configuracion.Nivel != NivelAutomatizacion.Apagada)));
         if (uno is not null)
         {
             var preparada = _historial.FirstOrDefault(h => h.Linea.CodigoAccion == uno.Accion.Codigo && h.Linea.EsperaRevision);
@@ -514,7 +515,7 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
                 NivelAutomatizacion.Automatica when sel.Count > 1 && sel.Any(f => f.Emite) =>
                     ("Pasar a «Automática» una acción que emite o envía se hace desde «Configurar…», una a una, porque pide confirmación", false),
                 NivelAutomatizacion.Automatica => ("La hace sola cuando toca y te avisa si falla", true),
-                _ => ("No se hace sola; «Ejecutar ahora» sigue funcionando", true),
+                _ => ("No se hace: ni sola ni con «Ejecutar ahora»", true),
             };
             var m = Opcion(TextoNivel(n), ayuda, () => CambiarNivelAsync(sel, n), activa);
             m.IsCheckable = false;
@@ -577,7 +578,7 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
         cuerpo.Children.Add(Seccion("Nivel"));
         var auto = new RadioButton { Content = "Automática: la hace sola cuando toca", GroupName = "nivel", Margin = new Thickness(0, 2, 0, 2) };
         var prep = new RadioButton { Content = "Preparar y avisar: la deja preparada y te avisa para revisarla", GroupName = "nivel", Margin = new Thickness(0, 2, 0, 2) };
-        var apag = new RadioButton { Content = "Apagada: no se hace sola («Ejecutar ahora» sigue funcionando)", GroupName = "nivel", Margin = new Thickness(0, 2, 0, 12) };
+        var apag = new RadioButton { Content = "Apagada: no se hace, ni sola ni con «Ejecutar ahora»", GroupName = "nivel", Margin = new Thickness(0, 2, 0, 12) };
         ToolTipService.SetShowOnDisabled(prep, true);
         (cfg.Nivel switch { NivelAutomatizacion.Automatica => auto, NivelAutomatizacion.PrepararYAvisar => prep, _ => apag }).IsChecked = true;
         cuerpo.Children.Add(auto);
