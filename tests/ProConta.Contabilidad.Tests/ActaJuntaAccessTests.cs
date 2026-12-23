@@ -124,7 +124,8 @@ public sealed class ActaJuntaAccessTests : IDisposable
 
         var g = await actas.GuardarAsync(_ctx, d, "%PDF-1.4 acta generada"u8.ToArray(), "operador.prueba");
         Assert.True(g.EsCorrecto, g.Error?.TextoOperador());
-        Assert.EndsWith(Path.Combine("2026", "Actas", "ActaJuntaOrdinariaSociedad20260630.pdf"), g.Valor);
+        // La carpeta de documentos de la copia de pruebas puede tener ya un fichero con ese nombre de otra ejecución: el gestor le añade « (n)».
+        Assert.Contains(Path.Combine("2026", "Actas", "ActaJuntaOrdinariaSociedad20260630"), g.Valor);
         var acta = await actas.ActaAsync(_ctx);
         Assert.Equal((EstadoActa.PendienteFirma, Junta), (acta.Estado, acta.Fecha!.Value));
         var doc = acta.IdDocumento!.Value;
