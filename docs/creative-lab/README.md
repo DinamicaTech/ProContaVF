@@ -20,5 +20,6 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-11-24 10:01 · El laboratorio pasa a ser una carpeta (creative-lab/README.md); la ruta del nodo no cambia. Nueva idea creative-lab/integracion-con-whatsapp: recibir documentos y enviar avisos con plantillas a los clientes por WhatsApp, con un número por sociedad.
 - 2026-12-06 09:20 · Nueva idea creative-lab/skills: valorar si los hilos de Claude deben usar skills, importadas de catálogos externos (skills.sh) o propias del proyecto, sin sobrecarga.
 - 2026-12-23 08:15 · Nueva idea creative-lab/web-huespedes-cobro-paypal: web pública, fuera del equipo del propietario, donde los huéspedes indican adultos y menores y pagan con PayPal, y ProContaVF recoge los datos.
+- 2026-12-23 10:05 · La idea creative-lab/web-huespedes-cobro-paypal sale del laboratorio para ejecutarse: pasa a facturacion/reservas/impuesto-turistico/enlace-para-el-huesped.
 - 2026-12-11 12:05 · Nueva idea creative-lab/remesas-cuaderno-19: emitir las remesas de recibos domiciliados en cuaderno 19 (SEPA Core, pain.008) desde ProContaVF; al salir del laboratorio irá a facturacion/remesas-sepa.
 - 2026-12-11 12:20 · La idea «Remesas cuaderno 19» (creative-lab/remesas-cuaderno-19) sale del laboratorio como borrador: ahora es facturacion/remesas-sepa.
