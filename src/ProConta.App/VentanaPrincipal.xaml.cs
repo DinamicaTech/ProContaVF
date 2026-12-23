@@ -366,7 +366,8 @@ public partial class VentanaPrincipal : Window
         _facturacion.FicherosAvaibook = new ProConta.Facturacion.Ventas.ImportadorFicherosAvaibook(bd, ventas, autorizador);
         _facturacion.ImpuestoTuristico = _impuestoTuristico = new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, autorizador);
         // Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped): enlace de cobro de la tasa, envío por Avaibook y cobros de PayPal.
-        _facturacion.WebHuespedes = _webHuespedes = new ProConta.Facturacion.Ventas.ServicioWebHuespedes(bd, clienteAvaibook, autorizador);
+        _facturacion.WebHuespedes = _webHuespedes = new ProConta.Facturacion.Ventas.ServicioWebHuespedes(bd, clienteAvaibook, autorizador,
+            acortador: new ProConta.Facturacion.Ventas.AcortadorEnlacesHttp(Http));
         _facturacion.ImpuestoTuristicoActualizado += () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); };
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
         // Contratos de alquiler (facturacion/contratos/ficha-contratos 2026-12-09): ficha con documento en vivo, PDF y Word, y su factura programada.

@@ -90,11 +90,47 @@ public sealed class WebHuespedesTests
     {
         var d = ServicioWebHuespedes.Datos(Venta(), Pisos, Parametros, 10, new DateTime(2026, 12, 23)).Valor;
         var porDefecto = ServicioWebHuespedes.Mensaje(null, "https://x/?t=1", d);
-        Assert.Contains("https://x/?t=1", porDefecto);
-        Assert.Contains("28/12/2026", porDefecto);
-        Assert.Contains("Àtic Castelldefels", porDefecto);
+        Assert.EndsWith("\n\nhttps://x/?t=1", porDefecto);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(porDefecto, "https://x/").Cast<System.Text.RegularExpressions.Match>());
+        Assert.Contains("Esperamos que disfrutes de tu estancia", porDefecto);
         Assert.True(porDefecto.Length < ServicioWebHuespedes.LongitudMaximaMensaje);
         Assert.Equal("Hola Ana Prueba\nhttps://x/?t=1", ServicioWebHuespedes.Mensaje("Hola {huesped}", "https://x/?t=1", d, "Ana Prueba"));
+    }
+
+    private sealed class WebFalsa(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public string? Cuerpo { get; private set; }
+        public Uri? Direccion { get; private set; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage peticion, CancellationToken cancelacion)
+        {
+            Direccion = peticion.RequestUri;
+            Cuerpo = peticion.Content is null ? null : await peticion.Content.ReadAsStringAsync(cancelacion);
+            return responder(peticion);
+        }
+    }
+
+    [Fact]
+    public async Task ElAcortadorPideElEnlaceCortoALaWeb()
+    {
+        var web = new WebFalsa(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"url\":\"https://tasa.example/k/AbCdEfGhIj\"}") });
+        var r = await new AcortadorEnlacesHttp(new HttpClient(web)).AcortarAsync("https://tasa.example/", "datos.firma");
+        Assert.True(r.EsCorrecto);
+        Assert.Equal("https://tasa.example/k/AbCdEfGhIj", r.Valor);
+        Assert.Equal("https://tasa.example/api/corto", web.Direccion!.ToString());
+        Assert.Equal("{\"t\":\"datos.firma\"}", web.Cuerpo);
+    }
+
+    [Fact]
+    public async Task SiLaWebNoAcortaDiceElMotivo()
+    {
+        var rechazo = await new AcortadorEnlacesHttp(new HttpClient(new WebFalsa(_ => new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":\"invalido\"}") })))
+            .AcortarAsync("https://tasa.example", "datos.firma");
+        Assert.False(rechazo.EsCorrecto);
+        Assert.Contains("clave", rechazo.Errores[0].Causa ?? rechazo.Errores[0].Mensaje);
+        var caida = await new AcortadorEnlacesHttp(new HttpClient(new WebFalsa(_ => throw new HttpRequestException("sin red"))))
+            .AcortarAsync("https://tasa.example", "datos.firma");
+        Assert.False(caida.EsCorrecto);
+        Assert.Equal("WebHuespedes.SinRespuesta", caida.Errores[0].Codigo);
     }
 
     private static string Json(string invoice, string custom) =>

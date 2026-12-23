@@ -747,6 +747,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 return;
             }
             var pagada = r.Valor.Cobrado is decimal c ? $" Ojo: ya pagó {Formatos.Importe(c)} € en la web, y el enlace lo dirá." : "";
+            if (r.Valor.AvisoCorto is { } motivo) pagada += $" Va el enlace largo porque no he podido acortarlo: {motivo}";
             if (_modulo.Dialogos.CopiarTexto(r.Valor.Url)) _modulo.Avisar($"Copiado el enlace de cobro de la tasa de {f.Datos.Rotulo}: pégalo en el chat de la reserva.{pagada}");
             else _modulo.Avisar("No he podido usar el portapapeles: otro programa lo tiene ocupado. Vuelve a pulsar «Copiar enlace de cobro».");
         }
@@ -779,6 +780,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             var avisos = new List<string>();
             if (e.Cobrado is decimal c) avisos.Add($"Ya pagó {Formatos.Importe(c)} € en la web.");
             if (e.EnviadoAntes is DateTime antes) avisos.Add($"Ya se le envió el {Formatos.Fecha(antes)} a las {antes:HH:mm}.");
+            if (e.AvisoCorto is { } motivo) avisos.Add($"Irá el enlace largo porque no he podido acortarlo: {motivo}");
             if (_modulo.Dialogos.Preguntar($"Enviar el enlace de cobro a {f.Datos.Titular?.Trim() ?? f.Datos.Rotulo}",
                     (avisos.Count > 0 ? string.Join(" ", avisos) + " " : "") + "Este mensaje irá al chat de la reserva en Avaibook y no se puede deshacer:",
                     [e.Mensaje],

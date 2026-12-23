@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -24,7 +25,46 @@ public sealed record DatosEnlaceTasa(string Reserva, string Codigo, string Piso,
     int TarifaGeneralCentimos, int RecargoCentimos, int TipoIva, DateTime Caducidad);
 
 /// <summary>Enlace de cobro de una venta, con el mensaje para el huésped.</summary>
-public sealed record EnlaceTasa(string IdSociedad, int IdVentaPorFacturar, string Rotulo, string Url, string Mensaje, DatosEnlaceTasa Datos, string? IdApiAvaibook, DateTime? EnviadoAntes, decimal? Cobrado);
+/// <param name="AvisoCorto">Por qué va el enlace largo en vez del corto; null si va el corto (o no se ha pedido).</param>
+public sealed record EnlaceTasa(string IdSociedad, int IdVentaPorFacturar, string Rotulo, string Url, string Mensaje, DatosEnlaceTasa Datos, string? IdApiAvaibook, DateTime? EnviadoAntes, decimal? Cobrado,
+    string? AvisoCorto = null);
+
+/// <summary>Pide a la web de huéspedes el enlace corto (/k/&lt;código&gt;) de un enlace firmado.</summary>
+public interface IAcortadorEnlaces
+{
+    /// <summary>El enlace corto, o un fallo con el motivo (la web no responde, no acepta la firma…).</summary>
+    Task<Resultado<string>> AcortarAsync(string direccion, string token, CancellationToken cancelacion = default);
+}
+
+/// <summary><c>POST &lt;dirección&gt;/api/corto</c> con <c>{"t": "&lt;enlace firmado&gt;"}</c>; la web responde <c>{"url": "…/k/&lt;código&gt;"}</c>.</summary>
+public sealed class AcortadorEnlacesHttp(HttpClient http) : IAcortadorEnlaces
+{
+    public async Task<Resultado<string>> AcortarAsync(string direccion, string token, CancellationToken cancelacion = default)
+    {
+        var url = direccion.Trim().TrimEnd('/') + "/api/corto";
+        try
+        {
+            using var contenido = new StringContent(JsonSerializer.Serialize(new { t = token }), Encoding.UTF8, "application/json");
+            using var respuesta = await http.PostAsync(url, contenido, cancelacion);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            if (!respuesta.IsSuccessStatusCode)
+                return Resultado<string>.Fallo(new Error("WebHuespedes.CortoRechazado", $"La web de huéspedes no ha acortado el enlace (respuesta {(int)respuesta.StatusCode}).", null,
+                    (int)respuesta.StatusCode == 400 ? "La web no acepta la firma: la clave de los enlaces no es la misma en ProContaVF y en Cloudflare." : null,
+                    $"Revisa la dirección y la clave en {DondeSeCambia}."));
+            using var json = JsonDocument.Parse(cuerpo);
+            var corto = json.RootElement.TryGetProperty("url", out var u) ? u.GetString() : null;
+            if (string.IsNullOrWhiteSpace(corto) || !corto.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                return Resultado<string>.Fallo(new Error("WebHuespedes.CortoRaro", "La web de huéspedes ha respondido sin enlace corto.", null, null, null));
+            return Resultado<string>.Correcto(corto);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return Resultado<string>.Fallo(new Error("WebHuespedes.SinRespuesta", "La web de huéspedes no responde.", null, ex.Message, "Comprueba la conexión a internet."));
+        }
+    }
+
+    private const string DondeSeCambia = "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
+}
 
 /// <summary>Un cobro de la web de huéspedes leído de los movimientos de PayPal descargados.</summary>
 /// <param name="Reserva">La <c>r</c> del enlace (del <c>invoice_id</c> TT-&lt;reserva&gt; o del <c>custom_id</c>).</param>
@@ -69,21 +109,26 @@ public sealed class ServicioWebHuespedes
     public const int TipoIvaPorDefecto = 10;
 
     /// <summary>Texto del mensaje si la conexión no tiene uno propio.</summary>
+    /// <remarks>Texto de Ronald (2026-12-23), con la versión en inglés delante y un solo enlace al final.</remarks>
     public const string MensajePorDefecto =
-        "Hello! Before your stay at {piso} ({entrada} – {salida}), please pay the Catalan tourist tax here: {enlace}\n" +
-        "The page explains why it is charged and how it is calculated, in your language. Thank you!\n\n" +
-        "¡Hola! Antes de tu estancia en {piso} ({entrada} – {salida}), puedes pagar aquí la tasa turística de Cataluña: {enlace}\n" +
-        "En la página se explica por qué se cobra y cómo se calcula. ¡Gracias!";
+        "Hello! We hope you enjoy your stay.\n" +
+        "Current regulations require us to charge a tourist tax for each adult guest per night. At this link you can pay securely and see how the tax is calculated, with more information:\n\n" +
+        "¡Hola! Esperamos que disfrutes de tu estancia.\n" +
+        "Te recordamos que la normativa actual nos exige cobrar una tasa turística a cada huésped adulto por cada noche de estancia. En este enlace puedes pagar de forma segura y encontrar el cálculo de la tasa turística así como más información:\n\n" +
+        "{enlace}";
 
     internal const string DondeSeCambia = "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
 
     private readonly IBaseDatos _bd;
     private readonly IClienteAvaibook? _avaibook;
+    private readonly IAcortadorEnlaces? _acortador;
     private readonly IAutorizadorAcciones _autorizador;
     private readonly IReloj _reloj;
 
-    public ServicioWebHuespedes(IBaseDatos bd, IClienteAvaibook? avaibook = null, IAutorizadorAcciones? autorizador = null, IReloj? reloj = null)
+    public ServicioWebHuespedes(IBaseDatos bd, IClienteAvaibook? avaibook = null, IAutorizadorAcciones? autorizador = null, IReloj? reloj = null,
+        IAcortadorEnlaces? acortador = null)
     {
+        _acortador = acortador;
         _bd = bd;
         _avaibook = avaibook;
         _autorizador = autorizador ?? AutorizadorTodo.Instancia;
@@ -108,28 +153,43 @@ public sealed class ServicioWebHuespedes
     // ---------- el enlace ----------
 
     /// <summary>Enlace de cobro de la tasa turística de una venta y el mensaje para el huésped.</summary>
-    public async Task<Resultado<EnlaceTasa>> EnlaceAsync(int idVentaPorFacturar)
+    /// <remarks>Con acortador, el enlace es el corto de la web (/k/&lt;código&gt;); si la web no lo da, va el largo y <see cref="EnlaceTasa.AvisoCorto"/> dice por qué.</remarks>
+    public async Task<Resultado<EnlaceTasa>> EnlaceAsync(int idVentaPorFacturar, CancellationToken cancelacion = default)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<EnlaceTasa>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para preparar el enlace de cobro de la tasa turística.", null, null,
                 "Pídeselo a quien administra los permisos."));
-        return await _bd.EjecutarAsync(async s =>
+        var r = await _bd.EjecutarAsync(async s =>
         {
             var v = await RepositorioVentas.CargarAsync(s, idVentaPorFacturar);
             if (v is null)
-                return Resultado<EnlaceTasa>.Fallo(new Error("Ventas.NoExiste", $"{VentaPorFacturar.RotuloDe(idVentaPorFacturar)} ya no existe.", null,
+                return Resultado<Preparado>.Fallo(new Error("Ventas.NoExiste", $"{VentaPorFacturar.RotuloDe(idVentaPorFacturar)} ya no existe.", null,
                     "Otra persona la ha borrado.", "Actualiza la lista de ventas."));
             var conexion = await ConexionAsync(s, v.IdSociedad);
-            if (ComprobarConexion(conexion) is Error e) return Resultado<EnlaceTasa>.Fallo(e);
+            if (ComprobarConexion(conexion) is Error e) return Resultado<Preparado>.Fallo(e);
             var parametros = await ServicioImpuestoTuristico.ParametrosAsync(s);
             var pisos = await ServicioImpuestoTuristico.PisosAsync(s, v.IdSociedad);
             var datos = Datos(v, pisos, parametros, conexion!.TipoIva, _reloj.Ahora.Date);
-            if (!datos.EsCorrecto) return Resultado<EnlaceTasa>.Fallo(datos.Errores);
-            var url = Url(conexion.Direccion!, Token(datos.Valor, conexion.Clave!));
-            return Resultado<EnlaceTasa>.Correcto(new EnlaceTasa(v.IdSociedad, v.IdVentaPorFacturar, v.Rotulo, url, Mensaje(conexion.TextoMensaje, url, datos.Valor, v.Titular), datos.Valor,
-                v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada));
+            if (!datos.EsCorrecto) return Resultado<Preparado>.Fallo(datos.Errores);
+            return Resultado<Preparado>.Correcto(new Preparado(v, conexion, datos.Valor, Token(datos.Valor, conexion.Clave!)));
         });
+        if (!r.EsCorrecto) return Resultado<EnlaceTasa>.Fallo(r.Errores);
+        // Fuera de la sesión de datos, para no tener la BD abierta mientras responde la web.
+        var (venta, cx, d, token) = r.Valor;
+        var url = Url(cx.Direccion!, token);
+        string? aviso = null;
+        if (_acortador is not null)
+        {
+            var corto = await _acortador.AcortarAsync(cx.Direccion!, token, cancelacion);
+            if (corto.EsCorrecto) url = corto.Valor;
+            else aviso = corto.Errores.FirstOrDefault() is { } f ? string.Join(" ", new[] { f.Mensaje, f.Causa }.Where(t => !string.IsNullOrWhiteSpace(t)))
+                : "La web de huéspedes no ha dado el enlace corto.";
+        }
+        return Resultado<EnlaceTasa>.Correcto(new EnlaceTasa(venta.IdSociedad, venta.IdVentaPorFacturar, venta.Rotulo, url, Mensaje(cx.TextoMensaje, url, d, venta.Titular), d,
+            venta.IdApiAvaibook, venta.EnlaceTasaEnviado, venta.TasaCobrada, aviso));
     }
+
+    private sealed record Preparado(VentaPorFacturar Venta, ConexionWebHuespedes Conexion, DatosEnlaceTasa Datos, string Token);
 
     private static Error? ComprobarConexion(ConexionWebHuespedes? c)
     {
@@ -245,7 +305,7 @@ public sealed class ServicioWebHuespedes
         if (_avaibook is null)
             return Resultado<EnlaceTasa>.Fallo(new Error("WebHuespedes.SinAvaibook", "Este equipo no puede enviar mensajes por Avaibook.", null, null,
                 "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva."));
-        var enlace = await EnlaceAsync(idVentaPorFacturar);
+        var enlace = await EnlaceAsync(idVentaPorFacturar, cancelacion);
         if (!enlace.EsCorrecto) return enlace;
         var e = enlace.Valor;
         if (string.IsNullOrWhiteSpace(e.IdApiAvaibook))
