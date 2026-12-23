@@ -24,6 +24,8 @@ public sealed record FichaCuentaBancaria(
     public string? CodigoDivisiones { get; init; }
     public string? NombreDivisiones { get; init; }
     public bool CuentaDivisionesEnEjercicio { get; init; }
+    /// <summary>Cuenta virtual (norma43/bancos 2026-12-23 19:12): no es una cuenta real del banco; no avisa de extractos que faltan ni enseña huecos.</summary>
+    public bool EsVirtual { get; init; }
 }
 
 /// <summary>Datos que se guardan de una cuenta bancaria; <see cref="IdCuentaBancaria"/> null da de alta una nueva.</summary>
@@ -43,6 +45,9 @@ public sealed record DatosCuentaBancaria(
     /// <summary>Código de la 555 de divisiones en el ejercicio de trabajo; vacío, sin 555 de divisiones (se crea sola al dividir una línea).</summary>
     public string? Cuenta555Divisiones { get; init; }
     public int? Conservar555Divisiones { get; init; }
+    /// <summary>Si se guarda la marca <see cref="EsVirtual"/>; si no, la que tenga la cuenta no se toca (en un alta, la cuenta es virtual si es ficticia).</summary>
+    public bool GuardarVirtual { get; init; }
+    public bool EsVirtual { get; init; }
 }
 
 /// <summary>
@@ -59,9 +64,9 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
         bd.EjecutarAsync<IReadOnlyList<FichaCuentaBancaria>>(async s =>
         {
             var cuentas = await s.ConsultarAsync(
-                "SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre, Iban, Activa FROM CuentasBancarias WHERE IdSociedad = ?",
+                "SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre, Iban, Activa, EsVirtual FROM CuentasBancarias WHERE IdSociedad = ?",
                 f => (Id: f.Entero("IdCuentaBancaria"), Entidad: f.Texto("EntidadOriginal") ?? "", Oficina: f.Texto("Oficina") ?? "", Cuenta: f.Texto("Cuenta") ?? "",
-                    Divisa: f.Texto("Divisa") ?? "EUR", Nombre: f.Texto("Nombre"), Iban: f.Texto("Iban"), Activa: f.Logico("Activa")), trabajo.IdSociedad);
+                    Divisa: f.Texto("Divisa") ?? "EUR", Nombre: f.Texto("Nombre"), Iban: f.Texto("Iban"), Activa: f.Logico("Activa"), Virtual: f.Logico("EsVirtual")), trabajo.IdSociedad);
             // Sin parámetros en un ON (fallo de Access): configuraciones, extractos y códigos se cruzan en memoria.
             var config = (await s.ConsultarAsync(
                 "SELECT cfg.IdCuentaBancaria, cfg.IdIdentidadContableBanco, cfg.IdIdentidadCuentaPuente, cfg.IdIdentidadSplit FROM ConfiguracionesContablesCuentaBancaria AS cfg " +
@@ -85,6 +90,7 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                     extractos.GetValueOrDefault(c.Id))
                 {
                     IdIdentidadDivisiones = cfg.Split, CodigoDivisiones = division.Codigo, NombreDivisiones = division.Nombre, CuentaDivisionesEnEjercicio = division.EnEjercicio,
+                    EsVirtual = c.Virtual,
                 });
             }
             return r.OrderByDescending(x => x.Activa).ThenBy(x => x.Nombre ?? "", StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -202,11 +208,13 @@ public sealed class MantenimientoCuentasBancarias(IBaseDatos bd)
                 id = idCuenta;
                 await s.EjecutarAsync("UPDATE CuentasBancarias SET EntidadOriginal = ?, Oficina = ?, Cuenta = ?, Divisa = ?, Nombre = ?, Iban = ?, Activa = ? WHERE IdCuentaBancaria = ?",
                     entidad, oficina, cuenta, divisa, nombre, iban, d.Activa, id);
+                if (d.GuardarVirtual)
+                    await s.EjecutarAsync("UPDATE CuentasBancarias SET EsVirtual = ? WHERE IdCuentaBancaria = ?", d.EsVirtual, id);
             }
             else
             {
-                await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    trabajo.IdSociedad, null, entidad, oficina, cuenta, iban, divisa, nombre, d.Activa);
+                await s.EjecutarAsync("INSERT INTO CuentasBancarias (IdSociedad, IdEntidadFinanciera, EntidadOriginal, Oficina, Cuenta, Iban, Divisa, Nombre, Activa, EsVirtual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    trabajo.IdSociedad, null, entidad, oficina, cuenta, iban, divisa, nombre, d.Activa, d.GuardarVirtual ? d.EsVirtual : Remesas.ServicioRemesasN43.EsVirtualPorDefecto(entidad, cuenta));
                 id = await s.UltimoIdAsync();
             }
             var filas = await s.EjecutarAsync(

@@ -301,4 +301,29 @@ public static class MigracionesConciliacionN43
             new("LineasExtractoBancario", "Notas", "Notas del operador sobre el movimiento (por ejemplo «Factura solicitada por email el 13/12/2026»), escritas con «Notas…» en Líneas N43. Vacía si no tiene."),
         ],
     };
+    private const string FicticiasSinMarcar =
+        "FROM CuentasBancarias WHERE EsVirtual = False AND (Trim(Cuenta) IN ('0000000000', '0000000001') OR Trim(Cuenta) LIKE 'D%') AND Trim(EntidadOriginal) <> 'PYPL'";
+
+    /// <summary>
+    /// Cuentas bancarias virtuales (norma43/bancos 2026-12-23 19:12): las que no son una cuenta real del banco (remesas SEPA, recibos devueltos,
+    /// divisiones) no generan el aviso de extracto antiguo ni los huecos de la pantalla Bancos. Nace a No y se marcan ya como virtuales las
+    /// ficticias que el programa reconoce por su número de cuenta (0000000000 remesas, 0000000001 devueltos, «D…» divisiones), salvo la de
+    /// PayPal (entidad PYPL, también con 0000000000), que es una cuenta real con su extracto.
+    /// </summary>
+    public static Migracion CuentasBancariasVirtuales { get; } = new(
+        "20261223_1915_CUENTAS_BANCARIAS_VIRTUALES", 261223191,
+        "Norma 43: marca de cuenta bancaria virtual (no es una cuenta real del banco), que no avisa de extractos que faltan.",
+        "norma43/bancos",
+        new AnadirColumnaObligatoria("CuentasBancarias", "EsVirtual", "YESNO", "No"),
+        new PasoDatos("Marcar como virtuales las cuentas ficticias de remesas, recibos devueltos y divisiones",
+            "UPDATE CuentasBancarias SET EsVirtual = True WHERE EsVirtual = False AND (Trim(Cuenta) IN ('0000000000', '0000000001') OR Trim(Cuenta) LIKE 'D%') AND Trim(EntidadOriginal) <> 'PYPL'",
+            async (s, e) => e.ExisteColumna("CuentasBancarias", "EsVirtual") &&
+                System.Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) " + FicticiasSinMarcar), System.Globalization.CultureInfo.InvariantCulture) == 0,
+            (s, _) => s.EjecutarAsync("UPDATE CuentasBancarias SET EsVirtual = True WHERE EsVirtual = False AND (Trim(Cuenta) IN ('0000000000', '0000000001') OR Trim(Cuenta) LIKE 'D%') AND Trim(EntidadOriginal) <> 'PYPL'")))
+    {
+        Descripciones =
+        [
+            new("CuentasBancarias", "EsVirtual", "Cuenta virtual: no es una cuenta real del banco (remesas SEPA, recibos devueltos, divisiones). No avisa en Inicio de extractos antiguos ni enseña huecos en Bancos."),
+        ],
+    };
 }

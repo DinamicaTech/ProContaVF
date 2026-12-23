@@ -20,7 +20,7 @@ public sealed record LiquidacionIva(int Ejercicio, DateTime Fecha);
 /// </summary>
 public sealed record BancoSalud(
     string Nombre, string? Cuenta, bool Activa, DateTime? UltimoExtracto, decimal? SaldoExtracto, decimal? SaldoContableExtracto, decimal SaldoContableCorte,
-    bool ApuntesEnEjercicio, bool ExtractoCuadrado = true, DateTime? UltimoMovimiento = null);
+    bool ApuntesEnEjercicio, bool ExtractoCuadrado = true, DateTime? UltimoMovimiento = null, bool Virtual = false);
 
 /// <summary>Líneas bancarias de una cuenta en un mes: todas y las que no tienen asiento, con la fecha de la más antigua sin asiento.</summary>
 public sealed record MesBanco(string Banco, string? Cuenta, int Anio, int Mes, int Lineas, int SinAsiento, DateTime? MasAntiguaSinAsiento);
