@@ -559,6 +559,8 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
                     : $"Borraré su asiento {f.IdAsientoContable} y su registro del libro de IVA; es del trimestre activo, así que no tiene más consecuencias fiscales.";
             }
             else queHara = "No está contabilizada, así que no hay asiento que anular.";
+            var buenas = fila.Duplicadas.Select(d => d.Otra.IdRegistro).ToList();
+            queHara += " Si está conciliada con un movimiento del banco, lo pasaré a la factura buena cuando sea una sola y cuadre con su importe; si no, la desenlazaré.";
             var eleccion = _modulo.Dialogos.Preguntar("Es una factura duplicada",
                 $"{nombre} es la misma que {ConQuien(fila)}, que se queda como está. {queHara} " +
                 "Después la marcaré como «Duplicada»: no se podrá exportar ni contará en las posibles duplicadas ni en el aviso de Inicio.",
@@ -570,7 +572,7 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             string aviso;
             if (f.Contabilizada)
             {
-                var r = await _s.Contabilizador!.DeshacerAsync(f, _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF"), comoDuplicada: true);
+                var r = await _s.Contabilizador!.DeshacerAsync(f, _s.Operador ?? new ProConta.Nucleo.Auditoria.Actor("ProContaVF"), comoDuplicada: true, buenas);
                 if (!r.EsCorrecto)
                 {
                     MostrarErrores("No he podido anular la factura duplicada", r.Errores);
@@ -580,13 +582,13 @@ public sealed class FacturasRecibidasVM : ModeloVista, IPestanaTrabajo
             }
             else
             {
-                var r = await _s.Facturas.MarcarDuplicadaAsync(f.IdRegistro);
+                var r = await _s.Facturas.MarcarDuplicadaAsync(f.IdRegistro, buenas);
                 if (!r.EsCorrecto)
                 {
                     MostrarErrores("No he podido marcar la factura como duplicada", r.Errores);
                     return;
                 }
-                aviso = $"{nombre} queda marcada como duplicada.";
+                aviso = $"{nombre} queda marcada como duplicada." + r.Valor;
             }
             _modulo.Avisar(aviso);
             await RecargarTrasExportarAsync(f.IdRegistro);

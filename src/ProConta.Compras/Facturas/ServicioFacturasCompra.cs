@@ -514,17 +514,19 @@ public sealed partial class ServicioFacturasCompra(
 
     /// <summary>
     /// «Es una factura duplicada, anular asiento» de una factura sin contabilizar (compras/factura-compra 2026-12-16): solo la marca como duplicada.
-    /// La contabilizada pasa por <see cref="ContabilizadorCompras.DeshacerAsync"/> con comoDuplicada, que anula antes su asiento.
+    /// La contabilizada pasa por <see cref="ContabilizadorCompras.DeshacerAsync"/> con comoDuplicada, que anula antes su asiento. Si estaba
+    /// conciliada con el banco, el movimiento pasa a la buena de <paramref name="buenas"/> o se desenlaza (compras/factura-compra 2026-12-23);
+    /// devuelve qué ha hecho con él ("" si no estaba conciliada).
     /// </summary>
-    public Task<Resultado> MarcarDuplicadaAsync(int idRegistro, CancellationToken cancelacion = default) =>
-        bd.EjecutarAsync(async s =>
+    public Task<Resultado<string>> MarcarDuplicadaAsync(int idRegistro, IReadOnlyCollection<int>? buenas = null, CancellationToken cancelacion = default) =>
+        bd.EnTransaccionAsync(async s =>
         {
             if (await s.EscalarAsync("SELECT Exportada FROM FacturasCompra WHERE IdRegistro = ?", idRegistro) is true)
-                return Resultado.Fallo(new Error("Compras.DuplicadaExportada", "La factura está contabilizada: no la marco como duplicada sin anular antes su asiento.",
+                return Resultado<string>.Fallo(new Error("Compras.DuplicadaExportada", "La factura está contabilizada: no la marco como duplicada sin anular antes su asiento.",
                     $"Registro {idRegistro.ToString(CultureInfo.InvariantCulture)}", "Otro operador la ha contabilizado mientras tanto.",
                     "Pulsa Actualizar (F5) y vuelve a elegir «Es una factura duplicada, anular asiento»: anulará su asiento."));
             await ContabilizadorCompras.MarcarDuplicadaAsync(s, idRegistro);
-            return Resultado.Correcto();
+            return Resultado<string>.Correcto(await TrasladoBancoDuplicada.TrasladarAsync(s, idRegistro, buenas ?? []));
         }, cancelacion);
 
     /// <summary>
