@@ -26,7 +26,9 @@ public enum PantallaSalud { Ninguna, VentasPorFacturar, Ejercicios, LineasN43, B
     /// <summary>Ventas › Impuesto turístico, en el semestre del destino (<see cref="DestinoSalud.Periodo"/>, «yyyy-MM» de su primer mes) (facturacion/reservas/impuesto-turistico).</summary>
     ImpuestoTuristico,
     /// <summary>No abre una pantalla: pone el nombre comercial en la descripción vacía de las subcuentas de terceros (contabilidad/cuenta-contable/buscar-por-nombre-comercial).</summary>
-    CompletarDescripcionSubcuentas }
+    CompletarDescripcionSubcuentas,
+    /// <summary>Configuración › Automatizaciones (plataforma/automatizaciones).</summary>
+    Automatizaciones }
 
 /// <summary>Dónde se resuelve: la pantalla, su nombre en el menú y, para el Mayor, las cuentas con las que se abre.</summary>
 public sealed record DestinoSalud(PantallaSalud Pantalla, string Nombre, IReadOnlyList<string>? Cuentas = null, string? Modelo = null, string? Periodo = null)

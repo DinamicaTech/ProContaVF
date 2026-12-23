@@ -229,6 +229,7 @@ public partial class VentanaPrincipal : Window
                 AbrirParametros = clave => AbrirParametros(clave),
                 // Agenda (fase 4).
                 AbrirProgramadas = () => _facturacion!.AbrirProgramadas(),
+                AbrirAutomatizaciones = () => _ = AbrirAutomatizacionesAsync(),
                 // Plazos de los modelos (contabilidad/modelos-tributarios): abren Modelos tributarios en su periodo.
                 AbrirModelosTributarios = (modelo, periodo) => _ = AbrirModelosAsync(modelo, periodo),
                 // Aviso «Comisiones sin compensar» (facturacion/reservas/compensacion-comision).
@@ -304,6 +305,12 @@ public partial class VentanaPrincipal : Window
         _crearGruposPermisos = () => new PestanaGruposPermisos(new ServicioGruposPermisos(bd), sesion.IdOperador, new Actor(sesion.NombreOperador),
             idTercero => _terceros.AbrirFicha(idTercero, ProConta.Terceros.UI.Logica.PestanaFicha.Roles), Avisar, () => this);
         _puedeGestionarSeguridad = () => new ServicioOperadores(bd).PuedeGestionarAsync(sesion.IdOperador);
+        // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
+        _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
+        _crearAutomatizaciones = () => new PestanaAutomatizaciones(
+            new ProConta.Automatizaciones.MotorAutomatizaciones(bd, avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro),
+            contexto.Contexto.IdSociedad, ubicacion.RutaBaseDatos, entorno.EsPruebas, System.IO.Path.Combine(AppContext.BaseDirectory, "Agente", "ProContaAgente.exe"),
+            new Actor(sesion.NombreOperador), Avisar, () => this, AbrirRegistroErrores);
         // Mandato SEPA (terceros/roles/mandato-sepa): HTML › PDF con el motor de informes, A4 vertical, y se abre para imprimirlo.
         _terceros.HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 18, 18, 18, 18));
         _terceros.AbrirFichero = ruta =>
@@ -1278,6 +1285,10 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Grupos y permisos", null, true, false,
                 "Qué puede hacer cada grupo de operadores (acciones protegidas y sociedades) y quién está en cada grupo. Solo para quien gestiona operadores",
                 new ComandoDelegado(() => _ = AbrirGruposPermisosAsync()), EsHija: true),
+            // Automatizaciones (plataforma/automatizaciones): lo que el agente hace solo, con su nivel, su horario y su historial.
+            new OpcionNavegacion("Automatizaciones", null, true, false,
+                "Tareas que el agente de ProContaVF hace solo aunque el programa esté cerrado: nivel, horario, «Ejecutar ahora» e historial. Solo administradores",
+                new ComandoDelegado(() => _ = AbrirAutomatizacionesAsync()), EsHija: true),
             new OpcionNavegacion("Importar ContaSol", null, true, false, "Importa la contabilidad de ContaSol por ejercicios (una BD por ejercicio), con simulación previa", abrirContaSol, EsHija: true),
             // Registro de errores (plataforma/registro-errores): consulta de los errores inesperados guardados en este equipo.
             new OpcionNavegacion("Registro de errores", null, true, false,

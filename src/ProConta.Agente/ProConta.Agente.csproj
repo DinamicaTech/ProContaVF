@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Agente sin pantalla de las automatizaciones (docs/plataforma/automatizaciones.md): lo despierta la tarea de Windows, hace lo que toca
+    y se cierra. WinExe para que no abra ninguna ventana de consola cada 15 minutos. Se compila con el programa y se copia en la subcarpeta Agente.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>ProConta.Agente</RootNamespace>
+    <AssemblyName>ProContaAgente</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ProConta.Automatizaciones\ProConta.Automatizaciones.csproj" />
+    <ProjectReference Include="..\ProConta.Datos.Esquema\ProConta.Datos.Esquema.csproj" />
+    <ProjectReference Include="..\ProConta.Plataforma.Configuracion\ProConta.Plataforma.Configuracion.csproj" />
+  </ItemGroup>
+</Project>

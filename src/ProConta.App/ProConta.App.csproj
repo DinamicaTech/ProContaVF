@@ -31,6 +31,9 @@
     <ProjectReference Include="..\ProConta.Inicio.UI\ProConta.Inicio.UI.csproj" />
     <!-- Conector de Claude Desktop (plataforma/conector-claude): se compila con el programa y se copia en la subcarpeta Conector. -->
     <ProjectReference Include="..\ProConta.Conector\ProConta.Conector.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- Automatizaciones (plataforma/automatizaciones): el motor para la pantalla y el agente sin pantalla, que se copia en la subcarpeta Agente. -->
+    <ProjectReference Include="..\ProConta.Automatizaciones\ProConta.Automatizaciones.csproj" />
+    <ProjectReference Include="..\ProConta.Agente\ProConta.Agente.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
   <Target Name="CopiarConectorClaude" AfterTargets="Build">
     <MSBuild Projects="..\ProConta.Conector\ProConta.Conector.csproj" Targets="GetTargetPath">
@@ -43,5 +46,17 @@
       <ArchivosConector Include="$(CarpetaConector)**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(ArchivosConector)" DestinationFiles="@(ArchivosConector->'$(OutDir)Conector\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopiarAgenteAutomatizaciones" AfterTargets="Build">
+    <MSBuild Projects="..\ProConta.Agente\ProConta.Agente.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="SalidaAgente" />
+    </MSBuild>
+    <PropertyGroup>
+      <CarpetaAgente>@(SalidaAgente->'%(RootDir)%(Directory)')</CarpetaAgente>
+    </PropertyGroup>
+    <ItemGroup>
+      <ArchivosAgente Include="$(CarpetaAgente)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ArchivosAgente)" DestinationFiles="@(ArchivosAgente->'$(OutDir)Agente\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>
