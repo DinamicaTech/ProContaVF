@@ -395,6 +395,21 @@ public static class ReglasPropuestaComision
             : new(c.IdRegistro, ConfianzaCruce.Dudosa, origen + $": a sus reservas solo les faltan {Imp(c.Importe - resto)}; el resto ({Imp(resto)}) se queda en la 410.", lineas);
     }
 
+    /// <summary>
+    /// Reservas del PDF de la factura de comisión que no se pueden repartir porque no tienen factura de venta (2026-12-23): por código, su comisión neta
+    /// (facturas menos notas de crédito; negativa en el abono de una reserva anulada). Las anuladas dentro de la misma factura (neto 0) no salen.
+    /// </summary>
+    public static IReadOnlyList<(string Codigo, decimal Neto)> SinFacturaDeVenta(ComisionPlataforma c, IReadOnlyList<VentaPlataforma> ventas)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        ArgumentNullException.ThrowIfNull(ventas);
+        if (c.Reservas is not { Count: > 0 } reservas) return [];
+        return reservas.GroupBy(l => l.Codigo, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Codigo: g.Key, Neto: g.Sum(l => l.Importe)))
+            .Where(x => x.Neto != 0m && !ventas.Any(v => TieneCodigo(v.Reservas, x.Codigo)))
+            .ToList();
+    }
+
     private static bool TieneCodigo(string reservas, string codigo) =>
         reservas.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(r => r.Equals(codigo, StringComparison.OrdinalIgnoreCase));
 

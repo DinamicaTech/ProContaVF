@@ -194,6 +194,16 @@ public sealed class PropuestaCompensacionComisionTests
     }
 
     [Fact]
+    public void Las_reservas_del_pdf_sin_factura_de_venta_salen_con_su_neto_y_las_anuladas_no()
+    {
+        var c = ComisionPdf(1, 0m, ("AIUC-1-ES-1", "HMBBBB0001", 51.62m), ("AIUC-4-ES-4", "HMSINVENTA", 19.53m),
+            ("AIUC-5-ES-5", "HMANULADA0", 30m), ("AIUC-5-ES-5-CN-1", "HMANULADA0", -30m), ("AIUC-9-ES-9-CN-1", "HMABONO000", -84.94m));
+        var r = ReglasPropuestaComision.SinFacturaDeVenta(c, [VentaCodigo(1, "HMBBBB0001", 51.62m)]);
+        Assert.Equal([("HMSINVENTA", 19.53m), ("HMABONO000", -84.94m)], r);
+        Assert.Empty(ReglasPropuestaComision.SinFacturaDeVenta(Comision(2, new(2026, 7, 25), 10m), []));
+    }
+
+    [Fact]
     public void Con_un_abono_suelto_no_se_compensa_mas_que_la_factura()
     {
         var c = ComisionPdf(1, 200m - 84.94m, ("AIUC-1-ES-1", "HMBBBB0001", 120m), ("AIUC-3-ES-3", "HMBBBB0003", 80m), ("AIUC-9-ES-9-CN-1", "HMANULADA0", -84.94m));

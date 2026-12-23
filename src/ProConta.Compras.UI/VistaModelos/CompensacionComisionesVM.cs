@@ -242,8 +242,11 @@ public sealed class LineaRepartoVM : ModeloVista
     public string? Error { get => _error; private set => Fijar(ref _error, value); }
 
     /// <summary>Comisión prevista menos lo que se compensa (y lo que ya compensaron otras facturas de comisión): «cuadra» si es cero.</summary>
-    public string Diferencia => Venta is null ? "" : DiferenciaValor == 0m ? "cuadra" : Formatos.Importe(DiferenciaValor);
-    public bool DiferenciaNoCuadra => Venta is not null && DiferenciaValor != 0m;
+    public string Diferencia => Venta is null ? "" : DiferenciaValor == 0m ? "cuadra"
+        : Redondeo ? $"cuadra ({Formatos.Importe(Math.Abs(DiferenciaValor))} de redondeo)" : Formatos.Importe(DiferenciaValor);
+    /// <summary>Unos céntimos de diferencia entre la plataforma y Avaibook (hasta <see cref="ReglasPropuestaComision.ToleranciaCodigo"/>): cuadra.</summary>
+    internal bool Redondeo => Venta is not null && DiferenciaValor != 0m && Math.Abs(DiferenciaValor) <= ReglasPropuestaComision.ToleranciaCodigo;
+    public bool DiferenciaNoCuadra => Venta is not null && DiferenciaValor != 0m && !Redondeo;
     public string AyudaDiferencia => Venta is null ? "" : Otros == 0m
         ? "Comisión prevista menos lo que se compensa"
         : $"Comisión prevista menos lo que se compensa y los {Formatos.Importe(Otros)} ya compensados por otras facturas de comisión";
@@ -440,15 +443,36 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     public string TotalPrevista => Formatos.Importe(_lineas.Sum(l => l.PrevistaValor));
     public string TotalSeCompensa => Formatos.Importe(_lineas.Sum(l => l.Importe));
     private decimal TotalDiferenciaValor => _lineas.Sum(l => l.DiferenciaValor);
-    public string TotalDiferencia => TotalDiferenciaValor == 0m ? "cuadra" : Formatos.Importe(TotalDiferenciaValor);
-    public bool TotalNoCuadra => TotalDiferenciaValor != 0m;
+    public string TotalDiferencia => TotalDiferenciaValor == 0m ? "cuadra"
+        : TotalNoCuadra ? Formatos.Importe(TotalDiferenciaValor) : $"cuadra ({Formatos.Importe(Math.Abs(TotalDiferenciaValor))} de redondeo)";
+    public bool TotalNoCuadra => _lineas.Any(l => l.DiferenciaNoCuadra);
     private decimal SinRepartir => _comision is { } c ? c.Datos.Importe - _lineas.Sum(l => l.Importe) : 0m;
     public bool Cuadra => _comision is not null && _lineas.Count > 0 && SinRepartir == 0m;
+
+    /// <summary>Reservas del PDF de la factura de comisión sin factura de venta (anulaciones fuera de plazo, abonos sin su cargo).</summary>
+    private IReadOnlyList<(string Codigo, decimal Neto)> SinVenta => _comision is { } c && _plataforma is { } p
+        ? ReglasPropuestaComision.SinFacturaDeVenta(c.Datos, p.Datos.Ventas) : [];
+
+    /// <summary>Lo sin repartir es justo lo de las reservas sin factura de venta: está explicado y se queda en la 410.</summary>
+    public bool SinRepartirExplicado => !Cuadra && _comision is not null && _lineas.Count > 0
+        && SinVenta.Where(x => x.Neto > 0m).ToList() is { Count: > 0 } cargos
+        && Math.Abs(cargos.Sum(x => x.Neto) - SinRepartir) <= ReglasPropuestaComision.ToleranciaCodigo;
+
     public string TextoCuadre => _comision is not { } c || _lineas.Count == 0 ? ""
         : $"Factura de comisión {Formatos.Importe(c.Datos.Importe)} · Se compensa {Formatos.Importe(_lineas.Sum(l => l.Importe))} · Sin repartir {Formatos.Importe(SinRepartir)}"
-          + (SinRepartir == 0m ? " · ✓ Cuadra" : " · No cuadra");
+          + (SinRepartir == 0m ? " · ✓ Cuadra"
+              : SinRepartirExplicado ? $" ({string.Join(", ", SinVenta.Where(x => x.Neto > 0m).Select(x => x.Codigo))}, sin factura de venta) · se queda en la 410"
+              : " · No cuadra");
 
-    private void AvisarCuadre() => Avisar(nameof(TotalPrevista), nameof(TotalSeCompensa), nameof(TotalDiferencia), nameof(TotalNoCuadra), nameof(Cuadra), nameof(TextoCuadre));
+    /// <summary>Las reservas del PDF sin factura de venta, una por línea, para el aviso.</summary>
+    public string NotaSinVenta => !DetalleComision || SinVenta.Count == 0 ? ""
+        : "Reservas de esta factura de comisión sin factura de venta, que no se reparten:" + Environment.NewLine + string.Join(Environment.NewLine, SinVenta.Select(x =>
+            x.Neto > 0m
+                ? $"· {x.Codigo} {Formatos.Importe(x.Neto)}: sin factura de venta (¿anulada fuera de plazo?), se queda en la 410 hasta que la saldes con su ingreso."
+                : $"· {x.Codigo} {Formatos.Importe(x.Neto)}: abono de una reserva anulada; se compensa con su cargo original, en otra factura de comisión."));
+
+    private void AvisarCuadre() => Avisar(nameof(TotalPrevista), nameof(TotalSeCompensa), nameof(TotalDiferencia), nameof(TotalNoCuadra), nameof(Cuadra), nameof(SinRepartirExplicado),
+        nameof(TextoCuadre), nameof(NotaSinVenta));
     public string NotaProblema => DetalleComision ? _comision!.Datos.Problema ?? "" : "";
     public string NotaAntigua => DetalleComision && _comision!.Datos.Antigua
         ? $"Compensada en el asiento {_comision.Datos.IdAsientoCompensacion}, grabado antes de esta pantalla: su apunte de la 430 lleva la factura de compra, así que ninguna factura de venta la tiene descontada. " +
@@ -456,7 +480,8 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
         : "";
     public string NotaSinCruce => DetalleComision && _lineas.Count == 0 && _comision!.Datos.Problema is null && Editable(_comision)
         ? "Sin cruce. Elige en la lista de la derecha las facturas de venta de esta comisión y «Añadir al cruce» en su menú contextual." : "";
-    public string NotaDudosa => DetalleComision && _comision!.EstadoClave == "dudosa" ? "Propuesta dudosa: los importes no coinciden. Revísala antes de compensar; no entra en «Compensar las propuestas»." : "";
+    public string NotaDudosa => DetalleComision && _comision!.EstadoClave == "dudosa"
+        ? "Propuesta dudosa: revisa los motivos de arriba antes de compensar; no entra en «Compensar las propuestas»." : "";
     public string MotivoPropuesta => DetalleComision && Editable(_comision) && _comision!.Borrador is { Lineas.Count: > 0 } b ? b.Motivo : "";
 
     private decimal Resto => _comision is { } c && Editable(c) ? c.Datos.Importe - (c.Borrador?.Repartido ?? 0m) : 0m;

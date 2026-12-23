@@ -372,12 +372,16 @@
                                 <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
                                 <Style.Triggers>
                                   <DataTrigger Binding="{Binding Cuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding SinRepartirExplicado}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
                                 </Style.Triggers>
                               </Style>
                             </TextBlock.Style>
                           </TextBlock>
                         </StackPanel>
                       </Border>
+                      <pc:Nota Tipo="Info" Margin="0,6,0,0" Visibility="{Binding NotaSinVenta, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding NotaSinVenta}" TextWrapping="Wrap" />
+                      </pc:Nota>
                       <pc:Nota Tipo="Aviso" Margin="0,6,0,0" Visibility="{Binding NotaSinCruce, Converter={StaticResource Visible}}">
                         <TextBlock Text="{Binding NotaSinCruce}" TextWrapping="Wrap" />
                       </pc:Nota>
