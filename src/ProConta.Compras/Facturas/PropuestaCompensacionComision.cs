@@ -14,10 +14,11 @@ public sealed record PlataformaComision(int IdProveedor, string Nombre, int IdCl
 /// Factura de comisión exportada de una plataforma. <paramref name="Importe"/>: lo que su asiento llevó a la 410 (total menos retención; negativo
 /// en un abono). <paramref name="Compensado"/>: lo repartido entre sus facturas de venta (tabla RepartosComision). <paramref name="Antigua"/>:
 /// compensada antes de la pantalla, con un asiento sin reparto (los dos apuntes con la factura de compra). <paramref name="Problema"/>: por qué no se
-/// puede compensar (sin una sola cuenta 400/410 en el asiento, sin 430 del cliente…).
+/// puede compensar (sin una sola cuenta 400/410 en el asiento, sin 430 del cliente…). <paramref name="Reservas"/>: las líneas por reserva de su PDF
+/// (Airbnb, <see cref="LectorComisionAirbnb"/>); null si no tiene o no se han podido leer.
 /// </summary>
 public sealed record ComisionPlataforma(int IdRegistro, string? Numero, DateTime? Fecha, string? Cuenta410, decimal Importe, decimal Compensado,
-    int? IdAsientoCompensacion, bool Antigua, int? IdAsientoFactura, string? Problema = null)
+    int? IdAsientoCompensacion, bool Antigua, int? IdAsientoFactura, string? Problema = null, IReadOnlyList<LineaComisionReserva>? Reservas = null)
 {
     /// <summary>Parte de la comisión que sigue viva en la 410: todo, si es antigua (su asiento no dice contra qué facturas de venta).</summary>
     public decimal SinCompensar => Antigua ? Importe : Importe - Compensado;
@@ -133,6 +134,7 @@ public static class ReglasPropuestaComision
         var importe = c.Importe;
         if (importe <= 0m)
             return new(c.IdRegistro, ConfianzaCruce.SinCruce, "Es un abono: crúzalo a mano con la factura de venta que corrige.", []);
+        if (c.Reservas is { Count: > 0 } reservas) return PorCodigo(c, datos, reservas, disponible);
         var fecha = c.Fecha ?? DateTime.Today;
         var ventana = datos.Ventas
             .Where(v => disponible[v.IdFactura] > 0m && v.Referencia is { } f && f >= fecha.AddDays(-DiasAntes) && f <= fecha.AddDays(DiasDespues))
@@ -247,6 +249,81 @@ public static class ReglasPropuestaComision
         a.Count == b.Count && a.Select(v => v.IdFactura).OrderBy(x => x).SequenceEqual(b.Select(v => v.IdFactura).OrderBy(x => x));
 
     /// <summary>Cada factura recibe su prevista disponible; la última, lo que falta o sobra hasta el importe (los céntimos de redondeo).</summary>
+    /// <summary>Diferencia con la comisión prevista de Avaibook que no impide que el cruce por código sea seguro (redondeos de céntimos).</summary>
+    public const decimal ToleranciaCodigo = 0.05m;
+
+    /// <summary>
+    /// Cruce por código de reserva (2026-12-23): la comisión neta de cada reserva del PDF (facturas menos notas de crédito) contra la factura de venta que
+    /// lleva ese código. Segura si todas las reservas con comisión tienen su factura de venta, las líneas suman el importe de la factura y la comisión
+    /// coincide con la prevista (± <see cref="ToleranciaCodigo"/>); si no, dudosa con lo que no cuadra. Lo que no tiene factura de venta (anulaciones
+    /// fuera de plazo, abonos cuya factura original va en otra factura de comisión) no se reparte: se queda en la 410.
+    /// </summary>
+    private static PropuestaCruce PorCodigo(ComisionPlataforma c, DatosCompensacionPlataforma datos, IReadOnlyList<LineaComisionReserva> reservas,
+        Dictionary<int, decimal> disponible)
+    {
+        var importe = c.Importe;
+        var notas = new List<string>();
+        var dudosa = false;
+        var leido = reservas.Sum(l => l.Importe);
+        if (Math.Abs(leido - importe) > Tolerancia)
+        {
+            dudosa = true;
+            notas.Add($"Las líneas del PDF suman {Imp(leido)} y la factura lleva {Imp(importe)}: comprueba que el PDF es el de esta factura.");
+        }
+        var candidatas = new List<(VentaPlataforma Venta, string Codigo, decimal Neto)>();
+        var anuladas = 0;
+        foreach (var g in reservas.GroupBy(l => l.Codigo, StringComparer.OrdinalIgnoreCase))
+        {
+            var neto = g.Sum(l => l.Importe);
+            if (neto == 0m) { anuladas++; continue; }
+            var venta = datos.Ventas.FirstOrDefault(v => TieneCodigo(v.Reservas, g.Key));
+            if (venta is null)
+            {
+                dudosa = true;
+                notas.Add(neto < 0m
+                    ? $"{g.Key} ({Imp(neto)}) es el abono de una reserva anulada cuya factura original no está en esta factura: se queda en la 410."
+                    : $"{g.Key} ({Imp(neto)}) no tiene factura de venta (¿anulada fuera de plazo?): se queda en la 410.");
+                continue;
+            }
+            if (neto < 0m)
+            {
+                dudosa = true;
+                notas.Add($"{g.Key} ({Imp(neto)}) es un abono de la factura de venta {venta.Numero}: crúzalo a mano.");
+                continue;
+            }
+            var prevista = disponible.GetValueOrDefault(venta.IdFactura);
+            if (Math.Abs(prevista - neto) > ToleranciaCodigo)
+            {
+                dudosa = true;
+                notas.Add($"{g.Key}: Airbnb factura {Imp(neto)} y la comisión prevista de Avaibook es {Imp(prevista)}.");
+            }
+            candidatas.Add((venta, g.Key, neto));
+        }
+        var lineas = new List<LineaCruce>();
+        var resto = importe;
+        foreach (var x in candidatas.OrderBy(x => x.Venta.Referencia ?? DateTime.MaxValue).ThenBy(x => x.Venta.IdFactura))
+        {
+            var parte = Math.Min(x.Neto, resto);
+            if (parte <= 0m) break;
+            lineas.Add(new LineaCruce(x.Venta.IdFactura, parte));
+            resto -= parte;
+        }
+        var conVenta = candidatas.Sum(x => x.Neto);
+        if (conVenta > importe)
+        {
+            dudosa = true;
+            notas.Add($"Las reservas con factura de venta suman {Imp(conVenta)}, más que la factura ({Imp(importe)}), por los abonos: la última se compensa en parte.");
+        }
+        if (lineas.Count == 0)
+            return new(c.IdRegistro, ConfianzaCruce.SinCruce, "Ninguna reserva del PDF de la factura tiene factura de venta. " + string.Join(" ", notas), []);
+        var motivo = $"Por código de reserva, según el PDF de la factura: {candidatas.Count} {(candidatas.Count == 1 ? "reserva" : "reservas")}"
+            + (anuladas > 0 ? $" ({anuladas} {(anuladas == 1 ? "anulada" : "anuladas")} dentro de la misma factura, sin importe)." : ".");
+        return new(c.IdRegistro, dudosa ? ConfianzaCruce.Dudosa : ConfianzaCruce.Segura, string.Join(" ", [motivo, .. notas]), lineas);
+    }
+
+    private static bool TieneCodigo(string reservas, string codigo) =>
+        reservas.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(r => r.Equals(codigo, StringComparison.OrdinalIgnoreCase));
+
     private static IReadOnlyList<LineaCruce> Repartir(IReadOnlyList<VentaPlataforma> ventas, decimal importe, Dictionary<int, decimal> disponible)
     {
         var lineas = new List<LineaCruce>();

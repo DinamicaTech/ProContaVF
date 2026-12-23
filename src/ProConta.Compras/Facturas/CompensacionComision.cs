@@ -196,8 +196,40 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
         var (_, actuales) = await LoteVigenteAsync(d.Contexto, idRegistro);
         var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
         var antigua = vigente is not null && suyos.Count == 0;
-        return new ComisionPlataforma(idRegistro, d.Numero, d.Fecha, b.Cuenta, b.Importe, vigente is null ? 0m : suyos.Sum(x => x.Importe),
+        var c = new ComisionPlataforma(idRegistro, d.Numero, d.Fecha, b.Cuenta, b.Importe, vigente is null ? 0m : suyos.Sum(x => x.Importe),
             vigente?.IdAsiento, antigua, b.IdAsiento);
+        return c.PorCompensar ? c with { Reservas = await ReservasPdfAsync(d.Contexto, idRegistro) } : c;
+    }
+
+    /// <summary>
+    /// Líneas por reserva del PDF de la factura de comisión (Airbnb, <see cref="LectorComisionAirbnb"/>), con el PDF localizado como en la lista de
+    /// facturas de compra; null si no tiene PDF, no se encuentra, no se puede leer o no trae líneas de reserva (la propuesta usa entonces las fechas).
+    /// </summary>
+    private async Task<IReadOnlyList<LineaComisionReserva>?> ReservasPdfAsync(ContextoSociedadEjercicio ctx, int idRegistro)
+    {
+        var ruta = await bd.EjecutarAsync(async s =>
+        {
+            var rutas = await s.ConsultarAsync("SELECT ArchivoOriginal, Archivo FROM FacturasCompra WHERE IdRegistro = ?",
+                f => new[] { f.Texto("ArchivoOriginal")?.Trim(), f.Texto("Archivo")?.Trim() }, idRegistro);
+            var guardadas = rutas.SelectMany(x => x).Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (guardadas.Count == 0) return null;
+            var (_, documentos) = await RepositorioFacturasCompra.EmpresaAsync(s, ctx.IdSociedad);
+            var raiz = string.IsNullOrWhiteSpace(documentos) ? null : ServicioFacturasCompra.RaizEmpresa(bd.Ruta, documentos);
+            var carpeta = ServicioFacturasCompra.CarpetaEjercicio(raiz, await RepositorioFacturasCompra.CarpetaComprasEjercicioAsync(s, ctx.IdSociedadEjercicio), ctx.Ejercicio);
+            return ServicioFacturasCompra.LocalizarPdf(guardadas, raiz, carpeta);
+        });
+        if (string.IsNullOrEmpty(ruta) || !File.Exists(ruta) || !ruta.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) return null;
+        try
+        {
+            var lineas = LectorComisionAirbnb.LeerPdf(ruta);
+            return lineas.Count == 0 ? null : lineas;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or FormatException
+                                     || e.GetType().Namespace?.StartsWith("UglyToad", StringComparison.Ordinal) == true)
+        {
+            // Un PDF dañado o protegido no impide proponer: la propuesta usa entonces las fechas y los importes.
+            return null;
+        }
     }
 
     private static async Task<IReadOnlyList<RepartoComision>> RepartoAsync(ISesionDatos s, int idRegistro) =>

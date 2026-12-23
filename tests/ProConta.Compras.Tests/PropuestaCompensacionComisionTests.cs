@@ -118,4 +118,100 @@ public sealed class PropuestaCompensacionComisionTests
         Assert.Equal(EstadoVenta.CompensadaDeMas, Venta(1, new(2026, 1, 1), 50m, total: 500m, cobrado: 450m, compensado: 60m).Estado);
         Assert.Equal(EstadoVenta.ComisionAMedias, Venta(1, new(2026, 1, 1), 50m, total: 500m, cobrado: 450m, compensado: 20m).Estado);
     }
+    // ---------- Airbnb: cruce por código de reserva con las líneas del PDF (2026-12-23) ----------
+
+    private const string PdfAntiguo = """
+        NÚMERO DE
+        FACTURA
+        FECHA DEL
+        SERVICIO
+        CÓDIGO DE
+        CONFIRMACIÓN
+        DE LA RESERVA
+        AIUC-10000001-ES-
+        2000001
+        2026-03-04 HMAAAA0001 60,06 € 0,00 € 60,06 €
+        AIUC-10000002-ES-
+        2000002-CN-1
+        2026-04-02 HMAAAA0002 -84,94 € 0,00 € -84,94 €
+        AIUC-10000003-ES-
+        2000003
+        2026-04-05 HMAAAA0003 1.068,05 € 0,00 € 1.068,05 €
+        """;
+
+    private const string PdfNuevo = """
+        NÚMERO DE FACTURA FECHA DEL SERVICIO CÓDIGO DE
+        AIUC-99767970-ES-5920593 2026-07-01 HMBBBB0001 Factura 2026-07-01 51,62 € 0,00 € 51,62 €
+        AIUC-62041753-ES-3753930 2026-04-13 HMBBBB0002 Factura 2026-07-12 222,43 € 0,00 € 222,43 €
+        AIUC-62041753-ES-3753930-
+        CN-1
+        2026-04-13 HMBBBB0002 Nota de crédito 2026-07-12 -222,43 € 0,00 € -222,43 €
+        """;
+
+    [Fact]
+    public void El_lector_de_airbnb_lee_el_formato_antiguo_y_el_nuevo()
+    {
+        var antiguo = LectorComisionAirbnb.Leer(PdfAntiguo);
+        Assert.Equal(["HMAAAA0001", "HMAAAA0002", "HMAAAA0003"], antiguo.Select(l => l.Codigo));
+        Assert.Equal([60.06m, -84.94m, 1068.05m], antiguo.Select(l => l.Importe));
+        Assert.Equal("AIUC-10000002-ES-2000002-CN-1", antiguo[1].Documento);
+        Assert.True(antiguo[1].Abono);
+
+        var nuevo = LectorComisionAirbnb.Leer(PdfNuevo);
+        Assert.Equal(["HMBBBB0001", "HMBBBB0002", "HMBBBB0002"], nuevo.Select(l => l.Codigo));
+        Assert.Equal([51.62m, 222.43m, -222.43m], nuevo.Select(l => l.Importe));
+        Assert.Equal([false, false, true], nuevo.Select(l => l.Abono));
+        Assert.Empty(LectorComisionAirbnb.Leer("Factura de Booking.com B.V. Importe total pendiente EUR 178,75"));
+    }
+
+    private static VentaPlataforma VentaCodigo(int id, string codigo, decimal prevista, DateTime? entrada = null) =>
+        Venta(id, entrada ?? new DateTime(2026, 7, 1).AddDays(id), prevista) with { Reservas = codigo };
+
+    private static ComisionPlataforma ComisionPdf(int id, decimal importe, params (string Documento, string Codigo, decimal Importe)[] lineas) =>
+        Comision(id, new DateTime(2026, 7, 25), importe) with { Reservas = lineas.Select(l => new LineaComisionReserva(l.Documento, l.Codigo, l.Importe)).ToList() };
+
+    [Fact]
+    public void Con_el_pdf_cada_reserva_se_cruza_con_su_factura_de_venta_y_las_anuladas_no_cuentan()
+    {
+        var c = ComisionPdf(1, 51.62m + 95.02m,
+            ("AIUC-1-ES-1", "HMBBBB0001", 51.62m), ("AIUC-2-ES-2", "HMBBBB0002", 222.43m), ("AIUC-2-ES-2-CN-1", "HMBBBB0002", -222.43m), ("AIUC-3-ES-3", "HMBBBB0003", 95.02m));
+        // Una venta con la misma comisión pero otro código no se toca: manda el código, no el importe.
+        var p = Assert.Single(Proponer(Airbnb, [c], [VentaCodigo(1, "HMBBBB0001", 51.63m), VentaCodigo(2, "HMOTRA0001", 95.02m), VentaCodigo(3, "HMBBBB0003", 95.02m)]));
+        Assert.Equal(ConfianzaCruce.Segura, p.Confianza);
+        Assert.Equal([1, 3], p.Lineas.Select(l => l.IdFactura));
+        Assert.Equal([51.62m, 95.02m], p.Lineas.Select(l => l.Importe));
+        Assert.Contains("1 anulada", p.Motivo, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Una_reserva_sin_factura_de_venta_se_queda_en_la_410_y_la_propuesta_es_dudosa()
+    {
+        var c = ComisionPdf(1, 51.62m + 60.06m, ("AIUC-1-ES-1", "HMBBBB0001", 51.62m), ("AIUC-4-ES-4", "HMSINVENTA", 60.06m));
+        var p = Assert.Single(Proponer(Airbnb, [c], [VentaCodigo(1, "HMBBBB0001", 51.62m)]));
+        Assert.Equal(ConfianzaCruce.Dudosa, p.Confianza);
+        Assert.Equal(51.62m, p.Repartido);
+        Assert.Contains("HMSINVENTA (60,06 €) no tiene factura de venta", p.Motivo, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Con_un_abono_suelto_no_se_compensa_mas_que_la_factura()
+    {
+        var c = ComisionPdf(1, 200m - 84.94m, ("AIUC-1-ES-1", "HMBBBB0001", 120m), ("AIUC-3-ES-3", "HMBBBB0003", 80m), ("AIUC-9-ES-9-CN-1", "HMANULADA0", -84.94m));
+        var p = Assert.Single(Proponer(Airbnb, [c], [VentaCodigo(1, "HMBBBB0001", 120m), VentaCodigo(3, "HMBBBB0003", 80m)]));
+        Assert.Equal(ConfianzaCruce.Dudosa, p.Confianza);
+        Assert.Equal(115.06m, p.Repartido);
+        Assert.Equal(115.06m, Assert.Single(p.Lineas).Importe);
+        Assert.Contains("HMANULADA0 (-84,94 €) es el abono de una reserva anulada", p.Motivo, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Si_airbnb_factura_otra_comision_que_avaibook_manda_el_pdf_pero_es_dudosa()
+    {
+        var c = ComisionPdf(1, 194.22m, ("AIUC-5-ES-5", "HMBBBB0005", 194.22m));
+        var p = Assert.Single(Proponer(Airbnb, [c], [VentaCodigo(5, "HMBBBB0005", 37.59m)]));
+        Assert.Equal(ConfianzaCruce.Dudosa, p.Confianza);
+        Assert.Equal(194.22m, Assert.Single(p.Lineas).Importe);
+        Assert.Contains("Airbnb factura 194,22 € y la comisión prevista de Avaibook es 37,59 €", p.Motivo, StringComparison.Ordinal);
+    }
+
 }
