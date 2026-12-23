@@ -12,8 +12,11 @@ namespace ProConta.Automatizaciones;
 public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
 {
     private const int IdEstado = 1;
+    /// <summary>Un elemento del detalle puede tener varias líneas (la ficha de una reserva): dentro de él, el salto se guarda como U+2028.</summary>
+    private const char SaltoDentro = '\u2028';
+
     private const string Columnas = "IdEjecucion, IdSociedad, CodigoAccion, Inicio, Fin, Operador, Resultado, Texto, Detalle, QueHaPasado, PorQue, QueHacer, " +
-        "RutaRegistroErrores, Intentos, UltimoIntento, Preparado, EstadoPreparado, FechaResuelto, OperadorResuelto, IdEjecucionOrigen, Correo";
+        "RutaRegistroErrores, Intentos, UltimoIntento, Preparado, EstadoPreparado, FechaResuelto, OperadorResuelto, IdEjecucionOrigen, Correo, ClaveRespuesta";
 
     public IBaseDatos Bd => bd;
 
@@ -36,13 +39,15 @@ public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
         bd.EjecutarAsync(s => s.ConsultarAsync("SELECT DISTINCT IdSociedad FROM AutomatizacionesAgenda WHERE Nivel <> ?",
             f => (f.Texto("IdSociedad") ?? "").Trim(), nameof(NivelAutomatizacion.Apagada)), c);
 
+    private static string? CorreoAvisos(ConfiguracionAccion cfg) => cfg.DestinatariosAvisos is { Count: > 0 } d ? Recortar(string.Join("; ", d), 255) : null;
+
     private static EntradaAgenda Leer(IFilaDatos f)
     {
         var tipo = Enum.TryParse<TipoHorario>(f.Texto("Horario"), out var t) ? t : TipoHorario.CadaLatido;
         var horario = new Horario(tipo, Horario.LeerHora(f.Texto("Hora")), f.EnteroNulo("DiaSemana"), f.EnteroNulo("DiaMes"));
         var nivel = Enum.TryParse<NivelAutomatizacion>(f.Texto("Nivel"), out var n) ? n : NivelAutomatizacion.Apagada;
         return new EntradaAgenda((f.Texto("IdSociedad") ?? "").Trim(), (f.Texto("CodigoAccion") ?? "").Trim(),
-            new ConfiguracionAccion(nivel, horario, f.Logico("CorreoHecho"), f.Texto("Parametros")), true, f.Entero("Version"),
+            new ConfiguracionAccion(nivel, horario, f.Logico("CorreoHecho"), f.Texto("Parametros"), f.Texto("CorreoAvisos")), true, f.Entero("Version"),
             f.FechaNula("UltimaEjecucion"), f.Texto("UltimoResultado"), f.Texto("UltimoTexto"), f.FechaNula("UltimoPeriodo"));
     }
 
@@ -66,14 +71,14 @@ public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
                     "Cierra la ventana, vuelve a abrir «Configurar…» para ver lo que hay ahora y repite el cambio."));
             if (actual is null or DBNull)
                 await s.EjecutarAsync(
-                    "INSERT INTO AutomatizacionesAgenda (IdSociedad, CodigoAccion, Nivel, Horario, Hora, DiaSemana, DiaMes, CorreoHecho, Parametros, FechaModificacion, " +
-                    "OperadorModificacion, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                    idSociedad, codigo, cfg.Nivel.ToString(), h.Tipo.ToString(), hora, diaSemana, diaMes, cfg.CorreoHecho, Recortar(cfg.Parametros, 255), ahora, Recortar(actor.Nombre, 30));
+                    "INSERT INTO AutomatizacionesAgenda (IdSociedad, CodigoAccion, Nivel, Horario, Hora, DiaSemana, DiaMes, CorreoHecho, Parametros, CorreoAvisos, FechaModificacion, " +
+                    "OperadorModificacion, Version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                    idSociedad, codigo, cfg.Nivel.ToString(), h.Tipo.ToString(), hora, diaSemana, diaMes, cfg.CorreoHecho, Recortar(cfg.Parametros, 255), CorreoAvisos(cfg), ahora, Recortar(actor.Nombre, 30));
             else
                 await s.EjecutarAsync(
-                    "UPDATE AutomatizacionesAgenda SET Nivel = ?, Horario = ?, Hora = ?, DiaSemana = ?, DiaMes = ?, CorreoHecho = ?, Parametros = ?, FechaModificacion = ?, " +
+                    "UPDATE AutomatizacionesAgenda SET Nivel = ?, Horario = ?, Hora = ?, DiaSemana = ?, DiaMes = ?, CorreoHecho = ?, Parametros = ?, CorreoAvisos = ?, FechaModificacion = ?, " +
                     "OperadorModificacion = ?, Version = Version + 1 WHERE IdSociedad = ? AND CodigoAccion = ?",
-                    cfg.Nivel.ToString(), h.Tipo.ToString(), hora, diaSemana, diaMes, cfg.CorreoHecho, Recortar(cfg.Parametros, 255), ahora, Recortar(actor.Nombre, 30), idSociedad, codigo);
+                    cfg.Nivel.ToString(), h.Tipo.ToString(), hora, diaSemana, diaMes, cfg.CorreoHecho, Recortar(cfg.Parametros, 255), CorreoAvisos(cfg), ahora, Recortar(actor.Nombre, 30), idSociedad, codigo);
             return Resultado.Correcto();
         }, c);
     }
@@ -125,6 +130,11 @@ public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
             $"SELECT TOP 1 {Columnas} FROM AutomatizacionesHistorial WHERE IdSociedad = ? AND CodigoAccion = ? AND Resultado = ? AND EstadoPreparado = ? ORDER BY Inicio DESC, IdEjecucion DESC",
             LeerLinea, idSociedad, codigo, nameof(ResultadoAutomatizacion.Preparado), nameof(EstadoPreparado.Pendiente)), c);
 
+    /// <summary>¿Hay algo preparado, de cualquier sociedad, esperando revisión con clave de respuesta por correo?</summary>
+    public async Task<bool> HayPreparadosAsync(CancellationToken c = default) =>
+        await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM AutomatizacionesHistorial WHERE Resultado = ? AND EstadoPreparado = ? AND ClaveRespuesta Is Not Null",
+            nameof(ResultadoAutomatizacion.Preparado), nameof(EstadoPreparado.Pendiente)), c) is { } n && Convert.ToInt32(n, System.Globalization.CultureInfo.InvariantCulture) > 0;
+
     /// <summary>Lo preparado de todas las acciones que espera revisión y los fallos vivos (el último resultado es un fallo), para Inicio.</summary>
     public async Task<IReadOnlyList<LineaHistorial>> PendientesDeAtencionAsync(string idSociedad, CancellationToken c = default)
     {
@@ -144,10 +154,10 @@ public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
         {
             await s.EjecutarAsync(
                 "INSERT INTO AutomatizacionesHistorial (IdSociedad, CodigoAccion, Inicio, Fin, Operador, Resultado, Texto, Detalle, QueHaPasado, PorQue, QueHacer, RutaRegistroErrores, " +
-                "Intentos, UltimoIntento, Preparado, EstadoPreparado, IdEjecucionOrigen, Correo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "Intentos, UltimoIntento, Preparado, EstadoPreparado, IdEjecucionOrigen, Correo, ClaveRespuesta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 l.IdSociedad, l.CodigoAccion, l.Inicio, l.Fin, Recortar(l.Operador, 30), l.Resultado.ToString(), Recortar(l.Texto, 255) ?? "",
-                l.Detalle.Count == 0 ? null : string.Join("\n", l.Detalle), Recortar(l.Fallo?.QueHaPasado, 255), l.Fallo?.PorQue, l.Fallo?.QueHacer,
-                Recortar(l.RutaRegistroErrores, 255), l.Intentos, l.UltimoIntento, l.Preparado, l.EstadoPreparado?.ToString(), l.IdEjecucionOrigen, Recortar(l.Correo, 255));
+                l.Detalle.Count == 0 ? null : string.Join("\n", l.Detalle.Select(d => d.Replace("\r", "").Replace('\n', SaltoDentro))), Recortar(l.Fallo?.QueHaPasado, 255), l.Fallo?.PorQue, l.Fallo?.QueHacer,
+                Recortar(l.RutaRegistroErrores, 255), l.Intentos, l.UltimoIntento, l.Preparado, l.EstadoPreparado?.ToString(), l.IdEjecucionOrigen, Recortar(l.Correo, 255), l.ClaveRespuesta);
             return await s.UltimoIdAsync();
         }, c);
 
@@ -169,11 +179,11 @@ public sealed class RepositorioAutomatizaciones(IBaseDatos bd)
         var resultado = Enum.TryParse<ResultadoAutomatizacion>(f.Texto("Resultado"), out var r) ? r : ResultadoAutomatizacion.Hecho;
         var que = f.Texto("QueHaPasado");
         var fallo = resultado == ResultadoAutomatizacion.Fallo ? new FalloAccion(que ?? f.Texto("Texto") ?? "", f.Texto("PorQue") ?? "", f.Texto("QueHacer") ?? "") : null;
-        var detalle = f.Texto("Detalle") is { Length: > 0 } d ? d.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(x => x.TrimEnd('\r')).ToList() : [];
+        var detalle = f.Texto("Detalle") is { Length: > 0 } d ? d.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(x => x.TrimEnd('\r').Replace(SaltoDentro, '\n')).ToList() : [];
         return new LineaHistorial(f.Entero("IdEjecucion"), (f.Texto("IdSociedad") ?? "").Trim(), (f.Texto("CodigoAccion") ?? "").Trim(), f.Fecha("Inicio"), f.Fecha("Fin"),
             f.Texto("Operador") ?? "", resultado, f.Texto("Texto") ?? "", detalle, fallo, f.Texto("RutaRegistroErrores"), f.Entero("Intentos"), f.FechaNula("UltimoIntento"),
             f.Texto("Preparado"), Enum.TryParse<EstadoPreparado>(f.Texto("EstadoPreparado"), out var e) ? e : null, f.FechaNula("FechaResuelto"),
-            f.Texto("OperadorResuelto"), f.EnteroNulo("IdEjecucionOrigen"), f.Texto("Correo"));
+            f.Texto("OperadorResuelto"), f.EnteroNulo("IdEjecucionOrigen"), f.Texto("Correo"), f.Texto("ClaveRespuesta"));
     }
 
     // ───────────── Estado común ─────────────

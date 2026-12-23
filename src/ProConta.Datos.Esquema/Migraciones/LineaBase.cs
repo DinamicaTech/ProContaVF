@@ -179,6 +179,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.Automatizaciones,
         MigracionesVentas.RepartoCompensacionComision,
         MigracionesVentas.WebHuespedes,
+        MigracionesPlataforma.RespuestaAutomatizaciones,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

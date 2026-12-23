@@ -299,6 +299,19 @@ public sealed class ServicioWebHuespedes
     internal const int DiasBusqueda = 60;
 
     /// <summary>
+    /// Lo que pagará el huésped con los adultos conocidos, en céntimos: el mismo cálculo que la web (web-huespedes, src/calculo.js), solo para
+    /// enseñarlo en el aviso; el importe que vale es el que calcula la web.
+    /// </summary>
+    public static (int Noches, int NochesQuePagan, int Cuota, int Iva, int Total) Importe(DatosEnlaceTasa d)
+    {
+        var noches = Math.Max(0, (d.Salida.Date - d.Entrada.Date).Days);
+        var pagan = Math.Min(noches, 7);
+        var cuota = d.Adultos * pagan * (d.TarifaGeneralCentimos + d.RecargoCentimos);
+        var iva = (cuota * d.TipoIva + 50) / 100;
+        return (noches, pagan, cuota, iva, cuota + iva);
+    }
+
+    /// <summary>
     /// ¿Le toca hoy el envío automático? Desde «Días antes» de la entrada (0, el mismo día; −1, el día siguiente) hasta el día de salida incluido
     /// (propietario 2026-12-23 19:25: se envía también con el huésped ya en el piso), y solo si no se le ha enviado ni ha pagado.
     /// </summary>

@@ -66,6 +66,21 @@ try
         DebeParar = () => AvisoActualizacion.Buscar(carpetasAviso) is not null,
     };
     if (await motor.LatidoAsync() is null) codigo = 5; // otra ejecución tiene el turno: lo hará ella
+    // Respuestas «SÍ»/«NO» a los avisos de lo preparado (plataforma/automatizaciones 2026-12-23 20:11): solo si hay algo esperando revisión, y
+    // solo esos correos (el resto del buzón lo atiende el programa al abrirse).
+    if (await motor.Repositorio.HayPreparadosAsync())
+    {
+        try
+        {
+            var recepcion = new ServicioRecepcionCorreo(bd, new ClientePop3MailKit(), new ServicioCorreo(bd, new TransporteSmtpMailKit()), facturas: null,
+                respuestas: new RespuestasCorreoAutomatizaciones(motor));
+            await recepcion.AtenderRespuestasAsync();
+        }
+        catch (Exception ex)
+        {
+            registro.Registrar(ex, "Agente, al leer las respuestas a los avisos");
+        }
+    }
 }
 catch (Exception ex)
 {

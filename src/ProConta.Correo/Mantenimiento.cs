@@ -16,13 +16,14 @@ public static class ProveedoresCorreo
     /// ejercicio se procesa y se responde, con permisos separados para enviar documentos a importar y para pedir informes.
     /// </summary>
     public static ProveedorTablaAccess CrearRemitentes(IBaseDatos bd) => new ProveedorRemitentes(bd, "remitentescorreo", "Remitentes autorizados", "Correo",
-        "Quién puede enviar documentos (facturas de compra, extractos, nóminas) o pedir informes por correo a la cuenta de este ejercicio. Lo que envía cualquier otro se guarda sin procesar.",
+        "Quién puede enviar documentos (facturas de compra, extractos, nóminas), pedir informes o contestar a los avisos de las automatizaciones por correo a la cuenta de este ejercicio. Lo que envía cualquier otro se guarda sin procesar.",
         AmbitoMantenimiento.Ejercicio, "remitente", "RemitentesAutorizadosCorreo", "IdRemitenteAutorizado", ClaveNueva.Autonumerica,
         [
             new("Direccion", "Dirección", TipoCampo.Email) { Obligatorio = true, Longitud = 254, Ancho = "l", Ayuda = "Dirección desde la que escribe (la del remitente del correo)." },
             new("Nombre", "Nombre") { Longitud = 150, Ancho = "l", Ayuda = "Para reconocerlo en la lista y en las respuestas." },
             new("PuedeImportar", "Puede enviar documentos para importar", TipoCampo.Logico) { Ayuda = "Sus facturas de compra se registran (y se contabilizan si se leen bien); sus extractos y nóminas, cuando lleguen esos módulos." },
             new("PuedePedirInformes", "Puede pedir informes", TipoCampo.Logico) { Ayuda = "Puede escribir un comando en el asunto (por ejemplo «MAYOR 4300001 PDF») cuando los informes por correo estén disponibles." },
+            new("PuedeEjecutarAutomatizaciones", "Puede ejecutar automatizaciones", TipoCampo.Logico) { Ayuda = "Puede contestar «SÍ» o «NO» a un aviso de una automatización (lo preparado, por ejemplo los enlaces de la tasa) para ejecutarlo o descartarlo." },
             new("Activo", "Activo", TipoCampo.Logico) { Ayuda = "Desactivado, su correo se guarda sin procesar, como el de cualquier remitente no autorizado." },
         ],
         [new("Direccion", "Dirección"), new("Nombre", "Nombre")])

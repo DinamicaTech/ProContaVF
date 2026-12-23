@@ -603,7 +603,13 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
         cuerpo.Children.Add(errorHorario);
         cuerpo.Children.Add(new TextBlock { Text = "Si el equipo está apagado cuando toca, se hace en cuanto el agente despierte; nunca dos veces el mismo periodo.", Style = Estilo("Texto.Apagado"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) });
 
-        cuerpo.Children.Add(Seccion("Correos al administrador"));
+        cuerpo.Children.Add(Seccion("Correos de aviso"));
+        cuerpo.Children.Add(new TextBlock { Text = "Avisos a (vacío: a los administradores)", Style = Estilo("Texto.Apagado"), Margin = new Thickness(0, 0, 0, 2) });
+        var avisosA = new TextBox { Text = cfg.CorreoAvisos ?? "", Width = 360, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 2),
+            ToolTip = "Direcciones que reciben los avisos de esta acción, separadas por «;». Para contestar «SÍ» o «NO» a lo preparado, la dirección tiene que estar en Remitentes autorizados con «Puede ejecutar automatizaciones»." };
+        var errorAvisos = new TextBlock { Foreground = Pincel("Pincel.RojoError"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 4) };
+        cuerpo.Children.Add(avisosA);
+        cuerpo.Children.Add(errorAvisos);
         var correoHecho = new CheckBox { Content = "Cuando la haga (resumen de lo hecho)", IsChecked = cfg.CorreoHecho, Margin = new Thickness(0, 2, 0, 2) };
         var correoPrep = new CheckBox { Content = "Cuando la deje preparada (siempre)", IsChecked = true, IsEnabled = false, Margin = new Thickness(0, 2, 0, 2), ToolTip = "Lo preparado espera tu revisión: el aviso no se puede quitar" };
         var correoFallo = new CheckBox { Content = "Cuando falle (siempre; un fallo repetido no manda más correos)", IsChecked = true, IsEnabled = false, Margin = new Thickness(0, 2, 0, 6), ToolTip = "Un fallo siempre avisa: no se puede quitar" };
@@ -663,10 +669,19 @@ internal sealed class PestanaAutomatizaciones : IPestanaTrabajo
                 errorHorario.Visibility = Visibility.Visible;
                 return;
             }
+            var avisos = avisosA.Text.Trim();
+            var malas = (cfg with { CorreoAvisos = avisos }).DestinatariosAvisos
+                .Where(d => !System.Net.Mail.MailAddress.TryCreate(d, out var m) || m.Address != d).ToList();
+            if (malas.Count > 0 || avisos.Length > 255)
+            {
+                errorAvisos.Text = malas.Count > 0 ? $"«{string.Join("», «", malas)}» no es una dirección de correo." : "Demasiadas direcciones (caben 255 caracteres).";
+                errorAvisos.Visibility = Visibility.Visible;
+                return;
+            }
             var n = auto.IsChecked == true ? NivelAutomatizacion.Automatica : prep.IsChecked == true ? NivelAutomatizacion.PrepararYAvisar : NivelAutomatizacion.Apagada;
             if (n == NivelAutomatizacion.Automatica && Emite() && (cfg.Nivel != NivelAutomatizacion.Automatica || !accion.EmiteOEnvia(cfg.Parametros)) && !ConfirmarAutomatica(accion))
                 return;
-            nueva = new ConfiguracionAccion(n, new Horario(t, h, ds, dm), correoHecho.IsChecked == true, Parametros());
+            nueva = new ConfiguracionAccion(n, new Horario(t, h, ds, dm), correoHecho.IsChecked == true, Parametros(), avisos.Length == 0 ? null : avisos);
             dialogo.Terminar(true);
         };
         dialogo.Content = cuerpo;

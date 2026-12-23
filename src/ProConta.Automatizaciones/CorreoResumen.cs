@@ -12,6 +12,14 @@ namespace ProConta.Automatizaciones;
 /// </summary>
 public static class AsuntosAutomatizaciones
 {
+    /// <summary>
+    /// Asunto de un aviso: el fijo de su resultado y, en lo preparado con clave, la marca para contestar (<see cref="ClaveRespuesta.Marca"/>) al
+    /// final, para que los filtros por asunto sigan valiendo.
+    /// </summary>
+    public static string De(LineaHistorial l, string accion) =>
+        l.Resultado == ResultadoAutomatizacion.Preparado && l.ClaveRespuesta is { Length: > 0 } k && l.IdEjecucion > 0
+            ? $"{Preparado(accion)} {ClaveRespuesta.Marca(l.IdEjecucion, k)}" : De(l.Resultado, accion);
+
     public static string Hecho(string accion) => $"[ProContaVF] {accion}: hecho";
     public static string Preparado(string accion) => $"[ProContaVF] {accion}: preparado, falta tu revisión";
     public static string Fallo(string accion) => $"[ProContaVF] FALLO · {accion}";
@@ -29,7 +37,8 @@ public static class AsuntosAutomatizaciones
 }
 
 /// <summary>Un correo de resumen de una ejecución.</summary>
-public sealed record AvisoAutomatizacion(string IdSociedad, string Accion, LineaHistorial Linea);
+/// <param name="Destinatarios">Los de la acción («Avisos a» en su configuración); vacío o null, los operadores administradores.</param>
+public sealed record AvisoAutomatizacion(string IdSociedad, string Accion, LineaHistorial Linea, IReadOnlyList<string>? Destinatarios = null);
 
 /// <summary>Envía los correos de resumen. Devuelve lo que se anota en el historial: a quién se ha enviado o por qué no.</summary>
 public interface IEmisorAvisos
@@ -49,9 +58,9 @@ public sealed class EmisorAvisosCorreo(IBaseDatos bd, ITransporteSmtp transporte
     public async Task<string> EnviarAsync(AvisoAutomatizacion aviso, CancellationToken cancelacion)
     {
         var repo = new RepositorioAutomatizaciones(bd);
-        var destinatarios = await repo.CorreosAdministradoresAsync(cancelacion);
+        var destinatarios = aviso.Destinatarios is { Count: > 0 } propios ? propios : await repo.CorreosAdministradoresAsync(cancelacion);
         if (destinatarios.Count == 0)
-            return "Correo no enviado: ningún operador administrador tiene correo. Ponlo en la ficha de su tercero (Datos maestros › Terceros).";
+            return "Correo no enviado: ningún operador administrador tiene correo. Ponlo en la ficha de su tercero (Datos maestros › Terceros), o pon a quién avisar en «Configurar…» de la acción.";
         var ejercicio = await repo.EjercicioCorreoAsync(aviso.IdSociedad, _reloj.Ahora.Year, cancelacion);
         if (ejercicio is null)
             return "Correo no enviado: la sociedad no tiene ningún ejercicio, y es su cuenta de correo la que envía.";
@@ -64,7 +73,7 @@ public sealed class EmisorAvisosCorreo(IBaseDatos bd, ITransporteSmtp transporte
             IdOrigen = aviso.Linea.IdEjecucion,
             ReferenciaOrigen = aviso.Accion,
             Destinatarios = destinatarios.Select(d => new Destinatario(TipoDestinatario.Para, d)).ToList(),
-            Asunto = AsuntosAutomatizaciones.De(aviso.Linea.Resultado, aviso.Accion),
+            Asunto = AsuntosAutomatizaciones.De(aviso.Linea, aviso.Accion),
             CuerpoTexto = texto,
             CuerpoHtml = html,
         }, new Actor(MotorAutomatizaciones.OperadorAgente, EsProceso: true));
@@ -109,18 +118,51 @@ public static class CuerpoResumen
         }
         else
         {
-            var extra = l.Resultado == ResultadoAutomatizacion.Preparado
-                ? " No se ha enviado ni emitido nada: abre Configuración › Automatizaciones para revisarlo y ejecutarlo." : "";
+            var preparado = l.Resultado == ResultadoAutomatizacion.Preparado;
+            var conClave = preparado && l.ClaveRespuesta is { Length: > 0 };
+            var extra = !preparado ? ""
+                : conClave ? " No se ha enviado ni emitido nada todavía."
+                : " No se ha enviado ni emitido nada: abre Configuración › Automatizaciones para revisarlo y ejecutarlo.";
             t.AppendLine($"{l.Texto}.{extra}");
             h.Append($"<p>{E(l.Texto)}.{E(extra)}</p>");
+            if (conClave)
+            {
+                const string como = "Contesta a este correo con «SÍ» en la primera línea para ejecutarlo, o con «NO» para descartarlo. También puedes hacerlo en Configuración › Automatizaciones.";
+                t.AppendLine(como);
+                h.Append($"<p style=\"background:#FFF4E5;padding:8px 10px;border-radius:4px\"><b>{E(como)}</b></p>");
+            }
             if (l.Detalle.Count > 0)
             {
-                foreach (var d in l.Detalle) t.AppendLine($" · {d}");
-                h.Append("<ul>").Append(string.Concat(l.Detalle.Select(d => $"<li>{E(d)}</li>"))).Append("</ul>");
+                // Una línea del detalle puede traer varias (por ejemplo, el mensaje que se enviará): se respetan los saltos.
+                foreach (var d in l.Detalle) t.AppendLine($" · {d.Replace("\n", Environment.NewLine + "   ")}");
+                h.Append("<ul>").Append(string.Concat(l.Detalle.Select(d => $"<li>{E(d).Replace("\n", "<br>")}</li>"))).Append("</ul>");
             }
         }
         t.AppendLine().Append("Correo automático de ProContaVF. Se configura en Configuración › Automatizaciones.");
         h.Append("<p style=\"color:#646A78;font-size:12px\">Correo automático de ProContaVF. Se configura en Configuración › Automatizaciones.</p></div>");
         return (t.ToString(), h.ToString());
+    }
+}
+
+/// <summary>
+/// Clave para ejecutar lo preparado contestando al aviso (plataforma/automatizaciones 2026-12-23 20:11): el asunto del aviso lleva
+/// «[AUT &lt;ejecución&gt;-&lt;clave&gt;]», con una clave aleatoria de 10 caracteres guardada en el historial. Sin la clave no se puede ejecutar nada,
+/// y solo vale mientras lo preparado espera revisión.
+/// </summary>
+public static class ClaveRespuesta
+{
+    private const string Alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static readonly System.Text.RegularExpressions.Regex Patron =
+        new(@"\[AUT\s+(\d{1,9})-([A-Z0-9]{6,16})\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    public static string Nueva() => System.Security.Cryptography.RandomNumberGenerator.GetString(Alfabeto, 10);
+
+    public static string Marca(int idEjecucion, string clave) => $"[AUT {idEjecucion}-{clave}]";
+
+    /// <summary>La ejecución y la clave del asunto de una respuesta («Re: … [AUT 123-K7Q2M9XD4P]»); null si no lleva marca.</summary>
+    public static (int IdEjecucion, string Clave)? Leer(string? asunto)
+    {
+        var m = Patron.Match(asunto ?? "");
+        return m.Success && int.TryParse(m.Groups[1].Value, out var id) ? (id, m.Groups[2].Value.ToUpperInvariant()) : null;
     }
 }

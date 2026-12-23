@@ -92,9 +92,19 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
         var lista = await _web.PorEnviarAsync(c.IdSociedad, c.Ahora.Date);
         if (lista.Count == 0) return ResultadoAccion.Hecho("No queda ninguna reserva a la que enviar el enlace");
         var ids = string.Join(",", lista.Select(x => x.Venta.IdVentaPorFacturar.ToString(CultureInfo.InvariantCulture)));
+        // El aviso enseña, por reserva, lo que recibirá el huésped (Ronald 2026-12-23 20:05): personas, importe y el mensaje con su enlace.
+        var detalle = new List<string>();
+        foreach (var (v, d) in lista)
+        {
+            cancelacion.ThrowIfCancellationRequested();
+            var e = await _web.EnlaceAsync(v.IdVentaPorFacturar, cancelacion);
+            detalle.Add(Ficha(v, d, e.EsCorrecto ? e.Valor.Mensaje : null,
+                e.EsCorrecto ? e.Valor.AvisoCorto : e.Errores.FirstOrDefault()?.Mensaje));
+        }
+        detalle.AddRange(pendiente.Detalle.Where(d => d.StartsWith("Aviso:", StringComparison.Ordinal)));
         return ResultadoAccion.PreparadoParaRevisar(
             lista.Count == 1 ? "1 enlace de cobro de la tasa preparado, sin enviar" : $"{lista.Count} enlaces de cobro de la tasa preparados, sin enviar",
-            ids, [.. lista.Select(x => Linea(x.Venta, x.Datos)), .. pendiente.Detalle.Where(d => d.StartsWith("Aviso:", StringComparison.Ordinal))]);
+            ids, [.. detalle]);
     }
 
     /// <summary>
@@ -153,6 +163,21 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
         p.Detalle.Count > 2 && p.Detalle[2].Length > 0 ? p.Detalle[2] : "Prueba «Importar de Avaibook…» en Ventas por facturar para ver el detalle."));
 
     /// <summary>«Venta 12 · CARRER CADIZ 3 · 22/12–01/01 · Denys»: lo que sale en el historial y en el correo.</summary>
+    /// <summary>Una reserva en el aviso: la línea, personas, noches e importe, y el mensaje tal como se enviará (o por qué no se ha podido preparar).</summary>
+    internal static string Ficha(VentaPorFacturar v, DatosEnlaceTasa d, string? mensaje, string? aviso)
+    {
+        var (noches, pagan, cuota, iva, total) = ServicioWebHuespedes.Importe(d);
+        var personas = (d.Adultos == 1 ? "1 adulto" : $"{d.Adultos} adultos") + (d.Menores > 0 ? (d.Menores == 1 ? ", 1 menor (exento)" : $", {d.Menores} menores (exentos)") : "");
+        var texto = new System.Text.StringBuilder(Linea(v, d));
+        texto.Append('\n').Append($"{personas} · {(noches == 1 ? "1 noche" : $"{noches} noches")}{(pagan < noches ? $" (pagan {pagan})" : "")} · " +
+            $"tasa {Euros(cuota)} € + IVA {d.TipoIva} % {Euros(iva)} € = {Euros(total)} €");
+        if (aviso is not null) texto.Append('\n').Append("Aviso: ").Append(aviso);
+        if (mensaje is not null) texto.Append('\n').Append("Mensaje que recibirá:").Append('\n').Append(mensaje.Trim());
+        return texto.ToString();
+    }
+
+    private static string Euros(int centimos) => (centimos / 100m).ToString("N2", CultureInfo.GetCultureInfo("es-ES"));
+
     internal static string Linea(VentaPorFacturar v, DatosEnlaceTasa d) =>
         $"{v.Rotulo} · {d.Piso} · {d.Entrada:dd/MM}–{d.Salida:dd/MM}" + (string.IsNullOrWhiteSpace(v.Titular) ? "" : $" · {v.Titular.Trim()}");
 }

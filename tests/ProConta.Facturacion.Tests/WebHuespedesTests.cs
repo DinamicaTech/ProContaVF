@@ -241,4 +241,33 @@ public sealed class WebHuespedesTests
         var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor;
         Assert.Equal("Venta 7 · Àtic Castelldefels · 28/12–03/01 · Ana Prueba", AccionEnlaceTasa.Linea(v, d));
     }
+
+    [Fact]
+    public void ElAvisoEnsenaPersonasImporteYElMensaje()
+    {
+        var v = Venta();
+        var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor;
+        var (noches, pagan, cuota, iva, total) = ServicioWebHuespedes.Importe(d);
+        Assert.Equal(6, noches);
+        Assert.Equal(6, pagan);
+        Assert.Equal(d.Adultos * 6 * (d.TarifaGeneralCentimos + d.RecargoCentimos), cuota);
+        Assert.Equal((cuota * 10 + 50) / 100, iva);
+        Assert.Equal(cuota + iva, total);
+        var ficha = AccionEnlaceTasa.Ficha(v, d, "Hello!\nhttps://tasa.example.invalid/k/abc", null).Split('\n');
+        Assert.Equal("Venta 7 · Àtic Castelldefels · 28/12–03/01 · Ana Prueba", ficha[0]);
+        Assert.Contains("6 noches", ficha[1]);
+        Assert.EndsWith($"= {(total / 100m).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} €", ficha[1]);
+        Assert.Equal("Mensaje que recibirá:", ficha[2]);
+        Assert.Equal("https://tasa.example.invalid/k/abc", ficha[^1]);
+    }
+
+    [Fact]
+    public void PasadasSieteNochesSoloPaganSiete()
+    {
+        var d = ServicioWebHuespedes.Datos(Venta(), Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor with { Salida = new DateTime(2027, 1, 10), Adultos = 2 };
+        var (noches, pagan, cuota, _, _) = ServicioWebHuespedes.Importe(d);
+        Assert.Equal(13, noches);
+        Assert.Equal(7, pagan);
+        Assert.Equal(2 * 7 * (d.TarifaGeneralCentimos + d.RecargoCentimos), cuota);
+    }
 }
