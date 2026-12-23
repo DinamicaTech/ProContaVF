@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProConta Automatizaciones</title>
+<meta name="claude:search" content="Maqueta de la pantalla de automatizaciones de un programa de contabilidad de escritorio, con datos inventados. Se elige el nivel de cada acción desatendida (automática, preparar y avisar, apagada) y su horario, se ejecuta ahora, se revisa lo preparado y se consulta el historial; también enseña el aviso en la pantalla de inicio y los correos de resumen. Tareas programadas, agente sin pantalla, planificador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#D8D4C8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#DCE8F6;--gris:#EEF0F3;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:#C9CED8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px}
+.demo.d2{border-bottom:2px dashed var(--or);padding-top:0}
+.demo b.m{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo button{background:var(--navy2);border:1px solid #3A4A6A;color:#E6E9EF;border-radius:6px;padding:4px 10px;cursor:pointer}
+.demo button[aria-pressed=true]{background:var(--or);color:var(--ink);border-color:var(--or)}
+.demo .ver{margin-left:auto;font:12px var(--f-mono)}
+.demo .g{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-right:14px}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid #3A4A6A;border-radius:6px;padding:2px 9px;font-size:12.5px;color:#DCE1EA}
+.top .op{margin-left:auto;font-size:13px;color:#C9CED8}
+.marco{display:grid;grid-template-columns:186px minmax(0,1fr)}
+.nav{background:var(--navy2);color:#D5DAE4;padding:8px 0;font-size:13.5px}
+.nav div{padding:6px 14px;white-space:nowrap}
+.nav div.h{padding-left:32px;font-size:13px;color:#B4BCCB}
+.nav div.on{background:var(--navy);color:#fff;box-shadow:inset 3px 0 var(--or);font-weight:600}
+.nav div.ir{cursor:pointer}
+.dtabs{display:flex;gap:2px;padding-top:6px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.dtabs button{flex:none;border:1px solid transparent;border-bottom:0;background:none;padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap;cursor:pointer}
+.dtabs button.on{background:var(--card);color:var(--ink);font-weight:600;border-color:var(--ln3)}
+.cuerpo{padding-block:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-height:560px}
+h1{font:600 18px var(--f-ui);margin:0}
+h2{font:600 14px var(--f-ui);margin:0}
+.ruta,.lbl{font-size:12.5px;color:var(--mut)}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 12px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.pri:hover{background:var(--navy2)}
+.btn.mal{background:var(--red);color:#fff;border-color:var(--red)}
+.lnk{border:0;background:none;color:var(--blue);cursor:pointer;padding:0;text-decoration:underline;font-size:13px;text-align:left}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.16);color:var(--ink);font-weight:500}
+.in{border:1px solid var(--inb);background:var(--inbg);border-radius:7px;padding:4px 9px;font-size:13px;min-height:31px}
+input[type=search].in{width:210px}input[type=search].in.w{width:100%}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.ma{background:var(--redb);color:var(--red);box-shadow:inset 0 0 0 1px #F0C4BE}.pill.gr{background:var(--gris);color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;user-select:none}
+th{font:500 12px var(--f-ui);color:var(--mut);text-align:left;padding:6px 10px;border-bottom:1px solid var(--ln3);white-space:nowrap;background:var(--bg2)}
+td{padding:6px 10px;border-bottom:1px solid var(--ln2);white-space:nowrap;cursor:default}
+td.t{min-width:220px;white-space:normal}
+td.f{font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:var(--bg2)}
+tbody tr.sel td{background:var(--selb)}
+tr.venc td.f{color:var(--red);font-weight:600}
+tr.hecha td{color:var(--mut)}
+.nt{display:block;font-size:12px;color:var(--mut)}
+.vt{color:var(--mut);font-size:12px;margin-right:5px}
+.vacio{padding:26px 16px;color:var(--mut);text-align:center}
+.pie{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.nota{background:var(--blueb);border:1px solid #C9D9EC;color:#17466B;border-radius:8px;padding:8px 12px;font-size:13px}
+.ftabs{display:flex;gap:4px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.ftabs span{flex:none;padding:6px 12px;font-size:13px;color:var(--mut);white-space:nowrap}
+.ftabs span.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--or2)}
+.ini{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
+.ag{list-style:none;margin:0;padding:4px 8px 8px}
+.ag li{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;padding:6px;border-radius:6px;cursor:default;align-items:baseline}
+.ag li:hover{background:var(--bg2)}
+.ag li.sel{background:var(--selb)}
+.ag li .d{color:var(--mut);font-variant-numeric:tabular-nums}
+.ag li.venc .d{color:var(--red);font-weight:600}
+.ag li .i{font-weight:600;color:var(--green)}
+.ghost{color:var(--mut);padding:14px;font-size:13px}
+.menu{position:fixed;z-index:30;background:var(--card);border:1px solid var(--inb);border-radius:8px;box-shadow:0 8px 26px rgba(20,33,58,.22);padding:4px;min-width:230px}
+.menu button{display:flex;justify-content:space-between;gap:18px;width:100%;border:0;background:none;text-align:left;padding:6px 10px;border-radius:5px;font-size:13px;cursor:pointer}
+.menu button:hover,.menu button:focus-visible{background:var(--selb)}
+.menu button kbd{font:11.5px var(--f-mono);color:var(--mut)}
+.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 6px}
+.menu .tit{font-size:12px;color:var(--mut);padding:5px 10px 2px}
+dialog{border:1px solid var(--inb);border-radius:11px;padding:0;width:min(620px,calc(100vw - 24px));color:var(--ink);box-shadow:0 18px 50px rgba(20,33,58,.35)}
+dialog.ch{width:min(440px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(20,33,58,.38)}
+.dh{padding:12px 16px;border-bottom:1px solid var(--ln);font:600 15px var(--f-ui)}
+.db{padding:14px 16px;display:grid;gap:12px}
+.df{padding:10px 16px;border-top:1px solid var(--ln);display:flex;gap:8px;justify-content:flex-end;background:var(--bg2);border-radius:0 0 11px 11px}
+.c>label,.c>.lb{display:block;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+.c .w{width:100%}
+.fila{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+dialog.bt{width:min(760px,calc(100vw - 24px))}
+.bl{height:300px;overflow:auto;border:1px solid var(--ln3);border-radius:8px}
+.bl th{position:sticky;top:0}
+.bl td{cursor:default}
+.vt3{flex:1 1 300px;display:flex;gap:8px;align-items:center}
+.vt3 .in{flex:1 1 auto}
+.err{color:var(--red);font-size:12.5px}
+.ayu{font-size:12.5px;color:var(--mut);margin-top:3px}
+.barest{position:sticky;bottom:0;background:var(--navy);color:#E6E9EF;padding-block:7px;font-size:13px;display:flex;gap:12px;align-items:center;min-height:35px;flex-wrap:wrap}
+.barest .lnk{color:var(--or)}
+@media (max-width:820px){
+  .marco{grid-template-columns:minmax(0,1fr)}
+  .nav{display:flex;overflow-x:auto;padding:0}.nav div{flex:none}.nav div.on{box-shadow:inset 0 -3px var(--or)}.nav div.h{padding-left:14px}
+  .ini{grid-template-columns:minmax(0,1fr)}
+}
+
+.ag2{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:9px;padding:9px 13px;font-size:13.5px;border:1px solid var(--ln)}
+.ag2.ok{background:var(--greenb);border-color:#C5E0D0}.ag2.av{background:var(--ambb);border-color:#F3D2AE}.ag2.ma{background:var(--redb);border-color:#F0C4BE}
+.ag2 .ayu{margin-top:2px}
+.ej{font:11px var(--f-mono);color:var(--mut);border:1px solid var(--ln3);border-radius:4px;padding:0 5px;margin-left:4px}
+.nota.amb{background:var(--ambb);border-color:#F3D2AE;color:var(--amb);margin-top:6px}
+.asu{font:12.5px var(--f-mono);background:var(--bg2);border:1px solid var(--ln);border-radius:7px;padding:6px 9px;margin-top:6px;overflow-wrap:anywhere}
+.asu .no{color:var(--mut);text-decoration:line-through}
+.seg button:disabled{color:#A9ADB6;cursor:not-allowed}
+.ag.sa li{grid-template-columns:18px minmax(0,1fr) auto}
+td.t{min-width:190px}td.w{white-space:normal;min-width:150px}
+</style></head>
+<body>
+<div class="demo pad"><b class="m">MAQUETA</b><span>Ver:</span>
+  <span class="g" id="dvistas"></span>
+  <span class="ver">Automatizaciones · v1 · 23/12/2026 · datos inventados</span>
+</div>
+<div class="demo d2 pad">
+  <span class="g"><span>Ahora son las <b id="dhora"></b></span><button id="dmas" title="Adelanta el reloj de la maqueta hasta el próximo latido, como si Windows despertara al agente">Pasa un latido</button></span>
+  <span class="g" role="group" aria-label="Pregunta 1"><span>1 · Latido cada</span><button data-op="lat" data-val="15">15 min</button><button data-op="lat" data-val="5">5 min</button><button data-op="lat" data-val="60">1 hora</button></span>
+  <span class="g" role="group" aria-label="Pregunta 2"><span>2 · Correos a</span><button data-op="mail" data-val="a">El administrador</button><button data-op="mail" data-val="b">Dirección propia</button></span>
+  <span class="g" role="group" aria-label="Pregunta 4"><span>4 · Buzón y copias</span><button data-op="q4" data-val="si">En el agente</button><button data-op="q4" data-val="no">Como están</button></span>
+  <span class="g" role="group" aria-label="Estado de la tarea de Windows"><span>Tarea de Windows</span><button data-op="tw" data-val="ok">Correcta</button><button data-op="tw" data-val="atras">Atrasada</button><button data-op="tw" data-val="no">No existe</button></span>
+</div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de pruebas, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Ronald</span></div>
+<div class="marco">
+  <nav class="nav" id="nav" aria-label="Menú principal"></nav>
+  <div>
+    <div class="dtabs pad" id="dtabs"></div>
+    <main class="cuerpo pad" id="main"></main>
+  </div>
+</div>
+<div class="barest pad" role="status" id="est"></div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+
+<dialog id="dcf" aria-labelledby="dcft"><form method="dialog" id="fcf">
+  <div class="dh" id="dcft"></div>
+  <div class="db">
+    <div class="ayu" id="cDesc" style="margin:0"></div>
+    <div class="c"><span class="lb">Nivel</span>
+      <div class="seg" id="cNiv" role="group" aria-label="Nivel"></div>
+      <div class="ayu" id="cNivA"></div>
+      <div class="nota amb" id="cNivW" hidden></div>
+    </div>
+    <div class="c"><span class="lb">Horario</span>
+      <div class="fila">
+        <select class="in" id="cCad" aria-label="Cadencia" title="Cada cuánto comprueba el agente si esta acción tiene algo pendiente"></select>
+        <span id="cDowB">el <select class="in" id="cDow" aria-label="Día de la semana"><option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option><option value="5">viernes</option><option value="6">sábado</option><option value="0">domingo</option></select></span>
+        <span id="cDiaB">el día <input class="in" type="number" min="1" max="28" id="cDia" style="width:62px" aria-label="Día del mes" title="Del 1 al 28, para que exista en todos los meses"></span>
+        <span id="cHoraB">a partir de las <input class="in" type="time" id="cHora" aria-label="Hora"></span>
+      </div>
+      <div class="ayu" id="cCadA"></div>
+    </div>
+    <div class="c"><span class="lb">Correo de resumen</span>
+      <label style="display:block"><input type="checkbox" id="cMailOk"> Cuando ha hecho o preparado algo</label>
+      <label style="display:block" title="El correo de fallo no se puede quitar: es el que evita que una automatización deje de funcionar sin que nadie lo sepa"><input type="checkbox" checked disabled> Cuando falla (siempre)</label>
+      <div class="asu" id="cAsu"></div>
+      <div class="ayu">Los asuntos son fijos y propios de esta acción, para que puedas hacer reglas de correo con ellos.</div>
+    </div>
+  </div>
+  <div class="df"><button type="button" class="btn" data-x="dcf">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>
+</form></dialog>
+
+<dialog id="ddt" aria-labelledby="ddtt"><form method="dialog">
+  <div class="dh" id="ddtt"></div>
+  <div class="db" id="ddtb"></div>
+  <div class="df" id="ddtf"></div>
+</form></dialog>
+
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const T0=new Date(2026,11,23,9,47).getTime();
+const DOW=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const ADMIN='ronald@sociedad-pruebas.example', CUENTA='facturacion@sociedad-pruebas.example';
+// irrev: la acción hace algo sin vuelta atrás (emitir, enviar); solo esas tienen «Preparar y avisar».
+const AC0=[
+ {id:'prueba',n:'Acción de prueba',d:'Anota una línea en el historial. No toca ningún dato: sirve para comprobar que el agente despierta y avisa.',niv:'auto',cad:{t:'lat'},irrev:false,mail:false,pend:'1 anotación',hace:'Anotación de prueba escrita',ult:[23,9,45],res:'ok',txt:'Anotación de prueba escrita',real:true},
+ {id:'avaibook',n:'Actualizar reservas de Avaibook',d:'Trae de Avaibook las reservas nuevas y las modificadas, igual que el botón «Actualizar» de Ventas por facturar.',niv:'auto',cad:{t:'hora'},irrev:false,mail:false,pend:'3 reservas con cambios',hace:'2 reservas nuevas y 1 modificada',ult:[23,9,0],res:'ok',txt:'1 reserva nueva'},
+ {id:'n43',n:'Descargar movimientos del banco',d:'Descarga del banco los movimientos Norma 43 que falten y los deja en Líneas N43, sin contabilizar nada.',niv:'auto',cad:{t:'dia',h:'07:00'},irrev:false,mail:true,pend:'Movimientos desde el 22/12',falla:true,ult:[23,7,0],res:'fallo',txt:'El banco no ha respondido'},
+ {id:'programadas',n:'Facturar las programadas',d:'Emite las facturas programadas que ya tocan, con el mismo motor que la pantalla Facturas programadas.',niv:'prep',cad:{t:'mes',dia:1,h:'06:00'},irrev:true,mail:true,pend:null,ult:[1,6,0],res:'ok',txt:'8 facturas emitidas (9.240,00 €)',prepTxt:n=>'facturas listas para emitir'},
+ {id:'enviofras',n:'Enviar las facturas a los clientes',d:'Envía por correo a cada cliente las facturas emitidas que aún no se le han enviado.',niv:'prep',cad:{t:'mes',dia:1,h:'06:30'},irrev:true,mail:true,pend:'2 facturas sin enviar',hace:'2 facturas enviadas a 2 clientes',prep:'2 correos preparados, sin enviar',ult:[1,6,30],res:'ok',txt:'6 facturas enviadas a 6 clientes'},
+ {id:'sepa',n:'Enviar la remesa SEPA al banco',d:'Genera la remesa de los recibos domiciliados y envía el fichero al banco.',niv:'off',cad:{t:'mes',dia:1,h:'07:00'},irrev:true,mail:true,pend:null,ult:null,res:null,txt:''},
+ {id:'huespedes',n:'Mensajes a huéspedes antes de la entrada',d:'Envía a cada huésped el mensaje de bienvenida unos días antes de su entrada.',niv:'prep',cad:{t:'dia',h:'10:00'},irrev:true,mail:true,pend:'2 entradas en los próximos 3 días',hace:'2 mensajes enviados',prep:'2 mensajes preparados, sin enviar',ult:[22,10,0],res:'prep',txt:'2 mensajes preparados, sin enviar'},
+ {id:'buzon',q4:true,n:'Mirar el buzón de facturas',d:'Descarga el correo del buzón de facturas de compra. Hoy solo se mira con el programa abierto.',niv:'auto',cad:{t:'lat'},irrev:false,mail:false,pend:'1 correo nuevo',hace:'1 correo descargado, con 1 PDF',ult:[23,9,45],res:'ok',txt:'Sin correos nuevos',sinFila:true},
+ {id:'copia',q4:true,n:'Copia de seguridad',d:'Hace la copia de seguridad de la base de datos en la carpeta de copias.',niv:'auto',cad:{t:'dia',h:'22:00'},irrev:false,mail:false,pend:null,ult:[22,22,0],res:'ok',txt:'Copia hecha (412 MB)'}];
+const ts=([d,h,m])=>new Date(2026,11,d,h,m).getTime();
+let st={now:T0,vista:'auto',op:{lat:'15',mail:'a',q4:'si',tw:'ok'},pausa:false,sel:[],filH:'todas',msg:'',ed:null,mailB:'avisos@sociedad-pruebas.example',
+ AC:AC0.map(a=>({...a,prepTxt:undefined,ult:a.ult?ts(a.ult):null})),
+ HI:[
+  {f:ts([23,9,0]),a:'avaibook',o:'Agente',r:'ok',t:'1 reserva nueva',s:4},
+  {f:ts([23,7,0]),a:'n43',o:'Agente',r:'fallo',t:'El banco no ha respondido',s:31,err:{q:'No se han podido descargar los movimientos del banco.',p:'El servicio del banco no ha respondido en 30 segundos (tercer intento).',h:'No hay que hacer nada todavía: el agente lo reintenta en cada latido. Si mañana sigue igual, comprueba en Integraciones › Banco que la conexión funciona.'}},
+  {f:ts([22,22,0]),a:'copia',o:'Agente',r:'ok',t:'Copia hecha (412 MB)',s:58},
+  {f:ts([22,16,12]),a:'avaibook',o:'Ronald',r:'ok',t:'1 reserva modificada',s:3},
+  {f:ts([22,10,0]),a:'huespedes',o:'Agente',r:'prep',t:'2 mensajes preparados, sin enviar',s:2,det:['Marta Soler · entra el 24/12 · Piso del Mar 4','Jon Etxea · entra el 25/12 · Calle del Olmo 12']},
+  {f:ts([1,6,30]),a:'enviofras',o:'Ronald',r:'ok',t:'6 facturas enviadas a 6 clientes',s:19,nota:'Preparado por el agente a las 06:30 y enviado por Ronald a las 08:52.'},
+  {f:ts([1,6,0]),a:'programadas',o:'Ronald',r:'ok',t:'8 facturas emitidas (9.240,00 €)',s:12,nota:'Preparado por el agente a las 06:00 y emitido por Ronald a las 08:50.'}]};
+
+const ac=id=>st.AC.find(a=>a.id===id), visibles=()=>st.AC.filter(a=>!a.q4||st.op.q4==='si');
+const lat=()=>+st.op.lat;
+const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const dia0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+function cuando(t){if(t==null)return'—';const n=Math.round((dia0(t)-dia0(st.now))/864e5),d=new Date(t);
+ return(n===0?'hoy':n===1?'mañana':n===-1?'ayer':p2(d.getDate())+'/'+p2(d.getMonth()+1))+' '+hm(t)}
+function proxLat(){const d=new Date(st.now),l=lat();d.setSeconds(0,0);d.setMinutes(Math.floor(d.getMinutes()/l)*l+l);return d.getTime()}
+function prox(a){if(a.niv==='off'||st.pausa||st.op.tw==='no')return null;const c=a.cad,d=new Date(st.now);d.setSeconds(0,0);
+ if(a.pend&&a.res!=='prep'&&c.t!=='lat'&&c.t!=='hora'&&a.falla)return proxLat();
+ if(c.t==='lat')return proxLat();
+ if(c.t==='hora'){d.setMinutes(0);d.setHours(d.getHours()+1);return d.getTime()}
+ const[h,m]=c.h.split(':').map(Number);d.setHours(h,m);
+ if(c.t==='dia'){if(d.getTime()<=st.now)d.setDate(d.getDate()+1)}
+ else if(c.t==='sem'){while(d.getDay()!==+c.dow||d.getTime()<=st.now)d.setDate(d.getDate()+1)}
+ else{d.setDate(c.dia);if(d.getTime()<=st.now)d.setMonth(d.getMonth()+1)}
+ return d.getTime()}
+const horario=a=>{const c=a.cad;return c.t==='lat'?`Cada latido (${lat()===60?'1 h':lat()+' min'})`:c.t==='hora'?'Cada hora':c.t==='dia'?`Cada día, ${c.h}`:c.t==='sem'?`Cada ${DOW[c.dow]}, ${c.h}`:`Cada mes, día ${c.dia}, ${c.h}`};
+const NIV={auto:['Automática','ok','Lo hace todo sola y te avisa por correo.'],prep:['Preparar y avisar','av','Deja el trabajo preparado y espera a que lo revises: no emite ni envía nada.'],off:['Apagada','gr','El agente no la toca. Puedes lanzarla tú con «Ejecutar ahora».']};
+const RES={ok:['✓ Hecho','ok'],prep:['⏸ Preparado, espera tu revisión','av'],fallo:['✕ Fallo','ma']};
+const asuntos=a=>[`[ProContaVF] ${a.n}: hecho`,...(a.irrev?[`[ProContaVF] ${a.n}: preparado, falta tu revisión`]:[]),`[ProContaVF] FALLO · ${a.n}`];
+const destino=()=>st.op.mail==='a'?ADMIN:st.mailB;
+
+function pinta(){
+ $('dhora').textContent=hm(st.now)+' del 23/12';
+ $('dvistas').innerHTML=[['auto','Pantalla Automatizaciones'],['inicio','Aviso en Inicio'],['correo','Correos de resumen']].map(([k,n])=>`<button data-vista="${k}" aria-pressed="${st.vista===k}">${n}</button>`).join('');
+ document.querySelectorAll('[data-op]').forEach(b=>b.setAttribute('aria-pressed',st.op[b.dataset.op]===b.dataset.val));
+ const h=(n,k)=>`<div class="h${k?' ir':''}${k&&st.vista===k?' on':''}"${k?` data-vista="${k}"`:''}>${n}</div>`;
+ $('nav').innerHTML=`<div class="ir${st.vista==='inicio'?' on':''}" data-vista="inicio">Inicio</div><div>Tareas</div><div>Datos maestros ▸</div><div>Ventas ▸</div><div>Compras ▸</div><div class="ir${st.vista==='correo'?' on':''}" data-vista="correo">Correo</div><div>Contabilidad ▸</div><div>Bancos ▸</div><div>Nóminas</div><div>Informes ▸</div><div>IA ▸</div><div>Configuración ▾</div>`+h('Parámetros y tablas')+h('Grupos y permisos')+h('Automatizaciones','auto')+h('Registro de errores');
+ $('dtabs').innerHTML=[['inicio','Inicio'],['auto','Automatizaciones'],['correo','Correo recibido']].map(([k,n])=>`<button class="${st.vista===k?'on':''}" data-vista="${k}">${n}</button>`).join('');
+ const m=$('main');
+ if(st.vista==='auto')m.innerHTML=vAuto();else if(st.vista==='inicio')m.innerHTML=vInicio();else m.innerHTML=vCorreo();
+ $('est').innerHTML=`<span>${esc(st.msg||'Listo')}</span>`;
+ window.claude?.hot?.snapshot?.(()=>st);
+}
+function agente(){const tw=st.op.tw,l=lat()===60?'cada hora':`cada ${lat()} minutos`;
+ if(tw==='no')return`<div class="ag2 ma"><div><b>✕ En este equipo no se ejecuta ninguna automatización.</b> Falta la tarea de Windows que despierta al agente (se habrá borrado, o es la primera vez).<div class="ayu">Crearla no pide contraseña: corre con tu usuario y con tu sesión abierta, aunque esté bloqueada.</div></div><span class="sp"></span><button class="btn pri" data-a="crear" title="Crea en el Programador de tareas de Windows la tarea «ProContaVF · Automatizaciones»">Crear la tarea de Windows</button></div>`;
+ if(st.pausa)return`<div class="ag2 av"><div><b>⏸ Automatizaciones en pausa.</b> El agente sigue despertando, pero no ejecuta ninguna acción hasta que las reanudes. Sale también como aviso en Inicio.</div><span class="sp"></span><button class="btn pri" data-a="pausa" title="Vuelve a dejar que el agente ejecute las acciones activas; hará lo que haya quedado pendiente">Reanudar</button></div>`;
+ if(tw==='atras')return`<div class="ag2 av"><div><b>! El agente no despierta desde ayer a las 18:15.</b> El equipo se reinició y nadie había iniciado sesión hasta ahora. No se ha perdido nada: en el próximo latido hará todo lo pendiente.<div class="ayu">Próximo latido: ${cuando(proxLat())}</div></div><span class="sp"></span><button class="btn" data-a="todo" title="No esperes al latido: comprueba ahora todas las acciones activas y haz lo pendiente">Ejecutar ahora lo pendiente</button></div>`;
+ return`<div class="ag2 ok"><div><b>● El agente está en marcha en este equipo.</b> Windows lo despierta ${l} y al iniciar sesión; trabaja con el operador «Agente» y se cierra al terminar.<div class="ayu">Último latido: ${cuando(proxLat()-lat()*6e4)} · Próximo: ${cuando(proxLat())} · En el otro puesto no se ejecuta nada.</div></div></div>`}
+function avisos(){return st.op.mail==='a'
+ ?`<div class="lbl">Correos de resumen: a <b>${ADMIN}</b> (el operador administrador), desde la cuenta de correo del ejercicio (${CUENTA}).</div>`
+ :`<div class="barra lbl"><label for="mb">Correos de resumen a</label><input class="in" id="mb" type="email" style="width:290px" value="${esc(st.mailB)}" title="Dirección a la que el agente envía los resúmenes y los fallos"><span>desde la cuenta de correo del ejercicio (${CUENTA})</span><button class="btn" data-a="probarmail" title="Envía ahora un correo de prueba a esa dirección">Enviar una prueba</button></div>`}
+function vAuto(){
+ const l=visibles();st.sel=st.sel.filter(i=>l.some(a=>a.id===i));
+ const filas=l.map(a=>{const p=prox(a),s=st.sel.includes(a.id);
+  return`<tr data-id="${a.id}" tabindex="-1" aria-selected="${s}" class="${s?'sel ':''}${a.niv==='off'?'hecha':''}" title="${esc(a.d)} Doble clic: configurar.">
+  <td class="t">${esc(a.n)}${a.real?'':' <span class="ej" title="Acción de ejemplo: se definirá en su propio nodo y se enganchará después al motor">ejemplo</span>'}</td>
+  <td><span class="pill ${NIV[a.niv][1]}">${NIV[a.niv][0]}</span></td><td>${horario(a)}</td>
+  <td class="f">${cuando(a.ult)}</td><td class="w">${a.res?`<span class="pill ${RES[a.res][1]}">${RES[a.res][0].split(',')[0]}</span> <span class="lbl">${esc(a.txt)}</span>`:'<span class="lbl">Aún no se ha ejecutado</span>'}</td>
+  <td class="w">${a.pend?esc(a.pend):'<span class="lbl">Nada</span>'}</td><td class="f">${p?cuando(p):'<span class="lbl">—</span>'}</td></tr>`}).join('');
+ const hs=st.HI.filter(x=>(st.op.q4==='si'||!ac(x.a).q4)&&(st.filH==='todas'||st.sel.includes(x.a))).sort((a,b)=>b.f-a.f);
+ const uno=st.sel.length===1?ac(st.sel[0]):null;
+ return`<div class="barra"><div><h1>Automatizaciones</h1><div class="ruta">Configuración › Automatizaciones · lo que ProContaVF hace solo, aunque el programa esté cerrado</div></div><span class="sp"></span>
+ ${st.op.tw!=='no'&&!st.pausa?`<button class="btn" data-a="pausa" title="Detiene todas las automatizaciones sin cambiar su configuración, por ejemplo mientras revisas algo">Pausar todo</button>`:''}
+ <button class="btn pri" data-a="todo" title="Comprueba ahora todas las acciones activas y hace lo pendiente, igual que haría el agente en su próximo latido">Ejecutar ahora lo pendiente</button></div>
+ ${agente()}${avisos()}
+ <div class="card tw"><table id="tac"><thead><tr><th>Acción</th><th title="Automática: lo hace sola. Preparar y avisar: deja el trabajo listo y espera tu revisión. Apagada: el agente no la toca.">Nivel</th><th title="Cada cuánto comprueba el agente si la acción tiene algo pendiente">Horario</th><th>Última ejecución</th><th>Resultado</th><th title="Lo que la acción haría si se ejecutara ahora">Pendiente ahora</th><th title="Cuándo volverá a comprobarla el agente">Próxima</th></tr></thead><tbody>${filas}</tbody></table></div>
+ <div class="pie"><span>Clic derecho sobre la selección: ejecutar ahora, cambiar el nivel, configurar… · Ctrl o Mayús+clic, varias · Doble clic, configurar</span></div>
+ <div class="barra" style="margin-top:6px"><h2>Historial</h2><div class="seg" role="group" aria-label="Historial de"><button data-fh="todas" aria-pressed="${st.filH==='todas'}">Todas las acciones</button><button data-fh="sel" aria-pressed="${st.filH==='sel'}" title="Enseña solo las ejecuciones de las acciones seleccionadas arriba">${uno?esc(uno.n):'Las seleccionadas'}</button></div><span class="lbl">Solo se guarda una línea cuando la acción ha hecho, preparado o fallado algo; los latidos sin nada pendiente no ensucian el historial.</span></div>
+ ${hs.length?`<div class="card tw"><table id="thi"><thead><tr><th>Fecha y hora</th><th>Acción</th><th title="El agente, o el operador que pulsó «Ejecutar ahora»">Quién</th><th>Resultado</th><th>Qué hizo</th><th style="text-align:right">Duración</th></tr></thead><tbody>${hs.map(x=>`<tr data-h="${st.HI.indexOf(x)}" title="Doble clic: ver el detalle${x.r==='prep'?' y revisar lo preparado':x.r==='fallo'?' del fallo y qué hacer':''}"><td class="f">${cuando(x.f)}</td><td>${esc(ac(x.a).n)}</td><td>${x.o}</td><td><span class="pill ${RES[x.r][1]}">${RES[x.r][0]}</span></td><td class="t">${esc(x.t)}</td><td class="f" style="text-align:right">${x.s} s</td></tr>`).join('')}</tbody></table></div>`:`<div class="card vacio">${st.filH==='sel'&&!st.sel.length?'Selecciona una acción de la lista para ver su historial.':'Sin ejecuciones todavía.'}</div>`}`}
+function avisosInicio(){const r=[];
+ if(st.op.tw==='no')r.push(['ma','✕','Las automatizaciones no se ejecutan: falta la tarea de Windows en este equipo','Crear la tarea']);
+ else if(st.pausa)r.push(['av','⏸','Automatizaciones en pausa','Reanudar']);
+ else if(st.op.tw==='atras')r.push(['av','!','El agente no despierta desde ayer a las 18:15','Abrir Automatizaciones']);
+ visibles().forEach(a=>{if(a.res==='fallo')r.push(['ma','✕',`Automatización fallida: ${a.n} (${cuando(a.ult)}). ${a.txt}`,'Ver el fallo',a.id]);
+  if(a.res==='prep')r.push(['av','⏸',`${a.n}: ${a.txt.split(',')[0]}, esperan tu revisión desde ${cuando(a.ult)}`,'Revisar',a.id])});
+ return r}
+function vInicio(){const r=avisosInicio();
+ return`<div><h1>Inicio</h1><div class="ruta">Solo se enseña el bloque Salud, que ya existe: las automatizaciones añaden sus avisos a los de siempre</div></div>
+ <div class="ini"><div class="card"><div style="padding:10px 14px 2px" class="barra"><h2>Salud</h2><span class="lbl">${r.length?r.length+' de automatizaciones':'automatizaciones sin avisos'}</span></div>
+ <ul class="ag sa">${r.map(x=>`<li><span class="i" style="color:var(--${x[0]==='ma'?'red':'amb'})">${x[1]}</span><span>${esc(x[2])}</span><button class="lnk" data-ini="${x[4]||''}">${x[3]}</button></li>`).join('')}
+ <li><span class="i" style="color:var(--amb)">!</span><span>2 facturas de compra sin contabilizar</span><span class="lbl">aviso de siempre</span></li>
+ <li><span class="i" style="color:var(--amb)">!</span><span>1 subcuenta de cliente con saldo acreedor</span><span class="lbl">aviso de siempre</span></li></ul></div>
+ <div class="nota">Sale en Salud lo que necesita que hagas algo: una acción que ha fallado, trabajo preparado que espera tu revisión, y el agente parado o atrasado. Lo que ha ido bien no sale aquí: para eso está el correo de resumen y el historial.<br><br>El aviso de fallo desaparece solo cuando la acción vuelve a ejecutarse bien. Prueba arriba «Tarea de Windows: No existe» o ejecuta la descarga del banco desde la pantalla.</div></div>`}
+function vCorreo(){
+ const cs=st.HI.filter(x=>(st.op.q4==='si'||!ac(x.a).q4)&&(x.r!=='ok'||ac(x.a).mail)).sort((a,b)=>b.f-a.f);
+ const asu=x=>x.r==='fallo'?`[ProContaVF] FALLO · ${ac(x.a).n}`:x.r==='prep'?`[ProContaVF] ${ac(x.a).n}: preparado, falta tu revisión`:`[ProContaVF] ${ac(x.a).n}: hecho`;
+ const c=cs[0];
+ return`<div><h1>Correos de resumen</h1><div class="ruta">Así llegan a ${esc(destino())}: un correo por acción y ejecución, solo cuando ha hecho, preparado o fallado algo</div></div>
+ <div class="ini"><div class="card tw"><table><thead><tr><th>Recibido</th><th>Asunto</th></tr></thead><tbody>${cs.map(x=>`<tr class="${x.r==='fallo'?'venc':''}"><td class="f">${cuando(x.f)}</td><td class="t" style="${x.r==='fallo'?'color:var(--red);font-weight:600':''}">${esc(asu(x))}</td></tr>`).join('')}</tbody></table></div>
+ <div>${c?`<div class="card" style="padding:12px 14px"><div class="lbl">De: ProContaVF &lt;${CUENTA}&gt; · Para: ${esc(destino())}</div><h2 style="margin:6px 0">${esc(asu(c))}</h2>
+ <p style="margin:6px 0"><b>${esc(ac(c.a).n)}</b> · ${cuando(c.f)} · Sociedad de pruebas, S.L.</p>
+ ${c.r==='fallo'?`<p style="margin:6px 0"><b>Qué ha pasado:</b> ${esc(c.err.q)}<br><b>Por qué:</b> ${esc(c.err.p)}<br><b>Qué hacer:</b> ${esc(c.err.h)}</p>`:`<p style="margin:6px 0">${esc(c.t)}.${c.r==='prep'?' No se ha enviado ni emitido nada: abre Configuración › Automatizaciones para revisarlo y ejecutarlo.':''}</p>${c.det?`<ul style="margin:4px 0 6px 18px;padding:0">${c.det.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}`}
+ <p class="lbl" style="margin:6px 0 0">Correo automático de ProContaVF. Se configura en Configuración › Automatizaciones.</p></div>`:''}
+ <div class="nota" style="margin-top:12px">Cada acción tiene tres asuntos fijos como mucho: «hecho», «preparado, falta tu revisión» y «FALLO». Una regla de correo con «[ProContaVF] FALLO» recoge todos los fallos; otra con el nombre de la acción, todo lo suyo.<br><br>Las acciones de mucho trajín (reservas, buzón) vienen con el correo de «hecho» desmarcado; el de fallo llega siempre, pero una sola vez: si el agente reintenta y sigue fallando por lo mismo, no manda otro correo ni abre otra línea en el historial.</div></div></div>`}
+
+function nuevaH(a,o,r,t,extra={}){st.HI.push({f:st.now,a:a.id,o,r,t,s:2+a.n.length%9,...extra});a.ult=st.now;a.res=r;a.txt=t}
+function ejecuta(a,quien){ // lo mismo para el agente y para «Ejecutar ahora»
+ if(!a.pend)return'nada';
+ if(a.res==='prep'&&quien==='Agente')return'espera';
+ if(a.falla){const v=st.HI.find(x=>x.a===a.id&&x.r==='fallo'&&a.res==='fallo');
+  if(v){v.n=(v.n||1)+1;v.t=v.t.replace(/ \(\d+ intentos.*\)$/,'')+` (${v.n} intentos, el último ${cuando(st.now)})`;a.txt=v.t;return'fallo'} // el mismo fallo repetido no abre otra línea ni otro correo
+  nuevaH(a,quien,'fallo','El banco no ha respondido',{err:st.HI.find(x=>x.a===a.id&&x.err)?.err});return'fallo'}
+ if(a.irrev&&a.niv!=='auto'){if(a.res==='prep')return'espera';nuevaH(a,quien,'prep',a.prep,{det:[a.pend]});return'prep'}
+ nuevaH(a,quien,'ok',a.hace);a.pend=null;return'ok'}
+function resumen(rs,quien){const n=k=>rs.filter(r=>r===k).length,p=[];
+ if(n('ok'))p.push(n('ok')+(n('ok')===1?' acción hecha':' acciones hechas'));if(n('prep'))p.push(n('prep')+' preparada'+(n('prep')===1?'':'s'));if(n('fallo'))p.push(n('fallo')+' con fallo');if(n('espera'))p.push(n('espera')+' esperando tu revisión');
+ return quien+': '+(p.length?p.join(', ')+'.':'no había nada pendiente y no se ha hecho nada.')}
+function latido(){st.now=proxLat();if(st.op.tw==='atras')st.op.tw='ok';
+ if(st.op.tw==='no'){st.msg='Pasa el tiempo, pero sin la tarea de Windows el agente no despierta.';return pinta()}
+ if(st.pausa){st.msg='El agente ha despertado, pero las automatizaciones están en pausa.';return pinta()}
+ const d=new Date(st.now);
+ const rs=visibles().filter(a=>a.niv!=='off'&&(a.cad.t==='lat'||a.falla||(a.cad.t==='hora'&&d.getMinutes()<15)||(a.cad.t==='dia'&&hm(st.now)>=a.cad.h&&dia0(a.ult||0)<dia0(st.now)))).map(a=>ejecuta(a,'Agente'));
+ st.msg='Latido de las '+hm(st.now)+'. '+resumen(rs,'El agente');pinta()}
+function ahora(ids){const rs=ids.map(i=>ejecuta(ac(i),'Ronald'));st.msg=resumen(rs,'Ejecutado ahora');pinta()}
+
+function abreCfg(id){const a=ac(id);st.ed={id,niv:a.niv,cad:{h:'07:00',dia:1,dow:1,...a.cad},mail:a.mail};
+ $('dcft').textContent=a.n;$('cDesc').textContent=a.d;
+ $('cCad').innerHTML=[['lat',`En cada latido (cada ${lat()===60?'hora':lat()+' minutos'})`],['hora','Cada hora'],['dia','Cada día'],['sem','Cada semana'],['mes','Cada mes']].map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
+ pintaCfg();$('dcf').showModal()}
+function pintaCfg(){const e=st.ed,a=ac(e.id);
+ $('cNiv').innerHTML=['auto','prep','off'].map(k=>`<button type="button" data-niv="${k}" aria-pressed="${e.niv===k}" ${k==='prep'&&!a.irrev?'disabled title="Esta acción no emite ni envía nada: no hay nada que revisar antes, así que solo puede estar automática o apagada"':`title="${NIV[k][2]}"`}>${NIV[k][0]}</button>`).join('');
+ $('cNivA').textContent=NIV[e.niv][2];
+ const w=$('cNivW');w.hidden=!(e.niv==='auto'&&a.irrev&&a.niv!=='auto');
+ w.textContent='Vas a dejar que esta acción emita o envíe sin que nadie lo revise antes, y no tiene vuelta atrás. Al guardar se te pedirá confirmarlo.';
+ $('cCad').value=e.cad.t;$('cDow').value=e.cad.dow;$('cDia').value=e.cad.dia;$('cHora').value=e.cad.h;
+ $('cDowB').hidden=e.cad.t!=='sem';$('cDiaB').hidden=e.cad.t!=='mes';$('cHoraB').hidden=['lat','hora'].includes(e.cad.t);
+ $('cCadA').textContent=['lat','hora'].includes(e.cad.t)?'Comprueba si hay algo pendiente y, si no lo hay, no hace nada.':'Si a esa hora el equipo está apagado o sin sesión, lo hace en el primer latido siguiente: no se pierde ninguna ejecución.';
+ $('cMailOk').checked=e.mail;
+ $('cAsu').innerHTML=asuntos(a).map((s,i)=>`<div class="${i===0&&!e.mail?'no':''}">${esc(s)}</div>`).join('')}
+function guardaCfg(){const e=st.ed,a=ac(e.id);
+ if(e.niv==='auto'&&a.irrev&&a.niv!=='auto'&&!e.conf){e.conf=true;const w=$('cNivW');w.hidden=false;w.innerHTML=`<b>Confirma:</b> «${esc(a.n)}» pasará a hacerse sola, sin revisión previa. Pulsa «Guardar» otra vez para confirmarlo, o elige «Preparar y avisar».`;return}
+ a.niv=e.niv;a.cad=e.cad.t==='lat'||e.cad.t==='hora'?{t:e.cad.t}:e.cad.t==='dia'?{t:'dia',h:e.cad.h}:e.cad.t==='sem'?{t:'sem',dow:+e.cad.dow,h:e.cad.h}:{t:'mes',dia:Math.min(28,Math.max(1,+e.cad.dia||1)),h:e.cad.h};a.mail=e.mail;
+ st.msg=`Guardado: ${a.n}, ${NIV[a.niv][0].toLowerCase()}, ${horario(a).toLowerCase()}.`;st.ed=null;$('dcf').close();pinta()}
+function detalle(i){const x=st.HI[i],a=ac(x.a);$('ddtt').textContent=`${a.n} · ${cuando(x.f)}`;
+ let b=`<div><span class="pill ${RES[x.r][1]}">${RES[x.r][0]}</span> <span class="lbl">por ${x.o==='Agente'?'el agente':x.o} · ${x.s} s</span></div>`,f=`<button type="button" class="btn" data-x="ddt">Cerrar</button>`;
+ const vivo=a.res===x.r&&x===st.HI.filter(y=>y.a===a.id).sort((p,q)=>q.f-p.f)[0];
+ if(x.r==='fallo'){const e=x.err||{q:x.t,p:'',h:''};b+=`<div><b>Qué ha pasado.</b> ${esc(e.q)}</div><div><b>Por qué.</b> ${esc(e.p)}</div><div><b>Qué hacer.</b> ${esc(e.h)}</div>`;
+  if(vivo)f=`<button type="button" class="btn" data-x="ddt">Cerrar</button><button type="button" class="btn" data-d="errores" title="Abre el registro de errores en la línea técnica de este fallo">Ver en el registro de errores</button><button type="button" class="btn pri" data-d="reint" data-id="${a.id}" title="Vuelve a intentar la acción ahora, sin esperar al próximo latido">Reintentar ahora</button>`}
+ else if(x.r==='prep'){b+=`<div>${esc(x.t)}.</div>${x.det?`<ul style="margin:0 0 0 18px;padding:0">${x.det.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}`+(vivo?`<div class="ayu">Todavía no se ha emitido ni enviado nada. «Revisar…» abre la pantalla de siempre de esta acción con esto ya cargado; «Ejecutar» lo hace tal cual.</div>`:`<div class="ayu">Ya se resolvió después.</div>`);
+  if(vivo)f=`<button type="button" class="btn" data-x="ddt">Cerrar</button><button type="button" class="btn" data-d="descarta" data-id="${a.id}" title="No lo hagas esta vez. El agente volverá a prepararlo cuando toque">Descartar</button><button type="button" class="btn" data-d="revisa" title="Abre la pantalla de esta acción con lo preparado, para cambiarlo antes de ejecutarlo">Revisar…</button><button type="button" class="btn pri" data-d="hazlo" data-id="${a.id}" title="Emite o envía lo preparado, tal como está">Ejecutar</button>`}
+ else b+=`<div>${esc(x.t)}.</div>${x.nota?`<div class="ayu">${esc(x.nota)}</div>`:''}`;
+ $('ddtb').innerHTML=b;$('ddtf').innerHTML=f;$('ddt').showModal()}
+function abreMenu(x,y){const l=st.sel.map(ac);if(!l.length)return;const u=l.length===1?l[0]:null;
+ let s=u?'':`<div class="tit">${l.length} acciones seleccionadas</div>`;
+ s+=`<button data-m="ahora">Ejecutar ahora<kbd>F5</kbd></button>`;
+ if(u&&u.res==='prep')s+=`<button data-m="rev">Revisar lo preparado…</button>`;
+ if(u&&u.res==='fallo')s+=`<button data-m="rev">Ver el fallo…</button>`;
+ s+=`<hr><div class="tit">Nivel</div>`+['auto','prep','off'].filter(k=>k!=='prep'||l.every(a=>a.irrev)).map(k=>`<button data-m="niv-${k}">${l.every(a=>a.niv===k)?'● ':'○ '}${NIV[k][0]}</button>`).join('')+'<hr>';
+ if(u)s+=`<button data-m="cfg">Configurar…<kbd>Intro</kbd></button><button data-m="hist">Ver su historial</button>`;
+ const m=$('menu');m.innerHTML=s.replace(/<hr>$/,'');m.hidden=false;m.style.left=Math.max(6,Math.min(x,innerWidth-m.offsetWidth-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-m.offsetHeight-6))+'px';m.querySelector('button').focus()}
+function cierraMenu(){$('menu').hidden=true}
+function accionMenu(k){const l=st.sel.map(ac),u=l[0];cierraMenu();
+ if(k==='ahora')return ahora(st.sel);
+ if(k==='cfg')return abreCfg(u.id);
+ if(k==='hist'){st.filH='sel';return pinta()}
+ if(k==='rev'){const i=st.HI.indexOf(st.HI.filter(x=>x.a===u.id).sort((p,q)=>q.f-p.f)[0]);return detalle(i)}
+ if(k.startsWith('niv-')){const n=k.slice(4);
+  if(n==='auto'&&l.some(a=>a.irrev&&a.niv!=='auto')){st.msg='Pasar a «Automática» una acción que emite o envía se hace desde «Configurar…», una a una, porque pide confirmación.';return pinta()}
+  l.forEach(a=>a.niv=n);st.msg=(l.length===1?u.n:l.length+' acciones')+': '+NIV[n][0].toLowerCase()+'.';pinta()}}
+
+let ancla=null;
+document.addEventListener('click',e=>{const t=e.target;
+ if(!t.closest('#menu'))cierraMenu();
+ const b=t.closest('button,[data-vista]');
+ if(b?.dataset.vista){st.vista=b.dataset.vista;st.msg='';return pinta()}
+ if(b?.dataset.op){st.op[b.dataset.op]=b.dataset.val;if(b.dataset.op==='tw')st.pausa=false;st.msg='';return pinta()}
+ if(b?.id==='dmas')return latido();
+ if(b?.dataset.x)return $(b.dataset.x).close();
+ if(b?.dataset.m)return accionMenu(b.dataset.m);
+ if(b?.dataset.fh){st.filH=b.dataset.fh;return pinta()}
+ if(b?.dataset.niv){st.ed.niv=b.dataset.niv;st.ed.conf=false;return pintaCfg()}
+ if(b?.dataset.a){const a=b.dataset.a;
+  if(a==='pausa'){st.pausa=!st.pausa;st.msg=st.pausa?'Automatizaciones en pausa. La configuración de cada acción no cambia.':'Automatizaciones reanudadas.'}
+  if(a==='crear'){st.op.tw='ok';st.msg='Tarea de Windows «ProContaVF · Automatizaciones» creada. El agente despertará en el próximo latido.'}
+  if(a==='probarmail')st.msg='Correo de prueba enviado a '+st.mailB+'.';
+  if(a==='todo')return ahora(visibles().filter(x=>x.niv!=='off').map(x=>x.id));
+  return pinta()}
+ if(b?.dataset.d){const d=b.dataset.d,a=b.dataset.id&&ac(b.dataset.id);$('ddt').close();
+  if(d==='reint')return ahora([a.id]);
+  if(d==='hazlo'){nuevaH(a,'Ronald','ok',a.hace,{nota:'Preparado por el agente y ejecutado por Ronald.'});a.pend=null;st.msg=a.n+': '+a.hace+'.'}
+  if(d==='descarta'){a.res='ok';a.txt='Descartado por Ronald';st.msg='Descartado. El agente volverá a prepararlo cuando toque.'}
+  if(d==='revisa')st.msg='(Maqueta) Aquí se abriría la pantalla de siempre de esta acción, con lo preparado ya cargado.';
+  if(d==='errores')st.msg='(Maqueta) Aquí se abriría Configuración › Registro de errores en la línea de este fallo.';
+  return pinta()}
+ if(b?.dataset.ini!==undefined){st.vista='auto';st.sel=b.dataset.ini?[b.dataset.ini]:[];pinta();
+  if(b.dataset.ini){const u=ac(b.dataset.ini),i=st.HI.indexOf(st.HI.filter(x=>x.a===u.id).sort((p,q)=>q.f-p.f)[0]);if(i>=0)detalle(i)}return}
+ const tr=t.closest('#tac tbody tr');
+ if(tr){const id=tr.dataset.id,ids=visibles().map(a=>a.id);
+  if(e.shiftKey&&ancla){const[i,j]=[ids.indexOf(ancla),ids.indexOf(id)].sort((a,b)=>a-b);st.sel=ids.slice(i,j+1)}
+  else if(e.ctrlKey||e.metaKey){st.sel=st.sel.includes(id)?st.sel.filter(x=>x!==id):[...st.sel,id];ancla=id}
+  else{st.sel=[id];ancla=id}
+  pinta();if(e.detail===2)abreCfg(id);return}
+ const th=t.closest('#thi tbody tr');if(th&&e.detail===2)detalle(+th.dataset.h)});
+document.addEventListener('contextmenu',e=>{const tr=e.target.closest('#tac tbody tr');if(!tr)return;e.preventDefault();if(!st.sel.includes(tr.dataset.id)){st.sel=[tr.dataset.id];ancla=tr.dataset.id;pinta()}abreMenu(e.clientX,e.clientY)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cierraMenu();if(st.vista!=='auto'||document.querySelector('dialog[open]')||!st.sel.length)return;
+ if(e.key==='F5'){e.preventDefault();ahora(st.sel)}if(e.key==='Enter'&&st.sel.length===1&&!e.target.closest('input,button,select'))abreCfg(st.sel[0])});
+$('fcf').addEventListener('submit',e=>{e.preventDefault();guardaCfg()});
+$('fcf').addEventListener('input',e=>{const c=st.ed.cad,t=e.target;if(t.id==='cCad')c.t=t.value;if(t.id==='cDow')c.dow=+t.value;if(t.id==='cDia')c.dia=t.value;if(t.id==='cHora')c.h=t.value||'07:00';if(t.id==='cMailOk')st.ed.mail=t.checked;if(t.id!=='cDia'&&t.id!=='cHora')pintaCfg()});
+document.addEventListener('change',e=>{if(e.target.id==='mb'){st.mailB=e.target.value.trim()||st.mailB;st.msg='Dirección de avisos guardada.';pinta()}});
+function arranca(d){if(d&&d.AC&&d.HI)st={...st,...d,ed:null};pinta()}
+window.claude?.hot?.ready?window.claude.hot.ready(arranca):arranca(window.claude?.hot?.data);
+</script>
+</body></html>
