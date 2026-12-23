@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Resultados;
 
@@ -25,10 +25,13 @@ public sealed record UsoCentroCoste(
         MovimientosBanco + o.MovimientosBanco, TextosClave + o.TextosClave, ApuntesBorrados + o.ApuntesBorrados);
 }
 
-/// <summary>Un centro de coste con lo que enseña su mantenimiento: su actividad de IVA propia (null: la hereda) y dónde se usa.</summary>
+/// <summary>
+/// Un centro de coste con lo que enseña su mantenimiento: su actividad de IVA propia (null: la hereda), dónde se usa y su descripción (p. ej. el nombre
+/// del fondo tal como sale en el bróker, activos/activos-financieros/fecha-compra-y-nombre-del-fondo).
+/// </summary>
 public sealed record CentroCosteFicha(
     int IdCentroCoste, string IdSociedad, int? IdCentroCostePadre, string Codigo, string Nombre, bool EsImputable, bool EstaActivo, int Nivel,
-    string RutaJerarquica, int? IdActividad, UsoCentroCoste Uso)
+    string RutaJerarquica, int? IdActividad, UsoCentroCoste Uso, string? Descripcion = null)
 {
     public CentroCoste Centro => new(IdCentroCoste, IdSociedad, IdCentroCostePadre, Codigo, Nombre, EsImputable, EstaActivo, Nivel, RutaJerarquica);
 }
@@ -40,10 +43,10 @@ public sealed record ActividadCentro(int IdActividad, string Codigo, string Nomb
 }
 
 /// <summary>Datos de un centro nuevo.</summary>
-public sealed record AltaCentro(string Codigo, string Nombre, int? IdPadre, bool EsImputable = true, int? IdActividad = null);
+public sealed record AltaCentro(string Codigo, string Nombre, int? IdPadre, bool EsImputable = true, int? IdActividad = null, string? Descripcion = null);
 
-/// <summary>Lo que se puede cambiar en la ficha de un centro (el padre se cambia moviéndolo).</summary>
-public sealed record CambiosCentro(string Codigo, string Nombre, int? IdActividad, bool EsImputable);
+/// <summary>Lo que se puede cambiar en la ficha de un centro (el padre se cambia moviéndolo). Descripción vacía o null: el centro se queda sin ella.</summary>
+public sealed record CambiosCentro(string Codigo, string Nombre, int? IdActividad, bool EsImputable, string? Descripcion = null);
 
 /// <summary>Resultado de dar de baja: cuántos centros (con sus hijos) y cuántas subcuentas, conceptos, proveedores y textos clave cambian de centro.</summary>
 public sealed record BajaCentros(int Centros, int Sustituciones);
@@ -115,11 +118,11 @@ public sealed class MantenimientoCentrosCosteAccess(IBaseDatos bd, Func<Task<boo
         idSociedad));
 
     private static Task<IReadOnlyList<CentroCosteFicha>> LeerAsync(ISesionDatos s, string idSociedad) => s.ConsultarAsync(
-        "SELECT IdCentroCoste, IdSociedad, IdCentroCostePadre, Codigo, Nombre, EsImputable, EstaActivo, Nivel, RutaJerarquica, IdActividad FROM CentrosCoste " +
+        "SELECT IdCentroCoste, IdSociedad, IdCentroCostePadre, Codigo, Nombre, EsImputable, EstaActivo, Nivel, RutaJerarquica, IdActividad, Descripcion FROM CentrosCoste " +
         "WHERE IdSociedad = ? ORDER BY RutaOrden",
         f => new CentroCosteFicha(f.Entero("IdCentroCoste"), (f.Texto("IdSociedad") ?? "").Trim(), f.EnteroNulo("IdCentroCostePadre"), (f.Texto("Codigo") ?? "").Trim(),
             (f.Texto("Nombre") ?? "").Trim(), f.Logico("EsImputable"), f.Logico("EstaActivo"), f.Entero("Nivel"), f.Texto("RutaJerarquica") ?? "", f.EnteroNulo("IdActividad"),
-            UsoCentroCoste.Ninguno),
+            UsoCentroCoste.Ninguno, Descripcion(f.Texto("Descripcion"))),
         idSociedad);
 
     private const string DeLaSociedad = "IN (SELECT IdCentroCoste FROM CentrosCoste WHERE IdSociedad = ?)";
@@ -152,6 +155,9 @@ public sealed class MantenimientoCentrosCosteAccess(IBaseDatos bd, Func<Task<boo
             programadas.GetValueOrDefault(id), banco.GetValueOrDefault(id), textos.GetValueOrDefault(id), borrados.GetValueOrDefault(id)));
     }
 
+    /// <summary>La descripción sin espacios de sobra; null si queda vacía.</summary>
+    private static string? Descripcion(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
     // ---------- alta y modificación ----------
     public async Task<Resultado<CentroCoste>> CrearAsync(string idSociedad, AltaCentro alta)
     {
@@ -167,6 +173,8 @@ public sealed class MantenimientoCentrosCosteAccess(IBaseDatos bd, Func<Task<boo
             var r = await CatalogoCentrosCosteAccess.AltaAsync(s, idSociedad, alta.Codigo, alta.Nombre, alta.IdPadre, alta.EsImputable);
             if (r.EsCorrecto && alta.IdActividad is int idActividad)
                 await s.EjecutarAsync("UPDATE CentrosCoste SET IdActividad = ? WHERE IdCentroCoste = ?", idActividad, r.Valor.IdCentroCoste);
+            if (r.EsCorrecto && Descripcion(alta.Descripcion) is { } descripcion)
+                await s.EjecutarAsync("UPDATE CentrosCoste SET Descripcion = ? WHERE IdCentroCoste = ?", descripcion, r.Valor.IdCentroCoste);
             return r;
         });
     }
@@ -187,8 +195,8 @@ public sealed class MantenimientoCentrosCosteAccess(IBaseDatos bd, Func<Task<boo
                     centros.FirstOrDefault(c => c.IdCentroCoste == centro.IdCentroCostePadre)?.Codigo)));
             if (cambios.IdActividad is int act && act != centro.IdActividad && await ComprobarActividadAsync(s, idSociedad, act) is { } errorActividad)
                 return Resultado.Fallo(errorActividad);
-            await s.EjecutarAsync("UPDATE CentrosCoste SET Nombre = ?, EsImputable = ?, IdActividad = ? WHERE IdCentroCoste = ?",
-                nom, cambios.EsImputable, cambios.IdActividad, idCentroCoste);
+            await s.EjecutarAsync("UPDATE CentrosCoste SET Nombre = ?, EsImputable = ?, IdActividad = ?, Descripcion = ? WHERE IdCentroCoste = ?",
+                nom, cambios.EsImputable, cambios.IdActividad, Descripcion(cambios.Descripcion), idCentroCoste);
             if (!string.Equals(cod, centro.Codigo, StringComparison.Ordinal))
                 await ReordenarAsync(s, idSociedad, new Dictionary<int, (int?, string)> { [idCentroCoste] = (centro.IdCentroCostePadre, cod) });
             return Resultado.Correcto();

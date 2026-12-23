@@ -117,6 +117,17 @@ public sealed class CarpetaBancosAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_cuenta_virtual_no_da_huecos()
+    {
+        await EscenarioAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE CuentasBancarias SET EsVirtual = True WHERE IdSociedad = ? AND Cuenta = ?", "T01", "0012345678"));
+        var b = await Carpeta.BarrerAsync(_ctx);
+        // Octubre sigue pendiente en la carpeta, pero la cuenta virtual (norma43/bancos 2026-12-23 19:12) no avisa del hueco.
+        Assert.Contains(b.Ficheros, f => f.Situacion == SituacionFicheroN43.Pendiente);
+        Assert.Empty(b.Huecos);
+    }
+
+    [Fact]
     public async Task Importar_los_pendientes_desde_Bancos_cierra_el_hueco_y_da_de_alta_la_cuenta_nueva()
     {
         await EscenarioAsync();

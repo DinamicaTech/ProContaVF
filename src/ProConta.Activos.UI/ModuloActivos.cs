@@ -90,6 +90,8 @@ public interface IDialogosActivos : IDialogosBase
 
     /// <summary>Pide un importe en euros con una explicación; null si se cancela.</summary>
     decimal? PedirImporte(string titulo, string explicacion, decimal actual);
+    /// <summary>Pide una fecha (día/mes/año) que no sea posterior a hoy; null si se cancela.</summary>
+    DateTime? PedirFecha(string titulo, string explicacion, DateTime actual);
 
     /// <summary>«Dar de baja o vender…» de un activo; true si se ha grabado.</summary>
     bool DarDeBaja(BajaActivoVM baja);

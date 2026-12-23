@@ -119,9 +119,10 @@ public sealed class FilaCuentaVM(CuentaBancariaN43 c) : ModeloVista
     public string Pendientes => _carpeta is { Pendientes: > 0 } c ? Formatos.Recuento(c.Pendientes) : "";
     public int PendientesOrden => _carpeta?.Pendientes ?? 0;
     public bool HayHuecos => _carpeta is { Huecos.Count: > 0 };
-    public string Huecos => _carpeta is null ? "" : _carpeta.Huecos.Count == 0 ? "Ninguno"
+    public string Huecos => _carpeta is null ? "" : Datos.EsVirtual ? "Virtual" : _carpeta.Huecos.Count == 0 ? "Ninguno"
         : string.Join(", ", _carpeta.Huecos.Select(h => $"{h.Desde:dd/MM}–{h.Hasta:dd/MM}"));
     public string AyudaHuecos => _carpeta is null ? "La carpeta de bancos aún no se ha revisado"
+        : Datos.EsVirtual ? "Cuenta virtual (remesas, recibos devueltos o divisiones): no es una cuenta real del banco, así que no se buscan huecos ni avisa de extractos que faltan. Se cambia en la ficha de la cuenta (Editar cuenta…)"
         : _carpeta.Huecos.Count == 0 ? "Los saldos de los extractos de este ejercicio casan unos con otros: no falta ningún tramo"
         : string.Join("\n", _carpeta.Huecos.Select(h => h.Texto));
 }

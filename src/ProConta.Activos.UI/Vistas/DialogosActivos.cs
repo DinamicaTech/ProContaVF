@@ -195,6 +195,38 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         return d.ShowDialog() == true ? valor : null;
     }
 
+    public DateTime? PedirFecha(string titulo, string explicacion, DateTime actual)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = propietario(), SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 480 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        var caja = new TextBox { Text = ProConta.UI.Base.Formato.Formatos.Fecha(actual), Width = 110, HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Fecha de la compra como día/mes/año (por ejemplo 13/02/2023), tal como sale en el extracto del bróker" };
+        panel.Children.Add(caja);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed,
+            Foreground = (System.Windows.Media.Brush)d.FindResource("Pincel.RojoSaldo") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        DateTime? valor = null;
+        var aceptar = new Button { Content = "Guardar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Guarda esta fecha" };
+        d.BotonGuardar = aceptar;
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (ProConta.UI.Base.Formato.Formatos.LeerFecha(caja.Text, out var f))
+            {
+                if (f.Date <= DateTime.Today) { valor = f.Date; d.DialogResult = true; return; }
+                error.Text = "La fecha no puede ser posterior a hoy.";
+            }
+            else error.Text = "Escribe la fecha como día/mes/año, por ejemplo 13/02/2023.";
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { caja.Focus(); caja.SelectAll(); };
+        return d.ShowDialog() == true ? valor : null;
+    }
+
     /// <summary>Lista de centros con buscador, sangrados por nivel; doble clic o Intro eligen.</summary>
     public CentroParaActivo? ElegirCentro(string titulo, string explicacion, IReadOnlyList<CentroParaActivo> centros, int? actual, bool soloImputables)
     {
@@ -203,7 +235,7 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         var ayuda = new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
         DockPanel.SetDock(ayuda, Dock.Top);
         panel.Children.Add(ayuda);
-        var buscar = new TextBox { Margin = new Thickness(0, 0, 0, 8), ToolTip = "Escribe parte del código o del nombre del centro para filtrar la lista" };
+        var buscar = new TextBox { Margin = new Thickness(0, 0, 0, 8), ToolTip = "Escribe parte del código, del nombre o de la descripción del centro (p. ej. el nombre del fondo en el bróker) para filtrar la lista" };
         DockPanel.SetDock(buscar, Dock.Top);
         panel.Children.Add(buscar);
         var minimo = centros.Count == 0 ? 1 : centros.Min(c => c.Nivel);
@@ -211,11 +243,15 @@ public sealed class DialogosActivos(Func<Window?> propietario) : IDialogosActivo
         {
             DisplayMemberPath = nameof(FilaCentro.Texto), ToolTip = soloImputables ? "Centros activos e imputables de la sociedad. Doble clic o Intro: elegirlo" : "Centros activos de la sociedad. Doble clic o Intro: elegirlo",
         };
-        var filas = centros.Select(c => new FilaCentro(c, new string(' ', Math.Max(0, c.Nivel - minimo) * 4) + c.Texto)).ToList();
+        var filas = centros.Select(c =>
+        {
+            var sangria = new string(' ', Math.Max(0, c.Nivel - minimo) * 4);
+            return new FilaCentro(c, sangria + c.Texto + (c.Descripcion is { Length: > 0 } descripcion ? Environment.NewLine + sangria + "    " + descripcion : ""));
+        }).ToList();
         void Filtrar()
         {
             var q = buscar.Text.Trim();
-            lista.ItemsSource = q.Length == 0 ? filas : filas.Where(f => f.Centro.Texto.Contains(q, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            lista.ItemsSource = q.Length == 0 ? filas : filas.Where(f => $"{f.Centro.Texto} {f.Centro.Descripcion}".Contains(q, StringComparison.CurrentCultureIgnoreCase)).ToList();
         }
         Filtrar();
         lista.SelectedItem = filas.FirstOrDefault(f => f.Centro.IdCentroCoste == actual);

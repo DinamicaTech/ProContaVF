@@ -152,7 +152,7 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
     {
         var (carpeta, problema) = await CarpetaAsync(contexto, cancelacion);
         var ficheros = new List<FicheroCarpetaN43>();
-        var (cuentas, lotes, importados) = await LeerBdAsync(contexto, cancelacion);
+        var (cuentas, lotes, importados, virtuales) = await LeerBdAsync(contexto, cancelacion);
         if (carpeta is not null && problema is null)
         {
             var opciones = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
@@ -170,7 +170,9 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
                 .Select(e => new TramoExtractoN43(e.IdCuentaBancaria!.Value, e.Desde, e.Hasta, e.SaldoInicial, e.SaldoFinal!.Value, f.Nombre, false))))
             .ToList();
         var anio = new DateTime(contexto.Ejercicio, 1, 1);
-        return new BarridoCarpetaN43(carpeta, problema, ficheros, tramos, Huecos(tramos, anio, anio.AddYears(1).AddDays(-1)), DateTime.Now);
+        // Las cuentas virtuales (remesas, devueltos, divisiones: norma43/bancos 2026-12-23 19:12) no tienen extractos seguidos del banco: no dan huecos.
+        var huecos = Huecos(tramos.Where(t => !virtuales.Contains(t.IdCuentaBancaria)), anio, anio.AddYears(1).AddDays(-1));
+        return new BarridoCarpetaN43(carpeta, problema, ficheros, tramos, huecos, DateTime.Now);
     }
 
     private async Task<FicheroCarpetaN43?> RevisarAsync(ContextoSociedadEjercicio contexto, string carpeta, string ruta,
@@ -214,14 +216,20 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
         };
     }
 
-    /// <summary>Cuentas de la sociedad, lotes Norma 43 por huella y tramos importados (sin lotes revertidos, extractos virtuales ni descuadrados).</summary>
-    private Task<(IReadOnlyDictionary<string, (int Id, string? Nombre)> Cuentas, IReadOnlyDictionary<string, (int Id, string Estado)> Lotes, IReadOnlyList<TramoExtractoN43> Tramos)>
+    /// <summary>
+    /// Cuentas de la sociedad, lotes Norma 43 por huella, tramos importados (sin lotes revertidos, extractos virtuales ni descuadrados) y las
+    /// cuentas bancarias marcadas como virtuales.
+    /// </summary>
+    private Task<(IReadOnlyDictionary<string, (int Id, string? Nombre)> Cuentas, IReadOnlyDictionary<string, (int Id, string Estado)> Lotes, IReadOnlyList<TramoExtractoN43> Tramos,
+        IReadOnlySet<int> Virtuales)>
         LeerBdAsync(ContextoSociedadEjercicio contexto, CancellationToken cancelacion) => bd.EjecutarAsync(async s =>
     {
-        var cuentas = (await s.ConsultarAsync("SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre FROM CuentasBancarias WHERE IdSociedad = ?",
-                f => (Clave: Clave(f.Texto("EntidadOriginal"), f.Texto("Oficina"), f.Texto("Cuenta"), f.Texto("Divisa") ?? "EUR"), Id: f.Entero("IdCuentaBancaria"), Nombre: f.Texto("Nombre")),
-                contexto.IdSociedad))
-            .GroupBy(x => x.Clave).ToDictionary(g => g.Key, g => (g.First().Id, g.First().Nombre));
+        var filas = await s.ConsultarAsync("SELECT IdCuentaBancaria, EntidadOriginal, Oficina, Cuenta, Divisa, Nombre, EsVirtual FROM CuentasBancarias WHERE IdSociedad = ?",
+                f => (Clave: Clave(f.Texto("EntidadOriginal"), f.Texto("Oficina"), f.Texto("Cuenta"), f.Texto("Divisa") ?? "EUR"), Id: f.Entero("IdCuentaBancaria"), Nombre: f.Texto("Nombre"),
+                    Virtual: f.Logico("EsVirtual")),
+                contexto.IdSociedad);
+        var cuentas = filas.GroupBy(x => x.Clave).ToDictionary(g => g.Key, g => (g.First().Id, g.First().Nombre));
+        var virtuales = filas.Where(x => x.Virtual).Select(x => x.Id).ToHashSet();
         var lotes = (await s.ConsultarAsync("SELECT IdLoteImportacionBancaria, HashSha256Contenido, Estado FROM LotesImportacionBancaria WHERE IdSociedad = ? AND Formato = ?",
                 f => (Hash: f.Texto("HashSha256Contenido") ?? "", Id: f.Entero("IdLoteImportacionBancaria"), Estado: f.Texto("Estado") ?? ""),
                 contexto.IdSociedad, ServicioImportacionN43.Formato))
@@ -235,7 +243,7 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
                 (f.Texto("SentidoSaldoInicial") ?? "H").Trim() == "D" ? -f.Decimal("SaldoInicial") : f.Decimal("SaldoInicial"), f.Decimal("SaldoFinal"), f.Texto("NombreFichero") ?? "", true,
                 f.Entero("IdLoteImportacionBancaria")),
             contexto.IdSociedad, ServicioImportacionN43.EstadoRevertido);
-        return ((IReadOnlyDictionary<string, (int, string?)>)cuentas, (IReadOnlyDictionary<string, (int, string)>)lotes, tramos);
+        return ((IReadOnlyDictionary<string, (int, string?)>)cuentas, (IReadOnlyDictionary<string, (int, string)>)lotes, tramos, (IReadOnlySet<int>)virtuales);
     }, cancelacion);
 
     /// <summary>

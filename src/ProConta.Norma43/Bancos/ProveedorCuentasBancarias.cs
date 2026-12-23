@@ -39,6 +39,9 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
             Ayuda = "IBAN de la cuenta, con o sin espacios. Sale en las facturas de las formas de pago que se cobran en ella. Se comprueban sus dígitos de control." },
         new("Activa", "Activa", TipoCampo.Logico) { Grupo = "datos", Sinonimos = ["activa", "inactiva", "baja"],
             Ayuda = "Desmárcala en una cuenta que ya no usas: deja de ofrecerse al importar y en las formas de pago, y conserva su historia." },
+        new("Virtual", "Virtual", TipoCampo.Logico) { Grupo = "datos", Sinonimos = ["virtual", "ficticia", "remesas", "sepa", "devueltos", "divisiones"],
+            Ayuda = "Márcala en una cuenta que no es una cuenta real del banco (remesas SEPA, recibos devueltos, divisiones): Inicio no avisa de que le faltan extractos " +
+                "y Bancos no le busca huecos. Sus movimientos se siguen contabilizando y cuadrando como los de cualquier banco." },
         new("Entidad", "Entidad", TipoCampo.Codigo) { Grupo = "datos", Longitud = 4, Ancho = "xs", NuevaFila = true, Sinonimos = ["entidad", "ccc"],
             Ayuda = "Código de la entidad, cuatro cifras (posiciones 5 a 8 del IBAN). Con él, la oficina, la cuenta y la divisa reconoce el Norma 43 la cuenta. Vacío: se saca del IBAN." },
         new("Oficina", "Oficina", TipoCampo.Codigo) { Grupo = "datos", Longitud = 4, Ancho = "xs", Sinonimos = ["oficina", "sucursal", "ccc"],
@@ -71,7 +74,7 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
     ];
 
     public override IReadOnlyList<ColumnaLista> Columnas =>
-        [new("NombreLista", "Nombre"), new("IbanAgrupado", "IBAN", 230), new("Cuenta572", "572", 80), new("Cuenta555", "555", 80), new("Estado", "Estado", 70)];
+        [new("NombreLista", "Nombre"), new("IbanAgrupado", "IBAN", 230), new("Cuenta572", "572", 80), new("Cuenta555", "555", 80), new("Estado", "Estado", 110)];
 
     public override string TituloRegistro(RegistroMantenimiento r) =>
         r.EsNuevo ? "Nueva cuenta bancaria" : r.Texto("Nombre") ?? $"Cuenta {r.Texto("Entidad")} {r.Texto("Oficina")} {r.Texto("Cuenta")} (sin nombre)";
@@ -97,7 +100,7 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
         var r = new RegistroMantenimiento(x.IdCuentaBancaria, new Dictionary<string, object?>
         {
             ["Nombre"] = x.Nombre, ["NombreLista"] = string.IsNullOrWhiteSpace(x.Nombre) ? $"{x.Entidad.Trim()} {x.Oficina.Trim()} {x.Cuenta.Trim()} (sin nombre)" : x.Nombre,
-            ["Iban"] = iban, ["IbanAgrupado"] = Ibanes.Agrupar(iban), ["Activa"] = x.Activa, ["Estado"] = x.Activa ? "Activa" : "Inactiva",
+            ["Iban"] = iban, ["IbanAgrupado"] = Ibanes.Agrupar(iban), ["Activa"] = x.Activa, ["Virtual"] = x.EsVirtual, ["Estado"] = (x.Activa ? "Activa" : "Inactiva") + (x.EsVirtual ? " · virtual" : ""),
             ["Entidad"] = x.Entidad.Trim(), ["Oficina"] = x.Oficina.Trim(), ["Cuenta"] = x.Cuenta.Trim(), ["Divisa"] = x.Divisa.Trim(),
             ["Extractos"] = x.Extractos == 0 ? "Ninguno" : x.Extractos.ToString(CultureInfo.CurrentCulture),
             ["Cuenta572"] = x.Codigo572, ["_Cuenta572Original"] = x.Codigo572, ["_Identidad572"] = x.IdIdentidad572,
@@ -125,6 +128,7 @@ public sealed class ProveedorCuentasBancarias(MantenimientoCuentasBancarias serv
             r.Logico("Activa"), r.Texto("Cuenta572"), r.Texto("Cuenta555"), Conservar(r, "Cuenta572"), Conservar(r, "Cuenta555"))
         {
             GuardarDivisiones = true, Cuenta555Divisiones = r.Texto("Cuenta555Divisiones"), Conservar555Divisiones = Conservar(r, "Cuenta555Divisiones"),
+            GuardarVirtual = true, EsVirtual = r.Logico("Virtual"),
         };
         var g = await servicio.GuardarAsync(datos, contexto.Trabajo);
         if (!g.EsCorrecto) return Resultado<RegistroMantenimiento>.Fallo(g.Errores);
