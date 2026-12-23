@@ -308,7 +308,8 @@ public partial class VentanaPrincipal : Window
         // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
         _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
-            new ProConta.Automatizaciones.MotorAutomatizaciones(bd, avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro),
+            new ProConta.Automatizaciones.MotorAutomatizaciones(bd,
+                [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal)], avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro),
             contexto.Contexto.IdSociedad, ubicacion.RutaBaseDatos, entorno.EsPruebas, System.IO.Path.Combine(AppContext.BaseDirectory, "Agente", "ProContaAgente.exe"),
             new Actor(sesion.NombreOperador), Avisar, () => this, AbrirRegistroErrores);
         // Mandato SEPA (terceros/roles/mandato-sepa): HTML › PDF con el motor de informes, A4 vertical, y se abre para imprimirlo.

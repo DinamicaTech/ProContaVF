@@ -270,6 +270,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (FichaCambiada && !ConfirmarDescartar()) { Avisar(); return; }
             _activa = value;
             Avisar();
+            Avisar(nameof(AyudaEnviarEnlaceCobro));
             CargarFicha(value?.Datos);
             CommandManager.InvalidateRequerySuggested();
         }
@@ -278,9 +279,24 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaVentaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas));
+        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro));
         CommandManager.InvalidateRequerySuggested();
     }
+
+    /// <summary>
+    /// Tooltip de «Enviar enlace de cobro al huésped…» (enlace-para-el-huesped, entrega 3): qué hace o, si sale en gris, por qué y qué hacer.
+    /// </summary>
+    public string AyudaEnviarEnlaceCobro => Ambito switch
+    {
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide el envío.",
+        _ when _modulo.WebHuespedes is not { PuedeEnviar: true } => "Este equipo no puede enviar mensajes por Avaibook. Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.",
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada: no hay tasa que cobrar.",
+        [{ Datos.IdApiAvaibook: null }] => "Esta reserva no tiene el id de su reserva en el API de Avaibook, que pide el envío: pulsa «Importar de Avaibook…» y vuelve a intentarlo. " +
+            "Si no viene del API (alta manual), usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.",
+        [_] => "Enseña el mensaje con el enlace de cobro de la tasa turística y, si lo confirmas, lo deja en el chat de la reserva por Avaibook.",
+        _ => "Se envía de una en una: selecciona solo una reserva.",
+    };
 
     private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 ? _seleccion : _activa is null ? [] : [_activa];
     private List<FilaVentaVM> AAnular => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Pendiente).ToList();
