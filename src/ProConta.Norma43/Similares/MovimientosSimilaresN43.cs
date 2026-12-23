@@ -160,21 +160,22 @@ public sealed class ConsultaSimilaresN43(IBaseDatos bd)
             f => f.Entero("IdPalabraClaveBancaria"), idSociedad, ReglasPalabrasClave.EspecialRemesa, ReglasPalabrasClave.EspecialDevolucion)).ToHashSet();
         lineas = lineas.Where(f => f.Palabra is not int p || !especiales.Contains(p)).ToList();
 
-        var explotadas = new HashSet<int>();
+        // Explotadas y asientos de una vez, cruzados en memoria (datos/persistencia/lecturas-pantallas-red 2026-12-23): por bloques de Id
+        // eran decenas de consultas.
+        var ids = lineas.Select(f => f.Id).ToHashSet();
+        var explotadas = (await s.ConsultarAsync(
+                "SELECT e.IdLineaExtractoOrigen FROM ExtractosBancarios AS e INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+                "WHERE lo.Estado <> ? AND e.IdLineaExtractoOrigen IS NOT NULL", f => f.Entero("IdLineaExtractoOrigen"), ServicioImportacionN43.EstadoRevertido))
+            .Where(ids.Contains).ToHashSet();
         var asientos = new Dictionary<int, int>();
-        foreach (var bloque in lineas.Select(f => f.Id).Chunk(300))
-        {
-            var lista = ConsultaLineasN43.Lista(bloque);
-            foreach (var x in await s.ConsultarAsync(
-                         "SELECT e.IdLineaExtractoOrigen FROM ExtractosBancarios AS e INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
-                         $"WHERE lo.Estado <> ? AND e.IdLineaExtractoOrigen IN ({lista})", f => f.Entero("IdLineaExtractoOrigen"), ServicioImportacionN43.EstadoRevertido))
-                explotadas.Add(x);
-            foreach (var c in await s.ConsultarAsync(
-                         "SELECT c.IdLineaExtractoBancario, c.IdAsiento FROM ContabilizacionesLineaExtracto AS c INNER JOIN Asientos AS a ON c.IdAsiento = a.IdAsiento " +
-                         $"WHERE c.IdLineaExtractoBancario IN ({lista}) ORDER BY c.IdContabilizacionLineaExtracto",
-                         f => (Linea: f.Entero("IdLineaExtractoBancario"), Asiento: f.Entero("IdAsiento"))))
-                asientos[c.Linea] = c.Asiento;
-        }
+        foreach (var c in await s.ConsultarAsync(
+                     "SELECT c.IdLineaExtractoBancario, c.IdAsiento FROM (((ContabilizacionesLineaExtracto AS c INNER JOIN Asientos AS a ON c.IdAsiento = a.IdAsiento) " +
+                     "INNER JOIN LineasExtractoBancario AS l ON c.IdLineaExtractoBancario = l.IdLineaExtractoBancario) " +
+                     "INNER JOIN ExtractosBancarios AS e ON l.IdExtractoBancario = e.IdExtractoBancario) " +
+                     "INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
+                     "WHERE lo.IdSociedad = ? AND ((l.FechaValor >= ? AND l.FechaValor < ?) OR (l.FechaOperacion >= ? AND l.FechaOperacion < ?)) ORDER BY c.IdContabilizacionLineaExtracto",
+                     f => (Linea: f.Entero("IdLineaExtractoBancario"), Asiento: f.Entero("IdAsiento")), idSociedad, inicio, fin, inicio, fin))
+            if (ids.Contains(c.Linea)) asientos[c.Linea] = c.Asiento;
         lineas = lineas.Where(f => !explotadas.Contains(f.Id)).ToList();
 
         // Código y nombre de cada cuenta en el ejercicio de la línea (o el último que tuvo).

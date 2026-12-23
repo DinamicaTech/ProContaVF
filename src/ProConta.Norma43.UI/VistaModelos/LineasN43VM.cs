@@ -539,7 +539,7 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
             MensajeEstado = ErrorDeExcepcion.Texto(ex, "No he podido leer los ejercicios de la sociedad.", "Ha fallado la lectura de la base de datos (conexión perdida o base de datos ocupada).", "Pulsa Actualizar (F5) para volver a intentarlo.");
             return;
         }
-        await CargarAsync();
+        await CargarAsync(_ejercicios);
     }
 
     private async Task CambiarEjerciciosAsync()
@@ -555,13 +555,19 @@ public sealed class LineasN43VM : ModeloVista, IPestanaTrabajo
     }
 
     /// <summary>Lee las líneas de los ejercicios marcados y aplica los filtros; conserva la selección por Id.</summary>
-    public async Task CargarAsync()
+    public Task CargarAsync() => CargarAsync(null);
+
+    /// <summary>
+    /// Con <paramref name="ejercicios"/>, los recién leídos por <see cref="IniciarAsync"/>, la consulta no los vuelve a leer
+    /// (datos/persistencia/lecturas-pantallas-red 2026-12-23); las recargas (F5, cambio de ejercicios) sí los releen.
+    /// </summary>
+    private async Task CargarAsync(IReadOnlyList<EjercicioLineasN43>? ejercicios)
     {
         try
         {
             if (_todas.Count == 0) Estado = EstadoVista.Cargando;
             _candidatos.Clear();
-            Mostrar(await _consulta.LineasAsync(_contexto.Trabajo.IdSociedad, AniosMarcados));
+            Mostrar(await _consulta.LineasAsync(_contexto.Trabajo.IdSociedad, AniosMarcados, ejercicios));
         }
         catch (Exception ex)
         {

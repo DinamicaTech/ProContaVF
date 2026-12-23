@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using ProConta.Datos.Persistencia;
 
 namespace ProConta.Norma43.Conciliacion;
@@ -62,7 +62,13 @@ public static class ReglasConceptoN43
         new("^" + string.Join(".*", patron.Trim().Split('*').Select(Regex.Escape)) + "$", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
     /// <summary>Lee las reglas activas de ConceptosN43 (ninguna si la tabla aún no existe).</summary>
-    public static Task<IReadOnlyList<ConceptoN43>> LeerAsync(IBaseDatos bd) => bd.EjecutarAsync(async s =>
+    public static Task<IReadOnlyList<ConceptoN43>> LeerAsync(IBaseDatos bd) => bd.EjecutarAsync(LeerAsync);
+
+    /// <summary>
+    /// Lee las reglas activas en una sesión ya abierta (datos/persistencia/lecturas-pantallas-red 2026-12-23): Líneas N43 las lee con sus líneas,
+    /// sin abrir una segunda conexión a la BD.
+    /// </summary>
+    public static async Task<IReadOnlyList<ConceptoN43>> LeerAsync(ISesionDatos s)
     {
         try
         {
@@ -78,7 +84,7 @@ public static class ReglasConceptoN43
         {
             return [];
         }
-    });
+    }
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 }

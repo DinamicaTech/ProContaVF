@@ -519,10 +519,18 @@ public sealed class MayorVM : ModeloVista
         _avisar($"{Formatos.Plural(claves.Count, "fila quitada", "filas quitadas")} de la vista (no se borra nada). Quita la etiqueta para volver a verlas.");
     }
 
-    public Task RefrescarAsync() => Ejecutar(async () =>
+    public Task RefrescarAsync()
     {
-        await _sesion.ElegirEjerciciosAsync(_sesion.Elegidos.Select(e => e.Ejercicio).ToList());
-    });
+        _releerOrigenes = true;
+        return Ejecutar(async () => await _sesion.ElegirEjerciciosAsync(_sesion.Elegidos.Select(e => e.Ejercicio).ToList()));
+    }
+
+    /// <summary>
+    /// Si la próxima carga vuelve a leer el origen de los asientos (las opciones «Ver la factura», «Ir a la línea N43»…): al abrir, con F5 y
+    /// tras un cambio hecho desde el Mayor, pero no al cambiar de subcuenta, de ejercicios o de filtros, porque esa lectura es de toda la BD
+    /// (datos/persistencia/lecturas-pantallas-red 2026-12-23). Lo contabilizado en otra pantalla aparece con F5, como ya dicen las opciones.
+    /// </summary>
+    private bool _releerOrigenes = true;
 
     private async Task AplicarEjerciciosAsync()
     {
@@ -554,7 +562,11 @@ public sealed class MayorVM : ModeloVista
             await trabajo();
             ActualizarSaldosRecientes();
             await CargarInfoMensualAsync();
-            if (Enlaces is { } enlaces) await enlaces.ActualizarAsync();
+            if (Enlaces is { } enlaces && _releerOrigenes)
+            {
+                _releerOrigenes = false;
+                await enlaces.ActualizarAsync();
+            }
             Refrescar();
         }
         catch (Exception ex)
@@ -1063,6 +1075,7 @@ public sealed class MayorVM : ModeloVista
             return false;
         }
         if (!recargar) return true;
+        _releerOrigenes = true;
         await Ejecutar(async () =>
         {
             if (catalogo) await _sesion.RefrescarCatalogoAsync();
