@@ -460,7 +460,7 @@ internal sealed class PestanaGruposPermisos : IPestanaTrabajo
                 _acciones.Add(new FilaAsignacion(a.Codigo, a.Area, a.Nombre, a.Descripcion, a.Codigo, MarcarAccion)
                 {
                     Ayuda = a.Descripcion + (Acciones.Respaldo(a.Codigo) is { } r ? $". Mientras no tenga ningún grupo, la puede quien pueda «{CatalogoAcciones.Nombre(r)}»." : "")
-                        + (a.Codigo == Acciones.Operadores ? ". Mientras no tenga ningún grupo, solo los miembros activos de Administradores." : ""),
+                        + (Acciones.SoloAdministradores(a.Codigo) ? ". Mientras no tenga ningún grupo, solo los miembros activos de Administradores." : ""),
                 });
             _sociedades.Clear();
             foreach (var s in _datos.Sociedades)

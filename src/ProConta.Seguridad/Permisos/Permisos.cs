@@ -111,10 +111,16 @@ public static class Acciones
     /// (facturacion/verifactu/paso-a-produccion 2026-12-04). Sin grupos asignados, solo los miembros del grupo ADMINISTRADORES.
     /// </summary>
     public const string VeriFactuProduccion = "VERIFACTU.PRODUCCION";
+    /// <summary>
+    /// Configuración › Automatizaciones (plataforma/automatizaciones 2026-12-23): ver y cambiar lo que ProContaVF hace solo, ejecutarlo
+    /// ahora, revisar lo preparado y crear la tarea de Windows. Sin grupos asignados, solo los miembros del grupo ADMINISTRADORES.
+    /// </summary>
+    public const string Automatizaciones = "PLATAFORMA.AUTOMATIZACIONES";
 
     /// <summary>Acciones que, sin grupos asignados, solo pueden los administradores (no cualquier operador ni un respaldo).</summary>
     public static bool SoloAdministradores(string codigoAccion) =>
-        string.Equals(codigoAccion, Operadores, StringComparison.OrdinalIgnoreCase) || string.Equals(codigoAccion, VeriFactuProduccion, StringComparison.OrdinalIgnoreCase);
+        string.Equals(codigoAccion, Operadores, StringComparison.OrdinalIgnoreCase) || string.Equals(codigoAccion, VeriFactuProduccion, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(codigoAccion, Automatizaciones, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Acción que manda mientras una acción nueva no tenga ningún grupo asignado: «Cambiar el trimestre activo» la tienen

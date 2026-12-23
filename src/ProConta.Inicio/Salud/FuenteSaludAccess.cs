@@ -432,6 +432,19 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
         if (!await bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteColumna(ProConta.Norma43.PayPal.ServicioPayPal.TablaMovimientos, "IdLineaBanco")))) return null;
         return await new ProConta.Norma43.PayPal.ServicioCuadrePayPal(bd).ComprobarAsync(idSociedad, ejercicio);
     }
+
+    public async Task<SaludAutomatizaciones?> AutomatizacionesAsync(string idSociedad, CancellationToken c = default)
+    {
+        // Sin las tablas de las automatizaciones (BD anterior a su esquema) no hay nada que avisar.
+        if (!await bd.EjecutarAsync(s => Task.FromResult(s.LeerEsquema().ExisteTabla("AutomatizacionesEstado")), c)) return null;
+        var repo = new ProConta.Automatizaciones.RepositorioAutomatizaciones(bd);
+        var acciones = ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas;
+        string Nombre(string codigo) => ProConta.Automatizaciones.CatalogoAutomatizaciones.Buscar(acciones, codigo)?.Nombre ?? codigo;
+        var activas = (await repo.AgendaAsync(idSociedad, acciones, c))
+            .Where(a => a.Configuracion.Nivel != ProConta.Automatizaciones.NivelAutomatizacion.Apagada).Select(a => Nombre(a.CodigoAccion)).ToList();
+        var atencion = (await repo.PendientesDeAtencionAsync(idSociedad, c)).Select(l => (Nombre(l.CodigoAccion), l)).ToList();
+        return new SaludAutomatizaciones(activas, await repo.EstadoAsync(c), atencion);
+    }
 }
 
 /// <summary>Reloj fijo en el «hoy» de la revisión de salud.</summary>

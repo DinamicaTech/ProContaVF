@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Motor de automatizaciones (docs/plataforma/automatizaciones.md): agenda, historial, contrato de acción, correo de resumen y tarea de Windows. Sin WPF. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>ProConta.Automatizaciones</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ProConta.Nucleo\ProConta.Nucleo.csproj" />
+    <ProjectReference Include="..\ProConta.Datos.Persistencia\ProConta.Datos.Persistencia.csproj" />
+    <ProjectReference Include="..\ProConta.Correo\ProConta.Correo.csproj" />
+    <ProjectReference Include="..\ProConta.Plataforma.Configuracion\ProConta.Plataforma.Configuracion.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProConta.Automatizaciones.Tests" />
+  </ItemGroup>
+</Project>

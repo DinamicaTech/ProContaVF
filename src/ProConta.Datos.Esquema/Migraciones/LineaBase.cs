@@ -176,6 +176,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.NotasLineasN43,
         MigracionesPlataforma.RaicesDocumentos,
         MigracionesCompras.TextosClaveProveedor,
+        MigracionesPlataforma.Automatizaciones,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

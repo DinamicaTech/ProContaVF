@@ -44,6 +44,8 @@ public sealed record AccionesInicio(
     public Action<string>? AbrirParametros { get; init; }
     /// <summary>Ventas › Facturas programadas (agenda, fase 4).</summary>
     public Action? AbrirProgramadas { get; init; }
+    /// <summary>Configuración › Automatizaciones, desde los avisos de las automatizaciones (plataforma/automatizaciones).</summary>
+    public Action? AbrirAutomatizaciones { get; init; }
     /// <summary>Contabilidad › Modelos tributarios con un periodo marcado (modelo y periodo), desde los plazos de la agenda y de la salud.</summary>
     public Action<string?, string?>? AbrirModelosTributarios { get; init; }
     /// <summary>

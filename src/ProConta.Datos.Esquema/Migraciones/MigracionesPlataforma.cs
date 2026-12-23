@@ -175,4 +175,88 @@ public static class MigracionesPlataforma
                 "cada equipo puede situarla en otro sitio en «Carpetas en este equipo»."),
         ],
     };
+
+    /// <summary>
+    /// Automatizaciones (plataforma/automatizaciones 2026-12-23): la agenda de las acciones desatendidas por sociedad (nivel, horario,
+    /// correo y última ejecución), su historial (una fila solo cuando una acción ha hecho, preparado o fallado algo) y el estado
+    /// común del agente (pausa, último latido, equipo que lo ejecuta y el turno que impide dos ejecuciones a la vez).
+    /// </summary>
+    /// <remarks>Sin relación con Sociedades: Access no admite más índices en esa tabla (como Tareas).</remarks>
+    public static Migracion Automatizaciones { get; } = new(
+        "20261223_1130_AUTOMATIZACIONES", 261223113,
+        "Automatizaciones: agenda de las acciones desatendidas por sociedad, su historial y el estado del agente (pausa, latido y turno).",
+        "plataforma/automatizaciones",
+        new CrearTabla("AutomatizacionesAgenda",
+            "CREATE TABLE AutomatizacionesAgenda (IdAutomatizacion COUNTER CONSTRAINT PK_AutomatizacionesAgenda PRIMARY KEY, IdSociedad TEXT(10) NOT NULL, " +
+            "CodigoAccion TEXT(40) NOT NULL, Nivel TEXT(20) NOT NULL, Horario TEXT(12) NOT NULL, Hora TEXT(5), DiaSemana SHORT, DiaMes SHORT, " +
+            "CorreoHecho YESNO NOT NULL, Parametros TEXT(255), UltimaEjecucion DATETIME, UltimoResultado TEXT(20), UltimoTexto TEXT(255), UltimoPeriodo DATETIME, " +
+            "FechaModificacion DATETIME, OperadorModificacion TEXT(30), Version LONG NOT NULL)"),
+        new CrearIndice("AutomatizacionesAgenda", "UX_AutomatizacionesAgenda_Accion",
+            "CREATE UNIQUE INDEX UX_AutomatizacionesAgenda_Accion ON AutomatizacionesAgenda (IdSociedad, CodigoAccion)"),
+        new CrearTabla("AutomatizacionesHistorial",
+            "CREATE TABLE AutomatizacionesHistorial (IdEjecucion COUNTER CONSTRAINT PK_AutomatizacionesHistorial PRIMARY KEY, IdSociedad TEXT(10) NOT NULL, " +
+            "CodigoAccion TEXT(40) NOT NULL, Inicio DATETIME NOT NULL, Fin DATETIME NOT NULL, Operador TEXT(30) NOT NULL, Resultado TEXT(20) NOT NULL, " +
+            "Texto TEXT(255) NOT NULL, Detalle MEMO, QueHaPasado TEXT(255), PorQue MEMO, QueHacer MEMO, RutaRegistroErrores TEXT(255), Intentos LONG NOT NULL, " +
+            "UltimoIntento DATETIME, Preparado MEMO, EstadoPreparado TEXT(20), FechaResuelto DATETIME, OperadorResuelto TEXT(30), IdEjecucionOrigen LONG, " +
+            "Correo TEXT(255))"),
+        new CrearIndice("AutomatizacionesHistorial", "IX_AutomatizacionesHistorial_Accion",
+            "CREATE INDEX IX_AutomatizacionesHistorial_Accion ON AutomatizacionesHistorial (IdSociedad, CodigoAccion, Inicio)"),
+        new CrearTabla("AutomatizacionesEstado",
+            "CREATE TABLE AutomatizacionesEstado (IdEstado LONG CONSTRAINT PK_AutomatizacionesEstado PRIMARY KEY, Pausada YESNO NOT NULL, PausadaDesde DATETIME, " +
+            "PausadaPor TEXT(30), UltimoLatido DATETIME, EquipoLatido TEXT(60), EquipoAgente TEXT(60), TurnoPropietario TEXT(100), TurnoCaduca DATETIME)"))
+    {
+        Descripciones =
+        [
+            new("AutomatizacionesAgenda", null, "Agenda de las automatizaciones de cada sociedad (Configuración › Automatizaciones): una fila por acción configurada. Sin fila, la acción tiene sus valores por defecto."),
+            new("AutomatizacionesAgenda", "IdAutomatizacion", "Identificador de la fila de la agenda."),
+            new("AutomatizacionesAgenda", "IdSociedad", "Sociedad de la automatización (sin relación: Sociedades está en el máximo de Access)."),
+            new("AutomatizacionesAgenda", "CodigoAccion", "Acción automatizada (PRUEBA, AVAIBOOK…): la define el programa, no se escribe a mano."),
+            new("AutomatizacionesAgenda", "Nivel", "Automatica (lo hace sola), PrepararYAvisar (deja el trabajo listo y espera la revisión; solo en las acciones que emiten o envían) o Apagada."),
+            new("AutomatizacionesAgenda", "Horario", "Cada cuánto comprueba el agente si hay algo pendiente: CadaLatido, CadaHora, CadaDia, CadaSemana o CadaMes."),
+            new("AutomatizacionesAgenda", "Hora", "Hora a partir de la que se hace (HH:mm) en los horarios de día, semana y mes."),
+            new("AutomatizacionesAgenda", "DiaSemana", "Día de la semana del horario semanal (1 lunes … 7 domingo)."),
+            new("AutomatizacionesAgenda", "DiaMes", "Día del mes del horario mensual (1 a 28, para que exista en todos los meses)."),
+            new("AutomatizacionesAgenda", "CorreoHecho", "Sí: manda un correo de resumen cuando la acción ha hecho o preparado algo. El de fallo se manda siempre."),
+            new("AutomatizacionesAgenda", "Parametros", "Ajustes propios de la acción (por ejemplo, el comportamiento de la acción de prueba)."),
+            new("AutomatizacionesAgenda", "UltimaEjecucion", "Fecha y hora de la última vez que la acción hizo, preparó o falló algo."),
+            new("AutomatizacionesAgenda", "UltimoResultado", "Resultado de esa última ejecución: Hecho, Preparado, Fallo o Descartado."),
+            new("AutomatizacionesAgenda", "UltimoTexto", "Qué hizo, preparó o por qué falló, en una frase."),
+            new("AutomatizacionesAgenda", "UltimoPeriodo", "Última vez que el agente comprobó la acción en su horario y la dejó al día: hasta el siguiente periodo no la vuelve a mirar."),
+            new("AutomatizacionesAgenda", "FechaModificacion", "Fecha y hora del último cambio de la configuración."),
+            new("AutomatizacionesAgenda", "OperadorModificacion", "Operador del último cambio de la configuración."),
+            new("AutomatizacionesAgenda", "Version", "Número de cambios: evita que dos operadores se pisen."),
+            new("AutomatizacionesHistorial", null, "Historial de las automatizaciones: una fila cuando una acción ha hecho, preparado o fallado algo. Los latidos sin nada pendiente no dejan fila."),
+            new("AutomatizacionesHistorial", "IdEjecucion", "Identificador de la ejecución."),
+            new("AutomatizacionesHistorial", "IdSociedad", "Sociedad de la ejecución."),
+            new("AutomatizacionesHistorial", "CodigoAccion", "Acción ejecutada."),
+            new("AutomatizacionesHistorial", "Inicio", "Fecha y hora en que empezó."),
+            new("AutomatizacionesHistorial", "Fin", "Fecha y hora en que terminó: con el inicio da la duración."),
+            new("AutomatizacionesHistorial", "Operador", "Quién la lanzó: «Agente» o el operador que pulsó «Ejecutar ahora»."),
+            new("AutomatizacionesHistorial", "Resultado", "Hecho, Preparado (espera la revisión del operador) o Fallo."),
+            new("AutomatizacionesHistorial", "Texto", "Qué hizo, qué dejó preparado o qué falló, en una frase."),
+            new("AutomatizacionesHistorial", "Detalle", "Detalle de lo hecho o preparado, una línea por elemento."),
+            new("AutomatizacionesHistorial", "QueHaPasado", "En un fallo, qué ha pasado."),
+            new("AutomatizacionesHistorial", "PorQue", "En un fallo, por qué."),
+            new("AutomatizacionesHistorial", "QueHacer", "En un fallo, qué hacer para resolverlo."),
+            new("AutomatizacionesHistorial", "RutaRegistroErrores", "En un fallo inesperado, fichero del registro de errores donde quedó su detalle técnico."),
+            new("AutomatizacionesHistorial", "Intentos", "Veces que se ha intentado: un fallo que se repite en los reintentos suma aquí en vez de abrir otra fila."),
+            new("AutomatizacionesHistorial", "UltimoIntento", "Fecha y hora del último reintento de un fallo repetido."),
+            new("AutomatizacionesHistorial", "Preparado", "Lo que dejó preparado la acción, para ejecutarlo tal cual al revisarlo (lo interpreta la propia acción)."),
+            new("AutomatizacionesHistorial", "EstadoPreparado", "De lo preparado: Pendiente (espera la revisión), Ejecutado o Descartado."),
+            new("AutomatizacionesHistorial", "FechaResuelto", "Fecha y hora en que se ejecutó o se descartó lo preparado."),
+            new("AutomatizacionesHistorial", "OperadorResuelto", "Operador que ejecutó o descartó lo preparado."),
+            new("AutomatizacionesHistorial", "IdEjecucionOrigen", "Ejecución preparada de la que sale esta (al ejecutar lo preparado)."),
+            new("AutomatizacionesHistorial", "Correo", "Qué pasó con el correo de resumen: a quién se envió, o por qué no se pudo enviar."),
+            new("AutomatizacionesEstado", null, "Estado común de las automatizaciones de esta BD (una sola fila): pausa, último latido del agente y turno contra dos ejecuciones a la vez."),
+            new("AutomatizacionesEstado", "IdEstado", "Siempre 1: la tabla tiene una sola fila."),
+            new("AutomatizacionesEstado", "Pausada", "Sí: «Pausar todo» está puesto y el agente no ejecuta ninguna acción, sin cambiar su configuración."),
+            new("AutomatizacionesEstado", "PausadaDesde", "Desde cuándo están en pausa."),
+            new("AutomatizacionesEstado", "PausadaPor", "Operador que las puso en pausa."),
+            new("AutomatizacionesEstado", "UltimoLatido", "Última vez que Windows despertó al agente (aunque no tuviera nada que hacer)."),
+            new("AutomatizacionesEstado", "EquipoLatido", "Equipo de ese último latido."),
+            new("AutomatizacionesEstado", "EquipoAgente", "Equipo en el que se creó la tarea de Windows: el único que ejecuta las automatizaciones."),
+            new("AutomatizacionesEstado", "TurnoPropietario", "Quién está ejecutando automatizaciones ahora (el agente o una pantalla): nadie más empieza mientras tanto."),
+            new("AutomatizacionesEstado", "TurnoCaduca", "Hasta cuándo vale ese turno: si el que lo tenía se cerró de golpe, caduca y otro puede seguir."),
+        ],
+    };
 }
